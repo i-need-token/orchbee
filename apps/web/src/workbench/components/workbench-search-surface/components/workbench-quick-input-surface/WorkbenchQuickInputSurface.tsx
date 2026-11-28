@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
-import { Dialog, DialogContent, FileIcon, ProductIcon } from '@orchbee/ui/components';
+import { Dialog, DialogContent, ProductIcon } from '@orchbee/ui/components';
+import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
 import {

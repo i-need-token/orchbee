@@ -25,6 +25,12 @@
 			"import": "./dist/components/index.js",
 			"require": "./dist/components/index.cjs"
 		},
+		"./file-icon": {
+			"@orchbee/source": "./src/file-icon/index.ts",
+			"types": "./dist/file-icon/index.d.ts",
+			"import": "./dist/file-icon/index.js",
+			"require": "./dist/file-icon/index.cjs"
+		},
 		"./styles.css": {
 			"@orchbee/source": "./src/styles.ts",
 			"default": "./dist/styles.css"

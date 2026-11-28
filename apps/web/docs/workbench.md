@@ -263,6 +263,10 @@ when it mounts, and calls its `useView` Hook on every render or on none.
 New code that the Workbench runs for the File Bar goes in the host, or in a module that the host or
 the File Bar's views load. The Workbench keeps only the layout that gives the File Bar, its overlay
 and its button their places, and the rest of the application imports no more than the host's types.
+A workspace package's code that only the File Bar uses comes through a package entry that nothing
+in the main bundle imports, as the file icons come from `@orchbee/ui/file-icon`: a bundle keeps a
+module whole, so once the main bundle imports a module for anything, every export the host uses
+from it stays there too.
 
 #### File Bar main bundle cost
 

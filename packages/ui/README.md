@@ -30,7 +30,7 @@ export function Example() {
 }
 ```
 
-The explicit `@orchbee/ui/components` entry exports consumed shadcn Base UI and Orchbee visual primitives; `@orchbee/ui/styles.css` supplies their styles. These are the only public entries; the package has no root entry. Components retain the relied-on variants, `className` composition and Base UI props. New components and slots require an admitted use rather than speculative inventory.
+The explicit `@orchbee/ui/components` entry exports consumed shadcn Base UI and Orchbee visual primitives, `@orchbee/ui/file-icon` exports [`FileIcon`](#file-icons), and `@orchbee/ui/styles.css` supplies the styles of both. These are the only public entries; the package has no root entry. Components retain the relied-on variants, `className` composition and Base UI props. New components and slots require an admitted use rather than speculative inventory.
 
 Dropdown, context, and submenu surfaces use the shared `250px` menu width and shrink only when the available viewport is narrower. Product consumers keep the primitive default instead of assigning one-off menu widths. Their content, trigger, and interaction contract follows the repository [frontend menu standard](../../docs/frontend/menus.md).
 
@@ -47,6 +47,8 @@ The product allowlist is the `ProductIconName` union; each name maps to one Codi
 ## File icons
 
 `FileIcon` draws the icon that VS Code's default Seti file-icon theme gives a file's name and path: the same glyph, and Seti's colors through the `file-type` color roles, which named themes take from their Tab-group accents and text steps. Like `ProductIcon` it is decorative, so the owning row supplies the name. VS Code may also pick a language, and with it an icon, from a file's first line or an open editor; `FileIcon` reads only the name and path.
+
+`FileIcon` has an entry of its own so that only the chunks that draw file icons carry its lookup table: an application's bundle keeps a module whole in one chunk, with every export that any chunk uses.
 
 The font, the icon theme, and the file associations of VS Code's built-in languages are copies from one pinned VS Code commit under [`src/file-icon/upstream`](src/file-icon/upstream), with their [notice](src/file-icon/upstream/NOTICE). `pnpm --filter @orchbee/ui file-icons:generate` rebuilds the lookup table from them, and the package tests fail while the table is stale. Moving the pin replaces all three files from the new commit, regenerates the table, and recomputes the parity fixture, whose expectations come from VS Code's own icon resolution at the pinned commit, run outside the repository.
 

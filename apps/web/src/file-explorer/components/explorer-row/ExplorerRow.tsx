@@ -1,10 +1,5 @@
-import {
-	FileIcon,
-	ProductIcon,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@orchbee/ui/components';
+import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
+import { FileIcon } from '@orchbee/ui/file-icon';
 import type { ReactNode } from 'react';
 
 import {

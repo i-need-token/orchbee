@@ -2,7 +2,12 @@ import { defineConfig } from '@rslib/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
 
-const componentsEntry = { 'components/index': './src/components/index.ts' };
+// A consumer's bundle keeps one entry's code, with every export any of its chunks uses, in a single
+// chunk, so the file icons are an entry of their own that only the code drawing them loads.
+const codeEntries = {
+	'components/index': './src/components/index.ts',
+	'file-icon/index': './src/file-icon/index.ts',
+};
 
 export default defineConfig({
 	plugins: [pluginReact(), pluginTailwindcss()],
@@ -23,16 +28,16 @@ export default defineConfig({
 					extension: true,
 				},
 			},
-			// The style entry shares its CSS Modules with the components, and this output would move
-			// them into a chunk the components load through a runtime chunk, so it leaves the
+			// The style entry shares its CSS Modules with the code entries, and this output would move
+			// them into a chunk the code entries load through a runtime chunk, so it leaves the
 			// stylesheet to the unsplit output below.
-			source: { entry: componentsEntry },
+			source: { entry: codeEntries },
 		},
 		// Writes `dist/styles.css`, which `./styles.css` names, with every module the style entry imports.
 		{
 			format: 'cjs',
 			syntax: 'es2022',
-			source: { entry: { ...componentsEntry, styles: './src/styles.ts' } },
+			source: { entry: { ...codeEntries, styles: './src/styles.ts' } },
 		},
 	],
 	source: {

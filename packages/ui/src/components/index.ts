@@ -1,5 +1,4 @@
 export { holdDragCursor } from '../drag-cursor';
-export { FileIcon } from '../file-icon';
 export { MenuSearch } from '../menu-search';
 export { ProductIcon } from '../product-icon';
 export type { ProductIconName } from '../product-icon';
