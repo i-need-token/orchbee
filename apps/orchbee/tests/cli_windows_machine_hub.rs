@@ -1501,8 +1501,10 @@ fn a_node_terminal_outlives_its_workers_end_and_reattaches_with_its_screen() {
     let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
 
     // The node's Worker ends, which ends its channel as a dropped link does. Here the link stays:
-    // the machine runs inside the carrier's Job on Windows, so a dropped link would end the Host
-    // with it, unlike a machine reached through `ssh`.
+    // the stand-in far end runs inside the hub's carrier Job, which refuses
+    // `CREATE_BREAKAWAY_FROM_JOB`, so the node's Worker and Host share that Job and the carrier's
+    // end would end them. Through `ssh` they leave the connection's Job, which
+    // `cli_windows_machine_link` shows.
     node.worker.terminate_checked();
     node.worker.wait_exit(WAIT);
 

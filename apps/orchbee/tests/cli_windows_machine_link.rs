@@ -6,8 +6,8 @@
 //! Sessions keep running. A console on the helper's standard input or output refuses its start.
 //! Started inside a Job like the one Win32-OpenSSH runs each connection in, the helper starts a
 //! Session that outlives the Job, and the next link joins it. A `node` channel starts a remote
-//! node's Worker, whose connection it carries, and a later one for the same node replaces that
-//! Worker. Every Session and endpoint the helper opens is one the helper or its Session started, so
+//! node's Worker outside that Job, whose connection it carries, and a later one for the same node
+//! replaces that Worker. Every Session and endpoint the helper opens is one the helper or its Session started, so
 //! an elevated run, whose helper relaunches with a standard token, reaches them as a run at Medium
 //! does.
 #![cfg(windows)]
@@ -259,8 +259,8 @@ fn a_session_started_inside_a_connection_job_outlives_the_job() {
 }
 
 /// A `node` channel of another release is reset before anything starts. One of this build's
-/// release starts the node's Worker outside the connection's Job and is accepted once that Worker
-/// connected: its hello comes through the channel, and the answer a Server gives goes back, so the
+/// release starts the node's Worker outside the connection's Job, as the helper records, and is
+/// accepted once that Worker connected: its hello comes through the channel, and the answer a Server gives goes back, so the
 /// Worker keeps serving past its own 2-second wait for that answer. A later channel for the same
 /// node ends that Worker, so the earlier channel closes `ended`; both Workers connect with the ID
 /// the opener chose. The node's record sits in its own folder, where none of the machine's
@@ -331,7 +331,39 @@ fn a_node_channel_starts_the_node_worker_and_a_later_one_replaces_it() {
         .join("session.json");
     assert!(record.is_file(), "the node's record is in its own folder");
     assert!(!root.sessions().join(session).exists());
+    // The Job lets a member leave on request, as Win32-OpenSSH's does, so both Workers left it, and
+    // the Host and terminals a Worker starts run where it runs: the Job's end, the connection's,
+    // leaves them running. The release refusal started nothing.
+    assert_eq!(node_job_outcomes(&root), ["outside", "outside"]);
     hub.close_job(WAIT);
+}
+
+/// The `outcome` of each `node-job` record in the far end's daily logs: where a helper created a
+/// node's Worker, relative to the Job it ran in.
+fn node_job_outcomes(root: &DataRoot) -> Vec<String> {
+    let mut outcomes = Vec::new();
+    for entry in fs::read_dir(root.logs()).unwrap() {
+        let path = entry.unwrap().path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "jsonl")
+        {
+            outcomes.extend(
+                fs::read_to_string(&path)
+                    .unwrap()
+                    .lines()
+                    .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                    .filter(|record| record["event"] == "node-job")
+                    .map(|record| {
+                        record["fields"]["outcome"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_owned()
+                    }),
+            );
+        }
+    }
+    outcomes
 }
 
 /// The Worker hello an accepted `node` channel has received whole.
