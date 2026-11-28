@@ -147,6 +147,22 @@ impl Reply {
     }
 }
 /// The machine `--machine` names, by the catalog's one `<id|label>` rule, when it may be routed to.
+/// The saved machine `selector` names, as the Workbench names it to place a Workspace on that
+/// machine's remote node, or why it names none this command may use.
+pub(crate) fn node_machine(
+    selector: &str,
+) -> Result<orchbee_workbench_protocol::WorkbenchMachineId, Refusal> {
+    let catalog = Store::configured()
+        .and_then(|store| store.read())
+        .map_err(|error| mapped(Error::Catalog(error)))?;
+    let profile = select(&catalog, selector).map_err(mapped)?;
+    orchbee_workbench_protocol::WorkbenchMachineId::parse(profile.id.as_str())
+        .map_err(|_| mapped(Error::Internal))
+}
+/// The failure of a command `refusal` ended before it submitted anything.
+pub(crate) fn refused(refusal: Refusal, format: OutputFormat, locale: Locale) -> Output {
+    failed(refusal, Outcome::NotSubmitted, format, locale)
+}
 fn select<'a>(catalog: &'a Catalog, selector: &str) -> Result<&'a Profile, Error> {
     let profile = catalog.resolve(selector).map_err(|error| match error {
         CatalogError::Ambiguous => Error::Catalog(CatalogError::Ambiguous),
@@ -163,7 +179,7 @@ fn select<'a>(catalog: &'a Catalog, selector: &str) -> Result<&'a Profile, Error
 /// Why a routed command failed: its closed reason, the failure kind it has while nothing was
 /// submitted, and the key of its standard-error message. [`reported_kind`] then applies the remote
 /// outcome, and the exit code follows from the reported kind alone.
-pub(super) type Refusal = (&'static str, FailureKind, &'static str);
+pub(crate) type Refusal = (&'static str, FailureKind, &'static str);
 /// The local input could not be acquired, or the packet carrying it is over the request bound.
 const INPUT_SOURCE: Refusal = ("input-source", FailureKind::Rejected, "input-source");
 /// The far side's reply names no completed command.

@@ -22,6 +22,9 @@ pub(crate) struct WorkspaceCreationCommand<D = CreationDirectory, L = LaunchSele
     pub(crate) client: Option<WorkbenchClientId>,
     pub(crate) focus: bool,
     pub(crate) timeout_ms: u32,
+    /// The saved machine `--machine` names, whose remote node the Workspace runs on where remote
+    /// nodes run; absent for this computer.
+    pub(crate) machine: Option<String>,
 }
 
 /// Parsed directory intent has no environment or current-directory authority yet.
@@ -119,6 +122,7 @@ pub(super) fn parse(options: &Options, envelope: FailureEnvelope) -> Result<Requ
             } else {
                 30_000
             },
+            machine: None,
         },
         format: options.format.unwrap_or(OutputFormat::Text),
     })

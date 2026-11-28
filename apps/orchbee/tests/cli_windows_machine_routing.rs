@@ -15,12 +15,10 @@ fn invalid_home(data_root: &std::path::Path) -> [(&'static str, &std::ffi::OsStr
     ]
 }
 
+/// Routed commands whose path operand names the home. `workspace create` is routed only where
+/// remote nodes do not run, which no test build is.
 const HOME_PATH_COMMANDS: &[(&[&str], &str)] = &[
     (&["plugin", "link", r"~\remote"], "<path>"),
-    (
-        &["workspace", "create", "--cwd", r"~\remote"],
-        "USERPROFILE",
-    ),
     (&["worktree", "list", "--cwd", r"~\remote"], "USERPROFILE"),
     (&["worktree", "create", "--cwd", r"~\remote"], "USERPROFILE"),
     (

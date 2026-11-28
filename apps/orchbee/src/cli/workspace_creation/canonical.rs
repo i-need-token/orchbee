@@ -19,7 +19,11 @@ pub(super) fn run(
     }
     let context = UsageContext::Path("workspace create");
     let envelope = selection_envelope(Some(format));
-    if command.source.is_some() || command.client.is_some() || command.focus {
+    if command.source.is_some()
+        || command.client.is_some()
+        || command.focus
+        || command.machine.is_some()
+    {
         return crate::cli::unsupported_platform(Some(format), locale);
     }
     let (Some(project), Some(label)) = (command.project, command.label) else {

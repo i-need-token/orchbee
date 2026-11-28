@@ -269,6 +269,13 @@ own confirmation and is offered only while the Machine is `online`.
 
 `orchbee --machine <id-or-exact-label> <command>` selects an enabled saved machine by the [`<id|label>` rule](#catalog-and-transitions) and never changes the catalog; `--machine local` runs the command on this computer as if the option were absent. Help is local. Local management, installation, TUI, and terminal interactive streams are refused before anything is read, as a usage failure that names the command and points at `orchbee machine --help`, since the option itself is valid. `server stop` is never routed as a command line: with the prefix it is the [remote Session stop](#remote-session-stop), and a far end of this build refuses an older near side's routed `server stop` as not submitted.
 
+A development or test build, whose hub carries `node` channels, does not route `workspace create`:
+with the prefix, the Workspace joins this computer's Session and runs on the machine's
+[remote node](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes), which that
+Session's Server starts through the hub, connecting the Machine as a routed command would.
+`--session` then names this computer's Session, whose catalog resolves the selector by the same
+rule; a selector that names no usable machine fails as a routed command does, nothing submitted.
+
 The owner is the [machine hub](#machine-hub), not the local IPC transport. The command reaches it
 through the [client owner](#client-owner), attached with neither `presence`, `asks` nor `watch`,
 and starts a hub when none runs. It asks the hub to `reload`, a hub closing under the request once

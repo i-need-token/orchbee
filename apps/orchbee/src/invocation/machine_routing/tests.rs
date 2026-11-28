@@ -2,9 +2,9 @@ use super::*;
 use crate::invocation::parse_request;
 #[test]
 fn routed_paths_retain_the_exact_unresolved_operand() {
+    // `workspace create` is routed only where remote nodes do not run, which no test build is.
     for arguments in [
         ["plugin", "link", r"~\remote", "--format=json"].as_slice(),
-        ["workspace", "create", "--cwd", r"~\remote", "--format=json"].as_slice(),
         ["worktree", "list", "--cwd", r"~\remote", "--format=json"].as_slice(),
         ["worktree", "create", "--cwd", r"~\remote", "--format=json"].as_slice(),
         ["worktree", "create", "--path", r"~\remote", "--format=json"].as_slice(),

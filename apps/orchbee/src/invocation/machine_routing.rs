@@ -122,6 +122,14 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
         change.from = Some(selector);
         return Ok(selected);
     }
+    // Where remote nodes run, a Workspace created on a machine stays in this computer's Session and
+    // runs on that machine's node, so `--session` still names this computer's Session.
+    if orchbee_machine_hub_client::nodes()
+        && let Request::WorkspaceCreation { command, .. } = &mut selected.request
+    {
+        command.machine = Some(selector);
+        return Ok(selected);
+    }
     let envelope = selection_envelope(format_envelope(&arguments)?);
     if selected.session.is_some() {
         return Err(usage_with(

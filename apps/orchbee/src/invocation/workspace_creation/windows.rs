@@ -55,6 +55,7 @@ impl ParsedWorkspaceCreationCommand {
             client: self.client,
             focus: self.focus,
             timeout_ms: self.timeout_ms,
+            machine: self.machine,
         })
     }
 }

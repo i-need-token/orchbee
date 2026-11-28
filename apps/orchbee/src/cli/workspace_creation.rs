@@ -40,11 +40,17 @@ fn run_extended(
         command.launch,
         Some(crate::invocation::program::ParsedLaunch::Path { .. })
     );
-    let command =
+    let mut command =
         match command.into_resolved(format, |name| std::env::var_os(name), std::env::current_dir) {
             Ok(command) => command,
             Err(failure) => return super::parse_failure(failure, locale),
         };
+    if let Some(selector) = command.machine.take() {
+        match super::machines::routing::node_machine(&selector) {
+            Ok(machine) => command.options.machine = Some(machine),
+            Err(refusal) => return super::machines::routing::refused(refusal, format, locale),
+        }
+    }
     let launch = command.launch.clone();
     let output = super::activating(format, locale, || run_resolved(command, format, locale));
     super::launch_receipt::annotate(output, launch.as_ref().filter(|_| named), format, locale)

@@ -17,7 +17,9 @@
 //! them; a routed path operand is resolved by the far business process against the far home; a
 //! Session stream through the hub carries bytes both ways, its client leaving keeps the hub and the
 //! Machine, and `stop-session` stops the far Session through the link; a `node` channel through the
-//! hub reaches the node's Worker, which ends once its client leaves. Through a fake `ssh` that asks
+//! hub reaches the node's Worker, which ends once its client leaves; and a Workspace created with the
+//! prefix runs in this computer's Session on the machine's node, whose Host outlives the Session's
+//! stop, and the Session's next start keeps the Workspace. Through a fake `ssh` that asks
 //! its questions through the askpass helper, `questions` covers the login episode and the answer
 //! path, and commands that wait for a person at the interfaces that ask. Every hub runs a stand-in,
 //! so no test starts `ssh` or names a reachable machine.
@@ -1082,11 +1084,10 @@ fn routed_commands_share_one_carrier_answer_as_the_far_side_and_end_definitely_w
     let endpoint = carried.endpoint();
     assert!(!orchbee_local_ipc::endpoint_exists(&endpoint).unwrap());
 
-    // The first routed command starts the hub and connects the Machine before it runs.
+    // A Workspace of the far Session gives the routed commands a terminal to read there. A routed
+    // `workspace create` would create it in this Session on the Machine's node instead.
     let work = carried.fixture.path("work");
     let mut words = vec![
-        "--machine",
-        FIRST,
         "workspace",
         "create",
         "--label",
@@ -1097,9 +1098,14 @@ fn routed_commands_share_one_carrier_answer_as_the_far_side_and_end_definitely_w
     ];
     let environment = carried.fixture.terminal_environment();
     words.extend(environment.iter().map(String::as_str));
-    let created = carried.run(&words);
+    let created = carried.far(&words);
     assert_eq!(created.code, Some(0), "{created}");
     let panel = created.document["result"]["workspace"]["result"]["panelId"].clone();
+    assert!(!orchbee_local_ipc::endpoint_exists(&endpoint).unwrap());
+
+    // The first routed command starts the hub and connects the Machine before it runs.
+    let first = carried.run(&["--machine", FIRST, "terminal", "list"]);
+    assert_eq!(first.code, Some(0), "{first}");
     let hub = Hub::observe(query_pid(&endpoint));
     let child = one_child(&hub, None);
     let relaunched = standard_helper(&child);
@@ -1209,12 +1215,9 @@ fn routed_commands_share_one_carrier_answer_as_the_far_side_and_end_definitely_w
 }
 
 /// Commands whose path operand names the home, and what the usage failure of an invalid home names.
+/// `workspace create` is routed only where remote nodes do not run, which no test build is.
 const HOME_PATH_COMMANDS: &[(&[&str], &str)] = &[
     (&["plugin", "link", r"~\remote"], "<path>"),
-    (
-        &["workspace", "create", "--cwd", r"~\remote"],
-        "USERPROFILE",
-    ),
     (&["worktree", "list", "--cwd", r"~\remote"], "USERPROFILE"),
     (&["worktree", "create", "--cwd", r"~\remote"], "USERPROFILE"),
     (
@@ -1434,6 +1437,141 @@ fn a_node_channel_through_the_hub_reaches_the_node_worker_which_ends_once_its_cl
     assert!(
         worker.exited(WAIT).is_some(),
         "the node's Worker ends once its client leaves"
+    );
+}
+
+#[test]
+fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() {
+    let carried = Carried::new("rn3-place-", false);
+    let connected = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(connected.code, Some(0), "{connected}");
+    let work = carried.fixture.path("work");
+    fs::create_dir_all(&work).unwrap();
+    let shell = session::system_program("cmd.exe");
+    let mut words = vec![
+        "--machine",
+        FIRST,
+        "workspace",
+        "create",
+        "--label",
+        "Remote",
+        "--cwd",
+        &work,
+        "--no-focus",
+        "--exec",
+        &shell,
+        "--arg",
+        "/d",
+        "--arg",
+        "/c",
+        "--arg",
+        "echo node-terminal& ping -n 60 127.0.0.1 >nul",
+    ];
+    let environment = carried.fixture.terminal_environment();
+    words.extend(environment.iter().map(String::as_str));
+    let created = carried.run(&words);
+    assert_eq!(created.code, Some(0), "{created}");
+    let panel = created.document["result"]["workspace"]["result"]["panelId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{created}"))
+        .to_owned();
+
+    // The Workspace is this Session's, and its Directory names the machine whose node serves it.
+    let snapshot = carried.run(&["api", "snapshot"]);
+    assert_eq!(snapshot.code, Some(0), "{snapshot}");
+    let directories = &snapshot.document["result"]["snapshot"]["navigation"]["directories"];
+    assert!(
+        directories.as_array().is_some_and(|directories| directories
+            .iter()
+            .any(|directory| directory["machine"] == FIRST && directory["path"] == work.as_str())),
+        "{snapshot}"
+    );
+
+    // The node is named by this root's installation ID and the Session's ID, and its Worker runs
+    // the terminal's Host.
+    let version: Value =
+        serde_json::from_slice(&fs::read(carried.root.internal().join("version.json")).unwrap())
+            .unwrap();
+    let installation = version["installation"].as_str().unwrap().to_owned();
+    let sessions = carried.root.internal().join("nodes").join(&installation);
+    let named: Vec<_> = fs::read_dir(&sessions)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    let [node] = named.as_slice() else {
+        panic!("one node per Session: {named:?}")
+    };
+    let record: Value =
+        serde_json::from_slice(&fs::read(node.join("session.json")).unwrap()).unwrap();
+    let identity = &record["processes"]["worker"]["identity"];
+    let worker = Hub::observe(u32::try_from(identity["pid"].as_u64().unwrap()).unwrap());
+    let host = node_host(&worker);
+
+    let listed = carried.run(&["terminal", "list"]);
+    let terminal = listed.document["result"]["terminals"]
+        .as_array()
+        .and_then(|terminals| {
+            terminals
+                .iter()
+                .find(|terminal| terminal["boundTo"]["panelId"] == panel.as_str())
+        })
+        .and_then(|terminal| terminal["terminalId"].as_str())
+        .unwrap_or_else(|| panic!("{listed}"))
+        .to_owned();
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let read = carried.run(&["terminal", "read", &terminal, "--source", "visible"]);
+        if read.document["result"]["content"]["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("node-terminal"))
+        {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the node terminal's output: {read}"
+        );
+        thread::sleep(Duration::from_millis(200));
+    }
+
+    // The Session's stop ends the node's Worker with its channel; the Host keeps the terminal, as a
+    // dropped link ends nothing on the machine, until the machine ends it.
+    let stopped = carried.run(&["server", "stop", "--confirm"]);
+    assert_eq!(stopped.code, Some(0), "{stopped}");
+    assert!(
+        worker.exited(WAIT).is_some(),
+        "the node's Worker ends once its Server leaves"
+    );
+    assert_eq!(
+        host.exited(Duration::from_secs(1)),
+        None,
+        "the node's Host outlives its Worker"
+    );
+    host.terminate_checked();
+    host.wait_exit(WAIT);
+
+    // The Session's next start keeps the Workspace and the machine its Directory names; it does not
+    // reopen the node's terminal yet.
+    let started = carried.run(&["server", "start"]);
+    assert_eq!(started.code, Some(0), "{started}");
+    let snapshot = carried.run(&["api", "snapshot"]);
+    assert_eq!(snapshot.code, Some(0), "{snapshot}");
+    let navigation = &snapshot.document["result"]["snapshot"]["navigation"];
+    assert!(
+        navigation["workspaces"]
+            .as_array()
+            .is_some_and(|workspaces| workspaces
+                .iter()
+                .any(|workspace| workspace["label"] == "Remote")),
+        "{snapshot}"
+    );
+    assert!(
+        navigation["directories"]
+            .as_array()
+            .is_some_and(|directories| directories
+                .iter()
+                .any(|directory| directory["machine"] == FIRST)),
+        "{snapshot}"
     );
 }
 
@@ -2027,6 +2165,28 @@ impl Hub {
             .then(|| self.process.GetExitCodeProcess().ok())
             .flatten()
     }
+}
+
+/// The Terminal Host the live node Worker `worker` started: the one Host process whose parent is
+/// that Worker and which started after it.
+fn node_host(worker: &Hub) -> Hub {
+    let mut list = HPROCESSLIST::CreateToolhelp32Snapshot(co::TH32CS::SNAPPROCESS, None).unwrap();
+    let hosts: Vec<Hub> = list
+        .iter_processes()
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry.th32ParentProcessID == worker.pid
+                && entry
+                    .szExeFile()
+                    .to_ascii_lowercase()
+                    .ends_with("terminal-host.exe")
+        })
+        .map(|entry| Hub::observe(entry.th32ProcessID))
+        .filter(|host| host.created >= worker.created)
+        .collect();
+    let [host] = <[Hub; 1]>::try_from(hosts)
+        .unwrap_or_else(|hosts| panic!("the node Worker started {} Hosts", hosts.len()));
+    host
 }
 
 fn creation(process: &HPROCESS) -> u64 {
