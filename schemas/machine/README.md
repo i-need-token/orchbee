@@ -438,6 +438,14 @@ false.
   [`hub` event](#hub-lifetime), or `stopping` without it.
 - After an `attach` that turns `watch` on, the hub sends `catalog`, then one `machine` event for
   each id in it, in that order, and then changes as they happen.
+- Under capability `sessions`, `attach` may carry `session`, the Session name of the client's
+  local Session on the hub's computer. The connection's first request fixes its Session for the
+  connection's life: the one its first `attach` names, or `default` when that `attach` names none
+  or another request comes first; a later `attach` does not change it. The hub serves the
+  connection only that Session's catalog: its Machines, drafts, logins, channels, and `catalog` and
+  `machine` events. Before it answers the first `attach`, the hub rereads that catalog, so a
+  client finds what its Session saves now. A name the hub's computer cannot use as a Session folder
+  name, such as a Windows device name, closes the connection.
 
 ### Hub lifetime
 
@@ -466,17 +474,17 @@ The event `hub` carries `state` and, exactly in `expiring`, `expiresAt`, a time.
 
 ### Machine state
 
-The event `catalog` carries `revision`, the count `revision` of `machines.json`, and `machines`,
-its machine ids in catalog order, at most 64 in one event. A catalog holds as many Machines as
-`machines.json` saves. To a client whose answer lists `catalog-parts`, a longer one travels as
-consecutive `catalog` events of at most 64 ids with the same `revision`, each but the last carrying
-`more: true`; the client reads the catalog once its last part arrives. A client without
-`catalog-parts` receives a catalog only whole, and none that lists more than 64 Machines. A
-`catalog` event is never coalesced with another, so the parts of one catalog never mix with
-another's. A Machine absent from the newest `catalog` is gone. The
-request `reload` asks the hub to reread the catalog now; a client sends it after it commits an
-edit. `reload-result` has outcome `reloaded` with `revision`, or `invalid-catalog`, `storage`, or
-`stopping` without it; after a failed reload the hub keeps the catalog it had.
+The event `catalog` carries `revision`, the count `revision` of the connection's Session's
+`machines.json`, and `machines`, its machine ids in catalog order, at most 64 in one event. A
+catalog holds as many Machines as `machines.json` saves. To a client whose answer lists
+`catalog-parts`, a longer one travels as consecutive `catalog` events of at most 64 ids with the
+same `revision`, each but the last carrying `more: true`; the client reads the catalog once its last
+part arrives. A client without `catalog-parts` receives a catalog only whole, and none that lists
+more than 64 Machines. A `catalog` event is never coalesced with another, so the parts of one
+catalog never mix with another's. A Machine absent from the newest `catalog` is gone. The request
+`reload` asks the hub to reread the connection's Session's catalog now; a client sends it after it
+commits an edit. `reload-result` has outcome `reloaded` with `revision`, or `invalid-catalog`,
+`storage`, or `stopping` without it; after a failed reload the hub keeps the catalog it had.
 
 The event `machine` replaces everything known about one Machine.
 
@@ -738,11 +746,15 @@ one-time code, or any other answer to a login question.
 | Hub: `capacity` request                                                                                                                                      | No       | `capacity` on `machine-hub`      |
 | Hub: a catalog in parts, `catalog` member `more`                                                                                                             | No       | `catalog-parts` on `machine-hub` |
 | Hub: `node` channel                                                                                                                                          | No       | `node` on `machine-hub`          |
+| Hub: `attach` member `session`; one catalog per local Session                                                                                                | No       | `sessions` on `machine-hub`      |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists
-`capacity`, `catalog-parts`, and `node`; `install` is listed once it ships. No build offers `node`
-before the helper serves its channel. A later channel kind, request, event, or member arrives
-under its own capability name, and a peer without it answers `unsupported` or ignores the event.
+`capacity`, `catalog-parts`, `node`, and `sessions`; `install` is listed once it ships. No build
+offers `node` before the helper serves its channel. A hub without `sessions` serves every connection
+one catalog, and a client without it belongs to `default`. A build for the release environment
+neither offers nor lists `sessions` while per-Session saved machines are unfinished. A later channel
+kind, request, event, or member arrives under its own capability name, and a peer without it answers
+`unsupported` or ignores the event.
 
 ## Fixtures and conformance
 
@@ -762,6 +774,8 @@ its `direction`, `initiator` or `acceptor`.
 | [`catalog-parts-invalid.json`](v1/fixtures/catalog-parts-invalid.json) | Cases of capability `catalog-parts`, held to the claim of `invalid.json`                                                                                                       |
 | [`node.json`](v1/fixtures/node.json)                                   | Cases of capability `node`, held to the claim of `valid.json`                                                                                                                  |
 | [`node-invalid.json`](v1/fixtures/node-invalid.json)                   | Cases of capability `node`, held to the claim of `invalid.json`                                                                                                                |
+| [`sessions.json`](v1/fixtures/sessions.json)                           | Cases of capability `sessions`, held to the claim of `valid.json`                                                                                                              |
+| [`sessions-invalid.json`](v1/fixtures/sessions-invalid.json)           | Cases of capability `sessions`, held to the claim of `invalid.json`                                                                                                            |
 | [`sequences.json`](v1/fixtures/sequences.json)                         | Each is an ordered list of frames with their senders and the verdict of the receiving state machine: accepted, discarded, a reply it must send, or a violation at a named step |
 
 A sequence case names its `connection`, the `machine` under test, `initiator` or `acceptor`, and

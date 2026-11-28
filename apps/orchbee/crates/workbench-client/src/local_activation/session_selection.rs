@@ -1,4 +1,7 @@
 //! Immutable invocation selection; environment is consulted only during runtime discovery.
+
+// module-layer: state
+
 use orchbee_local_runtime::{SessionName, SessionScope};
 use std::{ffi::OsString, io, path::PathBuf, sync::OnceLock};
 

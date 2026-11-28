@@ -4,9 +4,33 @@
 
 mod store;
 use crate::machine_color::MachineColor;
-use orchbee_local_runtime::SessionName;
+use orchbee_connection_handshake::{ConnectionKind, SESSIONS};
+use orchbee_local_runtime::{DataRoot, SessionName, VersionedFile, VersionedRecord};
 use serde_json::{Value, json};
 pub use store::Store;
+
+/// Whether each Session keeps its own saved machines and their last-seen list: where this build's
+/// machine hub names Sessions. A build for the release environment does not yet, so its Sessions
+/// share the copies in `internal/state/`, and its hub serves every client that one catalog.
+pub fn per_session() -> bool {
+    ConnectionKind::MachineHub
+        .capabilities_in(&orchbee_local_runtime::environment_name())
+        .contains(SESSIONS)
+}
+
+/// `record` of `session` in `root`: the Session's own file where Sessions keep one, otherwise the
+/// device copy they share.
+pub(crate) fn session_record(
+    root: DataRoot,
+    record: VersionedRecord,
+    session: &SessionName,
+) -> VersionedFile {
+    if per_session() {
+        VersionedFile::session(root, record, session)
+    } else {
+        VersionedFile::device(root, record)
+    }
+}
 
 const MAX_REVISION: u64 = 9_007_199_254_740_991;
 

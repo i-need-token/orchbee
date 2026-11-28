@@ -46,7 +46,10 @@ impl Drop for Root {
 fn store_reloads_concurrent_changes_and_preserves_corruption_under_real_private_lock() {
     let id = ProfileId::generate().unwrap();
     let root = Root::new(&id);
-    let store = Store::in_data_root(DataRoot::at(root.0.join("machines")));
+    let store = Store::in_session(
+        DataRoot::at(root.0.join("machines")),
+        &orchbee_local_runtime::SessionName::default_session(),
+    );
     assert_eq!(store.read().unwrap(), Catalog::default());
     assert!(!root.0.join("machines").exists());
     let draft = Draft::parse("First", "example.invalid", "work").unwrap();
@@ -98,7 +101,10 @@ fn store_reloads_concurrent_changes_and_preserves_corruption_under_real_private_
 fn extensions_survive_a_commit_and_a_newer_record_is_never_rewritten() {
     let id = ProfileId::generate().unwrap();
     let root = Root::new(&id);
-    let store = Store::in_data_root(DataRoot::at(root.0.join("machines")));
+    let store = Store::in_session(
+        DataRoot::at(root.0.join("machines")),
+        &orchbee_local_runtime::SessionName::default_session(),
+    );
     let draft = Draft::parse("First", "example.invalid", "work").unwrap();
     let mut lock = PrivateCache::acquire(store.record.folder(), RECORD.name()).unwrap();
     lock.replace(
@@ -146,7 +152,10 @@ fn every_stored_sample_opens_through_the_reader() {
         let bytes = fs::read(&path).unwrap();
         let id = ProfileId::generate().unwrap();
         let root = Root::new(&id);
-        let store = Store::in_data_root(DataRoot::at(root.0.join("machines")));
+        let store = Store::in_session(
+            DataRoot::at(root.0.join("machines")),
+            &orchbee_local_runtime::SessionName::default_session(),
+        );
         PrivateCache::acquire(store.record.folder(), RECORD.name())
             .unwrap()
             .replace(FILE, &bytes)

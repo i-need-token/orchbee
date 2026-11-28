@@ -1,17 +1,21 @@
 //! Attach or start: the one way a client reaches the hub of its data root, starting it when no
 //! endpoint exists and replacing an unheld hub of another version, as far as the call's [`Start`]
 //! allows. Concurrent callers each may start a hub; the lock lets one serve and every caller
-//! connects to it.
+//! connects to it. The first `attach` names the client's local Session where the hub's answer
+//! lists `sessions`. A hub without it serves one catalog to every client, so where Sessions keep
+//! their own machines only a client of `default` uses it, and any other treats it as a hub of
+//! another version.
 
 use super::{AttachFailure, Attached, Attachment, HUB_ENTRY, Incompatible, control, holders};
 use crate::machine_endpoint::{LocalStream, refused_from_above};
 use orchbee_connection_handshake::{
-    AcceptorMessage, Build, CapabilitySet, ConnectionKind, InitiatorMessage, Offer, OfferFailure,
-    ProductVersion, Rejection, RejectionReason, conclude_offer, encode_initiator_frame,
-    read_acceptor_message,
+    AcceptorMessage, Answer, Build, CapabilitySet, ConnectionKind, InitiatorMessage, Offer,
+    OfferFailure, ProductVersion, Rejection, RejectionReason, SESSIONS, conclude_offer,
+    encode_initiator_frame, read_acceptor_message,
 };
 use orchbee_local_runtime::{
-    DataRoot, RetainedChild, create_private_directory, machine_hub_endpoint, spawn_retained,
+    DataRoot, RetainedChild, SessionName, create_private_directory, machine_hub_endpoint,
+    spawn_retained,
 };
 use orchbee_machine_protocol::{
     Connection, Delivery, FrameDecoder, Message,
@@ -146,12 +150,13 @@ fn endpoint(root: &DataRoot) -> Result<PathBuf, AttachFailure> {
     machine_hub_endpoint(root).map_err(|_| AttachFailure::DataRoot)
 }
 
-/// Connects to the hub of `root`, offers `machine-hub` and attaches as `attachment`, starting the
-/// hub when none runs and `start` allows it, within `deadline`. `cancel` ends the call early with
-/// `timeout`.
+/// Connects to the hub of `root`, offers `machine-hub` and attaches as `attachment` of the local
+/// Session `session`, starting the hub when none runs and `start` allows it, within `deadline`.
+/// `cancel` ends the call early with `timeout`.
 pub(super) fn attach(
     root: &DataRoot,
     attachment: Attachment,
+    session: &SessionName,
     deadline: Instant,
     start: Start,
     cancel: &Cancel,
@@ -187,7 +192,7 @@ pub(super) fn attach(
             });
         }
         let mut stopping = false;
-        match attempt(&endpoint, attachment, deadline, cancel) {
+        match attempt(&endpoint, attachment, session, deadline, cancel) {
             Ok(((stream, connection, decoder, early, hub), capabilities)) => {
                 return Ok(Link {
                     stream,
@@ -201,6 +206,17 @@ pub(super) fn attach(
             Err(Attempt::Stopping) => stopping = true,
             Err(Attempt::Lost) => {}
             Err(Attempt::Violation) => return Err(AttachFailure::Lost),
+            Err(Attempt::OneCatalog(version)) => {
+                // Its one catalog is not this Session's.
+                if matches!(start, Start::Never | Start::Present) {
+                    return Err(held(version));
+                }
+                if !replaced {
+                    replace(&endpoint, version, deadline, cancel)?;
+                    replaced = true;
+                }
+                stopping = true;
+            }
             Err(Attempt::Refused(rejection)) => match rejection.reason {
                 RejectionReason::Stopping => stopping = true,
                 RejectionReason::Capacity => {
@@ -212,12 +228,13 @@ pub(super) fn attach(
                 RejectionReason::InitiatorTooOld
                 | RejectionReason::InitiatorTooNew
                 | RejectionReason::FingerprintMismatch => {
+                    let version = rejection.product_version.as_str().to_owned();
                     if matches!(start, Start::Never | Start::Present) {
                         // Somebody else's hub: this owner may not replace what it cannot start.
-                        return Err(held(&rejection));
+                        return Err(held(version));
                     }
                     if !replaced {
-                        replace(&endpoint, &rejection, deadline, cancel)?;
+                        replace(&endpoint, version, deadline, cancel)?;
                         replaced = true;
                     }
                     stopping = true;
@@ -287,26 +304,25 @@ pub(super) fn attach(
     }
 }
 
-/// The failure that names a hub of another version this call leaves running.
-fn held(rejection: &Rejection) -> AttachFailure {
-    AttachFailure::Incompatible(Incompatible::Held {
-        version: rejection.product_version.as_str().to_owned(),
-    })
+/// The failure that names a hub of another version, `version`, that this call leaves running.
+fn held(version: String) -> AttachFailure {
+    AttachFailure::Incompatible(Incompatible::Held { version })
 }
 
-/// Drains an incompatible hub of this environment when nothing holds it; otherwise reports it.
+/// Drains an incompatible hub of this environment, of version `version`, when nothing holds it;
+/// otherwise reports it.
 fn replace(
     endpoint: &Path,
-    rejection: &Rejection,
+    version: String,
     deadline: Instant,
     cancel: &Cancel,
 ) -> Result<(), AttachFailure> {
     let Ok(Some(process_id)) = control::hub_process(endpoint, deadline) else {
         // Whatever cannot be proved unheld stays.
-        return Err(held(rejection));
+        return Err(held(version));
     };
     if holders::held(process_id, deadline) {
-        return Err(held(rejection));
+        return Err(held(version));
     }
     // A closed owner leaves the hub as it found it.
     if cancel.is_cancelled() {
@@ -338,6 +354,9 @@ enum Attempt {
     Elevated,
     /// The hub refused the offer.
     Refused(Rejection),
+    /// The hub, of the version it names, serves one catalog to every client, while Sessions keep
+    /// their own machines and this client's Session is not `default`.
+    OneCatalog(String),
     /// The answer was not a handshake answer to this offer.
     Foreign,
     /// The hub answered the attachment `stopping`, sent `bye`, or closed in `closing`.
@@ -357,11 +376,12 @@ type Exchanged = (
     hub::HubState,
 );
 
-/// One connection: connect, offer `machine-hub`, and attach, with its reads ended by `cancel`; the
-/// capability names the answer lists come with it.
+/// One connection: connect, offer `machine-hub`, and attach as a client of `session`, with its
+/// reads ended by `cancel`; the capability names the answer lists come with it.
 fn attempt(
     endpoint: &Path,
     attachment: Attachment,
+    session: &SessionName,
     deadline: Instant,
     cancel: &Cancel,
 ) -> Result<(Exchanged, CapabilitySet), Attempt> {
@@ -374,12 +394,24 @@ fn attempt(
     let Some(_watch) = cancel.watch(&stream) else {
         return Err(Attempt::Lost);
     };
-    let capabilities = offer(&stream, deadline)?;
-    exchange_attach(stream, attachment, deadline).map(|exchanged| (exchanged, capabilities))
+    let answer = offer(&stream, deadline)?;
+    let named = if answer.capabilities.contains(SESSIONS) {
+        orchbee_machine_protocol::SessionName::new(session.as_str()).ok()
+    } else if session.is_default() || !crate::machines::per_session() {
+        // The one catalog such a hub serves is `default`'s, and every Session's where Sessions
+        // share saved machines.
+        None
+    } else {
+        return Err(Attempt::OneCatalog(
+            answer.product_version.as_str().to_owned(),
+        ));
+    };
+    exchange_attach(stream, attachment, named, deadline)
+        .map(|exchanged| (exchanged, answer.capabilities))
 }
 
-/// Offers `machine-hub` and returns the capability names the answer lists.
-fn offer(stream: &LocalStream, deadline: Instant) -> Result<CapabilitySet, Attempt> {
+/// Offers `machine-hub` and returns the hub's answer.
+fn offer(stream: &LocalStream, deadline: Instant) -> Result<Answer, Attempt> {
     let offer = Offer::local(
         ConnectionKind::MachineHub,
         ProductVersion::new(env!("CARGO_PKG_VERSION"))
@@ -390,7 +422,7 @@ fn offer(stream: &LocalStream, deadline: Instant) -> Result<CapabilitySet, Attem
     let reply = exchange(stream, &InitiatorMessage::Offer(offer.clone()), deadline)
         .map_err(|_| Attempt::Lost)?;
     match conclude_offer(&offer, reply) {
-        Ok(answer) => Ok(answer.capabilities),
+        Ok(answer) => Ok(answer),
         Err(OfferFailure::Rejected(rejection)) => Err(Attempt::Refused(rejection)),
         Err(OfferFailure::InvalidAnswer | OfferFailure::UnexpectedReply) => Err(Attempt::Foreign),
     }
@@ -428,11 +460,12 @@ pub(super) fn exchange(
     read_acceptor_message(&mut input).map_err(io::Error::other)
 }
 
-/// Sends `attach` on an answered connection and reads until its reply; later deliveries read with
-/// it are kept for the owner.
+/// Sends `attach`, naming `session` when the hub reads it, on an answered connection and reads
+/// until its reply; later deliveries read with it are kept for the owner.
 fn exchange_attach(
     stream: LocalStream,
     attachment: Attachment,
+    session: Option<orchbee_machine_protocol::SessionName>,
     deadline: Instant,
 ) -> Result<Exchanged, Attempt> {
     let mut connection = Connection::<hub::Hub>::initiator();
@@ -441,6 +474,7 @@ fn exchange_attach(
             presence: attachment.presence,
             asks: attachment.asks,
             watch: attachment.watch,
+            session,
         }))
         .map_err(|_| Attempt::Violation)?;
     let mut bytes = Vec::new();

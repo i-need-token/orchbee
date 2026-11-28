@@ -5,7 +5,8 @@
 //! attachment starts a new hub; a hub killed by its process id after a start-time check is replaced
 //! by its holder's re-attachment, which restores `presence`; a holder whose hub is asked to stop
 //! starts no hub; an endpoint that stays closing fails an attachment as `closing`; a full hub is
-//! retried and then reported; a catalog of two machines and its reload; a real Session holds the hub
+//! retried and then reported; a catalog of two machines and its reload; each Session's clients reach
+//! only that Session's machines through the one hub; a real Session holds the hub
 //! through its stop and a new start; and uninstall's background step ends a hub a Session holds.
 //! Through the `ssh` stand-in, the Client under test run as the far end against a real scratch
 //! Session, `machine connect` brings a Machine online over one carrier child, which reconnects after
@@ -69,6 +70,8 @@ const SHORTEST_EXPIRY: &str = "1000";
 const FIRST: &str = "11111111111111111111111111111111";
 const SECOND: &str = "22222222222222222222222222222222";
 const ABSENT: &str = "33333333333333333333333333333333";
+/// The one machine Session `work` saves.
+const WORK: &str = "44444444444444444444444444444444";
 /// The development and test program that replaces `ssh`.
 const STAND_IN: &str = "ORCHBEE_MACHINE_HUB_SSH_STAND_IN";
 /// What a carrier child must never receive beside `ORCHBEE_*`.
@@ -520,6 +523,54 @@ fn the_catalog_of_two_machines_serves_events_requests_and_a_reload() {
 }
 
 #[test]
+fn each_session_reaches_only_its_own_machines_through_the_one_hub() {
+    let scratch = Scratch::new("mh4-sessions-", None);
+    // `default` reads the device copy until it saves its own.
+    scratch.write_catalog(1, true);
+    scratch.write_session_catalog("work", 3, WORK);
+    let default = scratch.print();
+    let hub = Hub::observe(default.pid);
+    let work = State::parse(
+        &scratch
+            .printer()
+            .env("ORCHBEE_SESSION", "work")
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(work.pid, default.pid, "one hub serves every Session");
+    assert_eq!(default.revision, 1);
+    assert_eq!(
+        default.machines,
+        [
+            (FIRST.to_owned(), "offline".to_owned()),
+            (SECOND.to_owned(), "disabled".to_owned()),
+        ]
+    );
+    assert_eq!(work.revision, 3);
+    assert_eq!(work.machines, [(WORK.to_owned(), "offline".to_owned())]);
+
+    // Another Session's Machine is absent to a request, and the first `attach` fixes the Session.
+    let mut client = Client::connect(&scratch.endpoint());
+    client.attach_as(Some("work"), false, false);
+    client.attach_as(None, false, false);
+    let id = client.send(Request::Connect(Connect {
+        machine: machine(FIRST),
+        origin: Origin::Command { answers: false },
+        draft: None,
+    }));
+    assert_eq!(
+        client.answer(WAIT, id),
+        Answer::Reply(Reply::Connect(hub::ConnectResult {
+            outcome: ConnectOutcome::NotOnline(ConnectFailure::NotFound),
+            state: None,
+        }))
+    );
+    drop(client);
+    scratch.exit_hub();
+    hub.wait_exit(WAIT);
+}
+
+#[test]
 fn a_live_session_holds_the_hub_through_its_stop_and_a_new_start() {
     let fixture = session::Fixture::new("mh4-session-", &[]);
     let printer = || {
@@ -816,9 +867,10 @@ fn a_draft_is_its_owners_alone_until_saved_and_saving_it_keeps_its_link() {
         }))
     ));
     let saved = another_child(&hub, &[kept.pid]);
+    // `machine add` saved `default`'s own catalog, which the hub reads from then on.
+    let catalog = carried.root.sessions().join("default");
     let mut document: Value =
-        serde_json::from_slice(&fs::read(carried.root.state().join("machines.json")).unwrap())
-            .unwrap();
+        serde_json::from_slice(&fs::read(catalog.join("machines.json")).unwrap()).unwrap();
     document["revision"] = json!(document["revision"].as_u64().unwrap() + 1);
     document["profiles"]
         .as_array_mut()
@@ -826,7 +878,7 @@ fn a_draft_is_its_owners_alone_until_saved_and_saving_it_keeps_its_link() {
         .push(json!({"id": SECOND, "label": "Second",
         "connection": {"kind": "ssh", "target": "user@host.invalid"},
         "session": "far", "enabled": true, "remoteInstall": "manual"}));
-    PrivateCache::acquire(&carried.root.state(), "machines")
+    PrivateCache::acquire(&catalog, "machines")
         .unwrap()
         .replace("machines.json", &serde_json::to_vec(&document).unwrap())
         .unwrap();
@@ -1677,6 +1729,21 @@ impl Scratch {
             .replace("machines.json", &serde_json::to_vec(&document).unwrap())
             .unwrap();
     }
+
+    /// Writes Session `session`'s own `machines.json` at `revision` with the one enabled
+    /// `user@host.invalid` machine `id`.
+    fn write_session_catalog(&self, session: &str, revision: u64, id: &str) {
+        let document = json!({"version": 1, "revision": revision, "profiles": [
+            {"id": id, "label": "Work",
+                "connection": {"kind": "ssh", "target": "user@host.invalid"},
+                "session": "default", "enabled": true, "remoteInstall": "manual"},
+        ]});
+        let folder = self.data_root().sessions().join(session);
+        let mut cache = PrivateCache::acquire(&folder, "machines").unwrap();
+        cache
+            .replace("machines.json", &serde_json::to_vec(&document).unwrap())
+            .unwrap();
+    }
 }
 
 impl Drop for Scratch {
@@ -1983,10 +2050,16 @@ impl Client {
 
     /// Sends `attach` and returns the state its reply carries.
     fn attach(&mut self, presence: bool, watch: bool) -> HubState {
+        self.attach_as(None, presence, watch)
+    }
+
+    /// Sends `attach` naming `session` and returns the state its reply carries.
+    fn attach_as(&mut self, session: Option<&str>, presence: bool, watch: bool) -> HubState {
         let id = self.send(Request::Attach(Attach {
             presence,
             asks: false,
             watch,
+            session: session.map(|session| SessionName::new(session.to_owned()).unwrap()),
         }));
         match self.answer(WAIT, id) {
             Answer::Reply(Reply::Attach(AttachOutcome::Attached { hub })) => hub,

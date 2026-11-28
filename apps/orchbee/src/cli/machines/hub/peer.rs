@@ -3,22 +3,25 @@
 //! connection's, and its writer, which writes whole frames, up to a batch at a time, until `bye` or
 //! the connection's end. A frame wakes only its own connection's threads. A `connect` that has to
 //! wait is answered later by its Machine's transition, and a `stop-session` by its run; `claim` and
-//! `dismiss` go to the Machine whose login episode they name.
+//! `dismiss` go to the Machine whose login episode they name. Every request reaches only the
+//! catalog of the connection's Session, which its first `attach` names and the hub reads before
+//! answering it.
 
 use super::super::shared_carrier::frames;
 use super::{
-    catalog::Machines,
+    catalog::{Machines, saved_everywhere},
     draft_ledger::DraftLedger,
     machine::{Answers, Kind, Machine, Route, Waiter},
     state::{Hub, Line, Shared},
     stop,
 };
+use orchbee_local_runtime::SessionName;
 use orchbee_machine_protocol::{
-    Delivery, FrameDecoder, Id, Message,
+    Count, Delivery, FrameDecoder, Id, MachineId, Message,
     hub::{
-        AttachOutcome, CapacityOutcome, ClaimOutcome, Connect, ConnectFailure, ConnectOutcome,
-        ConnectResult, DisconnectOutcome, DismissOutcome, Draft, MachineState, Origin,
-        ReloadOutcome, Reply, Request, StopSessionOutcome,
+        Attach, AttachOutcome, CapacityOutcome, ClaimOutcome, Connect, ConnectFailure,
+        ConnectOutcome, ConnectResult, DisconnectOutcome, DismissOutcome, Draft, MachineState,
+        Origin, ReloadOutcome, Reply, Request, StopSessionOutcome,
     },
 };
 use orchbee_workbench_client::application::machine_endpoint::LocalStream;
@@ -151,8 +154,18 @@ fn deliver(
             request: Request::Reload,
             ..
         }) => {
-            reload(shared, line, request);
+            reload(shared, line, id, request);
             true
+        }
+        Delivery::Message(Message::Request {
+            id: request,
+            request: Request::Attach(attach),
+            ..
+        }) => {
+            let attached = attach_request(shared, line, id, request, attach);
+            // The lifetime may have changed, or a carrier may wait to start.
+            shared.wake();
+            attached
         }
         Delivery::Message(Message::Request {
             id: request,
@@ -242,10 +255,57 @@ fn deliver(
     }
 }
 
+/// Answers `attach`. The first one on a connection fixes its Session, and the hub rereads that
+/// Session's catalog outside every lock before it answers, so the client finds the Machines its
+/// Session saves now, also after the Session was deleted and made again. False when the connection
+/// ends: it named a Session this computer cannot have.
+fn attach_request(shared: &Arc<Shared>, line: &Line, id: u64, request: Id, attach: Attach) -> bool {
+    let mut hub = shared.lock();
+    let Some(peer) = hub.peers.get(&id) else {
+        return false;
+    };
+    let first = !peer.has_session();
+    let named = match attach.session.as_ref().filter(|_| peer.names_session) {
+        Some(session) => match SessionName::parse(session.as_str()) {
+            Ok(session) => Some(session),
+            Err(_) => return false,
+        },
+        None => None,
+    };
+    let session = hub.session_of(id, named);
+    let mut sweep = Vec::new();
+    if first && !hub.lifetime.is_closing() {
+        let (order, orphans) = hub.begin_reload();
+        let root = hub.root.clone();
+        drop(hub);
+        let read = Machines::read(&root, &session, order);
+        let saved = if orphans {
+            saved_everywhere(&root)
+        } else {
+            None
+        };
+        hub = shared.lock();
+        match read {
+            _ if hub.lifetime.is_closing() => hub.abandon_reload(),
+            Ok(read) => sweep = hub.finish_reload(&session, read, saved),
+            // A catalog that cannot be read leaves the one in use, or is served empty until a
+            // reload reads it.
+            Err(_) if hub.machines.knows(&session) => hub.abandon_reload(),
+            Err(_) => sweep = hub.finish_reload(&session, Machines::unread(order), None),
+        }
+    }
+    answer(&mut hub, line, id, request, Request::Attach(attach));
+    drop(hub);
+    DraftLedger::spawn_sweep(Arc::clone(shared), sweep);
+    true
+}
+
 /// Answers `connect`, flushing a newly recorded draft ledger off lock before starting a carrier.
 fn connect_request(shared: &Arc<Shared>, line: &Line, id: u64, request: Id, connect: Connect) {
     let mut hub = shared.lock();
-    if let Some(reply) = connect_reply(&hub.machines, &connect, id, hub.lifetime.is_closing()) {
+    let session = hub.session_of(id, None);
+    let closing = hub.lifetime.is_closing();
+    if let Some(reply) = connect_reply(hub.machines.of(&session), &connect, id, closing) {
         drop(hub);
         let _replied = line.lock().connection.reply(request, reply);
         return;
@@ -255,32 +315,51 @@ fn connect_request(shared: &Arc<Shared>, line: &Line, id: u64, request: Id, conn
         Origin::Command { answers: true } => Answers::Command,
         Origin::Command { answers: false } => Answers::Never,
     };
+    let drafted = |hub: &Hub| {
+        hub.machines.of(&session).is_some_and(|machines| {
+            machines.state(&connect.machine).is_none() && machines.draft(&connect.machine).is_none()
+        })
+    };
     if let Some(route) = connect.draft.as_ref().and_then(route)
-        && hub.machines.state(&connect.machine).is_none()
-        && hub.machines.draft(&connect.machine).is_none()
+        && drafted(&hub)
     {
-        if let Some(older) = hub.machines.owned_draft(id).cloned() {
-            hub.drop_draft(&older, |machine, _| machine.remove());
+        if let Some(older) = hub
+            .machines
+            .of(&session)
+            .and_then(|machines| machines.owned_draft(id).cloned())
+        {
+            hub.drop_draft(&session, &older, |machine, _| machine.remove());
         }
-        hub.add_draft(Machine::draft(connect.machine.clone(), route, id));
+        hub.add_draft(&session, Machine::draft(connect.machine.clone(), route, id));
         let persister = hub.drafts.persister();
         drop(hub);
         persister.flush();
         hub = shared.lock();
-        if let Some(reply) = connect_reply(&hub.machines, &connect, id, hub.lifetime.is_closing()) {
+        let closing = hub.lifetime.is_closing();
+        if let Some(reply) = connect_reply(hub.machines.of(&session), &connect, id, closing) {
             drop(hub);
             let _replied = line.lock().connection.reply(request, reply);
             return;
         }
     }
     let waiter = Waiter::new(id, request, answers);
-    hub.machine(&connect.machine, |machine, cx| machine.connect(waiter, cx));
+    hub.machine(&session, &connect.machine, |machine, cx| {
+        machine.connect(waiter, cx)
+    });
 }
 
 /// Answers every request other than `reload`, `stop-session`, `connect` and `capacity`, under the
-/// hub lock.
+/// hub lock, within the connection's Session; an `attach` after the hub read that Session's
+/// catalog.
 fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
     let closing = hub.lifetime.is_closing();
+    let session = hub.session_of(id, None);
+    let saved = |hub: &Hub, machine: &MachineId| {
+        hub.machines
+            .of(&session)
+            .and_then(|machines| machines.state(machine))
+            .is_some()
+    };
     let reply = match body {
         Request::Attach(_) if closing => Reply::Attach(AttachOutcome::Stopping),
         Request::Attach(attach) => {
@@ -317,18 +396,22 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
                 hub.announce();
             }
             if gained {
-                hub.machines(|machine, cx| machine.attach(cx));
+                hub.machines(&session, |machine, cx| machine.attach(cx));
             }
             // A connection that starts asking is offered the running `command` episodes; one
             // that stops no longer is, and an episode it claimed is offered to the others again.
             if asking {
-                hub.machines(|machine, _| machine.asking(id));
+                hub.machines(&session, |machine, _| machine.asking(id));
             }
             if unasked {
-                hub.machines(|machine, cx| machine.stopped_asking(id, cx));
+                hub.machines(&session, |machine, cx| machine.stopped_asking(id, cx));
             }
             if watching {
-                let events = hub.machines.events(id);
+                let events = hub
+                    .machines
+                    .of(&session)
+                    .map(|machines| machines.events(id))
+                    .unwrap_or_default();
                 let catalog_parts = hub.peers.get(&id).is_some_and(|peer| peer.catalog_parts);
                 let mut wire = line.lock();
                 for event in events {
@@ -339,20 +422,21 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
         }
         Request::Disconnect { .. } if closing => Reply::Disconnect(DisconnectOutcome::Stopping),
         // Disconnecting a draft drops it; another connection's draft is not there for this one.
-        Request::Disconnect { machine } if hub.machines.state(&machine).is_none() => {
+        Request::Disconnect { machine } if !saved(hub, &machine) => {
             if hub
                 .machines
-                .draft(&machine)
+                .of(&session)
+                .and_then(|machines| machines.draft(&machine))
                 .is_some_and(|draft| draft.owner() == Some(id))
             {
-                hub.drop_draft(&machine, |machine, _| machine.disconnect());
+                hub.drop_draft(&session, &machine, |machine, _| machine.disconnect());
                 Reply::Disconnect(DisconnectOutcome::Disconnected)
             } else {
                 Reply::Disconnect(DisconnectOutcome::NotFound)
             }
         }
         Request::Disconnect { machine } => {
-            hub.machine(&machine, |machine, _| machine.disconnect());
+            hub.machine(&session, &machine, |machine, _| machine.disconnect());
             Reply::Disconnect(DisconnectOutcome::Disconnected)
         }
         Request::Claim { .. } if closing => Reply::Claim(ClaimOutcome::Stopping),
@@ -360,10 +444,11 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
             let mut outcome = ClaimOutcome::Ended;
             if let Some(machine) = hub
                 .machines
-                .login_owner(login, id)
+                .of(&session)
+                .and_then(|machines| machines.login_owner(login, id))
                 .map(|machine| machine.id().clone())
             {
-                hub.machine(&machine, |machine, cx| {
+                hub.machine(&session, &machine, |machine, cx| {
                     let (claimed, effects) = machine.claim(id, login, cx);
                     outcome = claimed;
                     effects
@@ -376,10 +461,11 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
             let mut outcome = DismissOutcome::Ended;
             if let Some(machine) = hub
                 .machines
-                .login_owner(login, id)
+                .of(&session)
+                .and_then(|machines| machines.login_owner(login, id))
                 .map(|machine| machine.id().clone())
             {
-                hub.machine(&machine, |machine, cx| {
+                hub.machine(&session, &machine, |machine, cx| {
                     let (dismissed, effects) = machine.dismiss(id, login, cx);
                     outcome = dismissed;
                     effects
@@ -410,9 +496,9 @@ fn route(draft: &Draft) -> Option<Route> {
 /// The `connect-result` the hub gives without asking the Machine, or none when the Machine itself
 /// answers. A draft is `invalid-draft` when its target breaks the record's rules or its id names
 /// a Machine it does not describe, or another connection's draft; a draft the catalog already
-/// holds as described connects as that Machine.
+/// holds as described connects as that Machine. `machines` is the connection's Session's catalog.
 fn connect_reply(
-    machines: &Machines,
+    machines: Option<&Machines>,
     connect: &Connect,
     peer: u64,
     closing: bool,
@@ -426,6 +512,9 @@ fn connect_reply(
     if closing {
         return result(ConnectFailure::Stopping, None);
     }
+    let Some(machines) = machines else {
+        return result(ConnectFailure::NotFound, None);
+    };
     if let Some(draft) = &connect.draft {
         let Some(route) = route(draft) else {
             return result(ConnectFailure::InvalidDraft, None);
@@ -457,17 +546,24 @@ fn connect_reply(
     }
 }
 
-/// Rereads `machines.json` outside every lock and replies with the catalog then in use.
-fn reload(shared: &Arc<Shared>, line: &Line, request: Id) {
+/// Rereads the `machines.json` of the connection's Session outside every lock and replies with
+/// the catalog then in use.
+fn reload(shared: &Arc<Shared>, line: &Line, id: u64, request: Id) {
     let mut hub = shared.lock();
     let mut sweep = Vec::new();
+    let session = hub.session_of(id, None);
     let outcome = if hub.lifetime.is_closing() {
         ReloadOutcome::Stopping
     } else {
-        let order = hub.begin_reload();
+        let (order, orphans) = hub.begin_reload();
         let root = hub.root.clone();
         drop(hub);
-        let read = Machines::read(&root);
+        let read = Machines::read(&root, &session, order);
+        let saved = if orphans {
+            saved_everywhere(&root)
+        } else {
+            None
+        };
         hub = shared.lock();
         match read {
             _ if hub.lifetime.is_closing() => {
@@ -475,9 +571,12 @@ fn reload(shared: &Arc<Shared>, line: &Line, request: Id) {
                 ReloadOutcome::Stopping
             }
             Ok(read) => {
-                sweep = hub.finish_reload(order, read);
+                sweep = hub.finish_reload(&session, read, saved);
                 ReloadOutcome::Reloaded {
-                    revision: hub.machines.revision(),
+                    revision: hub
+                        .machines
+                        .of(&session)
+                        .map_or(Count::new(0).expect("zero is a count"), Machines::revision),
                 }
             }
             Err(failure) => {

@@ -10,7 +10,7 @@ use super::super::{
 use super::{
     askpass,
     carrier::{self, Launch},
-    catalog::Machines,
+    catalog::{Machines, saved_everywhere},
     draft_ledger::DraftLedger,
     environment::Environment,
     lifetime::{Lifetime, Moment, ReadDue},
@@ -20,11 +20,12 @@ use super::{
 use orchbee_connection_handshake::{
     AcceptorLoad, AcceptorMessage, AcceptorProfile, CANDIDATE_DEADLINE, CATALOG_PARTS,
     ConnectionKind, Decision, DrainResult, ExitResult, Extensions, InitiatorMessage, ProcessRole,
-    ProcessState, ReadError, RejectionReason, RequestKind, Unsupported, read_initiator_message,
+    ProcessState, ReadError, RejectionReason, RequestKind, SESSIONS, Unsupported,
+    read_initiator_message,
 };
 use orchbee_local_runtime::{
-    DataRoot, HeldLock, LogRole, create_private_directory, install_diagnostic_log, log_panicked,
-    machine_hub_endpoint, panic_thread_token,
+    DataRoot, HeldLock, LogRole, SessionName, create_private_directory, install_diagnostic_log,
+    log_panicked, machine_hub_endpoint, panic_thread_token,
 };
 use orchbee_machine_protocol::ByeReason;
 use orchbee_workbench_client::application::{
@@ -105,12 +106,17 @@ pub(super) fn serve() -> u8 {
         return CANNOT_SERVE;
     };
     let mut drafts = DraftLedger::open(&root);
-    let (machines, startup_sweep) = match Machines::read(&root) {
-        Ok(read) => {
-            let sweep = drafts.reconcile_catalog(|id| read.state(id).is_some());
-            (read, sweep)
-        }
-        Err(_) => (Machines::empty(), Vec::new()),
+    // `default`'s catalog is read before the first connection, another Session's when a
+    // connection first names it. A draft a crash left behind is settled against every Session's
+    // catalog, and stays while any of them cannot be read.
+    let machines = Machines::read(&root, &SessionName::default_session(), 0)
+        .unwrap_or_else(|_| Machines::empty());
+    let startup_sweep = if drafts.has_orphans() {
+        saved_everywhere(&root).map_or_else(Vec::new, |saved| {
+            drafts.reconcile_catalog(|id| saved.contains(id))
+        })
+    } else {
+        Vec::new()
     };
     let persister = drafts.persister();
     let base = machine_hub::runtime_base(|name| environment.get(name));
@@ -372,7 +378,9 @@ fn decide(
                 InitiatorMessage::Request(_) | InitiatorMessage::UnknownRequest(_) => false,
             };
             let catalog_parts = reply.capabilities.contains(CATALOG_PARTS);
-            let (id, line) = hub.register(stream.clone(), shows_offers, catalog_parts);
+            let names_session = reply.capabilities.contains(SESSIONS);
+            let (id, line) =
+                hub.register(stream.clone(), shows_offers, catalog_parts, names_session);
             drop(hub);
             if answer(&mut &*stream, &AcceptorMessage::Answer(reply))
                 && peer::start_writer(shared, &line, id, stream.clone())
@@ -474,7 +482,7 @@ fn supervise(shared: &Arc<Shared>, launch: &Arc<Launch>, base: Option<&Path>) {
             hub = shared.lock();
             continue;
         }
-        hub.machines(|machine, cx| machine.tick(cx));
+        hub.every_machine(|machine, cx| machine.tick(cx));
         if !hub.starting.is_empty() {
             continue;
         }
@@ -519,7 +527,7 @@ fn supervise(shared: &Arc<Shared>, launch: &Arc<Launch>, base: Option<&Path>) {
 fn close(shared: &Shared) {
     let began = Instant::now();
     let mut hub = shared.lock();
-    hub.machines(|machine, _| machine.closing());
+    hub.every_machine(|machine, _| machine.closing());
     hub.end_capacity_closing();
     for (number, _) in std::mem::take(&mut hub.starting) {
         hub.carriers.remove(&number);

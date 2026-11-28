@@ -255,9 +255,10 @@ fn an_adds_login_names_the_machine_by_its_host_never_by_its_draft_id() {
         "orchbee-machine-test-{}",
         ProfileId::generate().unwrap().as_str()
     ));
-    let store = crate::machines::Store::in_data_root(orchbee_local_runtime::DataRoot::at(
-        root.join("machines"),
-    ));
+    let store = crate::machines::Store::in_session(
+        orchbee_local_runtime::DataRoot::at(root.join("machines")),
+        &orchbee_local_runtime::SessionName::default_session(),
+    );
     bench
         .view
         .machines

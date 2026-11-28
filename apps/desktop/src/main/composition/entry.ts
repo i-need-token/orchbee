@@ -69,7 +69,7 @@ import {
 	watchWindowPointer,
 	windowVersionResources,
 } from '../window-update';
-import { DesktopMachinesProcess } from '../remote-machines';
+import { DesktopMachinesProcess, machineEnvironment } from '../remote-machines';
 import { createDesktopFolder, DesktopFolderNotCreated } from './desktop-folder';
 import { DesktopDataRootRefusal } from './data-root-version-record';
 import { DesktopServerClientApplication } from './DesktopServerClientApplication';
@@ -682,8 +682,9 @@ async function start(): Promise<void> {
 	windowUpdate = createWindowUpdate(sessionArguments);
 	windowUpdate.start();
 	// The process answers whether this host reaches saved machines, as the TUI's capability does.
+	const machineHelpers = machineEnvironment(resolveClientEnvironment(), session);
 	machines = new DesktopMachinesProcess({
-		clientEnvironment: resolveClientEnvironment(),
+		clientEnvironment: machineHelpers,
 		clientExecutable: resolveClientExecutable(),
 		recordEvent,
 	});
@@ -712,6 +713,7 @@ async function start(): Promise<void> {
 			app.exit(1);
 			return true;
 		},
+		machineEnvironment: machineHelpers,
 		machines,
 		platform: process.platform,
 		preloadPath: path.join(__dirname, '..', 'preload', 'preload.cjs'),

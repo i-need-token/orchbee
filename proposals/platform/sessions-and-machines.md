@@ -1,11 +1,11 @@
 # Sessions and Machines
 
-| Field             | Value                                                                                                                                                                                                                                                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status            | Proposed on 2026-11-28 from the product owner's requests of that day. Rows marked Decided restate the owner's decisions; rows marked Chosen are this page's picks, which the owner may veto; [Open decisions](#open-decisions) wait for the owner. Nothing here is implemented until its slice lands                                  |
-| Owner             | Maintainers of `apps/orchbee-server`, `apps/orchbee-worker`, `apps/terminal-host` and `crates/local-runtime` for the runtime; of `apps/orchbee` for the CLI, the TUI, the machine hub and the link helper; of `apps/web` and `apps/desktop` for the GUI; `@orchbee/i18n` maintainers for copy                                         |
-| Current authority | [Remote machines](../../apps/orchbee/docs/machines.md), the [machine contracts](../../schemas/machine/README.md), the [Distributed Session](native-runtime-topology.md#distributed-session) topology, the [data root layout](data-root-layout.md#tree), and the Session and Machine entries in the [glossary](../../docs/GLOSSARY.md) |
-| Exit condition    | Delete this proposal once its [slices](#slices) ship and their rules live in the owning package references, the glossary and the data root layout. [Sharing](#sharing) gets its own proposal                                                                                                                                          |
+| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status            | Proposed on 2026-11-28 from the product owner's requests of that day, and the owner agreed the same day to start along the Chosen rows. Rows marked Decided restate the owner's decisions; rows marked Chosen are this page's picks, which the owner may veto. [Open decision](#open-decisions) 1 waits until slice 5 and the others wait for the owner. Nothing here is implemented until its slice lands |
+| Owner             | Maintainers of `apps/orchbee-server`, `apps/orchbee-worker`, `apps/terminal-host` and `crates/local-runtime` for the runtime; of `apps/orchbee` for the CLI, the TUI, the machine hub and the link helper; of `apps/web` and `apps/desktop` for the GUI; `@orchbee/i18n` maintainers for copy                                                                                                              |
+| Current authority | [Remote machines](../../apps/orchbee/docs/machines.md), the [machine contracts](../../schemas/machine/README.md), the [Distributed Session](native-runtime-topology.md#distributed-session) topology, the [data root layout](data-root-layout.md#tree), and the Session and Machine entries in the [glossary](../../docs/GLOSSARY.md)                                                                      |
+| Exit condition    | Delete this proposal once its [slices](#slices) ship and their rules live in the owning package references, the glossary and the data root layout. [Sharing](#sharing) gets its own proposal                                                                                                                                                                                                               |
 
 ## Outcomes
 
@@ -99,7 +99,7 @@ Chosen:
 
 - `sessions/<name>/config.toml` holds the Session's settings, and the root `config.toml` keeps only device settings.
 - `sessions/<name>/machines.json` replaces `internal/state/machines.json`.
-- On the first start with slice 1, `default` takes the Session settings and saved machines that the root files hold, so nobody loses them. Nothing else moves (decision 12).
+- From slice 1, `default` reads the Session settings and saved machines that the root files hold until it saves its own, so nobody loses them, and the root files stay as they were for an earlier release. Nothing else moves (decision 12).
 - The data root layout's [tree](data-root-layout.md#tree) changes with slice 1.
 
 ### A new Session
@@ -264,7 +264,7 @@ Decided (decision 13), for later:
 Slice 4 removes:
 
 - A saved Machine's remote Session name (`--machine-session`, `remote_session`), and attaching to a Session on another computer from Settings › Machines.
-- The sidebar's per-machine Workspace lists, read-only observers, cached remote surfaces and `internal/state/machine-spaces.json`.
+- The sidebar's per-machine Workspace lists, read-only observers, cached remote surfaces and the last-seen lists, each Session's `machine-spaces.json` and `internal/state/machine-spaces.json`.
 - Forwarding a whole command to another computer's Session with `--machine`.
 - Change machine re-creating a Workspace on another computer.
 - The glossary's Machine meaning of a target plus a Session.

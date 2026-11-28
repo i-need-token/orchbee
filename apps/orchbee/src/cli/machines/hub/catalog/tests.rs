@@ -49,11 +49,11 @@ fn reread_catalog_that_reuses_draft_id_for_another_target_drops_draft_and_forget
             draft_id.clone(),
             ssh("beta@other.invalid", "default"),
         )],
-        serials: Serials::default(),
         preferred: Vec::new(),
+        order: 1,
     };
 
-    let outcome = machines.replace(next, &conditions());
+    let outcome = machines.replace(next, &conditions(), &mut Serials::default());
     assert!(
         machines.draft(&draft_id).is_none(),
         "colliding draft must be dropped"
@@ -85,8 +85,8 @@ fn constructed_catalog_and_draft_id_conflict_drops_duplicate_draft_and_forgets_a
             Machine::new(shared_id.clone(), ssh("saved@host.invalid", "default")),
             Machine::draft(shared_id.clone(), Route { target, session }, 9),
         ],
-        serials: Serials::default(),
         preferred: Vec::new(),
+        order: 1,
     };
 
     let next = Machines {
@@ -95,11 +95,11 @@ fn constructed_catalog_and_draft_id_conflict_drops_duplicate_draft_and_forgets_a
             shared_id.clone(),
             ssh("saved@host.invalid", "default"),
         )],
-        serials: Serials::default(),
         preferred: Vec::new(),
+        order: 1,
     };
 
-    let outcome = machines.replace(next, &conditions());
+    let outcome = machines.replace(next, &conditions(), &mut Serials::default());
     assert_eq!(
         machines.entries.len(),
         1,
@@ -129,8 +129,8 @@ fn presence_attempts_four_machines_at_once_those_with_workspaces_first() {
             .iter()
             .map(|id| Machine::new(id.clone(), ssh("dev@host.invalid", "default")))
             .collect(),
-        serials: Serials::default(),
         preferred: vec![ids[5].clone()],
+        order: 1,
     };
     let present = Conditions {
         presence: true,
@@ -148,7 +148,8 @@ fn presence_attempts_four_machines_at_once_those_with_workspaces_first() {
             })
             .collect()
     };
-    let outcome = machines.each(&present, Machine::attach);
+    let mut serials = Serials::default();
+    let outcome = machines.each(&present, &mut serials, Machine::attach);
     let first = started(&outcome, &machines);
     assert_eq!(
         first.iter().map(|(_, id)| id).collect::<Vec<_>>(),
@@ -160,7 +161,7 @@ fn presence_attempts_four_machines_at_once_those_with_workspaces_first() {
         code: Some(1),
         stderr: Vec::new(),
     };
-    let outcome = machines.update(&ended, &present, |machine, cx| {
+    let outcome = machines.update(&ended, &present, &mut serials, |machine, cx| {
         machine.ended(carrier, &end, cx)
     });
     assert_eq!(

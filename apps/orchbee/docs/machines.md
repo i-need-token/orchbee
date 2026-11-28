@@ -8,10 +8,18 @@ OpenSSH owns credentials, keys, ports, host trust, and SSH configuration.
 
 ## Catalog and transitions
 
-`internal/state/machines.json` in the data root is a private, atomic document; an explicit
-`ORCHBEE_CONFIG_FILE` does not move it. A read keeps a record of an earlier version migrated in
-memory; the first committed edit backs the original up under `internal/backups/` and saves the
-migration before applying the edit. A record with a version this build cannot use, saved by a
+Each Session keeps its own saved machines in `sessions/<session>/machines.json`, a private, atomic
+document in the data root; an explicit `ORCHBEE_CONFIG_FILE` does not move it. A process reads and
+edits the catalog of the Session it targets, the one `--session`, `ORCHBEE_RUNTIME_SCOPE` or
+`ORCHBEE_SESSION` selects, and `default` otherwise; no Session reads another's. `default` reads
+`internal/state/machines.json`, where releases before per-Session catalogs kept the one catalog
+every Session shared, until its first committed edit saves its own; that copy stays as it was, so
+an earlier release still reads it, and no other Session reads it. A Session without a catalog has
+no saved machines. Per-Session catalogs are unfinished: a build for the release environment keeps
+`internal/state/machines.json` and its last-seen list as the one catalog every Session shares, and
+its hub neither offers nor lists `sessions`. A read keeps a record of an earlier version migrated in memory; the first
+committed edit backs the original up under `internal/backups/` and saves the migration before
+applying the edit. A record with a version this build cannot use, saved by a
 newer version or not updated from an earlier one, is never rewritten: saved machines read as none,
 edits last only until the process ends, and the process shows the record message once.
 
@@ -46,8 +54,9 @@ credential, password, port, key path, or the remote platform. Duplicate target/s
 have distinct IDs. It holds as many machines as the person saves; a read admits at most 64 MiB, a
 guard against a damaged file that no person's machines reach.
 
-`internal/state/machine-spaces.json`, the last-seen list, keeps what each enabled saved machine
-last answered of its Workspaces: its Session ID, Projects by ID and label, and Workspaces by ID,
+`sessions/<session>/machine-spaces.json`, the last-seen list of the Session's catalog, which
+`default` reads from `internal/state/machine-spaces.json` until it writes its own, keeps what each
+enabled saved machine last answered of its Workspaces: its Session ID, Projects by ID and label, and Workspaces by ID,
 terminal context, label and Project. The TUI and the [desktop machines
 process](#desktop-machines-process) read it once when they start, list an entry for an enabled
 machine that has not answered yet, write the whole list two seconds after an answer changes it,
@@ -477,8 +486,8 @@ Backpressure is per channel: a hub that reads slowly blocks the writer, so the s
 
 `orchbee --machine-hub`, with no other argument, is the hub: the one process per data root
 through which interfaces reach saved machines over
-[`machine-hub`](../../../schemas/machine/README.md#hub-records). It serves the catalog, its own
-lifetime and each Machine's state, and [carries](#carrying-a-machine) each Machine it connects over
+[`machine-hub`](../../../schemas/machine/README.md#hub-records). It serves every Session of the
+data root, each only its own catalog, as well as its own lifetime and each Machine's state, and [carries](#carrying-a-machine) each Machine it connects over
 one child: `ssh` running the remote [link helper](#link-helper), and [relays](#channels) every
 client's Session streams and routed commands over that child. Windows, macOS and Linux serve it;
 elsewhere both hub entries answer unsupported before they touch the data root. A macOS or Linux hub
@@ -628,11 +637,11 @@ itself.
   attached or once the Machine has been `online` since its last `disconnect`, permanent failure,
   or change. A command-line `connect` that fails therefore leaves no retry running behind it.
 - **Start slots.** A `presence` attachment, and a record a reload adds or changes while one is
-  attached, queue each idle Machine instead of starting it. The hub starts queued Machines while
-  fewer than four attempts of any kind run: first those whose entry in
-  `internal/state/machine-spaces.json`, read with the catalog, lists a Workspace, then catalog
-  order. A `connect` request and a retry start at once. A queued Machine reads as an idle one does
-  until its attempt starts.
+  attached, queue each idle Machine of its Session instead of starting it. The hub starts a
+  Session's queued Machines while fewer than four of that Session's attempts of any kind run:
+  first those whose entry in the Session's last-seen list, read with the catalog, lists a
+  Workspace, then catalog order. A `connect` request and a retry start at once. A queued Machine
+  reads as an idle one does until its attempt starts.
 - **Retry policy.** The workbench Client crate's `machine_retry` owns it; the TUI uses the same
   schedule for its own attachment and its Session observers. After the n-th consecutive failure,
   from 0, the next attempt waits 500 ms × 2ⁿ, at most 120 seconds. A failure after 60 seconds or more `online`
@@ -1090,6 +1099,18 @@ cause `connection-kind`, and any other Machine starts `offline` without a cause 
 A catalog that cannot be read when the hub starts serves as empty with revision 0 until a `reload`
 succeeds.
 
+Each connection belongs to one local Session, fixed by its first request as the
+[attachment](../../../schemas/machine/README.md#attachment) rule says: a client whose answer lists
+`sessions` names its own, and every other connection is `default`'s. The hub reads `default`'s
+catalog when it starts and any other Session's when a connection first names it, and it rereads a
+Session's catalog before it answers each connection's first `attach`. Requests, channels, login
+questions and events reach only the connection's Session: a Machine of another Session reads as
+absent, its `presence` starts nothing elsewhere, and only that Session's connections are asked its
+questions. Carrier numbers and login ids stay unique across Sessions, and a remembered answer stays
+keyed by the machine ID, so a forgotten one is forgotten for every Session that saves that ID. A
+draft a crashed hub left behind is settled against every catalog in the data root, and stays while
+any of them cannot be read.
+
 ### Draft Machines
 
 A draft is a Machine a connection asks the hub to carry before the catalog holds it, so
@@ -1118,11 +1139,11 @@ as a catalog Machine is, by the same state machine and carrier, with these diffe
 A terminal stream carries many frames a second on one connection while others idle, so a frame
 wakes only the threads of the two sides it touches.
 
-| Lock             | Guards                                                                                                                                                                                                                                                                                                | Its signal wakes                                               |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Hub state        | The lifetime, the catalog with every Machine record, the carriers, the registry of connections with each one's `presence`, `asks`, `watch` and thread count, the open helper connections, the relay table, the `stop-session` runs, the candidate and control counts, and the catalog reads in flight | The supervisor, the closing, and each run's thread             |
-| Connection state | One connection's protocol state machine and whether it is still open at the hub                                                                                                                                                                                                                       | That connection's writer, and its reader paused at the backlog |
-| Link state       | One carrier's `machine-link` state machine, whether it is still open, and its `ensure-session` channel                                                                                                                                                                                                | That carrier's writer, and its reader paused at the backlog    |
+| Lock             | Guards                                                                                                                                                                                                                                                                                                                    | Its signal wakes                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Hub state        | The lifetime, each Session's catalog with every Machine record, the carriers, the registry of connections with each one's Session, `presence`, `asks`, `watch` and thread count, the open helper connections, the relay table, the `stop-session` runs, the candidate and control counts, and the catalog reads in flight | The supervisor, the closing, and each run's thread             |
+| Connection state | One connection's protocol state machine and whether it is still open at the hub                                                                                                                                                                                                                                           | That connection's writer, and its reader paused at the backlog |
+| Link state       | One carrier's `machine-link` state machine, whether it is still open, and its `ensure-session` channel                                                                                                                                                                                                                    | That carrier's writer, and its reader paused at the backlog    |
 
 - **Order.** A thread that holds the hub state's lock and a connection's or a link's lock took the
   hub state's first. A thread holding a connection's or a link's lock takes no other lock, and no
@@ -1261,9 +1282,11 @@ apart from its clients. No second client loop exists: the state printer is a cal
 
 #### Attach or start
 
-A call resolves the data root, creates `internal/machines/` privately unless it opens `present`,
-names the endpoint, and within its deadline connects and offers `machine-hub`. Its opening decides
-whether it may start a hub; the answers below then apply as far as the opening allows.
+A call resolves the data root and the Session the process targets, creates `internal/machines/`
+privately unless it opens `present`, names the endpoint, and within its deadline connects and
+offers `machine-hub`. A hub whose answer lists `sessions` reads the Session from every `attach` the
+owner sends. Its opening decides whether it may start a hub; the answers below then apply as far as
+the opening allows.
 
 | Opening   | No endpoint                                                                               | A closing hub                                       | Another version's hub          |
 | --------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------ |
@@ -1334,8 +1357,12 @@ when none runs, and restores the caller's last `presence`, `asks` and `watch`.
 
 #### Incompatible hubs
 
-A hub of another version of this environment refuses the offer but answers control requests. The
-owner replaces it only when nothing holds it:
+A hub of another version of this environment refuses the offer but answers control requests. A hub
+of an earlier release that admits the offer without listing `sessions` serves one catalog to every
+client, the one in `internal/state/machines.json`: a client of `default` uses it, as before, and a
+client of any other Session counts it as a hub of another version, since its catalog is not that
+Session's. A catalog `default` saves of its own while such a hub runs reaches the hub that replaces
+it. The owner replaces such a hub only when nothing holds it:
 
 1. `query` proves the endpoint is a `machine-hub` of this environment and gives its process id.
 2. The holder check reads every Session as the hub does, in the same runtime base; a read that
@@ -1430,7 +1457,11 @@ the local Session.
 
 The desktop window reaches the saved machines through `orchbee --desktop-machines`, which its
 Main starts with pipes. It is an internal pairing of one build, which Main and the bundled Client
-ship together, so its name carries no version and a release may change it. Every line is one UTF-8 JSON object ended by LF with
+ship together, so its name carries no version and a release may change it. Neither it nor the
+[session relay](#desktop-session-relay) takes a Session argument: where Desktop names its Session,
+in development and test, Main starts both with `ORCHBEE_SESSION` naming it and without an
+inherited `ORCHBEE_RUNTIME_SCOPE`, so they reach the saved machines of the Session the window
+shows. Every line is one UTF-8 JSON object ended by LF with
 `"version": 1`; a line of another shape, version or kind is dropped with a diagnostic on standard
 error and never ends the process. Main's lines are at most 512 KiB, a longer one is discarded up to
 its LF, and the process's records for the page are at most 1 MiB. The process holds the hub as the

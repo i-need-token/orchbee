@@ -1,6 +1,9 @@
-//! The only writer of the private saved-machine catalog.
+//! The only writer of the private saved-machine catalogs: each Session keeps its own in
+//! `sessions/<name>/machines.json`, and `default` reads the copy an earlier release kept in
+//! `internal/state/machines.json` until it saves its own, leaving that copy as it was. Where
+//! Sessions do not keep their own yet ([`super::per_session`]), every Session uses that copy.
 use super::{Catalog, Edit, Error, ProfileId};
-use orchbee_local_runtime::{DataRoot, OpenedRecord, VersionedFile, VersionedRecord};
+use orchbee_local_runtime::{DataRoot, OpenedRecord, SessionName, VersionedFile, VersionedRecord};
 use std::{io, sync::Mutex};
 
 /// The catalog this process keeps while the record's version is one it cannot use: such a record
@@ -15,17 +18,52 @@ pub struct Store {
     record: VersionedFile,
 }
 impl Store {
+    /// The catalog of the Session this invocation targets, in the data root its environment
+    /// names.
     pub fn configured() -> Result<Self, Error> {
         let root =
             DataRoot::resolve(|name| std::env::var_os(name)).map_err(|_| Error::Configuration)?;
-        Ok(Self::in_data_root(root))
+        let session = crate::local_activation::session_selection::target_session_name()
+            .ok_or(Error::Configuration)?;
+        Ok(Self::in_session(root, &session))
     }
-    /// The store of `root`, for a reader that resolved its data root from its own view of the
-    /// environment.
-    pub fn in_data_root(root: DataRoot) -> Self {
+    /// The catalog of `session` in `root`, spelled as its folder is, for a reader that resolved
+    /// both from its own view of the environment.
+    pub fn in_session(root: DataRoot, session: &SessionName) -> Self {
         Self {
-            record: VersionedFile::device(root, VersionedRecord::Machines),
+            record: super::session_record(root, VersionedRecord::Machines, session),
         }
+    }
+    /// Every catalog `root` holds: each Session folder's, `default`'s, and the copy in
+    /// `internal/state/` that releases before per-Session catalogs kept. A Session folder that
+    /// cannot be listed is left out.
+    pub fn every(root: &DataRoot) -> Vec<Self> {
+        let device = Self {
+            record: VersionedFile::device(root.clone(), VersionedRecord::Machines),
+        };
+        if !super::per_session() {
+            return vec![device];
+        }
+        let mut sessions = vec![SessionName::default_session()];
+        if let Ok(entries) = std::fs::read_dir(root.sessions()) {
+            for entry in entries.filter_map(Result::ok) {
+                let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                    continue;
+                };
+                if entry.file_type().is_ok_and(|kind| kind.is_dir())
+                    && let Ok(session) = SessionName::parse(&name)
+                    && !session.is_default()
+                {
+                    sessions.push(session);
+                }
+            }
+        }
+        let mut stores: Vec<Self> = sessions
+            .iter()
+            .map(|session| Self::in_session(root.clone(), session))
+            .collect();
+        stores.push(device);
+        stores
     }
     /// A read keeps a migrated earlier record in memory; only a commit persists it.
     pub fn read(&self) -> Result<Catalog, Error> {

@@ -637,6 +637,7 @@ fn attach(client: &mut Client, presence: bool, asks: bool, watch: bool) {
         presence,
         asks,
         watch,
+        session: None,
     }));
     match client.answer(WAIT, id) {
         Answer::Reply(Reply::Attach(AttachOutcome::Attached { .. })) => {}

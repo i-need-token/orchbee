@@ -590,10 +590,12 @@ pub(super) fn restate(shared: &Arc<Shared>) {
                 (state.link.clone(), state.asks)
             };
             if let Some(client) = link {
+                // The owner names its Session in it.
                 let attach = Attach {
                     presence: ATTACHMENT.presence,
                     asks,
                     watch: ATTACHMENT.watch,
+                    session: None,
                 };
                 let _reply = client.request(Request::Attach(attach), Instant::now() + DISMISS);
             }

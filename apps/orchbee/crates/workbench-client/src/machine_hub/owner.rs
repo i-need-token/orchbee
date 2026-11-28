@@ -14,8 +14,8 @@ use super::{
     data_root,
 };
 use crate::machine_endpoint::LocalStream;
-use orchbee_connection_handshake::{CAPACITY, CapabilitySet};
-use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, log_event};
+use orchbee_connection_handshake::{CAPACITY, CapabilitySet, SESSIONS};
+use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, SessionName, log_event};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, Id, Message, ResetReason, SendError, Violation,
     hub::{self, AttachOutcome, CatalogParts, Event, HubState, Outcome, Reply, Request},
@@ -146,6 +146,8 @@ pub struct HubClient {
 
 struct Inner {
     root: DataRoot,
+    /// The local Session this owner attaches for, whose catalog alone the hub shows it.
+    session: SessionName,
     /// The owner was opened [`Opening::Present`]: it re-attaches only to a hub serving the data
     /// root at that moment, whatever ended the last connection.
     present_only: bool,
@@ -268,19 +270,23 @@ impl HubClient {
         Self::open_with(attachment, deadline, Opening::Start, &OpenCancel::default())
     }
 
-    /// Attaches as `attachment` within `deadline`, starting a hub only as `opening` allows, until
-    /// `cancel` ends the attempt.
+    /// Attaches as `attachment` of the Session this invocation targets within `deadline`,
+    /// starting a hub only as `opening` allows, until `cancel` ends the attempt.
     ///
     /// # Errors
     ///
-    /// As [`HubClient::open`]; `timeout` once cancelled.
+    /// As [`HubClient::open`]; `timeout` once cancelled, and `data-root` when the Session cannot
+    /// be told.
     pub fn open_with(
         attachment: Attachment,
         deadline: Instant,
         opening: Opening,
         cancel: &OpenCancel,
     ) -> Result<(Self, Attached), AttachFailure> {
-        Self::open_at(data_root()?, attachment, deadline, opening, cancel)
+        let root = data_root()?;
+        let session =
+            crate::local_activation::target_session_name().ok_or(AttachFailure::DataRoot)?;
+        Self::open_at(root, session, attachment, deadline, opening, cancel)
     }
 
     #[cfg(test)]
@@ -291,7 +297,8 @@ impl HubClient {
         opening: Opening,
         cancel: &OpenCancel,
     ) -> Result<(Self, Attached), AttachFailure> {
-        Self::open_at(root, attachment, deadline, opening, cancel)
+        let session = SessionName::default_session();
+        Self::open_at(root, session, attachment, deadline, opening, cancel)
     }
 
     #[cfg(test)]
@@ -305,6 +312,7 @@ impl HubClient {
 
     fn open_at(
         root: DataRoot,
+        session: SessionName,
         attachment: Attachment,
         deadline: Instant,
         opening: Opening,
@@ -316,10 +324,11 @@ impl HubClient {
             Opening::Join => Start::Never,
             Opening::Present => Start::Present,
         };
-        let link = attach::attach(&root, attachment, deadline, start, &cancel.0)?;
+        let link = attach::attach(&root, attachment, &session, deadline, start, &cancel.0)?;
         let attached = link.attached;
         let inner = Arc::new(Inner {
             root,
+            session,
             present_only: opening == Opening::Present,
             cancel: Cancel::default(),
             state: Mutex::new(State {
@@ -373,7 +382,8 @@ impl HubClient {
 
     /// Sends `request` and waits for its reply within `deadline`. While the owner re-attaches, the
     /// request waits for the new connection. An `attach` that is answered `attached` becomes what a
-    /// later re-attachment restores.
+    /// later re-attachment restores; the owner names its own Session in it, whatever `request`
+    /// holds.
     ///
     /// # Errors
     ///
@@ -398,7 +408,11 @@ impl HubClient {
                 Some(current) if !serves(&current.capabilities, &request) => {
                     return Err(RequestFailure::Unsupported);
                 }
-                Some(current) => match current.connection.request(request.clone()) {
+                Some(current) => match current.connection.request(stated(
+                    &current.capabilities,
+                    &self.inner.session,
+                    &request,
+                )) {
                     Ok(id) => {
                         current.pending.insert(id, (ticket, attachment));
                         true
@@ -840,7 +854,14 @@ impl Inner {
             (Start::UntilStopping, lost + ATTEMPT)
         };
         loop {
-            let attached = attach::attach(&self.root, attachment, deadline, start, &self.cancel);
+            let attached = attach::attach(
+                &self.root,
+                attachment,
+                &self.session,
+                deadline,
+                start,
+                &self.cancel,
+            );
             let mut state = self.lock();
             if state.closing {
                 if let Ok(link) = attached {
@@ -1116,6 +1137,21 @@ const fn failure_token(failure: &AttachFailure) -> &'static str {
         AttachFailure::Unavailable => "unavailable",
         AttachFailure::Closing => "closing",
         AttachFailure::Lost => "lost",
+    }
+}
+
+/// `request` as it goes to a hub whose answer listed `capabilities`: an `attach` names `session`
+/// where the hub reads it, and nothing where it would not.
+fn stated(capabilities: &CapabilitySet, session: &SessionName, request: &Request) -> Request {
+    match request {
+        Request::Attach(attach) => Request::Attach(hub::Attach {
+            session: capabilities
+                .contains(SESSIONS)
+                .then(|| orchbee_machine_protocol::SessionName::new(session.as_str()).ok())
+                .flatten(),
+            ..attach.clone()
+        }),
+        other => other.clone(),
     }
 }
 

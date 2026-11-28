@@ -14,6 +14,7 @@ use orchbee_local_client_protocol::{
     ConnectClientError, SessionStopExchangeError, SessionStopRequest, SessionStopResult,
     SessionStopStatus, StopAction, StopId, exchange_session_stop_over,
 };
+use orchbee_local_runtime::SessionName;
 use orchbee_machine_protocol::{
     Id, MachineId, ResetReason,
     hub::{Reply, StopSessionOutcome},
@@ -42,6 +43,8 @@ pub(super) struct Stops {
 
 #[derive(Debug)]
 struct Run {
+    /// The local Session whose catalog holds the Machine.
+    session: SessionName,
     machine: MachineId,
     /// The carrier the run's exchanges go over; its end decides the run.
     carrier: u64,
@@ -159,19 +162,24 @@ pub(super) fn request(
     if hub.lifetime.is_closing() {
         return Some(StopSessionOutcome::Stopping);
     }
-    if hub.machines.state(&machine).is_none() {
+    let session = hub.session_of(peer, None);
+    let Some(machines) = hub.machines.of(&session) else {
+        return Some(StopSessionOutcome::NotFound);
+    };
+    if machines.state(&machine).is_none() {
         return Some(StopSessionOutcome::NotFound);
     }
+    let online = machines.online_link(&machine);
     if let Some(run) = hub
         .stops
         .runs
         .values_mut()
-        .find(|run| run.machine == machine)
+        .find(|run| run.session == session && run.machine == machine)
     {
         run.waiters.push((peer, request));
         return None;
     }
-    let Some((carrier, _)) = hub.machines.online_link(&machine) else {
+    let Some((carrier, _)) = online else {
         return Some(StopSessionOutcome::NotOnline);
     };
     hub.stops.next += 1;
@@ -179,6 +187,7 @@ pub(super) fn request(
     hub.stops.runs.insert(
         number,
         Run {
+            session,
             machine,
             carrier,
             waiters: vec![(peer, request)],
@@ -380,8 +389,8 @@ impl Hub {
     /// Opens the next exchange's channel for the run `number`, while it still decides.
     fn open_stop_exchange(&mut self, number: u64) -> Option<u64> {
         let run = self.stops.runs.get(&number)?;
-        let (machine, carrier) = (run.machine.clone(), run.carrier);
-        self.open_stop_channel(number, &machine, carrier)
+        let (session, machine, carrier) = (run.session.clone(), run.machine.clone(), run.carrier);
+        self.open_stop_channel(number, &session, &machine, carrier)
     }
 
     /// The carrier `carrier` ended: every run on it ends by whether its request was submitted.

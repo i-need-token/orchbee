@@ -37,7 +37,7 @@ const STOPPING_PAUSE: Duration = Duration::from_millis(100);
 
 mod fallback;
 mod restore_feedback;
-mod session_selection;
+pub(crate) mod session_selection;
 
 mod store_start;
 pub use session_selection::{

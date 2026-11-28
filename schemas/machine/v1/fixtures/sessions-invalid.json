@@ -1,0 +1,12 @@
+{
+	"cases": [
+		{
+			"name": "hub-attach-session-not-a-name",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"attach\",\"id\":1,\"presence\":true,\"asks\":true,\"watch\":true,\"session\":\".work\"}",
+			"layer": "record"
+		}
+	]
+}

@@ -31,10 +31,15 @@ impl Hub {
         let Some(machine) = machine else {
             return Some(self.capacities.local());
         };
-        if self.machines.state(&machine).is_none() {
+        // Only a Machine of the connection's Session is there for it.
+        let session = self.session_of(peer, None);
+        let Some(machines) = self.machines.of(&session) else {
+            return Some(CapacityOutcome::NotFound);
+        };
+        if machines.state(&machine).is_none() {
             return Some(CapacityOutcome::NotFound);
         }
-        let Some((carrier, _)) = self.machines.online_link(&machine) else {
+        let Some((carrier, _)) = machines.online_link(&machine) else {
             return Some(CapacityOutcome::NotOnline);
         };
         let carriers = &self.carriers;

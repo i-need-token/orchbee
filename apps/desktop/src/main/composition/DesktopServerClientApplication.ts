@@ -82,6 +82,8 @@ export interface DesktopServerClientApplicationOptions {
 	 * unknown; true when Desktop exits instead, and that document is never connected.
 	 */
 	readonly exitsOnFirstStartAnswer: (refusal: DesktopSessionRefusal | null) => boolean;
+	/** The environment of each document's remote Session relays, which names Desktop's Session. */
+	readonly machineEnvironment: NodeJS.ProcessEnv;
 	/**
 	 * The saved machines' process, which each document's machines port reaches; absent while Desktop
 	 * offers no remote machines, when Main closes that port at once.
@@ -644,7 +646,7 @@ export class DesktopServerClientApplication {
 			options.machines === undefined
 				? undefined
 				: new DesktopMachineSessions({
-						clientEnvironment: options.clientEnvironment,
+						clientEnvironment: options.machineEnvironment,
 						clientExecutable: options.clientExecutable,
 						recordEvent: options.recordEvent,
 					});

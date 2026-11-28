@@ -20,6 +20,7 @@ use orchbee_connection_handshake::{
     AcceptorMessage, Build, CAPACITY, ConnectionKind, InitiatorMessage, Offer, ProductVersion,
     ReadError, encode_initiator_frame, read_acceptor_message,
 };
+use orchbee_local_runtime::SessionName as LocalSession;
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, Frame, FrameDecoder, MachineId, Message, SessionName,
     hub::OfflineCause,
@@ -74,6 +75,8 @@ pub(super) struct LinkWire {
 
 /// A carrier as the hub state knows it, from its start until its owner reports its end.
 pub(super) struct Handle {
+    /// The local Session whose catalog holds the Machine.
+    pub(super) session: LocalSession,
     pub(super) machine: MachineId,
     /// The ticket its askpass helpers bring; all zeros, with which the carrier does not start, when
     /// no random bytes could be drawn.
@@ -86,12 +89,13 @@ pub(super) struct Handle {
 }
 
 impl Handle {
-    pub(super) fn new(machine: MachineId) -> Self {
+    pub(super) fn new(session: LocalSession, machine: MachineId) -> Self {
         let mut ticket = [0; TICKET_BYTES];
         if getrandom::fill(&mut ticket).is_err() {
             ticket = [0; TICKET_BYTES];
         }
         Self {
+            session,
             machine,
             ticket,
             line: Arc::new(LinkLine::new(LinkWire {
@@ -403,8 +407,9 @@ fn finish(shared: &Shared, carrier: u64, end: &End) {
     let mut hub = shared.lock();
     hub.carrier_ended(carrier);
     if let Some(handle) = hub.carriers.remove(&carrier) {
-        let machine = handle.machine;
-        hub.machine(&machine, |machine, cx| machine.ended(carrier, end, cx));
+        hub.machine(&handle.session, &handle.machine, |machine, cx| {
+            machine.ended(carrier, end, cx)
+        });
     }
     drop(hub);
     shared.wake();

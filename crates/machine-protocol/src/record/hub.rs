@@ -110,7 +110,7 @@ name_enum!(
 
 /// What a client is to the hub; each `attach` replaces the last, and a client that never sends one
 /// has all three false.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Attach {
     /// The connection holds the hub's lifetime until it closes.
     pub presence: bool,
@@ -118,6 +118,10 @@ pub struct Attach {
     pub asks: bool,
     /// The client receives `hub`, `catalog`, and `machine` events.
     pub watch: bool,
+    /// The local Session the client belongs to, sent only on a connection that negotiated
+    /// `sessions`. The connection's first `attach` fixes its Session for good: the one named
+    /// here, or `default` when none is.
+    pub session: Option<SessionName>,
 }
 
 /// Who asked for a connection and whether it can answer questions itself.
@@ -1068,6 +1072,8 @@ struct WireAttach {
     presence: bool,
     asks: bool,
     watch: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    session: Option<SessionName>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -1738,6 +1744,7 @@ impl Codec for Hub {
                     presence: wire.presence,
                     asks: wire.asks,
                     watch: wire.watch,
+                    session: wire.session,
                 })
             }
             RELOAD => {
@@ -1783,6 +1790,7 @@ impl Codec for Hub {
                 presence: attach.presence,
                 asks: attach.asks,
                 watch: attach.watch,
+                session: attach.session.clone(),
             }),
             Request::Reload => members_of(&WireEmpty {}),
             Request::Connect(connect) => members_of(&encode_connect(connect)),

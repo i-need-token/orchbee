@@ -1,6 +1,7 @@
-//! The hub's state under its lock: the lifetime, the catalog with each carried Machine, the
-//! carriers, the registry of attached connections, the open askpass helpers, the relay table, the
-//! `stop-session` runs, and the counts admission and closing wait on.
+//! The hub's state under its lock: the lifetime, each Session's catalog with each carried Machine,
+//! the carriers, the registry of attached connections, the open askpass helpers, the relay table,
+//! the `stop-session` runs, and the counts admission and closing wait on. Every connection belongs
+//! to one local Session, whose catalog alone it sees and reaches.
 //! Each connection's and each link's protocol state machine lives under its own lock. Lock order:
 //! the hub state's lock before a connection's or a link's; a thread holding one of those takes no
 //! other, and none is held across I/O.
@@ -8,7 +9,7 @@
 use super::{
     capacities::Capacities,
     carrier::Handle,
-    catalog::{Conditions, Machines, Outcome},
+    catalog::{Catalogs, Conditions, Machines, Outcome},
     draft_ledger::DraftLedger,
     lifetime::{Lifetime, Moment},
     machine::{Context, Effect, Machine, Route},
@@ -16,7 +17,7 @@ use super::{
     stop::Stops,
 };
 use crate::cli::machines::askpass::{RECALL_BYTES, recall};
-use orchbee_local_runtime::DataRoot;
+use orchbee_local_runtime::{DataRoot, SessionName};
 use orchbee_machine_protocol::{
     Connection, MachineId,
     hub::{self, ConnectOutcome, Event, Reply},
@@ -26,7 +27,7 @@ use orchbee_workbench_client::application::machine_credentials::{
 };
 use orchbee_workbench_client::application::machine_endpoint::LocalStream;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     net::Shutdown,
     sync::{Arc, Weak},
     thread,
@@ -59,7 +60,8 @@ pub(super) struct Hub {
     /// The data root the hub serves, resolved once from its view of the environment.
     pub(super) root: DataRoot,
     pub(super) lifetime: Lifetime,
-    pub(super) machines: Machines,
+    /// Each Session's catalog the hub has read.
+    pub(super) machines: Catalogs,
     pub(super) drafts: DraftLedger,
     pub(super) peers: BTreeMap<u64, Peer>,
     next_peer: u64,
@@ -86,9 +88,9 @@ pub(super) struct Hub {
     pub(super) candidates: usize,
     /// Catalog reads in flight, which closing waits for.
     pub(super) reloads: usize,
-    /// The order catalog reads started in, so an older read never replaces a newer one.
+    /// The order catalog reads started in, so an older read of a Session never replaces a newer
+    /// one.
     reload_started: u64,
-    reload_applied: u64,
     /// The lock and signal this state lives under, for a deletion that reports its failure later.
     this: Weak<Shared>,
 }
@@ -97,6 +99,11 @@ pub(super) struct Hub {
 pub(super) struct Peer {
     pub(super) line: Arc<Line>,
     stream: LocalStream,
+    /// The local Session the connection belongs to, set by its first `attach`, or `default` by
+    /// any other first request; none yet before either.
+    session: Option<SessionName>,
+    /// The client names its Session in `attach`: its answer listed `sessions`.
+    pub(super) names_session: bool,
     pub(super) presence: bool,
     /// The connection shows login questions.
     pub(super) asks: bool,
@@ -137,6 +144,11 @@ impl Wire {
 }
 
 impl Peer {
+    /// Whether the connection's Session is fixed: it sent a request.
+    pub(super) const fn has_session(&self) -> bool {
+        self.session.is_some()
+    }
+
     /// Queues `event` on this connection while it is open and wakes its writer. The caller holds
     /// no connection's lock.
     fn send(&self, event: Event) {
@@ -161,7 +173,7 @@ impl Hub {
         Self {
             root,
             lifetime,
-            machines,
+            machines: Catalogs::new(machines),
             drafts,
             peers: BTreeMap::new(),
             next_peer: 0,
@@ -179,19 +191,19 @@ impl Hub {
             candidates: 0,
             reloads: 0,
             reload_started: 0,
-            reload_applied: 0,
             this,
         }
     }
 
     /// Registers an admitted connection whose reader and writer are about to run; `shows_offers`
-    /// tells whether its client's version shows offered logins, and `catalog_parts` whether it
-    /// reads a catalog in parts.
+    /// tells whether its client's version shows offered logins, `catalog_parts` whether it reads a
+    /// catalog in parts, and `names_session` whether it names its Session.
     pub(super) fn register(
         &mut self,
         stream: LocalStream,
         shows_offers: bool,
         catalog_parts: bool,
+        names_session: bool,
     ) -> (u64, Arc<Line>) {
         self.next_peer += 1;
         let line = Arc::new(Line::new(Wire {
@@ -203,6 +215,8 @@ impl Hub {
             Peer {
                 line: line.clone(),
                 stream,
+                session: None,
+                names_session,
                 presence: false,
                 asks: false,
                 shows_offers,
@@ -230,11 +244,25 @@ impl Hub {
             self.lifetime.detach();
         }
         // An episode the connection claimed ends with its attempt; its drafts go with it.
-        self.machines(|machine, cx| machine.forget(id, cx));
-        let conditions = self.conditions();
-        let dropped = self.machines.drop_owned(id, &conditions);
-        self.publish(dropped);
+        if let Some(session) = self.peers.get(&id).and_then(|peer| peer.session.clone()) {
+            self.machines(&session, |machine, cx| machine.forget(id, cx));
+            let conditions = self.conditions(&session);
+            let dropped = self.machines.drop_owned(&session, id, &conditions);
+            self.publish(&session, dropped);
+        }
         self.peer_left(id);
+    }
+
+    /// The Session of the connection `id`, fixing it as `named` when it has none yet: the Session
+    /// its first `attach` names, and `default` for any other first request. A later `attach` does
+    /// not change it.
+    pub(super) fn session_of(&mut self, id: u64, named: Option<SessionName>) -> SessionName {
+        let Some(peer) = self.peers.get_mut(&id) else {
+            return SessionName::default_session();
+        };
+        peer.session
+            .get_or_insert_with(|| named.unwrap_or_else(SessionName::default_session))
+            .clone()
     }
 
     /// One thread of the connection `id` ended; the last one forgets it.
@@ -256,41 +284,57 @@ impl Hub {
         }
     }
 
+    /// As [`Self::broadcast`], to the watchers of `session` alone.
+    fn broadcast_to(&self, session: &SessionName, event: &Event) {
+        for peer in self
+            .peers
+            .values()
+            .filter(|peer| peer.watch && peer.session.as_ref() == Some(session))
+        {
+            peer.send(event.clone());
+        }
+    }
+
     /// Queues the lifetime state to every watcher.
     pub(super) fn announce(&self) {
         self.broadcast(&Event::Hub(self.lifetime.state()));
     }
 
-    /// Starts a catalog read outside the lock; returns its place in the start order.
-    pub(super) fn begin_reload(&mut self) -> u64 {
+    /// Starts a catalog read outside the lock: its place in the start order, and whether the
+    /// draft ledger holds orphans, which only every Session's catalog together can settle.
+    pub(super) fn begin_reload(&mut self) -> (u64, bool) {
         self.reloads += 1;
         self.reload_started += 1;
-        self.reload_started
+        (self.reload_started, self.drafts.has_orphans())
     }
 
-    /// Ends the catalog read `order`, applying `read` unless a newer read was applied already, and
-    /// returns any orphan draft IDs to sweep off lock.
-    pub(super) fn finish_reload(&mut self, order: u64, read: Machines) -> Vec<MachineId> {
+    /// Ends a catalog read of `session`, applying `read` unless a newer read of it was applied
+    /// already, and returns any orphan draft IDs to sweep off lock. `saved` holds every Machine
+    /// that some Session's catalog saves, read with it when the ledger held orphans.
+    pub(super) fn finish_reload(
+        &mut self,
+        session: &SessionName,
+        read: Machines,
+        saved: Option<BTreeSet<MachineId>>,
+    ) -> Vec<MachineId> {
         self.reloads = self.reloads.saturating_sub(1);
-        if order > self.reload_applied {
-            self.reload_applied = order;
-            let sweep = self.drafts.reconcile_catalog(|id| read.state(id).is_some());
-            let conditions = self.conditions();
-            let outcome = self.machines.replace(read, &conditions);
-            self.publish(outcome);
-            self.drafts.sync_live(self.machines.draft_ids());
-            sweep
-        } else {
-            Vec::new()
-        }
+        let conditions = self.conditions(session);
+        let Some(outcome) = self.machines.replace(session, read, &conditions) else {
+            return Vec::new();
+        };
+        self.publish(session, outcome);
+        self.drafts.sync_live(self.machines.draft_ids().iter());
+        saved.map_or_else(Vec::new, |saved| {
+            self.drafts.reconcile_catalog(|id| saved.contains(id))
+        })
     }
 
-    /// Registers a new draft Machine in both memory and the durable draft ledger queue before any
-    /// login answer can be stored under its ID. Callers flush the ledger off lock before starting
-    /// its carrier.
-    pub(super) fn add_draft(&mut self, machine: Machine) {
+    /// Registers a new draft Machine of `session` in both memory and the durable draft ledger
+    /// queue before any login answer can be stored under its ID. Callers flush the ledger off lock
+    /// before starting its carrier.
+    pub(super) fn add_draft(&mut self, session: &SessionName, machine: Machine) {
         self.drafts.record_draft(machine.id());
-        self.machines.add_draft(machine);
+        self.machines.add_draft(session, machine);
     }
 
     /// Ends a catalog read that failed.
@@ -298,17 +342,19 @@ impl Hub {
         self.reloads = self.reloads.saturating_sub(1);
     }
 
-    /// What a transition of a Machine knows now.
-    pub(super) fn conditions(&self) -> Conditions {
+    /// What a transition of a Machine of `session` knows now: only that Session's connections
+    /// hold its Machines' attempts and are asked their questions.
+    pub(super) fn conditions(&self, session: &SessionName) -> Conditions {
+        let ours = |peer: &&Peer| peer.session.as_ref() == Some(session);
         Conditions {
             now: Moment::now(),
-            presence: self.peers.values().any(|peer| peer.presence),
+            presence: self.peers.values().filter(ours).any(|peer| peer.presence),
             closing: self.lifetime.is_closing(),
             askers: {
                 let mut askers: Vec<u64> = self
                     .peers
                     .iter()
-                    .filter(|(_, peer)| peer.asks)
+                    .filter(|(_, peer)| peer.asks && ours(peer))
                     .map(|(id, _)| *id)
                     .collect();
                 askers.sort_unstable();
@@ -352,27 +398,33 @@ impl Hub {
         }
     }
 
-    /// Applies `transition` to the Machine `id`, sends what changed to watchers and applies the
-    /// effects. The caller wakes the hub state's signal, since a carrier may wait to start.
+    /// Applies `transition` to the Machine `id` of `session`, sends what changed to that Session's
+    /// watchers and applies the effects. The caller wakes the hub state's signal, since a carrier
+    /// may wait to start.
     pub(super) fn machine(
         &mut self,
+        session: &SessionName,
         id: &MachineId,
         transition: impl FnOnce(&mut Machine, &mut Context<'_>) -> Vec<Effect>,
     ) {
-        let conditions = self.conditions();
-        let outcome = self.machines.update(id, &conditions, transition);
-        self.publish(outcome);
+        let conditions = self.conditions(session);
+        let outcome = self.machines.update(session, id, &conditions, transition);
+        self.publish(session, outcome);
     }
 
-    /// Drops the draft `id` after `transition`, sends what changed and applies the effects.
+    /// Drops the draft `id` of `session` after `transition`, sends what changed and applies the
+    /// effects.
     pub(super) fn drop_draft(
         &mut self,
+        session: &SessionName,
         id: &MachineId,
         transition: impl FnOnce(&mut Machine, &mut Context<'_>) -> Vec<Effect>,
     ) {
-        let conditions = self.conditions();
-        let outcome = self.machines.drop_draft(id, &conditions, transition);
-        self.publish(outcome);
+        let conditions = self.conditions(session);
+        let outcome = self
+            .machines
+            .drop_draft(session, id, &conditions, transition);
+        self.publish(session, outcome);
     }
 
     /// As [`Self::machine`], for the Machine the carrier `carrier` belongs to.
@@ -381,29 +433,41 @@ impl Hub {
         carrier: u64,
         transition: impl FnOnce(&mut Machine, &mut Context<'_>) -> Vec<Effect>,
     ) {
-        if let Some(machine) = self
+        if let Some((session, machine)) = self
             .carriers
             .get(&carrier)
-            .map(|handle| handle.machine.clone())
+            .map(|handle| (handle.session.clone(), handle.machine.clone()))
         {
-            self.machine(&machine, transition);
+            self.machine(&session, &machine, transition);
         }
     }
 
-    /// As [`Self::machine`], for every Machine.
+    /// As [`Self::machine`], for every Machine of `session`.
     pub(super) fn machines(
         &mut self,
+        session: &SessionName,
         transition: impl FnMut(&mut Machine, &mut Context<'_>) -> Vec<Effect>,
     ) {
-        let conditions = self.conditions();
-        let outcome = self.machines.each(&conditions, transition);
-        self.publish(outcome);
+        let conditions = self.conditions(session);
+        let outcome = self.machines.each(session, &conditions, transition);
+        self.publish(session, outcome);
     }
 
-    /// Sends a transition's events to every watcher and applies its effects.
-    pub(super) fn publish(&mut self, outcome: Outcome) {
+    /// As [`Self::machine`], for every Machine of every Session.
+    pub(super) fn every_machine(
+        &mut self,
+        mut transition: impl FnMut(&mut Machine, &mut Context<'_>) -> Vec<Effect>,
+    ) {
+        for session in self.machines.sessions() {
+            self.machines(&session, &mut transition);
+        }
+    }
+
+    /// Sends a transition of `session`'s Machines to that Session's watchers and applies its
+    /// effects.
+    pub(super) fn publish(&mut self, session: &SessionName, outcome: Outcome) {
         for event in &outcome.events {
-            self.broadcast(event);
+            self.broadcast_to(session, event);
         }
         // A draft's events reach its owner alone, and only while it watches.
         for (owner, event) in outcome.owned {
@@ -419,8 +483,8 @@ impl Hub {
     fn apply(&mut self, effect: Effect) {
         match effect {
             Effect::Start { carrier, route } => {
-                if let Some(machine) = self.machines.owner(carrier).cloned() {
-                    self.carriers.insert(carrier, Handle::new(machine));
+                if let Some((session, machine)) = self.machines.owner(carrier) {
+                    self.carriers.insert(carrier, Handle::new(session, machine));
                     self.starting.push((carrier, route));
                 }
             }
@@ -521,7 +585,7 @@ impl Hub {
                     let mut hub = shared.lock();
                     hub.drafts.finish_forget(&machine, completed);
                     if deleted.is_err() {
-                        hub.machine(&machine, |machine, _| machine.undeleted(kind));
+                        hub.undeleted(&machine, kind);
                     }
                     drop(hub);
                     persister.flush();
@@ -530,7 +594,14 @@ impl Hub {
             });
         if started.is_err() {
             self.drafts.finish_forget(&failed, false);
-            self.machine(&failed, |machine, _| machine.undeleted(kind));
+            self.undeleted(&failed, kind);
+        }
+    }
+
+    /// Tells the Machine `id` of every Session that holds it that its answer of `kind` stayed.
+    fn undeleted(&mut self, id: &MachineId, kind: SecretKind) {
+        for session in self.machines.sessions() {
+            self.machine(&session, id, |machine, _| machine.undeleted(kind));
         }
     }
 }

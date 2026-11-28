@@ -7,6 +7,7 @@
 //! `docs/machines.md#channels` owns the rules.
 
 use super::state::Hub;
+use orchbee_local_runtime::SessionName;
 use orchbee_machine_protocol::{
     MachineId, ResetReason, SendError,
     hub::{self, ChannelKind, Outcome},
@@ -214,11 +215,18 @@ impl Pair {
 }
 
 impl Hub {
-    /// A client's `open` of `channel`: relayed to the Machine's link, or reset.
+    /// A client's `open` of `channel`: relayed to the Machine's link, or reset. Only a Machine of
+    /// the connection's Session is there for it.
     pub(super) fn open_channel(&mut self, peer: u64, channel: u32, open: &hub::Channel) {
+        let session = self.session_of(peer, None);
         let reason = if self.lifetime.is_closing() {
             ResetReason::Stopping
-        } else if self.machines.state(open.machine()).is_none() {
+        } else if self
+            .machines
+            .of(&session)
+            .and_then(|machines| machines.state(open.machine()))
+            .is_none()
+        {
             ResetReason::NotFound
         } else {
             let link = match open {
@@ -230,7 +238,7 @@ impl Hub {
                     return;
                 }
             };
-            match self.open_link(open.machine(), link) {
+            match self.open_link(&session, open.machine(), link) {
                 Ok((carrier, link)) => {
                     let opener = Opener::Client { peer, channel };
                     self.relays
@@ -249,13 +257,18 @@ impl Hub {
     pub(super) fn open_stop_channel(
         &mut self,
         run: u64,
+        session: &SessionName,
         machine: &MachineId,
         carrier: u64,
     ) -> Option<u64> {
-        if self.machines.online_link(machine).map(|(on, _)| on) != Some(carrier) {
+        let online = self
+            .machines
+            .of(session)
+            .and_then(|machines| machines.online_link(machine));
+        if online.map(|(on, _)| on) != Some(carrier) {
             return None;
         }
-        let (carrier, link) = self.open_link(machine, None).ok()?;
+        let (carrier, link) = self.open_link(session, machine, None).ok()?;
         let opener = Opener::Stop { run };
         Some(
             self.relays
@@ -306,16 +319,18 @@ impl Hub {
         self.relays.remove(key).and_then(|pair| pair.reset)
     }
 
-    /// Opens a link channel toward the `online` Machine `machine`: `route` when `channel` names it,
-    /// otherwise `session` for the record's Session.
+    /// Opens a link channel toward the `online` Machine `machine` of the local Session `local`:
+    /// `route` when `channel` names it, otherwise `session` for the record's remote Session.
     fn open_link(
         &self,
+        local: &SessionName,
         machine: &MachineId,
         channel: Option<link::Channel>,
     ) -> Result<(u64, u32), ResetReason> {
         let (carrier, session) = self
             .machines
-            .online_link(machine)
+            .of(local)
+            .and_then(|machines| machines.online_link(machine))
             .ok_or(ResetReason::NotOnline)?;
         let handle = self.carriers.get(&carrier).ok_or(ResetReason::NotOnline)?;
         let channel = channel.unwrap_or(link::Channel::Session { session });

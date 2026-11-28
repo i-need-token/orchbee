@@ -1,15 +1,18 @@
-//! The last-seen list: what this computer last read of each saved machine's Workspaces, kept in
-//! `internal/state/machine-spaces.json` so a machine that is not connected still lists them, also
-//! after a restart. Any Client writes the whole list; the last writer wins. A list this build cannot
-//! read counts as empty and is never rewritten.
+//! The last-seen list: what this computer last read of each saved machine's Workspaces, kept per
+//! Session in `sessions/<name>/machine-spaces.json` so a machine that is not connected still lists
+//! them, also after a restart. `default` reads `internal/state/machine-spaces.json`, an earlier
+//! release's list, which every Session uses where Sessions share saved machines
+//! ([`crate::machines::per_session`]), until it writes its own. Any Client of the Session writes
+//! the whole list; the last writer wins. A list this build cannot read counts as empty and is
+//! never rewritten.
 
 // module-layer: workflow
 
 use super::{Checkpoint, ProjectSummary, Row};
 use crate::client_context::ClientContextTarget;
-use crate::machines::ProfileId;
+use crate::machines::{ProfileId, session_record};
 use crate::workbench_projection::ClientContextLocation;
-use orchbee_local_runtime::{DataRoot, OpenedRecord, VersionedFile, VersionedRecord};
+use orchbee_local_runtime::{DataRoot, OpenedRecord, SessionName, VersionedFile, VersionedRecord};
 use orchbee_workbench_protocol::{
     MetadataTokens, SessionId, WorkbenchProjectId, WorkbenchRevision, WorkbenchTerminalContextId,
     WorkbenchWorkspaceId,
@@ -155,21 +158,24 @@ pub struct LastSeen {
 }
 
 impl LastSeen {
-    /// The list of the data root this process's environment names; without one, nothing is read or
-    /// written.
+    /// The list of the Session this invocation targets, in the data root its environment names;
+    /// without either, nothing is read or written.
     pub fn configured() -> Self {
+        let root = DataRoot::resolve(|name| std::env::var_os(name)).ok();
+        let session = crate::local_activation::target_session_name();
         Self::open(
-            DataRoot::resolve(|name| std::env::var_os(name))
-                .ok()
-                .map(|root| VersionedFile::device(root, VersionedRecord::MachineSpaces)),
+            root.zip(session).map(|(root, session)| {
+                session_record(root, VersionedRecord::MachineSpaces, &session)
+            }),
         )
     }
 
-    /// The list of `root`.
-    pub fn in_data_root(root: DataRoot) -> Self {
-        Self::open(Some(VersionedFile::device(
+    /// The list of `session` in `root`, spelled as its folder is.
+    pub fn in_session(root: DataRoot, session: &SessionName) -> Self {
+        Self::open(Some(session_record(
             root,
             VersionedRecord::MachineSpaces,
+            session,
         )))
     }
 

@@ -797,19 +797,22 @@ fn remove_data(
     Ok(())
 }
 
-/// With `--delete-data`, the login answers this environment remembered for each saved Machine go
-/// before the catalog that names them; the default run keeps both. The credential store is never
-/// listed, so an answer kept for a Machine removed while the store could not be reached stays.
+/// With `--delete-data`, the login answers this environment remembered for each saved Machine of
+/// every Session go before the catalogs that name them; the default run keeps both. The credential
+/// store is never listed, so an answer kept for a Machine removed while the store could not be
+/// reached stays.
 fn forget_answers(data: &DataRoot) {
     use orchbee_machine_protocol::MachineId;
     use orchbee_workbench_client::application::machine_credentials::Store as Credentials;
-    let Ok(catalog) = crate::machines::Store::in_data_root(data.clone()).read() else {
-        return;
-    };
     let credentials = Credentials::select();
-    for profile in &catalog.profiles {
-        if let Ok(machine) = MachineId::new(profile.id.as_str()) {
-            let _forgotten = credentials.forget(&machine);
+    for store in crate::machines::Store::every(data) {
+        let Ok(catalog) = store.read() else {
+            continue;
+        };
+        for profile in &catalog.profiles {
+            if let Ok(machine) = MachineId::new(profile.id.as_str()) {
+                let _forgotten = credentials.forget(&machine);
+            }
         }
     }
 }

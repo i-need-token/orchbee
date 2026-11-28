@@ -66,7 +66,8 @@
 					"name": "catalog-parts",
 					"addedIn": "0.1.0-beta.23"
 				},
-				{ "name": "node", "addedIn": "0.1.0-beta.27" }
+				{ "name": "node", "addedIn": "0.1.0-beta.27" },
+				{ "name": "sessions", "addedIn": "0.1.0-beta.27" }
 			],
 			"fingerprintInputs": [
 				"crates/connection-handshake/src",
@@ -208,6 +209,12 @@
 		{
 			"path": "schemas/machine/v1/fixtures/sequences.json",
 			"sha256": "35fdb21aba49c9ebe723a97e90da0b041a0ca190a498c20712b5aa320d3d7759"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/sessions-invalid.json"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/sessions.json"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/valid.json",

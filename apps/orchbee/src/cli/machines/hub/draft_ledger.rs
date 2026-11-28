@@ -199,8 +199,14 @@ impl DraftLedger {
         Arc::clone(&self.persister)
     }
 
-    /// Reconciles loaded startup orphans against a cleanly read catalog without blocking: any ID now
-    /// saved in the catalog leaves `orphans` immediately; remaining unswept IDs are marked
+    /// Whether the ledger holds drafts an earlier hub left behind, which only every Session's
+    /// catalog together can settle.
+    pub(super) fn has_orphans(&self) -> bool {
+        !self.orphans.is_empty()
+    }
+
+    /// Reconciles loaded startup orphans against cleanly read catalogs without blocking: any ID now
+    /// saved in one of them leaves `orphans` immediately; remaining unswept IDs are marked
     /// in-flight and returned so an off-lock worker can delete their OS credentials.
     pub(super) fn reconcile_catalog(
         &mut self,

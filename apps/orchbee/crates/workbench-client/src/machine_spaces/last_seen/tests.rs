@@ -57,7 +57,10 @@ fn every_stored_sample_opens_through_the_reader() {
             .keys()
             .map(|id| ProfileId::parse(id).unwrap())
             .collect::<Vec<_>>();
-        let listed = LastSeen::in_data_root(data).checkpoints(&machines);
+        // `default` reads the list an earlier release kept on the device.
+        let listed =
+            LastSeen::in_session(data, &orchbee_local_runtime::SessionName::default_session())
+                .checkpoints(&machines);
         assert!(
             listed.len() == machines.len()
                 && listed

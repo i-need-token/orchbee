@@ -154,6 +154,13 @@ pub const CATALOG_PARTS: &str = "catalog-parts";
 /// helper serves that channel.
 pub const NODE: &str = "node";
 
+/// The `machine-hub` capability before a client names its local Session in `attach`, and the hub
+/// gives the connection only that Session's catalog. A hub without it serves one catalog to every
+/// client; a client without it belongs to `default`. Per-Session saved machines are unfinished, so
+/// a build for the release environment neither offers nor lists it, and its Sessions share one
+/// catalog.
+pub const SESSIONS: &str = "sessions";
+
 /// The `worker-host` capability before a Worker may ask a Host to run a program without a terminal,
 /// which outlives the Worker, and the Host reports its exit with `ProgramExited`.
 pub const BACKGROUND_PROGRAMS: &str = "background-programs";
@@ -265,7 +272,7 @@ impl ConnectionKind {
                 SCREEN_GATED_SEND,
                 TERMINAL_LIFECYCLE_READ,
             ],
-            Self::MachineHub => &[CAPACITY, CATALOG_PARTS],
+            Self::MachineHub => &[CAPACITY, CATALOG_PARTS, SESSIONS],
             Self::MachineLink => &[CAPACITY],
             // The Worker reads the holdings its platform's Hosts make: program holdings everywhere,
             // and PTY holdings beside them elsewhere than Windows, where it updates the Keeper by
@@ -279,8 +286,8 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`] and [`FILES_SEARCH`] in the release
-    /// environment.
+    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`] and [`SESSIONS`] in the
+    /// release environment, whose File Bar and per-Session saved machines are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -290,6 +297,7 @@ impl ConnectionKind {
                 .without(FILES_EDIT)
                 .without(FILES_HISTORY)
                 .without(FILES_SEARCH)
+                .without(SESSIONS)
         } else {
             capabilities
         }
@@ -332,7 +340,7 @@ impl ConnectionKind {
                 TERMINAL_LIFECYCLE_READ,
             ]),
             Self::Keeper => capability_set(&[PARENT, PROGRAMS, PTY, RECOVERY, REEXEC]),
-            Self::MachineHub => capability_set(&[CAPACITY, CATALOG_PARTS, NODE]),
+            Self::MachineHub => capability_set(&[CAPACITY, CATALOG_PARTS, NODE, SESSIONS]),
             Self::MachineLink => capability_set(&[CAPACITY, NODE]),
         }
     }
