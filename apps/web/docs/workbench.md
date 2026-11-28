@@ -262,23 +262,25 @@ node apps/web/scripts/attribute-main-bundle.mjs --baseline 721b471ed \
   --shared 651303768,a5ebd9a03,98209e3b0,c9bfb1168 --other 2ed28e713,19c6e46c4,16cdddf47
 ```
 
-| Main bundle scripts, measured at `e27e9c9c2` | Raw         | Gzip        |
+The baseline row builds `721b471ed` with the measured commit's `@orchbee/i18n` build, so neither side
+carries translator descriptions.
+
+| Main bundle scripts, measured at `00d12bc4b` | Raw         | Gzip        |
 | -------------------------------------------- | ----------- | ----------- |
-| At the baseline                              | 3,480,448 B | 948,319 B   |
-| At `e27e9c9c2`                               | 3,795,177 B | 1,029,040 B |
-| File Bar lines                               | 256,453 B   | 64,982 B    |
-| Shared improvements                          | 30,407 B    | 8,177 B     |
-| Other features                               | 941 B       | 232 B       |
-| Growth that no changed line carries          | 26,928 B    | 7,631 B     |
+| At the baseline                              | 3,404,542 B | 933,757 B   |
+| At `00d12bc4b`                               | 3,700,543 B | 1,011,956 B |
+| File Bar lines                               | 239,580 B   | 63,038 B    |
+| Shared improvements                          | 28,880 B    | 8,229 B     |
+| Other features                               | 710 B       | 169 B       |
+| Growth that no changed line carries          | 26,831 B    | 7,453 B     |
 
 Growth that no changed line carries is the rest of the difference from the baseline: longer module
 IDs, the loader's map of the new chunks, and parts of older modules that new code started to use.
 The File Bar's lines are in the main bundle because the Workbench holds them: its hooks, Actions
-and shortcut rows for the File Bar (13,422 B gzip), the file session and Git ports over a Server
-(7,373 B) with the `files` protocol (5,461 B), the overlay's tab model (5,903 B), and the file icons
-(5,631 B). Its message domains add 19,832 B because `@orchbee/i18n` carries every domain in one
-module; 6,062 B of that is the translator descriptions that its descriptors keep at runtime. Each
-group is measured alone. The main stylesheet grew from 72,512 B to 77,136 B gzip.
+and shortcut rows for the File Bar (15,592 B gzip), the file session and Git ports over a Server
+(7,518 B) with the `files` protocol (5,506 B), the overlay's tab model (6,280 B), and the file icons
+(5,902 B). Its message domains add 18,972 B because `@orchbee/i18n` carries every domain in one
+module. Each group is measured alone. The main stylesheet grew from 72,512 B to 77,136 B gzip.
 
 ### Search modeling record
 
