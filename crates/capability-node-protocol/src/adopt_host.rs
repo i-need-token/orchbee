@@ -36,7 +36,9 @@ pub const MAXIMUM_ADOPT_HOST_SLOTS: usize = 4;
 pub enum AdoptHostKind {
     /// A running Host.
     Host {
-        /// The registered process, where the Session record registers one (Windows).
+        /// The registered process, where the Session record registers one (Windows). A Server
+        /// that cannot read the record, as a remote node's, names none, and the Worker reads the
+        /// one its own runtime record registers.
         process: Option<AdoptHostProcess>,
     },
     /// The Host ended while the Session's Keeper kept its programs: the replacement starts a

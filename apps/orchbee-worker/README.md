@@ -267,7 +267,10 @@ The last page is answered within 18 seconds of its arrival, inside the Server's 
   loop above. On Windows the Worker adopts every slot the target names, each as below, and the first
   that fails fails the adoption; on macOS and Linux a target naming a slot other than the first is
   `host-refused`.
-- For a Host, the Worker dials the endpoint of its slot. Windows opens the recorded process by ID, requires it alive with the recorded creation
+- For a Host, the Worker dials the endpoint of its slot. On Windows a slot that names no process
+  takes the one the Worker's own runtime record registers there, as a remote node's Server, which
+  cannot read the node's record, sends it, and is `host-gone` when that record holds no running
+  Host in the slot. Windows opens the recorded process by ID, requires it alive with the recorded creation
   time, keeps its handle, and after the dial requires the pipe's server process to be that process.
   macOS and Linux require the Host lock held, the endpoint to be a socket of this user with mode
   0600, and the peer's effective user to be this user; a recorded process ID is never trusted there.

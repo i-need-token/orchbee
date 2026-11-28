@@ -267,6 +267,12 @@ fn adopt_slot(
     let keeper_channel = (channel.server, channel.correlation, channel.deadline);
     let found = match slot.kind {
         AdoptHostKind::Host { process } => {
+            // Elsewhere than on Windows the Host lock proves the Host, and no process ID is trusted.
+            #[cfg(windows)]
+            let process = match process {
+                Some(process) => Some(process),
+                None => recorded_host(runtime, host_slot)?,
+            };
             match host::adopt(runtime, host_slot, process, slot.epoch, channel) {
                 Err(failed)
                     if failed.error.is::<crate::host_connection::HostStopping>()
@@ -304,6 +310,39 @@ fn adopt_slot(
         return with_keeper(found, keeper, keeper_channel, bindings).map(Some);
     }
     Ok(Some(found))
+}
+
+/// The Host process this Worker's runtime record registers in `slot`, for a target that names
+/// none, as a remote node's Server, which cannot read the node's record, sends it. A slot whose
+/// Host is gone, or never ran, fails the adoption as `host-gone`; a record that cannot be read
+/// leaves verification to refuse as it would without one.
+#[cfg(windows)]
+fn recorded_host(
+    runtime: &Path,
+    slot: HostSlot,
+) -> Result<Option<orchbee_capability_node_protocol::AdoptHostProcess>, host::Failed> {
+    use orchbee_local_runtime::HostPresence;
+    let presence = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
+        .ok()
+        .and_then(|root| orchbee_local_runtime::recorded_host(&root, runtime, slot).ok());
+    match presence {
+        Some(HostPresence::Running(Some((pid, creation)))) => Ok(std::num::NonZeroU32::new(pid)
+            .zip(NonZeroU64::new(creation))
+            .map(|(process_id, creation_time)| {
+                orchbee_capability_node_protocol::AdoptHostProcess {
+                    process_id,
+                    creation_time,
+                }
+            })),
+        Some(HostPresence::NotStarted | HostPresence::Spawning | HostPresence::Gone) => {
+            Err(host::Failed {
+                failure: AdoptHostFailure::HostGone,
+                restarts: 0,
+                error: "no Host runs in the slot".into(),
+            })
+        }
+        Some(HostPresence::Running(None) | HostPresence::Unknown) | None => Ok(None),
+    }
 }
 
 /// Frees `slot` of a Host that refused this Worker as `stopping` once its process ended within

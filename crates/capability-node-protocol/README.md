@@ -633,9 +633,10 @@ Worker applies them together only after the last. A page's body after its kind i
 (`u8`, 0 through 4; 0 when no Host was started), each slot, and the registered Keeper (option:
 nonzero PID `u32`, nonzero creation time `u64`), present exactly when a slot is a recovery. A slot
 is its number (`u8`, 0 through 3, each named once), a tag, 1 Host with the registered process
-(option: nonzero PID `u32`, nonzero creation time `u64`) or 2 Recovery for a Host that ended while
-the Keeper kept its programs, and the Host's or the lost Host's epoch (option: 16; two slots never
-name one). A binding is its product Terminal ID (16), Host creation, epoch and
+(option: nonzero PID `u32`, nonzero creation time `u64`; absent from a Server that cannot read the
+Session record, as a remote node's, and then the Worker reads its own runtime record's) or 2
+Recovery for a Host that ended while the Keeper kept its programs, and the Host's or the lost Host's
+epoch (option: 16; two slots never name one). A binding is its product Terminal ID (16), Host creation, epoch and
 terminal IDs (16 each), state (`u8`: 1 awaiting start, 2 started), the highest fence the Server
 issued (positive `u64`), and an optional Close in flight: Close operation ID (16), highest attempt
 generation (positive `u64`), step ordinal (`u8`, 1 through 32) and an effect-unknown flag. A page

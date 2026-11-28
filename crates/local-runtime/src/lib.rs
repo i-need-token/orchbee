@@ -188,7 +188,7 @@ pub use registered_child::{
 };
 mod durable_sessions;
 pub use durable_sessions::{
-    Fenced, HostSlotPresence, RetainedSessionRecord, Successor, session_moved_to,
+    Fenced, HostSlotPresence, RetainedSessionRecord, Successor, recorded_host, session_moved_to,
 };
 mod exact_process;
 pub use exact_process::ExactProcess;
