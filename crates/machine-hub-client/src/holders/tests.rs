@@ -2,7 +2,7 @@
 //! may be clients attached to it, and what a Session read that cannot finish means.
 
 use super::{Scan, decide};
-use crate::machine_hub::SessionRead;
+use crate::SessionRead;
 
 const STORE: &str = r"C:\Users\person\AppData\Local\Programs\Orchbee";
 const HUB: u32 = 100;

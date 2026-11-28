@@ -12,15 +12,13 @@ use crate::{
     localization::Locale,
     machines::{Catalog, LOCAL, Profile},
 };
+use orchbee_machine_hub_client::{HubClient, Notice};
 use orchbee_machine_protocol::{
     MachineId, Time,
     capacity::{Bytes, Capacity},
     hub::{CapacityOutcome, Catalog as HubCatalog, Event, MachineState, Reply, Request},
 };
-use orchbee_workbench_client::application::{
-    machine_capacity,
-    machine_hub::{HubClient, Notice},
-};
+use orchbee_workbench_client::application::machine_capacity;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,

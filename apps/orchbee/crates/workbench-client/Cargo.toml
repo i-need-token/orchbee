@@ -18,7 +18,9 @@ orchbee-connection-handshake = { path = "../../../../crates/connection-handshake
 orchbee-local-client = { path = "../local-client" }
 orchbee-local-ipc = { path = "../../../../crates/local-ipc" }
 orchbee-local-runtime = { path = "../../../../crates/local-runtime" }
-# The `machine-hub` records the hub's one client owner exchanges.
+# The hub's client owner and the local endpoints of saved machines.
+orchbee-machine-hub-client = { path = "../../../../crates/machine-hub-client" }
+# The `machine-hub` records the TUI's machine views exchange with the hub.
 orchbee-machine-protocol = { path = "../../../../crates/machine-protocol" }
 crossterm.workspace = true
 orchbee-agent-integration = { path = "../../../../crates/agent-integration" }
@@ -39,8 +41,6 @@ toml_edit.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 nix = { workspace = true, features = ["dir", "fs", "poll", "signal", "user"] }
-# The same-user proof of every machine endpoint's peer.
-orchbee-local-peer-credentials = { path = "../../../../crates/local-peer-credentials" }
 rustix = { workspace = true, features = ["fs", "termios"] }
 signal-hook.workspace = true
 

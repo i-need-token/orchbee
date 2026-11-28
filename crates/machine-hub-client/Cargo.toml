@@ -1,0 +1,28 @@
+[package]
+name = "orchbee-machine-hub-client"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+orchbee-connection-handshake = { path = "../connection-handshake" }
+orchbee-local-ipc = { path = "../local-ipc" }
+orchbee-local-runtime = { path = "../local-runtime" }
+# The `machine-hub` records the hub's one client owner exchanges.
+orchbee-machine-protocol = { path = "../machine-protocol" }
+
+[target.'cfg(unix)'.dependencies]
+# Proving the hub gone after `exit`, by signalling its process.
+nix = { workspace = true, features = ["signal"] }
+# The same-user proof of every machine endpoint's peer.
+orchbee-local-peer-credentials = { path = "../local-peer-credentials" }
+# Whether a socket holds bytes to read.
+rustix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Opening the hub's process to wait for its exit, and the elevation checks of the holders.
+winsafe = { workspace = true, features = ["kernel"] }
+
+[lints]
+workspace = true

@@ -32,6 +32,9 @@ mod requests {
         localization::Locale,
         machines::{Catalog, Connection, Draft, Error as CatalogError, ProfileId, Store},
     };
+    use orchbee_machine_hub_client::{
+        AttachFailure, Attachment, HubClient, OpenCancel, Opening, RequestFailure,
+    };
     use orchbee_machine_protocol::{
         MachineId,
         hub::{
@@ -39,10 +42,7 @@ mod requests {
             ReloadOutcome, Reply, Request, StopSessionOutcome,
         },
     };
-    use orchbee_workbench_client::application::{
-        machine_add::Proposal,
-        machine_hub::{AttachFailure, Attachment, HubClient, OpenCancel, Opening, RequestFailure},
-    };
+    use orchbee_workbench_client::application::{machine_add::Proposal, machines::hub_target};
     use std::{
         sync::{Arc, mpsc},
         thread,
@@ -501,7 +501,7 @@ mod requests {
             watch: false,
         };
         let (client, _attached) = wait(context, move |deadline| {
-            HubClient::open(attachment, deadline)
+            hub_target().and_then(|target| HubClient::open(target, attachment, deadline))
         })?
         .map_err(attach_error)?;
         Ok(Arc::new(client))
@@ -528,12 +528,15 @@ mod requests {
             watch,
         };
         match wait(context, move |deadline| {
-            HubClient::open_with(
-                attachment,
-                deadline,
-                Opening::Present,
-                &OpenCancel::default(),
-            )
+            hub_target().and_then(|target| {
+                HubClient::open_with(
+                    target,
+                    attachment,
+                    deadline,
+                    Opening::Present,
+                    &OpenCancel::default(),
+                )
+            })
         })? {
             Ok((client, _attached)) => Ok(Some(Arc::new(client))),
             Err(AttachFailure::Closing) => Ok(None),

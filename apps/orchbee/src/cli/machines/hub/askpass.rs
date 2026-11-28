@@ -9,13 +9,11 @@ use crate::cli::machines::askpass::{
     ANSWER_ROLE, ASKPASS_ROLE, Asked, RAISE_HEADER_BYTES, REMEMBERED, Raise, TAKEN, TICKET_BYTES,
     UNREMEMBERED, hex, question, unhex,
 };
-use orchbee_machine_protocol::{AnswerToken, PathText, hub::AnswerEndpoint, hub::QuestionKind};
-use orchbee_workbench_client::application::{
-    machine_credentials::SecretKind,
-    machine_endpoint::{
-        self, LocalListener, LocalStream, names_private_endpoint, private_endpoint,
-    },
+use orchbee_machine_hub_client::{
+    self as machine_endpoint, LocalListener, LocalStream, names_private_endpoint, private_endpoint,
 };
+use orchbee_machine_protocol::{AnswerToken, PathText, hub::AnswerEndpoint, hub::QuestionKind};
+use orchbee_workbench_client::application::machine_credentials::SecretKind;
 use std::{
     io::{Read, Write},
     net::Shutdown,

@@ -13,6 +13,7 @@
 //! run that delivered answers, no file under the scratch root and no captured stream holds one.
 
 use super::*;
+use orchbee_machine_hub_client::{DeliveryFailure, deliver};
 use orchbee_machine_protocol::{
     AnswerToken, Id,
     hub::{
@@ -20,7 +21,6 @@ use orchbee_machine_protocol::{
         NeedsLoginCause, Question, QuestionKind, Trigger,
     },
 };
-use orchbee_workbench_client::application::machine_hub::{DeliveryFailure, deliver};
 use sha2::{Digest, Sha256};
 
 #[path = "questions/remembered.rs"]

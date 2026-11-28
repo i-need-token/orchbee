@@ -3,10 +3,9 @@
 //! own. No thread holds the hub owner's lock while it reads or writes the endpoint, and each
 //! channel's credit returns only as its own endpoint takes the bytes.
 use super::{Gate, StartedCarrier};
-use crate::{
-    machine_endpoint::{LocalStream, bind, hold_folder, private_endpoint},
-    machine_hub::{ChannelDelivery, ChannelHandle, HubClient},
-    machines::ProfileId,
+use crate::machines::ProfileId;
+use orchbee_machine_hub_client::{
+    ChannelDelivery, ChannelHandle, HubClient, LocalStream, bind, hold_folder, private_endpoint,
 };
 use orchbee_machine_protocol::{MachineId, hub::Channel};
 use std::{

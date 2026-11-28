@@ -82,7 +82,7 @@ pub struct RelayedSession {
 /// refusal by its name, `transient` for a Session at capacity, stopping or out of time, `protocol`
 /// for an answer outside its contract, and `link-lost` when the channel ended before admission.
 pub fn relay_session(machine: &str, deadline: Instant) -> Result<RelayedSession, &'static str> {
-    use crate::machine_hub::{Attachment, HubClient, OpenCancel, Opening};
+    use orchbee_machine_hub_client::{Attachment, HubClient, OpenCancel, Opening};
     Capability::SavedMachines
         .require()
         .map_err(|_| "hub-unavailable")?;
@@ -93,7 +93,9 @@ pub fn relay_session(machine: &str, deadline: Instant) -> Result<RelayedSession,
         asks: false,
         watch: false,
     };
+    let target = crate::machines::hub_target().map_err(|_| "hub-unavailable")?;
     let (hub, _) = HubClient::open_with(
+        target,
         attachment,
         deadline,
         Opening::Present,

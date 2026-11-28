@@ -8,12 +8,10 @@ use super::{
     super::{Context, Error, Report, connect},
     INPUT_SOURCE, Outcome, Refusal, mapped,
 };
+use orchbee_machine_hub_client::{ChannelDelivery, ChannelFailure, ChannelHandle, HubClient};
 use orchbee_machine_protocol::{
     MachineId, ResetReason,
     hub::{Channel, Outcome as ChannelOutcome},
-};
-use orchbee_workbench_client::application::machine_hub::{
-    ChannelDelivery, ChannelFailure, ChannelHandle, HubClient,
 };
 use std::{
     sync::Arc,

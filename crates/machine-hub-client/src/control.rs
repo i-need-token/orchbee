@@ -2,7 +2,7 @@
 //! one path that ends a hub on purpose, and watching a hub until it goes.
 
 use super::connection::{self, Reached};
-use crate::machine_endpoint::endpoint_exists;
+use crate::endpoint::endpoint_exists;
 use orchbee_connection_handshake::{
     ControlRequest, Extensions, InitiatorMessage, ProcessRole, RejectionReason, RequestFailure,
     RequestKind, RequestReply, conclude_request,

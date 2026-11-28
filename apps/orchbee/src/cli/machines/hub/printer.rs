@@ -4,13 +4,14 @@
 
 use super::lifetime::Moment;
 use crate::{cli::Output, cli_text::CliText, localization::Locale};
+use orchbee_machine_hub_client::{
+    AttachFailure, Attachment, HubClient, Notice, data_root, running,
+};
 use orchbee_machine_protocol::{
     MachineId,
     hub::{Catalog, Event, HubState, MachineState},
 };
-use orchbee_workbench_client::application::machine_hub::{
-    AttachFailure, Attachment, HubClient, Notice, data_root, running,
-};
+use orchbee_workbench_client::application::machines::hub_target;
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
@@ -64,7 +65,7 @@ fn collect() -> Result<(Report, u32), AttachFailure> {
         asks: false,
         watch: true,
     };
-    let (client, attached) = HubClient::open(attachment, Instant::now() + ATTACH)?;
+    let (client, attached) = HubClient::open(hub_target()?, attachment, Instant::now() + ATTACH)?;
     let report = watch(&client, attached.hub, Instant::now() + READ);
     client.close();
     let report = report?;

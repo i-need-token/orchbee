@@ -17,6 +17,7 @@ use crate::{
     cli_text::{CliText, MachineQuestion, RememberedLine},
     localization::Locale,
 };
+use orchbee_machine_hub_client::{DeliveryFailure, HubClient, Notice, RequestFailure, deliver};
 use orchbee_machine_protocol::{
     Id, MachineId,
     hub::{
@@ -24,9 +25,6 @@ use orchbee_machine_protocol::{
         QuestionKind, Reply, Request,
     },
     wipe,
-};
-use orchbee_workbench_client::application::machine_hub::{
-    DeliveryFailure, HubClient, Notice, RequestFailure, deliver,
 };
 use std::{
     io::{self, Write},

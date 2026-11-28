@@ -1,7 +1,7 @@
 //! One connection to the hub's endpoint and one `OBHS` exchange on it, which attaching and the
 //! control requests share, with the pause and the `capacity` retry every call keeps.
 
-use crate::machine_endpoint::{LocalStream, refused_from_above};
+use crate::endpoint::{LocalStream, refused_from_above};
 use orchbee_connection_handshake::{
     AcceptorMessage, InitiatorMessage, encode_initiator_frame, read_acceptor_message,
 };

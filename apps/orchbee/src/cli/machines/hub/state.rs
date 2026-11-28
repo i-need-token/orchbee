@@ -19,6 +19,7 @@ use super::{
 use crate::cli::machines::askpass::{RECALL_BYTES, recall};
 use orchbee_connection_handshake::{CATALOG_PARTS, CapabilitySet, NODE, SESSIONS};
 use orchbee_local_runtime::{DataRoot, SessionName};
+use orchbee_machine_hub_client::LocalStream;
 use orchbee_machine_protocol::{
     Connection, MachineId,
     hub::{self, ConnectOutcome, Event, Reply},
@@ -26,7 +27,6 @@ use orchbee_machine_protocol::{
 use orchbee_workbench_client::application::machine_credentials::{
     Failure, Item, SecretKind, Store,
 };
-use orchbee_workbench_client::application::machine_endpoint::LocalStream;
 use std::{
     collections::{BTreeMap, BTreeSet},
     net::Shutdown,

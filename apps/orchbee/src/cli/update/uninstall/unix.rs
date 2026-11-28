@@ -11,7 +11,7 @@ use super::super::menu_entry::MenuEntry;
 use super::super::path_step;
 pub(super) use super::super::running_programs::{StoreProcess, ancestors, inside, same};
 use orchbee_local_runtime::DataRoot;
-use orchbee_workbench_client::application::machine_hub;
+use orchbee_machine_hub_client as machine_hub;
 use std::{
     fs, io,
     path::{Path, PathBuf},

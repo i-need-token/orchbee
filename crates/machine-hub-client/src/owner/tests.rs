@@ -1,13 +1,15 @@
 use super::super::{
     AttachFailure, Attachment, ChannelDelivery, HubClient, Notice, OpenCancel, Opening,
-    RequestFailure,
+    RequestFailure, Target,
 };
-use crate::machine_endpoint::{bind_locked, hold_folder};
+use crate::endpoint::{bind_locked, hold_folder};
 use orchbee_connection_handshake::{
     AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, ConnectionKind, Decision, ProcessState,
     ProductVersion, encode_acceptor_frame, read_initiator_message,
 };
-use orchbee_local_runtime::{DataRoot, create_private_directory, machine_hub_endpoint};
+use orchbee_local_runtime::{
+    DataRoot, SessionName, create_private_directory, machine_hub_endpoint,
+};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Count, Delivery, Frame, FrameDecoder, FrameKind, MachineId, Message,
     hub::{self, AttachOutcome, Channel, HubState, ReloadOutcome, Reply, Request},
@@ -24,6 +26,15 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+
+/// `default`'s attachment to the hub of `root`; no case here starts a hub.
+fn target(root: DataRoot) -> Target {
+    Target {
+        root,
+        session: SessionName::default_session(),
+        program: PathBuf::new(),
+    }
+}
 
 struct TempRoot(PathBuf);
 
@@ -91,16 +102,14 @@ impl ScriptedFault {
 fn acceptor_profile() -> AcceptorProfile {
     AcceptorProfile::local(
         ConnectionKind::MachineHub,
-        ProductVersion::new(env!("CARGO_PKG_VERSION"))
+        ProductVersion::new(orchbee_local_runtime::PRODUCT_VERSION)
             .expect("package version is valid handshake ASCII"),
         Build::default(),
         orchbee_local_runtime::environment_name(),
     )
 }
 
-fn accept_hub_connection(
-    stream: &mut crate::machine_endpoint::LocalStream,
-) -> Connection<hub::Hub> {
+fn accept_hub_connection(stream: &mut crate::endpoint::LocalStream) -> Connection<hub::Hub> {
     answer_attach(
         stream,
         AttachOutcome::Attached {
@@ -111,7 +120,7 @@ fn accept_hub_connection(
 
 /// Admits the offer and answers the `attach` request with `outcome`.
 fn answer_attach(
-    stream: &mut crate::machine_endpoint::LocalStream,
+    stream: &mut crate::endpoint::LocalStream,
     outcome: AttachOutcome,
 ) -> Connection<hub::Hub> {
     let profile = acceptor_profile();
@@ -167,10 +176,7 @@ fn answer_attach(
     conn
 }
 
-fn flush_frames(
-    conn: &mut Connection<hub::Hub>,
-    stream: &mut crate::machine_endpoint::LocalStream,
-) {
+fn flush_frames(conn: &mut Connection<hub::Hub>, stream: &mut crate::endpoint::LocalStream) {
     let mut bytes = Vec::new();
     while let Some(frame) = conn.poll_transmit() {
         bytes.extend_from_slice(&frame.encode());
@@ -183,7 +189,7 @@ fn flush_frames(
 fn next_delivery(
     conn: &mut Connection<hub::Hub>,
     decoder: &mut FrameDecoder,
-    stream: &mut crate::machine_endpoint::LocalStream,
+    stream: &mut crate::endpoint::LocalStream,
 ) -> Option<Delivery<hub::Hub>> {
     let mut buf = [0_u8; 4096];
     loop {
@@ -211,10 +217,7 @@ fn next_delivery(
 
 fn bind_test_endpoint(
     root: &DataRoot,
-) -> (
-    crate::machine_endpoint::FolderHold,
-    crate::machine_endpoint::LocalListener,
-) {
+) -> (crate::endpoint::FolderHold, crate::endpoint::LocalListener) {
     create_private_directory(&root.machines()).expect("create private machines directory");
     let endpoint = machine_hub_endpoint(root).expect("derive hub endpoint");
     let folder = hold_folder().expect("hold socket folder");
@@ -318,8 +321,8 @@ fn a_violation_ends_only_its_connection_and_the_owner_reattaches() {
         });
 
         let deadline = Instant::now() + Duration::from_secs(10);
-        let (client, _) = HubClient::open_with_in(
-            root,
+        let (client, _) = HubClient::open_with(
+            target(root),
             Attachment {
                 presence: true,
                 asks: false,
@@ -449,8 +452,8 @@ fn repeated_violations_reach_the_bound_and_preserve_protocol_failure() {
     });
 
     let deadline = Instant::now() + Duration::from_secs(15);
-    let (client, _) = HubClient::open_with_in(
-        root,
+    let (client, _) = HubClient::open_with(
+        target(root),
         Attachment::default(),
         deadline,
         Opening::Join,
@@ -519,8 +522,8 @@ fn an_owner_that_reaches_only_the_present_hub_never_starts_one() {
     let temp = TempRoot::new("present");
     let root = temp.data_root();
     let open = |root: &DataRoot| {
-        HubClient::open_with_in(
-            root.clone(),
+        HubClient::open_with(
+            target(root.clone()),
             Attachment::default(),
             Instant::now() + Duration::from_secs(10),
             Opening::Present,

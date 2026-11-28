@@ -9,13 +9,12 @@
 //! connection it was opened on and reads `lost` when that connection is lost.
 
 use super::{
-    AttachFailure, Attached, Attachment, Incompatible,
+    AttachFailure, Attached, Attachment, Incompatible, Target,
     attach::{self, Cancel, Link, READ_BUFFER_BYTES, Start},
-    data_root,
 };
-use crate::machine_endpoint::LocalStream;
+use crate::endpoint::LocalStream;
 use orchbee_connection_handshake::{CAPACITY, CapabilitySet, SESSIONS};
-use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, SessionName, log_event};
+use orchbee_local_runtime::{LogLevel, LogValue, SessionName, log_event};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, Id, Message, ResetReason, SendError, Violation,
     hub::{self, AttachOutcome, CatalogParts, Event, HubState, Outcome, Reply, Request},
@@ -145,9 +144,9 @@ pub struct HubClient {
 }
 
 struct Inner {
-    root: DataRoot,
-    /// The local Session this owner attaches for, whose catalog alone the hub shows it.
-    session: SessionName,
+    /// The hub, the local Session this owner attaches for, whose catalog alone the hub shows it,
+    /// and the program that starts a hub.
+    target: Target,
     /// The owner was opened [`Opening::Present`]: it re-attaches only to a hub serving the data
     /// root at that moment, whatever ended the last connection.
     present_only: bool,
@@ -256,63 +255,34 @@ struct Reading {
 }
 
 impl HubClient {
-    /// Attaches as `attachment` to the hub of this process's data root, starting it when none
-    /// runs, within `deadline`.
+    /// Attaches as `attachment` to `target`'s hub, starting it when none runs, within `deadline`.
     ///
     /// # Errors
     ///
     /// [`AttachFailure`] as attach or start answers; `closing` when the hub was still closing at
     /// the deadline.
     pub fn open(
+        target: Target,
         attachment: Attachment,
         deadline: Instant,
     ) -> Result<(Self, Attached), AttachFailure> {
-        Self::open_with(attachment, deadline, Opening::Start, &OpenCancel::default())
+        Self::open_with(
+            target,
+            attachment,
+            deadline,
+            Opening::Start,
+            &OpenCancel::default(),
+        )
     }
 
-    /// Attaches as `attachment` of the Session this invocation targets within `deadline`,
-    /// starting a hub only as `opening` allows, until `cancel` ends the attempt.
+    /// Attaches as `attachment` to `target`'s hub within `deadline`, starting a hub only as
+    /// `opening` allows, until `cancel` ends the attempt.
     ///
     /// # Errors
     ///
-    /// As [`HubClient::open`]; `timeout` once cancelled, and `data-root` when the Session cannot
-    /// be told.
+    /// As [`HubClient::open`]; `timeout` once cancelled.
     pub fn open_with(
-        attachment: Attachment,
-        deadline: Instant,
-        opening: Opening,
-        cancel: &OpenCancel,
-    ) -> Result<(Self, Attached), AttachFailure> {
-        let root = data_root()?;
-        let session =
-            crate::local_activation::target_session_name().ok_or(AttachFailure::DataRoot)?;
-        Self::open_at(root, session, attachment, deadline, opening, cancel)
-    }
-
-    #[cfg(test)]
-    pub(super) fn open_with_in(
-        root: DataRoot,
-        attachment: Attachment,
-        deadline: Instant,
-        opening: Opening,
-        cancel: &OpenCancel,
-    ) -> Result<(Self, Attached), AttachFailure> {
-        let session = SessionName::default_session();
-        Self::open_at(root, session, attachment, deadline, opening, cancel)
-    }
-
-    #[cfg(test)]
-    pub(super) fn fault_records(&self) -> Vec<FaultRecord> {
-        self.inner
-            .faults
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
-    }
-
-    fn open_at(
-        root: DataRoot,
-        session: SessionName,
+        target: Target,
         attachment: Attachment,
         deadline: Instant,
         opening: Opening,
@@ -324,11 +294,11 @@ impl HubClient {
             Opening::Join => Start::Never,
             Opening::Present => Start::Present,
         };
-        let link = attach::attach(&root, attachment, &session, deadline, start, &cancel.0)?;
+        let link = attach::attach(&target, attachment, deadline, start, &cancel.0)?;
+
         let attached = link.attached;
         let inner = Arc::new(Inner {
-            root,
-            session,
+            target,
             present_only: opening == Opening::Present,
             cancel: Cancel::default(),
             state: Mutex::new(State {
@@ -380,6 +350,15 @@ impl HubClient {
         Ok((client, attached))
     }
 
+    #[cfg(test)]
+    pub(super) fn fault_records(&self) -> Vec<FaultRecord> {
+        self.inner
+            .faults
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
     /// Sends `request` and waits for its reply within `deadline`. While the owner re-attaches, the
     /// request waits for the new connection. An `attach` that is answered `attached` becomes what a
     /// later re-attachment restores; the owner names its own Session in it, whatever `request`
@@ -410,7 +389,7 @@ impl HubClient {
                 }
                 Some(current) => match current.connection.request(stated(
                     &current.capabilities,
-                    &self.inner.session,
+                    &self.inner.target.session,
                     &request,
                 )) {
                     Ok(id) => {
@@ -854,14 +833,7 @@ impl Inner {
             (Start::UntilStopping, lost + ATTEMPT)
         };
         loop {
-            let attached = attach::attach(
-                &self.root,
-                attachment,
-                &self.session,
-                deadline,
-                start,
-                &self.cancel,
-            );
+            let attached = attach::attach(&self.target, attachment, deadline, start, &self.cancel);
             let mut state = self.lock();
             if state.closing {
                 if let Ok(link) = attached {

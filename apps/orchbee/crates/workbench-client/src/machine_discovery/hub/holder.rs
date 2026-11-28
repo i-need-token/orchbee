@@ -3,13 +3,13 @@
 use super::{Ask, Hub, Reach, Reported, Settled, Shared, State, Stop};
 use crate::{
     background_thread::BackgroundThread,
-    machine_hub::{
-        AttachFailure, Attachment, DeliveryFailure, HubClient, HubWatch, Incompatible, Notice,
-        Opening, data_root, deliver as deliver_answer, present,
-    },
     machine_login::{self, Answer, Delivery, Token},
     machine_overview::Blocked,
     machine_retry::Backoff,
+};
+use orchbee_machine_hub_client::{
+    AttachFailure, Attachment, DeliveryFailure, HubClient, HubWatch, Incompatible, Notice, Opening,
+    data_root, deliver as deliver_answer, present,
 };
 use orchbee_machine_protocol::{
     Id, MachineId,
@@ -246,30 +246,38 @@ fn attach(
         asks: shared.lock().asks,
         ..ATTACHMENT
     };
-    let client =
-        match HubClient::open_with(attachment, Instant::now() + bound, opening, &shared.cancel) {
-            Ok((client, _attached)) => Arc::new(client),
-            Err(failure) => {
-                let next = failed(failure, opening);
-                if matches!(next, Next::Stopped { .. }) {
-                    *may_start = false;
-                }
-                // Published with the count, so a selection waiting on this attachment reads both.
-                let reach = match &next {
-                    Next::Blocked(blocked) => Some(Reach::Blocked(blocked.clone())),
-                    Next::Retry => Some(Reach::Unavailable),
-                    Next::Stopped { .. } => Some(Reach::Stopped),
-                    Next::Start | Next::Restart | Next::Join => None,
-                };
-                shared.update(|state| {
-                    state.attempts.settled = state.attempts.begun;
-                    if let Some(reach) = reach {
-                        state.view.reach = reach;
-                    }
-                });
-                return next;
+    let opened = crate::machines::hub_target().and_then(|target| {
+        HubClient::open_with(
+            target,
+            attachment,
+            Instant::now() + bound,
+            opening,
+            &shared.cancel,
+        )
+    });
+    let client = match opened {
+        Ok((client, _attached)) => Arc::new(client),
+        Err(failure) => {
+            let next = failed(failure, opening);
+            if matches!(next, Next::Stopped { .. }) {
+                *may_start = false;
             }
-        };
+            // Published with the count, so a selection waiting on this attachment reads both.
+            let reach = match &next {
+                Next::Blocked(blocked) => Some(Reach::Blocked(blocked.clone())),
+                Next::Retry => Some(Reach::Unavailable),
+                Next::Stopped { .. } => Some(Reach::Stopped),
+                Next::Start | Next::Restart | Next::Join => None,
+            };
+            shared.update(|state| {
+                state.attempts.settled = state.attempts.begun;
+                if let Some(reach) = reach {
+                    state.view.reach = reach;
+                }
+            });
+            return next;
+        }
+    };
     backoff.online(Instant::now());
     let restated = shared.lock().asks != attachment.asks;
     shared.update(|state| {

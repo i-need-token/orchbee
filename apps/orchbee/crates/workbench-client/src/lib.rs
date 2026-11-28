@@ -33,8 +33,6 @@ mod machine_change;
 mod machine_color;
 mod machine_credentials;
 mod machine_discovery;
-mod machine_endpoint;
-mod machine_hub;
 mod machine_login;
 mod machine_notifications;
 mod machine_observation;
@@ -307,22 +305,6 @@ pub mod application {
         };
     }
 
-    pub mod machine_endpoint {
-        pub use crate::machine_endpoint::{
-            FolderHold, LocalListener, LocalStream, Readiness, bind, bind_locked, endpoint_exists,
-            endpoint_prefix, hold_folder, names_private_endpoint, private_endpoint,
-        };
-    }
-
-    pub mod machine_hub {
-        pub use crate::machine_hub::{
-            AttachFailure, Attached, Attachment, ChannelDelivery, ChannelFailure, ChannelHandle,
-            DeliveryFailure, EndFailure, HUB_ENTRY, HubClient, Incompatible, Notice, OpenCancel,
-            Opening, RequestFailure, SessionRead, data_root, deliver, end, read_sessions, running,
-            runtime_base,
-        };
-    }
-
     pub mod machine_observation {
         pub use crate::machine_observation::{Source, snapshot};
     }
@@ -366,7 +348,7 @@ pub mod application {
         pub use crate::machine_color::{MachineColor, Preset};
         pub use crate::machines::{
             Catalog, Connection, Draft, Edit, Error, LOCAL, Profile, ProfileId, RemoteInstall,
-            Store, default_label, names_this_computer, valid_label, valid_target,
+            Store, default_label, hub_target, names_this_computer, valid_label, valid_target,
         };
     }
 

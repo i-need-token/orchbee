@@ -4,18 +4,25 @@
 
 mod store;
 use crate::machine_color::MachineColor;
-use orchbee_connection_handshake::{ConnectionKind, SESSIONS};
 use orchbee_local_runtime::{DataRoot, SessionName, VersionedFile, VersionedRecord};
+pub(crate) use orchbee_machine_hub_client::per_session;
+use orchbee_machine_hub_client::{AttachFailure, Target, data_root};
 use serde_json::{Value, json};
 pub use store::Store;
 
-/// Whether each Session keeps its own saved machines and their last-seen list: where this build's
-/// machine hub names Sessions. A build for the release environment does not yet, so its Sessions
-/// share the copies in `internal/state/`, and its hub serves every client that one catalog.
-pub fn per_session() -> bool {
-    ConnectionKind::MachineHub
-        .capabilities_in(&orchbee_local_runtime::environment_name())
-        .contains(SESSIONS)
+/// The hub this Client process attaches to: the one serving its environment's data root, for the
+/// Session this invocation targets, started from this program when none runs.
+///
+/// # Errors
+///
+/// [`AttachFailure::DataRoot`] when the data root or the Session cannot be told, and
+/// [`AttachFailure::Unavailable`] when this program's path cannot be read.
+pub fn hub_target() -> Result<Target, AttachFailure> {
+    Ok(Target {
+        root: data_root()?,
+        session: crate::local_activation::target_session_name().ok_or(AttachFailure::DataRoot)?,
+        program: std::env::current_exe().map_err(|_| AttachFailure::Unavailable)?,
+    })
 }
 
 /// `record` of `session` in `root`: the Session's own file where Sessions keep one, otherwise the

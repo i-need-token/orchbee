@@ -7,11 +7,11 @@
 //! another version.
 
 use super::{
-    AttachFailure, Attached, Attachment, HUB_ENTRY, Incompatible,
+    AttachFailure, Attached, Attachment, HUB_ENTRY, Incompatible, Target,
     connection::{PAUSE, Reached, capacity_retry_left, connect, exchange},
     control, holders,
 };
-use crate::machine_endpoint::LocalStream;
+use crate::endpoint::LocalStream;
 use orchbee_connection_handshake::{
     Answer, Build, CapabilitySet, ConnectionKind, InitiatorMessage, Offer, OfferFailure,
     ProductVersion, Rejection, RejectionReason, SESSIONS, conclude_offer,
@@ -147,24 +147,24 @@ fn endpoint(root: &DataRoot) -> Result<PathBuf, AttachFailure> {
     machine_hub_endpoint(root).map_err(|_| AttachFailure::DataRoot)
 }
 
-/// Connects to the hub of `root`, offers `machine-hub` and attaches as `attachment` of the local
-/// Session `session`, starting the hub when none runs and `start` allows it, within `deadline`.
-/// `cancel` ends the call early with `timeout`.
+/// Connects to the hub of `target`'s data root, offers `machine-hub` and attaches as `attachment`
+/// of its local Session, starting the hub from its program when none runs and `start` allows it,
+/// within `deadline`. `cancel` ends the call early with `timeout`.
 pub(super) fn attach(
-    root: &DataRoot,
+    target: &Target,
     attachment: Attachment,
-    session: &SessionName,
     deadline: Instant,
     start: Start,
     cancel: &Cancel,
 ) -> Result<Link, AttachFailure> {
+    let (root, session) = (&target.root, &target.session);
     let endpoint = if start == Start::Present {
         // A data root that does not exist yet has no hub.
         machine_hub_endpoint(root).map_err(|_| AttachFailure::Closing)?
     } else {
         endpoint(root)?
     };
-    let executable = std::env::current_exe().map_err(|_| AttachFailure::Unavailable)?;
+    let executable = &target.program;
     let mut child: Option<RetainedChild> = None;
     let mut starts = 0;
     let mut restart_pause = RESTART_PAUSE;
@@ -275,7 +275,7 @@ pub(super) fn attach(
                         return Err(AttachFailure::Unavailable);
                     }
                     let Some(spawned) =
-                        cancel.start(|| spawn_retained(&executable, &[OsStr::new(HUB_ENTRY)]))
+                        cancel.start(|| spawn_retained(executable, &[OsStr::new(HUB_ENTRY)]))
                     else {
                         return Err(AttachFailure::Timeout);
                     };
@@ -381,7 +381,7 @@ fn attempt(
     let answer = offer(&stream, deadline)?;
     let named = if answer.capabilities.contains(SESSIONS) {
         orchbee_machine_protocol::SessionName::new(session.as_str()).ok()
-    } else if session.is_default() || !crate::machines::per_session() {
+    } else if session.is_default() || !crate::per_session() {
         // The one catalog such a hub serves is `default`'s, and every Session's where Sessions
         // share saved machines.
         None
@@ -398,8 +398,8 @@ fn attempt(
 fn offer(stream: &LocalStream, deadline: Instant) -> Result<Answer, Attempt> {
     let offer = Offer::local(
         ConnectionKind::MachineHub,
-        ProductVersion::new(env!("CARGO_PKG_VERSION"))
-            .expect("the package version is printable ASCII"),
+        ProductVersion::new(orchbee_local_runtime::PRODUCT_VERSION)
+            .expect("the product version is printable ASCII"),
         Build::default(),
         orchbee_local_runtime::environment_name(),
     );

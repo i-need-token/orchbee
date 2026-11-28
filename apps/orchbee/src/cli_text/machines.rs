@@ -459,10 +459,10 @@ impl super::CliText {
     /// The machine hub state printer's failure line.
     pub(crate) fn cli_machine_hub_failure(
         self,
-        failure: &orchbee_workbench_client::application::machine_hub::AttachFailure,
+        failure: &orchbee_machine_hub_client::AttachFailure,
     ) -> String {
-        use orchbee_workbench_client::application::machine_hub::AttachFailure as F;
-        use orchbee_workbench_client::application::machine_hub::Incompatible as I;
+        use orchbee_machine_hub_client::AttachFailure as F;
+        use orchbee_machine_hub_client::Incompatible as I;
         match (self.locale, failure) {
             (Locale::EnUs, F::Incompatible(I::Environment { environment })) => format!(
                 "The machine hub of this data folder belongs to another Orchbee build ({environment})."
@@ -485,9 +485,9 @@ impl super::CliText {
     fn cli_machine_hub_fixed_failure(
         self,
         locale: Locale,
-        failure: &orchbee_workbench_client::application::machine_hub::AttachFailure,
+        failure: &orchbee_machine_hub_client::AttachFailure,
     ) -> &'static str {
-        use orchbee_workbench_client::application::machine_hub::AttachFailure as F;
+        use orchbee_machine_hub_client::AttachFailure as F;
         match (locale, failure) {
             (Locale::EnUs, F::DataRoot) if cfg!(windows) => {
                 "The Orchbee data folder is unavailable; check USERPROFILE or ORCHBEE_HOME."

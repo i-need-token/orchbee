@@ -6,8 +6,8 @@
 use crate::diagnostic_events::NodeStart;
 use orchbee_connection_handshake::SourceCommit;
 use orchbee_local_runtime::{Cohort, CohortArtifact, DataRoot, NodeGeneration, NodeName};
+use orchbee_machine_hub_client::{LocalListener, LocalStream};
 use orchbee_machine_protocol::{Node, ResetReason};
-use orchbee_workbench_client::application::machine_endpoint::{LocalListener, LocalStream};
 use std::{
     ffi::OsStr,
     io, thread,

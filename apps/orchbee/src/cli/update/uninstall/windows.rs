@@ -14,7 +14,7 @@ use super::super::path_value::{self, Edit};
 use super::super::running_programs;
 pub(super) use super::super::running_programs::{StoreProcess, inside, same};
 use orchbee_local_runtime::{DataRoot, environment_stem, is_release};
-use orchbee_workbench_client::application::machine_hub;
+use orchbee_machine_hub_client as machine_hub;
 use std::{
     io,
     path::{Path, PathBuf},

@@ -23,6 +23,7 @@ members = [
 	"crates/local-peer-credentials",
 	"crates/local-worker-protocol",
 	"crates/local-runtime",
+	"crates/machine-hub-client",
 	"crates/machine-protocol",
 	"crates/release-records",
 	"crates/terminal-protocol",

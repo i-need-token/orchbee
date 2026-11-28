@@ -11,11 +11,11 @@ use super::{
     },
     Context, Error, Stopped, mapped,
 };
+use orchbee_machine_hub_client::{HubClient, RequestFailure};
 use orchbee_machine_protocol::{
     MachineId,
     hub::{Reply, Request, StopSessionOutcome},
 };
-use orchbee_workbench_client::application::machine_hub::{HubClient, RequestFailure};
 use std::{
     sync::Arc,
     time::{Duration, Instant},

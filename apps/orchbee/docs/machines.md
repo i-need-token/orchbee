@@ -1295,15 +1295,13 @@ wakes only the threads of the two sides it touches.
 
 One owner reaches the hub for every client: the diagnostic entries, `machine connect`, routed
 commands, the remote Session stop, uninstall and the [TUI](#persistent-tui-connections) today,
-the Desktop's Client in a later slice. It is the workbench Client crate's `machine_hub` module,
-built on every platform and used where saved machines are served, Windows, macOS and Linux. Two rules
-place it there. An internal crate never depends on the application
-target ([Rust](../../../docs/RUST.md#placement-and-workspace-ownership)), so the TUI's crate cannot
-reach code under the application's `cli`. Reusable code goes to its nearest semantic owner
-([module boundaries](../../../docs/MODULE-BOUNDARIES.md#semantic-module-design)): the workbench
-Client crate is the lowest crate that both the CLI and the TUI reach, and it already owns the
-saved-machine catalog the hub serves. The hub process stays in the application, as a Server stays
-apart from its clients. No second client loop exists: the state printer is a caller of the owner.
+the Desktop's Client in a later slice. It is the shared
+[machine hub client](../../../crates/machine-hub-client/README.md) crate, built on every platform
+and used where saved machines are served, Windows, macOS and Linux, beside the local endpoints of
+saved machines. A client names its `Target`: the data root, the Session it attaches for and the
+program that starts a hub; the Workbench Client's `hub_target` names this program and the Session
+the invocation targets. The hub process stays in the application, as a Server stays apart from its
+clients. No second client loop exists: the state printer is a caller of the owner.
 
 #### Attach or start
 

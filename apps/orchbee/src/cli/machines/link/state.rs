@@ -3,8 +3,8 @@
 //! signal; each channel's workers wait on their channel's own.
 
 use super::super::capacity::Sampler;
+use orchbee_machine_hub_client::LocalStream;
 use orchbee_machine_protocol::{ByeReason, Connection, ResetReason, link};
-use orchbee_workbench_client::application::machine_endpoint::LocalStream;
 use std::{
     collections::{BTreeMap, VecDeque},
     net::Shutdown,

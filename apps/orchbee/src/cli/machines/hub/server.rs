@@ -26,11 +26,10 @@ use orchbee_local_runtime::{
     DataRoot, HeldLock, LogRole, SessionName, create_private_directory, install_diagnostic_log,
     log_panicked, machine_hub_endpoint, panic_thread_token,
 };
-use orchbee_machine_protocol::ByeReason;
-use orchbee_workbench_client::application::{
-    machine_endpoint::{LocalListener, LocalStream, bind_locked, hold_folder},
-    machine_hub,
+use orchbee_machine_hub_client::{
+    self as machine_hub, LocalListener, LocalStream, bind_locked, hold_folder,
 };
+use orchbee_machine_protocol::ByeReason;
 use std::{
     cell::Cell,
     fs::TryLockError,

@@ -164,7 +164,7 @@ pub(super) struct Shared {
     state: Mutex<State>,
     stop: AtomicBool,
     /// Ends the holder's attachment in progress at the stop request.
-    cancel: crate::machine_hub::OpenCancel,
+    cancel: orchbee_machine_hub_client::OpenCancel,
     wakeup: Option<UiWakeup>,
     /// Held by a thread restating the attachment, so restatements reach the hub one at a time
     /// and the last carries the latest wish.
@@ -189,7 +189,7 @@ impl Shared {
             }),
             asking: Mutex::new(()),
             stop: AtomicBool::new(false),
-            cancel: crate::machine_hub::OpenCancel::default(),
+            cancel: orchbee_machine_hub_client::OpenCancel::default(),
             wakeup,
         }
     }

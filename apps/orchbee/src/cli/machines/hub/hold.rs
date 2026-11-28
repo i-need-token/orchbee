@@ -6,10 +6,11 @@
 
 use super::printer::status;
 use crate::{cli::Output, cli_text::CliText, localization::Locale};
-use orchbee_machine_protocol::hub::{Event, HubState};
-use orchbee_workbench_client::application::machine_hub::{
+use orchbee_machine_hub_client::{
     AttachFailure, Attached, Attachment, HubClient, Notice, data_root, running,
 };
+use orchbee_machine_protocol::hub::{Event, HubState};
+use orchbee_workbench_client::application::machines::hub_target;
 use std::{
     io::{Read, Write},
     sync::mpsc,
@@ -37,7 +38,9 @@ pub(super) fn run(locale: Locale) -> Output {
         stderr: format!("{}\n", text.cli_machine_hub_failure(&failure)),
         finalization: None,
     };
-    let (client, attached) = match HubClient::open(attachment, Instant::now() + ATTACH) {
+    let opened = hub_target()
+        .and_then(|target| HubClient::open(target, attachment, Instant::now() + ATTACH));
+    let (client, attached) = match opened {
         Ok(opened) => opened,
         Err(failure) => return failed(failure),
     };

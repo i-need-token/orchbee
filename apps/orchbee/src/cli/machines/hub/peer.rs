@@ -16,6 +16,7 @@ use super::{
     stop,
 };
 use orchbee_local_runtime::SessionName;
+use orchbee_machine_hub_client::LocalStream;
 use orchbee_machine_protocol::{
     Count, Delivery, FrameDecoder, Id, MachineId, Message,
     hub::{
@@ -24,7 +25,6 @@ use orchbee_machine_protocol::{
         Origin, ReloadOutcome, Reply, Request, StopSessionOutcome,
     },
 };
-use orchbee_workbench_client::application::machine_endpoint::LocalStream;
 use orchbee_workbench_client::application::machines::valid_target;
 use std::{
     io::{self, Read, Write},

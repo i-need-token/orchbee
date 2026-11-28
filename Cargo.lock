@@ -1526,6 +1526,7 @@ dependencies = [
  "orchbee-local-ipc",
  "orchbee-local-runtime",
  "orchbee-local-worker-protocol",
+ "orchbee-machine-hub-client",
  "orchbee-machine-protocol",
  "orchbee-release-records",
  "orchbee-terminal-protocol",
@@ -1750,6 +1751,20 @@ name = "orchbee-local-worker-protocol"
 version = "0.1.0"
 
 [[package]]
+name = "orchbee-machine-hub-client"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "orchbee-connection-handshake",
+ "orchbee-local-ipc",
+ "orchbee-local-peer-credentials",
+ "orchbee-local-runtime",
+ "orchbee-machine-protocol",
+ "rustix",
+ "winsafe",
+]
+
+[[package]]
 name = "orchbee-machine-protocol"
 version = "0.1.0"
 dependencies = [
@@ -1839,8 +1854,8 @@ dependencies = [
  "orchbee-local-client",
  "orchbee-local-client-protocol",
  "orchbee-local-ipc",
- "orchbee-local-peer-credentials",
  "orchbee-local-runtime",
+ "orchbee-machine-hub-client",
  "orchbee-machine-protocol",
  "orchbee-terminal-protocol",
  "orchbee-windows-console-host",

@@ -2,10 +2,9 @@
 //! helper hands the hub, and the recall the hub may answer it with. Internal to this program; a
 //! release may change any of it.
 
+use orchbee_machine_hub_client::names_private_endpoint;
 use orchbee_machine_protocol::MachineId;
-use orchbee_workbench_client::application::{
-    machine_credentials::SecretKind, machine_endpoint::names_private_endpoint,
-};
+use orchbee_workbench_client::application::machine_credentials::SecretKind;
 use serde::{Deserialize, Serialize};
 
 /// The private variable that makes this program the askpass helper. Only the hub sets it, in its

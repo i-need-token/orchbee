@@ -11,14 +11,14 @@ use super::{
     ANSWER_ROLE, Asked, Pairing, RECALL_BYTES, REMEMBERED, Raise, TAKEN, UNREMEMBERED, hex,
     question, recalled,
 };
+use orchbee_machine_hub_client::{
+    self as machine_endpoint, LocalListener, LocalStream, Readiness, private_endpoint,
+};
 use orchbee_machine_protocol::{
     ANSWER_HEADER_BYTES, ANSWER_TAKEN, AnswerToken, MAXIMUM_ANSWER_BYTES, admissible_answer,
     decode_answer_header, hub::QuestionKind, wipe,
 };
-use orchbee_workbench_client::application::{
-    machine_credentials::{Item, Store},
-    machine_endpoint::{self, LocalListener, LocalStream, Readiness, private_endpoint},
-};
+use orchbee_workbench_client::application::machine_credentials::{Item, Store};
 use std::{
     ffi::OsStr,
     io::{self, Read, Write},
