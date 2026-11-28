@@ -9,6 +9,7 @@
 
 mod answer;
 mod attach;
+mod carry;
 mod connection;
 mod control;
 mod endpoint;
@@ -17,10 +18,11 @@ mod owner;
 mod sessions;
 
 pub use answer::{DeliveryFailure, deliver};
+pub use carry::carry;
 pub use control::{EndFailure, HubWatch, end, present, running};
 pub use endpoint::{
     FolderHold, LocalListener, LocalStream, Readiness, bind, bind_locked, endpoint_exists,
-    endpoint_prefix, hold_folder, names_private_endpoint, private_endpoint,
+    endpoint_prefix, hold_folder, names_private_endpoint, pair, private_endpoint,
 };
 pub use owner::{
     ChannelDelivery, ChannelFailure, ChannelHandle, HubClient, Notice, OpenCancel, Opening,

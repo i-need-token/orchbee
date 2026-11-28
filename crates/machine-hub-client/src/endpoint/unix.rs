@@ -68,6 +68,17 @@ pub enum Readiness {
 #[derive(Clone, Debug)]
 pub struct LocalStream(Arc<UnixStream>);
 
+/// A connected pair within this process: the first end for [`crate::carry`], the second a plain
+/// local stream its caller serves.
+///
+/// # Errors
+///
+/// The socket pair's creation or the peer proof's failure.
+pub fn pair() -> io::Result<(LocalStream, UnixStream)> {
+    let (carried, served) = UnixStream::pair()?;
+    Ok((LocalStream::admit(carried)?, served))
+}
+
 impl LocalStream {
     fn admit(stream: UnixStream) -> io::Result<Self> {
         require_same_effective_user(&stream)?;

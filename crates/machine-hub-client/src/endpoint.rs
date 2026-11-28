@@ -17,7 +17,7 @@ use windows as platform;
 
 pub use platform::{
     FolderHold, LocalListener, LocalStream, Readiness, bind, bind_locked, endpoint_exists,
-    hold_folder, refused_from_above,
+    hold_folder, pair, refused_from_above,
 };
 use std::path::PathBuf;
 

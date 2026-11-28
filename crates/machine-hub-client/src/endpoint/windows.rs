@@ -3,6 +3,16 @@
 pub use orchbee_local_ipc::{LocalListener, LocalStream, Readiness, endpoint_exists};
 use std::{io, path::Path};
 
+/// A connected private pair within this process: the first end for [`crate::carry`], the second
+/// a plain local stream its caller serves, both the same pipe adapter's streams here.
+///
+/// # Errors
+///
+/// The pipe's creation or either admission's failure.
+pub fn pair() -> io::Result<(LocalStream, LocalStream)> {
+    LocalStream::pair()
+}
+
 /// A pipe name carries no suffix.
 pub(super) const SUFFIX: &str = "";
 
