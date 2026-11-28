@@ -760,6 +760,11 @@ impl Picker {
                 let text = locale.machine_checking(*stage);
                 text_line(frame, body, &mut y, &text, Role::StatusPending, theme);
             }
+            Some(Check::Installing(explanation)) => {
+                for line in locale.machine_status_lines(explanation, &label) {
+                    text_line(frame, body, &mut y, &line, Role::StatusPending, theme);
+                }
+            }
             Some(Check::Failed {
                 stage,
                 explanation,

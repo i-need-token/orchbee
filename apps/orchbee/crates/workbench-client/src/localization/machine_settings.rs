@@ -58,6 +58,10 @@ impl Locale {
             (Self::ZhCn, Action::RetryNow) => "立即重试",
             (Self::EnUs, Action::LogIn) => "Log in",
             (Self::ZhCn, Action::LogIn) => "登录",
+            (Self::EnUs, Action::Install) => "Install",
+            (Self::ZhCn, Action::Install) => "安装",
+            (Self::EnUs, Action::Update) => "Update",
+            (Self::ZhCn, Action::Update) => "更新",
         }
     }
 
@@ -113,6 +117,16 @@ impl Locale {
             (Self::ZhCn, State::Reconnecting) => "连接断了，正在重试。".to_owned(),
             (Self::EnUs, State::Connecting) => "Connecting…".to_owned(),
             (Self::ZhCn, State::Connecting) => "正在连接…".to_owned(),
+            (Self::EnUs, State::NeedsUpdate)
+                if matches!(machine.action(), Some(Action::Update)) =>
+            {
+                format!("Orchbee on {label} is too old. Update it from this computer.")
+            }
+            (Self::ZhCn, State::NeedsUpdate)
+                if matches!(machine.action(), Some(Action::Update)) =>
+            {
+                format!("{label} 上的 Orchbee 太旧，可以从这台电脑更新它。")
+            }
             (Self::EnUs, State::NeedsUpdate) => {
                 format!("Orchbee on {label} is too old. Update it there.")
             }

@@ -5,8 +5,8 @@
 //! picker from it at once.
 
 use super::{Check, Notice, Page, Problem, Work};
-use crate::machine_add::{Proposal, Stage};
-use crate::machine_discovery::{Adding, Discovery, SessionStop};
+use crate::machine_add::{Adding, Proposal, Stage};
+use crate::machine_discovery::{Discovery, SessionStop};
 use crate::machine_picker::Picker;
 use crate::machine_ssh_config::HostRead;
 use crate::machines::{Catalog, Draft, Edit, ProfileId, Store};
@@ -88,7 +88,8 @@ impl Picker {
                     label,
                     target,
                     color,
-                } => self.start_add(discovery, store, &label, &target, color),
+                    install,
+                } => self.start_add(discovery, store, &label, &target, color, install),
                 Work::Discard => discovery.discard_add(),
                 Work::Rename { machine, label } => {
                     managed.catalog = self
@@ -165,6 +166,7 @@ impl Picker {
         label: &str,
         target: &str,
         color: crate::machine_color::MachineColor,
+        install: bool,
     ) {
         let proposal = Draft::parse(label, target, super::SESSION)
             .ok_or(None)
@@ -183,10 +185,13 @@ impl Picker {
             return;
         };
         match proposal {
-            // A fresh id each time: a retry never reuses the id of the add it replaces.
+            // A fresh id each time: a retry never reuses the id of the add it replaces, though a
+            // consent goes on with the draft its check kept.
             Ok(proposal) => {
-                form.adding = Some((proposal.id.clone(), proposal.draft.label.clone()));
-                discovery.add(proposal);
+                discovery.add(proposal, install);
+                form.adding = discovery
+                    .proposal()
+                    .map(|proposal| (proposal.id.clone(), proposal.draft.label.clone()));
             }
             Err(problem) => {
                 form.check = None;
@@ -201,12 +206,19 @@ impl Picker {
         let Page::Add(form) = &mut self.manage.page else {
             return None;
         };
-        if !matches!(form.check, Some(Check::Starting | Check::Checking(_))) {
+        if !matches!(
+            form.check,
+            Some(Check::Starting | Check::Checking(_) | Check::Installing(_))
+        ) {
             return None;
         }
         match discovery.adding()? {
             Adding::Checking(stage) => {
                 form.check = Some(Check::Checking(stage));
+                None
+            }
+            Adding::Installing(explanation) => {
+                form.check = Some(Check::Installing(explanation));
                 None
             }
             Adding::Failed {
@@ -215,8 +227,11 @@ impl Picker {
                 form.check = Some(failed(stage, explanation));
                 // A failed add is given up at once: its draft, link, login and remembered answers
                 // go, so a selection's login asks again. The form keeps what it shows, and a
-                // retry takes a fresh id.
-                discovery.discard_add();
+                // retry takes a fresh id. One that offers to install keeps its draft, which the
+                // consent then installs on, so the hub copies at once.
+                if !super::offers_install(form.check.as_ref()) {
+                    discovery.discard_add();
+                }
                 None
             }
             Adding::Passed => {

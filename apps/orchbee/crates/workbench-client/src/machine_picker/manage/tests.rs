@@ -178,6 +178,7 @@ fn the_add_row_opens_the_form_whose_enter_starts_the_checks_and_esc_gives_them_u
             target: "devbox2".into(),
             // The one saved machine is cyan, so the form opens on the next preset, teal.
             color: crate::machine_color::MachineColor::Preset(crate::machine_color::Preset::ALL[1]),
+            install: false,
         }]
     );
     bench.manage_work_clear();
@@ -205,7 +206,7 @@ fn after_a_failed_add_and_esc_a_selections_login_asks() {
     // A discovery that holds no hub fails every add at once.
     let draft = Draft::parse("devbox2", "devbox2", SESSION).unwrap();
     let proposal = crate::machine_add::Proposal::new(draft, &crate::machines::Catalog::default());
-    bench.discovery.add(proposal.unwrap());
+    bench.discovery.add(proposal.unwrap(), false);
     bench.exchange();
     let Page::Add(form) = &bench.manage().page else {
         panic!("the form stays open on the failure");

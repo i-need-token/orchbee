@@ -309,14 +309,11 @@ impl DesktopMachines {
             .unwrap_or(machine)
     }
 
-    /// Closes Add Machine; an add still checking is given up with its draft, link and login. The
-    /// person gave it up, so its login closes too instead of asking to be closed.
+    /// Closes Add Machine; an add not yet saved, as one still checking or one whose failure kept
+    /// its draft for an install, is given up with its draft, link and login. The person gave it
+    /// up, so its login closes too instead of asking to be closed.
     fn close_add(&mut self) {
-        if !self
-            .add
-            .take()
-            .is_some_and(|add| add.running() && add.saved.is_none())
-        {
+        if !self.add.take().is_some_and(|add| add.saved.is_none()) {
             return;
         }
         let machine = self

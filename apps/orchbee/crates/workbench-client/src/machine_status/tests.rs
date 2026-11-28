@@ -165,7 +165,14 @@ fn each_failed_check_reads_as_its_state_detail_and_action() {
             remote: None,
             check: Check::Orchbee,
             word: "not-installed",
-            lines: vec![Line::NotInstalled],
+            // A hub that offers nothing to install says so outside a release.
+            lines: vec![
+                Line::NotInstalled,
+                Line::NoRelease {
+                    platform: None,
+                    architecture: None,
+                },
+            ],
             action: None,
         },
         Case {
@@ -188,6 +195,10 @@ fn each_failed_check_reads_as_its_state_detail_and_action() {
             lines: vec![
                 Line::RemoteTooOld {
                     version: Some("1.2.0".into()),
+                },
+                Line::NoRelease {
+                    platform: None,
+                    architecture: None,
                 },
                 Line::UpdateRemote,
             ],
@@ -218,6 +229,7 @@ fn each_failed_check_reads_as_its_state_detail_and_action() {
             state: Some(case.state.clone()),
             last_attempt: Some(7),
             remote: case.remote,
+            ..Facts::default()
         };
         assert_eq!(
             Check::failed(failure, Some(case.state.name())),

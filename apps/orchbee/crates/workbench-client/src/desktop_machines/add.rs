@@ -6,12 +6,12 @@
 // module-layer: workflow
 
 use crate::{
-    machine_add::{Proposal, Stage},
+    machine_add::{Adding, Proposal, Stage},
     machine_color::MachineColor,
-    machine_discovery::{Adding, Discovery},
+    machine_discovery::Discovery,
     machine_picker::ManageProblem,
     machine_ssh_config::HostRead,
-    machine_status::Explanation,
+    machine_status::{self, Explanation},
     machines::{Catalog, Draft, ProfileId, Store, added_label, valid_target},
     ui_wakeup::UiWakeup,
 };
@@ -26,6 +26,8 @@ pub(super) enum Check {
     /// Asked for; discovery has not reported a check yet.
     Starting,
     Checking(Stage),
+    /// This computer's Orchbee is being installed there; the lines say how far.
+    Installing(Explanation),
     Failed {
         stage: Option<Stage>,
         explanation: Explanation,
@@ -50,6 +52,12 @@ pub(super) struct Add {
     pub(super) saved: Option<ProfileId>,
     /// The color the form offers first: the one the fewest saved machines use.
     pub(super) color: MachineColor,
+    /// The address of the add in progress, or of the last one, as typed: the page shows a check's
+    /// outcome, and the button it names, only while the address reads so.
+    address: String,
+    /// The address whose failed check offered to install this computer's Orchbee there: adding it
+    /// again, which that check's button does, is the person's consent.
+    offered: Option<String>,
 }
 
 impl Add {
@@ -68,6 +76,8 @@ impl Add {
             label: String::new(),
             saved: None,
             color,
+            address: String::new(),
+            offered: None,
         }
     }
 
@@ -75,26 +85,30 @@ impl Add {
     pub(super) const fn running(&self) -> bool {
         matches!(
             self.check,
-            Some(Check::Starting | Check::Checking(_) | Check::Saving)
+            Some(Check::Starting | Check::Checking(_) | Check::Installing(_) | Check::Saving)
         )
     }
 
-    /// Starts adding `target` in `color`, named by its host, once it reads as a machine; a fresh
+    /// Starts adding `address` in `color`, named by its host, once it reads as a machine; a fresh
     /// id each time, so a retry never reuses the id of the add it replaces. The name is changed on
     /// the machine's page once it is saved.
     pub(super) fn start(
         &mut self,
         discovery: &mut Discovery,
         store: Option<&Store>,
-        target: &str,
+        address: &str,
         color: Option<MachineColor>,
     ) {
         if self.running() || self.saved.is_some() {
             return;
         }
+        let install = self
+            .offered
+            .take()
+            .is_some_and(|offered| offered == address);
         self.check = None;
         self.problem = None;
-        let target = target.trim();
+        let target = address.trim();
         if !valid_target(target) {
             self.problem = Some(ManageProblem::Address);
             return;
@@ -118,8 +132,9 @@ impl Add {
         match proposal {
             Ok(proposal) => {
                 self.label = label;
+                address.clone_into(&mut self.address);
                 self.check = Some(Check::Starting);
-                discovery.add(proposal);
+                discovery.add(proposal, install);
             }
             Err(problem) => self.problem = Some(problem),
         }
@@ -137,7 +152,10 @@ impl Add {
             self.hosts = hosts;
             self.reading = None;
         }
-        if !matches!(self.check, Some(Check::Starting | Check::Checking(_))) {
+        if !matches!(
+            self.check,
+            Some(Check::Starting | Check::Checking(_) | Check::Installing(_))
+        ) {
             return None;
         }
         match discovery.adding()? {
@@ -145,19 +163,31 @@ impl Add {
                 self.check = Some(Check::Checking(stage));
                 None
             }
+            Adding::Installing(explanation) => {
+                self.check = Some(Check::Installing(explanation));
+                None
+            }
             Adding::Failed {
                 stage, explanation, ..
             } => {
                 let retry =
                     explanation.action.is_some() || matches!(stage, None | Some(Stage::Reach));
+                self.offered = matches!(
+                    explanation.action,
+                    Some(machine_status::Action::Install | machine_status::Action::Update)
+                )
+                .then(|| self.address.clone());
                 self.check = Some(Check::Failed {
                     stage,
                     explanation,
                     retry,
                 });
                 // A failed add is given up at once: its draft, link, login and remembered
-                // answers go.
-                discovery.discard_add();
+                // answers go. One that offers to install keeps its draft, which the consent then
+                // installs on, so the hub copies at once.
+                if self.offered.is_none() {
+                    discovery.discard_add();
+                }
                 None
             }
             Adding::Passed => {

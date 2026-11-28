@@ -275,7 +275,7 @@ upward apps/orchbee/crates/workbench-client lib localization -> machine_picker i
 upward apps/orchbee/crates/workbench-client lib machine_picker -> machine_discovery in machine_picker 1
 upward apps/orchbee/crates/workbench-client lib machine_picker -> machine_discovery in machine_picker::forget 3
 upward apps/orchbee/crates/workbench-client lib machine_picker -> machine_discovery in machine_picker::login 1
-upward apps/orchbee/crates/workbench-client lib machine_picker -> machine_discovery in machine_picker::manage::exchange 9
+upward apps/orchbee/crates/workbench-client lib machine_picker -> machine_discovery in machine_picker::manage::exchange 5
 upward apps/orchbee/crates/workbench-client lib machine_picker -> machine_discovery in machine_picker::waiting 1
 upward apps/orchbee/crates/workbench-client lib machine_picker -> workbench_client::input in machine_picker::waiting 1
 upward apps/orchbee/crates/workbench-client lib native_settings -> local_client in native_settings::text 1

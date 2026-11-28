@@ -14,7 +14,7 @@ mod tests;
 mod worker;
 use crate::local_client::cancellation::Cancellation;
 use crate::local_client::{LocalClient, LocalClientOrigin, LocalOperationClock};
-use crate::machine_add::{Proposal, Stage};
+use crate::machine_add::{Adding, Proposal, Stage};
 use crate::machine_login::Notice as LoginNotice;
 use crate::machine_login::{Act, Effect, Ending, Logins, Offered, Presented, Token};
 use crate::machine_refusal::Refusal;
@@ -151,22 +151,6 @@ fn ssh_target(entries: &[Entry], adding: Option<&Proposal>, machine: &str) -> Op
             MachineConnection::Ssh { target } => Some(target.clone()),
             MachineConnection::Unsupported(_) => None,
         })
-}
-
-/// How the add in progress stands.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Adding {
-    /// The check running now.
-    Checking(Stage),
-    /// Every check passed: the record may be saved, and the hub keeps the link once it is.
-    Passed,
-    /// The add ended at `stage`, or before any check when `None`; `word` and `explanation` say
-    /// what the draft read then.
-    Failed {
-        stage: Option<Stage>,
-        word: Option<&'static str>,
-        explanation: Explanation,
-    },
 }
 
 /// How a stop of a remote Session asked from this interface ended.
@@ -433,6 +417,8 @@ impl Discovery {
             state: self.hub.facts(machine).cloned(),
             last_attempt: reported.and_then(|reported| reported.last_attempt),
             remote: reported.and_then(|reported| reported.remote.clone()),
+            offer: reported.and_then(|reported| reported.offer.clone()),
+            install: self.hub.installs.get(machine.as_str()).copied(),
         }
     }
     /// One explanation per Machine: why it reads its word, and the action that helps.
@@ -451,19 +437,34 @@ impl Discovery {
             .collect()
     }
     /// Starts adding `proposal`: the hub connects it as this TUI's draft, starting a hub when none
-    /// is held yet, and its login asks this TUI. An add in progress is given up first.
-    pub fn add(&mut self, proposal: Proposal) {
-        self.discard_add();
+    /// is held yet, and its login asks this TUI; with `install` the person consented to installing
+    /// this computer's Orchbee there. An add in progress is given up first, except that a consent
+    /// goes on with the draft of the same address, whose check found what to install, so the hub
+    /// copies at once instead of logging in again to find that out.
+    pub fn add(&mut self, mut proposal: Proposal, install: bool) {
+        let continued = self.adding.take_if(|adding| {
+            install
+                && adding.draft.ssh_target() == proposal.draft.ssh_target()
+                && adding.draft.session == proposal.draft.session
+        });
+        match continued {
+            Some(adding) => {
+                proposal.id = adding.id;
+                self.hub.added = None;
+            }
+            None => self.discard_add(),
+        }
         self.hold();
         if let (Some(holder), Some(draft)) = (&self.holder, proposal.hub_draft()) {
-            holder.add(&proposal.id, draft);
+            holder.add(&proposal.id, draft, install);
         }
         self.adding = Some(proposal);
     }
     /// How the add in progress stands; `None` when nothing is being added.
     pub fn adding(&self) -> Option<Adding> {
         let proposal = self.adding.as_ref()?;
-        let failed = |stage: Option<MachineStateName>, failure: Option<ConnectFailure>| {
+        // The draft's word and explanation as the hub last reported it.
+        let read = || {
             let facts = self.facts(&proposal.id);
             let host = proposal.draft.ssh_target().unwrap_or_default();
             let observation = facts.state.as_ref().map(|state| {
@@ -473,7 +474,10 @@ impl Discovery {
                 .as_ref()
                 .map(|observation| Explanation::of(observation, &facts, host))
                 .unwrap_or_default();
-            let word = observation.as_ref().map(Observation::key);
+            (observation.as_ref().map(Observation::key), explanation)
+        };
+        let failed = |stage: Option<MachineStateName>, failure: Option<ConnectFailure>| {
+            let (word, explanation) = read();
             let stage = failure.and_then(|failure| Stage::failed(failure, stage));
             Adding::Failed {
                 stage,
@@ -493,6 +497,14 @@ impl Discovery {
         Some(match settled {
             Some(Settled::Online) => Adding::Passed,
             Some(Settled::Failed(failure, state)) => failed(state, failure),
+            Some(Settled::Pending) | None
+                if matches!(
+                    self.hub.facts(&proposal.id),
+                    Some(MachineState::Installing { .. })
+                ) =>
+            {
+                Adding::Installing(read().1)
+            }
             // The holder has not copied the add's start yet, or no state was reported yet.
             Some(Settled::Pending) | None => Adding::Checking(
                 self.hub
@@ -582,6 +594,10 @@ impl Discovery {
     /// Whether `machine` reads `online`, so its remote Session can be stopped.
     pub fn online(&self, machine: &ProfileId) -> bool {
         self.hub.state(machine) == Some(MachineStateName::Online)
+    }
+    /// Whether the hub reads `machine` installing this computer's Orchbee there.
+    pub fn installing(&self, machine: &ProfileId) -> bool {
+        self.hub.state(machine) == Some(MachineStateName::Installing)
     }
     /// Asks the hub to stop `machine`'s remote Session; [`Self::stopped`] says how it ended.
     pub fn stop_session(&mut self, machine: &ProfileId) {
@@ -838,6 +854,19 @@ impl Discovery {
                 ConnectFailure::AuthRequired | ConnectFailure::HostUntrusted,
             ))) => Some("login-unanswered-message"),
             _ => None,
+        }
+    }
+    /// The person consented to installing this computer's Orchbee on `id`, which lacks it or holds
+    /// an older one: the hub installs it and then connects, and the login asks this TUI.
+    pub fn install(&mut self, id: &ProfileId, now: Instant) {
+        let _ = self.logins.take_ending(id.as_str());
+        if let Some(entry) = self.entries.iter_mut().find(|e| &e.profile.id == id) {
+            entry.refusal = None;
+            entry.policy.retry(now);
+        }
+        if let Some(holder) = &self.holder {
+            let ask = holder.install(id);
+            self.hub.asks.insert(id.as_str().to_owned(), ask);
         }
     }
     /// A selection asks again: the observer's hold and refusal clear, and a Machine the hub does

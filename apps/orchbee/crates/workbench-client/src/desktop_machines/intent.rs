@@ -173,6 +173,8 @@ pub fn parse_intent(value: &mut Value) -> Option<Intent> {
         "retry" => act_on(Action::Retry),
         "retry-now" => act_on(Action::RetryNow),
         "log-in" => act_on(Action::LogIn),
+        "install" => act_on(Action::Install),
+        "update" => act_on(Action::Update),
         "rename" => Request::Rename {
             machine,
             label: text("label")?,

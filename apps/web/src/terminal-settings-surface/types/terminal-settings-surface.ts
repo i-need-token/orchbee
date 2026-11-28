@@ -104,8 +104,18 @@ interface TerminalSettingsMachineCapacity {
 /** A saved machine's color: a preset, the same name in every locale, or `#rrggbb`. */
 export type TerminalSettingsMachineColor = MachineColor;
 
-/** What a machine's Status button does. */
-type TerminalSettingsMachineAct = 'connect' | 'disconnect' | 'log-in' | 'retry' | 'retry-now';
+/**
+ * What a machine's Status button does. `install` and `update` put this computer's Orchbee there, so
+ * only the person's press on that button asks for them.
+ */
+type TerminalSettingsMachineAct =
+	| 'connect'
+	| 'disconnect'
+	| 'install'
+	| 'log-in'
+	| 'retry'
+	| 'retry-now'
+	| 'update';
 
 /** One saved machine as Settings › Machines shows it; every sentence is already in the page's language. */
 export interface TerminalSettingsMachine {

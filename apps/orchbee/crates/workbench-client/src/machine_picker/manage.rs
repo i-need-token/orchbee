@@ -169,6 +169,8 @@ pub(crate) enum Check {
     /// Asked for; discovery has not reported a check yet.
     Starting,
     Checking(Stage),
+    /// This computer's Orchbee is being installed there; the lines say how far.
+    Installing(Explanation),
     Failed {
         stage: Option<Stage>,
         explanation: Explanation,
@@ -220,6 +222,9 @@ enum Work {
         label: String,
         target: String,
         color: MachineColor,
+        /// The person's consent to installing this computer's Orchbee there, which the failed
+        /// check of the same address offered.
+        install: bool,
     },
     Discard,
     Rename {
@@ -300,11 +305,10 @@ impl Manage {
         self.epoch = self.epoch.wrapping_add(1);
     }
 
-    /// Leaves any page for the list; an add whose checks run is given up.
+    /// Leaves any page for the list; an add not yet saved is given up, as one whose checks run or
+    /// whose failure keeps its draft for an install.
     fn back(&mut self) {
-        if let Page::Add(form) = &self.page
-            && matches!(form.check, Some(Check::Starting | Check::Checking(_)))
-        {
+        if matches!(self.page, Page::Add(_)) {
             self.work.push(Work::Discard);
         }
         if !matches!(self.page, Page::List) {
@@ -912,7 +916,9 @@ impl AddForm {
         match &self.check {
             None => true,
             Some(Check::Failed { retry, .. }) => *retry,
-            Some(Check::Starting | Check::Checking(_) | Check::Saving) => false,
+            Some(Check::Starting | Check::Checking(_) | Check::Installing(_) | Check::Saving) => {
+                false
+            }
         }
     }
 
@@ -1052,13 +1058,26 @@ impl AddForm {
         };
         self.problem = None;
         self.suggestion = None;
+        // An edit forgets a failure, so one still shown names this address.
+        let install = offers_install(self.check.as_ref());
         self.check = Some(Check::Starting);
         Some(Work::Add {
             label,
             target,
             color: self.color,
+            install,
         })
     }
+}
+
+/// Whether `check` failed offering to install this computer's Orchbee on the machine: its draft
+/// stays, and the form's button is the person's consent.
+fn offers_install(check: Option<&Check>) -> bool {
+    matches!(
+        check,
+        Some(Check::Failed { explanation, .. })
+            if matches!(explanation.action, Some(Action::Install | Action::Update))
+    )
 }
 
 /// One caret motion or deletion of a single-line field.

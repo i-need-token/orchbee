@@ -6,6 +6,7 @@
 //!
 //! Drawing-free: an interface shows [`Stage`] and the hub's state in its own words.
 use crate::machine_color::MachineColor;
+use crate::machine_status::Explanation;
 use crate::machines::{Catalog, Draft, Edit, Error, ProfileId, Store};
 use orchbee_machine_protocol::{
     MachineId, SessionName, Target,
@@ -90,6 +91,25 @@ impl Stage {
             | ConnectFailure::Unknown => return None,
         })
     }
+}
+
+/// How the add in progress stands, as discovery reads it from the hub.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Adding {
+    /// The check running now.
+    Checking(Stage),
+    /// This computer's Orchbee is being installed there, as the person agreed; `explanation` says
+    /// how far.
+    Installing(Explanation),
+    /// Every check passed: the record may be saved, and the hub keeps the link once it is.
+    Passed,
+    /// The add ended at `stage`, or before any check when `None`; `word` and `explanation` say
+    /// what the draft read then.
+    Failed {
+        stage: Option<Stage>,
+        word: Option<&'static str>,
+        explanation: Explanation,
+    },
 }
 
 /// A machine being added: the record it will be, under the id it is connected and saved with.

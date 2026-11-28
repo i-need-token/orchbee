@@ -21,8 +21,8 @@ use orchbee_machine_protocol::{
     Id,
     capacity::Capacity,
     hub::{
-        AnswerEndpoint, ConnectFailure, Draft, MachineState, MachineStateName, Remote,
-        StopSessionOutcome,
+        AnswerEndpoint, ConnectFailure, Draft, InstallFailure, InstallOffer, MachineState,
+        MachineStateName, Remote, StopSessionOutcome,
     },
 };
 use std::{
@@ -86,6 +86,8 @@ pub(super) enum Stop {
 pub(super) struct Reported {
     pub(super) last_attempt: Option<u64>,
     pub(super) remote: Option<Remote>,
+    /// What an install with the person's consent would put there.
+    pub(super) offer: Option<InstallOffer>,
 }
 
 /// What the holder last learned, as discovery copies it.
@@ -103,6 +105,8 @@ pub(super) struct View {
     pub(super) drafts: HashMap<String, MachineState>,
     /// The other facts of each Machine and draft the hub reported, by id.
     pub(super) reported: HashMap<String, Reported>,
+    /// Why the last install asked for each Machine or draft failed, by id, until it is asked again.
+    pub(super) installs: HashMap<String, InstallFailure>,
     /// The add's draft `connect`: the Machine, the ask's number and how it settled.
     pub(super) added: Option<(String, u64, Settled)>,
     pub(super) stops: HashMap<String, Stop>,
@@ -356,33 +360,49 @@ impl Holder {
     /// Asks the hub to bring `machine` online, waiting for a hub first, and returns the ask
     /// discovery waits on. A selection is a person's act: it may start a hub.
     pub(super) fn connect(&self, machine: &ProfileId) -> Ask {
-        self.ask(machine, false)
+        self.ask(machine, false, false)
     }
 
-    fn ask(&self, machine: &ProfileId, reconnect: bool) -> Ask {
+    /// Asks the hub to bring `machine` online with the person's consent to installing this
+    /// computer's Orchbee there first, as [`Self::connect`] does otherwise.
+    pub(super) fn install(&self, machine: &ProfileId) -> Ask {
+        self.ask(machine, false, true)
+    }
+
+    fn ask(&self, machine: &ProfileId, reconnect: bool, install: bool) -> Ask {
         let mut ask = Ask::Failed(None);
         self.shared.update(|state| {
             let number = state.next_ask;
             state.next_ask = number.wrapping_add(1);
             ask = Ask::Pending(number);
             state.view.asks.insert(machine.as_str().to_owned(), ask);
+            state.view.installs.remove(machine.as_str());
         });
         if let Ask::Pending(number) = ask {
-            platform::connect(&self.shared, machine.as_str().to_owned(), number, reconnect);
+            let machine = machine.as_str().to_owned();
+            platform::connect(&self.shared, machine, number, reconnect, install);
         }
         ask
     }
 
     /// Connects the add's draft Machine `machine`, which `draft` describes, as the person's act,
-    /// waiting for a hub first; the view's `added` says how it settled.
-    pub(super) fn add(&self, machine: &ProfileId, draft: Draft) {
+    /// waiting for a hub first, with `install` their consent to installing Orchbee there; the
+    /// view's `added` says how it settled.
+    pub(super) fn add(&self, machine: &ProfileId, draft: Draft, install: bool) {
         let mut number = 0;
         self.shared.update(|state| {
             number = state.next_ask;
             state.next_ask = number.wrapping_add(1);
             state.view.added = Some((machine.as_str().to_owned(), number, Settled::Pending));
+            state.view.installs.remove(machine.as_str());
         });
-        platform::add(&self.shared, machine.as_str().to_owned(), draft, number);
+        platform::add(
+            &self.shared,
+            machine.as_str().to_owned(),
+            draft,
+            number,
+            install,
+        );
     }
 
     /// Ends the add: its draft is dropped with its link and its remembered answers.
@@ -390,6 +410,7 @@ impl Holder {
         self.shared.update(|state| {
             state.view.added = None;
             state.view.drafts.remove(machine.as_str());
+            state.view.installs.remove(machine.as_str());
         });
         platform::disconnect(&self.shared, machine.as_str().to_owned());
     }
@@ -413,7 +434,7 @@ impl Holder {
 
     /// Ends `machine`'s link and connects it again as the person's act; the ask discovery waits on.
     pub(super) fn reconnect(&self, machine: &ProfileId) -> Ask {
-        self.ask(machine, true)
+        self.ask(machine, true, false)
     }
 
     /// Asks the hub to stop `machine`'s remote Session; the view's `stops` holds the outcome.

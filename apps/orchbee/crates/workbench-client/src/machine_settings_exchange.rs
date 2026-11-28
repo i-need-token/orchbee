@@ -126,6 +126,15 @@ impl Exchange {
                 discovery.retry(&id, now);
                 self.login = Some((id, now + LOGIN));
             }
+            // The person's consent to installing this computer's Orchbee there; the copy's own
+            // login asks this TUI as well.
+            Request::Act {
+                action: Action::Install | Action::Update,
+                ..
+            } => {
+                discovery.install(&id, now);
+                self.login = Some((id, now + LOGIN));
+            }
             Request::SetColor { color, .. } => {
                 carried.catalog = self.commit(store, &Edit::SetColor { id, color });
             }
@@ -200,7 +209,9 @@ impl Exchange {
             });
         }
         if let Some((machine, until)) = &mut self.login {
-            if discovery.login_active(machine) {
+            // An install logs in again for its copy and for the start of what it installed,
+            // minutes apart, and the person still waits on both.
+            if discovery.login_active(machine) || discovery.installing(machine) {
                 *until = now + LOGIN;
             } else if now >= *until || discovery.online(machine) {
                 self.login = None;

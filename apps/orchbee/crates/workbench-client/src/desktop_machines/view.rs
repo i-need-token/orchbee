@@ -113,6 +113,13 @@ fn add(locale: Locale, add: &Add) -> Value {
         None => {}
         Some(Check::Starting) => status = Some(("pending", locale.machine_checking(Stage::Ssh))),
         Some(Check::Checking(stage)) => status = Some(("pending", locale.machine_checking(*stage))),
+        Some(Check::Installing(explanation)) => {
+            let mut words = locale
+                .machine_status_lines(explanation, &add.label)
+                .into_iter();
+            status = words.next().map(|text| ("pending", text));
+            lines = words.collect();
+        }
         Some(Check::Failed {
             stage,
             explanation,
@@ -192,6 +199,8 @@ const fn action(action: Action) -> &'static str {
         Action::Retry => "retry",
         Action::RetryNow => "retry-now",
         Action::LogIn => "log-in",
+        Action::Install => "install",
+        Action::Update => "update",
     }
 }
 

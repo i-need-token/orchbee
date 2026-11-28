@@ -5,7 +5,8 @@
 //! owns the table.
 use crate::machine_overview::{HubStatus, LoginState, Observation};
 use orchbee_machine_protocol::hub::{
-    MachineState, NeedsUpdateCause, OfflineCause, ReconnectCause, Remote, Stage, UnsupportedCause,
+    InstallFailure, InstallOffer, MachineState, NeedsUpdateCause, OfflineCause, ReconnectCause,
+    Remote, Stage, UnsupportedCause,
 };
 
 /// The facts the hub last reported with a Machine's state.
@@ -17,6 +18,10 @@ pub struct Facts {
     pub last_attempt: Option<u64>,
     /// The remote's version, system and processor, as far as known.
     pub remote: Option<Remote>,
+    /// What the hub would install there with the person's consent.
+    pub offer: Option<InstallOffer>,
+    /// Why the last install the person asked for failed, until they ask again.
+    pub install: Option<InstallFailure>,
 }
 
 /// The one thing a person can do about a Machine's state.
@@ -36,6 +41,10 @@ pub enum Action {
     LogInAgain,
     /// See the host's fingerprint in the login step and trust it there.
     Trust,
+    /// Install this computer's Orchbee on a remote without it, and then connect.
+    Install,
+    /// Install this computer's Orchbee over the remote's older one, and then connect.
+    Update,
 }
 
 /// Why a host could not be reached.
@@ -83,6 +92,19 @@ pub enum Line {
     Unresponsive,
     /// Orchbee is being copied to the remote.
     Installing,
+    /// How much of this computer's Orchbee has reached the remote, in bytes.
+    Copying { done: u64, total: u64 },
+    /// The Orchbee just installed there is starting.
+    StartingInstalled,
+    /// What this computer can install there: its version and the bytes the copy takes.
+    Offer { version: String, bytes: u64 },
+    /// This computer has no Orchbee for the remote's system and processor, as far as it said which.
+    NoRelease {
+        platform: Option<String>,
+        architecture: Option<String>,
+    },
+    /// Why the install the person asked for failed.
+    InstallFailed(InstallFailure),
     /// The remote has no Orchbee of this environment.
     NotInstalled,
     /// The remote's system or processor is not supported, as far as it said which.
@@ -190,7 +212,17 @@ impl Explanation {
                 stage: Some(Stage::Copying),
                 ..
             } => (vec![Line::Installing], None),
-            MachineState::Installing { .. } => (vec![Line::Installing], None),
+            MachineState::Installing { stage, transfer } => (
+                vec![match (stage, transfer) {
+                    (Some(Stage::Starting), _) => Line::StartingInstalled,
+                    (_, Some(transfer)) => Line::Copying {
+                        done: transfer.done_bytes().get(),
+                        total: transfer.total_bytes().get(),
+                    },
+                    _ => Line::Installing,
+                }],
+                None,
+            ),
             MachineState::Connecting { .. } | MachineState::Unknown => (Vec::new(), None),
             MachineState::Reconnecting {
                 cause,
@@ -231,7 +263,11 @@ impl Explanation {
                 })],
                 None,
             ),
-            MachineState::NotInstalled => (vec![Line::NotInstalled], None),
+            MachineState::NotInstalled => {
+                let mut lines = vec![Line::NotInstalled];
+                let action = offered(facts, &mut lines, Action::Install);
+                (lines, action)
+            }
             MachineState::Unsupported { cause } => match cause {
                 Some(UnsupportedCause::ConnectionKind) => (Vec::new(), None),
                 _ => (
@@ -249,25 +285,54 @@ impl Explanation {
                     None,
                 ),
             },
-            MachineState::NeedsUpdate { cause } => (
-                vec![
-                    match cause {
-                        Some(NeedsUpdateCause::SessionTooOld) => Line::SessionTooOld,
-                        Some(NeedsUpdateCause::RemoteTooOld) | None => Line::RemoteTooOld {
-                            version: remote
-                                .and_then(Remote::product_version)
-                                .map(|version| version.as_str().to_owned()),
-                        },
-                    },
-                    Line::UpdateRemote,
-                ],
-                None,
-            ),
+            MachineState::NeedsUpdate {
+                cause: Some(NeedsUpdateCause::SessionTooOld),
+            } => (vec![Line::SessionTooOld, Line::UpdateRemote], None),
+            MachineState::NeedsUpdate { .. } => {
+                let mut lines = vec![Line::RemoteTooOld {
+                    version: remote
+                        .and_then(Remote::product_version)
+                        .map(|version| version.as_str().to_owned()),
+                }];
+                let action = offered(facts, &mut lines, Action::Update);
+                if action.is_none() {
+                    lines.push(Line::UpdateRemote);
+                }
+                (lines, action)
+            }
             MachineState::LocalNeedsUpdate => (vec![Line::LocalTooOld, Line::UpdateLocal], None),
             MachineState::Incompatible => (vec![Line::OtherEnvironment], None),
         };
         Self { lines, action }
     }
+}
+
+/// What a remote lacking this computer's Orchbee is offered after its state's own `lines`: an
+/// install failed a moment ago comes first, then what this computer would install with `action`,
+/// or, outside a release, that it has nothing for that system to install.
+fn offered(facts: &Facts, lines: &mut Vec<Line>, action: Action) -> Option<Action> {
+    if let Some(failure) = facts.install {
+        lines.insert(0, Line::InstallFailed(failure));
+    }
+    if let Some(offer) = &facts.offer {
+        lines.push(Line::Offer {
+            version: offer.version.as_str().to_owned(),
+            bytes: offer.bytes.get(),
+        });
+        return Some(action);
+    }
+    if !orchbee_local_runtime::is_release() {
+        let remote = facts.remote.as_ref();
+        lines.push(Line::NoRelease {
+            platform: remote
+                .and_then(Remote::platform)
+                .map(|token| token.as_str().to_owned()),
+            architecture: remote
+                .and_then(Remote::architecture)
+                .map(|token| token.as_str().to_owned()),
+        });
+    }
+    None
 }
 
 /// The detail of an `offline` cause.

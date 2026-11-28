@@ -66,11 +66,16 @@ impl Machine {
     }
 
     /// The one action its Status row offers now; none while a connection is being made or its
-    /// terminals are being stopped.
+    /// terminals are being stopped. A machine this computer can install its Orchbee on offers that.
     #[must_use]
     pub const fn action(&self) -> Option<Action> {
         if self.stopping {
             return None;
+        }
+        match self.explanation.action {
+            Some(crate::machine_status::Action::Install) => return Some(Action::Install),
+            Some(crate::machine_status::Action::Update) => return Some(Action::Update),
+            _ => {}
         }
         match self.state {
             State::Online => Some(Action::Disconnect),
@@ -125,6 +130,10 @@ pub enum Action {
     Retry,
     RetryNow,
     LogIn,
+    /// Installs this computer's Orchbee there, the person's consent, and then connects.
+    Install,
+    /// Installs this computer's Orchbee over the older one there, and then connects.
+    Update,
 }
 
 /// What the person asked on the page.

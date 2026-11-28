@@ -412,6 +412,7 @@ fn follow(shared: &Arc<Shared>, client: &HubClient) -> Left {
                         Reported {
                             last_attempt: event.last_attempt.map(u64::from),
                             remote: event.remote,
+                            offer: event.offer,
                         },
                     );
                     if event.draft {
@@ -493,8 +494,14 @@ pub(super) fn reload(client: Hub) {
 
 /// Asks the hub to bring `machine` online, joining its attempt or starting one, and settles ask
 /// `number` unless a later ask replaced it. With `reconnect`, the link that stopped answering ends
-/// first.
-pub(super) fn connect(shared: &Arc<Shared>, machine: String, number: u64, reconnect: bool) {
+/// first; with `install`, the person consented to installing Orchbee there.
+pub(super) fn connect(
+    shared: &Arc<Shared>,
+    machine: String,
+    number: u64,
+    reconnect: bool,
+    install: bool,
+) {
     let key = machine.clone();
     let shared_for_thread = shared.clone();
     let started = thread::Builder::new()
@@ -503,7 +510,7 @@ pub(super) fn connect(shared: &Arc<Shared>, machine: String, number: u64, reconn
             let shared = shared_for_thread;
             let current =
                 |state: &State| state.view.asks.get(&machine) == Some(&Ask::Pending(number));
-            let outcome = request_connect(&shared, &machine, None, reconnect, current)
+            let outcome = request_connect(&shared, &machine, None, reconnect, install, current)
                 .map_err(|(failure, _)| failure);
             shared.update(|state| {
                 if state.view.asks.get(&machine) == Some(&Ask::Pending(number)) {
@@ -525,9 +532,10 @@ pub(super) fn connect(shared: &Arc<Shared>, machine: String, number: u64, reconn
     }
 }
 
-/// Connects the add's draft `machine`, which `draft` describes, and settles the add of `number`
-/// unless it was discarded or replaced meanwhile.
-pub(super) fn add(shared: &Arc<Shared>, machine: String, draft: Draft, number: u64) {
+/// Connects the add's draft `machine`, which `draft` describes, with `install` the person's consent
+/// to installing Orchbee there, and settles the add of `number` unless it was discarded or replaced
+/// meanwhile.
+pub(super) fn add(shared: &Arc<Shared>, machine: String, draft: Draft, number: u64, install: bool) {
     let shared_for_thread = shared.clone();
     let key = machine.clone();
     let settle = move |state: &mut State, settled| {
@@ -552,7 +560,9 @@ pub(super) fn add(shared: &Arc<Shared>, machine: String, draft: Draft, number: u
                     .as_ref()
                     .is_some_and(|(added, asked, _)| *added == machine && *asked == number)
             };
-            let settled = match request_connect(&shared, &machine, Some(draft), false, current) {
+            let connected =
+                request_connect(&shared, &machine, Some(draft), false, install, current);
+            let settled = match connected {
                 Ok(()) => Settled::Online,
                 Err((failure, state)) => Settled::Failed(failure, state),
             };
@@ -770,15 +780,17 @@ pub(super) fn deliver(
 }
 
 /// Waits for a live hub, asking the holder for one, and sends `connect` on it as the person's own
-/// act, so the hub asks this TUI the login's questions; `draft` describes an add's Machine, and
-/// `reconnect` ends the Machine's link first. An attachment that begins after the ask and fails
-/// answers the selection; so does the deadline, and `current` turning false. A reply without
-/// `online` names its failure and the state it reported.
+/// act, so the hub asks this TUI the login's questions; `draft` describes an add's Machine,
+/// `reconnect` ends the Machine's link first, and `install` consents to installing Orchbee there.
+/// An attachment that begins after the ask and fails answers the selection; so does the deadline,
+/// and `current` turning false. A reply without `online` names its failure and the state it
+/// reported, and the view keeps why an install failed.
 fn request_connect(
     shared: &Shared,
     machine: &str,
     draft: Option<Draft>,
     mut reconnect: bool,
+    install: bool,
     current: impl Fn(&State) -> bool,
 ) -> Result<(), (Option<ConnectFailure>, Option<MachineStateName>)> {
     let Ok(id) = MachineId::new(machine) else {
@@ -837,7 +849,7 @@ fn request_connect(
             machine: id.clone(),
             origin: Origin::User,
             draft: draft.clone(),
-            install: false,
+            install,
         });
         let failure = match client.request(request, Instant::now() + REQUEST) {
             Ok(Reply::Connect(ConnectResult {
@@ -847,8 +859,17 @@ fn request_connect(
             Ok(Reply::Connect(ConnectResult {
                 outcome: ConnectOutcome::NotOnline(failure),
                 state,
-                ..
-            })) => (Some(failure), state),
+                install,
+            })) => {
+                if let Some(install) = install {
+                    shared.update(|state| {
+                        if current(state) {
+                            state.view.installs.insert(machine.to_owned(), install);
+                        }
+                    });
+                }
+                (Some(failure), state)
+            }
             _ => (None, None),
         };
         // The hub went away or began closing meanwhile: wait for the next one.

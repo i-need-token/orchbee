@@ -129,8 +129,7 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 		const pending = this.#pending;
 		if (pending === null) return;
 		const action = this.#machine(pending.machine)?.action;
-		// Disconnect is the button of a machine already online; its connection is on its way.
-		if (action === undefined || action === null || action.act === 'disconnect') return;
+		if (action === undefined || !connects(action)) return;
 		this.#options.machines.request({ act: action.act, machine: pending.machine });
 	};
 
@@ -319,10 +318,7 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 			chosen === undefined || chosen.state === pending?.dismissed
 				? null
 				: {
-						action:
-							chosen.action === null || chosen.action.act === 'disconnect'
-								? null
-								: chosen.action.label,
+						action: connects(chosen.action) ? chosen.action.label : null,
 						...chosen.card,
 					};
 		const change = view === null ? null : changeOf(view, shown);
@@ -402,4 +398,20 @@ function changeOf(
 function trailingOf(machine: TerminalSettingsMachinesView['machines'][number]): string {
 	if (machine.state !== 'online' || machine.stopping) return machine.word;
 	return machine.capacity.summary;
+}
+
+type MachineAction = TerminalSettingsMachinesView['machines'][number]['action'];
+
+/**
+ * Whether choosing a Workspace of a machine that is not connected runs its state's action, as the
+ * TUI's card does: one that connects it. Disconnect is the button of a machine already online,
+ * whose connection is on its way; an install waits for the person's press on the machine's page.
+ */
+function connects(action: MachineAction): action is NonNullable<MachineAction> {
+	return (
+		action !== null &&
+		action.act !== 'disconnect' &&
+		action.act !== 'install' &&
+		action.act !== 'update'
+	);
 }
