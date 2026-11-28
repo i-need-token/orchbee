@@ -197,6 +197,21 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         help: None,
         apply: |_, _, _| Ok(()),
     },
+    // A release build parses `--install` and refuses it as not yet available until remote
+    // installation is complete; discovery leaves it out there.
+    OptionSpec {
+        spelling: "--install",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::MachineAdd, CommandPath::MachineConnect],
+        role: OptionRole::Business,
+        value: None,
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |_, _, _| Ok(()),
+    },
     OptionSpec {
         spelling: "--yes",
         values: &[],

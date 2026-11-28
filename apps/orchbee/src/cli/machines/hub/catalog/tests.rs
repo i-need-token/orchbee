@@ -26,6 +26,7 @@ fn conditions() -> Conditions {
         closing: false,
         askers: Vec::new(),
         question: QUESTION,
+        offers: Arc::default(),
     }
 }
 

@@ -17,6 +17,8 @@ fn receipts_preserve_committed_and_remote_effects_on_cancellation() {
         committed: true,
         remote: Remote::Ready,
         remote_version: Some("0.0.0-remote".into()),
+        machine_state: None,
+        install_failure: None,
         unforgotten: false,
         machines: None,
     };
@@ -53,6 +55,8 @@ fn receipts_preserve_committed_and_remote_effects_on_cancellation() {
         committed: false,
         remote: Remote::NotContacted,
         remote_version: None,
+        machine_state: None,
+        install_failure: None,
         unforgotten: false,
         machines: None,
     };

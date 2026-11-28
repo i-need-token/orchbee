@@ -15,6 +15,7 @@ use super::{
     environment::Environment,
     lifetime::{Lifetime, Moment, ReadDue},
     machine, peer, relay,
+    sources::Sources,
     state::{CANDIDATES, CONTROLS, Hub, Line, PEERS, Shared, shows_offers},
 };
 use orchbee_connection_handshake::{
@@ -124,7 +125,10 @@ pub(super) fn serve() -> u8 {
     let Some((asking, questions)) = askpass::bind() else {
         return CANNOT_SERVE;
     };
-    let Some(launch) = Launch::new(&environment, asking).map(Arc::new) else {
+    // The releases a copy sends, found once; a release build finds none.
+    let sources = Arc::new(Sources::find(environment.releases()));
+    let offers = Arc::new(sources.offers());
+    let Some(launch) = Launch::new(&environment, asking, sources).map(Arc::new) else {
         return CANNOT_SERVE;
     };
     let question = environment.question().unwrap_or(machine::QUESTION);
@@ -135,6 +139,7 @@ pub(super) fn serve() -> u8 {
             machines,
             drafts,
             question,
+            offers,
             this.clone(),
         ))
     });

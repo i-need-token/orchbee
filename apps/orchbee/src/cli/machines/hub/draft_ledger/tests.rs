@@ -62,6 +62,7 @@ fn shared_with_ledger(root: &DataRoot) -> Arc<Shared> {
             Machines::empty(),
             drafts,
             Duration::from_secs(30),
+            Arc::default(),
             this.clone(),
         ))
     })

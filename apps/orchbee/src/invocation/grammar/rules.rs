@@ -9,6 +9,16 @@ struct Conflict {
 
 const CONFLICTS: &[Conflict] = &[
     Conflict {
+        commands: &[CommandPath::MachineAdd],
+        flags: &["--install"],
+        incompatible: &["--no-install"],
+    },
+    Conflict {
+        commands: &[CommandPath::MachineAdd],
+        flags: &["--no-install"],
+        incompatible: &["--install"],
+    },
+    Conflict {
         commands: &[CommandPath::PluginLink],
         flags: &["--enabled"],
         incompatible: &["--disabled"],

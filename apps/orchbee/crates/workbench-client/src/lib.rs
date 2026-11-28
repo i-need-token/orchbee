@@ -340,8 +340,8 @@ pub mod application {
     }
     pub mod machine_ssh {
         pub use crate::machine_ssh::{
-            PLATFORM_UNSUPPORTED, PROGRAM_NOT_FOUND, STAND_IN, Version, carrier_command,
-            executable, link_program, remembering, version,
+            PLATFORM_UNSUPPORTED, PROGRAM_NOT_FOUND, READY, STAND_IN, Version, carrier_command,
+            copy_program, executable, link_program, local_copy, remembering, reported, version,
         };
     }
 

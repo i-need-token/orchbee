@@ -17,10 +17,12 @@
 //! them; a routed path operand is resolved by the far business process against the far home; a
 //! Session stream through the hub carries bytes both ways, its client leaving keeps the hub and the
 //! Machine, and `stop-session` stops the far Session through the link; a `node` channel through the
-//! hub reaches the node's Worker, which ends once its client leaves; and a Workspace created with the
+//! hub reaches the node's Worker, which ends once its client leaves; a Workspace created with the
 //! prefix runs in this computer's Session on the machine's node, whose Host outlives its Worker's
 //! end, after which the node's next Worker reattaches the terminal with its screen; the Session's
-//! stop ends the node's terminals with its own, and its next start keeps the Workspace. Through a fake `ssh` that asks
+//! stop ends the node's terminals with its own, and its next start keeps the Workspace; and a far
+//! computer of its own without Orchbee receives this build through `machine connect --install`.
+//! Through a fake `ssh` that asks
 //! its questions through the askpass helper, `questions` covers the login episode and the answer
 //! path, and commands that wait for a person at the interfaces that ask. Every hub runs a stand-in,
 //! so no test starts `ssh` or names a reachable machine.
@@ -1446,6 +1448,66 @@ fn a_node_channel_through_the_hub_reaches_the_node_worker_which_ends_once_its_cl
     );
 }
 
+/// A machine without this build reads `not-installed`, and `machine connect --install` copies this
+/// computer's own cohort over the link into that machine's store for this environment, starts it
+/// there and brings the Machine online, leaving this side's store alone; the release stays, so the
+/// next connection needs no consent. The stand-in runs the real launch line, and the copy line in
+/// this computer's own PowerShell, under a far profile of their own, so this computer is the remote.
+#[test]
+fn an_install_brings_a_machine_without_this_build_online_and_the_release_stays() {
+    let mut carried = Carried::new("mi1-install-", false);
+    let far = carried.far_computer();
+    let missing = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(missing.code, Some(4), "{missing}");
+    assert_eq!(
+        missing.document["result"]["error"], "remote-not-installed",
+        "{missing}"
+    );
+    assert_eq!(
+        missing.document["result"]["machineState"], "not-installed",
+        "{missing}"
+    );
+
+    let installed = carried.run(&["machine", "connect", FIRST, "--install"]);
+    assert_eq!(installed.code, Some(0), "{installed}");
+    assert_eq!(
+        installed.document["result"]["remote"], "ready",
+        "{installed}"
+    );
+    let version = env!("CARGO_PKG_VERSION");
+    assert_eq!(
+        installed.document["result"]["remoteVersion"], version,
+        "{installed}"
+    );
+    let stem = orchbee_local_runtime::environment_stem();
+    let store = far.join("local\\Programs").join(stem);
+    let pointer: Value =
+        serde_json::from_slice(&fs::read(store.join("active.json")).unwrap()).unwrap();
+    assert_eq!(pointer["active"]["product"], version, "{pointer}");
+    assert!(
+        store
+            .join("versions")
+            .join(version)
+            .join(CohortArtifact::Server.file_name())
+            .is_file()
+    );
+    assert!(
+        !Path::new(&carried.fixture.path("local\\Programs"))
+            .join(stem)
+            .exists(),
+        "the install reached this side's store"
+    );
+
+    let disconnected = carried.run(&["machine", "disconnect", FIRST]);
+    assert_eq!(disconnected.code, Some(0), "{disconnected}");
+    let again = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(again.code, Some(0), "{again}");
+    assert_eq!(
+        again.document["result"]["remoteVersion"], version,
+        "{again}"
+    );
+}
+
 #[test]
 fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() {
     let carried = Carried::new("rn3-place-", false);
@@ -1703,6 +1765,8 @@ struct Carried {
     stand_in: PathBuf,
     /// Variables every command of this test sets, so a hub one starts carries them in its view.
     variables: Vec<(&'static str, OsString)>,
+    /// The far computer's own profile, once the far end runs under one.
+    far: Option<PathBuf>,
 }
 
 impl Carried {
@@ -1744,7 +1808,65 @@ impl Carried {
             root,
             stand_in,
             variables: Vec::new(),
+            far: None,
         }
+    }
+
+    /// Makes the far end another computer that holds no Orchbee yet: the stand-in runs the real
+    /// launch line, and a copy's command, under a profile of its own, whose store is that
+    /// computer's. The fixture's cohort gains the shipped adapter capsule, as a development build
+    /// stages it, so it is a release the hub can install. Returns the profile. Takes effect for a
+    /// hub started afterwards.
+    fn far_computer(&mut self) -> PathBuf {
+        let cohort = PathBuf::from(self.fixture.path("cohort"));
+        let capsule = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/agent-integration-writer/agent-observation-adapters");
+        copy_folder(&capsule, &cohort.join("agent-observation-adapters"));
+        let declared: Value =
+            serde_json::from_slice(&fs::read(capsule.join("capsule.json")).unwrap()).unwrap();
+        let manifest = cohort.join("cohort.json");
+        let mut document: Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
+        document["artifacts"]["agent-observation-adapters"] = declared["payloadSha256"].clone();
+        fs::write(&manifest, serde_json::to_vec(&document).unwrap()).unwrap();
+        let far = PathBuf::from(self.fixture.path("farcomputer"));
+        for folder in ["home", "roaming", "local"] {
+            fs::create_dir_all(far.join(folder)).unwrap();
+        }
+        let line = orchbee_workbench_client::application::machine_ssh::link_program();
+        let encoded = line
+            .split("-EncodedCommand ")
+            .nth(1)
+            .and_then(|rest| rest.split_whitespace().next())
+            .unwrap();
+        let script = PathBuf::from(self.fixture.path("standin\\computer.cmd"));
+        // `ssh` hands the far end none of this side's askpass pairing, which would make every
+        // Client the far end starts with arguments, such as an install's version check, a helper.
+        let mut text = String::from(
+            "@echo off\r\nset \"ORCHBEE_MACHINE_ASKPASS=\"\r\nset \"SSH_ASKPASS=\"\r\n\
+            set \"SSH_ASKPASS_REQUIRE=\"\r\nset \"DISPLAY=\"\r\n",
+        );
+        for (name, folder) in [
+            ("USERPROFILE", "home"),
+            ("HOME", "home"),
+            ("APPDATA", "roaming"),
+            ("LOCALAPPDATA", "local"),
+        ] {
+            text.push_str(&format!(
+                "set \"{name}={}\"\r\n",
+                far.join(folder).display()
+            ));
+        }
+        // `ssh` would run the launch line for `--machine-link`, and a copy's command as given.
+        text.push_str(&format!(
+            "if \"%~1\"==\"--machine-link\" goto link\r\n%*\r\nexit /b %errorlevel%\r\n\
+            :link\r\n\"{}\" -NoLogo -NoProfile -NonInteractive -EncodedCommand {encoded}\r\n\
+            exit /b %errorlevel%\r\n",
+            session::system_program("WindowsPowerShell\\v1.0\\powershell.exe")
+        ));
+        fs::write(&script, text).unwrap();
+        self.stand_in = script;
+        self.far = Some(far.clone());
+        far
     }
 
     /// Runs the far end through a script that sets `far` first, as a far machine whose own
@@ -1849,6 +1971,32 @@ impl Carried {
             .command(&["server", "stop", "--confirm", "--session", "far"])
             .env_remove("ORCHBEE_RUNTIME_BASE")
             .output();
+        // A far computer's Session lives in its own profile.
+        if let Some(far) = &self.far {
+            let _ = self
+                .fixture
+                .command(&["server", "stop", "--confirm", "--session", "far"])
+                .env_remove("ORCHBEE_RUNTIME_BASE")
+                .env("USERPROFILE", far.join("home"))
+                .env("HOME", far.join("home"))
+                .env("APPDATA", far.join("roaming"))
+                .env("LOCALAPPDATA", far.join("local"))
+                .output();
+        }
+    }
+}
+
+/// Copies every file below `from` to the same place below `to`.
+fn copy_folder(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_folder(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).unwrap();
+        }
     }
 }
 

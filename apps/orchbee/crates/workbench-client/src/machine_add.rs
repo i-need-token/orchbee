@@ -47,6 +47,10 @@ impl Stage {
                     Some(Step::Probing) | None => Self::Reach,
                 }
             }
+            MachineState::Installing { stage, .. } => match stage {
+                Some(Step::Authenticating) => Self::Login,
+                _ => Self::Orchbee,
+            },
             MachineState::Untrusted { .. } | MachineState::KeyChanged { .. } => Self::Trust,
             MachineState::NeedsLogin { .. } | MachineState::LoginFailed { .. } => Self::Login,
             _ => Self::Reach,
@@ -131,13 +135,14 @@ impl Proposal {
         Some(orchbee_machine_protocol::hub::Draft { target, session })
     }
 
-    /// The `connect` that brings the draft `online` for `origin`.
-    pub fn request(&self, origin: Origin) -> Option<Request> {
+    /// The `connect` that brings the draft `online` for `origin`; with `install` it consents to
+    /// installing this computer's release on a remote without it.
+    pub fn request(&self, origin: Origin, install: bool) -> Option<Request> {
         Some(Request::Connect(Connect {
             machine: self.machine()?,
             origin,
             draft: Some(self.hub_draft()?),
-            install: false,
+            install,
         }))
     }
 

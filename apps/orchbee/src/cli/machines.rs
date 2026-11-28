@@ -194,6 +194,10 @@ struct Report {
     remote: Remote,
     /// The remote product version an add admitted; shown, never compared.
     remote_version: Option<String>,
+    /// The Machine's state when the hub answered a `connect` that did not reach `online`.
+    machine_state: Option<&'static str>,
+    /// Why installing failed, with `remote-install-failed`.
+    install_failure: Option<&'static str>,
     /// A removed Machine's remembered answers could not all be deleted.
     unforgotten: bool,
     /// `machine list`: this computer, then each saved machine.
@@ -208,6 +212,8 @@ impl Report {
             committed: false,
             remote: Remote::NotContacted,
             remote_version: None,
+            machine_state: None,
+            install_failure: None,
             unforgotten: false,
             machines: None,
         }
@@ -247,8 +253,11 @@ pub(crate) fn run(command: &MachineCommand, format: OutputFormat, locale: Locale
         signals,
         deadline: Instant::now()
             + Duration::from_secs(match command {
+                // An install may copy for many minutes; the hub ends a copy that stops moving.
+                MachineCommand::Add { install: true, .. }
+                | MachineCommand::Connect { install: true, .. } => 1800,
                 // A hub start, then the hub's own 60-second attempt; a remote stop sets its own.
-                MachineCommand::Add(..) | MachineCommand::Connect { .. } => 90,
+                MachineCommand::Add { .. } | MachineCommand::Connect { .. } => 90,
                 MachineCommand::Disconnect(_) => 15,
                 _ => 5,
             }),
@@ -329,9 +338,11 @@ fn execute(
     match command {
         MachineCommand::NotYetAvailable(_) => Err(Error::NotYetAvailable),
         MachineCommand::List => list::list(store.read().map_err(Error::Catalog)?, context, report),
-        MachineCommand::Add(draft, color) => {
-            connect::add(&store, draft, *color, context, report, locale)
-        }
+        MachineCommand::Add {
+            draft,
+            color,
+            install,
+        } => connect::add(&store, draft, *color, *install, context, report, locale),
         MachineCommand::SetColor { machine, color } => {
             commit_selected(&store, machine, context, report, |id| Edit::SetColor {
                 id,
@@ -367,9 +378,18 @@ fn execute(
                 enabled: *enabled,
             })
         }
-        MachineCommand::Connect { machine, remember } => {
-            connect::connect(&store, machine, *remember, context, report, locale)
-        }
+        MachineCommand::Connect {
+            machine,
+            remember,
+            install,
+        } => connect::connect(
+            &store,
+            machine,
+            (*remember, *install),
+            context,
+            report,
+            locale,
+        ),
         MachineCommand::Disconnect(machine) => {
             connect::disconnect(&store, machine, context, report)
         }
@@ -445,6 +465,7 @@ fn emit(
             "profiles":report.catalog.as_ref().map(|c| c.profiles.iter().map(crate::machines::Profile::json).collect::<Vec<_>>()),
             "changed":report.changed,"committed":report.committed,"remote":report.remote.token(),
             "remoteVersion":report.remote_version,
+            "machineState":report.machine_state,"installFailure":report.install_failure,
             "machines":report.machines.as_ref().map(|machines| machines.iter().map(list::Listed::json).collect::<Vec<_>>()),
             "error":error.map(Error::code),"interrupted":interrupted }});
     let encoded = match format {
@@ -499,6 +520,18 @@ fn emit(
             if let Some(error) = error {
                 stderr.push_str(CliText::new(locale).cli_machine_message(error.message()));
                 stderr.push('\n');
+                // Which side is older, and why an install failed, where the hub said.
+                let detail = match error {
+                    Error::VersionIncompatible => report.machine_state,
+                    Error::RemoteInstallFailed => report.install_failure,
+                    _ => None,
+                };
+                if let Some(line) =
+                    detail.and_then(|code| CliText::new(locale).cli_machine_detail(code))
+                {
+                    stderr.push_str(line);
+                    stderr.push('\n');
+                }
                 if report.committed {
                     stderr.push_str(CliText::new(locale).cli_machine_message("already-committed"));
                     stderr.push('\n');

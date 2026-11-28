@@ -14,15 +14,16 @@ use super::{
     lifetime::{Lifetime, Moment},
     machine::{Context, Effect, Machine, Route},
     relay::Relays,
+    sources::Offers,
     stop::Stops,
 };
 use crate::cli::machines::askpass::{RECALL_BYTES, recall};
-use orchbee_connection_handshake::{CATALOG_PARTS, CapabilitySet, NODE, SESSIONS};
+use orchbee_connection_handshake::{CATALOG_PARTS, CapabilitySet, INSTALL, NODE, SESSIONS};
 use orchbee_local_runtime::{DataRoot, SessionName};
 use orchbee_machine_hub_client::LocalStream;
 use orchbee_machine_protocol::{
-    Connection, MachineId,
-    hub::{self, ConnectOutcome, Event, Reply},
+    Connection, Gates, MachineId,
+    hub::{self, ConnectOutcome, Event, InstallFailure, Reply},
 };
 use orchbee_workbench_client::application::machine_credentials::{
     Failure, Item, SecretKind, Store,
@@ -70,6 +71,8 @@ pub(super) struct Hub {
     pub(super) carriers: BTreeMap<u64, Handle>,
     /// Carriers whose owners the supervisor starts next, outside the lock.
     pub(super) starting: Vec<(u64, Route)>,
+    /// What the hub can install, by the remote system.
+    offers: Arc<Offers>,
     /// The open askpass helper of each carrier that has one, under its registration number.
     askers: BTreeMap<u64, (u64, LocalStream)>,
     /// The recall each carrier's helper is sent next, by the thread that admitted its question.
@@ -114,6 +117,8 @@ pub(super) struct Peer {
     pub(super) catalog_parts: bool,
     /// The client may open `node` channels: its answer listed `node`.
     pub(super) node: bool,
+    /// The client reads installs: its answer listed `install`.
+    pub(super) install: bool,
     pub(super) watch: bool,
     pub(super) writer_done: bool,
     /// The reader and the writer that still run.
@@ -131,7 +136,8 @@ pub(super) struct Wire {
 impl Wire {
     /// Queues `event`. A catalog goes in parts to a client that reads them, and whole to one that
     /// does not, which never receives a catalog of more than 64 Machines, since it cannot read one.
-    pub(super) fn queue(&mut self, catalog_parts: bool, event: Event) {
+    /// A client that does not read installs reads a Machine without them.
+    pub(super) fn queue(&mut self, catalog_parts: bool, install: bool, event: Event) {
         match event {
             Event::Catalog(catalog) if catalog_parts => {
                 for part in catalog.parts() {
@@ -139,6 +145,11 @@ impl Wire {
                 }
             }
             Event::Catalog(catalog) if !catalog.whole_in_one_event() => {}
+            Event::Machine(machine) if !install => {
+                let _queued = self
+                    .connection
+                    .event(Event::Machine(machine.without_install()));
+            }
             event => {
                 let _queued = self.connection.event(event);
             }
@@ -157,7 +168,7 @@ impl Peer {
     fn send(&self, event: Event) {
         let mut wire = self.line.lock();
         if wire.open {
-            wire.queue(self.catalog_parts, event);
+            wire.queue(self.catalog_parts, self.install, event);
             drop(wire);
             self.line.wake();
         }
@@ -171,6 +182,7 @@ impl Hub {
         machines: Machines,
         drafts: DraftLedger,
         question: Duration,
+        offers: Arc<Offers>,
         this: Weak<Shared>,
     ) -> Self {
         Self {
@@ -182,6 +194,7 @@ impl Hub {
             next_peer: 0,
             carriers: BTreeMap::new(),
             starting: Vec::new(),
+            offers,
             askers: BTreeMap::new(),
             recalls: BTreeMap::new(),
             next_asker: 0,
@@ -199,8 +212,8 @@ impl Hub {
     }
 
     /// Registers an admitted connection whose reader and writer are about to run; `shows_offers`
-    /// tells whether its client's version shows offered logins, `catalog_parts` whether it reads a
-    /// catalog in parts, and `names_session` whether it names its Session.
+    /// tells whether its client's version shows offered logins, and `capabilities`, the ones its
+    /// answer listed, what else it reads and sends.
     pub(super) fn register(
         &mut self,
         stream: LocalStream,
@@ -208,8 +221,11 @@ impl Hub {
         capabilities: &CapabilitySet,
     ) -> (u64, Arc<Line>) {
         self.next_peer += 1;
+        let mut connection = Connection::<hub::Hub>::acceptor();
+        // The records the answer negotiated decode from the connection's first frame on.
+        connection.set_gates(Gates::of(capabilities));
         let line = Arc::new(Line::new(Wire {
-            connection: Connection::<hub::Hub>::acceptor(),
+            connection,
             open: true,
         }));
         self.peers.insert(
@@ -224,6 +240,7 @@ impl Hub {
                 shows_offers,
                 catalog_parts: capabilities.contains(CATALOG_PARTS),
                 node: capabilities.contains(NODE),
+                install: capabilities.contains(INSTALL),
                 watch: false,
                 writer_done: false,
                 threads: 2,
@@ -364,6 +381,7 @@ impl Hub {
                 askers
             },
             question: self.question,
+            offers: self.offers.clone(),
         }
     }
 
@@ -485,10 +503,27 @@ impl Hub {
 
     fn apply(&mut self, effect: Effect) {
         match effect {
-            Effect::Start { carrier, route } => {
+            Effect::Start {
+                carrier,
+                route,
+                program,
+            } => {
                 if let Some((session, machine)) = self.machines.owner(carrier) {
-                    self.carriers.insert(carrier, Handle::new(session, machine));
+                    self.carriers
+                        .insert(carrier, Handle::new(session, machine, program));
                     self.starting.push((carrier, route));
+                }
+            }
+            Effect::Install { carrier } => {
+                let sending = self.this.upgrade().is_some_and(|shared| {
+                    self.carriers
+                        .get(&carrier)
+                        .is_some_and(|handle| handle.install(&shared, carrier))
+                });
+                if !sending {
+                    self.machine_of(carrier, |machine, cx| {
+                        machine.install_failed(carrier, InstallFailure::Failed, cx)
+                    });
                 }
             }
             Effect::End { carrier } => {
@@ -556,11 +591,16 @@ impl Hub {
                 }
                 for waiter in waiters {
                     if let Some(peer) = self.peers.get(&waiter.peer) {
+                        let result = if peer.install {
+                            result.clone()
+                        } else {
+                            result.clone().without_install()
+                        };
                         let mut wire = peer.line.lock();
                         if wire.open {
                             let _replied = wire
                                 .connection
-                                .reply(waiter.request, Reply::Connect(result.clone()));
+                                .reply(waiter.request, Reply::Connect(result));
                             drop(wire);
                             peer.line.wake();
                         }

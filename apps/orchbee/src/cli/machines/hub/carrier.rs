@@ -4,16 +4,18 @@
 //! or group and reaps it, and reports the end after its reader, writer and
 //! standard-error threads have ended. The reader hands each link event to the Machine, and each
 //! channel frame to the relay, under the hub state's lock and pauses while 256 frames other than
-//! `data` wait to be written; the writer writes the offer at once and then the link's frames.
-//! `docs/machines.md#the-carrier-child` owns the rules.
+//! `data` wait to be written; the writer writes the offer at once and then the link's frames. A
+//! copy carrier first places this computer's Client on the remote, and later sends the release on
+//! the link's `install` channel. `docs/machines.md#the-carrier-child` owns the rules.
 
 use super::super::{
     askpass::{Pairing, TICKET_BYTES, VARIABLE},
-    shared_carrier::frames,
+    shared_carrier::{frames, source_commit},
 };
 use super::{
     environment::{Environment, StandIn},
-    machine::{End, Failure, Route, refusal},
+    machine::{End, Failure, Program, Route, refusal},
+    sources::{Source, Sources},
     state::Shared,
 };
 use orchbee_connection_handshake::{
@@ -22,9 +24,10 @@ use orchbee_connection_handshake::{
 };
 use orchbee_local_runtime::SessionName as LocalSession;
 use orchbee_machine_protocol::{
-    ByeReason, Connection, Delivery, Frame, FrameDecoder, Gates, MachineId, Message, SessionName,
+    ByeReason, Connection, Count, Delivery, Frame, FrameDecoder, Gates, MachineId, Message,
+    SessionName, Token,
     hub::OfflineCause,
-    link::{self, Channel, Link, Outcome},
+    link::{self, Channel, InstallOpen, Link, Outcome},
 };
 use orchbee_workbench_client::application::machine_ssh;
 use std::{
@@ -37,6 +40,8 @@ use std::{
     time::Duration,
 };
 
+mod copy;
+mod install;
 #[cfg(unix)]
 #[path = "carrier/unix.rs"]
 mod platform;
@@ -69,6 +74,8 @@ pub(super) struct LinkWire {
     pub(super) open: bool,
     /// The `ensure-session` channel once opened.
     ensure: Option<u32>,
+    /// The `install` channel once opened.
+    install: Option<u32>,
     /// `ping` payloads given out, so each differs.
     pings: u64,
 }
@@ -78,11 +85,15 @@ pub(super) struct Handle {
     /// The local Session whose catalog holds the Machine.
     pub(super) session: LocalSession,
     pub(super) machine: MachineId,
+    /// What it runs on the remote.
+    program: Program,
     /// The ticket its askpass helpers bring; all zeros, with which the carrier does not start, when
     /// no random bytes could be drawn.
     pub(super) ticket: [u8; TICKET_BYTES],
     /// The helper serves `node` channels: its answer listed `node`.
     pub(super) node: bool,
+    /// The release a copy carrier sends, once its copy line named the remote system.
+    source: Option<Arc<Source>>,
     line: Arc<LinkLine>,
     /// The root process, held to end it; set once the child exists and cleared before it is
     /// reaped, after which its ID may be given away.
@@ -91,7 +102,7 @@ pub(super) struct Handle {
 }
 
 impl Handle {
-    pub(super) fn new(session: LocalSession, machine: MachineId) -> Self {
+    pub(super) fn new(session: LocalSession, machine: MachineId, program: Program) -> Self {
         let mut ticket = [0; TICKET_BYTES];
         if getrandom::fill(&mut ticket).is_err() {
             ticket = [0; TICKET_BYTES];
@@ -99,12 +110,15 @@ impl Handle {
         Self {
             session,
             machine,
+            program,
             ticket,
             node: false,
+            source: None,
             line: Arc::new(LinkLine::new(LinkWire {
                 connection: Connection::<Link>::initiator(),
                 open: true,
                 ensure: None,
+                install: None,
                 pings: 0,
             })),
             root: None,
@@ -148,6 +162,43 @@ impl Handle {
         self.line.wake();
     }
 
+    /// Opens `install` on a copy carrier's link for the release its copy line placed the Client
+    /// for, and starts the thread that sends the release's records; false when the link is
+    /// ending or the carrier holds no release.
+    pub(super) fn install(&self, shared: &Arc<Shared>, carrier: u64) -> bool {
+        let Some(source) = self.source.clone() else {
+            return false;
+        };
+        let (Ok(platform), Ok(files), Ok(bytes)) = (
+            Token::new(source.platform()),
+            Count::new(source.files().len() as u64),
+            Count::new(source.listed_bytes()),
+        ) else {
+            return false;
+        };
+        let open = InstallOpen {
+            version: source.version().clone(),
+            platform,
+            files,
+            bytes,
+        };
+        let mut wire = self.line.lock();
+        if !wire.open {
+            return false;
+        }
+        let Ok(channel) = wire.connection.open(Channel::Install(open)) else {
+            return false;
+        };
+        wire.install = Some(channel);
+        drop(wire);
+        self.line.wake();
+        let (shared, line) = (shared.clone(), self.line.clone());
+        thread::Builder::new()
+            .name("orchbee-hub-install".into())
+            .spawn(move || install::send(&shared, &line, carrier, channel, &source))
+            .is_ok()
+    }
+
     /// Sends `ping`; a link already waiting for a `pong` sends none.
     pub(super) fn ping(&self) {
         let mut wire = self.line.lock();
@@ -166,7 +217,7 @@ impl Handle {
 }
 
 /// How every carrier starts: the program, the child environment, the askpass settings, the working
-/// folder and the offer.
+/// folder, the offer and the releases a copy sends.
 pub(super) struct Launch {
     stand_in: StandIn,
     environment: Vec<(String, String)>,
@@ -178,17 +229,25 @@ pub(super) struct Launch {
     offer: Vec<u8>,
     /// Whether the program is known to be OpenSSH 8.5 or later, once read.
     recalls: OnceLock<bool>,
+    sources: Arc<Sources>,
 }
 
 impl Launch {
     /// `None` when this program's own path is unknown, since no carrier may start without the
     /// askpass helper.
-    pub(super) fn new(environment: &Environment, endpoint: String) -> Option<Self> {
+    pub(super) fn new(
+        environment: &Environment,
+        endpoint: String,
+        sources: Arc<Sources>,
+    ) -> Option<Self> {
         let offer = Offer::local(
             ConnectionKind::MachineLink,
             ProductVersion::new(env!("CARGO_PKG_VERSION"))
                 .expect("the package version is printable ASCII"),
-            Build::default(),
+            Build {
+                commit: source_commit(),
+                cohort: None,
+            },
             orchbee_local_runtime::environment_name(),
         );
         Some(Self {
@@ -200,6 +259,7 @@ impl Launch {
             offer: encode_initiator_frame(&InitiatorMessage::Offer(offer))
                 .expect("this build's offer fits one frame"),
             recalls: OnceLock::new(),
+            sources,
         })
     }
 
@@ -228,21 +288,42 @@ impl Launch {
         })
     }
 
-    /// The command toward `route` whose askpass helpers bring `ticket`, or the end it reads as
-    /// when it cannot be built.
-    fn command(&self, route: &Route, ticket: [u8; TICKET_BYTES]) -> Result<Command, End> {
-        let mut command = match &self.stand_in {
-            StandIn::Program(program) => {
+    /// The command toward `route` that runs `program` there and whose askpass helpers bring
+    /// `ticket`, or the end it reads as when it cannot be built. With a stand-in this computer is
+    /// the remote: the stand-in serves a launch, and this computer's own shell runs a copy line.
+    fn command(
+        &self,
+        route: &Route,
+        ticket: [u8; TICKET_BYTES],
+        program: Program,
+    ) -> Result<Command, End> {
+        let remote = match program {
+            Program::Launch => Some(machine_ssh::link_program()),
+            Program::Copy => machine_ssh::copy_program(),
+        };
+        let mut command = match (&self.stand_in, program) {
+            (StandIn::Program(program), Program::Launch) => {
                 let mut command = Command::new(program);
                 command.arg(LINK_ENTRY);
                 command
             }
-            StandIn::Unusable => return Err(End::NotStarted { missing: true }),
-            StandIn::None => {
+            // The stand-in runs this computer's own shell with the copy line, as `ssh` runs the
+            // copy line on the remote, so a stand-in may set the remote's environment first.
+            (StandIn::Program(program), Program::Copy) => {
+                let system = self.view("SystemRoot").map(PathBuf::from);
+                let copy = machine_ssh::local_copy(system.as_deref())
+                    .ok_or(End::NotStarted { missing: true })?;
+                let mut command = Command::new(program);
+                command.arg(copy.get_program()).args(copy.get_args());
+                command
+            }
+            (StandIn::Unusable, _) => return Err(End::NotStarted { missing: true }),
+            (StandIn::None, _) => {
+                let remote = remote.ok_or(End::NotStarted { missing: false })?;
                 let ssh = machine_ssh::executable().map_err(|error| End::NotStarted {
                     missing: error.kind() == io::ErrorKind::NotFound,
                 })?;
-                machine_ssh::carrier_command(&ssh, &route.target, &machine_ssh::link_program())
+                machine_ssh::carrier_command(&ssh, &route.target, &remote)
             }
         };
         // The program's own settings, such as `ssh`'s askpass ones, win over the view.
@@ -273,6 +354,15 @@ impl Launch {
         }
         Ok(command)
     }
+
+    /// A variable of the child environment, its name compared without letter case, as Windows
+    /// compares it.
+    fn view(&self, name: &str) -> Option<&str> {
+        self.environment
+            .iter()
+            .find(|(candidate, _)| candidate.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.as_str())
+    }
 }
 
 /// Starts the owner of the carrier `carrier`, whose handle the hub state already holds.
@@ -291,11 +381,11 @@ pub(super) fn start(shared: &Arc<Shared>, launch: &Arc<Launch>, carrier: u64, ro
 
 /// Runs the carrier until it ends and returns how it ended.
 fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> End {
-    let Some((line, ticket)) = shared
+    let Some((line, ticket, program)) = shared
         .lock()
         .carriers
         .get(&carrier)
-        .map(|handle| (handle.line.clone(), handle.ticket))
+        .map(|handle| (handle.line.clone(), handle.ticket, handle.program))
     else {
         return End::NotStarted { missing: false };
     };
@@ -304,7 +394,7 @@ fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> 
     if ticket == [0; TICKET_BYTES] {
         return End::NotStarted { missing: false };
     }
-    let command = match launch.command(route, ticket) {
+    let command = match launch.command(route, ticket, program) {
         Ok(command) => command,
         Err(end) => return end,
     };
@@ -331,14 +421,13 @@ fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> 
     register(shared, carrier, root);
     let threads = start_threads(
         shared,
+        launch,
         carrier,
+        program,
         &line,
-        launch.offer.clone(),
-        input,
-        output,
-        errors,
+        (input, output, errors),
     );
-    if threads.is_none()
+    if threads.as_ref().is_none_or(|threads| threads.ending)
         && let Some(handle) = shared.lock().carriers.get_mut(&carrier)
     {
         handle.end();
@@ -351,12 +440,7 @@ fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> 
     let code = child.settle().ok().and_then(|status| status.code());
     line.lock().open = false;
     line.wake();
-    // A panic aborts the hub, so a join ends only after the thread returned.
-    let stderr = threads.map_or_else(Vec::new, |(writer, reader, tail)| {
-        let _written = writer.join();
-        let _read = reader.join();
-        tail.join().unwrap_or_default()
-    });
+    let stderr = threads.map_or_else(Vec::new, Threads::join);
     End::Exited { code, stderr }
 }
 
@@ -369,21 +453,71 @@ fn register(shared: &Shared, carrier: u64, root: platform::Root) {
     }
 }
 
-type Threads = (
-    thread::JoinHandle<()>,
-    thread::JoinHandle<()>,
-    thread::JoinHandle<Vec<u8>>,
-);
+/// A carrier's threads: its standard error's tail, and the link's writer and reader once the link
+/// runs.
+struct Threads {
+    link: Option<(thread::JoinHandle<()>, thread::JoinHandle<()>)>,
+    tail: thread::JoinHandle<Vec<u8>>,
+    /// A link thread could not start, so the carrier ends.
+    ending: bool,
+}
 
+impl Threads {
+    /// Waits for every thread and returns the standard error's last bytes. A panic aborts the hub,
+    /// so a join ends only after the thread returned.
+    fn join(self) -> Vec<u8> {
+        if let Some((writer, reader)) = self.link {
+            let _written = writer.join();
+            let _read = reader.join();
+        }
+        self.tail.join().unwrap_or_default()
+    }
+}
+
+/// Starts the carrier's threads, the standard error's tail first, so a child that writes much there
+/// never blocks while a copy carrier places the Client in this thread before its link starts.
+/// `None` when the tail could not start.
 fn start_threads(
+    shared: &Arc<Shared>,
+    launch: &Launch,
+    carrier: u64,
+    program: Program,
+    line: &Arc<LinkLine>,
+    (input, output, errors): (PipeWriter, PipeReader, PipeReader),
+) -> Option<Threads> {
+    let tail = thread::Builder::new()
+        .name("orchbee-hub-link-stderr".into())
+        .spawn(move || tail(errors))
+        .ok()?;
+    let placed = match program {
+        Program::Launch => Some((input, output)),
+        Program::Copy => copy::place(shared, &launch.sources, carrier, line, input, output),
+    };
+    // A copy that ended first, or failed here, leaves the child to exit or the Machine to end it.
+    let Some((input, output)) = placed else {
+        return Some(Threads {
+            link: None,
+            tail,
+            ending: false,
+        });
+    };
+    let link = start_link(shared, carrier, line, launch.offer.clone(), input, output);
+    Some(Threads {
+        ending: link.is_none(),
+        link,
+        tail,
+    })
+}
+
+/// Starts the link's writer and reader.
+fn start_link(
     shared: &Arc<Shared>,
     carrier: u64,
     line: &Arc<LinkLine>,
     offer: Vec<u8>,
     input: PipeWriter,
     output: PipeReader,
-    errors: PipeReader,
-) -> Option<Threads> {
+) -> Option<(thread::JoinHandle<()>, thread::JoinHandle<()>)> {
     let writer = {
         let line = line.clone();
         thread::Builder::new()
@@ -398,11 +532,7 @@ fn start_threads(
             .spawn(move || read(&shared, carrier, &line, output))
             .ok()?
     };
-    let tail = thread::Builder::new()
-        .name("orchbee-hub-link-stderr".into())
-        .spawn(move || tail(errors))
-        .ok()?;
-    Some((writer, reader, tail))
+    Some((writer, reader))
 }
 
 /// Reports the end of the carrier `carrier` and forgets its handle.
@@ -477,8 +607,10 @@ fn read(shared: &Shared, carrier: u64, line: &LinkLine, mut output: PipeReader) 
                 if let Some(handle) = hub.carriers.get_mut(&carrier) {
                     handle.node = answer.capabilities.contains(NODE);
                 }
-                let version = answer.product_version;
-                hub.machine_of(carrier, |machine, _| machine.answered(carrier, version));
+                let (version, commit) = (answer.product_version, answer.build.commit);
+                hub.machine_of(carrier, |machine, _| {
+                    machine.answered(carrier, version, commit)
+                });
                 true
             }
             Ok(AcceptorMessage::Rejection(rejection)) => {
@@ -545,10 +677,10 @@ fn read(shared: &Shared, carrier: u64, line: &LinkLine, mut output: PipeReader) 
 
 /// Takes one frame; false once the link stops reading.
 fn receive(shared: &Shared, carrier: u64, line: &LinkLine, frame: &Frame) -> bool {
-    let (delivery, ensure) = {
+    let (delivery, ensure, install) = {
         let mut wire = line.lock();
         match wire.connection.receive(frame) {
-            Ok(receipt) => (receipt.delivery, wire.ensure),
+            Ok(receipt) => (receipt.delivery, wire.ensure, wire.install),
             Err(_) => {
                 drop(wire);
                 line.wake();
@@ -556,7 +688,8 @@ fn receive(shared: &Shared, carrier: u64, line: &LinkLine, frame: &Frame) -> boo
             }
         }
     };
-    // The state machine may owe the helper a `pong` or credit.
+    // The state machine may owe the helper a `pong` or credit, and an install's sender may write
+    // again.
     line.wake();
     let Some(delivery) = delivery else {
         return true;
@@ -568,8 +701,32 @@ fn receive(shared: &Shared, carrier: u64, line: &LinkLine, frame: &Frame) -> boo
             ..
         }) => {
             hub.machine_of(carrier, |machine, cx| {
-                machine.facts(carrier, facts.platform, facts.architecture, cx)
+                machine.facts(
+                    carrier,
+                    facts.platform,
+                    facts.architecture,
+                    facts.install,
+                    cx,
+                )
             });
+            true
+        }
+        Delivery::Close {
+            channel, outcome, ..
+        } if Some(channel) == install => {
+            hub.machine_of(carrier, |machine, cx| {
+                machine.installed(carrier, outcome, cx)
+            });
+            true
+        }
+        Delivery::Reset { channel, .. } if Some(channel) == install => {
+            hub.machine_of(carrier, |machine, cx| machine.install_reset(carrier, cx));
+            true
+        }
+        // The install's sender reads its own credit from the link's state.
+        Delivery::Accept { channel, .. } | Delivery::Writable { channel }
+            if Some(channel) == install =>
+        {
             true
         }
         Delivery::Close {

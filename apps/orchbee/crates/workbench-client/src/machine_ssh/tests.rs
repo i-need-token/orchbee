@@ -42,22 +42,180 @@ fn a_development_or_test_build_runs_only_its_own_environment_on_the_far_computer
 
 #[test]
 fn the_launch_line_parses_alike_in_every_remote_shell() {
-    // `cmd.exe` refuses a command line over 8191 characters; Win32-OpenSSH passes the line to
-    // PowerShell without escaping double quotes; the POSIX program sits in one single-quoted word.
-    let line = link_program();
-    assert!(line.len() < 8191, "{}", line.len());
-    assert!(!line.contains('"'), "{line}");
-    assert_eq!(line.matches('\'').count(), 2, "{line}");
-    assert_eq!(line.lines().count(), 2, "{line}");
-    // fish reads `\\` and `\'`, and csh `!`, even inside single quotes.
-    for special in ["\\", "!"] {
-        assert!(!line.contains(special), "{line}");
+    for line in [link_program(), copy_program().unwrap()] {
+        // `cmd.exe` refuses a command line over 8191 characters; Win32-OpenSSH passes the line to
+        // PowerShell without escaping double quotes; the POSIX program sits in one single-quoted
+        // word.
+        assert!(line.len() < 8191, "{}", line.len());
+        assert!(!line.contains('"'), "{line}");
+        assert_eq!(line.matches('\'').count(), 2, "{line}");
+        assert_eq!(line.lines().count(), 2, "{line}");
+        // fish reads `\\` and `\'`, and csh `!`, even inside single quotes.
+        for special in ["\\", "!"] {
+            assert!(!line.contains(special), "{line}");
+        }
+        // A shell that globs the first line's word aborts the whole line: zsh does so for `^`, `~`
+        // and `#` under `extendedglob`.
+        let first = line.lines().next().unwrap_or_default();
+        assert!(!first.contains(['*', '?', '[', '^', '~', '#']), "{first}");
     }
-    // A shell that globs the first line's word aborts the whole line: zsh does so for `^`, `~` and
-    // `#` under `extendedglob`.
-    let first = line.lines().next().unwrap_or_default();
-    assert!(!first.contains(['*', '?', '[', '^', '~', '#']), "{first}");
 }
+
+/// The program `line` runs in PowerShell, decoded from its first line.
+#[cfg(windows)]
+fn encoded(line: &str) -> String {
+    line.split_whitespace()
+        .skip_while(|word| *word != "-EncodedCommand")
+        .nth(1)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Runs `command`, writes `first` to its input, reads its output through [`READY`], writes
+/// `then`, and returns its exit status, its whole output and its standard error, as the hub
+/// drives a copy.
+fn drive(mut command: Command, first: &[u8], then: &[u8]) -> (Option<i32>, Vec<u8>, Vec<u8>) {
+    use std::io::{Read as _, Write as _};
+    use std::process::Stdio;
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = child.stdout.take().unwrap();
+    input.write_all(first).unwrap();
+    let mut seen = Vec::new();
+    let mut byte = [0];
+    while !seen.ends_with(format!("{READY}\n").as_bytes()) && output.read(&mut byte).unwrap() == 1 {
+        seen.push(byte[0]);
+    }
+    input.write_all(then).unwrap();
+    drop(input);
+    output.read_to_end(&mut seen).unwrap();
+    let mut errors = Vec::new();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_end(&mut errors)
+        .unwrap();
+    (child.wait().unwrap().code(), seen, errors)
+}
+
+/// The launch line's and the copy line's PowerShell programs toward a store under a temporary
+/// `LOCALAPPDATA`: the launch line reports the system even when it finds no Client, and a copy
+/// places exactly the counted bytes and runs them as the link helper on the same input, whose later
+/// bytes reach it untouched. The copied program is the system's `cmd.exe`, which ignores the
+/// helper's word and runs its input.
+#[cfg(windows)]
+#[test]
+fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
+    let local = std::env::temp_dir().join(format!("ob-copy-line-{}", std::process::id()));
+    std::fs::create_dir_all(&local).unwrap();
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+    let powershell = |line: String| {
+        let mut command = Command::new(system.join("WindowsPowerShell/v1.0/powershell.exe"));
+        command
+            .args(POWERSHELL_OPTIONS.split(' '))
+            .args(["-EncodedCommand", &encoded(&line)])
+            .env("LOCALAPPDATA", &local)
+            .env_remove("ORCHBEE_INSTALL_DIR");
+        command
+    };
+    let architecture = if cfg!(target_arch = "aarch64") {
+        "aarch64"
+    } else {
+        "x86_64"
+    };
+    let (code, output, errors) = drive(powershell(link_program()), b"", b"");
+    assert_eq!(code, Some(PROGRAM_NOT_FOUND));
+    assert!(output.is_empty());
+    assert_eq!(reported(&errors), Some(("windows", architecture)));
+
+    let client = std::fs::read(system.join("cmd.exe")).unwrap();
+    let first = [format!("{}\n", client.len()).as_bytes(), &client].concat();
+    let (code, output, _) = drive(
+        powershell(copy_program().unwrap()),
+        &first,
+        b"echo continued\r\nexit 7\r\n",
+    );
+    let output = String::from_utf8_lossy(&output).into_owned();
+    assert_eq!(code, Some(7), "{output}");
+    assert!(
+        output.starts_with(&format!("{REPORT} windows {architecture}\n{READY}\n")),
+        "{output}"
+    );
+    assert!(output.contains("\ncontinued"), "{output}");
+    let stem = orchbee_local_runtime::environment_stem();
+    let placed = local
+        .join("Programs")
+        .join(stem)
+        .join(COPY_FOLDER)
+        .join(format!("{stem}.exe"));
+    assert_eq!(std::fs::read(placed).unwrap(), client);
+    std::fs::remove_dir_all(&local).unwrap();
+}
+
+/// The copy line run by each login shell this computer has, as a macOS or Linux OpenSSH server
+/// runs it, toward a store under a temporary `HOME`.
+#[cfg(unix)]
+#[test]
+fn the_copy_line_places_and_runs_the_counted_client_on_macos_and_linux() {
+    let home = std::env::temp_dir().join(format!("ob-copy-line-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    let stem = orchbee_local_runtime::environment_stem();
+    let client = b"#!/bin/sh\nprintf '%s|' \"$*\"\ncat\nexit 7\n";
+    let first = [format!("{}\n", client.len()).as_bytes(), client.as_slice()].concat();
+    for shell in SHELLS
+        .into_iter()
+        .filter(|shell| Path::new(shell).is_file())
+    {
+        let mut command = Command::new(shell);
+        command
+            .arg("-c")
+            .arg(copy_program().unwrap())
+            .env("HOME", &home)
+            .env_remove("ORCHBEE_INSTALL_DIR");
+        let (code, output, _) = drive(command, &first, b"after");
+        let output = String::from_utf8_lossy(&output).into_owned();
+        assert_eq!(code, Some(7), "{shell}: {output}");
+        let (platform, architecture) = reported(output.as_bytes()).unwrap();
+        assert_eq!(
+            platform,
+            if cfg!(target_os = "macos") {
+                "macos"
+            } else {
+                "linux"
+            }
+        );
+        assert_eq!(
+            output,
+            format!("{REPORT} {platform} {architecture}\n{READY}\n--machine-link|after"),
+            "{shell}"
+        );
+        let placed = home
+            .join(".local/share")
+            .join(stem)
+            .join(COPY_FOLDER)
+            .join(stem);
+        assert_eq!(std::fs::read(placed).unwrap(), client);
+    }
+    std::fs::remove_dir_all(&home).unwrap();
+}
+
+/// The login shells a macOS or Linux OpenSSH server may run the launch line with.
+#[cfg(unix)]
+const SHELLS: [&str; 7] = [
+    "/bin/sh",
+    "/bin/bash",
+    "/bin/zsh",
+    "/bin/dash",
+    "/bin/ksh",
+    "/bin/csh",
+    "/usr/bin/fish",
+];
 
 /// The launch line run by each login shell this computer has, as a macOS or Linux OpenSSH server
 /// runs it with `<shell> -c`, toward a store under a temporary `HOME`.
@@ -80,17 +238,9 @@ fn the_launch_line_runs_the_store_client_on_macos_and_linux() {
     std::fs::create_dir_all(&other).unwrap();
     std::fs::write(other.join("uname"), "#!/bin/sh\necho FreeBSD\n").unwrap();
     std::fs::set_permissions(other.join("uname"), std::fs::Permissions::from_mode(0o755)).unwrap();
-    let shells = [
-        "/bin/sh",
-        "/bin/bash",
-        "/bin/zsh",
-        "/bin/dash",
-        "/bin/ksh",
-        "/bin/csh",
-        "/usr/bin/fish",
-    ]
-    .into_iter()
-    .filter(|shell| Path::new(shell).is_file());
+    let shells = SHELLS
+        .into_iter()
+        .filter(|shell| Path::new(shell).is_file());
     let pointer = |product: &str| {
         format!(
             "{{ \"version\": 1, \"active\": {{ \"product\": \"{product}\", \"manifest\": \"{}\" }} }}\n",
@@ -98,6 +248,7 @@ fn the_launch_line_runs_the_store_client_on_macos_and_linux() {
         )
     };
     for shell in shells {
+        let reports = std::cell::RefCell::new(Vec::new());
         let run = |path: Option<&Path>| {
             let mut command = Command::new(shell);
             command
@@ -111,10 +262,21 @@ fn the_launch_line_runs_the_store_client_on_macos_and_linux() {
             }
             let output = command.output().unwrap();
             let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+            reports.borrow_mut().push(reported(&output.stderr));
             (output.status.code(), stdout, shell)
         };
         let _ = std::fs::remove_file(store.join("active.json"));
         assert_eq!(run(None), (Some(PROGRAM_NOT_FOUND), String::new(), shell));
+        // Outside release the line reports the system before it looks for a Client.
+        let (platform, _) = reports.borrow_mut().pop().flatten().unwrap();
+        assert_eq!(
+            platform,
+            if cfg!(target_os = "macos") {
+                "macos"
+            } else {
+                "linux"
+            }
+        );
         // Releases up to 0.1.0-beta.24 read only the helper's earlier spelling.
         for (product, helper) in [
             ("0.1.0-beta.24", "--machine-link-v1"),
@@ -123,6 +285,7 @@ fn the_launch_line_runs_the_store_client_on_macos_and_linux() {
         ] {
             std::fs::write(store.join("active.json"), pointer(product)).unwrap();
             assert_eq!(run(None), (Some(7), helper.to_owned(), shell));
+            assert!(reports.borrow_mut().pop().flatten().is_some(), "{shell}");
         }
         let unsupported = (Some(PLATFORM_UNSUPPORTED), String::new(), shell);
         assert_eq!(run(Some(&other)), unsupported);

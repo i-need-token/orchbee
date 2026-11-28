@@ -29,6 +29,14 @@ const VERSION_DEADLINE: Duration = Duration::from_secs(5);
 const LINK_HELPER: &str = "--machine-link";
 /// The link helper's earlier spelling, the only one releases 0.1.0-beta.1 to 0.1.0-beta.24 read.
 const EARLIER_LINK_HELPER: &str = "--machine-link-v1";
+/// The first word of every line a development or test launch line reports: `OBLR1 <platform>
+/// <architecture>` on standard error when it finds no Orchbee to run, and on standard output as a
+/// copy's first line, then `OBLR1 ready` once the copied Client is in place.
+pub const REPORT: &str = "OBLR1";
+/// The line a copy's launch line writes once the copied Client is in place, just before it runs it.
+pub const READY: &str = "OBLR1 ready";
+/// The folder under the remote store root that keeps the Client a copy runs.
+pub const COPY_FOLDER: &str = ".bootstrap";
 
 /// An OpenSSH release, as `ssh -V` names it.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -120,9 +128,73 @@ pub fn literal(value: &str) -> String {
 }
 /// The remote command the machine hub's carrier runs: the remote link helper of the active version
 /// a remote store's pointer names, spelled as that version reads it, with exit 125 when there is
-/// none. An unreadable pointer names none, and nothing is inferred from `PATH`.
+/// none. An unreadable pointer names none, and nothing is inferred from `PATH`. Outside release the
+/// line first writes a [`REPORT`] line on standard error naming the remote system, which
+/// [`reported`] reads, so a hub that finds no helper there, or one it cannot use, knows which
+/// release to offer.
 pub fn link_program() -> String {
     launch(LINK_HELPER, EARLIER_LINK_HELPER)
+}
+
+/// The remote command of a copy, in a development or test build only: it writes [`REPORT`] with
+/// the remote's platform and architecture on standard output, reads one line holding a decimal
+/// byte count and then exactly that many bytes, the Client to run, into [`COPY_FOLDER`] under
+/// the remote store root, writes [`READY`], and runs that Client as the link helper on the same
+/// standard input and output. It exits 124 on a system or processor no release runs on and 125
+/// when it cannot place or start the Client. Reading only the stated count before it answers
+/// keeps every later byte for the helper, so the hub sends its offer only after [`READY`].
+pub fn copy_program() -> Option<String> {
+    (!orchbee_local_runtime::is_release()).then(|| line(&copy_powershell(), &copy_posix()))
+}
+
+/// The [copy line](copy_program) as this computer's own shell runs it: Windows PowerShell below
+/// `system_root` on Windows, and `/bin/sh` elsewhere. A development or test hub's `ssh`
+/// [stand-in](STAND_IN) runs it in place of the remote's shell. None in a release build, and on
+/// Windows without the system folder.
+pub fn local_copy(system_root: Option<&Path>) -> Option<Command> {
+    if orchbee_local_runtime::is_release() {
+        return None;
+    }
+    #[cfg(windows)]
+    {
+        let program = system_root?
+            .join("System32")
+            .join("WindowsPowerShell")
+            .join("v1.0")
+            .join("powershell.exe");
+        let mut command = Command::new(program);
+        command
+            .args(POWERSHELL_OPTIONS.split(' '))
+            .arg("-EncodedCommand")
+            .arg(encoded(&copy_powershell()));
+        Some(command)
+    }
+    #[cfg(not(windows))]
+    {
+        let _unused = system_root;
+        let mut command = Command::new("/bin/sh");
+        command.arg("-c").arg(copy_posix());
+        Some(command)
+    }
+}
+
+/// The platform and architecture the last [`REPORT`] line in `text` names, when both are ones a
+/// release is built for: `windows`, `macos` or `linux`, and `x86_64` or `aarch64`.
+pub fn reported(text: &[u8]) -> Option<(&'static str, &'static str)> {
+    text.split(|byte| *byte == b'\n').rev().find_map(|line| {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        let mut words = std::str::from_utf8(line).ok()?.split(' ');
+        if words.next()? != REPORT {
+            return None;
+        }
+        let platform = ["windows", "macos", "linux"]
+            .into_iter()
+            .find(|known| Some(*known) == words.next())?;
+        let architecture = ["x86_64", "aarch64"]
+            .into_iter()
+            .find(|known| Some(*known) == words.next())?;
+        words.next().is_none().then_some((platform, architecture))
+    })
 }
 /// The remote command that runs the program the remote store's pointer names with `argument`, a
 /// plain option, or with `earlier`, its earlier spelling, when the pointer names a release from
@@ -135,15 +207,29 @@ pub fn link_program() -> String {
 /// with `/bin/sh` running [`posix`]. The line holds no double quote, which Win32-OpenSSH passes
 /// unescaped on PowerShell's command line.
 fn launch(argument: &str, earlier: &str) -> String {
-    let encoded = powershell(argument, earlier);
+    line(&powershell(argument, earlier), &posix(argument, earlier))
+}
+/// The two-line remote command that runs `script` in PowerShell on Windows and `posix` in `/bin/sh`
+/// everywhere else, as [`launch`] describes.
+fn line(script: &str, posix: &str) -> String {
+    let encoded = encoded(script);
     format!(
         "power%OS:Windows_NT=%shell.exe {POWERSHELL_OPTIONS} -EncodedCommand {encoded}\n\
-        exec /bin/sh -c '{}' ; powershell.exe {POWERSHELL_OPTIONS} -EncodedCommand {encoded} ; exit $LASTEXITCODE",
-        posix(argument, earlier)
+        exec /bin/sh -c '{posix}' ; powershell.exe {POWERSHELL_OPTIONS} -EncodedCommand {encoded} ; exit $LASTEXITCODE"
     )
 }
-/// The encoded PowerShell program that resolves the program on Windows and runs it with
-/// `argument`, or with `earlier` when the pointer names a release up to 0.1.0-beta.24.
+/// `script` as PowerShell's `-EncodedCommand` reads it: Base64 of its UTF-16LE text.
+fn encoded(script: &str) -> String {
+    base64::engine::general_purpose::STANDARD.encode(
+        script
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect::<Vec<_>>(),
+    )
+}
+/// The PowerShell program that resolves the program on Windows and runs it with `argument`, or with
+/// `earlier` when the pointer names a release up to 0.1.0-beta.24. Outside release it first
+/// [reports](REPORT) the remote system on standard error.
 fn powershell(argument: &str, earlier: &str) -> String {
     let resolve = {
         let (folder, stem) = store_names();
@@ -161,20 +247,49 @@ fn powershell(argument: &str, earlier: &str) -> String {
         )
     };
     let (argument, earlier) = (literal(argument), literal(earlier));
+    let report = if orchbee_local_runtime::is_release() {
+        String::new()
+    } else {
+        format!(
+            "{POWERSHELL_ARCHITECTURE}if($a){{[Console]::Error.WriteLine('{REPORT} windows '+$a)}};"
+        )
+    };
     // The loop ends at the root whose pointer named the program, so `$version` is that program's.
-    let script = format!(
+    format!(
         "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';\
         [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false);\
         $OutputEncoding=[Console]::OutputEncoding;\
-        try{{{resolve};if(-not $program){{exit {PROGRAM_NOT_FOUND}}};\
+        try{{{report}{resolve};if(-not $program){{exit {PROGRAM_NOT_FOUND}}};\
         $argument=if($version -cmatch '^0\\.1\\.0-beta\\.([1-9]|1[0-9]|2[0-4])$'){{{earlier}}}else{{{argument}}};\
         & $program $argument;exit $LASTEXITCODE}}catch{{exit {PROGRAM_NOT_FOUND}}}"
-    );
-    base64::engine::general_purpose::STANDARD.encode(
-        script
-            .encode_utf16()
-            .flat_map(u16::to_le_bytes)
-            .collect::<Vec<_>>(),
+    )
+}
+/// The PowerShell lines that name the processor a release is built for as `$a`: `x86_64` or
+/// `aarch64`, or nothing on any other, read through a 32-bit PowerShell's own view.
+const POWERSHELL_ARCHITECTURE: &str = "$m=if($env:PROCESSOR_ARCHITEW6432){$env:PROCESSOR_ARCHITEW6432}else{$env:PROCESSOR_ARCHITECTURE};\
+    $a=switch($m){'AMD64'{'x86_64'}'ARM64'{'aarch64'}};";
+/// The PowerShell program of a [copy](copy_program) on Windows.
+fn copy_powershell() -> String {
+    let (folder, stem) = store_names();
+    let (folder, client) = (literal(folder), literal(&format!("{stem}.exe")));
+    let (copy, helper) = (literal(COPY_FOLDER), literal(LINK_HELPER));
+    format!(
+        "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';\
+        try{{{POWERSHELL_ARCHITECTURE}if(-not $a){{exit {PLATFORM_UNSUPPORTED}}};\
+        $root=if($env:ORCHBEE_INSTALL_DIR){{$env:ORCHBEE_INSTALL_DIR}}else{{Join-Path $env:LOCALAPPDATA ('Programs\\'+{folder})}};\
+        $i=[Console]::OpenStandardInput();$o=[Console]::OpenStandardOutput();\
+        function w($t){{$b=[Text.Encoding]::ASCII.GetBytes($t+[char]10);$o.Write($b,0,$b.Length);$o.Flush()}};\
+        w ('{REPORT} windows '+$a);\
+        $s=[long]0;$k=0;while($true){{$c=$i.ReadByte();if($c -eq 10){{break}};\
+        if($c -lt 48 -or $c -gt 57 -or $k -ge 10){{exit {PROGRAM_NOT_FOUND}}};$s=$s*10+$c-48;$k++}};\
+        if($k -eq 0){{exit {PROGRAM_NOT_FOUND}}};\
+        $d=Join-Path $root {copy};[void][IO.Directory]::CreateDirectory($d);\
+        $f=Join-Path $d {client};$p=$f+'.part';$h=[IO.File]::Create($p);\
+        try{{$buf=New-Object byte[] 65536;$left=$s;while($left -gt 0){{\
+        $n=$i.Read($buf,0,[int][Math]::Min($left,65536));if($n -le 0){{exit {PROGRAM_NOT_FOUND}}};\
+        $h.Write($buf,0,$n);$left-=$n}}}}finally{{$h.Close()}};\
+        Move-Item -LiteralPath $p -Destination $f -Force;w '{READY}';\
+        & $f {helper};exit $LASTEXITCODE}}catch{{exit {PROGRAM_NOT_FOUND}}}"
     )
 }
 /// The `sh` program that resolves the program on macOS and Linux, and on a Windows whose OpenSSH
@@ -182,21 +297,58 @@ fn powershell(argument: &str, earlier: &str) -> String {
 /// for a release up to 0.1.0-beta.24; it exits [`PLATFORM_UNSUPPORTED`] on any other system or
 /// processor. It holds no quote, so it can sit inside the single quotes of every shell: an empty
 /// `IFS` and `set -f` keep each expansion one unglobbed word, and `tr` turns the pointer into
-/// `_`-separated words, which only the store's own member order matches.
+/// `_`-separated words, which only the store's own member order matches. Outside release it first
+/// [reports](REPORT) the remote system on standard error.
 fn posix(argument: &str, earlier: &str) -> String {
-    let (folder, stem) = store_names();
+    let store = if orchbee_local_runtime::is_release() {
+        posix_store(false)
+    } else {
+        format!("{}echo {REPORT} $o $a >&2;", posix_store(true))
+    };
     format!(
-        "IFS=;set -f;case $(uname -s) in \
-        Darwin|Linux) case $(uname -m) in x86_64|amd64|aarch64|arm64) ;; *) exit {PLATFORM_UNSUPPORTED};; esac;\
-        r=${{ORCHBEE_INSTALL_DIR:-$HOME/.local/share/{stem}}};n={stem};;\
-        MINGW*|MSYS*|CYGWIN*) r=$(cygpath -u ${{ORCHBEE_INSTALL_DIR:-$LOCALAPPDATA/Programs/{folder}}}) || exit {PROGRAM_NOT_FOUND};n={stem}.exe;;\
-        *) exit {PLATFORM_UNSUPPORTED};; esac;\
+        "{store}\
         p=$(tr -cs [:alnum:].- _ 2>/dev/null <$r/active.json) || exit {PROGRAM_NOT_FOUND};\
         case $p in _version_1_active_product_[0-9]*) ;; *) exit {PROGRAM_NOT_FOUND};; esac;\
         v=${{p#_version_1_active_product_}};v=${{v%%_*}};[ ${{#v}} -le 64 ] || exit {PROGRAM_NOT_FOUND};\
         c=$r/versions/$v/$n;[ -f $c ] && [ -x $c ] || exit {PROGRAM_NOT_FOUND};\
         case $v in 0.1.0-beta.[1-9]|0.1.0-beta.1[0-9]|0.1.0-beta.2[0-4]) exec $c {earlier};; esac;\
         exec $c {argument}"
+    )
+}
+/// The `sh` lines that set the store root `r` and the Client's name `n` on macOS, Linux and a
+/// Windows MSYS or Cygwin shell, and exit [`PLATFORM_UNSUPPORTED`] anywhere else. With `named`
+/// they also set the platform `o` and the architecture `a` a [report](REPORT) names.
+fn posix_store(named: bool) -> String {
+    let (folder, stem) = store_names();
+    let (architecture, darwin_linux, windows) = if named {
+        (
+            "x86_64|amd64) a=x86_64;; aarch64|arm64) a=aarch64;;",
+            "case $(uname -s) in Darwin) o=macos;; *) o=linux;; esac;",
+            "o=windows;a=$(uname -m);",
+        )
+    } else {
+        ("x86_64|amd64|aarch64|arm64) ;;", "", "")
+    };
+    format!(
+        "IFS=;set -f;case $(uname -s) in \
+        Darwin|Linux) case $(uname -m) in {architecture} *) exit {PLATFORM_UNSUPPORTED};; esac;{darwin_linux}\
+        r=${{ORCHBEE_INSTALL_DIR:-$HOME/.local/share/{stem}}};n={stem};;\
+        MINGW*|MSYS*|CYGWIN*) {windows}r=$(cygpath -u ${{ORCHBEE_INSTALL_DIR:-$LOCALAPPDATA/Programs/{folder}}}) || exit {PROGRAM_NOT_FOUND};n={stem}.exe;;\
+        *) exit {PLATFORM_UNSUPPORTED};; esac;"
+    )
+}
+/// The `sh` program of a [copy](copy_program) on macOS, Linux and a Windows MSYS or Cygwin shell:
+/// `read` takes the count line byte by byte, `head -c` stops at the count, and the hub sends
+/// nothing more before [`READY`], so no byte meant for the helper is read here.
+fn copy_posix() -> String {
+    let store = posix_store(true);
+    format!(
+        "umask 077;{store}\
+        echo {REPORT} $o $a;read -r s || exit {PROGRAM_NOT_FOUND};\
+        [ ${{#s}} -ge 1 ] && [ ${{#s}} -le 10 ] && [ x$(printf %s $s | tr -cd 0-9) = x$s ] || exit {PROGRAM_NOT_FOUND};\
+        d=$r/{COPY_FOLDER};mkdir -p $d || exit {PROGRAM_NOT_FOUND};f=$d/$n;rm -f $f.part;\
+        head -c $s >$f.part && [ $(($(wc -c <$f.part))) -eq $s ] && chmod 700 $f.part && mv -f $f.part $f || {{ rm -f $f.part;exit {PROGRAM_NOT_FOUND}; }};\
+        echo {READY};exec $f {LINK_HELPER}"
     )
 }
 /// The remote store folder under `%LOCALAPPDATA%\Programs` and the Client stem the launch line

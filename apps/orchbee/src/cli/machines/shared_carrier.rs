@@ -4,7 +4,8 @@
 
 use orchbee_connection_handshake::{
     AcceptorMessage, AcceptorProfile, Build, ConnectionEntry, ConnectionKind, Extensions,
-    ProcessEntry, ProcessRole, ProcessState, ProductVersion, QueryResult, encode_acceptor_frame,
+    ProcessEntry, ProcessRole, ProcessState, ProductVersion, QueryResult, SourceCommit,
+    encode_acceptor_frame,
 };
 use orchbee_machine_protocol::{Frame, FrameDecoder, FrameError};
 use std::{
@@ -57,15 +58,24 @@ impl<S> Shared<S> {
     }
 }
 
-/// This build's acceptor of `connection`, in this environment.
+/// This build's acceptor of `connection`, in this environment, naming the commit it was built
+/// from when packaging supplied one.
 pub(super) fn acceptor_profile(connection: ConnectionKind) -> AcceptorProfile {
     AcceptorProfile::local(
         connection,
         ProductVersion::new(env!("CARGO_PKG_VERSION"))
             .expect("the package version is printable ASCII"),
-        Build::default(),
+        Build {
+            commit: source_commit(),
+            cohort: None,
+        },
         orchbee_local_runtime::environment_name(),
     )
+}
+
+/// The commit `ORCHBEE_SOURCE_COMMIT` named at compile time; a development build names none.
+pub(super) fn source_commit() -> Option<SourceCommit> {
+    option_env!("ORCHBEE_SOURCE_COMMIT").and_then(|commit| SourceCommit::parse(commit).ok())
 }
 
 /// The one process entry a `query` reports: this process in `role` and `state`, holding no

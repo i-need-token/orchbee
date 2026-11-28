@@ -38,8 +38,9 @@ mod requests {
     use orchbee_machine_protocol::{
         MachineId,
         hub::{
-            Connect, ConnectFailure, ConnectOutcome, ConnectResult, DisconnectOutcome, Origin,
-            ReloadOutcome, Reply, Request, StopSessionOutcome,
+            Connect, ConnectFailure, ConnectOutcome, ConnectResult, DisconnectOutcome,
+            InstallFailure, MachineStateName, Origin, ReloadOutcome, Reply, Request,
+            StopSessionOutcome,
         },
     };
     use orchbee_workbench_client::application::{machine_add::Proposal, machines::hub_target};
@@ -57,13 +58,15 @@ mod requests {
     const CONNECT: Duration = Duration::from_secs(90);
 
     /// Adds the machine `draft` describes: the hub connects it as a draft, asking the login
-    /// questions on the console when there is one, and the record is saved once it is `online`.
-    /// The hub then takes the catalog before this attachment closes, so the link stays; a draft
-    /// that never came `online` is dropped as the attachment closes, and nothing was saved.
+    /// questions on the console when there is one, and with `install` installing this computer's
+    /// release on a remote without it, and the record is saved once it is `online`. The hub then
+    /// takes the catalog before this attachment closes, so the link stays; a draft that never
+    /// came `online` is dropped as the attachment closes, and nothing was saved.
     pub(in super::super) fn add(
         store: &Store,
         draft: &Draft,
         color: Option<crate::machines::MachineColor>,
+        install: bool,
         context: &mut Context,
         report: &mut Report,
         locale: Locale,
@@ -81,7 +84,7 @@ mod requests {
         let result = add_through(
             &client,
             store,
-            &proposal,
+            (&proposal, install),
             console.as_ref(),
             &waiting,
             context,
@@ -94,7 +97,7 @@ mod requests {
     fn add_through(
         client: &Arc<HubClient>,
         store: &Store,
-        proposal: &Proposal,
+        (proposal, install): (&Proposal, bool),
         console: Option<&Console>,
         waiting: &str,
         context: &mut Context,
@@ -103,11 +106,10 @@ mod requests {
         let machine = proposal.machine().ok_or(Error::Internal)?;
         let mut waiting = asking::Waited::new(waiting);
         for round in 1..=ROUNDS {
-            let request = proposal
-                .request(Origin::Command {
-                    answers: console.is_some(),
-                })
-                .ok_or(Error::Internal)?;
+            let origin = Origin::Command {
+                answers: console.is_some(),
+            };
+            let request = proposal.request(origin, install).ok_or(Error::Internal)?;
             report.remote = Remote::PossiblyStarted;
             let answered = asking::converse(
                 client,
@@ -143,9 +145,12 @@ mod requests {
                     if round < ROUNDS => {}
                 Ok(Reply::Connect(ConnectResult {
                     outcome: ConnectOutcome::NotOnline(failure),
-                    ..
+                    state,
+                    install,
                 })) => {
                     report.remote = remote_after(failure);
+                    report.machine_state = state.map(MachineStateName::as_str);
+                    report.install_failure = install.map(InstallFailure::as_str);
                     return Err(connect_error(failure));
                 }
                 Ok(_) => return Err(Error::Internal),
@@ -207,12 +212,13 @@ mod requests {
 
     /// Connects the Machine `selector` names and returns once the hub reports it `online` or the
     /// reason it is not. With standard input and standard error both consoles, the command asks
-    /// the login questions on them unless an interface that asks is attached to the hub, and with
-    /// `remember` it remembers a password or passphrase typed there once the login succeeds.
+    /// the login questions on them unless an interface that asks is attached to the hub, with
+    /// `remember` it remembers a password or passphrase typed there once the login succeeds, and
+    /// with `install` a remote without this computer's release receives it first.
     pub(in super::super) fn connect(
         store: &Store,
         selector: &str,
-        remember: bool,
+        (remember, install): (bool, bool),
         context: &mut Context,
         report: &mut Report,
         locale: Locale,
@@ -226,7 +232,7 @@ mod requests {
         let client = open(context)?;
         let result = connect_through(
             &client,
-            &machine,
+            (&machine, install),
             console.as_ref(),
             &waiting,
             context,
@@ -247,13 +253,14 @@ mod requests {
         context: &mut Context,
         report: &mut Report,
     ) -> Result<(), Error> {
-        connect_through(client, machine, None, waiting, context, report)
+        connect_through(client, (machine, false), None, waiting, context, report)
     }
 
-    /// `ask_connect`, with `answers` and the questions asked on `console` when there is one.
+    /// `ask_connect`, with `answers` and the questions asked on `console` when there is one, and
+    /// consenting to an install with `install`.
     fn connect_through(
         client: &Arc<HubClient>,
-        machine: &MachineId,
+        (machine, install): (&MachineId, bool),
         console: Option<&Console>,
         waiting: &str,
         context: &mut Context,
@@ -276,7 +283,7 @@ mod requests {
                     answers: console.is_some(),
                 },
                 draft: None,
-                install: false,
+                install,
             });
             let answered = asking::converse(
                 client,
@@ -304,9 +311,12 @@ mod requests {
                     if round < ROUNDS => {}
                 Ok(Reply::Connect(ConnectResult {
                     outcome: ConnectOutcome::NotOnline(failure),
-                    ..
+                    state,
+                    install,
                 })) => {
                     report.remote = remote_after(failure);
+                    report.machine_state = state.map(MachineStateName::as_str);
+                    report.install_failure = install.map(InstallFailure::as_str);
                     return Err(connect_error(failure));
                 }
                 Ok(_) => return Err(Error::Internal),

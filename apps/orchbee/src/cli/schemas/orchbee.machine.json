@@ -33,6 +33,8 @@
 				"committed",
 				"remote",
 				"remoteVersion",
+				"machineState",
+				"installFailure",
 				"machines",
 				"error",
 				"interrupted",
@@ -152,6 +154,41 @@
 						{
 							"type": "null"
 						}
+					]
+				},
+				"machineState": {
+					"enum": [
+						null,
+						"disabled",
+						"connecting",
+						"online",
+						"reconnecting",
+						"offline",
+						"unresponsive",
+						"needs-login",
+						"login-failed",
+						"untrusted",
+						"key-changed",
+						"not-installed",
+						"installing",
+						"unsupported",
+						"needs-update",
+						"local-needs-update",
+						"incompatible",
+						"unknown"
+					]
+				},
+				"installFailure": {
+					"enum": [
+						null,
+						"verification-failed",
+						"platform-mismatch",
+						"foreign-architecture",
+						"store-unwritable",
+						"disk-full",
+						"in-use",
+						"failed",
+						"unknown"
 					]
 				},
 				"machines": {

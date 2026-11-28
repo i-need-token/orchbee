@@ -171,10 +171,15 @@ impl super::CliText {
                 "List this computer first, as local, then each saved machine with its color, its state and its free processor share, memory and disk; disk is the volume of the home folder. States and other machines' capacity come from the background machine hub running now, which reads this computer once a second and asks a connected machine at most once every 3 seconds; the command starts no hub, connects no machine and creates no directories. Without a hub nothing carries a saved machine, which reads offline, disabled or unsupported as its record says, and only this computer's memory and disk are read. A value that cannot be read shows as — in text and \"unknown\" in JSON. A machine a later version saved with a connection kind this version does not know is listed as unsupported.",
                 "先列出这台电脑（local），再列出每台已保存的机器及其颜色、状态和空闲的处理器份额、内存和磁盘；磁盘指主目录所在的卷。状态和其他机器的空闲资源来自正在运行的后台连接进程：它每秒读取一次这台电脑，对已连接的机器最多每 3 秒询问一次。本命令不启动连接进程，不连接机器，也不创建目录。没有连接进程时，已保存的机器无人连接，按记录显示为离线、已停用或不支持，这台电脑只读取内存和磁盘。读取不到的值在文本中显示为 —，在 JSON 中为 \"unknown\"。更新版本保存的、使用此版本不认识的连接方式的机器显示为不支持。",
             ),
-            C::MachineAdd => (
+            C::MachineAdd if orchbee_local_runtime::is_release() => (
                 "orchbee machine add <ssh-target> [--label <label>] [--color <color|#rrggbb>] [--remote-session <name>] [--format text|json]",
                 "The label defaults to the target's host name; names may repeat, and the ID then tells machines apart. The name local, in any letter case, always means this computer and is refused. The machine's name is shown in its color; without --color it takes the color the fewest saved machines use, the earliest of cyan, teal, sky, blue, indigo, violet, purple, magenta, pink, brown, slate and grey among equals; #rrggbb gives a color of your own. The remote must run Windows, macOS or Linux on x64 or ARM64 with an available Orchbee installation of the same environment kind: release with release, a development or test build with a development or test build. Product versions may differ; the remote Session checks each connection. Session defaults to default. Sign-in questions are asked as machine connect asks them, and preparation has a 90-second deadline that time spent answering them does not count against. Failed preparation does not save the machine; an already started remote session is retained. Automatic remote installation is not available yet.",
                 "名称默认使用目标的主机名；名称可以重复，此时用 ID 区分。名称 local（不区分大小写）始终指这台电脑，不能使用。机器名称以其颜色显示；不加 --color 时取已保存机器用得最少的颜色，数量相同时按 cyan、teal、sky、blue、indigo、violet、purple、magenta、pink、brown、slate、grey 的顺序取第一个；#rrggbb 可指定自定义颜色。远端须为 x64 或 ARM64 上的 Windows、macOS 或 Linux，且有可用的同类 Orchbee 安装：正式版对正式版，开发版或测试版对开发版或测试版。产品版本可以不同，远端会话会检查每个连接。会话默认 default。登录问题的询问方式与 machine connect 相同；准备过程期限为 90 秒，回答登录问题的时间不计入。准备失败不保存机器；已启动的远端会话会保留。自动安装远端程序暂不可用。",
+            ),
+            C::MachineAdd => (
+                "orchbee machine add <ssh-target> [--label <label>] [--color <color|#rrggbb>] [--remote-session <name>] [--install] [--format text|json]",
+                "The label defaults to the target's host name; names may repeat, and the ID then tells machines apart. The name local, in any letter case, always means this computer and is refused. The machine's name is shown in its color; without --color it takes the color the fewest saved machines use, the earliest of cyan, teal, sky, blue, indigo, violet, purple, magenta, pink, brown, slate and grey among equals; #rrggbb gives a color of your own. The remote must run Windows, macOS or Linux on x64 or ARM64 with this build's environment and version of Orchbee: a build from the same checkout path. With --install, a machine without it, or with an older version, first gets this computer's, in that environment's own folder there, leaving any other Orchbee there alone; the command then waits up to 30 minutes, and a copy that stops moving for a minute fails. A machine with a newer version makes this computer the one to update. Session defaults to default. Sign-in questions are asked as machine connect asks them, and preparation has a 90-second deadline that time spent answering them does not count against. Failed preparation does not save the machine; an already started remote session is retained.",
+                "名称默认使用目标的主机名；名称可以重复，此时用 ID 区分。名称 local（不区分大小写）始终指这台电脑，不能使用。机器名称以其颜色显示；不加 --color 时取已保存机器用得最少的颜色，数量相同时按 cyan、teal、sky、blue、indigo、violet、purple、magenta、pink、brown、slate、grey 的顺序取第一个；#rrggbb 可指定自定义颜色。远端须为 x64 或 ARM64 上的 Windows、macOS 或 Linux，且装有与本构建同一环境、同一版本的 Orchbee，即用同一检出路径构建的版本。使用 --install 时，没有装或版本较旧的机器会先装上这台电脑上的版本，装在该环境自己的文件夹里，不动那里的其他 Orchbee；命令此时最多等待 30 分钟，复制停滞一分钟即失败。机器上的版本较新时，需要先更新这台电脑。会话默认 default。登录问题的询问方式与 machine connect 相同；准备过程期限为 90 秒，回答登录问题的时间不计入。准备失败不保存机器；已启动的远端会话会保留。",
             ),
             C::MachineRename => (
                 "orchbee machine rename <id|label> --label <label> [--format text|json]",
@@ -201,10 +206,15 @@ impl super::CliText {
                 "Disable the saved machine without stopping its remote session.",
                 "停用已保存的机器，不停止远端会话。",
             ),
-            C::MachineConnect => (
+            C::MachineConnect if orchbee_local_runtime::is_release() => (
                 "orchbee machine connect <id|label> [--remember] [--format text|json]",
                 "Connect an enabled saved machine through the background machine hub, starting the hub when none runs. Returns once the machine is online or with the reason it is not. A remembered password is tried first, without asking. When sign-in needs an answer and an Orchbee TUI is running, it says so on standard error and waits up to 120 seconds for a person to log in there. Otherwise, when standard input and standard error are both consoles, an Orchbee Panel included, it shows each sign-in question OpenSSH asks, such as a password or whether to trust a new host, with OpenSSH's own words, and waits for an answer; an empty answer or Ctrl+C ends the attempt. Otherwise, as with standard input redirected from the null device, which an Agent that cannot answer uses, a sign-in that needs an answer ends the command. The connection stays after the command ends. With '--remember', a password or key passphrase typed there is remembered in the system credential store once the sign-in succeeds, and later connections use it without asking; a remembered answer OpenSSH refuses is deleted. Removing the machine forgets it.",
                 "通过后台连接进程连接一台已启用的已保存机器，没有连接进程时会启动它。机器上线后返回，或返回未能上线的原因。记住的密码会先直接使用，不询问。登录需要回答而有 Orchbee TUI 在运行时，它会在标准错误写一行提示，并最多等待 120 秒，由用户在 TUI 中登录。否则，标准输入和标准错误都是控制台时（包括 Orchbee 面板），它会连同 OpenSSH 的原文显示 OpenSSH 提出的每个登录问题，例如密码或是否信任新主机，并等待回答；空回答或 Ctrl+C 结束本次尝试。再否则（例如标准输入重定向自空设备，无法回答的 Agent 应这样做），需要回答的登录会结束命令。命令结束后连接仍保持。使用 ‘--remember’ 时，登录成功后在那里输入的密码或密钥口令会记在系统的凭据存储里，之后的连接直接使用，不再询问；OpenSSH 拒绝的已记住回答会被删除。删除机器时会一并忘记。",
+            ),
+            C::MachineConnect => (
+                "orchbee machine connect <id|label> [--remember] [--install] [--format text|json]",
+                "Connect an enabled saved machine through the background machine hub, starting the hub when none runs. Returns once the machine is online or with the reason it is not. A remembered password is tried first, without asking. When sign-in needs an answer and an Orchbee TUI is running, it says so on standard error and waits up to 120 seconds for a person to log in there. Otherwise, when standard input and standard error are both consoles, an Orchbee Panel included, it shows each sign-in question OpenSSH asks, such as a password or whether to trust a new host, with OpenSSH's own words, and waits for an answer; an empty answer or Ctrl+C ends the attempt. Otherwise, as with standard input redirected from the null device, which an Agent that cannot answer uses, a sign-in that needs an answer ends the command. The connection stays after the command ends. With '--remember', a password or key passphrase typed there is remembered in the system credential store once the sign-in succeeds, and later connections use it without asking; a remembered answer OpenSSH refuses is deleted. Removing the machine forgets it. Both computers must run this build's version of Orchbee. With --install, a machine without it, or with an older version, first gets this computer's, in this environment's own folder there, leaving any other Orchbee there alone; the command then waits up to 30 minutes, and a copy that stops moving for a minute fails. A machine with a newer version makes this computer the one to update.",
+                "通过后台连接进程连接一台已启用的已保存机器，没有连接进程时会启动它。机器上线后返回，或返回未能上线的原因。记住的密码会先直接使用，不询问。登录需要回答而有 Orchbee TUI 在运行时，它会在标准错误写一行提示，并最多等待 120 秒，由用户在 TUI 中登录。否则，标准输入和标准错误都是控制台时（包括 Orchbee 面板），它会连同 OpenSSH 的原文显示 OpenSSH 提出的每个登录问题，例如密码或是否信任新主机，并等待回答；空回答或 Ctrl+C 结束本次尝试。再否则（例如标准输入重定向自空设备，无法回答的 Agent 应这样做），需要回答的登录会结束命令。命令结束后连接仍保持。使用 ‘--remember’ 时，登录成功后在那里输入的密码或密钥口令会记在系统的凭据存储里，之后的连接直接使用，不再询问；OpenSSH 拒绝的已记住回答会被删除。删除机器时会一并忘记。两台电脑须运行本构建的同一版本 Orchbee。使用 --install 时，没有装或版本较旧的机器会先装上这台电脑上的版本，装在这个环境自己的文件夹里，不动那里的其他 Orchbee；命令此时最多等待 30 分钟，复制停滞一分钟即失败。机器上的版本较新时，需要先更新这台电脑。",
             ),
             C::MachineDisconnect => (
                 "orchbee machine disconnect <id|label> [--format text|json]",
@@ -360,9 +370,11 @@ impl super::CliText {
             }
             // A development or test build runs only its own environment's Orchbee there.
             (Locale::EnUs, "remote-not-installed") => {
-                "The remote machine has no Orchbee installation of this environment."
+                "The remote machine has no Orchbee installation of this environment. Run the command again with --install to install this computer's there."
             }
-            (Locale::ZhCn, "remote-not-installed") => "远程机器上没有这个环境的 Orchbee。",
+            (Locale::ZhCn, "remote-not-installed") => {
+                "远程机器上没有这个环境的 Orchbee。加上 --install 再运行一次，即可把这台电脑上的装过去。"
+            }
             (Locale::EnUs, "remote-other-environment") => {
                 "The remote Orchbee belongs to another environment. Use release on both machines, or builds from the same checkout path on both."
             }
@@ -454,6 +466,58 @@ impl super::CliText {
             (Locale::EnUs, _) => "Machine operation failed before completion.",
             (Locale::ZhCn, _) => "机器操作未能完成。",
         }
+    }
+
+    /// The line after a failure's own: which side runs the older Orchbee, by the Machine's state
+    /// `code`, or why installing it failed, by the install failure `code`. None where the failure
+    /// says enough, and for the older side in a release build, which compares no versions.
+    pub(crate) fn cli_machine_detail(self, code: &str) -> Option<&'static str> {
+        let release = orchbee_local_runtime::is_release();
+        Some(match (self.locale, code) {
+            (Locale::EnUs, "needs-update") if !release => {
+                "The machine runs an older Orchbee. Run the command again with --install to update it."
+            }
+            (Locale::ZhCn, "needs-update") if !release => {
+                "那台机器上的 Orchbee 较旧。加上 --install 再运行一次即可更新它。"
+            }
+            (Locale::EnUs, "local-needs-update") if !release => {
+                "This computer runs an older Orchbee than the machine. Update this computer, then connect again."
+            }
+            (Locale::ZhCn, "local-needs-update") if !release => {
+                "这台电脑上的 Orchbee 比那台机器上的旧。请先更新这台电脑，再重新连接。"
+            }
+            (Locale::EnUs, "verification-failed") => {
+                "The files that arrived did not match the release's signed list."
+            }
+            (Locale::ZhCn, "verification-failed") => "收到的文件与发布版的签名清单不符。",
+            (Locale::EnUs, "platform-mismatch") => {
+                "This computer has no release for the machine's system."
+            }
+            (Locale::ZhCn, "platform-mismatch") => "这台电脑没有适合那台机器系统的发布版。",
+            (Locale::EnUs, "foreign-architecture") => {
+                "The machine already holds Orchbee for another processor type."
+            }
+            (Locale::ZhCn, "foreign-architecture") => {
+                "那台机器上已有适用于另一种处理器的 Orchbee。"
+            }
+            (Locale::EnUs, "store-unwritable") => {
+                "Orchbee's folder on the machine cannot be written."
+            }
+            (Locale::ZhCn, "store-unwritable") => "无法写入那台机器上 Orchbee 的文件夹。",
+            (Locale::EnUs, "disk-full") => "The machine's disk is full.",
+            (Locale::ZhCn, "disk-full") => "那台机器的磁盘已满。",
+            (Locale::EnUs, "in-use") => {
+                "Another build of this version is running on the machine. Quit it there, then try again."
+            }
+            (Locale::ZhCn, "in-use") => {
+                "那台机器上正在运行这个版本的另一个构建。请先在那里退出它，再重试。"
+            }
+            (Locale::EnUs, "unknown") => {
+                "The release may or may not be in place on the machine. Connect again to find out."
+            }
+            (Locale::ZhCn, "unknown") => "不确定那台机器上是否已装好。请再连接一次查看。",
+            _ => return None,
+        })
     }
 
     /// The machine hub state printer's failure line.

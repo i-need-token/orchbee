@@ -1,0 +1,406 @@
+//! A Machine's install: the copy carrier that places this computer's Client on the remote and
+//! sends it the release, the launch carrier that then starts the installed release, and the rule
+//! that finds a remote's release older than this computer's. The requests that consent wait
+//! through both carriers; the others end as the attempt found the Machine.
+//! `docs/machines.md#installing-on-a-machine` owns the rules.
+
+use super::{
+    ATTEMPT, Attempt, Context, Effect, Failure, Machine, PING_INTERVAL, Phase, Program, not_online,
+    time,
+};
+use crate::cli::machines::shared_carrier::source_commit;
+use orchbee_connection_handshake::{ProductVersion, SourceCommit};
+use orchbee_machine_protocol::{
+    Count, Token,
+    hub::{
+        ConnectFailure, ConnectResult, InstallFailure, LoginEnd, MachineState, NeedsUpdateCause,
+        Stage, Transfer,
+    },
+    link::Outcome,
+};
+use std::{cmp::Ordering, time::Duration};
+
+/// How long the hub waits for the helper's outcome after the release's last byte: the helper's own
+/// bound on publishing a release, and a minute more.
+const PUBLISH: Duration = Duration::from_secs(660);
+
+/// An install under way.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct Install {
+    /// What the attempt that started it found, to which a failed install returns the Machine.
+    found: Failure,
+    pub(super) step: Step,
+    /// When the link next sends `ping` while the helper settles the release, so a link that falls
+    /// quiet meanwhile is not ended for it.
+    pub(super) ping_at: Option<std::time::Instant>,
+}
+
+/// Where an install is.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Step {
+    /// The copy carrier runs. Once its line named the remote system the copy counts `done` of
+    /// `total` bytes; `sent` once the release's last byte and `end` went.
+    Copying {
+        done: u64,
+        total: Option<u64>,
+        sent: bool,
+    },
+    /// The release is the remote's active one, and a launch carrier starts it.
+    Starting,
+}
+
+impl Install {
+    const fn new(found: Failure) -> Self {
+        Self {
+            found,
+            step: Step::Copying {
+                done: 0,
+                total: None,
+                sent: false,
+            },
+            ping_at: None,
+        }
+    }
+
+    /// Whether this is the copy carrier's step.
+    pub(super) const fn copying(&self) -> bool {
+        matches!(self.step, Step::Copying { .. })
+    }
+
+    /// The state an attempt of this install reads at `stage`.
+    pub(super) fn state(&self, stage: Option<Stage>) -> MachineState {
+        match self.step {
+            Step::Copying {
+                done,
+                total: Some(total),
+                ..
+            } => MachineState::Installing {
+                stage: Some(Stage::Copying),
+                transfer: Count::new(done.min(total))
+                    .ok()
+                    .zip(Count::new(total).ok())
+                    .and_then(|(done, total)| Transfer::new(done, total).ok()),
+            },
+            Step::Copying { total: None, .. } => MachineState::Installing {
+                stage,
+                transfer: None,
+            },
+            Step::Starting => MachineState::Installing {
+                stage: stage.or(Some(Stage::Starting)),
+                transfer: None,
+            },
+        }
+    }
+
+    /// What the install reads as when the copy carrier's link ends now: nothing settled before the
+    /// release's last byte went, and the remote may hold it active after. None outside the copy.
+    pub(super) const fn lost(&self) -> Option<InstallFailure> {
+        match self.step {
+            Step::Copying { sent: false, .. } => Some(InstallFailure::Failed),
+            Step::Copying { sent: true, .. } => Some(InstallFailure::Unknown),
+            Step::Starting => None,
+        }
+    }
+
+    /// What the install reads as at the attempt's deadline: a copy that stopped moving once its
+    /// line named the remote system. Before that the deadline reads as any attempt's.
+    pub(super) const fn stalled(&self) -> Option<InstallFailure> {
+        match self.step {
+            Step::Copying { total: Some(_), .. } => self.lost(),
+            Step::Copying { total: None, .. } | Step::Starting => None,
+        }
+    }
+}
+
+/// The failure an attempt that finds the Machine in `state` reads as, where the Machine lacks
+/// this computer's release: not installed, or older.
+pub(super) const fn found(state: &MachineState) -> Option<Failure> {
+    match state {
+        MachineState::NotInstalled => Some(Failure::NotInstalled),
+        MachineState::NeedsUpdate {
+            cause: Some(NeedsUpdateCause::RemoteTooOld),
+        } => Some(Failure::NeedsUpdate(NeedsUpdateCause::RemoteTooOld)),
+        _ => None,
+    }
+}
+
+/// Whether `failure` finds the Machine lacking this computer's release.
+pub(super) const fn lacking(failure: &Failure) -> bool {
+    matches!(
+        failure,
+        Failure::NotInstalled | Failure::NeedsUpdate(NeedsUpdateCause::RemoteTooOld)
+    )
+}
+
+/// How the release a helper answered with, `version` and `commit`, compares with this computer's.
+/// Outside the release environment a Session's Server and its remote Workers run one release, so a
+/// lower product version, or another source commit of the same version where both builds name
+/// one, reads as older, and a higher version as newer. A release build keeps today's rule, in
+/// which every release the handshake admits connects.
+pub(super) fn compare(version: &ProductVersion, commit: Option<&SourceCommit>) -> Ordering {
+    if orchbee_local_runtime::is_release() {
+        return Ordering::Equal;
+    }
+    match orchbee_local_runtime::compare_product_versions(
+        version.as_str(),
+        env!("CARGO_PKG_VERSION"),
+    ) {
+        Ordering::Equal => match (commit, source_commit()) {
+            (Some(remote), Some(own)) if *remote != own => Ordering::Less,
+            _ => Ordering::Equal,
+        },
+        ordering => ordering,
+    }
+}
+
+impl Machine {
+    /// Starts installing the Machine's offer, which the attempt of `old` found it lacking as
+    /// `found`: that carrier ends, its login having succeeded, the requests that do not consent
+    /// end as the attempt found the Machine, and a copy carrier starts.
+    pub(super) fn begin_install(
+        &mut self,
+        old: Option<u64>,
+        found: Failure,
+        cx: &mut Context<'_>,
+    ) -> Vec<Effect> {
+        let mut effects: Vec<Effect> = old
+            .map(|carrier| Effect::End { carrier })
+            .into_iter()
+            .collect();
+        effects.extend(self.close_episode(LoginEnd::Succeeded));
+        let (consenting, others): (Vec<_>, Vec<_>) = std::mem::take(&mut self.waiters)
+            .into_iter()
+            .partition(|waiter| waiter.install);
+        self.waiters = consenting;
+        if !others.is_empty() {
+            effects.push(Effect::Reply {
+                waiters: others,
+                result: ConnectResult {
+                    outcome: not_online(found.outcome()),
+                    state: Some(found.state().name()),
+                    install: None,
+                },
+            });
+        }
+        let attempt = Attempt {
+            install: Some(Box::new(Install::new(found))),
+            ..Attempt::new(cx)
+        };
+        effects.extend(self.begin(attempt, Program::Copy, cx));
+        effects
+    }
+
+    /// The copy line of `carrier` named the remote system, `platform` and `architecture`, whose
+    /// release copies `total` bytes, the Client it runs counted: `ssh` logged in.
+    pub(in super::super) fn copying(
+        &mut self,
+        carrier: u64,
+        platform: Token,
+        architecture: Token,
+        total: u64,
+        cx: &Context<'_>,
+    ) -> Vec<Effect> {
+        let Phase::Attempting(attempt) = &mut self.phase else {
+            return Vec::new();
+        };
+        if attempt.carrier != carrier {
+            return Vec::new();
+        }
+        let Some(install) = attempt.install.as_mut().filter(|install| install.copying()) else {
+            return Vec::new();
+        };
+        install.step = Step::Copying {
+            done: 0,
+            total: Some(total),
+            sent: false,
+        };
+        self.state = install.state(None);
+        attempt.deadline = cx.now.at + ATTEMPT;
+        if attempt
+            .episode
+            .as_ref()
+            .is_some_and(super::Episode::answered_secret)
+        {
+            self.holds.logged_in();
+        }
+        self.platform = Some(platform);
+        self.architecture = Some(architecture);
+        self.close_episode(LoginEnd::Succeeded)
+    }
+
+    /// The copy of `carrier` has sent `done` bytes; its deadline moves on.
+    pub(in super::super) fn transferred(
+        &mut self,
+        carrier: u64,
+        done: u64,
+        cx: &Context<'_>,
+    ) -> Vec<Effect> {
+        if let Phase::Attempting(attempt) = &mut self.phase
+            && attempt.carrier == carrier
+            && let Some(install) = &mut attempt.install
+            && let Step::Copying { total, sent, .. } = install.step
+        {
+            install.step = Step::Copying { done, total, sent };
+            self.state = install.state(None);
+            attempt.deadline = cx.now.at + ATTEMPT;
+        }
+        Vec::new()
+    }
+
+    /// The copy of `carrier` sent the release's last byte and `end`: the helper verifies and
+    /// publishes it, and the link sends `ping` meanwhile.
+    pub(in super::super) fn sent(&mut self, carrier: u64, cx: &Context<'_>) -> Vec<Effect> {
+        if let Phase::Attempting(attempt) = &mut self.phase
+            && attempt.carrier == carrier
+            && let Some(install) = &mut attempt.install
+            && let Step::Copying { done, total, .. } = install.step
+        {
+            install.step = Step::Copying {
+                done,
+                total,
+                sent: true,
+            };
+            install.ping_at = Some(cx.now.at + PING_INTERVAL);
+            attempt.deadline = cx.now.at + PUBLISH;
+        }
+        Vec::new()
+    }
+
+    /// The helper of `carrier` settled the release with `outcome`. Once it is the remote's active
+    /// version the copy carrier ends and a launch carrier starts it. A higher active version there
+    /// makes this computer the one to update.
+    pub(in super::super) fn installed(
+        &mut self,
+        carrier: u64,
+        outcome: Outcome,
+        cx: &mut Context<'_>,
+    ) -> Vec<Effect> {
+        let Phase::Attempting(attempt) = &self.phase else {
+            return Vec::new();
+        };
+        let Some(install) = attempt
+            .install
+            .as_ref()
+            .filter(|install| attempt.carrier == carrier && install.copying())
+        else {
+            return Vec::new();
+        };
+        let found = install.found.clone();
+        match outcome {
+            Outcome::Installed | Outcome::Present => {
+                let mut effects = vec![Effect::End { carrier }];
+                let attempt = Attempt {
+                    install: Some(Box::new(Install {
+                        found,
+                        step: Step::Starting,
+                        ping_at: None,
+                    })),
+                    ..Attempt::new(cx)
+                };
+                effects.extend(self.begin(attempt, Program::Launch, cx));
+                effects
+            }
+            Outcome::Downgrade => self.fail(carrier, Failure::LocalNeedsUpdate, cx),
+            outcome => self.give_up(carrier, failure(outcome), cx),
+        }
+    }
+
+    /// The `install` channel of `carrier` was reset: the install reads as if the link ended now.
+    pub(in super::super) fn install_reset(
+        &mut self,
+        carrier: u64,
+        cx: &Context<'_>,
+    ) -> Vec<Effect> {
+        let lost = match &self.phase {
+            Phase::Attempting(attempt) if attempt.carrier == carrier => {
+                attempt.install.as_deref().and_then(Install::lost)
+            }
+            _ => None,
+        };
+        lost.map_or_else(Vec::new, |failure| self.give_up(carrier, failure, cx))
+    }
+
+    /// The install of `carrier` failed with `failure` before the helper settled it.
+    pub(in super::super) fn install_failed(
+        &mut self,
+        carrier: u64,
+        failure: InstallFailure,
+        cx: &Context<'_>,
+    ) -> Vec<Effect> {
+        match &self.phase {
+            Phase::Attempting(attempt)
+                if attempt.carrier == carrier && attempt.install.is_some() =>
+            {
+                self.give_up(carrier, failure, cx)
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Answers the requests that consent to an install the Machine, found lacking as `found`,
+    /// cannot get, as no release here suits its system: `remote-install-failed` with
+    /// `platform-mismatch`, the Machine reading as found.
+    pub(super) fn unoffered(&mut self, found: &Failure) -> Option<Effect> {
+        let (consenting, others): (Vec<_>, Vec<_>) = std::mem::take(&mut self.waiters)
+            .into_iter()
+            .partition(|waiter| waiter.install);
+        self.waiters = others;
+        (!consenting.is_empty()).then(|| Effect::Reply {
+            waiters: consenting,
+            result: ConnectResult {
+                outcome: not_online(ConnectFailure::RemoteInstallFailed),
+                state: Some(found.state().name()),
+                install: Some(InstallFailure::PlatformMismatch),
+            },
+        })
+    }
+
+    /// Ends the install of `carrier` with `failure`: the Machine reads as the attempt that started
+    /// it found it, and every waiter reads `remote-install-failed`.
+    pub(super) fn give_up(
+        &mut self,
+        carrier: u64,
+        failure: InstallFailure,
+        cx: &Context<'_>,
+    ) -> Vec<Effect> {
+        let Phase::Attempting(Attempt {
+            install: Some(install),
+            ..
+        }) = &self.phase
+        else {
+            return Vec::new();
+        };
+        let found = install.found.state();
+        let mut effects = vec![Effect::End { carrier }];
+        effects.extend(self.close_episode(LoginEnd::Unavailable));
+        self.last_attempt = Some(time(cx.now.wall));
+        self.phase = Phase::Idle;
+        self.state = found;
+        let waiters = std::mem::take(&mut self.waiters);
+        if !waiters.is_empty() {
+            effects.push(Effect::Reply {
+                waiters,
+                result: ConnectResult {
+                    outcome: not_online(ConnectFailure::RemoteInstallFailed),
+                    state: Some(self.state.name()),
+                    install: Some(failure),
+                },
+            });
+        }
+        effects
+    }
+}
+
+/// The failure a helper's `install` outcome other than success or `downgrade` names.
+const fn failure(outcome: Outcome) -> InstallFailure {
+    match outcome {
+        Outcome::VerificationFailed => InstallFailure::VerificationFailed,
+        Outcome::PlatformMismatch => InstallFailure::PlatformMismatch,
+        Outcome::ForeignArchitecture => InstallFailure::ForeignArchitecture,
+        Outcome::StoreUnwritable => InstallFailure::StoreUnwritable,
+        Outcome::DiskFull => InstallFailure::DiskFull,
+        Outcome::InUse => InstallFailure::InUse,
+        Outcome::Failed => InstallFailure::Failed,
+        _ => InstallFailure::Unknown,
+    }
+}

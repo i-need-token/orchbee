@@ -13,7 +13,7 @@ use super::{
     attach::{self, Cancel, Link, READ_BUFFER_BYTES, Start},
 };
 use crate::endpoint::LocalStream;
-use orchbee_connection_handshake::{CAPACITY, CapabilitySet, SESSIONS};
+use orchbee_connection_handshake::{CAPACITY, CapabilitySet, INSTALL, SESSIONS};
 use orchbee_local_runtime::{LogLevel, LogValue, SessionName, log_event};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, Id, Message, ResetReason, SendError, Violation,
@@ -1113,7 +1113,8 @@ const fn failure_token(failure: &AttachFailure) -> &'static str {
 }
 
 /// `request` as it goes to a hub whose answer listed `capabilities`: an `attach` names `session`
-/// where the hub reads it, and nothing where it would not.
+/// where the hub reads it, and nothing where it would not, and a `connect` consents to an install
+/// only where the hub installs.
 fn stated(capabilities: &CapabilitySet, session: &SessionName, request: &Request) -> Request {
     match request {
         Request::Attach(attach) => Request::Attach(hub::Attach {
@@ -1122,6 +1123,10 @@ fn stated(capabilities: &CapabilitySet, session: &SessionName, request: &Request
                 .then(|| orchbee_machine_protocol::SessionName::new(session.as_str()).ok())
                 .flatten(),
             ..attach.clone()
+        }),
+        Request::Connect(connect) => Request::Connect(hub::Connect {
+            install: connect.install && capabilities.contains(INSTALL),
+            ..connect.clone()
         }),
         other => other.clone(),
     }

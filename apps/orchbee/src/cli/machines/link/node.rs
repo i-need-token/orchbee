@@ -3,8 +3,8 @@
 //! `docs/machines.md#link-helper` owns how the helper meets the contract; `schemas/machine` owns
 //! the channel.
 
+use super::super::shared_carrier::source_commit;
 use crate::diagnostic_events::NodeStart;
-use orchbee_connection_handshake::SourceCommit;
 use orchbee_local_runtime::{Cohort, CohortArtifact, DataRoot, NodeGeneration, NodeName};
 use orchbee_machine_hub_client::{LocalListener, LocalStream};
 use orchbee_machine_protocol::{Node, ResetReason};
@@ -51,11 +51,6 @@ fn runs(node: &Node) -> bool {
     node.version.as_str() == env!("CARGO_PKG_VERSION")
         && (orchbee_local_runtime::environment_name().is_release()
             || node.commit == source_commit())
-}
-
-/// The commit `ORCHBEE_SOURCE_COMMIT` named at compile time; a development build names none.
-fn source_commit() -> Option<SourceCommit> {
-    option_env!("ORCHBEE_SOURCE_COMMIT").and_then(|commit| SourceCommit::parse(commit).ok())
 }
 
 /// Begins the node's generation, binds the endpoint its Worker connects to, starts that Worker as

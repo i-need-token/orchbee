@@ -191,14 +191,16 @@ fn ssh_failure(text: &str) -> Failure {
     }
 }
 
-/// What a refused `machine-link` offer reads as.
+/// What a refused `machine-link` offer reads as. Only development and test builds compare
+/// fingerprints, and another build of this environment there reads as older, so this computer's
+/// build replaces it, as one with another source commit does.
 pub(in super::super) const fn refusal(reason: RejectionReason) -> Failure {
     match reason {
         RejectionReason::InitiatorTooOld => Failure::LocalNeedsUpdate,
-        RejectionReason::InitiatorTooNew => Failure::NeedsUpdate(NeedsUpdateCause::RemoteTooOld),
-        RejectionReason::EnvironmentMismatch | RejectionReason::FingerprintMismatch => {
-            Failure::Incompatible
+        RejectionReason::InitiatorTooNew | RejectionReason::FingerprintMismatch => {
+            Failure::NeedsUpdate(NeedsUpdateCause::RemoteTooOld)
         }
+        RejectionReason::EnvironmentMismatch => Failure::Incompatible,
         _ => Failure::Offline(OfflineCause::RemoteProtocol),
     }
 }

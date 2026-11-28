@@ -90,6 +90,11 @@ impl super::CliText {
                 "Stop the remote Session first, ending its terminals; the machine stays if it does not stop.",
                 "先停止远端会话，结束其中的终端；没能停止时保留这台机器。",
             ),
+            (CommandPath::MachineAdd | CommandPath::MachineConnect, "--install") => (
+                "",
+                "When the machine has no Orchbee of this version, or an older one, install this computer's there first.",
+                "那台机器上没有这个版本的 Orchbee 或版本较旧时，先把这台电脑上的装过去。",
+            ),
             (CommandPath::MachineConnect, "--remember") => (
                 "",
                 "After a sign-in that succeeds, remember a password or key passphrase typed here in the system credential store.",

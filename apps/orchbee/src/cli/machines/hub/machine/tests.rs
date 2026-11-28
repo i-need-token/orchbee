@@ -13,6 +13,7 @@ struct Hub {
     presence: bool,
     closing: bool,
     askers: Vec<u64>,
+    offers: Offers,
 }
 
 impl Hub {
@@ -24,6 +25,7 @@ impl Hub {
             presence,
             closing: false,
             askers: Vec::new(),
+            offers: Offers::default(),
         }
     }
 
@@ -42,6 +44,7 @@ impl Hub {
             closing: self.closing,
             askers: &self.askers,
             question: QUESTION,
+            offers: &self.offers,
             serials: &mut self.serials,
         }
     }
@@ -203,13 +206,19 @@ fn replies(effects: &[Effect]) -> Vec<ConnectOutcome> {
         .collect()
 }
 
+/// This build's own product version, which a helper of the same release answers with.
+fn own() -> ProductVersion {
+    ProductVersion::new(env!("CARGO_PKG_VERSION")).unwrap()
+}
+
 /// Brings the attempt of `carrier` to `online`.
 fn reach_online(machine: &mut Machine, hub: &mut Hub, carrier: u64) -> Vec<Effect> {
-    machine.answered(carrier, ProductVersion::new("1.0.0").unwrap());
+    machine.answered(carrier, own(), None);
     let effects = machine.facts(
         carrier,
         Token::new("windows").unwrap(),
         Token::new("x86_64").unwrap(),
+        None,
         &mut hub.cx(),
     );
     assert!(matches!(effects[..], [Effect::EnsureSession { .. }]));
@@ -871,7 +880,7 @@ fn a_trusted_host_then_a_password_reaching_online_ends_the_episode_succeeded() {
     );
     assert_eq!(asked(&effects), Some((2, false)));
     machine.taken(carrier, &hub.cx());
-    let effects = machine.answered(carrier, ProductVersion::new("1.0.0").unwrap());
+    let effects = machine.answered(carrier, own(), None);
     assert_eq!(login_end(&effects), Some(LoginEnd::Succeeded));
     assert_eq!(machine.login(), None);
 }

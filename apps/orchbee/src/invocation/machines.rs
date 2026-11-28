@@ -4,7 +4,8 @@
 
 use super::{
     ExpectedValue, FailureEnvelope, Options, OutputFormat, ParseFailure, Request, UsageContext,
-    UsageReason, check_scope, missing_command, missing_required, unexpected_argument, usage_with,
+    UsageReason, check_scope, grammar::withholds_unreleased, missing_command, missing_required,
+    unexpected_argument, usage_with,
 };
 use crate::machines::{Draft, MachineColor, default_label, valid_label, valid_target};
 use orchbee_local_runtime::SessionName;
@@ -12,8 +13,13 @@ use orchbee_local_runtime::SessionName;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum MachineCommand {
     List,
-    /// Without a color, the machine takes the one the fewest saved machines use.
-    Add(Draft, Option<MachineColor>),
+    /// Without a color, the machine takes the one the fewest saved machines use. With `install`,
+    /// a remote without this computer's release receives it before the machine is saved.
+    Add {
+        draft: Draft,
+        color: Option<MachineColor>,
+        install: bool,
+    },
     /// `machine` names one saved machine by ID or exact label; the catalog resolves it.
     Rename {
         machine: String,
@@ -35,10 +41,12 @@ pub(crate) enum MachineCommand {
         enabled: bool,
     },
     /// Connect the machine the selector names through the machine hub; with `remember`, an answer
-    /// typed at its login is remembered once the login succeeds.
+    /// typed at its login is remembered once the login succeeds, and with `install` a remote
+    /// without this computer's release receives it first.
     Connect {
         machine: String,
         remember: bool,
+        install: bool,
     },
     /// End the hub's connection to the machine the selector names.
     Disconnect(String),
@@ -50,7 +58,7 @@ impl MachineCommand {
     pub(crate) fn operation(&self) -> &'static str {
         match self {
             Self::List => "list",
-            Self::Add(..) => "add",
+            Self::Add { .. } => "add",
             Self::Rename { .. } => "rename",
             Self::SetColor { .. } => "set-color",
             Self::Remove { .. } => "remove",
@@ -160,10 +168,14 @@ pub(super) fn parse(
         };
         let draft = Draft::parse(&label, arg, session)
             .ok_or_else(|| invalid("<ssh-target>", arg, ExpectedValue::SshTarget))?;
-        if seen("--no-install") {
+        if seen("--no-install") || (seen("--install") && withholds_unreleased()) {
             MachineCommand::NotYetAvailable("add")
         } else {
-            MachineCommand::Add(draft, color)
+            MachineCommand::Add {
+                draft,
+                color,
+                install: seen("--install"),
+            }
         }
     } else {
         if !valid_selector(arg) {
@@ -198,9 +210,13 @@ pub(super) fn parse(
                 machine,
                 enabled: verb == "enable",
             },
+            "connect" if seen("--install") && withholds_unreleased() => {
+                MachineCommand::NotYetAvailable("connect")
+            }
             "connect" => MachineCommand::Connect {
                 machine,
                 remember: seen("--remember"),
+                install: seen("--install"),
             },
             _ => MachineCommand::Disconnect(machine),
         }

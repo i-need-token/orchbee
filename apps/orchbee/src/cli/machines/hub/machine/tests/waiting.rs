@@ -819,7 +819,7 @@ fn play(
             };
             machine.ended(carrier.unwrap(), &end, &mut hub.cx())
         }
-        Authenticated => machine.answered(carrier.unwrap(), ProductVersion::new("1.0.0").unwrap()),
+        Authenticated => machine.answered(carrier.unwrap(), super::own(), None),
         Claim(peer, outcome) => {
             let login = machine.login().unwrap();
             let (claimed, effects) = machine.claim(peer, login, &hub.cx());

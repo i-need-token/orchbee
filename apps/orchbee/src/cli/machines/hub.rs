@@ -19,6 +19,7 @@ mod peer;
 mod printer;
 mod relay;
 mod server;
+mod sources;
 mod state;
 mod stop;
 

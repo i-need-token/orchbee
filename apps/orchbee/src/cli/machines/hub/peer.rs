@@ -342,7 +342,8 @@ fn connect_request(shared: &Arc<Shared>, line: &Line, id: u64, request: Id, conn
             return;
         }
     }
-    let waiter = Waiter::new(id, request, answers);
+    // A consent to install counts once the Machine lacks this computer's release.
+    let waiter = Waiter::new(id, request, answers).with_install(connect.install);
     hub.machine(&session, &connect.machine, |machine, cx| {
         machine.connect(waiter, cx)
     });
@@ -412,10 +413,13 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
                     .of(&session)
                     .map(|machines| machines.events(id))
                     .unwrap_or_default();
-                let catalog_parts = hub.peers.get(&id).is_some_and(|peer| peer.catalog_parts);
+                let (catalog_parts, install) = hub
+                    .peers
+                    .get(&id)
+                    .map_or((false, false), |peer| (peer.catalog_parts, peer.install));
                 let mut wire = line.lock();
                 for event in events {
-                    wire.queue(catalog_parts, event);
+                    wire.queue(catalog_parts, install, event);
                 }
             }
             return;

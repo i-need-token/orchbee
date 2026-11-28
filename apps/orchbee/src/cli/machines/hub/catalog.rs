@@ -12,6 +12,7 @@
 use super::{
     lifetime::Moment,
     machine::{Context, Effect, Kind, Machine, Route, Serials},
+    sources::Offers,
 };
 use orchbee_local_runtime::{DataRoot, SessionCatalog, SessionName as LocalSession};
 use orchbee_machine_protocol::{
@@ -23,6 +24,7 @@ use orchbee_workbench_client::application::machine_spaces::LastSeen;
 use orchbee_workbench_client::application::machines::{Connection, Error, Store};
 use std::{
     collections::{BTreeMap, BTreeSet},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -61,6 +63,8 @@ pub(super) struct Conditions {
     /// How long a question put to a claimant stays open unanswered, and how long a `command`
     /// request waits for a person.
     pub(super) question: Duration,
+    /// What the hub can install, by the remote system.
+    pub(super) offers: Arc<Offers>,
 }
 
 /// What a transition gives the hub: the `machine` events for watchers, a draft's events for its
@@ -625,6 +629,7 @@ fn context<'a>(
         closing: conditions.closing,
         askers,
         question: conditions.question,
+        offers: &conditions.offers,
         serials,
     }
 }

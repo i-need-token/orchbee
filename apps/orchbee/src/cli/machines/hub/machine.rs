@@ -1,33 +1,42 @@
 //! One Machine as the hub carries it: a state machine over its phase, its retry history, its one
-//! carrier, its login episode, its mute and the `connect` requests waiting on it, with the time,
-//! each carrier event, each question and each client's act as arguments. It returns its effects for the hub to apply; it reads no
-//! clock and starts nothing. `docs/machines.md#carrying-a-machine` and
-//! `docs/machines.md#login-episode` own the rules.
+//! carrier, its login episode, its install, its mute and the `connect` requests waiting on it,
+//! with the time, each carrier event, each question and each client's act as arguments. It
+//! returns its effects for the hub to apply; it reads no clock and starts nothing.
+//! `docs/machines.md#carrying-a-machine`, `docs/machines.md#login-episode` and
+//! `docs/machines.md#installing-on-a-machine` own the rules.
 
 mod episode;
 mod failure;
+mod install;
 mod remembered;
 
 pub(super) use failure::{End, Failure, classify, refusal};
 
-use super::lifetime::Moment;
+use super::{lifetime::Moment, sources::Offers};
 use crate::cli::machines::askpass::question::attributed;
 use episode::{Episode, Holder};
 use failure::reconnect_cause;
-use orchbee_connection_handshake::ProductVersion;
+use install::Install;
+use orchbee_connection_handshake::{ProductVersion, SourceCommit};
 use orchbee_machine_protocol::{
     Count, Id, MAXIMUM_COUNT, MachineId, Prompt, SessionName, Time, Token,
     hub::{
         AnswerEndpoint, ClaimOutcome, Claimant, ConnectFailure, ConnectOutcome, ConnectResult,
-        ConnectWaiting, DismissOutcome, Event, LoginEnd, LoginEvent, LoginFailedCause, LoginPhase,
-        MachineEvent, MachineState, NeedsLoginCause, OfflineCause, QuestionKind, ReconnectCause,
-        Remote, Stage, Trigger, UnsupportedCause, WaitReason,
+        ConnectWaiting, DismissOutcome, Event, InstallFailure, InstallOffer, LoginEnd, LoginEvent,
+        LoginFailedCause, LoginPhase, MachineEvent, MachineState, NeedsLoginCause,
+        NeedsUpdateCause, OfflineCause, QuestionKind, ReconnectCause, Remote, Stage, Trigger,
+        UnsupportedCause, WaitReason,
     },
+    link::{InstallFact, InstallUnavailable},
 };
 use orchbee_workbench_client::application::machine_credentials::SecretKind;
 use orchbee_workbench_client::application::machine_retry::Backoff;
+use orchbee_workbench_client::application::machine_ssh;
 use remembered::{Holds, Remembered, Use};
-use std::time::{Duration, Instant};
+use std::{
+    cmp::Ordering,
+    time::{Duration, Instant},
+};
 
 /// An attempt that has not reached `online` by then is ended.
 pub(super) const ATTEMPT: Duration = Duration::from_secs(60);
@@ -61,25 +70,33 @@ pub(super) struct Route {
 }
 
 /// A `connect` request waiting for its reply: its connection, its request id, whether it can be
-/// asked a question, and, for a `command` request while a login episode runs, when it stops
-/// waiting for a person.
+/// asked a question, for a `command` request while a login episode runs, when it stops waiting for
+/// a person, and whether it consents to installing the Machine's offer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Waiter {
     pub(super) peer: u64,
     pub(super) request: Id,
     pub(super) answers: Answers,
     pub(super) until: Option<Instant>,
+    pub(super) install: bool,
 }
 
 impl Waiter {
-    /// A request of `peer` that has not started waiting for a person.
+    /// A request of `peer` that has not started waiting for a person and consents to no install.
     pub(super) const fn new(peer: u64, request: Id, answers: Answers) -> Self {
         Self {
             peer,
             request,
             answers,
             until: None,
+            install: false,
         }
+    }
+
+    /// The request, consenting to installing the Machine's offer when `install`.
+    pub(super) const fn with_install(mut self, install: bool) -> Self {
+        self.install = install;
+        self
     }
 
     /// A `command` request, which an episode bounds and counts.
@@ -114,11 +131,27 @@ pub(super) struct Raised {
     pub(super) answer: AnswerEndpoint,
 }
 
+/// What a carrier runs on the remote.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Program {
+    /// The launch line: the link helper of the remote store's active version.
+    Launch,
+    /// The copy line of an install: this computer's Client, copied there and run as the helper.
+    Copy,
+}
+
 /// What the hub does for a transition.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum Effect {
-    /// Start the carrier `carrier` toward `route`.
-    Start { carrier: u64, route: Route },
+    /// Start the carrier `carrier` toward `route`, running `program` there.
+    Start {
+        carrier: u64,
+        route: Route,
+        program: Program,
+    },
+    /// Open the `install` channel on the copy carrier's link and send the release its line
+    /// placed the Client for.
+    Install { carrier: u64 },
     /// End the carrier `carrier` and everything it started.
     End { carrier: u64 },
     /// Stop writing to the carrier `carrier`, closing its input, and let it exit by itself.
@@ -162,6 +195,8 @@ pub(super) struct Context<'a> {
     /// How long a question stays open unclaimed or after a claim, and how long a `command`
     /// request waits for a person.
     pub(super) question: Duration,
+    /// What the hub can install, by the remote system.
+    pub(super) offers: &'a Offers,
     /// The numbers given out in the hub's life.
     pub(super) serials: &'a mut Serials,
 }
@@ -198,6 +233,8 @@ struct Attempt {
     deadline: Instant,
     /// The helper's product version once it answered the offer.
     answered: Option<ProductVersion>,
+    /// The source commit the helper's build named in its answer.
+    commit: Option<SourceCommit>,
     /// The carrier's output ended before the answer; the carrier is exiting by itself.
     output_ended: bool,
     /// Reports `reconnecting` with `cause` instead of `connecting`.
@@ -208,9 +245,45 @@ struct Attempt {
     /// What the attempt did with the Machine's remembered answers; boxed, as it holds a parked
     /// question and a prompt.
     remembered: Box<Remembered>,
+    /// The install this attempt carries: its copy, or the start of the release it installed;
+    /// boxed, as it holds the failure it returns the Machine to.
+    install: Option<Box<Install>>,
+    /// A refusal a consenting request waits on until the carrier ends, whose line names the
+    /// remote system and so the release to offer.
+    refused: Option<Failure>,
 }
 
 impl Attempt {
+    /// A first attempt starting now, with no carrier numbered yet.
+    fn new(cx: &Context<'_>) -> Self {
+        Self {
+            carrier: 0,
+            deadline: cx.now.at + ATTEMPT,
+            answered: None,
+            commit: None,
+            output_ended: false,
+            retry: false,
+            cause: None,
+            episode: None,
+            remembered: Box::default(),
+            install: None,
+            refused: None,
+        }
+    }
+
+    /// The state the attempt reads at `stage`.
+    fn state(&self, stage: Option<Stage>) -> MachineState {
+        match self.install.as_deref() {
+            Some(install) => install.state(stage),
+            None => attempting(self.retry, self.cause, stage),
+        }
+    }
+
+    /// Whether this is an install's copy carrier.
+    fn copies(&self) -> bool {
+        self.install.as_deref().is_some_and(Install::copying)
+    }
+
     /// When the open question goes unanswered, if one is open.
     fn question_due(&self) -> Option<Instant> {
         self.episode.as_ref().and_then(Episode::due)
@@ -255,6 +328,11 @@ pub(super) struct Machine {
     owner: Option<u64>,
     /// A `presence` connection wants it attempted silently once a start slot frees.
     queued: bool,
+    /// What a `connect` with `install` would copy, once the remote system is known and the hub
+    /// holds a release for it.
+    offer: Option<InstallOffer>,
+    /// The carrier of the latest attempt, whose end may still name the remote system.
+    last_carrier: Option<u64>,
 }
 
 impl Machine {
@@ -276,6 +354,8 @@ impl Machine {
             muted: false,
             owner: None,
             queued: false,
+            offer: None,
+            last_carrier: None,
         }
     }
 
@@ -334,7 +414,8 @@ impl Machine {
             )
             .ok(),
             draft: self.owner.is_some(),
-            offer: None,
+            // The release a consenting `connect` would install where the Machine lacks it.
+            offer: install::found(&self.state).and(self.offer.clone()),
         })
     }
 
@@ -378,8 +459,15 @@ impl Machine {
         let phase = match &self.phase {
             Phase::Idle => None,
             Phase::Waiting { at, .. } => Some(*at),
-            // An open question stops the attempt's clock and runs its own bound instead.
-            Phase::Attempting(attempt) => Some(attempt.question_due().unwrap_or(attempt.deadline)),
+            // An open question stops the attempt's clock and runs its own bound instead; an
+            // install's link sends `ping` meanwhile.
+            Phase::Attempting(attempt) => attempt
+                .install
+                .as_ref()
+                .and_then(|install| install.ping_at)
+                .into_iter()
+                .chain(Some(attempt.question_due().unwrap_or(attempt.deadline)))
+                .min(),
             Phase::Online(link) => match link.pong_by {
                 Some(_) if self.state == MachineState::Unresponsive => None,
                 Some(by) => Some(by),
@@ -414,6 +502,15 @@ impl Machine {
             self.holds.release();
         }
         match &self.phase {
+            // A Machine already found lacking this computer's release starts with the copy.
+            Phase::Idle if waiter.install && self.offer.is_some() => {
+                let found = install::found(&self.state);
+                self.waiters.push(waiter);
+                match found {
+                    Some(found) => self.begin_install(None, found, cx),
+                    None => self.start(false, None, cx),
+                }
+            }
             Phase::Idle => {
                 self.waiters.push(waiter);
                 self.start(false, None, cx)
@@ -532,6 +629,15 @@ impl Machine {
                 self.start(true, cause, cx)
             }
             Phase::Attempting(attempt) if !attempt.question_open() && attempt.deadline <= now => {
+                let carrier = attempt.carrier;
+                // A refused carrier that did not exit reads as its refusal.
+                if let Some(failure) = attempt.refused.clone() {
+                    return self.fail(carrier, failure, cx);
+                }
+                // A copy that stopped moving, or a helper that never settled what it received.
+                if let Some(failure) = attempt.install.as_deref().and_then(Install::stalled) {
+                    return self.give_up(carrier, failure, cx);
+                }
                 // A carrier that did not exit after its output ended is ended unread.
                 let cause = if attempt.output_ended {
                     OfflineCause::RemoteProtocol
@@ -540,8 +646,23 @@ impl Machine {
                 } else {
                     OfflineCause::HostTimeout
                 };
-                let carrier = attempt.carrier;
                 self.fail(carrier, Failure::Offline(cause), cx)
+            }
+            // The helper ends a link that stays quiet for 90 seconds, as one may while it
+            // publishes what it received.
+            Phase::Attempting(attempt)
+                if attempt
+                    .install
+                    .as_ref()
+                    .and_then(|install| install.ping_at)
+                    .is_some_and(|at| at <= now) =>
+            {
+                if let Some(install) = &mut attempt.install {
+                    install.ping_at = Some(now + PING_INTERVAL);
+                }
+                vec![Effect::Ping {
+                    carrier: attempt.carrier,
+                }]
             }
             Phase::Online(link) => match link.pong_by {
                 Some(by) if by <= now && self.state == MachineState::Online => {
@@ -561,9 +682,15 @@ impl Machine {
         }
     }
 
-    /// The helper answered the carrier's offer: `ssh` authenticated, so an episode ends
-    /// `succeeded`.
-    pub(super) fn answered(&mut self, carrier: u64, version: ProductVersion) -> Vec<Effect> {
+    /// The helper answered the carrier's offer with its release, `version` and `commit`: `ssh`
+    /// authenticated, so an episode ends `succeeded`. A copy carrier's helper is this computer's
+    /// own Client, which tells nothing of the remote's release.
+    pub(super) fn answered(
+        &mut self,
+        carrier: u64,
+        version: ProductVersion,
+        commit: Option<SourceCommit>,
+    ) -> Vec<Effect> {
         let Phase::Attempting(attempt) = &mut self.phase else {
             return Vec::new();
         };
@@ -571,6 +698,7 @@ impl Machine {
             return Vec::new();
         }
         attempt.answered = Some(version.clone());
+        attempt.commit = commit;
         if attempt
             .episode
             .as_ref()
@@ -578,17 +706,23 @@ impl Machine {
         {
             self.holds.logged_in();
         }
-        self.version = Some(version);
-        self.state = attempting(attempt.retry, attempt.cause, Some(Stage::Starting));
+        if !attempt.copies() {
+            self.version = Some(version);
+        }
+        self.state = attempt.state(Some(Stage::Starting));
         self.close_episode(LoginEnd::Succeeded)
     }
 
-    /// The helper's `facts`: a supported platform opens `ensure-session`.
+    /// The helper's `facts`. A supported platform opens `ensure-session` for a release that
+    /// matches this computer's, outside the release environment, and an older one is installed
+    /// over or ends the attempt `needs-update`, a newer one `local-needs-update`. A copy
+    /// carrier's helper is sent the release when it can install it.
     pub(super) fn facts(
         &mut self,
         carrier: u64,
         platform: Token,
         architecture: Token,
+        install: Option<InstallFact>,
         cx: &mut Context<'_>,
     ) -> Vec<Effect> {
         let Phase::Attempting(attempt) = &self.phase else {
@@ -597,22 +731,45 @@ impl Machine {
         let Kind::Ssh(route) = &self.kind else {
             return Vec::new();
         };
-        if attempt.carrier != carrier || attempt.answered.is_none() {
+        let Some(version) = attempt
+            .answered
+            .as_ref()
+            .filter(|_| attempt.carrier == carrier)
+        else {
             return Vec::new();
-        }
+        };
         let supported = matches!(platform.as_str(), "windows" | "macos" | "linux")
             && matches!(architecture.as_str(), "x86_64" | "aarch64");
         let session = route.session.clone();
+        let copies = attempt.copies();
+        let release = install::compare(version, attempt.commit.as_ref());
+        self.offer = cx.offers.get(&platform, &architecture);
         self.platform = Some(platform);
         self.architecture = Some(architecture);
-        if supported {
-            vec![Effect::EnsureSession { carrier, session }]
-        } else {
-            self.fail(
+        if !supported {
+            return self.fail(
                 carrier,
                 Failure::Unsupported(UnsupportedCause::RemotePlatform),
                 cx,
-            )
+            );
+        }
+        if copies {
+            return match install {
+                Some(InstallFact::Available) => vec![Effect::Install { carrier }],
+                Some(InstallFact::Unavailable(InstallUnavailable::ForeignArchitecture)) => {
+                    self.give_up(carrier, InstallFailure::ForeignArchitecture, cx)
+                }
+                _ => self.give_up(carrier, InstallFailure::StoreUnwritable, cx),
+            };
+        }
+        match release {
+            Ordering::Equal => vec![Effect::EnsureSession { carrier, session }],
+            Ordering::Less => self.settle(
+                carrier,
+                Failure::NeedsUpdate(NeedsUpdateCause::RemoteTooOld),
+                cx,
+            ),
+            Ordering::Greater => self.fail(carrier, Failure::LocalNeedsUpdate, cx),
         }
     }
 
@@ -678,16 +835,28 @@ impl Machine {
     }
 
     /// The attempt failed with `failure`: a refused offer, a wrong first frame, or a platform the
-    /// hub does not support.
+    /// hub does not support. A refusal that finds the remote older, while a request consents to
+    /// installing and no offer is known yet, waits for the carrier's end, whose line names the
+    /// remote system.
     pub(super) fn failed(
         &mut self,
         carrier: u64,
         failure: Failure,
         cx: &mut Context<'_>,
     ) -> Vec<Effect> {
-        match &self.phase {
+        match &mut self.phase {
             Phase::Attempting(attempt) if attempt.carrier == carrier => {
-                self.fail(carrier, failure, cx)
+                if install::lacking(&failure)
+                    && attempt.install.is_none()
+                    && self.offer.is_none()
+                    && super::sources::copies()
+                    && self.waiters.iter().any(|waiter| waiter.install)
+                {
+                    attempt.refused = Some(failure);
+                    attempt.deadline = attempt.deadline.min(cx.now.at + EXIT_GRACE);
+                    return Vec::new();
+                }
+                self.settle(carrier, failure, cx)
             }
             _ => Vec::new(),
         }
@@ -700,7 +869,7 @@ impl Machine {
         match &mut self.phase {
             Phase::Attempting(attempt) if attempt.carrier == carrier => {
                 if attempt.answered.is_some() {
-                    self.fail(carrier, Failure::Offline(OfflineCause::RemoteProtocol), cx)
+                    self.broken(carrier, cx)
                 } else {
                     attempt.output_ended = true;
                     attempt.deadline = attempt.deadline.min(cx.now.at + EXIT_GRACE);
@@ -712,10 +881,14 @@ impl Machine {
     }
 
     /// The link broke after the answer: a violation by either end, `bye`, or the end of output.
+    /// An install's copy carrier leaves its release unsettled.
     pub(super) fn broken(&mut self, carrier: u64, cx: &mut Context<'_>) -> Vec<Effect> {
         match &self.phase {
             Phase::Attempting(attempt) if attempt.carrier == carrier => {
-                self.fail(carrier, Failure::Offline(OfflineCause::RemoteProtocol), cx)
+                match attempt.install.as_deref().and_then(Install::lost) {
+                    Some(failure) => self.give_up(carrier, failure, cx),
+                    None => self.fail(carrier, Failure::Offline(OfflineCause::RemoteProtocol), cx),
+                }
             }
             Phase::Online(link) if link.carrier == carrier => self.lost(carrier, cx),
             _ => Vec::new(),
@@ -724,13 +897,30 @@ impl Machine {
 
     /// The carrier ended and was reaped. A refusal after the claimant delivered a secret is a
     /// refusal of those answers; one after the remembered password is a refusal of that password.
-    /// A remembered passphrase is never refused by the end: its key may be the one refused.
+    /// A remembered passphrase is never refused by the end: its key may be the one refused. A
+    /// launch line's report names the remote system even when no helper answered; a copy line
+    /// that could not place or start the Client fails the install.
     pub(super) fn ended(&mut self, carrier: u64, end: &End, cx: &mut Context<'_>) -> Vec<Effect> {
+        self.learn(carrier, end, cx);
         match &self.phase {
             Phase::Attempting(attempt) if attempt.carrier == carrier => {
+                if let Some(failure) = attempt.refused.clone() {
+                    return self.settle(carrier, failure, cx);
+                }
+                let copies = attempt.copies();
                 let failure = match classify(end) {
+                    _ if copies && attempt.answered.is_some() => {
+                        let lost = attempt.install.as_deref().and_then(Install::lost);
+                        return self.give_up(carrier, lost.unwrap_or(InstallFailure::Failed), cx);
+                    }
                     _ if attempt.answered.is_some() => {
                         Failure::Offline(OfflineCause::RemoteProtocol)
+                    }
+                    Failure::NotInstalled if copies => {
+                        return self.give_up(carrier, InstallFailure::StoreUnwritable, cx);
+                    }
+                    Failure::Offline(OfflineCause::RemoteProtocol) if copies => {
+                        return self.give_up(carrier, InstallFailure::Failed, cx);
                     }
                     Failure::NeedsLogin | Failure::LoginFailed(_)
                         if attempt
@@ -752,13 +942,63 @@ impl Machine {
                     machine: self.id.clone(),
                     kind: SecretKind::Password,
                 });
-                let mut effects = self.fail(carrier, failure, cx);
+                let mut effects = self.settle(carrier, failure, cx);
                 effects.extend(forgotten);
                 effects
             }
             Phase::Online(link) if link.carrier == carrier => self.lost(carrier, cx),
             _ => Vec::new(),
         }
+    }
+
+    /// The attempt of `carrier` found `failure`. A Machine lacking this computer's release is
+    /// installed on while a request consents and an offer stands, unless the attempt starts a
+    /// release just installed, whose launch line then runs another: that install failed. Without
+    /// an offer the consenting requests fail `platform-mismatch`. Otherwise the attempt fails.
+    fn settle(&mut self, carrier: u64, failure: Failure, cx: &mut Context<'_>) -> Vec<Effect> {
+        if install::lacking(&failure) {
+            if let Phase::Attempting(Attempt {
+                install: Some(install),
+                ..
+            }) = &self.phase
+                && install.step == install::Step::Starting
+            {
+                return self.give_up(carrier, InstallFailure::Failed, cx);
+            }
+            if self.waiters.iter().any(|waiter| waiter.install) {
+                if self.offer.is_some() {
+                    return self.begin_install(Some(carrier), failure, cx);
+                }
+                // This computer has no release for the remote's system.
+                let unoffered = self.unoffered(&failure);
+                let mut effects = self.fail(carrier, failure, cx);
+                effects.extend(unoffered);
+                return effects;
+            }
+        }
+        self.fail(carrier, failure, cx)
+    }
+
+    /// Outside the release environment the launch line of `carrier`, the latest, reports the
+    /// remote system on standard error before it runs anything, so a Machine whose helper never
+    /// answered still knows the release to offer.
+    fn learn(&mut self, carrier: u64, end: &End, cx: &Context<'_>) {
+        let End::Exited { stderr, .. } = end else {
+            return;
+        };
+        if self.last_carrier != Some(carrier) {
+            return;
+        }
+        let Some((platform, architecture)) = machine_ssh::reported(stderr) else {
+            return;
+        };
+        let (Ok(platform), Ok(architecture)) = (Token::new(platform), Token::new(architecture))
+        else {
+            return;
+        };
+        self.offer = cx.offers.get(&platform, &architecture);
+        self.platform = Some(platform);
+        self.architecture = Some(architecture);
     }
 
     /// `ssh` asked `raised` through the askpass helper of `carrier`, which the hub admitted as the
@@ -928,7 +1168,7 @@ impl Machine {
         }
         if let Phase::Attempting(attempt) = &mut self.phase {
             attempt.episode = Some(episode);
-            self.state = attempting(attempt.retry, attempt.cause, Some(Stage::Authenticating));
+            self.state = attempt.state(Some(Stage::Authenticating));
         }
         effects.extend(self.announce());
         effects.extend(self.ask(carrier, raised, rejected, cx));
@@ -1307,6 +1547,21 @@ impl Machine {
         cause: Option<ReconnectCause>,
         cx: &mut Context<'_>,
     ) -> Vec<Effect> {
+        let attempt = Attempt {
+            retry,
+            cause,
+            ..Attempt::new(cx)
+        };
+        self.begin(attempt, Program::Launch, cx)
+    }
+
+    /// Starts `attempt`, whose carrier runs `program`.
+    fn begin(
+        &mut self,
+        mut attempt: Attempt,
+        program: Program,
+        cx: &mut Context<'_>,
+    ) -> Vec<Effect> {
         let Kind::Ssh(route) = &self.kind else {
             return Vec::new();
         };
@@ -1317,18 +1572,15 @@ impl Machine {
         cx.serials.carriers += 1;
         let carrier = cx.serials.carriers;
         let route = route.clone();
-        self.phase = Phase::Attempting(Attempt {
+        attempt.carrier = carrier;
+        self.state = attempt.state(None);
+        self.phase = Phase::Attempting(attempt);
+        self.last_carrier = Some(carrier);
+        vec![Effect::Start {
             carrier,
-            deadline: cx.now.at + ATTEMPT,
-            answered: None,
-            output_ended: false,
-            retry,
-            cause,
-            episode: None,
-            remembered: Box::default(),
-        });
-        self.state = attempting(retry, cause, None);
-        vec![Effect::Start { carrier, route }]
+            route,
+            program,
+        }]
     }
 
     /// Ends the attempt of `carrier` with `failure`; an episode ends `failed` when `ssh` refused

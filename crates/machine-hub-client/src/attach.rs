@@ -20,7 +20,7 @@ use orchbee_local_runtime::{
     spawn_retained,
 };
 use orchbee_machine_protocol::{
-    Connection, Delivery, FrameDecoder, Message,
+    Connection, Delivery, FrameDecoder, Gates, Message,
     hub::{self, AttachOutcome, Reply, Request},
 };
 use std::{
@@ -388,7 +388,8 @@ fn attempt(
             answer.product_version.as_str().to_owned(),
         ));
     };
-    exchange_attach(stream, attachment, named, deadline)
+    let gates = Gates::of(&answer.capabilities);
+    exchange_attach(stream, attachment, named, gates, deadline)
         .map(|exchanged| (exchanged, answer.capabilities))
 }
 
@@ -410,15 +411,18 @@ fn offer(stream: &LocalStream, deadline: Instant) -> Result<Answer, Attempt> {
     }
 }
 
-/// Sends `attach`, naming `session` when the hub reads it, on an answered connection and reads
-/// until its reply; later deliveries read with it are kept for the owner.
+/// Sends `attach`, naming `session` when the hub reads it, on an answered connection whose answer
+/// negotiated `gates` and reads until its reply; later deliveries read with it are kept for the
+/// owner.
 fn exchange_attach(
     stream: LocalStream,
     attachment: Attachment,
     session: Option<orchbee_machine_protocol::SessionName>,
+    gates: Gates,
     deadline: Instant,
 ) -> Result<Exchanged, Attempt> {
     let mut connection = Connection::<hub::Hub>::initiator();
+    connection.set_gates(gates);
     let id = connection
         .request(Request::Attach(hub::Attach {
             presence: attachment.presence,

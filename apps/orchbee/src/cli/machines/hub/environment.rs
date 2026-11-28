@@ -14,6 +14,8 @@ const RUNTIME_BASE: &str = "ORCHBEE_RUNTIME_BASE";
 const EXPIRY_OVERRIDE: &str = "ORCHBEE_MACHINE_HUB_EXPIRY_MS";
 /// The development and test override of a question's bound, in milliseconds.
 const QUESTION_OVERRIDE: &str = "ORCHBEE_MACHINE_HUB_QUESTION_MS";
+/// The development and test folder of further releases a copy may send, one per folder in it.
+const RELEASES: &str = "ORCHBEE_MACHINE_INSTALL_RELEASES";
 /// Describe the terminal the client ran in, which a carrier child does not run in.
 const TERMINAL: [&str; 6] = [
     "TERM",
@@ -42,9 +44,9 @@ pub(super) enum StandIn {
 impl Environment {
     /// The view the hub keeps of this process's environment: every variable outside Orchbee's,
     /// the three that select shared folders, the runtime base when it applies to this build, and
-    /// the expiry and question overrides and the `ssh` stand-in in a development or test build. Names compare
-    /// as the platform compares them, see [`canonical`]; a variable that is not valid Unicode is
-    /// left out.
+    /// the expiry and question overrides, the `ssh` stand-in and the releases folder in a
+    /// development or test build. Names compare as the platform compares them, see
+    /// [`canonical`]; a variable that is not valid Unicode is left out.
     pub(super) fn take() -> Self {
         let variables = std::env::vars_os()
             .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
@@ -63,7 +65,8 @@ impl Environment {
                     || SHARED.contains(&name.as_str())
                     || (name == RUNTIME_BASE && applies)
                     || (!release
-                        && [EXPIRY_OVERRIDE, QUESTION_OVERRIDE, STAND_IN].contains(&name.as_str()))
+                        && [EXPIRY_OVERRIDE, QUESTION_OVERRIDE, STAND_IN, RELEASES]
+                            .contains(&name.as_str()))
             })
             .collect();
         Self { variables }
@@ -98,6 +101,14 @@ impl Environment {
             .ok()
             .filter(|milliseconds| (1_000..=120_000).contains(milliseconds))
             .map(Duration::from_millis)
+    }
+
+    /// The development or test folder of further releases a copy may send; a release has none.
+    pub(super) fn releases(&self) -> Option<OsString> {
+        if orchbee_local_runtime::is_release() {
+            return None;
+        }
+        self.get(RELEASES)
     }
 
     /// The development or test `ssh` stand-in; a release has none.
