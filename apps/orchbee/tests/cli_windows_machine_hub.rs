@@ -415,12 +415,14 @@ fn the_catalog_of_two_machines_serves_events_requests_and_a_reload() {
                 target: Target::new("user@host.invalid".to_owned()).unwrap(),
                 session: SessionName::new(session.to_owned()).unwrap(),
             }),
+            install: false,
         })
     };
     let not_online = |failure, state| {
         Answer::Reply(Reply::Connect(hub::ConnectResult {
             outcome: ConnectOutcome::NotOnline(failure),
             state,
+            install: None,
         }))
     };
     for (request, expected) in [
@@ -564,12 +566,14 @@ fn each_session_reaches_only_its_own_machines_through_the_one_hub() {
         machine: machine(FIRST),
         origin: Origin::Command { answers: false },
         draft: None,
+        install: false,
     }));
     assert_eq!(
         client.answer(WAIT, id),
         Answer::Reply(Reply::Connect(hub::ConnectResult {
             outcome: ConnectOutcome::NotOnline(ConnectFailure::NotFound),
             state: None,
+            install: None,
         }))
     );
     drop(client);
@@ -788,6 +792,7 @@ fn a_draft_is_its_owners_alone_until_saved_and_saving_it_keeps_its_link() {
                 target: Target::new("user@host.invalid".to_owned()).unwrap(),
                 session: SessionName::new("far".to_owned()).unwrap(),
             }),
+            install: false,
         })
     };
     // `machine add` connects a draft and saves the record once it is online; the link it made

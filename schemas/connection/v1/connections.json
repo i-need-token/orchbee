@@ -66,6 +66,7 @@
 					"name": "catalog-parts",
 					"addedIn": "0.1.0-beta.23"
 				},
+				{ "name": "install", "addedIn": "0.1.0-beta.27" },
 				{ "name": "node", "addedIn": "0.1.0-beta.27" },
 				{ "name": "sessions", "addedIn": "0.1.0-beta.27" }
 			],
@@ -81,6 +82,7 @@
 			"superseded": [],
 			"capabilities": [
 				{ "name": "capacity", "addedIn": "0.1.0-beta.23" },
+				{ "name": "install", "addedIn": "0.1.0-beta.27" },
 				{ "name": "node", "addedIn": "0.1.0-beta.27" }
 			],
 			"fingerprintInputs": [
@@ -201,6 +203,12 @@
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/catalog-parts.json"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/install-invalid.json"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/install.json"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/invalid.json",

@@ -16,7 +16,7 @@ use crate::{
     RecordError, ResetReason, Role,
     hub::Hub,
     link::{Event as LinkEvent, Facts, Link},
-    protocol::Protocol,
+    protocol::{Gates, Protocol},
     record::{Close, Message, Open, Record},
     value::name_enum,
 };
@@ -308,6 +308,7 @@ pub struct Connection<P: Protocol> {
     farewell: bool,
     violation: Option<Violation>,
     outbox: Outbox,
+    gates: Gates,
 }
 
 impl Connection<Hub> {
@@ -361,7 +362,20 @@ impl<P: Protocol> Connection<P> {
             farewell: false,
             violation: None,
             outbox: Outbox::default(),
+            gates: Gates::NONE,
         }
+    }
+
+    /// Admits the capability-gated records of `gates`, the capabilities the `OBHS` answer listed,
+    /// from the next frame received on. A connection admits none until told.
+    pub const fn set_gates(&mut self, gates: Gates) {
+        self.gates = gates;
+    }
+
+    /// The capability-gated records the connection admits.
+    #[must_use]
+    pub const fn gates(&self) -> Gates {
+        self.gates
     }
 
     /// This end's role.
@@ -472,7 +486,7 @@ impl<P: Protocol> Connection<P> {
             },
             _ => {}
         }
-        match Record::<P>::decode(sender, frame)? {
+        match Record::<P>::decode_gated(sender, frame, self.gates)? {
             Record::Message(message) => self.admit_message(message),
             Record::Ping(bytes) => self.admit_ping(bytes),
             Record::Pong(bytes) => {
@@ -556,7 +570,7 @@ impl<P: Protocol> Connection<P> {
         if frame.kind() != FrameKind::Message {
             return Err(Violation::FactsMissing);
         }
-        match Record::<P>::decode(self.role.peer(), frame)? {
+        match Record::<P>::decode_gated(self.role.peer(), frame, self.gates)? {
             Record::Message(Message::Event { event, extensions }) if P::is_facts(&event) => {
                 self.facts_received = true;
                 Ok(Receipt::accepted(Delivery::Message(Message::Event {
@@ -971,6 +985,42 @@ impl<P: Protocol> Connection<P> {
         stream.untaken -= bytes;
         stream.unregranted += bytes;
         self.regrant(channel);
+        Ok(())
+    }
+
+    /// Widens the window of `channel`, whose `data` this end receives, to `window` bytes from the
+    /// 262,144 a channel starts with: the bytes the peer may have in flight or this end holds
+    /// undelivered to its consumer. It sends `credit` for the difference; a window already as wide
+    /// stays. Taken bytes are regranted as before, so the peer's credit never exceeds `window`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SendError`] when the channel is not open, the peer sends it no `data` or already
+    /// ended, this end is a responder that has not accepted it, or `window` exceeds 4,194,304.
+    pub fn widen(&mut self, channel: u32, window: u32) -> Result<(), SendError> {
+        if window > MAXIMUM_CREDIT {
+            return Err(SendError::Encode(EncodeError::Credit));
+        }
+        let stream = self.stream_to_send(channel)?;
+        if stream.peer_bound().is_none() || stream.peer_ended {
+            return Err(SendError::DataDirection);
+        }
+        if !stream.may_grant() {
+            return Err(SendError::NotAccepted);
+        }
+        // Credit outstanding, plus bytes held for the consumer or taken and not yet regranted:
+        // every one of them returns to the peer as credit, so together they are the window.
+        let current = stream.granted - stream.received + stream.untaken + stream.unregranted;
+        let Some(value) = u64::from(window)
+            .checked_sub(current)
+            .filter(|value| *value > 0)
+        else {
+            return Ok(());
+        };
+        stream.granted += value;
+        let value = u32::try_from(value).expect("bounded by the window");
+        self.outbox
+            .push(encode(&Record::<P>::Credit(value), channel));
         Ok(())
     }
 

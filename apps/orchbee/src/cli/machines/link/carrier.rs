@@ -86,6 +86,7 @@ fn facts() -> Option<link::Facts> {
         architecture: Token::new(std::env::consts::ARCH).ok()?,
         executable: PathText::new(executable.to_str()?).ok()?,
         store_root,
+        install: None,
     })
 }
 

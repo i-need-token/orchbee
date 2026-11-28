@@ -161,6 +161,13 @@ pub const NODE: &str = "node";
 /// catalog.
 pub const SESSIONS: &str = "sessions";
 
+/// The `machine-hub` and `machine-link` capability before the hub may install this computer's
+/// release on a remote machine: a client consents with `connect` member `install` and reads the
+/// `installing` state, the offer and the transfer, and the hub opens the link's `install` channel
+/// to a helper that reports whether it can install. A peer without it never sees an offer. Remote
+/// installation is unfinished, so a build for the release environment neither offers nor lists it.
+pub const INSTALL: &str = "install";
+
 /// The `worker-host` capability before a Worker may ask a Host to run a program without a terminal,
 /// which outlives the Worker, and the Host reports its exit with `ProgramExited`.
 pub const BACKGROUND_PROGRAMS: &str = "background-programs";
@@ -272,8 +279,8 @@ impl ConnectionKind {
                 SCREEN_GATED_SEND,
                 TERMINAL_LIFECYCLE_READ,
             ],
-            Self::MachineHub => &[CAPACITY, CATALOG_PARTS, NODE, SESSIONS],
-            Self::MachineLink => &[CAPACITY, NODE],
+            Self::MachineHub => &[CAPACITY, CATALOG_PARTS, INSTALL, NODE, SESSIONS],
+            Self::MachineLink => &[CAPACITY, INSTALL, NODE],
             // The Worker reads the holdings its platform's Hosts make: program holdings everywhere,
             // and PTY holdings beside them elsewhere than Windows, where it updates the Keeper by
             // re-execution.
@@ -286,8 +293,9 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`] and [`NODE`] in the
-    /// release environment, whose File Bar and remote nodes are unfinished.
+    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`], [`INSTALL`] and [`NODE`]
+    /// in the release environment, whose File Bar, remote installation and remote nodes are
+    /// unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -297,6 +305,7 @@ impl ConnectionKind {
                 .without(FILES_EDIT)
                 .without(FILES_HISTORY)
                 .without(FILES_SEARCH)
+                .without(INSTALL)
                 .without(NODE)
         } else {
             capabilities
@@ -340,8 +349,8 @@ impl ConnectionKind {
                 TERMINAL_LIFECYCLE_READ,
             ]),
             Self::Keeper => capability_set(&[PARENT, PROGRAMS, PTY, RECOVERY, REEXEC]),
-            Self::MachineHub => capability_set(&[CAPACITY, CATALOG_PARTS, NODE, SESSIONS]),
-            Self::MachineLink => capability_set(&[CAPACITY, NODE]),
+            Self::MachineHub => capability_set(&[CAPACITY, CATALOG_PARTS, INSTALL, NODE, SESSIONS]),
+            Self::MachineLink => capability_set(&[CAPACITY, INSTALL, NODE]),
         }
     }
 

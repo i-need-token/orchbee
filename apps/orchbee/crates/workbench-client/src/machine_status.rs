@@ -190,6 +190,7 @@ impl Explanation {
                 stage: Some(Stage::Copying),
                 ..
             } => (vec![Line::Installing], None),
+            MachineState::Installing { .. } => (vec![Line::Installing], None),
             MachineState::Connecting { .. } | MachineState::Unknown => (Vec::new(), None),
             MachineState::Reconnecting {
                 cause,

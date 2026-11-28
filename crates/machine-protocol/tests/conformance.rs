@@ -3,8 +3,8 @@
 use std::error::Error;
 
 use orchbee_machine_protocol::{
-    Frame, FrameDecoder, FrameError, FrameKind, Protocol, Record, RecordError, Role, decode_frame,
-    hub::Hub, link::Link,
+    Frame, FrameDecoder, FrameError, FrameKind, Gates, Protocol, Record, RecordError, Role,
+    decode_frame, hub::Hub, link::Link,
 };
 use serde::Deserialize;
 
@@ -24,6 +24,13 @@ const NODE_INVALID: &str = include_str!("../../../schemas/machine/v1/fixtures/no
 const SESSIONS: &str = include_str!("../../../schemas/machine/v1/fixtures/sessions.json");
 const SESSIONS_INVALID: &str =
     include_str!("../../../schemas/machine/v1/fixtures/sessions-invalid.json");
+const INSTALL: &str = include_str!("../../../schemas/machine/v1/fixtures/install.json");
+const INSTALL_INVALID: &str =
+    include_str!("../../../schemas/machine/v1/fixtures/install-invalid.json");
+
+/// The gates a fixture file's cases are decoded with: those of capability `install` for its own
+/// files, and none for every other, whose cases hold without it.
+const INSTALL_GATES: Gates = Gates { install: true };
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -67,7 +74,7 @@ impl Case {
     }
 }
 
-fn round_trip<P: Protocol>(case: &Case) -> TestResult {
+fn round_trip<P: Protocol>(case: &Case, gates: Gates) -> TestResult {
     let name = &case.name;
     let bytes = case.bytes()?;
     let frame = decode_frame(&bytes).map_err(|error| format!("{name} must frame: {error}"))?;
@@ -81,13 +88,13 @@ fn round_trip<P: Protocol>(case: &Case) -> TestResult {
     }
     assert_eq!(streamed.as_ref(), Some(&frame), "{name} must stream");
     let sender = case.sender()?;
-    let record = Record::<P>::decode(sender, &frame)
+    let record = Record::<P>::decode_gated(sender, &frame, gates)
         .map_err(|error| format!("{name} must decode: {error}"))?;
     let encoded = record
         .encode(frame.channel())
         .map_err(|error| format!("{name} must re-encode: {error}"))?;
     assert_eq!(
-        Record::<P>::decode(sender, &encoded),
+        Record::<P>::decode_gated(sender, &encoded, gates),
         Ok(record),
         "{name} must re-encode to an equal value"
     );
@@ -96,14 +103,22 @@ fn round_trip<P: Protocol>(case: &Case) -> TestResult {
 
 #[test]
 fn valid_and_boundary_cases_decode_and_re_encode_to_an_equal_value() -> TestResult {
-    for source in [VALID, BOUNDARY, CAPACITY, CATALOG_PARTS, NODE, SESSIONS] {
+    for (source, gates) in [
+        (VALID, Gates::NONE),
+        (BOUNDARY, Gates::NONE),
+        (CAPACITY, Gates::NONE),
+        (CATALOG_PARTS, Gates::NONE),
+        (NODE, Gates::NONE),
+        (SESSIONS, Gates::NONE),
+        (INSTALL, INSTALL_GATES),
+    ] {
         let fixtures: Cases = serde_json::from_str(source)?;
         assert!(!fixtures.cases.is_empty());
         for case in &fixtures.cases {
             assert_eq!(case.layer, None, "{} carries no layer", case.name);
             match case.connection.as_str() {
-                "machine-hub" => round_trip::<Hub>(case)?,
-                "machine-link" => round_trip::<Link>(case)?,
+                "machine-hub" => round_trip::<Hub>(case, gates)?,
+                "machine-link" => round_trip::<Link>(case, gates)?,
                 other => return Err(format!("{}: unknown connection {other}", case.name).into()),
             }
         }
@@ -111,7 +126,7 @@ fn valid_and_boundary_cases_decode_and_re_encode_to_an_equal_value() -> TestResu
     Ok(())
 }
 
-fn refuse<P: Protocol>(case: &Case, layer: &str) -> TestResult {
+fn refuse<P: Protocol>(case: &Case, layer: &str, gates: Gates) -> TestResult {
     let name = &case.name;
     let bytes = case.bytes()?;
     let framed = decode_frame(&bytes);
@@ -145,7 +160,7 @@ fn refuse<P: Protocol>(case: &Case, layer: &str) -> TestResult {
         other => return Err(format!("{name}: unknown layer {other}").into()),
     };
     assert_eq!(
-        Record::<P>::decode(case.sender()?, &frame).err(),
+        Record::<P>::decode_gated(case.sender()?, &frame, gates).err(),
         Some(expected),
         "{name} must be refused by the {layer} layer"
     );
@@ -154,12 +169,13 @@ fn refuse<P: Protocol>(case: &Case, layer: &str) -> TestResult {
 
 #[test]
 fn every_invalid_case_is_refused_by_its_first_layer() -> TestResult {
-    for source in [
-        INVALID,
-        CAPACITY_INVALID,
-        CATALOG_PARTS_INVALID,
-        NODE_INVALID,
-        SESSIONS_INVALID,
+    for (source, gates) in [
+        (INVALID, Gates::NONE),
+        (CAPACITY_INVALID, Gates::NONE),
+        (CATALOG_PARTS_INVALID, Gates::NONE),
+        (NODE_INVALID, Gates::NONE),
+        (SESSIONS_INVALID, Gates::NONE),
+        (INSTALL_INVALID, INSTALL_GATES),
     ] {
         let fixtures: Cases = serde_json::from_str(source)?;
         assert!(!fixtures.cases.is_empty());
@@ -169,8 +185,8 @@ fn every_invalid_case_is_refused_by_its_first_layer() -> TestResult {
                 .as_deref()
                 .ok_or_else(|| format!("{} names its layer", case.name))?;
             match case.connection.as_str() {
-                "machine-hub" => refuse::<Hub>(case, layer)?,
-                "machine-link" => refuse::<Link>(case, layer)?,
+                "machine-hub" => refuse::<Hub>(case, layer, gates)?,
+                "machine-link" => refuse::<Link>(case, layer, gates)?,
                 other => return Err(format!("{}: unknown connection {other}", case.name).into()),
             }
         }

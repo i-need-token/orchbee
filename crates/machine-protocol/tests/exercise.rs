@@ -1,14 +1,17 @@
 //! The two-ended exercise: state machines joined by in-memory byte queues whose readers take odd
 //! pieces, so frames straddle reads — open, flood, half-close, cancel, and a three-machine relay —
 //! and the rules the fixtures cannot express in a few frames: the open-channel ceiling, the route
-//! reply bound, and event coalescing.
+//! reply bound, event coalescing, and a widened window.
 
 use std::collections::VecDeque;
 
+use orchbee_connection_handshake::ProductVersion;
+
 use orchbee_machine_protocol::{
-    CREDIT_REGRANT_THRESHOLD, Connection, Count, Delivery, Extensions, FrameKind, INITIAL_CREDIT,
-    MAXIMUM_DATA_PAYLOAD_BYTES, MAXIMUM_OPEN_CHANNELS, MAXIMUM_ROUTE_REPLY_BYTES, MachineId,
-    Message, Open, Record, ResetReason, Role, SendError, Verdict, Violation,
+    CREDIT_REGRANT_THRESHOLD, Connection, Count, Delivery, Extensions, FrameKind, Gates,
+    INITIAL_CREDIT, MAXIMUM_CREDIT, MAXIMUM_DATA_PAYLOAD_BYTES, MAXIMUM_OPEN_CHANNELS,
+    MAXIMUM_ROUTE_REPLY_BYTES, MachineId, Message, Open, Record, ResetReason, Role, SendError,
+    Token, Verdict, Violation,
     hub::{self, Hub},
     link::{self, Link},
 };
@@ -366,6 +369,77 @@ fn a_relay_holds_at_most_one_window_per_hop_while_the_far_consumer_stalls() -> T
 }
 
 #[test]
+fn a_widened_window_holds_across_regrants_of_bytes_taken_before_it() -> TestResult {
+    const TOTAL: usize = 12 * 1024 * 1024;
+    const WIDE: usize = MAXIMUM_CREDIT as usize;
+    let gates = Gates { install: true };
+    let stream = support::pattern(TOTAL);
+    let mut hub = Connection::<Link>::initiator();
+    hub.set_gates(gates);
+    let mut facts = support::facts()?;
+    facts.install = Some(link::InstallFact::Available);
+    let mut helper = Connection::<Link>::acceptor(facts);
+    helper.set_gates(gates);
+    let (mut down, mut up) = (Wire::new(PIECE), Wire::new(PIECE));
+    let install = hub.open(link::Channel::Install(link::InstallOpen {
+        version: ProductVersion::new("1.6.0")?,
+        platform: Token::new("linux-x86_64")?,
+        files: Count::new(1)?,
+        bytes: Count::new(TOTAL as u64)?,
+    }))?;
+    let mut sent = hub.write(install, &stream)?;
+    assert_eq!(sent, WINDOW);
+    transmit(&mut hub, &mut down);
+    let mut received = data_on(install, &absorb(&mut helper, &mut down)?);
+    assert_eq!(received.len(), WINDOW);
+    // Bytes taken below the regrant threshold, and bytes not taken, before the window widens.
+    let early = CREDIT_REGRANT_THRESHOLD as usize - MAXIMUM_DATA_PAYLOAD_BYTES;
+    helper.take(install, early)?;
+    helper.accept(install)?;
+    helper.widen(install, MAXIMUM_CREDIT)?;
+    transmit(&mut helper, &mut up);
+    absorb(&mut hub, &mut up)?;
+    let wider = hub.write(install, stream.get(sent..).unwrap_or_default())?;
+    assert_eq!(
+        wider,
+        WIDE - WINDOW,
+        "the window widens by the difference alone"
+    );
+    sent += wider;
+    helper.take(install, WINDOW - early)?;
+
+    while received.len() < TOTAL {
+        let written = hub.write(install, stream.get(sent..).unwrap_or_default())?;
+        sent += written;
+        let moved = transmit(&mut hub, &mut down) + transmit(&mut helper, &mut up);
+        for delivery in absorb(&mut helper, &mut down)? {
+            if let Delivery::Data { channel, bytes } = delivery {
+                helper.take(channel, bytes.len())?;
+                received.extend(bytes);
+            }
+        }
+        // A regrant beyond the widened window would be a credit overflow here.
+        absorb(&mut hub, &mut up)?;
+        assert!(
+            sent - received.len() <= WIDE,
+            "at most one wide window in flight"
+        );
+        assert!(
+            written + moved > 0,
+            "the install stalled at {}",
+            received.len()
+        );
+    }
+    assert!(received == stream, "every byte arrives in order");
+    assert_eq!(
+        helper.widen(install, MAXIMUM_CREDIT),
+        Ok(()),
+        "a window already as wide stays"
+    );
+    Ok(())
+}
+
+#[test]
 fn the_257th_open_is_refused_with_reset_capacity() -> TestResult {
     let machine = MachineId::new(MACHINE)?;
     let session = || hub::Channel::Session {
@@ -452,6 +526,7 @@ fn a_state_event_replaces_the_newest_undelivered_event_of_its_subject_in_place()
             last_attempt: None,
             remote: None,
             draft: false,
+            offer: None,
         }))
     };
     let mut hub = Connection::<Hub>::acceptor();

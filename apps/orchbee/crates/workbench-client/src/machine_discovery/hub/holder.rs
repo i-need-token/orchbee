@@ -837,6 +837,7 @@ fn request_connect(
             machine: id.clone(),
             origin: Origin::User,
             draft: draft.clone(),
+            install: false,
         });
         let failure = match client.request(request, Instant::now() + REQUEST) {
             Ok(Reply::Connect(ConnectResult {
@@ -846,6 +847,7 @@ fn request_connect(
             Ok(Reply::Connect(ConnectResult {
                 outcome: ConnectOutcome::NotOnline(failure),
                 state,
+                ..
             })) => (Some(failure), state),
             _ => (None, None),
         };

@@ -334,6 +334,7 @@ impl Machine {
             )
             .ok(),
             draft: self.owner.is_some(),
+            offer: None,
         })
     }
 
@@ -1159,6 +1160,7 @@ impl Machine {
                 result: ConnectResult {
                     outcome: not_online(ConnectFailure::NotFound),
                     state: None,
+                    install: None,
                 },
             });
         }
@@ -1523,6 +1525,7 @@ impl Machine {
             result: ConnectResult {
                 outcome,
                 state: Some(self.state.name()),
+                install: None,
             },
         }
     }

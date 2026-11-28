@@ -65,6 +65,7 @@ fn facts() -> link::Facts {
         architecture: Token::new("x86_64").unwrap(),
         executable: PathText::new("C:\\scratch\\orchbee.exe").unwrap(),
         store_root: None,
+        install: None,
     }
 }
 

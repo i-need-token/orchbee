@@ -1,19 +1,41 @@
 //! The records of `machine-link` generation 1, the connection from the hub to the remote helper:
 //! the helper's `facts` event, the channel kinds `session`, `route`, and `ensure-session` with
-//! their outcomes and reasons, the `node` channel of capability `node`, and the `capacity` request
-//! of capability `capacity`. The capability-gated `install` channel and the `facts` members
-//! `origin` and `install` are not part of this build: an `install` open is an unknown kind and a
-//! gated member is an unknown member.
+//! their outcomes and reasons, the `node` channel of capability `node`, the `capacity` request of
+//! capability `capacity`, and the `install` channel and `facts` member `install` of capability
+//! `install`. Without that capability an `install` open is an unknown kind and the gated member an
+//! unknown member.
 
+use orchbee_connection_handshake::ProductVersion;
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
 
 use crate::{
-    Name, Node, PathText, ResetReason, SessionName, Token,
-    protocol::{KindRules, Members, Protocol, Refused, sealed::Codec},
+    Count, Name, Node, PathText, ResetReason, SessionName, Token,
+    protocol::{Gates, KindRules, Members, Protocol, Refused, sealed::Codec},
     record::{capacity::Capacity, closed, members_of, node::WireNode},
     value::{SHARED_RESET_REASONS, name_enum},
 };
+
+/// The most files one install lists.
+pub const MAXIMUM_INSTALL_FILES: u64 = 4_096;
+/// The largest file one install carries.
+pub const MAXIMUM_INSTALL_FILE_BYTES: u64 = 536_870_912;
+/// The most content bytes of the files one install lists.
+pub const MAXIMUM_INSTALL_BYTES: u64 = 2_147_483_648;
+/// The longest path of one install record.
+pub const MAXIMUM_INSTALL_PATH_BYTES: u16 = 1_024;
+/// The largest `release.json` an install carries, the updater's own manifest bound.
+pub const MAXIMUM_INSTALL_MANIFEST_BYTES: u64 = 1_048_576;
+/// The largest `release.json.sig` an install carries, the updater's own signature bound.
+pub const MAXIMUM_INSTALL_SIGNATURE_BYTES: u64 = 4_096;
+/// The bytes one install record adds to its content: the path length, the longest path, and the
+/// size.
+const INSTALL_RECORD_OVERHEAD: u64 = 2 + MAXIMUM_INSTALL_PATH_BYTES as u64 + 8;
+/// The opener's bound on an `install` channel: every record of the largest install.
+pub const MAXIMUM_INSTALL_STREAM_BYTES: u64 = MAXIMUM_INSTALL_BYTES
+    + MAXIMUM_INSTALL_MANIFEST_BYTES
+    + MAXIMUM_INSTALL_SIGNATURE_BYTES
+    + (MAXIMUM_INSTALL_FILES + 2) * INSTALL_RECORD_OVERHEAD;
 
 /// The `machine-link` connection: initiated by the hub, accepted by `orchbee --machine-link`
 /// on the remote machine.
@@ -33,6 +55,8 @@ name_enum!(
         EnsureSession = "ensure-session",
         /// Bytes relayed unread to and from the Worker of one remote node; capability `node`.
         Node = "node",
+        /// Installs the release its data carries into the helper's store; capability `install`.
+        Install = "install",
     }
 );
 
@@ -53,6 +77,8 @@ pub enum Channel {
     },
     /// Relay to the Worker of the node, which runs the release the open names.
     Node(Node),
+    /// Install the release the data carries; capability `install`.
+    Install(InstallOpen),
 }
 
 impl Channel {
@@ -64,16 +90,43 @@ impl Channel {
             Self::Route => ChannelKind::Route,
             Self::EnsureSession { .. } => ChannelKind::EnsureSession,
             Self::Node(_) => ChannelKind::Node,
+            Self::Install(_) => ChannelKind::Install,
         }
     }
 }
+
+/// What an `install` channel declares at `open`. The counts follow the count grammar; the helper
+/// resets an open beyond [`MAXIMUM_INSTALL_FILES`] or [`MAXIMUM_INSTALL_BYTES`] with `too-large`.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct InstallOpen {
+    /// The product version of the release.
+    pub version: ProductVersion,
+    /// The release platform it is built for, such as `linux-x86_64`: at most 32 bytes.
+    pub platform: Token,
+    /// The count of files its manifest lists, at least 1.
+    pub files: Count,
+    /// The content bytes of those files together.
+    pub bytes: Count,
+}
+
+impl InstallOpen {
+    /// Whether the declared counts stay within the install bounds.
+    #[must_use]
+    pub const fn fits(&self) -> bool {
+        self.files.get() <= MAXIMUM_INSTALL_FILES && self.bytes.get() <= MAXIMUM_INSTALL_BYTES
+    }
+}
+
+/// The longest release platform token an `install` channel names.
+const MAXIMUM_PLATFORM_BYTES: usize = 32;
 
 /// A link channel's `close` outcome. Each kind lists its own and reads any other as `Unknown`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Outcome {
     /// `session` and `node`: the endpoint closed and every byte it sent was relayed.
     Ended,
-    /// `session` and `node`: an endpoint I/O error; `ensure-session`: the Server did not start.
+    /// `session` and `node`: an endpoint I/O error; `ensure-session`: the Server did not start;
+    /// `install`: the install failed for a reason no other outcome names.
     Failed,
     /// `route`: the reply packet was sent.
     Replied,
@@ -82,12 +135,47 @@ pub enum Outcome {
         /// Whether this channel started it.
         started: bool,
     },
-    /// `ensure-session`: a start was attempted and readiness was not confirmed; for every kind,
-    /// an outcome this build does not know.
+    /// `install`: the release is the store's active version now.
+    Installed,
+    /// `install`: the release was already the active version and was left untouched.
+    Present,
+    /// `install`: a record was malformed, exceeded what `open` declared, or disagreed with the
+    /// signed manifest, or the signature did not verify.
+    VerificationFailed,
+    /// `install`: the release is for another platform than the helper's.
+    PlatformMismatch,
+    /// `install`: the store holds a release for another architecture.
+    ForeignArchitecture,
+    /// `install`: the store's active version is higher.
+    Downgrade,
+    /// `install`: the store could not be written.
+    StoreUnwritable,
+    /// `install`: the disk is full.
+    DiskFull,
+    /// `install`: another build of the same development or test version is in use there, so it
+    /// cannot be replaced.
+    InUse,
+    /// `ensure-session`: a start was attempted and readiness was not confirmed; `install`: the
+    /// release may or may not be active; for every kind, an outcome this build does not know.
     Unknown,
 }
 
-const OUTCOME_NAMES: [&str; 5] = ["ended", "failed", "replied", "ready", "unknown"];
+const OUTCOME_NAMES: [&str; 14] = [
+    "ended",
+    "failed",
+    "replied",
+    "ready",
+    "installed",
+    "present",
+    "verification-failed",
+    "platform-mismatch",
+    "foreign-architecture",
+    "downgrade",
+    "store-unwritable",
+    "disk-full",
+    "in-use",
+    "unknown",
+];
 
 /// The helper's first frame after the answer: its own build and executable. The hub may open
 /// channels before it arrives.
@@ -102,7 +190,30 @@ pub struct Facts {
     pub executable: PathText,
     /// The store root this helper resolves, when it resolves one.
     pub store_root: Option<PathText>,
+    /// Whether it serves an `install` channel; present exactly with capability `install`.
+    pub install: Option<InstallFact>,
 }
+
+/// Whether a helper serves an `install` channel.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum InstallFact {
+    /// It does.
+    Available,
+    /// It does not, and why.
+    Unavailable(InstallUnavailable),
+}
+
+name_enum!(
+    /// Why a helper serves no `install` channel; it grows with fallback `unknown`.
+    pub enum InstallUnavailable {
+        /// The store holds a release for another architecture.
+        ForeignArchitecture = "foreign-architecture",
+        /// The helper resolves no store root it can write.
+        StoreUnavailable = "store-unavailable",
+        /// A reason this build does not know.
+        Unknown = "unknown",
+    }
+);
 
 /// A link event other than `bye`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -199,6 +310,50 @@ struct WireFacts {
     executable: PathText,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     store_root: Option<PathText>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    install: Option<WireInstallFact>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct WireInstallFact {
+    available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reason: Option<Name>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct WireInstallOpen {
+    version: ProductVersion,
+    platform: Token,
+    files: Count,
+    bytes: Count,
+}
+
+const INSTALL_REASONS: [ResetReason; 6] = ROUTE_REASONS;
+
+fn decode_install_fact(wire: WireInstallFact) -> Result<InstallFact, Refused> {
+    match (wire.available, wire.reason) {
+        (true, None) => Ok(InstallFact::Available),
+        (false, Some(reason)) => Ok(InstallFact::Unavailable(
+            InstallUnavailable::from_name(reason.as_str()).unwrap_or(InstallUnavailable::Unknown),
+        )),
+        _ => Err(Refused),
+    }
+}
+
+fn encode_install_fact(fact: InstallFact) -> WireInstallFact {
+    match fact {
+        InstallFact::Available => WireInstallFact {
+            available: true,
+            reason: None,
+        },
+        InstallFact::Unavailable(reason) => WireInstallFact {
+            available: false,
+            reason: Some(Name::literal(reason.as_str())),
+        },
+    }
 }
 
 impl Codec for Link {
@@ -212,9 +367,22 @@ impl Codec for Link {
     type Reply = Reply;
     type Event = Event;
 
-    fn decode_open(kind: &str, members: Members) -> Result<Option<Channel>, Refused> {
+    fn decode_open(kind: &str, members: Members, gates: Gates) -> Result<Option<Channel>, Refused> {
         Ok(Some(match ChannelKind::from_name(kind) {
             None => return Ok(None),
+            Some(ChannelKind::Install) if !gates.install => return Ok(None),
+            Some(ChannelKind::Install) => {
+                let wire = closed::<WireInstallOpen>(members)?;
+                if wire.platform.as_str().len() > MAXIMUM_PLATFORM_BYTES || wire.files.get() == 0 {
+                    return Err(Refused);
+                }
+                Channel::Install(InstallOpen {
+                    version: wire.version,
+                    platform: wire.platform,
+                    files: wire.files,
+                    bytes: wire.bytes,
+                })
+            }
             Some(ChannelKind::Session) => Channel::Session {
                 session: closed::<WireSession>(members)?.session,
             },
@@ -238,6 +406,12 @@ impl Codec for Link {
             }
             Channel::Route => Map::new(),
             Channel::Node(node) => members_of(&WireNode::from(node)),
+            Channel::Install(open) => members_of(&WireInstallOpen {
+                version: open.version.clone(),
+                platform: open.platform.clone(),
+                files: open.files,
+                bytes: open.bytes,
+            }),
         };
         (channel.kind().as_str(), members)
     }
@@ -251,6 +425,10 @@ impl Codec for Link {
             ChannelKind::Session | ChannelKind::Node => KindRules::STREAM,
             ChannelKind::Route => KindRules::ROUTE,
             ChannelKind::EnsureSession => KindRules::NONE,
+            ChannelKind::Install => KindRules {
+                opener_data: Some(MAXIMUM_INSTALL_STREAM_BYTES),
+                responder_data: None,
+            },
         }
     }
 
@@ -260,6 +438,7 @@ impl Codec for Link {
             ChannelKind::Route => &ROUTE_REASONS,
             ChannelKind::EnsureSession => &ENSURE_SESSION_REASONS,
             ChannelKind::Node => &NODE_REASONS,
+            ChannelKind::Install => &INSTALL_REASONS,
         }
     }
 
@@ -274,6 +453,15 @@ impl Codec for Link {
             ("ended", None) => Ok(Outcome::Ended),
             ("failed", None) => Ok(Outcome::Failed),
             ("replied", None) => Ok(Outcome::Replied),
+            ("installed", None) => Ok(Outcome::Installed),
+            ("present", None) => Ok(Outcome::Present),
+            ("verification-failed", None) => Ok(Outcome::VerificationFailed),
+            ("platform-mismatch", None) => Ok(Outcome::PlatformMismatch),
+            ("foreign-architecture", None) => Ok(Outcome::ForeignArchitecture),
+            ("downgrade", None) => Ok(Outcome::Downgrade),
+            ("store-unwritable", None) => Ok(Outcome::StoreUnwritable),
+            ("disk-full", None) => Ok(Outcome::DiskFull),
+            ("in-use", None) => Ok(Outcome::InUse),
             _ => Ok(Outcome::Unknown),
         }
     }
@@ -284,6 +472,15 @@ impl Codec for Link {
             Outcome::Failed => ("failed", None),
             Outcome::Replied => ("replied", None),
             Outcome::Ready { started } => ("ready", Some(*started)),
+            Outcome::Installed => ("installed", None),
+            Outcome::Present => ("present", None),
+            Outcome::VerificationFailed => ("verification-failed", None),
+            Outcome::PlatformMismatch => ("platform-mismatch", None),
+            Outcome::ForeignArchitecture => ("foreign-architecture", None),
+            Outcome::Downgrade => ("downgrade", None),
+            Outcome::StoreUnwritable => ("store-unwritable", None),
+            Outcome::DiskFull => ("disk-full", None),
+            Outcome::InUse => ("in-use", None),
             Outcome::Unknown => ("unknown", None),
         };
         members_of(&WireOutcome {
@@ -311,10 +508,28 @@ impl Codec for Link {
                     ChannelKind::EnsureSession,
                     Outcome::Ready { .. } | Outcome::Failed | Outcome::Unknown
                 )
+                | (
+                    ChannelKind::Install,
+                    Outcome::Installed
+                        | Outcome::Present
+                        | Outcome::VerificationFailed
+                        | Outcome::PlatformMismatch
+                        | Outcome::ForeignArchitecture
+                        | Outcome::Downgrade
+                        | Outcome::StoreUnwritable
+                        | Outcome::DiskFull
+                        | Outcome::InUse
+                        | Outcome::Failed
+                        | Outcome::Unknown
+                )
         )
     }
 
-    fn decode_request(name: &str, members: Members) -> Result<Option<Request>, Refused> {
+    fn decode_request(
+        name: &str,
+        members: Members,
+        _gates: Gates,
+    ) -> Result<Option<Request>, Refused> {
         if name != CAPACITY {
             return Ok(None);
         }
@@ -334,7 +549,11 @@ impl Codec for Link {
         }
     }
 
-    fn decode_reply(request: &str, members: Members) -> Result<Option<Reply>, Refused> {
+    fn decode_reply(
+        request: &str,
+        members: Members,
+        _gates: Gates,
+    ) -> Result<Option<Reply>, Refused> {
         if request != CAPACITY {
             return Ok(None);
         }
@@ -353,16 +572,23 @@ impl Codec for Link {
         }
     }
 
-    fn decode_event(name: &str, members: Members) -> Result<Option<Event>, Refused> {
+    fn decode_event(name: &str, members: Members, gates: Gates) -> Result<Option<Event>, Refused> {
         if name != FACTS {
             return Ok(None);
         }
         let wire = closed::<WireFacts>(members)?;
+        // The gated member is required with its capability and refused without it.
+        let install = match (gates.install, wire.install) {
+            (true, Some(install)) => Some(decode_install_fact(install)?),
+            (false, None) => None,
+            _ => return Err(Refused),
+        };
         Ok(Some(Event::Facts(Facts {
             platform: wire.platform,
             architecture: wire.architecture,
             executable: wire.executable,
             store_root: wire.store_root,
+            install,
         })))
     }
 
@@ -379,6 +605,7 @@ impl Codec for Link {
                 architecture: facts.architecture.clone(),
                 executable: facts.executable.clone(),
                 store_root: facts.store_root.clone(),
+                install: facts.install.map(encode_install_fact),
             }),
         }
     }

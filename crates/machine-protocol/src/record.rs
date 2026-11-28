@@ -1,8 +1,9 @@
 //! The record of one frame on either machine connection, decoded for its sender: control messages
 //! by class — request, reply, `unsupported`, event, `bye`, and the two unknown cases — channel
 //! records, `data`, `credit`, and `ping`/`pong`. Decoding is stateless: it checks the encoding
-//! layer, closed objects, value grammars, and which end may send a known record. Whether a frame
-//! fits the channels and ledgers of a running connection is the channel layer's check.
+//! layer, closed objects, value grammars, which end may send a known record, and which
+//! capability-gated records the connection admits. Whether a frame fits the channels and ledgers
+//! of a running connection is the channel layer's check.
 
 pub(crate) mod capacity;
 pub(crate) mod hub;
@@ -18,7 +19,7 @@ use serde_json::{Map, Value};
 use crate::{
     Frame, FrameError, FrameKind, Id, Name,
     payload::{self, EXTENSIONS},
-    protocol::{Members, Protocol, Refused},
+    protocol::{Gates, Members, Protocol, Refused},
     value::{ResetReason, name_enum},
 };
 
@@ -264,14 +265,24 @@ pub enum Record<P: Protocol> {
 }
 
 impl<P: Protocol> Record<P> {
-    /// Decodes `frame` as `sender` sent it on connection `P`.
+    /// Decodes `frame` as `sender` sent it on connection `P` without a capability-gated record.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::decode_gated`].
+    pub fn decode(sender: Role, frame: &Frame) -> Result<Self, RecordError> {
+        Self::decode_gated(sender, frame, Gates::NONE)
+    }
+
+    /// Decodes `frame` as `sender` sent it on connection `P`, admitting the capability-gated
+    /// records of `gates`.
     ///
     /// # Errors
     ///
     /// Returns [`RecordError::Encoding`] for a JSON payload that breaks the payload rules and
     /// [`RecordError::Record`] for an object that is not exactly a record of the connection or
     /// travels in a direction the contract does not give it.
-    pub fn decode(sender: Role, frame: &Frame) -> Result<Self, RecordError> {
+    pub fn decode_gated(sender: Role, frame: &Frame, gates: Gates) -> Result<Self, RecordError> {
         let bytes = frame.payload();
         match frame.kind() {
             FrameKind::Data => Ok(Self::Data(bytes.to_vec())),
@@ -286,8 +297,8 @@ impl<P: Protocol> Record<P> {
             }
             FrameKind::Ping => Ok(Self::Ping(fixed(bytes)?)),
             FrameKind::Pong => Ok(Self::Pong(fixed(bytes)?)),
-            FrameKind::Message => decode_message(sender, object(bytes)?).map(Self::Message),
-            FrameKind::Open => decode_open(sender, object(bytes)?).map(Self::Open),
+            FrameKind::Message => decode_message(sender, object(bytes)?, gates).map(Self::Message),
+            FrameKind::Open => decode_open(sender, object(bytes)?, gates).map(Self::Open),
             FrameKind::Accept => {
                 let mut members = object(bytes)?;
                 let extensions = take_extensions(&mut members)?;
@@ -447,10 +458,14 @@ struct WireBye {
     reason: Name,
 }
 
-fn decode_open<P: Protocol>(sender: Role, mut members: Members) -> Result<Open<P>, RecordError> {
+fn decode_open<P: Protocol>(
+    sender: Role,
+    mut members: Members,
+    gates: Gates,
+) -> Result<Open<P>, RecordError> {
     let kind = take_name(&mut members, "kind")?;
     let extensions = members.remove(EXTENSIONS);
-    match P::decode_open(kind.as_str(), members)? {
+    match P::decode_open(kind.as_str(), members, gates)? {
         Some(channel) if sender == Role::Initiator => Ok(Open::Known {
             channel,
             extensions: extensions.map_or(Ok(Extensions::new()), |value| {
@@ -481,6 +496,7 @@ fn encode_open<P: Protocol>(open: &Open<P>) -> Result<Vec<u8>, EncodeError> {
 fn decode_message<P: Protocol>(
     sender: Role,
     mut members: Members,
+    gates: Gates,
 ) -> Result<Message<P>, RecordError> {
     let name = take_name(&mut members, "type")?;
     let name = name.as_str();
@@ -497,7 +513,7 @@ fn decode_message<P: Protocol>(
         }
         if let Some(request) = name.strip_suffix(REPLY_SUFFIX) {
             let extensions = take_extensions(&mut members)?;
-            return match P::decode_reply(request, members)? {
+            return match P::decode_reply(request, members, gates)? {
                 Some(reply) if sender == Role::Acceptor => Ok(Message::Reply {
                     id,
                     reply,
@@ -507,7 +523,7 @@ fn decode_message<P: Protocol>(
             };
         }
         let extensions = members.remove(EXTENSIONS);
-        return match P::decode_request(name, members)? {
+        return match P::decode_request(name, members, gates)? {
             Some(request) if sender == Role::Initiator => Ok(Message::Request {
                 id,
                 request,
@@ -531,7 +547,7 @@ fn decode_message<P: Protocol>(
         });
     }
     let extensions = members.remove(EXTENSIONS);
-    match P::decode_event(name, members)? {
+    match P::decode_event(name, members, gates)? {
         Some(event) if sender == Role::Acceptor => Ok(Message::Event {
             event,
             extensions: extensions.map_or(Ok(Extensions::new()), |value| {

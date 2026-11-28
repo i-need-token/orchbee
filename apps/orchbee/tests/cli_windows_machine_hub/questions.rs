@@ -651,6 +651,7 @@ fn user_connect() -> Request {
         machine: machine(FIRST),
         origin: Origin::User,
         draft: None,
+        install: false,
     })
 }
 

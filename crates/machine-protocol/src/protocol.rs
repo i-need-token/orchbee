@@ -2,13 +2,40 @@
 //! classes, and violations — and each connection's own records: channel kinds, open members,
 //! close outcomes, requests, replies, and events. Generation 1 gives every known channel kind and
 //! request to the initiator and every known event and reply to the acceptor, so the shared layer
-//! checks directions and the seam only decodes and encodes members.
+//! checks directions and the seam only decodes and encodes members. A record of a capability the
+//! answer did not list decodes as this build would without that capability, so [`Gates`] says
+//! which of them a connection admits.
 
 use std::fmt::Debug;
 
+use orchbee_connection_handshake::{CapabilitySet, INSTALL};
 use serde_json::{Map, Value};
 
 use crate::value::ResetReason;
+
+/// The capability-gated records a connection admits, from the capability names its `OBHS` answer
+/// lists. Without a gate its records decode as a build without that capability reads them: an
+/// unknown channel kind, request type, or state, a refused member, or a growable fallback.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub struct Gates {
+    /// Capability `install`: the link's `install` channel and `facts` member `install`, and the
+    /// hub's `connect` and `connect-result` member `install`, `machine` members `offer` and
+    /// `transfer`, and state `installing`.
+    pub install: bool,
+}
+
+impl Gates {
+    /// The baseline: no capability-gated record.
+    pub const NONE: Self = Self { install: false };
+
+    /// The gates of the capability names an answer lists.
+    #[must_use]
+    pub fn of(capabilities: &CapabilitySet) -> Self {
+        Self {
+            install: capabilities.contains(INSTALL),
+        }
+    }
+}
 
 /// One of the two machine connections, [`Link`](crate::link::Link) or [`Hub`](crate::hub::Hub).
 /// Sealed: only this crate implements it.
@@ -60,7 +87,7 @@ pub const MAXIMUM_ROUTE_REQUEST_BYTES: u64 = 2_097_152;
 pub const MAXIMUM_ROUTE_REPLY_BYTES: u64 = 25_165_824;
 
 pub(crate) mod sealed {
-    use super::{Debug, KindRules, Members, Refused, ResetReason};
+    use super::{Debug, Gates, KindRules, Members, Refused, ResetReason};
 
     /// The per-connection records behind [`Protocol`](super::Protocol).
     pub trait Codec: Copy + Debug + Eq + Sized + 'static {
@@ -83,8 +110,12 @@ pub(crate) mod sealed {
         type Event: Clone + Debug + PartialEq;
 
         /// The channel `kind` names with its members; `Ok(None)` for a kind this build does not
-        /// know.
-        fn decode_open(kind: &str, members: Members) -> Result<Option<Self::Channel>, Refused>;
+        /// know or `gates` does not admit.
+        fn decode_open(
+            kind: &str,
+            members: Members,
+            gates: Gates,
+        ) -> Result<Option<Self::Channel>, Refused>;
         /// The kind name and members of `channel`.
         fn encode_open(channel: &Self::Channel) -> (&'static str, Members);
         /// The kind of `channel`.
@@ -105,13 +136,21 @@ pub(crate) mod sealed {
 
         /// The request `name` names with its members; `Ok(None)` for a type this build does not
         /// know.
-        fn decode_request(name: &str, members: Members) -> Result<Option<Self::Request>, Refused>;
+        fn decode_request(
+            name: &str,
+            members: Members,
+            gates: Gates,
+        ) -> Result<Option<Self::Request>, Refused>;
         /// The type name of `request`.
         fn request_name(request: &Self::Request) -> &'static str;
         /// The members of `request`.
         fn encode_request(request: &Self::Request) -> Members;
         /// The reply to request type `request`; `Ok(None)` when no known request has that type.
-        fn decode_reply(request: &str, members: Members) -> Result<Option<Self::Reply>, Refused>;
+        fn decode_reply(
+            request: &str,
+            members: Members,
+            gates: Gates,
+        ) -> Result<Option<Self::Reply>, Refused>;
         /// The type name of the request `reply` answers.
         fn reply_request(reply: &Self::Reply) -> &'static str;
         /// The members of `reply`.
@@ -119,7 +158,11 @@ pub(crate) mod sealed {
 
         /// The event `name` names with its members; `Ok(None)` for a type this build does not
         /// know.
-        fn decode_event(name: &str, members: Members) -> Result<Option<Self::Event>, Refused>;
+        fn decode_event(
+            name: &str,
+            members: Members,
+            gates: Gates,
+        ) -> Result<Option<Self::Event>, Refused>;
         /// The type name of `event`.
         fn event_name(event: &Self::Event) -> &'static str;
         /// The members of `event`.

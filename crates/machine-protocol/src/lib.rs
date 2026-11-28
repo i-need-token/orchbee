@@ -27,7 +27,7 @@ pub use frame::{
     MAXIMUM_DATA_PAYLOAD_BYTES, MAXIMUM_JSON_PAYLOAD_BYTES, decode_frame,
 };
 pub use orchbee_connection_handshake::Extensions;
-pub use protocol::{MAXIMUM_ROUTE_REPLY_BYTES, MAXIMUM_ROUTE_REQUEST_BYTES, Protocol};
+pub use protocol::{Gates, MAXIMUM_ROUTE_REPLY_BYTES, MAXIMUM_ROUTE_REQUEST_BYTES, Protocol};
 pub use record::{
     ByeReason, Close, EncodeError, MAXIMUM_CREDIT, Message, Open, Record, RecordError, Role,
     node::Node,
@@ -46,7 +46,10 @@ pub mod capacity {
 /// The records of `machine-link` generation 1.
 pub mod link {
     pub use crate::record::link::{
-        Channel, ChannelKind, Event, Facts, Link, Outcome, Reply, Request,
+        Channel, ChannelKind, Event, Facts, InstallFact, InstallOpen, InstallUnavailable, Link,
+        MAXIMUM_INSTALL_BYTES, MAXIMUM_INSTALL_FILE_BYTES, MAXIMUM_INSTALL_FILES,
+        MAXIMUM_INSTALL_MANIFEST_BYTES, MAXIMUM_INSTALL_PATH_BYTES,
+        MAXIMUM_INSTALL_SIGNATURE_BYTES, MAXIMUM_INSTALL_STREAM_BYTES, Outcome, Reply, Request,
     };
 }
 
@@ -56,9 +59,10 @@ pub mod hub {
         AnswerEndpoint, Attach, AttachOutcome, CapacityOutcome, Catalog, CatalogParts, Channel,
         ChannelKind, ClaimOutcome, Claimant, Connect, ConnectFailure, ConnectOutcome,
         ConnectResult, ConnectWaiting, DisconnectOutcome, DismissOutcome, Draft, Event, Hub,
-        HubState, LoginEnd, LoginEvent, LoginFailedCause, LoginPhase, MAXIMUM_CATALOG_MACHINES,
-        MachineEvent, MachineState, MachineStateName, NeedsLoginCause, NeedsUpdateCause,
-        OfflineCause, Origin, Outcome, Question, QuestionKind, ReconnectCause, ReloadOutcome,
-        Remote, Reply, Request, Stage, StopSessionOutcome, Trigger, UnsupportedCause, WaitReason,
+        HubState, InstallFailure, InstallOffer, LoginEnd, LoginEvent, LoginFailedCause, LoginPhase,
+        MAXIMUM_CATALOG_MACHINES, MachineEvent, MachineState, MachineStateName, NeedsLoginCause,
+        NeedsUpdateCause, OfflineCause, Origin, Outcome, Question, QuestionKind, ReconnectCause,
+        ReloadOutcome, Remote, Reply, Request, Stage, StopSessionOutcome, Transfer, Trigger,
+        UnsupportedCause, WaitReason,
     };
 }

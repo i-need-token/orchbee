@@ -1,0 +1,132 @@
+{
+	"cases": [
+		{
+			"name": "link-facts-install-missing",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"facts\",\"platform\":\"linux\",\"architecture\":\"x86_64\",\"executable\":\"/home/dev/.local/share/orchbee/versions/1.6.0/orchbee\",\"storeRoot\":\"/home/dev/.local/share/orchbee\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-facts-install-available-with-reason",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"facts\",\"platform\":\"linux\",\"architecture\":\"x86_64\",\"executable\":\"/home/dev/.local/share/orchbee/versions/1.6.0/orchbee\",\"storeRoot\":\"/home/dev/.local/share/orchbee\",\"install\":{\"available\":true,\"reason\":\"foreign-architecture\"}}",
+			"layer": "record"
+		},
+		{
+			"name": "link-facts-install-unavailable-without-reason",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"facts\",\"platform\":\"linux\",\"architecture\":\"x86_64\",\"executable\":\"/home/dev/.local/share/orchbee/versions/1.6.0/orchbee\",\"storeRoot\":\"/home/dev/.local/share/orchbee\",\"install\":{\"available\":false}}",
+			"layer": "record"
+		},
+		{
+			"name": "link-facts-install-extra-member",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"facts\",\"platform\":\"linux\",\"architecture\":\"x86_64\",\"executable\":\"/home/dev/.local/share/orchbee/versions/1.6.0/orchbee\",\"storeRoot\":\"/home/dev/.local/share/orchbee\",\"install\":{\"available\":true,\"origin\":\"store\"}}",
+			"layer": "record"
+		},
+		{
+			"name": "link-open-install-platform-too-long",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"install\",\"version\":\"1.6.0\",\"platform\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"files\":3,\"bytes\":1024}",
+			"layer": "record"
+		},
+		{
+			"name": "link-open-install-no-files",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"install\",\"version\":\"1.6.0\",\"platform\":\"linux-x86_64\",\"files\":0,\"bytes\":1024}",
+			"layer": "record"
+		},
+		{
+			"name": "link-open-install-without-bytes",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"install\",\"version\":\"1.6.0\",\"platform\":\"linux-x86_64\",\"files\":3}",
+			"layer": "record"
+		},
+		{
+			"name": "link-open-install-extra-member",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"install\",\"version\":\"1.6.0\",\"platform\":\"linux-x86_64\",\"files\":3,\"bytes\":1024,\"storeRoot\":\"/x\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-open-install-from-acceptor",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "open",
+			"payload": "{\"kind\":\"install\",\"version\":\"1.6.0\",\"platform\":\"linux-x86_64\",\"files\":3,\"bytes\":1024}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-connect-install-not-boolean",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"connect\",\"id\":3,\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"origin\":\"command\",\"install\":\"yes\"}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-offer-while-online",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"offer\":{\"version\":\"1.6.0\",\"bytes\":1}}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-offer-with-store-root",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"not-installed\",\"offer\":{\"version\":\"1.6.0\",\"bytes\":1,\"storeRoot\":\"/x\"}}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-transfer-while-connecting",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"connecting\",\"transfer\":{\"doneBytes\":0,\"totalBytes\":1}}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-transfer-done-beyond-total",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"installing\",\"transfer\":{\"doneBytes\":2,\"totalBytes\":1}}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-connect-result-install-failed-without-install",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"remote-install-failed\",\"state\":\"not-installed\"}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-connect-result-install-with-another-outcome",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"timeout\",\"state\":\"offline\",\"install\":\"failed\"}",
+			"layer": "record"
+		}
+	]
+}

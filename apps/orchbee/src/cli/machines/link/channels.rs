@@ -146,8 +146,9 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
                 relay_node(&worker, channel, &node);
             });
         }
-        // The hub negotiated no capability `node`.
-        link::Channel::Node(_) => {
+        // The hub negotiated no capability `node`, and a link that did not negotiate `install`
+        // never delivers one.
+        link::Channel::Node(_) | link::Channel::Install(_) => {
             let _reset = state.connection.reset(channel, ResetReason::Unsupported);
         }
     }

@@ -261,6 +261,7 @@ impl Nodes {
                 machine: machine.clone(),
                 origin: Origin::Command { answers: false },
                 draft: None,
+                install: false,
             });
             match hub.request(connect, deadline) {
                 Ok(Reply::Connect(result))

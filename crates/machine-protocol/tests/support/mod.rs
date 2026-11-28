@@ -102,6 +102,7 @@ pub fn facts() -> Result<Facts, Box<dyn Error>> {
         architecture: Token::new("x86_64")?,
         executable: PathText::new("/opt/orchbee/orchbee")?,
         store_root: None,
+        install: None,
     })
 }
 

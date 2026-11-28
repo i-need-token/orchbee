@@ -254,23 +254,21 @@ end; one request, `capacity`, from the initiator; and five channel kinds, opened
 The helper's first frame after the answer is the event `facts`, sent once. The hub may open
 channels without waiting for it.
 
-| Member         | Value                                                             | Presence                  |
-| -------------- | ----------------------------------------------------------------- | ------------------------- |
-| `platform`     | Token: `windows`, `macos`, or `linux`; _grows_                    | Always                    |
-| `architecture` | Token: `x86_64` or `aarch64`; _grows_                             | Always                    |
-| `executable`   | Path of the running helper                                        | Always                    |
-| `storeRoot`    | Path of the store root this helper resolves                       | When it resolves one      |
-| `origin`       | `store`, `bootstrap`, or `external`; _grows_, fallback `external` | With capability `install` |
-| `install`      | `{available}` and, exactly when `available` is false, `reason`    | With capability `install` |
+| Member         | Value                                                          | Presence                  |
+| -------------- | -------------------------------------------------------------- | ------------------------- |
+| `platform`     | Token: `windows`, `macos`, or `linux`; _grows_                 | Always                    |
+| `architecture` | Token: `x86_64` or `aarch64`; _grows_                          | Always                    |
+| `executable`   | Path of the running helper                                     | Always                    |
+| `storeRoot`    | Path of the store root this helper resolves                    | When it resolves one      |
+| `install`      | `{available}` and, exactly when `available` is false, `reason` | With capability `install` |
 
 - `platform` and `architecture` describe the helper's own build; the release platform name is
   `<platform>-<architecture>`. A value the hub does not know makes the Machine `unsupported`.
   They are the only authoritative statement of the remote system: an SSH server banner is a
   guess.
-- `origin` is `store` for a version directory of `storeRoot`, `bootstrap` for a file the launch
-  line received in this `ssh` session, and `external` otherwise.
-- `install.reason` _grows_ with fallback `unknown`: `development-build`, `foreign-architecture`
-  (the store holds a release for another architecture), and `store-unavailable`.
+- `install` says whether the helper serves an `install` channel. `install.reason` _grows_ with
+  fallback `unknown`: `foreign-architecture` (the store holds a release for another architecture)
+  and `store-unavailable` (the helper resolves no store root it can write).
 - The remote product version and build are the answer's `productVersion` and `build`.
 
 ### Link channel kinds
@@ -283,13 +281,13 @@ channels without waiting for it.
 | `install`        | `version`, `platform`, `files`, `bytes` | [Release records](#install-channel), then `end` | None                     | None             |
 | `node`           | [Node members](#node-channel)           | Bytes for the node's Worker                     | Bytes from that Worker   | None             |
 
-| Kind             | `close` outcomes (_grow_, fallback `unknown`)                                                                                                                 | `reset` reasons of its own                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `session`        | `ended`, `failed`                                                                                                                                             | `session-not-running`, `invalid-session`, `unavailable` |
-| `route`          | `replied`                                                                                                                                                     | `too-large`                                             |
-| `ensure-session` | `ready` with boolean `started`, `failed`, `unknown`                                                                                                           | `invalid-session`                                       |
-| `install`        | `installed`, `present`, `verification-failed`, `platform-mismatch`, `foreign-architecture`, `downgrade`, `store-unwritable`, `disk-full`, `failed`, `unknown` | `too-large`                                             |
-| `node`           | `ended`, `failed`                                                                                                                                             | `version-mismatch`                                      |
+| Kind             | `close` outcomes (_grow_, fallback `unknown`)                                                                                                                           | `reset` reasons of its own                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `session`        | `ended`, `failed`                                                                                                                                                       | `session-not-running`, `invalid-session`, `unavailable` |
+| `route`          | `replied`                                                                                                                                                               | `too-large`                                             |
+| `ensure-session` | `ready` with boolean `started`, `failed`, `unknown`                                                                                                                     | `invalid-session`                                       |
+| `install`        | `installed`, `present`, `verification-failed`, `platform-mismatch`, `foreign-architecture`, `downgrade`, `store-unwritable`, `disk-full`, `in-use`, `failed`, `unknown` | `too-large`                                             |
+| `node`           | `ended`, `failed`                                                                                                                                                       | `version-mismatch`                                      |
 
 - **`session`.** The helper connects to the Client endpoint of that Session of its own user and
   environment and sends `accept` once connected. It relays bytes unread in both directions; the
@@ -328,17 +326,20 @@ The opener's data is a sequence of records, without padding:
 | Size        | Big-endian `u64`, at most 536,870,912                                    |
 | Content     | Exactly that many bytes                                                  |
 
-- The first record is `release.json`, the second `release.json.sig`, and the rest are every file
-  the manifest lists, once each, in manifest order. `files` counts the listed files only.
-- The helper verifies the signature with its compiled release keys before it accepts the third
-  record, verifies each file's size and digest as it completes, and publishes and activates the
+- The first record is `release.json`, at most 1,048,576 bytes, the second `release.json.sig`, at
+  most 4,096 bytes, and the rest are every file the manifest lists, once each, in manifest order.
+  `files` counts the listed files only.
+- The helper verifies the signature with the keys its own build trusts, the release keys in a
+  release build and the test key in a development or test build, before it accepts the third
+  record. It verifies each file's size and digest as it completes, and publishes and activates the
   version only after the opener's `end`. Nothing it received is usable before that.
 - An `open` beyond a bound gets `reset` with `too-large`, and one the helper cannot serve
   `unavailable`. Records that are malformed, exceed what `open` declared, or disagree with the
   manifest end the channel with `verification-failed`.
-- `present` means that version is already installed and was left untouched. `downgrade` means the
-  store's active version is higher. A reset, a failed outcome, or a lost link leaves no usable
-  partial version.
+- `present` means that version is already the active one and was left untouched. `downgrade` means
+  the store's active version is higher. `in-use` means another build of the same development or
+  test version holds that version's folder and runs from it. A reset, a failed outcome, or a lost
+  link leaves no usable partial version.
 - The helper raises its window on this channel to 4,194,304 bytes.
 
 ### Node channel
@@ -491,43 +492,45 @@ commits an edit. `reload-result` has outcome `reloaded` with `revision`, or `inv
 
 The event `machine` replaces everything known about one Machine.
 
-| Member        | Value                                                                                                          | Presence                                               |
-| ------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `machine`     | Machine id                                                                                                     | Always                                                 |
-| `state`       | A state name; _grows_, fallback `unknown`                                                                      | Always                                                 |
-| `cause`       | A cause name; _grows_, an unknown one read as absent                                                           | Where the state table lists one                        |
-| `stage`       | `probing`, `authenticating`, `starting`, `copying`; _grows_, read as absent                                    | Optional in `connecting`, `reconnecting`, `installing` |
-| `lastAttempt` | Time the last connection attempt ended                                                                         | Optional                                               |
-| `nextAttempt` | Time of the next automatic attempt                                                                             | Optional in `reconnecting` and `offline`               |
-| `remote`      | Object with at least one of `productVersion`, a product version, and the tokens `platform` and `architecture`  | When known                                             |
-| `hostKey`     | `{algorithm, fingerprint}`: a token, and 1–128 bytes from `!` to `~`                                           | In `untrusted`; optional in `key-changed`              |
-| `draft`       | `true`                                                                                                         | Exactly for a draft Machine, sent to its owner only    |
-| `offer`       | `{version, bytes, storeRoot}`, a product version, a count, and a path: what an `install` request would install | With capability `install`, while consent is awaited    |
-| `transfer`    | `{doneBytes, totalBytes}`, counts                                                                              | With capability `install`, in `installing`             |
+| Member        | Value                                                                                                         | Presence                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `machine`     | Machine id                                                                                                    | Always                                                                    |
+| `state`       | A state name; _grows_, fallback `unknown`                                                                     | Always                                                                    |
+| `cause`       | A cause name; _grows_, an unknown one read as absent                                                          | Where the state table lists one                                           |
+| `stage`       | `probing`, `authenticating`, `starting`, `copying`; _grows_, read as absent                                   | Optional in `connecting`, `reconnecting`, `installing`                    |
+| `lastAttempt` | Time the last connection attempt ended                                                                        | Optional                                                                  |
+| `nextAttempt` | Time of the next automatic attempt                                                                            | Optional in `reconnecting` and `offline`                                  |
+| `remote`      | Object with at least one of `productVersion`, a product version, and the tokens `platform` and `architecture` | When known                                                                |
+| `hostKey`     | `{algorithm, fingerprint}`: a token, and 1–128 bytes from `!` to `~`                                          | In `untrusted`; optional in `key-changed`                                 |
+| `draft`       | `true`                                                                                                        | Exactly for a draft Machine, sent to its owner only                       |
+| `offer`       | `{version, bytes}`, a product version and a count: the release a `connect` with `install` would copy          | With capability `install`, optional in `not-installed` and `needs-update` |
+| `transfer`    | `{doneBytes, totalBytes}`, counts, `doneBytes` at most `totalBytes`                                           | With capability `install`, optional in `installing`                       |
 
-| `state`              | Meaning                                                               | `cause`                                                                                                                                       | `connect` outcome                                                   |
-| -------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `disabled`           | The record is disabled                                                | —                                                                                                                                             | `disabled-machine`                                                  |
-| `connecting`         | A first attempt is running                                            | —                                                                                                                                             | Pending                                                             |
-| `online`             | The link is up and the Machine's Session answered ready               | —                                                                                                                                             | `online`                                                            |
-| `reconnecting`       | The link was lost or an attempt failed, and the hub retries by itself | As `offline`, or `link-lost`                                                                                                                  | Pending                                                             |
-| `offline`            | No link and no attempt in progress                                    | `host-unreachable`, `host-timeout`, `host-refused`, `host-unresolved`, `ssh-unavailable`, `ssh-failed`, `remote-protocol`, `remote-not-ready` | `host-unreachable` for the four `host-` causes, otherwise the cause |
-| `unresponsive`       | The link exists and a `ping` went unanswered for 15 seconds           | —                                                                                                                                             | Pending                                                             |
-| `needs-login`        | A person must answer a question; not an error                         | `auth-required`, `remembered-rejected`, `login-dismissed`, `disconnected`                                                                     | `auth-required`                                                     |
-| `login-failed`       | `ssh` gave up after refused answers or a refused key                  | `password-rejected`, `key-rejected`                                                                                                           | `auth-failed`                                                       |
-| `untrusted`          | The host key is not in `known_hosts`                                  | —                                                                                                                                             | `host-untrusted`                                                    |
-| `key-changed`        | The host key differs from `known_hosts`; no question is offered       | —                                                                                                                                             | `host-key-changed`                                                  |
-| `not-installed`      | The remote has no Orchbee of this environment                         | —                                                                                                                                             | `remote-not-installed`                                              |
-| `installing`         | A release is being copied or started; capability `install`            | —                                                                                                                                             | Pending                                                             |
-| `unsupported`        | The remote system, or the record's connection kind, is not supported  | `remote-platform`, `connection-kind`                                                                                                          | `remote-unsupported`, `unsupported-machine`                         |
-| `needs-update`       | The remote Orchbee or its Session is too old to work with this one    | `remote-too-old`, `session-too-old`                                                                                                           | `version-incompatible`                                              |
-| `local-needs-update` | This computer's Orchbee is too old for the remote                     | —                                                                                                                                             | `version-incompatible`                                              |
-| `incompatible`       | The remote Orchbee belongs to another environment                     | —                                                                                                                                             | `remote-other-environment`                                          |
+| `state`              | Meaning                                                                        | `cause`                                                                                                                                       | `connect` outcome                                                   |
+| -------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `disabled`           | The record is disabled                                                         | —                                                                                                                                             | `disabled-machine`                                                  |
+| `connecting`         | A first attempt is running                                                     | —                                                                                                                                             | Pending                                                             |
+| `online`             | The link is up and the Machine's Session answered ready                        | —                                                                                                                                             | `online`                                                            |
+| `reconnecting`       | The link was lost or an attempt failed, and the hub retries by itself          | As `offline`, or `link-lost`                                                                                                                  | Pending                                                             |
+| `offline`            | No link and no attempt in progress                                             | `host-unreachable`, `host-timeout`, `host-refused`, `host-unresolved`, `ssh-unavailable`, `ssh-failed`, `remote-protocol`, `remote-not-ready` | `host-unreachable` for the four `host-` causes, otherwise the cause |
+| `unresponsive`       | The link exists and a `ping` went unanswered for 15 seconds                    | —                                                                                                                                             | Pending                                                             |
+| `needs-login`        | A person must answer a question; not an error                                  | `auth-required`, `remembered-rejected`, `login-dismissed`, `disconnected`                                                                     | `auth-required`                                                     |
+| `login-failed`       | `ssh` gave up after refused answers or a refused key                           | `password-rejected`, `key-rejected`                                                                                                           | `auth-failed`                                                       |
+| `untrusted`          | The host key is not in `known_hosts`                                           | —                                                                                                                                             | `host-untrusted`                                                    |
+| `key-changed`        | The host key differs from `known_hosts`; no question is offered                | —                                                                                                                                             | `host-key-changed`                                                  |
+| `not-installed`      | The remote has no Orchbee of this environment                                  | —                                                                                                                                             | `remote-not-installed`                                              |
+| `installing`         | A release is being copied to the remote or started there; capability `install` | —                                                                                                                                             | Pending                                                             |
+| `unsupported`        | The remote system, or the record's connection kind, is not supported           | `remote-platform`, `connection-kind`                                                                                                          | `remote-unsupported`, `unsupported-machine`                         |
+| `needs-update`       | The remote Orchbee or its Session is too old to work with this one             | `remote-too-old`, `session-too-old`                                                                                                           | `version-incompatible`                                              |
+| `local-needs-update` | This computer's Orchbee is too old for the remote                              | —                                                                                                                                             | `version-incompatible`                                              |
+| `incompatible`       | The remote Orchbee belongs to another environment                              | —                                                                                                                                             | `remote-other-environment`                                          |
 
 - State and outcome names equal the `error` names of the
   [machine receipt](../../apps/orchbee/docs/machines.md#machine-receipt) wherever one exists.
-- To a client without capability `install` the hub reports `connecting` in place of `installing`
-  and omits `offer` and `transfer`.
+- To a client without capability `install` the hub reports `connecting` in place of `installing`,
+  with its `stage`, and omits `offer`, `transfer`, and the `connect-result` member `install`.
+- `offer` is present while the hub holds a release of this computer's version for the Machine's
+  platform. Without it a `connect` with `install` installs nothing.
 - The hub attempts every enabled Machine silently when a `presence` connection attaches and after
   a lost link. A silent attempt never produces a `login` or `question` event: a question ends it
   in `needs-login`, `untrusted`, or `login-failed`.
@@ -542,7 +545,8 @@ The event `machine` replaces everything known about one Machine.
 - **`connect`** asks for the Machine to be `online` and replies when it is or when the attempt
   ends. Several `connect` requests for one Machine join one attempt. `connect-result` adds `state`,
   the Machine's state name at the reply, whenever the hub knows the Machine, and `remoteVersion`,
-  a product version, exactly when `online`.
+  a product version, exactly when `online`. With capability `install` it also adds `install`
+  exactly with outcome `remote-install-failed`.
 - **`origin`** is `user` or `command`, closed. `answers`, a boolean read as false when absent,
   says the requester itself can show questions and deliver answers. With `origin` `user`,
   `answers` is required and true.
@@ -556,15 +560,26 @@ The event `machine` replaces everything known about one Machine.
   `auth-required`; nothing was submitted to the remote.
 - When a `connect` starts waiting for a person the hub sends its requester the event
   `connect-waiting` with `request`, that request's id, and `reason`, a name that _grows_ and is
-  read as `login` when unknown: `login`, or `install-consent`.
+  read as `login` when unknown: `login`.
 - **`draft`** is `{connection: {kind: "ssh", target}, session}` for a Machine not yet in the
   catalog, connected under the id it will be saved with; `target` is 1–1,024 ASCII bytes under the
   record's rules and `session` a Session name. A draft is visible to its owner's connection only.
   It becomes an ordinary Machine, keeping its link, when a reread catalog holds that id with the
   same connection and Session; it is dropped, and its link closed, when its owner's connection
   closes, on `disconnect`, or when the catalog holds that id with other content.
-- **`install`**, a boolean with capability `install`, consents in advance to installing Orchbee
-  on the remote when it has none.
+- **`install`**, a boolean with capability `install` read as false when absent, consents in
+  advance to installing the Machine's `offer`. When an attempt finds the Machine `not-installed` or
+  `needs-update` and an offer stands, the hub copies the release over the link's
+  [`install` channel](#install-channel), reporting `installing`, then connects again within the
+  same request; a Machine already in either state with an offer starts with the copy. Without
+  consent the request ends with that state's outcome. A failed copy ends the request with
+  `remote-install-failed` and returns the Machine to the state the attempt found; a remote whose
+  active version is higher refuses the copy with `downgrade`, and the Machine reads
+  `local-needs-update`.
+- **`connect-result` member `install`** is a name that _grows_ with fallback `unknown`: the
+  remote's own `install` outcome `verification-failed`, `platform-mismatch`,
+  `foreign-architecture`, `store-unwritable`, `disk-full`, `in-use`, or `failed`, or `unknown`
+  when the release may or may not be active there, such as after a lost link.
 - **`disconnect`** ends the Machine's login and link, ends a running attempt so that pending
   `connect` requests reply `cancelled`, and leaves the remote Session running. The Machine reads
   `needs-login` with cause `disconnected`, or returns to silent attempts when it needs no person.
@@ -654,19 +669,17 @@ The event `question` goes to the claimant only.
   the opener's `end` to the link. When the link is lost later, the hub sends `close` with `lost`,
   which a `route` opener reads as an unknown outcome.
 
-### Remote Session, capacity and install requests
+### Remote Session and capacity requests
 
 | Request        | Members                | Outcomes                                                                                    | Effect                                                                                |
 | -------------- | ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `stop-session` | `machine`              | `stopped`, `not-running`, `not-online`, `not-found`, `failed`, `unknown`, `stopping`        | Stops the Machine's remote Session and every terminal in it                           |
 | `capacity`     | `machine` when present | `sampled` with `capacity` and `sampledAt`, `not-online`, `not-found`, `unknown`, `stopping` | What the Machine, or without `machine` this computer, has free; capability `capacity` |
-| `install`      | `machine`              | `started`, `not-offered`, `not-found`, `stopping`                                           | Consents to the Machine's current `offer`; capability `install`                       |
 
 - The hub stops a Session as an admitted Client of that Session does: over a link `session`
   channel it sends the Session's own stop request through the Session's Client admission, then
   reads the stop's status over further `session` channels until the Session ends; the link has no
   member for it. `unknown` means the request may have reached the Session and its end was not read.
-- After `install` replies `started`, the Machine's state reports progress and the result.
 - `capacity` without `machine` reads the hub's own computer. `capacity` is the link's
   [`capacity-result`](#capacity) value, and `sampledAt` is when the hub read it, a time on the hub's
   clock. For a Machine the hub reuses that Machine's last result while it is at most 3 seconds old;
@@ -711,52 +724,56 @@ one-time code, or any other answer to a login question.
 
 ## Bounds
 
-| Bound                                             | Value                                   | Beyond it                                                 |
-| ------------------------------------------------- | --------------------------------------- | --------------------------------------------------------- |
-| JSON payload of one frame                         | 65,536 bytes                            | Violation                                                 |
-| `data` payload of one frame                       | 32,768 bytes                            | Violation                                                 |
-| Open channels per opener and connection           | 256                                     | `reset` with `capacity`                                   |
-| Outstanding credit per channel and direction      | 4,194,304 bytes                         | Violation                                                 |
-| Unanswered requests per sender                    | 64                                      | Violation                                                 |
-| Unanswered `ping` per sender                      | 1                                       | Violation                                                 |
-| Route request packet; reply packet                | 2,097,152; 25,165,824 bytes             | `reset` with `too-large`; violation                       |
-| Path of one install record                        | 1,024 bytes                             | `close` with `verification-failed`                        |
-| Install: files, one file, all content             | 4,096; 536,870,912; 2,147,483,648 bytes | `reset` with `too-large` at `open`                        |
-| Machine ids in one `catalog` event                | 64                                      | Violation                                                 |
-| `prompt`                                          | 4,096 bytes                             | The hub truncates before sending                          |
-| Hub connection slots; control slots               | 256; 4                                  | `OBHS` rejection `capacity`                               |
-| Hub: wait of a `command` request for a login      | 120,000 ms                              | `auth-required`                                           |
-| Hub: expiry; closing allowance                    | 600,000 ms; 60,000 ms                   | Logins end once no work is in flight; channels end `lost` |
-| Link: hub send interval; helper receive silence   | 30 s; 90 s                              | The helper exits                                          |
-| Helper: wait for a Session to report ready        | 30 s                                    | `close` with `unknown`                                    |
-| Hub: wait for a link `capacity-result`; its reuse | 2,000 ms; 3,000 ms                      | `capacity-result` `unknown`; the link is asked again      |
+| Bound                                             | Value                                              | Beyond it                                                 |
+| ------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- |
+| JSON payload of one frame                         | 65,536 bytes                                       | Violation                                                 |
+| `data` payload of one frame                       | 32,768 bytes                                       | Violation                                                 |
+| Open channels per opener and connection           | 256                                                | `reset` with `capacity`                                   |
+| Outstanding credit per channel and direction      | 4,194,304 bytes                                    | Violation                                                 |
+| Unanswered requests per sender                    | 64                                                 | Violation                                                 |
+| Unanswered `ping` per sender                      | 1                                                  | Violation                                                 |
+| Route request packet; reply packet                | 2,097,152; 25,165,824 bytes                        | `reset` with `too-large`; violation                       |
+| Path of one install record                        | 1,024 bytes                                        | `close` with `verification-failed`                        |
+| Install: `release.json`; `release.json.sig`       | 1,048,576; 4,096 bytes                             | `close` with `verification-failed`                        |
+| Install: files, one file, all content             | 4,096; 536,870,912; 2,147,483,648 bytes            | `reset` with `too-large` at `open`                        |
+| Opener `data` of one `install` channel            | 2,152,773,652 bytes: the largest install's records | `reset` with `too-large`                                  |
+| Machine ids in one `catalog` event                | 64                                                 | Violation                                                 |
+| `prompt`                                          | 4,096 bytes                                        | The hub truncates before sending                          |
+| Hub connection slots; control slots               | 256; 4                                             | `OBHS` rejection `capacity`                               |
+| Hub: wait of a `command` request for a login      | 120,000 ms                                         | `auth-required`                                           |
+| Hub: expiry; closing allowance                    | 600,000 ms; 60,000 ms                              | Logins end once no work is in flight; channels end `lost` |
+| Link: hub send interval; helper receive silence   | 30 s; 90 s                                         | The helper exits                                          |
+| Helper: wait for a Session to report ready        | 30 s                                               | `close` with `unknown`                                    |
+| Hub: wait for a link `capacity-result`; its reuse | 2,000 ms; 3,000 ms                                 | `capacity-result` `unknown`; the link is asked again      |
 
 ## Baseline and capabilities
 
-| Part                                                                                                                                                         | Baseline | Capability                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | -------------------------------- |
-| Frame, channels, flow control, `message` classes, `unsupported`, `bye`, `ping`, `pong`                                                                       | Yes      | —                                |
-| Link: `facts` with `platform`, `architecture`, `executable`, `storeRoot`                                                                                     | Yes      | —                                |
-| Link: `session`, `route`, `ensure-session`                                                                                                                   | Yes      | —                                |
-| Link: `install` channel; `facts` members `origin` and `install`                                                                                              | No       | `install` on `machine-link`      |
-| Link: `capacity` request                                                                                                                                     | No       | `capacity` on `machine-link`     |
-| Link: `node` channel                                                                                                                                         | No       | `node` on `machine-link`         |
-| Hub: `attach`, `hub`, `catalog`, `machine`, `reload`                                                                                                         | Yes      | —                                |
-| Hub: `connect` with `origin`, `answers`, `draft`; `connect-waiting`; `disconnect`                                                                            | Yes      | —                                |
-| Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                                                                     | Yes      | —                                |
-| Hub: `session`, `route`; `stop-session`                                                                                                                      | Yes      | —                                |
-| Hub: `install` request; `connect` member `install`; `machine` members `offer` and `transfer`; state `installing`; `connect-waiting` reason `install-consent` | No       | `install` on `machine-hub`       |
-| Hub: `capacity` request                                                                                                                                      | No       | `capacity` on `machine-hub`      |
-| Hub: a catalog in parts, `catalog` member `more`                                                                                                             | No       | `catalog-parts` on `machine-hub` |
-| Hub: `node` channel                                                                                                                                          | No       | `node` on `machine-hub`          |
-| Hub: `attach` member `session`; one catalog per local Session                                                                                                | No       | `sessions` on `machine-hub`      |
+| Part                                                                                                               | Baseline | Capability                       |
+| ------------------------------------------------------------------------------------------------------------------ | -------- | -------------------------------- |
+| Frame, channels, flow control, `message` classes, `unsupported`, `bye`, `ping`, `pong`                             | Yes      | —                                |
+| Link: `facts` with `platform`, `architecture`, `executable`, `storeRoot`                                           | Yes      | —                                |
+| Link: `session`, `route`, `ensure-session`                                                                         | Yes      | —                                |
+| Link: `install` channel; `facts` member `install`                                                                  | No       | `install` on `machine-link`      |
+| Link: `capacity` request                                                                                           | No       | `capacity` on `machine-link`     |
+| Link: `node` channel                                                                                               | No       | `node` on `machine-link`         |
+| Hub: `attach`, `hub`, `catalog`, `machine`, `reload`                                                               | Yes      | —                                |
+| Hub: `connect` with `origin`, `answers`, `draft`; `connect-waiting`; `disconnect`                                  | Yes      | —                                |
+| Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                           | Yes      | —                                |
+| Hub: `session`, `route`; `stop-session`                                                                            | Yes      | —                                |
+| Hub: `connect` and `connect-result` member `install`; `machine` members `offer` and `transfer`; state `installing` | No       | `install` on `machine-hub`       |
+| Hub: `capacity` request                                                                                            | No       | `capacity` on `machine-hub`      |
+| Hub: a catalog in parts, `catalog` member `more`                                                                   | No       | `catalog-parts` on `machine-hub` |
+| Hub: `node` channel                                                                                                | No       | `node` on `machine-hub`          |
+| Hub: `attach` member `session`; one catalog per local Session                                                      | No       | `sessions` on `machine-hub`      |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists
-`capacity`, `catalog-parts`, `node`, and `sessions`; `install` is listed once it ships. While remote
-nodes are unfinished, only development and test builds offer `node`. A hub without `sessions`
-serves every connection one catalog, and a client without it belongs to `default`. A later channel
-kind, request, event, or member arrives under its own capability name, and a peer without it
-answers `unsupported` or ignores the event.
+`capacity`, `catalog-parts`, `install`, `node`, and `sessions`. While remote installation and
+remote nodes are unfinished, only development and test builds offer `install` and `node`. A hub
+without `sessions` serves every connection one catalog, and a client without it belongs to
+`default`. A later channel kind, request, event, or member arrives under its own capability name,
+and a peer without it answers `unsupported` or ignores the event. A record of `install` whose
+capability the answer did not list decodes as it would in a build without that capability: an
+unknown kind, state, or member.
 
 ## Fixtures and conformance
 
@@ -778,6 +795,8 @@ its `direction`, `initiator` or `acceptor`.
 | [`node-invalid.json`](v1/fixtures/node-invalid.json)                   | Cases of capability `node`, held to the claim of `invalid.json`                                                                                                                |
 | [`sessions.json`](v1/fixtures/sessions.json)                           | Cases of capability `sessions`, held to the claim of `valid.json`                                                                                                              |
 | [`sessions-invalid.json`](v1/fixtures/sessions-invalid.json)           | Cases of capability `sessions`, held to the claim of `invalid.json`                                                                                                            |
+| [`install.json`](v1/fixtures/install.json)                             | Cases of capability `install`, decoded with it, held to the claim of `valid.json`                                                                                              |
+| [`install-invalid.json`](v1/fixtures/install-invalid.json)             | Cases of capability `install`, decoded with it, held to the claim of `invalid.json`                                                                                            |
 | [`sequences.json`](v1/fixtures/sequences.json)                         | Each is an ordered list of frames with their senders and the verdict of the receiving state machine: accepted, discarded, a reply it must send, or a violation at a named step |
 
 A sequence case names its `connection`, the `machine` under test, `initiator` or `acceptor`, and

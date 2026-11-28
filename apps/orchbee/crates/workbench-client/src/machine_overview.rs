@@ -221,6 +221,7 @@ impl Observation {
                 MachineStateName::Unresponsive => "unresponsive",
                 MachineStateName::Untrusted => "untrusted",
                 MachineStateName::NotInstalled => "not-installed",
+                MachineStateName::Installing => "installing",
                 MachineStateName::NeedsUpdate => "needs-update",
                 MachineStateName::LocalNeedsUpdate => "local-needs-update",
                 MachineStateName::LoginFailed => "login-failed",
@@ -240,7 +241,9 @@ impl Observation {
             Self::Online(_) => Tone::Success,
             Self::State(name) => match name {
                 MachineStateName::Online => Tone::Success,
-                MachineStateName::Connecting | MachineStateName::Reconnecting => Tone::Progress,
+                MachineStateName::Connecting
+                | MachineStateName::Reconnecting
+                | MachineStateName::Installing => Tone::Progress,
                 MachineStateName::Offline
                 | MachineStateName::Disabled
                 | MachineStateName::NeedsLogin

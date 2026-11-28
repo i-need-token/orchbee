@@ -276,6 +276,7 @@ mod requests {
                     answers: console.is_some(),
                 },
                 draft: None,
+                install: false,
             });
             let answered = asking::converse(
                 client,

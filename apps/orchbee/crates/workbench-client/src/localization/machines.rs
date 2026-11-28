@@ -143,6 +143,8 @@ impl Locale {
             (Self::ZhCn, "untrusted") => "未信任",
             (Self::EnUs, "not-installed") => "Not installed",
             (Self::ZhCn, "not-installed") => "未安装",
+            (Self::EnUs, "installing") => "Installing",
+            (Self::ZhCn, "installing") => "安装中",
             (Self::EnUs, "needs-update") => "Needs update",
             (Self::ZhCn, "needs-update") => "需更新",
             (Self::EnUs, "local-needs-update") => "Local outdated",

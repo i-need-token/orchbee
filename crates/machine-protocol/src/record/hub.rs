@@ -1,10 +1,10 @@
 //! The records of `machine-hub` generation 1, the connection from a TUI, a CLI command, or
 //! Desktop's bundled Client to the hub: the requests and their replies, the state events, the
 //! login episode and its questions, the channel kinds `session` and `route`, the `node` channel of
-//! capability `node`, and the `capacity` request of capability `capacity`. The capability-gated
-//! `install` request, the `connect` member `install`, the `machine` members `offer` and
-//! `transfer`, the state `installing`, and the wait reason `install-consent` are not part of this
-//! build: they decode as unknown types, unknown members, or growable fallbacks.
+//! capability `node`, the `capacity` request of capability `capacity`, and the parts of capability
+//! `install`: the `connect` and `connect-result` member `install`, the `machine` members `offer`
+//! and `transfer`, and the state `installing`. Without that capability the members are unknown
+//! members and the state an unknown state.
 //!
 //! A member whose presence depends on a growable value — a state, outcome, or question kind — is
 //! checked against a known value and admitted, then dropped, with a value this build does not
@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AnswerToken, Count, HostKey, Id, InvalidValue, MachineId, Name, Node, PathText, Prompt,
     ResetReason, SessionName, Target, Time, Token,
-    protocol::{KindRules, Members, Protocol, Refused, sealed::Codec},
+    protocol::{Gates, KindRules, Members, Protocol, Refused, sealed::Codec},
     record::{
         capacity::{Capacity, WireCapacity},
         closed, members_of,
@@ -154,6 +154,9 @@ pub struct Connect {
     pub origin: Origin,
     /// The draft Machine, for one not yet in the catalog.
     pub draft: Option<Draft>,
+    /// Consent in advance to install this computer's release on the Machine when it has no
+    /// Orchbee of this environment or an older one; capability `install`.
+    pub install: bool,
 }
 
 /// A request a client sends to the hub.
@@ -310,7 +313,49 @@ pub struct ConnectResult {
     pub outcome: ConnectOutcome,
     /// The Machine's state name at the reply, whenever the hub knows the Machine.
     pub state: Option<MachineStateName>,
+    /// Why installing failed, exactly with outcome `remote-install-failed`; capability `install`.
+    pub install: Option<InstallFailure>,
 }
+
+impl ConnectResult {
+    /// The reply as a client without capability `install` reads it: `installing` reported as
+    /// `connecting`, and no `install` member.
+    #[must_use]
+    pub fn without_install(self) -> Self {
+        Self {
+            state: self.state.map(|state| match state {
+                MachineStateName::Installing => MachineStateName::Connecting,
+                state => state,
+            }),
+            install: None,
+            ..self
+        }
+    }
+}
+
+name_enum!(
+    /// Why installing Orchbee on a Machine failed: the remote helper's `install` outcome, or the
+    /// hub's own reading of an install that ended without one. It grows with fallback `unknown`.
+    pub enum InstallFailure {
+        /// The copied release did not match its signed manifest, or the signature did not verify.
+        VerificationFailed = "verification-failed",
+        /// The release is for another platform than the remote's.
+        PlatformMismatch = "platform-mismatch",
+        /// The remote's store holds a release for another architecture.
+        ForeignArchitecture = "foreign-architecture",
+        /// The remote's store could not be written, or the remote resolves none.
+        StoreUnwritable = "store-unwritable",
+        /// The remote's disk is full.
+        DiskFull = "disk-full",
+        /// Another build of the same development or test version is in use on the remote.
+        InUse = "in-use",
+        /// The install failed for a reason no other name gives.
+        Failed = "failed",
+        /// The release may or may not be active on the remote, or a reason this build does not
+        /// know.
+        Unknown = "unknown",
+    }
+);
 
 name_enum!(
     /// The `disconnect-result` outcome; it grows with fallback `unknown`.
@@ -540,6 +585,8 @@ name_enum!(
         KeyChanged = "key-changed",
         /// The remote has no Orchbee of this environment.
         NotInstalled = "not-installed",
+        /// A release is being copied to the remote or started there; capability `install`.
+        Installing = "installing",
         /// The remote system or the record's connection kind is not supported.
         Unsupported = "unsupported",
         /// The remote Orchbee or its Session is too old.
@@ -710,6 +757,13 @@ pub enum MachineState {
     },
     /// The remote has no Orchbee of this environment.
     NotInstalled,
+    /// A release is being copied to the remote or started there; capability `install`.
+    Installing {
+        /// The install's step: `authenticating`, `copying`, or `starting`.
+        stage: Option<Stage>,
+        /// How much of the release is copied.
+        transfer: Option<Transfer>,
+    },
     /// The remote system, or the record's connection kind, is not supported.
     Unsupported {
         /// Why.
@@ -744,6 +798,7 @@ impl MachineState {
             Self::Untrusted { .. } => MachineStateName::Untrusted,
             Self::KeyChanged { .. } => MachineStateName::KeyChanged,
             Self::NotInstalled => MachineStateName::NotInstalled,
+            Self::Installing { .. } => MachineStateName::Installing,
             Self::Unsupported { .. } => MachineStateName::Unsupported,
             Self::NeedsUpdate { .. } => MachineStateName::NeedsUpdate,
             Self::LocalNeedsUpdate => MachineStateName::LocalNeedsUpdate,
@@ -801,6 +856,52 @@ impl Remote {
     }
 }
 
+/// How much of a release an install has copied: `done_bytes` never exceeds `total_bytes`.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct Transfer {
+    done_bytes: Count,
+    total_bytes: Count,
+}
+
+impl Transfer {
+    /// The progress of `done_bytes` out of `total_bytes`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidValue`] when `done_bytes` exceeds `total_bytes`.
+    pub fn new(done_bytes: Count, total_bytes: Count) -> Result<Self, InvalidValue> {
+        if done_bytes > total_bytes {
+            return Err(InvalidValue);
+        }
+        Ok(Self {
+            done_bytes,
+            total_bytes,
+        })
+    }
+
+    /// The bytes copied.
+    #[must_use]
+    pub const fn done_bytes(&self) -> Count {
+        self.done_bytes
+    }
+
+    /// The bytes the install copies.
+    #[must_use]
+    pub const fn total_bytes(&self) -> Count {
+        self.total_bytes
+    }
+}
+
+/// What the hub would install on a Machine that has no Orchbee of this environment or an older
+/// one: this computer's release for the Machine's platform; capability `install`.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct InstallOffer {
+    /// The release's product version.
+    pub version: ProductVersion,
+    /// The bytes the install copies.
+    pub bytes: Count,
+}
+
 /// Everything known about one Machine; each event replaces the last.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct MachineEvent {
@@ -814,6 +915,25 @@ pub struct MachineEvent {
     pub remote: Option<Remote>,
     /// Whether this is a draft Machine, sent to its owner only.
     pub draft: bool,
+    /// What a `connect` with `install` would install, in `not-installed` and `needs-update` only;
+    /// capability `install`.
+    pub offer: Option<InstallOffer>,
+}
+
+impl MachineEvent {
+    /// The event as a client without capability `install` reads it: `installing` reported as
+    /// `connecting` with its stage, and no `offer` or `transfer`.
+    #[must_use]
+    pub fn without_install(self) -> Self {
+        Self {
+            state: match self.state {
+                MachineState::Installing { stage, .. } => MachineState::Connecting { stage },
+                state => state,
+            },
+            offer: None,
+            ..self
+        }
+    }
 }
 
 name_enum!(
@@ -1099,6 +1219,8 @@ struct WireConnect {
     answers: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     draft: Option<WireDraft>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    install: Option<bool>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -1139,6 +1261,8 @@ struct WireConnectResult {
     state: Option<Name>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     remote_version: Option<ProductVersion>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    install: Option<Name>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -1181,6 +1305,24 @@ struct WireMachine {
     host_key: Option<HostKey>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     draft: Option<True>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    offer: Option<WireOffer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    transfer: Option<WireTransfer>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct WireOffer {
+    version: ProductVersion,
+    bytes: Count,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct WireTransfer {
+    done_bytes: Count,
+    total_bytes: Count,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -1232,6 +1374,14 @@ const USER: &str = "user";
 const COMMAND: &str = "command";
 const REJECTED: &str = "rejected";
 
+/// A member of capability `install`: unknown, so refused, without it.
+fn gated<Value>(admitted: bool, member: Option<Value>) -> Result<Option<Value>, Refused> {
+    match member {
+        Some(_) if !admitted => Err(Refused),
+        member => Ok(member),
+    }
+}
+
 /// A member that exactly one known value of a growable name admits: required with `required`,
 /// refused with another known value, and admitted then dropped with an unknown one.
 fn member_of<Value>(
@@ -1272,7 +1422,8 @@ impl HubState {
     }
 }
 
-fn decode_connect(wire: WireConnect) -> Result<Connect, Refused> {
+fn decode_connect(wire: WireConnect, gates: Gates) -> Result<Connect, Refused> {
+    let install = gated(gates.install, wire.install)?.unwrap_or(false);
     let origin = match (wire.origin.as_str(), wire.answers) {
         (USER, Some(true)) => Origin::User,
         (COMMAND, answers) => Origin::Command {
@@ -1292,6 +1443,7 @@ fn decode_connect(wire: WireConnect) -> Result<Connect, Refused> {
         machine: wire.machine,
         origin,
         draft,
+        install,
     })
 }
 
@@ -1311,6 +1463,7 @@ fn encode_connect(connect: &Connect) -> WireConnect {
             },
             session: draft.session.clone(),
         }),
+        install: connect.install.then_some(true),
     }
 }
 
@@ -1379,19 +1532,36 @@ fn encode_capacity_result(outcome: &CapacityOutcome) -> WireCapacityResult {
     }
 }
 
-fn decode_connect_result(wire: WireConnectResult) -> Result<ConnectResult, Refused> {
+/// The state name `name` spells as a connection of `gates` reads it.
+fn state_name(name: &str, gates: Gates) -> MachineStateName {
+    match MachineStateName::from_name(name) {
+        Some(MachineStateName::Installing) if !gates.install => MachineStateName::Unknown,
+        Some(name) => name,
+        None => MachineStateName::Unknown,
+    }
+}
+
+fn decode_connect_result(wire: WireConnectResult, gates: Gates) -> Result<ConnectResult, Refused> {
     let name = wire.outcome.as_str();
     let failure = ConnectFailure::from_name(name);
     let known = name == "online" || failure.is_some();
     let remote_version = member_of(known, name == "online", true, wire.remote_version)?;
+    // Required with the capability; a client without it reads the outcome alone.
+    let install = member_of(
+        known,
+        failure == Some(ConnectFailure::RemoteInstallFailed),
+        gates.install,
+        gated(gates.install, wire.install)?,
+    )?;
     let outcome = match remote_version {
         Some(remote_version) => ConnectOutcome::Online { remote_version },
         None => ConnectOutcome::NotOnline(failure.unwrap_or(ConnectFailure::Unknown)),
     };
     Ok(ConnectResult {
         outcome,
-        state: wire.state.map(|state| {
-            MachineStateName::from_name(state.as_str()).unwrap_or(MachineStateName::Unknown)
+        state: wire.state.map(|state| state_name(state.as_str(), gates)),
+        install: install.map(|install| {
+            InstallFailure::from_name(install.as_str()).unwrap_or(InstallFailure::Unknown)
         }),
     })
 }
@@ -1401,10 +1571,15 @@ fn encode_connect_result(result: &ConnectResult) -> WireConnectResult {
         ConnectOutcome::Online { remote_version } => ("online", Some(remote_version.clone())),
         ConnectOutcome::NotOnline(failure) => (failure.as_str(), None),
     };
+    let failed = result.outcome == ConnectOutcome::NotOnline(ConnectFailure::RemoteInstallFailed);
     WireConnectResult {
         outcome: Name::literal(outcome),
         state: result.state.map(|state| Name::literal(state.as_str())),
         remote_version,
+        install: result
+            .install
+            .filter(|_| failed)
+            .map(|install| Name::literal(install.as_str())),
     }
 }
 
@@ -1417,11 +1592,11 @@ fn stage(name: Option<Name>) -> Option<Stage> {
     name.and_then(|name| Stage::from_name(name.as_str()))
 }
 
-fn decode_machine(wire: WireMachine) -> Result<MachineEvent, Refused> {
+fn decode_machine(wire: WireMachine, gates: Gates) -> Result<MachineEvent, Refused> {
     let (Some(machine), Some(state)) = (wire.machine, wire.state) else {
         return Err(Refused);
     };
-    let name = MachineStateName::from_name(state.as_str()).unwrap_or(MachineStateName::Unknown);
+    let name = state_name(state.as_str(), gates);
     let admits_cause = matches!(
         name,
         MachineStateName::Reconnecting
@@ -1433,7 +1608,9 @@ fn decode_machine(wire: WireMachine) -> Result<MachineEvent, Refused> {
     );
     let admits_stage = matches!(
         name,
-        MachineStateName::Connecting | MachineStateName::Reconnecting
+        MachineStateName::Connecting
+            | MachineStateName::Reconnecting
+            | MachineStateName::Installing
     );
     let admits_next = matches!(
         name,
@@ -1453,6 +1630,24 @@ fn decode_machine(wire: WireMachine) -> Result<MachineEvent, Refused> {
         name == MachineStateName::Untrusted,
         wire.host_key,
     )?;
+    let offer = member_of(
+        known,
+        matches!(
+            name,
+            MachineStateName::NotInstalled | MachineStateName::NeedsUpdate
+        ),
+        false,
+        gated(gates.install, wire.offer)?,
+    )?;
+    let transfer = member_of(
+        known,
+        name == MachineStateName::Installing,
+        false,
+        gated(gates.install, wire.transfer)?,
+    )?
+    .map(|transfer| Transfer::new(transfer.done_bytes, transfer.total_bytes))
+    .transpose()
+    .map_err(|_| Refused)?;
     let state = match name {
         MachineStateName::Disabled => MachineState::Disabled,
         MachineStateName::Connecting => MachineState::Connecting {
@@ -1480,6 +1675,10 @@ fn decode_machine(wire: WireMachine) -> Result<MachineEvent, Refused> {
         },
         MachineStateName::KeyChanged => MachineState::KeyChanged { host_key },
         MachineStateName::NotInstalled => MachineState::NotInstalled,
+        MachineStateName::Installing => MachineState::Installing {
+            stage: stage(stage_name),
+            transfer,
+        },
         MachineStateName::Unsupported => MachineState::Unsupported {
             cause: cause(cause_name, UnsupportedCause::from_name),
         },
@@ -1501,6 +1700,10 @@ fn decode_machine(wire: WireMachine) -> Result<MachineEvent, Refused> {
         last_attempt: wire.last_attempt,
         remote,
         draft: wire.draft.is_some(),
+        offer: offer.map(|offer| InstallOffer {
+            version: offer.version,
+            bytes: offer.bytes,
+        }),
     })
 }
 
@@ -1522,6 +1725,13 @@ fn encode_machine(event: &MachineEvent) -> WireMachine {
     };
     match &event.state {
         MachineState::Connecting { stage } => wire.stage = stage.and_then(|s| name(s.as_str())),
+        MachineState::Installing { stage, transfer } => {
+            wire.stage = stage.and_then(|s| name(s.as_str()));
+            wire.transfer = transfer.map(|transfer| WireTransfer {
+                done_bytes: transfer.done_bytes,
+                total_bytes: transfer.total_bytes,
+            });
+        }
         MachineState::Reconnecting {
             cause,
             stage,
@@ -1551,6 +1761,15 @@ fn encode_machine(event: &MachineEvent) -> WireMachine {
         | MachineState::LocalNeedsUpdate
         | MachineState::Incompatible
         | MachineState::Unknown => {}
+    }
+    if matches!(
+        event.state,
+        MachineState::NotInstalled | MachineState::NeedsUpdate { .. }
+    ) {
+        wire.offer = event.offer.as_ref().map(|offer| WireOffer {
+            version: offer.version.clone(),
+            bytes: offer.bytes,
+        });
     }
     wire
 }
@@ -1656,7 +1875,11 @@ impl Codec for Hub {
     type Reply = Reply;
     type Event = Event;
 
-    fn decode_open(kind: &str, members: Members) -> Result<Option<Channel>, Refused> {
+    fn decode_open(
+        kind: &str,
+        members: Members,
+        _gates: Gates,
+    ) -> Result<Option<Channel>, Refused> {
         Ok(Some(match ChannelKind::from_name(kind) {
             None => return Ok(None),
             Some(ChannelKind::Session) => Channel::Session {
@@ -1736,7 +1959,11 @@ impl Codec for Hub {
         )
     }
 
-    fn decode_request(name: &str, members: Members) -> Result<Option<Request>, Refused> {
+    fn decode_request(
+        name: &str,
+        members: Members,
+        gates: Gates,
+    ) -> Result<Option<Request>, Refused> {
         Ok(Some(match name {
             ATTACH => {
                 let wire = closed::<WireAttach>(members)?;
@@ -1751,7 +1978,7 @@ impl Codec for Hub {
                 closed::<WireEmpty>(members)?;
                 Request::Reload
             }
-            CONNECT => Request::Connect(decode_connect(closed(members)?)?),
+            CONNECT => Request::Connect(decode_connect(closed(members)?, gates)?),
             DISCONNECT => Request::Disconnect {
                 machine: closed::<WireMachineMember>(members)?.machine,
             },
@@ -1808,13 +2035,17 @@ impl Codec for Hub {
         }
     }
 
-    fn decode_reply(request: &str, members: Members) -> Result<Option<Reply>, Refused> {
+    fn decode_reply(
+        request: &str,
+        members: Members,
+        gates: Gates,
+    ) -> Result<Option<Reply>, Refused> {
         let simple =
             |members| -> Result<Name, Refused> { Ok(closed::<WireOutcome>(members)?.outcome) };
         Ok(Some(match request {
             ATTACH => Reply::Attach(decode_attach_result(closed(members)?)?),
             RELOAD => Reply::Reload(decode_reload_result(closed(members)?)?),
-            CONNECT => Reply::Connect(decode_connect_result(closed(members)?)?),
+            CONNECT => Reply::Connect(decode_connect_result(closed(members)?, gates)?),
             DISCONNECT => Reply::Disconnect(
                 DisconnectOutcome::from_name(simple(members)?.as_str())
                     .unwrap_or(DisconnectOutcome::Unknown),
@@ -1888,7 +2119,7 @@ impl Codec for Hub {
         }
     }
 
-    fn decode_event(name: &str, members: Members) -> Result<Option<Event>, Refused> {
+    fn decode_event(name: &str, members: Members, gates: Gates) -> Result<Option<Event>, Refused> {
         Ok(Some(match name {
             HUB => Event::Hub(HubState::decode(closed(members)?)?),
             CATALOG => {
@@ -1902,7 +2133,7 @@ impl Codec for Hub {
                     more: wire.more.is_some(),
                 })
             }
-            MACHINE => Event::Machine(decode_machine(closed(members)?)?),
+            MACHINE => Event::Machine(decode_machine(closed(members)?, gates)?),
             CONNECT_WAITING => {
                 let wire = closed::<WireConnectWaiting>(members)?;
                 Event::ConnectWaiting(ConnectWaiting {

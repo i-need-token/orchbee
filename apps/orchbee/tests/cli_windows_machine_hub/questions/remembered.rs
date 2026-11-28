@@ -191,6 +191,7 @@ fn an_ssh_older_than_8_5_is_never_given_a_remembered_answer() {
         machine: machine(&remembered.1),
         origin: Origin::User,
         draft: None,
+        install: false,
     }));
     let asked = question(&mut client);
     assert!(!asked.remembered_rejected);
@@ -225,6 +226,7 @@ fn a_second_key_asking_for_its_passphrase_deletes_nothing() {
         machine: machine(&remembered.1),
         origin: Origin::User,
         draft: None,
+        install: false,
     }));
     // The first key's passphrase came from the store; the second key is asked as any question.
     let asked = question(&mut client);
@@ -327,6 +329,7 @@ fn a_remembered_password_is_tried_once_per_attempt_and_a_refused_one_is_deleted(
         machine: machine(&remembered.1),
         origin: Origin::User,
         draft: None,
+        install: false,
     }));
     let asked = question(&mut client);
     assert!(asked.remembered_rejected, "{asked:?}");

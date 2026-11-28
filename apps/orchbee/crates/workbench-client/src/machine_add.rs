@@ -137,6 +137,7 @@ impl Proposal {
             machine: self.machine()?,
             origin,
             draft: Some(self.hub_draft()?),
+            install: false,
         }))
     }
 
