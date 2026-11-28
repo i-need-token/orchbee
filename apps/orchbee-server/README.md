@@ -399,6 +399,21 @@ lasts until the Session stops; a Host that ends meanwhile makes the Server stop 
 runs either, so the programs a Keeper keeps after a give-up run on under `GivenUp` until a stop ends
 them. The supervision never ends a Host or a Keeper.
 
+### Remote node loss
+
+A remote node's Worker runs on the machine, so none of this supervision applies to it. Its
+channel's end retires its carrier, and its terminals keep running in the node's Host; while no
+Worker of the node serves, every operation on them is refused, a stop or close included, and nothing
+is kept to send later. The Server reaches the node again 1 second after the loss, doubling the wait
+after each failed attempt up to 30 seconds, with no limit on attempts, while the Session runs and
+keeps terminals there. The node's next Worker, which connects with the same Worker ID, adopts the
+Host in the first slot, the only one a node's Worker starts, with the bindings its predecessor
+settled and the epoch they share: those it imports move into its generation, those its inventory
+lacks read unavailable, and moved ones are rebound. `host-gone` leaves every binding of the lost
+Worker unavailable, as after the machine's restart; `host-unverified`, `host-mismatch` and
+`host-refused` end the attempts until placement next reaches the node. The loss stays unrecorded:
+a Server's restart reopens none of the node's terminals.
+
 ## Cold adoption
 
 A Server can start for a generation that kept its predecessor's running Terminal Host:

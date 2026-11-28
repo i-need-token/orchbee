@@ -21,10 +21,10 @@ impl LocalTerminalService {
     }
 
     /// Moves the bindings of `lost` that `sent` names into the generation of the replacement that
-    /// adopted them, then lets the Session's jobs use that replacement, both under the registry
-    /// and coordinator guards every operation takes, so no operation sees the replacement before
-    /// its bindings. Returns `None`, changing nothing, once `generation` is no longer the
-    /// registered replacement awaiting adoption.
+    /// adopted them, the local Worker's or a remote node's next Worker, then lets the Session's
+    /// jobs use that replacement, both under the registry and coordinator guards every operation
+    /// takes, so no operation sees the replacement before its bindings. Returns `None`, changing
+    /// nothing, once `generation` is no longer a registered replacement awaiting adoption.
     pub(crate) fn serve_replacement(
         &self,
         lost: WorkerPlacement,
@@ -37,8 +37,7 @@ impl LocalTerminalService {
             .lock()
             .map_err(|_| io::Error::other("Worker registry poisoned"))?;
         let Some(replacement) = workers
-            .adopting_handle()
-            .filter(|handle| handle.generation() == generation)
+            .adopting_handle_at(generation)
             .as_ref()
             .and_then(WorkerPlacement::of)
         else {
@@ -53,6 +52,21 @@ impl LocalTerminalService {
             return Ok(None);
         }
         Ok(Some(import))
+    }
+
+    /// Makes each binding of `lost` that `gone` names unavailable, as an adoption that found its
+    /// terminal missing does: the Host that ran them is gone, so no Worker can adopt them.
+    pub(crate) fn lose_unadopted(
+        &self,
+        lost: WorkerPlacement,
+        gone: &[TerminalId],
+    ) -> io::Result<AdoptionImport> {
+        let mut coordinator = self
+            .coordinator
+            .lock()
+            .map_err(|_| io::Error::other("Session coordinator poisoned"))?;
+        // Every binding sent is missing, so none moves into the placement passed.
+        Ok(coordinator.import_adopted(lost, lost, gone, gone))
     }
 
     /// Rebinds the binding of `terminal` that `worker` holds from `from` to `to`, the Host terminal

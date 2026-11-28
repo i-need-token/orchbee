@@ -34,14 +34,15 @@ pub(super) use successor::{Refused, run as run_successor};
 
 /// Lets `terminals` place work on the Session's remote nodes, where this build runs them.
 fn configure_nodes(
-    terminals: &LocalTerminalService,
+    terminals: &Arc<LocalTerminalService>,
+    shutdown: &Arc<SessionShutdown>,
     root: &orchbee_local_runtime::DataRoot,
     record: &orchbee_local_runtime::RetainedSessionRecord,
     cohort: &Cohort,
     registry: &Arc<Mutex<WorkerRegistry>>,
 ) {
     let program = cohort.executable(CohortArtifact::Client);
-    if let Some(nodes) = nodes::Nodes::open(root, record, program, registry) {
+    if let Some(nodes) = nodes::Nodes::open(root, record, program, registry, terminals, shutdown) {
         terminals.configure_remote_nodes(nodes);
     }
 }
@@ -212,7 +213,14 @@ pub(super) fn run(
             return Err(checkpoint::abort_before_launch(worker, carrier, error));
         }
     };
-    configure_nodes(&terminals, &root, &session_record, &cohort, &registry);
+    configure_nodes(
+        &terminals,
+        &shutdown,
+        &root,
+        &session_record,
+        &cohort,
+        &registry,
+    );
     let Some(carrier) = carrier else {
         return Err(checkpoint::abort_before_launch(
             worker,

@@ -2,17 +2,28 @@
 //! it, the node's Worker admitted over that channel, and the carrier the Session's jobs use there.
 //! The Server attaches to the hub as one of its clients and holds it; a node starts when placement
 //! first needs it, and a machine that is not online is connected first, as a command that answers
-//! no sign-in question connects it. It does not keep a node across its channel's loss or adopt the
-//! Hosts a node kept.
+//! no sign-in question connects it. A node whose channel ends keeps its terminals running on the
+//! machine: the Server reaches it again until one of its Workers serves, and that Worker adopts the
+//! node's Host with the Session's bindings, or leaves them unavailable when the Host is gone. It
+//! carries out no stop made while the machine is unreachable and restores no terminal of a gone
+//! Host.
 
-use super::replacement::{Adoption, send_pages};
+use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
-    fault_records::io_token, local_terminal_service::RemoteNodes,
-    worker_obcn_carrier::WorkerRequestHandle, worker_registry::WorkerRegistry,
+    fault_records::io_token,
+    local_terminal_service::{LocalTerminalService, RemoteNodes},
+    session_shutdown::SessionShutdown,
+    terminal_coordinator::WorkerPlacement,
+    worker_obcn_carrier::WorkerRequestHandle,
+    worker_registry::WorkerRegistry,
 };
-use orchbee_capability_node_protocol::AdoptHostTarget;
+use orchbee_capability_node_protocol::{
+    AdoptBinding, AdoptHostKind, AdoptHostSlot, AdoptHostTarget, TerminalId,
+};
 use orchbee_connection_handshake::{ProductVersion, SourceCommit};
-use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, RetainedSessionRecord, log_event};
+use orchbee_local_runtime::{
+    DataRoot, HostSlot, LogLevel, LogValue, RetainedSessionRecord, log_event,
+};
 use orchbee_machine_hub_client::{
     Attachment, ChannelDelivery, ChannelFailure, ChannelHandle, HubClient, Notice, Target, carry,
     pair,
@@ -27,7 +38,7 @@ use std::{
     io,
     path::PathBuf,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, Weak,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -40,10 +51,19 @@ const START: Duration = Duration::from_secs(30);
 const NAMING: Duration = Duration::from_secs(5);
 /// How long the hub's notices are waited for at a time.
 const NOTICES: Duration = Duration::from_secs(60);
+/// The wait before reaching a node again after its channel ended; it doubles after each failure.
+const RETURN_FIRST: Duration = Duration::from_secs(1);
+/// The longest wait between two attempts to reach a node again. No attempt count or overall time
+/// ends them while the Session runs and keeps terminals there.
+const RETURN_MOST: Duration = Duration::from_secs(30);
 
 pub(super) struct Nodes {
     target: Target,
     registry: Arc<Mutex<WorkerRegistry>>,
+    terminals: Weak<LocalTerminalService>,
+    shutdown: Weak<SessionShutdown>,
+    /// This owner, for the threads that reach a node again.
+    own: Weak<Self>,
     installation: InstallationId,
     session: SessionId,
     version: ProductVersion,
@@ -53,6 +73,32 @@ pub(super) struct Nodes {
     starts: Mutex<BTreeMap<MachineId, Arc<Mutex<()>>>>,
     /// The Worker id each machine's node connects with, once this Server chose or read one.
     workers: Mutex<BTreeMap<MachineId, NodeWorkerId>>,
+    /// The Worker each machine's node served last, whose terminals its next Worker adopts.
+    served: Mutex<BTreeMap<MachineId, WorkerPlacement>>,
+}
+
+/// Why a node did not start, and whether reaching it again may serve.
+struct NotStarted {
+    failure: &'static str,
+    again: bool,
+}
+
+impl From<&'static str> for NotStarted {
+    fn from(failure: &'static str) -> Self {
+        Self {
+            failure,
+            again: true,
+        }
+    }
+}
+
+/// The Worker a node's channel served, once it did, and whether the channel ended. Whichever comes
+/// second reaches the node again, once for each channel, so one that ends as it starts serving is
+/// not missed.
+#[derive(Default)]
+struct ChannelLife {
+    served: Option<WorkerPlacement>,
+    ended: bool,
 }
 
 impl Nodes {
@@ -65,6 +111,8 @@ impl Nodes {
         record: &RetainedSessionRecord,
         program: PathBuf,
         registry: &Arc<Mutex<WorkerRegistry>>,
+        terminals: &Arc<LocalTerminalService>,
+        shutdown: &Arc<SessionShutdown>,
     ) -> Option<Arc<Self>> {
         if !orchbee_machine_hub_client::nodes() {
             return None;
@@ -93,13 +141,16 @@ impl Nodes {
                 return None;
             }
         };
-        Some(Arc::new(Self {
+        Some(Arc::new_cyclic(|own| Self {
             target: Target {
                 root: root.clone(),
                 session: name,
                 program,
             },
             registry: Arc::clone(registry),
+            terminals: Arc::downgrade(terminals),
+            shutdown: Arc::downgrade(shutdown),
+            own: own.clone(),
             installation,
             session,
             version,
@@ -108,11 +159,23 @@ impl Nodes {
             hub: Mutex::default(),
             starts: Mutex::default(),
             workers: Mutex::default(),
+            served: Mutex::default(),
         }))
+    }
+
+    /// Whether the Session stops, or its Server's owners ended, so no node is reached again.
+    fn ending(&self) -> bool {
+        self.shutdown
+            .upgrade()
+            .is_none_or(|shutdown| shutdown.ending())
     }
 
     fn serving(&self, machine: &MachineId) -> Option<WorkerRequestHandle> {
         self.registry.lock().ok()?.node_handle(machine)
+    }
+
+    fn served(&self, machine: &MachineId) -> Option<WorkerPlacement> {
+        self.served.lock().ok()?.get(machine).copied()
     }
 
     /// The id `machine`'s node Worker connects with: the one the Session's records name, else the
@@ -208,13 +271,14 @@ impl Nodes {
     }
 
     /// Starts `machine`'s node with the Worker id `worker` and returns the carrier it serves
-    /// through once its Worker adopted the node's Hosts, of which it keeps none.
+    /// through once its Worker adopted the node's Host with the terminals the Worker before it
+    /// served, or none when no Worker served the node yet.
     fn start(
         &self,
         machine: &MachineId,
         worker: &NodeWorkerId,
         deadline: Instant,
-    ) -> Result<WorkerRequestHandle, &'static str> {
+    ) -> Result<WorkerRequestHandle, NotStarted> {
         let channel = Channel::Node {
             machine: machine.clone(),
             node: Node {
@@ -228,22 +292,34 @@ impl Nodes {
         let (hub, handle) = self.open_channel(machine, &channel, deadline)?;
         let Ok((carried, served)) = pair() else {
             hub.cancel(handle);
-            return Err("endpoint");
+            return Err("endpoint".into());
         };
         let stop = Arc::new(AtomicBool::new(false));
+        let life = Arc::new(Mutex::new(ChannelLife::default()));
         let carrying = {
             let hub = Arc::clone(&hub);
             let stop = Arc::clone(&stop);
+            let life = Arc::clone(&life);
+            let own = self.own.clone();
+            let machine = machine.clone();
             thread::Builder::new()
                 .name("orchbee-node-channel".to_owned())
-                .spawn(move || carry(&hub, handle, &carried, &stop))
+                .spawn(move || {
+                    carry(&hub, handle, &carried, &stop);
+                    // The stream's end retires the Worker's carrier before the node is reached
+                    // again.
+                    drop(carried);
+                    if let Some(served) = ended(&life) {
+                        Self::channel_ended(&own, machine, served);
+                    }
+                })
         };
         if carrying.is_err() {
             hub.cancel(handle);
-            return Err("thread");
+            return Err("thread".into());
         }
         // Ending the carry closes the stream the Worker's wire reads, which retires its carrier.
-        let failed = |failure| {
+        let failed = |failure: NotStarted| {
             stop.store(true, Ordering::Release);
             Err(failure)
         };
@@ -251,38 +327,176 @@ impl Nodes {
             .ok()
             .map(|id| orchbee_local_worker_protocol::WorkerId::from_bytes(id.to_be_bytes()))
         else {
-            return failed("worker");
+            return failed("worker".into());
         };
         let Some(generation) =
             super::super::admit_node(served, &self.registry, machine.clone(), id)
         else {
-            return failed("admission");
+            return failed("admission".into());
         };
         let adopting = self
             .registry
             .lock()
             .ok()
             .and_then(|registry| registry.adopting_handle_at(generation));
-        let Some(adopting) = adopting else {
-            return failed("admission");
+        let (Some(adopting), Some(terminals)) = (adopting, self.terminals.upgrade()) else {
+            return failed("admission".into());
         };
-        match send_pages(&adopting, AdoptHostTarget::none(), Vec::new(), || false) {
-            Adoption::Adopted { .. } => {}
-            Adoption::Ended => return failed("ended"),
-            Adoption::Failed(failure, _) => return failed(failure),
-        }
-        let Ok(mut registry) = self.registry.lock() else {
-            return failed("registry");
+        let Some(placement) = WorkerPlacement::of(&adopting) else {
+            return failed("admission".into());
         };
-        if !registry.serve_adopted(generation) {
-            drop(registry);
-            return failed("lost");
+        let lost = self.served(machine);
+        let bindings = match lost.map(|lost| terminals.adoption_bindings(lost)) {
+            None => Vec::new(),
+            Some(Ok(bindings)) => bindings,
+            Some(Err(_)) => return failed("unavailable".into()),
+        };
+        let (target, bindings) = node_target(bindings);
+        let (sent, outcome) = match send_pages(&adopting, target, bindings, || self.ending()) {
+            Adoption::Adopted { sent, outcome } => (sent, outcome),
+            Adoption::Ended => return failed("ended".into()),
+            Adoption::Failed(failure, class) => {
+                let again = match (class, lost) {
+                    (Class::HostGone, Some(lost)) => {
+                        self.lose(machine, lost, &terminals);
+                        true
+                    }
+                    (Class::GiveUp, _) => false,
+                    _ => true,
+                };
+                return failed(NotStarted { failure, again });
+            }
+        };
+        let serves = match lost {
+            Some(lost) => matches!(
+                terminals.serve_replacement(lost, generation, &sent, &outcome.missing),
+                Ok(Some(_))
+            ),
+            None => self
+                .registry
+                .lock()
+                .is_ok_and(|mut registry| registry.serve_adopted(generation)),
+        };
+        if !serves {
+            return failed("lost".into());
         }
-        match registry.node_handle(machine) {
-            Some(handle) => Ok(handle),
-            None => {
-                drop(registry);
-                failed("lost")
+        // The terminals are this Worker's from here on, so a channel that ends now is reached again
+        // with them.
+        if let Ok(mut served) = self.served.lock() {
+            served.insert(machine.clone(), placement);
+        }
+        // A binding closed since the loss keeps nothing to rebind.
+        for moved in &outcome.moved {
+            let _ = terminals.rebind_moved(placement, moved.terminal_id, moved.from, moved.to);
+        }
+        if began_serving(&life, placement) {
+            Self::channel_ended(&self.own, machine.clone(), placement);
+        }
+        self.serving(machine)
+            .filter(|handle| WorkerPlacement::of(handle) == Some(placement))
+            .ok_or_else(|| "lost".into())
+    }
+
+    /// Leaves the terminals of `lost` unavailable once the node's Host is gone, as the machine's
+    /// restart leaves it, so the node's next Worker starts with none to adopt.
+    fn lose(&self, machine: &MachineId, lost: WorkerPlacement, terminals: &LocalTerminalService) {
+        let gone: Vec<TerminalId> = terminals
+            .adoption_bindings(lost)
+            .unwrap_or_default()
+            .iter()
+            .map(|binding| binding.terminal_id)
+            .collect();
+        let _ = terminals.lose_unadopted(lost, &gone);
+        if let Ok(mut served) = self.served.lock() {
+            served.remove(machine);
+        }
+        log_event(LogLevel::Warning, "remote-node-host-gone", &[]);
+    }
+
+    /// The serving carrier of `machine`'s node, started when none serves, one start at a time.
+    fn reach_machine(
+        &self,
+        machine: &MachineId,
+        known: Option<&WorkerId>,
+    ) -> Result<WorkerRequestHandle, NotStarted> {
+        if let Some(handle) = self.serving(machine) {
+            return Ok(handle);
+        }
+        let start = Arc::clone(
+            self.starts
+                .lock()
+                .map_err(|_| "registry")?
+                .entry(machine.clone())
+                .or_default(),
+        );
+        let _start = start.lock().map_err(|_| "registry")?;
+        if let Some(handle) = self.serving(machine) {
+            return Ok(handle);
+        }
+        let worker = self.worker(machine, known).ok_or("worker")?;
+        let started = self.start(machine, &worker, Instant::now() + START);
+        match &started {
+            Ok(_) => log_event(LogLevel::Info, "remote-node-started", &[]),
+            Err(not_started) => log_event(
+                LogLevel::Warning,
+                "remote-node-not-started",
+                &[("failure", LogValue::Token(not_started.failure))],
+            ),
+        }
+        started
+    }
+
+    /// Reaches `machine`'s node again on a thread of its own after the channel of `lost`, the
+    /// Worker that served it, ended, unless the Session stops or the node's terminals are no
+    /// longer that Worker's.
+    fn channel_ended(own: &Weak<Self>, machine: MachineId, lost: WorkerPlacement) {
+        let Some(nodes) = own.upgrade() else {
+            return;
+        };
+        if nodes.ending() || nodes.served(&machine) != Some(lost) {
+            return;
+        }
+        log_event(LogLevel::Info, "remote-node-lost", &[]);
+        let spawned = thread::Builder::new()
+            .name("orchbee-node-return".to_owned())
+            .spawn(move || nodes.reach_again(&machine, lost));
+        if spawned.is_err() {
+            log_event(
+                LogLevel::Warning,
+                "remote-node-not-started",
+                &[("failure", LogValue::Token("thread"))],
+            );
+        }
+    }
+
+    /// Reaches `machine`'s node until a Worker after `lost` serves it, waiting twice as long after
+    /// each attempt up to [`RETURN_MOST`], while the Session runs, keeps terminals of `lost` and
+    /// no other Worker served the node since.
+    fn reach_again(&self, machine: &MachineId, lost: WorkerPlacement) {
+        let mut wait = RETURN_FIRST;
+        loop {
+            thread::sleep(wait);
+            wait = (wait * 2).min(RETURN_MOST);
+            let Some(terminals) = self.terminals.upgrade() else {
+                return;
+            };
+            if self.ending()
+                || self.served(machine) != Some(lost)
+                || !terminals
+                    .adoption_bindings(lost)
+                    .is_ok_and(|bindings| !bindings.is_empty())
+            {
+                return;
+            }
+            match self.reach_machine(machine, None) {
+                // The lost Worker's carrier has not retired yet.
+                Ok(handle) if WorkerPlacement::of(&handle) == Some(lost) => {}
+                Ok(_) => {
+                    log_event(LogLevel::Info, "remote-node-returned", &[]);
+                    return;
+                }
+                Err(NotStarted { again: false, .. }) => return,
+                Err(_) => {}
             }
         }
     }
@@ -295,30 +509,41 @@ impl RemoteNodes for Nodes {
         known: Option<&WorkerId>,
     ) -> Option<WorkerRequestHandle> {
         let machine = MachineId::new(machine.as_str()).ok()?;
-        if let Some(handle) = self.serving(&machine) {
-            return Some(handle);
-        }
-        let start = Arc::clone(self.starts.lock().ok()?.entry(machine.clone()).or_default());
-        let _start = start.lock().ok()?;
-        if let Some(handle) = self.serving(&machine) {
-            return Some(handle);
-        }
-        let worker = self.worker(&machine, known)?;
-        let started = self.start(&machine, &worker, Instant::now() + START);
-        match started {
-            Ok(handle) => {
-                log_event(LogLevel::Info, "remote-node-started", &[]);
-                Some(handle)
-            }
-            Err(failure) => {
-                log_event(
-                    LogLevel::Warning,
-                    "remote-node-not-started",
-                    &[("failure", LogValue::Token(failure))],
-                );
-                None
-            }
-        }
+        self.reach_machine(&machine, known).ok()
+    }
+}
+
+/// Records the end of a node's channel; the Worker it served, so the node is reached again.
+fn ended(life: &Mutex<ChannelLife>) -> Option<WorkerPlacement> {
+    let mut life = life.lock().ok()?;
+    life.ended = true;
+    life.served
+}
+
+/// Records that a node's channel serves `worker`; whether it already ended, so the node is reached
+/// again.
+fn began_serving(life: &Mutex<ChannelLife>, worker: WorkerPlacement) -> bool {
+    life.lock().is_ok_and(|mut life| {
+        life.served = Some(worker);
+        life.ended
+    })
+}
+
+/// What a node's next Worker adopts of `bindings`, the terminals the Worker before it served: the
+/// Host in the first slot, the only one a node's Worker starts, or nothing when no terminal is
+/// left to adopt.
+fn node_target(bindings: Vec<AdoptBinding>) -> (AdoptHostTarget, Vec<AdoptBinding>) {
+    if bindings.is_empty() {
+        return (AdoptHostTarget::none(), bindings);
+    }
+    let slot = AdoptHostSlot {
+        slot: HostSlot::FIRST.index(),
+        kind: AdoptHostKind::Host { process: None },
+        epoch: None,
+    };
+    match AdoptHostTarget::new(vec![slot], None) {
+        Ok(target) => adoptable(target, bindings),
+        Err(_) => (AdoptHostTarget::none(), Vec::new()),
     }
 }
 

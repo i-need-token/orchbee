@@ -272,7 +272,14 @@ pub(in crate::local_worker_service) fn run(
     // The Session's stop removes the endpoint from here on.
     #[cfg(unix)]
     bound.0.take();
-    super::configure_nodes(&terminals, &root, &session_record, &cohort, &registry);
+    super::configure_nodes(
+        &terminals,
+        &shutdown,
+        &root,
+        &session_record,
+        &cohort,
+        &registry,
+    );
     stop::run(
         stop::Owners {
             session,

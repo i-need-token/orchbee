@@ -537,7 +537,7 @@ fn adopt(
 /// binding. A lone slot whose Worker recorded no epoch names the epoch its bindings share as they
 /// stand now; once every slot names one, a binding of an epoch no slot serves runs in no Host and
 /// is left out.
-fn adoptable(
+pub(super) fn adoptable(
     target: AdoptHostTarget,
     mut bindings: Vec<AdoptBinding>,
 ) -> (AdoptHostTarget, Vec<AdoptBinding>) {
