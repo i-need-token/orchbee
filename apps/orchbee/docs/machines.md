@@ -485,21 +485,38 @@ connection closes. Every `node` channel it serves writes `node-start` to the rem
 with `outcome` `connected`, `version-mismatch`, or `failed` with the failed `step` (`name`,
 `cohort`, `record`, `endpoint`, `spawn` or `connect`) and the error kind as `reason`.
 
+An `install` channel, which the helper serves only when the hub negotiated capability `install`
+and its `facts` offered installs, installs the release its records carry into this environment's
+store, as the [install channel](../../../schemas/machine/README.md#install-channel) states; while
+one runs, another is reset `unavailable`. The helper takes the store's download lock, which
+`orchbee update` takes too, and writes each listed file into a private folder in the store as the
+file arrives, checking its path, size and digest against the signed manifest once it is complete;
+it returns credit only for bytes it wrote and raises the channel's window to 4 MiB. After the
+opener's `end` it installs that folder as `orchbee update` installs a release directory, verified
+with the keys this build trusts, without the `PATH` step and never below the active version, within
+10 minutes, and closes the channel with the outcome. A development or test build first removes a
+version of its own number that another build of its environment published, and activates a release
+of its own version in this process, since a development build's completion helper refuses to run;
+a version that cannot be removed, as while one of its programs runs on Windows, makes the install
+`in-use`.
+
 A channel is begun once an effect may have started on it: a `session` or a `node` from its
 `accept`, once its pipe writer runs; a `route` from the opener's `end`, once its command worker
-runs; an `ensure-session` from its `accept`, since its start runs at once. The contract lets a responder's
+runs; an `install` from the opener's `end`, once publication may change the store; an
+`ensure-session` from its `accept`, since its start runs at once. The contract lets a responder's
 `reset` say only that nothing happened, so the helper never resets a begun channel: it ends with
 `close` and its outcome, or, when the link ends first, without a result as the carrier closes, which
 the hub reads as an unknown effect. A channel on which nothing began may still be reset. The link
 ends when its standard input ends or fails, on the hub's `bye`, and after 90 seconds without a
 received frame; each of the three ends every channel alike:
 
-| Channel          | Nothing began    | Begun                                                                                |
-| ---------------- | ---------------- | ------------------------------------------------------------------------------------ |
-| `session`        | Reset `stopping` | The pipe connection closes; no further frame                                         |
-| `route`          | Reset `stopping` | The command ends through its Job, as the contract requires; no reply, no other frame |
-| `ensure-session` | Never the case   | The start runs to its own 30-second deadline unobserved; no further frame            |
-| `node`           | Reset `stopping` | The Worker's connection closes and the Worker exits; no further frame                |
+| Channel          | Nothing began    | Begun                                                                                  |
+| ---------------- | ---------------- | -------------------------------------------------------------------------------------- |
+| `session`        | Reset `stopping` | The pipe connection closes; no further frame                                           |
+| `route`          | Reset `stopping` | The command ends through its Job, as the contract requires; no reply, no other frame   |
+| `ensure-session` | Never the case   | The start runs to its own 30-second deadline unobserved; no further frame              |
+| `node`           | Reset `stopping` | The Worker's connection closes and the Worker exits; no further frame                  |
+| `install`        | Reset `stopping` | The install stops at its next check, which may come after activation; no further frame |
 
 Frames committed before the end, a begun channel's data and a `close` included, are written ahead
 of `bye` within the writer's 2 seconds.

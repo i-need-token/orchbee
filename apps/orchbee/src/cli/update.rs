@@ -29,6 +29,7 @@ mod platform;
 #[path = "update/unix.rs"]
 mod platform;
 mod progress;
+mod received;
 pub(crate) mod restart_tier;
 mod retention;
 mod running_programs;
@@ -48,6 +49,12 @@ pub(crate) use automatic::run as automatic_update;
 pub(crate) use client_failure::run as record_client_failure;
 pub(crate) use complete::run as complete_install;
 pub(in crate::cli) use installed::{VerifiedRelease, observe as observe_installation};
+pub(in crate::cli) use received::{
+    Admission as ReceivedAdmission, Declared as ReceivedDeclaration, Expected as ReceivedFile,
+    Readiness as ReceptionReadiness, Reception, Refusal as ReceivedRefusal,
+    Settled as ReceivedSettled, io_refusal as received_write_refusal,
+    readiness as reception_readiness,
+};
 pub(crate) use window::{installer as installer_window, tend_store as tend_window_store};
 
 /// The `client-server` generations the active release's manifest lists for its `client`
@@ -65,6 +72,10 @@ use serde_json::json;
 use std::{
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 pub(crate) use uninstall::{installer as installer_uninstall, run as uninstall};
@@ -201,7 +212,12 @@ impl Error {
     }
 }
 struct Context {
-    signals: ArmedSignals,
+    /// The console interrupt a command armed; none for a release a machine link receives, which
+    /// `cancel` ends instead.
+    signals: Option<ArmedSignals>,
+    /// Set once whoever started the run gives it up, as a link helper does when its `install`
+    /// channel or link ends.
+    cancel: Option<Arc<AtomicBool>>,
     deadline: Instant,
     curl_checked: bool,
     /// What the run reports while it downloads and installs; only the automatic helper reports.
@@ -220,7 +236,17 @@ impl Context {
         Error::Storage
     }
     fn interrupted(&mut self) -> io::Result<bool> {
-        self.signals.take().map(|s| s.is_some())
+        if self
+            .cancel
+            .as_ref()
+            .is_some_and(|cancel| cancel.load(Ordering::Acquire))
+        {
+            return Ok(true);
+        }
+        match &mut self.signals {
+            Some(signals) => signals.take().map(|s| s.is_some()),
+            None => Ok(false),
+        }
     }
     fn check(&mut self) -> Result<(), Error> {
         if self.interrupted().map_err(|_| Error::Internal)? {
@@ -269,6 +295,11 @@ impl StorageCause {
                     .map_or(StorageReason::Unknown, StorageReason::System),
             },
         }
+    }
+    /// Whether the system said the volume or the user's quota is full.
+    fn full(&self) -> bool {
+        matches!(self.reason, StorageReason::System(code)
+            if received::full(io::Error::from_raw_os_error(code).kind()))
     }
     /// One localized line: the path, then what was wrong with it.
     fn line(&self, text: CliText) -> String {
@@ -479,7 +510,8 @@ fn start(
         ))
     })?;
     Ok(Context {
-        signals,
+        signals: Some(signals),
+        cancel: None,
         deadline: Instant::now() + DEADLINE,
         curl_checked: false,
         progress: progress::Progress::default(),
@@ -512,7 +544,10 @@ fn settle_with(
 ) -> Settled {
     let mut finalization = None;
     let mut error = result.err();
-    let interrupted = match context.signals.finish() {
+    let finished = context
+        .signals
+        .map_or(Ok(Finish::Clear), ArmedSignals::finish);
+    let interrupted = match finished {
         Ok(Finish::Clear) => false,
         Ok(Finish::Cancelled { finalization: owed }) => {
             finalization = Some(owed);
@@ -581,7 +616,8 @@ pub(crate) fn run(
         &mut report,
     );
     if result.is_ok() {
-        report.sessions = session_restart::observe(context.signals.poll_fd());
+        report.sessions =
+            session_restart::observe(context.signals.as_ref().and_then(ArmedSignals::poll_fd));
     }
     let completion_diagnostic = context.completion_diagnostic.take();
     let storage_cause = context.storage_cause.take();

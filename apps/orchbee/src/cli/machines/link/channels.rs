@@ -1,12 +1,13 @@
 //! The workers that serve the link's channels. A `session` channel relays a Session's Client
 //! endpoint through two workers, a `route` channel runs one routed command after the opener's
-//! `end`, an `ensure-session` channel starts a Session, and a `node` channel starts a remote node
-//! and relays its Worker's connection as a `session` channel relays. Workers commit link data only
-//! below a per-channel mark and wait on their channel's signal.
+//! `end`, an `ensure-session` channel starts a Session, a `node` channel starts a remote node and
+//! relays its Worker's connection as a `session` channel relays, and an `install` channel receives
+//! a release. Workers commit link data only below a per-channel mark and wait on their channel's
+//! signal.
 
 use super::{
     node,
-    state::{End, Entry, Shared, State, Work},
+    state::{End, Entry, Shared, State, Step, Work, next},
 };
 use crate::{
     cli::machines::routing,
@@ -14,7 +15,9 @@ use crate::{
 };
 use orchbee_local_runtime::SessionName;
 use orchbee_machine_hub_client::LocalStream;
-use orchbee_machine_protocol::{Delivery, MAXIMUM_DATA_PAYLOAD_BYTES, Message, ResetReason, link};
+use orchbee_machine_protocol::{
+    Delivery, MAXIMUM_CREDIT, MAXIMUM_DATA_PAYLOAD_BYTES, Message, ResetReason, link,
+};
 use std::{
     io::{self, Read, Write},
     net::Shutdown,
@@ -48,7 +51,7 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
             let length = bytes.len();
             if let Some(entry) = state.channels.live(channel) {
                 match entry.work {
-                    Work::Session | Work::Node => {
+                    Work::Session | Work::Node | Work::Install => {
                         entry.inbound.push_back(bytes);
                         entry.signal.notify_all();
                     }
@@ -65,7 +68,7 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
                 return;
             };
             match entry.work {
-                Work::Session | Work::Node => {
+                Work::Session | Work::Node | Work::Install => {
                     entry.opener_ended = true;
                     entry.signal.notify_all();
                 }
@@ -146,10 +149,32 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
                 relay_node(&worker, channel, &node);
             });
         }
-        // The hub negotiated no capability `node`, and a link that did not negotiate `install`
-        // never delivers one.
-        link::Channel::Node(_) | link::Channel::Install(_) => {
+        // The hub negotiated no capability `node`.
+        link::Channel::Node(_) => {
             let _reset = state.connection.reset(channel, ResetReason::Unsupported);
+        }
+        link::Channel::Install(open) => {
+            if !open.fits() {
+                let _reset = state.connection.reset(channel, ResetReason::TooLarge);
+                return;
+            }
+            // One install at a time, and only on a link whose `facts` offered them.
+            if !state.installs || state.channels.installs() > 0 {
+                let _reset = state.connection.reset(channel, ResetReason::Unavailable);
+                return;
+            }
+            if state.connection.accept(channel).is_err() {
+                return;
+            }
+            let _widened = state.connection.widen(channel, MAXIMUM_CREDIT);
+            let entry = Entry::new(Work::Install);
+            let cancel = entry.cancel.clone();
+            let worker = link.clone();
+            // Until the opener's `end` only the store's private download folder changes, and it
+            // is emptied again, so the channel is begun later.
+            let _started = start_worker(state, channel, entry, move || {
+                super::install::receive(&worker, channel, &open, cancel);
+            });
         }
     }
 }
@@ -210,14 +235,6 @@ fn commit(link: &Shared, channel: u32, bytes: &[u8]) -> bool {
     }
 }
 
-/// Closes `channel` with `outcome` unless it already ended, then ends it at this end.
-fn settle(state: &mut State, channel: u32, outcome: link::Outcome) {
-    if state.channels.live(channel).is_some() {
-        let _closed = state.connection.close(channel, outcome);
-    }
-    state.channels.finish(channel);
-}
-
 /// The `session` worker that connects and then relays the endpoint's bytes to the link.
 fn relay_endpoint(link: &Arc<Shared>, channel: u32, name: &SessionName) {
     relay(link, channel, connect(name));
@@ -269,7 +286,7 @@ fn relay(link: &Arc<Shared>, channel: u32, stream: Result<LocalStream, ResetReas
         }
     };
     let mut state = link.lock();
-    settle(&mut state, channel, outcome);
+    state.settle(channel, outcome);
     state.channels.release(channel);
     link.wake();
 }
@@ -325,32 +342,10 @@ fn connect(name: &SessionName) -> Result<LocalStream, ResetReason> {
     Ok(stream)
 }
 
-enum Step {
-    Write(Vec<u8>),
-    OpenerEnded,
-    Gone,
-}
-
 /// The `session` worker that writes the hub's bytes to the endpoint and returns credit for them.
 fn relay_link(link: &Shared, channel: u32, mut stream: &LocalStream) {
     loop {
-        let step = {
-            let mut state = link.lock();
-            loop {
-                let Some(entry) = state.channels.live(channel) else {
-                    break Step::Gone;
-                };
-                if let Some(bytes) = entry.inbound.pop_front() {
-                    break Step::Write(bytes);
-                }
-                if entry.opener_ended {
-                    break Step::OpenerEnded;
-                }
-                let signal = entry.signal.clone();
-                state = wait(&signal, state);
-            }
-        };
-        match step {
+        match next(link, channel) {
             Step::Write(bytes) => {
                 if let Err(error) = stream.write_all(&bytes) {
                     // A Session that closed its end is the other worker's `ended`; any other
@@ -358,7 +353,7 @@ fn relay_link(link: &Shared, channel: u32, mut stream: &LocalStream) {
                     if error.kind() == io::ErrorKind::BrokenPipe {
                         let _closed = stream.shutdown(Shutdown::Both);
                     } else {
-                        settle(&mut link.lock(), channel, link::Outcome::Failed);
+                        link.lock().settle(channel, link::Outcome::Failed);
                     }
                     break;
                 }
@@ -404,7 +399,7 @@ fn start_route(link: &Arc<Shared>, state: &mut State, channel: u32) {
 fn run_route(link: &Shared, channel: u32, request: &[u8], cancel: &AtomicBool) {
     let reply = routing::answer_packet(request, || cancel.load(Ordering::Acquire));
     if commit(link, channel, &reply) {
-        settle(&mut link.lock(), channel, link::Outcome::Replied);
+        link.lock().settle(channel, link::Outcome::Replied);
     }
     link.lock().channels.release(channel);
     link.wake();
@@ -428,7 +423,7 @@ fn start_session(link: &Shared, channel: u32, name: &SessionName) {
             Err(_) => link::Outcome::Failed,
         };
     let mut state = link.lock();
-    settle(&mut state, channel, outcome);
+    state.settle(channel, outcome);
     state.channels.release(channel);
     link.wake();
 }

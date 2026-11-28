@@ -9,7 +9,9 @@
 //! node's Worker outside that Job, whose connection it carries, and a later one for the same node
 //! replaces that Worker. Every Session and endpoint the helper opens is one the helper or its Session started, so
 //! an elevated run, whose helper relaunches with a standard token, reaches them as a run at Medium
-//! does.
+//! does. An `install` channel publishes and activates a release signed with the test key in the
+//! scratch store, answers `present` for it again, and leaves no version for a tampered file or
+//! another key's signature.
 #![cfg(windows)]
 
 #[allow(dead_code)]
@@ -17,6 +19,7 @@
 mod session;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::{Signer, SigningKey};
 use orchbee_connection_handshake::{
     AcceptorMessage, Build, ConnectionKind, InitiatorMessage, Offer, ProductVersion, SourceCommit,
     encode_initiator_frame, read_acceptor_message,
@@ -27,12 +30,13 @@ use orchbee_local_runtime::{
 };
 use orchbee_local_worker_protocol::{LocalWorkerMessage, WorkerHello, read_message, write_message};
 use orchbee_machine_protocol::{
-    ByeReason, Connection, Delivery, FrameDecoder, INITIAL_CREDIT, InstallationId, Message, Node,
-    ResetReason, SessionId, SessionName, WorkerId, link,
+    ByeReason, Connection, Count, Delivery, FrameDecoder, Gates, INITIAL_CREDIT, InstallationId,
+    Message, Node, ResetReason, SessionId, SessionName, Token, WorkerId, link,
 };
 use process_wrap::std::{AllowBreakaway, ChildWrapper, CommandWrap, JobObject, KillOnJobClose};
 use serde_json::{Value, json};
 use session::Fixture;
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs,
@@ -58,6 +62,10 @@ const WORKER: &str = "9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f";
 const START: Duration = Duration::from_secs(40);
 /// What the flooding endpoint offers its channel.
 const FLOOD_BYTES: usize = 4 * 1024 * 1024;
+/// Bounds one install: the transfer, publication's copy and checks, and the Client's version check.
+const INSTALL: Duration = Duration::from_secs(120);
+/// The checked-in test key, which only development and test builds trust.
+const TEST_KEY: &str = include_str!("../src/cli/update/tests/fixtures/test-only-signing-key.pem");
 
 #[test]
 fn one_link_carries_sessions_a_route_past_a_stalled_stream_and_session_starts() {
@@ -377,6 +385,204 @@ fn worker_hello(lane: &Lane) -> Option<WorkerHello> {
     }
 }
 
+/// The helper serves `install` into its own environment's store, here the scratch local folder: a
+/// tampered file and another key's signature each end the channel `verification-failed` with no
+/// version published, a release signed with the test key becomes the active version, and the same
+/// release again is `present` without its files.
+#[test]
+fn an_install_channel_publishes_only_a_release_signed_with_a_trusted_key() {
+    let fixture = Fixture::new("ml4-install-", &[]);
+    let release = Release::of(&fixture);
+    let store = Path::new(&fixture.path("local"))
+        .join("Programs")
+        .join(orchbee_local_runtime::environment_stem());
+    let mut hub = Hub::start(&fixture);
+    let facts = hub.until(WAIT, "facts", |hub| hub.facts.clone());
+    assert_eq!(facts.install, Some(link::InstallFact::Available));
+
+    let tampered = release.records(&release.signature, Some("cohort.json"));
+    assert_eq!(
+        hub.install(&release, &tampered),
+        link::Outcome::VerificationFailed
+    );
+    let stranger = signature(&SigningKey::from_bytes(&[7; 32]), &release.manifest);
+    assert_eq!(
+        hub.install(&release, &release.records(&stranger, None)),
+        link::Outcome::VerificationFailed
+    );
+    assert!(
+        !store.join("active.json").exists(),
+        "nothing refused is activated"
+    );
+
+    let records = release.records(&release.signature, None);
+    assert_eq!(hub.install(&release, &records), link::Outcome::Installed);
+    let pointer: Value =
+        serde_json::from_slice(&fs::read(store.join("active.json")).unwrap()).unwrap();
+    assert_eq!(pointer["active"]["product"], env!("CARGO_PKG_VERSION"));
+    let published = store.join("versions").join(env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        fs::read(published.join("release.json")).unwrap(),
+        release.manifest
+    );
+    assert_eq!(hub.install(&release, &records), link::Outcome::Present);
+    hub.bye();
+    let (status, _) = hub.finish(WAIT);
+    assert_eq!(status, Some(0));
+}
+
+/// A release as a development hub sends one: the staged Client under test, stand-ins for its
+/// peers, which an install never runs, the shipped adapter capsule and `cohort.json`, each with its
+/// bytes, in manifest order.
+struct Release {
+    manifest: Vec<u8>,
+    signature: Vec<u8>,
+    files: BTreeMap<String, Vec<u8>>,
+}
+
+impl Release {
+    fn of(fixture: &Fixture) -> Self {
+        let mut files = BTreeMap::new();
+        let client = CohortArtifact::Client.file_name();
+        let staged = Path::new(&fixture.path("cohort")).join(&client);
+        files.insert(client.clone(), fs::read(staged).unwrap());
+        let mut artifacts = serde_json::Map::new();
+        artifacts.insert("orchbee".into(), json!(hex(&files[&client])));
+        for (key, artifact) in [
+            ("orchbee-server", CohortArtifact::Server),
+            ("orchbee-worker", CohortArtifact::Worker),
+            ("orchbee-terminal-host", CohortArtifact::TerminalHost),
+        ] {
+            let bytes = format!("{key} stand-in, never run").into_bytes();
+            artifacts.insert(key.into(), json!(hex(&bytes)));
+            files.insert(artifact.file_name(), bytes);
+        }
+        let capsule = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/agent-integration-writer/agent-observation-adapters");
+        collect(&capsule, "agent-observation-adapters", &mut files);
+        let declared: Value =
+            serde_json::from_slice(&files["agent-observation-adapters/capsule.json"]).unwrap();
+        artifacts.insert(
+            "agent-observation-adapters".into(),
+            declared["payloadSha256"].clone(),
+        );
+        files.insert(
+            "cohort.json".into(),
+            serde_json::to_vec(&json!({"schemaVersion": 1, "artifacts": artifacts})).unwrap(),
+        );
+        let listed: Vec<Value> = files
+            .iter()
+            .map(|(path, bytes)| {
+                json!({"path": path, "url": path, "sha256": hex(bytes), "size": bytes.len()})
+            })
+            .collect();
+        let manifest = serde_json::to_vec(&json!({
+            "schemaVersion": 2,
+            "product": "orchbee",
+            "channel": "preview",
+            "platform": platform(),
+            "version": env!("CARGO_PKG_VERSION"),
+            "buildId": "link-install-test",
+            "files": listed,
+            "components": [],
+        }))
+        .unwrap();
+        let signature = signature(&test_key(), &manifest);
+        Self {
+            manifest,
+            signature,
+            files,
+        }
+    }
+
+    /// The channel's `open`.
+    fn open(&self) -> link::Channel {
+        let bytes = self.files.values().map(|bytes| bytes.len() as u64).sum();
+        link::Channel::Install(link::InstallOpen {
+            version: ProductVersion::new(env!("CARGO_PKG_VERSION")).unwrap(),
+            platform: Token::new(platform()).unwrap(),
+            files: Count::new(self.files.len() as u64).unwrap(),
+            bytes: Count::new(bytes).unwrap(),
+        })
+    }
+
+    /// Every record: the manifest, the signature document `signature`, then each listed file, the
+    /// file `tampered` names with its first byte changed.
+    fn records(&self, signature: &[u8], tampered: Option<&str>) -> Vec<u8> {
+        let mut records = Vec::new();
+        let documents = [
+            ("release.json", self.manifest.as_slice()),
+            ("release.json.sig", signature),
+        ];
+        let listed = self
+            .files
+            .iter()
+            .map(|(path, bytes)| (path.as_str(), bytes.as_slice()));
+        for (path, content) in documents.into_iter().chain(listed) {
+            records.extend_from_slice(&u16::try_from(path.len()).unwrap().to_be_bytes());
+            records.extend_from_slice(path.as_bytes());
+            records.extend_from_slice(&(content.len() as u64).to_be_bytes());
+            let start = records.len();
+            records.extend_from_slice(content);
+            if tampered == Some(path) {
+                records[start] ^= 1;
+            }
+        }
+        records
+    }
+}
+
+/// Adds every file below `directory` to `files` under `prefix`, with `/` between parts.
+fn collect(directory: &Path, prefix: &str, files: &mut BTreeMap<String, Vec<u8>>) {
+    for entry in fs::read_dir(directory).unwrap() {
+        let entry = entry.unwrap();
+        let name = format!("{prefix}/{}", entry.file_name().to_str().unwrap());
+        if entry.file_type().unwrap().is_dir() {
+            collect(&entry.path(), &name, files);
+        } else {
+            files.insert(name, fs::read(entry.path()).unwrap());
+        }
+    }
+}
+
+/// This build's release platform name.
+fn platform() -> String {
+    format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// The test signing key decoded from its PKCS #8 PEM, which wraps the Ed25519 seed in a fixed
+/// 16-byte prefix.
+fn test_key() -> SigningKey {
+    let body: String = TEST_KEY
+        .lines()
+        .skip_while(|line| *line != "-----BEGIN PRIVATE KEY-----")
+        .skip(1)
+        .take_while(|line| *line != "-----END PRIVATE KEY-----")
+        .collect();
+    let der = STANDARD.decode(body).unwrap();
+    let (_, seed) = der.split_at(16);
+    SigningKey::from_bytes(&seed.try_into().unwrap())
+}
+
+/// A signature document with one signature by `key` over `manifest` under the release domain.
+fn signature(key: &SigningKey, manifest: &[u8]) -> Vec<u8> {
+    let signed = [b"orchbee-release-manifest-v2\n".as_slice(), manifest].concat();
+    let key_id = hex(&key.verifying_key().to_bytes());
+    serde_json::to_vec(&json!({"signatures": [{
+        "keyId": &key_id[..16],
+        "algorithm": "ed25519",
+        "signature": STANDARD.encode(key.sign(&signed).to_bytes()),
+    }]}))
+    .unwrap()
+}
+
 /// The process ID of the running Server of the Session `session`.
 fn server_process(fixture: &Fixture, session: &str) -> u64 {
     let status = fixture.run(&["status", "server", "--session", session]);
@@ -561,13 +767,14 @@ impl Hub {
             .unwrap();
         stdin.flush().unwrap();
         let answer = read_acceptor_message(&mut stdout).unwrap();
-        assert!(
-            matches!(answer, AcceptorMessage::Answer(_)),
-            "the helper answers the offer: {answer:?}"
-        );
+        let AcceptorMessage::Answer(answer) = answer else {
+            panic!("the helper answers the offer: {answer:?}");
+        };
+        let mut connection = Connection::<link::Link>::initiator();
+        connection.set_gates(Gates::of(&answer.capabilities));
         let shared: Shared = Arc::new((
             Mutex::new(HubState {
-                connection: Connection::<link::Link>::initiator(),
+                connection,
                 facts: None,
                 lanes: BTreeMap::new(),
                 farewell: None,
@@ -658,6 +865,20 @@ impl Hub {
     fn bye(&self) {
         self.lock().connection.bye(ByeReason::Done).unwrap();
         self.shared.1.notify_all();
+    }
+
+    /// Opens an `install` channel for `release`, sends `records` and `end` unless the helper closed
+    /// the channel first, and returns its outcome.
+    fn install(&self, release: &Release, records: &[u8]) -> link::Outcome {
+        let channel = self.open(release.open());
+        if send_lane(&self.shared, channel, records) {
+            self.end(channel);
+        }
+        self.until(INSTALL, "the install's close", |hub| {
+            let lane = &hub.lanes[&channel];
+            assert_eq!(lane.reset, None, "the helper serves the channel");
+            lane.outcome
+        })
     }
 
     /// Waits for the helper to end the link and exit; then closes its input.

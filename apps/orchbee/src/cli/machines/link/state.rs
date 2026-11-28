@@ -9,7 +9,7 @@ use std::{
     collections::{BTreeMap, VecDeque},
     net::Shutdown,
     sync::{
-        Arc, Condvar,
+        Arc, Condvar, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
     time::Instant,
@@ -43,6 +43,8 @@ pub(super) struct State {
     pub(super) capacity: Option<Arc<Sampler>>,
     /// The hub negotiated `node`, so its `node` channels start remote nodes.
     pub(super) node: bool,
+    /// The hub negotiated `install` and `facts` said this helper serves it.
+    pub(super) installs: bool,
 }
 
 impl State {
@@ -59,12 +61,21 @@ impl State {
             writer_done: false,
             capacity,
             node,
+            installs: false,
         }
     }
 
     /// Whether the link still runs.
     pub(super) fn running(&self) -> bool {
         self.end.is_none()
+    }
+
+    /// Closes `channel` with `outcome` unless it already ended, then ends it at this end.
+    pub(super) fn settle(&mut self, channel: u32, outcome: link::Outcome) {
+        if self.channels.live(channel).is_some() {
+            let _closed = self.connection.close(channel, outcome);
+        }
+        self.channels.finish(channel);
     }
 
     /// Ends the link once: a channel on which nothing began is reset when the link can still carry
@@ -98,6 +109,7 @@ pub(super) enum Work {
     Route,
     Start,
     Node,
+    Install,
 }
 
 /// One channel the hub opened, from `open` until its last worker settles.
@@ -115,10 +127,10 @@ pub(super) struct Entry {
     pub(super) cancel: Arc<AtomicBool>,
     /// The Session's or the node Worker's connection, to close it when the channel ends.
     pub(super) endpoint: Option<LocalStream>,
-    /// `session` and `node`: the hub's bytes for the endpoint, bounded by the credit this end
-    /// granted.
+    /// `session`, `node` and `install`: the hub's bytes for the endpoint or the worker, bounded by
+    /// the credit this end granted.
     pub(super) inbound: VecDeque<Vec<u8>>,
-    /// `session` and `node`: the opener sent `end`.
+    /// `session`, `node` and `install`: the opener sent `end`.
     pub(super) opener_ended: bool,
     /// `route`: the request packet until the opener's `end`, bounded by the state machine.
     pub(super) request: Vec<u8>,
@@ -188,6 +200,11 @@ impl Table {
         self.running(Work::Start)
     }
 
+    /// Installs still running; a link serves one at a time.
+    pub(super) fn installs(&self) -> usize {
+        self.running(Work::Install)
+    }
+
     fn running(&self, work: Work) -> usize {
         self.entries
             .values()
@@ -245,6 +262,31 @@ impl Table {
     /// Forgets a channel that never got a worker.
     pub(super) fn remove(&mut self, channel: u32) {
         self.entries.remove(&channel);
+    }
+}
+
+/// What a worker that takes the hub's bytes does next.
+pub(super) enum Step {
+    Write(Vec<u8>),
+    OpenerEnded,
+    Gone,
+}
+
+/// Waits on `channel`'s signal for the hub's next bytes, its `end`, or the end of the channel.
+pub(super) fn next(link: &Shared, channel: u32) -> Step {
+    let mut state = link.lock();
+    loop {
+        let Some(entry) = state.channels.live(channel) else {
+            return Step::Gone;
+        };
+        if let Some(bytes) = entry.inbound.pop_front() {
+            return Step::Write(bytes);
+        }
+        if entry.opener_ended {
+            return Step::OpenerEnded;
+        }
+        let signal = entry.signal.clone();
+        state = signal.wait(state).unwrap_or_else(PoisonError::into_inner);
     }
 }
 

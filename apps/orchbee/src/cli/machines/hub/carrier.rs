@@ -22,7 +22,7 @@ use orchbee_connection_handshake::{
 };
 use orchbee_local_runtime::SessionName as LocalSession;
 use orchbee_machine_protocol::{
-    ByeReason, Connection, Delivery, Frame, FrameDecoder, MachineId, Message, SessionName,
+    ByeReason, Connection, Delivery, Frame, FrameDecoder, Gates, MachineId, Message, SessionName,
     hub::OfflineCause,
     link::{self, Channel, Link, Outcome},
 };
@@ -462,6 +462,12 @@ fn write(line: &LinkLine, mut input: PipeWriter, offer: &[u8]) {
 /// cannot grow the link's queue.
 fn read(shared: &Shared, carrier: u64, line: &LinkLine, mut output: PipeReader) {
     let answer = read_acceptor_message(&mut output);
+    // The records the answer negotiated decode from the link's first frame on.
+    if let Ok(AcceptorMessage::Answer(answer)) = &answer {
+        line.lock()
+            .connection
+            .set_gates(Gates::of(&answer.capabilities));
+    }
     let answered = {
         let mut hub = shared.lock();
         match answer {

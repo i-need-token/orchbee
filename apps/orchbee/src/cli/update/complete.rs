@@ -136,7 +136,7 @@ fn installed(store: &ReleaseStore, entry: &Entry) -> Option<Release> {
 }
 
 /// The signed release in `directory`, verified with this build's keys.
-fn own_release(directory: &Path) -> Result<Release, Error> {
+pub(super) fn own_release(directory: &Path) -> Result<Release, Error> {
     let read = |name: &str, limit: usize| -> Result<Vec<u8>, Error> {
         let mut bytes = Vec::new();
         open_release_file(directory, name)

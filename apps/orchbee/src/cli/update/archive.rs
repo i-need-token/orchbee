@@ -164,6 +164,24 @@ impl Download {
         unpacked.map(|()| path)
     }
 
+    /// Creates the private folder `unpacked\` for a release whose files a machine link delivers
+    /// one by one, and returns it; nothing is fetched or unpacked.
+    ///
+    /// # Errors
+    /// `storage` when the folder cannot be created or is not private.
+    pub fn receive(&mut self, context: &mut Context) -> Result<PathBuf, Error> {
+        context.check()?;
+        let path = self.folder.join(UNPACKED);
+        create_private_folder(&path).map_err(|error| context.storage(&path, &error))?;
+        permissions::open_directory(&path, false)
+            .and_then(|folder| {
+                permissions::require_private(&folder)
+                    .map_err(|error| permissions::naming(error, &path))
+            })
+            .map_err(|error| context.storage(&path, &error))?;
+        Ok(path)
+    }
+
     /// Ends the run: removes the archive and the unpacked tree and releases the lock. When a child
     /// that wrote here may still run, or removal fails, nothing more is removed and `pending` names
     /// the folder, unless it already names a stage.
@@ -187,7 +205,7 @@ impl Download {
 
 /// Creates `path` as a folder only its owner may enter: on Windows it inherits the download
 /// folder's private access list, and on Unix it takes mode 0700, which no umask widens.
-fn create_private_folder(path: &Path) -> io::Result<()> {
+pub(super) fn create_private_folder(path: &Path) -> io::Result<()> {
     #[cfg(windows)]
     return fs::create_dir(path);
     #[cfg(unix)]

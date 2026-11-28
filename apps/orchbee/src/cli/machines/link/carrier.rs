@@ -7,12 +7,15 @@ use super::super::{
     shared_carrier::{acceptor_profile, answer, frames, query},
 };
 use super::state::{End, Shared, State};
+use crate::cli::update::{ReceptionReadiness, reception_readiness};
 use orchbee_connection_handshake::{
     AcceptorLoad, AcceptorMessage, CANDIDATE_DEADLINE, CAPACITY, ConnectionKind, Decision,
-    DrainResult, ExitResult, Extensions, NODE, ProcessRole, ProcessState, RejectionReason,
+    DrainResult, ExitResult, Extensions, INSTALL, NODE, ProcessRole, ProcessState, RejectionReason,
     RequestKind, Unsupported, read_initiator_message,
 };
-use orchbee_machine_protocol::{Connection, Frame, FrameDecoder, FrameKind, PathText, Token, link};
+use orchbee_machine_protocol::{
+    Connection, Frame, FrameDecoder, FrameKind, Gates, PathText, Token, link,
+};
 use std::{
     fs::File,
     io::{self, IsTerminal, Read, Write},
@@ -37,6 +40,8 @@ const FAREWELL: Duration = Duration::from_secs(2);
 const COMMANDS_END: Duration = Duration::from_secs(5);
 /// How long the supervisor waits for Session starts, past their own 30-second deadline.
 const STARTS_END: Duration = Duration::from_secs(35);
+/// How long the supervisor waits for an install the link's end cancelled to leave the store.
+const INSTALLS_END: Duration = Duration::from_secs(30);
 
 /// Runs the helper and returns its exit status.
 pub(super) fn serve() -> u8 {
@@ -57,7 +62,8 @@ pub(super) fn serve() -> u8 {
             input,
             capacity,
             node,
-        } => run(input, output, facts, capacity, node),
+            install,
+        } => run(input, output, facts, capacity, node, install),
         Admission::Done(status) => status,
     }
 }
@@ -92,11 +98,12 @@ fn facts() -> Option<link::Facts> {
 
 enum Admission {
     /// The offer was answered; the link runs on this input, answering `capacity` and serving
-    /// `node` channels when the hub negotiated each.
+    /// `node` and `install` channels when the hub negotiated each.
     Link {
         input: File,
         capacity: bool,
         node: bool,
+        install: bool,
     },
     /// The frame was answered and the helper exits with this status.
     Done(u8),
@@ -144,11 +151,13 @@ fn admit(mut input: File, output: &mut File, started: Instant) -> Admission {
         Decision::Accept(reply) => {
             let capacity = reply.capabilities.contains(CAPACITY);
             let node = reply.capabilities.contains(NODE);
+            let install = reply.capabilities.contains(INSTALL);
             if answer(output, &AcceptorMessage::Answer(reply)) {
                 Admission::Link {
                     input,
                     capacity,
                     node,
+                    install,
                 }
             } else {
                 Admission::Done(ENDED)
@@ -191,14 +200,32 @@ fn admit(mut input: File, output: &mut File, started: Instant) -> Admission {
     }
 }
 
-/// Runs the admitted link until it ends and its farewell and commands settle.
-fn run(input: File, output: File, facts: link::Facts, capacity: bool, node: bool) -> u8 {
+/// Runs the admitted link until it ends and its farewell and commands settle. With `install`,
+/// `facts` says whether this helper serves an `install` channel.
+fn run(
+    input: File,
+    output: File,
+    mut facts: link::Facts,
+    capacity: bool,
+    node: bool,
+    install: bool,
+) -> u8 {
     let sampler = if capacity { Sampler::start() } else { None };
-    let link = Arc::new(Shared::new(State::new(
-        Connection::<link::Link>::acceptor(facts),
-        sampler,
-        node,
-    )));
+    facts.install = install.then(|| match reception_readiness() {
+        ReceptionReadiness::Ready => link::InstallFact::Available,
+        ReceptionReadiness::ForeignArchitecture => {
+            link::InstallFact::Unavailable(link::InstallUnavailable::ForeignArchitecture)
+        }
+        ReceptionReadiness::StoreUnavailable => {
+            link::InstallFact::Unavailable(link::InstallUnavailable::StoreUnavailable)
+        }
+    });
+    let installs = facts.install == Some(link::InstallFact::Available);
+    let mut connection = Connection::<link::Link>::acceptor(facts);
+    connection.set_gates(Gates { install });
+    let mut state = State::new(connection, sampler, node);
+    state.installs = installs;
+    let link = Arc::new(Shared::new(state));
     let writer = {
         let link = link.clone();
         thread::Builder::new()
@@ -246,6 +273,11 @@ fn supervise(link: &Shared) -> u8 {
     // A Session start is never abandoned halfway: its own deadline bounds it.
     let deadline = Instant::now() + STARTS_END;
     while state.channels.starts() > 0 && Instant::now() < deadline {
+        state = link.wait_until(state, deadline);
+    }
+    // The link's end cancelled any install; it removes what it wrote before the helper exits.
+    let deadline = Instant::now() + INSTALLS_END;
+    while state.channels.installs() > 0 && Instant::now() < deadline {
         state = link.wait_until(state, deadline);
     }
     if end == End::Violation {

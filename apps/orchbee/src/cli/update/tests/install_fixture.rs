@@ -205,7 +205,8 @@ pub(super) fn context() -> Context {
         match ArmedSignals::arm_interrupts_latched() {
             Ok(signals) => {
                 return Context {
-                    signals,
+                    signals: Some(signals),
+                    cancel: None,
                     deadline: Instant::now() + Duration::from_secs(60),
                     curl_checked: false,
                     progress: Progress::default(),

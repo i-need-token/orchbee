@@ -384,6 +384,54 @@ pub(super) fn install(
     Ok(())
 }
 
+/// Publishes and activates the release a machine link delivered into `directory`, which
+/// `release` and its signature document describe and which the reception verified and admitted:
+/// publication checks every file again and runs the Client's version check, an existing launcher is
+/// refreshed, and `activation` completes it without the PATH step and never below the active
+/// version. The store's `--no-path` record stays as it was.
+///
+/// # Errors
+/// Returns the first refusal or failure; `report` keeps the phase and every committed effect.
+pub(super) fn install_received(
+    root: &Path,
+    directory: &Path,
+    release: &mut Release,
+    signature: &[u8],
+    activation: Activation,
+    context: &mut Context,
+    report: &mut Report,
+) -> Result<(), Error> {
+    context.check()?;
+    report.phase = "copy";
+    let source = Source::release_directory(directory)?;
+    directory_files(release);
+    let path = install::publish(
+        root,
+        &source,
+        release,
+        signature,
+        install::version_probe,
+        context,
+        report,
+    )?;
+    report.phase = "activate";
+    path_step::refresh_launcher(root, &release.version)?;
+    install::activate(
+        root,
+        &path,
+        release,
+        activation,
+        Completion {
+            path: false,
+            allow_downgrade: false,
+        },
+        context,
+        report,
+    )?;
+    report.phase = "complete";
+    Ok(())
+}
+
 /// A release directory holds every file at its path, so no download location is consulted.
 fn directory_files(release: &mut Release) {
     for artifact in &mut release.files {
