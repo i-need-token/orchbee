@@ -21,6 +21,8 @@ interface UseWorkbenchCodeEditorOptions {
 	readonly heldLabels: ReadonlySet<string>;
 	/** Whether the window offers the File Bar, whose overlay shows the editors. */
 	readonly offered: boolean;
+	/** The window's quick input, where the overlay's info row asks. */
+	readonly quickInput: FileOverlayEditorHost['quickInput'];
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly shortcutBindings: WorkbenchShortcutBindings;
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
@@ -35,6 +37,7 @@ export function useWorkbenchCodeEditor({
 	actionScope,
 	heldLabels,
 	offered,
+	quickInput,
 	reportActionOutcome,
 	shortcutBindings,
 	shortcutPlatform,
@@ -58,8 +61,23 @@ export function useWorkbenchCodeEditor({
 	const shortcut = formatWorkbenchShortcut('actionsSearch', shortcutPlatform, shortcutBindings);
 	const searchActionsShortcut = heldLabels.has(shortcut) ? undefined : shortcut;
 	return React.useMemo(
-		() => ({ actionRuntime, actionScope, inFocusRegion, searchActions, searchActionsShortcut }),
-		[actionRuntime, actionScope, searchActions, searchActionsShortcut],
+		() => ({
+			actionRuntime,
+			actionScope,
+			inFocusRegion,
+			quickInput,
+			reportActionOutcome,
+			searchActions,
+			searchActionsShortcut,
+		}),
+		[
+			actionRuntime,
+			actionScope,
+			quickInput,
+			reportActionOutcome,
+			searchActions,
+			searchActionsShortcut,
+		],
 	);
 }
 

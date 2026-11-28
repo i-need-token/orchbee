@@ -1,0 +1,33 @@
+/* Below the content, as VS Code's status bar holds the editor's items: at its end, in VS Code's order.
+   The end keeps clear of the frame's rounded corner. */
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: flex-end;
+	height: var(--ob-ref-size-control-sm);
+	overflow: hidden;
+	padding-inline: var(--ob-ref-space-3);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.item {
+	flex: none;
+	color: var(--ob-sys-color-text-secondary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.item:is(:hover, :focus-visible) {
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* An item whose Action the editor does not offer now shows its value alone. */
+.value {
+	flex: none;
+	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}

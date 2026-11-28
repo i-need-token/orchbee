@@ -10,6 +10,7 @@ import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workben
 import {
 	useFileOverlayHostEditor,
 	useFileOverlayHostPlatform,
+	useFileOverlayHostPublishTextEditor,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { FileTabEditorMenu } from './components/file-tab-editor-menu/FileTabEditorMenu';
 import { useFileTabEditorActions } from './hooks/useFileTabEditorActions';
@@ -43,6 +44,7 @@ export function FileTabTextEditor({
 	const host = useFileOverlayHostEditor();
 	const rootReference = useRef<HTMLDivElement>(null);
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
+	useFileOverlayHostPublishTextEditor(handle);
 	const actionScope = useFileTabEditorActions(handle, host);
 	useWorkbenchKeyboardScope(rootReference, {
 		actionScope,

@@ -292,7 +292,11 @@ export class CodeEditorFileDocuments<
 	private textDocument(
 		path: string,
 		read: (
-			options: { readonly forceText: boolean; readonly limit: number },
+			options: {
+				readonly encoding: string | undefined;
+				readonly forceText: boolean;
+				readonly limit: number;
+			},
 			signal: AbortSignal,
 		) => Promise<FileResult<FileContent>>,
 	): CodeEditorTextDocument<Model> {
@@ -324,8 +328,10 @@ export class CodeEditorFileDocuments<
 			});
 			return { document, holders: 0, kind, resource };
 		}
-		const document = this.textDocument(path, ({ forceText, limit }, signal) =>
-			file.granted.then(() => content.read({ forceText, limit, mode: 'text', path }, signal)),
+		const document = this.textDocument(path, ({ encoding, forceText, limit }, signal) =>
+			file.granted.then(() =>
+				content.read({ encoding, forceText, limit, mode: 'text', path }, signal),
+			),
 		);
 		return { document, holders: 0, kind, resource };
 	}

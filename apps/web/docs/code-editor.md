@@ -149,9 +149,9 @@ a change that grows them reports the new sizes.
 | zh-CN message table, loaded only in zh-CN        | 96,957 B    | 26,219 B    |
 | 81 grammar chunks, each loaded with its language | 422,967 B   | 148,741 B   |
 | Largest grammar chunk                            | 18,564 B    | 4,463 B     |
-| Theme, JSON languages, documents and views       | 50,344 B    | 15,573 B    |
+| Theme, JSON languages, documents and views       | 55,447 B    | 17,389 B    |
 | Views' stylesheet                                | 4,019 B     | 1,299 B     |
-| Production web build growth                      | 4,730,060 B | 1,282,382 B |
+| Production web build growth                      | 4,749,084 B | 1,288,318 B |
 
 What the editor adds to the main bundle counts toward the
 [File Bar's main bundle cost](workbench.md#file-bar-main-bundle-cost): the Workbench's `Mod+K` rows

@@ -1,0 +1,93 @@
+import type { CodeEditorTextHandle, CodeEditorTextStatus } from '../../code-editor-text-handle';
+import type { editor, languages } from '../../monaco-entry';
+import { statusbarColumn } from './text-editor-columns';
+import { languageName } from './text-editor-languages';
+
+type TextEditorStatus = Pick<CodeEditorTextHandle, 'status' | 'subscribeStatus'>;
+
+/**
+ * VS Code's status bar reading of one editor. It follows the editor's events only while something
+ * listens, so an editor nobody reads costs nothing, and it hands out the same status until a part of
+ * it changes.
+ */
+export function followTextEditorStatus(
+	instance: editor.IStandaloneCodeEditor,
+	declared: Pick<typeof languages, 'getLanguages'>,
+): TextEditorStatus {
+	const listeners = new Set<() => void>();
+	let events: readonly { dispose(): void }[] = [];
+	let shown: CodeEditorTextStatus | null = null;
+	// Whether `shown` still holds: only while the events say when it stops holding.
+	let current = false;
+	const changed = (): void => {
+		current = false;
+		for (const listener of listeners) listener();
+	};
+	const read = (): CodeEditorTextStatus | null => {
+		const model = instance.getModel();
+		if (model === null) return null;
+		const selections = instance.getSelections() ?? [];
+		let charactersSelected = 0;
+		for (const selection of selections) {
+			charactersSelected += model.getCharacterCountInRange(selection);
+		}
+		const { indentSize, insertSpaces, tabSize } = model.getOptions();
+		const position = instance.getPosition();
+		const line = position?.lineNumber ?? 1;
+		return {
+			charactersSelected,
+			column:
+				position === null
+					? 1
+					: statusbarColumn(model.getLineContent(line), position.column, tabSize),
+			indentSize,
+			insertSpaces,
+			languageName: languageName(declared.getLanguages(), model.getLanguageId()),
+			line,
+			lineEnding: model.getEOL() === '\r\n' ? 'crlf' : 'lf',
+			selections: selections.length,
+			tabSize,
+		};
+	};
+	return {
+		status: () => {
+			if (current) return shown;
+			const next = read();
+			if (next === null || shown === null || !sameStatus(next, shown)) shown = next;
+			current = listeners.size > 0;
+			return shown;
+		},
+		subscribeStatus: (listener) => {
+			if (listeners.size === 0) {
+				events = [
+					instance.onDidChangeModel(changed),
+					instance.onDidChangeModelContent(changed),
+					instance.onDidChangeModelLanguage(changed),
+					instance.onDidChangeModelOptions(changed),
+					instance.onDidChangeCursorSelection(changed),
+				];
+			}
+			listeners.add(listener);
+			return () => {
+				if (!listeners.delete(listener) || listeners.size > 0) return;
+				for (const event of events) event.dispose();
+				events = [];
+				current = false;
+			};
+		},
+	};
+}
+
+function sameStatus(left: CodeEditorTextStatus, right: CodeEditorTextStatus): boolean {
+	return (
+		left.charactersSelected === right.charactersSelected &&
+		left.column === right.column &&
+		left.indentSize === right.indentSize &&
+		left.insertSpaces === right.insertSpaces &&
+		left.languageName === right.languageName &&
+		left.line === right.line &&
+		left.lineEnding === right.lineEnding &&
+		left.selections === right.selections &&
+		left.tabSize === right.tabSize
+	);
+}

@@ -1,4 +1,7 @@
 export const enUSFileOverlayMessages = {
+	'fileOverlay.actions.changeEncoding': 'Change File Encoding',
+	'fileOverlay.actions.changeEndOfLine': 'Change End of Line Sequence',
+	'fileOverlay.actions.changeLanguageMode': 'Change Language Mode',
 	'fileOverlay.actions.close': 'Close',
 	'fileOverlay.actions.closeAllEditors': 'Close All Editors',
 	'fileOverlay.actions.closeEditor': 'Close Editor',
@@ -9,6 +12,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.collapseAllDiffs': 'Collapse All Diffs',
 	'fileOverlay.actions.expand': 'Expand',
 	'fileOverlay.actions.expandAllDiffs': 'Expand All Diffs',
+	'fileOverlay.actions.goToLine': 'Go to Line/Column…',
 	'fileOverlay.actions.keepEditor': 'Keep Editor',
 	'fileOverlay.actions.lastEditor': 'Open Last Editor',
 	'fileOverlay.actions.moreActions': 'More Actions…',
@@ -31,11 +35,26 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.reopenClosedEditor': 'Reopen Closed Editor',
 	'fileOverlay.actions.restore': 'Restore',
 	'fileOverlay.actions.retry': 'Try Again',
+	'fileOverlay.actions.selectIndentation': 'Select Indentation',
 	'fileOverlay.actions.showEditor': 'Show Editor',
 	'fileOverlay.actions.showEditorsByMostRecentlyUsed': 'Show Editors By Most Recently Used',
 	'fileOverlay.actions.toggleFull': 'Expand / Restore File Overlay',
 	'fileOverlay.actions.unpin': 'Unpin',
 	'fileOverlay.actions.unpinEditor': 'Unpin Editor',
+	'fileOverlay.infoRow.autoDetect': 'Auto Detect',
+	'fileOverlay.infoRow.encodingPlaceholder': 'Select File Encoding to Reopen File',
+	'fileOverlay.infoRow.goToLinePrompt':
+		'{kind, select, line {Press Enter to go to line {line} or enter colon : to add a column number.} column {Press Enter to go to line {line} or enter a column number (from 1 to {columns}).} position {Press Enter to go to line {line} at column {column}.} offset {Type a character position to go to (from 1 to {characters}).} other {Type a line number to go to (from 1 to {lines}).}}',
+	'fileOverlay.infoRow.indentation':
+		'{kind, select, spacesAndTabs {Spaces: {indent} (Tab Size: {tab})} tabs {Tab Size: {tab}} other {Spaces: {indent}}}',
+	'fileOverlay.infoRow.languageDescription':
+		'{configured, select, true {({id}) - Configured Language} other {({id})}}',
+	'fileOverlay.infoRow.languagePlaceholder': 'Select Language Mode',
+	'fileOverlay.infoRow.languages': 'languages (identifier)',
+	'fileOverlay.infoRow.position':
+		'{kind, select, range {Ln {line}, Col {column} ({characters} selected)} selections {{selections} selections} selectionsRange {{selections} selections ({characters} characters selected)} other {Ln {line}, Col {column}}}',
+	'fileOverlay.infoRow.readOnly': 'The active code editor is read-only.',
+	'fileOverlay.infoRow.utf8Bom': 'UTF-8 with BOM',
 	'fileOverlay.label': 'File Overlay',
 	'fileOverlay.loadFailed': 'Couldn’t load the file overlay.',
 	'fileOverlay.multiDiff.noChangedFiles': 'No Changed Files',

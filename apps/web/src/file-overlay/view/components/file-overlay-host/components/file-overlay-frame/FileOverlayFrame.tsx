@@ -6,6 +6,7 @@ import {
 	type WorkbenchKeyboardScope,
 } from '../../../../../../workbench-keyboard-scopes';
 import { useFileOverlayHostStore } from '../../contexts/file-overlay-host-store';
+import { FileOverlayInfoRow } from './components/file-overlay-info-row/FileOverlayInfoRow';
 import {
 	FileOverlayPip,
 	type FileOverlayPipPlacement,
@@ -30,8 +31,9 @@ interface FileOverlayFrameProps {
 /**
  * The overlay's frame: a region landmark, never a dialog, since the rest of the window stays
  * operable. Its row holds the file tabs, then the active tab's title actions, and ends with Expand,
- * or Restore while the tier is full; the tabs control the content below as its tab panel.
- * Picture-in-picture is the same frame at its own box, so the content stays mounted: the row hides,
+ * or Restore while the tier is full; the tabs control the content below as its tab panel, and the
+ * info row under the content shows what VS Code's status bar shows of the active text editor.
+ * Picture-in-picture is the same frame at its own box, so the content stays mounted: both rows hide,
  * and the content shows beneath picture-in-picture's click shield, out of reach of the keys. Esc that
  * nothing inside took shrinks the open overlay.
  */
@@ -75,6 +77,7 @@ export function FileOverlayFrame({ pip }: FileOverlayFrameProps): ReactNode {
 				>
 					<FileTabContent />
 				</div>
+				<FileOverlayInfoRow shown={pip === null} />
 			</FileOverlayFrameStoreProvider>
 			{pip === null ? null : (
 				<FileOverlayPip

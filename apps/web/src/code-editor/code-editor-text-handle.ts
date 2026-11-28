@@ -9,21 +9,109 @@ export interface CodeEditorActionEntry {
 }
 
 /**
+ * What VS Code's status bar shows of a text editor's model: where the cursor stands, what the
+ * selections cover, the indentation, the line ending and the language.
+ */
+export interface CodeEditorTextStatus {
+	/** The characters the selections cover together. */
+	readonly charactersSelected: number;
+	/** The cursor's column as the status bar counts it: a tab reaches the next tab stop. */
+	readonly column: number;
+	readonly indentSize: number;
+	readonly insertSpaces: boolean;
+	/** The language's name, as Change Language Mode lists it. */
+	readonly languageName: string;
+	/** The cursor's line. */
+	readonly line: number;
+	/**
+	 * The model's line ending, which Enter inserts. Text without a line break takes the platform's,
+	 * as VS Code's does by default.
+	 */
+	readonly lineEnding: 'crlf' | 'lf';
+	/** How many selections the editor holds; a bare cursor counts as one. */
+	readonly selections: number;
+	readonly tabSize: number;
+}
+
+/**
+ * What a value typed into Go to Line names, by VS Code's reading: a line, counted from the end when
+ * negative, that `,`, `:` or `#` and a column may follow, or `:` and a character position. A line or
+ * a column past the model's stands for its last. A column counts as VS Code's Go to Line counts it,
+ * where a tab reaches the next tab stop and a wide character takes two. `line` names a line without
+ * a column, which Enter goes to the start of.
+ */
+export type CodeEditorGoToLineTarget =
+	| { readonly characters: number; readonly kind: 'offset-prompt' }
+	| { readonly column: number; readonly kind: 'position'; readonly line: number }
+	| { readonly columns: number; readonly kind: 'column-prompt'; readonly line: number }
+	| { readonly kind: 'line'; readonly line: number }
+	| { readonly kind: 'line-prompt'; readonly lines: number };
+
+/**
+ * VS Code's Go to Line on the model an editor shows. While it runs, the place each value names shows
+ * in the middle of the editor with its line highlighted. Accepting a value that names a place moves
+ * the cursor there and gives the editor the keys; cancelling, or accepting a value that names none,
+ * puts the view back. The first of the two ends it, and it does nothing once the editor shows another
+ * model.
+ */
+export interface CodeEditorGoToLine {
+	accept(value: string): void;
+	cancel(): void;
+	describe(value: string): CodeEditorGoToLineTarget;
+	preview(value: string): void;
+}
+
+/** A language a model can take, as Change Language Mode lists it. */
+export interface CodeEditorLanguage {
+	/** The file name endings that select it, such as `.ts`. */
+	readonly extensions: readonly string[];
+	readonly id: string;
+	readonly name: string;
+}
+
+/**
+ * VS Code's Change Language Mode on the model an editor shows, which every editor showing the model
+ * follows. It does nothing once the model is gone.
+ */
+export interface CodeEditorLanguageMode {
+	/** Whether the model has text, which VS Code offers Auto Detect for. */
+	readonly detectable: boolean;
+	/** The model's language now. */
+	readonly languageId: string;
+	/** Every language a model can take, by name. */
+	readonly languages: readonly CodeEditorLanguage[];
+	/** Auto Detect: gives the model the language the file at `path` opens in. */
+	detect(path: string): void;
+	set(languageId: string): void;
+}
+
+/**
  * What a text view's owner may do with its editor while the editor exists: list and run the
- * editor's own actions, and give it the keys. It holds no Monaco object, so it crosses into code
- * that never loads Monaco.
+ * editor's own actions, give it the keys, and read and run what VS Code's status bar shows for it. It
+ * holds no Monaco object, so it crosses into code that never loads Monaco.
  */
 export interface CodeEditorTextHandle {
+	/** Starts Change Language Mode on the model the editor shows; null while it shows none. */
+	changeLanguageMode(): CodeEditorLanguageMode | null;
 	/** Whether `node` lies in the editor, its widgets included. */
 	contains(node: Node): boolean;
 	/** Gives the editor the keys. */
 	focus(): void;
+	/** Starts Go to Line on the model the editor shows; null while it shows none. */
+	goToLine(): CodeEditorGoToLine | null;
 	/**
 	 * Runs the editor's command `id`, as its key would: one of its actions, or a command such as
 	 * `editor.action.clipboardCopyAction` that acts on the editor with the keys. Nothing happens where
 	 * the editor does not offer it now.
 	 */
 	run(id: string): void;
+	/**
+	 * What VS Code's status bar shows of the model the editor shows; null while it shows none. The
+	 * same object returns until a part of it changes.
+	 */
+	status(): CodeEditorTextStatus | null;
+	/** Calls `listener` whenever `status` may answer differently, until the function returned runs. */
+	subscribeStatus(listener: () => void): () => void;
 	/**
 	 * The actions the editor offers now, which a command palette lists, as Monaco's
 	 * `getSupportedActions` reads them. Some offer themselves only while the editor has the keys, or

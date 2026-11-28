@@ -341,6 +341,7 @@ export function Workbench({
 		actionScope: view.actionScope,
 		heldLabels: configuredCommandKeys.keys.heldLabels,
 		offered: fileBarOffered,
+		quickInput: quickInputSessions,
 		reportActionOutcome: view.reportActionOutcome,
 		shortcutBindings: effectiveShortcutBindings,
 		shortcutPlatform,

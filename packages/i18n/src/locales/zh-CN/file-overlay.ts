@@ -1,6 +1,9 @@
 import type { FileOverlayMessageId } from '../en-US';
 
 export const zhCNFileOverlayMessages = {
+	'fileOverlay.actions.changeEncoding': '更改文件编码',
+	'fileOverlay.actions.changeEndOfLine': '更改行尾序列',
+	'fileOverlay.actions.changeLanguageMode': '更改语言模式',
 	'fileOverlay.actions.close': '关闭',
 	'fileOverlay.actions.closeAllEditors': '关闭所有编辑器',
 	'fileOverlay.actions.closeEditor': '关闭编辑器',
@@ -11,6 +14,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.actions.collapseAllDiffs': '折叠所有差异',
 	'fileOverlay.actions.expand': '展开',
 	'fileOverlay.actions.expandAllDiffs': '展开所有差异',
+	'fileOverlay.actions.goToLine': '转到行/列…',
 	'fileOverlay.actions.keepEditor': '保留编辑器',
 	'fileOverlay.actions.lastEditor': '打开最后一个编辑器',
 	'fileOverlay.actions.moreActions': '更多操作…',
@@ -32,11 +36,26 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.actions.reopenClosedEditor': '重新打开已关闭的编辑器',
 	'fileOverlay.actions.restore': '还原',
 	'fileOverlay.actions.retry': '重试',
+	'fileOverlay.actions.selectIndentation': '选择缩进',
 	'fileOverlay.actions.showEditor': '显示编辑器',
 	'fileOverlay.actions.showEditorsByMostRecentlyUsed': '按最近使用显示编辑器',
 	'fileOverlay.actions.toggleFull': '展开 / 还原文件浮窗',
 	'fileOverlay.actions.unpin': '取消固定',
 	'fileOverlay.actions.unpinEditor': '取消固定编辑器',
+	'fileOverlay.infoRow.autoDetect': '自动检测',
+	'fileOverlay.infoRow.encodingPlaceholder': '选择文件编码以重新打开文件',
+	'fileOverlay.infoRow.goToLinePrompt':
+		'{kind, select, line {按 Enter 转到第 {line} 行，或键入冒号 : 添加列号。} column {按 Enter 转到第 {line} 行，或键入列号（从 1 到 {columns}）。} position {按 Enter 转到第 {line} 行第 {column} 列。} offset {键入要转到的字符位置（从 1 到 {characters}）。} other {键入要转到的行号（从 1 到 {lines}）。}}',
+	'fileOverlay.infoRow.indentation':
+		'{kind, select, spacesAndTabs {空格：{indent}（制表符长度：{tab}）} tabs {制表符长度：{tab}} other {空格：{indent}}}',
+	'fileOverlay.infoRow.languageDescription':
+		'{configured, select, true {（{id}）- 已配置的语言} other {（{id}）}}',
+	'fileOverlay.infoRow.languagePlaceholder': '选择语言模式',
+	'fileOverlay.infoRow.languages': '语言（标识符）',
+	'fileOverlay.infoRow.position':
+		'{kind, select, range {行 {line}，列 {column}（已选择 {characters}）} selections {{selections} 个选择} selectionsRange {{selections} 个选择（已选择 {characters} 个字符）} other {行 {line}，列 {column}}}',
+	'fileOverlay.infoRow.readOnly': '活动代码编辑器为只读模式。',
+	'fileOverlay.infoRow.utf8Bom': '带 BOM 的 UTF-8',
 	'fileOverlay.label': '文件浮窗',
 	'fileOverlay.loadFailed': '没能加载文件浮窗。',
 	'fileOverlay.multiDiff.noChangedFiles': '没有已更改的文件',

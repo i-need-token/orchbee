@@ -1,7 +1,17 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
+import {
+	createContext,
+	createElement,
+	useContext,
+	useEffect,
+	useMemo,
+	useState,
+	useSyncExternalStore,
+	type ReactNode,
+} from 'react';
 import { useStore } from 'zustand';
 
+import type { CodeEditorTextHandle } from '../../../../../code-editor';
 import type { FileOverlayEvent, FileOverlayState } from '../../../../model';
 import type { FileOverlayStore, FileTabContents } from '../../../../workspace-stores';
 import type {
@@ -24,12 +34,39 @@ interface FileOverlayHostValue {
 	readonly returnFocus: () => void;
 	readonly shortcutLabels: FileOverlayShortcutLabels;
 	readonly store: FileOverlayStore;
+	readonly textEditor: FileOverlayTextEditorSlot;
 	readonly workspaceId: string;
+}
+
+/** The active tab's text editor, which its view publishes and the info row reads. */
+interface FileOverlayTextEditorSlot {
+	readonly get: () => CodeEditorTextHandle | null;
+	readonly set: (handle: CodeEditorTextHandle | null) => void;
+	readonly subscribe: (listener: () => void) => () => void;
+}
+
+function createTextEditorSlot(): FileOverlayTextEditorSlot {
+	let handle: CodeEditorTextHandle | null = null;
+	const listeners = new Set<() => void>();
+	return {
+		get: () => handle,
+		set: (next) => {
+			if (next === handle) return;
+			handle = next;
+			for (const listener of listeners) listener();
+		},
+		subscribe: (listener) => {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+	};
 }
 
 const FileOverlayHostContext = createContext<FileOverlayHostValue | null>(null);
 
-interface FileOverlayHostStoreProviderProps extends FileOverlayHostValue {
+interface FileOverlayHostStoreProviderProps extends Omit<FileOverlayHostValue, 'textEditor'> {
 	readonly children: ReactNode;
 }
 
@@ -52,6 +89,7 @@ export function FileOverlayHostStoreProvider({
 	store,
 	workspaceId,
 }: FileOverlayHostStoreProviderProps): ReactNode {
+	const [textEditor] = useState(createTextEditorSlot);
 	const value = useMemo(
 		() => ({
 			changes,
@@ -65,6 +103,7 @@ export function FileOverlayHostStoreProvider({
 			returnFocus,
 			shortcutLabels,
 			store,
+			textEditor,
 			workspaceId,
 		}),
 		[
@@ -79,6 +118,7 @@ export function FileOverlayHostStoreProvider({
 			returnFocus,
 			shortcutLabels,
 			store,
+			textEditor,
 			workspaceId,
 		],
 	);
@@ -162,4 +202,21 @@ export function useFileOverlayHostReturnFocus(): () => void {
 /** The keys bound to the overlay's Actions, for the controls' tooltips. */
 export function useFileOverlayHostShortcutLabels(): FileOverlayShortcutLabels {
 	return useFileOverlayHostValue().shortcutLabels;
+}
+
+/** Publishes the active tab's text editor to the info row, until it goes away. */
+export function useFileOverlayHostPublishTextEditor(handle: CodeEditorTextHandle | null): void {
+	const { textEditor } = useFileOverlayHostValue();
+	useEffect(() => {
+		textEditor.set(handle);
+		return () => {
+			if (textEditor.get() === handle) textEditor.set(null);
+		};
+	}, [handle, textEditor]);
+}
+
+/** The active tab's text editor; null while an image shows, or before the editor exists. */
+export function useFileOverlayHostTextEditor(): CodeEditorTextHandle | null {
+	const { textEditor } = useFileOverlayHostValue();
+	return useSyncExternalStore(textEditor.subscribe, textEditor.get, textEditor.get);
 }

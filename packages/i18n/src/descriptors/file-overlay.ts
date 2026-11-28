@@ -7,6 +7,18 @@ const message = createMessageDescriptorFactory(enUSFileOverlayMessages);
 
 /** The file overlay: the frame over the terminal area where files open in tabs. */
 export const fileOverlayMessages = defineMessages({
+	changeEncoding: message(
+		'fileOverlay.actions.changeEncoding',
+		'Action, and the tooltip of the info row’s encoding, that reopens the file in another encoding.',
+	),
+	changeEndOfLine: message(
+		'fileOverlay.actions.changeEndOfLine',
+		'Action, and the tooltip of the info row’s line ending (LF or CRLF).',
+	),
+	changeLanguageMode: message(
+		'fileOverlay.actions.changeLanguageMode',
+		'Action, and the tooltip of the info row’s language, that picks the file’s language.',
+	),
 	close: message(
 		'fileOverlay.actions.close',
 		'Accessible name of the button at the end of a file tab in the file overlay that closes that tab.',
@@ -46,6 +58,50 @@ export const fileOverlayMessages = defineMessages({
 	expandAllDiffs: message(
 		'fileOverlay.actions.expandAllDiffs',
 		'Action and title button that expands every file of a multi-diff tab.',
+	),
+	goToLine: message(
+		'fileOverlay.actions.goToLine',
+		'Action, and the tooltip of the info row’s cursor position, that moves the cursor to a typed line.',
+	),
+	infoRowAutoDetect: message(
+		'fileOverlay.infoRow.autoDetect',
+		'Language pick item that takes the language from the file name.',
+	),
+	infoRowEncodingPlaceholder: message(
+		'fileOverlay.infoRow.encodingPlaceholder',
+		'Placeholder of the encoding pick.',
+	),
+	infoRowGoToLinePrompt: message(
+		'fileOverlay.infoRow.goToLinePrompt',
+		'Go to Line prompt for the value typed: a colon after the line starts a column, a leading colon a character position.',
+	),
+	infoRowIndentation: message(
+		'fileOverlay.infoRow.indentation',
+		'Info row indentation: spaces per indent, and the tab width.',
+	),
+	infoRowLanguageDescription: message(
+		'fileOverlay.infoRow.languageDescription',
+		'Language identifier in the language pick, marked for the file’s language.',
+	),
+	infoRowLanguagePlaceholder: message(
+		'fileOverlay.infoRow.languagePlaceholder',
+		'Placeholder of the language pick.',
+	),
+	infoRowLanguages: message(
+		'fileOverlay.infoRow.languages',
+		'Separator label in the language pick, lowercase as in VS Code.',
+	),
+	infoRowPosition: message(
+		'fileOverlay.infoRow.position',
+		'Info row cursor position, or the number of selections.',
+	),
+	infoRowReadOnly: message(
+		'fileOverlay.infoRow.readOnly',
+		'Pick item shown while the file is read-only.',
+	),
+	infoRowUtf8Bom: message(
+		'fileOverlay.infoRow.utf8Bom',
+		'Info row encoding: UTF-8 with a byte order mark.',
 	),
 	keepEditor: message(
 		'fileOverlay.actions.keepEditor',
@@ -186,6 +242,10 @@ export const fileOverlayMessages = defineMessages({
 	saveQuestionSaveAll: message(
 		'fileOverlay.saveQuestion.saveAll',
 		'Button of the save question about several file overlay tabs with unsaved edits that saves their files, then closes the tabs.',
+	),
+	selectIndentation: message(
+		'fileOverlay.actions.selectIndentation',
+		'Tooltip of the info row’s indentation.',
 	),
 	showEditor: message(
 		'fileOverlay.actions.showEditor',

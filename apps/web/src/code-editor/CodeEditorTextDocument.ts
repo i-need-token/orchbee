@@ -33,7 +33,11 @@ interface CodeEditorTextDocumentOptions<Model> {
 	readonly limit: number;
 	/** Reads the file as text, as `FileContentPort.read` does with the document's path. */
 	readonly read: (
-		options: { readonly forceText: boolean; readonly limit: number },
+		options: {
+			readonly encoding: string | undefined;
+			readonly forceText: boolean;
+			readonly limit: number;
+		},
 		signal: AbortSignal,
 	) => Promise<FileResult<FileContent>>;
 	/** Takes the text a reload decoded into the model the document shows. */
@@ -53,6 +57,8 @@ const FAILED_STATE = { error: FAILED, kind: 'error' } as const;
 export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 	private controller: AbortController | null = null;
 	private disposed = false;
+	/** The encoding Reopen with Encoding chose, for content without a byte order mark. */
+	private encoding: string | undefined = undefined;
 	private forceText = false;
 	private limit: number;
 	private readonly listeners = new Set<() => void>();
@@ -104,6 +110,17 @@ export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 		else this.read();
 	}
 
+	/**
+	 * VS Code's Reopen with Encoding: reads the file again, decoding content without a byte order
+	 * mark as `encoding`, as every later read does. Shown text takes the new text into its model, as a
+	 * reload does.
+	 */
+	public reopenWithEncoding(encoding: string): void {
+		if (this.disposed) return;
+		this.encoding = encoding;
+		this.reload();
+	}
+
 	public dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
@@ -138,10 +155,11 @@ export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 			this.controller = null;
 			if (state !== null) this.update(state);
 		};
+		const { encoding } = this;
 		const options =
 			shown === null
-				? { forceText: this.forceText, limit: this.limit }
-				: { forceText: true, limit: LIFTED_LIMIT };
+				? { encoding, forceText: this.forceText, limit: this.limit }
+				: { encoding, forceText: true, limit: LIFTED_LIMIT };
 		void this.options.read(options, controller.signal).then(
 			(result) =>
 				settle(() => (shown === null ? this.settled(result) : this.reloaded(shown, result))),

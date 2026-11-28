@@ -1,6 +1,12 @@
 export { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from './code-editor-actions';
 export type { CodeEditorMultiDiffHandle } from './code-editor-multi-diff-handle';
-export type { CodeEditorActionEntry, CodeEditorTextHandle } from './code-editor-text-handle';
+export type {
+	CodeEditorActionEntry,
+	CodeEditorGoToLineTarget,
+	CodeEditorLanguageMode,
+	CodeEditorTextHandle,
+	CodeEditorTextStatus,
+} from './code-editor-text-handle';
 export { codeEditorFontZoom } from './code-editor-font-zoom';
 export type {
 	CodeEditorOverlayDocuments,

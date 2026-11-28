@@ -1,4 +1,9 @@
-import type { ActionRuntime, ActionScope } from '@orchbee/actions';
+import type {
+	ActionExecution,
+	ActionInvocationSource,
+	ActionRuntime,
+	ActionScope,
+} from '@orchbee/actions';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import type { ProductIconName } from '@orchbee/ui/components';
 import type { ComponentType, Ref, RefObject } from 'react';
@@ -86,6 +91,54 @@ export interface FileOverlayCommands {
 	readonly unpinTab: (tabId: string, source: FileOverlayCommandSource) => void;
 }
 
+/** An item, or a separator with an optional label, of one of the quick input's picks. */
+type FileOverlayPickEntry<Value> =
+	| {
+			readonly description?: string | undefined;
+			/** VS Code's icon for the file named so, before the label. */
+			readonly icon?:
+				| { readonly kind: 'file'; readonly name: string; readonly path: string }
+				| undefined;
+			readonly id: string;
+			readonly kind: 'item';
+			readonly label: string;
+			readonly value: Value;
+	  }
+	| { readonly kind: 'separator'; readonly label?: string | undefined };
+
+type FileOverlayQuickInputOutcome<Value> =
+	| { readonly kind: 'accepted'; readonly value: Value }
+	| { readonly kind: 'cancelled' };
+
+/** The window's shared quick input, where the info row asks what VS Code's status bar asks there. */
+interface FileOverlayQuickInput {
+	/** One line of text, checked as it changes, as Go to Line takes a line number. */
+	input(request: {
+		/** The field's accessible name. */
+		readonly title?: string | undefined;
+		readonly validate?:
+			| ((
+					value: string,
+					signal: AbortSignal,
+			  ) => Promise<{
+					readonly message: string;
+					readonly severity: 'error' | 'info' | 'warning';
+			  } | null>)
+			| undefined;
+	}): Promise<FileOverlayQuickInputOutcome<string>>;
+	pick<Value>(request: {
+		/** The item active first, the first one unless this names another. */
+		readonly activation?: { readonly id: string } | undefined;
+		readonly entries: readonly FileOverlayPickEntry<Value>[];
+		readonly matchOnDescription?: boolean | undefined;
+		readonly placeholder?: string | undefined;
+		/** Ends the pick as cancelled once it aborts. */
+		readonly signal?: AbortSignal | undefined;
+		/** The pick's accessible name. */
+		readonly title?: string | undefined;
+	}): Promise<FileOverlayQuickInputOutcome<Value>>;
+}
+
 /** What the text editor in the overlay needs of the Workbench around it. */
 export interface FileOverlayEditorHost {
 	/** The runtime where the editor's own commands join the Workbench's Actions. */
@@ -97,6 +150,16 @@ export interface FileOverlayEditorHost {
 	 * editor. Focus outside them, as in Action search or a menu, leaves the editor its commands.
 	 */
 	readonly inFocusRegion: (target: EventTarget) => boolean;
+	/** Where the info row's commands ask what VS Code's ask in its quick input. */
+	readonly quickInput: FileOverlayQuickInput;
+	/**
+	 * Runs an Action a person invoked from one of the overlay's controls, and says its refusal or
+	 * failure when nothing else did.
+	 */
+	readonly reportActionOutcome: (
+		source: ActionInvocationSource,
+		start: () => ActionExecution<unknown>,
+	) => void;
 	/** Opens Action search on Actions: the editor menu's last item, where VS Code's is Command Palette. */
 	readonly searchActions: () => void;
 	/** The keys that open Action search on Actions, absent while a configured command holds them. */

@@ -3,7 +3,10 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import type { CodeEditorTextHandle } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
-import type { editor } from '../../monaco-entry';
+import type { editor, languages } from '../../monaco-entry';
+import { startGoToLine } from './startGoToLine';
+import { changeLanguageMode } from './text-editor-languages';
+import { followTextEditorStatus } from './followTextEditorStatus';
 
 /**
  * The text editor over Monaco's defaults: read only, without word-based suggestions, and without
@@ -20,7 +23,11 @@ const TEXT_EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
 
 /** What the hook needs of Monaco, from what `loadCodeEditor` resolves to. */
 export interface TextEditorRuntime {
-	readonly editor: Pick<typeof editor, 'MouseTargetType' | 'create'>;
+	readonly editor: Pick<
+		typeof editor,
+		'MouseTargetType' | 'OverviewRulerLane' | 'create' | 'setModelLanguage'
+	>;
+	readonly languages: Pick<typeof languages, 'getLanguages'>;
 }
 
 interface TextEditorOptions {
@@ -87,7 +94,7 @@ export function useTextEditor({
 			}
 		});
 		setInstance(created);
-		announce(textHandle(created));
+		announce(textHandle(created, runtime));
 		return () => {
 			announce(null);
 			// The shown file's view state outlives the editor.
@@ -123,11 +130,19 @@ export function useTextEditor({
 }
 
 /** The editor as its view's owner may use it. */
-function textHandle(instance: editor.IStandaloneCodeEditor): CodeEditorTextHandle {
+function textHandle(
+	instance: editor.IStandaloneCodeEditor,
+	runtime: TextEditorRuntime,
+): CodeEditorTextHandle {
+	const { status, subscribeStatus } = followTextEditorStatus(instance, runtime.languages);
 	return {
+		changeLanguageMode: () => changeLanguageMode(instance, runtime),
 		contains: (node) => instance.getContainerDomNode().contains(node),
 		focus: () => instance.focus(),
+		goToLine: () => startGoToLine(instance, runtime.editor),
 		run: (id) => instance.trigger('orchbee', id, null),
+		status,
+		subscribeStatus,
 		supportedActions: () =>
 			instance.getSupportedActions().map(({ alias, id, label }) => ({ alias, id, label })),
 		supports: (id) => instance.getAction(id)?.isSupported() === true,
