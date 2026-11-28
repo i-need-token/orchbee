@@ -15,6 +15,7 @@ order, with `contractVersion: 1` and the per-platform table names in `platforms`
 | `maximumEntries`             | Most entries in a `structured` value                                                                                        |
 | `default`                    | Effective value when the key is absent; `null` when absent means no value                                                   |
 | `scope`                      | `client` (read from the Client's own machine) or `server` (read from the attached Server's machine)                         |
+| `owner`                      | `device` (one value for every Session on that machine) or `session` (each Session's own value)                              |
 | `clients`                    | `both`, `tui` or `desktop`                                                                                                  |
 | `effect`                     | `immediate`, `new-terminals` or `restart`                                                                                   |
 | `category`, `group`          | Settings-page placement ids                                                                                                 |

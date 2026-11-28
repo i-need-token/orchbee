@@ -53,19 +53,31 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(2);
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 const VERSION: LogValue = LogValue::Token(env!("CARGO_PKG_VERSION"));
 
-/// Reads the managed start's configuration at `location` with this process's environment.
+/// Reads the managed start's configuration at `location` with this process's environment, for the
+/// Session whose runtime folder is `runtime`: the folder is named after the Session.
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 fn read_configuration(
     location: startup_configuration::Location,
+    runtime: &Path,
 ) -> Result<orchbee_local_runtime::UserSettingsLoad, orchbee_local_runtime::SettingsError> {
-    location.read(
-        || orchbee_local_runtime::read_startup_settings(|name| std::env::var_os(name)),
+    use orchbee_local_runtime::{SessionName, SettingsLocation, read_startup_settings_at};
+    let env = |name: &str| std::env::var_os(name);
+    let session = runtime
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .and_then(|leaf| SessionName::parse(leaf).ok());
+    let location = location.resolve(
+        || orchbee_local_runtime::settings_location(env, session.as_ref()),
         |path, explicit| {
-            orchbee_local_runtime::read_startup_settings_at(path, explicit, |name| {
-                std::env::var_os(name)
-            })
+            SettingsLocation::with_session(
+                path.map(Path::to_owned),
+                explicit,
+                session.as_ref(),
+                env,
+            )
         },
-    )
+    )?;
+    read_startup_settings_at(&location, env)
 }
 
 /// The refusal a restart's successor ended with before the Server it replaces prepared, which its
@@ -130,7 +142,7 @@ pub(crate) fn run(
         let configuration = startup_configuration::parse(arguments)?;
         // POSIX reads it once the managed start catches stop signals.
         #[cfg(windows)]
-        let configuration = read_configuration(configuration)
+        let configuration = read_configuration(configuration, &runtime)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
         log_event(LogLevel::Info, "started", &[("version", VERSION)]);
         let outcome = match ticket {

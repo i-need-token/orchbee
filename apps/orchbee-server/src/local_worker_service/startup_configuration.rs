@@ -1,6 +1,7 @@
 //! Read the managed startup configuration once, before any process or durable effect. The Client
-//! freezes only the location; the read is the Server's authoritative baseline.
-use orchbee_local_runtime::{SettingsError, UserSettingsLoad};
+//! freezes only the location of the device file; the Server places its Session's own file beside
+//! it, and the read is the Server's authoritative baseline.
+use orchbee_local_runtime::SettingsError;
 use std::{ffi::OsString, io, path::Path, path::PathBuf};
 
 /// Where the managed start reads its configuration.
@@ -16,15 +17,16 @@ pub(super) enum Location {
 }
 
 impl Location {
-    /// Reads the configuration at this location, through the shared settings owner.
-    pub(super) fn read(
+    /// Resolves this location through the shared settings owner: `environment` for a direct start,
+    /// `frozen` with the file the Client froze.
+    pub(super) fn resolve<T>(
         self,
-        load: impl FnOnce() -> Result<UserSettingsLoad, SettingsError>,
-        load_at: impl FnOnce(Option<&Path>, bool) -> Result<UserSettingsLoad, SettingsError>,
-    ) -> Result<UserSettingsLoad, SettingsError> {
+        environment: impl FnOnce() -> Result<T, SettingsError>,
+        frozen: impl FnOnce(Option<&Path>, bool) -> Result<T, SettingsError>,
+    ) -> Result<T, SettingsError> {
         match self {
-            Self::Environment => load(),
-            Self::Frozen { path, explicit } => load_at(path.as_deref(), explicit),
+            Self::Environment => environment(),
+            Self::Frozen { path, explicit } => frozen(path.as_deref(), explicit),
         }
     }
 }

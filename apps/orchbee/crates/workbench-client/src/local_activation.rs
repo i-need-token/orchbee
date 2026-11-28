@@ -467,17 +467,18 @@ fn connect_or_activate(
                 if refused {
                     return Err(ActivationFailure::bare(StartupFailure::RecoveryRequired));
                 }
-                // Activation refuses only a location it cannot admit, and freezes it: a file that
-                // cannot be read still starts the Session, so the person has a terminal to repair
-                // it. The Server reads that location itself as the single configuration authority.
+                // Activation refuses only a location it cannot admit, and freezes the device file's:
+                // a file that cannot be read still starts the Session, so the person has a terminal
+                // to repair it. The Server places the Session's own file beside it and reads both
+                // itself as the single configuration authority.
                 let settings =
-                    orchbee_local_runtime::read_startup_settings(|name| std::env::var_os(name))
+                    orchbee_local_runtime::settings_location(|name| std::env::var_os(name), None)
                         .map_err(|error| {
-                            ActivationFailure::caused(
-                                StartupFailure::Configuration,
-                                ActivationCause::Configuration(error),
-                            )
-                        })?;
+                        ActivationFailure::caused(
+                            StartupFailure::Configuration,
+                            ActivationCause::Configuration(error),
+                        )
+                    })?;
                 // The Server starts its Worker under the data root and exits without one, so an
                 // environment that names no data root is a configuration failure here, before the
                 // marker commits, rather than a Server exit that reads as a wedge.
@@ -513,7 +514,7 @@ fn connect_or_activate(
                     session.runtime_directory().as_os_str(),
                     std::ffi::OsStr::new("--configuration-file"),
                     settings
-                        .path
+                        .device
                         .as_deref()
                         .map(std::path::Path::as_os_str)
                         .unwrap_or(std::ffi::OsStr::new("")),

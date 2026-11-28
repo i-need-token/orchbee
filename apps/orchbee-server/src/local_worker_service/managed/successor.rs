@@ -97,7 +97,7 @@ pub(in crate::local_worker_service) fn run(
     nix::unistd::setsid()?;
     #[cfg(unix)]
     let configuration =
-        super::super::read_configuration(configuration).map_err(io::Error::other)?;
+        super::super::read_configuration(configuration, runtime).map_err(io::Error::other)?;
     let started = Instant::now();
     let deadline = started + CHECK;
     let cohort = Cohort::current(deadline)?;

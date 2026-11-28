@@ -35,6 +35,7 @@
 ├── config.toml
 ├── sessions/<session>/
 │   ├── session.json
+│   ├── config.toml
 │   ├── checkpoint.json, checkpoint.previous-1.json, checkpoint.previous-2.json
 │   ├── checkpoint.restore-notice
 │   ├── bindings.json
@@ -67,8 +68,8 @@
 
 | Entry                    | Holds                                                                                                                                                                                                                                                   | Default uninstall              | Safe to delete by hand                              |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------- |
-| `config.toml`            | Settings the person writes                                                                                                                                                                                                                              | Kept                           | No                                                  |
-| `sessions`               | One folder per Session: lifecycle record, checkpoints, earlier layouts, kept output, TUI position, saved machines and their last-seen list                                                                                                              | Kept                           | Only through `session delete`                       |
+| `config.toml`            | Settings the person writes that belong to the computer, and `default`'s other settings until it keeps its own ([device and Session settings](../../crates/local-runtime/README.md#device-and-session-settings))                                         | Kept                           | No                                                  |
+| `sessions`               | One folder per Session: lifecycle record, settings, checkpoints, earlier layouts, kept output, TUI position, saved machines and their last-seen list                                                                                                    | Kept                           | Only through `session delete`                       |
 | `logs`                   | Daily logs and destructive-command records                                                                                                                                                                                                              | Removed                        | Yes                                                 |
 | `agent-detection`        | Detection rule overrides the person writes; absent unless created                                                                                                                                                                                       | Kept                           | Yes; bundled rules return                           |
 | `internal`               | Everything below; a person has no reason to open it                                                                                                                                                                                                     | Partly removed, as below       | No                                                  |
@@ -84,8 +85,8 @@
 | `internal/tmp`           | Scrollback documents an earlier build left; nothing writes here                                                                                                                                                                                         | Removed                        | Yes                                                 |
 | `internal/plugins`       | Plugin registry, managed sources, and each plugin's own configuration and data                                                                                                                                                                          | Kept                           | No                                                  |
 
-- Only `config.toml`, `agent-detection/*.toml`, and a plugin's `config/` folder are meant for hand
-  editing. Every other file is internal, and Orchbee refuses an edited record instead of guessing.
+- Only `config.toml`, each Session's `config.toml`, `agent-detection/*.toml`, and a plugin's
+  `config/` folder are meant for hand editing. Every other file is internal, and Orchbee refuses an edited record instead of guessing.
 - Nothing is created until it has content, and reading never creates a file or directory. A native
   writer that creates the root or `internal/` writes `internal/version.json` in the same step, so a
   root that holds anything Orchbee wrote holds it.
@@ -108,8 +109,9 @@
   made of several files names them after its index file, as `catalog.lock` beside
   `internal/cache/agent-detection/catalog.json`. Both are internal; delete neither while Orchbee
   runs.
-- `config.toml` keeps the top level clean: its writer lock is `internal/config.lock`, and its staging
-  file `config.pending` exists beside it only while a write runs. `sessions/` does the same: the lock
+- `config.toml` keeps the top level clean: the writer lock of every settings file is
+  `internal/config.lock`, and a file's staging file `config.pending` exists beside it only while a
+  write runs. `sessions/` does the same: the lock
   that serializes Session activation and deletion is `internal/sessions.lock`, while each Session's
   `session.lock` and `session.pending` sit beside its `session.json`.
 - A Session folder takes the Session name. Session names stay 1–64 ASCII letters, digits, `.`, `_`,

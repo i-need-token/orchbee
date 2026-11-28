@@ -61,7 +61,8 @@ pub(super) fn run(
     let signals = signals::catch()?;
     // Only a location that cannot be admitted stops the Session; any file starts it.
     #[cfg(unix)]
-    let configuration = super::read_configuration(configuration).map_err(io::Error::other)?;
+    let configuration =
+        super::read_configuration(configuration, runtime).map_err(io::Error::other)?;
     let deadline = Instant::now() + Duration::from_secs(20);
     let cohort = Cohort::current(deadline)?;
     let session = ModeCheckedLocalSessionRendezvous::from_runtime_directory(runtime)

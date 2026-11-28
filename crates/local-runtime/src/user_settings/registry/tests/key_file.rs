@@ -98,6 +98,7 @@ fn entry(setting: &SettingKey) -> Vec<(&'static str, Value)> {
     fields.extend([
         ("default", default),
         ("scope", json!(setting.scope.id())),
+        ("owner", json!(setting.owner.id())),
         ("clients", json!(setting.clients.id())),
         ("effect", json!(setting.effect.id())),
         ("category", json!(setting.category.id())),

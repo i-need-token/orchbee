@@ -200,10 +200,15 @@ impl DataRoot {
         &self.path
     }
 
-    /// The default settings file, which `ORCHBEE_CONFIG_FILE` replaces without moving anything
-    /// else.
+    /// The device settings file, which also holds `default`'s Session settings until that Session
+    /// keeps its own. `ORCHBEE_CONFIG_FILE` replaces it without moving anything else.
     pub fn config_file(&self) -> PathBuf {
         self.path.join(CONFIG_FILE)
+    }
+
+    /// The settings file of `session`, in its folder.
+    pub fn session_config_file(&self, session: &crate::SessionName) -> PathBuf {
+        self.sessions().join(session.as_str()).join(CONFIG_FILE)
     }
 
     /// Detection rule overrides the person writes, `agent-detection/<provider>.toml`.
@@ -249,7 +254,7 @@ impl DataRoot {
         self.internal().join("desktop")
     }
 
-    /// The writer lock of the default settings file, kept out of the top level.
+    /// The writer lock of every settings file in this root, kept out of the top level.
     pub fn config_lock_directory(&self) -> PathBuf {
         self.internal()
     }

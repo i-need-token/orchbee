@@ -370,8 +370,10 @@ fn a_tab_created_on_a_reporting_worker_publishes_its_system_shell() -> TestResul
     let service = LocalTerminalService::workspace_fixture(Arc::clone(&registry));
     // A missing settings file selects the System shell default profile.
     service.install_configuration(&orchbee_local_runtime::read_user_settings_at(
-        Some(&configuration.0.join("config.toml")),
-        false,
+        &orchbee_local_runtime::SettingsLocation::single(
+            Some(configuration.0.join("config.toml")),
+            false,
+        ),
         |_| None,
     )?)?;
     let service = Arc::new(service);

@@ -80,6 +80,9 @@ const SESSION_FILES: &[&str] = &[
     "machine-spaces.json",
     "machine-spaces.lock",
     "machine-spaces.pending",
+    // The Session's own settings and the staging file their editor writes beside them.
+    "config.toml",
+    "config.pending",
 ];
 const TUI_POSITION_LOCK: &str = "tui-position.lock";
 

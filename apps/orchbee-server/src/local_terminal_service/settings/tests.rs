@@ -26,7 +26,11 @@ impl Fixture {
         self.0.join("config.toml")
     }
     fn load(&self) -> orchbee_local_runtime::UserSettingsLoad {
-        orchbee_local_runtime::read_user_settings_at(Some(&self.file()), false, |_| None).unwrap()
+        orchbee_local_runtime::read_user_settings_at(
+            &orchbee_local_runtime::SettingsLocation::single(Some(self.file()), false),
+            |_| None,
+        )
+        .unwrap()
     }
 }
 

@@ -151,6 +151,26 @@ impl SettingScope {
     }
 }
 
+/// Which settings file holds a key on one computer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SettingOwner {
+    /// `config.toml` at the data root: the key belongs to the computer and applies to every
+    /// Session on it.
+    Device,
+    /// The Session's own `sessions/<session>/config.toml`: each Session keeps its own value.
+    Session,
+}
+
+impl SettingOwner {
+    /// Stable identifier shared by both clients.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Device => "device",
+            Self::Session => "session",
+        }
+    }
+}
+
 /// When a changed value takes effect.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingEffect {
@@ -227,6 +247,8 @@ pub struct SettingKey {
     pub category: SettingCategory,
     pub group: SettingGroup,
     pub scope: SettingScope,
+    /// Whether the computer or each Session keeps the key.
+    pub owner: SettingOwner,
     pub clients: SettingClients,
     pub effect: SettingEffect,
     /// Whether the settings page shows the key; other keys live only in the file.
@@ -270,6 +292,7 @@ const fn key(
         category: placement.0,
         group: placement.1,
         scope,
+        owner: SettingOwner::Session,
         clients: BOTH,
         effect: SettingEffect::Immediate,
         page: false,
@@ -293,6 +316,10 @@ impl SettingKey {
     }
     const fn unreferenced(mut self) -> Self {
         self.reference = false;
+        self
+    }
+    const fn device(mut self) -> Self {
+        self.owner = SettingOwner::Device;
         self
     }
 }
@@ -326,7 +353,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Display language; system follows the operating system.",
     )
-    .page(),
+    .page()
+    .device(),
     key(
         "appearance.mode",
         V::Choice(&["system", "light", "dark"]),
@@ -1010,7 +1038,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Release channel for explicit update operations.",
     )
-    .unreferenced(),
+    .unreferenced()
+    .device(),
     key(
         "update.automatic",
         V::Boolean,
@@ -1019,7 +1048,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Download and install new versions in the background; development builds ignore it.",
     )
-    .page(),
+    .page()
+    .device(),
 ];
 
 fn segment_matches(pattern: &str, segment: &str) -> bool {

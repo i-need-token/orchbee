@@ -1,11 +1,12 @@
-//! Offline `config check` projection of `config.toml`; creation reads the Session snapshot instead.
+//! Offline `config check` projection of the Session's settings; creation reads the Session snapshot
+//! instead.
 use super::{Failure, FailureKind};
 use crate::invocation::CreationDirectory;
 #[cfg(test)]
 use orchbee_local_runtime::UserSettings;
 use orchbee_local_runtime::{
     DirectoryPolicy, SettingsDiagnostics, SettingsEditError, SettingsError, SettingsSyntaxError,
-    UserSettingsLoad, read_user_settings,
+    UserSettingsLoad, read_user_settings, read_user_settings_at, settings_location,
 };
 use orchbee_workbench_protocol::WorkbenchDirectoryPath;
 use std::{ffi::OsString, path::PathBuf};
@@ -108,19 +109,27 @@ impl From<SettingsEditError> for Error {
     }
 }
 
-/// The settings a command acts on; a file that does not parse is refused with its position.
+/// The settings a command acts on, from the one file the environment names: the device keys it
+/// reads are the same for every Session. A file that does not parse is refused with its position.
 pub(super) fn read_valid(
     env: impl Fn(&str) -> Option<OsString>,
 ) -> Result<UserSettingsLoad, Error> {
-    let load = read_user_settings(env)?;
+    valid(read_user_settings(env)?)
+}
+
+fn valid(load: UserSettingsLoad) -> Result<UserSettingsLoad, Error> {
     match load.syntax {
         Some(syntax) => Err(Error::syntax(syntax, load.settings.path)),
         None => Ok(load),
     }
 }
 
+/// The settings of the Session this invocation targets.
 pub(super) fn load() -> Result<Settings, Error> {
-    project(read_valid(|name| std::env::var_os(name))?)
+    let env = |name: &str| std::env::var_os(name);
+    let session = crate::local_activation::target_session_name();
+    let location = settings_location(env, session.as_ref())?;
+    project(valid(read_user_settings_at(&location, env)?)?)
 }
 
 fn project(load: UserSettingsLoad) -> Result<Settings, Error> {

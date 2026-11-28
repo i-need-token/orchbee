@@ -2,15 +2,18 @@
 
 ## File and validation
 
-Orchbee reads `config.toml` in its environment's [data
-root](../../../crates/local-runtime/README.md#data-root), `%USERPROFILE%/.orchbee/config.toml` for
-release and `%USERPROFILE%/.<stem>/config.toml` with a stem such as `ob-dev-<digest>` for
-development and test builds, so environments never share a file. `ORCHBEE_HOME` moves the whole data
-root; the absolute file named by `ORCHBEE_CONFIG_FILE` replaces only the settings file and still
-wins in every environment. The [environment
+Orchbee reads its settings in its environment's [data
+root](../../../crates/local-runtime/README.md#data-root), `%USERPROFILE%/.orchbee` for release and
+`%USERPROFILE%/.<stem>` with a stem such as `ob-dev-<digest>` for development and test builds, so
+environments never share a file: `config.toml` holds the settings that belong to the computer, and
+each Session keeps the rest in `sessions/<session>/config.toml` ([device and Session
+settings](../../../crates/local-runtime/README.md#device-and-session-settings)). `ORCHBEE_HOME`
+moves the whole data root; the absolute file named by `ORCHBEE_CONFIG_FILE` replaces every settings
+file, holds every key for every Session, and still wins in every environment. The [environment
 rules](../../../crates/local-runtime/README.md#windows-named-runtime-identity) list the other
-locations. The running Session's Server reads it at startup, on reload and when its sampler sees a
-change; `config check` reads it offline. Creation commands never read it. An invalid or empty
+locations. The running Session's Server reads its files at startup, on reload and when its sampler
+sees a change; `config check` reads those of the Session it targets offline. Creation commands
+never read them. An invalid or empty
 location variable is fatal to every read, Session startup and Client activation included. A missing
 explicit file, an unreadable file, a directory or a file larger than 2 MiB is fatal to `config
 check`, `channel show`, `channel set`, `update` and `config reload`, but never stops Session startup
@@ -38,8 +41,8 @@ channel = "stable"
 
 Only registered keys affect Orchbee; the [settings key table](../../../crates/local-runtime/README.md#user-settings) lists every table and key. Unknown sections, fields and actions warn and are ignored, and the retired `[ui]` names are simply unknown: nothing migrates or aliases them; loading configuration never enables a plugin, installs a provider or runs a configured command.
 
-Paths use the Windows CLI path adapter: relative paths resolve against the configuration file's
-parent, tilde paths use Windows home, and ambiguous drive-relative, UNC and device paths are
+Paths use the Windows CLI path adapter: relative paths resolve against the folder of `config.toml`,
+or of the file `ORCHBEE_CONFIG_FILE` names, in every settings file, tilde paths use Windows home, and ambiguous drive-relative, UNC and device paths are
 rejected. A path must also be a workbench directory path, so a bare verbatim drive such as `\\?\C:`
 is invalid; the same rules apply to `worktrees.directory`. A missing `USERPROFILE`, with no
 `ORCHBEE_HOME`, leaves `config check` on defaults, but Session activation then has no data root for

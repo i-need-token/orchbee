@@ -1,5 +1,5 @@
 use super::*;
-use orchbee_local_runtime::UserSettings;
+use orchbee_local_runtime::{SettingsLocation, UserSettings, UserSettingsLoad};
 
 #[cfg(windows)]
 const SNAPSHOT: &str = "C:/snapshot/config.toml";
@@ -10,7 +10,7 @@ fn located(path: Option<&Path>, explicit: bool) -> UserSettingsLoad {
     UserSettingsLoad {
         settings: UserSettings {
             path: path.map(Path::to_owned),
-            explicit,
+            location: SettingsLocation::single(path.map(Path::to_owned), explicit),
             ..UserSettings::default()
         },
         ..UserSettingsLoad::default()
@@ -31,13 +31,13 @@ fn frozen_location_is_read_once_without_resolving_the_environment() {
             .into_iter(),
         )
         .unwrap()
-        .read(
+        .resolve(
             || panic!("a frozen location must not resolve the environment"),
             |path, explicit| Ok(located(path, explicit)),
         )
         .unwrap();
         assert_eq!(load.settings.path.as_deref(), Some(Path::new(SNAPSHOT)));
-        assert_eq!(load.settings.explicit, explicit);
+        assert_eq!(load.settings.location.explicit, explicit);
     }
 }
 
@@ -46,7 +46,7 @@ fn direct_startup_reads_through_the_shared_settings_owner() {
     let direct = || parse(std::iter::empty()).unwrap();
     assert!(
         direct()
-            .read(
+            .resolve(
                 || Ok(located(None, false)),
                 |_, _| panic!("direct startup resolves its own location")
             )
@@ -56,8 +56,13 @@ fn direct_startup_reads_through_the_shared_settings_owner() {
             .is_none()
     );
     let error = direct()
-        .read(
-            || Err(SettingsError::new("ORCHBEE_CONFIG_FILE", "invalid-path")),
+        .resolve(
+            || {
+                Err::<UserSettingsLoad, _>(SettingsError::new(
+                    "ORCHBEE_CONFIG_FILE",
+                    "invalid-path",
+                ))
+            },
             |_, _| panic!("direct startup resolves its own location"),
         )
         .unwrap_err();

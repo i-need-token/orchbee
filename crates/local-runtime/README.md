@@ -404,30 +404,30 @@ and `HOME` elsewhere. Resolution reads only the environment its caller supplies 
 file; an empty or relative `ORCHBEE_HOME` is `invalid-path` and never falls back to home. The
 [layout proposal](../../proposals/platform/data-root-layout.md) owns the tree and its later phases.
 
-| Path                                                 | Owner and use                                                                                                                                |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.toml`                                        | Default settings file; `ORCHBEE_CONFIG_FILE` moves only this file                                                                            |
-| `sessions/<session>/`                                | One Session's folder, named by the Session: its catalog record, checkpoints, kept output, TUI position, saved machines and last-seen list    |
-| `agent-detection/<provider>.toml`                    | Detection rule overrides a person writes                                                                                                     |
-| `logs/<YYYY-MM-DD>.jsonl`                            | Daily diagnostic log of every process, named by local date                                                                                   |
-| `logs/destructive-commands.jsonl`                    | Destructive request log and its `.1` generation                                                                                              |
-| `internal/version.json`                              | Layout record and the newest Orchbee version that used the root; `version.lock` and `version.pending` guard its replacement                  |
-| `internal/config.lock`                               | Writer lock of the default settings file                                                                                                     |
-| `internal/sessions.lock`                             | Namespace lock that serializes Session activation and deletion                                                                               |
-| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and last-seen list where Sessions share them; elsewhere `default` reads them until it writes its own      |
-| `internal/cache/agent-detection/`                    | Downloaded detection rules and `catalog.json`, which names the URL                                                                           |
-| `internal/cache/cohort/<key>.txt`                    | What the last full check of one native cohort found; `cohort.lock` guards every record                                                       |
-| `internal/desktop/`                                  | Desktop's Electron `userData`, which its bundled Client creates; [Desktop](../../apps/desktop/docs/data-root.md) owns what it holds          |
-| `internal/backups/<date>-upgrade-<version>/`         | Originals of the records one product version migrated, at their paths relative to the root; the three newest folders stay                    |
-| `internal/local-history/`                            | Local History, which [`orchbee-files`](../../apps/orchbee-files/README.md#local-history) places and keeps                                    |
-| `internal/plugins/registry.json`                     | Plugin registry, folder assignments, and recorded cleanup                                                                                    |
-| `internal/plugins/<folder>/`                         | One plugin's `config/`, `data/`, and `source/<version>/`                                                                                     |
-| `internal/plugins/source.pending/`                   | The source a running install fetches before it moves                                                                                         |
-| `internal/integrations/agent-observation/<version>/` | Agent observation Capsules the [integration writer](../agent-integration-writer/README.md#capsule-location-and-ownership) installs and names |
-| `internal/machines/hub.lock`                         | The machine hub's single-instance lock; it and `machine_hub_endpoint` freeze at the first public release                                     |
-| `internal/runtime/<session>/`                        | A Session's runtime folder in every environment, unless `ORCHBEE_RUNTIME_BASE` names another base                                            |
-| `internal/nodes/<installation>/<session>/`           | A remote node's record and runtime folder, named by the Session's computer and the Session's ID there; no Session of this machine lists it   |
-| `internal/tmp/`                                      | Scrollback documents an earlier build left; nothing writes here, and a default uninstall removes the folder                                  |
+| Path                                                 | Owner and use                                                                                                                                        |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config.toml`                                        | Device settings, and `default`'s until it keeps its own ([settings files](#device-and-session-settings)); `ORCHBEE_CONFIG_FILE` moves only this file |
+| `sessions/<session>/`                                | One Session's folder, named by the Session: its catalog record, checkpoints, kept output, TUI position, settings, saved machines and last-seen list  |
+| `agent-detection/<provider>.toml`                    | Detection rule overrides a person writes                                                                                                             |
+| `logs/<YYYY-MM-DD>.jsonl`                            | Daily diagnostic log of every process, named by local date                                                                                           |
+| `logs/destructive-commands.jsonl`                    | Destructive request log and its `.1` generation                                                                                                      |
+| `internal/version.json`                              | Layout record and the newest Orchbee version that used the root; `version.lock` and `version.pending` guard its replacement                          |
+| `internal/config.lock`                               | Writer lock of every settings file in the root                                                                                                       |
+| `internal/sessions.lock`                             | Namespace lock that serializes Session activation and deletion                                                                                       |
+| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and last-seen list where Sessions share them; elsewhere `default` reads them until it writes its own              |
+| `internal/cache/agent-detection/`                    | Downloaded detection rules and `catalog.json`, which names the URL                                                                                   |
+| `internal/cache/cohort/<key>.txt`                    | What the last full check of one native cohort found; `cohort.lock` guards every record                                                               |
+| `internal/desktop/`                                  | Desktop's Electron `userData`, which its bundled Client creates; [Desktop](../../apps/desktop/docs/data-root.md) owns what it holds                  |
+| `internal/backups/<date>-upgrade-<version>/`         | Originals of the records one product version migrated, at their paths relative to the root; the three newest folders stay                            |
+| `internal/local-history/`                            | Local History, which [`orchbee-files`](../../apps/orchbee-files/README.md#local-history) places and keeps                                            |
+| `internal/plugins/registry.json`                     | Plugin registry, folder assignments, and recorded cleanup                                                                                            |
+| `internal/plugins/<folder>/`                         | One plugin's `config/`, `data/`, and `source/<version>/`                                                                                             |
+| `internal/plugins/source.pending/`                   | The source a running install fetches before it moves                                                                                                 |
+| `internal/integrations/agent-observation/<version>/` | Agent observation Capsules the [integration writer](../agent-integration-writer/README.md#capsule-location-and-ownership) installs and names         |
+| `internal/machines/hub.lock`                         | The machine hub's single-instance lock; it and `machine_hub_endpoint` freeze at the first public release                                             |
+| `internal/runtime/<session>/`                        | A Session's runtime folder in every environment, unless `ORCHBEE_RUNTIME_BASE` names another base                                                    |
+| `internal/nodes/<installation>/<session>/`           | A remote node's record and runtime folder, named by the Session's computer and the Session's ID there; no Session of this machine lists it           |
+| `internal/tmp/`                                      | Scrollback documents an earlier build left; nothing writes here, and a default uninstall removes the folder                                          |
 
 On macOS and Linux each folder and file is admitted by how it behaves, never by file system name,
 and nothing is repaired: an item that breaks a rule is refused with an `AdmissionRefusal` that names
@@ -1405,14 +1405,15 @@ Initialization and encoded helpers consume only the owned assets.
 
 ## User settings
 
-`config.toml` is the one user settings file; settings pages will become a view over it. The
-registry, `SETTING_KEYS` in `src/user_settings/registry.rs`, declares every key once: its dotted
-path, value type with allowed values or range, default, page category and group ids, its scope,
-the Clients it applies to, when a change applies and whether the settings page shows it. The
+User settings live in `config.toml` files: the device file at the data root and each Session's own;
+settings pages will become a view over them. The registry, `SETTING_KEYS` in
+`src/user_settings/registry.rs`, declares every key once: its dotted path, value type with allowed
+values or range, default, page category and group ids, its scope and owner, the Clients it applies
+to, when a change applies and whether the settings page shows it. The
 reader, the `orchbee config default` reference, `config check` key knowledge, the editor and the
 published key file all derive from it, so adding a key starts there.
 
-A key's `SettingScope` says whose file holds it. `Client` keys describe how one Client looks and
+A key's `SettingScope` says whose machine's files hold it. `Client` keys describe how one Client looks and
 takes input (`general.language`, `appearance.*`, the terminal font, padding, opacity, Option,
 selection-copy and blank-row keys, `notifications.*`, `keys.*`, and the File Bar's `explorer.*` and
 `git.*`) and are read from the file on that Client's machine. `Server` keys describe what the
@@ -1420,6 +1421,48 @@ Server does (`terminal.new_cwd`,
 `scrollback_bytes`, `restore_after_restart`, the launch profiles and default profile,
 `worktrees.directory`, `agents.auto_allow.claude`, `agents.auto_allow.codex`, `agents.auto_allow.gemini`, `agents.auto_allow.opencode`, `agents.auto_allow.offer`, `update.channel`, `update.automatic`)
 and are read from the attached Server's file. With a local Server both are the same file.
+
+### Device and Session settings
+
+Each Session keeps its own settings, and a few belong to the computer and apply to every Session on
+it. `SettingKey::owner` declares which file on a machine holds a key: a `SettingOwner::Device` key
+lives in `config.toml` at the data root, and every other key, a `SettingOwner::Session` key, in the
+Session's own `sessions/<session>/config.toml`. The scope picks the machine; the owner picks the
+file on it.
+
+| Setting                                          | Belongs to | Where it lives                                                                                                              |
+| ------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Display language, `general.language`             | Computer   | `config.toml`                                                                                                               |
+| Update channel and automatic updates, `update.*` | Computer   | `config.toml`                                                                                                               |
+| Window placement                                 | Computer   | `internal/state/desktop-window.json` ([Desktop data root](../../apps/desktop/docs/data-root.md))                            |
+| Notification-area notice                         | Computer   | `internal/state/desktop-tray.json`                                                                                          |
+| Remembered SSH answers                           | Computer   | The operating system's credential store, by machine ID ([machines](../../apps/orchbee/docs/machines.md#remembered-answers)) |
+| OpenSSH configuration                            | Computer   | OpenSSH's own files, which Orchbee never writes                                                                             |
+| Every other `config.toml` key                    | Session    | `sessions/<session>/config.toml`                                                                                            |
+| Saved machines and their last-seen list          | Session    | `sessions/<session>/machines.json` and `machine-spaces.json`                                                                |
+
+`SettingsLocation` names a Session's files, and `settings_location(env, session)` resolves it
+without opening anything; `SettingsLocation::with_session` places the Session's file beside a
+device file an activating Client froze. A Session reads its device keys from `config.toml` and the
+rest from its own file:
+
+- `default` reads its Session keys from `config.toml` until `sessions/default/config.toml` exists.
+  The first edit of a Session key creates that file from the Session keys `config.toml` holds,
+  comments included, and leaves `config.toml` as it was, so an earlier release still reads it.
+  From then on `default` ignores the Session keys left in `config.toml`.
+- Any other Session without its own file has the defaults, and its first edit of a Session key
+  creates the file.
+- A device key in a Session's file is reported as `device-setting`, disposition `ignored`.
+- A relative path in a Session's file resolves against the folder of `config.toml`, so a key keeps
+  its meaning in either file.
+- An explicit `ORCHBEE_CONFIG_FILE`, or a read without a Session, is one file that holds every key
+  for every Session, as `config.toml` was before Sessions kept their own settings.
+- Session settings are unfinished, so a build for the release environment keeps every key in
+  `config.toml` for every Session until they ship complete (`session_settings_live`).
+
+An edit writes each key to the file that holds it, under the one `internal/config.lock`. An edit
+that names keys of both files validates both before it writes either, then writes the device file
+first.
 
 ### Compatibility
 
@@ -1433,10 +1476,10 @@ a newer file. Orchbee never rewrites the file to migrate it; only an explicit ed
 
 [`schemas/workbench/v1/setting-keys-v1.json`](../../schemas/workbench/v1/setting-keys-v1.json)
 is the registry as data: every key with its `path`, `type`, bounds or `choices`, `default` (`null`
-when unset), `scope`, `clients`, `effect`, `category`, `group` and `page`, in registry order. The
-test `setting_key_file_matches_the_registry` fails while the file differs from the registry, and
-running it with `ORCHBEE_REGENERATE_SETTING_KEYS=1` rewrites the file. The output already has the
-repository formatter's layout, so commit it as written.
+when unset), `scope`, `owner`, `clients`, `effect`, `category`, `group` and `page`, in registry
+order. The test `setting_key_file_matches_the_registry` fails while the file differs from the
+registry, and running it with `ORCHBEE_REGENERATE_SETTING_KEYS=1` rewrites the file. The output
+already has the repository formatter's layout, so commit it as written.
 
 ### Tables and keys
 
@@ -1551,13 +1594,15 @@ The reader is strict per key and tolerant per file:
 
 - A file over 2 MiB (`MAXIMUM_USER_SETTINGS_BYTES`), a directory, an unreadable file, a missing
   explicit file and an invalid location variable are errors; a missing default file is the
-  defaults. A Session start never stops on the file, because the person needs a terminal to
-  repair it: `read_startup_settings`, which Client activation and the Server's first read use on
-  every host, and `read_startup_settings_at`, its form at a location a Windows Client froze, start
-  with the defaults instead and name the file's reason in `UserSettingsLoad::unreadable`, which the
-  snapshot publishes as `unreadable`. Only an invalid location variable still refuses the start.
-  An edit is refused while the file exists but cannot be read; the first edit creates a missing
-  file.
+  defaults. `read_user_settings` reads the one file the environment names, and
+  `read_user_settings_at` a `SettingsLocation`; a load names the file that holds its Session's
+  settings, or the file that failed. A Session start never stops on the files, because the person
+  needs a terminal to repair them: `read_startup_settings` and `read_startup_settings_at`, which
+  the Server's first read uses at the device file a Client froze and its Session's file, start
+  with the defaults instead and name the failing file's reason in `UserSettingsLoad::unreadable`,
+  which the snapshot publishes as `unreadable`. Only an invalid location variable still refuses the
+  start. An edit is refused while a file it writes exists but cannot be read; the first edit
+  creates a missing file.
 - A file that is not valid UTF-8 or TOML gives the defaults, or the last valid settings through
   `UserSettingsLoad::or_last_valid`, plus a `file` diagnostic. `UserSettingsLoad::syntax` names the
   reason and the 1-based line and column, counted in characters. Startup paths (Client activation
@@ -1587,7 +1632,7 @@ release. The pure Windows user-path adapter normalizes relative and tilde operan
 keeps absolute literals verbatim; applications own wire projection, activation commit and private
 child arguments.
 
-`user_settings_path` resolves the same file without opening it. It preserves explicit
+`user_settings_path` resolves the device file without opening it. It preserves explicit
 `ORCHBEE_CONFIG_FILE` precedence over `config.toml` in the data root; `ORCHBEE_CONFIG_FILE` takes
 the same absolute-path admission as `ORCHBEE_HOME`. A missing home leaves the location absent, and
 an invalid `ORCHBEE_HOME` is a settings error. Detection rules and other records follow the data
@@ -1596,9 +1641,12 @@ root, never the settings file's folder.
 ### Editing
 
 `edit_settings(changes, env)` applies one to 64 changes (`SettingChanges`, no two naming the same
-key), each `SettingChange::Set` or `SettingChange::Restore`, in one write or none, keeps every other
-byte, and returns whether the file changed. `set_setting(key, value, env)` and
-`restore_setting_default(key, env)` are the same edit with one change.
+key), each `SettingChange::Set` or `SettingChange::Restore`, to the one file the environment names
+in one write or none, keeps every other byte, and returns whether the file changed.
+`edit_settings_at(changes, location, env)` makes the same edit at a `SettingsLocation`, each change
+in the file that holds its key ([device and Session settings](#device-and-session-settings)), and
+creates a missing Session folder private. `set_setting(key, value, env)` and
+`restore_setting_default(key, env)` are the `edit_settings` edit with one change.
 
 1. Refuse an unregistered key, or one part of a key that is edited whole (`unknown-key`), and a
    structured value over 64 entries or 64 KiB of JSON (`value-too-long`), before opening anything.
@@ -1657,8 +1705,8 @@ The caller names the record: `<record>.lock` beside it is the persistent writer 
 exclusive lock. Both names are reserved and refused as leaves; another record in the same folder
 locks independently. `acquire_with_lock` names the lock separately, for a folder whose one writer
 lock guards more than the record: the release store's `install.lock` guards `active.json`, staged
-in `active.pending`. The default settings file keeps its lock in `internal/config.lock`, so its
-folder gains only `config.pending` while a write runs. `prepare` creates a private folder without a
+in `active.pending`. Every settings file keeps its lock in `internal/config.lock`, so its folder
+gains only `config.pending` while a write runs. `prepare` creates a private folder without a
 lock, for a folder whose contents another program owns. Cleanup failures are returned, never converted into successful publication.
 Applications own what each record holds; this adapter alone implements no update policy.
 

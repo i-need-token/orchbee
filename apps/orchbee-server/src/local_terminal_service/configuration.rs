@@ -1,10 +1,10 @@
-//! One Session-lifetime owner of `config.toml`: the last valid settings, the configuration and
-//! settings snapshots, and the one revision counter both snapshots take their revisions from.
-//! Fallible candidate preparation precedes publication.
+//! One Session-lifetime owner of the Session's settings files: the last valid settings, the
+//! configuration and settings snapshots, and the one revision counter both snapshots take their
+//! revisions from. Fallible candidate preparation precedes publication.
 use orchbee_local_runtime::{
     DirectoryPolicy, SettingChanges, SettingsDiagnostics, SettingsEditError, SettingsError,
-    UserSettings, UserSettingsLoad, configuration_diagnostics, read_user_settings_at,
-    setting_changes, settings_refusal, settings_snapshot,
+    SettingsLocation, UserSettings, UserSettingsLoad, configuration_diagnostics,
+    read_user_settings_at, setting_changes, settings_refusal, settings_snapshot,
 };
 use orchbee_workbench_protocol::{
     ConfigurationAction as Action, ConfigurationDiagnostics, ConfigurationFailure as Failure,
@@ -15,12 +15,12 @@ use orchbee_workbench_protocol::{
     WorkbenchRevision,
 };
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     sync::Mutex,
     time::{Duration, Instant, SystemTime},
 };
 
-/// The single sampler checks the frozen file at most this often.
+/// The single sampler checks the frozen files at most this often.
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 /// An explicit reload or an edit waits this long for another reload or edit to finish before it is
 /// refused as busy.
@@ -69,7 +69,7 @@ enum Publication {
     /// The file an accepted edit wrote, published as a sampled one is.
     Edited,
 }
-/// Metadata that changes whenever an editor replaces or rewrites the file.
+/// Metadata that changes whenever an editor replaces or rewrites a file.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Observation {
     Missing,
@@ -79,8 +79,10 @@ enum Observation {
     },
     Unreadable,
 }
+/// The observations of the device file and of the Session's own file, when it keeps one.
+type Observed = (Observation, Option<Observation>);
 impl Observation {
-    fn of(path: &std::path::Path) -> Self {
+    fn of(path: &Path) -> Self {
         match std::fs::metadata(path) {
             Ok(metadata) => Self::File {
                 length: metadata.len(),
@@ -94,7 +96,7 @@ impl Observation {
 /// Owned by the process observer thread, so sampling needs no lock of its own.
 #[derive(Default)]
 pub(super) struct Sampler {
-    observed: Option<Observation>,
+    observed: Option<Observed>,
     due: Option<Instant>,
 }
 struct ReloadAdmission<'a> {
@@ -234,7 +236,7 @@ impl Registry {
     fn execute_with(
         &self,
         request: &ConfigurationRequest,
-        load: impl FnOnce(Option<&Path>, bool) -> Result<UserSettingsLoad, SettingsError>,
+        load: impl FnOnce(&SettingsLocation) -> Result<UserSettingsLoad, SettingsError>,
     ) -> Outcome {
         self.respond(request, load).0
     }
@@ -243,7 +245,7 @@ impl Registry {
     fn respond(
         &self,
         request: &ConfigurationRequest,
-        load: impl FnOnce(Option<&Path>, bool) -> Result<UserSettingsLoad, SettingsError>,
+        load: impl FnOnce(&SettingsLocation) -> Result<UserSettingsLoad, SettingsError>,
     ) -> (Outcome, bool) {
         if request.action == Action::Current {
             // Reloads read the file outside the lock, so a current read only waits for a commit.
@@ -329,7 +331,7 @@ impl Registry {
     fn reload_with(
         &self,
         publication: Publication,
-        load: impl FnOnce(Option<&Path>, bool) -> Result<UserSettingsLoad, SettingsError>,
+        load: impl FnOnce(&SettingsLocation) -> Result<UserSettingsLoad, SettingsError>,
     ) -> Result<Committed, Rejection> {
         let (frozen, admission) = if publication == Publication::Explicit {
             self.admit_waiting()?
@@ -337,7 +339,7 @@ impl Registry {
             self.admit()?
         };
         // File I/O and TOML preparation run without the committed-state mutex.
-        let loaded = load(frozen.current.path.as_deref(), frozen.current.explicit);
+        let loaded = load(&frozen.current.location);
         self.commit(admission, frozen, publication, loaded)
     }
 
@@ -478,14 +480,14 @@ impl Registry {
         })
     }
 
-    /// Writes `changes` to the frozen file and publishes the file it leaves: one batch, every
-    /// change or none. A refused edit writes and publishes nothing. Returns whether the commit
-    /// turned kept output off.
+    /// Writes `changes` to the frozen files and publishes the settings they leave: one batch,
+    /// every change or none. A refused edit writes and publishes nothing. Returns whether the
+    /// commit turned kept output off.
     fn edit_with(
         &self,
         changes: &[SettingChange],
-        edit: impl FnOnce(Option<&Path>, &SettingChanges) -> Result<bool, SettingsEditError>,
-        load: impl FnOnce(Option<&Path>, bool) -> Result<UserSettingsLoad, SettingsError>,
+        edit: impl FnOnce(&SettingsLocation, &SettingChanges) -> Result<bool, SettingsEditError>,
+        load: impl FnOnce(&SettingsLocation) -> Result<UserSettingsLoad, SettingsError>,
     ) -> (SettingsOutcome, bool) {
         let (Some(first), Some(batch)) = (changes.first(), setting_changes(changes)) else {
             return (
@@ -503,12 +505,12 @@ impl Registry {
                 );
             }
         };
-        let changed = match edit(frozen.current.path.as_deref(), &batch) {
+        let changed = match edit(&frozen.current.location, &batch) {
             Ok(changed) => changed,
             Err(error) => return (settings_refusal(&error, first.key()), false),
         };
         let previous = frozen.settings.clone();
-        let loaded = load(frozen.current.path.as_deref(), frozen.current.explicit);
+        let loaded = load(&frozen.current.location);
         match self.commit(admission, frozen, Publication::Edited, loaded) {
             Ok(committed) => {
                 if committed.published {
@@ -534,12 +536,12 @@ impl Registry {
     }
 
     /// The frozen startup location, once startup has installed configuration.
-    fn location(&self) -> Option<PathBuf> {
+    fn location(&self) -> Option<SettingsLocation> {
         self.state
             .try_lock()
             .ok()?
             .as_ref()
-            .and_then(|state| state.current.path.clone())
+            .map(|state| state.current.location.clone())
     }
 
     /// Returns whether a published commit turned kept output off.
@@ -547,16 +549,22 @@ impl Registry {
         &self,
         sampler: &mut Sampler,
         now: Instant,
-        load: impl FnOnce(Option<&Path>, bool) -> Result<UserSettingsLoad, SettingsError>,
+        load: impl FnOnce(&SettingsLocation) -> Result<UserSettingsLoad, SettingsError>,
     ) -> bool {
         if sampler.due.is_some_and(|due| now < due) {
             return false;
         }
         sampler.due = now.checked_add(SAMPLE_INTERVAL);
-        let Some(path) = self.location() else {
+        let Some(location) = self.location() else {
             return false;
         };
-        let observed = Observation::of(&path);
+        let Some(device) = location.device.as_deref() else {
+            return false;
+        };
+        let observed = (
+            Observation::of(device),
+            location.session.as_deref().map(Observation::of),
+        );
         if sampler.observed == Some(observed) {
             return false;
         }
@@ -583,18 +591,16 @@ impl Registry {
     }
 }
 
-fn read_frozen(path: Option<&Path>, explicit: bool) -> Result<UserSettingsLoad, SettingsError> {
-    read_user_settings_at(path, explicit, |name| std::env::var_os(name))
+fn read_frozen(location: &SettingsLocation) -> Result<UserSettingsLoad, SettingsError> {
+    read_user_settings_at(location, |name| std::env::var_os(name))
 }
 
-/// The editor's environment, naming the frozen location so an edit writes the file the Session
-/// reads.
-fn edit_frozen(path: Option<&Path>, changes: &SettingChanges) -> Result<bool, SettingsEditError> {
-    let path = path.map(|path| path.as_os_str().to_owned());
-    orchbee_local_runtime::edit_settings(changes, |name| match (name, &path) {
-        ("ORCHBEE_CONFIG_FILE", Some(path)) => Some(path.clone()),
-        _ => std::env::var_os(name),
-    })
+/// Writes the frozen location, so an edit writes the files the Session reads.
+fn edit_frozen(
+    location: &SettingsLocation,
+    changes: &SettingChanges,
+) -> Result<bool, SettingsEditError> {
+    orchbee_local_runtime::edit_settings_at(changes, location, |name| std::env::var_os(name))
 }
 
 fn fixed_identity() -> (WorkbenchRequestId, SessionId) {

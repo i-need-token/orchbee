@@ -216,7 +216,7 @@ impl Start {
         .unwrap_or(own);
         let executable = cohort.executable(CohortArtifact::Server);
         let settings =
-            orchbee_local_runtime::read_startup_settings(|name| std::env::var_os(name)).ok()?;
+            orchbee_local_runtime::settings_location(|name| std::env::var_os(name), None).ok()?;
         let reservation = RestartReservation {
             ticket: entropy()?,
             activation_id: entropy()?,
@@ -224,7 +224,7 @@ impl Start {
         Some(Self {
             root,
             executable,
-            configuration: settings.path.clone(),
+            configuration: settings.device,
             explicit: settings.explicit,
             reservation,
             ticket: reservation

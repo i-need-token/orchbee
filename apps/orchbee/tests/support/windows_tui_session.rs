@@ -207,27 +207,46 @@ impl Fixture {
         }
     }
 
-    /// The common setting values this fixture's `config.toml` gives the runtime.
-    pub fn settings_values(&self) -> UserSettingsValues {
-        orchbee_local_runtime::read_user_settings(self.state_environment())
-            .unwrap()
-            .settings
-            .values
+    /// Where this fixture's `default` Session keeps its settings.
+    fn settings_location(&self) -> orchbee_local_runtime::SettingsLocation {
+        orchbee_local_runtime::settings_location(
+            self.state_environment(),
+            Some(&orchbee_local_runtime::SessionName::default_session()),
+        )
+        .unwrap()
     }
 
-    /// Applies `change` to the common values in this fixture's `config.toml` the way the settings
-    /// page saves them.
+    /// The common setting values this fixture's `default` Session gives the runtime.
+    pub fn settings_values(&self) -> UserSettingsValues {
+        orchbee_local_runtime::read_user_settings_at(
+            &self.settings_location(),
+            self.state_environment(),
+        )
+        .unwrap()
+        .settings
+        .values
+    }
+
+    /// Applies `change` to the common values of this fixture's `default` Session the way the
+    /// settings page saves them.
     pub fn set_values(&self, change: impl FnOnce(&mut UserSettingsValues)) {
         let baseline = self.settings_values();
         let mut values = baseline.clone();
         change(&mut values);
         let changes = orchbee_local_runtime::value_changes(&baseline, &values, &[]);
         let changes = orchbee_local_runtime::setting_changes(&changes).unwrap();
-        assert!(orchbee_local_runtime::edit_settings(&changes, self.state_environment()).unwrap());
+        assert!(
+            orchbee_local_runtime::edit_settings_at(
+                &changes,
+                &self.settings_location(),
+                self.state_environment()
+            )
+            .unwrap()
+        );
     }
 
     /// Applies `change` as [`Self::set_values`] does and has the running default Session reload
-    /// `config.toml` before returning. The Session otherwise sees an external edit only at its
+    /// its settings before returning. The Session otherwise sees an external edit only at its
     /// next sample, about a second later, and a creation before then takes the old values.
     pub fn set_values_live(&self, change: impl FnOnce(&mut UserSettingsValues)) {
         self.set_values(change);

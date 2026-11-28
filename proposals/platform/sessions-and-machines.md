@@ -105,7 +105,7 @@ Chosen:
 ### A new Session
 
 - New Session… asks for a name, an optional display name and a starting point: Defaults, or Copy of an existing Session (decision 4).
-- Chosen: a copy takes the settings and the saved machines, not the Projects, Workspaces, terminals or remembered answers, so its first connection to each machine asks once.
+- Chosen: a copy takes the settings and the saved machines, not the Projects, Workspaces or terminals. Its machines keep their IDs, and the computer remembers SSH answers by machine ID (decision 5), so the copy connects with the answers the original remembered.
 
 ## Session management
 
@@ -273,7 +273,7 @@ Slice 4 removes:
 
 Each slice lands on its own, with the GUI and the TUI together wherever both change ([interface design](../../docs/INTERFACE-DESIGN.md)).
 
-1. **Session settings and machines.** The device and Session split, the per-Session files, `default` taking today's files once, Settings editing the Session on screen, `session create` from defaults or a copy, and the hub giving each Session only its machines.
+1. **Session settings and machines.** The device and Session split, the per-Session files, `default` reading today's files until it saves its own, Settings editing the Session on screen, `session create` from defaults or a copy, and the hub giving each Session only its machines.
 2. **Session switcher.** Placement, menu, display names, background notifications, and the notification-area count and Stop Session… per Session.
 3. **Remote nodes.** The link channel and its admission, the Server as a hub client, node names and runtime files on the machine, the detached lifetime, [network loss](#network-loss), the [version rule](#versions) with remote installation and update, `orchbee` on a machine reaching its Session, the File Bar in the remote node, and the Lent section. Placement stays per Workspace, through today's entries.
 4. **Retirement** of everything under [Retired](#retired).

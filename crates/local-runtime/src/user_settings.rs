@@ -1,5 +1,5 @@
-//! Shared user settings in `config.toml`: fatal source boundaries, field-local admission, and
-//! edits that change only the keys they name.
+//! User settings in `config.toml` and each Session's own file: fatal source boundaries,
+//! field-local admission, and edits that change only the keys they name.
 mod diagnostics;
 use diagnostics::{DiagnosticsCollector, unknown_field};
 mod sidebar_tokens;
@@ -32,12 +32,12 @@ mod window_title;
 mod wire;
 #[cfg(windows)]
 use crate::user_path::normalize_user_path;
-use crate::{DataRoot, user_path::USER_PATH_LIMIT};
+use crate::{DataRoot, SessionName, user_path::USER_PATH_LIMIT};
 pub use desktop::{DesktopTerminalSettings, MacosOptionAsAlt};
 pub use editor::{
     MAXIMUM_SETTING_CHANGES, MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES,
-    SettingChange, SettingChanges, SettingsEditError, edit_settings, restore_setting_default,
-    set_setting,
+    SettingChange, SettingChanges, SettingsEditError, edit_settings, edit_settings_at,
+    restore_setting_default, set_setting,
 };
 pub use keys::{
     CommandSize, CustomCommand, CustomCommandAction, CustomCommandEntry, KeyChord, KeyOverride,
@@ -51,7 +51,8 @@ pub(crate) use registry::recognized_path;
 use registry::user_config_has_child;
 pub use registry::{
     SETTING_KEYS, SETTING_PLATFORMS, Scalar, SettingCategory, SettingClients, SettingDefault,
-    SettingEffect, SettingGroup, SettingKey, SettingScope, SettingValue, find_setting,
+    SettingEffect, SettingGroup, SettingKey, SettingOwner, SettingScope, SettingValue,
+    find_setting,
 };
 pub use snapshot::{configuration_diagnostics, settings_snapshot};
 use std::{
@@ -81,9 +82,12 @@ pub struct UserSettings {
     pub space_sidebar: SpaceSidebarSettings,
     pub notifications: NotificationSettings,
     pub keys: KeySettings,
+    /// The file that holds the Session's settings: its own file, or `config.toml` while it takes
+    /// them from there. A load that a file failed to read or parse names that file.
     pub path: Option<PathBuf>,
     pub exists: bool,
-    pub explicit: bool,
+    /// Where the settings were read; every later read and edit of the same settings uses it.
+    pub location: SettingsLocation,
     pub update_channel: UpdateChannel,
     pub update_channel_source: &'static str,
     pub cwd: Option<(DirectoryPolicy, Option<String>)>,
@@ -160,7 +164,7 @@ impl UserSettingsLoad {
             self.settings = UserSettings {
                 path: self.settings.path,
                 exists: self.settings.exists,
-                explicit: self.settings.explicit,
+                location: self.settings.location,
                 ..last_valid.clone()
             };
         }
@@ -200,7 +204,7 @@ impl Default for UserSettings {
             keys: KeySettings::default(),
             path: None,
             exists: false,
-            explicit: false,
+            location: SettingsLocation::default(),
             update_channel: UpdateChannel::Stable,
             update_channel_source: "default",
             cwd: None,
@@ -214,49 +218,128 @@ impl Default for UserSettings {
     }
 }
 
-/// Resolve one complete effective configuration and its diagnostics. A file that is not valid
-/// UTF-8 or TOML yields the defaults with [`UserSettingsLoad::syntax`] set; only an unreadable or
-/// oversized file, or an unusable location, is an error.
+/// Where one Session's settings live on this computer: `device`, `config.toml` at the data root,
+/// holds the device keys, and the Session's own file holds the rest. With no Session file,
+/// `device` holds every key.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SettingsLocation {
+    /// `config.toml` at the data root, or the file `ORCHBEE_CONFIG_FILE` names; `None` when the
+    /// environment names no home folder.
+    pub device: Option<PathBuf>,
+    /// Whether `ORCHBEE_CONFIG_FILE` named `device`.
+    pub explicit: bool,
+    /// The Session's own `sessions/<session>/config.toml`.
+    pub session: Option<PathBuf>,
+    /// Whether the Session reads its Session keys from `device` until `session` exists, as
+    /// `default` does.
+    pub inherits: bool,
+}
+
+impl SettingsLocation {
+    /// One file that holds every key.
+    pub fn single(path: Option<PathBuf>, explicit: bool) -> Self {
+        Self {
+            device: path,
+            explicit,
+            session: None,
+            inherits: false,
+        }
+    }
+
+    /// `session`'s settings beside `device`, the device file the environment names or an
+    /// activating Client froze. An explicit file, a build without [`session_settings_live`], no
+    /// device file, or no Session gives one file that holds every key.
+    pub fn with_session(
+        device: Option<PathBuf>,
+        explicit: bool,
+        session: Option<&SessionName>,
+        env: impl Fn(&str) -> Option<OsString>,
+    ) -> Result<Self, SettingsError> {
+        let Some(session) =
+            session.filter(|_| device.is_some() && !explicit && session_settings_live())
+        else {
+            return Ok(Self::single(device, explicit));
+        };
+        let root = DataRoot::resolve(&env)
+            .map_err(|error| SettingsError::new(error.variable, error.reason))?;
+        let file = root.session_config_file(session);
+        if file
+            .to_str()
+            .is_none_or(|value| value.len() > USER_PATH_LIMIT)
+        {
+            return Err(SettingsError::new(DataRoot::variable(&env), "invalid-path"));
+        }
+        Ok(Self {
+            device,
+            explicit: false,
+            session: Some(file),
+            inherits: session.is_default(),
+        })
+    }
+}
+
+/// Whether each Session keeps its own settings file. Session settings are unfinished, so a build
+/// for the release environment keeps every key in `config.toml` for every Session until they ship
+/// complete; development and test builds keep them apart. It is a constant expression, so a
+/// caller may decide at compile time.
+pub const fn session_settings_live() -> bool {
+    !crate::is_release()
+}
+
+/// Where `session`'s settings live, without opening a file: [`SettingsLocation::with_session`]
+/// beside the device file the environment names. A home folder that is not set leaves no file.
+pub fn settings_location(
+    env: impl Fn(&str) -> Option<OsString>,
+    session: Option<&SessionName>,
+) -> Result<SettingsLocation, SettingsError> {
+    match location(&env)? {
+        Some((device, explicit)) => {
+            SettingsLocation::with_session(Some(device), explicit, session, env)
+        }
+        None => Ok(SettingsLocation::default()),
+    }
+}
+
+/// Resolve one complete effective configuration from the one file the environment names, which
+/// holds every key, and its diagnostics. A file that is not valid UTF-8 or TOML yields the defaults
+/// with [`UserSettingsLoad::syntax`] set; only an unreadable or oversized file, or an unusable
+/// location, is an error.
 pub fn read_user_settings(
     env: impl Fn(&str) -> Option<OsString>,
 ) -> Result<UserSettingsLoad, SettingsError> {
-    read_file(env)
+    let location = settings_location(&env, None)?;
+    read_user_settings_at(&location, env)
 }
 
 /// The read that starts a Session, which must start whatever the file holds so the person has a
 /// terminal to repair it: a file at an admitted location that is missing, unreadable or too large
 /// gives the defaults there with [`UserSettingsLoad::unreadable`] set, as a file that does not
 /// parse gives them with its syntax error. Only a location that cannot be admitted, such as a
-/// relative `ORCHBEE_CONFIG_FILE`, is an error.
+/// relative `ORCHBEE_CONFIG_FILE`, is an error. It reads the one file the environment names.
 pub fn read_startup_settings(
     env: impl Fn(&str) -> Option<OsString>,
 ) -> Result<UserSettingsLoad, SettingsError> {
-    let location = location(&env)?;
-    read_startup_settings_at(
-        location.as_ref().map(|(path, _)| path.as_path()),
-        location.as_ref().is_some_and(|(_, explicit)| *explicit),
-        env,
-    )
+    let location = settings_location(&env, None)?;
+    read_startup_settings_at(&location, env)
 }
 
 /// [`read_startup_settings`] at a location an activating Client already admitted and froze.
 pub fn read_startup_settings_at(
-    path: Option<&Path>,
-    explicit: bool,
+    location: &SettingsLocation,
     env: impl Fn(&str) -> Option<OsString>,
 ) -> Result<UserSettingsLoad, SettingsError> {
-    match read_file_at(path, explicit, env) {
-        Err(error) if error.field == "file" => Ok(UserSettingsLoad {
+    match read_at(location, &env) {
+        Err(Unread { error, path }) if error.field == "file" => Ok(UserSettingsLoad {
             settings: UserSettings {
                 exists: error.reason != "missing",
-                path: path.map(Path::to_owned),
-                explicit,
+                path,
+                location: location.clone(),
                 ..UserSettings::default()
             },
             unreadable: Some(error.reason),
             ..UserSettingsLoad::default()
         }),
-        read => read,
+        read => read.map_err(|unread| unread.error),
     }
 }
 
@@ -288,8 +371,9 @@ pub enum DirectoryPolicy {
 }
 
 /// `ORCHBEE_CONFIG_FILE` when set, otherwise `config.toml` in the data root. An explicit file
-/// moves only the settings; every other record stays in the data root. A home folder that is not
-/// set leaves no location, which activation reports with the variable that should supply it.
+/// moves only the settings, and holds every key for every Session; every other record stays in the
+/// data root. A home folder that is not set leaves no location, which activation reports with the
+/// variable that should supply it.
 fn location(
     env: &impl Fn(&str) -> Option<OsString>,
 ) -> Result<Option<(PathBuf, bool)>, SettingsError> {
@@ -323,52 +407,67 @@ pub fn user_settings_path(
     location(&env).map(|location| location.map(|(path, _)| path))
 }
 
-fn read_file(env: impl Fn(&str) -> Option<OsString>) -> Result<UserSettingsLoad, SettingsError> {
-    let location = location(&env)?;
-    read_file_at(
-        location.as_ref().map(|(path, _)| path.as_path()),
-        location.as_ref().is_some_and(|(_, explicit)| *explicit),
-        env,
-    )
-}
-/// Explicit reload keeps the admitted startup path, including default-file absence semantics.
+/// Explicit reload keeps the admitted startup location, including default-file absence semantics.
 pub fn read_user_settings_at(
-    path: Option<&Path>,
-    explicit: bool,
+    location: &SettingsLocation,
     env: impl Fn(&str) -> Option<OsString>,
 ) -> Result<UserSettingsLoad, SettingsError> {
-    read_file_at(path, explicit, env)
+    read_at(location, &env).map_err(|unread| unread.error)
 }
 
-fn read_file_at(
-    path: Option<&Path>,
-    explicit: bool,
-    env: impl Fn(&str) -> Option<OsString>,
-) -> Result<UserSettingsLoad, SettingsError> {
-    let Some(path) = path else {
-        if explicit {
-            return Err(SettingsError::new("file", "invalid-path"));
+/// Why a read failed, and the file it failed on.
+struct Unread {
+    error: SettingsError,
+    path: Option<PathBuf>,
+}
+
+/// The settings at `location`. A Session without its own file reads `config.toml` whole when it
+/// inherits, and has the defaults for its Session keys otherwise.
+fn read_at(
+    location: &SettingsLocation,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> Result<UserSettingsLoad, Unread> {
+    let Some(device) = location.device.as_deref() else {
+        if location.explicit {
+            return Err(Unread {
+                error: SettingsError::new("file", "invalid-path"),
+                path: None,
+            });
         }
         return Ok(UserSettingsLoad::default());
     };
-    let path = path.to_owned();
-    let file = match std::fs::File::open(&path) {
+    let failed = |path: &Path| {
+        let path = path.to_owned();
+        move |error| Unread {
+            error,
+            path: Some(path),
+        }
+    };
+    let device_bytes = read_bytes(device, location.explicit).map_err(failed(device))?;
+    let mut load = match location.session.as_deref() {
+        None => whole(device, device_bytes, env),
+        Some(session) => match read_bytes(session, false).map_err(failed(session))? {
+            None if location.inherits => whole(device, device_bytes, env),
+            session_bytes => combine((device, device_bytes), (session, session_bytes), env),
+        },
+    };
+    load.settings.location = location.clone();
+    Ok(load)
+}
+
+/// The file's bytes, `None` when a file that is not explicit does not exist.
+fn read_bytes(path: &Path, explicit: bool) -> Result<Option<Vec<u8>>, SettingsError> {
+    let file = match std::fs::File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound && !explicit => {
-            return Ok(UserSettingsLoad {
-                settings: UserSettings {
-                    path: Some(path),
-                    ..UserSettings::default()
-                },
-                ..UserSettingsLoad::default()
-            });
+            return Ok(None);
         }
         Err(error) => {
             return Err(SettingsError::new(
                 "file",
                 if error.kind() == std::io::ErrorKind::NotFound {
                     "missing"
-                } else if std::fs::metadata(&path).is_ok_and(|metadata| !metadata.is_file()) {
+                } else if std::fs::metadata(path).is_ok_and(|metadata| !metadata.is_file()) {
                     "not-file"
                 } else {
                     "io-error"
@@ -392,9 +491,119 @@ fn read_file_at(
     if bytes.len() as u64 > LIMIT {
         return Err(SettingsError::new("file", "too-large"));
     }
-    let mut load = parse_bytes(&bytes, &path, &env);
-    load.settings.explicit = explicit;
-    Ok(load)
+    Ok(Some(bytes))
+}
+
+/// One file that holds every key; a missing file gives the defaults.
+fn whole(
+    path: &Path,
+    bytes: Option<Vec<u8>>,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> UserSettingsLoad {
+    match bytes {
+        Some(bytes) => parse_bytes(&bytes, path, env),
+        None => UserSettingsLoad {
+            settings: UserSettings {
+                path: Some(path.to_owned()),
+                ..UserSettings::default()
+            },
+            ..UserSettingsLoad::default()
+        },
+    }
+}
+
+/// A Session that keeps its own file: its device keys from `config.toml` and every other key from
+/// its file, or the defaults while the file is missing. A device key in the Session's file is
+/// reported as `device-setting` and ignored, and either file failing to parse fails the load. A
+/// relative path resolves against the folder of `config.toml`, so a key keeps its meaning in
+/// either file.
+fn combine(
+    (device, device_bytes): (&Path, Option<Vec<u8>>),
+    (session, session_bytes): (&Path, Option<Vec<u8>>),
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> UserSettingsLoad {
+    let device_table = match device_bytes.as_deref().map(table) {
+        None => toml::Table::new(),
+        Some(Ok(table)) => table,
+        Some(Err(syntax)) => return unparsed(device, syntax),
+    };
+    let exists = session_bytes.is_some();
+    let mut merged = match session_bytes.as_deref().map(table) {
+        None => toml::Table::new(),
+        Some(Ok(table)) => table,
+        Some(Err(syntax)) => return unparsed(session, syntax),
+    };
+    let mut diagnostics = DiagnosticsCollector::default();
+    for setting in SETTING_KEYS
+        .iter()
+        .filter(|setting| setting.owner == SettingOwner::Device)
+    {
+        let segments: Vec<&str> = setting.path.split('.').collect();
+        if take(&mut merged, &segments).is_some() {
+            diagnostics.push(
+                setting.path,
+                "device-setting",
+                SettingsDiagnosticDisposition::Ignored,
+            );
+        }
+        if let Some(value) = lookup(&device_table, &segments) {
+            place(&mut merged, &segments, value.clone());
+        }
+    }
+    let mut load = parse_table(&merged, session, device, env, diagnostics);
+    load.settings.exists = exists;
+    load
+}
+
+/// The value at `segments`, absent when a table on the way is missing or is not a table.
+fn lookup<'a>(table: &'a toml::Table, segments: &[&str]) -> Option<&'a toml::Value> {
+    let (last, parents) = segments.split_last()?;
+    let mut table = table;
+    for segment in parents {
+        table = table.get(*segment)?.as_table()?;
+    }
+    table.get(*last)
+}
+
+/// Removes the value at `segments`.
+fn take(table: &mut toml::Table, segments: &[&str]) -> Option<toml::Value> {
+    let (last, parents) = segments.split_last()?;
+    let mut table = table;
+    for segment in parents {
+        table = table.get_mut(*segment)?.as_table_mut()?;
+    }
+    table.remove(*last)
+}
+
+/// Places `value` at `segments`, unless a value on the way is not a table; that value keeps its
+/// own diagnostic.
+fn place(table: &mut toml::Table, segments: &[&str], value: toml::Value) {
+    let Some((last, parents)) = segments.split_last() else {
+        return;
+    };
+    let mut table = table;
+    for segment in parents {
+        let child = table
+            .entry((*segment).to_owned())
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+        let Some(child) = child.as_table_mut() else {
+            return;
+        };
+        table = child;
+    }
+    table.insert((*last).to_owned(), value);
+}
+
+/// The file's table, or where it stops being valid UTF-8 or TOML.
+fn table(bytes: &[u8]) -> Result<toml::Table, SettingsSyntaxError> {
+    let text = std::str::from_utf8(bytes).map_err(|error| {
+        let valid = std::str::from_utf8(&bytes[..error.valid_up_to()]).unwrap_or_default();
+        SettingsSyntaxError::at(valid, valid.len(), "invalid-utf8")
+    })?;
+    toml::from_str(text).map_err(|error: toml::de::Error| {
+        let offset = error.span().map_or(0, |span| span.start);
+        SettingsSyntaxError::at(text, offset, "invalid-toml")
+    })
 }
 
 fn parse_bytes(
@@ -402,15 +611,20 @@ fn parse_bytes(
     path: &Path,
     env: &impl Fn(&str) -> Option<OsString>,
 ) -> UserSettingsLoad {
-    match std::str::from_utf8(bytes) {
-        Ok(text) => parse(text, path, env),
-        Err(error) => {
-            let valid = std::str::from_utf8(&bytes[..error.valid_up_to()]).unwrap_or_default();
-            unparsed(
-                path,
-                SettingsSyntaxError::at(valid, valid.len(), "invalid-utf8"),
-            )
-        }
+    parse_bytes_from(bytes, path, path, env)
+}
+
+/// The settings `bytes` give for the file at `path`, whose relative paths resolve against the
+/// folder of `base`.
+fn parse_bytes_from(
+    bytes: &[u8],
+    path: &Path,
+    base: &Path,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> UserSettingsLoad {
+    match table(bytes) {
+        Ok(table) => parse_table(&table, path, base, env, DiagnosticsCollector::default()),
+        Err(syntax) => unparsed(path, syntax),
     }
 }
 
@@ -434,32 +648,37 @@ fn unparsed(path: &Path, syntax: SettingsSyntaxError) -> UserSettingsLoad {
     }
 }
 
+#[cfg(test)]
 fn parse(text: &str, path: &Path, env: &impl Fn(&str) -> Option<OsString>) -> UserSettingsLoad {
-    let table: toml::Table = match toml::from_str(text) {
-        Ok(table) => table,
-        Err(error) => {
-            let offset = error.span().map_or(0, |span| span.start);
-            return unparsed(path, SettingsSyntaxError::at(text, offset, "invalid-toml"));
-        }
-    };
+    parse_bytes(text.as_bytes(), path, env)
+}
+
+/// The settings `table` gives for the file at `path`, after `diagnostics` the caller already
+/// recorded; relative paths resolve against the folder of `base`.
+fn parse_table(
+    table: &toml::Table,
+    path: &Path,
+    base: &Path,
+    env: &impl Fn(&str) -> Option<OsString>,
+    mut diagnostics: DiagnosticsCollector,
+) -> UserSettingsLoad {
     let mut settings = UserSettings {
         path: Some(path.to_owned()),
         exists: true,
         ..UserSettings::default()
     };
-    let mut diagnostics = DiagnosticsCollector::default();
-    report_unknown(&table, "", &mut diagnostics);
+    report_unknown(table, "", &mut diagnostics);
     let mut fields = Fields {
-        root: &table,
+        root: table,
         diagnostics: &mut diagnostics,
     };
     parse_appearance(&mut fields, &mut settings);
-    parse_terminal(&mut fields, &mut settings, path, env);
+    parse_terminal(&mut fields, &mut settings, base, env);
     if let Some(value) = fields.value("worktrees.directory") {
         let candidate = value
             .as_str()
             .ok_or(SettingsError::new("worktrees.directory", "wrong-type"))
-            .and_then(|value| normalize(value, path, env, "worktrees.directory"));
+            .and_then(|value| normalize(value, base, env, "worktrees.directory"));
         match candidate {
             Ok(value) => settings.worktree_root = Some(value),
             Err(error) => fields.push_error(&error),
@@ -493,7 +712,7 @@ fn parse(text: &str, path: &Path, env: &impl Fn(&str) -> Option<OsString>) -> Us
     if let Some(keys) = table.get("keys") {
         settings.keys = KeySettings::parse_lenient(keys, &mut diagnostics);
     }
-    (settings.file_values, settings.file_keys) = snapshot::file_keys(&table, &diagnostics);
+    (settings.file_values, settings.file_keys) = snapshot::file_keys(table, &diagnostics);
     UserSettingsLoad {
         settings,
         diagnostics: diagnostics.finish(),

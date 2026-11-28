@@ -281,7 +281,10 @@ fn startup_read_starts_on_any_file_and_refuses_only_an_inadmissible_location() {
         let load = read_startup_settings(explicit).unwrap();
         // A Server started at the location its Client froze reads the same start.
         assert_eq!(
-            read_startup_settings_at(Some(&file), true, |_| None).unwrap(),
+            read_startup_settings_at(&SettingsLocation::single(Some(file.clone()), true), |_| {
+                None
+            })
+            .unwrap(),
             load,
             "{expected}"
         );
@@ -360,19 +363,23 @@ fn reload_keeps_the_frozen_location() {
     std::fs::write(fixture.file(), "[update]\nchannel='preview'\n").unwrap();
     let initial = fixture.read().unwrap();
     assert_eq!(initial.update_channel, UpdateChannel::Preview);
-    assert!(initial.explicit);
+    assert!(initial.location.explicit);
     std::fs::write(fixture.file(), "[update]\nchannel='stable'\n").unwrap();
-    let next = read_user_settings_at(initial.path.as_deref(), initial.explicit, |_| None).unwrap();
+    let next = read_user_settings_at(&initial.location, |_| None).unwrap();
     assert_eq!(next.update_channel, UpdateChannel::Stable);
     assert_eq!(next.update_channel_source, "file");
     std::fs::remove_file(fixture.file()).unwrap();
     assert_eq!(
-        read_user_settings_at(initial.path.as_deref(), true, |_| None)
+        read_user_settings_at(&initial.location, |_| None)
             .unwrap_err()
             .reason,
         "missing"
     );
-    let default = read_user_settings_at(initial.path.as_deref(), false, |_| None).unwrap();
+    let default = read_user_settings_at(
+        &SettingsLocation::single(initial.path.clone(), false),
+        |_| None,
+    )
+    .unwrap();
     assert_eq!(default.update_channel_source, "default");
 }
 
@@ -612,7 +619,7 @@ fn printed_default_configuration_roundtrips_without_freezing_action_defaults() {
     assert_eq!(admitted.worktree_root, None);
     assert_eq!(admitted.path, Some(PathBuf::from(r"C:\config.toml")));
     assert!(admitted.exists);
-    assert!(!admitted.explicit);
+    assert!(!admitted.location.explicit);
 }
 
 #[test]

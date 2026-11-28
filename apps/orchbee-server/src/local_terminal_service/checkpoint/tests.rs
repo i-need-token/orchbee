@@ -62,8 +62,7 @@ fn restored_terminals_launch_in_the_saved_folder_with_the_session_preferences()
     );
     let checkpoint = WorkbenchCheckpoint::parse(checkpoint.as_bytes())?;
     let configuration = orchbee_local_runtime::read_user_settings_at(
-        Some(&root.0.join("config.toml")),
-        false,
+        &orchbee_local_runtime::SettingsLocation::single(Some(root.0.join("config.toml")), false),
         |_| None,
     )?;
     let (service, restore) = LocalTerminalService::from_checkpoint(

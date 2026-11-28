@@ -21,7 +21,8 @@ fn installed() -> Arc<LocalTerminalService> {
 }
 fn install(service: LocalTerminalService) -> Arc<LocalTerminalService> {
     let service = Arc::new(service);
-    let mut settings = orchbee_local_runtime::read_user_settings_at(None, false, |_| None).unwrap();
+    let mut settings =
+        orchbee_local_runtime::read_user_settings_at(&Default::default(), |_| None).unwrap();
     settings.settings.keys = orchbee_local_runtime::KeySettings::from_profile(
         "[[keys.command]]\ncommand='echo shell'\n[[keys.command]]\ncommand='echo pane'\ntype='panel'\n[[keys.command]]\ncommand='echo popup'\ntype='popup'\nwidth='70%'\n[[keys.command]]\ncommand='tools.refresh'\ntype='plugin-action'",
     ).unwrap();

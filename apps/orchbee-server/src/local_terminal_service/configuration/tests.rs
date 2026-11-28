@@ -22,7 +22,11 @@ impl Fixture {
         std::fs::write(self.file(), text).unwrap();
     }
     pub(super) fn load(&self, explicit: bool) -> UserSettingsLoad {
-        read_user_settings_at(Some(&self.file()), explicit, |_| None).unwrap()
+        read_user_settings_at(
+            &SettingsLocation::single(Some(self.file()), explicit),
+            |_| None,
+        )
+        .unwrap()
     }
     pub(super) fn settings(&self, explicit: bool) -> UserSettings {
         self.load(explicit).settings
@@ -100,7 +104,11 @@ pub(in crate::local_terminal_service) fn maximum_accepted_source_with_escaped_pr
 fn startup_and_reload_reject_an_accepted_source_whose_composed_response_is_oversized() {
     let fixture = Fixture::new();
     fixture.write(&maximum_accepted_source_with_escaped_profiles());
-    let candidate = read_user_settings_at(Some(&fixture.file()), true, |_| None).unwrap();
+    let candidate = read_user_settings_at(
+        &SettingsLocation::single(Some(fixture.file()), true),
+        |_| None,
+    )
+    .unwrap();
     assert_eq!(candidate.diagnostics.items().len(), 128);
     let keys_profile = candidate.settings.keys.profile();
     let spaces_sidebar_profile = candidate.settings.space_sidebar.profile();
@@ -142,7 +150,7 @@ fn startup_and_reload_reject_an_accepted_source_whose_composed_response_is_overs
     let registry = Registry::default();
     registry.initialize(&UserSettings::default()).unwrap();
     let retained = current(&registry);
-    let outcome = registry.execute_with(&request(Action::Reload), move |_, _| Ok(candidate));
+    let outcome = registry.execute_with(&request(Action::Reload), move |_| Ok(candidate));
     assert!(matches!(
         outcome,
         Outcome::Failed {
@@ -386,7 +394,7 @@ fn reload_releases_committed_state_while_loading_the_configuration_file() {
         syntax: None,
         unreadable: None,
     };
-    let outcome = registry.execute_with(&request(Action::Reload), |_, _| {
+    let outcome = registry.execute_with(&request(Action::Reload), |_| {
         let state = registry
             .state
             .try_lock()
@@ -553,11 +561,8 @@ fn settings(registry: &Registry) -> SettingsSnapshot {
     *snapshot
 }
 
-fn sampled(
-    path: Option<&std::path::Path>,
-    explicit: bool,
-) -> Result<UserSettingsLoad, SettingsError> {
-    read_user_settings_at(path, explicit, |_| None)
+fn sampled(location: &SettingsLocation) -> Result<UserSettingsLoad, SettingsError> {
+    read_user_settings_at(location, |_| None)
 }
 
 fn watched(registry: &Registry) -> std::sync::Arc<orchbee_server::SessionChangeSignal> {
@@ -587,14 +592,10 @@ fn value(
 /// Edits through the real editor, with the fixture as the data root.
 fn edit_in(
     fixture: &Fixture,
-) -> impl FnOnce(Option<&std::path::Path>, &SettingChanges) -> Result<bool, SettingsEditError> + '_
-{
-    move |path, changes| {
-        let path = path.map(|path| path.as_os_str().to_owned());
-        orchbee_local_runtime::edit_settings(changes, |name| match name {
-            "ORCHBEE_HOME" => Some(fixture.0.clone().into_os_string()),
-            "ORCHBEE_CONFIG_FILE" => path.clone(),
-            _ => None,
+) -> impl FnOnce(&SettingsLocation, &SettingChanges) -> Result<bool, SettingsEditError> + '_ {
+    move |location, changes| {
+        orchbee_local_runtime::edit_settings_at(changes, location, |name| {
+            (name == "ORCHBEE_HOME").then(|| fixture.0.clone().into_os_string())
         })
     }
 }

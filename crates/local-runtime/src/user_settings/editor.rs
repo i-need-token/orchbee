@@ -1,18 +1,22 @@
-//! Edits of `config.toml` that change only the keys they name and keep every other byte the person
-//! wrote.
+//! Edits of the settings files that change only the keys they name and keep every other byte the
+//! person wrote.
 //!
-//! An edit takes `internal/config.lock` in the data root, reads the file and records its digest,
-//! applies every change to one candidate with `toml_edit`, validates that candidate once with the
-//! reader, writes `config.pending` beside the file, flushes it, confirms the file still has the
-//! recorded digest (re-reading and redoing the edit once when it does not), and atomically replaces
-//! the file. Every change lands or none does. A symbolic link keeps pointing at its target, which is
-//! the file replaced. A file that does not parse is never written.
+//! An edit takes `internal/config.lock` in the data root and writes each key to the file that holds
+//! it. For each file it reads the file and records its digest, applies every change to one
+//! candidate with `toml_edit`, validates that candidate once with the reader, writes
+//! `config.pending` beside the file, flushes it, confirms the file still has the recorded digest
+//! (re-reading and redoing the edit once when it does not), and atomically replaces the file. Every
+//! change to one file lands or none does, and an edit that names keys of both files validates both
+//! before it writes either. A symbolic link keeps pointing at its target, which is the file
+//! replaced. A file that does not parse is never written.
 use super::{
-    LIMIT, SettingsError, SettingsSyntaxError, parse, parse_bytes,
-    registry::{SETTING_KEYS, SettingDefault, SettingValue, find_setting, recognized_path},
-    unknown_field, user_settings_path,
+    LIMIT, SettingsError, SettingsLocation, SettingsSyntaxError, parse_bytes_from,
+    registry::{
+        SETTING_KEYS, SettingDefault, SettingOwner, SettingValue, find_setting, recognized_path,
+    },
+    settings_location, unknown_field,
 };
-use crate::{DataRoot, HeldLock};
+use crate::{DataRoot, HeldLock, PrivateCache};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -157,11 +161,12 @@ impl std::fmt::Display for SettingsEditError {
 
 impl std::error::Error for SettingsEditError {}
 
-/// Apply every change in one write, or none, and return whether the file changed. Each value must
-/// be one the reader admits for its key, and the file the edit makes must give the reader no new
-/// diagnostic on a registered setting. Restoring a key removes it, as does setting a scalar key to
-/// its registered default, and a table left empty and without a comment goes with it. A file that
-/// already says what the changes ask for is not written.
+/// Apply every change in one write, or none, to the one file the environment names, which holds
+/// every key, and return whether the file changed. Each value must be one the reader admits for
+/// its key, and the file the edit makes must give the reader no new diagnostic on a registered
+/// setting. Restoring a key removes it, as does setting a scalar key to its registered default, and
+/// a table left empty and without a comment goes with it. A file that already says what the
+/// changes ask for is not written.
 ///
 /// # Errors
 /// Returns the first refusal; nothing is written then.
@@ -170,6 +175,22 @@ pub fn edit_settings(
     env: impl Fn(&str) -> Option<OsString>,
 ) -> Result<bool, SettingsEditError> {
     edit(changes.as_slice(), &env).map(|(_, changed)| changed)
+}
+
+/// [`edit_settings`] at a frozen location: each change goes to the file that holds its key, and the
+/// edit returns whether either file changed. The first edit of a Session key of a Session that
+/// [inherits](SettingsLocation::inherits) creates its file from the Session keys `config.toml`
+/// holds, comments included, and leaves `config.toml` as it was.
+///
+/// # Errors
+/// Returns the first refusal. A refused change writes neither file; a write that fails after
+/// `config.toml` was replaced leaves that file's changes in place.
+pub fn edit_settings_at(
+    changes: &SettingChanges,
+    location: &SettingsLocation,
+    env: impl Fn(&str) -> Option<OsString>,
+) -> Result<bool, SettingsEditError> {
+    edit_at(changes.as_slice(), location, &env)
 }
 
 /// Set the key that `key` names, one segment per table level, to `value`, and return the file's
@@ -254,33 +275,171 @@ fn edit(
     env: &impl Fn(&str) -> Option<OsString>,
 ) -> Result<(PathBuf, bool), SettingsEditError> {
     changes.iter().try_for_each(admit)?;
-    let path = user_settings_path(env)
-        .map_err(SettingsEditError::Source)?
-        .ok_or(SettingsEditError::Source(SettingsError::new(
-            "file",
-            "invalid-path",
-        )))?;
+    let location = settings_location(env, None).map_err(SettingsEditError::Source)?;
+    let path = location.device.clone().ok_or(no_location())?;
+    edit_admitted(changes, &location, env).map(|changed| (path, changed))
+}
+
+fn edit_at(
+    changes: &[SettingChange],
+    location: &SettingsLocation,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> Result<bool, SettingsEditError> {
+    changes.iter().try_for_each(admit)?;
+    edit_admitted(changes, location, env)
+}
+
+const fn no_location() -> SettingsEditError {
+    SettingsEditError::Source(SettingsError::new("file", "invalid-path"))
+}
+
+/// Writes admitted changes, each to the file that holds its key.
+fn edit_admitted(
+    changes: &[SettingChange],
+    location: &SettingsLocation,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> Result<bool, SettingsEditError> {
+    let device = location.device.as_deref().ok_or(no_location())?;
     let lock_directory = DataRoot::resolve(env)
         .map_err(|error| {
             SettingsEditError::Source(SettingsError::new(error.variable, error.reason))
         })?
         .config_lock_directory();
     let _lock = acquire_lock(&lock_directory)?;
-    let target = resolve_link(&path).map_err(|_| unreadable("io-error"))?;
-    let pending = target.with_file_name(PENDING_NAME);
-    let outcome = edit_locked(changes, &path, &target, env, &mut read_target);
+    let device_file = Target::plain(device);
+    let Some(session) = location.session.as_deref() else {
+        return edit_file(changes, &device_file, env);
+    };
+    let session_file = Target {
+        path: session,
+        base: device,
+        inherits: location.inherits.then_some(device),
+        session: true,
+    };
+    let (device_changes, session_changes): (Vec<SettingChange>, Vec<SettingChange>) = changes
+        .iter()
+        .cloned()
+        .partition(|change| owner(change) == SettingOwner::Device);
+    if !device_changes.is_empty() && !session_changes.is_empty() {
+        check(&session_changes, &session_file, env)?;
+    }
+    let mut changed = false;
+    if !device_changes.is_empty() {
+        changed |= edit_file(&device_changes, &device_file, env)?;
+    }
+    if !session_changes.is_empty() {
+        changed |= edit_file(&session_changes, &session_file, env)?;
+    }
+    Ok(changed)
+}
+
+/// Whether the computer or the Session keeps the key a change names.
+fn owner(change: &SettingChange) -> SettingOwner {
+    let segments: Vec<&str> = change.key().iter().map(String::as_str).collect();
+    find_setting(&segments).map_or(SettingOwner::Session, |setting| setting.owner)
+}
+
+/// One settings file an edit writes.
+struct Target<'a> {
+    /// The file as its location names it.
+    path: &'a Path,
+    /// The file whose folder a relative path in this one resolves against: `config.toml`.
+    base: &'a Path,
+    /// `config.toml`, whose Session keys this file starts from while it does not exist.
+    inherits: Option<&'a Path>,
+    /// Whether the file is a Session's, whose folder is private.
+    session: bool,
+}
+
+impl<'a> Target<'a> {
+    /// A file that holds its own keys and resolves its relative paths itself.
+    const fn plain(path: &'a Path) -> Self {
+        Self {
+            path,
+            base: path,
+            inherits: None,
+            session: false,
+        }
+    }
+}
+
+/// Refuses the changes `target` would not take, without writing it.
+fn check(
+    changes: &[SettingChange],
+    target: &Target<'_>,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> Result<(), SettingsEditError> {
+    let resolved = resolve_link(target.path).map_err(|_| unreadable("io-error"))?;
+    let before = read_target(&resolved)?;
+    let source = source(target, before)?;
+    candidate(source.as_deref(), changes, target.path, target.base, env).map(drop)
+}
+
+/// The text an edit of `target` starts from: the file's own, or for an inheriting Session without
+/// its file, the Session keys of `config.toml`.
+fn source(target: &Target<'_>, before: Option<Vec<u8>>) -> TargetRead {
+    match (before, target.inherits) {
+        (None, Some(device)) => {
+            let device = resolve_link(device).map_err(|_| unreadable("io-error"))?;
+            read_file(&device, false).map(|bytes| bytes.map(seed))
+        }
+        (before, _) => Ok(before),
+    }
+}
+
+/// `config.toml` without its device keys, comments included. A file that does not parse stays as
+/// it is, so the edit refuses it as it refuses any such file.
+fn seed(bytes: Vec<u8>) -> Vec<u8> {
+    let Some(mut document) = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|text| text.parse::<DocumentMut>().ok())
+    else {
+        return bytes;
+    };
+    for setting in SETTING_KEYS
+        .iter()
+        .filter(|setting| setting.owner == SettingOwner::Device)
+    {
+        let segments: Vec<&str> = setting.path.split('.').collect();
+        restore_in(document.as_table_mut(), &segments);
+    }
+    document.to_string().into_bytes()
+}
+
+/// Edits one file under the held lock; a failed edit leaves no pending file.
+fn edit_file(
+    changes: &[SettingChange],
+    target: &Target<'_>,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> Result<bool, SettingsEditError> {
+    let resolved = resolve_link(target.path).map_err(|_| unreadable("io-error"))?;
+    let pending = resolved.with_file_name(PENDING_NAME);
+    let outcome = edit_target(changes, target, &resolved, env, &mut read_target);
     if outcome.is_err() {
         let _ = fs::remove_file(&pending);
     }
-    outcome.map(|changed| (path, changed))
+    outcome
 }
 
 /// The file's bytes, `None` when it does not exist.
 type TargetRead = Result<Option<Vec<u8>>, SettingsEditError>;
 
-/// One edit under the held lock; returns whether the file was replaced. `read` reads the target;
-/// every read goes through it so the comparison before replacement sees exactly what another
-/// writer left.
+/// Creates the missing folder of a Session's file private, as the Session's other records create
+/// it.
+fn create_session_folder(path: &Path) -> Result<(), SettingsEditError> {
+    match path.parent() {
+        Some(folder)
+            if fs::symlink_metadata(folder)
+                .is_err_and(|error| error.kind() == io::ErrorKind::NotFound) =>
+        {
+            PrivateCache::prepare(folder).map_err(io_failure)
+        }
+        _ => Ok(()),
+    }
+}
+
+/// One edit of the file at `path` under the held lock; returns whether the file was replaced.
+#[cfg(test)]
 fn edit_locked(
     changes: &[SettingChange],
     path: &Path,
@@ -288,29 +447,49 @@ fn edit_locked(
     env: &impl Fn(&str) -> Option<OsString>,
     read: &mut dyn FnMut(&Path) -> TargetRead,
 ) -> Result<bool, SettingsEditError> {
-    let pending = target.with_file_name(PENDING_NAME);
+    edit_target(changes, &Target::plain(path), target, env, read)
+}
+
+/// One edit of `target`, whose link resolves to `resolved`, under the held lock; returns whether
+/// the file was replaced. `read` reads `resolved`; every read goes through it so the comparison
+/// before replacement sees exactly what another writer left.
+fn edit_target(
+    changes: &[SettingChange],
+    target: &Target<'_>,
+    resolved: &Path,
+    env: &impl Fn(&str) -> Option<OsString>,
+    read: &mut dyn FnMut(&Path) -> TargetRead,
+) -> Result<bool, SettingsEditError> {
+    let pending = resolved.with_file_name(PENDING_NAME);
     for _ in 0..2 {
-        let before = read(target)?;
-        let Some(after) = candidate(before.as_deref(), changes, path, env)? else {
+        let before = read(resolved)?;
+        let source = source(target, before.clone())?;
+        let Some(after) = candidate(source.as_deref(), changes, target.path, target.base, env)?
+        else {
             return Ok(false);
         };
-        write_pending(target, &pending, after.as_bytes())?;
-        if digest(read(target)?.as_deref()) != digest(before.as_deref()) {
+        if target.session {
+            create_session_folder(target.path)?;
+        }
+        write_pending(resolved, &pending, after.as_bytes())?;
+        if digest(read(resolved)?.as_deref()) != digest(before.as_deref()) {
             continue;
         }
-        return platform::replace(&pending, target).map(|()| true);
+        return platform::replace(&pending, resolved).map(|()| true);
     }
     Err(SettingsEditError::Changed)
 }
 
-/// The edited text, or `None` when the file already says what the changes ask for.
+/// The edited text, or `None` when the file already says what the changes ask for. Relative paths
+/// in the file resolve against the folder of `base`.
 fn candidate(
     before: Option<&[u8]>,
     changes: &[SettingChange],
     path: &Path,
+    base: &Path,
     env: &impl Fn(&str) -> Option<OsString>,
 ) -> Result<Option<String>, SettingsEditError> {
-    let before_load = parse_bytes(before.unwrap_or_default(), path, env);
+    let before_load = parse_bytes_from(before.unwrap_or_default(), path, base, env);
     if let Some(syntax) = before_load.syntax {
         return Err(SettingsEditError::Syntax(syntax));
     }
@@ -365,7 +544,7 @@ fn candidate(
     if after.len() as u64 > LIMIT {
         return Err(SettingsEditError::TooLarge);
     }
-    let after_load = parse(&after, path, env);
+    let after_load = parse_bytes_from(after.as_bytes(), path, base, env);
     if let Some(syntax) = after_load.syntax {
         return Err(SettingsEditError::Syntax(syntax));
     }
@@ -606,6 +785,11 @@ fn resolve_link(path: &Path) -> io::Result<PathBuf> {
 /// regular file, answers with the reader's reason for it; only a readable file marked read-only is
 /// refused as read-only, here, before anything is written.
 fn read_target(target: &Path) -> TargetRead {
+    read_file(target, true)
+}
+
+/// [`read_target`], which refuses a read-only file only when `writing` it.
+fn read_file(target: &Path, writing: bool) -> TargetRead {
     let file = match File::open(target) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -619,7 +803,7 @@ fn read_target(target: &Path) -> TargetRead {
     if !metadata.is_file() {
         return Err(unreadable("not-file"));
     }
-    if metadata.permissions().readonly() {
+    if writing && metadata.permissions().readonly() {
         return Err(SettingsEditError::ReadOnly);
     }
     let mut bytes = Vec::new();

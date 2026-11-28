@@ -113,9 +113,11 @@ fn oversized_initial_publication_does_not_install_manifest_policy_or_schedule() 
         super::super::configuration::tests::maximum_accepted_source_with_escaped_profiles(),
     )
     .unwrap();
-    let current =
-        orchbee_local_runtime::read_user_settings_at(Some(&fixture.file()), true, |_| None)
-            .unwrap();
+    let current = orchbee_local_runtime::read_user_settings_at(
+        &orchbee_local_runtime::SettingsLocation::single(Some(fixture.file()), true),
+        |_| None,
+    )
+    .unwrap();
     let service = Arc::new(LocalTerminalService::new(Arc::new(Mutex::new(
         WorkerRegistry::new(),
     ))));

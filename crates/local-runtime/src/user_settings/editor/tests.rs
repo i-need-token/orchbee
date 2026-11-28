@@ -517,6 +517,95 @@ fn symlink_file(target: &Path, link: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(target, link)
 }
 
+// Each Session keeps its settings apart while the device keys stay one per computer, and `default`
+// takes the settings an earlier release kept in `config.toml` without changing that file, so the
+// earlier release still reads it.
+#[test]
+fn sessions_keep_their_own_settings_beside_the_device_file() {
+    use crate::{SessionName, private_filesystem as permissions};
+    use orchbee_workbench_protocol::{ApplicationAppearance, SettingsLocale};
+    let fixture = Fixture::new();
+    fs::create_dir(fixture.root()).unwrap();
+    permissions::protect_new(&mut permissions::open_directory(&fixture.root(), true).unwrap())
+        .unwrap();
+    let earlier =
+        "[general]\nlanguage = \"zh-CN\"\n\n[appearance]\n# dark at night\nmode = \"dark\"\n";
+    fixture.write(earlier);
+    let location = |session: &str| {
+        settings_location(fixture.env(), Some(&SessionName::parse(session).unwrap())).unwrap()
+    };
+    let (default, work) = (location("default"), location("work"));
+    let read = |location: &SettingsLocation| {
+        super::super::read_user_settings_at(location, fixture.env()).unwrap()
+    };
+    let values = |location: &SettingsLocation| read(location).settings.values;
+
+    // `default` reads `config.toml` whole until it keeps its own file; another Session takes only
+    // the device keys from it.
+    let inherited = read(&default);
+    assert_eq!(inherited.path.as_deref(), Some(fixture.file().as_path()));
+    assert_eq!(
+        inherited.values.application_theme,
+        ApplicationAppearance::Dark
+    );
+    assert_eq!(values(&work).locale, SettingsLocale::ZhCn);
+    assert_eq!(
+        values(&work).application_theme,
+        ApplicationAppearance::System
+    );
+    assert!(!fixture.root().join("sessions").exists());
+
+    // The first Session-key edit creates `default`'s file from the Session keys of `config.toml`,
+    // comments included, and leaves `config.toml` as it was.
+    let seed = [set("terminal.copy_on_select", toml::Value::Boolean(true))];
+    assert_eq!(
+        edit_settings_at(&changes(seed.to_vec()), &default, fixture.env()),
+        Ok(true)
+    );
+    let own = default.session.clone().unwrap();
+    let text = fs::read_to_string(&own).unwrap();
+    assert!(text.contains("# dark at night") && text.contains("copy_on_select = true"));
+    assert!(!text.contains("language"));
+    assert_eq!(fixture.text(), earlier);
+    fixture.write(&earlier.replace("dark\"", "light\""));
+    let kept = values(&default);
+    assert_eq!(kept.application_theme, ApplicationAppearance::Dark);
+    assert!(kept.copy_on_select && kept.locale == SettingsLocale::ZhCn);
+
+    // One edit naming both kinds writes each key to the file that holds it.
+    let both = vec![
+        set("general.language", string("en-US")),
+        SettingChange::Restore {
+            key: key("terminal.copy_on_select"),
+        },
+    ];
+    assert_eq!(
+        edit_settings_at(&changes(both), &default, fixture.env()),
+        Ok(true)
+    );
+    assert!(fixture.text().contains("language = \"en-US\""));
+    assert!(!fs::read_to_string(&own).unwrap().contains("copy_on_select"));
+    assert_eq!(values(&work).locale, SettingsLocale::EnUs);
+
+    // A device key in a Session's file is ignored there, and the device file's value stands.
+    let other = work.session.clone().unwrap();
+    fs::create_dir_all(other.parent().unwrap()).unwrap();
+    fs::write(&other, "[general]\nlanguage = \"zh-CN\"\n").unwrap();
+    let load = read(&work);
+    assert_eq!(load.values.locale, SettingsLocale::EnUs);
+    assert!(load.diagnostics.items().iter().any(|diagnostic| {
+        diagnostic.field == "general.language" && diagnostic.reason == "device-setting"
+    }));
+
+    // An explicit settings file holds every key for every Session.
+    let explicit = |name: &str| match name {
+        "ORCHBEE_CONFIG_FILE" => Some(fixture.file().into_os_string()),
+        _ => fixture.env()(name),
+    };
+    let single = settings_location(explicit, Some(&SessionName::default_session())).unwrap();
+    assert_eq!(single, SettingsLocation::single(Some(fixture.file()), true));
+}
+
 // Only Windows refuses to replace a file another program holds open.
 #[cfg(windows)]
 #[test]
