@@ -10,7 +10,7 @@ import type {
 	GitRequestOutcome,
 	GitSummaryEvent,
 } from '../../../file-session';
-import { FILES_OPERATIONS, FILES_PUT, type FilesReply } from '../../server-connection';
+import { FILES_OPERATIONS, FILES_PUT, type FilesReply } from './files-contract';
 import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileChannel';
 import { ServerGitRelayStream } from './ServerGitRelayStream';
 import { ServerGitSummaryStream } from './ServerGitSummaryStream';

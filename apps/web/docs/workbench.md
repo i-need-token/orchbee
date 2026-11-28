@@ -207,8 +207,9 @@ Code's parent repository question and its too-many-changes and missing-Git warni
 Workspace on notification cards, each once in the window's run; leaving the Workspace withdraws one
 not yet answered, which shows again when the Workspace does. A window without the input opens no
 session. Desktop passes it where it offers the File Bar and the shown Session's handshake lists
-`files`: that Session's runtime opens sessions through `ServerFileSessionPort` over its connection
-and closes them when it is disposed. A session's Source Control shares its connection: its summary
+`files`: that Session's runtime opens sessions over its connection through the
+`ServerFileSessionPort` that `loadServerFileSessions()` loads, with the `files` contract, as a chunk
+of its own before the window starts, and closes them when it is disposed. A session's Source Control shares its connection: its summary
 and prompt streams stay open while something follows them, and each Git change runs on a lane of its
 own, so a change its caller gives up stops its Git process.
 

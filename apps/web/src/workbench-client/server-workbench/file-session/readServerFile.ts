@@ -1,5 +1,5 @@
 import type { FileContent, FileReadOptions, FileResult } from '../../../file-session';
-import { FILES_OPERATIONS } from '../../server-connection';
+import { FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
 import { readServerTransfer } from './readServerTransfer';
 

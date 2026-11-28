@@ -12,6 +12,7 @@ export {
 	ServerUserSettingsClient,
 	ServerWorkbenchSession,
 	askServerUpdateCheck,
+	loadServerFileSessions,
 	serverNavigationRows,
 	serverSessionServes,
 	ServerTerminalAgentSource,

@@ -2,7 +2,7 @@
  * OBFB, the records File Bar streams carry under the `files` capability. `schemas/files` owns the
  * contract and the corpus that keeps this codec aligned with `crates/files-protocol`. This layer
  * checks a record's frame where it travels, frames the Client's requests and takes apart what a
- * Server sends; `files-contract.ts` reads the JSON inside.
+ * Server sends; the file sessions' `files-contract.ts` reads the JSON inside.
  */
 
 const MAGIC = [0x4f, 0x42, 0x46, 0x42] as const;

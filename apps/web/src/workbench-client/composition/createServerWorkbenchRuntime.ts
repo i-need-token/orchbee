@@ -66,13 +66,13 @@ import {
 	ServerAgentConfirmations,
 	ServerAgentNameSource,
 	ServerAgentCatalog,
-	ServerFileSessionPort,
 	ServerLeaving,
 	ServerTerminalAgentSource,
 	ServerTerminalEndObserver,
 	ServerTerminalProjectionClient,
 	ServerTerminalRuntime,
 	ServerTerminalTitleSource,
+	type OpenServerFileSessions,
 	type ServerFileSessionOptions,
 	type ServerLaunchProfileSource,
 	type ServerTerminalTitle,
@@ -110,6 +110,11 @@ export interface ServerWorkbenchRuntime {
 	dispose(): void;
 }
 
+/** A runtime's file sessions: what opens them, which loads with the File Bar, and for what. */
+interface ServerWorkbenchFileSessions extends Omit<ServerFileSessionOptions, 'connection'> {
+	readonly open: OpenServerFileSessions;
+}
+
 export interface CreateServerWorkbenchRuntimeOptions {
 	readonly applicationLocaleSource: ApplicationLocaleSource;
 	readonly connection: ServerConnection;
@@ -121,7 +126,7 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 * Opens file sessions over the connection for the File Bar; absent where the window does not
 	 * offer it or the Session's handshake lacks `files`.
 	 */
-	readonly fileSessions?: Omit<ServerFileSessionOptions, 'connection'> | undefined;
+	readonly fileSessions?: ServerWorkbenchFileSessions | undefined;
 	readonly documentElement: Pick<HTMLElement, 'dir' | 'lang'> &
 		Partial<Pick<HTMLElement, 'ownerDocument'>>;
 	readonly focusRecoveryStorage?: WorkbenchFocusRecoveryStorage | undefined;
@@ -220,7 +225,12 @@ export function createServerWorkbenchRuntime({
 	const fileSessionPort =
 		fileSessions === undefined
 			? undefined
-			: new ServerFileSessionPort({ ...fileSessions, connection });
+			: fileSessions.open({
+					capabilities: fileSessions.capabilities,
+					connection,
+					machine: fileSessions.machine,
+					remote: fileSessions.remote,
+				});
 	// A relaunch's place takes the place of focus recovery.
 	const createInitialClientView = (): WorkbenchClientView | undefined => {
 		if (relaunchPlace !== undefined && relaunchPlace !== null) {

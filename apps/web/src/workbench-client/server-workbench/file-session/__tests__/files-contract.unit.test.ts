@@ -14,7 +14,10 @@ import { readFilesJson } from '../files-json';
 
 async function readSchemaFile(name: string): Promise<unknown> {
 	return JSON.parse(
-		await readFile(new URL(`../../../../../../schemas/files/v1/${name}`, import.meta.url), 'utf8'),
+		await readFile(
+			new URL(`../../../../../../../schemas/files/v1/${name}`, import.meta.url),
+			'utf8',
+		),
 	);
 }
 

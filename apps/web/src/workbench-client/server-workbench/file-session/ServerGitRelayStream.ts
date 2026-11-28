@@ -1,6 +1,6 @@
 import type { GitPrompt, GitRelayEvent } from '../../../file-session';
 import { notifyEachListener } from '../../contained-client-fault';
-import { FILES_RELAY_STREAM } from '../../server-connection';
+import { FILES_RELAY_STREAM } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
 import { ServerFileEvents } from './ServerFileEvents';
 

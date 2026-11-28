@@ -1,10 +1,6 @@
 import type { FileRootEvent } from '../../../file-session';
 import { notifyEachListener } from '../../contained-client-fault';
-import {
-	FILES_ROOT_STREAM,
-	type FilesRootSnapshot,
-	type FilesRootUpdate,
-} from '../../server-connection';
+import { FILES_ROOT_STREAM, type FilesRootSnapshot, type FilesRootUpdate } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
 import { ServerFileEvents } from './ServerFileEvents';
 

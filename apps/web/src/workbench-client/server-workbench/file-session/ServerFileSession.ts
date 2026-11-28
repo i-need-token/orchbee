@@ -11,7 +11,7 @@ import type {
 	FileTreePort,
 	FileWorkspaceSession,
 } from '../../../file-session';
-import { FILES_OPERATIONS } from '../../server-connection';
+import { FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileChannel';
 import { ServerFileRootStream } from './ServerFileRootStream';
 import { ServerGitPort } from './ServerGitPort';

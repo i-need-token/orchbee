@@ -1,5 +1,5 @@
 import type { FileError, FileResult } from '../../../file-session';
-import { FILES_OPERATIONS, type FilesReply } from '../../server-connection';
+import { FILES_OPERATIONS, type FilesReply } from './files-contract';
 import { ServerFileBudget } from './ServerFileBudget';
 import { ServerFileLoads } from './ServerFileLoads';
 import {

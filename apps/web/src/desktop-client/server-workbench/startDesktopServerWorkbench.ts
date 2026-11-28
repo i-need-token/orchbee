@@ -49,6 +49,7 @@ import {
 	askServerUpdateCheck,
 	createServerTerminalColorsSource,
 	createServerWorkbenchRuntime,
+	loadServerFileSessions,
 	ProjectedTerminalSurface,
 	ServerConnection,
 	ServerTerminalDefaultSettingsClient,
@@ -323,6 +324,8 @@ async function run(
 	// for later.
 	const searchOffered = false;
 	const fileBarOffered = offersFileBar(bootstrap.distribution);
+	// The File Bar's code loads only where the window offers it, before anything that shows it.
+	const openFileSessions = fileBarOffered ? await loadServerFileSessions() : undefined;
 	const environmentMarker =
 		bootstrap.distribution === 'release'
 			? undefined
@@ -437,10 +440,12 @@ async function run(
 		defaultDirectory: bootstrap.defaultDirectory,
 		documentElement,
 		fileSessions:
-			fileBarOffered && serverSessionServes(bootstrap.negotiatedCapabilities, 'open-file-sessions')
+			openFileSessions !== undefined &&
+			serverSessionServes(bootstrap.negotiatedCapabilities, 'open-file-sessions')
 				? {
 						capabilities: bootstrap.negotiatedCapabilities ?? [],
 						machine: LOCAL_MACHINE,
+						open: openFileSessions,
 						remote: false,
 					}
 				: undefined,
@@ -536,8 +541,9 @@ async function run(
 				defaultDirectory: remoteDefaultDirectory(remote.session.snapshot),
 				documentElement,
 				fileSessions:
-					fileBarOffered && serverSessionServes(remote.capabilities, 'open-file-sessions')
-						? { capabilities: remote.capabilities, machine, remote: true }
+					openFileSessions !== undefined &&
+					serverSessionServes(remote.capabilities, 'open-file-sessions')
+						? { capabilities: remote.capabilities, machine, open: openFileSessions, remote: true }
 						: undefined,
 				// A publication this document cannot apply ends that connection, and the window returns home.
 				onPublicationFailure: () => remote.session.dispose(),

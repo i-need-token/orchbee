@@ -14,7 +14,7 @@ import {
 	decodeFilesRecord,
 	encodeFilesPutRecord,
 	encodeFilesRequestRecord,
-} from './files-record-codec';
+} from '../../server-connection';
 
 const MAXIMUM_PATH_BYTES = 4096;
 const MAXIMUM_NAME_BYTES = 1024;

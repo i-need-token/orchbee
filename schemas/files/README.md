@@ -18,11 +18,12 @@ OBFB, the record OBWP stream frames carry, and the JSON of every operation they 
 | [Backend proposal](../../proposals/platform/file-bar-backend.md)                                                 | The accepted design and its reserved decisions                         |
 
 `crates/files-protocol` is the Rust binding, which `orchbee-server`, `orchbee-files` and the Rust
-OBWP multiplex use. The web Client's binding sits beside its OBWP stream codec in
-`apps/web/src/workbench-client/server-connection/`: `files-record-codec.ts` checks and frames
-records, `files-json.ts` applies the JSON rules, and `files-contract.ts` reads and writes the JSON
-of the operations its file sessions send. Bindings are independent implementations of this
-contract and consume the corpora unchanged.
+OBWP multiplex use. The web Client's binding has two parts. Its OBWP stream codec in
+`apps/web/src/workbench-client/server-connection/` holds `files-record-codec.ts`, which checks and
+frames records. Its file sessions in `apps/web/src/workbench-client/server-workbench/file-session/`
+hold `files-json.ts`, which applies the JSON rules, and `files-contract.ts`, which reads and writes
+the JSON of the operations they send. Bindings are independent implementations of this contract
+and consume the corpora unchanged.
 
 The contract is frozen when its batch is released; until then, a change edits the schema, the
 corpora and every binding together. Each batch's release adds its corpora to the connection

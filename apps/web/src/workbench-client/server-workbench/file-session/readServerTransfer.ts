@@ -1,10 +1,6 @@
 import type { FileContent, FileError, FileReadOptions, FileResult } from '../../../file-session';
-import {
-	FILES_OPERATIONS,
-	FILES_READ_CHUNK,
-	type FilesChunk,
-	type FilesChunkEnd,
-} from '../../server-connection';
+import type { FilesChunk, FilesChunkEnd } from '../../server-connection';
+import { FILES_OPERATIONS, FILES_READ_CHUNK } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
 import { CANCELLED, fileFailure, unansweredError, untilAborted } from './server-file-exchange';
 
