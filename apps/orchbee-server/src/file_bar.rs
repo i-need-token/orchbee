@@ -60,6 +60,7 @@ struct Call {
     connection: ConnectionId,
     lane: LaneId,
     workspace: Option<WorkspaceId>,
+    /// What the connection holds, which covers what the call needs.
     grant: GrantClass,
     record: Vec<u8>,
     events: bool,

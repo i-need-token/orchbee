@@ -6,7 +6,7 @@
 //! dispatcher writes a File Bar record only when no terminal or Workbench record waits, but at
 //! least one every 100 milliseconds, so neither starves the other.
 
-use super::{Call, FileBar, mailbox::Mailbox, mailbox::Outbound};
+use super::{Call, FileBar, answer, mailbox::Mailbox, mailbox::Outbound};
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_files_protocol::{
     CallId, ConnectionId, ErrorCode, FilesError, FilesRecord, GrantClass, LaneId, Operation,
@@ -125,38 +125,39 @@ impl Relay {
             return Err(StreamCloseReason::Capacity);
         }
         let lane_id = LaneId::new(lane.value()).ok_or(StreamCloseReason::InvalidRequest)?;
-        let call = Call {
-            id: self.bar.next_call(),
-            connection: self.connection,
-            lane: lane_id,
-            workspace,
-            grant: needed,
-            record,
-            events,
-            mutation: needed == GrantClass::Lifecycle,
-            stream,
-            mailbox: Arc::clone(&self.mailbox),
-        };
+        let id = self.bar.next_call();
         self.streams.insert(
             stream,
             Open {
-                call: call.id,
+                call: id,
                 lane,
                 data,
             },
         );
         self.lanes.insert(lane);
-        let permitted = matches!(
-            (self.grant, needed),
-            (Some(GrantClass::Lifecycle), _)
-                | (Some(GrantClass::TerminalCreate), GrantClass::TerminalCreate)
-        );
-        if permitted {
-            self.used = true;
-            self.bar.submit(call);
-        } else {
-            call.answer(FilesError::new(ErrorCode::Denied));
-        }
+        // Lifecycle covers every operation, TerminalCreate those that need no more.
+        let held = self
+            .grant
+            .filter(|held| *held == GrantClass::Lifecycle || needed == GrantClass::TerminalCreate);
+        let Some(grant) = held else {
+            answer(&self.mailbox, stream, FilesError::new(ErrorCode::Denied));
+            return Ok(());
+        };
+        self.used = true;
+        self.bar.submit(Call {
+            id,
+            connection: self.connection,
+            lane: lane_id,
+            workspace,
+            // The grant held, not the one needed: the process offers Git's prompts only to a
+            // subscriber that may answer them.
+            grant,
+            record,
+            events,
+            mutation: needed == GrantClass::Lifecycle,
+            stream,
+            mailbox: Arc::clone(&self.mailbox),
+        });
         Ok(())
     }
 

@@ -1,20 +1,25 @@
 use super::{MAXIMUM_DATA_STREAMS, MAXIMUM_STREAMS, PRIORITY_INTERVAL, Relay};
-use crate::file_bar::{FileBar, Host, Outbound};
+use crate::file_bar::{FileBar, Host, Outbound, lifecycle::Step, link::Link};
+use orchbee_capability_node_protocol::FilesProcessIdentity;
 use orchbee_connection_handshake::{ConnectionKind, FILES_EDIT, FILES_SEARCH};
 use orchbee_files_protocol::{
-    ConnectionId, ErrorCode, FilesRecord, FilesReply, GrantClass, Operation, Put, PutEnd,
-    RecordPlace, TransferId, decode_files_record, encode_files_record, parse_reply,
+    ConnectionId, ErrorCode, FilesRecord, FilesReply, GrantClass, LinkMessage, LinkRequest,
+    LinkSide, Operation, Put, PutEnd, RecordPlace, TransferId, WorkspaceScope, decode_files_record,
+    encode_files_record, parse_reply, read_link_message,
 };
+use orchbee_local_ipc::LocalStream;
 use orchbee_workbench_protocol::{
     MultiplexLaneId, MultiplexStreamId, StreamCloseReason, StreamFrameKind, StreamMode,
 };
 use std::{
+    num::NonZeroU64,
     sync::Arc,
     time::{Duration, Instant},
 };
 
 const STAT: &str = r#"{"op":"fs.stat","workspaceId":"0123456789abcdef0123456789abcdef","paths":["/home/dev/project/src/main.rs"]}"#;
 const STAGE: &str = r#"{"op":"git.stage","workspaceId":"0123456789abcdef0123456789abcdef","requestId":"fedcba9876543210fedcba9876543210","repository":"/home/dev/project","paths":["/home/dev/project/src/main.rs"]}"#;
+const RELAY: &str = r#"{"op":"relay.subscribe","workspaceId":"0123456789abcdef0123456789abcdef"}"#;
 
 /// A File Bar with no Worker, which these tests never reach: each stream they open is answered
 /// at the relay.
@@ -24,6 +29,47 @@ fn file_bar() -> Arc<FileBar> {
         scopes: Box::new(|workspaces| vec![None; workspaces.len()]),
     };
     FileBar::start(std::env::temp_dir(), host, None).unwrap()
+}
+
+/// A File Bar whose process is ready on a link, and the link's far end, which stands for the
+/// process. Every Workspace is the Session's and has no root.
+fn linked_file_bar() -> (Arc<FileBar>, LocalStream) {
+    let host = Host {
+        worker: Box::new(|| None),
+        scopes: Box::new(|workspaces| vec![Some(WorkspaceScope::NoRoot); workspaces.len()]),
+    };
+    let bar = FileBar::start(std::env::temp_dir(), host, None).unwrap();
+    let (server, files) = LocalStream::pair().unwrap();
+    files
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let weak = Arc::downgrade(&bar);
+    let process = FilesProcessIdentity {
+        process_id: 1,
+        start: 1,
+    };
+    let events = Arc::new(move |link, event| {
+        if let Some(bar) = weak.upgrade() {
+            bar.link_event(link, event);
+        }
+    });
+    let link = Link::serve(1, NonZeroU64::MIN, process, server, events).unwrap();
+    let now = Instant::now();
+    let mut state = bar.lock();
+    assert_eq!(state.lifecycle.step(now, true), Step::Start);
+    assert!(state.lifecycle.started(now, 1));
+    state.link = Some(link);
+    drop(state);
+    (bar, files)
+}
+
+/// The next request the Server relays to the process, past the other messages before it.
+fn relayed(files: &mut LocalStream) -> LinkRequest {
+    loop {
+        if let LinkMessage::Request(request) = read_link_message(files, LinkSide::Server).unwrap() {
+            return request;
+        }
+    }
 }
 
 fn relay(bar: &Arc<FileBar>, grant: Option<GrantClass>) -> Relay {
@@ -265,5 +311,25 @@ fn a_connection_without_files_search_has_every_request_that_needs_it_closed_as_u
         Ok(())
     );
     drop((browser, searcher));
+    bar.stop_before(Instant::now() + Duration::from_secs(5));
+}
+
+#[test]
+fn a_relayed_call_carries_the_grant_its_connection_holds_rather_than_the_one_it_needs() {
+    let (bar, mut files) = linked_file_bar();
+    let capabilities = ConnectionKind::ClientServer.capabilities();
+    // `relay.subscribe` needs only TerminalCreate, and the process routes prompts only to a
+    // subscriber whose connection may answer them.
+    for (id, grant) in (1..).zip([GrantClass::Lifecycle, GrantClass::TerminalCreate]) {
+        let connection = ConnectionId::new(id).unwrap();
+        let mut relay = bar.relay(connection, Some(grant), capabilities.clone());
+        assert_eq!(
+            open(&mut relay, 1, StreamMode::Events, request(RELAY)),
+            Ok(())
+        );
+        let request = relayed(&mut files);
+        assert_eq!((request.connection, request.grant), (connection, grant));
+    }
+    drop(files);
     bar.stop_before(Instant::now() + Duration::from_secs(5));
 }
