@@ -17,7 +17,8 @@ interface CodeEditorFileMonaco {
 /** The overlay's documents, whose text shows in Monaco's models. */
 export type CodeEditorOverlayDocuments = CodeEditorFileDocuments<
 	editor.ITextModel,
-	editor.ICodeEditorViewState
+	editor.ICodeEditorViewState,
+	editor.IDiffEditorViewState
 >;
 
 /** A tab's hold on one of the overlay's documents. */

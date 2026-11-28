@@ -5,6 +5,7 @@ import { useStore } from 'zustand';
 import type { FileOverlayEvent, FileOverlayState } from '../../../../model';
 import type { FileOverlayStore, FileTabContents } from '../../../../workspace-stores';
 import type {
+	FileOverlayChanges,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
 	FileOverlayShortcutLabels,
@@ -12,6 +13,7 @@ import type {
 import type { FileOverlayFocusRequest } from '../hooks/useFileOverlayFocusRequest';
 
 interface FileOverlayHostValue {
+	readonly changes: FileOverlayChanges | null;
 	readonly commands: FileOverlayCommands;
 	readonly contents: FileTabContents | null;
 	readonly dispatch: (event: FileOverlayEvent) => void;
@@ -22,6 +24,7 @@ interface FileOverlayHostValue {
 	readonly returnFocus: () => void;
 	readonly shortcutLabels: FileOverlayShortcutLabels;
 	readonly store: FileOverlayStore;
+	readonly workspaceId: string;
 }
 
 const FileOverlayHostContext = createContext<FileOverlayHostValue | null>(null);
@@ -35,6 +38,7 @@ interface FileOverlayHostStoreProviderProps extends FileOverlayHostValue {
  * Actions its controls run, and what they need of the Workbench around them.
  */
 export function FileOverlayHostStoreProvider({
+	changes,
 	children,
 	commands,
 	contents,
@@ -46,9 +50,11 @@ export function FileOverlayHostStoreProvider({
 	returnFocus,
 	shortcutLabels,
 	store,
+	workspaceId,
 }: FileOverlayHostStoreProviderProps): ReactNode {
 	const value = useMemo(
 		() => ({
+			changes,
 			commands,
 			contents,
 			dispatch,
@@ -59,8 +65,10 @@ export function FileOverlayHostStoreProvider({
 			returnFocus,
 			shortcutLabels,
 			store,
+			workspaceId,
 		}),
 		[
+			changes,
 			commands,
 			contents,
 			dispatch,
@@ -71,6 +79,7 @@ export function FileOverlayHostStoreProvider({
 			returnFocus,
 			shortcutLabels,
 			store,
+			workspaceId,
 		],
 	);
 	return createElement(FileOverlayHostContext.Provider, { value }, children);
@@ -105,6 +114,16 @@ export function useFileOverlayHostDispatch(): (event: FileOverlayEvent) => void 
 /** The content behind the shown Workspace's tabs; null where no file session serves it. */
 export function useFileOverlayHostContents(): FileTabContents | null {
 	return useFileOverlayHostValue().contents;
+}
+
+/** Source Control's changes in the shown Workspace; null until the File Bar's chunk serves them. */
+export function useFileOverlayHostChanges(): FileOverlayChanges | null {
+	return useFileOverlayHostValue().changes;
+}
+
+/** The shown Workspace, which the overlay's open Action names. */
+export function useFileOverlayHostWorkspaceId(): string {
+	return useFileOverlayHostValue().workspaceId;
 }
 
 /** What the text editor needs of the Workbench around the overlay. */

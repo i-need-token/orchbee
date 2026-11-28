@@ -2,7 +2,10 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { resolveOrchbeeLocale, useOrchbeeIntl } from '@orchbee/i18n';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { loadCodeEditor } from '../../../../../../../../../code-editor';
+import {
+	loadCodeEditor,
+	type CodeEditorOverlayDocuments,
+} from '../../../../../../../../../code-editor';
 import type { FileTabContents, FileTabShown } from '../../../../../../../../workspace-stores';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
@@ -14,6 +17,8 @@ type CodeEditorLoad =
 	| { readonly kind: 'ready'; readonly runtime: CodeEditorRuntime };
 
 interface FileTabDocuments {
+	/** The Workspace's documents, which a change's content holds its own from; null until attached. */
+	readonly documents: CodeEditorOverlayDocuments | null;
 	readonly load: CodeEditorLoad;
 	/** Loads the code editor again after its chunk failed to load. */
 	readonly retry: () => void;
@@ -25,6 +30,7 @@ const LOADING: CodeEditorLoad = { kind: 'loading' };
 const FAILED: CodeEditorLoad = { kind: 'failed' };
 const subscribeToNothing = (): (() => void) => () => undefined;
 const nothingShown = (): null => null;
+const noDocuments = (): null => null;
 
 /**
  * Loads the code editor for the content area, gives the tabs their documents once it has loaded,
@@ -61,9 +67,14 @@ export function useFileTabDocuments(contents: FileTabContents | null): FileTabDo
 		contents?.getShown ?? nothingShown,
 		contents?.getShown ?? nothingShown,
 	);
+	const documents = useSyncExternalStore(
+		contents?.subscribe ?? subscribeToNothing,
+		contents?.getDocuments ?? noDocuments,
+		contents?.getDocuments ?? noDocuments,
+	);
 	const retry = useMemoizedFn(() => {
 		setLoad(LOADING);
 		setAttempt((count) => count + 1);
 	});
-	return { load, retry, shown };
+	return { documents, load, retry, shown };
 }

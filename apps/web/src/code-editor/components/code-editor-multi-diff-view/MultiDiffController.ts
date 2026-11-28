@@ -243,6 +243,15 @@ export class MultiDiffController {
 		this.update();
 	}
 
+	/** Scrolls a listed file to the top of the view, as VS Code's multi-diff reveals one. */
+	reveal(key: string): void {
+		const index = this.indexes.get(key);
+		if (index === undefined) return;
+		this.placeAnchor(index, 0);
+		this.scrollPending = true;
+		this.update();
+	}
+
 	/** VS Code's Collapse All Diffs. */
 	collapseAll(): void {
 		this.setAllCollapsed(true);

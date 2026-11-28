@@ -1,7 +1,7 @@
 import { ActionRuntime, createTypedActionRuntime } from '@orchbee/actions';
 import { describe, expect, it } from 'vitest';
 
-import { FileOverlayRegistry } from '../../../file-overlay';
+import { FileOverlayRegistry, fileTabPath } from '../../../file-overlay';
 import { registerWorkbenchFileOverlayActions } from '../registerWorkbenchFileOverlayActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../workbench-action-ids';
 
@@ -41,7 +41,8 @@ function createHarness(paths: readonly string[]) {
 	return {
 		activePath: (): string | undefined => {
 			const { tabs } = store.state.getState();
-			return tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input.resource.path;
+			const input = tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input;
+			return input === undefined ? undefined : fileTabPath(input);
 		},
 		// The runtime resolves a hidden Action to nothing, as it does one it does not know.
 		availability: (actionId: string, input?: unknown): string =>

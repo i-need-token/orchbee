@@ -1,5 +1,6 @@
 import type { CodeEditorOverlayDocuments, CodeEditorOverlayHold } from '../../code-editor';
 import type { FileSessionRegistry } from '../../file-session';
+import type { FileTabMultiDiff } from '../file-tab-inputs';
 import type { FileOverlayStore } from './FileOverlayRegistry';
 
 /** Holds the Workspace's file session for the documents. */
@@ -18,7 +19,8 @@ export interface FileTabShown {
  * it is active, as VS Code resolves an editor's model when the editor first shows, until it leaves
  * the row, closed or replaced as the preview, so switching back to it shows the document as it was.
  * Documents come from the code editor, which loads with the content area, so no tab holds one until
- * it is attached; from then on the tabs are followed whether the overlay shows or not.
+ * it is attached; from then on the tabs are followed whether the overlay shows or not. A change that
+ * Source Control opened holds its documents from its content, only while it shows.
  */
 export class FileTabContents {
 	/** Tabs that show their file in the text editor whatever its name, by Open in Text Editor. */
@@ -30,6 +32,8 @@ export class FileTabContents {
 	private readonly listeners = new Set<() => void>();
 	/** Restored tabs not yet shown, whose files the backend admits as restored ones. */
 	private readonly restored: Set<string>;
+	/** Multi-diff opens whose list has been scrolled to the change they name. */
+	private readonly revealed = new WeakSet<FileTabMultiDiff>();
 	private shown: FileTabShown | null = null;
 	private unfollow: (() => void) | null = null;
 	public readonly store: FileOverlayStore;
@@ -40,8 +44,14 @@ export class FileTabContents {
 		this.restored = new Set(store.state.getInitialState().tabs.tabs.map((tab) => tab.id));
 	}
 
-	/** What the content area shows now; null without tabs, or until the documents are attached. */
+	/**
+	 * What the content area shows now; null without tabs, until the documents are attached, and while
+	 * a change Source Control opened is active, whose content holds its documents itself.
+	 */
 	public readonly getShown = (): FileTabShown | null => this.shown;
+
+	/** The documents, once the code editor has loaded and they are attached. */
+	public readonly getDocuments = (): CodeEditorOverlayDocuments | null => this.documents;
 
 	public readonly subscribe = (listener: () => void): (() => void) => {
 		this.listeners.add(listener);
@@ -56,6 +66,17 @@ export class FileTabContents {
 		this.documents = create(this.lease);
 		this.unfollow = this.store.state.subscribe(() => this.follow());
 		this.follow();
+		this.notify();
+	}
+
+	/**
+	 * Whether a multi-diff open is yet to scroll its list to the change it names, which it does once,
+	 * as VS Code's multi-diff reveals it as it opens rather than each time it shows again.
+	 */
+	public takeReveal(open: FileTabMultiDiff): boolean {
+		if (this.revealed.has(open)) return false;
+		this.revealed.add(open);
+		return true;
 	}
 
 	/** Open in Text Editor: the tab shows its file in the text editor while it stays open. */
@@ -97,7 +118,7 @@ export class FileTabContents {
 		}
 		const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
 		let shown: FileTabShown | null = null;
-		if (active !== undefined) {
+		if (active?.input.kind === 'file') {
 			let hold = this.holds.get(active.id);
 			if (hold === undefined) {
 				hold = documents.open(active.input.resource, {

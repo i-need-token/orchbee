@@ -13,6 +13,8 @@ export interface VirtualTreeOpenEvent<K, T> {
 	readonly pinned: boolean;
 	/** Whether it opens beside the current editor: a click or double click with Ctrl, Cmd or Alt. */
 	readonly sideBySide: boolean;
+	/** Whether a middle click asked, which VS Code's views read from the open's browser event. */
+	readonly middleClick: boolean;
 }
 
 /**

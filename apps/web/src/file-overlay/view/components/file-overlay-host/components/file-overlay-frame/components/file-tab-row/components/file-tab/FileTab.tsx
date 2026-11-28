@@ -20,10 +20,12 @@ interface FileTabProps {
 	/** The folders that tell the tab from another showing the same name; empty when none do. */
 	readonly description: string;
 	readonly domId: string;
+	/** The name of the file whose icon the tab shows; null for VS Code's multi-diff icon. */
+	readonly fileName: string | null;
 	readonly name: string;
 	/** The content panel's element id, which the active tab controls. */
 	readonly panelId: string;
-	/** The file's whole path, which the tooltip shows. */
+	/** The file's whole path, or a multi-diff's repository's, which the tooltip shows. */
 	readonly path: string;
 	readonly preview: boolean;
 	readonly sticky: boolean;
@@ -49,6 +51,7 @@ export function FileTab({
 	active,
 	description,
 	domId,
+	fileName,
 	name,
 	panelId,
 	path,
@@ -131,7 +134,11 @@ export function FileTab({
 				}
 			>
 				<span className={styles['icon']}>
-					<FileIcon name={name} path={path} />
+					{fileName === null ? (
+						<ProductIcon name='diff-multiple' />
+					) : (
+						<FileIcon name={fileName} path={path} />
+					)}
 				</span>
 				<span className={styles['label']}>
 					<span>{name}</span>

@@ -3,7 +3,9 @@ import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import type { ProductIconName } from '@orchbee/ui/components';
 import type { ComponentType, Ref, RefObject } from 'react';
 
+import type { FileResource } from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
+import type { FileChangeSide, FileTabChange } from '../file-tab-inputs';
 import type { FileOverlayEvent, FileOverlayPipPosition } from '../model';
 import type { FileOverlayStore, FileTabContents } from '../workspace-stores';
 
@@ -101,6 +103,40 @@ export interface FileOverlayEditorHost {
 	readonly searchActionsShortcut: string | undefined;
 }
 
+/** One change a multi-diff tab lists, with the sides its diff compares, as VS Code's multi-diff does. */
+export interface FileOverlayChange {
+	/** Where the file is, its folder relative to the repository, which its header shows after the name. */
+	readonly description: string;
+	/** The side the change ends with; null for a deletion. */
+	readonly modified: FileChangeSide | null;
+	/** The file's name, which its header shows. */
+	readonly name: string;
+	/** The side the change starts from; null for an addition. */
+	readonly original: FileChangeSide | null;
+	/** The path Source Control shows the change at, which keys it in the list and a reveal names. */
+	readonly path: string;
+}
+
+/**
+ * Source Control's changes in the shown Workspace, as the overlay's tabs follow them: a multi-diff
+ * tab lists a group's, as VS Code's multi-diff follows an SCM group, and a file's tab offers Open
+ * Changes while its file has one. The rows are read while anything follows them.
+ */
+export interface FileOverlayChanges {
+	/**
+	 * The change VS Code's Open Changes opens from a file's editor, the Changes group's before the
+	 * staged one's; null while the file has none to compare, as an untracked file has none.
+	 */
+	change(resource: FileResource): FileTabChange | null;
+	/** A group's changes in VS Code's multi-diff order; null until its rows are read. */
+	group(
+		repository: string,
+		group: 'index' | 'merge' | 'workingTree',
+	): readonly FileOverlayChange[] | null;
+	/** Calls `listener` after any change; the returned function stops following. */
+	subscribe(listener: () => void): () => void;
+}
+
 /** The keys bound to the overlay's Actions, each absent while nothing binds it. */
 export interface FileOverlayShortcutLabels {
 	readonly closeOverlay: string | undefined;
@@ -109,6 +145,8 @@ export interface FileOverlayShortcutLabels {
 
 /** What the Workbench tells the shown Workspace's overlay. */
 export interface FileOverlayHostProps {
+	/** Source Control's changes, from the File Bar's chunk; null until it loads a session's. */
+	readonly changes: FileOverlayChanges | null;
 	readonly commands: FileOverlayCommands;
 	/** The content behind the shown Workspace's tabs; null where no file session serves it. */
 	readonly contents: FileTabContents | null;
@@ -146,6 +184,8 @@ export interface FileOverlayHostProps {
 	readonly sidebarDocked: boolean;
 	/** The shown Workspace's overlay. */
 	readonly store: FileOverlayStore;
+	/** The shown Workspace, which the overlay's open Action names. */
+	readonly workspaceId: string;
 }
 
 /** What the overlay's chunk gives the Workbench, which decides whose overlay shows. */

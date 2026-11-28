@@ -25,6 +25,7 @@ import {
 	type FileWorkspaceSession,
 	type GitMutationOutput,
 } from '../../file-session';
+import { scmChangeOpening, scmHeadFileTab } from '../model/scm-change-sides';
 import {
 	isScmUntracked,
 	scmDiscardQuestion,
@@ -48,7 +49,7 @@ import { scmActionInput } from './scmActionInput';
 
 const OPEN_FILE = FILE_OVERLAY_ACTION_IDS.openFile;
 
-type OpenFileId = typeof OPEN_FILE;
+type OpenFileInput = ActionInputFor<FileOverlayActionCatalog, typeof OPEN_FILE>;
 
 const SCM_ROW_ACTION_IDS = {
 	closeOtherRepositories: 'source-control.repository.close-others',
@@ -57,10 +58,13 @@ const SCM_ROW_ACTION_IDS = {
 	deletePermanently: 'source-control.changes.delete-permanently',
 	discard: 'source-control.changes.discard',
 	discardAll: 'source-control.group.discard-all',
+	openHeadFile: 'source-control.changes.open-head-file',
 	stage: 'source-control.changes.stage',
 	stageAll: 'source-control.group.stage-all',
 	unstage: 'source-control.changes.unstage',
 	unstageAll: 'source-control.group.unstage-all',
+	viewChanges: 'source-control.group.view-changes',
+	viewStagedChanges: 'source-control.group.view-staged-changes',
 } as const;
 
 interface ScmChangesInput {
@@ -83,10 +87,13 @@ interface ScmRowActionCatalog {
 	readonly [SCM_ROW_ACTION_IDS.deletePermanently]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.discard]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.discardAll]: ActionSignature<ScmGroupInput>;
+	readonly [SCM_ROW_ACTION_IDS.openHeadFile]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stage]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stageAll]: ActionSignature<ScmGroupInput>;
 	readonly [SCM_ROW_ACTION_IDS.unstage]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.unstageAll]: ActionSignature<ScmGroupInput>;
+	readonly [SCM_ROW_ACTION_IDS.viewChanges]: ActionSignature<ScmGroupInput>;
+	readonly [SCM_ROW_ACTION_IDS.viewStagedChanges]: ActionSignature<ScmGroupInput>;
 }
 
 type ScmRowActionId = ActionCatalogId<ScmRowActionCatalog>;
@@ -99,10 +106,13 @@ const SCM_ROW_ACTION_TITLES = {
 	[SCM_ROW_ACTION_IDS.deletePermanently]: sourceControlMessages.deletePermanently,
 	[SCM_ROW_ACTION_IDS.discard]: sourceControlMessages.discard,
 	[SCM_ROW_ACTION_IDS.discardAll]: sourceControlMessages.discardAll,
+	[SCM_ROW_ACTION_IDS.openHeadFile]: sourceControlMessages.openHeadFile,
 	[SCM_ROW_ACTION_IDS.stage]: sourceControlMessages.stage,
 	[SCM_ROW_ACTION_IDS.stageAll]: sourceControlMessages.stageAll,
 	[SCM_ROW_ACTION_IDS.unstage]: sourceControlMessages.unstage,
 	[SCM_ROW_ACTION_IDS.unstageAll]: sourceControlMessages.unstageAll,
+	[SCM_ROW_ACTION_IDS.viewChanges]: sourceControlMessages.viewChanges,
+	[SCM_ROW_ACTION_IDS.viewStagedChanges]: sourceControlMessages.viewStagedChanges,
 } as const satisfies Record<ScmRowActionId, MessageDescriptor>;
 
 const PATH = z.string().min(1);
@@ -152,6 +162,13 @@ const REPOSITORIES_EXECUTION = {
 	mode: 'foreground',
 } as const;
 
+// Opening only shows what Git already read, so opens run side by side, as VS Code's do.
+const OPEN_EXECUTION = {
+	concurrency: 'parallel',
+	concurrencyKey: () => 'source-control-open',
+	mode: 'foreground',
+} as const;
+
 const ENABLED: ActionAvailability = { kind: 'enabled' };
 const HIDDEN: ActionAvailability = { kind: 'hidden' };
 const COMPLETED: ActionResult<void> = { kind: 'completed' };
@@ -162,17 +179,26 @@ const STALE: ActionResult<void> = { code: 'stale-target', kind: 'blocked' };
 /** VS Code's `git.openFile` leaves these out: the working tree holds no file for them. */
 const WITHOUT_FILE: ReadonlySet<ScmResourceStatus> = new Set(['deleted', 'index-deleted']);
 
-/**
- * The changes VS Code's click opens as the file itself: those with no left side whose right side is
- * the working tree's file. A click on any other change opens a diff.
- */
-const FILE_ON_CLICK: ReadonlySet<ScmResourceStatus> = new Set([
-	'both-added',
-	'both-modified',
-	'ignored',
-	'intent-to-add',
-	'untracked',
-]);
+/** The group's changes in one multi-diff tab, as VS Code's Git opens it, titled `Git: Changes`. */
+function multiDiffInput(
+	{ intl, session }: ScmRowActionsOptions,
+	{ group, repository }: ScmGroupInput,
+	reveal: string | null,
+	{ focus, preview }: ScmOpenOptions,
+): OpenFileInput {
+	const title = intl.formatMessage(sourceControlMessages.multiDiffTitle, { group });
+	return {
+		change: { group, kind: 'multi-diff', repository, reveal, title },
+		focus,
+		preview,
+		workspaceId: session.workspaceId,
+	};
+}
+
+/** An open Action's result as the Action that ran it reports it: a refusal or failure, or done. */
+function openResult(result: ActionResult): ActionResult<void> {
+	return result.kind === 'completed' || result.kind === 'unchanged' ? COMPLETED : result;
+}
 
 function shownWhen(condition: boolean): ActionAvailability {
 	return condition ? ENABLED : HIDDEN;
@@ -233,6 +259,8 @@ const GROUP_ACTIONS = {
 	'collapse-all': SCM_ROW_ACTION_IDS.collapseAll,
 	'stage-all': SCM_ROW_ACTION_IDS.stageAll,
 	'unstage-all': SCM_ROW_ACTION_IDS.unstageAll,
+	'view-changes': SCM_ROW_ACTION_IDS.viewChanges,
+	'view-staged-changes': SCM_ROW_ACTION_IDS.viewStagedChanges,
 } as const;
 
 const REPOSITORY_ACTIONS = {
@@ -241,10 +269,10 @@ const REPOSITORY_ACTIONS = {
 } as const;
 
 /**
- * The Source Control Action a row command runs. Open File runs the file overlay's open Action
- * instead. Opening diffs and the committed file waits for the overlay to open them, Reveal in
- * Explorer View for the Explorer to reveal a path, Reveal in File Explorer for a desktop bridge, and
- * Add to .gitignore for a backend write: until then they have none, so they hide.
+ * The Source Control Action a row command runs. Open File and Open Changes run the file overlay's
+ * open Action instead. Reveal in Explorer View waits for the Explorer to reveal a path, Reveal in
+ * File Explorer for a desktop bridge, and Add to .gitignore for a backend write: until then they
+ * have none, so they hide.
  */
 function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 	switch (command) {
@@ -256,18 +284,19 @@ function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 		case 'collapse-all':
 		case 'stage-all':
 		case 'unstage-all':
+		case 'view-changes':
+		case 'view-staged-changes':
 			return GROUP_ACTIONS[command];
 		case 'close':
 		case 'close-others':
 			return REPOSITORY_ACTIONS[command];
+		case 'open-head-file':
+			return SCM_ROW_ACTION_IDS.openHeadFile;
 		case 'ignore':
 		case 'open-change':
 		case 'open-file':
-		case 'open-head-file':
 		case 'reveal-in-explorer':
 		case 'reveal-in-os':
-		case 'view-changes':
-		case 'view-staged-changes':
 			return null;
 	}
 }
@@ -300,9 +329,30 @@ function currentResource(
 }
 
 /**
- * Opens each path in the shown Workspace's file overlay through its open Action, the way views open
- * files, in order, so the last one ends active; a path named twice opens once.
+ * Opens each input in the shown Workspace's file overlay through its open Action, the way views open
+ * files, in order, so the last one ends active.
  */
+function bindOpen(
+	runtime: ActionRuntime,
+	scope: ActionScope,
+	inputs: readonly OpenFileInput[],
+	title: MessageDescriptor,
+): ScmBoundCommand | null {
+	const [first, ...rest] = inputs;
+	if (first === undefined) return null;
+	return {
+		execute: (source) => {
+			let execution = runtime.execute(OPEN_FILE, first, { scope, source });
+			for (const input of rest) execution = runtime.execute(OPEN_FILE, input, { scope, source });
+			return execution;
+		},
+		resolve: (source) =>
+			runtime.resolveAction(OPEN_FILE, first, { scope, source })?.availability ?? HIDDEN,
+		title,
+	};
+}
+
+/** Opens each path's file, as Open File does; a path named twice opens once. */
 function bindOpenFiles(
 	{ runtime, shown }: ScmFileOpening,
 	scope: ActionScope,
@@ -313,23 +363,37 @@ function bindOpenFiles(
 	const rules = options?.model.state.rules ?? null;
 	if (options === null || rules === null) return null;
 	const { workspaceId } = options.session;
-	const inputs = new Map<string, ActionInputFor<FileOverlayActionCatalog, OpenFileId>>();
+	const inputs = new Map<string, OpenFileInput>();
 	for (const path of paths(options)) {
 		const key = filePathKey(path, rules);
 		if (!inputs.has(key)) inputs.set(key, { focus, preview, resource: { key, path }, workspaceId });
 	}
-	const [first, ...rest] = inputs.values();
-	if (first === undefined) return null;
-	return {
-		execute: (source) => {
-			let execution = runtime.execute(OPEN_FILE, first, { scope, source });
-			for (const input of rest) execution = runtime.execute(OPEN_FILE, input, { scope, source });
-			return execution;
-		},
-		resolve: (source) =>
-			runtime.resolveAction(OPEN_FILE, first, { scope, source })?.availability ?? HIDDEN,
-		title: sourceControlMessages.openFile,
-	};
+	return bindOpen(runtime, scope, [...inputs.values()], sourceControlMessages.openFile);
+}
+
+/**
+ * Opens each change as VS Code's Open Changes does, its diff or the version it shows, or the file
+ * itself where that is the working tree's file; changes that are gone or have no side open nothing.
+ */
+function bindOpenChanges(
+	{ runtime, shown }: ScmFileOpening,
+	scope: ActionScope,
+	changes: readonly ScmChangeTarget[],
+	{ focus, preview }: ScmOpenOptions,
+): ScmBoundCommand | null {
+	const options = shown();
+	const rules = options?.model.state.rules ?? null;
+	if (options === null || rules === null) return null;
+	const { intl, session } = options;
+	const inputs = changes.flatMap((change): OpenFileInput[] => {
+		const resource = currentResource(options, change);
+		const opening =
+			resource === null ? null : scmChangeOpening(resource, change.repository, rules, intl);
+		return opening === null
+			? []
+			: [{ ...opening, focus, preview, workspaceId: session.workspaceId }];
+	});
+	return bindOpen(runtime, scope, inputs, sourceControlMessages.openChange);
 }
 
 function bindRowCommand(
@@ -358,6 +422,8 @@ function bindRowCommand(
 		case 'collapse-all':
 		case 'stage-all':
 		case 'unstage-all':
+		case 'view-changes':
+		case 'view-staged-changes':
 			return target.kind === 'group'
 				? bound(GROUP_ACTIONS[command], { group: target.group, repository: target.repository })
 				: null;
@@ -382,6 +448,21 @@ function bindRowCommand(
 						{ focus: false, preview: false },
 					)
 				: null;
+		case 'open-change': {
+			if (target.kind !== 'changes') return null;
+			// VS Code parity: git.openChange from a row opens the other selected changes, then the one
+			// its menu is for, VS Code's first argument, each as a preview that takes the keys.
+			const [first, ...rest] = target.changes;
+			return first === undefined
+				? null
+				: bindOpenChanges(opening, scope, [...rest, first], { focus: true, preview: true });
+		}
+		case 'open-head-file': {
+			const [first] = target.kind === 'changes' ? target.changes : [];
+			return first === undefined
+				? null
+				: bound(SCM_ROW_ACTION_IDS.openHeadFile, { changes: [first] });
+		}
 		default:
 			return null;
 	}
@@ -413,14 +494,19 @@ export interface ScmRowCommands {
 		source: ActionInvocationSource,
 	): ActionExecution | null;
 	/**
-	 * Opens a change as VS Code's click on its row does where that opens the file itself; null where
-	 * the click opens a diff, which waits for the overlay to open diffs, or once the change is gone.
+	 * Opens a change as VS Code's click on its row does: its diff, the version it shows, or the file
+	 * itself; null once the change is gone or where it has no side to show.
 	 */
 	open(
 		change: ScmChangeTarget,
 		options: ScmOpenOptions,
 		source: ActionInvocationSource,
 	): ActionExecution | null;
+	/**
+	 * Opens the change's group in one multi-diff tab scrolled to the change, as VS Code's middle click
+	 * on a change does: pinned, with the keys left in the view.
+	 */
+	openGroup(change: ScmChangeTarget, source: ActionInvocationSource): ActionExecution | null;
 }
 
 function rowCommands(
@@ -442,17 +528,19 @@ function rowCommands(
 		},
 		run: (command, target, source) =>
 			bindRowCommand(typed, opening, scope, command, target)?.execute(source) ?? null,
-		// VS Code parity: a change's default command, vscode.open where it has no left side.
+		// VS Code parity: a change's default command, vscode.diff, or vscode.open without a left side.
 		open: (change, options, source) =>
-			bindOpenFiles(
-				opening,
-				scope,
-				(shown) => {
-					const resource = currentResource(shown, change);
-					return resource !== null && FILE_ON_CLICK.has(resource.status) ? [resource.path] : [];
-				},
-				options,
-			)?.execute(source) ?? null,
+			bindOpenChanges(opening, scope, [change], options)?.execute(source) ?? null,
+		openGroup: (change, source) => {
+			const shown = opening.shown();
+			if (shown === null) return null;
+			const input = multiDiffInput(shown, change, change.path, { focus: false, preview: false });
+			return (
+				bindOpen(opening.runtime, scope, [input], sourceControlMessages.openChange)?.execute(
+					source,
+				) ?? null
+			);
+		},
 	};
 }
 
@@ -466,9 +554,11 @@ interface ScmRowActionsOptions {
 
 function registerRowActions(
 	typed: TypedActionRuntime<ScmRowActionCatalog>,
+	runtime: ActionRuntime,
 	scope: ActionScope,
-	{ intl, model, notifications, session }: ScmRowActionsOptions,
+	options: ScmRowActionsOptions,
 ): ActionDisposable {
+	const { intl, model, notifications, session } = options;
 	/** What each open or answered question asked about, by its execution's input. */
 	const questions = new WeakMap<object, string>();
 	const os = () => model.state.rules?.os ?? 'linux';
@@ -596,6 +686,52 @@ function registerRowActions(
 			);
 		}
 		return settle(failure);
+	};
+
+	/** Runs the overlay's open Action for this Action, reporting its refusal or failure as its own. */
+	const open = async (
+		context: ActionExecutionContext,
+		input: OpenFileInput,
+	): Promise<ActionResult<void>> => {
+		context.markCommitted();
+		const execution = runtime.execute(OPEN_FILE, input, { scope, source: context.source });
+		return openResult(await execution.completion);
+	};
+	const viewChanges = (
+		context: ActionExecutionContext,
+		input: ScmGroupInput,
+	): Promise<ActionResult<void>> | ActionResult<void> => {
+		if (groupOf(input.repository, input.group).length === 0) {
+			// The Staged Changes group shows only with rows, so only the Changes group is ever empty here.
+			if (input.group === 'workingTree') {
+				const message = intl.formatMessage(sourceControlMessages.noticeNoChanges);
+				void notifications.notify({ message, severity: 'info' });
+			}
+			return UNCHANGED;
+		}
+		return open(context, multiDiffInput(options, input, null, { focus: true, preview: true }));
+	};
+	const openHeadFile = (
+		context: ActionExecutionContext,
+		{ changes }: ScmChangesInput,
+	): Promise<ActionResult<void>> | ActionResult<void> => {
+		const [first] = changes;
+		const rules = model.state.rules;
+		const resource = first === undefined ? null : currentResource(options, first);
+		if (first === undefined || resource === null || rules === null) return STALE;
+		const tab = scmHeadFileTab(resource, first.repository, rules, intl);
+		if (tab === null) {
+			const name = resource.path.slice(resource.path.lastIndexOf(rules.separator) + 1);
+			const message = intl.formatMessage(sourceControlMessages.noticeHeadUnavailable, { name });
+			void notifications.notify({ message, severity: 'warning' });
+			return UNCHANGED;
+		}
+		return open(context, {
+			change: tab,
+			focus: true,
+			preview: false,
+			workspaceId: session.workspaceId,
+		});
 	};
 
 	const discardPlan = ({ changes }: ScmChangesInput) => currentChanges(changes, 'workingTree');
@@ -745,6 +881,46 @@ function registerRowActions(
 		typed.register(
 			scope,
 			defineAction({
+				category: SCM_GIT_CATEGORY,
+				execution: OPEN_EXECUTION,
+				getAvailability: (_context, { group }) => shownWhen(group === 'workingTree'),
+				handler: { execute: viewChanges },
+				// VS Code parity: git.viewChanges.
+				id: SCM_ROW_ACTION_IDS.viewChanges,
+				input: GROUP_INPUT,
+				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.viewChanges],
+			}),
+		),
+		typed.register(
+			scope,
+			defineAction({
+				category: SCM_GIT_CATEGORY,
+				execution: OPEN_EXECUTION,
+				getAvailability: (_context, { group }) => shownWhen(group === 'index'),
+				handler: { execute: viewChanges },
+				// VS Code parity: git.viewStagedChanges.
+				id: SCM_ROW_ACTION_IDS.viewStagedChanges,
+				input: GROUP_INPUT,
+				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.viewStagedChanges],
+			}),
+		),
+		typed.register(
+			scope,
+			defineAction({
+				category: SCM_GIT_CATEGORY,
+				execution: OPEN_EXECUTION,
+				getAvailability: (_context, { changes }) =>
+					shownWhen(changes.some(({ group }) => group !== 'merge')),
+				handler: { execute: openHeadFile },
+				// VS Code parity: git.openHEADFile from a row, which pins the file and warns without one.
+				id: SCM_ROW_ACTION_IDS.openHeadFile,
+				input: CHANGES_INPUT,
+				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.openHeadFile],
+			}),
+		),
+		typed.register(
+			scope,
+			defineAction({
 				category: SCM_VIEW_CATEGORY,
 				execution: {
 					concurrency: 'reject-duplicate',
@@ -826,12 +1002,13 @@ interface ScmRowActions {
 
 /**
  * The Actions behind the rows' inline buttons and context menus: VS Code's Stage, Unstage and
- * Discard Changes for files, their All variants for a group, Collapse All in tree view, and Close
- * Repository with Close Other Repositories. Discarding asks VS Code's question first; its untracked
- * files go to the trash of the machine holding them, and those the trash refuses are offered for
- * permanent deletion, as VS Code Git offers. Each Action runs on the changes as they stand when it
- * runs, and a question runs only on the changes it asked about. Open File, and a click on a change
- * that VS Code opens as its file, run the file overlay's open Action.
+ * Discard Changes for files, their All variants for a group, View Changes and View Staged Changes,
+ * Open File (HEAD), Collapse All in tree view, and Close Repository with Close Other Repositories.
+ * Discarding asks VS Code's question first; its untracked files go to the trash of the machine
+ * holding them, and those the trash refuses are offered for permanent deletion, as VS Code Git
+ * offers. Each Action runs on the changes as they stand when it runs, and a question runs only on
+ * the changes it asked about. Opening a change, its file or its group runs the file overlay's open
+ * Action.
  */
 export function scmRowActions(runtime: ActionRuntime, scope: ActionScope): ScmRowActions {
 	const typed = createTypedActionRuntime<ScmRowActionCatalog>(runtime);
@@ -840,7 +1017,7 @@ export function scmRowActions(runtime: ActionRuntime, scope: ActionScope): ScmRo
 	return {
 		commands: rowCommands(typed, opening, scope),
 		register: (options) => {
-			const registration = registerRowActions(typed, scope, options);
+			const registration = registerRowActions(typed, runtime, scope, options);
 			shown = options;
 			return {
 				dispose: () => {

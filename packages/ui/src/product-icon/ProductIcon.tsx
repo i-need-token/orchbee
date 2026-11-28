@@ -22,11 +22,14 @@ export type ProductIconName =
 	| 'cloud-upload'
 	| 'collapse-all'
 	| 'color'
+	| 'compare-changes'
 	| 'contains-emphasized'
 	| 'copy'
+	| 'diff-multiple'
 	| 'discard'
 	| 'edit'
 	| 'ellipsis'
+	| 'expand-all'
 	| 'file'
 	| 'files'
 	| 'folder'
@@ -102,11 +105,14 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'cloud-upload' && styles['cloudUpload'],
 				name === 'collapse-all' && styles['collapseAll'],
 				name === 'color' && styles['color'],
+				name === 'compare-changes' && styles['compareChanges'],
 				name === 'contains-emphasized' && styles['containsEmphasized'],
 				name === 'copy' && styles['copy'],
+				name === 'diff-multiple' && styles['diffMultiple'],
 				name === 'discard' && styles['discard'],
 				name === 'edit' && styles['edit'],
 				name === 'ellipsis' && styles['ellipsis'],
+				name === 'expand-all' && styles['expandAll'],
 				name === 'file' && styles['file'],
 				name === 'files' && styles['files'],
 				name === 'folder' && styles['folder'],

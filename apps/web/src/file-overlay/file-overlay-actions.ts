@@ -6,6 +6,7 @@ import type {
 } from '@orchbee/actions';
 
 import type { FileResource } from '../file-session';
+import type { FileChangeSide, FileTabChangeInput } from './file-tab-inputs';
 
 /**
  * The overlay's Actions that other features run: the views, terminal links and pickers open files
@@ -17,10 +18,10 @@ export const FILE_OVERLAY_ACTION_IDS = {
 } as const;
 
 /**
- * A file to show in the shown Workspace's overlay, and how it opens. Callers name it through the
- * catalog, which types the open Action's input.
+ * A file, or a change Source Control opens, to show in the shown Workspace's overlay, and how it
+ * opens. Callers name it through the catalog, which types the open Action's input.
  */
-interface FileOverlayOpenInput {
+type FileOverlayOpenInput = {
 	/**
 	 * Gives the active tab the keys once the overlay shows the file, as VS Code focuses the editor it
 	 * opens; false leaves the keys where they are, as VS Code's `preserveFocus` does.
@@ -31,11 +32,18 @@ interface FileOverlayOpenInput {
 	 * false opens a pinned tab, or pins the file's preview tab.
 	 */
 	readonly preview: boolean;
-	/** The file as the Workspace's file session names it: its path and the key it compares by. */
-	readonly resource: FileResource;
 	/** The Workspace whose overlay opens the file: the shown one, or the Action does nothing. */
 	readonly workspaceId: string;
-}
+} & (
+	| {
+			/** A change's diff, or a group's changes, with the tab's title. */
+			readonly change: FileTabChangeInput;
+	  }
+	| {
+			/** The file as the Workspace's file session names it: its path and the key it compares by. */
+			readonly resource: FileResource;
+	  }
+);
 
 export interface FileOverlayActionCatalog {
 	readonly [FILE_OVERLAY_ACTION_IDS.openFile]: ActionSignature<FileOverlayOpenInput>;
@@ -65,17 +73,50 @@ function fileResource(input: unknown): FileResource | null {
 	return isName(key) && isName(path) ? { key, path } : null;
 }
 
+function changeSide(input: unknown): FileChangeSide | null {
+	if (!isRecord(input)) return null;
+	const resource = fileResource(input['resource']);
+	const { kind, ref, repository } = input;
+	if (resource === null) return null;
+	if (kind === 'file') return { kind, resource };
+	return kind === 'git' && (ref === 'HEAD' || ref === 'index') && isName(repository)
+		? { kind, ref, repository, resource }
+		: null;
+}
+
+function change(input: unknown): FileTabChangeInput | null {
+	if (!isRecord(input) || !isName(input['title'])) return null;
+	const { group, kind, left, repository, reveal, title } = input;
+	if (kind === 'multi-diff') {
+		return (group === 'index' || group === 'merge' || group === 'workingTree') &&
+			isName(repository) &&
+			(reveal === null || isName(reveal))
+			? { group, kind, repository, reveal, title }
+			: null;
+	}
+	const right = changeSide(input['right']);
+	const leftSide = left === null ? null : changeSide(left);
+	return kind === 'change' && right !== null && (left === null || leftSide !== null)
+		? { kind, left: leftSide, right, title }
+		: null;
+}
+
+const FAILURE = { code: 'expected-file-overlay-open-input', success: false } as const;
+
 export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> = {
 	name: 'FileOverlayOpenInput',
 	parse: (input) => {
-		if (!isRecord(input)) return { code: 'expected-file-overlay-open-input', success: false };
+		if (!isRecord(input)) return FAILURE;
 		const { focus, preview, workspaceId } = input;
+		if (!isName(workspaceId) || typeof focus !== 'boolean' || typeof preview !== 'boolean') {
+			return FAILURE;
+		}
 		const resource = fileResource(input['resource']);
-		return resource !== null &&
-			isName(workspaceId) &&
-			typeof focus === 'boolean' &&
-			typeof preview === 'boolean'
-			? { data: { focus, preview, resource, workspaceId }, success: true }
-			: { code: 'expected-file-overlay-open-input', success: false };
+		if (resource !== null)
+			return { data: { focus, preview, resource, workspaceId }, success: true };
+		const opened = change(input['change']);
+		return opened === null
+			? FAILURE
+			: { data: { change: opened, focus, preview, workspaceId }, success: true };
 	},
 };

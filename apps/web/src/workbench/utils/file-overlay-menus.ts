@@ -112,7 +112,8 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
  * VS Code's title actions as Orchbee offers them, `MenuId.EditorTitle`: its `navigation` group by
  * VS Code's order as buttons, and its other groups in VS Code's order as More Actions. A slice that
  * adds a kind of tab adds the items VS Code shows for that kind here, each Action hidden for the
- * tabs it does not act on.
+ * tabs it does not act on, unless the kind's content adds them itself because they load with it,
+ * as the buttons of Source Control's diffs and multi-diffs do.
  */
 const FILE_OVERLAY_TITLE_MENU: {
 	readonly buttons: readonly FileOverlayTitleButtonItem[];

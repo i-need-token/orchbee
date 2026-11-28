@@ -340,7 +340,7 @@ export function registerWorkbenchFileOverlayActions({
 						if (input.workspaceId !== workspaceId) return SCOPE_CHANGED;
 						context.markCommitted();
 						const result = apply({
-							input: { kind: 'file', resource: input.resource },
+							input: 'change' in input ? input.change : { kind: 'file', resource: input.resource },
 							preview: input.preview,
 							type: 'file-opened',
 						});

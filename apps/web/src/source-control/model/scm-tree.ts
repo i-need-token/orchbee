@@ -76,7 +76,7 @@ function nameOf(path: string, separator: string): string {
 }
 
 /** VS Code's `comparePaths`: folders by lowercased code units, the last segment by name. */
-function comparePaths(
+export function comparePaths(
 	one: string,
 	other: string,
 	separator: string,

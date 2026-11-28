@@ -1,6 +1,12 @@
 export { FILE_OVERLAY_ACTION_IDS, fileOverlayOpenInput } from './file-overlay-actions';
 export type { FileOverlayActionCatalog, FileOverlayOpenFile } from './file-overlay-actions';
-export { readFileOverlayPipPosition, splitFileTabPath, writeFileOverlayPipPosition } from './model';
+export {
+	fileTabPath,
+	readFileOverlayPipPosition,
+	splitFileTabPath,
+	writeFileOverlayPipPosition,
+} from './model';
+export type { FileChangeSide, FileTabChange } from './file-tab-inputs';
 export type {
 	FileOverlayEvent,
 	FileOverlayPipPosition,
@@ -9,6 +15,8 @@ export type {
 } from './model';
 export { loadFileOverlay } from './view';
 export type {
+	FileOverlayChange,
+	FileOverlayChanges,
 	FileOverlayCommandSource,
 	FileOverlayCommands,
 	FileOverlayEditorHost,

@@ -79,6 +79,7 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 		const focusRequest = useFileOverlayFocusRequest(reference);
 		return (
 			<FileOverlayHostStoreProvider
+				changes={null}
 				commands={NO_COMMANDS}
 				contents={null}
 				editor={NO_EDITOR}
@@ -91,6 +92,7 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 				returnFocus={returnFocus}
 				shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}
 				store={store}
+				workspaceId='workspace'
 			>
 				<FileOverlayFrame pip={null} />
 				<FileOverlayCloseDialog />

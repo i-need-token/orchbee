@@ -100,6 +100,7 @@ export function useTreePointer<K, T>(
 			// The second click of a double click leaves opening to the double click.
 			if (event.detail === 2) return;
 			open({
+				middleClick: event.button === 1,
 				pinned: event.button === 1,
 				preserveFocus: true,
 				row,
@@ -121,6 +122,7 @@ export function useTreePointer<K, T>(
 				model.setSelection(focus === null ? [] : [focus]);
 			}
 			open({
+				middleClick: false,
 				pinned: true,
 				preserveFocus: false,
 				row: hit.row,

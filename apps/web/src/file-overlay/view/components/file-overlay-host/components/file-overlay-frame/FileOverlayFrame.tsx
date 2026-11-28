@@ -13,6 +13,7 @@ import {
 import { FileOverlayTitleActions } from './components/file-overlay-title-actions/FileOverlayTitleActions';
 import { FileTabContent } from './components/file-tab-content/FileTabContent';
 import { FileTabRow } from './components/file-tab-row/FileTabRow';
+import { FileOverlayFrameStoreProvider } from './contexts/file-overlay-frame-store';
 import { useFileOverlayEscape } from './hooks/useFileOverlayEscape';
 import { useFileOverlayFocusReturn } from './hooks/useFileOverlayFocusReturn';
 import { fileTabDomId } from './utils/fileTabDomId';
@@ -58,21 +59,23 @@ export function FileOverlayFrame({ pip }: FileOverlayFrameProps): ReactNode {
 			tabIndex={pip === null ? -1 : undefined}
 			onKeyDown={escape}
 		>
-			<div className={styles['row']} data-slot='file-overlay-row' hidden={pip !== null}>
-				<FileTabRow idPrefix={idPrefix} panelId={panelId} shown={pip === null} />
-				<FileOverlayTitleActions />
-			</div>
-			<div
-				aria-labelledby={activeIndex < 0 ? undefined : fileTabDomId(idPrefix, activeIndex)}
-				className={styles['content']}
-				data-slot='file-overlay-content'
-				id={panelId}
-				inert={pip !== null}
-				ref={contentReference}
-				role='tabpanel'
-			>
-				<FileTabContent />
-			</div>
+			<FileOverlayFrameStoreProvider>
+				<div className={styles['row']} data-slot='file-overlay-row' hidden={pip !== null}>
+					<FileTabRow idPrefix={idPrefix} panelId={panelId} shown={pip === null} />
+					<FileOverlayTitleActions />
+				</div>
+				<div
+					aria-labelledby={activeIndex < 0 ? undefined : fileTabDomId(idPrefix, activeIndex)}
+					className={styles['content']}
+					data-slot='file-overlay-content'
+					id={panelId}
+					inert={pip !== null}
+					ref={contentReference}
+					role='tabpanel'
+				>
+					<FileTabContent />
+				</div>
+			</FileOverlayFrameStoreProvider>
 			{pip === null ? null : (
 				<FileOverlayPip
 					box={pip.box}

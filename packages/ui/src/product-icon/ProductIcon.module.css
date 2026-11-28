@@ -71,12 +71,20 @@
 	composes: codicon-symbol-color from global;
 }
 
+.compareChanges {
+	composes: codicon-compare-changes from global;
+}
+
 .containsEmphasized {
 	composes: codicon-circle-filled from global;
 }
 
 .copy {
 	composes: codicon-copy from global;
+}
+
+.diffMultiple {
+	composes: codicon-diff-multiple from global;
 }
 
 .discard {
@@ -89,6 +97,10 @@
 
 .ellipsis {
 	composes: codicon-ellipsis from global;
+}
+
+.expandAll {
+	composes: codicon-expand-all from global;
 }
 
 .file {

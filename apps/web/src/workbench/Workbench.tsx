@@ -1072,6 +1072,7 @@ export function Workbench({
 			{fileOverlay.host === null || FileOverlayHost === null ? null : (
 				<div className={styles['fileOverlayRegion']} data-workbench-focus-region='file-overlay'>
 					<FileOverlayHost
+						changes={fileBar.gitSession?.changes ?? null}
 						commands={fileOverlay.host.commands}
 						contents={fileTabContents}
 						dispatch={fileOverlay.host.dispatch}
@@ -1088,6 +1089,7 @@ export function Workbench({
 						fileBarPosition={fileBar.position}
 						sidebarDocked={view.sidebarPresentation === 'docked'}
 						store={fileOverlay.host.store}
+						workspaceId={fileOverlay.host.workspaceId}
 					/>
 				</div>
 			)}

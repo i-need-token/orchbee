@@ -11,6 +11,7 @@ import {
 	readFileOverlayTabs,
 	writeFileOverlayTabs,
 } from '../file-overlay-tabs-storage';
+import { fileTabPath } from '../file-tabs';
 
 const KEY = 'orchbee:file-overlay:tabs:v1';
 
@@ -98,7 +99,7 @@ describe('file overlay tabs storage', () => {
 
 		// The preview opened next to B, the active tab then, as VS Code opens editors.
 		expect(tabIds(restored)).toEqual(['file:/w/b.ts', 'file:/w/c.ts', 'file:/w/a.ts']);
-		expect(restored?.tabs.tabs.map((tab) => tab.input.resource.path)).toEqual([
+		expect(restored?.tabs.tabs.map((tab) => fileTabPath(tab.input))).toEqual([
 			'/w/B.ts',
 			'/w/C.ts',
 			'/w/A.ts',
@@ -178,7 +179,7 @@ describe('file overlay tabs storage', () => {
 
 		const restored = readFileOverlayTabs(storage, workspaceId(0), true);
 		expect(restored?.tabs.tabs).toHaveLength(200);
-		expect(restored?.tabs.tabs[0]?.input.resource.path).toBe('/w/1.ts');
+		expect(restored?.tabs.tabs.map((tab) => fileTabPath(tab.input))[0]).toBe('/w/1.ts');
 		expect(restored?.tabs.activeId).toBe('file:/w/200.ts');
 
 		for (let index = 1; index <= 50; index += 1) {

@@ -10,6 +10,7 @@ import type { ScmGroupId } from '../model/scm-resource';
 import { scmChangesRowTarget } from '../model/scm-row-target';
 import type { ScmTreeItem } from '../model/scm-tree';
 import type { SourceControlModel, SourceControlState } from '../model/SourceControlModel';
+import { scmRelativeFolder } from '../utils/scmRelativeFolder';
 import { selectedTreeElements } from '../utils/selectedTreeElements';
 import type { ScmControlItem } from './useScmControlRenderer';
 
@@ -18,14 +19,6 @@ const GROUP_MESSAGES = {
 	merge: sourceControlMessages.groupMerge,
 	workingTree: sourceControlMessages.groupWorkingTree,
 } as const satisfies Record<ScmGroupId, MessageDescriptor>;
-
-/** The folder holding a file, relative to its repository; empty for a file at the root. */
-function relativeFolder(path: string, repository: string, separator: string): string {
-	const prefix = repository.endsWith(separator) ? repository : `${repository}${separator}`;
-	const relative = path.startsWith(prefix) ? path.slice(prefix.length) : path;
-	const end = relative.lastIndexOf(separator);
-	return end < 0 ? '' : relative.slice(0, end);
-}
 
 interface UseScmChangeRowRendererOptions {
 	readonly model: SourceControlModel | null;
@@ -110,7 +103,9 @@ export function useScmChangeRowRenderer({
 						<ScmChangeRow
 							actions={buttons}
 							count={null}
-							description={mode === 'list' ? relativeFolder(path, item.repository, separator) : ''}
+							description={
+								mode === 'list' ? scmRelativeFolder(path, item.repository, separator) : ''
+							}
 							focused={focused}
 							label={item.name}
 							status={status}

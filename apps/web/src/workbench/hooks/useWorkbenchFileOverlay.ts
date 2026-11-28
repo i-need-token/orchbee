@@ -14,6 +14,7 @@ import {
 	dispatchFileOverlayEvent,
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
+	fileTabPath,
 	loadFileOverlay,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
@@ -147,6 +148,7 @@ interface WorkbenchFileOverlayHost {
 	readonly scrimDrop: PointerDropTarget | null;
 	readonly shortcutLabels: FileOverlayShortcutLabels;
 	readonly store: FileOverlayStore;
+	readonly workspaceId: string;
 }
 
 interface WorkbenchFileOverlayView {
@@ -297,7 +299,10 @@ export function useWorkbenchFileOverlay({
 				? noActiveFile
 				: (): FileResource | null => {
 						const { tabs } = store.state.getState();
-						return tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input.resource ?? null;
+						const input = tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input;
+						// A diff names the working tree's file by its right side, as VS Code's modified side.
+						const side = input?.kind === 'change' ? input.right : input;
+						return side?.kind === 'file' ? side.resource : null;
 					},
 		[store],
 	);
@@ -411,7 +416,8 @@ export function useWorkbenchFileOverlay({
 		const entries = tabs.recent.flatMap((id) => {
 			const tab = tabs.tabs.find((candidate) => candidate.id === id);
 			if (tab === undefined) return [];
-			const { path } = tab.input.resource;
+			const { input } = tab;
+			const path = fileTabPath(input);
 			const { folder, name } = splitFileTabPath(path);
 			return [
 				{
@@ -420,7 +426,7 @@ export function useWorkbenchFileOverlay({
 					id,
 					italic: id === tabs.previewId,
 					kind: 'item',
-					label: name,
+					label: input.kind === 'file' ? name : input.title,
 					value: id,
 				} as const,
 			];
@@ -579,7 +585,7 @@ export function useWorkbenchFileOverlay({
 		[closeOverlayShortcutLabel, toggleFullShortcutLabel],
 	);
 	const host =
-		store === null || !shown || load.kind !== 'ready'
+		store === null || workspaceId === null || !shown || load.kind !== 'ready'
 			? null
 			: {
 					commands,
@@ -595,6 +601,7 @@ export function useWorkbenchFileOverlay({
 					scrimDrop,
 					shortcutLabels,
 					store,
+					workspaceId,
 				};
 	return { activeFile, host, openFile, sidebarReference, terminalAreaReference, uncoverFileBar };
 }

@@ -26,7 +26,7 @@ describe('openTerminalFileLink', () => {
 		port.setRoot(WORKSPACE, 'C:\\w');
 		const opened: string[] = [];
 		const openFile: FileOverlayOpenFile = (input) => {
-			opened.push(input.resource.path);
+			if ('resource' in input) opened.push(input.resource.path);
 			return OPENED;
 		};
 		const link = {

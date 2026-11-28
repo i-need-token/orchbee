@@ -19,6 +19,8 @@ const COMMAND_ICONS: Partial<Record<ScmRowCommand, ProductIconName>> = {
 	'stage-all': 'add',
 	unstage: 'remove',
 	'unstage-all': 'remove',
+	'view-changes': 'diff-multiple',
+	'view-staged-changes': 'diff-multiple',
 };
 
 /** One button: the command it runs and its title. */

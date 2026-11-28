@@ -3,7 +3,7 @@ import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
-import { fileTabLabels } from '../../../../../../../model';
+import { fileTabLabels, fileTabPath } from '../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostPlatform,
@@ -62,10 +62,8 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 	const platform = useFileOverlayHostPlatform();
 	const rowReference = useRef<HTMLDivElement>(null);
 	const listReference = useRef<HTMLDivElement>(null);
-	const labels = useMemo(
-		() => fileTabLabels(tabs.tabs.map((tab) => tab.input.resource.path)),
-		[tabs.tabs],
-	);
+	const paths = useMemo(() => tabs.tabs.map((tab) => fileTabPath(tab.input)), [tabs.tabs]);
+	const labels = useMemo(() => fileTabLabels(paths), [paths]);
 	// The tabs' ids in the row's order, which changes only as a tab opens, closes or moves.
 	const order = JSON.stringify(tabs.tabs.map((tab) => tab.id));
 	useFileTabRowWheel(rowReference);
@@ -112,22 +110,29 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 					role='tablist'
 					onKeyDown={onKeyDown}
 				>
-					{tabs.tabs.map((tab, index) => (
-						<FileTab
-							active={tab.id === tabs.activeId}
-							description={labels[index]?.description ?? ''}
-							domId={fileTabDomId(idPrefix, index)}
-							key={tab.id}
-							name={labels[index]?.name ?? tab.input.resource.path}
-							panelId={panelId}
-							path={tab.input.resource.path}
-							preview={tab.id === tabs.previewId}
-							sticky={index < tabs.stickyCount}
-							tabId={tab.id}
-							unsaved={tab.unsaved}
-							onLeaveWithFocus={handOffFocus}
-						/>
-					))}
+					{tabs.tabs.map((tab, index) => {
+						const { input } = tab;
+						const path = paths[index] ?? '';
+						const fileName = labels[index]?.name ?? path;
+						// A change's tab shows the title its opener gave it, as VS Code's Git titles its editors.
+						return (
+							<FileTab
+								active={tab.id === tabs.activeId}
+								description={input.kind === 'multi-diff' ? '' : (labels[index]?.description ?? '')}
+								domId={fileTabDomId(idPrefix, index)}
+								fileName={input.kind === 'multi-diff' ? null : fileName}
+								key={tab.id}
+								name={input.kind === 'file' ? fileName : input.title}
+								panelId={panelId}
+								path={path}
+								preview={tab.id === tabs.previewId}
+								sticky={index < tabs.stickyCount}
+								tabId={tab.id}
+								unsaved={tab.unsaved}
+								onLeaveWithFocus={handOffFocus}
+							/>
+						);
+					})}
 				</ContextMenuTrigger>
 				<FileTabMenu entries={menu.entries} finalFocus={menu.finalFocus} onChoose={menu.choose} />
 			</ContextMenu>

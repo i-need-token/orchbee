@@ -26,12 +26,13 @@ import {
 	useFileOverlayHostShortcutLabels,
 	useFileOverlayHostStore,
 } from '../../../../contexts/file-overlay-host-store';
+import { useFileOverlayFrameStore } from '../../contexts/file-overlay-frame-store';
 import styles from './FileOverlayTitleActions.module.css';
 
 /**
  * The end of the tab row, as VS Code's editor title: the active tab's title actions that VS Code
- * shows as buttons, then More Actions with the rest, then Expand, or Restore while the tier is full,
- * which ends the row.
+ * shows as buttons, those its content adds first, then More Actions with the rest, then Expand, or
+ * Restore while the tier is full, which ends the row.
  */
 export function FileOverlayTitleActions(): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -41,9 +42,10 @@ export function FileOverlayTitleActions(): ReactNode {
 	// Any change to the tabs can change which of the Actions are offered.
 	const tabs = useFileOverlayHostStore((state) => state.tabs);
 	const actions = tabs.activeId === null ? null : commands.titleActions(tabs.activeId);
+	const contentButtons = useFileOverlayFrameStore((state) => state.contentButtons);
 	return (
 		<div className={styles['root']} data-slot='file-overlay-title-actions'>
-			{actions?.buttons.map((button) => (
+			{[...contentButtons, ...(actions?.buttons ?? [])].map((button) => (
 				<TitleActionButton
 					disabled={button.disabled}
 					icon={button.icon}

@@ -30,6 +30,7 @@ import styles from './FileOverlayHost.module.css';
  * question while a close waits on it.
  */
 export function FileOverlayHost({
+	changes,
 	commands,
 	contents,
 	dispatch,
@@ -46,10 +47,12 @@ export function FileOverlayHost({
 	shortcutLabels,
 	sidebarDocked,
 	store,
+	workspaceId,
 }: FileOverlayHostProps): ReactNode {
 	const focusRequest = useFileOverlayFocusRequest(ref);
 	return (
 		<FileOverlayHostStoreProvider
+			changes={changes}
 			commands={commands}
 			contents={contents}
 			dispatch={dispatch}
@@ -60,6 +63,7 @@ export function FileOverlayHost({
 			returnFocus={returnFocus}
 			shortcutLabels={shortcutLabels}
 			store={store}
+			workspaceId={workspaceId}
 		>
 			<FileOverlayLayer
 				fileBarPosition={fileBarPosition}

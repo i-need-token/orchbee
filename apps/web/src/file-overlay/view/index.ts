@@ -1,5 +1,7 @@
 export { loadFileOverlay } from './loadFileOverlay';
 export type {
+	FileOverlayChange,
+	FileOverlayChanges,
 	FileOverlayCommandSource,
 	FileOverlayCommands,
 	FileOverlayEditorHost,

@@ -1,7 +1,7 @@
 import { ActionRuntime, createTypedActionRuntime } from '@orchbee/actions';
 import { describe, expect, it } from 'vitest';
 
-import { FileOverlayRegistry, type FileOverlayMenuEntry } from '../../../file-overlay';
+import { FileOverlayRegistry, fileTabPath, type FileOverlayMenuEntry } from '../../../file-overlay';
 import { registerWorkbenchFileOverlayActions } from '../../actions/registerWorkbenchFileOverlayActions';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -251,7 +251,7 @@ describe('file overlay menus', () => {
 		);
 		if (closeOthers?.kind === 'command') closeOthers.run();
 		await Promise.all(runs);
-		expect(store.state.getState().tabs.tabs.map((tab) => tab.input.resource.path)).toEqual([
+		expect(store.state.getState().tabs.tabs.map((tab) => fileTabPath(tab.input))).toEqual([
 			'/a.ts',
 		]);
 	});

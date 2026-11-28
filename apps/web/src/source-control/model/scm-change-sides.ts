@@ -1,0 +1,168 @@
+import { sourceControlMessages, type IntlShape } from '@orchbee/i18n';
+
+import type { FileChangeSide, FileTabChange } from '../../file-overlay';
+import { filePathKey, type FilePathRules, type FileResource } from '../../file-session';
+import type { ScmResource, ScmResourceStatus } from './scm-resource';
+
+/** The version or state a change's tab names after the file's name, as VS Code's Git titles it. */
+type ScmChangeTitle = 'deleted' | 'index' | 'intentToAdd' | 'typeChanged' | 'workingTree';
+
+/**
+ * A change as VS Code's Git resolves it: the left and right sides its click compares, each null
+ * where the change has none, and its title. The multi-diff compares `original` with `modified`,
+ * which differ from the sides only where the right side is the version a deletion left.
+ */
+export interface ScmChangeSides {
+	readonly left: FileChangeSide | null;
+	readonly modified: FileChangeSide | null;
+	readonly original: FileChangeSide | null;
+	readonly right: FileChangeSide | null;
+	readonly title: ScmChangeTitle | null;
+}
+
+/** VS Code's `getTitle`; a state without one titles its tab with the file's name alone. */
+function titleOf(status: ScmResourceStatus): ScmChangeTitle | null {
+	switch (status) {
+		case 'index-added':
+		case 'index-modified':
+		case 'index-renamed':
+			return 'index';
+		case 'both-added':
+		case 'both-modified':
+		case 'modified':
+			return 'workingTree';
+		case 'deleted':
+		case 'index-deleted':
+			return 'deleted';
+		case 'intent-to-add':
+		case 'intent-to-rename':
+			return 'intentToAdd';
+		case 'type-changed':
+			return 'typeChanged';
+		default:
+			return null;
+	}
+}
+
+/**
+ * A change's sides by VS Code's `ResourceCommandResolver`. The index stands for VS Code's `~`, which
+ * reads the index where the path is staged and `HEAD` otherwise, the same content. Conflicts that
+ * VS Code compares through the merge's stages have no sides here: Git's reads cover `HEAD` and the
+ * index's own entry only.
+ */
+export function scmChangeSides(
+	resource: ScmResource,
+	repository: string,
+	rules: FilePathRules,
+): ScmChangeSides {
+	const side = (path: string, ref: 'HEAD' | 'index' | null): FileChangeSide => {
+		const fileResource = { key: filePathKey(path, rules), path };
+		return ref === null
+			? { kind: 'file', resource: fileResource }
+			: { kind: 'git', ref, repository, resource: fileResource };
+	};
+	const { original, path, status } = resource;
+	let left: FileChangeSide | null = null;
+	let right: FileChangeSide | null = null;
+	// Whether the right side is the version a deletion left, which the multi-diff compares as the
+	// original with nothing.
+	let removed = false;
+	switch (status) {
+		case 'index-modified':
+		case 'index-renamed':
+			left = side(original ?? path, 'HEAD');
+			right = side(path, 'index');
+			break;
+		case 'index-added':
+		case 'index-copied':
+			right = side(path, 'index');
+			break;
+		case 'index-deleted':
+		case 'deleted':
+			right = side(path, 'HEAD');
+			removed = true;
+			break;
+		case 'modified':
+			left = side(path, 'index');
+			right = side(path, null);
+			break;
+		case 'intent-to-rename':
+		case 'type-changed':
+			left = side(original ?? path, 'HEAD');
+			right = side(path, null);
+			break;
+		case 'both-added':
+		case 'both-modified':
+		case 'ignored':
+		case 'intent-to-add':
+		case 'untracked':
+			right = side(path, null);
+			break;
+		default:
+			break;
+	}
+	return {
+		left,
+		modified: removed ? null : right,
+		original: left ?? (removed ? right : null),
+		right,
+		title: titleOf(status),
+	};
+}
+
+/** How a change opens: as the tab of a diff or a version, or as the working tree's file itself. */
+export type ScmChangeOpening =
+	| { readonly change: FileTabChange }
+	| { readonly resource: FileResource };
+
+/** A tab of `side` alone, titled with the file's name and the version it shows. */
+function versionTab(side: FileChangeSide, title: string): FileTabChange {
+	return { kind: 'change', left: null, right: side, title };
+}
+
+function changeTitle(
+	resource: ScmResource,
+	version: ScmChangeTitle | 'head' | null,
+	rules: FilePathRules,
+	intl: IntlShape,
+): string {
+	const { path } = resource;
+	const name = path.slice(path.lastIndexOf(rules.separator) + 1);
+	return version === null
+		? name
+		: intl.formatMessage(sourceControlMessages.changeTitle, { name, version });
+}
+
+/**
+ * What VS Code's click on a change opens: the diff of its sides under VS Code's title, the one
+ * version a change without a left side shows, or the file itself where that version is the working
+ * tree's file; null for a change with neither side, as one both branches deleted.
+ */
+export function scmChangeOpening(
+	resource: ScmResource,
+	repository: string,
+	rules: FilePathRules,
+	intl: IntlShape,
+): ScmChangeOpening | null {
+	const { left, right, title } = scmChangeSides(resource, repository, rules);
+	if (right === null) return null;
+	if (left === null && right.kind === 'file') return { resource: right.resource };
+	const text = changeTitle(resource, title, rules, intl);
+	return {
+		change: left === null ? versionTab(right, text) : { kind: 'change', left, right, title: text },
+	};
+}
+
+/**
+ * VS Code's Open File (HEAD): the left side its diff compares, alone, read-only, titled `(HEAD)`
+ * whichever version that is; null where the change has no left side.
+ */
+export function scmHeadFileTab(
+	resource: ScmResource,
+	repository: string,
+	rules: FilePathRules,
+	intl: IntlShape,
+): FileTabChange | null {
+	const { left } = scmChangeSides(resource, repository, rules);
+	return left === null ? null : versionTab(left, changeTitle(resource, 'head', rules, intl));
+}

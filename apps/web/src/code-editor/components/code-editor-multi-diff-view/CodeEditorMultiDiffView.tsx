@@ -54,6 +54,7 @@ export function CodeEditorMultiDiffView({
 			allCollapsed: () => controller.allCollapsed,
 			collapseAll: () => controller.collapseAll(),
 			expandAll: () => controller.expandAll(),
+			reveal: (key) => controller.reveal(key),
 			subscribe: controller.subscribe,
 		});
 		return () => onHandle(null);

@@ -13,7 +13,7 @@ import {
 } from '@orchbee/ui/components';
 import { useRef, useState, type ReactNode } from 'react';
 
-import { splitFileTabPath, type FileOverlayState } from '../../../../../model';
+import { fileTabPath, splitFileTabPath, type FileOverlayState } from '../../../../../model';
 import {
 	useFileOverlayHostDispatch,
 	useFileOverlayHostFocusRequest,
@@ -37,7 +37,7 @@ interface FileOverlaySaveQuestion {
 function askedAbout(state: FileOverlayState, pendingClose: PendingClose): FileOverlaySaveQuestion {
 	const files = state.tabs.tabs
 		.filter((tab) => tab.unsaved && pendingClose.ids.includes(tab.id))
-		.map((tab) => ({ id: tab.id, name: splitFileTabPath(tab.input.resource.path).name }));
+		.map((tab) => ({ id: tab.id, name: splitFileTabPath(fileTabPath(tab.input)).name }));
 	return { files, pendingClose };
 }
 

@@ -1,0 +1,46 @@
+import type { FileResource } from '../file-session';
+
+/** A file's text, the one kind of tab a later run restores. */
+export type FileTabFileInput = { readonly kind: 'file'; readonly resource: FileResource };
+
+/** A file's content in its repository's `HEAD` commit or index, as Git reads it. */
+interface FileGitVersion {
+	readonly kind: 'git';
+	readonly ref: 'HEAD' | 'index';
+	/** The repository's toplevel path, which names it to Git. */
+	readonly repository: string;
+	readonly resource: FileResource;
+}
+
+/** One side of a change: the working tree's file, or a version of it in Git. */
+export type FileChangeSide = FileGitVersion | FileTabFileInput;
+
+/**
+ * A change as VS Code's Git opens it: the diff of `left` and `right`, or `right` alone where the
+ * change has no left side, as the last committed version of a deleted file.
+ */
+export interface FileTabChange {
+	readonly kind: 'change';
+	readonly left: FileChangeSide | null;
+	readonly right: FileChangeSide;
+	readonly title: string;
+}
+
+/** A Source Control group's changes in one list, as VS Code's multi-diff editor shows them. */
+export interface FileTabMultiDiff {
+	readonly group: 'index' | 'merge' | 'workingTree';
+	readonly kind: 'multi-diff';
+	readonly repository: string;
+	/** The path of the change the list scrolls to as it opens; null leaves it where it was. */
+	readonly reveal: string | null;
+	readonly title: string;
+}
+
+/**
+ * What a tab opened from Source Control shows, with the title its opener gave it, as VS Code's Git
+ * titles the editors it opens.
+ */
+export type FileTabChangeInput = FileTabChange | FileTabMultiDiff;
+
+/** What a tab shows: a file's text, or a change opened from Source Control. */
+export type FileTabInput = FileTabChangeInput | FileTabFileInput;

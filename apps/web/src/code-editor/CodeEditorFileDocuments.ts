@@ -2,14 +2,18 @@ import {
 	filePathKey,
 	isFilePathWithin,
 	type FileChange,
+	type FileContent,
 	type FileGrantSource,
 	type FilePathRules,
 	type FileResource,
+	type FileResult,
 	type FileRootEvent,
 	type FileWorkspaceSession,
+	type GitSummaryEvent,
 } from '../file-session';
 import { CodeEditorTextDocument, type CodeEditorTextContent } from './CodeEditorTextDocument';
 import { CodeEditorViewStates } from './CodeEditorViewStates';
+import type { CodeEditorMultiDiffViewState } from './components/code-editor-multi-diff-view/MultiDiffController';
 import { ImagePreviewDocument } from './ImagePreviewDocument';
 import type { ImageViewerViewState } from './ImageViewer';
 import { imagePreviewMimeType } from './imagePreviewMimeType';
@@ -25,6 +29,20 @@ const REMOTE_LIMIT = 10 * MEBIBYTE;
 
 /** The image preview reads the whole file, as VS Code's does; the backend keeps its own ceiling. */
 const IMAGE_LIMIT = Number.MAX_SAFE_INTEGER;
+
+/** The content of a side a change does not have, as VS Code's multi-diff shows an added file's. */
+const EMPTY: FileResult<FileContent> = {
+	kind: 'ok',
+	value: {
+		bom: false,
+		changed: false,
+		encoding: 'utf8',
+		kind: 'text',
+		lineEnding: 'none',
+		text: '',
+		version: { mtimeMs: 0, size: 0 },
+	},
+};
 
 /** A hold on the Workspace's file session, which stays open while any hold does. */
 export interface CodeEditorFileSessionLease {
@@ -83,6 +101,28 @@ export type CodeEditorFileHold<
 		  }
 	);
 
+/** A file's version in Git, as VS Code's Git names a `git:` resource. */
+interface CodeEditorGitVersion {
+	readonly ref: 'HEAD' | 'index';
+	/** The repository's toplevel path, which names it to Git. */
+	readonly repository: string;
+	readonly resource: FileResource;
+}
+
+/** One holder's share of a text document that no file's tab shows, such as a version in Git. */
+export interface CodeEditorTextHold<Model extends { dispose(): void }> {
+	readonly document: CodeEditorTextDocument<Model>;
+	/** Ends this hold; releasing it again does nothing. */
+	release(): void;
+}
+
+/** A version's document and the holds on it. */
+interface VersionEntry<Model extends { dispose(): void }> {
+	readonly document: CodeEditorTextDocument<Model>;
+	holders: number;
+	readonly repository: string;
+}
+
 type FileDocument<Model extends { dispose(): void }> =
 	| { readonly document: ImagePreviewDocument; readonly kind: 'image' }
 	| { readonly document: CodeEditorTextDocument<Model>; readonly kind: 'text' };
@@ -109,10 +149,21 @@ interface OpenedFile {
  * by every holder that shows it in the same editor, and where each file's editors were left. A file
  * is granted while a document shows it, so its changes reach the documents, which read it again on
  * a change to it, to a folder above it that is added or deleted, a rescan at or above it, and the
- * snapshot that ends a gap in the stream. The session is held while any document is open.
+ * snapshot that ends a gap in the stream. Versions of files in Git, which the diffs of Source
+ * Control's changes show, are read again whenever their repository's status moves on, as VS Code
+ * reads its `git:` documents again on every change to the repository. The session is held while any
+ * document is open.
  */
-export class CodeEditorFileDocuments<Model extends { dispose(): void }, TextViewState> {
+export class CodeEditorFileDocuments<
+	Model extends { dispose(): void },
+	TextViewState,
+	DiffViewState = unknown,
+> {
+	/** By the tab that shows the diff, which VS Code keeps each diff editor's view state by. */
+	public readonly diffViewStates = new CodeEditorViewStates<DiffViewState>();
 	public readonly imageViewStates = new CodeEditorViewStates<ImageViewerViewState>();
+	/** By the tab that shows the list. */
+	public readonly multiDiffViewStates = new CodeEditorViewStates<CodeEditorMultiDiffViewState>();
 	public readonly textViewStates = new CodeEditorViewStates<TextViewState>();
 	private disposed = false;
 	private readonly documents = new Map<string, DocumentEntry<Model>>();
@@ -120,10 +171,15 @@ export class CodeEditorFileDocuments<Model extends { dispose(): void }, TextView
 	private readonly files = new Map<string, OpenedFile>();
 	private lease: CodeEditorFileSessionLease | null = null;
 	private readonly options: CodeEditorFileDocumentsOptions<Model>;
+	/** Each repository's status revision the versions were last read at. */
+	private readonly revisions = new Map<string, number>();
 	private rules: FilePathRules | null = null;
 	/** Records were lost since the last snapshot, so the next one reads every file again. */
 	private stale = false;
 	private unfollow: (() => void) | null = null;
+	private unfollowGit: (() => void) | null = null;
+	/** By the reference and the file's key. */
+	private readonly versions = new Map<string, VersionEntry<Model>>();
 
 	public constructor(options: CodeEditorFileDocumentsOptions<Model>) {
 		this.options = options;
@@ -172,6 +228,54 @@ export class CodeEditorFileDocuments<Model extends { dispose(): void }, TextView
 				};
 	}
 
+	/**
+	 * Holds a file's version in Git as a read-only text document, opening it with the first hold, as
+	 * VS Code shows a `git:` resource; disposed documents open nothing.
+	 */
+	public openVersion(version: CodeEditorGitVersion): CodeEditorTextHold<Model> {
+		if (this.disposed) throw new Error('The file documents were disposed of.');
+		const { ref, repository, resource } = version;
+		const id = `${ref}:${resource.key}`;
+		let entry = this.versions.get(id);
+		if (entry === undefined) {
+			const { git } = this.hold().session;
+			this.unfollowGit ??= git.subscribe((event) => this.followGit(event));
+			const { path } = resource;
+			entry = {
+				document: this.textDocument(path, (options, signal) =>
+					git.show({ ...options, mode: 'text', path, ref, repository }, signal),
+				),
+				holders: 0,
+				repository,
+			};
+			this.versions.set(id, entry);
+		}
+		entry.holders += 1;
+		const held = entry;
+		let released = false;
+		return {
+			document: held.document,
+			release: () => {
+				if (released) return;
+				released = true;
+				held.holders -= 1;
+				if (held.holders > 0 || this.versions.get(id) !== held) return;
+				this.versions.delete(id);
+				held.document.dispose();
+				this.letGoWhenUnused();
+			},
+		};
+	}
+
+	/**
+	 * An empty text document of its own, for the side a change does not have, as VS Code's multi-diff
+	 * compares an added file with nothing; it holds no session, and releasing it disposes of it.
+	 */
+	public openEmpty(path: string): CodeEditorTextHold<Model> {
+		const document = this.textDocument(path, () => Promise.resolve(EMPTY));
+		return { document, release: () => document.dispose() };
+	}
+
 	/** Closes every document, gives back every grant and lets go of the session. */
 	public dispose(): void {
 		if (this.disposed) return;
@@ -179,6 +283,26 @@ export class CodeEditorFileDocuments<Model extends { dispose(): void }, TextView
 		const entries = [...this.documents.values()];
 		this.documents.clear();
 		for (const entry of entries) this.close(entry);
+		const versions = [...this.versions.values()];
+		this.versions.clear();
+		for (const version of versions) version.document.dispose();
+		this.letGoWhenUnused();
+	}
+
+	private textDocument(
+		path: string,
+		read: (
+			options: { readonly forceText: boolean; readonly limit: number },
+			signal: AbortSignal,
+		) => Promise<FileResult<FileContent>>,
+	): CodeEditorTextDocument<Model> {
+		const { models } = this.options;
+		return new CodeEditorTextDocument<Model>({
+			createModel: (text) => models.create(text, path),
+			limit: this.lease?.session.remote === true ? REMOTE_LIMIT : LOCAL_LIMIT,
+			read,
+			updateModel: (model, text) => models.update(model, text),
+		});
 	}
 
 	private create(
@@ -200,14 +324,9 @@ export class CodeEditorFileDocuments<Model extends { dispose(): void }, TextView
 			});
 			return { document, holders: 0, kind, resource };
 		}
-		const { models } = this.options;
-		const document = new CodeEditorTextDocument<Model>({
-			createModel: (text) => models.create(text, path),
-			limit: lease.session.remote ? REMOTE_LIMIT : LOCAL_LIMIT,
-			read: ({ forceText, limit }, signal) =>
-				file.granted.then(() => content.read({ forceText, limit, mode: 'text', path }, signal)),
-			updateModel: (model, text) => models.update(model, text),
-		});
+		const document = this.textDocument(path, ({ forceText, limit }, signal) =>
+			file.granted.then(() => content.read({ forceText, limit, mode: 'text', path }, signal)),
+		);
 		return { document, holders: 0, kind, resource };
 	}
 
@@ -252,7 +371,12 @@ export class CodeEditorFileDocuments<Model extends { dispose(): void }, TextView
 		// A grant still being asked for is given back once it lands.
 		if (file.held) this.lease?.session.grants.ungrant([file.path]);
 		else file.grant.abort();
-		if (this.files.size === 0) this.letGo();
+		this.letGoWhenUnused();
+	}
+
+	/** Lets go of the session once no file and no version is open. */
+	private letGoWhenUnused(): void {
+		if (this.files.size === 0 && this.versions.size === 0) this.letGo();
 	}
 
 	/** The session, held from the first open file on and followed for changes to the files. */
@@ -267,10 +391,29 @@ export class CodeEditorFileDocuments<Model extends { dispose(): void }, TextView
 	private letGo(): void {
 		this.unfollow?.();
 		this.unfollow = null;
+		this.unfollowGit?.();
+		this.unfollowGit = null;
 		this.lease?.release();
 		this.lease = null;
+		this.revisions.clear();
 		this.rules = null;
 		this.stale = false;
+	}
+
+	/**
+	 * Reads a repository's versions again as its status moves on, as a commit or staging changes
+	 * them; the revision the versions opened at is only noted.
+	 */
+	private followGit(event: GitSummaryEvent): void {
+		if (event.kind !== 'summary') return;
+		for (const { repository, revision } of event.summary.repositories) {
+			const known = this.revisions.get(repository);
+			this.revisions.set(repository, revision);
+			if (known === undefined || known === revision) continue;
+			for (const entry of this.versions.values()) {
+				if (entry.repository === repository) entry.document.reload();
+			}
+		}
 	}
 
 	private follow(event: FileRootEvent): void {

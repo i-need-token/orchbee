@@ -6,6 +6,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { fileTabPath } from '../../../../model';
 import { FileOverlayRegistry } from '../../../../workspace-stores';
 import type {
 	FileOverlayCommands,
@@ -63,6 +64,7 @@ function renderOverlay(paths: readonly string[]) {
 		const focusRequest = useFileOverlayFocusRequest(reference);
 		return (
 			<FileOverlayHostStoreProvider
+				changes={null}
 				commands={NO_COMMANDS}
 				contents={null}
 				editor={NO_EDITOR}
@@ -75,6 +77,7 @@ function renderOverlay(paths: readonly string[]) {
 				returnFocus={() => undefined}
 				shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}
 				store={store}
+				workspaceId='workspace'
 			>
 				<FileOverlayFrame pip={null} />
 			</FileOverlayHostStoreProvider>
@@ -86,7 +89,7 @@ function renderOverlay(paths: readonly string[]) {
 		</OrchbeeI18nProvider>,
 	);
 	const tabId = (path: string): string =>
-		store.state.getState().tabs.tabs.find((tab) => tab.input.resource.path === path)?.id ?? '';
+		store.state.getState().tabs.tabs.find((tab) => fileTabPath(tab.input) === path)?.id ?? '';
 	return { reference, store, tabId };
 }
 

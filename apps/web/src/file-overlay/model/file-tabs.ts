@@ -1,16 +1,10 @@
-import type { FileResource } from '../../file-session';
+import type { FileChangeSide, FileTabFileInput, FileTabInput } from '../file-tab-inputs';
 
 /** How many closed tabs Reopen Closed Editor remembers, as VS Code's history does. */
 const MAXIMUM_CLOSED_TABS = 20;
 
-/** What a tab shows: so far always one file's text. */
-interface FileTabInput {
-	readonly kind: 'file';
-	readonly resource: FileResource;
-}
-
 export interface FileTab {
-	/** Its kind with its resources' keys, so a file has one text tab and a diff tab may join it. */
+	/** Its kind with its sides' keys and Git references, so a file's text and diff tabs coexist. */
 	readonly id: string;
 	readonly input: FileTabInput;
 	/** Whether its content holds edits not yet saved. */
@@ -131,8 +125,28 @@ interface FileTabsDraft {
 	tabs: FileTab[];
 }
 
+function sideId(side: FileChangeSide | null): string {
+	return side === null ? '' : `${side.kind === 'file' ? 'file' : side.ref}:${side.resource.key}`;
+}
+
 function fileTabId(input: FileTabInput): string {
-	return `${input.kind}:${input.resource.key}`;
+	switch (input.kind) {
+		case 'file':
+			return sideId(input);
+		case 'change':
+			return `change:${sideId(input.left)}|${sideId(input.right)}`;
+		case 'multi-diff':
+			return `multi-diff:${input.group}:${input.repository}`;
+	}
+}
+
+/**
+ * The path a tab's tooltip shows and same-named tabs are told apart by: its file's, a change's
+ * right side's, as VS Code names a diff by its modified side, or a multi-diff's repository's.
+ */
+export function fileTabPath(input: FileTabInput): string {
+	if (input.kind === 'multi-diff') return input.repository;
+	return (input.kind === 'file' ? input : input.right).resource.path;
 }
 
 function draftOf(tabs: FileTabs): FileTabsDraft {
@@ -302,7 +316,11 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	forget(draft, id);
 	const sticky = options.sticky || (options.index !== null && isStickyIndex(draft, options.index));
 	const pinned = options.pinned || sticky;
-	if (indexOfTab(draft, id) >= 0) {
+	const index = indexOfTab(draft, id);
+	const existing = draft.tabs[index];
+	if (existing !== undefined) {
+		// A change's tab takes the latest open's input: its title, or the change a multi-diff reveals.
+		if (input.kind !== 'file') draft.tabs[index] = { ...existing, input };
 		if (pinned) pin(draft, id);
 		activate(draft, id);
 		if (options.index !== null) move(draft, id, options.index);
@@ -527,22 +545,30 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 }
 
 /**
- * What a Workspace's tabs keep from one run to the next: the row with its active, preview and
- * sticky tabs. The recent order, unsaved edits and Reopen Closed Editor stay in memory.
+ * What a Workspace's tabs keep from one run to the next: the row of file tabs with its active,
+ * preview and sticky tabs. The recent order, unsaved edits, Reopen Closed Editor and the tabs of
+ * changes, which show Source Control as it stood in this run, stay in memory.
  */
 export interface FileTabsSnapshot {
 	readonly activeIndex: number;
 	/** The row, left to right. */
-	readonly inputs: readonly FileTabInput[];
+	readonly inputs: readonly FileTabFileInput[];
 	readonly previewIndex: number | null;
 	readonly stickyCount: number;
 }
 
-/** The `limit` most recently active tabs as a later run restores them, in row order; null without tabs. */
+/**
+ * The `limit` most recently active file tabs as a later run restores them, in row order, the most
+ * recent of them active; null without file tabs.
+ */
 export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapshot | null {
-	const kept = new Set(tabs.recent.slice(0, limit));
-	const row = tabs.tabs.filter((tab) => kept.has(tab.id));
-	const activeIndex = row.findIndex((tab) => tab.id === tabs.activeId);
+	const files = new Set(tabs.tabs.filter((tab) => tab.input.kind === 'file').map((tab) => tab.id));
+	const kept = new Set(tabs.recent.filter((id) => files.has(id)).slice(0, limit));
+	const row = tabs.tabs.flatMap((tab) =>
+		tab.input.kind === 'file' && kept.has(tab.id) ? [{ id: tab.id, input: tab.input }] : [],
+	);
+	const activeId = tabs.recent.find((id) => kept.has(id));
+	const activeIndex = row.findIndex((tab) => tab.id === activeId);
 	if (activeIndex < 0) return null;
 	const previewIndex = row.findIndex((tab) => tab.id === tabs.previewId);
 	return {

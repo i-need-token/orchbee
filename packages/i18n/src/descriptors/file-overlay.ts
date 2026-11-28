@@ -35,9 +35,17 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.closeSavedEditors',
 		'Action that closes every file tab in the file overlay without unsaved edits, except the pinned ones. VS Code calls a file open in a tab an editor.',
 	),
+	collapseAllDiffs: message(
+		'fileOverlay.actions.collapseAllDiffs',
+		'Action and title button that collapses every file of a multi-diff tab.',
+	),
 	expand: message(
 		'fileOverlay.actions.expand',
 		'Label of the button at the end of the file overlay’s tab row that widens the overlay to the whole window.',
+	),
+	expandAllDiffs: message(
+		'fileOverlay.actions.expandAllDiffs',
+		'Action and title button that expands every file of a multi-diff tab.',
 	),
 	keepEditor: message(
 		'fileOverlay.actions.keepEditor',
@@ -90,6 +98,10 @@ export const fileOverlayMessages = defineMessages({
 	nextEditor: message(
 		'fileOverlay.actions.nextEditor',
 		'Action that shows the file of the tab after the active one in the file overlay’s tab row, the first after the last. VS Code calls a file open in a tab an editor.',
+	),
+	noChangedFiles: message(
+		'fileOverlay.multiDiff.noChangedFiles',
+		'Shown in a multi-diff tab whose group has no changes.',
 	),
 	openFile: message(
 		'fileOverlay.actions.openFile',

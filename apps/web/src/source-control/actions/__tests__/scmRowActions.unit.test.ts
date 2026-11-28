@@ -203,7 +203,7 @@ describe('discarding changes from a row', () => {
 });
 
 describe('opening files from rows', () => {
-	it('opens what VS Code opens through the file overlay, and leaves diffs and deleted files', async () => {
+	it('opens the files VS Code opens through the file overlay, and leaves deleted files', async () => {
 		const { commands, port, runtime, workbench } = await sourceControl(() => true);
 		const opened: unknown[] = [];
 		createTypedActionRuntime<FileOverlayActionCatalog>(runtime).register(
@@ -249,9 +249,6 @@ describe('opening files from rows', () => {
 			'pointer',
 		);
 
-		expect(
-			commands.open(change(MODIFIED.path), { focus: true, preview: true }, 'pointer'),
-		).toBeNull();
 		expect(await clicked?.completion).toEqual({ kind: 'completed' });
 		expect(opened).toEqual([
 			file(MODIFIED.path, false, false),

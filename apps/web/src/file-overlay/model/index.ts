@@ -6,6 +6,7 @@ export {
 	writeFileOverlayTabs,
 } from './file-overlay-tabs-storage';
 export type { FileOverlayTabsStorage } from './file-overlay-tabs-storage';
+export { fileTabPath } from './file-tabs';
 export type { FileTab } from './file-tabs';
 export { fileOverlayCover } from './fileOverlayCover';
 export type { FileOverlayBox, FileOverlayRegions } from './fileOverlayCover';

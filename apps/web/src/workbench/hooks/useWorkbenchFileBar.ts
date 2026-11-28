@@ -155,6 +155,8 @@ interface WorkbenchFileBarOverlay extends WorkbenchFileBarContent {
 
 /** Source Control's part of the window, from the File Bar's chunk. */
 interface WorkbenchFileBarGitSession {
+	/** Source Control's changes in the held session, for the overlay; null while it holds none. */
+	readonly changes: ReturnType<FileBarModule['overlayChanges']> | null;
 	readonly GitSession: FileBarModule['FileBarGitSession'];
 	/** The session the File Bar holds; null while it holds none. */
 	readonly session: FileWorkspaceSession | null;
@@ -787,8 +789,13 @@ export function useWorkbenchFileBar({
 				shown,
 			}
 		: null;
+	const loaded = load.kind === 'ready' ? load.module : null;
+	const changes = React.useMemo(
+		() => (loaded === null || session === null ? null : loaded.overlayChanges(session, intl)),
+		[intl, loaded, session],
+	);
 	const gitSession =
-		load.kind === 'ready' ? { GitSession: load.module.FileBarGitSession, session } : null;
+		loaded === null ? null : { GitSession: loaded.FileBarGitSession, changes, session };
 	const base = {
 		areaReference,
 		fileOpened,

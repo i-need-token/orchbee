@@ -8,8 +8,12 @@ import {
 	type FileOverlayEvent,
 	type FileOverlayState,
 } from '../file-overlay-state';
+import { fileTabPath } from '../file-tabs';
 
-type FileTabInput = Extract<FileOverlayEvent, { readonly type: 'file-opened' }>['input'];
+type FileTabInput = Extract<
+	Extract<FileOverlayEvent, { readonly type: 'file-opened' }>['input'],
+	{ readonly kind: 'file' }
+>;
 type FileTabCloseTarget = Extract<FileOverlayEvent, { readonly type: 'close-requested' }>['target'];
 
 interface ReferenceTab {
@@ -133,7 +137,10 @@ class ReferenceOverlay {
 	): FileOverlayEffect[] {
 		switch (event.type) {
 			case 'file-opened':
-				this.open(event.input, { index: null, pinned: !event.preview, sticky: false });
+				// The generated events open files only.
+				if (event.input.kind === 'file') {
+					this.open(event.input, { index: null, pinned: !event.preview, sticky: false });
+				}
 				return [];
 			case 'tab-activated':
 				if (this.tab(event.id) !== undefined) this.activate(event.id);
@@ -580,7 +587,7 @@ describe('the file overlay model', () => {
 		expect(state.tabs.closed.flat()).toHaveLength(20);
 
 		state = transitionFileOverlay(state, { type: 'reopen-requested' }).state;
-		expect(state.tabs.tabs.map((tab) => tab.input.resource.path)).toEqual(paths.slice(2));
+		expect(state.tabs.tabs.map((tab) => fileTabPath(tab.input))).toEqual(paths.slice(2));
 		expect(state.tabs.activeId).toBe('file:/w/21');
 		expect(state.mode.kind).toBe('open');
 	});

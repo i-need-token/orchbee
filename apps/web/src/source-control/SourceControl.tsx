@@ -209,16 +209,18 @@ export function SourceControl({
 		state === null ? [] : scmRemoteMenuCommands({ gitCommands, intl, quickInput, state }),
 	);
 	// VS Code's `open` of a change runs the change's command with the tree's pinned and preserveFocus,
-	// which opens the file itself or, waiting for diffs here, a diff. Of an SCM input or action button
-	// row it moves focus into its control, leaving no row focused and the input's row unselected.
+	// which opens its diff, or the version or file it shows; a middle click opens its group's
+	// multi-diff instead. Of an SCM input or action button row it moves focus into its control,
+	// leaving no row focused and the input's row unselected.
 	const openChange = useMemoizedFn(
-		({ pinned, preserveFocus, row }: VirtualTreeOpenEvent<string, ScmTreeItem>) => {
+		({ middleClick, pinned, preserveFocus, row }: VirtualTreeOpenEvent<string, ScmTreeItem>) => {
 			const { element, key } = row;
 			if (model === null) return;
 			if (element.kind === 'resource') {
 				const { group, path } = element.resource;
 				const change = { group, path, repository: element.repository };
-				rowCommands.open(change, { focus: !preserveFocus, preview: !pinned }, 'pointer');
+				if (middleClick) rowCommands.openGroup(change, 'pointer');
+				else rowCommands.open(change, { focus: !preserveFocus, preview: !pinned }, 'pointer');
 				return;
 			}
 			if (element.kind !== 'input' && element.kind !== 'button') return;

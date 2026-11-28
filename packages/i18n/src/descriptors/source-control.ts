@@ -91,6 +91,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.button.tooltip.publishing',
 		'Tooltip of the Publish Branch button while it runs.',
 	),
+	changeTitle: message(
+		'sourceControl.changeTitle',
+		'Title of a change’s tab: the file’s name, then the version or state it shows.',
+	),
 	changes: message(
 		'sourceControl.changes.label',
 		'Title of the section that lists the repositories’ changes, as VS Code’s Changes view.',
@@ -259,6 +263,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.actions.more',
 		'Button on the Changes title that opens the menu of Source Control’s other Actions.',
 	),
+	multiDiffTitle: message(
+		'sourceControl.multiDiffTitle',
+		'Title of a group’s multi-diff tab: the provider, then the group.',
+	),
 	noticeDontShowAgain: message(
 		'sourceControl.notice.dontShowAgain',
 		'Button on a Source Control warning that turns that warning off for good.',
@@ -267,9 +275,17 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.notice.downloadGit',
 		'Button on the missing-Git warning that opens Git’s download page in the browser.',
 	),
+	noticeHeadUnavailable: message(
+		'sourceControl.notice.headUnavailable',
+		'Warning when Open File (HEAD) finds no version to open; name is the file’s name.',
+	),
 	noticeMissingGit: message(
 		'sourceControl.notice.missingGit',
 		'Warning when the machine holding a Git repository the Workspace opened has no Git.',
+	),
+	noticeNoChanges: message(
+		'sourceControl.notice.noChanges',
+		'Information when Open Changes finds the Changes group empty.',
 	),
 	noticeOk: message(
 		'sourceControl.notice.ok',
@@ -295,9 +311,17 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.notice.tooManyChanges',
 		'Warning when a repository’s status stopped at its limit; path is the repository’s folder.',
 	),
+	openChange: message(
+		'sourceControl.actions.openChange',
+		'Menu item and title button that opens a change’s diff.',
+	),
 	openFile: message(
 		'sourceControl.actions.openFile',
 		'Row button and menu item that opens a change’s file from the working tree in the editor.',
+	),
+	openHeadFile: message(
+		'sourceControl.actions.openHeadFile',
+		'Menu item that opens, read-only, the version a change’s diff compares against.',
 	),
 	parentRepositoriesPlaceholder: message(
 		'sourceControl.parentRepositories.placeholder',
@@ -566,6 +590,14 @@ export const sourceControlMessages = defineMessages({
 	viewAsTree: message(
 		'sourceControl.actions.viewAsTree',
 		'View & Sort menu item that nests changes under their folders.',
+	),
+	viewChanges: message(
+		'sourceControl.actions.viewChanges',
+		'Button on the Changes group that opens its changes in one multi-diff tab.',
+	),
+	viewStagedChanges: message(
+		'sourceControl.actions.viewStagedChanges',
+		'Button on the Staged Changes group that opens its changes in one multi-diff tab.',
 	),
 	welcomeClosedRepositories: message(
 		'sourceControl.welcome.closedRepositories',
