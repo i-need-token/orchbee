@@ -104,4 +104,12 @@ export const fileBarMessages = defineMessages({
 		'fileBar.viewSwitcher',
 		'Accessible name of the row of toggles at the top of the File Bar that switches between its views.',
 	),
+	workspaceRevealInFileBar: message(
+		'fileBar.workspaceMenu.revealInFileBar',
+		'Sidebar Workspace menu item: makes the Workspace current and focuses the File Bar’s Explorer.',
+	),
+	workspaceViewChanges: message(
+		'fileBar.workspaceMenu.viewChanges',
+		'Sidebar Workspace menu item: makes the Workspace current and focuses the File Bar’s Source Control.',
+	),
 });

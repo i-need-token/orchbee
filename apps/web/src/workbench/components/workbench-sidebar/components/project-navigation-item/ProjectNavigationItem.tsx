@@ -28,6 +28,7 @@ import type { ProjectWorktreeRows, WorkspaceWorktreeMenu } from '../../hooks/use
 import type {
 	WorkbenchProjectNavigationMessages,
 	WorkbenchSidebarWorkspaceCreation,
+	WorkspaceFileBarMenu,
 	WorkspaceMachineMenu,
 } from '../../types/workbench-sidebar-types';
 import { SidebarTruncationTooltip } from '../sidebar-truncation-tooltip/SidebarTruncationTooltip';
@@ -101,6 +102,8 @@ interface ProjectNavigationItemProps {
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
 	/** Change machine in each Workspace's menu, where the window holds other machines' Sessions. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
+	/** Reveal in File Bar and View Changes in each Workspace's menu, where the window offers them. */
+	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
 	readonly workspaceLocations: ReadonlyMap<string, WorkbenchSidebarWorkspaceLocation>;
 	readonly worktreeMenu: (workspaceId: string) => WorkspaceWorktreeMenu;
 }
@@ -160,6 +163,7 @@ export function ProjectNavigationItem({
 	workspaceAgentOverviews,
 	agentMenu,
 	machineMenu,
+	fileBarMenu,
 	workspaceLocations,
 	worktreeMenu,
 }: ProjectNavigationItemProps): ReactNode {
@@ -371,6 +375,7 @@ export function ProjectNavigationItem({
 							)}
 							agentMenu={agentMenu}
 							machineMenu={machineMenu}
+							fileBarMenu={fileBarMenu}
 							deleteWorkspace={deleteWorkspace}
 							dragging={workspace.id === heldWorkspaceId}
 							location={workspaceLocations.get(workspace.id)}

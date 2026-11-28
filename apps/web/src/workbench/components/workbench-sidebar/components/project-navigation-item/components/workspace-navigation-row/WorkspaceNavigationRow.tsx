@@ -27,6 +27,7 @@ import type { WorkspaceAgentMenu } from '../../../../hooks/useWorkspaceAgentMenu
 import type { WorkspaceWorktreeMenu } from '../../../../hooks/useWorkspaceWorktrees';
 import type {
 	WorkbenchProjectNavigationMessages,
+	WorkspaceFileBarMenu,
 	WorkspaceMachineMenu,
 } from '../../../../types/workbench-sidebar-types';
 import { SidebarTruncationTooltip } from '../../../sidebar-truncation-tooltip/SidebarTruncationTooltip';
@@ -50,6 +51,11 @@ import styles from './WorkspaceNavigationRow.module.css';
 
 /** Clears the second line, so a cut name's tooltip opens below the whole row. */
 const NAME_TOOLTIP_OFFSET = 20;
+/** Ends the File Bar's group at the head of the menu. */
+const FILE_BAR_SEPARATOR: WorkbenchActionMenuEntry = {
+	id: 'file-bar-separator',
+	kind: 'separator',
+};
 
 /**
  * A Workspace's Agents in words. Folded, the row speaks for its hidden Agent rows: every state its
@@ -73,6 +79,8 @@ interface WorkspaceNavigationRowProps {
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
 	/** Change machine, where the window holds other machines' Sessions. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
+	/** Reveal in File Bar and View Changes, where the window offers them. */
+	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
 	readonly deleteWorkspace: (workspaceId: string) => void;
 	/** Held by a drag: it stands where it would land, its disclosure and Agent rows tucked away. */
 	readonly dragging: boolean;
@@ -112,6 +120,7 @@ export function WorkspaceNavigationRow({
 	agentOverview,
 	agentMenu,
 	machineMenu,
+	fileBarMenu,
 	deleteWorkspace,
 	dragging,
 	location,
@@ -154,6 +163,10 @@ export function WorkspaceNavigationRow({
 	const ahead = location?.ahead ?? 0;
 	const behind = location?.behind ?? 0;
 	const menuEntries: readonly WorkbenchActionMenuEntry[] = [
+		// The File Bar's items lead in a group of their own, as VS Code's navigation group leads.
+		...(fileBarMenu === undefined
+			? []
+			: [...fileBarMenu.entries(workspace.id), FILE_BAR_SEPARATOR]),
 		...(agentMenu === undefined ? [] : [agentMenu.submenu(startTarget)]),
 		workspaceMoveToProjectMenu({
 			messages,

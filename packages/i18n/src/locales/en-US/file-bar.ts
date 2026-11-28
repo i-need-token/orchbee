@@ -24,6 +24,8 @@ export const enUSFileBarMessages = {
 	'fileBar.views.explorer': 'Explorer',
 	'fileBar.views.sourceControl': 'Source Control',
 	'fileBar.viewSwitcher': 'Active View Switcher',
+	'fileBar.workspaceMenu.revealInFileBar': 'Reveal in File Bar',
+	'fileBar.workspaceMenu.viewChanges': 'View Changes',
 } as const;
 
 export type FileBarMessageId = keyof typeof enUSFileBarMessages;

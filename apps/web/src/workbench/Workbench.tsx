@@ -59,6 +59,7 @@ import { useWorkbenchFileOverlay } from './hooks/useWorkbenchFileOverlay';
 import { useWorkbenchCodeEditor } from './hooks/useWorkbenchCodeEditor';
 import { useWorkbenchFileTabContents } from './hooks/useWorkbenchFileTabContents';
 import { useWorkbenchTerminalFileLinks } from './hooks/useWorkbenchTerminalFileLinks';
+import { useWorkbenchWorkspaceFileBarMenu } from './hooks/useWorkbenchWorkspaceFileBarMenu';
 import type { WorkbenchConfiguredCommandKeysView } from './hooks/useWorkbenchConfiguredCommandKeys';
 import { useWorkbenchTabStripMessages } from './hooks/useWorkbenchTabStripMessages';
 import type { WorkbenchAuthority } from './types/workbench-authority';
@@ -342,6 +343,14 @@ export function Workbench({
 		shortcutPlatform,
 	});
 	const fileBarContent = fileBar.column ?? fileBar.overlay;
+	const workspaceFileBarMenu = useWorkbenchWorkspaceFileBarMenu({
+		actionRuntime,
+		actionScope: view.actionScope,
+		activeWorkspaceId,
+		available: fileBar.toggle !== null,
+		fileBarSession: fileBarContent?.session ?? null,
+		reportActionOutcome: view.reportActionOutcome,
+	});
 	const FileBarColumn = fileBarContent?.content ?? null;
 	const fileBarBadge = fileBar.toggle?.badge ?? null;
 	const FileBarToggleBadge = fileBarBadge?.Badge ?? null;
@@ -408,6 +417,7 @@ export function Workbench({
 				createWorkspaceProject={view.createWorkspaceProject}
 				deleteWorkspace={view.deleteWorkspace}
 				environmentMarker={environmentMarkerView}
+				fileBarMenu={workspaceFileBarMenu}
 				navigateAgent={view.navigateAgent}
 				acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
 				chooseAgentConfirmation={chooseAgentConfirmationFromMenu}

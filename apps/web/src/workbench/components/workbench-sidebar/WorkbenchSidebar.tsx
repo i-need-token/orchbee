@@ -33,6 +33,7 @@ import type {
 	WorkbenchProjectNavigationMessages,
 	WorkbenchSidebarWorkspaceCreation,
 	WorkbenchWorktreeCommands,
+	WorkspaceFileBarMenu,
 } from './types/workbench-sidebar-types';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../types/workbench-agent-overview';
 import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-start';
@@ -49,6 +50,8 @@ interface WorkbenchSidebarProps {
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
 	readonly createWorkspaceProject: (workspaceId: string, name: string) => void;
 	readonly deleteWorkspace: (workspaceId: string) => void;
+	/** Reveal in File Bar and View Changes in each Workspace's menu, where the window offers them. */
+	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
 	/**
 	 * A development or test build's marker at the footer's end: its word, the checkout name when the
 	 * build came from one, and the tooltip that names both in full.
@@ -129,6 +132,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	createWorkspaceProject,
 	deleteWorkspace,
 	environmentMarker,
+	fileBarMenu,
 	acknowledgeAgentCompletion,
 	chooseAgentConfirmation,
 	closeAgentPanel,
@@ -356,6 +360,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									workspaceAgentOverviews={workspaceAgentOverviews}
 									agentMenu={agentMenu}
 									machineMenu={foreign ? undefined : others.machineMenu}
+									fileBarMenu={foreign ? undefined : fileBarMenu}
 									workspaceLocations={workspaceLocations}
 									worktreeMenu={workspaceWorktrees.menu}
 									state={shownState}

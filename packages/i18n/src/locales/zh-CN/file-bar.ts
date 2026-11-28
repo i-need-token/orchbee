@@ -26,4 +26,6 @@ export const zhCNFileBarMessages = {
 	'fileBar.views.explorer': '资源管理器',
 	'fileBar.views.sourceControl': '源代码管理',
 	'fileBar.viewSwitcher': '活动视图切换器',
+	'fileBar.workspaceMenu.revealInFileBar': '在文件中显示',
+	'fileBar.workspaceMenu.viewChanges': '查看更改',
 } as const satisfies Readonly<Record<FileBarMessageId, string>>;
