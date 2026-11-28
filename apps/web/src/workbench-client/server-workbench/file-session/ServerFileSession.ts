@@ -16,6 +16,7 @@ import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileC
 import { ServerFileRootStream } from './ServerFileRootStream';
 import { ServerGitPort } from './ServerGitPort';
 import { readServerFile } from './readServerFile';
+import { writeServerFile } from './writeServerFile';
 import { CANCELLED, fileFailure, pathBatches, untilAborted } from './server-file-exchange';
 
 type FileListRequest = Parameters<FileTreePort['list']>[0];
@@ -84,6 +85,10 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 			read: (request, signal) =>
 				this.#run(signal, (combined) =>
 					readServerFile(this.#channel, this.workspaceId, request, combined),
+				),
+			write: (request, signal) =>
+				this.#run(signal, (combined) =>
+					writeServerFile(this.#channel, this.workspaceId, request, combined),
 				),
 		};
 		this.grants = {

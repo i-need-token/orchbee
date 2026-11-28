@@ -234,7 +234,7 @@ class ChunkedRead {
 				kind: 'text',
 				lineEnding: end.lineEnding,
 				text: utf8.decode(bytes),
-				version: version(facts),
+				version: { ...version(facts), sha256: end.digest === null ? null : hex(end.digest) },
 			},
 		};
 	}
@@ -248,4 +248,8 @@ class ChunkedRead {
 
 function version(facts: ReadFacts): { readonly mtimeMs: number; readonly size: number } {
 	return { mtimeMs: facts.mtimeMs, size: facts.size };
+}
+
+function hex(bytes: Uint8Array): string {
+	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

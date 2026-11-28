@@ -4,6 +4,22 @@ import { FileSessionRegistry, MemoryFileSessionPort } from '../../file-session';
 import { CodeEditorFileDocuments } from '../CodeEditorFileDocuments';
 
 class FakeModel {
+	public getAlternativeVersionId(): number {
+		return 1;
+	}
+
+	public getValue(): string {
+		return this.text;
+	}
+
+	public getVersionId(): number {
+		return 1;
+	}
+
+	public onDidChangeContent(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
 	public disposals = 0;
 	public text: string;
 

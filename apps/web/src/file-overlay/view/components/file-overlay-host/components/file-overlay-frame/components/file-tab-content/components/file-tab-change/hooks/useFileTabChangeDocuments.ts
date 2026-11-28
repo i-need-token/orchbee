@@ -12,9 +12,13 @@ interface FileTabChangeDocuments {
 	readonly original: ChangeDocument | null;
 }
 
-/** Holds a side's document: a version from Git, or the working tree's file as text whatever its name. */
+/**
+ * Holds a side's document: a version from Git, the file's content on disk apart from its shared
+ * text, or the working tree's file as text whatever its name.
+ */
 function holdSide(documents: CodeEditorOverlayDocuments, side: FileChangeSide): ChangeHold {
 	if (side.kind === 'git') return documents.openVersion(side);
+	if (side.kind === 'disk') return documents.openDisk(side.resource);
 	const hold = documents.open(side.resource, { source: 'diff', text: true });
 	if (hold.kind === 'text') return hold;
 	hold.release();

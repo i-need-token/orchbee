@@ -17,11 +17,13 @@ import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/wo
 
 /** The menus' Actions that act on the tab a menu is for. */
 type FileOverlayTabMenuActionId =
+	| typeof WORKBENCH_ACTION_IDS.acceptFileOverlayLocalChanges
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.pinFileOverlayTab
+	| typeof WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges
 	| typeof WORKBENCH_ACTION_IDS.unpinFileOverlayTab;
 
 /** The menus' Actions that act on the whole row. */
@@ -119,7 +121,21 @@ const FILE_OVERLAY_TITLE_MENU: {
 	readonly buttons: readonly FileOverlayTitleButtonItem[];
 	readonly more: readonly FileOverlayMenuGroup[];
 } = {
-	buttons: [],
+	buttons: [
+		// The diff that resolves a save conflict, as VS Code's conflict editor offers them.
+		{
+			actionId: WORKBENCH_ACTION_IDS.acceptFileOverlayLocalChanges,
+			icon: 'check',
+			label: fileOverlayMessages.acceptLocalChanges,
+			target: 'tab',
+		},
+		{
+			actionId: WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges,
+			icon: 'discard',
+			label: fileOverlayMessages.revertLocalChanges,
+			target: 'tab',
+		},
+	],
 	more: [
 		{
 			id: '3_open',

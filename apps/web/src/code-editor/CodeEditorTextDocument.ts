@@ -1,4 +1,11 @@
-import type { FileContent, FileError, FileResult } from '../file-session';
+import type {
+	FileContent,
+	FileContentVersion,
+	FileError,
+	FileResult,
+	FileWriteRequest,
+	FileWritten,
+} from '../file-session';
 
 /** The ceiling Open Anyway reads up to, as VS Code's `Number.MAX_VALUE` does. */
 const LIFTED_LIMIT = Number.MAX_SAFE_INTEGER;
@@ -11,10 +18,24 @@ export interface CodeEditorTextContent {
 	readonly text: string;
 }
 
+/** What a document needs of the model it shows; Monaco's text models have it. */
+export interface CodeEditorTextModel {
+	dispose(): void;
+	/** Returns to an earlier value as undo or redo returns to that edit, as Monaco's does. */
+	getAlternativeVersionId(): number;
+	/** The text, with the model's line ending. */
+	getValue(): string;
+	/** Moves on with every edit. */
+	getVersionId(): number;
+	onDidChangeContent(listener: () => void): { dispose(): void };
+}
+
 interface CodeEditorTextState<Model> {
 	readonly content: Omit<CodeEditorTextContent, 'text'>;
 	readonly kind: 'text';
 	readonly model: Model;
+	/** The model holds edits the file does not, as VS Code's dirty working copy does. */
+	readonly unsaved: boolean;
 }
 
 /** A shown file as the text editor sees it, by VS Code's placeholders for content it refuses. */
@@ -26,7 +47,24 @@ export type CodeEditorTextDocumentState<Model> =
 	/** `lifted` once Open Anyway read past the Client's ceiling and the backend still refused. */
 	| { readonly kind: 'too-large'; readonly lifted: boolean };
 
-interface CodeEditorTextDocumentOptions<Model> {
+/** How a save treats the file on disk. */
+export interface CodeEditorSaveOptions {
+	/** Writes whatever the file holds, as VS Code's Overwrite does after a conflict. */
+	readonly overwrite?: boolean | undefined;
+	/** Writes even without unsaved edits, as an explicit Save does in VS Code. */
+	readonly force?: boolean | undefined;
+	/** Clears the file's read-only attribute first, as Overwrite does on a read-only file. */
+	readonly unlock?: boolean | undefined;
+}
+
+/** How a save ended; a failed one keeps the edits unsaved. */
+export type CodeEditorSaveOutcome =
+	| { readonly error: FileError; readonly kind: 'failed' }
+	| { readonly kind: 'saved' }
+	/** Nothing to write: no unsaved edits, no text shown, or a read-only document. */
+	| { readonly kind: 'skipped' };
+
+export interface CodeEditorTextDocumentOptions<Model> {
 	/** Creates the model from the text a read decoded; the document disposes of it. */
 	readonly createModel: (content: CodeEditorTextContent) => Model;
 	/** The Client's ceiling in bytes before VS Code's large-file confirmation. */
@@ -42,19 +80,48 @@ interface CodeEditorTextDocumentOptions<Model> {
 	) => Promise<FileResult<FileContent>>;
 	/** Takes the text a reload decoded into the model the document shows. */
 	readonly updateModel: (model: Model, content: CodeEditorTextContent) => void;
+	/**
+	 * Saves text over the file, as `FileContentPort.write` does with the document's path; without
+	 * it the document is read only, as a version in Git is.
+	 */
+	readonly write?:
+		| ((
+				request: Omit<FileWriteRequest, 'path'>,
+				signal: AbortSignal,
+		  ) => Promise<FileResult<FileWritten>>)
+		| undefined;
 }
 
 /** A read that rejected, answered with bytes, or whose model could not be created. */
 const FAILED: FileError = { code: 'failed' };
 const FAILED_STATE = { error: FAILED, kind: 'error' } as const;
+const SKIPPED: CodeEditorSaveOutcome = { kind: 'skipped' };
+
+/** A fresh request ID: 32 lowercase hex digits, not all zero. */
+function requestId(): string {
+	const bytes = crypto.getRandomValues(new Uint8Array(16));
+	bytes[0] = (bytes[0] ?? 0) | 1;
+	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 
 /**
  * One file's text for the editors that show it, loaded when created. Content the text editor
  * refuses, binary or larger than the Client's ceiling, waits for Open Anyway; a failed read waits
  * for Try Again. A reload after the file changed keeps what the document shows until its read
- * lands. Disposing of the document abandons its read and disposes of its model.
+ * lands. Disposing of the document abandons its read and its save and disposes of its model.
+ *
+ * A writable document saves as VS Code's text file model does. Its edits are unsaved until a save
+ * writes them, and undo back to the saved text leaves them saved again. A save names the version the
+ * document last read or wrote, so the backend refuses it as `content-newer` once another writer
+ * changed the file. Saves run one at a time, and those asked for while one runs share the next. A
+ * reload never touches unsaved edits, nor text edited while its read ran; one asked for while a save
+ * runs follows the save, so a change another writer made meanwhile still arrives.
  */
-export class CodeEditorTextDocument<Model extends { dispose(): void }> {
+export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
+	/** Whether the document saves, which every editor that shows it follows. */
+	public readonly writable: boolean;
+	/** The model's edit a disk update is applying, which marks nothing unsaved. */
+	private applying = false;
 	private controller: AbortController | null = null;
 	private disposed = false;
 	/** The encoding Reopen with Encoding chose, for content without a byte order mark. */
@@ -62,12 +129,24 @@ export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 	private forceText = false;
 	private limit: number;
 	private readonly listeners = new Set<() => void>();
+	/** A save asked for while one ran, which runs once that one ends. */
+	private nextSave: Promise<CodeEditorSaveOutcome> | null = null;
 	private readonly options: CodeEditorTextDocumentOptions<Model>;
+	/** A disk change arrived while a save ran, so the document reads the file once it ends. */
+	private reloadAfterSave = false;
+	/** The model's alternative version that matches the file, as last read or written. */
+	private savedAlternative = 0;
+	private readonly saveController = new AbortController();
+	private saving: Promise<CodeEditorSaveOutcome> | null = null;
 	private state: CodeEditorTextDocumentState<Model> = { kind: 'loading' };
+	private unwatch: (() => void) | null = null;
+	/** The version the next save names; null until a read reported its digest. */
+	private version: FileContentVersion | null = null;
 
 	public constructor(options: CodeEditorTextDocumentOptions<Model>) {
 		this.options = options;
 		this.limit = options.limit;
+		this.writable = options.write !== undefined;
 		this.load();
 	}
 
@@ -102,23 +181,93 @@ export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 	 * model does: it reads past the binary check and the Client's ceiling, and its new text goes
 	 * into the same model, so the editors keep their view. A failed read keeps the text, as VS Code
 	 * keeps a model whose file is missing. A placeholder stays until the read lands, and a load
-	 * still running starts again, so it reads what changed.
+	 * still running starts again, so it reads what changed. Unsaved edits stay as they are, as VS
+	 * Code ignores a dirty model's file changes. A change during a save waits for the save to end,
+	 * and is read then unless edits made meanwhile are unsaved.
 	 */
 	public reload(): void {
 		if (this.disposed) return;
-		if (this.state.kind === 'loading') this.load();
-		else this.read();
+		if (this.state.kind === 'loading') {
+			this.load();
+			return;
+		}
+		if (this.state.kind === 'text' && this.writable) {
+			if (this.saving !== null) {
+				this.reloadAfterSave = true;
+				return;
+			}
+			if (this.state.unsaved) return;
+		}
+		this.read();
 	}
 
 	/**
 	 * VS Code's Reopen with Encoding: reads the file again, decoding content without a byte order
 	 * mark as `encoding`, as every later read does. Shown text takes the new text into its model, as a
-	 * reload does.
+	 * reload does. Unsaved edits refuse it unless `discard` drops them, as VS Code asks first; false
+	 * when refused.
 	 */
-	public reopenWithEncoding(encoding: string): void {
-		if (this.disposed) return;
+	public reopenWithEncoding(encoding: string, discard = false): boolean {
+		const shown = this.state;
+		if (this.disposed) return false;
+		if (shown.kind === 'text' && shown.unsaved) {
+			if (!discard) return false;
+			this.markSaved(shown.model.getAlternativeVersionId());
+		}
 		this.encoding = encoding;
 		this.reload();
+		return true;
+	}
+
+	/**
+	 * Saves the shown text over the file in the encoding, byte order mark and line ending it was
+	 * read with, unless the document is read only or shows no text. Without `force` a document
+	 * without unsaved edits writes nothing, as VS Code's Save All skips it.
+	 */
+	public save(options: CodeEditorSaveOptions = {}): Promise<CodeEditorSaveOutcome> {
+		if (!this.writable || this.disposed || this.state.kind !== 'text') {
+			return Promise.resolve(SKIPPED);
+		}
+		const running = this.saving;
+		if (running === null) return this.start(options);
+		this.nextSave ??= running.then(() => {
+			this.nextSave = null;
+			return this.start(options);
+		});
+		return this.nextSave;
+	}
+
+	/**
+	 * VS Code's Revert File: drops the unsaved edits and takes the file's text again. A file that is
+	 * gone leaves the text as it is, without unsaved edits, as VS Code's revert ignores a missing
+	 * file; any other failed read keeps the edits unsaved.
+	 */
+	public async revert(): Promise<FileResult<null>> {
+		const shown = this.state;
+		if (!this.writable || this.disposed || shown.kind !== 'text')
+			return { kind: 'ok', value: null };
+		this.controller?.abort();
+		const controller = new AbortController();
+		this.controller = controller;
+		const before = this.savedAlternative;
+		this.markSaved(shown.model.getAlternativeVersionId());
+		const result = await this.options
+			.read({ encoding: this.encoding, forceText: true, limit: LIFTED_LIMIT }, controller.signal)
+			.catch((): FileResult<FileContent> => ({ error: FAILED, kind: 'error' }));
+		if (this.disposed || this.controller !== controller || this.state.kind !== 'text') {
+			return { kind: 'ok', value: null };
+		}
+		this.controller = null;
+		if (result.kind === 'ok' && result.value.kind === 'text') {
+			this.take(this.state, result.value);
+			return { kind: 'ok', value: null };
+		}
+		if (result.kind === 'error' && result.error.code === 'not-found') {
+			return { kind: 'ok', value: null };
+		}
+		this.savedAlternative = before;
+		this.followEdits();
+		return result.kind === 'error' ? result : { error: FAILED, kind: 'error' };
 	}
 
 	public dispose(): void {
@@ -126,6 +275,9 @@ export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 		this.disposed = true;
 		this.controller?.abort();
 		this.controller = null;
+		this.saveController.abort();
+		this.unwatch?.();
+		this.unwatch = null;
 		if (this.state.kind === 'text') this.state.model.dispose();
 		this.listeners.clear();
 	}
@@ -141,6 +293,8 @@ export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 		const controller = new AbortController();
 		this.controller = controller;
 		const shown = this.state.kind === 'text' ? this.state : null;
+		// Text edited while a reload's read ran keeps the edit; the read changes nothing.
+		const edit = shown?.model.getVersionId();
 		// A reload that fails keeps the text, and nothing else changes the state.
 		const failed = shown === null ? FAILED_STATE : null;
 		const settle = (next: () => CodeEditorTextDocumentState<Model> | null): void => {
@@ -162,7 +316,11 @@ export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 				: { encoding, forceText: true, limit: LIFTED_LIMIT };
 		void this.options.read(options, controller.signal).then(
 			(result) =>
-				settle(() => (shown === null ? this.settled(result) : this.reloaded(shown, result))),
+				settle(() => {
+					if (shown === null) return this.settled(result);
+					if (this.state !== shown || shown.model.getVersionId() !== edit) return null;
+					return this.reloaded(shown, result);
+				}),
 			() => settle(() => failed),
 		);
 	}
@@ -177,9 +335,12 @@ export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 		if (content.kind === 'binary') return { kind: 'binary' };
 		// A text read never answers with bytes.
 		if (content.kind === 'bytes') return { error: FAILED, kind: 'error' };
-		const { bom, encoding, lineEnding, text } = content;
+		const { bom, encoding, lineEnding, text, version } = content;
 		const model = this.options.createModel({ bom, encoding, lineEnding, text });
-		return { content: { bom, encoding, lineEnding }, kind: 'text', model };
+		this.version = version.sha256 === null ? null : version;
+		this.savedAlternative = model.getAlternativeVersionId();
+		if (this.writable) this.watch(model);
+		return { content: { bom, encoding, lineEnding }, kind: 'text', model, unsaved: false };
 	}
 
 	private reloaded(
@@ -187,9 +348,101 @@ export class CodeEditorTextDocument<Model extends { dispose(): void }> {
 		result: FileResult<FileContent>,
 	): CodeEditorTextDocumentState<Model> | null {
 		if (result.kind === 'error' || result.value.kind !== 'text') return null;
-		const { bom, encoding, lineEnding, text } = result.value;
-		this.options.updateModel(shown.model, { bom, encoding, lineEnding, text });
-		return { content: { bom, encoding, lineEnding }, kind: 'text', model: shown.model };
+		if (this.writable && (shown.unsaved || this.saving !== null)) return null;
+		return this.take(shown, result.value);
+	}
+
+	/** Takes a read's text into the shown model, which then matches the file. */
+	private take(
+		shown: CodeEditorTextState<Model>,
+		content: Extract<FileContent, { readonly kind: 'text' }>,
+	): CodeEditorTextState<Model> {
+		const { bom, encoding, lineEnding, text, version } = content;
+		this.applying = true;
+		try {
+			this.options.updateModel(shown.model, { bom, encoding, lineEnding, text });
+		} finally {
+			this.applying = false;
+		}
+		this.version = version.sha256 === null ? null : version;
+		this.savedAlternative = shown.model.getAlternativeVersionId();
+		const state: CodeEditorTextState<Model> = {
+			content: { bom, encoding, lineEnding },
+			kind: 'text',
+			model: shown.model,
+			unsaved: false,
+		};
+		if (this.state === shown) this.update(state);
+		return state;
+	}
+
+	/** Follows the model's edits, which leave it unsaved unless they return to the saved text. */
+	private watch(model: Model): void {
+		this.unwatch?.();
+		const subscription = model.onDidChangeContent(() => {
+			if (!this.applying) this.followEdits();
+		});
+		this.unwatch = () => subscription.dispose();
+	}
+
+	private followEdits(): void {
+		const shown = this.state;
+		if (shown.kind !== 'text') return;
+		const unsaved = shown.model.getAlternativeVersionId() !== this.savedAlternative;
+		if (unsaved !== shown.unsaved) this.update({ ...shown, unsaved });
+	}
+
+	private markSaved(alternative: number): void {
+		this.savedAlternative = alternative;
+		this.followEdits();
+	}
+
+	/** Runs a save as the running one; once the last ends, a change that came meanwhile is read. */
+	private start(options: CodeEditorSaveOptions): Promise<CodeEditorSaveOutcome> {
+		const save: Promise<CodeEditorSaveOutcome> = this.write(options).then((outcome) => {
+			if (this.saving === save && this.nextSave === null) {
+				this.saving = null;
+				if (this.reloadAfterSave) {
+					this.reloadAfterSave = false;
+					this.reload();
+				}
+			}
+			return outcome;
+		});
+		this.saving = save;
+		return save;
+	}
+
+	private async write(options: CodeEditorSaveOptions): Promise<CodeEditorSaveOutcome> {
+		const shown = this.state;
+		const { write } = this.options;
+		if (this.disposed || shown.kind !== 'text' || write === undefined) return SKIPPED;
+		if (options.force !== true && !shown.unsaved) return SKIPPED;
+		const { version } = this;
+		// A file read without a digest has no version to name; only Overwrite writes over it.
+		if (version === null && options.overwrite !== true) return { error: FAILED, kind: 'failed' };
+		const { model } = shown;
+		const edit = model.getVersionId();
+		const alternative = model.getAlternativeVersionId();
+		const result = await write(
+			{
+				bom: shown.content.bom,
+				encoding: shown.content.encoding,
+				precondition: options.overwrite === true || version === null ? 'none' : version,
+				requestId: requestId(),
+				text: model.getValue(),
+				unlock: options.unlock,
+			},
+			this.saveController.signal,
+		).catch((): FileResult<FileWritten> => ({ error: FAILED, kind: 'error' }));
+		if (this.disposed) return SKIPPED;
+		if (result.kind === 'error') return { error: result.error, kind: 'failed' };
+		this.version = result.value.version;
+		// The file now holds the text as it was when the save began, whatever was edited since.
+		if (this.state.kind === 'text' && this.state.model === model) {
+			this.markSaved(model.getVersionId() === edit ? model.getAlternativeVersionId() : alternative);
+		}
+		return { kind: 'saved' };
 	}
 
 	private update(state: CodeEditorTextDocumentState<Model>): void {

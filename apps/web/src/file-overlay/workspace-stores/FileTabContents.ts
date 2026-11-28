@@ -6,6 +6,12 @@ import type { FileOverlayStore } from './FileOverlayRegistry';
 /** Holds the Workspace's file session for the documents. */
 type FileTabSessionLease = () => ReturnType<FileSessionRegistry['hold']>;
 
+/** A file tab's text document, which saves the file. */
+export type FileTabTextDocument = Extract<
+	CodeEditorOverlayHold,
+	{ readonly kind: 'text' }
+>['document'];
+
 /** What the content area shows: the active tab's file and the document it holds. */
 export interface FileTabShown {
 	readonly hold: CodeEditorOverlayHold;
@@ -20,7 +26,8 @@ export interface FileTabShown {
  * the row, closed or replaced as the preview, so switching back to it shows the document as it was.
  * Documents come from the code editor, which loads with the content area, so no tab holds one until
  * it is attached; from then on the tabs are followed whether the overlay shows or not. A change that
- * Source Control opened holds its documents from its content, only while it shows.
+ * Source Control opened holds its documents from its content, only while it shows. Each tab shows
+ * whether its text document holds unsaved edits, as VS Code's tab shows its dirty model.
  */
 export class FileTabContents {
 	/** Tabs that show their file in the text editor whatever its name, by Open in Text Editor. */
@@ -36,6 +43,8 @@ export class FileTabContents {
 	private readonly revealed = new WeakSet<FileTabMultiDiff>();
 	private shown: FileTabShown | null = null;
 	private unfollow: (() => void) | null = null;
+	/** By tab: stops reporting its text document's unsaved edits on it. */
+	private readonly unwatch = new Map<string, () => void>();
 	public readonly store: FileOverlayStore;
 
 	public constructor(store: FileOverlayStore, lease: FileTabSessionLease) {
@@ -79,12 +88,17 @@ export class FileTabContents {
 		return true;
 	}
 
+	/** The text document a tab holds, which saves its file; null while it holds none. */
+	public textDocument(tabId: string): FileTabTextDocument | null {
+		const hold = this.holds.get(tabId);
+		return hold?.kind === 'text' ? hold.document : null;
+	}
+
 	/** Open in Text Editor: the tab shows its file in the text editor while it stays open. */
 	public openAsText(tabId: string): void {
 		if (this.disposed || this.asText.has(tabId)) return;
 		this.asText.add(tabId);
-		this.holds.get(tabId)?.release();
-		this.holds.delete(tabId);
+		this.release(tabId);
 		this.follow();
 	}
 
@@ -94,6 +108,8 @@ export class FileTabContents {
 		this.disposed = true;
 		this.unfollow?.();
 		this.unfollow = null;
+		for (const stop of this.unwatch.values()) stop();
+		this.unwatch.clear();
 		this.holds.clear();
 		this.documents?.dispose();
 		this.documents = null;
@@ -108,11 +124,8 @@ export class FileTabContents {
 		if (documents === null) return;
 		const { tabs } = this.store.state.getState();
 		const open = new Set(tabs.tabs.map((tab) => tab.id));
-		for (const [tabId, hold] of this.holds) {
-			if (open.has(tabId)) continue;
-			this.holds.delete(tabId);
-			hold.release();
-		}
+		// A Map visits on past the entry its loop deletes.
+		for (const tabId of this.holds.keys()) if (!open.has(tabId)) this.release(tabId);
 		for (const tabIds of [this.asText, this.restored]) {
 			for (const tabId of tabIds) if (!open.has(tabId)) tabIds.delete(tabId);
 		}
@@ -126,6 +139,7 @@ export class FileTabContents {
 					text: this.asText.has(active.id),
 				});
 				this.holds.set(active.id, hold);
+				if (hold.kind === 'text') this.watch(active.id, hold.document);
 			}
 			shown =
 				this.shown?.hold === hold
@@ -135,6 +149,28 @@ export class FileTabContents {
 		if (shown === this.shown) return;
 		this.shown = shown;
 		this.notify();
+	}
+
+	private release(tabId: string): void {
+		this.unwatch.get(tabId)?.();
+		this.unwatch.delete(tabId);
+		this.holds.get(tabId)?.release();
+		this.holds.delete(tabId);
+	}
+
+	/** Shows on the tab whether its text document holds unsaved edits, as they come and go. */
+	private watch(tabId: string, document: FileTabTextDocument): void {
+		const report = (): void => {
+			const state = document.getState();
+			const unsaved = state.kind === 'text' && state.unsaved;
+			const tab = this.store.state.getState().tabs.tabs.find((each) => each.id === tabId);
+			// Tracking unsaved edits asks nothing of the Workbench, so no effect follows.
+			if (tab !== undefined && tab.unsaved !== unsaved) {
+				this.store.dispatch({ id: tabId, type: 'unsaved-changed', unsaved });
+			}
+		};
+		this.unwatch.set(tabId, document.subscribe(report));
+		report();
 	}
 
 	private notify(): void {

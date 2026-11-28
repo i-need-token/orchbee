@@ -1,4 +1,6 @@
 export const enUSFileOverlayMessages = {
+	'fileOverlay.actions.acceptLocalChanges': 'Use your changes and overwrite file contents',
+	'fileOverlay.actions.categoryFile': 'File',
 	'fileOverlay.actions.changeEncoding': 'Change File Encoding',
 	'fileOverlay.actions.changeEndOfLine': 'Change End of Line Sequence',
 	'fileOverlay.actions.changeLanguageMode': 'Change Language Mode',
@@ -35,6 +37,11 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.reopenClosedEditor': 'Reopen Closed Editor',
 	'fileOverlay.actions.restore': 'Restore',
 	'fileOverlay.actions.retry': 'Try Again',
+	'fileOverlay.actions.revertFile': 'Revert File',
+	'fileOverlay.actions.revertLocalChanges': 'Discard your changes and revert to file contents',
+	'fileOverlay.actions.save': 'Save',
+	'fileOverlay.actions.saveAll': 'Save All',
+	'fileOverlay.actions.saveWithoutFormatting': 'Save without Formatting',
 	'fileOverlay.actions.selectIndentation': 'Select Indentation',
 	'fileOverlay.actions.showEditor': 'Show Editor',
 	'fileOverlay.actions.showEditorsByMostRecentlyUsed': 'Show Editors By Most Recently Used',
@@ -42,6 +49,10 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.unpin': 'Unpin',
 	'fileOverlay.actions.unpinEditor': 'Unpin Editor',
 	'fileOverlay.infoRow.autoDetect': 'Auto Detect',
+	'fileOverlay.infoRow.discardAndReopen': 'Discard Changes and Reopen',
+	'fileOverlay.infoRow.discardAndReopenDetail': 'This will discard any unsaved changes.',
+	'fileOverlay.infoRow.discardAndReopenQuestion':
+		'Do you want to revert the active text editor and reopen with a different encoding?',
 	'fileOverlay.infoRow.encodingPlaceholder': 'Select File Encoding to Reopen File',
 	'fileOverlay.infoRow.goToLinePrompt':
 		'{kind, select, line {Press Enter to go to line {line} or enter colon : to add a column number.} column {Press Enter to go to line {line} or enter a column number (from 1 to {columns}).} position {Press Enter to go to line {line} at column {column}.} offset {Type a character position to go to (from 1 to {characters}).} other {Type a line number to go to (from 1 to {lines}).}}',
@@ -59,6 +70,23 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.loadFailed': 'Couldn’t load the file overlay.',
 	'fileOverlay.multiDiff.noChangedFiles': 'No Changed Files',
 	'fileOverlay.pip.restore': 'Restore File Overlay',
+	'fileOverlay.revertError.failed': 'Failed to revert “{name}”.',
+	'fileOverlay.saveError.busy': 'Failed to save “{name}”: The file is in use by another program.',
+	'fileOverlay.saveError.compare': 'Compare',
+	'fileOverlay.saveError.conflictTitle':
+		'{name} (in file) ↔ {name} (in Orchbee) - Resolve save conflict',
+	'fileOverlay.saveError.disconnected':
+		'Failed to save “{name}”: The connection to the machine was lost.',
+	'fileOverlay.saveError.diskFull': 'Failed to save “{name}”: The disk is full.',
+	'fileOverlay.saveError.failed': 'Failed to save “{name}”.',
+	'fileOverlay.saveError.newer':
+		'Failed to save “{name}”: The content of the file is newer. Please compare your version with the file contents or overwrite the content of the file with your changes.',
+	'fileOverlay.saveError.overwrite': 'Overwrite',
+	'fileOverlay.saveError.permission': 'Failed to save “{name}”: Insufficient permissions.',
+	'fileOverlay.saveError.readOnly':
+		'Failed to save “{name}”: File is read-only. Select “Overwrite” to attempt to make it writeable.',
+	'fileOverlay.saveError.retry': 'Retry',
+	'fileOverlay.saveError.revert': 'Revert',
 	'fileOverlay.saveQuestion.cancel': 'Cancel',
 	'fileOverlay.saveQuestion.detail': 'Your changes will be lost if you don’t save them.',
 	'fileOverlay.saveQuestion.dontSave': 'Don’t Save',

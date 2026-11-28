@@ -271,12 +271,13 @@ from it stays there too.
 #### File Bar main bundle cost
 
 Every distribution loads the same main bundle, the scripts and stylesheet that `index.html` names,
-so a release window carries what the File Bar adds there although it shows none of it. The
-[File Bar proposal](../../../proposals/workbench/file-bar.md) limits that to 10 KB gzip.
-[`attribute-main-bundle.mjs`](../scripts/attribute-main-bundle.mjs) measures it: it builds the app
-for production with hidden source maps, which leave every file as the release build writes it,
-maps each byte of the main bundle to its source line, gives each line changed since the baseline to
-the commit that last changed it, and prints each group of those lines with the gzip size it adds.
+so a release window carries what the File Bar adds there although it shows none of it. That share
+stays as small as the File Bar's lazy chunks allow, without a fixed ceiling: new File Bar code goes
+into those chunks. [`attribute-main-bundle.mjs`](../scripts/attribute-main-bundle.mjs) measures what
+remains: it builds the app for production with hidden source maps, which leave every file as the
+release build writes it, maps each byte of the main bundle to its source line, gives each line
+changed since the baseline to the commit that last changed it, and prints each group of those lines
+with the gzip size it adds.
 The File Bar's baseline is `721b471ed`, the parent of its first commit. `--shared` counts apart the
 File Bar's improvements to shared systems: keyboard scopes and `Mod+K` sequences, scoped shortcuts
 in Settings and storage, quick input sessions, and notification cards. `--other` takes the commits

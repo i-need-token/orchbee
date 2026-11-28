@@ -2,6 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import type { FileBarTerminals } from '../../file-bar';
+import type { FileTabContentPort } from '../../file-overlay';
 import { FileSessionRegistry } from '../../file-session';
 import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
 import { useWorkbenchNotificationQueue } from '../components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
@@ -11,6 +12,7 @@ import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTermi
 import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
+import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
@@ -59,6 +61,17 @@ export function useWorkbenchFileBarHost({
 	// The File Bar's row controls first take the full tier of the overlay below off the File Bar; the
 	// overlay needs the File Bar's side, so it is built after the File Bar.
 	const uncoverFileBarViews = useMemoizedFn(() => fileOverlay.uncoverFileBar());
+	// The overlay's save question saves and reverts through the tabs' content, which needs the overlay.
+	const saveTabs = useMemoizedFn((tabs: Parameters<FileTabContentPort['save']>[0]) =>
+		tabContent.save(tabs),
+	);
+	const revertTabs = useMemoizedFn((tabs: Parameters<FileTabContentPort['revert']>[0]) =>
+		tabContent.revert(tabs),
+	);
+	const lateTabContent = React.useMemo<FileTabContentPort>(
+		() => ({ closed: () => undefined, revert: revertTabs, save: saveTabs }),
+		[revertTabs, saveTabs],
+	);
 	const fileBar = useWorkbenchFileBar({
 		actionRuntime,
 		actionScope: view.actionScope,
@@ -114,6 +127,7 @@ export function useWorkbenchFileBarHost({
 		sidebarDocked: view.sidebarPresentation === 'docked',
 		storage: layoutStorage,
 		supplyFocusRegion: view.supplyFocusRegion,
+		tabContent: lateTabContent,
 		terminalContext: view.terminalContext,
 		terminalPathDrops,
 		workspaceId,
@@ -130,6 +144,14 @@ export function useWorkbenchFileBarHost({
 		store: fileOverlay.host?.store ?? null,
 		workspaceId,
 		workspaces: view.projectWorkspaceState.workspaces,
+	});
+	const tabContent = useWorkbenchFileSaves({
+		actionScope: view.actionScope,
+		contents: fileTabContents,
+		notifications,
+		openFile: fileOverlay.openFile,
+		typedRuntime: fileOverlay.typedRuntime,
+		workspaceId,
 	});
 	const codeEditor = useWorkbenchCodeEditor({
 		actionRuntime,

@@ -1,0 +1,308 @@
+import {
+	defineAction,
+	noActionInput,
+	type ActionAvailability,
+	type ActionInvocation,
+	type ActionMessageDescriptor,
+	type ActionResult,
+	type ActionScope,
+	type TypedActionRuntime,
+} from '@orchbee/actions';
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import * as React from 'react';
+
+import {
+	splitFileTabPath,
+	type FileOverlayOpenFile,
+	type FileTab,
+	type FileTabContentPort,
+	type FileTabContents,
+} from '../../file-overlay';
+import {
+	WORKBENCH_ACTION_IDS,
+	workbenchFileOverlayTabInput,
+	type WorkbenchActionCatalog,
+	type WorkbenchFileOverlayTabInput,
+} from '../actions/workbench-action-ids';
+import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
+import { WorkbenchFileSaves, type WorkbenchFileSaveTarget } from './WorkbenchFileSaves';
+
+interface UseWorkbenchFileSavesOptions {
+	readonly actionScope: ActionScope;
+	/** The content behind the shown Workspace's tabs; null while no overlay shows them. */
+	readonly contents: FileTabContents | null;
+	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
+	/** Opens a file or a diff in the shown Workspace's overlay. */
+	readonly openFile: FileOverlayOpenFile;
+	/** The overlay's, which its title buttons offer the conflict's Actions through. */
+	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
+	readonly workspaceId: string | null;
+}
+
+// VS Code's File category, as its File: Save names it.
+const FILE_CATEGORY = { id: 'file', title: fileOverlayMessages.categoryFile };
+const ENABLED: ActionAvailability = { kind: 'enabled' };
+const HIDDEN: ActionAvailability = { kind: 'hidden' };
+const COMPLETED: ActionResult<void> = { kind: 'completed' };
+const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
+/** The tab is gone, or the overlay that showed it is no longer shown. */
+const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
+
+/**
+ * VS Code's Save, Save All and Revert File for the shown Workspace's overlay, the two actions of
+ * the diff that resolves a save conflict, and the saves and reverts the save question asks for.
+ * Save takes the active tab, or the tab named, and writes even without unsaved edits, as VS Code's
+ * does; a diff saves the file it shows on its right. Save All writes every tab with unsaved edits.
+ * Nothing saves on its own: Desktop's VS Code leaves auto save off.
+ */
+export function useWorkbenchFileSaves({
+	actionScope,
+	contents,
+	notifications,
+	openFile,
+	typedRuntime,
+	workspaceId,
+}: UseWorkbenchFileSavesOptions): FileTabContentPort {
+	const intl = useOrchbeeIntl();
+	// VS Code's Compare opens the diff pinned and gives it the keys.
+	const compare = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
+		const { resource } = target;
+		const title = intl.formatMessage(fileOverlayMessages.saveConflictTitle, {
+			name: splitFileTabPath(resource.path).name,
+		});
+		void openFile(
+			{
+				change: {
+					kind: 'change',
+					left: { kind: 'disk', resource },
+					right: { kind: 'file', resource },
+					title,
+				},
+				focus: true,
+				preview: false,
+				workspaceId: target.workspaceId,
+			},
+			{ scope: actionScope, source: 'button' },
+		).completion;
+	});
+	const format = useMemoizedFn(
+		(descriptor: Parameters<typeof intl.formatMessage>[0], values: { readonly name: string }) =>
+			intl.formatMessage(descriptor, values),
+	);
+	const formatLabel = useMemoizedFn((descriptor: Parameters<typeof intl.formatMessage>[0]) =>
+		intl.formatMessage(descriptor),
+	);
+	const notify = useMemoizedFn((request: Parameters<WorkbenchNotificationQueue['notify']>[0]) =>
+		notifications.notify(request),
+	);
+	const [saves] = React.useState(
+		() => new WorkbenchFileSaves({ compare, format, formatLabel, notify }),
+	);
+	React.useEffect(() => () => saves.dispose(), [saves]);
+
+	/** The file a tab saves: its own, or the right side of a diff, while a file tab holds its text. */
+	const targetOf = useMemoizedFn((tab: FileTab | undefined): WorkbenchFileSaveTarget | null => {
+		if (tab === undefined || contents === null || workspaceId === null) return null;
+		const { input } = tab;
+		const side = input.kind === 'change' ? input.right : input;
+		if (side.kind !== 'file') return null;
+		const document = contents.textDocument(`file:${side.resource.key}`);
+		return document?.writable === true ? { document, resource: side.resource, workspaceId } : null;
+	});
+	const save = useMemoizedFn(async (tabs: readonly FileTab[]): Promise<readonly string[]> => {
+		const failed: string[] = [];
+		await Promise.all(
+			tabs.map(async (tab) => {
+				const target = targetOf(tab);
+				if (target !== null && !(await saves.save(target, {}))) failed.push(tab.id);
+			}),
+		);
+		return failed;
+	});
+	const revert = useMemoizedFn((tabs: readonly FileTab[]) => {
+		for (const tab of tabs) {
+			const target = targetOf(tab);
+			if (target !== null) void saves.revert(target);
+		}
+	});
+
+	React.useEffect(() => {
+		if (contents === null || workspaceId === null) return undefined;
+		const { store } = contents;
+		const tabs = (): readonly FileTab[] => store.state.getState().tabs.tabs;
+		const namedTab = (input: WorkbenchFileOverlayTabInput): FileTab | undefined => {
+			if (input !== undefined && input.workspaceId !== workspaceId) return undefined;
+			const id = input?.tabId ?? store.state.getState().tabs.activeId;
+			return tabs().find((tab) => tab.id === id);
+		};
+		/** The diff that resolves a save conflict, and the file it compares. */
+		const conflictOf = (
+			input: WorkbenchFileOverlayTabInput,
+		): { readonly diff: FileTab; readonly target: WorkbenchFileSaveTarget } | null => {
+			const diff = namedTab(input);
+			if (diff?.input.kind !== 'change' || diff.input.left?.kind !== 'disk') return null;
+			const target = targetOf(diff);
+			return target === null ? null : { diff, target };
+		};
+		const invocation: ActionInvocation = { scope: actionScope, source: 'programmatic' };
+		/** Closes the diff once its conflict is resolved and shows the file, as VS Code does. */
+		const resolved = (diff: FileTab, target: WorkbenchFileSaveTarget): void => {
+			void typedRuntime.execute(
+				WORKBENCH_ACTION_IDS.selectFileOverlayTab,
+				{ tabId: `file:${target.resource.key}`, workspaceId },
+				invocation,
+			).completion;
+			void typedRuntime.execute(
+				WORKBENCH_ACTION_IDS.closeFileOverlayTab,
+				{ tabId: diff.id, workspaceId },
+				invocation,
+			).completion;
+		};
+		const tabExecution = {
+			concurrency: 'parallel',
+			concurrencyKey: (input: WorkbenchFileOverlayTabInput) =>
+				input === undefined ? `${workspaceId}:active` : `${input.workspaceId}:${input.tabId}`,
+			mode: 'foreground',
+		} as const;
+		/** Save, and Save without Formatting, which saves alike since the overlay formats nothing. */
+		const saveAction = (
+			id:
+				| typeof WORKBENCH_ACTION_IDS.saveFileOverlayTab
+				| typeof WORKBENCH_ACTION_IDS.saveFileOverlayTabWithoutFormatting,
+			title: ActionMessageDescriptor,
+		) =>
+			typedRuntime.register(
+				actionScope,
+				defineAction({
+					category: FILE_CATEGORY,
+					execution: tabExecution,
+					// Offered while a tab shows, so its keys never reach the page, which would save itself.
+					getAvailability: (_context, input) => (namedTab(input) === undefined ? HIDDEN : ENABLED),
+					handler: {
+						execute: async (context, input) => {
+							const tab = namedTab(input);
+							if (tab === undefined) return SCOPE_CHANGED;
+							const target = targetOf(tab);
+							if (target === null) return UNCHANGED;
+							context.markCommitted();
+							// A failure says so on its card.
+							return (await saves.save(target, { force: true })) ? COMPLETED : UNCHANGED;
+						},
+					},
+					id,
+					input: workbenchFileOverlayTabInput,
+					title,
+				}),
+			);
+		const registrations = [
+			// VS Code parity: workbench.action.files.save.
+			saveAction(WORKBENCH_ACTION_IDS.saveFileOverlayTab, fileOverlayMessages.save),
+			// VS Code parity: workbench.action.files.saveWithoutFormatting.
+			saveAction(
+				WORKBENCH_ACTION_IDS.saveFileOverlayTabWithoutFormatting,
+				fileOverlayMessages.saveWithoutFormatting,
+			),
+			typedRuntime.register(
+				actionScope,
+				defineAction({
+					category: FILE_CATEGORY,
+					execution: {
+						concurrency: 'parallel',
+						concurrencyKey: () => `${workspaceId}:row`,
+						mode: 'foreground',
+					},
+					getAvailability: () => (tabs().length === 0 ? HIDDEN : ENABLED),
+					handler: {
+						execute: async (context) => {
+							const unsaved = tabs().filter((tab) => tab.unsaved);
+							if (unsaved.length === 0) return UNCHANGED;
+							context.markCommitted();
+							const failed = await save(unsaved);
+							return failed.length < unsaved.length ? COMPLETED : UNCHANGED;
+						},
+					},
+					// VS Code parity: workbench.action.files.saveAll.
+					id: WORKBENCH_ACTION_IDS.saveAllFileOverlayTabs,
+					input: noActionInput,
+					title: fileOverlayMessages.saveAll,
+				}),
+			),
+			typedRuntime.register(
+				actionScope,
+				defineAction({
+					category: FILE_CATEGORY,
+					execution: tabExecution,
+					getAvailability: (_context, input) =>
+						targetOf(namedTab(input)) === null ? HIDDEN : ENABLED,
+					handler: {
+						execute: async (context, input) => {
+							const target = targetOf(namedTab(input));
+							if (target === null) return SCOPE_CHANGED;
+							context.markCommitted();
+							return (await saves.revert(target)) ? COMPLETED : UNCHANGED;
+						},
+					},
+					// VS Code parity: workbench.action.files.revert.
+					id: WORKBENCH_ACTION_IDS.revertFileOverlayTab,
+					input: workbenchFileOverlayTabInput,
+					title: fileOverlayMessages.revertFile,
+				}),
+			),
+			typedRuntime.register(
+				actionScope,
+				defineAction({
+					category: FILE_CATEGORY,
+					execution: tabExecution,
+					getAvailability: (_context, input) => (conflictOf(input) === null ? HIDDEN : ENABLED),
+					handler: {
+						execute: async (context, input) => {
+							const conflict = conflictOf(input);
+							if (conflict === null) return SCOPE_CHANGED;
+							context.markCommitted();
+							const { diff, target } = conflict;
+							if (!(await saves.save(target, { force: true, overwrite: true }))) return UNCHANGED;
+							resolved(diff, target);
+							return COMPLETED;
+						},
+					},
+					// VS Code parity: workbench.files.action.acceptLocalChanges.
+					id: WORKBENCH_ACTION_IDS.acceptFileOverlayLocalChanges,
+					input: workbenchFileOverlayTabInput,
+					title: fileOverlayMessages.acceptLocalChanges,
+				}),
+			),
+			typedRuntime.register(
+				actionScope,
+				defineAction({
+					category: FILE_CATEGORY,
+					execution: tabExecution,
+					getAvailability: (_context, input) => (conflictOf(input) === null ? HIDDEN : ENABLED),
+					handler: {
+						execute: async (context, input) => {
+							const conflict = conflictOf(input);
+							if (conflict === null) return SCOPE_CHANGED;
+							context.markCommitted();
+							const { diff, target } = conflict;
+							if (!(await saves.revert(target))) return UNCHANGED;
+							resolved(diff, target);
+							return COMPLETED;
+						},
+					},
+					// VS Code parity: workbench.files.action.revertLocalChanges.
+					id: WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges,
+					input: workbenchFileOverlayTabInput,
+					title: fileOverlayMessages.revertLocalChanges,
+				}),
+			),
+		];
+		return () => {
+			for (const registration of registrations) registration.dispose();
+		};
+	}, [actionScope, contents, save, saves, targetOf, typedRuntime, workspaceId]);
+
+	return React.useMemo<FileTabContentPort>(
+		() => ({ closed: () => undefined, revert, save }),
+		[revert, save],
+	);
+}

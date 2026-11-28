@@ -1,6 +1,7 @@
 /**
  * The web Client's binding of the File Bar operations `schemas/files` states, for the operations
- * its file sessions send: listing, stat, grants, reads, Source Control and the Events streams. It
+ * its file sessions send: listing, stat, grants, reads, saves, Source Control and the Events
+ * streams. It
  * frames requests only once they meet the contract, so a request that would break it fails here
  * instead of on the Server, and it reads replies and notices under the contract's JSON rules and the
  * Client's compatibility rules: an error code it does not know reads as `failed`, an `unavailable`
@@ -230,6 +231,17 @@ const readResultSchema = z.strictObject({
 	encoding: encodingSchema.nullable(),
 	mtimeMs: z.int(),
 	size: z.int().min(0),
+});
+const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
+const writePreconditionSchema = z.union([
+	z.strictObject({ mtimeMs: z.int(), sha256: sha256Schema, size: safeIntegerSchema }),
+	z.enum(['create', 'none']),
+]);
+const fsWriteResultSchema = z.strictObject({
+	mtimeMs: z.int(),
+	replaced: safeIntegerSchema,
+	sha256: sha256Schema,
+	size: safeIntegerSchema,
 });
 const fsGuessEncodingResultSchema = z
 	.strictObject({ encoding: encodingSchema.nullable() })
@@ -597,6 +609,23 @@ export const FILES_OPERATIONS = {
 	'fs.release': requestOperation(pathsRequestSchema('fs.release'), emptyResultSchema),
 	'fs.stat': requestOperation(pathsRequestSchema('fs.stat'), fsStatResultSchema),
 	'fs.ungrant': requestOperation(pathsRequestSchema('fs.ungrant'), emptyResultSchema),
+	/** The new content follows as the Puts of `transfer`, `size` bytes of UTF-8, the last committing. */
+	'fs.write': requestOperation(
+		z.strictObject({
+			bom: flagSchema,
+			encoding: encodingSchema,
+			history: z.enum(['restore', 'save']).optional(),
+			op: z.literal('fs.write'),
+			path: pathSchema,
+			precondition: writePreconditionSchema,
+			requestId: identitySchema,
+			size: safeIntegerSchema,
+			transfer: transferSchema,
+			unlock: flagSchema,
+			workspaceId: identitySchema,
+		}),
+		fsWriteResultSchema,
+	),
 	'git.check-ignore': requestOperation(
 		z.strictObject({
 			op: z.literal('git.check-ignore'),

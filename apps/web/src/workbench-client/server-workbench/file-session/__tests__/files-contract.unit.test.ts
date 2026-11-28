@@ -33,9 +33,38 @@ const documents = z.strictObject({
 	unsupported: z.array(documentCase).optional(),
 	valid: z.array(documentCase),
 });
-const corpus = z
+const filesCorpus = z
 	.looseObject({ notices: documents, replies: documents, requests: documents })
 	.parse(await readSchemaFile('files-conformance-v1.json'));
+const editCorpus = z
+	.looseObject({
+		operations: z.array(z.looseObject({ op: z.string() })),
+		replies: documents,
+		requests: documents,
+	})
+	.parse(await readSchemaFile('files-edit-conformance-v1.json'));
+/**
+ * The edit capability's documents for its own operations. Its documents for the operations of other
+ * capabilities, such as a Save As grant or an export read, belong to slices this binding has yet
+ * to take up.
+ */
+const editOperations = new Set(editCorpus.operations.map(({ op }) => op));
+const editDocument = (document: z.output<typeof documentCase>): boolean =>
+	editOperations.has(
+		document.op ?? z.looseObject({ op: z.string() }).safeParse(document.json).data?.op ?? '',
+	);
+/** Every capability's documents, which the binding admits or refuses for the operations it binds. */
+const corpus = {
+	notices: filesCorpus.notices,
+	replies: {
+		invalid: [...filesCorpus.replies.invalid, ...editCorpus.replies.invalid.filter(editDocument)],
+		valid: [...filesCorpus.replies.valid, ...editCorpus.replies.valid.filter(editDocument)],
+	},
+	requests: {
+		invalid: [...filesCorpus.requests.invalid, ...editCorpus.requests.invalid.filter(editDocument)],
+		valid: [...filesCorpus.requests.valid, ...editCorpus.requests.valid.filter(editDocument)],
+	},
+};
 const validateRequest = new Ajv2020({ strict: false, validateFormats: false }).compile(
 	z.record(z.string(), z.unknown()).parse(await readSchemaFile('files.schema.json')),
 );

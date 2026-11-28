@@ -7,6 +7,14 @@ const message = createMessageDescriptorFactory(enUSFileOverlayMessages);
 
 /** The file overlay: the frame over the terminal area where files open in tabs. */
 export const fileOverlayMessages = defineMessages({
+	acceptLocalChanges: message(
+		'fileOverlay.actions.acceptLocalChanges',
+		'Action, and the title button of the diff that resolves a save conflict, that saves the file’s text in Orchbee over the newer content on disk and closes the diff.',
+	),
+	categoryFile: message(
+		'fileOverlay.actions.categoryFile',
+		'Action category of the file overlay’s file commands, such as Save and Revert File, as VS Code’s File category.',
+	),
 	changeEncoding: message(
 		'fileOverlay.actions.changeEncoding',
 		'Action, and the tooltip of the info row’s encoding, that reopens the file in another encoding.',
@@ -66,6 +74,18 @@ export const fileOverlayMessages = defineMessages({
 	infoRowAutoDetect: message(
 		'fileOverlay.infoRow.autoDetect',
 		'Language pick item that takes the language from the file name.',
+	),
+	infoRowDiscardAndReopen: message(
+		'fileOverlay.infoRow.discardAndReopen',
+		'Item of the quick input asked before reopening a file with unsaved edits in another encoding, which drops the edits and reopens the file.',
+	),
+	infoRowDiscardAndReopenDetail: message(
+		'fileOverlay.infoRow.discardAndReopenDetail',
+		'Description of the item that drops a file’s unsaved edits and reopens it in another encoding.',
+	),
+	infoRowDiscardAndReopenQuestion: message(
+		'fileOverlay.infoRow.discardAndReopenQuestion',
+		'Placeholder of the quick input asked before reopening a file with unsaved edits in another encoding.',
 	),
 	infoRowEncodingPlaceholder: message(
 		'fileOverlay.infoRow.encodingPlaceholder',
@@ -215,6 +235,74 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.retry',
 		'Button on the error card that tries loading the file overlay again.',
 	),
+	revertErrorFailed: message(
+		'fileOverlay.revertError.failed',
+		'Error card shown when a file’s unsaved edits could not be dropped because its content on disk could not be read. {name} is the file name.',
+	),
+	revertFile: message(
+		'fileOverlay.actions.revertFile',
+		'Action that drops the unsaved edits of a file tab in the file overlay and shows the file’s content on disk again, the active tab unless a tab is named.',
+	),
+	revertLocalChanges: message(
+		'fileOverlay.actions.revertLocalChanges',
+		'Action, and the title button of the diff that resolves a save conflict, that drops the file’s unsaved edits in Orchbee, takes its content on disk and closes the diff.',
+	),
+	save: message(
+		'fileOverlay.actions.save',
+		'Action that saves the file of a file tab in the file overlay, the active tab unless a tab is named, even without unsaved edits.',
+	),
+	saveAll: message(
+		'fileOverlay.actions.saveAll',
+		'Action that saves every file with unsaved edits among the file overlay’s tabs.',
+	),
+	saveConflictTitle: message(
+		'fileOverlay.saveError.conflictTitle',
+		'Title of the diff tab that compares a file’s content on disk, on the left, with its text in Orchbee, on the right, after a save failed because the file on disk is newer. {name} is the file name.',
+	),
+	saveErrorBusy: message(
+		'fileOverlay.saveError.busy',
+		'Error card shown when a file could not be saved because another program holds it open. {name} is the file name.',
+	),
+	saveErrorCompare: message(
+		'fileOverlay.saveError.compare',
+		'Button on the error card of a save conflict that opens a diff of the file’s content on disk and its text in Orchbee.',
+	),
+	saveErrorDisconnected: message(
+		'fileOverlay.saveError.disconnected',
+		'Error card shown when a file could not be saved because the connection to the machine that holds it dropped. {name} is the file name.',
+	),
+	saveErrorDiskFull: message(
+		'fileOverlay.saveError.diskFull',
+		'Error card shown when a file could not be saved because its disk is full. {name} is the file name.',
+	),
+	saveErrorFailed: message(
+		'fileOverlay.saveError.failed',
+		'Error card shown when a file could not be saved for a reason no other message names. {name} is the file name.',
+	),
+	saveErrorNewer: message(
+		'fileOverlay.saveError.newer',
+		'Error card shown when a file could not be saved because its content on disk changed after Orchbee read it, as when an Agent wrote it. {name} is the file name.',
+	),
+	saveErrorOverwrite: message(
+		'fileOverlay.saveError.overwrite',
+		'Button on the error card of a failed save that saves again over the file: over its newer content after a save conflict, or after clearing its read-only attribute.',
+	),
+	saveErrorPermission: message(
+		'fileOverlay.saveError.permission',
+		'Error card shown when a file could not be saved because the operating system denied access. {name} is the file name.',
+	),
+	saveErrorReadOnly: message(
+		'fileOverlay.saveError.readOnly',
+		'Error card shown when a file could not be saved because it is read-only. {name} is the file name; Overwrite names the card’s button.',
+	),
+	saveErrorRetry: message(
+		'fileOverlay.saveError.retry',
+		'Button on the error card of a failed save that saves the file again.',
+	),
+	saveErrorRevert: message(
+		'fileOverlay.saveError.revert',
+		'Button on the error card of a failed save that drops the file’s unsaved edits and shows its content on disk again.',
+	),
 	saveQuestion: message(
 		'fileOverlay.saveQuestion.title',
 		'Title of the question asked before closing file overlay tabs whose files have unsaved edits, VS Code’s save question. {count} is how many such tabs the close takes; {name} is the file name of the one such tab, shown when there is only one.',
@@ -242,6 +330,10 @@ export const fileOverlayMessages = defineMessages({
 	saveQuestionSaveAll: message(
 		'fileOverlay.saveQuestion.saveAll',
 		'Button of the save question about several file overlay tabs with unsaved edits that saves their files, then closes the tabs.',
+	),
+	saveWithoutFormatting: message(
+		'fileOverlay.actions.saveWithoutFormatting',
+		'Action that saves the file of a file tab in the file overlay as Save does, VS Code’s Save without Formatting; the overlay formats nothing on save.',
 	),
 	selectIndentation: message(
 		'fileOverlay.actions.selectIndentation',

@@ -61,11 +61,18 @@ export function createCodeEditorFileDocuments(
 	return new CodeEditorFileDocuments({
 		lease,
 		models: {
-			create: (content, path) =>
-				monaco.editor.createModel(
+			create: (content, path, lineBreak) => {
+				const model = monaco.editor.createModel(
 					content.text,
 					languageIdForPath(monaco.languages.getLanguages(), path),
-				),
+				);
+				// Lines typed into text without a break end as the machine's do, before any edit counts.
+				if (content.lineEnding === 'none') {
+					const { EndOfLineSequence } = monaco.editor;
+					model.setEOL(lineBreak === 'crlf' ? EndOfLineSequence.CRLF : EndOfLineSequence.LF);
+				}
+				return model;
+			},
 			update: (model, content) => updateTextModel(monaco, model, content),
 		},
 	});

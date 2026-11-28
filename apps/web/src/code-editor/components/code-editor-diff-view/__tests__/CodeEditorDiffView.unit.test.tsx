@@ -25,6 +25,22 @@ afterAll(() => {
 });
 
 class FakeModel {
+	public getAlternativeVersionId(): number {
+		return 1;
+	}
+
+	public getValue(): string {
+		return '';
+	}
+
+	public getVersionId(): number {
+		return 1;
+	}
+
+	public onDidChangeContent(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
 	/**
 	 * The listeners in the order they were added, delivered as Monaco's emitters deliver them: from
 	 * the list as it stood, skipping one removed meanwhile, except that removing the only one left
@@ -117,7 +133,7 @@ function textDocument(answers: boolean): CodeEditorTextDocument<FakeModel> {
 							kind: 'text',
 							lineEnding: 'lf',
 							text: '',
-							version: { mtimeMs: 0, size: 0 },
+							version: { mtimeMs: 0, sha256: null, size: 0 },
 						},
 					})
 				: new Promise(() => undefined),

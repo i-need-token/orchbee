@@ -9,9 +9,10 @@ import { changeLanguageMode } from './text-editor-languages';
 import { followTextEditorStatus } from './followTextEditorStatus';
 
 /**
- * The text editor over Monaco's defaults: read only, without word-based suggestions, and without
- * Monaco's context menu, whose command palette and actions bypass Orchbee's keyboard shortcuts; the
- * view's owner shows its own. It starts without a model, so Monaco creates no empty one of its own.
+ * The text editor over Monaco's defaults: read only until its document saves, without word-based
+ * suggestions, and without Monaco's context menu, whose command palette and actions bypass
+ * Orchbee's keyboard shortcuts; the view's owner shows its own. It starts without a model, so Monaco
+ * creates no empty one of its own.
  */
 const TEXT_EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
 	automaticLayout: true,
@@ -36,6 +37,8 @@ interface TextEditorOptions {
 	readonly model: editor.ITextModel | null;
 	/** The editor's accessible name. */
 	readonly name: string;
+	/** Whether the shown document refuses edits, as a version in Git does. */
+	readonly readOnly: boolean;
 	/** Receives the editor's handle once it exists, and null as it goes. */
 	readonly onHandle: ((handle: CodeEditorTextHandle | null) => void) | undefined;
 	readonly runtime: TextEditorRuntime;
@@ -60,6 +63,7 @@ export function useTextEditor({
 	model,
 	name,
 	onHandle,
+	readOnly,
 	runtime,
 	viewStateKey,
 	viewStates,
@@ -125,8 +129,8 @@ export function useTextEditor({
 	}, [instance, model, viewStateKey, viewStates]);
 
 	useLayoutEffect(() => {
-		instance?.updateOptions({ ariaLabel: name });
-	}, [instance, name]);
+		instance?.updateOptions({ ariaLabel: name, readOnly });
+	}, [instance, name, readOnly]);
 }
 
 /** The editor as its view's owner may use it. */

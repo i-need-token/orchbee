@@ -100,6 +100,8 @@ export const WORKBENCH_ACTION_IDS = {
 	toggleFileBar: 'workbench.file-bar.toggle',
 	toggleFileBarPosition: 'workbench.file-bar.toggle-position',
 	toggleFileOverlayFull: 'file-overlay.tier.toggle-full',
+	acceptFileOverlayLocalChanges: 'file-overlay.conflict.accept-local',
+	revertFileOverlayLocalChanges: 'file-overlay.conflict.revert-local',
 	closeFileOverlay: 'file-overlay.overlay.close',
 	closeAllFileOverlayTabs: 'file-overlay.tab.close-all',
 	closeFileOverlayTab: 'file-overlay.tab.close',
@@ -118,6 +120,10 @@ export const WORKBENCH_ACTION_IDS = {
 	quickOpenLeastRecentFileOverlayTab: 'file-overlay.tab.quick-open-least-recent',
 	quickOpenPreviousFileOverlayTab: 'file-overlay.tab.quick-open-previous',
 	reopenFileOverlayTab: 'file-overlay.tab.reopen',
+	revertFileOverlayTab: 'file-overlay.tab.revert',
+	saveAllFileOverlayTabs: 'file-overlay.tab.save-all',
+	saveFileOverlayTab: 'file-overlay.tab.save',
+	saveFileOverlayTabWithoutFormatting: 'file-overlay.tab.save-without-formatting',
 	selectFileOverlayTab: 'file-overlay.tab.select',
 	selectFileOverlayTabByPosition: 'file-overlay.tab.select-by-position',
 	selectLastFileOverlayTab: 'file-overlay.tab.select-last',
@@ -404,6 +410,8 @@ export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.toggleFileBar]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.toggleFileBarPosition]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.toggleFileOverlayFull]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.acceptFileOverlayLocalChanges]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeFileOverlay]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.closeFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
@@ -422,6 +430,10 @@ export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.quickOpenLeastRecentFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.quickOpenPreviousFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.reopenFileOverlayTab]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.revertFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.saveAllFileOverlayTabs]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.saveFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.saveFileOverlayTabWithoutFormatting]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTabByPosition]: ActionSignature<WorkbenchTabPositionInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectLastFileOverlayTab]: ActionSignature<void>;

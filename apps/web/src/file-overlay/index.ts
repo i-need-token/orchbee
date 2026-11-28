@@ -12,6 +12,7 @@ export type {
 	FileOverlayPipPosition,
 	FileOverlayPipStorage,
 	FileOverlayState,
+	FileTab,
 } from './model';
 export { loadFileOverlay } from './view';
 export type {
@@ -34,4 +35,9 @@ export {
 	FileOverlayRegistry,
 	FileTabContentRegistry,
 } from './workspace-stores';
-export type { FileOverlayStore, FileTabContentPort, FileTabContents } from './workspace-stores';
+export type {
+	FileOverlayStore,
+	FileTabContentPort,
+	FileTabContents,
+	FileTabTextDocument,
+} from './workspace-stores';

@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { FileContent, FileResult } from '../../file-session';
+import type { FileContent, FileResult, FileWriteRequest, FileWritten } from '../../file-session';
 import { CodeEditorTextDocument } from '../CodeEditorTextDocument';
 
 class FakeModel {
 	public disposals = 0;
 	public text: string;
+	/** As Monaco's: the version an undo returns to is the one the edit left. */
+	private alternative = 1;
+	private readonly listeners = new Set<() => void>();
+	private version = 1;
 
 	public constructor(content: { readonly text: string }) {
 		this.text = content.text;
@@ -14,9 +18,35 @@ class FakeModel {
 	public dispose(): void {
 		this.disposals += 1;
 	}
+
+	public getAlternativeVersionId(): number {
+		return this.alternative;
+	}
+
+	public getValue(): string {
+		return this.text;
+	}
+
+	public getVersionId(): number {
+		return this.version;
+	}
+
+	public onDidChangeContent(listener: () => void): { dispose(): void } {
+		this.listeners.add(listener);
+		return { dispose: () => this.listeners.delete(listener) };
+	}
+
+	/** Changes the text, as typing, a disk update or an undo to `alternative` does. */
+	public edit(text: string, alternative?: number): void {
+		this.text = text;
+		this.version += 1;
+		this.alternative = alternative ?? this.version;
+		for (const listener of this.listeners) listener();
+	}
 }
 
 const VERSION = { mtimeMs: 1, size: 5 };
+const TEXT_VERSION = { ...VERSION, sha256: null };
 function textResult(text: string): FileResult<FileContent> {
 	return {
 		kind: 'ok',
@@ -27,7 +57,7 @@ function textResult(text: string): FileResult<FileContent> {
 			kind: 'text',
 			lineEnding: 'lf',
 			text,
-			version: VERSION,
+			version: TEXT_VERSION,
 		},
 	};
 }
@@ -49,9 +79,7 @@ function harness() {
 		(content) => new FakeModel(content),
 	);
 	const updateModel = vi.fn<(model: FakeModel, content: { readonly text: string }) => void>(
-		(model, content) => {
-			model.text = content.text;
-		},
+		(model, content) => model.edit(content.text),
 	);
 	const document = new CodeEditorTextDocument<FakeModel>({
 		createModel,
@@ -138,5 +166,104 @@ describe('CodeEditorTextDocument', () => {
 		document.reload();
 		await answer({ error: { code: 'not-found' }, kind: 'error' });
 		expect(document.getState()).toBe(reloaded);
+	});
+});
+
+const DIGEST = 'a'.repeat(64);
+const READ_VERSION = { mtimeMs: 1, sha256: DIGEST, size: 5 };
+const WRITTEN = {
+	kind: 'ok',
+	value: { replaced: 0, version: { mtimeMs: 2, sha256: 'b'.repeat(64), size: 6 } },
+} as const;
+
+function diskText(text: string): FileResult<FileContent> {
+	const result = textResult(text);
+	return result.kind === 'ok' && result.value.kind === 'text'
+		? { kind: 'ok', value: { ...result.value, version: READ_VERSION } }
+		: result;
+}
+
+/** A document that saves, over a read and a write whose answers the test gives. */
+async function writable() {
+	const reads: ((result: FileResult<FileContent>) => void)[] = [];
+	const writes: {
+		readonly request: Omit<FileWriteRequest, 'path'>;
+		readonly resolve: (result: FileResult<FileWritten>) => void;
+	}[] = [];
+	let model: FakeModel | null = null;
+	const document = new CodeEditorTextDocument<FakeModel>({
+		createModel: (content) => {
+			model = new FakeModel(content);
+			return model;
+		},
+		limit: 10,
+		read: () => new Promise((resolve) => reads.push(resolve)),
+		updateModel: (shown, content) => shown.edit(content.text),
+		write: (request) => new Promise((resolve) => writes.push({ request, resolve })),
+	});
+	reads.shift()?.(diskText('hello'));
+	await Promise.resolve();
+	if (model === null) throw new Error('The document created no model.');
+	const unsaved = (): boolean => {
+		const state = document.getState();
+		return state.kind === 'text' && state.unsaved;
+	};
+	return { document, model: model as FakeModel, reads, unsaved, writes };
+}
+
+describe('CodeEditorTextDocument saves', () => {
+	it('keeps unsaved edits over a change on disk, and an undo to the saved text leaves none', async () => {
+		const { document, model, reads, unsaved } = await writable();
+		model.edit('edited');
+		expect(unsaved()).toBe(true);
+
+		document.reload();
+		reads.shift()?.(diskText('agent'));
+		await Promise.resolve();
+		expect(model.text).toBe('edited');
+		expect(unsaved()).toBe(true);
+
+		model.edit('hello', 1);
+		expect(unsaved()).toBe(false);
+	});
+
+	it('names the version it read, and keeps the edits unsaved when the file is newer', async () => {
+		const { document, model, unsaved, writes } = await writable();
+		model.edit('edited');
+		const refused = document.save();
+		expect(writes[0]?.request).toMatchObject({ precondition: READ_VERSION, text: 'edited' });
+		writes[0]?.resolve({ error: { code: 'content-newer' }, kind: 'error' });
+		expect(await refused).toEqual({ error: { code: 'content-newer' }, kind: 'failed' });
+		expect(model.text).toBe('edited');
+		expect(unsaved()).toBe(true);
+
+		const overwritten = document.save({ overwrite: true });
+		expect(writes[1]?.request.precondition).toBe('none');
+		writes[1]?.resolve(WRITTEN);
+		expect(await overwritten).toEqual({ kind: 'saved' });
+		expect(unsaved()).toBe(false);
+	});
+
+	it('reads a change that arrives during a save once the save ends', async () => {
+		const { document, model, reads, unsaved, writes } = await writable();
+		model.edit('edited');
+		const saved = document.save();
+		document.reload();
+		writes[0]?.resolve(WRITTEN);
+		await saved;
+		reads.shift()?.(diskText('agent'));
+		await Promise.resolve();
+		expect(model.text).toBe('agent');
+		expect(unsaved()).toBe(false);
+	});
+
+	it('keeps edits typed during a save unsaved once it ends', async () => {
+		const { document, model, unsaved, writes } = await writable();
+		model.edit('edited');
+		const saved = document.save();
+		model.edit('edited more');
+		writes[0]?.resolve(WRITTEN);
+		await saved;
+		expect(unsaved()).toBe(true);
 	});
 });

@@ -1,6 +1,8 @@
 import type { FileOverlayMessageId } from '../en-US';
 
 export const zhCNFileOverlayMessages = {
+	'fileOverlay.actions.acceptLocalChanges': '使用你的更改并覆盖文件内容',
+	'fileOverlay.actions.categoryFile': '文件',
 	'fileOverlay.actions.changeEncoding': '更改文件编码',
 	'fileOverlay.actions.changeEndOfLine': '更改行尾序列',
 	'fileOverlay.actions.changeLanguageMode': '更改语言模式',
@@ -36,6 +38,11 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.actions.reopenClosedEditor': '重新打开已关闭的编辑器',
 	'fileOverlay.actions.restore': '还原',
 	'fileOverlay.actions.retry': '重试',
+	'fileOverlay.actions.revertFile': '还原文件',
+	'fileOverlay.actions.revertLocalChanges': '放弃你的更改并还原为文件内容',
+	'fileOverlay.actions.save': '保存',
+	'fileOverlay.actions.saveAll': '全部保存',
+	'fileOverlay.actions.saveWithoutFormatting': '保存但不更改格式',
 	'fileOverlay.actions.selectIndentation': '选择缩进',
 	'fileOverlay.actions.showEditor': '显示编辑器',
 	'fileOverlay.actions.showEditorsByMostRecentlyUsed': '按最近使用显示编辑器',
@@ -43,6 +50,10 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.actions.unpin': '取消固定',
 	'fileOverlay.actions.unpinEditor': '取消固定编辑器',
 	'fileOverlay.infoRow.autoDetect': '自动检测',
+	'fileOverlay.infoRow.discardAndReopen': '放弃更改并重新打开',
+	'fileOverlay.infoRow.discardAndReopenDetail': '这将放弃所有未保存的更改。',
+	'fileOverlay.infoRow.discardAndReopenQuestion':
+		'是否要还原活动文本编辑器并使用其他编码重新打开？',
 	'fileOverlay.infoRow.encodingPlaceholder': '选择文件编码以重新打开文件',
 	'fileOverlay.infoRow.goToLinePrompt':
 		'{kind, select, line {按 Enter 转到第 {line} 行，或键入冒号 : 添加列号。} column {按 Enter 转到第 {line} 行，或键入列号（从 1 到 {columns}）。} position {按 Enter 转到第 {line} 行第 {column} 列。} offset {键入要转到的字符位置（从 1 到 {characters}）。} other {键入要转到的行号（从 1 到 {lines}）。}}',
@@ -60,6 +71,20 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.loadFailed': '没能加载文件浮窗。',
 	'fileOverlay.multiDiff.noChangedFiles': '没有已更改的文件',
 	'fileOverlay.pip.restore': '还原文件浮窗',
+	'fileOverlay.revertError.failed': '无法还原“{name}”。',
+	'fileOverlay.saveError.busy': '无法保存“{name}”：文件正被其他程序使用。',
+	'fileOverlay.saveError.compare': '比较',
+	'fileOverlay.saveError.conflictTitle': '{name}（文件中）↔ {name}（Orchbee 中）- 解决保存冲突',
+	'fileOverlay.saveError.disconnected': '无法保存“{name}”：与所在机器的连接已断开。',
+	'fileOverlay.saveError.diskFull': '无法保存“{name}”：磁盘已满。',
+	'fileOverlay.saveError.failed': '无法保存“{name}”。',
+	'fileOverlay.saveError.newer':
+		'无法保存“{name}”：文件内容较新。请将你的版本与文件内容进行比较，或用你的更改覆盖文件内容。',
+	'fileOverlay.saveError.overwrite': '覆盖',
+	'fileOverlay.saveError.permission': '无法保存“{name}”：权限不足。',
+	'fileOverlay.saveError.readOnly': '无法保存“{name}”：文件是只读的。选择“覆盖”以尝试使其可写。',
+	'fileOverlay.saveError.retry': '重试',
+	'fileOverlay.saveError.revert': '还原',
 	'fileOverlay.saveQuestion.cancel': '取消',
 	'fileOverlay.saveQuestion.detail': '如果不保存，你的更改将丢失。',
 	'fileOverlay.saveQuestion.dontSave': '不保存',

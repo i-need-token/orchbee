@@ -126,7 +126,8 @@ interface FileTabsDraft {
 }
 
 function sideId(side: FileChangeSide | null): string {
-	return side === null ? '' : `${side.kind === 'file' ? 'file' : side.ref}:${side.resource.key}`;
+	if (side === null) return '';
+	return `${side.kind === 'git' ? side.ref : side.kind}:${side.resource.key}`;
 }
 
 function fileTabId(input: FileTabInput): string {

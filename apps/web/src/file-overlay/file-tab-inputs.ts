@@ -12,8 +12,17 @@ interface FileGitVersion {
 	readonly resource: FileResource;
 }
 
-/** One side of a change: the working tree's file, or a version of it in Git. */
-export type FileChangeSide = FileGitVersion | FileTabFileInput;
+/**
+ * A file's content on disk, read apart from the text its editors share, as VS Code's save conflict
+ * shows it beside that text.
+ */
+interface FileDiskVersion {
+	readonly kind: 'disk';
+	readonly resource: FileResource;
+}
+
+/** One side of a change: the working tree's file, a version of it in Git, or its content on disk. */
+export type FileChangeSide = FileDiskVersion | FileGitVersion | FileTabFileInput;
 
 /**
  * A change as VS Code's Git opens it: the diff of `left` and `right`, or `right` alone where the

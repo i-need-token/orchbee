@@ -11,7 +11,12 @@ import {
 	type FileWorkspaceSession,
 	type GitSummaryEvent,
 } from '../file-session';
-import { CodeEditorTextDocument, type CodeEditorTextContent } from './CodeEditorTextDocument';
+import {
+	CodeEditorTextDocument,
+	type CodeEditorTextContent,
+	type CodeEditorTextDocumentOptions,
+	type CodeEditorTextModel,
+} from './CodeEditorTextDocument';
 import { CodeEditorViewStates } from './CodeEditorViewStates';
 import type { CodeEditorMultiDiffViewState } from './components/code-editor-multi-diff-view/MultiDiffController';
 import { ImagePreviewDocument } from './ImagePreviewDocument';
@@ -40,7 +45,7 @@ const EMPTY: FileResult<FileContent> = {
 		kind: 'text',
 		lineEnding: 'none',
 		text: '',
-		version: { mtimeMs: 0, size: 0 },
+		version: { mtimeMs: 0, sha256: null, size: 0 },
 	},
 };
 
@@ -53,8 +58,11 @@ export interface CodeEditorFileSessionLease {
 
 /** How the documents make and refresh the models of the text they read. */
 interface CodeEditorFileModels<Model> {
-	/** Creates the model for a file's text, in the language its path selects. */
-	create(content: CodeEditorTextContent, path: string): Model;
+	/**
+	 * Creates the model for a file's text, in the language its path selects; text without a line
+	 * break takes `lineBreak`, the machine's, as VS Code's `files.eol` `auto` gives it.
+	 */
+	create(content: CodeEditorTextContent, path: string, lineBreak: 'crlf' | 'lf'): Model;
 	/** Takes a reload's text into the model. */
 	update(model: Model, content: CodeEditorTextContent): void;
 }
@@ -85,7 +93,7 @@ interface CodeEditorFileHoldBase {
 
 /** One holder's share of a file's document, and where its editor was left. */
 export type CodeEditorFileHold<
-	Model extends { dispose(): void },
+	Model extends CodeEditorTextModel,
 	TextViewState,
 > = CodeEditorFileHoldBase &
 	(
@@ -110,25 +118,25 @@ interface CodeEditorGitVersion {
 }
 
 /** One holder's share of a text document that no file's tab shows, such as a version in Git. */
-export interface CodeEditorTextHold<Model extends { dispose(): void }> {
+export interface CodeEditorTextHold<Model extends CodeEditorTextModel> {
 	readonly document: CodeEditorTextDocument<Model>;
 	/** Ends this hold; releasing it again does nothing. */
 	release(): void;
 }
 
 /** A version's document and the holds on it. */
-interface VersionEntry<Model extends { dispose(): void }> {
+interface VersionEntry<Model extends CodeEditorTextModel> {
 	readonly document: CodeEditorTextDocument<Model>;
 	holders: number;
 	readonly repository: string;
 }
 
-type FileDocument<Model extends { dispose(): void }> =
+type FileDocument<Model extends CodeEditorTextModel> =
 	| { readonly document: ImagePreviewDocument; readonly kind: 'image' }
 	| { readonly document: CodeEditorTextDocument<Model>; readonly kind: 'text' };
 
 /** A document and the holds on it. */
-type DocumentEntry<Model extends { dispose(): void }> = FileDocument<Model> & {
+type DocumentEntry<Model extends CodeEditorTextModel> = FileDocument<Model> & {
 	holders: number;
 	readonly resource: FileResource;
 };
@@ -155,7 +163,7 @@ interface OpenedFile {
  * document is open.
  */
 export class CodeEditorFileDocuments<
-	Model extends { dispose(): void },
+	Model extends CodeEditorTextModel,
 	TextViewState,
 	DiffViewState = unknown,
 > {
@@ -193,23 +201,9 @@ export class CodeEditorFileDocuments<
 		if (this.disposed) throw new Error('The file documents were disposed of.');
 		const kind =
 			options.text || imagePreviewMimeType(resource.path) === undefined ? 'text' : 'image';
-		const id = `${kind}:${resource.key}`;
-		let entry = this.documents.get(id);
-		if (entry === undefined) {
-			entry = this.create(kind, resource, options.source);
-			this.documents.set(id, entry);
-		}
-		entry.holders += 1;
-		const held = entry;
-		let released = false;
-		const release = (): void => {
-			if (released) return;
-			released = true;
-			held.holders -= 1;
-			if (held.holders > 0 || this.documents.get(id) !== held) return;
-			this.documents.delete(id);
-			this.close(held);
-		};
+		const { entry: held, release } = this.take(`${kind}:${resource.key}`, () =>
+			this.create(kind, resource, options.source, true),
+		);
 		const viewStateKey = resource.key;
 		return held.kind === 'text'
 			? {
@@ -226,6 +220,21 @@ export class CodeEditorFileDocuments<
 					viewStateKey,
 					viewStates: this.imageViewStates,
 				};
+	}
+
+	/**
+	 * Holds a file's content on disk as a read-only text document apart from the one its editors
+	 * share, opening it with the first hold, as VS Code's save conflict compares the file with the
+	 * editor's text. It reads the file again as the file changes; disposed documents open nothing.
+	 */
+	public openDisk(resource: FileResource): CodeEditorTextHold<Model> {
+		if (this.disposed) throw new Error('The file documents were disposed of.');
+		const { entry, release } = this.take(`disk:${resource.key}`, () =>
+			this.create('text', resource, 'diff', false),
+		);
+		if (entry.kind === 'text') return { document: entry.document, release };
+		release();
+		throw new Error('A file opened as text opened in the image preview.');
 	}
 
 	/**
@@ -291,28 +300,50 @@ export class CodeEditorFileDocuments<
 
 	private textDocument(
 		path: string,
-		read: (
-			options: {
-				readonly encoding: string | undefined;
-				readonly forceText: boolean;
-				readonly limit: number;
-			},
-			signal: AbortSignal,
-		) => Promise<FileResult<FileContent>>,
+		read: CodeEditorTextDocumentOptions<Model>['read'],
+		write?: CodeEditorTextDocumentOptions<Model>['write'],
 	): CodeEditorTextDocument<Model> {
 		const { models } = this.options;
 		return new CodeEditorTextDocument<Model>({
-			createModel: (text) => models.create(text, path),
+			createModel: (text) =>
+				models.create(text, path, this.rules?.os === 'windows' ? 'crlf' : 'lf'),
 			limit: this.lease?.session.remote === true ? REMOTE_LIMIT : LOCAL_LIMIT,
 			read,
 			updateModel: (model, text) => models.update(model, text),
+			write,
 		});
 	}
 
+	/** Holds the document under `id`, creating it with the first hold; the last release closes it. */
+	private take(
+		id: string,
+		create: () => DocumentEntry<Model>,
+	): { readonly entry: DocumentEntry<Model>; readonly release: () => void } {
+		let entry = this.documents.get(id);
+		if (entry === undefined) {
+			entry = create();
+			this.documents.set(id, entry);
+		}
+		entry.holders += 1;
+		const held = entry;
+		let released = false;
+		const release = (): void => {
+			if (released) return;
+			released = true;
+			held.holders -= 1;
+			if (held.holders > 0 || this.documents.get(id) !== held) return;
+			this.documents.delete(id);
+			this.close(held);
+		};
+		return { entry: held, release };
+	}
+
+	/** A file's document; a text one saves where `editable` and the session has the edit capability. */
 	private create(
 		kind: 'image' | 'text',
 		resource: FileResource,
 		source: FileGrantSource,
+		editable: boolean,
 	): DocumentEntry<Model> {
 		const lease = this.hold();
 		const file = this.openFile(lease.session, resource, source);
@@ -328,10 +359,17 @@ export class CodeEditorFileDocuments<
 			});
 			return { document, holders: 0, kind, resource };
 		}
-		const document = this.textDocument(path, ({ encoding, forceText, limit }, signal) =>
-			file.granted.then(() =>
-				content.read({ encoding, forceText, limit, mode: 'text', path }, signal),
-			),
+		// The session saves only with the edit capability, which a release Server withholds.
+		const writable = editable && lease.session.capabilities.has('files-edit');
+		const document = this.textDocument(
+			path,
+			({ encoding, forceText, limit }, signal) =>
+				file.granted.then(() =>
+					content.read({ encoding, forceText, limit, mode: 'text', path }, signal),
+				),
+			writable
+				? (request, signal) => file.granted.then(() => content.write({ ...request, path }, signal))
+				: undefined,
 		);
 		return { document, holders: 0, kind, resource };
 	}

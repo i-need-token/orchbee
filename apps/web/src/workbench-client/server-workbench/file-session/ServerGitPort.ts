@@ -10,18 +10,13 @@ import type {
 	GitRequestOutcome,
 	GitSummaryEvent,
 } from '../../../file-session';
-import { FILES_OPERATIONS, FILES_PUT, type FilesReply } from './files-contract';
+import { FILES_OPERATIONS, type FilesReply } from './files-contract';
 import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileChannel';
 import { ServerGitRelayStream } from './ServerGitRelayStream';
 import { ServerGitSummaryStream } from './ServerGitSummaryStream';
 import { readServerTransfer } from './readServerTransfer';
-import {
-	CANCELLED,
-	fileFailure,
-	pathBatches,
-	unansweredError,
-	untilAborted,
-} from './server-file-exchange';
+import { onServerLane, putServerData } from './server-file-upload';
+import { CANCELLED, fileFailure, pathBatches, untilAborted } from './server-file-exchange';
 
 type GitRun<Value> = Promise<FileResult<Value>>;
 type PathsMutation = Extract<
@@ -229,7 +224,9 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 	run(requestId: string, mutation: GitMutation, signal: AbortSignal): GitRun<GitMutationOutput> {
 		if (!REQUEST_ID.test(requestId)) return Promise.resolve(fileFailure('invalid-request'));
 		return this.#run(signal, (combined) =>
-			this.#onLane(combined, (laneId) => this.#mutate(laneId, requestId, mutation, combined)),
+			onServerLane(this.#channel, combined, (laneId) =>
+				this.#mutate(laneId, requestId, mutation, combined),
+			),
 		);
 	}
 
@@ -288,32 +285,6 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		return this.#run(signal, (combined) =>
 			this.#channel.request(record, decode, { signal: combined }),
 		);
-	}
-
-	/** Runs `work` on a lane that a caller who gives up closes, which stops what runs on it. */
-	async #onLane<Value>(
-		signal: AbortSignal,
-		work: (laneId: bigint) => GitRun<Value>,
-	): GitRun<Value> {
-		const release = await this.#channel.budget.enter('transfer', signal);
-		if (release === null) return CANCELLED;
-		const { connection } = this.#channel;
-		let laneId: bigint;
-		try {
-			laneId = connection.openLane();
-		} catch (error) {
-			release();
-			return { error: unansweredError(error), kind: 'error' };
-		}
-		const cancel = (): void => connection.closeLane(laneId);
-		signal.addEventListener('abort', cancel, { once: true });
-		try {
-			return await untilAborted(work(laneId), signal);
-		} finally {
-			signal.removeEventListener('abort', cancel);
-			connection.closeLane(laneId);
-			release();
-		}
 	}
 
 	#mutate(
@@ -489,7 +460,7 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 	}
 
 	/** Sends the index content as Puts behind its opening request, the last one committing it. */
-	async #stageContent(
+	#stageContent(
 		laneId: bigint,
 		requestId: string,
 		mutation: Extract<GitMutation, { readonly op: 'stage-content' }>,
@@ -510,42 +481,7 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 			(record) => FILES_OPERATIONS['git.stage-content'].decode(record),
 			{ laneId, signal, timeoutMilliseconds: MUTATION_DEADLINE_MILLISECONDS },
 		);
-		const puts: GitRun<null>[] = [];
-		const length = this.#channel.chunkLength;
-		let offset = 0;
-		do {
-			const piece = data.subarray(offset, offset + length);
-			const final = offset + piece.byteLength === data.byteLength;
-			puts.push(this.#put(laneId, transfer, offset, final, piece, signal));
-			offset += piece.byteLength;
-		} while (offset < data.byteLength);
-		const [answer, ...pieces] = await Promise.all([opening, ...puts]);
-		if (answer.kind === 'error') return answer;
-		const failed = pieces.find((piece) => piece.kind === 'error');
-		return failed?.kind === 'error' ? failed : answer;
-	}
-
-	async #put(
-		laneId: bigint,
-		transfer: bigint,
-		offset: number,
-		final: boolean,
-		data: Uint8Array,
-		signal: AbortSignal,
-	): GitRun<null> {
-		const record = FILES_PUT.encode(transfer, BigInt(offset), final, data);
-		if (record === null) return fileFailure('invalid-request');
-		const release = await this.#channel.budget.enter('chunk', signal);
-		if (release === null) return CANCELLED;
-		try {
-			const reply = FILES_PUT.decode(await this.#channel.connection.exchange(record, { laneId }));
-			if (reply === null) return fileFailure('failed');
-			return reply;
-		} catch (error) {
-			return { error: unansweredError(error), kind: 'error' };
-		} finally {
-			release();
-		}
+		return putServerData(this.#channel, laneId, transfer, data, opening, signal);
 	}
 }
 

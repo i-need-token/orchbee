@@ -57,7 +57,8 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 			: {
 					bom: state.content.bom,
 					encoding: state.content.encoding,
-					reopenWithEncoding: (encoding) => textDocument.reopenWithEncoding(encoding),
+					reopenWithEncoding: (encoding) => textDocument.reopenWithEncoding(encoding, true),
+					unsaved: state.unsaved,
 				};
 	const actions = useFileOverlayInfoRowActions(host, {
 		document,

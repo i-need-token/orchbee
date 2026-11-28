@@ -51,6 +51,9 @@ const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 export interface FileOverlayInfoRowDocument {
 	readonly bom: boolean;
 	readonly encoding: string;
+	/** Whether the text holds unsaved edits, which reopening drops. */
+	readonly unsaved: boolean;
+	/** Reads the file again in `encoding`, dropping any unsaved edits. */
 	reopenWithEncoding(encoding: string): void;
 }
 
@@ -78,7 +81,8 @@ function availabilityOf(
 		case 'goToLine':
 			return ENABLED;
 		case 'changeEncoding':
-			return document === null || handle.writable() ? HIDDEN : ENABLED;
+			// Reopen with Encoding; Save with Encoding comes with saving in another encoding.
+			return document === null ? HIDDEN : ENABLED;
 		case 'changeEndOfLine':
 			return handle.writable() ? HIDDEN : ENABLED;
 		case 'selectIndentation':
@@ -201,8 +205,31 @@ export function useFileOverlayInfoRowActions(
 						title,
 					});
 					if (outcome.kind === 'cancelled') return CANCELLED;
+					if (outcome.value === document.encoding) {
+						handle.focus();
+						return UNCHANGED;
+					}
+					// VS Code asks before reopening drops unsaved edits.
+					if (document.unsaved) {
+						const confirmed = await quickInput.pick({
+							entries: [
+								{
+									description: intl.formatMessage(
+										fileOverlayMessages.infoRowDiscardAndReopenDetail,
+									),
+									id: 'discard',
+									kind: 'item' as const,
+									label: intl.formatMessage(fileOverlayMessages.infoRowDiscardAndReopen),
+									value: true,
+								},
+							],
+							placeholder: intl.formatMessage(fileOverlayMessages.infoRowDiscardAndReopenQuestion),
+							signal: context.signal,
+							title,
+						});
+						if (confirmed.kind === 'cancelled') return CANCELLED;
+					}
 					handle.focus();
-					if (outcome.value === document.encoding) return UNCHANGED;
 					context.markCommitted();
 					document.reopenWithEncoding(outcome.value);
 					return COMPLETED;

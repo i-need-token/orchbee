@@ -34,6 +34,23 @@ export function memoryVersion(content: MemoryContent): MemoryVersion {
 }
 
 /**
+ * A stand-in for the SHA-256 of stored content: 64 hex digits that tell contents apart as a save's
+ * precondition needs, from eight FNV-1a hashes of its bytes and its BOM.
+ */
+export function memoryDigest(content: MemoryContent): string {
+	const stored = content.content;
+	const bytes = typeof stored === 'string' ? encoder.encode(stored) : stored;
+	let digest = '';
+	for (let seed = 0; seed < 8; seed += 1) {
+		let hash = Math.imul((0x81_1c_9d_c5 ^ seed) >>> 0, 0x01_00_01_93) >>> 0;
+		hash = Math.imul(hash ^ (content.bom ? 1 : 0), 0x01_00_01_93) >>> 0;
+		for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01_00_01_93) >>> 0;
+		digest += hash.toString(16).padStart(8, '0');
+	}
+	return digest;
+}
+
+/**
  * VS Code's line ending rule for a new text buffer: CRLF when carriage returns exceed half of all
  * line breaks, counting a lone CR, a lone LF and a CRLF pair as one break each.
  */
@@ -93,7 +110,7 @@ export function readMemoryContent(
 			kind: 'text',
 			lineEnding: lineEndingOf(text),
 			text,
-			version,
+			version: { ...version, sha256: memoryDigest(content) },
 		},
 	};
 }

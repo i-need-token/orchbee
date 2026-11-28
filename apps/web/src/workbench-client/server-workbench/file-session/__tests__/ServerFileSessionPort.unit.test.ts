@@ -402,7 +402,7 @@ describe('ServerFileSessionPort', () => {
 				kind: 'text',
 				lineEnding: 'lf',
 				text: 'hi\n',
-				version: { mtimeMs: 7, size: 3 },
+				version: { mtimeMs: 7, sha256: null, size: 3 },
 			},
 		});
 

@@ -107,6 +107,39 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.overlay.close',
 	},
+	// VS Code's Save keys, which save the file even without unsaved edits.
+	fileTabSave: {
+		actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTab,
+		defaults: {
+			apple: [chord('KeyS', ['mod'])],
+			standard: [chord('KeyS', ['mod'])],
+		},
+		name: { message: fileOverlayMessages.save },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.save',
+	},
+	// VS Code's Save All keys: its Windows keys on the standard platform, which Linux shares.
+	fileTabSaveAll: {
+		actionId: WORKBENCH_ACTION_IDS.saveAllFileOverlayTabs,
+		defaults: {
+			apple: [chord('KeyS', ['alt', 'mod'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyS', [])],
+		},
+		name: { message: fileOverlayMessages.saveAll },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.save-all',
+	},
+	// VS Code's Save without Formatting keys: its Windows keys on the standard platform, as Save All's.
+	fileTabSaveWithoutFormatting: {
+		actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTabWithoutFormatting,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyS', [])],
+			standard: [chord('KeyK', ['mod']), chord('KeyS', ['mod', 'shift'])],
+		},
+		name: { message: fileOverlayMessages.saveWithoutFormatting },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.save-without-formatting',
+	},
 	fileTabClose: {
 		actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTab,
 		defaults: {

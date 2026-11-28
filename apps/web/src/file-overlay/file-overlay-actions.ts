@@ -78,7 +78,7 @@ function changeSide(input: unknown): FileChangeSide | null {
 	const resource = fileResource(input['resource']);
 	const { kind, ref, repository } = input;
 	if (resource === null) return null;
-	if (kind === 'file') return { kind, resource };
+	if (kind === 'file' || kind === 'disk') return { kind, resource };
 	return kind === 'git' && (ref === 'HEAD' || ref === 'index') && isName(repository)
 		? { kind, ref, repository, resource }
 		: null;

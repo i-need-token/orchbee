@@ -1,9 +1,17 @@
 import type { FileResult } from './file-error';
 
-/** The content a read saw, by VS Code's measure: a save names it as its precondition. */
+/** The content a read saw, by VS Code's measure. */
 interface FileVersion {
 	readonly mtimeMs: number;
 	readonly size: number;
+}
+
+/**
+ * The content a text read or a save saw, which the next save names as its precondition: the file's
+ * time and size, and the SHA-256 of its bytes in lowercase hex, which decides.
+ */
+export interface FileContentVersion extends FileVersion {
+	readonly sha256: string;
 }
 
 /**
@@ -45,13 +53,46 @@ export type FileContent =
 			readonly lineEnding: FileLineEnding;
 			/** The decoder's output; malformed input became U+FFFD. */
 			readonly text: string;
-			readonly version: FileVersion;
+			/** The version with the digest of the bytes the read consumed; null when none came. */
+			readonly version: FileContentVersion | (FileVersion & { readonly sha256: null });
 	  };
 
-/** Reading a Workspace's files; writing arrives with editing. */
+/** What a save writes over a file. */
+export interface FileWriteRequest {
+	/** Starts UTF-8 with a byte order mark; UTF-16 always starts with one, other encodings never. */
+	readonly bom: boolean;
+	readonly encoding: string;
+	readonly path: string;
+	/**
+	 * What the file must be for the save to replace it: the version the editor last read or wrote,
+	 * which it must still have unless it already holds the new text; `create`, nothing at the path;
+	 * or `none`, whatever is there, as VS Code's Overwrite.
+	 */
+	readonly precondition: FileContentVersion | 'create' | 'none';
+	/** A fresh ID of 32 lowercase hex digits, under which the backend keeps the outcome. */
+	readonly requestId: string;
+	readonly text: string;
+	/** Clears the file's read-only attribute or owner write bit first, as Overwrite does. */
+	readonly unlock?: boolean | undefined;
+}
+
+/** What a save wrote. */
+export interface FileWritten {
+	/** The characters the encoding cannot represent, each written as `?`. */
+	readonly replaced: number;
+	/** The version the next save names. */
+	readonly version: FileContentVersion;
+}
+
+/** Reading and saving a Workspace's files. */
 export interface FileContentPort {
 	read(
 		request: FileReadOptions & { readonly path: string },
 		signal: AbortSignal,
 	): Promise<FileResult<FileContent>>;
+	/**
+	 * Saves text over a file in its encoding, as Local History records a save; a session without
+	 * the `files-edit` capability refuses.
+	 */
+	write(request: FileWriteRequest, signal: AbortSignal): Promise<FileResult<FileWritten>>;
 }

@@ -14,7 +14,7 @@ import type { FileListPage, FileStatItem } from '../file-tree-port';
 import { MemoryAnswering } from './MemoryAnswering';
 import { MemoryFileSystem, type MemoryFileOptions, type MemoryNode } from './MemoryFileSystem';
 import { MemoryGit } from './MemoryGit';
-import { memoryVersion, readMemoryContent } from './memory-content';
+import { memoryDigest, memoryVersion, readMemoryContent } from './memory-content';
 import { filePathChild, filePathParent, isFilePathWithin } from '../file-paths';
 import type { MemoryRootStream, MemorySessionState } from './memory-session-state';
 
@@ -317,6 +317,35 @@ export class MemoryFileSessionPort implements FileSessionPort {
 						return readMemoryContent(node, request, memoryVersion(version));
 					});
 				},
+				write: (request, signal) =>
+					this.answering.answer(session, signal, () => {
+						if (!this.capabilities.has('files-edit')) return failure('invalid-request');
+						if (!this.readable(session, request.path)) return failure('outside-scope');
+						const node = this.files.node(request.path);
+						if (node?.kind === 'directory') return failure('is-directory');
+						const { precondition } = request;
+						if (node !== null && precondition === 'create') return failure('exists');
+						const written = { bom: request.bom, content: request.text, mtimeMs: 0 };
+						if (
+							node !== null &&
+							typeof precondition === 'object' &&
+							memoryDigest(node) !== precondition.sha256 &&
+							memoryDigest({ ...written, encoding: node.encoding }) !== memoryDigest(node)
+						) {
+							return failure('content-newer');
+						}
+						if (node?.readonly === true && request.unlock !== true) return failure('read-only');
+						this.writeFile(request.path, request.text, {
+							bom: request.bom,
+							encoding: request.encoding,
+						});
+						const saved = this.files.node(request.path);
+						if (saved?.kind !== 'file') return failure('failed');
+						return ok({
+							replaced: 0,
+							version: { ...memoryVersion(saved), sha256: memoryDigest(saved) },
+						});
+					}),
 			},
 			git: this.git.createPort(session),
 			grants: {

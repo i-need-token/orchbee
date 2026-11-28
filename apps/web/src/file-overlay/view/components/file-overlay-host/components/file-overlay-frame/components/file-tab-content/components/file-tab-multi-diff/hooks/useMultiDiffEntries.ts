@@ -22,9 +22,9 @@ type SideHold = ReturnType<CodeEditorOverlayDocuments['openVersion']>;
 /** A side's document identity: the same file, version or missing side holds one document. */
 function sideId(side: FileChangeSide | null, path: string): string {
 	if (side === null) return `empty:${path}`;
-	return side.kind === 'file'
-		? `file:${side.resource.key}`
-		: `git:${side.ref}:${side.resource.key}`;
+	return side.kind === 'git'
+		? `git:${side.ref}:${side.resource.key}`
+		: `${side.kind}:${side.resource.key}`;
 }
 
 /**
@@ -124,6 +124,7 @@ class MultiDiffEntries {
 	private hold(side: FileChangeSide | null, path: string): SideHold {
 		if (side === null) return this.documents.openEmpty(path);
 		if (side.kind === 'git') return this.documents.openVersion(side);
+		if (side.kind === 'disk') return this.documents.openDisk(side.resource);
 		const hold = this.documents.open(side.resource, { source: 'diff', text: true });
 		if (hold.kind === 'text') return hold;
 		hold.release();

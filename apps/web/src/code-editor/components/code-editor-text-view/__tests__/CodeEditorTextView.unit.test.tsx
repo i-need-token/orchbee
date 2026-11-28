@@ -25,6 +25,22 @@ afterAll(() => {
 });
 
 class FakeModel {
+	public getAlternativeVersionId(): number {
+		return 1;
+	}
+
+	public getValue(): string {
+		return '';
+	}
+
+	public getVersionId(): number {
+		return 1;
+	}
+
+	public onDidChangeContent(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
 	public disposals = 0;
 	/** A Set keeps the order listeners were added in, as Monaco's emitters do. */
 	private readonly disposeListeners = new Set<() => void>();
@@ -98,7 +114,7 @@ async function textDocument(): Promise<CodeEditorTextDocument<FakeModel>> {
 					kind: 'text',
 					lineEnding: 'lf',
 					text: '',
-					version: { mtimeMs: 0, size: 0 },
+					version: { mtimeMs: 0, sha256: null, size: 0 },
 				},
 			}),
 	});

@@ -8,7 +8,7 @@ import type { ScmResourceStatus } from '../scm-resource';
 const RULES: FilePathRules = { caseSensitive: true, os: 'linux', separator: '/' };
 
 const name = (side: FileChangeSide | null): string =>
-	side === null ? '-' : `${side.kind === 'file' ? 'file' : side.ref}:${side.resource.path}`;
+	side === null ? '-' : `${side.kind === 'git' ? side.ref : side.kind}:${side.resource.path}`;
 
 /** A change's sides as `left right | original modified`, each a version and its path, or `-`. */
 function sides(status: ScmResourceStatus, original: string | null = null): string {

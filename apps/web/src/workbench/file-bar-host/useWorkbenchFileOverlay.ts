@@ -4,6 +4,7 @@ import {
 	type ActionInvocationSource,
 	type ActionRuntime,
 	type ActionScope,
+	type TypedActionRuntime,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
@@ -160,6 +161,11 @@ export interface WorkbenchFileOverlayView {
 	readonly sidebarReference: React.RefObject<HTMLDivElement | null>;
 	/** The terminal area, whose box the default tier covers. */
 	readonly terminalAreaReference: React.RefObject<HTMLDivElement | null>;
+	/**
+	 * What the overlay's menus resolve and run Actions through, so an Action they offer that another
+	 * hook registers, as the save conflict's, registers through it.
+	 */
+	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 	/**
 	 * Called as a File Bar control in the 36px row acts: the shown overlay leaves the full tier for the
 	 * tier it had before, so the File Bar it acts on shows.
@@ -598,5 +604,13 @@ export function useWorkbenchFileOverlay({
 					store,
 					workspaceId,
 				};
-	return { activeFile, host, openFile, sidebarReference, terminalAreaReference, uncoverFileBar };
+	return {
+		activeFile,
+		host,
+		openFile,
+		sidebarReference,
+		terminalAreaReference,
+		typedRuntime,
+		uncoverFileBar,
+	};
 }

@@ -39,7 +39,16 @@ export function CodeEditorTextView({
 	const hostReference = useRef<HTMLDivElement>(null);
 	const state = useSyncExternalStore(document.subscribe, document.getState);
 	const model = state.kind === 'text' ? state.model : null;
-	useTextEditor({ host: hostReference, model, name, onHandle, runtime, viewStateKey, viewStates });
+	useTextEditor({
+		host: hostReference,
+		model,
+		name,
+		onHandle,
+		readOnly: !document.writable,
+		runtime,
+		viewStateKey,
+		viewStates,
+	});
 
 	return (
 		<div className={styles['root']} data-slot='code-editor-text-view'>
