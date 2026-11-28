@@ -132,6 +132,10 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
                 state.channels.begin(channel);
             }
         }
+        // No build offers capability `node` before the helper serves its channel.
+        link::Channel::Node(_) => {
+            let _reset = state.connection.reset(channel, ResetReason::Unsupported);
+        }
     }
 }
 

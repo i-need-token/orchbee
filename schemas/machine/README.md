@@ -247,7 +247,7 @@ an unknown request type is answered `unsupported`, and an unknown event type is 
 ## Link records
 
 Generation 1 of `machine-link` defines one event, `facts`, from the acceptor; `bye` from either
-end; one request, `capacity`, from the initiator; and four channel kinds, opened by the initiator.
+end; one request, `capacity`, from the initiator; and five channel kinds, opened by the initiator.
 
 ### Facts
 
@@ -281,6 +281,7 @@ channels without waiting for it.
 | `route`          | None                                    | One request packet, then `end`                  | One reply packet         | None             |
 | `ensure-session` | `session`                               | None                                            | None                     | None             |
 | `install`        | `version`, `platform`, `files`, `bytes` | [Release records](#install-channel), then `end` | None                     | None             |
+| `node`           | [Node members](#node-channel)           | Bytes for the node's Worker                     | Bytes from that Worker   | None             |
 
 | Kind             | `close` outcomes (_grow_, fallback `unknown`)                                                                                                                 | `reset` reasons of its own                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -288,6 +289,7 @@ channels without waiting for it.
 | `route`          | `replied`                                                                                                                                                     | `too-large`                                             |
 | `ensure-session` | `ready` with boolean `started`, `failed`, `unknown`                                                                                                           | `invalid-session`                                       |
 | `install`        | `installed`, `present`, `verification-failed`, `platform-mismatch`, `foreign-architecture`, `downgrade`, `store-unwritable`, `disk-full`, `failed`, `unknown` | `too-large`                                             |
+| `node`           | `ended`, `failed`                                                                                                                                             | `version-mismatch`                                      |
 
 - **`session`.** The helper connects to the Client endpoint of that Session of its own user and
   environment and sends `accept` once connected. It relays bytes unread in both directions; the
@@ -338,6 +340,44 @@ The opener's data is a sequence of records, without padding:
   store's active version is higher. A reset, a failed outcome, or a lost link leaves no usable
   partial version.
 - The helper raises its window on this channel to 4,194,304 bytes.
+
+### Node channel
+
+Requires capability `node`. A remote node is the Worker and the Terminal Host that one Session of
+another computer runs on the helper's machine, with no Server there. The channel carries the
+connection between that Worker and the Session's Server.
+
+| Member         | Value                                                                                       | Presence                          |
+| -------------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
+| `installation` | 32 lowercase hexadecimal digits: the installation of the Session's computer                 | Always                            |
+| `session`      | 32 lowercase hexadecimal digits: the Session, as that computer names it                     | Always                            |
+| `version`      | The product version the node must run: the opener's own                                     | Always                            |
+| `commit`       | 40 lowercase hexadecimal digits: the source commit the opener's build names, as `OBHS` does | When the opener's build names one |
+
+- **Name.** `installation` and `session` name one node. The helper keeps the node's runtime files
+  under `internal/nodes/<installation>/<session>/` in its own data root, never under `sessions/`,
+  so none of the machine's own Sessions lists the node.
+- **Release.** The helper resets the channel with `version-mismatch` unless `version` is its own
+  product version and, outside the release environment, `commit` names the commit its own build
+  names, or both name none. A node therefore runs the opener's release, built for the helper's
+  platform.
+- **Start.** The helper starts the node's Worker as its own user, detached from the `ssh`
+  connection as `ensure-session` starts a Server, and sends `accept` once that Worker connected to
+  it. A Worker of the node that still serves an earlier channel is ended first: a Session's Server
+  holds one `node` channel per machine, so the earlier channel's link is gone or going. The node's
+  Terminal Host keeps its terminals throughout, and the new Worker adopts it. A reset leaves the
+  node's terminals as they were.
+- **Relay.** The helper relays bytes unread in both directions. They are a Worker connection of
+  the [local Worker protocol](../../crates/local-worker-protocol/README.md): the Worker's
+  handshake, which the Session's Server answers through the hub, and then the
+  [capability node protocol](../../crates/capability-node-protocol/README.md). The Worker's
+  peer-credential check sees the helper, which runs as the Worker's user, and the `ssh` sign-in
+  authenticates the far end.
+- **End.** On the opener's `end` the helper delivers what it holds and closes the Worker's
+  connection; when that connection closes, the helper sends what it read and then `close` with
+  `ended`. `failed` reports an I/O error of that connection.
+- **Loss.** A Worker whose channel ends, by `end`, a cancel, or a lost link, exits, and its
+  Terminal Host keeps every terminal running. Nothing of the node ends with the link.
 
 ### Capacity
 
@@ -579,19 +619,24 @@ The event `question` goes to the claimant only.
 
 ### Hub channel kinds
 
-| Kind      | `open` members | Relayed to                                         | `close` outcomes          | `reset` reasons of its own                                                       |
-| --------- | -------------- | -------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------- |
-| `session` | `machine`      | A link `session` channel for the Machine's Session | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`, `session-not-running`, `invalid-session` |
-| `route`   | `machine`      | A link `route` channel                             | `replied`, `lost`         | `not-found`, `not-online`, `link-lost`, `too-large`                              |
+| Kind      | `open` members                                  | Relayed to                                         | `close` outcomes          | `reset` reasons of its own                                                       |
+| --------- | ----------------------------------------------- | -------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------- |
+| `session` | `machine`                                       | A link `session` channel for the Machine's Session | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`, `session-not-running`, `invalid-session` |
+| `route`   | `machine`                                       | A link `route` channel                             | `replied`, `lost`         | `not-found`, `not-online`, `link-lost`, `too-large`                              |
+| `node`    | `machine` and the [node members](#node-channel) | A link `node` channel for that node                | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`, `version-mismatch`                       |
 
 - The hub opens a channel only for a Machine that is `online`; it never starts a login for an
   `open`. A client that may need one sends `connect` first.
 - The hub sends `accept` after the link channel was accepted, relays data, `end`, and the link's
   `close` unchanged, and passes on a link `reset` with its reason. `session-not-running` and
   `invalid-session` are the link `session` channel's own reasons, passed on as they came.
-- `link-lost` as a `reset` reason keeps the no-effect rule: the hub sends it for a `session`
-  channel only before `accept`, and for a `route` channel only when it had not yet written the
-  opener's `end` to the link. When the link is lost later, the hub sends `close` with `lost`,
+- `node` requires capability `node` on both connections. The hub opens the link `node` channel
+  with the open's members other than `machine` and relays it as it relays `session`, passing on
+  the link's `version-mismatch` as it came. When the Machine's link lacks capability `node`, the
+  hub resets the channel with `unsupported`.
+- `link-lost` as a `reset` reason keeps the no-effect rule: the hub sends it for a `session` or
+  `node` channel only before `accept`, and for a `route` channel only when it had not yet written
+  the opener's `end` to the link. When the link is lost later, the hub sends `close` with `lost`,
   which a `route` opener reads as an unknown outcome.
 
 ### Remote Session, capacity and install requests
@@ -680,6 +725,7 @@ one-time code, or any other answer to a login question.
 | Link: `session`, `route`, `ensure-session`                                                                                                                   | Yes      | —                                |
 | Link: `install` channel; `facts` members `origin` and `install`                                                                                              | No       | `install` on `machine-link`      |
 | Link: `capacity` request                                                                                                                                     | No       | `capacity` on `machine-link`     |
+| Link: `node` channel                                                                                                                                         | No       | `node` on `machine-link`         |
 | Hub: `attach`, `hub`, `catalog`, `machine`, `reload`                                                                                                         | Yes      | —                                |
 | Hub: `connect` with `origin`, `answers`, `draft`; `connect-waiting`; `disconnect`                                                                            | Yes      | —                                |
 | Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                                                                     | Yes      | —                                |
@@ -687,9 +733,11 @@ one-time code, or any other answer to a login question.
 | Hub: `install` request; `connect` member `install`; `machine` members `offer` and `transfer`; state `installing`; `connect-waiting` reason `install-consent` | No       | `install` on `machine-hub`       |
 | Hub: `capacity` request                                                                                                                                      | No       | `capacity` on `machine-hub`      |
 | Hub: a catalog in parts, `catalog` member `more`                                                                                                             | No       | `catalog-parts` on `machine-hub` |
+| Hub: `node` channel                                                                                                                                          | No       | `node` on `machine-hub`          |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists
-`capacity` and `catalog-parts`; `install` is listed once it ships. A later channel kind, request, event, or member arrives
+`capacity`, `catalog-parts`, and `node`; `install` is listed once it ships. No build offers `node`
+before the helper serves its channel. A later channel kind, request, event, or member arrives
 under its own capability name, and a peer without it answers `unsupported` or ignores the event.
 
 ## Fixtures and conformance
@@ -708,6 +756,8 @@ its `direction`, `initiator` or `acceptor`.
 | [`capacity-invalid.json`](v1/fixtures/capacity-invalid.json)           | Cases of capability `capacity`, held to the claim of `invalid.json`                                                                                                            |
 | [`catalog-parts.json`](v1/fixtures/catalog-parts.json)                 | Cases of capability `catalog-parts`, held to the claim of `valid.json`                                                                                                         |
 | [`catalog-parts-invalid.json`](v1/fixtures/catalog-parts-invalid.json) | Cases of capability `catalog-parts`, held to the claim of `invalid.json`                                                                                                       |
+| [`node.json`](v1/fixtures/node.json)                                   | Cases of capability `node`, held to the claim of `valid.json`                                                                                                                  |
+| [`node-invalid.json`](v1/fixtures/node-invalid.json)                   | Cases of capability `node`, held to the claim of `invalid.json`                                                                                                                |
 | [`sequences.json`](v1/fixtures/sequences.json)                         | Each is an ordered list of frames with their senders and the verdict of the receiving state machine: accepted, discarded, a reply it must send, or a violation at a named step |
 
 A sequence case names its `connection`, the `machine` under test, `initiator` or `acceptor`, and

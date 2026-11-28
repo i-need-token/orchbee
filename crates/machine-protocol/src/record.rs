@@ -7,6 +7,7 @@
 pub(crate) mod capacity;
 pub(crate) mod hub;
 pub(crate) mod link;
+pub(crate) mod node;
 
 use std::{error::Error, fmt};
 

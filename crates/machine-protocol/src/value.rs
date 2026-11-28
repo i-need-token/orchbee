@@ -1,6 +1,6 @@
 //! The value grammars the records of both machine connections share: names, tokens, machine ids,
-//! Session names, paths, ids, counts, times, host keys, the one-shot answer token, and the reset
-//! reasons of every channel kind. Each
+//! installation and Session ids, Session names, paths, ids, counts, times, host keys, the one-shot
+//! answer token, and the reset reasons of every channel kind. Each
 //! meaning has its own checked type, so a machine id never stands in for a Session name. Whether a
 //! value fits the person's catalog or the remote system belongs to the endpoints.
 
@@ -29,6 +29,7 @@ const MAXIMUM_PROMPT_BYTES: usize = 4_096;
 const MAXIMUM_TARGET_BYTES: usize = 1_024;
 const MAXIMUM_KEY_FINGERPRINT_BYTES: usize = 128;
 const MACHINE_ID_DIGITS: usize = 32;
+const NODE_ID_DIGITS: usize = 32;
 const ANSWER_TOKEN_BYTES: usize = 16;
 
 /// Whether `text` follows the `OBHS` name grammar.
@@ -137,6 +138,19 @@ text_value!(
     /// A machine id: the 32 lowercase hexadecimal digits of a profile `id` in `machines.json`.
     MachineId,
     |text| is_lowercase_hex(text, MACHINE_ID_DIGITS)
+);
+text_value!(
+    /// An installation id: 32 lowercase hexadecimal digits that one data root of a Session's
+    /// computer creates once, and by which that computer names itself to every machine it uses.
+    InstallationId,
+    |text| is_lowercase_hex(text, NODE_ID_DIGITS)
+);
+text_value!(
+    /// A Session id: 32 lowercase hexadecimal digits by which the Session's computer names one
+    /// Session to every machine it uses. A Session created again under an earlier name has a new
+    /// one.
+    SessionId,
+    |text| is_lowercase_hex(text, NODE_ID_DIGITS)
 );
 text_value!(
     /// A Session name: 1–64 bytes of ASCII letters, digits, `.`, `_`, and `-`, neither starting
@@ -437,6 +451,8 @@ name_enum!(
         NotOnline = "not-online",
         /// Hub: the link was lost before the channel could have caused an effect.
         LinkLost = "link-lost",
+        /// `node`: the node would run another release than the one the opener names.
+        VersionMismatch = "version-mismatch",
         /// A reason this build does not know for the channel.
         Unknown = "unknown",
     }

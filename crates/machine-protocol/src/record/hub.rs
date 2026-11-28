@@ -1,9 +1,10 @@
 //! The records of `machine-hub` generation 1, the connection from a TUI, a CLI command, or
 //! Desktop's bundled Client to the hub: the requests and their replies, the state events, the
-//! login episode and its questions, the channel kinds `session` and `route`, and the `capacity`
-//! request of capability `capacity`. The capability-gated `install` request, the `connect` member `install`, the `machine` members
-//! `offer` and `transfer`, the state `installing`, and the wait reason `install-consent` are not
-//! part of this build: they decode as unknown types, unknown members, or growable fallbacks.
+//! login episode and its questions, the channel kinds `session` and `route`, the `node` channel of
+//! capability `node`, and the `capacity` request of capability `capacity`. The capability-gated
+//! `install` request, the `connect` member `install`, the `machine` members `offer` and
+//! `transfer`, the state `installing`, and the wait reason `install-consent` are not part of this
+//! build: they decode as unknown types, unknown members, or growable fallbacks.
 //!
 //! A member whose presence depends on a growable value — a state, outcome, or question kind — is
 //! checked against a known value and admitted, then dropped, with a value this build does not
@@ -13,12 +14,13 @@ use orchbee_connection_handshake::ProductVersion;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AnswerToken, Count, HostKey, Id, InvalidValue, MachineId, Name, PathText, Prompt, ResetReason,
-    SessionName, Target, Time, Token,
+    AnswerToken, Count, HostKey, Id, InvalidValue, MachineId, Name, Node, PathText, Prompt,
+    ResetReason, SessionName, Target, Time, Token,
     protocol::{KindRules, Members, Protocol, Refused, sealed::Codec},
     record::{
         capacity::{Capacity, WireCapacity},
         closed, members_of,
+        node::WireNode,
     },
     value::{SHARED_RESET_REASONS, True, name_enum},
 };
@@ -40,6 +42,8 @@ name_enum!(
         Session = "session",
         /// Relayed to a link `route` channel.
         Route = "route",
+        /// Relayed to a link `node` channel; capability `node`.
+        Node = "node",
     }
 );
 
@@ -56,6 +60,13 @@ pub enum Channel {
         /// The Machine.
         machine: MachineId,
     },
+    /// The Worker of one remote node on the Machine, through the link.
+    Node {
+        /// The Machine.
+        machine: MachineId,
+        /// The node, and the release it must run.
+        node: Node,
+    },
 }
 
 impl Channel {
@@ -65,6 +76,7 @@ impl Channel {
         match self {
             Self::Session { .. } => ChannelKind::Session,
             Self::Route { .. } => ChannelKind::Route,
+            Self::Node { .. } => ChannelKind::Node,
         }
     }
 
@@ -72,14 +84,16 @@ impl Channel {
     #[must_use]
     pub const fn machine(&self) -> &MachineId {
         match self {
-            Self::Session { machine } | Self::Route { machine } => machine,
+            Self::Session { machine } | Self::Route { machine } | Self::Node { machine, .. } => {
+                machine
+            }
         }
     }
 }
 
 name_enum!(
-    /// A hub channel's `close` outcome; it grows with fallback `unknown`. `session` lists `ended`,
-    /// `failed`, and `lost`; `route` lists `replied` and `lost`.
+    /// A hub channel's `close` outcome; it grows with fallback `unknown`. `session` and `node` list
+    /// `ended`, `failed`, and `lost`; `route` lists `replied` and `lost`.
     pub enum Outcome {
         /// The link channel ended.
         Ended = "ended",
@@ -969,7 +983,36 @@ const ROUTE_REASONS: [ResetReason; 9] = [
     ResetReason::LinkLost,
     ResetReason::TooLarge,
 ];
+const NODE_REASONS: [ResetReason; 9] = [
+    SHARED_RESET_REASONS[0],
+    SHARED_RESET_REASONS[1],
+    SHARED_RESET_REASONS[2],
+    SHARED_RESET_REASONS[3],
+    SHARED_RESET_REASONS[4],
+    ResetReason::NotFound,
+    ResetReason::NotOnline,
+    ResetReason::LinkLost,
+    ResetReason::VersionMismatch,
+];
+/// The reasons of every hub channel kind, which a `reset` is read against before its channel's
+/// kind narrows them.
+const ALL_REASONS: [ResetReason; 12] = [
+    SHARED_RESET_REASONS[0],
+    SHARED_RESET_REASONS[1],
+    SHARED_RESET_REASONS[2],
+    SHARED_RESET_REASONS[3],
+    SHARED_RESET_REASONS[4],
+    ResetReason::NotFound,
+    ResetReason::NotOnline,
+    ResetReason::LinkLost,
+    ResetReason::SessionNotRunning,
+    ResetReason::InvalidSession,
+    ResetReason::TooLarge,
+    ResetReason::VersionMismatch,
+];
 
+/// The member that names a channel's Machine.
+const MACHINE_MEMBER: &str = "machine";
 const ATTACH: &str = "attach";
 const RELOAD: &str = "reload";
 const CONNECT: &str = "connect";
@@ -1598,7 +1641,7 @@ fn encode_question(question: &Question) -> WireQuestion {
 
 impl Codec for Hub {
     const FACTS_FIRST: bool = false;
-    const RESET_REASONS: &'static [ResetReason] = &ROUTE_REASONS;
+    const RESET_REASONS: &'static [ResetReason] = &ALL_REASONS;
 
     type Channel = Channel;
     type ChannelKind = ChannelKind;
@@ -1616,16 +1659,27 @@ impl Codec for Hub {
             Some(ChannelKind::Route) => Channel::Route {
                 machine: closed::<WireMachineMember>(members)?.machine,
             },
+            // The rest are the link's node members, so one grammar reads them on both connections.
+            Some(ChannelKind::Node) => {
+                let mut members = members;
+                let machine = members.remove(MACHINE_MEMBER).ok_or(Refused)?;
+                Channel::Node {
+                    machine: serde_json::from_value(machine).map_err(|_| Refused)?,
+                    node: closed::<WireNode>(members)?.into(),
+                }
+            }
         }))
     }
 
     fn encode_open(channel: &Channel) -> (&'static str, Members) {
-        (
-            channel.kind().as_str(),
-            members_of(&WireMachineMember {
-                machine: channel.machine().clone(),
-            }),
-        )
+        let mut members = match channel {
+            Channel::Session { .. } | Channel::Route { .. } => Members::new(),
+            Channel::Node { node, .. } => members_of(&WireNode::from(node)),
+        };
+        members.extend(members_of(&WireMachineMember {
+            machine: channel.machine().clone(),
+        }));
+        (channel.kind().as_str(), members)
     }
 
     fn channel_kind(channel: &Channel) -> ChannelKind {
@@ -1634,7 +1688,7 @@ impl Codec for Hub {
 
     fn rules(kind: ChannelKind) -> KindRules {
         match kind {
-            ChannelKind::Session => KindRules::STREAM,
+            ChannelKind::Session | ChannelKind::Node => KindRules::STREAM,
             ChannelKind::Route => KindRules::ROUTE,
         }
     }
@@ -1643,6 +1697,7 @@ impl Codec for Hub {
         match kind {
             ChannelKind::Session => &SESSION_REASONS,
             ChannelKind::Route => &ROUTE_REASONS,
+            ChannelKind::Node => &NODE_REASONS,
         }
     }
 
@@ -1669,7 +1724,7 @@ impl Codec for Hub {
         matches!(
             (kind, outcome),
             (
-                ChannelKind::Session,
+                ChannelKind::Session | ChannelKind::Node,
                 Outcome::Ended | Outcome::Failed | Outcome::Lost
             ) | (ChannelKind::Route, Outcome::Replied | Outcome::Lost)
         )

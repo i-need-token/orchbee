@@ -148,6 +148,12 @@ pub const CAPACITY: &str = "capacity";
 /// without it receives a catalog only whole, so never one that lists more than 64 Machines.
 pub const CATALOG_PARTS: &str = "catalog-parts";
 
+/// The `machine-hub` and `machine-link` capability before a client may open a `node` channel to a
+/// Machine, and the hub a `node` channel to its helper, which carries the connection between a
+/// Session's Server and the Worker of its remote node on that machine. No build offers it before the
+/// helper serves that channel.
+pub const NODE: &str = "node";
+
 /// The `worker-host` capability before a Worker may ask a Host to run a program without a terminal,
 /// which outlives the Worker, and the Host reports its exit with `ProgramExited`.
 pub const BACKGROUND_PROGRAMS: &str = "background-programs";
@@ -326,7 +332,8 @@ impl ConnectionKind {
                 TERMINAL_LIFECYCLE_READ,
             ]),
             Self::Keeper => capability_set(&[PARENT, PROGRAMS, PTY, RECOVERY, REEXEC]),
-            Self::MachineHub | Self::MachineLink => self.capabilities(),
+            Self::MachineHub => capability_set(&[CAPACITY, CATALOG_PARTS, NODE]),
+            Self::MachineLink => capability_set(&[CAPACITY, NODE]),
         }
     }
 

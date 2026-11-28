@@ -65,7 +65,8 @@
 				{
 					"name": "catalog-parts",
 					"addedIn": "0.1.0-beta.23"
-				}
+				},
+				{ "name": "node", "addedIn": "0.1.0-beta.27" }
 			],
 			"fingerprintInputs": [
 				"crates/connection-handshake/src",
@@ -77,7 +78,10 @@
 		"machine-link": {
 			"generations": { "lowest": 1, "highest": 1 },
 			"superseded": [],
-			"capabilities": [{ "name": "capacity", "addedIn": "0.1.0-beta.23" }],
+			"capabilities": [
+				{ "name": "capacity", "addedIn": "0.1.0-beta.23" },
+				{ "name": "node", "addedIn": "0.1.0-beta.27" }
+			],
 			"fingerprintInputs": [
 				"crates/connection-handshake/src",
 				"crates/machine-protocol/src",

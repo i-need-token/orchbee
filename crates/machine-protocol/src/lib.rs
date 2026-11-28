@@ -30,10 +30,11 @@ pub use orchbee_connection_handshake::Extensions;
 pub use protocol::{MAXIMUM_ROUTE_REPLY_BYTES, MAXIMUM_ROUTE_REQUEST_BYTES, Protocol};
 pub use record::{
     ByeReason, Close, EncodeError, MAXIMUM_CREDIT, Message, Open, Record, RecordError, Role,
+    node::Node,
 };
 pub use value::{
-    AnswerToken, Count, HostKey, Id, InvalidValue, KeyFingerprint, MAXIMUM_COUNT, MachineId, Name,
-    PathText, Prompt, ResetReason, SessionName, Target, Time, Token,
+    AnswerToken, Count, HostKey, Id, InstallationId, InvalidValue, KeyFingerprint, MAXIMUM_COUNT,
+    MachineId, Name, PathText, Prompt, ResetReason, SessionId, SessionName, Target, Time, Token,
 };
 
 /// A machine's free capacity, shared by both connections' `capacity` replies.

@@ -1,16 +1,17 @@
 //! The records of `machine-link` generation 1, the connection from the hub to the remote helper:
 //! the helper's `facts` event, the channel kinds `session`, `route`, and `ensure-session` with
-//! their outcomes and reasons, and the `capacity` request of capability `capacity`. The
-//! capability-gated `install` channel and the `facts` members `origin` and `install` are not part
-//! of this build: an `install` open is an unknown kind and a gated member is an unknown member.
+//! their outcomes and reasons, the `node` channel of capability `node`, and the `capacity` request
+//! of capability `capacity`. The capability-gated `install` channel and the `facts` members
+//! `origin` and `install` are not part of this build: an `install` open is an unknown kind and a
+//! gated member is an unknown member.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
 
 use crate::{
-    Name, PathText, ResetReason, SessionName, Token,
+    Name, Node, PathText, ResetReason, SessionName, Token,
     protocol::{KindRules, Members, Protocol, Refused, sealed::Codec},
-    record::{capacity::Capacity, closed, members_of},
+    record::{capacity::Capacity, closed, members_of, node::WireNode},
     value::{SHARED_RESET_REASONS, name_enum},
 };
 
@@ -30,6 +31,8 @@ name_enum!(
         Route = "route",
         /// Starts a Session's Server when it is not running and waits for it to report ready.
         EnsureSession = "ensure-session",
+        /// Bytes relayed unread to and from the Worker of one remote node; capability `node`.
+        Node = "node",
     }
 );
 
@@ -48,6 +51,8 @@ pub enum Channel {
         /// The Session.
         session: SessionName,
     },
+    /// Relay to the Worker of the node, which runs the release the open names.
+    Node(Node),
 }
 
 impl Channel {
@@ -58,6 +63,7 @@ impl Channel {
             Self::Session { .. } => ChannelKind::Session,
             Self::Route => ChannelKind::Route,
             Self::EnsureSession { .. } => ChannelKind::EnsureSession,
+            Self::Node(_) => ChannelKind::Node,
         }
     }
 }
@@ -65,9 +71,9 @@ impl Channel {
 /// A link channel's `close` outcome. Each kind lists its own and reads any other as `Unknown`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Outcome {
-    /// `session`: the endpoint closed and every byte it sent was relayed.
+    /// `session` and `node`: the endpoint closed and every byte it sent was relayed.
     Ended,
-    /// `session`: an endpoint I/O error; `ensure-session`: the Server did not start.
+    /// `session` and `node`: an endpoint I/O error; `ensure-session`: the Server did not start.
     Failed,
     /// `route`: the reply packet was sent.
     Replied,
@@ -147,7 +153,15 @@ const ENSURE_SESSION_REASONS: [ResetReason; 6] = [
     SHARED_RESET_REASONS[4],
     ResetReason::InvalidSession,
 ];
-const ALL_REASONS: [ResetReason; 8] = [
+const NODE_REASONS: [ResetReason; 6] = [
+    SHARED_RESET_REASONS[0],
+    SHARED_RESET_REASONS[1],
+    SHARED_RESET_REASONS[2],
+    SHARED_RESET_REASONS[3],
+    SHARED_RESET_REASONS[4],
+    ResetReason::VersionMismatch,
+];
+const ALL_REASONS: [ResetReason; 9] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
     SHARED_RESET_REASONS[2],
@@ -156,6 +170,7 @@ const ALL_REASONS: [ResetReason; 8] = [
     ResetReason::SessionNotRunning,
     ResetReason::InvalidSession,
     ResetReason::TooLarge,
+    ResetReason::VersionMismatch,
 ];
 
 #[derive(Deserialize, Serialize)]
@@ -210,6 +225,7 @@ impl Codec for Link {
             Some(ChannelKind::EnsureSession) => Channel::EnsureSession {
                 session: closed::<WireSession>(members)?.session,
             },
+            Some(ChannelKind::Node) => Channel::Node(closed::<WireNode>(members)?.into()),
         }))
     }
 
@@ -221,6 +237,7 @@ impl Codec for Link {
                 })
             }
             Channel::Route => Map::new(),
+            Channel::Node(node) => members_of(&WireNode::from(node)),
         };
         (channel.kind().as_str(), members)
     }
@@ -231,7 +248,7 @@ impl Codec for Link {
 
     fn rules(kind: ChannelKind) -> KindRules {
         match kind {
-            ChannelKind::Session => KindRules::STREAM,
+            ChannelKind::Session | ChannelKind::Node => KindRules::STREAM,
             ChannelKind::Route => KindRules::ROUTE,
             ChannelKind::EnsureSession => KindRules::NONE,
         }
@@ -242,6 +259,7 @@ impl Codec for Link {
             ChannelKind::Session => &SESSION_REASONS,
             ChannelKind::Route => &ROUTE_REASONS,
             ChannelKind::EnsureSession => &ENSURE_SESSION_REASONS,
+            ChannelKind::Node => &NODE_REASONS,
         }
     }
 
@@ -285,8 +303,10 @@ impl Codec for Link {
     fn kind_lists(outcome: &Outcome, kind: ChannelKind) -> bool {
         matches!(
             (kind, outcome),
-            (ChannelKind::Session, Outcome::Ended | Outcome::Failed)
-                | (ChannelKind::Route, Outcome::Replied)
+            (
+                ChannelKind::Session | ChannelKind::Node,
+                Outcome::Ended | Outcome::Failed
+            ) | (ChannelKind::Route, Outcome::Replied)
                 | (
                     ChannelKind::EnsureSession,
                     Outcome::Ready { .. } | Outcome::Failed | Outcome::Unknown
