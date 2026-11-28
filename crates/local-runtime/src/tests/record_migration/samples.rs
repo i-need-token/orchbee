@@ -27,7 +27,9 @@ fn version(bytes: &[u8]) -> u64 {
 /// The suite that keeps each versioned record's samples, beside the store that opens it.
 const fn samples_owner(record: VersionedRecord) -> &'static str {
     match record {
-        VersionedRecord::PluginRegistry | VersionedRecord::SessionLifecycle => "local-runtime",
+        VersionedRecord::PluginRegistry
+        | VersionedRecord::SessionLifecycle
+        | VersionedRecord::SessionDetails => "local-runtime",
         VersionedRecord::Machines
         | VersionedRecord::MachineSpaces
         | VersionedRecord::TuiPosition => "workbench-client",
@@ -94,6 +96,10 @@ fn every_stored_sample_opens_through_todays_opener() {
                     .unwrap()
                     .is_some()
             }
+            Some("details") => {
+                versioned.push((VersionedRecord::SessionDetails, version(&bytes)));
+                open_details(&root, &bytes)
+            }
             Some("plugin-registry") => {
                 versioned.push((VersionedRecord::PluginRegistry, version(&bytes)));
                 open_plugin_registry(&root, &bytes)
@@ -110,6 +116,22 @@ fn every_stored_sample_opens_through_todays_opener() {
             );
         }
     }
+}
+
+/// Stores a Session details sample as the details of the Session `SCOPE` and reads it as a
+/// listing does, which shows the display name only from a record it can use.
+fn open_details(root: &crate::DataRoot, bytes: &[u8]) -> bool {
+    let folder = root.sessions().join(SCOPE);
+    let _pins = create_state_directory(&folder).unwrap();
+    write_private(
+        folder.join(VersionedRecord::SessionDetails.file_name()),
+        bytes,
+    )
+    .unwrap();
+    let session = crate::SessionName::parse(SCOPE).unwrap();
+    crate::session_catalog::details::read(root, &session, &folder)
+        .label
+        .is_some()
 }
 
 #[cfg(windows)]

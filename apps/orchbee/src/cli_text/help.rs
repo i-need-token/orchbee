@@ -509,12 +509,20 @@ impl super::CliText {
                 "通过标准输入和输出转发一条 Client 连接。",
             ),
             HelpTopic::Family(Family::Session) => (
-                "Find and reconnect to named local sessions.",
-                "查找和重新连接命名的本地会话。",
+                "Create, find and reconnect to named local sessions.",
+                "创建、查找和重新连接命名的本地会话。",
             ),
             HelpTopic::Command(CommandPath::SessionList) => (
                 "List named local terminal sessions.",
                 "列出命名的本地终端会话。",
+            ),
+            HelpTopic::Command(CommandPath::SessionCreate) => (
+                "Create a local session, empty or as a copy.",
+                "创建本地会话，空白或作为副本。",
+            ),
+            HelpTopic::Command(CommandPath::SessionRename) => (
+                "Set a local session's display name.",
+                "设置本地会话的显示名称。",
             ),
             HelpTopic::Command(CommandPath::SessionAttach) => (
                 "Open a named local terminal session.",

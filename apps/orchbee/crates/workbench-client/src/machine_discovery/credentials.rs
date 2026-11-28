@@ -183,7 +183,10 @@ impl Credentials {
         let _started = thread::Builder::new()
             .name("orchbee-machine-forget-removed".into())
             .spawn(move || {
-                let _outcome = store.forget(&machine);
+                // A copy of this Session keeps the Machine's ID and so its answers.
+                if !crate::machines::still_saved(machine.as_str()) {
+                    let _outcome = store.forget(&machine);
+                }
             });
     }
 

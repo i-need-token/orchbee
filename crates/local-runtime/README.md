@@ -404,30 +404,30 @@ and `HOME` elsewhere. Resolution reads only the environment its caller supplies 
 file; an empty or relative `ORCHBEE_HOME` is `invalid-path` and never falls back to home. The
 [layout proposal](../../proposals/platform/data-root-layout.md) owns the tree and its later phases.
 
-| Path                                                 | Owner and use                                                                                                                                        |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.toml`                                        | Device settings, and `default`'s until it keeps its own ([settings files](#device-and-session-settings)); `ORCHBEE_CONFIG_FILE` moves only this file |
-| `sessions/<session>/`                                | One Session's folder, named by the Session: its catalog record, checkpoints, kept output, TUI position, settings, saved machines and last-seen list  |
-| `agent-detection/<provider>.toml`                    | Detection rule overrides a person writes                                                                                                             |
-| `logs/<YYYY-MM-DD>.jsonl`                            | Daily diagnostic log of every process, named by local date                                                                                           |
-| `logs/destructive-commands.jsonl`                    | Destructive request log and its `.1` generation                                                                                                      |
-| `internal/version.json`                              | Layout record and the newest Orchbee version that used the root; `version.lock` and `version.pending` guard its replacement                          |
-| `internal/config.lock`                               | Writer lock of every settings file in the root                                                                                                       |
-| `internal/sessions.lock`                             | Namespace lock that serializes Session activation and deletion                                                                                       |
-| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and last-seen list where Sessions share them; elsewhere `default` reads them until it writes its own              |
-| `internal/cache/agent-detection/`                    | Downloaded detection rules and `catalog.json`, which names the URL                                                                                   |
-| `internal/cache/cohort/<key>.txt`                    | What the last full check of one native cohort found; `cohort.lock` guards every record                                                               |
-| `internal/desktop/`                                  | Desktop's Electron `userData`, which its bundled Client creates; [Desktop](../../apps/desktop/docs/data-root.md) owns what it holds                  |
-| `internal/backups/<date>-upgrade-<version>/`         | Originals of the records one product version migrated, at their paths relative to the root; the three newest folders stay                            |
-| `internal/local-history/`                            | Local History, which [`orchbee-files`](../../apps/orchbee-files/README.md#local-history) places and keeps                                            |
-| `internal/plugins/registry.json`                     | Plugin registry, folder assignments, and recorded cleanup                                                                                            |
-| `internal/plugins/<folder>/`                         | One plugin's `config/`, `data/`, and `source/<version>/`                                                                                             |
-| `internal/plugins/source.pending/`                   | The source a running install fetches before it moves                                                                                                 |
-| `internal/integrations/agent-observation/<version>/` | Agent observation Capsules the [integration writer](../agent-integration-writer/README.md#capsule-location-and-ownership) installs and names         |
-| `internal/machines/hub.lock`                         | The machine hub's single-instance lock; it and `machine_hub_endpoint` freeze at the first public release                                             |
-| `internal/runtime/<session>/`                        | A Session's runtime folder in every environment, unless `ORCHBEE_RUNTIME_BASE` names another base                                                    |
-| `internal/nodes/<installation>/<session>/`           | A remote node's record and runtime folder, named by the Session's computer and the Session's ID there; no Session of this machine lists it           |
-| `internal/tmp/`                                      | Scrollback documents an earlier build left; nothing writes here, and a default uninstall removes the folder                                          |
+| Path                                                 | Owner and use                                                                                                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config.toml`                                        | Device settings, and `default`'s until it keeps its own ([settings files](#device-and-session-settings)); `ORCHBEE_CONFIG_FILE` moves only this file              |
+| `sessions/<session>/`                                | One Session's folder, named by the Session: its catalog record, display name, checkpoints, kept output, TUI position, settings, saved machines and last-seen list |
+| `agent-detection/<provider>.toml`                    | Detection rule overrides a person writes                                                                                                                          |
+| `logs/<YYYY-MM-DD>.jsonl`                            | Daily diagnostic log of every process, named by local date                                                                                                        |
+| `logs/destructive-commands.jsonl`                    | Destructive request log and its `.1` generation                                                                                                                   |
+| `internal/version.json`                              | Layout record and the newest Orchbee version that used the root; `version.lock` and `version.pending` guard its replacement                                       |
+| `internal/config.lock`                               | Writer lock of every settings file in the root                                                                                                                    |
+| `internal/sessions.lock`                             | Namespace lock that serializes Session activation, creation, display names and deletion                                                                           |
+| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and last-seen list where Sessions share them; elsewhere `default` reads them until it writes its own                           |
+| `internal/cache/agent-detection/`                    | Downloaded detection rules and `catalog.json`, which names the URL                                                                                                |
+| `internal/cache/cohort/<key>.txt`                    | What the last full check of one native cohort found; `cohort.lock` guards every record                                                                            |
+| `internal/desktop/`                                  | Desktop's Electron `userData`, which its bundled Client creates; [Desktop](../../apps/desktop/docs/data-root.md) owns what it holds                               |
+| `internal/backups/<date>-upgrade-<version>/`         | Originals of the records one product version migrated, at their paths relative to the root; the three newest folders stay                                         |
+| `internal/local-history/`                            | Local History, which [`orchbee-files`](../../apps/orchbee-files/README.md#local-history) places and keeps                                                         |
+| `internal/plugins/registry.json`                     | Plugin registry, folder assignments, and recorded cleanup                                                                                                         |
+| `internal/plugins/<folder>/`                         | One plugin's `config/`, `data/`, and `source/<version>/`                                                                                                          |
+| `internal/plugins/source.pending/`                   | The source a running install fetches before it moves                                                                                                              |
+| `internal/integrations/agent-observation/<version>/` | Agent observation Capsules the [integration writer](../agent-integration-writer/README.md#capsule-location-and-ownership) installs and names                      |
+| `internal/machines/hub.lock`                         | The machine hub's single-instance lock; it and `machine_hub_endpoint` freeze at the first public release                                                          |
+| `internal/runtime/<session>/`                        | A Session's runtime folder in every environment, unless `ORCHBEE_RUNTIME_BASE` names another base                                                                 |
+| `internal/nodes/<installation>/<session>/`           | A remote node's record and runtime folder, named by the Session's computer and the Session's ID there; no Session of this machine lists it                        |
+| `internal/tmp/`                                      | Scrollback documents an earlier build left; nothing writes here, and a default uninstall removes the folder                                                       |
 
 On macOS and Linux each folder and file is admitted by how it behaves, never by file system name,
 and nothing is repaired: an item that breaks a rule is refused with an `AdmissionRefusal` that names
@@ -516,8 +516,8 @@ store change; the module's tests drive every store through an injected step.
 
 A stored sample of every released format keeps opening through today's opener. Each sample is a
 test file named `<record>-v<version>` beside the tests of the store that opens it:
-`src/tests/record_migration/record-samples/` holds the Session record, the restore notice and the
-plugin registry, Workbench Client keeps the machine and TUI position records, `orchbee-files` keeps
+`src/tests/record_migration/record-samples/` holds the Session record, the restore notice, the
+Session details and the plugin registry, Workbench Client keeps the machine and TUI position records, `orchbee-files` keeps
 the parent-folder repository consents, the Server's
 checkpoint load tests keep a checkpoint slot with the kept terminal output it names, since the
 Server parses both payloads, and the Server's binding record tests keep a binding record. A format change adds its sample beside the earlier ones and removes
@@ -553,10 +553,11 @@ one. A file the held version created has no copy and stays, and loading treats i
 copy. The restore notice needs no restore, since every Server start writes its own, and nothing
 reads the `layouts` folder.
 
-| Record                            | Version and extension object | While its version is one this build cannot use                                                          |
-| --------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `internal/plugins/registry.json`  | `version`; `extensions`      | Readers see no plugin; link, install, folder assignment and cleanup are refused with `UnusableRegistry` |
-| `sessions/<session>/session.json` | `version`; `extensions`      | The catalog lists the Session as unrecognized with reason `Version`; it is neither started nor deleted  |
+| Record                            | Version and extension object | While its version is one this build cannot use                                                                                        |
+| --------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `internal/plugins/registry.json`  | `version`; `extensions`      | Readers see no plugin; link, install, folder assignment and cleanup are refused with `UnusableRegistry`                               |
+| `sessions/<session>/session.json` | `version`; `extensions`      | The catalog lists the Session as unrecognized with reason `Version`; it is neither started nor deleted                                |
+| `sessions/<session>/details.json` | `version`; `extensions`      | Listings show the Session without its display name, ordered by its folder's creation time; `session rename` refuses with `unreadable` |
 
 The binding record, `sessions/<session>/bindings.json`, keeps the same `version` 1 and `extensions`
 rules without being a versioned record: two installed versions read it at once, so it never migrates
@@ -575,6 +576,8 @@ idle move began, which `session_moved_to` reads without a lock for a Client that
 fresh generation starts without any of them. A record migrates only in a
 process that writes it: the plugin registry when a writer changes it, and `session.json` when it is
 published, which outside the Server happens only after proving no Server of the Session runs.
+The Session catalog owns `details.json`, which `session create` and `session rename` write and a
+listing reads.
 Workbench Client owns the machine and TUI position records, kept through `VersionedFile`, with the
 same rules. `VersionedFile::session` of `default` for the machine catalog and its last-seen list
 reads the copy in `internal/state/` until the Session's own file exists; the first write creates
@@ -837,8 +840,26 @@ node scripts/tla/run-models.mjs --models session-crash-recovery
 
 `SessionCatalog` serializes default/named activation and named deletion with one private per-user
 namespace lock, `internal/sessions.lock`. Activation holds it from before runtime creation through
-readiness. Read-only enumeration creates nothing, includes default, sorts names without letter case
-and rejects unsafe or corrupt entries instead of hiding them. Inventory is limited to 256 sessions.
+readiness. Read-only enumeration creates nothing, lists default first and the rest in the order
+they were made, and rejects unsafe or corrupt entries instead of hiding them. Inventory is limited
+to 256 sessions.
+
+Each Session's `details.json` holds its display name and when `session create` made it. The
+order is that time, or for a Session made before the record, its folder's creation time where
+the file system keeps one; a Session with neither follows the rest, and the name without letter
+case settles equal times. A display name, `SessionLabel`, is 1 to 64 characters, not only
+spaces, with no control characters, in any language; the name stays the Session's folder and
+runtime name and never changes.
+
+`SessionCatalog::create` makes a stopped Session under the namespace lock. It refuses a name
+another folder spells in any letter case, `default` included, records `details.json`, and for
+a copy gives the new Session the source's Session settings (`copy_session_settings`) and saved
+machines. The machines keep their IDs, and this computer remembers SSH answers by machine ID,
+so the copy connects with the answers the source uses; `machine remove` forgets them only once
+no Session saves the machine. What the source last saw of their Workspaces, and its Projects,
+Workspaces, terminals and checkpoints, stay with it. A step that fails removes what the earlier
+ones wrote. `SessionCatalog::set_label` sets a Session's display name, `default`'s included,
+and keeps the rest of its record.
 
 The cleanup owner checks the original deadline and its caller's interruption predicate between filesystem phases. Interruption reports whether a published intent remains; completed removals are not rolled back.
 
@@ -847,7 +868,8 @@ and a name two folders spell. Any spelling of a name deletes the Session created
 admitted stopped receipt (or never-activated runtime), free lifetime, checkpoint and TUI position
 locks, and absent endpoints are required before publishing the durable Deleting record, which fences
 activation and survives partial cleanup. The owner removes only known Session and runtime files,
-including `terminal-output/` entries, the binding record, a `layouts/` folder an earlier build kept, and the Terminal
+including `terminal-output/` entries, the binding record, its settings, saved machines,
+last-seen list and details, a `layouts/` folder an earlier build kept, and the Terminal
 Host's `host-fatal.json`, `host-fatal.previous.json` and `host-diagnostics.jsonl` records and its
 Keeper's `keeper-fatal.json`, `keeper-fatal.previous.json` and `keeper-diagnostics.jsonl` in the
 `host` folder, plus on POSIX
@@ -1455,6 +1477,10 @@ rest from its own file:
 - A device key in a Session's file is reported as `device-setting`, disposition `ignored`.
 - A relative path in a Session's file resolves against the folder of `config.toml`, so a key keeps
   its meaning in either file.
+- `copy_session_settings` gives a Session that `session create --copy` makes the Session keys of
+  its source: the source's own file, or for `default` while it reads `config.toml`, the Session
+  keys `config.toml` holds, as `default`'s first edit takes them. A source with no file leaves
+  the copy with the defaults.
 - An explicit `ORCHBEE_CONFIG_FILE`, or a read without a Session, is one file that holds every key
   for every Session, as `config.toml` was before Sessions kept their own settings.
 - Session settings are unfinished, so a build for the release environment keeps every key in

@@ -55,6 +55,16 @@ impl super::CliText {
                 "Machine name; default: the target's host name.",
                 "机器名称；默认使用目标的主机名。",
             ),
+            (CommandPath::SessionCreate | CommandPath::SessionRename, "--label") => (
+                "<text>",
+                "Display name: 1 to 64 characters in any language.",
+                "显示名称：1 到 64 个字符，可用任何语言。",
+            ),
+            (CommandPath::SessionCreate, "--copy") => (
+                "<name>",
+                "Session whose settings and saved machines the new session starts with.",
+                "新会话从中复制设置和已保存机器的会话。",
+            ),
             (CommandPath::WorkspaceSetMachine, "--to") => (
                 "<machine>",
                 "Where the workspace goes: a saved machine's ID or exact name, or local for this computer.",

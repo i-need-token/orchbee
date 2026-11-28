@@ -913,3 +913,23 @@ pub fn runtime_location() -> io::Result<(PathBuf, String)> {
     let scope = location.scope().to_owned();
     Ok((location.base, scope))
 }
+
+/// The runtime base [`runtime_location`] names, made first when it is this environment's default
+/// one in the data root, as activation makes it, for a command that takes the Session catalog
+/// before any Session ran. An explicit `ORCHBEE_RUNTIME_BASE` must already exist.
+pub fn prepared_runtime_base() -> io::Result<PathBuf> {
+    let location = session_selection::location()?;
+    if !location.default_base {
+        return Ok(location.base);
+    }
+    let environment = |name: &str| std::env::var_os(name);
+    // POSIX names the base through the data root's canonical path, as activation does.
+    #[cfg(unix)]
+    let base = orchbee_local_runtime::prepare_default_runtime_base(environment)?;
+    #[cfg(windows)]
+    let base = {
+        orchbee_local_runtime::prepare_default_runtime_base(environment)?;
+        location.base
+    };
+    Ok(base)
+}

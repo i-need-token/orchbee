@@ -1197,6 +1197,8 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         commands: &[
             CommandPath::MachineAdd,
             CommandPath::MachineRename,
+            CommandPath::SessionCreate,
+            CommandPath::SessionRename,
             CommandPath::LayoutApply,
             CommandPath::ProjectCreate,
             CommandPath::ProjectRename,
@@ -1250,6 +1252,22 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         help: None,
         apply: |options, value, _| {
             options.to = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--copy",
+        values: &[],
+        closed_values: false,
+        string_rule: Some(&super::SESSION_NAME_RULE),
+        commands: &[CommandPath::SessionCreate],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.copy = Some(value);
             Ok(())
         },
     },

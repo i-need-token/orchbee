@@ -129,6 +129,8 @@ commands! {
     ServerRestart => ["server", "restart"], 0, Operand, Portable, true, false, false;
     ServerConnect => ["server", "connect"], 0, Operand, Portable, false, false, false;
     SessionList => ["session", "list"], 0, Operand, Portable, true, false, false;
+    SessionCreate => ["session", "create"], 1, Session, Portable, true, false, false;
+    SessionRename => ["session", "rename"], 1, Session, Portable, true, false, false;
     SessionAttach => ["session", "attach"], 1, Session, Portable, false, false, false;
     SessionStop => ["session", "stop"], 1, Session, Portable, true, false, false;
     SessionDelete => ["session", "delete"], 1, Session, Portable, true, false, false;

@@ -17,7 +17,7 @@ fn unavailable_session_states_do_not_claim_a_running_server() {
     let schema: Value =
         serde_json::from_str(include_str!("../schemas/orchbee.session.list.json")).unwrap();
     let validator = jsonschema::draft202012::new(&schema).unwrap();
-    let result = json!({"sessions":[{"name":"default","default":true,"state":"recoverable","running":false,"pid":null,"runtimeDirectory":{"path":"C:/runtime"},"endpoint":"pipe"}]});
+    let result = json!({"sessions":[{"name":"default","label":null,"default":true,"state":"recoverable","running":false,"pid":null,"runtimeDirectory":{"path":"C:/runtime"},"endpoint":"pipe"}]});
     let output = emit(
         "orchbee.session.list",
         result,

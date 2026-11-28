@@ -295,6 +295,10 @@ impl Directory {
     pub(crate) fn path(&self) -> &Path {
         &self.path
     }
+    /// The data root whose `sessions/` folder this is.
+    pub(crate) const fn root(&self) -> &DataRoot {
+        &self.root
+    }
     /// One Session's folder.
     pub(crate) fn folder(&self, scope: &str) -> PathBuf {
         self.path.join(scope)

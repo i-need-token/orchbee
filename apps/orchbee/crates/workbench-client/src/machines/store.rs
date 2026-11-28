@@ -10,9 +10,8 @@ use std::{io, sync::Mutex};
 /// is never rewritten, so the store starts empty and keeps changes here until the process ends.
 static MEMORY: Mutex<Option<Catalog>> = Mutex::new(None);
 
-/// The largest `machines.json` read or written: a guard against a damaged file, about 150,000
-/// machines, so no person's machines reach it.
-const MAX_BYTES: usize = 64 * 1024 * 1024;
+/// The largest `machines.json` read or written, which a copy of a Session's catalog keeps too.
+const MAX_BYTES: usize = orchbee_local_runtime::MACHINES_RECORD_LIMIT;
 
 pub struct Store {
     record: VersionedFile,
@@ -44,26 +43,56 @@ impl Store {
         if !super::per_session() {
             return vec![device];
         }
-        let mut sessions = vec![SessionName::default_session()];
-        if let Ok(entries) = std::fs::read_dir(root.sessions()) {
-            for entry in entries.filter_map(Result::ok) {
-                let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
-                    continue;
-                };
-                if entry.file_type().is_ok_and(|kind| kind.is_dir())
-                    && let Ok(session) = SessionName::parse(&name)
-                    && !session.is_default()
-                {
-                    sessions.push(session);
-                }
-            }
-        }
+        let sessions = Self::sessions(root).unwrap_or_else(|| vec![SessionName::default_session()]);
         let mut stores: Vec<Self> = sessions
             .iter()
             .map(|session| Self::in_session(root.clone(), session))
             .collect();
         stores.push(device);
         stores
+    }
+    /// Whether a Session catalog of `root` saves the Machine `id`: each Session folder's, and
+    /// `default`'s, which is the copy in `internal/state/` until it saves its own; that copy no
+    /// longer counts once it does. A catalog, or a listing of the Session folders, that cannot
+    /// be read counts as saving it.
+    pub fn still_saved(root: &DataRoot, id: &str) -> bool {
+        Self::sessions(root).is_none_or(|sessions| {
+            sessions
+                .iter()
+                .any(|session| Self::in_session(root.clone(), session).saves(id))
+        })
+    }
+    /// `default` and each other Session with a folder in `root`, or `None` when `sessions/`
+    /// cannot be listed. A folder entry that cannot be read is left out.
+    fn sessions(root: &DataRoot) -> Option<Vec<SessionName>> {
+        let mut sessions = vec![SessionName::default_session()];
+        let entries = match std::fs::read_dir(root.sessions()) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(sessions),
+            Err(_) => return None,
+        };
+        for entry in entries.filter_map(Result::ok) {
+            if let Some(name) = entry.file_name().to_str()
+                && entry.file_type().is_ok_and(|kind| kind.is_dir())
+                && let Ok(session) = SessionName::parse(name)
+                && !session.is_default()
+            {
+                sessions.push(session);
+            }
+        }
+        Some(sessions)
+    }
+    fn saves(&self, id: &str) -> bool {
+        match self.record.read(MAX_BYTES, admits) {
+            Ok(OpenedRecord::Absent) => false,
+            Ok(OpenedRecord::Readable(bytes)) => Catalog::parse(&bytes).is_none_or(|catalog| {
+                catalog
+                    .profiles
+                    .iter()
+                    .any(|profile| profile.id.as_str() == id)
+            }),
+            Ok(OpenedRecord::Unusable(_)) | Err(_) => true,
+        }
     }
     /// A read keeps a migrated earlier record in memory; only a commit persists it.
     pub fn read(&self) -> Result<Catalog, Error> {

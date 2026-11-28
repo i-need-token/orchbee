@@ -44,17 +44,20 @@ pub enum VersionedRecord {
     SessionLifecycle,
     /// `sessions/<session>/tui-position.json`.
     TuiPosition,
+    /// `sessions/<session>/details.json`: the Session's display name and creation time.
+    SessionDetails,
 }
 
 impl VersionedRecord {
     /// Every native record, in the order `config check` lists them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Machines,
         Self::MachineSpaces,
         Self::GitParentRepositories,
         Self::PluginRegistry,
         Self::SessionLifecycle,
         Self::TuiPosition,
+        Self::SessionDetails,
     ];
 
     /// The record's stable machine name, as logs and machine-readable output spell it.
@@ -66,6 +69,7 @@ impl VersionedRecord {
             Self::PluginRegistry => "plugin-registry",
             Self::SessionLifecycle => "session",
             Self::TuiPosition => "tui-position",
+            Self::SessionDetails => "session-details",
         }
     }
 
@@ -89,6 +93,7 @@ impl VersionedRecord {
             Self::PluginRegistry => "registry",
             Self::SessionLifecycle => "session",
             Self::TuiPosition => "tui-position",
+            Self::SessionDetails => "details",
         }
     }
 
@@ -108,6 +113,7 @@ impl VersionedRecord {
             Self::PluginRegistry => "registry.json",
             Self::SessionLifecycle => "session.json",
             Self::TuiPosition => "tui-position.json",
+            Self::SessionDetails => "details.json",
         }
     }
 
@@ -123,6 +129,10 @@ impl VersionedRecord {
         &[]
     }
 }
+
+/// The largest `machines.json` the saved-machine store reads or writes, and a copy of it: a guard
+/// against a damaged file, about 150,000 machines, so no person's machines reach it.
+pub const MACHINES_RECORD_LIMIT: usize = 64 * 1024 * 1024;
 
 /// One step from version `from` to `from + 1`: a pure function of the parsed record that answers
 /// `None` when it cannot convert it. The result must carry `version` `from + 1`.

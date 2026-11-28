@@ -15,7 +15,10 @@ edits the catalog of the Session it targets, the one `--session`, `ORCHBEE_RUNTI
 `internal/state/machines.json`, where releases before per-Session catalogs kept the one catalog
 every Session shared, until its first committed edit saves its own; that copy stays as it was, so
 an earlier release still reads it, and no other Session reads it. A Session without a catalog has
-no saved machines. Per-Session catalogs are unfinished: a build for the release environment keeps
+no saved machines. `session create --copy` gives the new Session a copy of its source's catalog,
+whose machines keep their IDs, so both Sessions use the answers this computer
+[remembers](#remembered-answers) for them.
+Per-Session catalogs are unfinished: a build for the release environment keeps
 `internal/state/machines.json` and its last-seen list as the one catalog every Session shares, and
 its hub neither offers nor lists `sessions`. A read keeps a record of an earlier version migrated in memory; the first
 committed edit backs the original up under `internal/backups/` and saves the migration before
@@ -244,8 +247,10 @@ enable, disable, or a remove without `--stop-session`.
 ## Removing a machine
 
 `machine remove <id|label>` removes the record at once and forgets its
-[remembered answers](#remembered-answers). Nothing on the remote is deleted: its Orchbee, its files
-and its Session stay, and the Session keeps running.
+[remembered answers](#remembered-answers), unless another Session still saves the machine, as a
+copy made by `session create --copy` does; a catalog that cannot be read counts as saving it.
+Nothing on the remote is deleted: its Orchbee, its files and its Session stay, and the Session
+keeps running.
 
 `machine remove <id|label> --stop-session` stops the remote Session first, ending every terminal in
 it, and removes the record only once it stopped or was not running. It is destructive, so it takes
@@ -934,7 +939,8 @@ by default, or `machine connect --remember`. The hub never holds an answer and l
 the helper, that a remembered one went to `ssh`; nothing falls back to a file, and the Desktop
 application calls no store.
 
-- **Items.** One item per Machine and kind, named `Orchbee/<environment>/machine/<machine id>/<kind>`:
+- **Items.** One item per Machine and kind, shared by every Session that saves the Machine, named
+  `Orchbee/<environment>/machine/<machine id>/<kind>`:
   the environment is `orchbee` for a release and the build's `ob-dev-*` or `ob-test-*` stem
   otherwise, so builds never share items; the kind is `password` or `key-passphrase`. The item's
   readable label, `Orchbee: <machine label>` without control characters and at most 120 of its

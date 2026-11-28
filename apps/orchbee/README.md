@@ -690,10 +690,11 @@ A release build removes the entry points of features that are not yet polished a
 code; development and test builds offer every entry point. `orchbee_local_runtime::is_release()`,
 derived from the compiled environment stem, is the only owner of the decision.
 
-| Surface                       | What a release withholds                                                                                                                                                                                                                                                                                                          |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plugin` and `popup` families | Help, completion and the `--skill` guide leave them out. Any invocation that reaches one, including `help plugin`, a family without a verb or a usage error, is refused before grammar or runtime work with `stage: "release"`, `reason: "withheld-in-release"`, `feature: "plugin"` or `"popup"`, exit `4`.                      |
-| `channel` family              | Withheld the same way, `channel show` included, with `feature: "channel"`. `update` is offered in every Windows, macOS and Linux build; 0.1.0-beta.1 withheld it with `feature: "update"`. A development build's `update` and `channel set` refuse with `non-release-build` before saving a channel or touching the installation. |
+| Surface                               | What a release withholds                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugin` and `popup` families         | Help, completion and the `--skill` guide leave them out. Any invocation that reaches one, including `help plugin`, a family without a verb or a usage error, is refused before grammar or runtime work with `stage: "release"`, `reason: "withheld-in-release"`, `feature: "plugin"` or `"popup"`, exit `4`.                      |
+| `session create` and `session rename` | Withheld the same way, with `feature: "session-create"` or `"session-rename"`, until each Session keeps its own settings and saved machines in a release; `session list` stays.                                                                                                                                                   |
+| `channel` family                      | Withheld the same way, `channel show` included, with `feature: "channel"`. `update` is offered in every Windows, macOS and Linux build; 0.1.0-beta.1 withheld it with `feature: "update"`. A development build's `update` and `channel set` refuse with `non-release-build` before saving a channel or touching the installation. |
 
 Sidebar Search is withheld in every build, not only in a release, until it is finished (ORC-424):
 the TUI leaves out the Search row and its `/` key, and its code stays in place. The Machines action
@@ -747,7 +748,7 @@ replaced. On macOS and Linux the bundle is created private to the user (mode `06
 | `versions.json`           | Product version, environment stem, release flag, cohort identity and artifact digests, and whether each Session runs this Server |
 | `system.json`             | Operating system, architecture, Windows product and build or macOS version, locale and its variable, and a closed terminal token |
 | `config-check.json`       | The `config check` document                                                                                                      |
-| `sessions.json`           | The `session list` document with states                                                                                          |
+| `sessions.json`           | The `session list` document with states, each display name replaced by `<label>`                                                 |
 | `config.toml`             | The settings file, redacted                                                                                                      |
 | `logs/<YYYY-MM-DD>.jsonl` | Well-formed records of today's daily log and the six before it                                                                   |
 

@@ -152,7 +152,8 @@
 											"git-parent-repositories",
 											"plugin-registry",
 											"session",
-											"tui-position"
+											"tui-position",
+											"session-details"
 										]
 									},
 									"problem": {

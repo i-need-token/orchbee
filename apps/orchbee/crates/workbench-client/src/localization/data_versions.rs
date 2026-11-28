@@ -123,6 +123,14 @@ impl Locale {
                 || "此会话的 TUI 位置".into(),
                 |session| format!("会话 {session} 的 TUI 位置"),
             ),
+            (Self::EnUs, VersionedRecord::SessionDetails) => session.map_or_else(
+                || "This Session's display name".into(),
+                |session| format!("The display name of Session {session}"),
+            ),
+            (Self::ZhCn, VersionedRecord::SessionDetails) => session.map_or_else(
+                || "此会话的显示名称".into(),
+                |session| format!("会话 {session} 的显示名称"),
+            ),
         }
     }
 
@@ -159,6 +167,12 @@ impl Locale {
             }
             (Self::ZhCn, VersionedRecord::TuiPosition) => {
                 "TUI 会在第一个工作区打开，不会记住你上次的位置。"
+            }
+            (Self::EnUs, VersionedRecord::SessionDetails) => {
+                "The Session is listed by its name, and its display name can't be changed."
+            }
+            (Self::ZhCn, VersionedRecord::SessionDetails) => {
+                "该会话按名称列出，也无法更改其显示名称。"
             }
         }
     }

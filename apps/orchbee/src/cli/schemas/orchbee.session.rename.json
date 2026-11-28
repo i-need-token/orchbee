@@ -1,0 +1,70 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.session.rename",
+	"title": "orchbee.session.rename envelope",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["schema", "version", "source", "result"],
+	"properties": {
+		"schema": {
+			"const": "orchbee.session.rename"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind"],
+			"properties": {
+				"kind": {
+					"const": "local-runtime"
+				}
+			}
+		},
+		"result": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["name", "label", "outcome", "reason"],
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "^(?!\\.)(?!.*\\.$)[A-Za-z0-9._-]{1,64}$"
+				},
+				"label": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 64
+				},
+				"outcome": {
+					"enum": ["renamed", "unchanged", "refused"]
+				},
+				"reason": {
+					"enum": [null, "not-found", "deleting", "in-use", "unreadable", "filesystem"]
+				}
+			},
+			"oneOf": [
+				{
+					"properties": {
+						"outcome": {
+							"enum": ["renamed", "unchanged"]
+						},
+						"reason": {
+							"type": "null"
+						}
+					}
+				},
+				{
+					"properties": {
+						"outcome": {
+							"const": "refused"
+						},
+						"reason": {
+							"type": "string"
+						}
+					}
+				}
+			]
+		}
+	}
+}

@@ -49,5 +49,38 @@ pub struct UnrecognizedRecord {
     pub path: std::path::PathBuf,
 }
 
+/// Why `session create` or `session rename` changed nothing.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SessionChangeFailure {
+    /// A Session already has the name, in some letter case; `default` always does.
+    Exists,
+    /// No Session has the name: the one to rename, or the one to copy.
+    NotFound,
+    /// The Session to rename or copy is being deleted.
+    Deleting,
+    /// Another command holds the Session namespace: a Session is starting or being deleted.
+    InUse,
+    /// A record the command needs cannot be admitted, or its version is one this build cannot
+    /// use.
+    Unreadable,
+    /// The settings to copy could not be read or written.
+    Settings(crate::SettingsEditError),
+    /// Session storage could not be read or written.
+    Filesystem,
+}
+
+impl SessionChangeFailure {
+    fn storage(error: &std::io::Error) -> Self {
+        match error.kind() {
+            std::io::ErrorKind::InvalidData => Self::Unreadable,
+            std::io::ErrorKind::WouldBlock => Self::InUse,
+            std::io::ErrorKind::AlreadyExists => Self::Exists,
+            _ => Self::Filesystem,
+        }
+    }
+}
+
 mod catalog;
+pub(crate) mod details;
 pub use catalog::{NamedSessionEntry, SessionCatalog};
+pub use details::{SESSION_LABEL_LIMIT, SessionLabel};

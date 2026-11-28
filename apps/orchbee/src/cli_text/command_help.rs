@@ -375,6 +375,8 @@ A failure says what was done and what remains; running the command again continu
             (
                 _,
                 path @ (CommandPath::SessionList
+                | CommandPath::SessionCreate
+                | CommandPath::SessionRename
                 | CommandPath::SessionAttach
                 | CommandPath::SessionStop
                 | CommandPath::SessionDelete),

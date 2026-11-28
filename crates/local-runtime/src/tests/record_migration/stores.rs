@@ -177,6 +177,7 @@ fn every_store_persists_a_migration_only_in_its_writer() {
         VersionedRecord::PluginRegistry,
         VersionedRecord::SessionLifecycle,
         VersionedRecord::TuiPosition,
+        VersionedRecord::SessionDetails,
     ];
     assert_eq!(covered, VersionedRecord::ALL);
     for record in [
@@ -196,13 +197,18 @@ fn every_store_persists_a_migration_only_in_its_writer() {
     scenario(VersionedRecord::SessionLifecycle, |root| {
         Box::new(Session::open(root))
     });
-    scenario(VersionedRecord::TuiPosition, |root| {
-        File::open(VersionedFile::session(
-            root.clone(),
-            VersionedRecord::TuiPosition,
-            &SessionName::parse("work").unwrap(),
-        ))
-    });
+    for record in [
+        VersionedRecord::TuiPosition,
+        VersionedRecord::SessionDetails,
+    ] {
+        scenario(record, |root| {
+            File::open(VersionedFile::session(
+                root.clone(),
+                record,
+                &SessionName::parse("work").unwrap(),
+            ))
+        });
+    }
 }
 
 /// `default`'s machine records read the device copy that releases before per-Session records
@@ -265,7 +271,7 @@ fn default_reads_the_device_copy_of_its_machine_records_until_it_writes_its_own(
     }
 }
 
-/// A private file record: the machine records and a Session's TUI position.
+/// A private file record: the machine records and a Session's TUI position and details.
 struct File {
     record: VersionedFile,
     saved: Cell<u64>,

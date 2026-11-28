@@ -97,6 +97,56 @@ fn store_reloads_concurrent_changes_and_preserves_corruption_under_real_private_
     );
     assert_eq!(fs::read(store.record.path()).unwrap(), b"{");
 }
+// This computer keeps a Machine's remembered answers while any Session's catalog saves it, as a
+// copy made by `session create --copy` does with the same ID. `default` counts the shared copy in
+// `internal/state/` only until it saves its own, and a catalog that cannot be read counts as saving
+// the Machine.
+#[test]
+fn a_machine_stays_saved_while_any_session_saves_it() {
+    let id = ProfileId::generate().unwrap();
+    let root = Root::new(&id);
+    let data = DataRoot::at(root.0.join("data"));
+    let session = |name: &str| orchbee_local_runtime::SessionName::parse(name).unwrap();
+    let saved = || Store::still_saved(&data, id.as_str());
+    let private_folder = |folder: PathBuf| {
+        if folder.exists() {
+            return;
+        }
+        #[cfg(not(windows))]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            fs::DirBuilder::new().mode(0o700).create(&folder).unwrap();
+        }
+        #[cfg(windows)]
+        fs::create_dir(&folder).unwrap();
+    };
+    assert!(!saved());
+    let work = Store::in_session(data.clone(), &session("work"));
+    work.commit(&Edit::Add {
+        id: id.clone(),
+        draft: Draft::parse("First", "example.invalid", "work").unwrap(),
+        color: None,
+    })
+    .unwrap();
+    assert!(saved());
+    // An earlier release saved the Machine in the shared copy, which `default` still reads.
+    private_folder(data.internal());
+    private_folder(data.state());
+    fs::copy(
+        data.sessions().join("work").join(FILE),
+        data.state().join(FILE),
+    )
+    .unwrap();
+    work.commit(&Edit::Remove(id.clone())).unwrap();
+    assert!(saved());
+    Store::in_session(data.clone(), &session("default"))
+        .commit(&Edit::Remove(id.clone()))
+        .unwrap();
+    assert!(!saved());
+    private_folder(data.sessions().join("other"));
+    fs::write(data.sessions().join("other").join(FILE), b"{").unwrap();
+    assert!(saved());
+}
 #[test]
 fn extensions_survive_a_commit_and_a_newer_record_is_never_rewritten() {
     let id = ProfileId::generate().unwrap();

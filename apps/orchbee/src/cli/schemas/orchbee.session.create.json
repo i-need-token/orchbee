@@ -1,0 +1,83 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.session.create",
+	"title": "orchbee.session.create envelope",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["schema", "version", "source", "result"],
+	"properties": {
+		"schema": {
+			"const": "orchbee.session.create"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind"],
+			"properties": {
+				"kind": {
+					"const": "local-runtime"
+				}
+			}
+		},
+		"result": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["name", "label", "copy", "outcome", "reason"],
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "^(?!\\.)(?!.*\\.$)[A-Za-z0-9._-]{1,64}$"
+				},
+				"label": {
+					"type": ["string", "null"],
+					"minLength": 1,
+					"maxLength": 64
+				},
+				"copy": {
+					"type": ["string", "null"],
+					"pattern": "^(?!\\.)(?!.*\\.$)[A-Za-z0-9._-]{1,64}$"
+				},
+				"outcome": {
+					"enum": ["created", "refused"]
+				},
+				"reason": {
+					"enum": [
+						null,
+						"exists",
+						"not-found",
+						"deleting",
+						"in-use",
+						"unreadable",
+						"settings",
+						"filesystem"
+					]
+				}
+			},
+			"oneOf": [
+				{
+					"properties": {
+						"outcome": {
+							"const": "created"
+						},
+						"reason": {
+							"type": "null"
+						}
+					}
+				},
+				{
+					"properties": {
+						"outcome": {
+							"const": "refused"
+						},
+						"reason": {
+							"type": "string"
+						}
+					}
+				}
+			]
+		}
+	}
+}

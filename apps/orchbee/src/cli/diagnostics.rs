@@ -1,10 +1,10 @@
 //! `diagnostics create`: one diagnostic bundle written where the person chooses (ORC-397). The
 //! person sends it themselves; nothing is uploaded, and nothing is created in the data root.
 //!
-//! The bundle carries versions, system facts, `config check`, the Session list, integration
-//! status, redacted settings and preferences, and the well-formed records of the last seven daily
-//! logs. Every carried document passes through the local-runtime redaction rules; checkpoints,
-//! layouts, terminal output, plugin data and saved machines are never read.
+//! The bundle carries versions, system facts, `config check`, the Session list without display
+//! names, integration status, redacted settings and preferences, and the well-formed records of
+//! the last seven daily logs. Every carried document passes through the local-runtime redaction
+//! rules; checkpoints, layouts, terminal output, plugin data and saved machines are never read.
 //!
 //! Collection reads the cohort, the data root and the Session catalog and asks the running default
 //! Session for integration status only when an integration may have been enabled; it never starts
@@ -42,6 +42,8 @@ const BUNDLE_SCHEMA: &str = "orchbee.diagnostics.bundle";
 const INCLUDED: &str = "included";
 const ABSENT: &str = "absent";
 const UNAVAILABLE: &str = "unavailable";
+/// What a Session's display name becomes: a person wrote it, and no diagnosis needs it.
+const LABEL_PLACEHOLDER: &str = "<label>";
 /// Larger settings than this are not a file a person wrote by hand.
 const MAXIMUM_SETTINGS_BYTES: u64 = 1024 * 1024;
 
@@ -197,7 +199,8 @@ fn collect(locale: Locale) -> Collected {
     let sessions = answered(
         &named_sessions::run(&NamedSessionCommand::List, OutputFormat::Json, locale),
         &redactor,
-    );
+    )
+    .map(unlabelled);
     let running = listed(sessions.as_ref());
     collected.document("versions.json", Some(versions(running.as_deref())));
     collected.document("system.json", Some(system()));
@@ -274,6 +277,23 @@ fn listed(sessions: Option<&Value>) -> Option<Vec<Running>> {
             })
             .collect(),
     )
+}
+
+/// A `session list` document with each display name replaced.
+fn unlabelled(mut document: Value) -> Value {
+    if let Some(sessions) = document
+        .pointer_mut("/result/sessions")
+        .and_then(Value::as_array_mut)
+    {
+        for label in sessions
+            .iter_mut()
+            .filter_map(|session| session.get_mut("label"))
+            .filter(|label| label.is_string())
+        {
+            *label = LABEL_PLACEHOLDER.into();
+        }
+    }
+    document
 }
 
 /// The machine document a command answered on standard output, scrubbed, or `None` when it

@@ -173,8 +173,9 @@ pub mod application {
         pub use crate::local_activation::restart_cohort_directory;
         pub use crate::local_activation::{
             ActivationCause, ActivationFailure, Rejoined, StartedSession, StartupFailure,
-            activate_local_session, check_deadline, pause, refusal, rejoin_local_session,
-            runtime_base_unstarted, runtime_location, selected_session_name, target_session_name,
+            activate_local_session, check_deadline, pause, prepared_runtime_base, refusal,
+            rejoin_local_session, runtime_base_unstarted, runtime_location, selected_session_name,
+            target_session_name,
         };
         pub use crate::local_activation::{
             activate_named_session, inside_selected_session, select_session,
@@ -348,7 +349,8 @@ pub mod application {
         pub use crate::machine_color::{MachineColor, Preset};
         pub use crate::machines::{
             Catalog, Connection, Draft, Edit, Error, LOCAL, Profile, ProfileId, RemoteInstall,
-            Store, default_label, hub_target, names_this_computer, valid_label, valid_target,
+            Store, default_label, hub_target, names_this_computer, still_saved, valid_label,
+            valid_target,
         };
     }
 

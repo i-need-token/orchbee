@@ -871,6 +871,8 @@ fn fixed_outputs_are_far_below_the_bound() {
         CommandPath::OperationStatus,
         CommandPath::OperationResume,
         CommandPath::SessionList,
+        CommandPath::SessionCreate,
+        CommandPath::SessionRename,
         CommandPath::SessionAttach,
         CommandPath::SessionStop,
         CommandPath::SessionDelete,

@@ -210,6 +210,14 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
         include_str!("../../cli/schemas/orchbee.session.list.json"),
     ),
     (
+        "orchbee.session.create",
+        include_str!("../../cli/schemas/orchbee.session.create.json"),
+    ),
+    (
+        "orchbee.session.rename",
+        include_str!("../../cli/schemas/orchbee.session.rename.json"),
+    ),
+    (
         "orchbee.session.delete",
         include_str!("../../cli/schemas/orchbee.session.delete.json"),
     ),

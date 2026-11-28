@@ -305,6 +305,12 @@ impl super::CliText {
             (Locale::ZhCn, ExpectedValue::SessionName) => {
                 "1–64 个 ASCII 字母、数字、'.'、'_' 或 '-'，不以 '.' 开头或结尾，且不是 Windows 设备名"
             }
+            (Locale::EnUs, ExpectedValue::SessionLabel) => {
+                "a nonblank display name of at most 64 characters without control characters"
+            }
+            (Locale::ZhCn, ExpectedValue::SessionLabel) => {
+                "非空白、不含控制字符且最多 64 个字符的显示名称"
+            }
             (Locale::EnUs, ExpectedValue::MouseMode) => "'off' or 'on'",
             (Locale::ZhCn, ExpectedValue::MouseMode) => "'off' 或 'on'",
             (Locale::EnUs, ExpectedValue::DirectoryId) => {

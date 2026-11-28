@@ -16,7 +16,8 @@ use orchbee_local_client_protocol::ConnectClientError;
 use orchbee_local_runtime::{
     ActivationState, ModeCheckedLocalSessionRendezvous as Rendezvous, NamedSessionDeleteFailure,
     NamedSessionDeleteOutcome, NamedSessionDeleteReason as Reason, NamedSessionEntry,
-    RendezvousError, SessionCatalog as Catalog, SessionLifetimeObservation,
+    RendezvousError, SessionCatalog as Catalog, SessionChangeFailure, SessionLabel,
+    SessionLifetimeObservation, SessionName,
 };
 use serde_json::{Value, json};
 use std::{
@@ -48,6 +49,10 @@ pub(crate) fn run(command: &NamedSessionCommand, format: OutputFormat, locale: L
             super::server_stop(command, format, locale)
         }
         NamedSessionCommand::List => list(format, locale),
+        NamedSessionCommand::Create { name, label, copy } => {
+            create(name, label.as_ref(), copy.as_ref(), format, locale)
+        }
+        NamedSessionCommand::Rename { name, label } => rename(name, label, format, locale),
         NamedSessionCommand::Delete { name, confirm } => {
             match admit(
                 DestructiveCommand::SessionDelete,
@@ -121,6 +126,160 @@ fn delete(
     output
 }
 
+fn create(
+    name: &SessionName,
+    label: Option<&SessionLabel>,
+    copy: Option<&SessionName>,
+    format: OutputFormat,
+    locale: Locale,
+) -> Output {
+    let (result, finalization) = change(|catalog| {
+        catalog
+            .create(name, label, copy, &|variable| std::env::var_os(variable))
+            .map(|()| true)
+    });
+    let mut output = match result {
+        Ok(result) => {
+            let reason = result.as_ref().err().map(change_reason);
+            let document = json!({"name":name.as_str(),"label":label.map(SessionLabel::as_str),
+                "copy":copy.map(SessionName::as_str),
+                "outcome":if result.is_ok() { "created" } else { "refused" },"reason":reason});
+            let text = CliText::new(locale).cli_session_create(
+                name.as_str(),
+                copy.map(SessionName::as_str),
+                reason,
+            );
+            change_output(
+                "orchbee.session.create",
+                document,
+                text,
+                result.as_ref().err(),
+                format,
+                locale,
+            )
+        }
+        Err(failure) => failed(failure, format, locale),
+    };
+    output.finalization = finalization;
+    output
+}
+
+fn rename(
+    name: &SessionName,
+    label: &SessionLabel,
+    format: OutputFormat,
+    locale: Locale,
+) -> Output {
+    let (result, finalization) = change(|catalog| catalog.set_label(name, label));
+    let mut output = match result {
+        Ok(result) => {
+            let reason = result.as_ref().err().map(change_reason);
+            let outcome = match result {
+                Ok(true) => "renamed",
+                Ok(false) => "unchanged",
+                Err(_) => "refused",
+            };
+            let document = json!({"name":name.as_str(),"label":label.as_str(),"outcome":outcome,
+                "reason":reason});
+            let text = CliText::new(locale).cli_session_rename(
+                name.as_str(),
+                label.as_str(),
+                outcome,
+                reason,
+            );
+            change_output(
+                "orchbee.session.rename",
+                document,
+                text,
+                result.as_ref().err(),
+                format,
+                locale,
+            )
+        }
+        Err(failure) => failed(failure, format, locale),
+    };
+    output.finalization = finalization;
+    output
+}
+
+/// Runs one `session create` or `session rename` under the Session namespace lock, which
+/// activation and deletion take too; a lock held past a moment refuses at once with `in-use`.
+/// An interrupt ends the command as cancelled, even one that arrives after the change, which
+/// then stays made.
+fn change(
+    effect: impl FnOnce(&Catalog) -> Result<bool, SessionChangeFailure>,
+) -> (
+    Result<Result<bool, SessionChangeFailure>, Failure>,
+    Option<super::SourceFinalization>,
+) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut signals = match ArmedSignals::arm_interrupts_latched() {
+        Ok(signals) => signals,
+        Err(_) => return (Err(Failure::new(FailureKind::InternalFailure)), None),
+    };
+    let result = (|| -> Result<Result<bool, SessionChangeFailure>, Failure> {
+        signals.check_before(deadline)?;
+        // A computer where no Session ran yet has no runtime base, which the catalog lock needs.
+        let base = crate::local_activation::prepared_runtime_base()
+            .map_err(|error| local_error_at(error, "runtime-base"))?;
+        let root = data_root()?;
+        let catalog = match Catalog::try_lock(&base, &root) {
+            Ok(catalog) => catalog,
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                return Ok(Err(SessionChangeFailure::InUse));
+            }
+            Err(error) => return Err(local_error_at(error, "runtime-base")),
+        };
+        Ok(effect(&catalog))
+    })();
+    match signals.finish() {
+        Ok(Finish::Clear) => (result, None),
+        Ok(Finish::Cancelled { finalization, .. }) => (
+            Err(Failure::new(FailureKind::Cancelled)),
+            Some(finalization),
+        ),
+        Err(_) => (Err(Failure::new(FailureKind::InternalFailure)), None),
+    }
+}
+
+/// The reason a refused `session create` or `session rename` document names.
+const fn change_reason(failure: &SessionChangeFailure) -> &'static str {
+    match failure {
+        SessionChangeFailure::Exists => "exists",
+        SessionChangeFailure::NotFound => "not-found",
+        SessionChangeFailure::Deleting => "deleting",
+        SessionChangeFailure::InUse => "in-use",
+        SessionChangeFailure::Unreadable => "unreadable",
+        SessionChangeFailure::Settings(_) => "settings",
+        SessionChangeFailure::Filesystem => "filesystem",
+    }
+}
+
+/// The document of a `session create` or `session rename`; a refusal also writes its text to
+/// standard error, and under `text` only there.
+fn change_output(
+    schema: &str,
+    document: Value,
+    text: String,
+    refusal: Option<&SessionChangeFailure>,
+    format: OutputFormat,
+    locale: Locale,
+) -> Output {
+    let status = match refusal {
+        None => 0,
+        Some(SessionChangeFailure::Settings(_) | SessionChangeFailure::Filesystem) => 1,
+        Some(_) => 3,
+    };
+    let mut output = emit(schema, document, text.clone(), status, format, locale);
+    if output.status == status && status != 0 {
+        output.stderr = text;
+        if format == OutputFormat::Text {
+            output.stdout.clear();
+        }
+    }
+    output
+}
+
 fn failed(failure: Failure, format: OutputFormat, locale: Locale) -> Output {
     failure_output(
         failure.source(crate::cli_outcome::local_runtime_source()),
@@ -164,6 +323,7 @@ fn list(format: OutputFormat, locale: Locale) -> Output {
         let mut documents = Vec::new();
         let mut rows = Vec::new();
         let mut absent = false;
+        let mut labelled = false;
         for entry in entries {
             if Instant::now() >= deadline {
                 return Err(Failure::new(FailureKind::Timeout));
@@ -180,23 +340,34 @@ fn list(format: OutputFormat, locale: Locale) -> Output {
             let path = Value::Object(serde_json::Map::from_iter([crate::native_path::detail(
                 &entry.runtime,
             )]));
-            documents.push(
-                json!({"name":entry.name.as_str(),"default":entry.name.as_str()=="default",
+            documents.push(json!({"name":entry.name.as_str(),"label":entry.label,
+                "default":entry.name.as_str()=="default",
                 "state":state.token(),"running":state.running(),"pid":pid,
-                "runtimeDirectory":path,"endpoint":endpoint.to_str()}),
-            );
+                "runtimeDirectory":path,"endpoint":endpoint.to_str()}));
             absent |= state == SessionState::Absent;
+            labelled |= entry.label.is_some();
             // The runtime directory stays in JSON.
             rows.push(vec![
                 entry.name.as_str().to_owned(),
+                entry
+                    .label
+                    .as_deref()
+                    .map(crate::cli_text::escape::table_label)
+                    .unwrap_or_default(),
                 CliText::new(locale).cli_session_state(state).to_owned(),
             ]);
         }
         let text = if rows.is_empty() {
             CliText::new(locale).cli_session_empty().to_owned()
         } else {
+            // The display name column shows only once a Session has one.
+            if !labelled {
+                for row in &mut rows {
+                    row.remove(1);
+                }
+            }
             let mut text =
-                super::present::columns(&CliText::new(locale).cli_session_headers(), &rows);
+                super::present::columns(CliText::new(locale).cli_session_headers(labelled), &rows);
             if absent {
                 text.push_str(CliText::new(locale).cli_session_absent_note());
             }
@@ -245,6 +416,9 @@ fn observe(
         Ok(session) => session,
         Err(RendezvousError::System { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
             let state = match entry.absent_runtime_state().map_err(local_error)? {
+                // A Session `session create` made, or one that keeps only its settings or
+                // saved machines, has never run.
+                None if entry.has_folder => SessionState::Stopped,
                 None => SessionState::Absent,
                 Some(ActivationState::Stopped { .. }) => SessionState::Stopped,
                 _ => SessionState::RecoveryRequired,

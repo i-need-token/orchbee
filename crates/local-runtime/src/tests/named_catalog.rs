@@ -58,14 +58,18 @@ fn deleting(state: &std::path::Path) -> bool {
     }
 }
 
+// A Session made before `details.json` existed lists by its folder's creation time, which
+// NTFS keeps.
 #[test]
-fn inventory_is_read_only_and_sorted_without_letter_case() {
+fn inventory_is_read_only_and_lists_older_sessions_in_the_order_their_folders_were_made() {
     let fixture = Fixture::new();
     let initial = Catalog::list(&fixture.0, &fixture.root(), deadline()).unwrap();
     assert_eq!(initial.len(), 1);
     assert_eq!(initial[0].name.as_str(), "default");
     assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 0);
     let (_, _, beta) = prepared(&fixture, "beta", true);
+    // A folder's creation time follows the system clock's tick, which can be 15.6 ms.
+    std::thread::sleep(std::time::Duration::from_millis(50));
     prepared(&fixture, "Alpha", true);
     let before = fs::read_dir(&fixture.0).unwrap().count();
     let entries = Catalog::list(&fixture.0, &fixture.root(), deadline()).unwrap();
@@ -74,13 +78,13 @@ fn inventory_is_read_only_and_sorted_without_letter_case() {
             .iter()
             .map(|entry| entry.name.as_str())
             .collect::<Vec<_>>(),
-        ["default", "Alpha", "beta"]
+        ["default", "beta", "Alpha"]
     );
     assert!(entries.iter().all(|entry| !entry.deleting));
     assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), before);
     fs::write(beta.join("session.json"), b"{}").unwrap();
     let entries = Catalog::list(&fixture.0, &fixture.root(), deadline()).unwrap();
-    assert!(entries[2].unreadable);
+    assert!(entries[1].unreadable);
     assert_eq!(fs::read(beta.join("session.json")).unwrap(), b"{}");
 }
 

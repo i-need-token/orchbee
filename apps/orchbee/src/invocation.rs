@@ -999,6 +999,8 @@ struct Options {
     id: Option<String>,
     /// `workspace set-machine --to <machine>`.
     to: Option<String>,
+    /// `session create --copy <session>`.
+    copy: Option<String>,
     direction: Option<String>,
     order: Option<String>,
     terminal: Option<String>,

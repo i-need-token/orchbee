@@ -75,6 +75,7 @@ pub(crate) enum ExpectedValue {
     MetadataSequence,
     MetadataTtl,
     SessionName,
+    SessionLabel,
     PanelLabel,
     OutputFilePath,
     ClientId,

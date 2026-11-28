@@ -149,6 +149,8 @@ pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
         CommandPath::ServerRestart => &[],
         CommandPath::ServerConnect => &[],
         CommandPath::SessionList => &[],
+        CommandPath::SessionCreate => &["work", "--label", "Work", "--copy", "default"],
+        CommandPath::SessionRename => &["work", "--label", "Client work"],
         CommandPath::SessionAttach => &["work"],
         CommandPath::SessionStop => &["work", "--confirm"],
         CommandPath::SessionDelete => &["work", "--confirm"],

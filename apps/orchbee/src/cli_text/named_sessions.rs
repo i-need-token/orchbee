@@ -27,6 +27,94 @@ impl super::CliText {
         }
     }
 
+    pub(crate) fn cli_session_create(
+        self,
+        name: &str,
+        copy: Option<&str>,
+        reason: Option<&str>,
+    ) -> String {
+        let name = crate::cli_text::escape::escape(name);
+        let copy = copy.map(crate::cli_text::escape::escape);
+        let message = match (self.locale, reason, copy) {
+            (Locale::EnUs, None, None) => {
+                "Created the session with the default settings and no saved machines.".to_owned()
+            }
+            (Locale::ZhCn, None, None) => "已创建会话，使用默认设置，没有已保存的机器。".to_owned(),
+            (Locale::EnUs, None, Some(copy)) => {
+                format!("Created the session with the settings and saved machines of {copy}.")
+            }
+            (Locale::ZhCn, None, Some(copy)) => {
+                format!("已创建会话，带有 {copy} 的设置和已保存的机器。")
+            }
+            (Locale::EnUs, Some("not-found"), Some(copy)) => {
+                format!("No session named {copy} exists to copy.")
+            }
+            (Locale::ZhCn, Some("not-found"), Some(copy)) => format!("没有可复制的会话 {copy}。"),
+            (Locale::EnUs, Some("deleting"), Some(copy)) => {
+                format!("{copy} is being deleted, so it cannot be copied.")
+            }
+            (Locale::ZhCn, Some("deleting"), Some(copy)) => {
+                format!("{copy} 正在删除，无法复制。")
+            }
+            (Locale::EnUs, Some("exists"), _) => "A session with this name already exists.".to_owned(),
+            (Locale::ZhCn, Some("exists"), _) => "已有同名会话。".to_owned(),
+            (Locale::EnUs, Some("settings"), _) => {
+                "The settings to copy could not be read or saved; check them with orchbee config check."
+                    .to_owned()
+            }
+            (Locale::ZhCn, Some("settings"), _) => {
+                "无法读取或保存要复制的设置；请使用 orchbee config check 检查。".to_owned()
+            }
+            (_, Some(reason), _) => self.cli_session_change_refusal(reason).to_owned(),
+        };
+        format!("{name}: {message}\n")
+    }
+
+    pub(crate) fn cli_session_rename(
+        self,
+        name: &str,
+        label: &str,
+        outcome: &str,
+        reason: Option<&str>,
+    ) -> String {
+        let name = crate::cli_text::escape::escape(name);
+        let label = crate::cli_text::escape::quoted(label);
+        let message = match (self.locale, reason, outcome) {
+            (Locale::EnUs, None, "unchanged") => format!("The display name is already {label}."),
+            (Locale::ZhCn, None, "unchanged") => format!("显示名称已是 {label}。"),
+            (Locale::EnUs, None, _) => format!("The display name is now {label}."),
+            (Locale::ZhCn, None, _) => format!("显示名称已改为 {label}。"),
+            (Locale::EnUs, Some("not-found"), _) => "No session with this name exists.".to_owned(),
+            (Locale::ZhCn, Some("not-found"), _) => "没有此名称的会话。".to_owned(),
+            (Locale::EnUs, Some("deleting"), _) => {
+                "The session is being deleted; repeat the same delete command to finish.".to_owned()
+            }
+            (Locale::ZhCn, Some("deleting"), _) => {
+                "会话正在删除；再次执行相同的删除命令即可完成。".to_owned()
+            }
+            (_, Some(reason), _) => self.cli_session_change_refusal(reason).to_owned(),
+        };
+        format!("{name}: {message}\n")
+    }
+
+    /// The refusals `session create` and `session rename` share.
+    fn cli_session_change_refusal(self, reason: &str) -> &'static str {
+        match (self.locale, reason) {
+            (Locale::EnUs, "in-use") => "Another session is starting or being deleted; try again.",
+            (Locale::ZhCn, "in-use") => "有会话正在启动或删除；请重试。",
+            (Locale::EnUs, "unreadable") => {
+                "This version of Orchbee cannot read a session record; inspect it with orchbee config check."
+            }
+            (Locale::ZhCn, "unreadable") => {
+                "此版本的 Orchbee 无法读取会话记录；请使用 orchbee config check 检查。"
+            }
+            (Locale::EnUs, _) => {
+                "Session storage could not be written; check ownership and file sharing."
+            }
+            (Locale::ZhCn, _) => "无法写入会话存储；请检查所有权和文件占用。",
+        }
+    }
+
     pub(crate) fn cli_session_delete(
         self,
         name: &str,
@@ -89,11 +177,27 @@ impl super::CliText {
         match (self.locale, path) {
             (Locale::EnUs, CommandPath::SessionList) => crate::cli_text::HelpDetails::new(
                 "orchbee session list [--format text|json]",
-                "Read local named sessions plus default without starting or creating them.\nAt most 256 entries, default first then names in order ignoring letter case, within one 5-second deadline.\nStates: running, stopping, stopped, absent, starting, deleting, recoverable, recovery-required.\nRecoverable is a guarded observation that all exact owners are gone; later startup checks again.\nUncertain state is not reported as stopped. Inventory is the data root's session folders.\nJSON emits orchbee.session.list v1.",
+                "Read local named sessions plus default without starting or creating them.\nAt most 256 entries, default first then the rest in the order they were created, with their display names, within one 5-second deadline.\nStates: running, stopping, stopped, absent, starting, deleting, recoverable, recovery-required.\nRecoverable is a guarded observation that all exact owners are gone; later startup checks again.\nUncertain state is not reported as stopped. Inventory is the data root's session folders.\nJSON emits orchbee.session.list v1.",
             ),
             (Locale::ZhCn, CommandPath::SessionList) => crate::cli_text::HelpDetails::new(
                 "orchbee session list [--format text|json]",
-                "只读列出本地命名会话及 default，不启动或创建会话。最多 256 条，default 在前，随后按名称排序且不区分大小写，共用 5 秒期限。状态：running、stopping、stopped、absent、starting、deleting、recoverable、recovery-required。\nRecoverable 是当次受门保护的观察：全部确切所有者消失；稍后启动仍重新检查。不确定状态不会报告为已停止。清单来自数据根目录中的会话文件夹。\nJSON 输出 orchbee.session.list v1。",
+                "只读列出本地命名会话及 default，不启动或创建会话。最多 256 条，default 在前，其余按创建先后排列并显示其显示名称，共用 5 秒期限。状态：running、stopping、stopped、absent、starting、deleting、recoverable、recovery-required。\nRecoverable 是当次受门保护的观察：全部确切所有者消失；稍后启动仍重新检查。不确定状态不会报告为已停止。清单来自数据根目录中的会话文件夹。\nJSON 输出 orchbee.session.list v1。",
+            ),
+            (Locale::EnUs, CommandPath::SessionCreate) => crate::cli_text::HelpDetails::new(
+                "orchbee session create <name> [--label <label>] [--copy <session>] [--format text|json]",
+                "Create a stopped local session; it starts the first time it is used, as --session <name> starts one.\n--label sets its display name: 1–64 characters in any language.\n--copy starts it with another session's settings and saved machines, not its Projects, Workspaces or terminals.\nCopied machines keep their IDs, so the SSH answers this computer remembers for them still apply.\nA name another session has, in any letter case, is refused. JSON emits orchbee.session.create v1.",
+            ),
+            (Locale::ZhCn, CommandPath::SessionCreate) => crate::cli_text::HelpDetails::new(
+                "orchbee session create <name> [--label <label>] [--copy <session>] [--format text|json]",
+                "创建一个已停止的本地会话；第一次使用时启动，如同 --session <name> 启动会话。\n--label 设置显示名称：1–64 个字符，可用任何语言。\n--copy 让新会话带有另一个会话的设置和已保存的机器，不复制其项目、工作区和终端。\n复制的机器保留原 ID，因此这台电脑为它们记住的 SSH 回答仍然适用。\n已被其他会话使用的名称（不区分大小写）会被拒绝。JSON 输出 orchbee.session.create v1。",
+            ),
+            (Locale::EnUs, CommandPath::SessionRename) => crate::cli_text::HelpDetails::new(
+                "orchbee session rename <name> --label <label> [--format text|json]",
+                "Set the display name of a local session: 1–64 characters in any language.\nThe name stays the session's folder and runtime name and never changes.\nJSON emits orchbee.session.rename v1.",
+            ),
+            (Locale::ZhCn, CommandPath::SessionRename) => crate::cli_text::HelpDetails::new(
+                "orchbee session rename <name> --label <label> [--format text|json]",
+                "设置本地会话的显示名称：1–64 个字符，可用任何语言。\n名称仍是会话的文件夹和运行时名称，不会改变。\nJSON 输出 orchbee.session.rename v1。",
             ),
             (Locale::EnUs, CommandPath::SessionAttach) => crate::cli_text::HelpDetails::new(
                 "orchbee session attach <name> [--mouse on|off]",

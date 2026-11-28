@@ -8,6 +8,10 @@ pub(crate) enum Withheld {
     Plugin,
     Popup,
     Channel,
+    /// `session create` and `session rename`, until each Session keeps its own settings and
+    /// saved machines in a release.
+    SessionCreate,
+    SessionRename,
 }
 
 impl Withheld {
@@ -17,6 +21,8 @@ impl Withheld {
             Self::Plugin => "plugin",
             Self::Popup => "popup",
             Self::Channel => "channel",
+            Self::SessionCreate => "session-create",
+            Self::SessionRename => "session-rename",
         }
     }
 }
@@ -45,6 +51,8 @@ fn reached(words: &[&str]) -> Option<Withheld> {
         ["plugin", ..] => Some(Withheld::Plugin),
         ["popup", ..] => Some(Withheld::Popup),
         ["channel", ..] => Some(Withheld::Channel),
+        ["session", "create", ..] => Some(Withheld::SessionCreate),
+        ["session", "rename", ..] => Some(Withheld::SessionRename),
         _ => None,
     }
 }

@@ -624,8 +624,9 @@ impl Discovery {
             .stops
             .insert(machine.as_str().to_owned(), hub::Stop::Done(outcome));
     }
-    /// A removed Machine's remembered answers go with it, as `machine remove` deletes them. No one
-    /// waits for the outcome: answers the store keeps under the removed id are never read again.
+    /// A removed Machine's remembered answers go with it, as `machine remove` deletes them, unless
+    /// another Session still saves it. No one waits for the outcome: answers the store keeps under
+    /// the removed id are never read again.
     pub fn forget_removed(&self, machine: &ProfileId) {
         self.credentials.forget_quietly(machine.as_str());
     }

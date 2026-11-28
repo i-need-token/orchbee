@@ -147,6 +147,8 @@ impl super::CliText {
             CommandPath::ServerRestart => &[],
             CommandPath::ServerConnect => &[],
             CommandPath::SessionList => &[],
+            CommandPath::SessionCreate => &[Argument::Session],
+            CommandPath::SessionRename => &[Argument::Session],
             CommandPath::SessionAttach => &[Argument::Session],
             CommandPath::SessionStop => &[Argument::Session],
             CommandPath::SessionDelete => &[Argument::Session],

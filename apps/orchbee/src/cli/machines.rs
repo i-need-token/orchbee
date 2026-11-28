@@ -400,7 +400,8 @@ fn settle(
     report.committed = changed;
     committed(context, report)
 }
-/// A removed Machine's remembered answers go with it; false when they could not all be deleted.
+/// A removed Machine's remembered answers go with it, unless another Session still saves it, as
+/// a copy made by `session create --copy` does; false when they could not all be deleted.
 /// The removal stands either way: a store that cannot be reached or refuses keeps them under the
 /// removed id, where nothing reads them, and the person is told. A platform without a store saved
 /// nothing.
@@ -414,7 +415,11 @@ fn forget_removed(report: &Report) -> bool {
         .id
         .as_ref()
         .and_then(|id| orchbee_machine_protocol::MachineId::new(id.as_str()).ok())
-        .is_none_or(|machine| !store.exists() || store.forget(&machine).is_ok())
+        .is_none_or(|machine| {
+            !store.exists()
+                || crate::machines::still_saved(machine.as_str())
+                || store.forget(&machine).is_ok()
+        })
 }
 /// A committed edit reaches a running machine hub, which would otherwise carry the record as it
 /// was; an unchanged catalog has nothing to tell.

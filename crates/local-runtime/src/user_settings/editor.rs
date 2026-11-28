@@ -16,7 +16,7 @@ use super::{
     },
     settings_location, unknown_field,
 };
-use crate::{DataRoot, HeldLock, PrivateCache};
+use crate::{DataRoot, HeldLock, PrivateCache, SessionName};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -300,12 +300,7 @@ fn edit_admitted(
     env: &impl Fn(&str) -> Option<OsString>,
 ) -> Result<bool, SettingsEditError> {
     let device = location.device.as_deref().ok_or(no_location())?;
-    let lock_directory = DataRoot::resolve(env)
-        .map_err(|error| {
-            SettingsEditError::Source(SettingsError::new(error.variable, error.reason))
-        })?
-        .config_lock_directory();
-    let _lock = acquire_lock(&lock_directory)?;
+    let _lock = lock_settings(env)?;
     let device_file = Target::plain(device);
     let Some(session) = location.session.as_deref() else {
         return edit_file(changes, &device_file, env);
@@ -331,6 +326,60 @@ fn edit_admitted(
         changed |= edit_file(&session_changes, &session_file, env)?;
     }
     Ok(changed)
+}
+
+/// Takes `internal/config.lock`, which every settings write holds.
+fn lock_settings(env: &impl Fn(&str) -> Option<OsString>) -> Result<HeldLock, SettingsEditError> {
+    let lock_directory = DataRoot::resolve(env)
+        .map_err(|error| {
+            SettingsEditError::Source(SettingsError::new(error.variable, error.reason))
+        })?
+        .config_lock_directory();
+    acquire_lock(&lock_directory)
+}
+
+/// Gives the new Session `to` the Session settings of `from`: its own file, or for `default`
+/// while it reads `config.toml`, the Session keys `config.toml` holds, comments included.
+/// Relative paths keep their meaning, since every Session file resolves them against the folder
+/// of `config.toml`. Answers whether it wrote `to`'s file: nothing is written when `from` has
+/// the defaults, `to` already has a file, or one file holds every Session's settings.
+pub fn copy_session_settings(
+    from: &SessionName,
+    to: &SessionName,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> Result<bool, SettingsEditError> {
+    let original = settings_location(env, Some(from)).map_err(SettingsEditError::Source)?;
+    let copy = settings_location(env, Some(to)).map_err(SettingsEditError::Source)?;
+    let (Some(device), Some(from_file), Some(to_file)) = (
+        original.device.as_deref(),
+        original.session.as_deref(),
+        copy.session.as_deref(),
+    ) else {
+        return Ok(false);
+    };
+    let _lock = lock_settings(env)?;
+    let from_target = Target {
+        path: from_file,
+        base: device,
+        inherits: original.inherits.then_some(device),
+        session: true,
+    };
+    let resolved = resolve_link(from_file).map_err(|_| unreadable("io-error"))?;
+    let Some(bytes) = source(&from_target, read_file(&resolved, false)?)? else {
+        return Ok(false);
+    };
+    let resolved = resolve_link(to_file).map_err(|_| unreadable("io-error"))?;
+    if read_target(&resolved)?.is_some() {
+        return Ok(false);
+    }
+    create_session_folder(to_file)?;
+    let pending = resolved.with_file_name(PENDING_NAME);
+    let written = write_pending(&resolved, &pending, &bytes)
+        .and_then(|()| platform::replace(&pending, &resolved));
+    if written.is_err() {
+        let _ = fs::remove_file(&pending);
+    }
+    written.map(|()| true)
 }
 
 /// Whether the computer or the Session keeps the key a change names.

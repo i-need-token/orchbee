@@ -3,7 +3,8 @@
 //! runtime in `<base>/<session>/`, both folders named by the Session.
 use crate::{
     ActivationState, DataRoot, HeldLock, LockAttempt,
-    ModeCheckedLocalSessionRendezvous as Rendezvous, RecoveryBlocker, SessionName,
+    ModeCheckedLocalSessionRendezvous as Rendezvous, OpenedRecord, RecoveryBlocker, SessionName,
+    VersionedFile, VersionedRecord,
     durable_sessions::{self as durable, CatalogRecord, Directory, Lifecycle, Record},
     private_filesystem as permissions,
     process_observation::ProcessSnapshot,
@@ -11,6 +12,7 @@ use crate::{
 };
 use std::{
     collections::BTreeMap,
+    ffi::OsString,
     fs::{self, File, TryLockError},
     io,
     path::{Path, PathBuf},
@@ -19,8 +21,8 @@ use std::{
 
 use super::{
     NamedSessionDeleteFailure, NamedSessionDeleteOutcome, NamedSessionDeleteReason,
-    UnrecognizedRecord, UnrecognizedRecordKind as RecordKind,
-    UnrecognizedRecordReason as RecordReason,
+    SessionChangeFailure, SessionLabel, UnrecognizedRecord, UnrecognizedRecordKind as RecordKind,
+    UnrecognizedRecordReason as RecordReason, details,
 };
 
 const MAXIMUM_SESSIONS: usize = 256;
@@ -83,6 +85,21 @@ const SESSION_FILES: &[&str] = &[
     // The Session's own settings and the staging file their editor writes beside them.
     "config.toml",
     "config.pending",
+    // The Session's display name and creation time, with their lock and staging file.
+    "details.json",
+    "details.lock",
+    "details.pending",
+];
+/// What `create` may have written in a new Session's folder before a later step failed.
+const CREATED_FILES: &[&str] = &[
+    "details.json",
+    "details.lock",
+    "details.pending",
+    "config.toml",
+    "config.pending",
+    "machines.json",
+    "machines.lock",
+    "machines.pending",
 ];
 const TUI_POSITION_LOCK: &str = "tui-position.lock";
 
@@ -104,6 +121,10 @@ pub struct NamedSessionEntry {
     /// Two Session folders spell this name in different letter case; activation and deletion
     /// refuse while both remain.
     pub conflicted: bool,
+    /// The display name the Session was given.
+    pub label: Option<String>,
+    /// The Session has a folder: `session create` made it, or something was saved for it.
+    pub has_folder: bool,
     retained: Option<ActivationState>,
     checkpoint: PathBuf,
     root: DataRoot,
@@ -160,6 +181,76 @@ impl SessionCatalog {
         match directory.spelling(name)? {
             Some(spelling) => SessionName::parse(&spelling),
             None => Ok(name.clone()),
+        }
+    }
+
+    /// Makes the stopped Session `name`, with `label` as its display name when given. A copy of
+    /// `copy` starts with its settings and saved machines, whose IDs stay the same, and none of
+    /// its Projects, Workspaces or terminals. A name another Session has in any letter case,
+    /// `default` included, is refused, and when a step fails nothing the earlier ones wrote stays.
+    pub fn create(
+        &self,
+        name: &SessionName,
+        label: Option<&SessionLabel>,
+        copy: Option<&SessionName>,
+        env: &impl Fn(&str) -> Option<OsString>,
+    ) -> Result<(), SessionChangeFailure> {
+        use SessionChangeFailure as Failure;
+        let taken = self
+            .durable
+            .spelling(name)
+            .map_err(|error| Failure::storage(&error))?
+            .is_some();
+        if name.is_default() || taken {
+            return Err(Failure::Exists);
+        }
+        let source = copy.map(|copy| self.existing(copy)).transpose()?;
+        let root = self.durable.root();
+        let made = (|| -> Result<(), Failure> {
+            details::create(root, name, label).map_err(|error| Failure::storage(&error))?;
+            if let Some(source) = &source {
+                crate::copy_session_settings(source, name, env).map_err(Failure::Settings)?;
+                copy_machines(root, source, name)?;
+            }
+            Ok(())
+        })();
+        if made.is_err() {
+            abandon(&self.durable.folder(name.as_str()));
+        }
+        made
+    }
+
+    /// Sets the display name of the Session `name`; answers whether it changed. `default` always
+    /// exists, even before anything is saved for it.
+    pub fn set_label(
+        &self,
+        name: &SessionName,
+        label: &SessionLabel,
+    ) -> Result<bool, SessionChangeFailure> {
+        let name = self.existing(name)?;
+        details::set_label(self.durable.root(), &name, label)
+            .map_err(|error| SessionChangeFailure::storage(&error))
+    }
+
+    /// The Session `name`, spelled as its folder is: refused when no Session has it or it is being
+    /// deleted.
+    fn existing(&self, name: &SessionName) -> Result<SessionName, SessionChangeFailure> {
+        use SessionChangeFailure as Failure;
+        let Some(spelling) = self
+            .durable
+            .spelling(name)
+            .map_err(|_| Failure::Unreadable)?
+        else {
+            return if name.is_default() {
+                Ok(name.clone())
+            } else {
+                Err(Failure::NotFound)
+            };
+        };
+        match self.durable.read(&spelling) {
+            Ok(Some(record)) if record.is_deleting() => Err(Failure::Deleting),
+            Ok(_) => SessionName::parse(&spelling).map_err(|_| Failure::Unreadable),
+            Err(error) => Err(Failure::storage(&error)),
         }
     }
 
@@ -490,8 +581,9 @@ impl SessionCatalog {
         .map(|(child, ())| child)
     }
 
-    /// Every Session of `root`, `default` first and the rest by name without letter case. A
-    /// Session's runtime is the folder its record names; one without a record gets `base`'s.
+    /// Every Session of `root` with its display name, `default` first and the rest in the order
+    /// they were made. A Session's runtime is the folder its record names; one without a record
+    /// gets `base`'s.
     pub fn list(
         base: &Path,
         root: &DataRoot,
@@ -532,13 +624,16 @@ impl SessionCatalog {
         let mut result = Vec::with_capacity(names.len() + 1);
         for (_, listed) in std::iter::once((String::new(), default)).chain(names) {
             check_deadline(deadline)?;
-            let name = if listed.spelling.is_empty() {
-                SessionName::default_session()
-            } else {
+            let has_folder = !listed.spelling.is_empty();
+            let name = if has_folder {
                 SessionName::parse(&listed.spelling)?
+            } else {
+                SessionName::default_session()
             };
-            result.push(NamedSessionEntry {
-                checkpoint: root.sessions().join(name.as_str()),
+            let checkpoint = root.sessions().join(name.as_str());
+            let details = details::read(root, &name, &checkpoint);
+            let entry = NamedSessionEntry {
+                checkpoint,
                 runtime: listed.runtime.unwrap_or_else(|| base.join(name.as_str())),
                 root: root.clone(),
                 name,
@@ -546,9 +641,18 @@ impl SessionCatalog {
                 retained: listed.retained,
                 unreadable: listed.unreadable,
                 conflicted: listed.conflicted,
+                label: details.label.clone(),
+                has_folder,
+            };
+            result.push((details, entry));
+        }
+        // `default` stays first; the rest follow in the order they were made.
+        if let Some((_, rest)) = result.split_first_mut() {
+            rest.sort_by(|(left, a), (right, b)| {
+                left.order(a.name.as_str(), right, b.name.as_str())
             });
         }
-        Ok(result)
+        Ok(result.into_iter().map(|(_, entry)| entry).collect())
     }
 
     /// Read-only diagnosis of the records that refuse the Session `scope`: a record its admission
@@ -791,6 +895,43 @@ impl SessionCatalog {
             )
         })
     }
+}
+
+/// Gives the new Session `to` the saved machines of `from`, which keep their IDs: the computer
+/// remembers SSH answers by machine ID, so the copy connects with the answers `from` uses. What
+/// `from` last saw of their Workspaces stays its own.
+fn copy_machines(
+    root: &DataRoot,
+    from: &SessionName,
+    to: &SessionName,
+) -> Result<(), SessionChangeFailure> {
+    use SessionChangeFailure as Failure;
+    let limit = crate::MACHINES_RECORD_LIMIT;
+    let source = VersionedFile::session(root.clone(), VersionedRecord::Machines, from);
+    let bytes = match source
+        .read(limit, |_| true)
+        .map_err(|error| Failure::storage(&error))?
+    {
+        OpenedRecord::Absent => return Ok(()),
+        OpenedRecord::Readable(bytes) => bytes,
+        OpenedRecord::Unusable(_) => return Err(Failure::Unreadable),
+    };
+    let copy = VersionedFile::session(root.clone(), VersionedRecord::Machines, to);
+    let (mut writer, _) = copy
+        .acquire(limit, |_| true)
+        .map_err(|error| Failure::storage(&error))?;
+    writer
+        .replace(&bytes)
+        .map_err(|error| Failure::storage(&error))
+}
+
+/// Removes what a failed `create` wrote in the new Session's `folder`, then the folder once it
+/// is empty; anything another writer put there meanwhile stays.
+fn abandon(folder: &Path) {
+    for leaf in CREATED_FILES {
+        let _ = permissions::remove_file(&folder.join(leaf));
+    }
+    let _ = durable::remove_empty_folder(folder);
 }
 
 /// What one guarded cold-recovery observation of a Session found.

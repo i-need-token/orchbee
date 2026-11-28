@@ -57,10 +57,13 @@ impl super::CliText {
         }
     }
 
-    pub(crate) const fn cli_session_headers(self) -> [&'static str; 2] {
-        match self.locale {
-            Locale::EnUs => ["SESSION", "STATE"],
-            Locale::ZhCn => ["会话", "状态"],
+    /// The `session list` columns; the display name column shows once a Session has one.
+    pub(crate) const fn cli_session_headers(self, labelled: bool) -> &'static [&'static str] {
+        match (self.locale, labelled) {
+            (Locale::EnUs, false) => &["SESSION", "STATE"],
+            (Locale::EnUs, true) => &["SESSION", "DISPLAY NAME", "STATE"],
+            (Locale::ZhCn, false) => &["会话", "状态"],
+            (Locale::ZhCn, true) => &["会话", "显示名称", "状态"],
         }
     }
 
