@@ -16,10 +16,11 @@
 //! answer as the far Session does, and end with a definite failure when the carrier ends under
 //! them; a routed path operand is resolved by the far business process against the far home; a
 //! Session stream through the hub carries bytes both ways, its client leaving keeps the hub and the
-//! Machine, and `stop-session` stops the far Session through the link. Through a fake `ssh` that asks its questions through the
-//! askpass helper, `questions` covers the login episode and the answer path, and commands that wait
-//! for a person at the interfaces that ask. Every hub runs a
-//! stand-in, so no test starts `ssh` or names a reachable machine.
+//! Machine, and `stop-session` stops the far Session through the link; a `node` channel through the
+//! hub reaches the node's Worker, which ends once its client leaves. Through a fake `ssh` that asks
+//! its questions through the askpass helper, `questions` covers the login episode and the answer
+//! path, and commands that wait for a person at the interfaces that ask. Every hub runs a stand-in,
+//! so no test starts `ssh` or names a reachable machine.
 #![cfg(windows)]
 
 #[path = "cli_windows_machine_hub/questions.rs"]
@@ -30,14 +31,15 @@ mod session;
 
 use orchbee_connection_handshake::{
     AcceptorMessage, AcceptorProfile, Build, ConnectionKind, ControlRequest, Extensions,
-    InitiatorMessage, Offer, ProductVersion, RejectionReason, RequestKind, encode_acceptor_frame,
-    encode_initiator_frame, read_acceptor_message, read_initiator_message,
+    InitiatorMessage, Offer, ProductVersion, RejectionReason, RequestKind, SourceCommit,
+    encode_acceptor_frame, encode_initiator_frame, read_acceptor_message, read_initiator_message,
 };
 use orchbee_local_ipc::{LocalListener, LocalStream};
 use orchbee_local_runtime::{CohortArtifact, DataRoot, PrivateCache, machine_hub_endpoint};
+use orchbee_local_worker_protocol::{LocalWorkerMessage, read_message, write_message};
 use orchbee_machine_protocol::{
-    ByeReason, Connection, Delivery, FrameDecoder, Id, MachineId, Message, ResetReason,
-    SessionName, Target,
+    ByeReason, Connection, Delivery, FrameDecoder, Id, InstallationId, MachineId, Message, Node,
+    ResetReason, SessionId, SessionName, Target,
     hub::{
         self, Attach, AttachOutcome, Channel, ClaimOutcome, Connect, ConnectFailure,
         ConnectOutcome, Draft, Event, HubState, MachineState, MachineStateName, Origin,
@@ -1338,6 +1340,100 @@ fn a_session_stream_through_the_hub_carries_both_ways_and_its_client_leaving_kee
     }
 }
 
+/// A `node` channel through the hub and the link reaches the node's Worker on the Machine: its
+/// hello comes back through both, and the answer a Server gives goes the other way, so the Worker
+/// keeps serving past its own 2-second wait for it. Once the client leaves, the channel ends at the
+/// helper, and the Worker its node's record names, by process ID and creation time, exits.
+#[test]
+fn a_node_channel_through_the_hub_reaches_the_node_worker_which_ends_once_its_client_leaves() {
+    let carried = Carried::new("rn2-node-", false);
+    let connected = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(connected.code, Some(0), "{connected}");
+    let installation = "0123456789abcdef0123456789abcdef";
+    let session = "fedcba9876543210fedcba9876543210";
+    let mut client = Client::connect(&carried.endpoint());
+    client.attach(false, false);
+    let channel = client.open(Channel::Node {
+        machine: machine(FIRST),
+        node: Node {
+            installation: InstallationId::new(installation).unwrap(),
+            session: SessionId::new(session).unwrap(),
+            version: ProductVersion::new(env!("CARGO_PKG_VERSION")).unwrap(),
+            commit: option_env!("ORCHBEE_SOURCE_COMMIT")
+                .and_then(|commit| SourceCommit::parse(commit).ok()),
+        },
+    });
+    let mut received = Vec::new();
+    client.until(WAIT, "the node Worker's hello", |client| {
+        while let Some(data) = client.take(|delivery| match delivery {
+            Delivery::Data { channel: on, bytes } if *on == channel => Some(bytes.clone()),
+            _ => None,
+        }) {
+            client.connection.take(channel, data.len()).unwrap();
+            received.extend_from_slice(&data);
+        }
+        if let Some(reset) = client.take(|delivery| match delivery {
+            Delivery::Reset {
+                channel: on,
+                reason,
+                ..
+            } if *on == channel => Some(*reason),
+            _ => None,
+        }) {
+            panic!("the hub reset the node channel: {reset:?}");
+        }
+        matches!(
+            read_message(&mut received.as_slice()),
+            Ok(LocalWorkerMessage::WorkerHello(_))
+        )
+        .then_some(())
+    });
+    let mut answer = Vec::new();
+    write_message(
+        &mut answer,
+        &LocalWorkerMessage::WorkerAccepted {
+            generation: std::num::NonZeroU64::MIN,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        client.connection.write(channel, &answer).unwrap(),
+        answer.len()
+    );
+    client.flush();
+
+    let record: Value = serde_json::from_slice(
+        &fs::read(
+            carried
+                .root
+                .internal()
+                .join("nodes")
+                .join(installation)
+                .join(session)
+                .join("session.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let identity = &record["processes"]["worker"]["identity"];
+    let worker = Hub::observe(u32::try_from(identity["pid"].as_u64().unwrap()).unwrap());
+    assert_eq!(
+        Some(worker.created),
+        identity["creation_time"].as_u64(),
+        "the node's record names the Worker that runs"
+    );
+    assert_eq!(
+        worker.exited(Duration::from_secs(3)),
+        None,
+        "the answered Worker still serves its channel"
+    );
+    drop(client);
+    assert!(
+        worker.exited(WAIT).is_some(),
+        "the node's Worker ends once its client leaves"
+    );
+}
+
 #[test]
 fn a_remote_stop_asks_the_hub_only_once_confirmed_and_reports_the_far_session_outcome() {
     let carried = Carried::new("rc1-stop-", false);
@@ -1867,8 +1963,8 @@ impl State {
     }
 }
 
-/// A hub process this test observes through its own handle, so a later process with the same id
-/// can never be mistaken for it.
+/// A process this test observes through its own handle, so a later process with the same id can
+/// never be mistaken for it: a hub, a carrier child, or a node's Worker.
 struct Hub {
     pid: u32,
     process: CloseHandleGuard<HPROCESS>,

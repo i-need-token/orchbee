@@ -17,6 +17,7 @@ use super::{
     stop::Stops,
 };
 use crate::cli::machines::askpass::{RECALL_BYTES, recall};
+use orchbee_connection_handshake::{CATALOG_PARTS, CapabilitySet, NODE, SESSIONS};
 use orchbee_local_runtime::{DataRoot, SessionName};
 use orchbee_machine_protocol::{
     Connection, MachineId,
@@ -111,6 +112,8 @@ pub(super) struct Peer {
     pub(super) shows_offers: bool,
     /// The client reads a catalog in parts: its answer listed `catalog-parts`.
     pub(super) catalog_parts: bool,
+    /// The client may open `node` channels: its answer listed `node`.
+    pub(super) node: bool,
     pub(super) watch: bool,
     pub(super) writer_done: bool,
     /// The reader and the writer that still run.
@@ -202,8 +205,7 @@ impl Hub {
         &mut self,
         stream: LocalStream,
         shows_offers: bool,
-        catalog_parts: bool,
-        names_session: bool,
+        capabilities: &CapabilitySet,
     ) -> (u64, Arc<Line>) {
         self.next_peer += 1;
         let line = Arc::new(Line::new(Wire {
@@ -216,11 +218,12 @@ impl Hub {
                 line: line.clone(),
                 stream,
                 session: None,
-                names_session,
+                names_session: capabilities.contains(SESSIONS),
                 presence: false,
                 asks: false,
                 shows_offers,
-                catalog_parts,
+                catalog_parts: capabilities.contains(CATALOG_PARTS),
+                node: capabilities.contains(NODE),
                 watch: false,
                 writer_done: false,
                 threads: 2,

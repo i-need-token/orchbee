@@ -1014,8 +1014,8 @@ application calls no store.
 
 The hub relays the contract's [hub channel kinds](../../../schemas/machine/README.md#hub-channel-kinds).
 Each channel a client opens is one pair: the client's channel on its connection and one link
-channel on the Machine's current carrier, a link `session` for the record's Session or a link
-`route`. The relay table in the hub state holds each pair: its two ends, its kind, whether the link
+channel on the Machine's current carrier, a link `session` for the record's Session, a link
+`route`, or a link `node` with the open's node members. The relay table in the hub state holds each pair: its two ends, its kind, whether the link
 accepted, whether the hub has queued the opener's `end` toward the link, and the bytes each
 direction holds. The current channel of a [`stop-session` run](#stopping-a-session) is a pair whose
 client end is the run instead of a client's channel.
@@ -1036,6 +1036,10 @@ client end is the run instead of a client's channel.
   that may have run.
 - **Carrier ends reach every pair.** A lost link, `disconnect`, a reload that changes or removes the
   record, and a failed attempt all end the carrier, and each ends its pairs the same way.
+- **A node needs both answers.** The hub relays a `node` only from a client whose answer listed
+  `node` and over a link whose helper's answer listed it, and resets it `unsupported` otherwise. It
+  relays it as a `session`, without reading its bytes, and passes on the helper's
+  `version-mismatch` as it came.
 
 ### Stopping a Session
 

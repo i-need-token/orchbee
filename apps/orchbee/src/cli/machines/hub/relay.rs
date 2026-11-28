@@ -219,7 +219,12 @@ impl Hub {
     /// the connection's Session is there for it.
     pub(super) fn open_channel(&mut self, peer: u64, channel: u32, open: &hub::Channel) {
         let session = self.session_of(peer, None);
-        let reason = if self.lifetime.is_closing() {
+        let reason = if matches!(open, hub::Channel::Node { .. })
+            && !self.peers.get(&peer).is_some_and(|peer| peer.node)
+        {
+            // A `node` open needs capability `node` on the client's connection too.
+            ResetReason::Unsupported
+        } else if self.lifetime.is_closing() {
             ResetReason::Stopping
         } else if self
             .machines
@@ -232,11 +237,7 @@ impl Hub {
             let link = match open {
                 hub::Channel::Session { .. } => None,
                 hub::Channel::Route { .. } => Some(link::Channel::Route),
-                // The hub offers no capability `node` before it relays the channel.
-                hub::Channel::Node { .. } => {
-                    self.reset_client(peer, channel, ResetReason::Unsupported);
-                    return;
-                }
+                hub::Channel::Node { node, .. } => Some(link::Channel::Node(node.clone())),
             };
             match self.open_link(&session, open.machine(), link) {
                 Ok((carrier, link)) => {
@@ -320,7 +321,8 @@ impl Hub {
     }
 
     /// Opens a link channel toward the `online` Machine `machine` of the local Session `local`:
-    /// `route` when `channel` names it, otherwise `session` for the record's remote Session.
+    /// `route` or `node` when `channel` names it, otherwise `session` for the record's remote
+    /// Session. A link whose helper does not serve `node` refuses a `node` with `unsupported`.
     fn open_link(
         &self,
         local: &SessionName,
@@ -333,6 +335,9 @@ impl Hub {
             .and_then(|machines| machines.online_link(machine))
             .ok_or(ResetReason::NotOnline)?;
         let handle = self.carriers.get(&carrier).ok_or(ResetReason::NotOnline)?;
+        if matches!(channel, Some(link::Channel::Node(_))) && !handle.node {
+            return Err(ResetReason::Unsupported);
+        }
         let channel = channel.unwrap_or(link::Channel::Session { session });
         let mut wire = handle.line().lock();
         if !wire.open {

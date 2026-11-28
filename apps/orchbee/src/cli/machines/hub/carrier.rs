@@ -17,8 +17,8 @@ use super::{
     state::Shared,
 };
 use orchbee_connection_handshake::{
-    AcceptorMessage, Build, CAPACITY, ConnectionKind, InitiatorMessage, Offer, ProductVersion,
-    ReadError, encode_initiator_frame, read_acceptor_message,
+    AcceptorMessage, Build, CAPACITY, ConnectionKind, InitiatorMessage, NODE, Offer,
+    ProductVersion, ReadError, encode_initiator_frame, read_acceptor_message,
 };
 use orchbee_local_runtime::SessionName as LocalSession;
 use orchbee_machine_protocol::{
@@ -81,6 +81,8 @@ pub(super) struct Handle {
     /// The ticket its askpass helpers bring; all zeros, with which the carrier does not start, when
     /// no random bytes could be drawn.
     pub(super) ticket: [u8; TICKET_BYTES],
+    /// The helper serves `node` channels: its answer listed `node`.
+    pub(super) node: bool,
     line: Arc<LinkLine>,
     /// The root process, held to end it; set once the child exists and cleared before it is
     /// reaped, after which its ID may be given away.
@@ -98,6 +100,7 @@ impl Handle {
             session,
             machine,
             ticket,
+            node: false,
             line: Arc::new(LinkLine::new(LinkWire {
                 connection: Connection::<Link>::initiator(),
                 open: true,
@@ -465,6 +468,9 @@ fn read(shared: &Shared, carrier: u64, line: &LinkLine, mut output: PipeReader) 
             Ok(AcceptorMessage::Answer(answer)) => {
                 hub.capacities
                     .answered(carrier, answer.capabilities.contains(CAPACITY));
+                if let Some(handle) = hub.carriers.get_mut(&carrier) {
+                    handle.node = answer.capabilities.contains(NODE);
+                }
                 let version = answer.product_version;
                 hub.machine_of(carrier, |machine, _| machine.answered(carrier, version));
                 true

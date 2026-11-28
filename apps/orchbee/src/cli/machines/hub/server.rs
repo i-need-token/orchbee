@@ -18,10 +18,9 @@ use super::{
     state::{CANDIDATES, CONTROLS, Hub, Line, PEERS, Shared, shows_offers},
 };
 use orchbee_connection_handshake::{
-    AcceptorLoad, AcceptorMessage, AcceptorProfile, CANDIDATE_DEADLINE, CATALOG_PARTS,
-    ConnectionKind, Decision, DrainResult, ExitResult, Extensions, InitiatorMessage, ProcessRole,
-    ProcessState, ReadError, RejectionReason, RequestKind, SESSIONS, Unsupported,
-    read_initiator_message,
+    AcceptorLoad, AcceptorMessage, AcceptorProfile, CANDIDATE_DEADLINE, ConnectionKind, Decision,
+    DrainResult, ExitResult, Extensions, InitiatorMessage, ProcessRole, ProcessState, ReadError,
+    RejectionReason, RequestKind, Unsupported, read_initiator_message,
 };
 use orchbee_local_runtime::{
     DataRoot, HeldLock, LogRole, SessionName, create_private_directory, install_diagnostic_log,
@@ -377,10 +376,7 @@ fn decide(
                 InitiatorMessage::Offer(offer) => shows_offers(offer.product_version.as_str()),
                 InitiatorMessage::Request(_) | InitiatorMessage::UnknownRequest(_) => false,
             };
-            let catalog_parts = reply.capabilities.contains(CATALOG_PARTS);
-            let names_session = reply.capabilities.contains(SESSIONS);
-            let (id, line) =
-                hub.register(stream.clone(), shows_offers, catalog_parts, names_session);
+            let (id, line) = hub.register(stream.clone(), shows_offers, &reply.capabilities);
             drop(hub);
             if answer(&mut &*stream, &AcceptorMessage::Answer(reply))
                 && peer::start_writer(shared, &line, id, stream.clone())

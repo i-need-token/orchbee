@@ -151,8 +151,7 @@ pub const CATALOG_PARTS: &str = "catalog-parts";
 /// The `machine-hub` and `machine-link` capability before a client may open a `node` channel to a
 /// Machine, and the hub a `node` channel to its helper, which carries the connection between a
 /// Session's Server and the Worker of its remote node on that machine. Remote nodes are unfinished,
-/// so a build for the release environment neither offers nor lists it, and on `machine-hub` no
-/// build offers it while the hub does not relay that channel.
+/// so a build for the release environment neither offers nor lists it.
 pub const NODE: &str = "node";
 
 /// The `machine-hub` capability before a client names its local Session in `attach`, and the hub
@@ -273,7 +272,7 @@ impl ConnectionKind {
                 SCREEN_GATED_SEND,
                 TERMINAL_LIFECYCLE_READ,
             ],
-            Self::MachineHub => &[CAPACITY, CATALOG_PARTS, SESSIONS],
+            Self::MachineHub => &[CAPACITY, CATALOG_PARTS, NODE, SESSIONS],
             Self::MachineLink => &[CAPACITY, NODE],
             // The Worker reads the holdings its platform's Hosts make: program holdings everywhere,
             // and PTY holdings beside them elsewhere than Windows, where it updates the Keeper by
