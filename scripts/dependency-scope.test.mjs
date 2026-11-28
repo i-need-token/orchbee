@@ -140,6 +140,7 @@ export function computeValue() {
 		write(root, 'apps/web/src/runtime.system-fixture.ts', 'export {};\n');
 		write(root, 'apps/web/src/__tests__/runtime.unit.test.ts', "import '../composition/entry';\n");
 		write(root, 'apps/web/system-tests/runtime.spec.ts', "import '../src/composition/entry';\n");
+		write(root, 'apps/web/scripts/fixture.mjs', 'export {};\n');
 		write(
 			root,
 			'packages/tab-strip/src/__tests__/runtime.unit.test.ts',

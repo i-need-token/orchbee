@@ -237,6 +237,44 @@ unmounting the Workbench dismisses every card. A File Bar feature that notifies 
 from the Workbench, as the overlay does for a failed load and the Explorer for a folder it cannot
 list; a release window renders no card.
 
+#### File Bar main bundle cost
+
+Every distribution loads the same main bundle, the scripts and stylesheet that `index.html` names,
+so a release window carries what the File Bar adds there although it shows none of it. The
+[File Bar proposal](../../../proposals/workbench/file-bar.md) limits that to 10 KB gzip.
+[`attribute-main-bundle.mjs`](../scripts/attribute-main-bundle.mjs) measures it: it builds the app
+for production with hidden source maps, which leave every file as the release build writes it,
+maps each byte of the main bundle to its source line, gives each line changed since the baseline to
+the commit that last changed it, and prints each group of those lines with the gzip size it adds.
+The File Bar's baseline is `721b471ed`, the parent of its first commit. `--shared` counts apart the
+File Bar's improvements to shared systems: keyboard scopes and `Mod+K` sequences, scoped shortcuts
+in Settings and storage, quick input sessions, and notification cards. `--other` takes the commits
+of other features, which a new measurement adds from the list of commits it prints:
+
+```sh
+pnpm --filter "@orchbee/web^..." build
+node apps/web/scripts/attribute-main-bundle.mjs --baseline 721b471ed \
+  --shared 651303768,a5ebd9a03,98209e3b0,c9bfb1168 --other 2ed28e713,19c6e46c4,16cdddf47
+```
+
+| Main bundle scripts, measured at `e27e9c9c2` | Raw         | Gzip        |
+| -------------------------------------------- | ----------- | ----------- |
+| At the baseline                              | 3,480,448 B | 948,319 B   |
+| At `e27e9c9c2`                               | 3,795,177 B | 1,029,040 B |
+| File Bar lines                               | 256,453 B   | 64,982 B    |
+| Shared improvements                          | 30,407 B    | 8,177 B     |
+| Other features                               | 941 B       | 232 B       |
+| Growth that no changed line carries          | 26,928 B    | 7,631 B     |
+
+Growth that no changed line carries is the rest of the difference from the baseline: longer module
+IDs, the loader's map of the new chunks, and parts of older modules that new code started to use.
+The File Bar's lines are in the main bundle because the Workbench holds them: its hooks, Actions
+and shortcut rows for the File Bar (13,422 B gzip), the file session and Git ports over a Server
+(7,373 B) with the `files` protocol (5,461 B), the overlay's tab model (5,903 B), and the file icons
+(5,631 B). Its message domains add 19,832 B because `@orchbee/i18n` carries every domain in one
+module; 6,062 B of that is the translator descriptions that its descriptors keep at runtime. Each
+group is measured alone. The main stylesheet grew from 72,512 B to 77,136 B gzip.
+
 ### Search modeling record
 
 - **Problem and inputs:** A person needs to discover and invoke product capabilities without knowing a menu location or shortcut. Trusted inputs are a reviewed open filter, the mounted Action scope, localized Action descriptors, and pointer or keyboard events. Query text is local user input. Missing Action input remains an unbound runtime token and is never guessed.

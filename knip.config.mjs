@@ -76,11 +76,13 @@ export default function createKnipConfiguration({ production, strict }) {
 					'src/**/*.system-fixture.ts!',
 					'stories/**/*.stories.tsx',
 					'system-tests/*.spec.ts',
+					'scripts/*.mjs',
 				],
 				project: [
 					'src/**/*.{ts,tsx}!',
 					'stories/**/*.tsx',
 					'system-tests/*.ts',
+					'scripts/*.mjs',
 					'*.ts',
 					'!src/**/__tests__/**!',
 				],

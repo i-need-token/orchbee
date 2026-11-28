@@ -151,16 +151,13 @@ a change that grows them reports the new sizes.
 | Largest grammar chunk                            | 18,564 B    | 4,463 B     |
 | Theme, JSON languages, documents and views       | 50,344 B    | 15,573 B    |
 | Views' stylesheet                                | 4,019 B     | 1,299 B     |
-| Main bundle growth                               | 32,871 B    | 9,153 B     |
-| Main stylesheet growth                           | 5,451 B     | 840 B       |
 | Production web build growth                      | 4,730,060 B | 1,282,382 B |
 
-The main bundle grows because the added modules lengthen every module ID by a digit, the loader's
-chunk map lists the new chunks, `@orchbee/i18n` carries the editor's messages with every other
-domain's, and the Workbench carries what it owns for the editor: the `Mod+K` rows and their Settings
-names, the font size Actions, and the store that keeps each Workspace's file documents for the
-overlay's tabs. The File Bar's limit for that growth is 10 KB gzip. The main stylesheet grows by the
-syntax roles of both appearances and every named theme, and by the multi-diff's geometry tokens.
+What the editor adds to the main bundle counts toward the
+[File Bar's main bundle cost](workbench.md#file-bar-main-bundle-cost): the Workbench's `Mod+K` rows
+and their Settings names, the font size Actions, the store that keeps each Workspace's file
+documents for the overlay's tabs, the editor's messages, and in the main stylesheet the syntax roles
+of both appearances and every named theme and the multi-diff's geometry tokens.
 
 ## Upgrading Monaco
 
