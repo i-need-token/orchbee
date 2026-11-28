@@ -292,6 +292,13 @@ next Client's Server adopts the Host. On macOS and Linux a failed attempt instea
 Session's processes by force and completes the stop;
 [their startup](#managed-linux-and-macos-session-startup) describes that and what else differs.
 
+Once this computer's Worker exited, a stop also ends the Session's terminals on its remote nodes:
+each node whose Worker serves gets the same disposing shutdown request under the stop's identity,
+all of them side by side, with the attempt's remaining time, at most 15 seconds, as its budget, and
+the count a failed attempt reports includes the terminals they disposed. A node that does not
+serve, or whose request fails, keeps its terminals running until the machine ends them; the stop
+neither fails nor records anything for it.
+
 A Worker that already exited can neither sample a directory nor stop its Host, and the final
 capture keeps each terminal's last cached directory. The stop then ends that Worker's Host itself,
 on Windows exactly as on Linux and macOS: after the final capture it sends the Host's `exit`

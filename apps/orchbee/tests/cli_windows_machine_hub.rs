@@ -18,9 +18,9 @@
 //! Session stream through the hub carries bytes both ways, its client leaving keeps the hub and the
 //! Machine, and `stop-session` stops the far Session through the link; a `node` channel through the
 //! hub reaches the node's Worker, which ends once its client leaves; and a Workspace created with the
-//! prefix runs in this computer's Session on the machine's node, whose Host outlives the Session's
-//! stop and its Worker's end, after which the node's next Worker reattaches the terminal with its
-//! screen, and the Session's next start keeps the Workspace. Through a fake `ssh` that asks
+//! prefix runs in this computer's Session on the machine's node, whose Host outlives its Worker's
+//! end, after which the node's next Worker reattaches the terminal with its screen; the Session's
+//! stop ends the node's terminals with its own, and its next start keeps the Workspace. Through a fake `ssh` that asks
 //! its questions through the askpass helper, `questions` covers the login episode and the answer
 //! path, and commands that wait for a person at the interfaces that ask. Every hub runs a stand-in,
 //! so no test starts `ssh` or names a reachable machine.
@@ -1457,21 +1457,18 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
         "{snapshot}"
     );
 
-    // The Session's stop ends the node's Worker with its channel; the Host keeps the terminal, as a
-    // dropped link ends nothing on the machine, until the machine ends it.
+    // The Session's stop ends its terminals on the node with its own: the node's Worker disposes
+    // them, stops its Host and ends.
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
     assert!(
+        node.host.exited(WAIT).is_some(),
+        "the Session's stop ends the node's Host"
+    );
+    assert!(
         node.worker.exited(WAIT).is_some(),
-        "the node's Worker ends once its Server leaves"
+        "the node's Worker ends with the Session"
     );
-    assert_eq!(
-        node.host.exited(Duration::from_secs(1)),
-        None,
-        "the node's Host outlives its Worker"
-    );
-    node.host.terminate_checked();
-    node.host.wait_exit(WAIT);
 
     // The Session's next start keeps the Workspace and the machine its Directory names; it does not
     // reopen the node's terminal yet.
@@ -1530,12 +1527,11 @@ fn a_node_terminal_outlives_its_workers_end_and_reattaches_with_its_screen() {
         "{listed}"
     );
 
-    // The fixture's end stops the Session, and nothing ends the node's Host but the machine.
+    // The Session's stop ends the terminal through the node's returned Worker.
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
-    returned.wait_exit(WAIT);
-    node.host.terminate_checked();
     node.host.wait_exit(WAIT);
+    returned.wait_exit(WAIT);
     let started = carried.run(&["server", "start"]);
     assert_eq!(started.code, Some(0), "{started}");
 }

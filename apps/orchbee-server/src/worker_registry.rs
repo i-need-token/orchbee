@@ -492,6 +492,15 @@ impl WorkerRegistry {
         self.nodes.get(machine).and_then(serving_handle)
     }
 
+    /// The serving carrier of each remote node, whichever generation serves it now; none while a
+    /// restart holds the Session's Workers.
+    pub(crate) fn node_handles(&self) -> Vec<WorkerRequestHandle> {
+        if self.held {
+            return Vec::new();
+        }
+        self.nodes.values().filter_map(serving_handle).collect()
+    }
+
     /// The live carrier of the Worker of `generation`, local or remote, while it has not adopted
     /// its Hosts yet.
     pub(crate) fn adopting_handle_at(&self, generation: NonZeroU64) -> Option<WorkerRequestHandle> {

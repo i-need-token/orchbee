@@ -32,6 +32,7 @@ use std::{
 mod forced_end;
 mod handover;
 mod idle;
+mod nodes;
 mod worker_loss;
 
 /// One stop attempt's cooperative deadline.
@@ -491,6 +492,7 @@ fn settle(
     if let Some(kept) = &owners.checkpoint {
         kept.remove_bindings();
     }
+    disposed += nodes::dispose(&owners.registry, attempt.id.bytes(), deadline);
     shutdown.phase(attempt, StopPhase::Ingress);
     stop_ingress(owners, deadline).map_err(|error| {
         let mut error = failure(StopPhase::Ingress, error);
