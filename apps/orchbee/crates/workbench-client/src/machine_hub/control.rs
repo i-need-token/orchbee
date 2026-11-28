@@ -1,7 +1,7 @@
 //! Control requests to the hub, `query`, `drain` and `exit`, each on a connection of its own, the
 //! one path that ends a hub on purpose, and watching a hub until it goes.
 
-use super::attach::{self, Reached};
+use super::connection::{self, Reached};
 use crate::machine_endpoint::endpoint_exists;
 use orchbee_connection_handshake::{
     ControlRequest, Extensions, InitiatorMessage, ProcessRole, RejectionReason, RequestFailure,
@@ -243,7 +243,7 @@ fn request(
     });
     let mut first_capacity: Option<Instant> = None;
     loop {
-        let stream = match attach::connect(endpoint, deadline) {
+        let stream = match connection::connect(endpoint, deadline) {
             Ok(stream) => stream,
             Err(Reached::Nothing) => return Ok(None),
             Err(Reached::Denied) => return Err(EndFailure::Denied),
@@ -254,7 +254,7 @@ fn request(
             }
             Err(_) => return Err(EndFailure::Timeout { process_id: None }),
         };
-        let Ok(reply) = attach::exchange(&stream, &message, deadline) else {
+        let Ok(reply) = connection::exchange(&stream, &message, deadline) else {
             // `exit` ends the hub as it answers, and a closing hub may go before it answers.
             if matches!(kind, RequestKind::Exit | RequestKind::Drain) {
                 return Ok(None);
@@ -266,7 +266,7 @@ fn request(
             Ok(reply) => return Ok(Some(reply)),
             Err(RequestFailure::Rejected(rejection)) => match rejection.reason {
                 RejectionReason::Capacity => {
-                    if !attach::capacity_retry_left(&mut first_capacity) {
+                    if !connection::capacity_retry_left(&mut first_capacity) {
                         return Err(EndFailure::Unavailable);
                     }
                 }
@@ -290,6 +290,6 @@ fn pause(deadline: Instant) -> Result<(), EndFailure> {
     if remaining.is_zero() {
         return Err(EndFailure::Timeout { process_id: None });
     }
-    thread::sleep(attach::RETRY_PAUSE.min(remaining));
+    thread::sleep(connection::PAUSE.min(remaining));
     Ok(())
 }

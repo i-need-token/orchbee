@@ -113,8 +113,6 @@ cycle apps/orchbee/crates/workbench-client lib localization::agent_board -> loca
 cycle apps/orchbee/crates/workbench-client lib localization::shell -> localization::agent_board
 cycle apps/orchbee/crates/workbench-client lib machine_agents -> machine_observation
 cycle apps/orchbee/crates/workbench-client lib machine_discovery -> machine_carrier
-cycle apps/orchbee/crates/workbench-client lib machine_hub::attach -> machine_hub::control
-cycle apps/orchbee/crates/workbench-client lib machine_hub::control -> machine_hub::attach
 cycle apps/orchbee/crates/workbench-client lib machine_observation -> machine_discovery
 cycle apps/orchbee/crates/workbench-client lib machine_picker -> action_menu
 cycle apps/orchbee/crates/workbench-client lib machine_picker -> client_view

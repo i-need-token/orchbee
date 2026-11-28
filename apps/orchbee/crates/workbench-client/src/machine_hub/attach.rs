@@ -6,12 +6,15 @@
 //! their own machines only a client of `default` uses it, and any other treats it as a hub of
 //! another version.
 
-use super::{AttachFailure, Attached, Attachment, HUB_ENTRY, Incompatible, control, holders};
-use crate::machine_endpoint::{LocalStream, refused_from_above};
+use super::{
+    AttachFailure, Attached, Attachment, HUB_ENTRY, Incompatible,
+    connection::{PAUSE, Reached, capacity_retry_left, connect, exchange},
+    control, holders,
+};
+use crate::machine_endpoint::LocalStream;
 use orchbee_connection_handshake::{
-    AcceptorMessage, Answer, Build, CapabilitySet, ConnectionKind, InitiatorMessage, Offer,
-    OfferFailure, ProductVersion, Rejection, RejectionReason, SESSIONS, conclude_offer,
-    encode_initiator_frame, read_acceptor_message,
+    Answer, Build, CapabilitySet, ConnectionKind, InitiatorMessage, Offer, OfferFailure,
+    ProductVersion, Rejection, RejectionReason, SESSIONS, conclude_offer,
 };
 use orchbee_local_runtime::{
     DataRoot, RetainedChild, SessionName, create_private_directory, machine_hub_endpoint,
@@ -23,7 +26,7 @@ use orchbee_machine_protocol::{
 };
 use std::{
     ffi::OsStr,
-    io::{self, Read, Write},
+    io::{Read, Write},
     net::Shutdown,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, PoisonError},
@@ -36,8 +39,6 @@ mod tests;
 
 /// Hubs one call may start.
 const STARTS: u8 = 8;
-/// The pause before connecting again.
-const PAUSE: Duration = Duration::from_millis(20);
 /// The pause after a `stopping` answer doubles from [`PAUSE`] up to this.
 const CLOSING_PAUSE_MAX: Duration = Duration::from_millis(250);
 /// How long a call waits after a hub it started exited 0, having lost the lock to another hub that
@@ -47,10 +48,6 @@ const RESTART_PAUSE_MAX: Duration = Duration::from_millis(1_600);
 /// How long a call that may start no hub waits, once the endpoint is gone, for a hub somebody else
 /// starts.
 const GONE_WAIT: Duration = Duration::from_secs(10);
-/// One connection attempt's bound, within the call's deadline.
-pub(super) const CONNECT: Duration = Duration::from_secs(2);
-/// How long a call tries again, every [`PAUSE`], after its first `capacity` answer.
-const CAPACITY_RETRY: Duration = Duration::from_secs(1);
 /// One read of the carrier.
 pub(super) const READ_BUFFER_BYTES: usize = 64 * 1024;
 
@@ -331,19 +328,6 @@ fn replace(
     control::drain(endpoint, deadline).map_err(|_| AttachFailure::Unavailable)
 }
 
-/// What connecting to the endpoint reached, short of a connection.
-pub(super) enum Reached {
-    /// No endpoint: no hub runs, or one has taken the lock and not yet bound.
-    Nothing,
-    /// The connection failed; another attempt may succeed.
-    Lost,
-    /// The endpoint refused this process: no attempt can succeed.
-    Denied,
-    /// A hub started as administrator refused this standard process: no attempt can succeed
-    /// while it runs.
-    Elevated,
-}
-
 /// How one attempt ended, short of `attached`.
 enum Attempt {
     /// No endpoint.
@@ -428,38 +412,6 @@ fn offer(stream: &LocalStream, deadline: Instant) -> Result<Answer, Attempt> {
     }
 }
 
-pub(super) fn connect(endpoint: &Path, deadline: Instant) -> Result<LocalStream, Reached> {
-    let bound = deadline.min(Instant::now() + CONNECT);
-    LocalStream::connect_before(endpoint, bound).map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound => Reached::Nothing,
-        // An elevated creator's integrity label refused this standard process at the open.
-        io::ErrorKind::PermissionDenied if refused_from_above(&error) => Reached::Elevated,
-        // The pipe's DACL refused this process, or the same-user proof found another user's
-        // server.
-        io::ErrorKind::PermissionDenied => Reached::Denied,
-        _ => Reached::Lost,
-    })
-}
-
-/// Writes one `OBHS` frame and reads the reply within `deadline`.
-pub(super) fn exchange(
-    stream: &LocalStream,
-    message: &InitiatorMessage,
-    deadline: Instant,
-) -> io::Result<AcceptorMessage> {
-    let frame = encode_initiator_frame(message).map_err(io::Error::other)?;
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    if remaining.is_zero() {
-        return Err(io::ErrorKind::TimedOut.into());
-    }
-    stream.set_write_timeout(Some(remaining))?;
-    stream.set_read_timeout(Some(remaining))?;
-    let mut output = stream;
-    output.write_all(&frame)?;
-    let mut input = stream;
-    read_acceptor_message(&mut input).map_err(io::Error::other)
-}
-
 /// Sends `attach`, naming `session` when the hub reads it, on an answered connection and reads
 /// until its reply; later deliveries read with it are kept for the owner.
 fn exchange_attach(
@@ -538,12 +490,3 @@ fn exchange_attach(
         }
     }
 }
-
-/// Whether a call that has just been answered `capacity` may try again: every client retries
-/// within [`CAPACITY_RETRY`] of its first such answer, since a slot frees when a request ends.
-pub(super) fn capacity_retry_left(first: &mut Option<Instant>) -> bool {
-    first.get_or_insert_with(Instant::now).elapsed() < CAPACITY_RETRY
-}
-
-/// The pause between attempts.
-pub(super) const RETRY_PAUSE: Duration = PAUSE;
