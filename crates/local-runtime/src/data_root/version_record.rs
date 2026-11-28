@@ -19,6 +19,8 @@ pub const LAYOUT: u64 = 1;
 /// backups after.
 pub const PRODUCT_VERSION: &str = env!("CARGO_PKG_VERSION");
 const RECORD_LIMIT: usize = 4096;
+/// The entry naming the root's installation ID.
+const INSTALLATION: &str = "installation";
 /// How long a reader reads the record again while a writer is still filling it. Desktop Main
 /// creates `internal/version.json` exclusively and then writes it in place, so a reader can find it
 /// empty or cut short for a moment; past this window the record stands as read and is refused as
@@ -125,6 +127,22 @@ impl VersionRecord {
             layout: self.layout,
             newest_version: self.newest_version.clone(),
         })
+    }
+
+    /// The installation ID the record names, when its `installation` entry is 32 lowercase
+    /// hexadecimal digits.
+    pub(crate) fn installation(&self) -> Option<&str> {
+        self.entries
+            .get(INSTALLATION)
+            .and_then(serde_json::Value::as_str)
+            .filter(|installation| crate::digest_hex::is_identity(installation))
+    }
+
+    /// The record naming `installation` as the root's installation ID, every other entry kept.
+    pub(crate) fn with_installation(&self, installation: &str) -> Vec<u8> {
+        let mut entries = self.entries.clone();
+        entries.insert(INSTALLATION.into(), installation.into());
+        encode(&entries)
     }
 
     /// The record with `newestVersion` raised to `version`, when `version` is newer than the one

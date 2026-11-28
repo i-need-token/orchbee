@@ -29,12 +29,7 @@ impl NodeName {
     /// hexadecimal digits.
     #[must_use]
     pub fn parse(installation: &str, session: &str) -> Option<Self> {
-        let identity = |text: &str| {
-            text.len() == 32
-                && text
-                    .bytes()
-                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-        };
+        let identity = crate::digest_hex::is_identity;
         (identity(installation) && identity(session)).then(|| Self {
             installation: installation.to_owned(),
             session: session.to_owned(),

@@ -453,7 +453,10 @@ impl SessionCatalog {
             Some(previous) => SessionName::parse(&previous.name)?,
             None => SessionName::parse(scope)?,
         };
-        let active = Record::registered(runtime, &name, activation_id, &kept, keepers)?;
+        let mut active = Record::registered(runtime, &name, activation_id, &kept, keepers)?;
+        if let Some(previous) = &previous {
+            active.keep_session_id(previous);
+        }
         self.durable.publish(scope, &active)
     }
 

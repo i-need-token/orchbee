@@ -64,6 +64,42 @@ pub(crate) fn settle_version_record(root: &DataRoot) -> io::Result<()> {
     Ok(())
 }
 
+impl DataRoot {
+    /// This root's installation ID, by which the machines its Sessions borrow tell this root's
+    /// nodes apart: the 32 lowercase hexadecimal digits of the record's `installation` entry. A
+    /// record naming none gets `fresh`, sixteen bytes the caller drew, under the record's writer
+    /// lock, unless another process named one first; every later call reads that one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `fresh` is all zero and the record names no ID, the record is absent
+    /// or its layout refused, or it cannot be replaced.
+    pub fn installation_id(&self, fresh: [u8; 16]) -> io::Result<String> {
+        let path = self.version_file();
+        let named = |record: &VersionRecord| record.installation().map(str::to_owned);
+        let record = read_settled(&path)?.ok_or(io::ErrorKind::NotFound)?;
+        if let Some(installation) = named(&record) {
+            return Ok(installation);
+        }
+        if fresh == [0; 16] {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let _lock = version_lock(self)?;
+        let record = read_settled(&path)?.ok_or(io::ErrorKind::NotFound)?;
+        if let Some(installation) = named(&record) {
+            return Ok(installation);
+        }
+        let installation = crate::digest_hex::lower_hex(&fresh);
+        publish_record(
+            self,
+            &path,
+            &record.with_installation(&installation),
+            permissions::replace,
+        )?;
+        Ok(installation)
+    }
+}
+
 /// Takes the record's writer lock, `internal/version.lock`, waiting for another writer.
 fn version_lock(root: &DataRoot) -> io::Result<HeldLock> {
     let lock_path = root.internal().join("version.lock");

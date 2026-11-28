@@ -465,7 +465,10 @@ Desktop Main reads and writes the same shape; search for `data-root-version-reco
 it. Desktop Main creates the record exclusively and fills it in place, so a reader can find it empty
 or cut short for a moment: `read_record` reads it again for up to one second, while the record is
 empty or ends before its object does, and only then does the record stand as read. Later releases
-only add entries, which every rewrite keeps. `DataRoot::admit_layout` reads only
+only add entries, which every rewrite keeps. One is `installation`, the root's installation ID: 32
+lowercase hexadecimal digits by which the machines this root's Sessions borrow tell its nodes
+apart. `DataRoot::installation_id` records one under `internal/version.lock` when the record names
+none, and every later call reads that one. `DataRoot::admit_layout` reads only
 this record and refuses a root whose `layout` is higher than `LAYOUT`, or whose record cannot be
 read; a record the admission rules refuse keeps that `AdmissionRefusal`, so the refusal names the
 file and the rule it breaks rather than calling it unreadable. Every process that opens a root
@@ -567,13 +570,15 @@ a generation that adopts a running Host
 ([cold adoption](docs/windows-crash-recovery.md#cold-adoption)).
 
 Each store keeps an `extensions` object it reads as opaque and writes back unchanged, so a later
-release adds an optional field there without a migration. `session.json` reads three members
-itself: `exited`, the activation identifier that `RetainedSessionRecord::record_exit` writes for a
+release adds an optional field there without a migration. `session.json` reads four members
+itself: `id`, the Session's ID by which this computer names the Session to the machines it borrows,
+which `RetainedSessionRecord::session_id` records once and each later generation keeps; `exited`,
+the activation identifier that `RetainedSessionRecord::record_exit` writes for a
 Server `exit` once its Worker is gone; `successor`, a restart's
 [successor entry](docs/windows-crash-recovery.md#successor-entry); and `moved_to`, the store's
 active version that `RetainedSessionRecord::complete_moving` writes with `Stopped` for a stop the
 idle move began, which `session_moved_to` reads without a lock for a Client that lost its Server. A
-fresh generation starts without any of them. A record migrates only in a
+fresh generation starts with none of them but `id`. A record migrates only in a
 process that writes it: the plugin registry when a writer changes it, and `session.json` when it is
 published, which outside the Server happens only after proving no Server of the Session runs.
 The Session catalog owns `details.json`, which `session create` and `session rename` write and a

@@ -32,6 +32,10 @@ const EXITED: &str = "exited";
 /// The `extensions` member a stop the idle move began writes with `Stopped`: the store's active
 /// version the Session moved to.
 const MOVED_TO: &str = "moved_to";
+/// The `extensions` member naming the Session's ID, 32 lowercase hexadecimal digits by which this
+/// computer names the Session to the machines it borrows. The first Server that needs one records
+/// it, and every later generation keeps it; a Session created again under its name gets another.
+const SESSION_ID: &str = "id";
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "kebab-case", deny_unknown_fields)]
@@ -70,6 +74,19 @@ impl Record {
             && self.runtime == other.runtime
             && self.version == other.version
             && self.activation_id == other.activation_id
+    }
+    /// The Session's ID, when `extensions.id` is 32 lowercase hexadecimal digits.
+    pub(crate) fn session_id(&self) -> Option<&str> {
+        self.extensions
+            .get(SESSION_ID)
+            .and_then(serde_json::Value::as_str)
+            .filter(|id| crate::digest_hex::is_identity(id))
+    }
+    /// Keeps the Session ID `previous`, an earlier generation's record, names.
+    pub(crate) fn keep_session_id(&mut self, previous: &Self) {
+        if let Some(id) = previous.session_id() {
+            self.extensions.insert(SESSION_ID.to_owned(), id.into());
+        }
     }
     /// Whether an `exit` ended this generation: `extensions.exited` names its activation.
     pub(crate) fn exited(&self) -> bool {
@@ -907,6 +924,46 @@ impl RetainedSessionRecord {
             }
         }
         self.directory.publish(&self.scope, &current)
+    }
+    /// The Session's ID, by which this computer names the Session to the machines it borrows: the
+    /// one the record names, or else `fresh`, sixteen bytes the caller drew, recorded for this and
+    /// every later generation. Waits for the record's writer until `deadline`; a record that no
+    /// longer names the retained generation refuses.
+    pub fn session_id(&self, fresh: [u8; 16], deadline: Instant) -> io::Result<String> {
+        let current = self
+            .directory
+            .read(&self.scope)?
+            .ok_or(io::ErrorKind::NotFound)?;
+        if !current.same_active_generation(&self.active) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        if let Some(id) = current.session_id() {
+            return Ok(id.to_owned());
+        }
+        if fresh == [0; 16] {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let _writer = self.writer_before(deadline)?;
+        let mut current = self
+            .directory
+            .read(&self.scope)?
+            .ok_or(io::ErrorKind::NotFound)?;
+        if !current.same_active_generation(&self.active) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        if let Some(id) = current.session_id() {
+            return Ok(id.to_owned());
+        }
+        let id = crate::digest_hex::lower_hex(&fresh);
+        current
+            .extensions
+            .insert(SESSION_ID.to_owned(), id.clone().into());
+        self.directory.publish(&self.scope, &current)?;
+        Ok(id)
+    }
+    /// The name of the retained Session, in the spelling it was created with.
+    pub fn session_name(&self) -> io::Result<SessionName> {
+        SessionName::parse(&self.active.name)
     }
     /// Records that an `exit` ended the retained generation, after its Worker is gone, so the next
     /// activation recovers it without counting a crash. Waits for the record's writer until
