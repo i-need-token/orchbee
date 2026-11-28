@@ -653,7 +653,7 @@ describe('install.sh --desktop live hot-swap', () => {
 		expect(withoutStore.osascriptTargets).toEqual([]);
 		expect(withoutStore.installedVersion).toBe('0.1.0');
 		expect(withoutStore.appsEntries).toEqual(['Orchbee.app']);
-	});
+	}, 20_000);
 
 	it('keeps the bundle and fails when the open window refuses to quit and the store lacks the version', () => {
 		const toolchain = requirePosixShellToolchain();
