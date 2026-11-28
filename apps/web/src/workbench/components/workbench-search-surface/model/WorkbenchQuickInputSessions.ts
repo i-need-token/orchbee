@@ -19,8 +19,8 @@ type WorkbenchQuickPickEntry<Value> =
 	  }
 	| { readonly kind: 'separator'; readonly label?: string | undefined };
 
-/** Which item a pick makes active first. */
-type WorkbenchQuickPickActivation = 'first' | 'last' | 'second';
+/** Which item a pick makes active first: by its place, or the item with an identity. */
+type WorkbenchQuickPickActivation = 'first' | 'last' | 'second' | { readonly id: string };
 
 /** The modifier keys one chord holds, among the keys that run a quick navigate. */
 export interface WorkbenchQuickNavigateKeys {
@@ -50,8 +50,9 @@ interface WorkbenchQuickInputFrame {
 
 export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFrame {
 	/**
-	 * The item active first: the first, unless this names the second or the last. Without the item it
-	 * names, as when a pick that starts on the second item has one, none is active.
+	 * The item active first: the first, unless this names the second, the last or one by its
+	 * identity. Without the item it names, as when a pick that starts on the second item has one,
+	 * none is active.
 	 */
 	readonly activation?: WorkbenchQuickPickActivation | undefined;
 	readonly entries: readonly WorkbenchQuickPickEntry<Value>[];
@@ -189,7 +190,7 @@ export class WorkbenchQuickInputSessions {
 			signal?.addEventListener('abort', onAbort, { once: true });
 			const entries = Object.freeze(request.entries.map(pickRow));
 			const items = entries.filter((row) => row.kind === 'item');
-			const activeIndex = activationIndex(request.activation ?? 'first', items.length);
+			const activeIndex = activationIndex(request.activation ?? 'first', items);
 			this.#active = {
 				entries,
 				kind: 'pick',
@@ -399,15 +400,19 @@ export class WorkbenchQuickInputSessions {
 	}
 }
 
-/** The place of the item a pick makes active first, among `count` items. */
-function activationIndex(activation: WorkbenchQuickPickActivation, count: number): number {
+/** The place of the item a pick makes active first among its items, or -1 for none. */
+function activationIndex(
+	activation: WorkbenchQuickPickActivation,
+	items: readonly { readonly id: string }[],
+): number {
+	if (typeof activation === 'object') return items.findIndex((item) => item.id === activation.id);
 	switch (activation) {
 		case 'first':
 			return 0;
 		case 'second':
 			return 1;
 		case 'last':
-			return count - 1;
+			return items.length - 1;
 	}
 }
 

@@ -7,6 +7,7 @@ import {
 	useWorkbenchKeyboardScope,
 	type WorkbenchKeyboardScope,
 } from '../../../../../workbench-keyboard-scopes';
+import { revealInScrollOwner } from '../../../../utils/revealInScrollOwner';
 import type {
 	WorkbenchQuickInputSession,
 	WorkbenchQuickInputSessions,
@@ -60,6 +61,17 @@ function QuickInputSession({
 	const step = session.frame.step;
 	const busy = session.frame.busy === true;
 	const validation = session.kind === 'input' ? session.validation : null;
+	// The list mounts in the dialog's portal a commit after the session, so it is held as state.
+	const [results, setResults] = React.useState<HTMLDivElement | null>(null);
+	// The active item stays in sight as the list opens on it and as the keys move it, through a list
+	// longer than the view.
+	React.useLayoutEffect(() => {
+		const active =
+			activeId === null || results === null
+				? null
+				: results.ownerDocument.getElementById(`${listId}-${activeId}`);
+		if (results !== null && active !== null) revealInScrollOwner(results, active);
+	}, [activeId, listId, results]);
 
 	const onOpenChange = useMemoizedFn((open: boolean): void => {
 		if (!open && !session.ignoreFocusOut) sessions.cancel(session.id);
@@ -147,7 +159,13 @@ function QuickInputSession({
 						</div>
 					)}
 					{session.kind === 'pick' ? (
-						<div aria-label={label} className={styles['results']} id={listId} role='listbox'>
+						<div
+							aria-label={label}
+							className={styles['results']}
+							id={listId}
+							ref={setResults}
+							role='listbox'
+						>
 							{!hasChoices ? (
 								<div className={styles['empty']}>
 									{intl.formatMessage(workbenchMessages.quickInputNoMatches)}
