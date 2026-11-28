@@ -138,6 +138,7 @@ impl WorkbenchAuthority {
             directory_id: directory_id.clone(),
             worker_id: worker_id.clone(),
             path: path.clone(),
+            machine: None,
         });
         candidate.revision = revision;
         let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate)).map_err(

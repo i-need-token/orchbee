@@ -410,6 +410,7 @@ fn committed_launch_snapshot(
             .worker_id
             .clone(),
         path: options.cwd.clone().unwrap(),
+        machine: None,
     });
     snapshot.navigation.workspaces.push(Workspace {
         terminal_directory: None,

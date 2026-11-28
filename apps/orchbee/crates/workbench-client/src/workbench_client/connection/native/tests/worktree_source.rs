@@ -33,6 +33,7 @@ fn directory_workspace() -> TestResult<(ClientContextTabs, Snapshot)> {
         directory_id: directory_id.clone(),
         worker_id: WorkerId::parse(&format!("{:032x}", 1_003))?,
         path: WorkbenchDirectoryPath::parse("C:/repo")?,
+        machine: None,
     });
     workspace.navigation.workspaces.push(Workspace {
         terminal_directory: None,

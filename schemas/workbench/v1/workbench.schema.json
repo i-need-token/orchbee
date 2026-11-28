@@ -41,6 +41,11 @@
 			"title": "WorkbenchDirectoryId",
 			"$ref": "#/$defs/identity"
 		},
+		"machineId": {
+			"title": "WorkbenchMachineId",
+			"$comment": "A machine of the Session's own catalog, as the id of its record names it.",
+			"$ref": "#/$defs/identity"
+		},
 		"terminalContextId": {
 			"title": "WorkbenchTerminalContextId",
 			"$ref": "#/$defs/identity"
@@ -499,6 +504,10 @@
 				},
 				"workerId": {
 					"$ref": "#/$defs/workerId"
+				},
+				"machine": {
+					"$ref": "#/$defs/machineId",
+					"$comment": "The machine whose remote node serves the Directory through the Worker workerId names; absent for this computer."
 				}
 			}
 		},

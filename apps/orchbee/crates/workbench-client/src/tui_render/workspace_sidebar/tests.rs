@@ -82,6 +82,7 @@ fn view(width: u16, height: u16) -> ClientView {
                 directory_id: WorkbenchDirectoryId::parse(&id(200)).unwrap(),
                 worker_id: WorkerId::parse(&id(201)).unwrap(),
                 path: WorkbenchDirectoryPath::parse("C:/repo").unwrap(),
+                machine: None,
             }),
             git_stale: false,
             held: None,

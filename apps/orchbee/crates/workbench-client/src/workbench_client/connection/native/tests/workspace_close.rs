@@ -112,6 +112,7 @@ fn snapshot() -> Snapshot {
                 directory_id,
                 worker_id: WorkerId::parse(&id(261)).unwrap(),
                 path: WorkbenchDirectoryPath::parse("C:/shared-checkout").unwrap(),
+                machine: None,
             }],
             projects: vec![
                 Project {

@@ -232,6 +232,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                         directory_id: directory_id.clone(),
                         worker_id: directory_worker.ok_or(PlanFailure::Internal)?.clone(),
                         path: path.clone(),
+                        machine: None,
                     });
                 created_directory_id = Some(directory_id);
             }

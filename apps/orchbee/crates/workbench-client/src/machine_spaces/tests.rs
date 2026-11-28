@@ -52,6 +52,7 @@ fn fixture() -> Snapshot {
         directory_id,
         worker_id: WorkerId::parse(&id(99)).unwrap(),
         path: WorkbenchDirectoryPath::parse("C:/repo").unwrap(),
+        machine: None,
     }];
     snapshot.navigation.workspaces.extend(workspaces);
     snapshot.navigation.workspace_order = snapshot

@@ -20,6 +20,7 @@ fn snapshot() -> Snapshot {
         directory_id: directory_id.clone(),
         worker_id: WorkerId::parse(&format!("{:032x}", 902)).unwrap(),
         path: WorkbenchDirectoryPath::parse("C:/project").unwrap(),
+        machine: None,
     });
     snapshot.navigation.workspaces[1].primary_directory_id = Some(directory_id);
     let mut other = snapshot.navigation.projects[0].clone();

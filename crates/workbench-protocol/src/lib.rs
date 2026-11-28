@@ -209,10 +209,10 @@ pub use directory::{
 
 pub use identity::{
     IdentityError, ProtocolVersion, RevisionError, SessionId, TerminalId, TerminalPresentationId,
-    WorkbenchClientId, WorkbenchDirectoryId, WorkbenchPanelId, WorkbenchPanelSlotId,
-    WorkbenchProjectId, WorkbenchRequestId, WorkbenchRevision, WorkbenchSplitId, WorkbenchStopId,
-    WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
-    WorkerId,
+    WorkbenchClientId, WorkbenchDirectoryId, WorkbenchMachineId, WorkbenchPanelId,
+    WorkbenchPanelSlotId, WorkbenchProjectId, WorkbenchRequestId, WorkbenchRevision,
+    WorkbenchSplitId, WorkbenchStopId, WorkbenchTabGroupId, WorkbenchTabId,
+    WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId,
 };
 pub use model::{
     AgentNotResumedReason, AgentStartFailureReason, Delta, DeltaChange, DeltaRejectionReason,

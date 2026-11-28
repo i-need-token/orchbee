@@ -44,6 +44,8 @@ export const WorkbenchSplitIdSchema = identitySchema.brand<'WorkbenchSplitId'>()
 export const WorkbenchPanelSlotIdSchema = identitySchema.brand<'WorkbenchPanelSlotId'>();
 export const TerminalPresentationIdSchema = identitySchema.brand<'TerminalPresentationId'>();
 export const WorkerIdSchema = identitySchema.brand<'WorkerId'>();
+/** A machine of the Session's own catalog, as the `id` of its record names it. */
+export const WorkbenchMachineIdSchema = identitySchema.brand<'WorkbenchMachineId'>();
 export const TerminalIdSchema = identitySchema.brand<'TerminalId'>();
 /** The identity a Session stop is recorded and read under, as `server stop --request-id` names it. */
 export const WorkbenchStopIdSchema = identitySchema.brand<'WorkbenchStopId'>();
@@ -350,6 +352,7 @@ const WorkbenchDirectorySchema = z
 		directoryId: WorkbenchDirectoryIdSchema,
 		workerId: WorkerIdSchema,
 		path: WorkbenchDirectoryPathSchema,
+		machine: WorkbenchMachineIdSchema.optional(),
 	})
 	.readonly();
 

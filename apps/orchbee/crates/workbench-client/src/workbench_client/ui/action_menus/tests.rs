@@ -2034,6 +2034,7 @@ fn drawn_snapshot_source_and_owned_workspace_directory_replacement_are_fenced() 
         directory_id: directory_id.clone(),
         worker_id: WorkerId::parse("00000000000000000000000000000902").unwrap(),
         path: WorkbenchDirectoryPath::parse("C:/other-project").unwrap(),
+        machine: None,
     });
     replacement.navigation.workspaces[1].primary_directory_id = Some(directory_id);
     let baseline = Origin::capture(ui.state.as_ref());

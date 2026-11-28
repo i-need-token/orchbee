@@ -49,6 +49,7 @@ fn global_directory_capacity_preserves_the_legacy_aggregate_independently_of_wir
             directory_id: WorkbenchDirectoryId::parse(&format!("{index:032x}")).unwrap(),
             worker_id: WorkerId::parse(&format!("{:032x}", 1)).unwrap(),
             path: WorkbenchDirectoryPath::parse("/").unwrap(),
+            machine: None,
         })
         .collect();
     assert_eq!(MAXIMUM_DIRECTORIES, 65_536);
@@ -134,6 +135,7 @@ fn project_folders_are_member_current_paths_in_display_order_once_each() {
         directory_id: WorkbenchDirectoryId::parse(&id(value)).unwrap(),
         worker_id: worker_id.clone(),
         path: path(text),
+        machine: None,
     };
     let workspace =
         |value: u128, member: bool, primary: Option<u128>, terminal: Option<&str>| Workspace {

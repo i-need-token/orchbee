@@ -160,6 +160,7 @@ pub(in crate::workbench_client::ui) fn launched(
             .unwrap()
             .worker_id
             .clone(),
+        machine: None,
     });
     snapshot.navigation.workspaces.push(Workspace {
         terminal_directory: None,

@@ -320,6 +320,23 @@
 					},
 					"allOf": [
 						{
+							"$comment": "Only a Workspace launch names a machine.",
+							"not": {
+								"required": ["options"],
+								"properties": {
+									"options": {
+										"required": ["machine"],
+										"properties": {
+											"machine": {
+												"type": "string"
+											}
+										},
+										"type": "object"
+									}
+								}
+							}
+						},
+						{
 							"if": {
 								"required": ["options"],
 								"properties": {
@@ -436,6 +453,23 @@
 						}
 					},
 					"allOf": [
+						{
+							"$comment": "Only a Workspace launch names a machine.",
+							"not": {
+								"required": ["options"],
+								"properties": {
+									"options": {
+										"required": ["machine"],
+										"properties": {
+											"machine": {
+												"type": "string"
+											}
+										},
+										"type": "object"
+									}
+								}
+							}
+						},
 						{
 							"if": {
 								"required": ["options"],
@@ -945,6 +979,23 @@
 						}
 					},
 					"allOf": [
+						{
+							"$comment": "Only a Workspace launch names a machine.",
+							"not": {
+								"required": ["options"],
+								"properties": {
+									"options": {
+										"required": ["machine"],
+										"properties": {
+											"machine": {
+												"type": "string"
+											}
+										},
+										"type": "object"
+									}
+								}
+							}
+						},
 						{
 							"not": {
 								"required": ["options"],
@@ -3565,6 +3616,17 @@
 				"closeOnExit": {
 					"type": "boolean",
 					"$comment": "Close the new Panel after its program exits with code 0, as an interactive Shell's Panel closes; serialized only when true."
+				},
+				"machine": {
+					"anyOf": [
+						{
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "The machine of the Session's catalog the launch runs on, through its remote node; absent for this computer. Only a Workspace launch names one, and only where remote nodes run."
 				}
 			},
 			"required": [],

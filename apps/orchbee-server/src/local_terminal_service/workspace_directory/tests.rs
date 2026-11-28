@@ -476,6 +476,7 @@ fn launch_command(service: &LocalTerminalService) -> WorkbenchCommand {
                 close_on_exit: false,
                 cwd: Some(path),
                 environment: Default::default(),
+                machine: None,
             }),
         },
     )

@@ -308,6 +308,10 @@ pub struct Directory {
     pub directory_id: WorkbenchDirectoryId,
     pub worker_id: WorkerId,
     pub path: WorkbenchDirectoryPath,
+    /// The machine whose remote node serves the Directory, through the Worker `worker_id` names;
+    /// absent for this computer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<crate::WorkbenchMachineId>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

@@ -184,6 +184,7 @@ fn maximum_legal_launch_commands_fit_the_intent_bound() {
             entries
         })
         .unwrap(),
+        machine: None,
     };
     let commands = [
         maximum_command(WorkbenchAction::WorkspaceLaunch {

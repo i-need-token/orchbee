@@ -66,6 +66,7 @@ pub(super) fn launch_options_with_directory(
         close_on_exit: options.close_on_exit,
         cwd,
         environment,
+        machine: None,
     })
 }
 

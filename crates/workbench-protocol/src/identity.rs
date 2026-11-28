@@ -87,6 +87,8 @@ define_identity!(WorkbenchSplitId);
 define_identity!(WorkbenchPanelSlotId);
 define_identity!(TerminalPresentationId);
 define_identity!(WorkerId);
+// A machine of the Session's own catalog, as the `id` of its record names it.
+define_identity!(WorkbenchMachineId);
 define_identity!(TerminalId);
 // The identity a Session stop is recorded and read under, as `server stop --request-id` names it.
 define_identity!(WorkbenchStopId);

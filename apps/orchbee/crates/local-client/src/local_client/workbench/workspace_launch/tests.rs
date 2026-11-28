@@ -18,6 +18,7 @@ fn action() -> WorkbenchAction {
                 orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(r"C:\repo").unwrap(),
             ),
             environment: Default::default(),
+            machine: None,
         }),
     }
 }

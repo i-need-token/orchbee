@@ -639,6 +639,7 @@ fn effective_create_binding_invokes_workspace_or_canonical_tab_with_guidance_onl
                     directory_id,
                     worker_id: WorkerId::parse(&format!("{:032x}", 7101)).unwrap(),
                     path: WorkbenchDirectoryPath::parse("C:/workspace").unwrap(),
+                    machine: None,
                 });
             } else {
                 snapshot.navigation.workspaces.clear();
@@ -834,6 +835,7 @@ fn workspace_at_directory_launches_only_from_a_drawn_review_in_either_locale() {
         directory_id,
         worker_id: WorkerId::parse(&format!("{:032x}", 7201)).unwrap(),
         path: WorkbenchDirectoryPath::parse("C:/Desktop").unwrap(),
+        machine: None,
     });
     let theme = crate::tui_theme::Theme::rgb_test_dark();
     for locale in [Locale::EnUs, Locale::ZhCn] {

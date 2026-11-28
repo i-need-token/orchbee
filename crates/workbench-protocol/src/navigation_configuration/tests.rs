@@ -19,6 +19,7 @@ fn navigation(groups: &[Option<usize>]) -> Navigation {
             directory_id: WorkbenchDirectoryId::parse(&id(1000)).unwrap(),
             path: WorkbenchDirectoryPath::parse("C:/shared-checkout").unwrap(),
             worker_id: WorkerId::parse(&id(8888)).unwrap(),
+            machine: None,
         }],
         projects: (1..=2)
             .map(|value| Project {

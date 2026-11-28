@@ -33,6 +33,7 @@ impl StoredDirectory {
             directory_id: self.directory_id.clone(),
             path: self.path.clone(),
             worker_id: worker.clone(),
+            machine: None,
         }
     }
 }

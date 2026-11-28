@@ -57,6 +57,7 @@ impl Trace {
             directory_id: directory_id.clone(),
             worker_id: WorkerId::parse(&id(201)).unwrap(),
             path: WorkbenchDirectoryPath::parse("C:/repo").unwrap(),
+            machine: None,
         }];
         snapshot.navigation.workspaces = [(0, "moved"), (1, "other")]
             .into_iter()

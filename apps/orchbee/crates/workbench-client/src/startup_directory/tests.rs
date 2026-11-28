@@ -27,6 +27,7 @@ pub(crate) fn created() -> Snapshot {
         directory_id: WorkbenchDirectoryId::parse(&id(4)).unwrap(),
         worker_id: WorkerId::parse(&id(99)).unwrap(),
         path: WorkbenchDirectoryPath::parse("C:/project space").unwrap(),
+        machine: None,
     });
     snapshot.navigation.workspaces.push(Workspace {
         terminal_directory: None,

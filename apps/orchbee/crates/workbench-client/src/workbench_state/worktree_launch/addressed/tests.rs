@@ -56,6 +56,7 @@ pub(crate) fn fixture() -> Snapshot {
             } else {
                 "C:/second-repository"
             }),
+            machine: None,
         });
         value.navigation.workspaces.push(Workspace {
             terminal_directory: None,

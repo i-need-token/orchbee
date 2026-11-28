@@ -82,6 +82,8 @@ contains:
   and launch failure for that binding.
 
 Each Directory carries its typed identity, exact Worker identity, and an absolute local-platform UTF-8 path.
+A Directory that a remote node serves also carries optional `machine`, the machine of the Session's
+own catalog whose node Worker `workerId` names; it is absent for a Directory on this computer.
 Each Workspace carries required nullable `projectId` and primary Directory references. Project
 membership is optional organization; the primary Directory resolves in the global Directory pool.
 The projection contains labels but no directory discovery or mutation policy, terminal content,
@@ -783,6 +785,14 @@ The matched-cohort `workbench.window-title` listen action requires `context` wit
 The matched private notification message requires nullable `position`: null delegates to the receiving Client policy. Show outcomes add `disabled` for the Server-off/no-Client case; a connected Client may independently suppress visual display. Configuration snapshots require a nonempty `notificationProfile` bounded to 16 KiB of UTF-8; the Client admits only a valid canonical toast policy together with valid keys. Public notification, Session configuration, check, failure and catalog documents use version 1. Existing native Windows [notification ownership](../../apps/orchbee/docs/windows-notifications.md) governs effects and shutdown.
 
 The command launch-options schema admits a bounded `pluginPanel` selector only on `tab.create` and `panel.split`, excluding explicit launch/profile fields. Rust and TypeScript share selector and conflict cases in the command conformance corpus. This is a matched-cohort extension; it does not add a new wire kind or admit child/Workspace plugin launches.
+
+The same launch options admit nullable `machine`, a machine of the Session's own catalog, only on
+`workspace.launch`: the Server validates the directory and starts the Workspace's terminals on that
+machine's remote node instead of this computer, and commits the Directory with that `machine`. Tab,
+split and Panel terminal creations refuse it, since their terminals run where their Workspace's
+Directory does. The Workspace launch and the refusals live in the
+[machine corpus](v1/workbench-command-machine-conformance-v1.json), which both command bindings
+check, so the sealed command corpus keeps its bytes.
 
 The same launch options admit `agentStart`, one canonical provider id from the closed startable Agent catalog (`#/$defs/agentStartProvider`), on `tab.create`, `panel.split` and `workspace.launch`; it is refused beside `pluginPanel` and on `panel.create-terminal`. The Server resolves it to the command the new shell runs first; no request carries command text, and aliases or report labels select nothing. The command corpus covers both creations, an alias, a free command string, the plugin conflict and the empty-Panel refusal. A Worktree Create intent admits the same id as optional `agentStart` for the first shell of the Workspace it launches, against its own copy of the catalog (`workbench-worktree.schema.json#/$defs/agentStartProvider`); explicit null, a command string and the field on Open are refused, and the Worktree corpus covers each.
 

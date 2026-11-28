@@ -174,6 +174,7 @@ fn git_checkpoint(revision: u64) -> std::sync::Arc<crate::machine_spaces::Checkp
                     directory_id: WorkbenchDirectoryId::parse(&format!("{:032x}", 10)).unwrap(),
                     worker_id: WorkerId::parse(&format!("{:032x}", 11)).unwrap(),
                     path: WorkbenchDirectoryPath::parse("C:/repo").unwrap(),
+                    machine: None,
                 }),
                 git: Some(Git {
                     branch: Some("main".into()),
@@ -602,6 +603,7 @@ fn long_duplicate_workspace_results_paint_names_alone_and_keep_directory_tail() 
                         "nested/".repeat(12)
                     ))
                     .unwrap(),
+                    machine: None,
                 }),
                 git: None,
                 git_stale: false,

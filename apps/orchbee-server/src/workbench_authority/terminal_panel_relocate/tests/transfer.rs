@@ -154,6 +154,7 @@ fn relocation_directory_is_worker_proven_atomic_and_replayable() {
                             .unwrap(),
                             worker_id: binding(1).worker_id,
                             path: WorkbenchDirectoryPath::parse("C:/").unwrap(),
+                            machine: None,
                         }),
                     );
                 let size = serialize_document(&WorkbenchProtocolDocument::Snapshot(before.clone()))

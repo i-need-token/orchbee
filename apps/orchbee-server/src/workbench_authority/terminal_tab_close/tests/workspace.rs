@@ -22,6 +22,7 @@ pub(super) fn workspace_fixture(count: u128) -> (WorkbenchAuthority, WorkbenchGr
             directory_id: directory_id.clone(),
             worker_id: binding(700).worker_id,
             path: WorkbenchDirectoryPath::parse("/workspace").unwrap(),
+            machine: None,
         }]);
         snapshot.navigation.workspaces.extend(vec![Workspace {
             terminal_directory: None,

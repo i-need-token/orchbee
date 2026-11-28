@@ -64,6 +64,7 @@ fn panel_member_creation_dispatches_literal_launch_and_preserves_original_member
                         "literal $HOME".into(),
                     )])
                     .unwrap(),
+                    machine: None,
                 }),
             },
         };

@@ -202,6 +202,8 @@ const WORKBENCH_MAXIMUM_ENCODED_SNAPSHOT_RESULT_BYTES =
 	WORKBENCH_MAXIMUM_ENCODED_PROJECTION_BYTES + 1024;
 const WORKBENCH_MAXIMUM_RESULT_PUBLICATIONS = 64;
 
+/** Why a terminal creation other than a Workspace launch refuses a machine. */
+const ONLY_WORKSPACE_MACHINE = 'Only a Workspace launch names a machine';
 const WorkbenchTabMoveDirectionSchema = z.enum(['previous', 'next', 'first', 'last']);
 const WorkbenchPanelSplitDirectionSchema = z.enum(['above', 'below', 'left', 'right']);
 
@@ -245,6 +247,7 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			(value) => !value.options?.agentStart,
 			'An Agent start requires tab.create, panel.split or workspace.launch',
 		)
+		.refine((value) => !value.options?.machine, ONLY_WORKSPACE_MACHINE)
 		.transform(normalizeWorkbenchTerminalLaunch)
 		.readonly(),
 	z
@@ -304,7 +307,11 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			return {
 				...canonical,
 				...(automaticLabel ? { automaticLabel } : {}),
-				options: { ...canonical.options, cwd: value.options.cwd },
+				options: {
+					...canonical.options,
+					cwd: value.options.cwd,
+					...(value.options.machine ? { machine: value.options.machine } : {}),
+				},
 			};
 		})
 		.readonly(),
@@ -521,6 +528,7 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 		label: WorkbenchLabelSchema,
 		geometry: WorkbenchTerminalGeometrySchema,
 	})
+		.refine((value) => !value.options?.machine, ONLY_WORKSPACE_MACHINE)
 		.transform(({ automaticLabel, placement, ...action }) => ({
 			...normalizeWorkbenchTerminalLaunch(action),
 			...(automaticLabel ? { automaticLabel } : {}),
@@ -537,6 +545,7 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 		customLabel: WorkbenchPanelCustomLabelSchema.nullish(),
 		geometry: WorkbenchTerminalGeometrySchema,
 	})
+		.refine((value) => !value.options?.machine, ONLY_WORKSPACE_MACHINE)
 		.transform(({ customLabel, ...action }) => ({
 			...normalizeWorkbenchTerminalLaunch(action),
 			...(customLabel === undefined || customLabel === null ? {} : { customLabel }),

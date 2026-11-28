@@ -61,6 +61,7 @@ fn case_with_mode(mode: WorktreeMode) -> (WorkbenchClientUi, Plan, Snapshot) {
         directory_id: directory.clone(),
         path: path.clone(),
         worker_id: plan.discovery.worker.clone(),
+        machine: None,
     });
     snapshot.navigation.workspaces.push(Workspace {
         terminal_directory: None,

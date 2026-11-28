@@ -8,6 +8,7 @@ import {
 	WorkbenchDirectoryPathSchema,
 	WorkbenchLaunchExecutableSchema,
 	WorkbenchLaunchTextSchema as literalLaunchStringSchema,
+	WorkbenchMachineIdSchema,
 	WorkbenchTerminalFailureReasonSchema,
 	fitsWorkbenchLaunchSelectionBudget,
 } from './workbench-semantic-contract';
@@ -75,6 +76,8 @@ const WorkbenchLaunchOptionsSchema = z
 		environment: WorkbenchLaunchEnvironmentSchema.optional(),
 		agentStart: WorkbenchAgentStartProviderSchema.nullable().optional(),
 		closeOnExit: z.boolean().optional(),
+		// The machine of the Session's catalog a Workspace launch runs on; absent for this computer.
+		machine: WorkbenchMachineIdSchema.nullable().optional(),
 	})
 	.refine(
 		(value) => !value.pluginContext || Boolean(value.pluginPanel),

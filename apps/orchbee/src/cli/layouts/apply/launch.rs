@@ -98,6 +98,7 @@ pub(super) fn prepare(
                     close_on_exit: false,
                     cwd,
                     environment: leaf.environment.clone(),
+                    machine: None,
                 },
             }));
         }

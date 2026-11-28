@@ -1,0 +1,120 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "workspace-launch-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.launch",
+					"placement": {
+						"kind": "ungrouped"
+					},
+					"label": "Workspace",
+					"geometry": {
+						"columns": 80,
+						"rows": 24,
+						"cellPixelWidth": 0,
+						"cellPixelHeight": 0
+					},
+					"options": {
+						"cwd": "C:/repo",
+						"machine": "11111111111111111111111111111111"
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "tab-create-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "2",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"machine": "11111111111111111111111111111111"
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-create-terminal-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.create-terminal",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"target": {
+						"kind": "child",
+						"label": "child"
+					},
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"machine": "11111111111111111111111111111111"
+					}
+				}
+			}
+		},
+		{
+			"name": "workspace-launch-invalid-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.launch",
+					"placement": {
+						"kind": "ungrouped"
+					},
+					"label": "Workspace",
+					"geometry": {
+						"columns": 80,
+						"rows": 24,
+						"cellPixelWidth": 0,
+						"cellPixelHeight": 0
+					},
+					"options": {
+						"cwd": "C:/repo",
+						"machine": "First"
+					}
+				}
+			}
+		}
+	],
+	"validJson": [],
+	"invalidJson": []
+}

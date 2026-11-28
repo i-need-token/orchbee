@@ -66,6 +66,10 @@ pub struct LaunchOptions {
     /// closes; a default Shell launch closes so already.
     #[serde(default, skip_serializing_if = "crate::model::is_false")]
     pub close_on_exit: bool,
+    /// The machine of the Session's catalog the launch runs on, through its remote node; absent
+    /// for this computer. Only a Workspace launch names one, and only where remote nodes run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<crate::WorkbenchMachineId>,
 }
 impl LaunchOptions {
     /// Whether no per-launch override is requested.
@@ -77,6 +81,7 @@ impl LaunchOptions {
             && self.plugin_context.is_none()
             && self.agent_start.is_none()
             && !self.close_on_exit
+            && self.machine.is_none()
     }
 }
 
@@ -89,6 +94,7 @@ impl std::fmt::Debug for LaunchOptions {
             .field("plugin_context_present", &self.plugin_context.is_some())
             .field("agent_start", &self.agent_start)
             .field("close_on_exit", &self.close_on_exit)
+            .field("machine", &self.machine)
             .finish()
     }
 }

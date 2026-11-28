@@ -317,6 +317,9 @@
 			"sha256": "8954393d430427f97bd8a4299a135d89c5fdba8cd4db288daad5b2e8163b48a1"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-command-machine-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-command-project-identity-conformance-v1.json"
 		},
 		{

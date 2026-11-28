@@ -324,6 +324,7 @@ fn former_project_directory_limit_is_allowed_and_encoded_capacity_still_refuses_
                     .unwrap(),
                 worker_id: worker(),
                 path: WorkbenchDirectoryPath::parse("/").unwrap(),
+                machine: None,
             })
             .collect();
         if encoded_limit {
