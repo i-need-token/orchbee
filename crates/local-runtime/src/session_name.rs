@@ -53,6 +53,21 @@ impl PartialEq for SessionName {
 
 impl Eq for SessionName {}
 
+/// Orders as equality compares: by the ASCII lowercase form, so a map keyed by Session names keeps
+/// one entry per Session.
+impl Ord for SessionName {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let lower = |byte: u8| byte.to_ascii_lowercase();
+        self.0.bytes().map(lower).cmp(other.0.bytes().map(lower))
+    }
+}
+
+impl PartialOrd for SessionName {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 /// Whether `name` is a Session name, which is also a valid Session folder name.
 /// Cross-language contract: search for `session-name-grammar` before changing this rule, then
 /// update every occurrence together.

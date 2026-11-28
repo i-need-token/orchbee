@@ -55,6 +55,7 @@ pub(crate) fn back_up(root: &DataRoot, path: &Path, original: &[u8]) -> io::Resu
 /// use. `config check` lists them, and a Client shows what the Server's records hold.
 pub fn inspect_records(root: &DataRoot, session: Option<&str>) -> Vec<RecordNotice> {
     let mut found = vec![
+        // The copies `default` reads until it saves its own, which a downgrade reads too.
         (VersionedRecord::Machines, root.state(), "machines.json"),
         (
             VersionedRecord::MachineSpaces,
@@ -85,12 +86,14 @@ pub fn inspect_records(root: &DataRoot, session: Option<&str>) -> Vec<RecordNoti
             .unwrap_or_default(),
     };
     for folder in folders {
-        found.push((
+        for record in [
             VersionedRecord::SessionLifecycle,
-            folder.clone(),
-            "session.json",
-        ));
-        found.push((VersionedRecord::TuiPosition, folder, "tui-position.json"));
+            VersionedRecord::TuiPosition,
+            VersionedRecord::Machines,
+            VersionedRecord::MachineSpaces,
+        ] {
+            found.push((record, folder.clone(), record.file_name()));
+        }
     }
     let mut notices = Vec::new();
     for (record, folder, file) in found {

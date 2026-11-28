@@ -17,7 +17,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::{
     cell::Cell,
-    fs,
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -203,6 +203,66 @@ fn every_store_persists_a_migration_only_in_its_writer() {
             &SessionName::parse("work").unwrap(),
         ))
     });
+}
+
+/// `default`'s machine records read the device copy that releases before per-Session records
+/// kept, migrated in memory, until the first write creates the Session's own file from it. The
+/// copy stays as an earlier release left it, so nothing is backed up and a downgrade still reads
+/// it; reading creates nothing, and no other Session reads the copy.
+#[test]
+fn default_reads_the_device_copy_of_its_machine_records_until_it_writes_its_own() {
+    for record in [VersionedRecord::Machines, VersionedRecord::MachineSpaces] {
+        let fixture = Fixture::new();
+        let root = fixture.root();
+        let device = File::open(VersionedFile::device(root.clone(), record));
+        let copy = make_earlier(&device.path());
+        let _steps = inject(record, MIGRATE);
+        let default = VersionedFile::session(root.clone(), record, &SessionName::default_session());
+        let work =
+            VersionedFile::session(root.clone(), record, &SessionName::parse("work").unwrap());
+        let migrated = json!({"version": 1, "saved": 1});
+        let readable = |opened: io::Result<OpenedRecord>| match opened {
+            Ok(OpenedRecord::Readable(bytes)) => serde_json::from_slice::<Value>(&bytes).ok(),
+            _ => None,
+        };
+        assert_eq!(
+            readable(default.read(1024, admits_current)),
+            Some(migrated.clone()),
+            "{record:?}: default reads the copy"
+        );
+        assert_eq!(
+            work.read(1024, admits_current).unwrap(),
+            OpenedRecord::Absent,
+            "{record:?}: another Session has none"
+        );
+        assert!(
+            !root.sessions().exists(),
+            "{record:?}: reading creates nothing"
+        );
+
+        let (mut writer, opened) = default.acquire(1024, admits_current).unwrap();
+        assert_eq!(
+            readable(opened),
+            Some(migrated),
+            "{record:?}: the first write starts from the copy"
+        );
+        writer.replace(br#"{"version":1,"saved":2}"#).unwrap();
+        drop(writer);
+        assert_eq!(
+            readable(default.read(1024, admits_current)),
+            Some(json!({"version": 1, "saved": 2})),
+            "{record:?}: default reads its own from then on"
+        );
+        assert_eq!(
+            fs::read(device.path()).unwrap(),
+            copy,
+            "{record:?}: the copy stays"
+        );
+        assert!(
+            !root.backups().exists(),
+            "{record:?}: nothing replaced needs a backup"
+        );
+    }
 }
 
 /// A private file record: the machine records and a Session's TUI position.

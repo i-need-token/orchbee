@@ -30,9 +30,11 @@ pub(crate) use backup::{back_up, persist_migration};
 /// notice and kept terminal output carry theirs in their frame header instead.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum VersionedRecord {
-    /// `internal/state/machines.json`.
+    /// `sessions/<session>/machines.json`; `default` reads `internal/state/machines.json`, which
+    /// releases before per-Session lists kept, until it saves its own.
     Machines,
-    /// `internal/state/machine-spaces.json`.
+    /// `sessions/<session>/machine-spaces.json`; `default` reads
+    /// `internal/state/machine-spaces.json` until it saves its own.
     MachineSpaces,
     /// `internal/state/git-parent-repositories.json`.
     GitParentRepositories,
@@ -88,6 +90,13 @@ impl VersionedRecord {
             Self::SessionLifecycle => "session",
             Self::TuiPosition => "tui-position",
         }
+    }
+
+    /// Whether the record moved from `internal/state/` into each Session's folder, so `default`
+    /// reads the copy an earlier release left there until it writes its own, and that copy stays
+    /// as it is for a downgrade.
+    pub const fn inherits_device_copy(self) -> bool {
+        matches!(self, Self::Machines | Self::MachineSpaces)
     }
 
     /// The record's file name.
@@ -368,14 +377,18 @@ fn unusable(
 }
 
 /// A versioned record kept as one private JSON file whose writer lock and staging file sit beside
-/// it, named after [`VersionedRecord::name`]: the machine records in `internal/state/` and a
-/// Session's TUI position. A read takes no lock and keeps a migration in
+/// it, named after [`VersionedRecord::name`]: the device records in `internal/state/` and a
+/// Session's records in its folder. A read takes no lock and keeps a migration in
 /// memory; [`Self::acquire`] opens the record under the writer lock and persists one first.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VersionedFile {
     root: DataRoot,
     record: VersionedRecord,
     folder: PathBuf,
+    /// The folder of the device copy that stands in while the record's own file is absent: for
+    /// `default`, `internal/state/` when the record [inherits](VersionedRecord::inherits_device_copy)
+    /// it. It is only read; the first write creates the record's own file.
+    inherited: Option<PathBuf>,
 }
 
 impl VersionedFile {
@@ -386,16 +399,22 @@ impl VersionedFile {
             root,
             record,
             folder,
+            inherited: None,
         }
     }
 
-    /// `record` in the folder of `session`, `sessions/<session>/`.
+    /// `record` in the folder of `session`, `sessions/<session>/`, spelled as the caller gives
+    /// it. For `default`, a record that [inherits](VersionedRecord::inherits_device_copy) the
+    /// device copy reads that copy until its own file exists.
     pub fn session(root: DataRoot, record: VersionedRecord, session: &SessionName) -> Self {
         let folder = root.sessions().join(session.as_str());
+        let inherited =
+            (session.is_default() && record.inherits_device_copy()).then(|| root.state());
         Self {
             root,
             record,
             folder,
+            inherited,
         }
     }
 
@@ -413,7 +432,23 @@ impl VersionedFile {
     /// [`open_to_read`].
     pub fn read(&self, maximum: usize, admits: impl Fn(&[u8]) -> bool) -> io::Result<OpenedRecord> {
         let bytes = PrivateCache::read_existing(&self.folder, self.record.file_name(), maximum)?;
-        Ok(open_to_read(self.record, &self.path(), bytes, admits))
+        match (bytes, &self.inherited) {
+            (None, Some(inherited)) => self.read_inherited(inherited, maximum, admits),
+            (bytes, _) => Ok(open_to_read(self.record, &self.path(), bytes, admits)),
+        }
+    }
+
+    /// Reads the device copy in `folder` as a process that never writes it, so a migration stays
+    /// in memory and the copy stays as an earlier release left it.
+    fn read_inherited(
+        &self,
+        folder: &Path,
+        maximum: usize,
+        admits: impl Fn(&[u8]) -> bool,
+    ) -> io::Result<OpenedRecord> {
+        let file = self.record.file_name();
+        let bytes = PrivateCache::read_existing(folder, file, maximum)?;
+        Ok(open_to_read(self.record, &folder.join(file), bytes, admits))
     }
 
     /// Acquires the record's writer lock, creating its folder and lock on first use, then reads at
@@ -429,15 +464,19 @@ impl VersionedFile {
             cache: PrivateCache::acquire(&self.folder, self.record.name())?,
             file: self.record.file_name(),
         };
-        let opened = writer.cache.read(writer.file, maximum).map(|bytes| {
-            open_to_write(
-                &self.root,
-                self.record,
-                &self.path(),
-                bytes,
-                admits,
-                |migrated| writer.replace(migrated),
-            )
+        let opened = writer.cache.read(writer.file, maximum).and_then(|bytes| {
+            match (bytes, &self.inherited) {
+                // The first write starts from the device copy and creates the record's own file.
+                (None, Some(inherited)) => self.read_inherited(inherited, maximum, &admits),
+                (bytes, _) => Ok(open_to_write(
+                    &self.root,
+                    self.record,
+                    &self.path(),
+                    bytes,
+                    &admits,
+                    |migrated| writer.replace(migrated),
+                )),
+            }
         });
         Ok((writer, opened))
     }
