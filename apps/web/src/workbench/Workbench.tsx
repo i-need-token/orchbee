@@ -355,6 +355,8 @@ export function Workbench({
 	const fileBarBadge = fileBar.toggle?.badge ?? null;
 	const FileBarToggleBadge = fileBarBadge?.Badge ?? null;
 	const fileBarBadgeId = React.useId();
+	const fileBarGitSession = fileBar.gitSession;
+	const FileBarGitSession = fileBarGitSession?.GitSession ?? null;
 	const FileOverlayHost = fileOverlay.host?.content ?? null;
 	// The column that touches the window's start holds the Sidebar button's place in its top row: the
 	// File Bar's toggles row while it docks on the left of the terminal area and the Sidebar does not.
@@ -1100,6 +1102,9 @@ export function Workbench({
 				/>
 			)}
 			{fileBarOffered ? <WorkbenchQuickInputSurface sessions={quickInputSessions} /> : null}
+			{fileBarGitSession === null || FileBarGitSession === null ? null : (
+				<FileBarGitSession quickInput={quickInputSessions} session={fileBarGitSession.session} />
+			)}
 			{view.agentStart === undefined ? null : (
 				<WorkbenchAgentStartDialog
 					catalog={view.agentStart.catalog}

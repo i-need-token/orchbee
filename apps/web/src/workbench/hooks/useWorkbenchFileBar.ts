@@ -153,6 +153,12 @@ interface WorkbenchFileBarOverlay extends WorkbenchFileBarContent {
 	readonly width: number;
 }
 
+/** Source Control's part of the window for the held session, from the File Bar's chunk. */
+interface WorkbenchFileBarGitSession {
+	readonly GitSession: FileBarModule['FileBarGitSession'];
+	readonly session: FileWorkspaceSession;
+}
+
 /** Source Control's count badge on the File Bar's button, from the File Bar's chunk. */
 interface WorkbenchFileBarToggleBadge {
 	readonly Badge: FileBarModule['FileBarToggleBadge'];
@@ -181,6 +187,11 @@ export interface WorkbenchFileBarView {
 	 * held the keys, which the file's tab then takes.
 	 */
 	readonly fileOpened: () => boolean;
+	/**
+	 * Present while the File Bar holds a session and its chunk has loaded, shown or hidden, so Git's
+	 * questions for that Workspace reach the window.
+	 */
+	readonly gitSession: WorkbenchFileBarGitSession | null;
 	/** Present while a drag of the docked File Bar's toggles row runs. */
 	readonly moveCatcher: WorkbenchFileBarMoveCatcher | null;
 	/** Follows the panel group the File Bar shares with the terminal area. */
@@ -266,7 +277,7 @@ function sameLayout(left: FileBarLayout, right: FileBarLayout): boolean {
  * device last left it, hidden at first, and the first show loads its views through the File Bar's
  * lazy entry. It holds the active Workspace's file session once it has shown that Workspace in this
  * run, hidden or not, so a session starts only for a Workspace whose files it showed, and the count
- * badge follows it from then on.
+ * badge and Git's questions follow it from then on.
  *
  * It docks while the terminal area keeps 481px beside it at its narrowest, narrowing first as the
  * room does. With less room it steps aside, as the Sidebar does in a narrow window: its button opens
@@ -774,9 +785,14 @@ export function useWorkbenchFileBar({
 				shown,
 			}
 		: null;
+	const gitSession =
+		session === null || load.kind !== 'ready'
+			? null
+			: { GitSession: load.module.FileBarGitSession, session };
 	const base = {
 		areaReference,
 		fileOpened,
+		gitSession,
 		moveCatcher: moveDrag.catcher,
 		onLayoutChanged,
 		position,

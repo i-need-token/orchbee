@@ -95,6 +95,14 @@ export interface FileBarColumnProps {
 	readonly viewFocusRequest: number;
 }
 
+/** What the Workbench tells Source Control's part of the window while it holds a session. */
+export interface FileBarGitSessionProps {
+	/** The window's quick input, where Git's questions show. */
+	readonly quickInput: SourceControlQuickInput;
+	/** The active Workspace's file session, held because the File Bar has shown it in this run. */
+	readonly session: FileWorkspaceSession;
+}
+
 /** What the Workbench tells the count badge it places on the File Bar's own button. */
 export interface FileBarToggleBadgeProps {
 	/** The id the button's description points to, which says how many changes the badge counts. */
@@ -107,6 +115,11 @@ export interface FileBarToggleBadgeProps {
 export interface FileBarModule {
 	/** The column's content inside the Workbench's File Bar landmark, from its 36px row down. */
 	readonly FileBarColumn: ComponentType<FileBarColumnProps>;
+	/**
+	 * Git's questions for the held session's Workspace, which the Workbench keeps for as long as it
+	 * holds the session, shown or hidden; it renders nothing.
+	 */
+	readonly FileBarGitSession: ComponentType<FileBarGitSessionProps>;
 	/** Source Control's count badge, which the File Bar's button carries while the column is hidden. */
 	readonly FileBarToggleBadge: ComponentType<FileBarToggleBadgeProps>;
 }

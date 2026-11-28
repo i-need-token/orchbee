@@ -57,6 +57,8 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 	readonly entries: readonly WorkbenchQuickPickEntry<Value>[];
 	/** Shows no field, as VS Code's quick navigate does when held keys open a pick. */
 	readonly hideInput?: boolean | undefined;
+	/** Keeps the session open when focus leaves it, as a host key question does; Escape still ends it. */
+	readonly ignoreFocusOut?: boolean | undefined;
 	/** Filters on the items' descriptions as well as their labels. */
 	readonly matchOnDescription?: boolean | undefined;
 	/**
@@ -78,6 +80,8 @@ export interface WorkbenchQuickInputRequest extends WorkbenchQuickInputFrame {
 	readonly ignoreFocusOut?: boolean | undefined;
 	readonly password?: boolean | undefined;
 	readonly prompt?: string | undefined;
+	/** Ends the session as cancelled once it aborts, as when what it asks for is no longer awaited. */
+	readonly signal?: AbortSignal | undefined;
 	/**
 	 * Checks one value. The signal aborts once the value changes or the session ends, and only the
 	 * current value's answer is shown; an answer of `error` severity, or none yet, keeps Enter from
@@ -113,6 +117,7 @@ export type WorkbenchQuickInputSession =
 			readonly filter: string;
 			readonly frame: WorkbenchQuickInputFrame;
 			readonly id: number;
+			readonly ignoreFocusOut: boolean;
 			readonly inputHidden: boolean;
 			readonly kind: 'pick';
 			/** The rows the filter keeps. */
@@ -202,6 +207,7 @@ export class WorkbenchQuickInputSessions {
 					filter: '',
 					frame: request,
 					id,
+					ignoreFocusOut: request.ignoreFocusOut === true,
 					inputHidden: request.hideInput === true,
 					kind: 'pick',
 					rows: entries,
@@ -212,12 +218,19 @@ export class WorkbenchQuickInputSessions {
 	}
 
 	input(request: WorkbenchQuickInputRequest): Promise<WorkbenchQuickInputOutcome<string>> {
+		const { signal } = request;
+		if (signal?.aborted === true) return Promise.resolve(CANCELLED);
 		return new Promise((resolve) => {
 			const id = this.#replace();
+			const onAbort = (): void => this.cancel(id);
+			signal?.addEventListener('abort', onAbort, { once: true });
 			const active: Extract<ActiveSession, { readonly kind: 'input' }> = {
 				controller: null,
 				kind: 'input',
-				settle: (value) => resolve(value === null ? CANCELLED : { kind: 'accepted', value }),
+				settle: (value) => {
+					signal?.removeEventListener('abort', onAbort);
+					resolve(value === null ? CANCELLED : { kind: 'accepted', value });
+				},
 				snapshot: Object.freeze({
 					frame: request,
 					id,

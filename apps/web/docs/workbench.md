@@ -199,13 +199,15 @@ Once the File Bar has shown the active Workspace in this run, the Workbench hold
 file session from its `fileSessionPort` input through a `FileSessionRegistry`, which opens a
 Workspace's session on its first hold and closes it on the last release; the hold stays while the
 File Bar hides, for its button's count badge. Switching Workspaces moves the hold, and a withheld
-File Bar holds none, so no session exists for a Workspace whose files the File Bar has not
-shown. A window without the input opens no session. Desktop passes it where it offers the File
-Bar and the shown Session's handshake lists `files`: that Session's runtime opens sessions through
-`ServerFileSessionPort` over its connection and closes them when it is disposed. A session's Source
-Control shares its connection: its summary and prompt streams stay open while something follows
-them, and each Git change runs on a lane of its own, so a change its caller gives up stops its Git
-process.
+File Bar holds none, so no session exists for a Workspace whose files the File Bar has not shown.
+While it holds a session, the File Bar asks Git's credential, passphrase and host-key questions for
+that Workspace in the quick input; leaving the Workspace closes an open question unanswered, and the
+Server routes it to another window viewing the Workspace or answers it empty. A window without the
+input opens no session. Desktop passes it where it offers the File Bar and the shown Session's
+handshake lists `files`: that Session's runtime opens sessions through `ServerFileSessionPort` over
+its connection and closes them when it is disposed. A session's Source Control shares its
+connection: its summary and prompt streams stay open while something follows them, and each Git
+change runs on a lane of its own, so a change its caller gives up stops its Git process.
 
 Each Workspace has one file overlay, which a `FileOverlayRegistry` keeps while the Workspace
 exists; only the active Workspace's shows. Its components load through `loadFileOverlay()` as

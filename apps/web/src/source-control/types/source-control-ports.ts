@@ -17,17 +17,26 @@ type SourceControlQuickInputOutcome<Value> =
 export interface SourceControlQuickInput {
 	pick<Value>(request: {
 		readonly entries: readonly SourceControlPickEntry<Value>[];
+		/** Keeps the pick open when focus leaves it; Escape still cancels. */
+		readonly ignoreFocusOut?: boolean | undefined;
 		readonly placeholder?: string | undefined;
 		/** Ends the pick as cancelled once it aborts, as when what it asks about goes away. */
 		readonly signal?: AbortSignal | undefined;
 		readonly title?: string | undefined;
 	}): Promise<SourceControlQuickInputOutcome<Value>>;
-	/** One line of text, such as a commit message VS Code asks for when the input is empty. */
+	/**
+	 * One line of text, such as a commit message VS Code asks for when the input is empty, or a
+	 * credential Git asks for.
+	 */
 	input(request: {
 		/** Keeps the field open when focus leaves it; Escape still cancels. */
 		readonly ignoreFocusOut?: boolean | undefined;
+		/** Masks what is typed. */
+		readonly password?: boolean | undefined;
 		readonly placeholder?: string | undefined;
 		readonly prompt?: string | undefined;
+		/** Ends the field as cancelled once it aborts, as when Git stops waiting for the answer. */
+		readonly signal?: AbortSignal | undefined;
 		readonly title?: string | undefined;
 	}): Promise<SourceControlQuickInputOutcome<string>>;
 }

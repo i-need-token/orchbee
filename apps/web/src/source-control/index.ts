@@ -5,6 +5,7 @@ export { scmFileDecorations, type ScmFileDecoration } from './model/scmFileDecor
 export type { ScmRepositoryState } from './model/ScmWorkspace';
 export { scmWorkspaceOf } from './model/scmWorkspaceOf';
 export { useSourceControlCount } from './hooks/useSourceControlCount';
+export { useSourceControlPrompts } from './hooks/useSourceControlPrompts';
 export type { SourceControlFocus } from './types/source-control-focus';
 export type {
 	SourceControlNotifications,

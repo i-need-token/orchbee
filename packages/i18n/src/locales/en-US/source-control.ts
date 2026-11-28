@@ -105,6 +105,13 @@ export const enUSSourceControlMessages = {
 	'sourceControl.parentRepositories.placeholder': 'Pick a repository to open',
 	'sourceControl.parentRepositories.title': 'Open Repositories In Parent Folders',
 	'sourceControl.progress.label': 'Running Git',
+	'sourceControl.prompt.hostKeyQuestion': 'Are you sure you want to continue connecting?',
+	'sourceControl.prompt.hostKeyTitle': '“{host}” has fingerprint “{fingerprint}”',
+	'sourceControl.prompt.no': 'no',
+	'sourceControl.prompt.passphrase': 'Passphrase',
+	'sourceControl.prompt.remote': 'Git: {remote}',
+	'sourceControl.prompt.sshKey': 'SSH Key: {file}',
+	'sourceControl.prompt.yes': 'yes',
 	'sourceControl.remote.confirmSync':
 		'This action will pull and push commits from and to “{remote}/{branch}”.',
 	'sourceControl.remote.fetchAll': 'Fetch all remotes',

@@ -283,6 +283,34 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.progress.label',
 		'Accessible name of the line at the top of Source Control that runs while Git works.',
 	),
+	promptHostKeyQuestion: message(
+		'sourceControl.prompt.hostKeyQuestion',
+		'Placeholder of the yes-or-no pick when ssh asks whether to trust a host’s key it has not seen.',
+	),
+	promptHostKeyTitle: message(
+		'sourceControl.prompt.hostKeyTitle',
+		'Title above the yes-or-no answers to ssh’s host key question; host and fingerprint are as ssh named them.',
+	),
+	promptNo: message(
+		'sourceControl.prompt.no',
+		'Answer to ssh’s host key question that declines the host, as ssh’s own “no”.',
+	),
+	promptPassphrase: message(
+		'sourceControl.prompt.passphrase',
+		'Placeholder of the masked field asking for an SSH key’s passphrase.',
+	),
+	promptRemote: message(
+		'sourceControl.prompt.remote',
+		'Line below the field asking for a username or password Git needs; remote is the address Git named.',
+	),
+	promptSshKey: message(
+		'sourceControl.prompt.sshKey',
+		'Line below the passphrase field; file is the path of the key ssh named.',
+	),
+	promptYes: message(
+		'sourceControl.prompt.yes',
+		'Answer to ssh’s host key question that trusts the host, as ssh’s own “yes”.',
+	),
 	publish: message('sourceControl.actions.publish', 'Title of the Publish Branch Action.'),
 	pull: message('sourceControl.actions.pull', 'Title of the Pull Action.'),
 	push: message('sourceControl.actions.push', 'Title of the Push Action.'),

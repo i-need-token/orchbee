@@ -62,7 +62,7 @@ function QuickInputSession({
 	const validation = session.kind === 'input' ? session.validation : null;
 
 	const onOpenChange = useMemoizedFn((open: boolean): void => {
-		if (!open && !(session.kind === 'input' && session.ignoreFocusOut)) sessions.cancel(session.id);
+		if (!open && !session.ignoreFocusOut) sessions.cancel(session.id);
 	});
 	const onChange = useMemoizedFn((event: React.ChangeEvent<HTMLInputElement>): void => {
 		if (session.kind === 'input') sessions.changeValue(session.id, event.currentTarget.value);
