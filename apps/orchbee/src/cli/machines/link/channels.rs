@@ -1,9 +1,13 @@
 //! The workers that serve the link's channels. A `session` channel relays a Session's Client
 //! endpoint through two workers, a `route` channel runs one routed command after the opener's
-//! `end`, and an `ensure-session` channel starts a Session. Workers commit link data only below a
-//! per-channel mark and wait on their channel's signal.
+//! `end`, an `ensure-session` channel starts a Session, and a `node` channel starts a remote node
+//! and relays its Worker's connection as a `session` channel relays. Workers commit link data only
+//! below a per-channel mark and wait on their channel's signal.
 
-use super::state::{End, Entry, Shared, State, Work};
+use super::{
+    node,
+    state::{End, Entry, Shared, State, Work},
+};
 use crate::{
     cli::machines::routing,
     local_activation::{self, ActivationCause, StartupFailure},
@@ -33,6 +37,8 @@ const CHUNK_BYTES: usize = MAXIMUM_DATA_PAYLOAD_BYTES;
 const CONNECT_WINDOW: Duration = Duration::from_secs(20);
 /// How long an `ensure-session` channel waits for its Session to report ready.
 const START_WINDOW: Duration = Duration::from_secs(30);
+/// How long a `node` channel waits for its node's Worker to connect.
+const NODE_WINDOW: Duration = Duration::from_secs(20);
 
 /// Applies one delivery of the state machine.
 pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<link::Link>) {
@@ -42,7 +48,7 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
             let length = bytes.len();
             if let Some(entry) = state.channels.live(channel) {
                 match entry.work {
-                    Work::Session => {
+                    Work::Session | Work::Node => {
                         entry.inbound.push_back(bytes);
                         entry.signal.notify_all();
                     }
@@ -59,7 +65,7 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
                 return;
             };
             match entry.work {
-                Work::Session => {
+                Work::Session | Work::Node => {
                     entry.opener_ended = true;
                     entry.signal.notify_all();
                 }
@@ -132,7 +138,15 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
                 state.channels.begin(channel);
             }
         }
-        // No build offers capability `node` before the helper serves its channel.
+        link::Channel::Node(node) if state.node => {
+            let worker = link.clone();
+            // Starting the node changes none of its terminals: the channel is begun once its pipe
+            // writer runs, as a `session` channel is.
+            let _started = start_worker(state, channel, Entry::new(Work::Node), move || {
+                relay_node(&worker, channel, &node);
+            });
+        }
+        // The hub negotiated no capability `node`.
         link::Channel::Node(_) => {
             let _reset = state.connection.reset(channel, ResetReason::Unsupported);
         }
@@ -205,7 +219,21 @@ fn settle(state: &mut State, channel: u32, outcome: link::Outcome) {
 
 /// The `session` worker that connects and then relays the endpoint's bytes to the link.
 fn relay_endpoint(link: &Arc<Shared>, channel: u32, name: &SessionName) {
-    let stream = match connect(name) {
+    relay(link, channel, connect(name));
+}
+
+/// The `node` worker that starts the node and then relays its Worker's bytes to the link.
+fn relay_node(link: &Arc<Shared>, channel: u32, node: &orchbee_machine_protocol::Node) {
+    let started = node::start(node, Instant::now() + NODE_WINDOW, || {
+        link.lock().channels.live(channel).is_some()
+    });
+    relay(link, channel, started);
+}
+
+/// Relays `stream`'s bytes to the link once the channel adopted it, or resets the channel with the
+/// reason no stream came.
+fn relay(link: &Arc<Shared>, channel: u32, stream: Result<LocalStream, ResetReason>) {
+    let stream = match stream {
         Ok(stream) => stream,
         Err(reason) => {
             let mut state = link.lock();

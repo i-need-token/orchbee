@@ -150,8 +150,9 @@ pub const CATALOG_PARTS: &str = "catalog-parts";
 
 /// The `machine-hub` and `machine-link` capability before a client may open a `node` channel to a
 /// Machine, and the hub a `node` channel to its helper, which carries the connection between a
-/// Session's Server and the Worker of its remote node on that machine. No build offers it before the
-/// helper serves that channel.
+/// Session's Server and the Worker of its remote node on that machine. Remote nodes are unfinished,
+/// so a build for the release environment neither offers nor lists it, and on `machine-hub` no
+/// build offers it while the hub does not relay that channel.
 pub const NODE: &str = "node";
 
 /// The `machine-hub` capability before a client names its local Session in `attach`, and the hub
@@ -273,7 +274,7 @@ impl ConnectionKind {
                 TERMINAL_LIFECYCLE_READ,
             ],
             Self::MachineHub => &[CAPACITY, CATALOG_PARTS, SESSIONS],
-            Self::MachineLink => &[CAPACITY],
+            Self::MachineLink => &[CAPACITY, NODE],
             // The Worker reads the holdings its platform's Hosts make: program holdings everywhere,
             // and PTY holdings beside them elsewhere than Windows, where it updates the Keeper by
             // re-execution.
@@ -286,8 +287,9 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`] and [`SESSIONS`] in the
-    /// release environment, whose File Bar and per-Session saved machines are unfinished.
+    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`], [`SESSIONS`] and
+    /// [`NODE`] in the release environment, whose File Bar, per-Session saved machines and remote
+    /// nodes are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -298,6 +300,7 @@ impl ConnectionKind {
                 .without(FILES_HISTORY)
                 .without(FILES_SEARCH)
                 .without(SESSIONS)
+                .without(NODE)
         } else {
             capabilities
         }

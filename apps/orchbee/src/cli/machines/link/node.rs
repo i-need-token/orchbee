@@ -1,0 +1,155 @@
+//! The remote node a `node` channel starts: the release check, the node's next generation in its
+//! record, and its Worker, which connects to an endpoint only this channel names.
+//! `docs/machines.md#link-helper` owns how the helper meets the contract; `schemas/machine` owns
+//! the channel.
+
+use crate::diagnostic_events::NodeStart;
+use orchbee_connection_handshake::SourceCommit;
+use orchbee_local_runtime::{Cohort, CohortArtifact, DataRoot, NodeGeneration, NodeName};
+use orchbee_machine_protocol::{Node, ResetReason};
+use orchbee_workbench_client::application::machine_endpoint::{LocalListener, LocalStream};
+use std::{
+    ffi::OsStr,
+    io, thread,
+    time::{Duration, Instant},
+};
+
+/// How often the wait for the Worker's connection looks again.
+const POLL: Duration = Duration::from_millis(10);
+
+/// Starts `node` and answers its Worker's connection, made before `deadline` while `live` holds,
+/// or the reason to reset the channel with. A node that runs another release is refused before
+/// anything changes. Every later failure leaves the node's terminals as they were, and a Worker
+/// that started without connecting exits once this helper no longer serves its endpoint.
+pub(super) fn start(
+    node: &Node,
+    deadline: Instant,
+    live: impl Fn() -> bool,
+) -> Result<LocalStream, ResetReason> {
+    if !runs(node) {
+        crate::diagnostic_events::node_started(NodeStart::VersionMismatch);
+        return Err(ResetReason::VersionMismatch);
+    }
+    match connect(node, deadline, live) {
+        Ok(stream) => {
+            crate::diagnostic_events::node_started(NodeStart::Connected);
+            Ok(stream)
+        }
+        Err((step, error)) => {
+            crate::diagnostic_events::node_started(NodeStart::Failed {
+                step,
+                reason: error.kind(),
+            });
+            Err(ResetReason::Unavailable)
+        }
+    }
+}
+
+/// Whether this build runs the release `node` names: its own product version and, outside the
+/// release environment, the commit its own build names, or none when neither names one.
+fn runs(node: &Node) -> bool {
+    node.version.as_str() == env!("CARGO_PKG_VERSION")
+        && (orchbee_local_runtime::environment_name().is_release()
+            || node.commit == source_commit())
+}
+
+/// The commit `ORCHBEE_SOURCE_COMMIT` named at compile time; a development build names none.
+fn source_commit() -> Option<SourceCommit> {
+    option_env!("ORCHBEE_SOURCE_COMMIT").and_then(|commit| SourceCommit::parse(commit).ok())
+}
+
+/// Begins the node's generation, binds the endpoint its Worker connects to, starts that Worker as
+/// a restart's Server starts its own, and waits for its connection. A failure names its step.
+fn connect(
+    node: &Node,
+    deadline: Instant,
+    live: impl Fn() -> bool,
+) -> Result<LocalStream, (&'static str, io::Error)> {
+    let name = NodeName::parse(node.installation.as_str(), node.session.as_str())
+        .ok_or_else(|| ("name", io::Error::from(io::ErrorKind::InvalidInput)))?;
+    let executable = Cohort::current(deadline)
+        .map_err(|error| ("cohort", error))?
+        .executable(CohortArtifact::Worker);
+    let root = DataRoot::resolve(|variable| std::env::var_os(variable))
+        .map_err(|_| ("record", io::Error::from(io::ErrorKind::NotFound)))?;
+    let generation = fresh()
+        .and_then(|activation| NodeGeneration::begin(&root, &name, activation, deadline))
+        .map_err(|error| ("record", error))?;
+    let session = generation.rendezvous();
+    let (ticket, worker) = fresh()
+        .and_then(|ticket| Ok((ticket, fresh()?)))
+        .map_err(|error| ("endpoint", error))?;
+    let endpoint = session.successor_worker_socket_path(ticket);
+    // The Unix listener removes its socket file once it closes.
+    let listener = LocalListener::bind(&endpoint)
+        .and_then(|listener| listener.set_nonblocking(true).map(|()| listener))
+        .map_err(|error| ("endpoint", error))?;
+    // A Worker admits only a socket of this user that no other user may open.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&endpoint, std::fs::Permissions::from_mode(0o600))
+            .map_err(|error| ("endpoint", error))?;
+    }
+    let (worker, ticket) = (hex(worker), hex(ticket));
+    let arguments = [
+        OsStr::new("--runtime-directory"),
+        session.runtime_directory().as_os_str(),
+        OsStr::new("--worker-id"),
+        OsStr::new(&worker),
+        OsStr::new("--ticket"),
+        OsStr::new(&ticket),
+    ];
+    #[cfg(windows)]
+    let mut child = {
+        let (child, placement) = generation
+            .spawn_worker(&executable, &arguments, deadline)
+            .map_err(|error| ("spawn", error))?;
+        crate::diagnostic_events::node_job(placement);
+        child
+    };
+    #[cfg(unix)]
+    let mut child = generation
+        .spawn_worker(&executable, &arguments, deadline)
+        .map_err(|error| ("spawn", error))?;
+    // The Worker keeps running once this child handle drops; it ends with its connection.
+    loop {
+        match listener.accept() {
+            Ok((stream, ())) => return Ok(stream),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
+            Err(error) => return Err(("connect", error)),
+        }
+        let ended = if child
+            .try_wait()
+            .map_err(|error| ("connect", error))?
+            .is_some()
+        {
+            Some(io::ErrorKind::UnexpectedEof)
+        } else if !live() {
+            Some(io::ErrorKind::Interrupted)
+        } else if Instant::now() >= deadline {
+            Some(io::ErrorKind::TimedOut)
+        } else {
+            None
+        };
+        if let Some(kind) = ended {
+            return Err(("connect", kind.into()));
+        }
+        thread::sleep(POLL);
+    }
+}
+
+/// Sixteen random bytes, never all zero: a generation, an endpoint's ticket or a Worker ID.
+fn fresh() -> io::Result<[u8; 16]> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).map_err(|_| io::Error::from(io::ErrorKind::Other))?;
+    if bytes == [0; 16] {
+        return Err(io::ErrorKind::Other.into());
+    }
+    Ok(bytes)
+}
+
+/// `bytes` as lowercase hexadecimal digits, as a Worker reads its ID and ticket.
+fn hex(bytes: [u8; 16]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}

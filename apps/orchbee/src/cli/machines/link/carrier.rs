@@ -9,8 +9,8 @@ use super::super::{
 use super::state::{End, Shared, State};
 use orchbee_connection_handshake::{
     AcceptorLoad, AcceptorMessage, CANDIDATE_DEADLINE, CAPACITY, ConnectionKind, Decision,
-    DrainResult, ExitResult, Extensions, ProcessRole, ProcessState, RejectionReason, RequestKind,
-    Unsupported, read_initiator_message,
+    DrainResult, ExitResult, Extensions, NODE, ProcessRole, ProcessState, RejectionReason,
+    RequestKind, Unsupported, read_initiator_message,
 };
 use orchbee_machine_protocol::{Connection, Frame, FrameDecoder, FrameKind, PathText, Token, link};
 use std::{
@@ -53,7 +53,11 @@ pub(super) fn serve() -> u8 {
         return REFUSED;
     };
     match admit(input, &mut output, started) {
-        Admission::Link { input, capacity } => run(input, output, facts, capacity),
+        Admission::Link {
+            input,
+            capacity,
+            node,
+        } => run(input, output, facts, capacity, node),
         Admission::Done(status) => status,
     }
 }
@@ -86,9 +90,13 @@ fn facts() -> Option<link::Facts> {
 }
 
 enum Admission {
-    /// The offer was answered; the link runs on this input, answering `capacity` when the hub
-    /// negotiated it.
-    Link { input: File, capacity: bool },
+    /// The offer was answered; the link runs on this input, answering `capacity` and serving
+    /// `node` channels when the hub negotiated each.
+    Link {
+        input: File,
+        capacity: bool,
+        node: bool,
+    },
     /// The frame was answered and the helper exits with this status.
     Done(u8),
 }
@@ -134,8 +142,13 @@ fn admit(mut input: File, output: &mut File, started: Instant) -> Admission {
     match profile.decide(&message, load) {
         Decision::Accept(reply) => {
             let capacity = reply.capabilities.contains(CAPACITY);
+            let node = reply.capabilities.contains(NODE);
             if answer(output, &AcceptorMessage::Answer(reply)) {
-                Admission::Link { input, capacity }
+                Admission::Link {
+                    input,
+                    capacity,
+                    node,
+                }
             } else {
                 Admission::Done(ENDED)
             }
@@ -178,11 +191,12 @@ fn admit(mut input: File, output: &mut File, started: Instant) -> Admission {
 }
 
 /// Runs the admitted link until it ends and its farewell and commands settle.
-fn run(input: File, output: File, facts: link::Facts, capacity: bool) -> u8 {
+fn run(input: File, output: File, facts: link::Facts, capacity: bool, node: bool) -> u8 {
     let sampler = if capacity { Sampler::start() } else { None };
     let link = Arc::new(Shared::new(State::new(
         Connection::<link::Link>::acceptor(facts),
         sampler,
+        node,
     )));
     let writer = {
         let link = link.clone();

@@ -156,6 +156,23 @@ pub(crate) enum CatalogRecord {
     Missing,
 }
 
+/// The folder under `internal/` that holds the remote nodes this machine runs for Sessions of other
+/// computers: one folder for each of those computers' installations.
+const NODES: &str = "nodes";
+
+/// Whether `folder` is `root`'s `internal/nodes/` folder, spelled as a runtime folder is: through
+/// the canonical path on Windows and through the data root's canonical path elsewhere.
+fn is_nodes_folder(root: &DataRoot, folder: &Path) -> bool {
+    folder.file_name() == Some(OsStr::new(NODES))
+        && match (
+            fs::canonicalize(folder),
+            fs::canonicalize(root.internal().join(NODES)),
+        ) {
+            (Ok(folder), Ok(nodes)) => folder == nodes,
+            _ => false,
+        }
+}
+
 /// The catalog record's name: `session.json`, beside `session.lock` and `session.pending`.
 const RECORD_FILE: &str = "session.json";
 const RECORD_LOCK: &str = "session.lock";
@@ -188,7 +205,8 @@ impl RecordWriter {
     }
 }
 
-/// The `sessions/` folder of one data root. A scope is the spelling of one Session's folder name;
+/// The `sessions/` folder of one data root, or the folder of one installation's remote nodes
+/// ([`Directory::create_nodes`]). A scope is the spelling of one Session's folder name;
 /// [`Directory::spelling`] finds the folder whatever letter case the Session is asked for in.
 pub(crate) struct Directory {
     root: DataRoot,
@@ -200,10 +218,43 @@ impl Directory {
     /// The existing folder, or `None` when the data root or its `sessions/` folder is absent.
     /// Opening creates nothing.
     pub(crate) fn open(root: &DataRoot) -> io::Result<Option<Self>> {
+        Self::open_at(root, root.sessions())
+    }
+    /// The existing folder that holds the record of the Session or remote node whose runtime
+    /// folder is `runtime`, with the scope that names it there, or `None` when that folder is
+    /// absent. A remote node's runtime folder is its record's own folder in
+    /// `internal/nodes/<installation>/`; every other runtime folder is a Session's, whose record
+    /// is in `sessions/`. Opening creates nothing.
+    pub(crate) fn of_runtime<'a>(
+        root: &DataRoot,
+        runtime: &'a Path,
+    ) -> io::Result<Option<(Self, &'a str)>> {
+        let scope = runtime
+            .file_name()
+            .and_then(|value| value.to_str())
+            .ok_or(io::ErrorKind::InvalidInput)?;
+        let installation = runtime
+            .parent()
+            .filter(|folder| {
+                folder
+                    .parent()
+                    .is_some_and(|nodes| is_nodes_folder(root, nodes))
+            })
+            .and_then(Path::file_name)
+            .and_then(|value| value.to_str());
+        let directory = match installation {
+            Some(installation) if crate::session_name::valid(installation) => {
+                Self::open_at(root, root.internal().join(NODES).join(installation))?
+            }
+            Some(_) => return Err(io::ErrorKind::InvalidInput.into()),
+            None => Self::open(root)?,
+        };
+        Ok(directory.map(|directory| (directory, scope)))
+    }
+    fn open_at(root: &DataRoot, path: PathBuf) -> io::Result<Option<Self>> {
         let Some(mut pins) = crate::data_root::open_state_root(root.path())? else {
             return Ok(None);
         };
-        let path = root.sessions();
         match permissions::open_tree(&path) {
             Ok(tree) => pins.extend(tree),
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -224,9 +275,42 @@ impl Directory {
             _pins: pins,
         })
     }
+    /// The folder of the remote nodes that Sessions of the installation `installation` run on this
+    /// machine, `internal/nodes/<installation>/`, created on first use. A node's scope is its
+    /// Session's, and its folder is both its record folder and its runtime folder, so the record
+    /// rules hold as for a Session; none of this machine's Sessions lists it.
+    pub(crate) fn create_nodes(root: &DataRoot, installation: &str) -> io::Result<Self> {
+        if !crate::session_name::valid(installation) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let path = root.internal().join(NODES).join(installation);
+        let pins = crate::data_root::create_state_directory(&path)?;
+        Ok(Self {
+            root: root.clone(),
+            path,
+            _pins: pins,
+        })
+    }
+    /// The folder that holds every scope's folder.
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
     /// One Session's folder.
     pub(crate) fn folder(&self, scope: &str) -> PathBuf {
         self.path.join(scope)
+    }
+    /// The writer lock of `scope`'s record, waited for until `deadline`.
+    pub(crate) fn writer_before(&self, scope: &str, deadline: Instant) -> io::Result<RecordWriter> {
+        loop {
+            match self.try_writer(scope) {
+                Err(error)
+                    if error.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+                {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                writer => return writer,
+            }
+        }
     }
     /// The spelling of the existing folder of the Session `name`, compared without letter case,
     /// or `None` when it has none. Two folders that differ only in letter case, which only a
@@ -524,17 +608,14 @@ fn remove_private(path: &Path) -> io::Result<()> {
     }
 }
 
-/// The Keepers the Active generation of the Session at `runtime` records, for the Worker that adopts
-/// one: each slot's identified Keeper and the current Keeper's slot.
+/// The Keepers the Active generation of the Session or remote node at `runtime` records, for the
+/// Worker that adopts one: each slot's identified Keeper and the current Keeper's slot.
 pub(crate) fn recorded_keepers(
     root: &DataRoot,
     runtime: &Path,
 ) -> io::Result<crate::process_registration::KeptKeepers> {
-    let scope = runtime
-        .file_name()
-        .and_then(|value| value.to_str())
-        .ok_or(io::ErrorKind::InvalidInput)?;
-    let directory = Directory::open(root)?.ok_or(io::ErrorKind::NotFound)?;
+    let (directory, scope) =
+        Directory::of_runtime(root, runtime)?.ok_or(io::ErrorKind::NotFound)?;
     let active = directory.read(scope)?.ok_or(io::ErrorKind::NotFound)?;
     if active.lifecycle != Lifecycle::Active || !active.uses_runtime(runtime) {
         return Err(io::ErrorKind::InvalidData.into());
@@ -542,18 +623,16 @@ pub(crate) fn recorded_keepers(
     Ok(keepers_of(&active.processes))
 }
 
-/// Whether the Active generation of the Session at `runtime` names `worker` as its Worker.
+/// Whether the Active generation of the Session or remote node at `runtime` names `worker` as its
+/// Worker.
 #[cfg(windows)]
 pub(crate) fn names_worker(
     root: &DataRoot,
     runtime: &Path,
     worker: ProcessIdentity,
 ) -> io::Result<bool> {
-    let scope = runtime
-        .file_name()
-        .and_then(|value| value.to_str())
-        .ok_or(io::ErrorKind::InvalidInput)?;
-    let directory = Directory::open(root)?.ok_or(io::ErrorKind::NotFound)?;
+    let (directory, scope) =
+        Directory::of_runtime(root, runtime)?.ok_or(io::ErrorKind::NotFound)?;
     let active = directory.read(scope)?.ok_or(io::ErrorKind::NotFound)?;
     if active.lifecycle != Lifecycle::Active || !active.uses_runtime(runtime) {
         return Err(io::ErrorKind::InvalidData.into());
@@ -927,16 +1006,7 @@ impl RetainedSessionRecord {
 
     /// The record's writer lock, waited for until `deadline`.
     fn writer_before(&self, deadline: Instant) -> io::Result<RecordWriter> {
-        loop {
-            match self.directory.try_writer(&self.scope) {
-                Err(error)
-                    if error.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
-                {
-                    thread::sleep(Duration::from_millis(10));
-                }
-                writer => return writer,
-            }
-        }
+        self.directory.writer_before(&self.scope, deadline)
     }
 }
 

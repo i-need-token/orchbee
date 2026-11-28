@@ -232,7 +232,7 @@ impl Hub {
             let link = match open {
                 hub::Channel::Session { .. } => None,
                 hub::Channel::Route { .. } => Some(link::Channel::Route),
-                // No build offers capability `node` before the helper serves its channel.
+                // The hub offers no capability `node` before it relays the channel.
                 hub::Channel::Node { .. } => {
                     self.reset_client(peer, channel, ResetReason::Unsupported);
                     return;

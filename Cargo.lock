@@ -1525,6 +1525,7 @@ dependencies = [
  "orchbee-local-client-protocol",
  "orchbee-local-ipc",
  "orchbee-local-runtime",
+ "orchbee-local-worker-protocol",
  "orchbee-machine-protocol",
  "orchbee-release-records",
  "orchbee-terminal-protocol",

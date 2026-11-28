@@ -1,0 +1,217 @@
+//! The remote nodes this machine runs for Sessions of other computers, as `schemas/machine` states
+//! under Node channel. A node is the Worker and the Terminal Host that one such Session runs here,
+//! with no Server, named by that computer's installation and the Session's ID there. Its folder,
+//! `internal/nodes/<installation>/<session>/`, holds its record and is its runtime folder, so none
+//! of this machine's Sessions lists it. The record has a Session record's format: the process that
+//! begins a generation, which creates the Worker, holds the slot where a Session's record names
+//! its Server, the parent every Worker registration requires.
+
+use crate::{
+    DataRoot, ModeCheckedLocalSessionRendezvous as Rendezvous, RetainedChild, SessionName,
+    SessionScope,
+    durable_sessions::{Directory, Lifecycle, Record},
+    process_observation::{current_identity, running_hosts, running_keepers},
+    process_registration::{Creator, KeptKeepers, ProcessRole},
+    registered_child::{Generation, spawn_in_generation},
+};
+use std::{ffi::OsStr, io, path::Path, time::Instant};
+
+/// One remote node's name: the installation of the Session's computer and the Session's ID there,
+/// each 32 lowercase hexadecimal digits.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NodeName {
+    installation: String,
+    session: String,
+}
+
+impl NodeName {
+    /// The node `installation` and `session` name, or `None` when either is not 32 lowercase
+    /// hexadecimal digits.
+    #[must_use]
+    pub fn parse(installation: &str, session: &str) -> Option<Self> {
+        let identity = |text: &str| {
+            text.len() == 32
+                && text
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+        };
+        (identity(installation) && identity(session)).then(|| Self {
+            installation: installation.to_owned(),
+            session: session.to_owned(),
+        })
+    }
+}
+
+/// One generation of a node: its record names the Worker about to start, beside the Hosts and
+/// Keepers the node still runs for that Worker to adopt.
+pub struct NodeGeneration {
+    directory: Directory,
+    scope: String,
+    activation_id: [u8; 16],
+    rendezvous: Rendezvous,
+}
+
+impl NodeGeneration {
+    /// Begins the generation `activation_id` of `name`'s node, creating the node's folder on first
+    /// use; `activation_id` is a fresh identifier the caller drew, and this process, which starts
+    /// the generation's Worker, is recorded as its parent. The Worker an earlier generation
+    /// recorded is ended first, by its process ID and creation time: a node serves one channel,
+    /// and the earlier Worker's is gone or going. Every Host and Keeper still running stays
+    /// registered for the new Worker to adopt, and none is ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `activation_id` is all zero or names the earlier generation, the
+    /// folder or the record cannot be prepared, the earlier Worker does not end before `deadline`,
+    /// or a Host cannot be observed.
+    pub fn begin(
+        root: &DataRoot,
+        name: &NodeName,
+        activation_id: [u8; 16],
+        deadline: Instant,
+    ) -> io::Result<Self> {
+        if activation_id == [0; 16] {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let directory = Directory::create_nodes(root, &name.installation)?;
+        let scope = SessionScope::parse(&name.session).map_err(io::Error::other)?;
+        // Elsewhere than on Windows, which canonicalizes the runtime folder itself, activation
+        // admits a runtime folder only through the canonical path, as a Session's runtime base.
+        #[cfg(unix)]
+        let base = std::fs::canonicalize(directory.path())?;
+        #[cfg(windows)]
+        let base = directory.path().to_owned();
+        let rendezvous =
+            Rendezvous::prepare_mode_checked(&base, scope).map_err(io::Error::other)?;
+        let session = SessionName::parse(&name.session)?;
+        let _writer = directory.writer_before(&name.session, deadline)?;
+        // A node's record is only ever Active: its generations end with their channels.
+        let previous = directory
+            .read(&name.session)?
+            .filter(|record| record.lifecycle == Lifecycle::Active);
+        if let Some(previous) = &previous {
+            if previous.activation_id == Some(activation_id) {
+                return Err(io::ErrorKind::InvalidInput.into());
+            }
+            end_worker(previous, deadline)?;
+        }
+        let kept = previous
+            .as_ref()
+            .map_or_else(|| Ok(Vec::new()), |record| running_hosts(&record.processes))?;
+        let keepers = previous
+            .as_ref()
+            .filter(|_| !kept.is_empty())
+            .map_or_else(KeptKeepers::default, |record| {
+                running_keepers(&record.processes)
+            });
+        let mut record = Record::registered(
+            rendezvous.runtime_directory(),
+            &session,
+            activation_id,
+            &kept,
+            keepers,
+        )?;
+        let parent = current_identity()?;
+        record
+            .processes
+            .reserve(ProcessRole::Server, Creator::Activator)
+            .and_then(|()| record.processes.identify(ProcessRole::Server, parent))
+            .map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
+        directory.publish(&name.session, &record)?;
+        // The Worker starts only in a runtime folder whose activation began; an earlier
+        // generation's marker already reads so.
+        match rendezvous.commit_activation() {
+            Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
+            Ok(()) | Err(_) => Ok(Self {
+                directory,
+                scope: name.session.clone(),
+                activation_id,
+                rendezvous,
+            }),
+        }
+    }
+
+    /// The node's runtime folder, with its endpoints.
+    #[must_use]
+    pub fn rendezvous(&self) -> &Rendezvous {
+        &self.rendezvous
+    }
+
+    /// Starts the node's Worker from `executable` with `arguments`, registered in this generation:
+    /// a record that names a later one by then refuses. On Windows it is created outside the Job
+    /// its creator runs in, such as the one Win32-OpenSSH ends with each `ssh` connection, as a
+    /// Session start creates a Server, and inside that Job when it keeps its processes; elsewhere
+    /// it outlives its creator as a Server does. Its Host and terminals follow it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the record refuses the Worker or its process cannot be created.
+    #[cfg(windows)]
+    pub fn spawn_worker(
+        &self,
+        executable: &Path,
+        arguments: &[&OsStr],
+        deadline: Instant,
+    ) -> io::Result<(RetainedChild, crate::JobPlacement)> {
+        spawn_in_generation(
+            &self.generation(),
+            ProcessRole::Worker,
+            executable,
+            arguments,
+            deadline,
+            RetainedChild::spawn_suspended_outside_job,
+        )
+    }
+
+    /// Starts the node's Worker from `executable` with `arguments`, registered in this generation:
+    /// a record that names a later one by then refuses. It outlives its creator as a Server does,
+    /// and its terminals inherit a `PATH` that ends with this cohort's folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the record refuses the Worker or its process cannot be created.
+    #[cfg(unix)]
+    pub fn spawn_worker(
+        &self,
+        executable: &Path,
+        arguments: &[&OsStr],
+        deadline: Instant,
+    ) -> io::Result<RetainedChild> {
+        let path = crate::session_path::server_path(executable);
+        spawn_in_generation(
+            &self.generation(),
+            ProcessRole::Worker,
+            executable,
+            arguments,
+            deadline,
+            |executable, arguments| {
+                RetainedChild::spawn_suspended_with_path(executable, arguments, path.as_deref())
+                    .map(|child| (child, ()))
+            },
+        )
+        .map(|(child, ())| child)
+    }
+
+    fn generation(&self) -> Generation<'_> {
+        Generation {
+            directory: &self.directory,
+            scope: &self.scope,
+            activation_id: self.activation_id,
+        }
+    }
+}
+
+/// Ends the Worker `previous` records, when it still runs.
+fn end_worker(previous: &Record, deadline: Instant) -> io::Result<()> {
+    let Some(identity) = previous
+        .processes
+        .registration(ProcessRole::Worker)
+        .identity()
+    else {
+        return Ok(());
+    };
+    match crate::ExactProcess::open(identity, crate::BlockerRole::Worker)? {
+        Some(worker) => worker.end_before(deadline),
+        None => Ok(()),
+    }
+}

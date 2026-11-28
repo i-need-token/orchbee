@@ -1,6 +1,6 @@
 //! The Client's diagnostic log records (ORC-397): the TUI's start and end, the outcomes of the
-//! verbs that start or relay to the local Session, and the link helper's token rights and Session
-//! starts. Every other command writes none, so reads and the offline commands create no directory.
+//! verbs that start or relay to the local Session, and the link helper's token rights, Session
+//! starts and remote node starts. Every other command writes none, so reads and the offline commands create no directory.
 //! Records carry only tokens, counts and exit statuses.
 
 // module-layer: workflow
@@ -102,6 +102,71 @@ pub(crate) fn link_child_failed(status: u32) {
             ("status", LogValue::Count(u64::from(status))),
         ],
     );
+}
+
+/// How a link helper's `node` channel started its remote node.
+pub(crate) enum NodeStart {
+    /// The node's Worker connected.
+    Connected,
+    /// The node runs another release.
+    VersionMismatch,
+    /// The start failed at `step` with `reason`.
+    Failed {
+        step: &'static str,
+        reason: std::io::ErrorKind,
+    },
+}
+
+/// Records how a link helper's `node` channel started its remote node: `node-start` with `outcome`
+/// `connected`, `version-mismatch`, or `failed` with the failed `step` (`name`, `cohort`, `record`,
+/// `endpoint`, `spawn` or `connect`) and the error kind as `reason`.
+pub(crate) fn node_started(start: NodeStart) {
+    install_diagnostic_log(LogRole::Client);
+    match start {
+        NodeStart::Connected => log_event(
+            LogLevel::Info,
+            "node-start",
+            &[("outcome", LogValue::Token("connected"))],
+        ),
+        NodeStart::VersionMismatch => log_event(
+            LogLevel::Warning,
+            "node-start",
+            &[("outcome", LogValue::Token("version-mismatch"))],
+        ),
+        NodeStart::Failed { step, reason } => log_event(
+            LogLevel::Error,
+            "node-start",
+            &[
+                ("outcome", LogValue::Token("failed")),
+                ("step", LogValue::Token(step)),
+                ("reason", LogValue::from(reason)),
+            ],
+        ),
+    }
+}
+
+/// Records where a link helper created a remote node's Worker, as `server-job` records a Server's:
+/// `node-job` with `outcome` `outside` for a Worker created outside the helper's Job, or `inside`
+/// with the refused request's error kind as `reason`, when the Worker shares that Job and ends
+/// with it.
+#[cfg(windows)]
+pub(crate) fn node_job(placement: orchbee_local_runtime::JobPlacement) {
+    use orchbee_local_runtime::JobPlacement;
+    match placement {
+        JobPlacement::Outside => log_event(
+            LogLevel::Info,
+            "node-job",
+            &[("outcome", LogValue::Token("outside"))],
+        ),
+        JobPlacement::Inside(kind) => log_event(
+            LogLevel::Warning,
+            "node-job",
+            &[
+                ("outcome", LogValue::Token("inside")),
+                ("reason", LogValue::from(kind)),
+            ],
+        ),
+    }
 }
 
 /// Records the exit status an activation verb answered.

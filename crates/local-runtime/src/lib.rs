@@ -191,6 +191,8 @@ pub use durable_sessions::{
 };
 mod exact_process;
 pub use exact_process::ExactProcess;
+mod remote_node;
+pub use remote_node::{NodeGeneration, NodeName};
 mod successor_record;
 pub use successor_record::{
     RestartCleared, RestartRefusal, RestartReservation, SuccessorRecord, clear_restart,

@@ -763,7 +763,8 @@ exit status, and `relay-started` and
 [daily log](../../crates/local-runtime/README.md#diagnostic-log), the remote link helper
 writes `link-rights` with the rights its token runs with or why it refused, its
 `ensure-session` writes the [Session start's records](docs/machines.md#link-helper),
-`session-start-source` and `server-job`, and the machine hub (`--machine-hub`) writes `panicked`
+`session-start-source` and `server-job`, its `node` channel writes `node-start` and, on Windows,
+`node-job`, and the machine hub (`--machine-hub`) writes `panicked`
 with its thread role token, `file` stem and `line` before aborting; other commands write none.
 The TUI also writes `machine-hub-loss` (when a protocol violation ends a hub connection, with `loss`,
 `stage` and `class`), `machine-hub-ended` (when attachment ends permanently, with `failure`), and

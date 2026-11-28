@@ -749,12 +749,12 @@ one-time code, or any other answer to a login question.
 | Hub: `attach` member `session`; one catalog per local Session                                                                                                | No       | `sessions` on `machine-hub`      |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists
-`capacity`, `catalog-parts`, `node`, and `sessions`; `install` is listed once it ships. No build
-offers `node` before the helper serves its channel. A hub without `sessions` serves every connection
-one catalog, and a client without it belongs to `default`. A build for the release environment
-neither offers nor lists `sessions` while per-Session saved machines are unfinished. A later channel
-kind, request, event, or member arrives under its own capability name, and a peer without it answers
-`unsupported` or ignores the event.
+`capacity`, `catalog-parts`, `node`, and `sessions`; `install` is listed once it ships. While remote
+nodes are unfinished, only development and test builds offer `node`. A hub without `sessions`
+serves every connection one catalog, and a client without it belongs to `default`. A build for the
+release environment neither offers nor lists `sessions` while per-Session saved machines are
+unfinished. A later channel kind, request, event, or member arrives under its own capability name,
+and a peer without it answers `unsupported` or ignores the event.
 
 ## Fixtures and conformance
 

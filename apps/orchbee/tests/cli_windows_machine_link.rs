@@ -5,9 +5,11 @@
 //! finds one Session and starts another, and a link ends by `bye` or by its pipe closing while the
 //! Sessions keep running. A console on the helper's standard input or output refuses its start.
 //! Started inside a Job like the one Win32-OpenSSH runs each connection in, the helper starts a
-//! Session that outlives the Job, and the next link joins it. Every Session and endpoint the helper
-//! opens is one the helper or its Session started, so an elevated run, whose helper relaunches with
-//! a standard token, reaches them as a run at Medium does.
+//! Session that outlives the Job, and the next link joins it. A `node` channel starts a remote
+//! node's Worker, whose connection it carries, and a later one for the same node replaces that
+//! Worker. Every Session and endpoint the helper opens is one the helper or its Session started, so
+//! an elevated run, whose helper relaunches with a standard token, reaches them as a run at Medium
+//! does.
 #![cfg(windows)]
 
 #[allow(dead_code)]
@@ -16,14 +18,17 @@ mod session;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use orchbee_connection_handshake::{
-    AcceptorMessage, Build, ConnectionKind, InitiatorMessage, Offer, ProductVersion,
+    AcceptorMessage, Build, ConnectionKind, InitiatorMessage, Offer, ProductVersion, SourceCommit,
     encode_initiator_frame, read_acceptor_message,
 };
 use orchbee_local_ipc::{LocalListener, LocalStream};
-use orchbee_local_runtime::{CohortArtifact, ModeCheckedLocalSessionRendezvous, SessionScope};
+use orchbee_local_runtime::{
+    CohortArtifact, DataRoot, ModeCheckedLocalSessionRendezvous, SessionScope,
+};
+use orchbee_local_worker_protocol::{LocalWorkerMessage, WorkerHello, read_message, write_message};
 use orchbee_machine_protocol::{
-    ByeReason, Connection, Delivery, FrameDecoder, INITIAL_CREDIT, Message, ResetReason,
-    SessionName, link,
+    ByeReason, Connection, Delivery, FrameDecoder, INITIAL_CREDIT, InstallationId, Message, Node,
+    ResetReason, SessionId, SessionName, link,
 };
 use process_wrap::std::{AllowBreakaway, ChildWrapper, CommandWrap, JobObject, KillOnJobClose};
 use serde_json::{Value, json};
@@ -33,6 +38,7 @@ use std::{
     fs,
     io::{self, BufRead, BufReader, Read, Write},
     net::Shutdown,
+    num::NonZeroU64,
     path::{Path, PathBuf},
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     sync::{
@@ -248,6 +254,85 @@ fn a_session_started_inside_a_connection_job_outlives_the_job() {
 
     let stopped = fixture.run(&["server", "stop", "--confirm", "--session", kept.session]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
+}
+
+/// A `node` channel of another release is reset before anything starts. One of this build's
+/// release starts the node's Worker outside the connection's Job and is accepted once that Worker
+/// connected: its hello comes through the channel, and the answer a Server gives goes back, so the
+/// Worker keeps serving past its own 2-second wait for that answer. A later channel for the same
+/// node ends that Worker, so the earlier channel closes `ended`, and its new Worker is another.
+/// The node's record sits in its own folder, where none of the machine's Sessions lists it.
+#[test]
+fn a_node_channel_starts_the_node_worker_and_a_later_one_replaces_it() {
+    let fixture = Fixture::new("rn1-node-", &[]);
+    let installation = "0123456789abcdef0123456789abcdef";
+    let session = "fedcba9876543210fedcba9876543210";
+    let node = |version: &str| {
+        link::Channel::Node(Node {
+            installation: InstallationId::new(installation).unwrap(),
+            session: SessionId::new(session).unwrap(),
+            version: ProductVersion::new(version).unwrap(),
+            commit: option_env!("ORCHBEE_SOURCE_COMMIT")
+                .and_then(|commit| SourceCommit::parse(commit).ok()),
+        })
+    };
+    let mut hub = Hub::start_in_connection_job(&fixture);
+    hub.until(WAIT, "facts", |hub| hub.facts.clone());
+    let other = hub.open(node("0.0.1-other"));
+    let refused = hub.until(WAIT, "the release refusal", |hub| hub.lanes[&other].reset);
+    assert_eq!(refused, ResetReason::VersionMismatch);
+
+    let first = hub.open(node(env!("CARGO_PKG_VERSION")));
+    let hello = hub.until(WAIT, "the first Worker's hello", |hub| {
+        worker_hello(&hub.lanes[&first])
+    });
+    let mut answer = Vec::new();
+    write_message(
+        &mut answer,
+        &LocalWorkerMessage::WorkerAccepted {
+            generation: NonZeroU64::MIN,
+        },
+    )
+    .unwrap();
+    hub.send(first, &answer);
+    thread::sleep(Duration::from_secs(3));
+    assert_eq!(
+        hub.lock().lanes[&first].outcome,
+        None,
+        "the answered Worker still serves its channel"
+    );
+
+    let second = hub.open(node(env!("CARGO_PKG_VERSION")));
+    let replacement = hub.until(WAIT, "the second Worker's hello", |hub| {
+        worker_hello(&hub.lanes[&second])
+    });
+    assert_ne!(replacement.worker_id(), hello.worker_id());
+    let ended = hub.until(WAIT, "the first channel's end", |hub| {
+        hub.lanes[&first].outcome
+    });
+    assert_eq!(ended, link::Outcome::Ended);
+
+    let root = DataRoot::resolve(fixture.state_environment()).unwrap();
+    let record = root
+        .internal()
+        .join("nodes")
+        .join(installation)
+        .join(session)
+        .join("session.json");
+    assert!(record.is_file(), "the node's record is in its own folder");
+    assert!(!root.sessions().join(session).exists());
+    hub.close_job(WAIT);
+}
+
+/// The Worker hello an accepted `node` channel has received whole.
+fn worker_hello(lane: &Lane) -> Option<WorkerHello> {
+    if !lane.accepted {
+        return None;
+    }
+    match read_message(&mut lane.received.as_slice()) {
+        Ok(LocalWorkerMessage::WorkerHello(hello)) => Some(hello),
+        _ => None,
+    }
 }
 
 /// The process ID of the running Server of the Session `session`.
@@ -483,7 +568,8 @@ impl Hub {
         self.shared.0.lock().unwrap()
     }
 
-    /// Waits until `ready` returns a value.
+    /// Waits until `ready` returns a value. A wait that times out releases the state before it
+    /// fails, so the threads and the helper still end and the fixture still stops its Sessions.
     fn until<T>(
         &self,
         within: Duration,
@@ -496,7 +582,10 @@ impl Hub {
             if let Some(value) = ready(&state) {
                 return value;
             }
-            assert!(Instant::now() < deadline, "timed out waiting for {what}");
+            if Instant::now() >= deadline {
+                drop(state);
+                panic!("timed out waiting for {what}");
+            }
             state = self
                 .shared
                 .1

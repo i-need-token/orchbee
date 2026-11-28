@@ -30,3 +30,45 @@ pub enum HostPresence {
     /// The registered Host could not be observed.
     Unknown,
 }
+
+/// The Hosts `processes` registers that still run, which a next generation keeps registered for its
+/// Worker to adopt: none of a slot without a Host or whose Host is gone, and a Host still spawning
+/// names an ended attempt, as recovery reads it. An unknown observation refuses.
+pub(crate) fn running_hosts(
+    processes: &crate::process_registration::SessionProcesses,
+) -> std::io::Result<Vec<crate::process_registration::KeptHost>> {
+    let mut kept = Vec::new();
+    for host in processes.identified_hosts() {
+        match presence(
+            processes,
+            crate::process_registration::ProcessRole::Host(host.slot),
+        ) {
+            HostPresence::Running(_) => kept.push(host),
+            HostPresence::NotStarted | HostPresence::Spawning | HostPresence::Gone => {}
+            HostPresence::Unknown => return Err(std::io::ErrorKind::InvalidData.into()),
+        }
+    }
+    Ok(kept)
+}
+
+/// The Keepers `processes` registers that still run, each in its slot, and the current Keeper's
+/// slot, which stay registered beside the Hosts a next generation keeps: its Worker then adopts the
+/// current one with the Hosts instead of starting another. One that cannot be observed is left
+/// unrecorded.
+pub(crate) fn running_keepers(
+    processes: &crate::process_registration::SessionProcesses,
+) -> crate::process_registration::KeptKeepers {
+    crate::process_registration::KeptKeepers {
+        slots: crate::KeeperSlot::ALL.map(|slot| {
+            let role = crate::process_registration::ProcessRole::Keeper(slot);
+            match presence(processes, role) {
+                HostPresence::Running(_) => processes.registration(role).identity(),
+                HostPresence::NotStarted
+                | HostPresence::Spawning
+                | HostPresence::Gone
+                | HostPresence::Unknown => None,
+            }
+        }),
+        current: processes.current_keeper(),
+    }
+}

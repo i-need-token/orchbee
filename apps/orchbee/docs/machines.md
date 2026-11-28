@@ -413,10 +413,11 @@ The desktop window's Change machine keeps these rules: its [machines process](#d
 `orchbee --machine-link`, with no other argument, is the remote end of the
 [`machine-link`](../../../schemas/machine/README.md) connection: the hub starts it over `ssh` and
 speaks to it on its standard input and output. One pair of pipes carries several Sessions' byte
-streams, routed commands, and Session starts at once. Windows, macOS and Linux serve it; elsewhere
-it answers unsupported before reading a byte. It is the only remote entry Orchbee starts over
-`ssh`, and it also answers `--machine-link-v1`, the only spelling a release up to 0.1.0-beta.24
-answers or asks for. The contract owns every byte; this section owns how the helper meets it.
+streams, routed commands, Session starts, and remote nodes at once. Windows, macOS and Linux serve
+it; elsewhere it answers unsupported before reading a byte. It is the only remote entry Orchbee
+starts over `ssh`, and it also answers `--machine-link-v1`, the only spelling a release up to
+0.1.0-beta.24 answers or asks for. The contract owns every byte; this section owns how the helper
+meets it.
 
 Before it reads any Orchbee state, a Windows helper reads its own token; a macOS or Linux helper
 has none to check. Win32-OpenSSH gives an
@@ -456,9 +457,28 @@ connection. The start itself succeeds either way. Each start writes `session-sta
 [daily log](../../../crates/local-runtime/README.md#diagnostic-log), the latter with
 `outcome` `outside`, or `inside` with the refused request's error kind as `reason`.
 
-A channel is begun once an effect may have started on it: a `session` from its `accept`, once its
-pipe writer runs; a `route` from the opener's `end`, once its command worker runs; an
-`ensure-session` from its `accept`, since its start runs at once. The contract lets a responder's
+A `node` channel, which the helper serves only when the hub negotiated capability `node`, starts
+one [remote node](../../../schemas/machine/README.md#node-channel). A node of another release is
+reset `version-mismatch` before anything starts. Otherwise the helper begins the node's next
+generation in its record in `internal/nodes/<installation>/<session>/`, which is also the node's
+runtime folder: under the record's writer lock it ends the Worker the earlier generation recorded,
+by its process ID and creation time, and keeps every Host and Keeper still running registered for
+the new Worker to adopt. It then binds a Worker endpoint named by a fresh ticket and starts the
+node's Worker as a restart's Server starts its own, with that ticket and a fresh Worker ID, so the
+Worker connects to the helper and adopts what the node keeps. A Worker registers only in the
+generation its helper began, so of two helpers that start one node at once, the later one's Worker
+serves. The Worker is created as `ensure-session` creates a Server, outside Win32-OpenSSH's Job
+when the Job allows it, and each start writes `node-job` as `server-job` is written; on macOS and
+Linux it stays in the session `sshd` created for the connection, which has no terminal. The helper
+sends `accept` once the Worker connected, within 20 seconds, and otherwise resets the channel
+`unavailable`; a Worker that started without connecting exits once it finds no endpoint or its
+connection closes. Every `node` channel it serves writes `node-start` to the remote's daily log,
+with `outcome` `connected`, `version-mismatch`, or `failed` with the failed `step` (`name`,
+`cohort`, `record`, `endpoint`, `spawn` or `connect`) and the error kind as `reason`.
+
+A channel is begun once an effect may have started on it: a `session` or a `node` from its
+`accept`, once its pipe writer runs; a `route` from the opener's `end`, once its command worker
+runs; an `ensure-session` from its `accept`, since its start runs at once. The contract lets a responder's
 `reset` say only that nothing happened, so the helper never resets a begun channel: it ends with
 `close` and its outcome, or, when the link ends first, without a result as the carrier closes, which
 the hub reads as an unknown effect. A channel on which nothing began may still be reset. The link
@@ -470,6 +490,7 @@ received frame; each of the three ends every channel alike:
 | `session`        | Reset `stopping` | The pipe connection closes; no further frame                                         |
 | `route`          | Reset `stopping` | The command ends through its Job, as the contract requires; no reply, no other frame |
 | `ensure-session` | Never the case   | The start runs to its own 30-second deadline unobserved; no further frame            |
+| `node`           | Reset `stopping` | The Worker's connection closes and the Worker exits; no further frame                |
 
 Frames committed before the end, a begun channel's data and a `close` included, are written ahead
 of `bye` within the writer's 2 seconds.
@@ -480,7 +501,7 @@ The helper is one reader of standard input, one writer of standard output, a sup
 workers per channel. One lock guards the connection state machine of `crates/machine-protocol` and
 the channel table; no thread holds it across I/O, and no thread is started per frame.
 
-Backpressure is per channel: a hub that reads slowly blocks the writer, so the stalled channel's workers stop committing and its pipe reader stops reading, and the Session sees its pipe fill while other channels keep their turns; a Session pipe that reads slowly returns no credit, so the hub stops sending on that channel only. At exit a Session start runs to its own deadline and is never abandoned halfway. Ending a channel never stops a Session, its Server, Worker, Host or terminals: the helper only closes its own pipe connection.
+Backpressure is per channel: a hub that reads slowly blocks the writer, so the stalled channel's workers stop committing and its pipe reader stops reading, and the Session sees its pipe fill while other channels keep their turns; a Session pipe that reads slowly returns no credit, so the hub stops sending on that channel only. At exit a Session start runs to its own deadline and is never abandoned halfway. Ending a channel never stops a Session, its Server, Worker, Host or terminals, nor a node's Host or terminals: the helper only closes its own connection, and a node's Worker ends with it.
 
 ## Machine hub
 

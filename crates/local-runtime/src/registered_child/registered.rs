@@ -17,8 +17,9 @@ use std::{
 
 use super::{SessionChild, SessionChildStep};
 
-/// Registers `child` in the Active record of the Session whose runtime folder is `runtime`, in
-/// `root`'s `sessions/` folder. A record whose generation uses another runtime folder refuses.
+/// Registers `child` in the Active record of the Session or remote node whose runtime folder is
+/// `runtime`, in `root`'s `sessions/` folder or the node's own. A record whose generation uses
+/// another runtime folder refuses.
 pub fn spawn_session_child(
     root: &DataRoot,
     runtime: &Path,
@@ -29,11 +30,8 @@ pub fn spawn_session_child(
 ) -> io::Result<RetainedChild> {
     let (_runtime, directory, scope) = (|| -> io::Result<_> {
         let runtime_pin = permissions::open_tree(runtime)?;
-        let scope = runtime
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or(io::ErrorKind::InvalidInput)?;
-        let directory = Directory::open(root)?.ok_or(io::ErrorKind::NotFound)?;
+        let (directory, scope) =
+            Directory::of_runtime(root, runtime)?.ok_or(io::ErrorKind::NotFound)?;
         if !directory
             .read(scope)?
             .ok_or(io::ErrorKind::NotFound)?
@@ -161,11 +159,8 @@ fn edit_active_record(
     edit: impl FnOnce(&mut crate::process_registration::SessionProcesses) -> io::Result<bool>,
 ) -> io::Result<()> {
     let _runtime = permissions::open_tree(runtime)?;
-    let scope = runtime
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or(io::ErrorKind::InvalidInput)?;
-    let directory = Directory::open(root)?.ok_or(io::ErrorKind::NotFound)?;
+    let (directory, scope) =
+        Directory::of_runtime(root, runtime)?.ok_or(io::ErrorKind::NotFound)?;
     let _writer = loop {
         if Instant::now() >= deadline {
             return Err(io::ErrorKind::TimedOut.into());
@@ -195,6 +190,9 @@ fn edit_active_record(
 enum Reservation {
     /// A slot never started in this generation.
     Fresh(ProcessRole),
+    /// A slot never started in the generation this activation identifier names, which must still
+    /// be the record's.
+    FreshIn(ProcessRole, [u8; 16]),
     /// The Worker slot, returned to spawning for a replacement of a Worker proven gone.
     ReplacementWorker,
     /// A Host slot, returned to spawning for a recovery Host once the Host recorded there is gone.
@@ -206,7 +204,7 @@ enum Reservation {
 impl Reservation {
     fn role(self) -> ProcessRole {
         match self {
-            Self::Fresh(role) => role,
+            Self::Fresh(role) | Self::FreshIn(role, _) => role,
             Self::ReplacementWorker => ProcessRole::Worker,
             Self::RecoveryHost(slot) => ProcessRole::Host(slot),
             Self::Keeper(slot) => ProcessRole::Keeper(slot),
@@ -257,6 +255,35 @@ pub(crate) fn spawn_registered_with<T>(
     )
 }
 
+/// One generation of a record: the folder and scope that hold it, and its activation identifier.
+pub(crate) struct Generation<'a> {
+    pub(crate) directory: &'a Directory,
+    pub(crate) scope: &'a str,
+    pub(crate) activation_id: [u8; 16],
+}
+
+/// [`spawn_registered_with`] in `generation`: a record that names another generation once the
+/// writer lock is held refuses, so the child never registers in a generation its creator did not
+/// begin.
+pub(crate) fn spawn_in_generation<T>(
+    generation: &Generation<'_>,
+    role: ProcessRole,
+    executable: &Path,
+    arguments: &[&OsStr],
+    deadline: Instant,
+    create: impl FnOnce(&Path, &[&OsStr]) -> io::Result<(RetainedChild, T)>,
+) -> io::Result<(RetainedChild, T)> {
+    spawn_reserved_with(
+        generation.directory,
+        generation.scope,
+        Reservation::FreshIn(role, generation.activation_id),
+        executable,
+        arguments,
+        deadline,
+        create,
+    )
+}
+
 fn spawn_reserved_with<T>(
     directory: &Directory,
     scope: &str,
@@ -291,7 +318,11 @@ fn spawn_reserved_with<T>(
             }
         };
         let mut record = directory.read(scope)?.ok_or(io::ErrorKind::NotFound)?;
-        if record.lifecycle != Lifecycle::Active || record.activation_id != initial.activation_id {
+        if record.lifecycle != Lifecycle::Active
+            || record.activation_id != initial.activation_id
+            || matches!(reservation, Reservation::FreshIn(_, generation)
+                if record.activation_id != Some(generation))
+        {
             return Err(io::ErrorKind::InvalidData.into());
         }
         let creator = match role {
@@ -301,7 +332,9 @@ fn spawn_reserved_with<T>(
             }
         };
         match reservation {
-            Reservation::Fresh(role) => record.processes.reserve(role, creator),
+            Reservation::Fresh(role) | Reservation::FreshIn(role, _) => {
+                record.processes.reserve(role, creator)
+            }
             Reservation::ReplacementWorker => record.processes.reserve_replacement_worker(creator),
             // Under the writer lock, so the Host observed gone stays the recorded one.
             Reservation::RecoveryHost(slot)

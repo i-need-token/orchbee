@@ -81,6 +81,8 @@ nix = { workspace = true, features = ["fs", "process", "signal", "socket", "term
 # The workspace's Job wrapper, already admitted, gives the link helper's process test a Job with the
 # limits Win32-OpenSSH gives each connection.
 process-wrap.workspace = true
+# The link helper's process test answers a remote node's Worker as its Session's Server would.
+orchbee-local-worker-protocol = { path = "../../crates/local-worker-protocol" }
 
 [lints]
 workspace = true

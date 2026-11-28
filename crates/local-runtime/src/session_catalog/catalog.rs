@@ -1076,23 +1076,12 @@ fn names_kept_hosts(folder: &Path, kept: &[KeptHost]) -> bool {
 /// registered: none after a stop, and none of a slot without a Host or whose Host is gone; a Host
 /// still spawning names an ended attempt, as recovery reads it. An unknown observation refuses.
 fn kept_hosts(previous: Option<&Record>) -> io::Result<Vec<KeptHost>> {
-    let Some(previous) = previous.filter(|record| record.lifecycle == Lifecycle::Crashed) else {
-        return Ok(Vec::new());
-    };
-    let mut kept = Vec::new();
-    for host in previous.processes.identified_hosts() {
-        match crate::process_observation::presence(
-            &previous.processes,
-            crate::process_registration::ProcessRole::Host(host.slot),
-        ) {
-            crate::HostPresence::Running(_) => kept.push(host),
-            crate::HostPresence::NotStarted
-            | crate::HostPresence::Spawning
-            | crate::HostPresence::Gone => {}
-            crate::HostPresence::Unknown => return Err(io::ErrorKind::InvalidData.into()),
-        }
-    }
-    Ok(kept)
+    previous
+        .filter(|record| record.lifecycle == Lifecycle::Crashed)
+        .map_or_else(
+            || Ok(Vec::new()),
+            |record| crate::process_observation::running_hosts(&record.processes),
+        )
 }
 
 /// The Keepers the crashed generation `previous` left running beside `kept`, the Hosts the next
@@ -1104,22 +1093,10 @@ fn kept_keepers(
     previous: Option<&Record>,
     kept: &[KeptHost],
 ) -> crate::process_registration::KeptKeepers {
-    let Some(previous) = previous.filter(|_| !kept.is_empty()) else {
-        return crate::process_registration::KeptKeepers::default();
-    };
-    crate::process_registration::KeptKeepers {
-        slots: crate::KeeperSlot::ALL.map(|slot| {
-            let role = crate::process_registration::ProcessRole::Keeper(slot);
-            match crate::process_observation::presence(&previous.processes, role) {
-                crate::HostPresence::Running(_) => previous.processes.registration(role).identity(),
-                crate::HostPresence::NotStarted
-                | crate::HostPresence::Spawning
-                | crate::HostPresence::Gone
-                | crate::HostPresence::Unknown => None,
-            }
-        }),
-        current: previous.processes.current_keeper(),
-    }
+    previous.filter(|_| !kept.is_empty()).map_or_else(
+        crate::process_registration::KeptKeepers::default,
+        |record| crate::process_observation::running_keepers(&record.processes),
+    )
 }
 
 /// The evidence a clean stop leaves beside its matching receipt. A Windows Server publishes its

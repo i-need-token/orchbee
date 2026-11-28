@@ -41,6 +41,7 @@ mod registered;
 #[cfg(windows)]
 pub(crate) use registered::spawn_registered;
 pub(crate) use registered::spawn_registered_with;
+pub(crate) use registered::{Generation, spawn_in_generation};
 pub use registered::{
     make_session_keeper_current, record_session_host_epoch, release_session_host,
     release_session_keeper, spawn_session_child,

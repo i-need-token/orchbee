@@ -81,6 +81,7 @@ fn end_link(ending: Ending) -> (Connection<link::Link>, Arc<Shared>, Channels, S
     let far = Arc::new(Shared::new(State::new(
         Connection::<link::Link>::acceptor(facts()),
         None,
+        false,
     )));
     let mut hub = Connection::<link::Link>::initiator();
     let mut channels = Channels {

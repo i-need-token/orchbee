@@ -41,10 +41,16 @@ pub(super) struct State {
     pub(super) writer_done: bool,
     /// What answers `capacity`, while the hub negotiated it.
     pub(super) capacity: Option<Arc<Sampler>>,
+    /// The hub negotiated `node`, so its `node` channels start remote nodes.
+    pub(super) node: bool,
 }
 
 impl State {
-    pub(super) fn new(connection: Connection<link::Link>, capacity: Option<Arc<Sampler>>) -> Self {
+    pub(super) fn new(
+        connection: Connection<link::Link>,
+        capacity: Option<Arc<Sampler>>,
+        node: bool,
+    ) -> Self {
         Self {
             connection,
             channels: Table::default(),
@@ -52,6 +58,7 @@ impl State {
             last_received: Instant::now(),
             writer_done: false,
             capacity,
+            node,
         }
     }
 
@@ -90,6 +97,7 @@ pub(super) enum Work {
     Session,
     Route,
     Start,
+    Node,
 }
 
 /// One channel the hub opened, from `open` until its last worker settles.
@@ -99,16 +107,18 @@ pub(super) struct Entry {
     pub(super) signal: Arc<Condvar>,
     /// The channel is over at the link: closed by this end, reset by either end, or the link ended.
     gone: bool,
-    /// An effect may have started: a `session`'s pipe writer runs after its `accept`, a `route`'s
-    /// command runs after the opener's `end`, an `ensure-session`'s start runs. Never reset then.
+    /// An effect may have started: a `session`'s or a `node`'s pipe writer runs after its
+    /// `accept`, a `route`'s command runs after the opener's `end`, an `ensure-session`'s start
+    /// runs. Never reset then.
     begun: bool,
     /// Set with `gone`: a running routed command ends.
     pub(super) cancel: Arc<AtomicBool>,
-    /// The Session connection, to close it when the channel ends.
+    /// The Session's or the node Worker's connection, to close it when the channel ends.
     pub(super) endpoint: Option<LocalStream>,
-    /// `session`: the hub's bytes for the endpoint, bounded by the credit this end granted.
+    /// `session` and `node`: the hub's bytes for the endpoint, bounded by the credit this end
+    /// granted.
     pub(super) inbound: VecDeque<Vec<u8>>,
-    /// `session`: the opener sent `end`.
+    /// `session` and `node`: the opener sent `end`.
     pub(super) opener_ended: bool,
     /// `route`: the request packet until the opener's `end`, bounded by the state machine.
     pub(super) request: Vec<u8>,
