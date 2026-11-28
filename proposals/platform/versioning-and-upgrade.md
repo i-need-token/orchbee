@@ -312,8 +312,11 @@ the [release gate](automatic-updates.md#the-release-gate) proves the window befo
 - A hub Session stream carries an ordinary Client ↔ Server connection, so the remote Session admits
   the local Client through the handshake.
 - The hub's `machine-link` offer to the remote helper is admitted through the same handshake; one
-  side too old reads as the Machine's `needs-update` or `local-needs-update` state. No product
-  version, protocol version, or cohort is otherwise compared across machines.
+  side too old reads as the Machine's `needs-update` or `local-needs-update` state. A release build
+  compares no product version, protocol version, or cohort otherwise across machines; a development
+  or test build also requires a machine's release to be its own, as
+  [installing on a machine](../../apps/orchbee/docs/machines.md#versions) states under
+  [decision 7](sessions-and-machines.md#versions).
 - The remote helper is `--machine-link`, with no other argument. Its grammar never changes; a
   change adds a new helper name.
 - The routed command packet and its reply drop `cohort`; their `version` is their generation,

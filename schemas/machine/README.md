@@ -41,16 +41,20 @@ frames.
   `exit` replies, ends every `ssh` child, and ends the process without the closing allowance.
 - **Link start.** The link's first byte in each direction is the first byte of an `OBHS` frame.
   Everything the remote shell or the launch line writes before the helper starts belongs to the
-  launch line, which consumes it. The helper refuses to start when its standard input or output is
-  a terminal, and writes nothing but `OBHS` and `OBMX` bytes to standard output.
+  launch line, which consumes it; an install's
+  [copy line](../../apps/orchbee/docs/machines.md#the-copy-line) first trades its report lines and
+  the Client it starts with the hub. The helper refuses to start when its standard input or output
+  is a terminal, and writes nothing but `OBHS` and `OBMX` bytes to standard output.
 - **Link candidate deadline.** The helper applies the 2-second `OBHS` candidate deadline from its
   start. The hub therefore writes its offer together with the last input the launch line reads,
-  without waiting for a line from the remote first.
+  without waiting for a line from the remote first, and on a copy carrier once the copy line says
+  that the helper starts.
 - **Link control requests.** The helper answers `query` with one process entry of role
   `machine-link` and `terminals` 0, and answers `drain` and `exit` by replying and exiting.
 - **Standard error.** The helper's and `ssh`'s standard error is not part of the link. The hub
-  reads it only to classify a failed start, keeps a bounded tail for diagnostics, and never copies
-  it into a record of either connection or into product copy. It may hold unrelated text, such as
+  reads it only to classify a failed start and, outside a release, for the launch line's report of
+  the remote's system, keeps a bounded tail for diagnostics, and never copies it into a record of
+  either connection or into product copy. It may hold unrelated text, such as
   PowerShell CLIXML progress records.
 - **`ssh` exit status.** No record carries an `ssh` exit status: OpenSSH exits 255 for every
   connection failure, so the hub derives a [cause](#machine-state) from diagnostics and reports
@@ -529,8 +533,10 @@ The event `machine` replaces everything known about one Machine.
   [machine receipt](../../apps/orchbee/docs/machines.md#machine-receipt) wherever one exists.
 - To a client without capability `install` the hub reports `connecting` in place of `installing`,
   with its `stage`, and omits `offer`, `transfer`, and the `connect-result` member `install`.
-- `offer` is present while the hub holds a release of this computer's version for the Machine's
-  platform. Without it a `connect` with `install` installs nothing.
+- `offer` is present in `not-installed`, and in `needs-update` with cause `remote-too-old`, while
+  the hub holds a release of this computer's version for the Machine's platform. Without it a
+  `connect` with `install` installs nothing. Its `bytes` and the `transfer` counts are what the
+  copy sends: the Client that starts the helper, once, then every listed file.
 - The hub attempts every enabled Machine silently when a `presence` connection attaches and after
   a lost link. A silent attempt never produces a `login` or `question` event: a question ends it
   in `needs-login`, `untrusted`, or `login-failed`.
@@ -569,10 +575,10 @@ The event `machine` replaces everything known about one Machine.
   closes, on `disconnect`, or when the catalog holds that id with other content.
 - **`install`**, a boolean with capability `install` read as false when absent, consents in
   advance to installing the Machine's `offer`. When an attempt finds the Machine `not-installed` or
-  `needs-update` and an offer stands, the hub copies the release over the link's
-  [`install` channel](#install-channel), reporting `installing`, then connects again within the
-  same request; a Machine already in either state with an offer starts with the copy. Without
-  consent the request ends with that state's outcome. A failed copy ends the request with
+  `needs-update` with cause `remote-too-old` and an offer stands, the hub copies the release over
+  the link's [`install` channel](#install-channel), reporting `installing`, then connects again
+  within the same request; a Machine already in either state with an offer starts with the copy.
+  Without consent the request ends with that state's outcome. A failed copy ends the request with
   `remote-install-failed` and returns the Machine to the state the attempt found; a remote whose
   active version is higher refuses the copy with `downgrade`, and the Machine reads
   `local-needs-update`.

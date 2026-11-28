@@ -139,6 +139,11 @@ false, with the resolved `profileId` and the catalog it was read from.
   that they can be with OpenSSH 8.5 or later; it then asks as without the option. Without a
   console nothing is typed, so nothing is remembered. Whatever the option, a question marked `remembered: rejected` is preceded
   by a line saying that the saved password no longer works.
+- **`--install`.** A development or test build sends `connect` with `install` true, the person's
+  consent to [installing](#installing-on-a-machine) this computer's release on a machine that
+  lacks it or holds an older one before it connects, within the same request. The deadline is then
+  30 minutes. A release build refuses the option as not yet available, and its discovery does not
+  name it.
 - **Agents in a Panel.** An Orchbee Panel gives a command a console on both streams, so an Agent
   that runs `machine connect` there is asked and waits for a person. An Agent that cannot answer
   redirects standard input away from the console, for example from the null device; the command
@@ -173,6 +178,13 @@ false, with the resolved `profileId` and the catalog it was read from.
 
 `orchbee.machine` reports a connection kind this build does not know as the shared `{ "kind": "unsupported" }`; the content of an unknown kind is never echoed. `error` is a closed list that grows as remote-machine support lands; a reader treats a value it does not know as `unknown`.
 
+`machineState` is the Machine's [state](../../../schemas/machine/README.md#machine-state) when the
+hub answered a `connect` of `machine connect` or `machine add` that did not reach `online`, and null
+otherwise; `installFailure` is the install's outcome exactly with `remote-install-failed`. Both are
+closed lists that grow, read as `unknown` when not known. In text, a development or test build
+adds a line after the error's own that says which side is older for `version-incompatible`, and
+why the install failed for `remote-install-failed`.
+
 ## Adding a machine
 
 `machine add <ssh-target>` and the TUI's add form run one staged pipeline, `machine_add` in the
@@ -198,10 +210,14 @@ machine takes, such as `local`; Rename and the machine's page change it once it 
   TUI alone. Once every check passed it saves the record and rereads the catalog at once, so the new
   row is there and selected when the form closes. A failed check gives the add up at once, and so
   does Escape during the checks: the holder's `disconnect` drops the draft, and a retry takes a new
-  ID. The holder also asks the hub to disconnect any draft it is told about that is neither the add
-  in progress nor the add it just saved, and the add it saved when the hub's catalog at that save's
-  revision or later does not name it, so a draft whose `connect` overtook its `disconnect`, or whose
-  record went before the hub reread the catalog, does not stay connected.
+  ID. A check that ends offering to [install](#installing-on-a-machine) keeps its draft instead,
+  until the form closes or another add starts: the form's button then reads Install or Update, and
+  pressing it for the unchanged address sends `connect` with `install` true for that draft, so the
+  hub copies at once, using any answer remembered at the check. The holder also asks the hub to
+  disconnect any draft it is told about that is neither the add in progress nor the add it just
+  saved, and the add it saved when the hub's catalog at that save's revision or later does not name
+  it, so a draft whose `connect` overtook its `disconnect`, or whose record went before the hub
+  reread the catalog, does not stay connected.
 
 `ssh` never changes the person's files by itself. The `ssh` command line Orchbee builds sets
 `UpdateHostKeys=no`: since OpenSSH 8.5 the default otherwise lets `ssh` add and remove a host's keys
@@ -233,13 +249,140 @@ development or test build reads only its own `<stem>` store and looks only for `
 and nothing is written into their data folder; a remote without its own installation reads as
 `remote-not-installed`, whose sentence in a development or test build says that this environment's
 Orchbee is not there. A macOS or Linux store is filled by `install.sh`, or by the desktop application
-the first time it starts a Session. See
+the first time it starts a Session, and a development or test store also by an
+[install from another computer](#installing-on-a-machine). See
 [Windows release installation](windows-cli-configuration.md#windows-release-installation).
-Apart from that word, no protocol version, product version, or cohort is compared across machines
-beyond what the link's offer and the remote Session's handshake admit.
+A release build compares no protocol version, product version, or cohort across machines beyond
+what the link's offer and the remote Session's handshake admit; a development or test build also
+requires the machine's release to be its own ([versions](#versions)). Outside a release the launch
+line first writes one report line on standard error, `OBLR1 <platform> <architecture>` with the
+remote's system as a release names it, so a hub that finds no Orchbee to run there, or one it
+cannot use, knows which release to offer; the hub reads only that line of standard error into a
+record.
 
 An enabled profile is not evidence of a live connection. No remote Session is stopped by rename,
 enable, disable, or a remove without `--stop-session`.
+
+## Installing on a machine
+
+A development or test build installs its own release on a machine that lacks it, over the link's
+[`install` channel](../../../schemas/machine/README.md#install-channel), and only with the person's
+consent. A release build offers nothing to install: its hub lists no `install` capability, and its
+machines read as they did before.
+
+- **When.** A Machine reads `not-installed` when its store for this environment names no program to
+  run, and `needs-update` with cause `remote-too-old` when its active release is older than this
+  computer's ([versions](#versions)). Either state offers Install or Update while the hub holds a
+  [release](#releases-to-install) for the remote's system, with the version and the size of the
+  copy; otherwise it says that this computer has none for that system. A machine whose release is
+  newer reads `local-needs-update`, which this computer's own update answers.
+- **Consent.** Only the person's act installs, and each act sends `connect` with `install` true:
+  Install or Update on the machine's Status row in Settings › Machines, in the TUI and on the
+  desktop page; the add form's button once a check ended in either state with an offer, which then
+  reads Install or Update, for the address the check was asked for, as typed; and `--install` on
+  `machine connect` or `machine add`. A selection, the choice of a Workspace or an Agent of the
+  machine, and the hub's own attempts never install, and the machine's card names the state
+  without the button. A `connect` without consent ends with the state's own outcome.
+- **Progress.** While the copy runs the Machine reads `installing`: the Status row and the add form
+  say how many megabytes of the copy reached the machine, then that the release just installed is
+  starting. The hub gives the copy up when a mebibyte takes longer than 60 seconds to move, and
+  after the last byte it waits up to 11 minutes for the remote to publish the release.
+- **Result.** The Machine comes `online` on the installed release, which stays the remote's active
+  one for every later connection. Otherwise the request ends `remote-install-failed`, the Machine
+  returns to the state the attempt found, and the Status row and the add form name why first until
+  the person asks again: the files that arrived did not match the signed list, this computer has no
+  release for that system, the store there holds Orchbee for another processor, the store cannot
+  be written, the disk is full, another build of this version runs there, or the install may not
+  have finished, which the next connection finds out. A remote whose active release is higher
+  refuses the copy with `downgrade`, and the Machine reads `local-needs-update`.
+- **Isolation.** The release goes only into the remote's store for this environment, the one the
+  [launch line](#adding-a-machine) reads: the `<stem>` folder under `%LOCALAPPDATA%\Programs` on
+  Windows and under `$HOME/.local/share` on macOS and Linux, or `ORCHBEE_INSTALL_DIR` where the
+  remote's environment sets it. The [link helper](#link-helper) publishes and activates it through
+  the same verified steps and store lock as `orchbee update`; nothing reaches the store before the
+  manifest's signature verifies, and a transfer that ends early leaves only the store's private
+  download folder, which is emptied again. The release installation and other environments' stores
+  and data roots on the remote stay untouched.
+
+### Versions
+
+A Session's Server and its remote Workers run one release, and the older side updates. A
+development or test hub therefore reads the release each helper answers with against its own: a
+lower product version, or another source commit of the same version where both builds name one,
+reads `needs-update` with cause `remote-too-old`, and so does a helper that refuses this build's
+fingerprint, another build of this environment, so this computer's build replaces it; a higher
+version reads `local-needs-update`. A release build keeps the rule that every release the handshake
+admits connects.
+
+`local-needs-update` asks this computer to update itself through its own path: automatic updates,
+About's Check for updates or `orchbee update` put the newer release in its store, and the Update
+control moves the Session there with the restart that keeps every terminal. The hub of the newer
+version replaces the older one once nothing holds it ([incompatible hubs](#incompatible-hubs)) and
+connects the Machine on matching releases. A development build has no store and is built again
+from a newer checkout. A machine lent to two computers on different releases thus makes the older
+computer update: the newer one installs its release there, and the older one then reads
+`local-needs-update`.
+
+### Releases to install
+
+The hub finds the releases it can copy once, as it starts, and only of its own product version:
+
+| Source           | Release                                                                                                                                                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Its own folder   | A store version folder, as a packaged test build installs it, holding `release.json`, `release.json.sig` and every listed file at its listed size: copied as it is                                                                                                         |
+| Its own cohort   | A folder with `cohort.json`, as `pnpm desktop` and native staging stage a development or test cohort: every regular file below it, in path order, for this build's platform, under a manifest the hub writes over each file's size and SHA-256 and signs with the test key |
+| Further releases | Each signed release folder directly below `ORCHBEE_MACHINE_INSTALL_RELEASES`, an absolute folder, such as one packaged for another platform; the hub's own folder wins for its own platform                                                                                |
+
+A release platform names one release, `<platform>-<architecture>`, which the remote's report or
+`facts` picks. A source holds at most 4,096 files and 2 GiB under release paths, its Client among
+them, or it offers nothing. A plain Cargo build has neither a signed folder nor a cohort, so it
+offers nothing unless `ORCHBEE_MACHINE_INSTALL_RELEASES` names a release of its version. The test
+key's private half is public in the repository and only development and test builds hold it; a
+development or test helper trusts that key alone and a release helper only the release keys, so
+such a signature proves only that the files are the ones the hub listed, and a development or test
+build can install only into its own environment's store. The remote verifies a release as
+`orchbee update` verifies one, its Agent observation adapter capsule included, and the new Client
+must answer `--version` before the release activates.
+
+`offer.bytes` and the copy's total count what the copy sends: the Client once to start the helper,
+then every listed file.
+
+### The copy line
+
+An install runs on a carrier of its own whose remote command, the copy line, takes the launch
+line's place: it starts the helper from a Client it receives over the connection, so a remote with
+no Orchbee, or an older one, can take the release.
+
+1. The copy line writes `OBLR1 <platform> <architecture>` on standard output, or exits 124 on a
+   system or processor no release runs on.
+2. The hub picks the release for that system and writes its Client's size in decimal digits and an
+   LF, then the Client.
+3. The copy line reads exactly that many bytes into `.bootstrap/<stem>`, with `.exe` on Windows,
+   under the store root, through a `.part` file it then renames, writes `OBLR1 ready`, and runs that
+   Client with `--machine-link` on the same standard streams; it exits 125 when it cannot place or
+   start it.
+4. On `OBLR1 ready` the hub writes its `OBHS` offer, and the link runs as any other: after `facts`
+   the hub opens the `install` channel and sends the release.
+
+Each line is at most 64 bytes; a longer one, such as text a remote shell writes first, fails the
+install. The Client in `.bootstrap` stays until the next copy replaces it; only `versions/` and
+`active.json` make an installation.
+
+Until its helper answers, a copy carrier that ends reads as a launch carrier would where `ssh`
+failed or the copy line exited 124, `store-unwritable` where the copy line exited 125, and `failed`
+otherwise; after that it reads `failed` before the release's last byte went and `unknown` after.
+`facts` that offer no install read `foreign-architecture` or `store-unwritable` by their reason.
+When the helper answers `installed` or `present`, a launch carrier starts the installed release as
+any attempt does; one that then still finds no release fails the install.
+
+A development or test hub's [stand-in](#the-carrier-child) runs in place of `ssh` and the copy line
+with this computer's own shell and the copy line as arguments,
+`<system folder>\WindowsPowerShell\v1.0\powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand <copy line>`
+on Windows and `/bin/sh -c <copy line>` elsewhere, which it runs as `sshd` would. A stand-in that
+stands for another computer gives that command the far end's environment without the askpass
+pairing (`ORCHBEE_MACHINE_ASKPASS`, `SSH_ASKPASS`, `SSH_ASKPASS_REQUIRE`, `DISPLAY`), since any
+start of this program with the pairing set and arguments other than the link helper's word is an
+[askpass helper](#askpass-helper).
 
 ## Removing a machine
 
@@ -708,12 +851,12 @@ itself.
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Program        | The system `ssh` (`<system folder>\OpenSSH\ssh.exe` on Windows, `/usr/bin/ssh` on macOS and Linux, never found through `PATH`) with the command line `machine_ssh::carrier_command` builds: `-T`, `StrictHostKeyChecking=ask`, `UpdateHostKeys=no`, no forwarding, no multiplexing, then `-- <target> <launch line>`. Batch mode is off                                                                                                                                                                                                                                                                                                                                                                                             |
 | Askpass        | Every carrier, the stand-in included, gets `SSH_ASKPASS` set to this program's own path, `SSH_ASKPASS_REQUIRE=force`, a placeholder `DISPLAY`, and `ORCHBEE_MACHINE_ASKPASS` with the hub's askpass endpoint and the carrier's own 16-byte ticket, so `ssh` never reads a console and an [askpass helper](#askpass-helper) is the only way a question reaches anyone                                                                                                                                                                                                                                                                                                                                                                |
-| Launch line    | The two-line command that resolves the remote store's active version on Windows, macOS and Linux, as [adding a machine](#adding-a-machine) describes, and runs it with the link helper's word for that version; it exits 125 when it finds none and 124 on a system or processor no release runs on                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Launch line    | The two-line command that resolves the remote store's active version on Windows, macOS and Linux, as [adding a machine](#adding-a-machine) describes, and runs it with the link helper's word for that version; it exits 125 when it finds none and 124 on a system or processor no release runs on. An install's carrier runs the [copy line](#the-copy-line) in its place, as one text for every far end built the same way                                                                                                                                                                                                                                                                                                       |
 | Stand-in       | In a development or test build only, `ORCHBEE_MACHINE_HUB_SSH_STAND_IN` in the hub's view names an absolute program that runs with the one argument `--machine-link` in place of `ssh` and the launch line, with everything else unchanged, and with `-V` alone in place of `ssh -V`; any other value fails every attempt with `ssh-unavailable` and never falls back to `ssh`. A release never reads it. On Windows a local far end runs inside the carrier's Job, which lets no process leave, so a Session it starts ends with the carrier, unlike one via `ssh`; on macOS that Session leaves the carrier's process group and outlives it, as one via `ssh` does, and on Linux it stays in that group and ends with the carrier |
 | Process        | No console window (`CREATE_NO_WINDOW`) on Windows, the system folder as working directory (`/` on macOS and Linux), an empty signal mask, which on macOS the launch gives the child itself (the owner thread clears its own mask before every start), standard input and output the link, standard error a pipe the hub reads, the [child environment](#environment)                                                                                                                                                                                                                                                                                                                                                                |
 | Descriptors    | On macOS the child inherits no descriptor but its three standard streams, even while other hub threads create descriptors, because the child starts through the native launch. Linux closes every other descriptor in the launch; Windows is unchanged                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Job or group   | On Windows each carrier starts suspended inside its own Job, which ends every process in it when its last handle closes. Only the hub holds the handle, so the hub's exit, however it happens, a kill or a panic included, ends every carrier and whatever it started. On macOS and Linux each carrier leads its own process group, which the hub ends with `SIGKILL`; when the hub is killed outright, `ssh` ends once its input closes, while an askpass helper waiting on a question keeps its 250-second bound                                                                                                                                                                                                                  |
-| Standard error | The last 4 KiB are kept only to classify an end and are never copied into a record, an event, a log or product copy                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Standard error | The last 4 KiB are kept only to classify an end and are never copied into a record, an event, a log or product copy; outside a release the hub also reads the platform and architecture of the launch line's last `OBLR1` report there, nothing else of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Reaping        | Each carrier has one owner thread, its only reaper: it starts the child, waits for the root process, then terminates whatever is left in the Job or group, takes the exit status, and reports the end once the carrier's reader, writer and standard-error threads have ended. Ending a carrier stops its writer, which closes the child's input, and terminates the root process; the owner does the rest. An output that ends before the helper answered only stops the writer and lets the root exit by itself, so its exit status tells what happened: OpenSSH on macOS closes its output a few milliseconds before it exits. One that has not exited 5 seconds later is ended and reads `remote-protocol`                      |
 
 The link client writes its `OBHS` offer the moment the child starts, since the helper counts its
@@ -739,8 +882,9 @@ comes before that limit.
 | Before the answer, exit 255 otherwise                                                                                                                       | `ssh-failed`                                                                             |
 | Before the answer, exit 124: a system or processor no release runs on                                                                                       | `unsupported` cause `remote-platform`                                                    |
 | Before the answer, any other end, or a frame that is not an `OBHS` answer                                                                                   | `remote-protocol`                                                                        |
-| `initiator-too-old` / `initiator-too-new`                                                                                                                   | `local-needs-update` / `needs-update` cause `remote-too-old`                             |
-| `environment-mismatch`, `fingerprint-mismatch`                                                                                                              | `incompatible`                                                                           |
+| `initiator-too-old`                                                                                                                                         | `local-needs-update`                                                                     |
+| `initiator-too-new`, or `fingerprint-mismatch`: another build of this development or test environment, which [this computer's replaces](#versions)          | `needs-update` cause `remote-too-old`                                                    |
+| `environment-mismatch`                                                                                                                                      | `incompatible`                                                                           |
 | Any other refusal                                                                                                                                           | `remote-protocol`                                                                        |
 | After the answer, a violation by either end, `bye`, or the end of the output                                                                                | `remote-protocol` while attempting; `link-lost` once `online`                            |
 
@@ -1122,6 +1266,8 @@ variable from the view and nothing from the process environment afterwards:
 | `ORCHBEE_RUNTIME_BASE`                                       | Only when it applies to this build, as a Session route does; the hub reads its Sessions there                                                                              |
 | `ORCHBEE_MACHINE_HUB_EXPIRY_MS`                              | Unchanged in a development or test build; never in a release                                                                                                               |
 | `ORCHBEE_MACHINE_HUB_QUESTION_MS`                            | Unchanged in a development or test build; never in a release                                                                                                               |
+| `ORCHBEE_MACHINE_HUB_SSH_STAND_IN`                           | Unchanged in a development or test build, naming the [stand-in](#the-carrier-child); never in a release                                                                    |
+| `ORCHBEE_MACHINE_INSTALL_RELEASES`                           | Unchanged in a development or test build, naming the folder of [further releases](#releases-to-install); never in a release                                                |
 | Every other `ORCHBEE_*`                                      | Never: `ORCHBEE_RUNTIME_SCOPE`, `ORCHBEE_ENVIRONMENT`, `ORCHBEE_SESSION`, terminal, Worker, Workspace, Tab, Panel, command, Agent, plugin, Desktop, TUI and test variables |
 | Every other variable                                         | Unchanged                                                                                                                                                                  |
 
@@ -1317,6 +1463,20 @@ wakes only the threads of the two sides it touches.
   passphrase: it is deleted and the person is told the saved password no longer works.
 - **A question's prompt is `ssh`'s.** A one-time code's prompt comes from the server and is shown
   as `ssh` passed it, its control characters stripped; it may name an account or a host.
+- **An install logs in twice more.** Its copy and the start of the release it installed each run
+  `ssh` again, so a host that asks for a password with none remembered asks at each, after the
+  login that found the machine lacking a release. Remembering the answer at the first question
+  asks once.
+- **A store that cannot run programs cannot take an install.** The copy line runs the Client it
+  receives from the store, so a remote whose home volume is mounted `noexec` reads
+  `store-unwritable`.
+- **A running build of the same version holds its files on Windows.** A development or test build
+  replaces another build of its own version there, but while that build's Session runs on a Windows
+  machine its files cannot move, so the install reads `in-use` until that Session stops.
+- **An update leaves the machine's running Session on its build.** The install puts the release in
+  the machine's store, but a Session already running there keeps its Server, which this computer's
+  connection may then refuse as another build's, until that Session restarts: Stop its terminals in
+  Settings › Machines, or `orchbee server stop` there.
 
 ### Client owner
 
@@ -1471,16 +1631,19 @@ the local Session.
   when the list re-sorts.
 - **Status.** The act a machine's page offers follows its state: Connect while it is disconnected,
   Retry while it is offline, Retry now while it waits to reconnect, Log in while it needs a login,
-  nothing while it connects or its terminals are stopping, and Disconnect otherwise. The sentence
-  beside it is the state's [explanation](#states-and-details).
+  Install or Update while it lacks this computer's release and this computer has one for its
+  system ([installing on a machine](#installing-on-a-machine)), nothing while it connects or its
+  terminals are stopping, and Disconnect otherwise, which also stops an install under way. The
+  sentence beside it is the state's [explanation](#states-and-details).
 - **Disconnect and Connect.** Disconnect saves the machine disabled and then ends its link, so
   nothing, the hub's own retries included, connects it again until Connect saves it enabled; its
   Session and terminals keep running. The hub connects a machine saved enabled once it reloads the
   catalog, as it keeps every enabled machine while the TUI holds it. A save that fails leaves the
   machine as it was and says so.
-- **Logins.** Connect, Retry, Retry now and Log in let that machine's login ask this TUI for 60
-  seconds, and for as long as its question is open, since only a login the person waits for may
-  [ask](#login-questions).
+- **Logins.** Connect, Retry, Retry now, Log in, Install and Update let that machine's login ask
+  this TUI for 60 seconds, and for as long as its question is open or its install runs, since only
+  a login the person waits for may [ask](#login-questions); an install logs in again for its copy
+  and for the release it then starts.
 - **Stop its terminals.** Offered while the machine is online. The first Enter says what stops: the
   machine's terminals and the working Agents among them as it last reported them, or every terminal
   when it has not said, as Quit All counts this computer's. The second asks the hub's
@@ -1555,11 +1718,12 @@ machine is not online), `removeDescription` and `card` (`{title, lines, notNow}`
 [machine card](#persistent-tui-connections) for its state). A capacity, this computer's included, is
 `{summary, parts: [{text, low}], long}`: the short form, its three facts (none before the first
 read) and the sentence, all worded. An intent names a saved `machine` and an `act`: `connect`, `disconnect`,
-`retry`, `retry-now` and `log-in` as its button does, `rename` with `label`, `set-color` with
-`color`, `forget-password`, `stop` and `remove`, each carried out as Settings › Machines carries it.
+`retry`, `retry-now`, `log-in`, `install` and `update` as its button does, `rename` with `label`,
+`set-color` with `color`, `forget-password`, `stop` and `remove`, each carried out as Settings ›
+Machines carries it.
 
 A login asked for on the page asks the window as the TUI's [login questions](#login-questions) ask
-the TUI: only the machine whose Connect, Retry or Log in the page asked for may ask, and any other
+the TUI: only the machine whose Connect, Retry, Log in, Install or Update the page asked for may ask, and any other
 login is dismissed. `login` is the open question, or the last one of a login that ended without the
 person: its `login` and `question` ids, `machine` (`{name} · {target}`), `kind` (`password`,
 `passphrase`, `host-key` or `other`), `said` (`ssh`'s own last lines), `asked` (Orchbee's asking
@@ -1589,15 +1753,18 @@ Log in claims the login, whose question then asks as `login`. The page counts a 
 the notice has shown for a second with no other key pressed on it.
 
 Add Machine on the page adds as the TUI's form adds: the same address rule and name, the eight
-checks on one draft connection, a failed check giving the add up, and the record saved once every
-check passed. `add` is the form's worded `labels` and its `form` while the page shows it, or null:
-`hosts` (the SSH config hosts, each `{host, label}`), `color` (the least-used color it offers
-first), `running`, `status` (`{text, tone}`, `pending` or `error`), `lines` (a failed check's),
-`problem` (`{field, text}`, `address`, which also reports an address that gives no name, or null
-for a save that failed), `submit` (Add, or the failed check's action), `blocked` (a failure with no
-way on until the address changes) and `saved` (the machine it saved). The intents are `add-open`,
-`add` with `address` and `color`, and `add-close`, which gives an add in progress up with its
-login. The proposal's login asks as a page-asked one does, named as the machine will be saved.
+checks on one draft connection, a failed check giving the add up unless it offers to
+[install](#installing-on-a-machine), and the record saved once every check passed. `add` is the
+form's worded `labels` and its `form` while the page shows it, or null: `hosts` (the SSH config
+hosts, each `{host, label}`), `color` (the least-used color it offers first), `running`, `status`
+(`{text, tone}`, `pending` or `error`), `lines` (a failed check's), `problem` (`{field, text}`,
+`address`, which also reports an address that gives no name, or null for a save that failed),
+`submit` (Add, or the failed check's action, Install or Update among them), `blocked` (a failure
+with no way on until the address changes) and `saved` (the machine it saved). The intents are
+`add-open`, `add` with `address` and `color`, which after a check that offered to install, for the
+address that check was asked for as typed, is the person's consent, and `add-close`, which gives an
+add not yet saved up with its login. The proposal's login asks as a page-asked one does, named as
+the machine will be saved.
 
 [Change machine](#change-machine) on the page moves as the TUI's does, through the same child and
 the same checks. `change` is its worded `labels` (`title`, `heading`, `note`, `here`, `find`,
@@ -1758,7 +1925,8 @@ While the machine on screen reads `reconnecting`, `offline`, `needs-login` or `l
 card replaces its terminals in the terminal area: a title for the state (`Connection lost`,
 `devbox is offline`, `devbox needs login`), what Settings › Machines says of it (a lost connection
 says it is being made again and that its terminals keep running), the state's action (`Retry now`,
-`Retry` or `Log in`, on Enter) and `Not now` (Esc), which keeps the terminals in view until the
+`Retry` or `Log in`, on Enter, but never Install or Update, which only the machine's Status row and
+the add form offer) and `Not now` (Esc), which keeps the terminals in view until the
 state changes. The action chooses the machine again, so the hub tries at once and a login asks this
 TUI. Choosing a Workspace or Agent of a machine that is not connected shows the same card for that
 machine, `Connecting to devbox…` while the hub connects it, until the choice lands, another choice
@@ -1790,8 +1958,7 @@ The Client connection actor owns replacement admission after EOF and never repla
 frames. Each Workbench Client surface holds one claim on its carrier, and only the last released
 claim performs the shutdown. The observer promotes its initial admission before cloning any
 retained or published origin; secondary query/control lanes are logical scopes on that carrier.
-Buffers are bounded and backpressure pauses reads. No port forwarding, host-key acceptance,
-remote installation or POSIX implementation is added.
+Buffers are bounded and backpressure pauses reads. No port forwarding is added.
 
 A refusal that needs the user to change one side (`environment-mismatch`, `initiator-too-old`, `initiator-too-new` or a Session before the handshake, `fingerprint-mismatch`) is a typed `Refusal` that discovery keeps with the Machine, so selection names it instead of the generic failure, the row shows the side's state word, and automatic restarts never repeat it. Capacity, stopping, and timeout refusals stay transient: the observer starts again under the retry policy.
 
@@ -1830,22 +1997,21 @@ localization words them, so every interface says the same.
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
 | `online`                                                  | The remote's Orchbee version, what its Session holds, and up to three Project or Workspace names                                                                                                                                                                                           | Open                                                           |
 | `connecting`                                              | None                                                                                                                                                                                                                                                                                       | None                                                           |
+| `installing`                                              | How many megabytes of the copy reached the remote, or that the release just installed is starting                                                                                                                                                                                          | None                                                           |
 | `reconnecting`                                            | The cause, worded as for `offline`, or the lost link, and the time of the next attempt                                                                                                                                                                                                     | Retry now                                                      |
 | `offline`                                                 | The cause: the host as the record names it could not be reached (timed out, refused, did not resolve, or no route), this computer has no OpenSSH and how to install it, `ssh` failed, the remote broke the protocol, or the remote Orchbee did not start; then when the last attempt ended | Retry, except without OpenSSH                                  |
 | `unresponsive`                                            | The link is up but the remote does not answer                                                                                                                                                                                                                                              | Reconnect: end the link and connect                            |
 | `disabled`                                                | None                                                                                                                                                                                                                                                                                       | Enable                                                         |
 | `needs-login`, `login-failed`, `untrusted`, `key-changed` | As [login questions](#login-questions) explain them                                                                                                                                                                                                                                        | Log in, Log in again, Review and trust; none for a changed key |
-| `not-installed`                                           | Orchbee is not on the remote                                                                                                                                                                                                                                                               | None until remote installation                                 |
+| `not-installed`                                           | Why the last install failed, if it did; Orchbee is not on the remote; outside a release, the version and size this computer would [install](#installing-on-a-machine), or that it has none for that system                                                                                 | Install, while this computer has a release for it              |
 | `unsupported`                                             | The remote's system and processor where known, and the systems Orchbee runs on; nothing for a connection kind                                                                                                                                                                              | None                                                           |
-| `needs-update`                                            | The remote's Orchbee, with its version, or its running Session is too old, and how to update it there                                                                                                                                                                                      | None                                                           |
+| `needs-update`                                            | Why the last install failed, if it did; the remote's Orchbee, with its version, or its running Session is too old; then the version and size this computer would install, or how to update it there                                                                                        | Update, while this computer has a release for it               |
 | `local-needs-update`                                      | This computer's Orchbee is too old for the remote, and to update it here                                                                                                                                                                                                                   | None                                                           |
 | `incompatible`                                            | The remote is an Orchbee of another environment                                                                                                                                                                                                                                            | None                                                           |
 | A holder status                                           | Why no state of the hub's holds now                                                                                                                                                                                                                                                        | None                                                           |
 
 The host shows a port only when the target names one, since the `ssh` configuration may name
-another. Times are local hours and minutes; a system without a local clock shows none. While Orchbee
-is being copied, `connecting` and `reconnecting` say so without a byte count, which no `machine`
-event carries.
+another. Times are local hours and minutes; a system without a local clock shows none.
 
 ### Observers
 
