@@ -8,6 +8,7 @@ export const enUSSourceControlMessages = {
 	'sourceControl.actions.discardAll': 'Discard All Changes',
 	'sourceControl.actions.fetch': 'Fetch',
 	'sourceControl.actions.more': 'More Actions…',
+	'sourceControl.actions.openFile': 'Open File',
 	'sourceControl.actions.publish': 'Publish Branch…',
 	'sourceControl.actions.pull': 'Pull',
 	'sourceControl.actions.push': 'Push',

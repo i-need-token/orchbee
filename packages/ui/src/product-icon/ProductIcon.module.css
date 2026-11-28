@@ -127,6 +127,10 @@
 	composes: codicon-git-commit from global;
 }
 
+.goToFile {
+	composes: codicon-go-to-file from global;
+}
+
 .info {
 	composes: codicon-info from global;
 }

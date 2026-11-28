@@ -208,18 +208,28 @@ export function SourceControl({
 	const remoteMenu = useMemoizedFn(() =>
 		state === null ? [] : scmRemoteMenuCommands({ gitCommands, intl, quickInput, state }),
 	);
-	// VS Code's `open` of an SCM input or action button row moves focus into its control, leaving no
-	// row focused and the input's row unselected.
-	const openChange = useMemoizedFn(({ row }: VirtualTreeOpenEvent<string, ScmTreeItem>) => {
-		const { element, key } = row;
-		if (model === null || (element.kind !== 'input' && element.kind !== 'button')) return;
-		controls.focus(element);
-		model.changes.setFocus(null);
-		const { selection } = model.changes;
-		if (element.kind === 'input' && selection.size === 1 && selection.has(key)) {
-			model.changes.setSelection([]);
-		}
-	});
+	// VS Code's `open` of a change runs the change's command with the tree's pinned and preserveFocus,
+	// which opens the file itself or, waiting for diffs here, a diff. Of an SCM input or action button
+	// row it moves focus into its control, leaving no row focused and the input's row unselected.
+	const openChange = useMemoizedFn(
+		({ pinned, preserveFocus, row }: VirtualTreeOpenEvent<string, ScmTreeItem>) => {
+			const { element, key } = row;
+			if (model === null) return;
+			if (element.kind === 'resource') {
+				const { group, path } = element.resource;
+				const change = { group, path, repository: element.repository };
+				rowCommands.open(change, { focus: !preserveFocus, preview: !pinned }, 'pointer');
+				return;
+			}
+			if (element.kind !== 'input' && element.kind !== 'button') return;
+			controls.focus(element);
+			model.changes.setFocus(null);
+			const { selection } = model.changes;
+			if (element.kind === 'input' && selection.size === 1 && selection.has(key)) {
+				model.changes.setSelection([]);
+			}
+		},
+	);
 	// VS Code's view takes focus in the first drawn commit input while the Changes tree focuses no row.
 	const focusInput = useMemoizedFn((): boolean => {
 		if (model === null || state === null || sections.changesCollapsed) return false;

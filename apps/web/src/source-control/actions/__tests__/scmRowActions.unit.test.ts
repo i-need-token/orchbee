@@ -1,7 +1,17 @@
-import { ActionRuntime, type ActionConfirmation } from '@orchbee/actions';
+import {
+	ActionRuntime,
+	createTypedActionRuntime,
+	defineAction,
+	type ActionConfirmation,
+} from '@orchbee/actions';
 import { createOrchbeeIntl, sourceControlMessages } from '@orchbee/i18n';
 import { describe, expect, it, vi } from 'vitest';
 
+import {
+	FILE_OVERLAY_ACTION_IDS,
+	fileOverlayOpenInput,
+	type FileOverlayActionCatalog,
+} from '../../../file-overlay';
 import {
 	MemoryFileSessionPort,
 	type GitMutation,
@@ -9,8 +19,9 @@ import {
 	type GitSummary,
 } from '../../../file-session';
 import { SourceControlModel } from '../../model/SourceControlModel';
-import type { ScmRowTarget } from '../../model/scm-row-target';
+import type { ScmChangeTarget, ScmRowTarget } from '../../model/scm-row-target';
 import type { SourceControlNotifications } from '../../types/source-control-ports';
+import { SCM_VIEW_CATEGORY } from '../scm-action-categories';
 import { scmRowActions } from '../scmRowActions';
 
 /** How a test answers the questions the Actions ask. */
@@ -83,7 +94,8 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 		expect(model.state.repositories[0]?.groups?.workingTree).toHaveLength(2);
 	});
 	const runtime = new ActionRuntime();
-	const scope = runtime.createScope('source-control');
+	const workbench = runtime.createScope('workbench');
+	const scope = runtime.createScope('source-control', workbench);
 	runtime.registerConfirmationPresenter(scope, answer);
 	const notifications = {
 		notify: vi.fn<SourceControlNotifications['notify']>(() =>
@@ -93,7 +105,7 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 	const actions = scmRowActions(runtime, scope);
 	actions.register({ intl: createOrchbeeIntl('en-US'), model, notifications, session });
 	const ran = (): readonly GitMutation[] => port.git.runs().map(({ mutation }) => mutation);
-	return { commands: actions.commands, notifications, port, ran };
+	return { commands: actions.commands, notifications, port, ran, runtime, workbench };
 }
 
 describe('discarding changes from a row', () => {
@@ -187,5 +199,64 @@ describe('discarding changes from a row', () => {
 		expect(await execution?.completion).toEqual({ failure: { code: 'cancelled' }, kind: 'failed' });
 		expect(notifications.notify).not.toHaveBeenCalled();
 		expect(ran()).toEqual([]);
+	});
+});
+
+describe('opening files from rows', () => {
+	it('opens what VS Code opens through the file overlay, and leaves diffs and deleted files', async () => {
+		const { commands, port, runtime, workbench } = await sourceControl(() => true);
+		const opened: unknown[] = [];
+		createTypedActionRuntime<FileOverlayActionCatalog>(runtime).register(
+			workbench,
+			defineAction({
+				category: SCM_VIEW_CATEGORY,
+				execution: { concurrency: 'parallel', concurrencyKey: () => 'open', mode: 'foreground' },
+				getAvailability: () => ({ kind: 'enabled' }),
+				handler: {
+					execute: (_context, input) => {
+						opened.push(input);
+						return { kind: 'completed' };
+					},
+				},
+				id: FILE_OVERLAY_ACTION_IDS.openFile,
+				input: fileOverlayOpenInput,
+				title: sourceControlMessages.openFile,
+			}),
+		);
+		const gone = entry('gone.ts', '.', 'D');
+		port.git.setStatus(REPOSITORY, 2, [MODIFIED, UNTRACKED, gone]);
+		port.git.setSummary(WORKSPACE, summary(2));
+		const change = (path: string): ScmChangeTarget => ({
+			group: 'workingTree',
+			path,
+			repository: REPOSITORY,
+		});
+		const file = (path: string, focus: boolean, preview: boolean) => ({
+			focus,
+			preview,
+			resource: { key: path, path },
+			workspaceId: WORKSPACE,
+		});
+		await vi.waitFor(() =>
+			expect(commands.resolve('open-file', BOTH, 'context-menu')).not.toBeNull(),
+		);
+
+		const target: ScmRowTarget = { changes: [...BOTH.changes, change(gone.path)], kind: 'changes' };
+		await commands.run('open-file', target, 'context-menu')?.completion;
+		const clicked = commands.open(
+			change(UNTRACKED.path),
+			{ focus: true, preview: true },
+			'pointer',
+		);
+
+		expect(
+			commands.open(change(MODIFIED.path), { focus: true, preview: true }, 'pointer'),
+		).toBeNull();
+		expect(await clicked?.completion).toEqual({ kind: 'completed' });
+		expect(opened).toEqual([
+			file(MODIFIED.path, false, false),
+			file(UNTRACKED.path, false, false),
+			file(UNTRACKED.path, true, true),
+		]);
 	});
 });

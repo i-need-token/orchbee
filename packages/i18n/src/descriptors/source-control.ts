@@ -295,6 +295,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.notice.tooManyChanges',
 		'Warning when a repository’s status stopped at its limit; path is the repository’s folder.',
 	),
+	openFile: message(
+		'sourceControl.actions.openFile',
+		'Row button and menu item that opens a change’s file from the working tree in the editor.',
+	),
 	parentRepositoriesPlaceholder: message(
 		'sourceControl.parentRepositories.placeholder',
 		'Placeholder of the quick pick that lists the repositories found in parent folders.',

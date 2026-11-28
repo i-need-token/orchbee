@@ -10,6 +10,7 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.actions.discardAll': '放弃所有更改',
 	'sourceControl.actions.fetch': '抓取',
 	'sourceControl.actions.more': '更多操作…',
+	'sourceControl.actions.openFile': '打开文件',
 	'sourceControl.actions.publish': '发布分支…',
 	'sourceControl.actions.pull': '拉取',
 	'sourceControl.actions.push': '推送',

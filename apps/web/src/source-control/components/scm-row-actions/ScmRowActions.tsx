@@ -14,6 +14,7 @@ import styles from './ScmRowActions.module.css';
 const COMMAND_ICONS: Partial<Record<ScmRowCommand, ProductIconName>> = {
 	clean: 'discard',
 	'clean-all': 'discard',
+	'open-file': 'go-to-file',
 	stage: 'add',
 	'stage-all': 'add',
 	unstage: 'remove',
