@@ -97,10 +97,10 @@ A theme list whose slot the file sets carries the marker after its heading, and 
 restores that slot alone; the appearance keeps its own row. There is no page-wide reset.
 
 Snapshots from the settings subscription show on the open page at once, whoever wrote them, while
-focus stays on its row. A snapshot whose revision is not newer than the last one observed is dropped.
-While the newest snapshot finds a settings file unparsable or unreadable, the page names the file and
-the line and column of a syntax error, keeps the last valid values, and every change is refused with
-that reason until a snapshot finds the file usable.
+focus stays on its row. A snapshot whose revision is not newer than the last one observed is
+dropped. While the newest snapshot finds a settings file unparsable or unreadable, the page names
+the file and the line and column of a syntax error, keeps the last valid values, and every change is
+refused with that reason until a snapshot finds the file usable.
 
 Settings preflight and painting consume the theme's `paired_pointer_surfaces` projection, so hover
 and press bands follow the Tab strip's fallbacks under terminal-native and Monochrome themes. Clicks

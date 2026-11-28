@@ -247,17 +247,15 @@ impl SettingsLocation {
     }
 
     /// `session`'s settings beside `device`, the device file the environment names or an
-    /// activating Client froze. An explicit file, a build without [`session_settings_live`], no
-    /// device file, or no Session gives one file that holds every key.
+    /// activating Client froze. An explicit file, no device file, or no Session gives one file
+    /// that holds every key.
     pub fn with_session(
         device: Option<PathBuf>,
         explicit: bool,
         session: Option<&SessionName>,
         env: impl Fn(&str) -> Option<OsString>,
     ) -> Result<Self, SettingsError> {
-        let Some(session) =
-            session.filter(|_| device.is_some() && !explicit && session_settings_live())
-        else {
+        let Some(session) = session.filter(|_| device.is_some() && !explicit) else {
             return Ok(Self::single(device, explicit));
         };
         let root = DataRoot::resolve(&env)
@@ -276,14 +274,6 @@ impl SettingsLocation {
             inherits: session.is_default(),
         })
     }
-}
-
-/// Whether each Session keeps its own settings file. Session settings are unfinished, so a build
-/// for the release environment keeps every key in `config.toml` for every Session until they ship
-/// complete; development and test builds keep them apart. It is a constant expression, so a
-/// caller may decide at compile time.
-pub const fn session_settings_live() -> bool {
-    !crate::is_release()
 }
 
 /// Where `session`'s settings live, without opening a file: [`SettingsLocation::with_session`]

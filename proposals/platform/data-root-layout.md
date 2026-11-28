@@ -86,7 +86,8 @@
 | `internal/plugins`       | Plugin registry, managed sources, and each plugin's own configuration and data                                                                                                                                                                          | Kept                           | No                                                  |
 
 - Only `config.toml`, each Session's `config.toml`, `agent-detection/*.toml`, and a plugin's
-  `config/` folder are meant for hand editing. Every other file is internal, and Orchbee refuses an edited record instead of guessing.
+  `config/` folder are meant for hand editing. Every other file is internal, and Orchbee refuses an
+  edited record instead of guessing.
 - Nothing is created until it has content, and reading never creates a file or directory. A native
   writer that creates the root or `internal/` writes `internal/version.json` in the same step, so a
   root that holds anything Orchbee wrote holds it.
@@ -332,9 +333,7 @@ veto). Every other row applies from the first public release:
 - `default` reads `internal/state/machines.json` and `internal/state/machine-spaces.json`, the
   lists every Session shared before each kept its own, until its first write creates
   `sessions/default/machines.json` or `machine-spaces.json`. That write leaves the shared copy as it
-  was, so an earlier release still reads it, and no other Session reads it. Until Session settings
-  ship complete, a build for the release environment reads and writes only the shared copy, for
-  every Session.
+  was, so an earlier release still reads it, and no other Session reads it.
 - Records that two installed versions read at once, `internal/state/*.json`,
   `internal/plugins/registry.json`, `session.json`, and a Session's machine lists, follow
   [message evolution](versioning-and-upgrade.md#message-evolution): strictly parsed known fields plus

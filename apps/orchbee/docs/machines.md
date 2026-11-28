@@ -17,12 +17,9 @@ every Session shared, until its first committed edit saves its own; that copy st
 an earlier release still reads it, and no other Session reads it. A Session without a catalog has
 no saved machines. `session create --copy` gives the new Session a copy of its source's catalog,
 whose machines keep their IDs, so both Sessions use the answers this computer
-[remembers](#remembered-answers) for them.
-Per-Session catalogs are unfinished: a build for the release environment keeps
-`internal/state/machines.json` and its last-seen list as the one catalog every Session shares, and
-its hub neither offers nor lists `sessions`. A read keeps a record of an earlier version migrated in memory; the first
-committed edit backs the original up under `internal/backups/` and saves the migration before
-applying the edit. A record with a version this build cannot use, saved by a
+[remembers](#remembered-answers) for them. A read keeps a record of an earlier version migrated in
+memory; the first committed edit backs the original up under `internal/backups/` and saves the
+migration before applying the edit. A record with a version this build cannot use, saved by a
 newer version or not updated from an earlier one, is never rewritten: saved machines read as none,
 edits last only until the process ends, and the process shows the record message once.
 

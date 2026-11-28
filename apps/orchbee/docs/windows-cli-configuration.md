@@ -42,12 +42,13 @@ channel = "stable"
 Only registered keys affect Orchbee; the [settings key table](../../../crates/local-runtime/README.md#user-settings) lists every table and key. Unknown sections, fields and actions warn and are ignored, and the retired `[ui]` names are simply unknown: nothing migrates or aliases them; loading configuration never enables a plugin, installs a provider or runs a configured command.
 
 Paths use the Windows CLI path adapter: relative paths resolve against the folder of `config.toml`,
-or of the file `ORCHBEE_CONFIG_FILE` names, in every settings file, tilde paths use Windows home, and ambiguous drive-relative, UNC and device paths are
-rejected. A path must also be a workbench directory path, so a bare verbatim drive such as `\\?\C:`
-is invalid; the same rules apply to `worktrees.directory`. A missing `USERPROFILE`, with no
-`ORCHBEE_HOME`, leaves `config check` on defaults, but Session activation then has no data root for
-the Session's preference scope: it fails as configuration `USERPROFILE`/`missing` (exit 1) before
-its activation marker commits. An explicit malformed value does not silently fall back.
+or of the file `ORCHBEE_CONFIG_FILE` names, in every settings file, tilde paths use Windows home,
+and ambiguous drive-relative, UNC and device paths are rejected. A path must also be a workbench
+directory path, so a bare verbatim drive such as `\\?\C:` is invalid; the same rules apply to
+`worktrees.directory`. A missing `USERPROFILE`, with no `ORCHBEE_HOME`, leaves `config check` on
+defaults, but Session activation then has no data root for the Session's preference scope: it fails
+as configuration `USERPROFILE`/`missing` (exit 1) before its activation marker commits. An explicit
+malformed value does not silently fall back.
 
 Warnings use a bounded canonical reason grammar and a closed disposition vocabulary, and carry only
 a bounded canonical dotted field path. A result carries at most 128 warning entries and an exact

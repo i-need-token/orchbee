@@ -514,15 +514,15 @@ removed, so a record that sat unopened for many releases still reads. Since no o
 store a record, a step added there reaches every store, backup and persistence included, with no
 store change; the module's tests drive every store through an injected step.
 
-A stored sample of every released format keeps opening through today's opener. Each sample is a
-test file named `<record>-v<version>` beside the tests of the store that opens it:
+A stored sample of every released format keeps opening through today's opener. Each sample is a test
+file named `<record>-v<version>` beside the tests of the store that opens it:
 `src/tests/record_migration/record-samples/` holds the Session record, the restore notice, the
-Session details and the plugin registry, Workbench Client keeps the machine and TUI position records, `orchbee-files` keeps
-the parent-folder repository consents, the Server's
-checkpoint load tests keep a checkpoint slot with the kept terminal output it names, since the
-Server parses both payloads, and the Server's binding record tests keep a binding record. A format change adds its sample beside the earlier ones and removes
-none, and no sample changes: the first automatic-update release sealed the formats it ships. The
-`layouts` folder has no sample, since nothing reads it.
+Session details and the plugin registry, Workbench Client keeps the machine and TUI position
+records, `orchbee-files` keeps the parent-folder repository consents, the Server's checkpoint load
+tests keep a checkpoint slot with the kept terminal output it names, since the Server parses both
+payloads, and the Server's binding record tests keep a binding record. A format change adds its
+sample beside the earlier ones and removes none, and no sample changes: the first automatic-update
+release sealed the formats it ships. The `layouts` folder has no sample, since nothing reads it.
 
 A writer's opening copies the original into `internal/backups/<YYYY-MM-DD>-upgrade-<product
 version>/` at its path relative to the root and flushes it before the replacement runs; every record
@@ -1435,14 +1435,15 @@ to, when a change applies and whether the settings page shows it. The
 reader, the `orchbee config default` reference, `config check` key knowledge, the editor and the
 published key file all derive from it, so adding a key starts there.
 
-A key's `SettingScope` says whose machine's files hold it. `Client` keys describe how one Client looks and
-takes input (`general.language`, `appearance.*`, the terminal font, padding, opacity, Option,
-selection-copy and blank-row keys, `notifications.*`, `keys.*`, and the File Bar's `explorer.*` and
-`git.*`) and are read from the file on that Client's machine. `Server` keys describe what the
-Server does (`terminal.new_cwd`,
-`scrollback_bytes`, `restore_after_restart`, the launch profiles and default profile,
-`worktrees.directory`, `agents.auto_allow.claude`, `agents.auto_allow.codex`, `agents.auto_allow.gemini`, `agents.auto_allow.opencode`, `agents.auto_allow.offer`, `update.channel`, `update.automatic`)
-and are read from the attached Server's file. With a local Server both are the same file.
+A key's `SettingScope` says whose machine's files hold it. `Client` keys describe how one Client
+looks and takes input (`general.language`, `appearance.*`, the terminal font, padding, opacity,
+Option, selection-copy and blank-row keys, `notifications.*`, `keys.*`, and the File Bar's
+`explorer.*` and `git.*`) and are read from the file on that Client's machine. `Server` keys
+describe what the Server does (`terminal.new_cwd`, `scrollback_bytes`, `restore_after_restart`, the
+launch profiles and default profile, `worktrees.directory`, `agents.auto_allow.claude`,
+`agents.auto_allow.codex`, `agents.auto_allow.gemini`, `agents.auto_allow.opencode`,
+`agents.auto_allow.offer`, `update.channel`, `update.automatic`) and are read from the attached
+Server's file. With a local Server both are the same file.
 
 ### Device and Session settings
 
@@ -1460,6 +1461,8 @@ file on it.
 | Notification-area notice                         | Computer   | `internal/state/desktop-tray.json`                                                                                          |
 | Remembered SSH answers                           | Computer   | The operating system's credential store, by machine ID ([machines](../../apps/orchbee/docs/machines.md#remembered-answers)) |
 | OpenSSH configuration                            | Computer   | OpenSSH's own files, which Orchbee never writes                                                                             |
+| Installed plugins, and whether each is enabled   | Computer   | `internal/plugins/registry.json`                                                                                            |
+| Agent detection rules the person writes          | Computer   | `agent-detection/<provider>.toml`                                                                                           |
 | Every other `config.toml` key                    | Session    | `sessions/<session>/config.toml`                                                                                            |
 | Saved machines and their last-seen list          | Session    | `sessions/<session>/machines.json` and `machine-spaces.json`                                                                |
 
@@ -1483,8 +1486,6 @@ rest from its own file:
   the copy with the defaults.
 - An explicit `ORCHBEE_CONFIG_FILE`, or a read without a Session, is one file that holds every key
   for every Session, as `config.toml` was before Sessions kept their own settings.
-- Session settings are unfinished, so a build for the release environment keeps every key in
-  `config.toml` for every Session until they ship complete (`session_settings_live`).
 
 An edit writes each key to the file that holds it, under the one `internal/config.lock`. An edit
 that names keys of both files validates both before it writes either, then writes the device file

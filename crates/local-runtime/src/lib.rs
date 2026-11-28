@@ -85,9 +85,9 @@ pub use user_settings::{
     configuration_diagnostics, copy_session_settings, default_user_settings_toml,
     default_user_settings_toml_with_actions, edit_settings, edit_settings_at, find_setting,
     read_startup_settings, read_startup_settings_at, read_user_settings, read_user_settings_at,
-    restore_setting_default, session_settings_live, set_setting, setting_changes,
-    settings_location, settings_refusal, settings_snapshot, settings_values, snapshot_values,
-    trigger_label, user_settings_path, value_changes,
+    restore_setting_default, set_setting, setting_changes, settings_location, settings_refusal,
+    settings_snapshot, settings_values, snapshot_values, trigger_label, user_settings_path,
+    value_changes,
 };
 mod directory;
 pub use directory::{

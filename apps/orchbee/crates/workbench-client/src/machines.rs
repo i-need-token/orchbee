@@ -4,8 +4,7 @@
 
 mod store;
 use crate::machine_color::MachineColor;
-use orchbee_local_runtime::{DataRoot, SessionName, VersionedFile, VersionedRecord};
-pub(crate) use orchbee_machine_hub_client::per_session;
+use orchbee_local_runtime::{DataRoot, SessionName};
 use orchbee_machine_hub_client::{AttachFailure, Target, data_root};
 use serde_json::{Value, json};
 pub use store::Store;
@@ -27,29 +26,11 @@ pub fn hub_target() -> Result<Target, AttachFailure> {
 
 /// Whether a Session of this computer still saves the Machine `id`, so the answers this computer
 /// remembers for it stay: a Session made with `session create --copy` keeps its machines' IDs and
-/// shares those answers. Where Sessions share one catalog, the removal that asks took it away. A
-/// data root or catalog that cannot be read counts as saving it.
+/// shares those answers. A data root or catalog that cannot be read counts as saving it.
 pub fn still_saved(id: &str) -> bool {
-    if !per_session() {
-        return false;
-    }
     match DataRoot::resolve(|name| std::env::var_os(name)) {
         Ok(root) => Store::still_saved(&root, id),
         Err(_) => true,
-    }
-}
-
-/// `record` of `session` in `root`: the Session's own file where Sessions keep one, otherwise the
-/// device copy they share.
-pub(crate) fn session_record(
-    root: DataRoot,
-    record: VersionedRecord,
-    session: &SessionName,
-) -> VersionedFile {
-    if per_session() {
-        VersionedFile::session(root, record, session)
-    } else {
-        VersionedFile::device(root, record)
     }
 }
 

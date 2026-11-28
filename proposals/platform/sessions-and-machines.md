@@ -1,11 +1,11 @@
 # Sessions and Machines
 
-| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status            | Proposed on 2026-11-28 from the product owner's requests of that day, and the owner agreed the same day to start along the Chosen rows. Rows marked Decided restate the owner's decisions; rows marked Chosen are this page's picks, which the owner may veto. [Open decision](#open-decisions) 1 waits until slice 5 and the others wait for the owner. Nothing here is implemented until its slice lands |
-| Owner             | Maintainers of `apps/orchbee-server`, `apps/orchbee-worker`, `apps/terminal-host` and `crates/local-runtime` for the runtime; of `apps/orchbee` for the CLI, the TUI, the machine hub and the link helper; of `apps/web` and `apps/desktop` for the GUI; `@orchbee/i18n` maintainers for copy                                                                                                              |
-| Current authority | [Remote machines](../../apps/orchbee/docs/machines.md), the [machine contracts](../../schemas/machine/README.md), the [Distributed Session](native-runtime-topology.md#distributed-session) topology, the [data root layout](data-root-layout.md#tree), and the Session and Machine entries in the [glossary](../../docs/GLOSSARY.md)                                                                      |
-| Exit condition    | Delete this proposal once its [slices](#slices) ship and their rules live in the owning package references, the glossary and the data root layout. [Sharing](#sharing) gets its own proposal                                                                                                                                                                                                               |
+| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status            | Proposed on 2026-11-28 from the product owner's requests of that day, and the owner agreed the same day to start along the Chosen rows. Rows marked Decided restate the owner's decisions; rows marked Chosen are this page's picks, which the owner may veto. [Open decision](#open-decisions) 1 waits until slice 5 and the others wait for the owner. Slice 1 has landed apart from each Session choosing its plugins, and its rules live in the owning references; nothing else here is implemented until its slice lands |
+| Owner             | Maintainers of `apps/orchbee-server`, `apps/orchbee-worker`, `apps/terminal-host` and `crates/local-runtime` for the runtime; of `apps/orchbee` for the CLI, the TUI, the machine hub and the link helper; of `apps/web` and `apps/desktop` for the GUI; `@orchbee/i18n` maintainers for copy                                                                                                                                                                                                                                 |
+| Current authority | [Device and Session settings](../../crates/local-runtime/README.md#device-and-session-settings), the [Session catalog](../../crates/local-runtime/README.md#named-session-lifecycle), [Remote machines](../../apps/orchbee/docs/machines.md), the [machine contracts](../../schemas/machine/README.md), the [Distributed Session](native-runtime-topology.md#distributed-session) topology, the [data root layout](data-root-layout.md#tree), and the Session and Machine entries in the [glossary](../../docs/GLOSSARY.md)   |
+| Exit condition    | Delete this proposal once its [slices](#slices) ship and their rules live in the owning package references, the glossary and the data root layout. [Sharing](#sharing) gets its own proposal                                                                                                                                                                                                                                                                                                                                  |
 
 ## Outcomes
 
@@ -79,33 +79,11 @@ Verified at `6cb8a5e3c`:
 
 ## Session isolation
 
-### What a Session owns
+Slice 1 landed. [Device and Session settings](../../crates/local-runtime/README.md#device-and-session-settings) names the settings that belong to the computer and says how `default` reads the root files until it saves its own, [Remote machines](../../apps/orchbee/docs/machines.md#catalog-and-transitions) keeps each Session's saved machines, and the [Session catalog](../../crates/local-runtime/README.md#named-session-lifecycle) creates a Session from defaults or as a copy and names it. Still to come:
 
-- Its Workbench, as today.
-- Every setting outside the device list below. Settings edits the Session on screen.
-- Its saved machines, with their labels, colors and enabled state.
-- Its remote nodes.
-
-### What the computer owns
-
-- Display language, update channel and automatic updates, window placement and notification-area preferences.
-- Remembered SSH answers in the operating system's credential store, and OpenSSH's own configuration.
-- Installed plugins. Each Session keeps which of them it enables.
-- Agent detection data, and the machine hub, which serves every Session and gives each only its own machines.
-
-### Files
-
-Chosen:
-
-- `sessions/<name>/config.toml` holds the Session's settings, and the root `config.toml` keeps only device settings.
-- `sessions/<name>/machines.json` replaces `internal/state/machines.json`.
-- From slice 1, `default` reads the Session settings and saved machines that the root files hold until it saves its own, so nobody loses them, and the root files stay as they were for an earlier release. Nothing else moves (decision 12).
-- The data root layout's [tree](data-root-layout.md#tree) changes with slice 1.
-
-### A new Session
-
-- New Session… asks for a name, an optional display name and a starting point: Defaults, or Copy of an existing Session (decision 4).
-- Chosen: a copy takes the settings and the saved machines, not the Projects, Workspaces or terminals. Its machines keep their IDs, and the computer remembers SSH answers by machine ID (decision 5), so the copy connects with the answers the original remembered.
+- Each Session keeps which installed plugins it enables (decision 5). Until then, enabling a plugin reaches every Session.
+- A Session owns its remote nodes ([Borrowed machines](#borrowed-machines)).
+- New Session… in the [switcher](#switcher) asks for a name, an optional display name and a starting point: Defaults, or Copy of an existing Session (decision 4).
 
 ## Session management
 
@@ -141,11 +119,7 @@ Chosen, except where marked:
 
 ### CLI
 
-Chosen; the grammar follows the [command surface](../../docs/cli/command-surface.md):
-
-- `orchbee session create <name>` with an optional display name and an optional Session to copy.
-- `orchbee session list` shows display names, and a command sets a display name.
-- `--session <name>` keeps selecting a Session, and its first use still creates one from defaults.
+Slice 1 landed `session create`, `session rename` and display names in `session list`; their help owns the grammar. `--session <name>` keeps selecting a Session, and its first use still creates one from defaults.
 
 ## Borrowed machines
 
@@ -273,7 +247,7 @@ Slice 4 removes:
 
 Each slice lands on its own, with the GUI and the TUI together wherever both change ([interface design](../../docs/INTERFACE-DESIGN.md)).
 
-1. **Session settings and machines.** The device and Session split, the per-Session files, `default` reading today's files until it saves its own, Settings editing the Session on screen, `session create` from defaults or a copy, and the hub giving each Session only its machines.
+1. **Session settings and machines.** The device and Session split, the per-Session files, `default` reading today's files until it saves its own, Settings editing the Session on screen, `session create` from defaults or a copy, and the hub giving each Session only its machines. Landed, apart from each Session choosing its plugins.
 2. **Session switcher.** Placement, menu, display names, background notifications, and the notification-area count and Stop Session… per Session.
 3. **Remote nodes.** The link channel and its admission, the Server as a hub client, node names and runtime files on the machine, the detached lifetime, [network loss](#network-loss), the [version rule](#versions) with remote installation and update, `orchbee` on a machine reaching its Session, the File Bar in the remote node, and the Lent section. Placement stays per Workspace, through today's entries.
 4. **Retirement** of everything under [Retired](#retired).

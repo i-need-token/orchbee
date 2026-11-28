@@ -286,9 +286,8 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`], [`SESSIONS`] and
-    /// [`NODE`] in the release environment, whose File Bar, per-Session saved machines and remote
-    /// nodes are unfinished.
+    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`] and [`NODE`] in the
+    /// release environment, whose File Bar and remote nodes are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -298,7 +297,6 @@ impl ConnectionKind {
                 .without(FILES_EDIT)
                 .without(FILES_HISTORY)
                 .without(FILES_SEARCH)
-                .without(SESSIONS)
                 .without(NODE)
         } else {
             capabilities
