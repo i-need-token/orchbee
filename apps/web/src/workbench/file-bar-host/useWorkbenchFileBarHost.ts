@@ -1,0 +1,164 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import * as React from 'react';
+
+import type { FileBarTerminals } from '../../file-bar';
+import { FileSessionRegistry } from '../../file-session';
+import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
+import { useWorkbenchNotificationQueue } from '../components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
+import { WorkbenchQuickInputSurface } from '../components/workbench-search-surface/components/workbench-quick-input-surface/WorkbenchQuickInputSurface';
+import { useWorkbenchQuickInputSessions } from '../components/workbench-search-surface/hooks/useWorkbenchQuickInputSessions';
+import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
+import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
+import { useWorkbenchFileBar } from './useWorkbenchFileBar';
+import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
+import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
+import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
+import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
+import type {
+	WorkbenchFileBarHostOptions,
+	WorkbenchFileBarHostView,
+} from './workbench-file-bar-host-contract';
+import { defaultWorkbenchScopedShortcutBindings } from './workbench-scoped-shortcuts';
+import { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
+
+/**
+ * Everything of the File Bar a Workbench shows: the File Bar itself, each Workspace's file overlay
+ * and its editors, the file sessions they share with terminal file links, drops of files on
+ * terminals, the quick input and the notification cards.
+ */
+export function useWorkbenchFileBarHost({
+	actionRuntime,
+	configuredCommandHeldLabels,
+	fileSessionPort,
+	layoutStorage,
+	projectWorkspaceRuntime,
+	scopedShortcutBindings,
+	shortcutBindings,
+	shortcutLabelForAction,
+	shortcutPlatform,
+	tabListShown,
+	userSettings,
+	view,
+}: WorkbenchFileBarHostOptions): WorkbenchFileBarHostView {
+	const quickInput = useWorkbenchQuickInputSessions();
+	const notifications = useWorkbenchNotificationQueue();
+	const terminalPathDrops = React.useMemo(
+		() => new WorkbenchTerminalPathDrops(actionRuntime, view.reportActionOutcome),
+		[actionRuntime, view.reportActionOutcome],
+	);
+	const workspaceId =
+		view.projectWorkspaceState.activeLocation.kind === 'workspace'
+			? view.projectWorkspaceState.activeLocation.workspaceId
+			: null;
+	// The Client's file sessions, one per Workspace, which the File Bar's views, the overlay's tabs and
+	// terminal file links share.
+	const sessions = React.useMemo(
+		() => (fileSessionPort === undefined ? null : new FileSessionRegistry(fileSessionPort)),
+		[fileSessionPort],
+	);
+	// The File Bar's row controls first take the full tier of the overlay below off the File Bar; the
+	// overlay needs the File Bar's side, so it is built after the File Bar.
+	const uncoverFileBarViews = useMemoizedFn(() => fileOverlay.uncoverFileBar());
+	const fileBar = useWorkbenchFileBar({
+		actionRuntime,
+		actionScope: view.actionScope,
+		closeSurfacesOverContent: view.closeSurfacesOverContent,
+		focusTerminal: view.returnToTerminal,
+		mobile: view.mobileLayout,
+		reportActionOutcome: view.reportActionOutcome,
+		rootReference: view.shortcutScopeReference,
+		sessions,
+		shortcutLabelForAction,
+		shortcutPlatform,
+		storage: layoutStorage,
+		supplyFocusRegion: view.supplyFocusRegion,
+		surfacesOverContent:
+			tabListShown || view.sidebarPresentation === 'overlay' || view.sidebarPresentation === 'fill',
+		uncoverViews: uncoverFileBarViews,
+		userSettings,
+		workspaceId,
+	});
+	// The scrim covers the terminal a press on it gives the keys to, so files dropped there go to it.
+	const currentTerminal = useMemoizedFn(() =>
+		resolveActiveTerminalPresentationId(projectWorkspaceRuntime),
+	);
+	// The Explorer's terminal commands: Insert Path into Terminal types into the current terminal as a
+	// drop on the scrim does, and Open in Integrated Terminal opens a Tab as New Tab does.
+	const terminals = React.useMemo<FileBarTerminals>(
+		() => ({
+			insertPaths: (context, paths) =>
+				terminalPathDrops.insertIntoCurrentTerminal(currentTerminal, paths, context.source),
+			insertPathsAvailability: (paths) =>
+				terminalPathDrops.currentTerminalAvailability(currentTerminal, paths),
+			openTab: view.openTerminalTab,
+		}),
+		[currentTerminal, terminalPathDrops, view.openTerminalTab],
+	);
+	const fileOverlay = useWorkbenchFileOverlay({
+		actionRuntime,
+		actionScope: view.actionScope,
+		currentTerminal,
+		fileBarDocked: fileBar.column !== null,
+		fileBarPosition: fileBar.position,
+		fileBarShown: fileBar.toggle.shown,
+		fileOpened: fileBar.fileOpened,
+		focusTerminal: view.returnToTerminal,
+		notifications,
+		quickInputSessions: quickInput,
+		reportActionOutcome: view.reportActionOutcome,
+		rootReference: view.shortcutScopeReference,
+		scopedShortcutBindings:
+			scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform),
+		shortcutLabelForAction,
+		shortcutPlatform,
+		sidebarDocked: view.sidebarPresentation === 'docked',
+		storage: layoutStorage,
+		supplyFocusRegion: view.supplyFocusRegion,
+		terminalContext: view.terminalContext,
+		terminalPathDrops,
+		workspaceId,
+		workspaces: view.projectWorkspaceState.workspaces,
+	});
+	const openTerminalFile = useWorkbenchTerminalFileLinks({
+		actionScope: view.actionScope,
+		openFile: fileOverlay.openFile,
+		sessions,
+		workspaceId,
+	});
+	const fileTabContents = useWorkbenchFileTabContents({
+		sessions,
+		store: fileOverlay.host?.store ?? null,
+		workspaceId,
+		workspaces: view.projectWorkspaceState.workspaces,
+	});
+	const codeEditor = useWorkbenchCodeEditor({
+		actionRuntime,
+		actionScope: view.actionScope,
+		heldLabels: configuredCommandHeldLabels,
+		quickInput,
+		reportActionOutcome: view.reportActionOutcome,
+		shortcutBindings,
+		shortcutPlatform,
+	});
+	const workspaceMenu = useWorkbenchWorkspaceFileBarMenu({
+		actionRuntime,
+		actionScope: view.actionScope,
+		activeWorkspaceId: workspaceId,
+		fileBarSession: (fileBar.column ?? fileBar.overlay)?.session ?? null,
+		reportActionOutcome: view.reportActionOutcome,
+	});
+	return {
+		codeEditor,
+		fileBar,
+		fileOverlay,
+		fileTabContents,
+		NotificationCards: WorkbenchNotificationCards,
+		notifications,
+		openTerminalFile,
+		quickInput,
+		QuickInputSurface: WorkbenchQuickInputSurface,
+		terminalPathDrops,
+		terminals,
+		workspaceMenu,
+	};
+}

@@ -7,7 +7,11 @@ import {
 } from '@orchbee/keyboard-shortcuts';
 
 import type { ProjectedTerminalShortcutBindingSource } from '../../projected-terminal-keyboard-shortcuts';
-import type { WorkbenchScopedShortcutBinding, WorkbenchScopedShortcutId } from '../../workbench';
+import type {
+	WorkbenchScopedShortcutBinding,
+	WorkbenchScopedShortcutEntry,
+	WorkbenchScopedShortcutId,
+} from '../../workbench';
 import {
 	defaultKeyboardShortcutBindings,
 	findKeyboardShortcutConflict,
@@ -68,12 +72,13 @@ type KeyboardShortcutUpdateResult =
 	| { readonly kind: 'unchanged' };
 
 interface KeyboardShortcutSettingsControllerOptions {
-	/**
-	 * Whether the window offers the File Bar. Only then does it list the File Bar family's
-	 * shortcuts and keep the v2 record beside v1; a release reads and writes v1 alone.
-	 */
-	readonly fileBarOffered?: boolean | undefined;
 	readonly platform: KeyboardShortcutPlatform;
+	/**
+	 * The File Bar family's shortcuts, which the File Bar's host brings where the window offers it.
+	 * Only with them does it list them and keep the v2 record beside v1; a release reads and writes
+	 * v1 alone.
+	 */
+	readonly scopedShortcuts?: readonly WorkbenchScopedShortcutEntry[] | undefined;
 	/** Whether the window offers Search; a release withholds it. Defaults to offered. */
 	readonly searchOffered?: boolean | undefined;
 	readonly storage: KeyboardShortcutStorage;
@@ -100,20 +105,21 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 	#snapshot: KeyboardShortcutSettingsSnapshot;
 
 	constructor({
-		fileBarOffered = false,
 		platform,
+		scopedShortcuts,
 		searchOffered = true,
 		storage,
 	}: KeyboardShortcutSettingsControllerOptions) {
 		this.declarations = offeredKeyboardShortcutDeclarations(searchOffered);
-		this.scopedDeclarations = fileBarOffered
-			? keyboardShortcutScopedDeclarations(platform)
-			: NO_SCOPED_DECLARATIONS;
-		this.#fileBarOffered = fileBarOffered;
+		this.scopedDeclarations =
+			scopedShortcuts === undefined
+				? NO_SCOPED_DECLARATIONS
+				: keyboardShortcutScopedDeclarations(scopedShortcuts, platform);
+		this.#fileBarOffered = scopedShortcuts !== undefined;
 		this.#platform = platform;
 		this.#storage = storage;
-		const restored = fileBarOffered
-			? readKeyboardShortcutSteps(storage, platform)
+		const restored = this.#fileBarOffered
+			? readKeyboardShortcutSteps(storage, this.scopedDeclarations, platform)
 			: {
 					...readKeyboardShortcutOverrides(storage, platform),
 					scopedOverrides: NO_SCOPED_OVERRIDES,
@@ -211,16 +217,14 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 	}
 
 	#scopedDeclaration(shortcutId: string): KeyboardShortcutScopedDeclaration | undefined {
-		return this.#fileBarOffered
-			? keyboardShortcutScopedDeclaration(shortcutId, this.#platform)
-			: undefined;
+		return keyboardShortcutScopedDeclaration(this.scopedDeclarations, shortcutId);
 	}
 
 	#scopedBindings(
 		scopedOverrides: readonly KeyboardShortcutScopedOverride[],
 	): readonly WorkbenchScopedShortcutBinding[] {
 		return this.#fileBarOffered
-			? createKeyboardShortcutScopedBindings(this.#platform, scopedOverrides)
+			? createKeyboardShortcutScopedBindings(this.scopedDeclarations, scopedOverrides)
 			: NO_SCOPED_BINDINGS;
 	}
 
@@ -234,7 +238,12 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 		const conflictPair =
 			findKeyboardShortcutConflict(bindings, this.#platform) ??
 			(this.#fileBarOffered
-				? findKeyboardShortcutScopedConflict(bindings, scopedOverrides, this.#platform)
+				? findKeyboardShortcutScopedConflict(
+						bindings,
+						this.scopedDeclarations,
+						scopedOverrides,
+						this.#platform,
+					)
 				: null);
 		if (conflictPair !== null) {
 			const conflictingShortcutId =

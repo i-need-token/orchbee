@@ -8,6 +8,7 @@ import {
 	type WorkbenchAuthority,
 	type WorkbenchClientUpdate,
 	type WorkbenchEnvironmentMarker,
+	type WorkbenchFileBarHost,
 	type WorkbenchNavigationPort,
 	type WorkbenchOtherMachines,
 	type WorkbenchProjectWorkspaceRuntime,
@@ -77,8 +78,11 @@ export interface WebApplicationProps {
 	readonly clientUpdate?: WorkbenchClientUpdate | undefined;
 	/** The build the sidebar marks; a release window and a served Web Client have none. */
 	readonly environmentMarker?: WorkbenchEnvironmentMarker | undefined;
-	/** Whether the window offers the File Bar, which the Workbench follows. It defaults to withheld. */
-	readonly fileBarOffered?: boolean | undefined;
+	/**
+	 * The File Bar, which a window that offers it loads before it shows this application; without it
+	 * neither the Workbench nor Settings shows the File Bar.
+	 */
+	readonly fileBarHost?: WorkbenchFileBarHost | undefined;
 	/** Where the File Bar's file sessions come from, which the Workbench follows. */
 	readonly fileSessionPort?: FileSessionPort | undefined;
 	readonly keyboardShortcutSettingsController: KeyboardShortcutSettingsController;
@@ -126,7 +130,7 @@ export const WebApplication = React.memo(function WebApplication({
 	clientBuild,
 	clientUpdate,
 	environmentMarker,
-	fileBarOffered,
+	fileBarHost,
 	fileSessionPort,
 	keyboardShortcutSettingsController,
 	layoutStorage,
@@ -248,7 +252,7 @@ export const WebApplication = React.memo(function WebApplication({
 					clientUpdate={clientUpdate}
 					configuredCommandKeys={configuredCommandKeys}
 					environmentMarker={environmentMarker}
-					fileBarOffered={fileBarOffered}
+					fileBarHost={fileBarHost}
 					fileSessionPort={fileSessionPort}
 					hostActionScope={hostActionScope}
 					isShortcutScopeActive={!view.settingsOpen}
@@ -282,7 +286,7 @@ export const WebApplication = React.memo(function WebApplication({
 				requestAgent={requestAgent}
 				applicationLocaleController={applicationLocaleController}
 				controller={terminalSettingsController}
-				fileBarOffered={fileBarOffered}
+				fileBarOffered={fileBarHost !== undefined}
 				fontCatalog={BROWSER_LOCAL_FONT_CATALOG}
 				terminalInteractionSettingsController={terminalInteractionSettingsController}
 				keyboardShortcutController={keyboardShortcutSettingsController}

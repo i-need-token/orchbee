@@ -222,7 +222,7 @@ export function useKeyboardShortcutSettingsView({
 	const describeShortcut = (
 		shortcutId: KeyboardShortcutAnyId,
 	): { readonly action: string; readonly availability: string; readonly scope: string } | null => {
-		const scoped = keyboardShortcutScopedDeclaration(shortcutId, platform);
+		const scoped = keyboardShortcutScopedDeclaration(controller.scopedDeclarations, shortcutId);
 		if (scoped !== undefined) {
 			return {
 				action: actionNameFor(scoped),
@@ -265,6 +265,7 @@ export function useKeyboardShortcutSettingsView({
 		const availability = scopedAvailabilityNameFor(declaration.definition.scope);
 		const shadowedShortcutId = findKeyboardShortcutScopedShadow(
 			snapshot.bindings,
+			controller.scopedDeclarations,
 			snapshot.scopedOverrides,
 			declaration,
 			platform,

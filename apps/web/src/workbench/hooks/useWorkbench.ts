@@ -196,7 +196,7 @@ interface ResizablePanelSize {
 	readonly inPixels: number;
 }
 
-interface WorkbenchView {
+export interface WorkbenchView {
 	/** Present while Start Agent is open. */
 	readonly agentStart: WorkbenchAgentStartDialogModel | undefined;
 	readonly workspaceAgentLaunch: WorkbenchWorkspaceAgentLaunch | undefined;

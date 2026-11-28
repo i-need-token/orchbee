@@ -18,12 +18,16 @@ import {
 	WorkbenchKeyboardScopeRegistry,
 	type WorkbenchKeyboardScope,
 } from '../../../workbench-keyboard-scopes';
-import { useWorkbenchShortcuts, type WorkbenchShortcutScopes } from '../useWorkbenchShortcuts';
 import {
 	defaultWorkbenchScopedShortcutBindings,
+	WORKBENCH_SCOPED_SHORTCUT_ENTRIES,
+	type WorkbenchScopedShortcutId,
+} from '../../file-bar-host/workbench-scoped-shortcuts';
+import { useWorkbenchShortcuts, type WorkbenchShortcutScopes } from '../useWorkbenchShortcuts';
+import {
 	defaultWorkbenchShortcutBindings,
-	WORKBENCH_SCOPED_SHORTCUTS,
 	type WorkbenchScopedShortcutBinding,
+	type WorkbenchScopedShortcutDefinition,
 	type WorkbenchScopedShortcutScope,
 	type WorkbenchShortcutBinding,
 } from '../../utils/workbench-shortcuts';
@@ -805,12 +809,18 @@ describe.each(OPERATING_SYSTEMS)(
 		it('gives F1 to Action search and the font size keys to the editor zoom, as the File Bar does', () => {
 			const { editor, invoke, invokeShortcut } = renderOverlayEditor(platform, userAgent);
 
-			for (const definition of [
-				WORKBENCH_SCOPED_SHORTCUTS.actionsSearchInFileBar,
-				WORKBENCH_SCOPED_SHORTCUTS.codeEditorFontZoomIn,
-				WORKBENCH_SCOPED_SHORTCUTS.codeEditorFontZoomOut,
-			]) {
-				const [step] = definition.defaults[platform];
+			for (const shortcutId of [
+				'workbench.search.actions.open.in-file-bar',
+				'code-editor.font-zoom-in',
+				'code-editor.font-zoom-out',
+			] as const satisfies readonly WorkbenchScopedShortcutId[]) {
+				const definition = WORKBENCH_SCOPED_SHORTCUT_ENTRIES.find(
+					(entry) => entry.shortcutId === shortcutId,
+				);
+				const defaults: WorkbenchScopedShortcutDefinition['defaults'] | undefined =
+					definition?.defaults;
+				const step = defaults?.[platform]?.[0];
+				if (definition === undefined || step === undefined) throw new Error(shortcutId);
 				expect(pressChord(editor, step, platform).defaultPrevented).toBe(true);
 				expect(invoke).toHaveBeenLastCalledWith(definition, undefined);
 			}

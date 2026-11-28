@@ -18,10 +18,10 @@ import {
 	type KeyboardShortcutOverride,
 } from './keyboard-shortcut-overrides';
 import {
-	KEYBOARD_SHORTCUT_SCOPED_COUNT,
 	findKeyboardShortcutScopedConflict,
 	keyboardShortcutScopedDeclaration,
 	normalizeKeyboardShortcutScopedSequence,
+	type KeyboardShortcutScopedDeclaration,
 	type KeyboardShortcutScopedOverride,
 } from './keyboard-shortcut-scoped-catalog';
 
@@ -68,12 +68,15 @@ const stepSchema = z.strictObject({
 	code: z.string(),
 	modifiers: z.array(z.enum(['alt', 'control', 'meta', 'mod', 'shift'])).max(5),
 });
-const storedKeyboardShortcutStepsSchema = z.strictObject({
-	overrides: z
-		.array(z.strictObject({ shortcutId: z.string(), steps: z.array(stepSchema).min(1).max(2) }))
-		.max(KEYBOARD_SHORTCUT_IDS.length + KEYBOARD_SHORTCUT_SCOPED_COUNT),
-	version: z.literal(2),
-});
+/** The v2 record, which holds at most one override for each shortcut this window lists. */
+function storedKeyboardShortcutStepsSchema(scopedCount: number) {
+	return z.strictObject({
+		overrides: z
+			.array(z.strictObject({ shortcutId: z.string(), steps: z.array(stepSchema).min(1).max(2) }))
+			.max(KEYBOARD_SHORTCUT_IDS.length + scopedCount),
+		version: z.literal(2),
+	});
+}
 
 interface StoredKeyboardShortcutOverride {
 	readonly chord: { readonly code: string; readonly modifiers: readonly string[] };
@@ -120,11 +123,13 @@ export function writeKeyboardShortcutOverrides(
 }
 
 /**
- * Restores the overrides of a window that offers the File Bar: the v2 record when one exists,
- * otherwise the v1 record read as one-step bindings. Reading never writes, so v1 stays as it was.
+ * Restores the overrides of a window that offers the File Bar, whose family's shortcuts are
+ * `scopedDeclarations`: the v2 record when one exists, otherwise the v1 record read as one-step
+ * bindings. Reading never writes, so v1 stays as it was.
  */
 export function readKeyboardShortcutSteps(
 	storage: KeyboardShortcutStorage,
+	scopedDeclarations: readonly KeyboardShortcutScopedDeclaration[],
 	platform: KeyboardShortcutPlatform,
 ): KeyboardShortcutStepsReadResult {
 	let serialized: string | null;
@@ -139,7 +144,7 @@ export function readKeyboardShortcutSteps(
 			scopedOverrides: Object.freeze([]),
 		};
 	}
-	return readStoredSteps(serialized, platform);
+	return readStoredSteps(serialized, scopedDeclarations, platform);
 }
 
 /** Writes the v2 record, then the v1 record of the window shortcuts alone. */
@@ -168,13 +173,15 @@ export function writeKeyboardShortcutSteps(
 
 function readStoredSteps(
 	serialized: string,
+	scopedDeclarations: readonly KeyboardShortcutScopedDeclaration[],
 	platform: KeyboardShortcutPlatform,
 ): KeyboardShortcutStepsReadResult {
 	const invalid = { ...defaultReadResult('invalid-record'), scopedOverrides: Object.freeze([]) };
 	try {
-		const parsed = storedKeyboardShortcutStepsSchema.safeParse(JSON.parse(serialized));
+		const stepsSchema = storedKeyboardShortcutStepsSchema(scopedDeclarations.length);
+		const parsed = stepsSchema.safeParse(JSON.parse(serialized));
 		if (!parsed.success) return invalid;
-		return validateCurrentSteps(parsed.data.overrides, platform) ?? invalid;
+		return validateCurrentSteps(parsed.data.overrides, scopedDeclarations, platform) ?? invalid;
 	} catch {
 		return invalid;
 	}
@@ -182,6 +189,7 @@ function readStoredSteps(
 
 function validateCurrentSteps(
 	stored: readonly StoredKeyboardShortcutSteps[],
+	scopedDeclarations: readonly KeyboardShortcutScopedDeclaration[],
 	platform: KeyboardShortcutPlatform,
 ): KeyboardShortcutStepsReadResult | null {
 	const windowOverrides: StoredKeyboardShortcutOverride[] = [];
@@ -196,7 +204,7 @@ function validateCurrentSteps(
 			windowOverrides.push({ chord: step, shortcutId: entry.shortcutId });
 			continue;
 		}
-		const declaration = keyboardShortcutScopedDeclaration(entry.shortcutId, platform);
+		const declaration = keyboardShortcutScopedDeclaration(scopedDeclarations, entry.shortcutId);
 		if (declaration === undefined) return null;
 		const sequence = normalizeKeyboardShortcutScopedSequence(declaration, entry.steps, platform);
 		if (
@@ -217,6 +225,7 @@ function validateCurrentSteps(
 	const frozenScoped = Object.freeze(scopedOverrides);
 	return findKeyboardShortcutScopedConflict(
 		createKeyboardShortcutBindings(platform, overrides),
+		scopedDeclarations,
 		frozenScoped,
 		platform,
 	) === null

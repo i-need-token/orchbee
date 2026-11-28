@@ -43,7 +43,7 @@ import {
 	registerWorkbenchFileOverlayActions,
 	type FileTabPickOptions,
 	type FileTabPicker,
-} from '../actions/registerWorkbenchFileOverlayActions';
+} from './registerWorkbenchFileOverlayActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 import type { WorkbenchFocusRegion } from '../model/resolveWorkbenchFocusTarget';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
@@ -54,11 +54,11 @@ import type {
 	WorkbenchQuickNavigateKeys,
 } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchTerminalContext } from '../model/WorkbenchProjectWorkspaceRuntime';
-import type { WorkbenchTerminalPathDrops } from '../model/WorkbenchTerminalPathDrops';
-import { buildFileOverlayTitleActions, buildFileTabMenuEntries } from '../utils/file-overlay-menus';
+import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
+import { buildFileOverlayTitleActions, buildFileTabMenuEntries } from './file-overlay-menus';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
-import type { WorkbenchAuthorityNoticeView } from './useWorkbenchAuthorityNotice';
+import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import { useWorkbenchFileOverlayReturnFocus } from './useWorkbenchFileOverlayReturnFocus';
 
 type FileOverlayLoad =
@@ -90,15 +90,13 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly focusTerminal: () => void;
 	/** Where a failed load of the overlay's chunk is reported. */
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
-	/** Whether this window offers the File Bar; without the offer no overlay exists or listens. */
-	readonly offered: boolean;
 	/** The quick input, where the tab picker lists the tabs. */
 	readonly quickInputSessions: Pick<WorkbenchQuickInputSessions, 'navigate' | 'pick'>;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench root, which places the overlay. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
 	/** The File Bar family's keys now, whose modifier keys the tab picker's quick navigate waits on. */
-	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;
+	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[];
 	/** The keys that run an Action now, for the overlay's tooltips. */
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** The platform whose pointer and key conventions the overlay follows. */
@@ -151,7 +149,7 @@ interface WorkbenchFileOverlayHost {
 	readonly workspaceId: string;
 }
 
-interface WorkbenchFileOverlayView {
+export interface WorkbenchFileOverlayView {
 	/** The file the shown overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
 	/** Present while the shown Workspace's overlay is not closed and its chunk has loaded. */
@@ -230,7 +228,6 @@ export function useWorkbenchFileOverlay({
 	fileOpened,
 	focusTerminal,
 	notifications,
-	offered,
 	quickInputSessions,
 	reportActionOutcome,
 	rootReference,
@@ -248,12 +245,10 @@ export function useWorkbenchFileOverlay({
 }: UseWorkbenchFileOverlayOptions): WorkbenchFileOverlayView {
 	const intl = useOrchbeeIntl();
 	const leftExpandOffered = sidebarDocked && fileBarPosition === 'right';
-	const [registry] = React.useState(() =>
-		offered ? new FileOverlayRegistry(leftExpandOffered, storage) : null,
-	);
+	const [registry] = React.useState(() => new FileOverlayRegistry(leftExpandOffered, storage));
 	// Every Workspace's picture-in-picture shows where a drag last left one.
 	const [pipPosition, setPipPosition] = React.useState<FileOverlayPipPosition | null>(() =>
-		offered ? readFileOverlayPipPosition(storage) : null,
+		readFileOverlayPipPosition(storage),
 	);
 	const movePip = useMemoizedFn((position: FileOverlayPipPosition) => {
 		setPipPosition(position);
@@ -275,7 +270,7 @@ export function useWorkbenchFileOverlay({
 		() => createTypedActionRuntime<WorkbenchActionCatalog>(actionRuntime),
 		[actionRuntime],
 	);
-	const panels = registry === null ? null : (terminalContext?.panelWorkspaceStore ?? null);
+	const panels = terminalContext?.panelWorkspaceStore ?? null;
 	const activeTabId = React.useSyncExternalStore(
 		panels?.subscribe ?? subscribeToNothing,
 		panels?.getActiveTabId ?? noActiveTab,
@@ -283,7 +278,7 @@ export function useWorkbenchFileOverlay({
 	);
 	const terminalContextId = terminalContext?.terminalContextId ?? null;
 	// The active Workspace's overlay is created the first time anything asks for it.
-	const store = registry === null || workspaceId === null ? null : registry.store(workspaceId);
+	const store = workspaceId === null ? null : registry.store(workspaceId);
 	const isShown = React.useMemo(
 		() => (store === null ? neverShown : () => store.state.getState().mode.kind !== 'closed'),
 		[store],
@@ -455,7 +450,7 @@ export function useWorkbenchFileOverlay({
 	// VS Code's quick navigate waits on the modifier keys of every one-chord binding of its Action.
 	const quickNavigateKeys = useMemoizedFn(
 		(actionId: string): readonly WorkbenchQuickNavigateKeys[] =>
-			(scopedShortcutBindings ?? []).flatMap(({ definition, sequence }) =>
+			scopedShortcutBindings.flatMap(({ definition, sequence }) =>
 				definition.actionId === actionId && sequence.length === 1
 					? [keyboardShortcutChordModifiers(sequence[0], shortcutPlatform)]
 					: [],
@@ -473,15 +468,15 @@ export function useWorkbenchFileOverlay({
 		overlay.focus();
 	});
 	React.useEffect(() => {
-		registry?.showTerminal(
+		registry.showTerminal(
 			workspaceId === null ? null : { tabId: activeTabId, terminalContextId, workspaceId },
 		);
 	}, [activeTabId, registry, terminalContextId, workspaceId]);
 	React.useEffect(() => {
-		registry?.setLeftExpandOffered(leftExpandOffered);
+		registry.setLeftExpandOffered(leftExpandOffered);
 	}, [leftExpandOffered, registry]);
 	React.useEffect(() => {
-		registry?.retain(new Set(workspaces.map((workspace) => workspace.id)));
+		registry.retain(new Set(workspaces.map((workspace) => workspace.id)));
 	}, [registry, workspaces]);
 	// The shown overlay takes its place in the region cycle after the File Bar: open, its active tab
 	// takes the keys; shrunk, picture-in-picture does.

@@ -159,9 +159,9 @@ The dialog keeps DOM focus in its combobox. Up and Down move `aria-activedescend
 ### Release-withheld File Bar
 
 The File Bar is unfinished, so only a development or test Desktop window offers it: the renderer
-passes `fileBarOffered` from its distribution, and a release window and a Web Client, which gets the
-Workbench's default, register none of its Actions, render none of it and read none of its storage.
-Where it is offered it docks as a column on the side of the terminal area that the user's settings
+loads the Workbench's [File Bar host](#file-bar-host) for that distribution and passes it on, and a
+release window and a Web Client, which load none of it, register none of its Actions, list none of
+its shortcuts, render none of it and read none of its storage. Where it is offered it docks as a column on the side of the terminal area that the user's settings
 name, in a panel group of its own with that area, while the area keeps 481px beside it: as the room
 narrows the File Bar narrows first, down to its minimum, and widens back as the room returns. With
 less room it steps aside as the Sidebar does in a narrow window: its button opens it at its width
@@ -242,6 +242,27 @@ Escape on a card dismisses it. Each card settles once, with its button or a dism
 unmounting the Workbench dismisses every card. A File Bar feature that notifies gets the queue
 from the Workbench, as the overlay does for a failed load and the Explorer for a folder it cannot
 list; a release window renders no card.
+
+#### File Bar host
+
+The host is the Workbench's one entry to the code it runs for the File Bar.
+`src/workbench/file-bar-host/` holds that code: the Hooks that place the File Bar and keep each
+Workspace's file overlay, their Actions and menus, the File Bar family's shortcut rows, terminal
+file links and path drops, and the quick input and notification cards, which only File Bar features
+use. The rest of the application reaches it only through `loadWorkbenchFileBarHost()`, which loads
+it as a chunk of its own together with what it imports, such as the file session registry, the
+overlay's tab model and the file icons, and through type imports, which leave no code behind. The
+Server file sessions load the same way through `loadServerFileSessions()`.
+
+A window that offers the File Bar awaits both before it builds anything that lists, opens or shows
+a part of the File Bar, then hands the host's shortcut rows to the shortcut settings and the host to
+the Workbench. Settings' shortcut list, Action search, focus routing and keyboard scopes therefore
+all have the File Bar or all lack it, and none shows part of it. The Workbench reads the host once,
+when it mounts, and calls its `useView` Hook on every render or on none.
+
+New code that the Workbench runs for the File Bar goes in the host, or in a module that the host or
+the File Bar's views load. The Workbench keeps only the layout that gives the File Bar, its overlay
+and its button their places, and the rest of the application imports no more than the host's types.
 
 #### File Bar main bundle cost
 

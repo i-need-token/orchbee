@@ -1,6 +1,7 @@
 import { keyboardShortcutSequenceKey } from '@orchbee/keyboard-shortcuts';
 import { describe, expect, it } from 'vitest';
 
+import { loadWorkbenchFileBarHost } from '../../../workbench';
 import { defaultKeyboardShortcutBindings } from '../keyboard-shortcut-catalog';
 import {
 	findKeyboardShortcutScopedConflict,
@@ -11,6 +12,8 @@ import {
 } from '../keyboard-shortcut-scoped-catalog';
 
 const PLATFORMS = ['apple', 'standard'] as const;
+/** The File Bar family's rows, which its host brings. */
+const { scopedShortcuts } = await loadWorkbenchFileBarHost();
 
 function exclusive(
 	first: KeyboardShortcutScopedDeclaration,
@@ -26,10 +29,16 @@ describe('keyboard shortcut scoped catalog', () => {
 	it.each(PLATFORMS)(
 		'gives %s scoped defaults that Settings could record and no key press reaches twice',
 		(platform) => {
+			const declarations = keyboardShortcutScopedDeclarations(scopedShortcuts, platform);
 			expect(
-				findKeyboardShortcutScopedConflict(defaultKeyboardShortcutBindings(platform), [], platform),
+				findKeyboardShortcutScopedConflict(
+					defaultKeyboardShortcutBindings(platform),
+					declarations,
+					[],
+					platform,
+				),
 			).toBeNull();
-			const unrecordable = keyboardShortcutScopedDeclarations(platform).filter((declaration) => {
+			const unrecordable = declarations.filter((declaration) => {
 				const recorded = normalizeKeyboardShortcutScopedSequence(
 					declaration,
 					declaration.defaultSequence,
@@ -49,7 +58,7 @@ describe('keyboard shortcut scoped catalog', () => {
 		'lets two %s shortcuts share keys in one scope only when they are never offered together',
 		(platform) => {
 			const bindings = defaultKeyboardShortcutBindings(platform);
-			const declarations = keyboardShortcutScopedDeclarations(platform);
+			const declarations = keyboardShortcutScopedDeclarations(scopedShortcuts, platform);
 			const misjudged: string[] = [];
 			for (const holder of declarations) {
 				for (const taker of declarations) {
@@ -60,7 +69,8 @@ describe('keyboard shortcut scoped catalog', () => {
 						holder.defaultSequence,
 					);
 					const accepted =
-						findKeyboardShortcutScopedConflict(bindings, overrides, platform) === null;
+						findKeyboardShortcutScopedConflict(bindings, declarations, overrides, platform) ===
+						null;
 					if (accepted !== exclusive(holder, taker)) {
 						misjudged.push(`${taker.shortcutId} on the keys of ${holder.shortcutId}`);
 					}

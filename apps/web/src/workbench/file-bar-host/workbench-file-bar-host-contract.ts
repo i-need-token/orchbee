@@ -1,0 +1,97 @@
+import type { ActionRuntime } from '@orchbee/actions';
+
+import type { FileBarTerminals } from '../../file-bar';
+import type { FileOverlayEditorHost, FileTabContents } from '../../file-overlay';
+import type { FileSessionPort } from '../../file-session';
+import type { UserSettingsControl } from '../../user-settings';
+import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
+import type { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
+import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
+import type { WorkbenchQuickInputSurface } from '../components/workbench-search-surface/components/workbench-quick-input-surface/WorkbenchQuickInputSurface';
+import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
+import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
+import type { WorkbenchView } from '../hooks/useWorkbench';
+import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
+import type { WorkbenchTerminalFileOpener } from '../types/workbench-terminal-surface';
+import type {
+	WorkbenchScopedShortcutBinding,
+	WorkbenchShortcutBindings,
+} from '../utils/workbench-shortcuts';
+import type { WorkbenchFileBarView } from './useWorkbenchFileBar';
+import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
+import type { WorkbenchScopedShortcutEntry } from './workbench-scoped-shortcuts';
+import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
+
+/** What the File Bar host takes from the Workbench on each render. */
+export interface WorkbenchFileBarHostOptions {
+	readonly actionRuntime: ActionRuntime;
+	/** The keys configured commands hold, which run those commands in place of the editor's. */
+	readonly configuredCommandHeldLabels: ReadonlySet<string>;
+	/** Where the File Bar's file sessions come from; without it the File Bar opens none. */
+	readonly fileSessionPort: FileSessionPort | undefined;
+	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
+	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	/** The File Bar family's keys now; without them, their platform defaults. */
+	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;
+	readonly shortcutBindings: WorkbenchShortcutBindings;
+	/** The shortcut a menu shows for an Action, as VS Code's menus show keybindings. */
+	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
+	readonly shortcutPlatform: WorkbenchShortcutPlatform;
+	/** Whether the Tab list shows over the content, which the File Bar over the content gives way to. */
+	readonly tabListShown: boolean;
+	/** The user's settings, which the File Bar's views read and answer into. */
+	readonly userSettings: UserSettingsControl | undefined;
+	readonly view: Pick<
+		WorkbenchView,
+		| 'actionScope'
+		| 'closeSurfacesOverContent'
+		| 'mobileLayout'
+		| 'openTerminalTab'
+		| 'projectWorkspaceState'
+		| 'reportActionOutcome'
+		| 'returnToTerminal'
+		| 'shortcutScopeReference'
+		| 'sidebarPresentation'
+		| 'supplyFocusRegion'
+		| 'terminalContext'
+	>;
+}
+
+/** What the Workbench shows of the File Bar and passes to its terminals, sidebar and overlay. */
+export interface WorkbenchFileBarHostView {
+	readonly codeEditor: FileOverlayEditorHost;
+	readonly fileBar: WorkbenchFileBarView;
+	readonly fileOverlay: WorkbenchFileOverlayView;
+	/** The content behind the shown overlay's tabs; null while no view shows it. */
+	readonly fileTabContents: FileTabContents | null;
+	/** The cards above the floating status notice. */
+	readonly NotificationCards: typeof WorkbenchNotificationCards;
+	readonly notifications: WorkbenchNotificationQueue;
+	/** Opens a followed terminal file link in the overlay; absent without file sessions. */
+	readonly openTerminalFile: WorkbenchTerminalFileOpener | undefined;
+	readonly quickInput: WorkbenchQuickInputSessions;
+	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
+	/** Drops of the File Bar's files on terminals. */
+	readonly terminalPathDrops: WorkbenchTerminalPathDrops;
+	/** The Explorer's terminal commands. */
+	readonly terminals: FileBarTerminals;
+	/** The sidebar's Workspace menu items that show the File Bar's views. */
+	readonly workspaceMenu: WorkspaceFileBarMenu;
+}
+
+/**
+ * The Workbench's File Bar: its Hooks, Actions, shortcut rows, overlay tab model, quick input and
+ * notification cards. `loadWorkbenchFileBarHost()` loads it as a chunk of its own, and a window
+ * that does not offer the File Bar has none.
+ */
+export interface WorkbenchFileBarHost {
+	/** The File Bar family's shortcuts at their platform defaults. */
+	readonly defaultScopedShortcutBindings: (
+		platform: WorkbenchShortcutPlatform,
+	) => readonly WorkbenchScopedShortcutBinding[];
+	/** The File Bar family's shortcuts, in declaration order, which Settings lists. */
+	readonly scopedShortcuts: readonly WorkbenchScopedShortcutEntry[];
+	/** The Hook that shows the File Bar; a Workbench calls it on every render, or never. */
+	readonly useView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView;
+}

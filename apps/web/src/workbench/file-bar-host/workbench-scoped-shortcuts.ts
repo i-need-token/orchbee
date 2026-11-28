@@ -1,0 +1,515 @@
+import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
+
+import { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from '../../code-editor';
+import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
+import {
+	WORKBENCH_ACTION_IDS,
+	type WorkbenchTabPositionInput,
+} from '../actions/workbench-action-ids';
+import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
+import {
+	chord,
+	type WorkbenchScopedShortcutBinding,
+	type WorkbenchScopedShortcutDefinition,
+} from '../utils/workbench-shortcuts';
+
+/**
+ * The File Bar family's shortcuts. They exist only where the File Bar is offered, in its host's
+ * chunk; the modules that own their Actions declare them here, and the host hands them to Settings
+ * and conflict checks, which list every binding.
+ */
+const WORKBENCH_SCOPED_SHORTCUTS = {
+	// VS Code's Toggle Secondary Side Bar keys, outside the File Bar.
+	fileBarToggle: {
+		actionId: WORKBENCH_ACTION_IDS.toggleFileBar,
+		defaults: {
+			apple: [chord('KeyB', ['alt', 'mod'])],
+			standard: [chord('KeyB', ['alt', 'mod'])],
+		},
+		scope: 'shell',
+		shortcutId: 'workbench.file-bar.toggle',
+	},
+	// VS Code's Toggle Side Bar keys, inside the File Bar or the file overlay.
+	fileBarToggleInFileBar: {
+		actionId: WORKBENCH_ACTION_IDS.toggleFileBar,
+		defaults: {
+			apple: [chord('KeyB', ['mod'])],
+			standard: [chord('KeyB', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'workbench.file-bar.toggle.in-file-bar',
+	},
+	// VS Code's Show All Commands key, which opens Action search on Actions in place of Monaco's
+	// command palette.
+	actionsSearchInFileBar: {
+		actionId: WORKBENCH_ACTION_IDS.openSearch,
+		defaults: {
+			apple: [chord('F1', [])],
+			standard: [chord('F1', [])],
+		},
+		input: { filter: 'actions' },
+		scope: 'file-bar',
+		shortcutId: 'workbench.search.actions.open.in-file-bar',
+	},
+	// VS Code zooms the window with these keys; inside the File Bar or the file overlay they change the
+	// editors' font size, as Increase and Decrease Editor Font Size do, and the terminals keep theirs.
+	codeEditorFontZoomIn: {
+		actionId: CODE_EDITOR_ACTION_IDS.fontZoomIn,
+		defaults: {
+			apple: [chord('Equal', ['mod'])],
+			standard: [chord('Equal', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'code-editor.font-zoom-in',
+	},
+	codeEditorFontZoomOut: {
+		actionId: CODE_EDITOR_ACTION_IDS.fontZoomOut,
+		defaults: {
+			apple: [chord('Minus', ['mod'])],
+			standard: [chord('Minus', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'code-editor.font-zoom-out',
+	},
+	// VS Code's editor keys follow, inside the File Bar or the file overlay, as VS Code's work with
+	// focus in its side bar. Toggle Maximize Editor Group:
+	fileOverlayToggleFull: {
+		actionId: WORKBENCH_ACTION_IDS.toggleFileOverlayFull,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyM', ['mod'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyM', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tier.toggle-full',
+	},
+	// Close All Editor Groups, which closes VS Code's one editor group with every tab in it.
+	fileOverlayClose: {
+		actionId: WORKBENCH_ACTION_IDS.closeFileOverlay,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyW', ['mod', 'shift'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyW', ['mod', 'shift'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.overlay.close',
+	},
+	fileTabClose: {
+		actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTab,
+		defaults: {
+			apple: [chord('KeyW', ['mod'])],
+			standard: [chord('KeyW', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.close',
+	},
+	// Close Editor's Windows key in VS Code.
+	fileTabCloseFunctionKey: {
+		actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTab,
+		defaults: { standard: [chord('F4', ['mod'])] },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.close.function-key',
+	},
+	// VS Code binds Close Other Editors on a Mac only.
+	fileTabCloseOthers: {
+		actionId: WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs,
+		defaults: { apple: [chord('KeyT', ['alt', 'mod'])] },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.close-others',
+	},
+	fileTabCloseSaved: {
+		actionId: WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyU', [])],
+			standard: [chord('KeyK', ['mod']), chord('KeyU', [])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.close-saved',
+	},
+	fileTabCloseAll: {
+		actionId: WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyW', [])],
+			standard: [chord('KeyK', ['mod']), chord('KeyW', [])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.close-all',
+	},
+	// VS Code's Close All Editors keys; with one editor group it closes what Close All does.
+	fileTabCloseAllHeldModifier: {
+		actionId: WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyW', ['mod'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyW', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.close-all.held-modifier',
+	},
+	fileTabReopen: {
+		actionId: WORKBENCH_ACTION_IDS.reopenFileOverlayTab,
+		defaults: {
+			apple: [chord('KeyT', ['mod', 'shift'])],
+			standard: [chord('KeyT', ['mod', 'shift'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.reopen',
+	},
+	fileTabSelectNext: {
+		actionId: WORKBENCH_ACTION_IDS.selectNextFileOverlayTab,
+		defaults: {
+			apple: [chord('ArrowRight', ['alt', 'mod'])],
+			standard: [chord('PageDown', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.select-next',
+	},
+	fileTabSelectNextBracket: {
+		actionId: WORKBENCH_ACTION_IDS.selectNextFileOverlayTab,
+		defaults: { apple: [chord('BracketRight', ['mod', 'shift'])] },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.select-next.bracket',
+	},
+	fileTabSelectPrevious: {
+		actionId: WORKBENCH_ACTION_IDS.selectPreviousFileOverlayTab,
+		defaults: {
+			apple: [chord('ArrowLeft', ['alt', 'mod'])],
+			standard: [chord('PageUp', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.select-previous',
+	},
+	fileTabSelectPreviousBracket: {
+		actionId: WORKBENCH_ACTION_IDS.selectPreviousFileOverlayTab,
+		defaults: { apple: [chord('BracketLeft', ['mod', 'shift'])] },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.select-previous.bracket',
+	},
+	fileTabSelect1: fileTabPositionShortcut(1),
+	fileTabSelect2: fileTabPositionShortcut(2),
+	fileTabSelect3: fileTabPositionShortcut(3),
+	fileTabSelect4: fileTabPositionShortcut(4),
+	fileTabSelect5: fileTabPositionShortcut(5),
+	fileTabSelect6: fileTabPositionShortcut(6),
+	fileTabSelect7: fileTabPositionShortcut(7),
+	fileTabSelect8: fileTabPositionShortcut(8),
+	fileTabSelect9: fileTabPositionShortcut(9),
+	fileTabSelectLast: {
+		actionId: WORKBENCH_ACTION_IDS.selectLastFileOverlayTab,
+		defaults: {
+			apple: [chord('Digit0', ['control'])],
+			standard: [chord('Digit0', ['alt'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.select-last',
+	},
+	fileTabSelectLastDigitNine: {
+		actionId: WORKBENCH_ACTION_IDS.selectLastFileOverlayTab,
+		defaults: {
+			apple: [chord('Digit9', ['mod'])],
+			standard: [chord('Digit9', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.select-last.digit-nine',
+	},
+	fileTabKeep: {
+		actionId: WORKBENCH_ACTION_IDS.keepFileOverlayTab,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('Enter', [])],
+			standard: [chord('KeyK', ['mod']), chord('Enter', [])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.keep',
+	},
+	fileTabPin: {
+		actionId: WORKBENCH_ACTION_IDS.pinFileOverlayTab,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('Enter', ['shift'])],
+			standard: [chord('KeyK', ['mod']), chord('Enter', ['shift'])],
+		},
+		exclusiveWith: 'file-overlay.tab.unpin',
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.pin',
+	},
+	fileTabUnpin: {
+		actionId: WORKBENCH_ACTION_IDS.unpinFileOverlayTab,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('Enter', ['shift'])],
+			standard: [chord('KeyK', ['mod']), chord('Enter', ['shift'])],
+		},
+		exclusiveWith: 'file-overlay.tab.pin',
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.unpin',
+	},
+	// Move Editor Left and Right; VS Code gives Move Editor to Start and to End no keys.
+	fileTabMoveLeft: {
+		actionId: WORKBENCH_ACTION_IDS.moveFileOverlayTabLeft,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('ArrowLeft', ['mod', 'shift'])],
+			standard: [chord('PageUp', ['mod', 'shift'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.move-left',
+	},
+	fileTabMoveRight: {
+		actionId: WORKBENCH_ACTION_IDS.moveFileOverlayTabRight,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('ArrowRight', ['mod', 'shift'])],
+			standard: [chord('PageDown', ['mod', 'shift'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.move-right',
+	},
+	// VS Code's quick switch holds the Control key on a Mac as well: Quick Open Previous Recently
+	// Used Editor in Group, and Least Recently Used.
+	fileTabQuickOpenPrevious: {
+		actionId: WORKBENCH_ACTION_IDS.quickOpenPreviousFileOverlayTab,
+		defaults: {
+			apple: [chord('Tab', ['control'])],
+			standard: [chord('Tab', ['mod'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.quick-open-previous',
+	},
+	fileTabQuickOpenLeastRecent: {
+		actionId: WORKBENCH_ACTION_IDS.quickOpenLeastRecentFileOverlayTab,
+		defaults: {
+			apple: [chord('Tab', ['control', 'shift'])],
+			standard: [chord('Tab', ['mod', 'shift'])],
+		},
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.quick-open-least-recent',
+	},
+	// While the tab picker shows, VS Code's keys that move through it: Quick Open Navigate Next and
+	// Previous in Editor Picker.
+	fileTabPickerNavigateNext: {
+		actionId: WORKBENCH_ACTION_IDS.navigateNextInFileTabPicker,
+		defaults: {
+			apple: [chord('Tab', ['control'])],
+			standard: [chord('Tab', ['mod'])],
+		},
+		scope: 'quick-input',
+		shortcutId: 'file-overlay.tab-picker.navigate-next',
+	},
+	fileTabPickerNavigatePrevious: {
+		actionId: WORKBENCH_ACTION_IDS.navigatePreviousInFileTabPicker,
+		defaults: {
+			apple: [chord('Tab', ['control', 'shift'])],
+			standard: [chord('Tab', ['mod', 'shift'])],
+		},
+		scope: 'quick-input',
+		shortcutId: 'file-overlay.tab-picker.navigate-previous',
+	},
+	// The Explorer's keys while its tree has focus. VS Code's Linux keys differ from its Windows
+	// ones for Copy Path and Copy Relative Path; the standard platform takes the Windows ones.
+	explorerOpenToSide: {
+		actionId: FILE_EXPLORER_ACTION_IDS.openToSide,
+		defaults: {
+			apple: [chord('Enter', ['control'])],
+			standard: [chord('Enter', ['mod'])],
+		},
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.openToSide,
+	},
+	explorerCopyPath: {
+		actionId: FILE_EXPLORER_ACTION_IDS.copyPath,
+		defaults: {
+			apple: [chord('KeyC', ['alt', 'mod'])],
+			standard: [chord('KeyC', ['alt', 'shift'])],
+		},
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.copyPath,
+	},
+	explorerCopyRelativePath: {
+		actionId: FILE_EXPLORER_ACTION_IDS.copyRelativePath,
+		defaults: {
+			apple: [chord('KeyC', ['alt', 'mod', 'shift'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyC', ['mod', 'shift'])],
+		},
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.copyRelativePath,
+	},
+	// The text editor's own `Mod+K` keys, which Monaco binds by default and the Workbench owns, since
+	// `Mod+K` never reaches Monaco: each runs Monaco's command of the same identity in the editor with
+	// the keys. VS Code's two that need a definition provider or a peek view are left out.
+	codeEditorAddLineComment: codeEditorSequence(
+		'code-editor.add-line-comment',
+		'editor.action.addCommentLine',
+		chord('KeyC', ['mod']),
+	),
+	codeEditorRemoveLineComment: codeEditorSequence(
+		'code-editor.remove-line-comment',
+		'editor.action.removeCommentLine',
+		chord('KeyU', ['mod']),
+	),
+	codeEditorMoveSelectionToNextFindMatch: codeEditorSequence(
+		'code-editor.move-selection-to-next-find-match',
+		'editor.action.moveSelectionToNextFindMatch',
+		chord('KeyD', ['mod']),
+	),
+	codeEditorSetSelectionAnchor: codeEditorSequence(
+		'code-editor.set-selection-anchor',
+		'editor.action.setSelectionAnchor',
+		chord('KeyB', ['mod']),
+	),
+	codeEditorSelectFromAnchorToCursor: codeEditorSequence(
+		'code-editor.select-from-anchor-to-cursor',
+		'editor.action.selectFromAnchorToCursor',
+		chord('KeyK', ['mod']),
+	),
+	codeEditorShowHover: codeEditorSequence(
+		'code-editor.show-hover',
+		'editor.action.showHover',
+		chord('KeyI', ['mod']),
+	),
+	codeEditorTrimTrailingWhitespace: codeEditorSequence(
+		'code-editor.trim-trailing-whitespace',
+		'editor.action.trimTrailingWhitespace',
+		chord('KeyX', ['mod']),
+	),
+	codeEditorToggleFold: codeEditorSequence(
+		'code-editor.toggle-fold',
+		'editor.toggleFold',
+		chord('KeyL', ['mod']),
+	),
+	codeEditorToggleFoldRecursively: codeEditorSequence(
+		'code-editor.toggle-fold-recursively',
+		'editor.toggleFoldRecursively',
+		chord('KeyL', ['mod', 'shift']),
+	),
+	codeEditorFoldRecursively: codeEditorSequence(
+		'code-editor.fold-recursively',
+		'editor.foldRecursively',
+		chord('BracketLeft', ['mod']),
+	),
+	codeEditorUnfoldRecursively: codeEditorSequence(
+		'code-editor.unfold-recursively',
+		'editor.unfoldRecursively',
+		chord('BracketRight', ['mod']),
+	),
+	codeEditorFoldAll: codeEditorSequence(
+		'code-editor.fold-all',
+		'editor.foldAll',
+		chord('Digit0', ['mod']),
+	),
+	codeEditorUnfoldAll: codeEditorSequence(
+		'code-editor.unfold-all',
+		'editor.unfoldAll',
+		chord('KeyJ', ['mod']),
+	),
+	codeEditorFoldAllBlockComments: codeEditorSequence(
+		'code-editor.fold-all-block-comments',
+		'editor.foldAllBlockComments',
+		chord('Slash', ['mod']),
+	),
+	codeEditorFoldAllRegions: codeEditorSequence(
+		'code-editor.fold-all-regions',
+		'editor.foldAllMarkerRegions',
+		chord('Digit8', ['mod']),
+	),
+	codeEditorUnfoldAllRegions: codeEditorSequence(
+		'code-editor.unfold-all-regions',
+		'editor.unfoldAllMarkerRegions',
+		chord('Digit9', ['mod']),
+	),
+	codeEditorFoldAllExcept: codeEditorSequence(
+		'code-editor.fold-all-except',
+		'editor.foldAllExcept',
+		chord('Minus', ['mod']),
+	),
+	codeEditorUnfoldAllExcept: codeEditorSequence(
+		'code-editor.unfold-all-except',
+		'editor.unfoldAllExcept',
+		chord('Equal', ['mod']),
+	),
+	codeEditorFoldLevel1: codeEditorFoldLevelSequence(1),
+	codeEditorFoldLevel2: codeEditorFoldLevelSequence(2),
+	codeEditorFoldLevel3: codeEditorFoldLevelSequence(3),
+	codeEditorFoldLevel4: codeEditorFoldLevelSequence(4),
+	codeEditorFoldLevel5: codeEditorFoldLevelSequence(5),
+	codeEditorFoldLevel6: codeEditorFoldLevelSequence(6),
+	codeEditorFoldLevel7: codeEditorFoldLevelSequence(7),
+	codeEditorCreateFoldingRange: codeEditorSequence(
+		'code-editor.create-folding-range-from-selection',
+		'editor.createFoldingRangeFromSelection',
+		chord('Comma', ['mod']),
+	),
+	codeEditorRemoveManualFoldingRanges: codeEditorSequence(
+		'code-editor.remove-manual-folding-ranges',
+		'editor.removeManualFoldingRanges',
+		chord('Period', ['mod']),
+	),
+} as const satisfies Readonly<Record<string, WorkbenchScopedShortcutDefinition>>;
+
+/** One of the File Bar family's shortcuts, as the table declares it. */
+export type WorkbenchScopedShortcutEntry =
+	(typeof WORKBENCH_SCOPED_SHORTCUTS)[keyof typeof WORKBENCH_SCOPED_SHORTCUTS];
+
+export type WorkbenchScopedShortcutId = WorkbenchScopedShortcutEntry['shortcutId'];
+
+/** The File Bar family's shortcuts, in declaration order. */
+export const WORKBENCH_SCOPED_SHORTCUT_ENTRIES: readonly WorkbenchScopedShortcutEntry[] =
+	Object.freeze(Object.values(WORKBENCH_SCOPED_SHORTCUTS));
+
+function defaultScopedShortcutBindings(
+	platform: WorkbenchShortcutPlatform,
+): readonly WorkbenchScopedShortcutBinding[] {
+	return Object.freeze(
+		WORKBENCH_SCOPED_SHORTCUT_ENTRIES.flatMap((definition) => {
+			const defaults: WorkbenchScopedShortcutDefinition['defaults'] = definition.defaults;
+			const sequence = defaults[platform];
+			return sequence === undefined ? [] : [Object.freeze({ definition, sequence })];
+		}),
+	);
+}
+
+const DEFAULT_SCOPED_SHORTCUT_BINDINGS: Readonly<
+	Record<WorkbenchShortcutPlatform, readonly WorkbenchScopedShortcutBinding[]>
+> = Object.freeze({
+	apple: defaultScopedShortcutBindings('apple'),
+	standard: defaultScopedShortcutBindings('standard'),
+});
+
+/** The File Bar family's shortcuts at their platform defaults. */
+export function defaultWorkbenchScopedShortcutBindings(
+	platform: WorkbenchShortcutPlatform,
+): readonly WorkbenchScopedShortcutBinding[] {
+	return DEFAULT_SCOPED_SHORTCUT_BINDINGS[platform];
+}
+
+/** Open Editor at Index: VS Code's Alt with a digit, Control with a digit on a Mac. */
+function fileTabPositionShortcut<const Position extends WorkbenchTabPositionInput['position']>(
+	position: Position,
+) {
+	return {
+		actionId: WORKBENCH_ACTION_IDS.selectFileOverlayTabByPosition,
+		defaults: {
+			apple: [chord(`Digit${position}`, ['control'])],
+			standard: [chord(`Digit${position}`, ['alt'])],
+		},
+		input: { position } satisfies WorkbenchTabPositionInput,
+		scope: 'file-bar',
+		shortcutId: `file-overlay.tab.select.${position}`,
+	} as const;
+}
+
+/** One of the text editor's keys: `Mod+K`, then `step`, running Monaco's command `monacoId`. */
+function codeEditorSequence<const ShortcutId extends string>(
+	shortcutId: ShortcutId,
+	monacoId: string,
+	step: KeyboardShortcutChord,
+) {
+	const sequence = [chord('KeyK', ['mod']), step] as const;
+	return {
+		actionId: codeEditorCommandActionId(monacoId),
+		defaults: { apple: sequence, standard: sequence },
+		scope: 'code-editor',
+		shortcutId,
+	} as const;
+}
+
+/** Fold Level 1 to 7: `Mod+K`, then the level's digit. */
+function codeEditorFoldLevelSequence<const Level extends 1 | 2 | 3 | 4 | 5 | 6 | 7>(level: Level) {
+	return codeEditorSequence(
+		`code-editor.fold-level.${level}`,
+		`editor.foldLevel${level}`,
+		chord(`Digit${level}`, ['mod']),
+	);
+}

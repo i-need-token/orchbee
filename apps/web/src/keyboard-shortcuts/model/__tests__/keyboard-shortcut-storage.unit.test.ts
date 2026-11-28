@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { loadWorkbenchFileBarHost } from '../../../workbench';
+import { keyboardShortcutScopedDeclarations } from '../keyboard-shortcut-scoped-catalog';
 import {
 	readKeyboardShortcutOverrides,
 	readKeyboardShortcutSteps,
@@ -22,6 +24,11 @@ const WINDOW_OVERRIDE = {
 	chord: { code: 'KeyY', modifiers: ['mod', 'shift'] },
 	shortcutId: 'workbench.search.all.open',
 } as const;
+/** The File Bar family's shortcuts as a standard window with the File Bar's host lists them. */
+const SCOPED_DECLARATIONS = keyboardShortcutScopedDeclarations(
+	(await loadWorkbenchFileBarHost()).scopedShortcuts,
+	'standard',
+);
 const FILE_BAR_SEQUENCE = [
 	{ code: 'KeyK', modifiers: ['mod'] },
 	{ code: 'KeyB', modifiers: [] },
@@ -199,6 +206,7 @@ describe('keyboard shortcut steps storage', () => {
 		expect(
 			readKeyboardShortcutSteps(
 				{ getItem: (key) => (key === STORAGE_KEY ? V1_RECORD : null), setItem },
+				SCOPED_DECLARATIONS,
 				'standard',
 			),
 		).toEqual({ issue: null, overrides: [WINDOW_OVERRIDE], scopedOverrides: [] });
@@ -207,6 +215,7 @@ describe('keyboard shortcut steps storage', () => {
 		expect(
 			readKeyboardShortcutSteps(
 				storageWith({ [STEPS_STORAGE_KEY]: v2Record, [STORAGE_KEY]: V1_RECORD }),
+				SCOPED_DECLARATIONS,
 				'standard',
 			),
 		).toEqual({
@@ -233,13 +242,13 @@ describe('keyboard shortcut steps storage', () => {
 		expect(setItem.mock.calls.map(([key]) => key)).toEqual([STEPS_STORAGE_KEY, STORAGE_KEY]);
 		expect(setItem.mock.calls[1]?.[1]).toBe(V1_RECORD.replace(/\s/gu, ''));
 		const written = new Map(setItem.mock.calls.map(([key, value]) => [key, value]));
-		expect(readKeyboardShortcutSteps(storageWith(Object.fromEntries(written)), 'standard')).toEqual(
-			{
-				issue: null,
-				overrides: [WINDOW_OVERRIDE],
-				scopedOverrides,
-			},
-		);
+		expect(
+			readKeyboardShortcutSteps(
+				storageWith(Object.fromEntries(written)),
+				SCOPED_DECLARATIONS,
+				'standard',
+			),
+		).toEqual({ issue: null, overrides: [WINDOW_OVERRIDE], scopedOverrides });
 	});
 
 	it('restores defaults from a v2 record no key press could follow', () => {
@@ -276,6 +285,7 @@ describe('keyboard shortcut steps storage', () => {
 			expect(
 				readKeyboardShortcutSteps(
 					storageWith({ [STEPS_STORAGE_KEY]: JSON.stringify({ overrides, version: 2 }) }),
+					SCOPED_DECLARATIONS,
 					'standard',
 				),
 			).toEqual({ issue: 'invalid-record', overrides: [], scopedOverrides: [] });

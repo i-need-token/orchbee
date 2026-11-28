@@ -21,7 +21,7 @@ import { projectTerminalTabPresentationLayers } from './model/projectTerminalTab
 import { projectWorkbenchPanelWorkspaceTabView } from './model/projectWorkbenchPanelWorkspaceTabView';
 import type { TerminalTabPresentationLayer } from './types/terminal-tab-presentation-layer';
 import type { WorkbenchTerminalFocusRequest } from '../../model/resolveWorkbenchFocusTarget';
-import type { WorkbenchTerminalPathDrops } from '../../model/WorkbenchTerminalPathDrops';
+import type { WorkbenchTerminalPathDrops } from '../../file-bar-host/WorkbenchTerminalPathDrops';
 import styles from './WorkbenchPanelWorkspace.module.css';
 
 interface WorkbenchPanelWorkspaceProps {

@@ -1,7 +1,7 @@
 import type { ActionScope } from '@orchbee/actions';
 import * as React from 'react';
 
-import type { WorkbenchTerminalPathDrops } from '../../../../../../../../../model/WorkbenchTerminalPathDrops';
+import type { WorkbenchTerminalPathDrops } from '../../../../../../../../../file-bar-host/WorkbenchTerminalPathDrops';
 
 /**
  * Lets the File Bar's files and folders drop on a terminal's viewport while `drops` is given, and says

@@ -1,4 +1,6 @@
 export { Workbench } from './Workbench';
+export { loadWorkbenchFileBarHost } from './file-bar-host/loadWorkbenchFileBarHost';
+export type { WorkbenchFileBarHost } from './file-bar-host/workbench-file-bar-host-contract';
 export { useWorkbenchConfiguredCommandKeys } from './hooks/useWorkbenchConfiguredCommandKeys';
 
 export { WorkbenchProjectWorkspaceRuntime } from './model/WorkbenchProjectWorkspaceRuntime';
@@ -84,7 +86,6 @@ export type {
 	WorkbenchTabDuplicationStop,
 } from './types/workbench-authority';
 export {
-	WORKBENCH_SCOPED_SHORTCUTS,
 	WORKBENCH_SHORTCUTS,
 	defaultWorkbenchShortcutBindings,
 	widerWorkbenchShortcutScopes,
@@ -139,11 +140,14 @@ export type {
 export type {
 	WorkbenchScopedShortcutBinding,
 	WorkbenchScopedShortcutDefinition,
-	WorkbenchScopedShortcutId,
 	WorkbenchScopedShortcutScope,
 	WorkbenchShortcutBindings,
 	WorkbenchShortcutId,
 } from './utils/workbench-shortcuts';
+export type {
+	WorkbenchScopedShortcutEntry,
+	WorkbenchScopedShortcutId,
+} from './file-bar-host/workbench-scoped-shortcuts';
 export type {
 	WorkbenchTerminalActionContextProvider,
 	WorkbenchTerminalPresentation,

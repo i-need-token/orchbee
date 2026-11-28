@@ -2,7 +2,7 @@ import { ActionRuntime, createTypedActionRuntime } from '@orchbee/actions';
 import { describe, expect, it } from 'vitest';
 
 import { FileOverlayRegistry, fileTabPath, type FileOverlayMenuEntry } from '../../../file-overlay';
-import { registerWorkbenchFileOverlayActions } from '../../actions/registerWorkbenchFileOverlayActions';
+import { registerWorkbenchFileOverlayActions } from '../registerWorkbenchFileOverlayActions';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,

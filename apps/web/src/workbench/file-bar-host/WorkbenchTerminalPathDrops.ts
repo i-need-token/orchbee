@@ -18,7 +18,7 @@ import {
 	TERMINAL_ACTION_IDS,
 	type WorkbenchTerminalPathsInput,
 } from '../actions/terminal-action-contracts';
-import type { WorkbenchAuthorityNotice } from './workbench-authority-notice';
+import type { WorkbenchAuthorityNotice } from '../model/workbench-authority-notice';
 
 /** Runs an Action a person invoked, and says its refusal or failure as the Workbench's notice does. */
 type ActionOutcomeReport = (

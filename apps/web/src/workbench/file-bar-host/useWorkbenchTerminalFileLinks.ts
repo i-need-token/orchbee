@@ -12,8 +12,6 @@ import type {
 interface UseWorkbenchTerminalFileLinksOptions {
 	/** The Workbench's own scope, where the file overlay's open Action resolves. */
 	readonly actionScope: ActionScope;
-	/** Whether this window offers the File Bar; without the offer nothing opens terminal file links. */
-	readonly offered: boolean;
 	/** Opens a file in the shown Workspace's overlay. */
 	readonly openFile: FileOverlayOpenFile;
 	/** The Client's file sessions, which state a link's path; without them no link opens a file. */
@@ -35,7 +33,6 @@ function failed(code: string): WorkbenchTerminalFileOpenResult {
  */
 export function useWorkbenchTerminalFileLinks({
 	actionScope,
-	offered,
 	openFile,
 	sessions,
 	workspaceId,
@@ -48,12 +45,12 @@ export function useWorkbenchTerminalFileLinks({
 			// A link is followed in a shown terminal, which the active Workspace holds.
 			if (sessions === null || workspaceId === null) return failed('no-workspace');
 			const link = { actionScope, openFile, sessions, workspaceId };
-			return import('../model/openTerminalFileLink').then(
+			return import('./openTerminalFileLink').then(
 				(loaded) =>
 					signal.aborted ? CANCELLED : loaded.openTerminalFileLink(link, target, signal),
 				() => failed('failed'),
 			);
 		},
 	);
-	return offered && sessions !== null ? open : undefined;
+	return sessions === null ? undefined : open;
 }

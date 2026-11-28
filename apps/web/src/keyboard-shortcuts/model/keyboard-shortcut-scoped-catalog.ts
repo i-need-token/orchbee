@@ -8,12 +8,12 @@ import {
 	type KeyboardShortcutSequence,
 } from '@orchbee/keyboard-shortcuts';
 import {
-	WORKBENCH_SCOPED_SHORTCUTS,
 	widerWorkbenchShortcutScopes,
 	workbenchScopeAdmitsSequences,
 	workbenchScopedShortcutRule,
 	type WorkbenchScopedShortcutBinding,
 	type WorkbenchScopedShortcutDefinition,
+	type WorkbenchScopedShortcutEntry,
 	type WorkbenchScopedShortcutId,
 	type WorkbenchScopedShortcutScope,
 	type WorkbenchTabPosition,
@@ -81,7 +81,7 @@ type KeyboardShortcutScopedNaming =
 
 /**
  * A File Bar family shortcut as Settings lists it on one platform. It exists only where the File
- * Bar is offered, and only on a platform its definition gives a default.
+ * Bar's host brings its row, and only on a platform its definition gives a default.
  */
 export type KeyboardShortcutScopedDeclaration = KeyboardShortcutScopedNaming & {
 	readonly defaultSequence: KeyboardShortcutSequence;
@@ -98,18 +98,15 @@ export interface KeyboardShortcutScopedOverride {
 /** Any shortcut a conflict or a shadow can name: a window shortcut or a scoped one. */
 export type KeyboardShortcutAnyId = KeyboardShortcutId | WorkbenchScopedShortcutId;
 
-type ScopedShortcutEntry =
-	(typeof WORKBENCH_SCOPED_SHORTCUTS)[keyof typeof WORKBENCH_SCOPED_SHORTCUTS];
-
 /** The shortcuts that name the tab they show by its place. */
 type PositionalScopedShortcutEntry = Extract<
-	ScopedShortcutEntry,
+	WorkbenchScopedShortcutEntry,
 	{ readonly input: { readonly position: unknown } }
 >;
 
 const SCOPED_SHORTCUT_NAMES: Readonly<
 	Record<
-		Exclude<ScopedShortcutEntry, PositionalScopedShortcutEntry>['shortcutId'],
+		Exclude<WorkbenchScopedShortcutEntry, PositionalScopedShortcutEntry>['shortcutId'],
 		KeyboardShortcutScopedName
 	>
 > = Object.freeze({
@@ -174,24 +171,28 @@ const SCOPED_SHORTCUT_NAMES: Readonly<
 	'code-editor.remove-manual-folding-ranges': 'remove-manual-folding-ranges',
 });
 
-function positional(definition: ScopedShortcutEntry): definition is PositionalScopedShortcutEntry {
+function positional(
+	definition: WorkbenchScopedShortcutEntry,
+): definition is PositionalScopedShortcutEntry {
 	return 'input' in definition && 'position' in definition.input;
 }
 
-function scopedNaming(definition: ScopedShortcutEntry): KeyboardShortcutScopedNaming {
+function scopedNaming(definition: WorkbenchScopedShortcutEntry): KeyboardShortcutScopedNaming {
 	if (positional(definition))
 		return { name: 'position-editor', position: definition.input.position };
 	return { name: SCOPED_SHORTCUT_NAMES[definition.shortcutId] };
 }
 
-/** How many scoped shortcuts exist on any platform, which bounds a stored record. */
-export const KEYBOARD_SHORTCUT_SCOPED_COUNT = Object.keys(WORKBENCH_SCOPED_SHORTCUTS).length;
-
-function platformDeclarations(
+/**
+ * The scoped shortcuts that exist on `platform`, in the Workbench's declaration order, from the rows
+ * the File Bar's host brings.
+ */
+export function keyboardShortcutScopedDeclarations(
+	entries: readonly WorkbenchScopedShortcutEntry[],
 	platform: KeyboardShortcutPlatform,
 ): readonly KeyboardShortcutScopedDeclaration[] {
 	return Object.freeze(
-		Object.values(WORKBENCH_SCOPED_SHORTCUTS).flatMap((definition) => {
+		entries.flatMap((definition) => {
 			const defaults: WorkbenchScopedShortcutDefinition['defaults'] = definition.defaults;
 			const defaultSequence = defaults[platform];
 			return defaultSequence === undefined
@@ -208,25 +209,11 @@ function platformDeclarations(
 	);
 }
 
-const SCOPED_DECLARATIONS: Readonly<
-	Record<KeyboardShortcutPlatform, readonly KeyboardShortcutScopedDeclaration[]>
-> = Object.freeze({
-	apple: platformDeclarations('apple'),
-	standard: platformDeclarations('standard'),
-});
-
-/** The scoped shortcuts that exist on `platform`, in the Workbench's declaration order. */
-export function keyboardShortcutScopedDeclarations(
-	platform: KeyboardShortcutPlatform,
-): readonly KeyboardShortcutScopedDeclaration[] {
-	return SCOPED_DECLARATIONS[platform];
-}
-
 export function keyboardShortcutScopedDeclaration(
+	declarations: readonly KeyboardShortcutScopedDeclaration[],
 	shortcutId: string,
-	platform: KeyboardShortcutPlatform,
 ): KeyboardShortcutScopedDeclaration | undefined {
-	return SCOPED_DECLARATIONS[platform].find((declaration) => declaration.shortcutId === shortcutId);
+	return declarations.find((declaration) => declaration.shortcutId === shortcutId);
 }
 
 /**
@@ -279,11 +266,11 @@ export function keyboardShortcutScopedSequence(
 }
 
 export function createKeyboardShortcutScopedBindings(
-	platform: KeyboardShortcutPlatform,
+	declarations: readonly KeyboardShortcutScopedDeclaration[],
 	overrides: readonly KeyboardShortcutScopedOverride[],
 ): readonly WorkbenchScopedShortcutBinding[] {
 	return Object.freeze(
-		keyboardShortcutScopedDeclarations(platform).map((declaration) =>
+		declarations.map((declaration) =>
 			Object.freeze({
 				definition: declaration.definition,
 				sequence: keyboardShortcutScopedSequence(declaration, overrides),
@@ -330,6 +317,7 @@ export function keyboardShortcutScopedOverridesEqual(
  */
 export function findKeyboardShortcutScopedConflict(
 	bindings: KeyboardShortcutBindings,
+	declarations: readonly KeyboardShortcutScopedDeclaration[],
 	overrides: readonly KeyboardShortcutScopedOverride[],
 	platform: KeyboardShortcutPlatform,
 ): {
@@ -344,7 +332,7 @@ export function findKeyboardShortcutScopedConflict(
 		const chordKey = keyboardShortcutChordKey(bindings[declaration.shortcutId], platform);
 		hold(scopedKey('shell', chordKey), declaration.shortcutId);
 	}
-	for (const declaration of keyboardShortcutScopedDeclarations(platform)) {
+	for (const declaration of declarations) {
 		const sequence = keyboardShortcutScopedSequence(declaration, overrides);
 		const key = scopedKey(
 			declaration.definition.scope,
@@ -352,7 +340,7 @@ export function findKeyboardShortcutScopedConflict(
 		);
 		const firstShortcutId = holdersByKey
 			.get(key)
-			?.find((holder) => !scopedShortcutsExclusive(declaration, holder, platform));
+			?.find((holder) => !scopedShortcutsExclusive(declarations, declaration, holder));
 		if (firstShortcutId !== undefined) {
 			return { firstShortcutId, secondShortcutId: declaration.shortcutId };
 		}
@@ -363,13 +351,13 @@ export function findKeyboardShortcutScopedConflict(
 
 /** Whether either of two shortcuts names the other as never offered together with it. */
 function scopedShortcutsExclusive(
+	declarations: readonly KeyboardShortcutScopedDeclaration[],
 	declaration: KeyboardShortcutScopedDeclaration,
 	otherShortcutId: KeyboardShortcutAnyId,
-	platform: KeyboardShortcutPlatform,
 ): boolean {
 	return (
 		declaration.definition.exclusiveWith === otherShortcutId ||
-		keyboardShortcutScopedDeclaration(otherShortcutId, platform)?.definition.exclusiveWith ===
+		keyboardShortcutScopedDeclaration(declarations, otherShortcutId)?.definition.exclusiveWith ===
 			declaration.shortcutId
 	);
 }
@@ -377,6 +365,7 @@ function scopedShortcutsExclusive(
 /** The wider binding whose keys `declaration` takes while focus is inside its scope, if any. */
 export function findKeyboardShortcutScopedShadow(
 	bindings: KeyboardShortcutBindings,
+	declarations: readonly KeyboardShortcutScopedDeclaration[],
 	overrides: readonly KeyboardShortcutScopedOverride[],
 	declaration: KeyboardShortcutScopedDeclaration,
 	platform: KeyboardShortcutPlatform,
@@ -386,7 +375,7 @@ export function findKeyboardShortcutScopedShadow(
 		platform,
 	);
 	for (const scope of widerWorkbenchShortcutScopes(declaration.definition.scope)) {
-		const wider = keyboardShortcutScopedDeclarations(platform).find(
+		const wider = declarations.find(
 			(candidate) =>
 				candidate.definition.scope === scope &&
 				keyboardShortcutSequenceKey(

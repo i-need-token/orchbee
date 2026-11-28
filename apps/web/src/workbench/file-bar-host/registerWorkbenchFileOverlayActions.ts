@@ -26,7 +26,7 @@ import {
 	workbenchTabPositionInput,
 	type WorkbenchActionCatalog,
 	type WorkbenchFileOverlayTabInput,
-} from './workbench-action-ids';
+} from '../actions/workbench-action-ids';
 
 /** How the tab picker opens: the item active first, and whether held keys keep it open. */
 export interface FileTabPickOptions {

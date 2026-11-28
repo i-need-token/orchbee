@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { KeyboardShortcutSettingsController } from '../../../../keyboard-shortcuts';
+import { loadWorkbenchFileBarHost } from '../../../../workbench';
 import { KeyboardShortcutSettings } from '../KeyboardShortcutSettings';
 
 beforeAll(() => {
@@ -162,8 +163,10 @@ async function createHarness(
 	document.body.append(container);
 	const setItem = vi.fn<Storage['setItem']>();
 	const controller = new KeyboardShortcutSettingsController({
-		fileBarOffered,
 		platform,
+		scopedShortcuts: fileBarOffered
+			? (await loadWorkbenchFileBarHost()).scopedShortcuts
+			: undefined,
 		storage: { getItem: () => null, setItem },
 	});
 	const root = createRoot(container);

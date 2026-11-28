@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 import { FileOverlayRegistry, fileTabPath } from '../../../file-overlay';
 import { registerWorkbenchFileOverlayActions } from '../registerWorkbenchFileOverlayActions';
-import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../workbench-action-ids';
+import {
+	WORKBENCH_ACTION_IDS,
+	type WorkbenchActionCatalog,
+} from '../../actions/workbench-action-ids';
 
 const WORKSPACE_ID = 'workspace-1';
 

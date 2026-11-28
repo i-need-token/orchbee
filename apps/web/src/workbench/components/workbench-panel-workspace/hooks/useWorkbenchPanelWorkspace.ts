@@ -12,7 +12,7 @@ import {
 	WorkbenchTerminalBellEffectCoordinator,
 	type WorkbenchTerminalBellEffect,
 } from '../../../model/WorkbenchTerminalBellEffectCoordinator';
-import type { WorkbenchTerminalPathDrops } from '../../../model/WorkbenchTerminalPathDrops';
+import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalFileOpener } from '../../../types/workbench-terminal-surface';
 import type {
 	WorkbenchAuthority,

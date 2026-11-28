@@ -7,8 +7,8 @@ import type { FileBarViewId } from '../../file-bar';
 import type { FileWorkspaceSession } from '../../file-session';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
-import { showFileBarViewActionId } from '../utils/file-bar-row-menu';
-import type { WorkbenchAuthorityNoticeView } from './useWorkbenchAuthorityNotice';
+import { showFileBarViewActionId } from './file-bar-row-menu';
+import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 
 interface UseWorkbenchWorkspaceFileBarMenuOptions {
 	readonly actionRuntime: ActionRuntime;
@@ -16,8 +16,6 @@ interface UseWorkbenchWorkspaceFileBarMenuOptions {
 	readonly actionScope: ActionScope;
 	/** The active Workspace, whose files the File Bar shows; null outside a Workspace. */
 	readonly activeWorkspaceId: string | null;
-	/** Whether this window offers the File Bar. */
-	readonly available: boolean;
 	/** The file session the shown File Bar holds; null while it is hidden or holds none. */
 	readonly fileBarSession: FileWorkspaceSession | null;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -41,10 +39,9 @@ export function useWorkbenchWorkspaceFileBarMenu({
 	actionRuntime,
 	actionScope,
 	activeWorkspaceId,
-	available,
 	fileBarSession,
 	reportActionOutcome,
-}: UseWorkbenchWorkspaceFileBarMenuOptions): WorkspaceFileBarMenu | undefined {
+}: UseWorkbenchWorkspaceFileBarMenuOptions): WorkspaceFileBarMenu {
 	const intl = useOrchbeeIntl();
 	const pending = React.useRef<PendingReveal | null>(null);
 	const showView = useMemoizedFn((view: FileBarViewId) => {
@@ -93,27 +90,24 @@ export function useWorkbenchWorkspaceFileBarMenu({
 	const revealLabel = intl.formatMessage(fileBarMessages.workspaceRevealInFileBar);
 	const viewChangesLabel = intl.formatMessage(fileBarMessages.workspaceViewChanges);
 	return React.useMemo(
-		() =>
-			available
-				? {
-						entries: (workspaceId) => [
-							{
-								icon: 'files',
-								id: 'reveal-in-file-bar',
-								kind: 'command',
-								label: revealLabel,
-								onSelect: () => reveal(workspaceId, 'explorer'),
-							},
-							{
-								icon: 'source-control',
-								id: 'view-changes',
-								kind: 'command',
-								label: viewChangesLabel,
-								onSelect: () => reveal(workspaceId, 'source-control'),
-							},
-						],
-					}
-				: undefined,
-		[available, reveal, revealLabel, viewChangesLabel],
+		() => ({
+			entries: (workspaceId) => [
+				{
+					icon: 'files',
+					id: 'reveal-in-file-bar',
+					kind: 'command',
+					label: revealLabel,
+					onSelect: () => reveal(workspaceId, 'explorer'),
+				},
+				{
+					icon: 'source-control',
+					id: 'view-changes',
+					kind: 'command',
+					label: viewChangesLabel,
+					onSelect: () => reveal(workspaceId, 'source-control'),
+				},
+			],
+		}),
+		[reveal, revealLabel, viewChangesLabel],
 	);
 }

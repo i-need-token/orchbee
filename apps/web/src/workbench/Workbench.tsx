@@ -18,8 +18,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import * as React from 'react';
 import type { CSSProperties } from 'react';
 
-import type { FileBarTerminals } from '../file-bar';
-import { FileSessionRegistry, type FileSessionPort } from '../file-session';
+import type { FileSessionPort } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
 import {
 	MAXIMUM_LEFT_PANEL_WIDTH,
@@ -37,10 +36,6 @@ import type { WorkbenchOtherMachines } from './types/workbench-other-machines';
 import { WorkbenchProjectCreation } from './components/workbench-project-creation/WorkbenchProjectCreation';
 import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/WorkbenchPanelWorkspace';
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
-import { WorkbenchQuickInputSurface } from './components/workbench-search-surface/components/workbench-quick-input-surface/WorkbenchQuickInputSurface';
-import { WorkbenchNotificationCards } from './components/workbench-notification-cards/WorkbenchNotificationCards';
-import { useWorkbenchNotificationQueue } from './components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
-import { useWorkbenchQuickInputSessions } from './components/workbench-search-surface/hooks/useWorkbenchQuickInputSessions';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
@@ -54,12 +49,11 @@ import { EMPTY_WORKBENCH_SEARCH_PROVIDERS } from './constants/search-providers';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
-import { useWorkbenchFileBar } from './hooks/useWorkbenchFileBar';
-import { useWorkbenchFileOverlay } from './hooks/useWorkbenchFileOverlay';
-import { useWorkbenchCodeEditor } from './hooks/useWorkbenchCodeEditor';
-import { useWorkbenchFileTabContents } from './hooks/useWorkbenchFileTabContents';
-import { useWorkbenchTerminalFileLinks } from './hooks/useWorkbenchTerminalFileLinks';
-import { useWorkbenchWorkspaceFileBarMenu } from './hooks/useWorkbenchWorkspaceFileBarMenu';
+import type {
+	WorkbenchFileBarHost,
+	WorkbenchFileBarHostOptions,
+	WorkbenchFileBarHostView,
+} from './file-bar-host/workbench-file-bar-host-contract';
 import type { WorkbenchConfiguredCommandKeysView } from './hooks/useWorkbenchConfiguredCommandKeys';
 import { useWorkbenchTabStripMessages } from './hooks/useWorkbenchTabStripMessages';
 import type { WorkbenchAuthority } from './types/workbench-authority';
@@ -81,13 +75,10 @@ import type {
 import type { WorkbenchWorkspaceLocationSource } from './types/workbench-workspace-location';
 import type { WorkbenchProjectFolderAcquisition } from './types/workbench-project-folder-acquisition';
 import type { WorkbenchProjectWorkspaceRuntime } from './model/WorkbenchProjectWorkspaceRuntime';
-import { WorkbenchTerminalPathDrops } from './model/WorkbenchTerminalPathDrops';
 import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMarkerView';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import type { WorkbenchEnvironmentMarker } from './types/workbench-environment-marker';
-import { resolveActiveTerminalPresentationId } from './utils/resolveActiveTerminalPresentationId';
 import {
-	defaultWorkbenchScopedShortcutBindings,
 	defaultWorkbenchShortcutBindings,
 	type WorkbenchScopedShortcutBinding,
 	type WorkbenchShortcutBindings,
@@ -99,6 +90,14 @@ const NO_CONFIGURED_COMMAND_KEYS: WorkbenchConfiguredCommandKeysView = {
 	keys: { chords: new Map(), heldLabels: new Set(), notes: new Map(), taken: new Map() },
 	takenBy: new Map(),
 };
+
+/** A Workbench without the File Bar shows none of it. */
+function useNoFileBarView(): null {
+	return null;
+}
+
+/** The terminal area's group without the File Bar has no layout of its own to follow. */
+const ignoreTerminalAreaLayout = (): undefined => undefined;
 
 interface WorkbenchProps {
 	readonly actionRuntime: ActionRuntime;
@@ -117,8 +116,11 @@ interface WorkbenchProps {
 	readonly configuredCommandKeys?: WorkbenchConfiguredCommandKeysView | undefined;
 	/** The build the sidebar marks beside Settings; a release has none. */
 	readonly environmentMarker?: WorkbenchEnvironmentMarker | undefined;
-	/** Whether the window offers the File Bar, which is withheld unless offered. */
-	readonly fileBarOffered?: boolean | undefined;
+	/**
+	 * The File Bar, which a window that offers it loads before it shows the Workbench; without it the
+	 * Workbench shows none of the File Bar. The Workbench reads it once, when it mounts.
+	 */
+	readonly fileBarHost?: WorkbenchFileBarHost | undefined;
 	/** Where the File Bar's file sessions come from; without it the File Bar opens none. */
 	readonly fileSessionPort?: FileSessionPort | undefined;
 	/**
@@ -141,8 +143,8 @@ interface WorkbenchProps {
 	/** Whether the window offers Search in the Workbench. Search defaults to withheld. */
 	readonly searchOffered?: boolean | undefined;
 	/**
-	 * The keys of the File Bar family's shortcuts. A window that offers the File Bar defaults to their
-	 * platform defaults; one that does not has none, whatever this says.
+	 * The keys of the File Bar family's shortcuts. With the File Bar they default to their platform
+	 * defaults; without it there are none, whatever this says.
 	 */
 	readonly scopedShortcutBindings?: readonly WorkbenchScopedShortcutBinding[] | undefined;
 	readonly shortcutBindings?: WorkbenchShortcutBindings | undefined;
@@ -170,7 +172,7 @@ export function Workbench({
 	clientUpdate,
 	configuredCommandKeys = NO_CONFIGURED_COMMAND_KEYS,
 	environmentMarker,
-	fileBarOffered = false,
+	fileBarHost,
 	fileSessionPort,
 	hostActionScope,
 	isShortcutScopeActive = true,
@@ -200,11 +202,14 @@ export function Workbench({
 	const tabStripMessages = useWorkbenchTabStripMessages();
 	const effectiveShortcutBindings =
 		shortcutBindings ?? defaultWorkbenchShortcutBindings(shortcutPlatform);
-	const quickInputSessions = useWorkbenchQuickInputSessions();
-	const notificationQueue = useWorkbenchNotificationQueue();
-	const effectiveScopedShortcutBindings = fileBarOffered
-		? (scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform))
-		: undefined;
+	// The File Bar's Hooks run on every render of this Workbench or on none, so its host stays the one
+	// the Workbench mounted with.
+	const [mountedFileBarHost] = React.useState(fileBarHost);
+	const effectiveScopedShortcutBindings =
+		mountedFileBarHost === undefined
+			? undefined
+			: (scopedShortcutBindings ??
+				mountedFileBarHost.defaultScopedShortcutBindings(shortcutPlatform));
 	const shortcutLabelForAction = useWorkbenchActionShortcutLabel({
 		configuredCommandKeys: configuredCommandKeys.keys,
 		scopedShortcutBindings: effectiveScopedShortcutBindings,
@@ -238,137 +243,42 @@ export function Workbench({
 	});
 	const terminalContext = view.terminalContext;
 	const tabListShown = view.tabListOpen && terminalContext !== null;
-	// Only the File Bar's views drag files, so a window that does not offer it takes no such drops.
-	const terminalPathDrops = React.useMemo(
-		() =>
-			fileBarOffered
-				? new WorkbenchTerminalPathDrops(actionRuntime, view.reportActionOutcome)
-				: undefined,
-		[actionRuntime, fileBarOffered, view.reportActionOutcome],
-	);
-	const activeWorkspaceId =
-		view.projectWorkspaceState.activeLocation.kind === 'workspace'
-			? view.projectWorkspaceState.activeLocation.workspaceId
-			: null;
-	// The Client's file sessions, one per Workspace, which the File Bar's views, the overlay's tabs and
-	// terminal file links share.
-	const fileSessions = React.useMemo(
-		() => (fileSessionPort === undefined ? null : new FileSessionRegistry(fileSessionPort)),
-		[fileSessionPort],
-	);
-	// The File Bar's row controls first take the full tier of the overlay below off the File Bar; the
-	// overlay needs the File Bar's side, so it is built after the File Bar.
-	const uncoverFileBarViews = useMemoizedFn(() => fileOverlay.uncoverFileBar());
-	const fileBar = useWorkbenchFileBar({
+	const useFileBarView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView | null =
+		mountedFileBarHost?.useView ?? useNoFileBarView;
+	const fileBarView = useFileBarView({
 		actionRuntime,
-		actionScope: view.actionScope,
-		closeSurfacesOverContent: view.closeSurfacesOverContent,
-		focusTerminal: view.returnToTerminal,
-		mobile: view.mobileLayout,
-		offered: fileBarOffered,
-		reportActionOutcome: view.reportActionOutcome,
-		rootReference: view.shortcutScopeReference,
-		sessions: fileSessions,
-		shortcutLabelForAction,
-		shortcutPlatform,
-		storage: layoutStorage,
-		supplyFocusRegion: view.supplyFocusRegion,
-		surfacesOverContent:
-			tabListShown || view.sidebarPresentation === 'overlay' || view.sidebarPresentation === 'fill',
-		uncoverViews: uncoverFileBarViews,
-		userSettings,
-		workspaceId: activeWorkspaceId,
-	});
-	// The scrim covers the terminal a press on it gives the keys to, so files dropped there go to it.
-	const currentTerminal = useMemoizedFn(() =>
-		resolveActiveTerminalPresentationId(projectWorkspaceRuntime),
-	);
-	// The Explorer's terminal commands: Insert Path into Terminal types into the current terminal as a
-	// drop on the scrim does, and Open in Integrated Terminal opens a Tab as New Tab does.
-	const fileBarTerminals = React.useMemo<FileBarTerminals>(
-		() => ({
-			insertPaths: (context, paths) =>
-				terminalPathDrops?.insertIntoCurrentTerminal(currentTerminal, paths, context.source) ??
-				Promise.resolve({ code: 'terminal-unavailable', kind: 'blocked' }),
-			insertPathsAvailability: (paths) =>
-				terminalPathDrops?.currentTerminalAvailability(currentTerminal, paths) ?? {
-					kind: 'hidden',
-				},
-			openTab: view.openTerminalTab,
-		}),
-		[currentTerminal, terminalPathDrops, view.openTerminalTab],
-	);
-	const fileOverlay = useWorkbenchFileOverlay({
-		actionRuntime,
-		actionScope: view.actionScope,
-		currentTerminal,
-		fileBarDocked: fileBar.column !== null,
-		fileBarPosition: fileBar.position,
-		fileBarShown: fileBar.toggle?.shown === true,
-		fileOpened: fileBar.fileOpened,
-		focusTerminal: view.returnToTerminal,
-		notifications: notificationQueue,
-		offered: fileBarOffered,
-		quickInputSessions,
-		reportActionOutcome: view.reportActionOutcome,
-		rootReference: view.shortcutScopeReference,
-		scopedShortcutBindings: effectiveScopedShortcutBindings,
-		shortcutLabelForAction,
-		shortcutPlatform,
-		sidebarDocked: view.sidebarPresentation === 'docked',
-		storage: layoutStorage,
-		supplyFocusRegion: view.supplyFocusRegion,
-		terminalContext,
-		terminalPathDrops,
-		workspaceId: activeWorkspaceId,
-		workspaces: view.projectWorkspaceState.workspaces,
-	});
-	const openTerminalFile = useWorkbenchTerminalFileLinks({
-		actionScope: view.actionScope,
-		offered: fileBarOffered,
-		openFile: fileOverlay.openFile,
-		sessions: fileSessions,
-		workspaceId: activeWorkspaceId,
-	});
-	const fileTabContents = useWorkbenchFileTabContents({
-		sessions: fileSessions,
-		store: fileOverlay.host?.store ?? null,
-		workspaceId: activeWorkspaceId,
-		workspaces: view.projectWorkspaceState.workspaces,
-	});
-	const codeEditor = useWorkbenchCodeEditor({
-		actionRuntime,
-		actionScope: view.actionScope,
-		heldLabels: configuredCommandKeys.keys.heldLabels,
-		offered: fileBarOffered,
-		quickInput: quickInputSessions,
-		reportActionOutcome: view.reportActionOutcome,
+		configuredCommandHeldLabels: configuredCommandKeys.keys.heldLabels,
+		fileSessionPort,
+		layoutStorage,
+		projectWorkspaceRuntime,
+		scopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
+		shortcutLabelForAction,
 		shortcutPlatform,
+		tabListShown,
+		userSettings,
+		view,
 	});
-	const fileBarContent = fileBar.column ?? fileBar.overlay;
-	const workspaceFileBarMenu = useWorkbenchWorkspaceFileBarMenu({
-		actionRuntime,
-		actionScope: view.actionScope,
-		activeWorkspaceId,
-		available: fileBar.toggle !== null,
-		fileBarSession: fileBarContent?.session ?? null,
-		reportActionOutcome: view.reportActionOutcome,
-	});
+	const fileBar = fileBarView?.fileBar;
+	const fileOverlay = fileBarView?.fileOverlay;
+	const fileBarColumn = fileBar?.column ?? null;
+	const fileBarOverlay = fileBar?.overlay ?? null;
+	const fileBarContent = fileBarColumn ?? fileBarOverlay;
 	const FileBarColumn = fileBarContent?.content ?? null;
-	const fileBarBadge = fileBar.toggle?.badge ?? null;
+	const fileBarBadge = fileBar?.toggle.badge ?? null;
 	const FileBarToggleBadge = fileBarBadge?.Badge ?? null;
 	const fileBarBadgeId = React.useId();
-	const fileBarGitSession = fileBar.gitSession;
+	const fileBarGitSession = fileBar?.gitSession ?? null;
 	const FileBarGitSession = fileBarGitSession?.GitSession ?? null;
-	const FileOverlayHost = fileOverlay.host?.content ?? null;
+	const fileOverlayHost = fileOverlay?.host ?? null;
+	const FileOverlayHost = fileOverlayHost?.content ?? null;
 	// The column that touches the window's start holds the Sidebar button's place in its top row: the
 	// File Bar's toggles row while it docks on the left of the terminal area and the Sidebar does not.
 	const fileBarHoldsSidebarTogglePlace =
-		fileBar.column !== null && fileBar.position === 'left' && view.sidebarPresentation !== 'docked';
+		fileBarColumn !== null && fileBar?.position === 'left' && view.sidebarPresentation !== 'docked';
 	// The File Bar's button stays at the window's end, over the toggles row only while the File Bar
 	// docks there; otherwise the Tab bar keeps its place, and the window's controls, at its end.
-	const tabBarAtWindowEnd = fileBar.column === null || fileBar.position === 'left';
+	const tabBarAtWindowEnd = fileBarColumn === null || fileBar?.position === 'left';
 	const agentPresentation = useWorkbenchAgentPresentation({
 		confirmations: view.authority.agentConfirmations,
 		nameSource: agentNameSource,
@@ -413,7 +323,7 @@ export function Workbench({
 			className={styles['leftPanel']}
 			data-slot='workbench-left-panel'
 			data-workbench-focus-region='sidebar'
-			ref={fileOverlay.sidebarReference}
+			ref={fileOverlay?.sidebarReference}
 		>
 			<WorkbenchSidebar
 				subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
@@ -423,7 +333,7 @@ export function Workbench({
 				createWorkspaceProject={view.createWorkspaceProject}
 				deleteWorkspace={view.deleteWorkspace}
 				environmentMarker={environmentMarkerView}
-				fileBarMenu={workspaceFileBarMenu}
+				fileBarMenu={fileBarView?.workspaceMenu}
 				navigateAgent={view.navigateAgent}
 				acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
 				chooseAgentConfirmation={chooseAgentConfirmationFromMenu}
@@ -592,7 +502,7 @@ export function Workbench({
 		tabListShown ||
 		view.sidebarPresentation === 'overlay' ||
 		view.sidebarPresentation === 'fill' ||
-		fileBar.overlay !== null;
+		fileBarOverlay !== null;
 	// No Workspace has no Tab Strip, so its row keeps the toggle's place and the window's drag. The
 	// mobile layout's bar takes the strip's place.
 	let tabChrome: React.ReactNode;
@@ -611,8 +521,8 @@ export function Workbench({
 	} else if (view.mobileLayout) {
 		tabChrome = (
 			<WorkbenchMobileBar
-				covered={tabListShown || view.sidebarPresentation === 'fill' || fileBar.overlay !== null}
-				fileBarTogglePlace={fileBar.toggle !== null}
+				covered={tabListShown || view.sidebarPresentation === 'fill' || fileBarOverlay !== null}
+				fileBarTogglePlace={fileBar !== undefined}
 				identityIcons={agentPresentation.tabIdentityIcons}
 				onOpenTabList={view.toggleTabList}
 				statusAdornments={agentPresentation.tabStatusAdornments}
@@ -636,7 +546,7 @@ export function Workbench({
 				onSetTabTitle={view.setTabTitle}
 				onTabsChange={view.onTabsChange}
 				parentActionScope={view.actionScope}
-				reserveFileBarToggleSpace={fileBar.toggle !== null && tabBarAtWindowEnd}
+				reserveFileBarToggleSpace={fileBar !== undefined && tabBarAtWindowEnd}
 				reserveSidebarToggleSpace={
 					view.sidebarPresentation !== 'docked' && !fileBarHoldsSidebarTogglePlace
 				}
@@ -653,7 +563,7 @@ export function Workbench({
 	// window's ends it reaches, while the chrome beneath keeps them too, so nothing beneath moves as it
 	// opens.
 	const fileBarLandmark =
-		fileBarContent === null ? null : (
+		fileBarView === null || fileBarContent === null ? null : (
 			<aside
 				aria-label={fileBarContent.label}
 				className={styles['fileBarPanel']}
@@ -665,26 +575,28 @@ export function Workbench({
 					<FileBarColumn
 						actionRuntime={actionRuntime}
 						actionScope={view.actionScope}
-						activeFile={fileOverlay.activeFile}
+						activeFile={fileBarView.fileOverlay.activeFile}
 						activeView={fileBarContent.activeView}
 						atWindowEnd={
-							fileBar.overlay === null ? fileBar.position === 'right' : fileBar.overlay.atWindowEnd
+							fileBarOverlay === null
+								? fileBarView.fileBar.position === 'right'
+								: fileBarOverlay.atWindowEnd
 						}
 						leadingPlace={
 							(
-								fileBar.overlay === null
+								fileBarOverlay === null
 									? fileBarHoldsSidebarTogglePlace
-									: fileBar.overlay.atWindowStart
+									: fileBarOverlay.atWindowStart
 							)
 								? sidebarTogglePlace
 								: null
 						}
-						notifications={notificationQueue}
-						onRowPointerDown={fileBar.column?.onRowPointerDown ?? null}
+						notifications={fileBarView.notifications}
+						onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
 						onSelectView={fileBarContent.onSelectView}
-						openFile={fileOverlay.openFile}
+						openFile={fileBarView.fileOverlay.openFile}
 						platform={shortcutPlatform}
-						quickInput={quickInputSessions}
+						quickInput={fileBarView.quickInput}
 						reportActionOutcome={view.reportActionOutcome}
 						returnToTerminal={view.returnToTerminal}
 						rowMenu={fileBarContent.rowMenu}
@@ -692,7 +604,7 @@ export function Workbench({
 						settings={userSettings}
 						shortcutLabelForAction={shortcutLabelForAction}
 						storage={layoutStorage}
-						terminals={fileBarTerminals}
+						terminals={fileBarView.terminals}
 						toggles={fileBarContent.toggles}
 						viewFocusRequest={fileBarContent.viewFocusRequest}
 					/>
@@ -702,7 +614,6 @@ export function Workbench({
 				)}
 			</aside>
 		);
-	const fileBarColumn = fileBar.column;
 	const fileBarHandle =
 		fileBarColumn === null ? null : (
 			<ResizableHandle
@@ -725,8 +636,7 @@ export function Workbench({
 				{fileBarLandmark}
 			</ResizablePanel>
 		);
-	const fileBarOverlay = fileBar.overlay;
-	const fileBarMoveCatcher = fileBar.moveCatcher;
+	const fileBarMoveCatcher = fileBar?.moveCatcher ?? null;
 	// Without room to dock, the File Bar opens over the terminal area from its side, past a scrim that
 	// takes the press closing it; in the mobile layout it fills the window, as the sidebar list does.
 	let fileBarSurface: React.ReactNode = null;
@@ -752,7 +662,7 @@ export function Workbench({
 				/>
 				<div
 					className={styles['fileBarOverlay']}
-					data-side={fileBar.position}
+					data-side={fileBar?.position}
 					data-slot='workbench-file-bar-overlay'
 					onKeyDown={fileBarOverlay.onKeyDown}
 					style={
@@ -826,13 +736,13 @@ export function Workbench({
 			onFocusCapture={view.onRootFocusCapture}
 			ref={view.shortcutScopeReference}
 		>
-			{fileBarOffered ? (
+			{fileBarView === null ? (
+				statusNotice
+			) : (
 				<div className={styles['noticeColumn']}>
-					<WorkbenchNotificationCards queue={notificationQueue} />
+					<fileBarView.NotificationCards queue={fileBarView.notifications} />
 					{statusNotice}
 				</div>
-			) : (
-				statusNotice
 			)}
 			{view.sidebarPresentation === 'overlay' ? (
 				<>
@@ -936,12 +846,12 @@ export function Workbench({
 					<ResizablePanel id='workbench-main'>
 						<ResizablePanelGroup
 							disableCursor
-							elementRef={fileBar.areaReference}
-							onLayoutChanged={fileBar.onLayoutChanged}
+							elementRef={fileBar?.areaReference}
+							onLayoutChanged={fileBar?.onLayoutChanged ?? ignoreTerminalAreaLayout}
 							orientation='horizontal'
 							resizeTargetMinimumSize={WORKBENCH_RESIZE_TARGET_SIZE_PX}
 						>
-							{fileBarPanel === null || fileBar.position !== 'left' ? null : (
+							{fileBarPanel === null || fileBar?.position !== 'left' ? null : (
 								<>
 									{fileBarPanel}
 									{fileBarHandle}
@@ -954,14 +864,14 @@ export function Workbench({
 										className={styles['tabContent']}
 										data-slot='workbench-tab-content'
 										data-workbench-focus-region='terminal'
-										ref={fileOverlay.terminalAreaReference}
+										ref={fileOverlay?.terminalAreaReference}
 									>
 										{terminalContext !== null && view.hasVisibleTerminalTabs ? (
 											<WorkbenchPanelWorkspace
 												actionRuntime={actionRuntime}
 												authority={view.authority}
 												createPanelTerminal={view.createPanelTerminal}
-												openTerminalFile={openTerminalFile}
+												openTerminalFile={fileBarView?.openTerminalFile}
 												panelWorkspaceStore={terminalContext.panelWorkspaceStore}
 												parentActionScope={view.actionScope}
 												presentationAgentStatuses={agentPresentation.presentationAgentStatuses}
@@ -970,7 +880,7 @@ export function Workbench({
 												terminalAutoFocusAllowed={view.terminalAutoFocusAllowed}
 												terminalContextId={terminalContext.terminalContextId}
 												terminalFocusRequest={view.terminalFocusRequest}
-												terminalPathDrops={terminalPathDrops}
+												terminalPathDrops={fileBarView?.terminalPathDrops}
 												terminalSurface={terminalSurface}
 											/>
 										) : (
@@ -1002,7 +912,7 @@ export function Workbench({
 									</div>
 								</div>
 							</ResizablePanel>
-							{fileBarPanel === null || fileBar.position !== 'right' ? null : (
+							{fileBarPanel === null || fileBar?.position !== 'right' ? null : (
 								<>
 									{fileBarHandle}
 									{fileBarPanel}
@@ -1019,7 +929,7 @@ export function Workbench({
 			    drag region. It stays over the scrim of the File Bar it closes and over the sidebar list
 			    filling the window, whose top band leaves its place empty, so the File Bar can take that
 			    list's place; the Tab list covers it, as it covers the sidebar button. */}
-			{fileBar.toggle === null || tabListShown ? null : (
+			{fileBar === undefined || tabListShown ? null : (
 				<div
 					className={styles['fileBarToggle']}
 					data-raised={
@@ -1070,27 +980,27 @@ export function Workbench({
 			)}
 			{/* The shown Workspace's file overlay lies over the layout, after the File Bar in the focus
 			    order, and never takes part in the layout, so the terminal area keeps its size. */}
-			{fileOverlay.host === null || FileOverlayHost === null ? null : (
+			{fileBarView === null || fileOverlayHost === null || FileOverlayHost === null ? null : (
 				<div className={styles['fileOverlayRegion']} data-workbench-focus-region='file-overlay'>
 					<FileOverlayHost
-						changes={fileBar.gitSession?.changes ?? null}
-						commands={fileOverlay.host.commands}
-						contents={fileTabContents}
-						dispatch={fileOverlay.host.dispatch}
-						editor={codeEditor}
-						focusTerminal={fileOverlay.host.focusTerminal}
-						movePip={fileOverlay.host.movePip}
-						pipPosition={fileOverlay.host.pipPosition}
-						platform={fileOverlay.host.platform}
-						ref={fileOverlay.host.reference}
-						regions={fileOverlay.host.regions}
-						returnFocus={fileOverlay.host.returnFocus}
-						scrimDrop={fileOverlay.host.scrimDrop}
-						shortcutLabels={fileOverlay.host.shortcutLabels}
-						fileBarPosition={fileBar.position}
+						changes={fileBarGitSession?.changes ?? null}
+						commands={fileOverlayHost.commands}
+						contents={fileBarView.fileTabContents}
+						dispatch={fileOverlayHost.dispatch}
+						editor={fileBarView.codeEditor}
+						focusTerminal={fileOverlayHost.focusTerminal}
+						movePip={fileOverlayHost.movePip}
+						pipPosition={fileOverlayHost.pipPosition}
+						platform={fileOverlayHost.platform}
+						ref={fileOverlayHost.reference}
+						regions={fileOverlayHost.regions}
+						returnFocus={fileOverlayHost.returnFocus}
+						scrimDrop={fileOverlayHost.scrimDrop}
+						shortcutLabels={fileOverlayHost.shortcutLabels}
+						fileBarPosition={fileBarView.fileBar.position}
 						sidebarDocked={view.sidebarPresentation === 'docked'}
-						store={fileOverlay.host.store}
-						workspaceId={fileOverlay.host.workspaceId}
+						store={fileOverlayHost.store}
+						workspaceId={fileOverlayHost.workspaceId}
 					/>
 				</div>
 			)}
@@ -1107,12 +1017,14 @@ export function Workbench({
 					update={view.updateSearch}
 				/>
 			)}
-			{fileBarOffered ? <WorkbenchQuickInputSurface sessions={quickInputSessions} /> : null}
-			{fileBarGitSession === null || FileBarGitSession === null ? null : (
+			{fileBarView === null ? null : (
+				<fileBarView.QuickInputSurface sessions={fileBarView.quickInput} />
+			)}
+			{fileBarView === null || fileBarGitSession === null || FileBarGitSession === null ? null : (
 				<FileBarGitSession
-					notifications={notificationQueue}
+					notifications={fileBarView.notifications}
 					openExternal={openExternal}
-					quickInput={quickInputSessions}
+					quickInput={fileBarView.quickInput}
 					session={fileBarGitSession.session}
 					settings={userSettings}
 				/>

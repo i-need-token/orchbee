@@ -11,7 +11,7 @@ import {
 import { fileBarMessages, workbenchMessages } from '@orchbee/i18n';
 
 import type { FileBarPosition, FileBarViewId } from '../../file-bar';
-import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from './workbench-action-ids';
+import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 
 interface RegisterWorkbenchFileBarActionsOptions {
 	/** Whether the File Bar shows now, which Toggle File Bar reports as its checked state. */

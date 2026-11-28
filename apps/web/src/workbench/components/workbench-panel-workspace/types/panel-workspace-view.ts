@@ -3,7 +3,7 @@ import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbe
 import type { TerminalCloseImpact } from '../../../model/terminal-close-impact';
 import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAgentStatus';
 import type { WorkbenchTerminalBellEffect } from '../../../model/WorkbenchTerminalBellEffectCoordinator';
-import type { WorkbenchTerminalPathDrops } from '../../../model/WorkbenchTerminalPathDrops';
+import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalFileOpener } from '../../../types/workbench-terminal-surface';
 import type {
 	PanelLayoutNode,

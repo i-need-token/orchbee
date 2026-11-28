@@ -12,6 +12,7 @@ import { MemoryFileSessionPort } from '../../../file-session';
 import { KeyboardShortcutSettingsController } from '../../../keyboard-shortcuts';
 import { TerminalSettingsController } from '../../../terminal-settings';
 import { WebApplication } from '../../../web-application';
+import { loadWorkbenchFileBarHost } from '../../../workbench';
 import { inertWorkbenchAuthority } from '../../../__tests__/inertWorkbenchAuthority';
 import { memoryUserSettings } from '../../../__tests__/memoryUserSettings';
 import {
@@ -58,6 +59,8 @@ async function composeWindow(distribution: Distribution) {
 		},
 		setItem: () => undefined,
 	};
+	// As the composition root does, the File Bar's host loads before anything lists or shows it.
+	const fileBarHost = offersFileBar(distribution) ? await loadWorkbenchFileBarHost() : undefined;
 	const actionRuntime = new ActionRuntime();
 	const createScope = vi.spyOn(actionRuntime, 'createScope');
 	const fileSessions = new MemoryFileSessionPort();
@@ -77,6 +80,7 @@ async function composeWindow(distribution: Distribution) {
 	});
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
 		platform: 'standard',
+		scopedShortcuts: fileBarHost?.scopedShortcuts,
 		storage,
 	});
 	const applicationLocaleController = new ApplicationLocaleController({
@@ -108,7 +112,7 @@ async function composeWindow(distribution: Distribution) {
 						actionRuntime={actionRuntime}
 						applicationLocaleController={applicationLocaleController}
 						authority={inertWorkbenchAuthority()}
-						fileBarOffered={offersFileBar(distribution)}
+						fileBarHost={fileBarHost}
 						fileSessionPort={fileSessions}
 						keyboardShortcutSettingsController={keyboardShortcutSettingsController}
 						layoutStorage={storage}

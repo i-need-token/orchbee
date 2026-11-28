@@ -27,14 +27,14 @@ import {
 } from '../../file-bar';
 import type { FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
-import { registerWorkbenchFileBarActions } from '../actions/registerWorkbenchFileBarActions';
+import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
-import { buildFileBarRowMenu, showFileBarViewActionId } from '../utils/file-bar-row-menu';
+import { buildFileBarRowMenu, showFileBarViewActionId } from './file-bar-row-menu';
 import { isUnclaimedEscape } from '../utils/isUnclaimedEscape';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
-import type { WorkbenchAuthorityNoticeView } from './useWorkbenchAuthorityNotice';
+import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import {
 	useWorkbenchFileBarMoveDrag,
 	type WorkbenchFileBarMoveCatcher,
@@ -183,7 +183,7 @@ interface WorkbenchFileBarToggle {
 export interface WorkbenchFileBarView {
 	/** The panel group the File Bar shares with the terminal area, whose width decides the dock. */
 	readonly areaReference: React.RefObject<HTMLDivElement | null>;
-	/** Present while the window offers the File Bar and it shows docked. */
+	/** Present while it shows docked. */
 	readonly column: WorkbenchFileBarColumn | null;
 	/**
 	 * Called as a file opens: the File Bar open over the terminal area closes, and answers whether it
@@ -210,8 +210,7 @@ export interface WorkbenchFileBarView {
 	readonly overlay: WorkbenchFileBarOverlay | null;
 	/** The side of the terminal area the File Bar takes, as the user's settings name it. */
 	readonly position: FileBarPosition;
-	/** Present while the window offers the File Bar. */
-	readonly toggle: WorkbenchFileBarToggle | null;
+	readonly toggle: WorkbenchFileBarToggle;
 }
 
 interface UseWorkbenchFileBarOptions {
@@ -227,8 +226,6 @@ interface UseWorkbenchFileBarOptions {
 	readonly focusTerminal: () => void;
 	/** The mobile layout, where the File Bar never docks and fills the window as it opens. */
 	readonly mobile: boolean;
-	/** Whether this window offers the File Bar; without the offer nothing registers, reads or loads. */
-	readonly offered: boolean;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench root, in which the File Bar opens over the terminal area. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
@@ -295,7 +292,6 @@ export function useWorkbenchFileBar({
 	closeSurfacesOverContent,
 	focusTerminal,
 	mobile,
-	offered,
 	reportActionOutcome,
 	rootReference,
 	sessions,
@@ -316,7 +312,6 @@ export function useWorkbenchFileBar({
 	const clampWidth = (width: number): number =>
 		Math.min(FILE_BAR_WIDTH.maximum, Math.max(minimumWidth, Math.round(width)));
 	const [layout, setLayout] = React.useState<FileBarLayout>(() => {
-		if (!offered) return DEFAULT_FILE_BAR_LAYOUT;
 		const stored = readFileBarLayout(storage);
 		return { ...stored, width: clampWidth(stored.width) };
 	});
@@ -411,9 +406,9 @@ export function useWorkbenchFileBar({
 		setSurfacesSeen(surfacesOverContent);
 		if (surfacesOverContent) setOverlayOpen(false);
 	}
-	const dockable = offered && !stepsAside;
+	const dockable = !stepsAside;
 	const docked = dockable && layout.visible;
-	const overlayShown = offered && stepsAside && overlayOpen;
+	const overlayShown = stepsAside && overlayOpen;
 	const shown = docked || overlayShown;
 	// Over the terminal area the File Bar takes the keys as it opens, as the Sidebar over the content
 	// does, and the Sidebar and the Tab list give way to it.
@@ -612,7 +607,6 @@ export function useWorkbenchFileBar({
 	});
 	const onLayoutChanged = useMemoizedFn(
 		(panels: Readonly<Record<string, number>>, meta: ResizableLayoutChangedMeta) => {
-			if (!offered) return;
 			const widthShare = panels[FILE_BAR_PANEL_ID];
 			const widthShareChanged = widthShare !== lastWidthShare.current;
 			lastWidthShare.current = widthShare;
@@ -629,7 +623,6 @@ export function useWorkbenchFileBar({
 		},
 	);
 	React.useEffect(() => {
-		if (!offered) return undefined;
 		const registration = registerWorkbenchFileBarActions({
 			isVisible: shown,
 			move,
@@ -640,14 +633,14 @@ export function useWorkbenchFileBar({
 			typedRuntime,
 		});
 		return () => registration.dispose();
-	}, [actionScope, move, offered, position, shown, showView, toggle, typedRuntime]);
+	}, [actionScope, move, position, shown, showView, toggle, typedRuntime]);
 	// The room the File Bar shares with the terminal area decides whether it docks. As the room
 	// narrows, the terminal area's minimum takes from the docked File Bar, whose pixel width the panel
 	// group then keeps as the room widens again, so the File Bar widens back itself, a frame later,
 	// once the group has followed the room, which no group reports while a divider drags.
 	React.useLayoutEffect(() => {
 		const area = areaReference.current;
-		if (!offered || area === null) return undefined;
+		if (area === null) return undefined;
 		let frame = 0;
 		const measure = (): void => {
 			const { width } = area.getBoundingClientRect();
@@ -664,7 +657,7 @@ export function useWorkbenchFileBar({
 			cancelAnimationFrame(frame);
 			observer.disconnect();
 		};
-	}, [fitColumn, minimumWidth, offered]);
+	}, [fitColumn, minimumWidth]);
 	// Over the terminal area the File Bar follows that area, which it opens from.
 	const [overlayPlace, setOverlayPlace] = React.useState<FileBarOverlayPlace | null>(null);
 	React.useLayoutEffect(() => {
@@ -730,7 +723,7 @@ export function useWorkbenchFileBar({
 	if (shown && workspaceId !== null && !shownWorkspaces.has(workspaceId)) {
 		setShownWorkspaces(new Set([...shownWorkspaces, workspaceId]));
 	}
-	const holding = offered && workspaceId !== null && (shown || shownWorkspaces.has(workspaceId));
+	const holding = workspaceId !== null && (shown || shownWorkspaces.has(workspaceId));
 	const [session, setSession] = React.useState<FileWorkspaceSession | null>(null);
 	React.useEffect(() => {
 		if (sessions === null || !holding || workspaceId === null) return undefined;
@@ -776,19 +769,15 @@ export function useWorkbenchFileBar({
 		position,
 		rootReference,
 	});
-	const toggleView = offered
-		? {
-				badge:
-					shown || session === null || load.kind !== 'ready'
-						? null
-						: { Badge: load.module.FileBarToggleBadge, session },
-				label: intl.formatMessage(
-					shown ? fileBarMessages.hideFileBar : fileBarMessages.showFileBar,
-				),
-				onToggle: invokeToggle,
-				shown,
-			}
-		: null;
+	const toggleView = {
+		badge:
+			shown || session === null || load.kind !== 'ready'
+				? null
+				: { Badge: load.module.FileBarToggleBadge, session },
+		label: intl.formatMessage(shown ? fileBarMessages.hideFileBar : fileBarMessages.showFileBar),
+		onToggle: invokeToggle,
+		shown,
+	};
 	const loaded = load.kind === 'ready' ? load.module : null;
 	const changes = React.useMemo(
 		() => (loaded === null || session === null ? null : loaded.overlayChanges(session, intl)),

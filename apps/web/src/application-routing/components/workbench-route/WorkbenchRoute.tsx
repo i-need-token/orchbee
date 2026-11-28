@@ -20,7 +20,7 @@ export function WorkbenchRoute(): ReactNode {
 		clientBuild,
 		clientUpdate,
 		environmentMarker,
-		fileBarOffered,
+		fileBarHost,
 		fileSessionPort,
 		keyboardShortcutSettingsController,
 		layoutStorage,
@@ -54,7 +54,7 @@ export function WorkbenchRoute(): ReactNode {
 			clientBuild={clientBuild}
 			clientUpdate={clientUpdate}
 			environmentMarker={environmentMarker}
-			fileBarOffered={fileBarOffered}
+			fileBarHost={fileBarHost}
 			fileSessionPort={fileSessionPort}
 			keyboardShortcutSettingsController={keyboardShortcutSettingsController}
 			layoutStorage={layoutStorage}

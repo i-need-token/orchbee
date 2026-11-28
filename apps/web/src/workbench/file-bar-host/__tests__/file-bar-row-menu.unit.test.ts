@@ -11,7 +11,7 @@ import {
 	type FileBarRowMenuEntry,
 	type FileBarViewId,
 } from '../../../file-bar';
-import { registerWorkbenchFileBarActions } from '../../actions/registerWorkbenchFileBarActions';
+import { registerWorkbenchFileBarActions } from '../registerWorkbenchFileBarActions';
 import type { WorkbenchActionCatalog } from '../../actions/workbench-action-ids';
 import { buildFileBarRowMenu } from '../file-bar-row-menu';
 import {

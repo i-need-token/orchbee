@@ -23,6 +23,7 @@ import {
 	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 import {
+	loadWorkbenchFileBarHost,
 	matchesWorkbenchProjectCreation,
 	resolveActiveTerminalPresentationId,
 	WorkbenchUpdateCheckModel,
@@ -323,9 +324,11 @@ async function run(
 	// Search is withheld in every distribution until it is finished (ORC-424); its code stays
 	// for later.
 	const searchOffered = false;
-	const fileBarOffered = offersFileBar(bootstrap.distribution);
-	// The File Bar's code loads only where the window offers it, before anything that shows it.
-	const openFileSessions = fileBarOffered ? await loadServerFileSessions() : undefined;
+	// The File Bar's code loads only where the window offers it, before anything that lists its
+	// shortcuts, opens its sessions or shows it, so nothing ever shows part of it.
+	const [openFileSessions, fileBarHost] = offersFileBar(bootstrap.distribution)
+		? await Promise.all([loadServerFileSessions(), loadWorkbenchFileBarHost()])
+		: [undefined, undefined];
 	const environmentMarker =
 		bootstrap.distribution === 'release'
 			? undefined
@@ -352,8 +355,8 @@ async function run(
 	);
 	// Shortcut overrides are this device's own, so browser storage keeps them.
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
-		fileBarOffered,
 		platform: shortcutPlatform,
+		scopedShortcuts: fileBarHost?.scopedShortcuts,
 		searchOffered,
 		storage: storage.preferences,
 	});
@@ -484,7 +487,7 @@ async function run(
 		clientBuild: { distribution: bootstrap.distribution, version: bootstrap.applicationVersion },
 		clientUpdate,
 		environmentMarker,
-		fileBarOffered,
+		fileBarHost,
 		keyboardShortcutSettingsController,
 		layoutStorage: storage.preferences,
 		macosTerminalInputSettingsController,
