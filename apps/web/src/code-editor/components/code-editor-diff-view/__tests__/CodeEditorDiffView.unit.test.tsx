@@ -25,19 +25,34 @@ afterAll(() => {
 });
 
 class FakeModel {
-	/** A Set keeps the order listeners were added in, as Monaco's emitters do. */
-	private readonly disposeListeners = new Set<() => void>();
+	/**
+	 * The listeners in the order they were added, delivered as Monaco's emitters deliver them: from
+	 * the list as it stood, skipping one removed meanwhile, except that removing the only one left
+	 * forgets the list without clearing its place, so a delivery under way still calls it.
+	 */
+	private listeners: ((() => void) | null)[] = [];
+	private size = 0;
 
 	public dispose(): void {
-		for (const listener of this.disposeListeners) listener();
+		const delivered = this.listeners;
+		for (const listener of delivered) listener?.();
 	}
 
 	public onWillDispose(listener: () => void): { dispose(): void } {
 		const entry = (): void => listener();
-		this.disposeListeners.add(entry);
+		this.listeners.push(entry);
+		this.size += 1;
+		let removed = false;
 		return {
 			dispose: () => {
-				this.disposeListeners.delete(entry);
+				if (removed) return;
+				removed = true;
+				this.size -= 1;
+				if (this.size === 0) {
+					this.listeners = [];
+					return;
+				}
+				this.listeners[this.listeners.indexOf(entry)] = null;
 			},
 		};
 	}

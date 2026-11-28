@@ -72,12 +72,14 @@ export function useDiffEditor({
 			const shown = instance.saveViewState();
 			if (shown !== null) viewStates.set(viewStateKey, shown);
 		};
-		// Added before Monaco's own listeners, these run first.
+		// Added before Monaco's own listeners, these run first. The editor lets go before it stops
+		// watching, as Monaco's emitter still calls a listener removed during its delivery once that
+		// listener is the only one left, and Monaco's own would then report the side as a bug.
 		const letGo = (): void => {
 			if (!held) return;
-			releaseHeldReference.current();
 			saveShown();
 			instance.setModel(null);
+			releaseHeldReference.current();
 		};
 		releaseHeldReference.current();
 		const watches = [original.onWillDispose(letGo), modified.onWillDispose(letGo)];
