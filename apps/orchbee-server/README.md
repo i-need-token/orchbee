@@ -1575,8 +1575,9 @@ Every trace round-trips through the replay codec; one seed also replays against 
 Successful traces are otherwise executed once. A failure retains its original seed and trace and
 shrinks against the same failure fingerprint.
 
-The Server's two TLA+ models, `local-terminal-coordinator` and `session-restart-handover`, run only
-when they change, as [TLA+ models](../../docs/VERIFICATION.md#tla-models) describes.
+The Server's three TLA+ models, `local-terminal-coordinator`, `session-restart-handover` and
+`remote-node-lifecycle`, run only when they change, as
+[TLA+ models](../../docs/VERIFICATION.md#tla-models) describes.
 
 ## Workspace terminal creation
 

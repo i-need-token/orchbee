@@ -379,6 +379,10 @@ connection between that Worker and the Session's Server.
 - **Loss.** A Worker whose channel ends, by `end`, a cancel, or a lost link, exits, and its
   Terminal Host keeps every terminal running. Nothing of the node ends with the link.
 
+[`RemoteNodeLifecycle`](../../apps/orchbee-server/formal/tla/RemoteNodeLifecycle.tla) checks the
+Start and Loss rules together with the Session's side of a lost channel, its stop and deletion, and
+the machine's reclaim and restart.
+
 ### Capacity
 
 Requires capability `capacity`. The hub sends the request `capacity`, which has no member, and the

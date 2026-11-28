@@ -190,9 +190,9 @@ Decided: a dropped link ends nothing on the machine, and the Session resumes whe
 - A command whose result the Session cannot know reports that its outcome is unknown, and nothing retries it.
 - When the hub reconnects, as it does today, the Server has the helper start a replacement Worker, which adopts the Host. Each terminal reattaches with its current screen.
 - No time limit applies (decision 16). The Session's computer sleeping, restarting or losing its Server counts as a drop, and the Session reconnects when it runs again.
-- A stop or close made while the machine is unreachable is recorded in the Session, and the next connection carries it out before anything else.
+- A stop or close made while the machine is unreachable is recorded in the Session, and the next connection carries it out before anything else. A stop of the Session itself is recorded the same way, but a stopped Session connects to no machine: that machine's terminals of the Session keep running until the Session starts again, whose first connection ends them before the Session relaunches them, until the machine reclaims them, or until it restarts. A Session deleted meanwhile never connects again, so they keep running until the machine restarts or reclaims them.
 - When the machine restarts, its terminals are gone. Once it is reachable, the Session reopens them there, as a restarting Session restores its own, with the [output it kept](../../apps/orchbee-server/docs/workbench-checkpoint.md#terminal-output-replay).
-- The node lifecycle, with its drops, adoptions, recorded stops and machine restarts, is distributed state, so slice 3 follows [Modeling and Correctness](../../docs/MODELING-AND-CORRECTNESS.md).
+- The node lifecycle, with its drops, adoptions, recorded stops, Session stops, reclaims and machine restarts, is distributed state, so slice 3 follows [Modeling and Correctness](../../docs/MODELING-AND-CORRECTNESS.md): [`RemoteNodeLifecycle`](../../apps/orchbee-server/formal/tla/RemoteNodeLifecycle.tla) checks these rules.
 
 ## Versions
 

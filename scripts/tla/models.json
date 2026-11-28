@@ -159,6 +159,32 @@
 			]
 		},
 		{
+			"id": "remote-node-lifecycle",
+			"module": "apps/orchbee-server/formal/tla/RemoteNodeLifecycle.tla",
+			"config": "apps/orchbee-server/formal/tla/RemoteNodeLifecycle.cfg",
+			"requiredCoverage": [
+				"Open",
+				"HelperEnds",
+				"HelperStarts",
+				"Adopt",
+				"StartHost",
+				"CarryOutStop",
+				"CarryOutEnd",
+				"Reattach",
+				"Reopen",
+				"Stop",
+				"Send",
+				"Reply",
+				"SessionStops",
+				"SessionStarts",
+				"SessionDeletes",
+				"Reclaim",
+				"Drop",
+				"WorkerLeaves",
+				"Restart"
+			]
+		},
+		{
 			"id": "session-restart-handover",
 			"module": "apps/orchbee-server/formal/tla/SessionRestartHandover.tla",
 			"config": "apps/orchbee-server/formal/tla/SessionRestartHandover.cfg",
