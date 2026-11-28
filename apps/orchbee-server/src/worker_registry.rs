@@ -217,13 +217,6 @@ impl WorkerRegistry {
 
     /// Admits the Worker of `machine`'s remote node, one per machine. Its id names it among the
     /// Session's Workers, so an id another Worker holds is a duplicate.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "a remote node joins only through the machine link, which carries no Worker yet"
-        )
-    )]
     pub(crate) fn admit_node(
         &mut self,
         machine: MachineId,
@@ -313,13 +306,6 @@ impl WorkerRegistry {
     /// Registers the carrier of a remote node's Worker. A replacement serves no job until
     /// [`Self::serve_adopted`]. Titles, the Agent catalog and the Agent leaf follow the local
     /// Worker only.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "a remote node joins only through the machine link, which carries no Worker yet"
-        )
-    )]
     pub(crate) fn register_node_carrier(
         registry: &Arc<Mutex<Self>>,
         generation: NonZeroU64,
@@ -495,6 +481,27 @@ impl WorkerRegistry {
     /// nothing in the Session.
     pub(crate) fn capture_handle(&self) -> Option<WorkerRequestHandle> {
         self.active.as_ref().and_then(serving_handle)
+    }
+
+    /// The serving carrier of `machine`'s remote node, whichever generation serves it now; none
+    /// while a restart holds the Session's Workers.
+    pub(crate) fn node_handle(&self, machine: &MachineId) -> Option<WorkerRequestHandle> {
+        if self.held {
+            return None;
+        }
+        self.nodes.get(machine).and_then(serving_handle)
+    }
+
+    /// The live carrier of the Worker of `generation`, local or remote, while it has not adopted
+    /// its Hosts yet.
+    pub(crate) fn adopting_handle_at(&self, generation: NonZeroU64) -> Option<WorkerRequestHandle> {
+        self.workers()
+            .find(|worker| worker.generation == generation)
+            .and_then(|worker| worker.carrier.as_ref())
+            .filter(|carrier| !carrier.serving)
+            .map(|carrier| &carrier.request_handle)
+            .filter(|request_handle| request_handle.is_active())
+            .cloned()
     }
 
     /// The live carrier of a replacement Worker that has not adopted its Host yet.

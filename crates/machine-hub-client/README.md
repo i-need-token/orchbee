@@ -9,6 +9,7 @@ application, as `orchbee --machine-hub`; this crate is how every other process r
 - The `orchbee` application: the CLI's machine commands reach the hub through the owner, and the
   hub process, its askpass helpers and the link helper bind and connect through the endpoints.
 - Its Workbench Client: the TUI's machine discovery and the Session carriers.
+- The Server: a Session's remote nodes, through the `node` channels it opens as a hub client.
 
 A shared crate holds them so that a process of another application, which may reach no crate of
 this one ([Rust](../../docs/RUST.md#placement-and-workspace-ownership)), can attach too.
@@ -21,7 +22,9 @@ client attaches for, and the program that starts a hub when none runs, which ser
 going away, sends requests, takes events and notices, and opens, writes, ends and reads channels.
 `end`, `running` and `present` end or observe a hub on purpose, `deliver` hands a login answer to
 its question's own endpoint, and `read_sessions` tells whether a local Session lives, as the hub
-reads it for its lifetime.
+reads it for its lifetime. `carry` copies one open channel to and from a local stream, of which
+`pair` makes two connected ends, and `nodes` tells whether this build's hub carries `node`
+channels, which the release environment's capabilities withhold.
 
 The endpoints are private named pipes on Windows and Unix sockets in this environment's socket
 folder elsewhere. Every accepted or connected stream has proved its peer is this user before a byte

@@ -22,8 +22,8 @@ use orchbee_local_peer_credentials::require_same_effective_user;
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 use orchbee_local_runtime::{LogLevel, LogValue, log_event};
 use orchbee_local_worker_protocol::{
-    LocalWorkerMessage, ProtocolError, ReadMessageError, RejectionReason, read_message,
-    write_message,
+    LocalWorkerMessage, ProtocolError, ReadMessageError, RejectionReason, WorkerHello,
+    read_message, write_message,
 };
 use orchbee_workbench_protocol::PresentationLaunchProgram;
 
@@ -285,49 +285,7 @@ fn admit_candidate(
     replacing: Option<orchbee_local_worker_protocol::WorkerId>,
     ended: Option<Box<dyn FnOnce() + Send>>,
 ) -> Option<thread::JoinHandle<()>> {
-    // The handshake waits through these timeouts, which only blocking mode honors. The managed
-    // listener is nonblocking, and macOS hands that flag to every socket it accepts, so a hello
-    // still in flight would otherwise read as a would-block handshake timeout.
-    if stream.set_nonblocking(false).is_err()
-        || stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT)).is_err()
-        || stream.set_write_timeout(Some(HANDSHAKE_TIMEOUT)).is_err()
-        || require_same_effective_user(&stream).is_err()
-    {
-        return None;
-    }
-
-    let message = match read_message(&mut stream) {
-        Ok(message) => message,
-        Err(ReadMessageError::Protocol(ProtocolError::IncompatibleVersion { .. })) => {
-            send_rejection(&mut stream, RejectionReason::IncompatibleProtocol);
-            return None;
-        }
-        Err(ReadMessageError::Io(error))
-            if matches!(
-                error.kind(),
-                io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
-            ) =>
-        {
-            send_rejection(&mut stream, RejectionReason::HandshakeTimeout);
-            return None;
-        }
-        Err(ReadMessageError::Io(_) | ReadMessageError::Protocol(_)) => {
-            send_rejection(&mut stream, RejectionReason::MalformedFrame);
-            return None;
-        }
-    };
-    let LocalWorkerMessage::WorkerHello(hello) = message else {
-        send_rejection(&mut stream, RejectionReason::WrongMessage);
-        return None;
-    };
-    if hello.cohort() != expected_cohort {
-        send_rejection(&mut stream, RejectionReason::IncompatibleCohort);
-        return None;
-    }
-    if CapabilityWorkerId::from_bytes(hello.worker_id().as_bytes()).is_err() {
-        send_rejection(&mut stream, RejectionReason::MalformedFrame);
-        return None;
-    }
+    let hello = read_hello(&mut stream, Some(expected_cohort))?;
     // A replacement keeps the Session's Worker id, so no other Worker takes the lost one's place.
     if replacing.is_some_and(|expected| expected != hello.worker_id()) {
         send_rejection(&mut stream, RejectionReason::DuplicateWorker);
@@ -392,6 +350,121 @@ fn admit_candidate(
             None
         }
     }
+}
+
+/// Admits the Worker of `machine`'s remote node on `stream`, which carries the machine hub's `node`
+/// channel to it, as the Worker `worker` names: the Session chose that id, and the machine's link
+/// helper admitted the node's release, so no cohort is compared. Its carrier serves no job until it
+/// adopted the node's Hosts. Returns the Worker's generation.
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+fn admit_node(
+    mut stream: UnixStream,
+    registry: &Arc<Mutex<WorkerRegistry>>,
+    machine: orchbee_machine_protocol::MachineId,
+    worker: orchbee_local_worker_protocol::WorkerId,
+) -> Option<std::num::NonZeroU64> {
+    let hello = read_hello(&mut stream, None)?;
+    if hello.worker_id() != worker {
+        send_rejection(&mut stream, RejectionReason::DuplicateWorker);
+        return None;
+    }
+    let system_shell = hello
+        .system_shell()
+        .and_then(|name| PresentationLaunchProgram::parse(name.as_str()).ok());
+    let admission = match registry.lock() {
+        Ok(mut registry) => registry.admit_node(machine, hello.worker_id(), system_shell),
+        Err(_poisoned) => return None,
+    };
+    let generation = match admission {
+        WorkerAdmission::Accepted { generation } => generation,
+        WorkerAdmission::Duplicate { .. } => {
+            send_rejection(&mut stream, RejectionReason::DuplicateWorker);
+            return None;
+        }
+        WorkerAdmission::GenerationExhausted => return None,
+    };
+    if write_message(
+        &mut stream,
+        &LocalWorkerMessage::WorkerAccepted { generation },
+    )
+    .is_err()
+    {
+        cancel_pending_admission(registry, generation);
+        return None;
+    }
+    let carrier = create_worker_carrier(hello.worker_id(), generation);
+    let Some(registered_owner) =
+        WorkerRegistry::register_node_carrier(registry, generation, carrier, false)
+    else {
+        cancel_pending_admission(registry, generation);
+        return None;
+    };
+    // The Worker runs on the machine, so no process of it is held here.
+    let spawned = thread::Builder::new()
+        .name("orchbee-node-worker".to_owned())
+        .spawn(move || {
+            connection_end::serve(
+                registered_owner,
+                stream,
+                connection_end::WorkerProcess::open(None),
+            );
+        });
+    match spawned {
+        Ok(_wire) => Some(generation),
+        Err(error) => {
+            connection_end::not_started(error.kind(), &connection_end::WorkerProcess::open(None));
+            None
+        }
+    }
+}
+
+/// Readies `stream` for the handshake, proves its peer is this user, and reads a Worker's hello,
+/// answering one it refuses: a Worker of another cohort when `cohort` names this Server's.
+fn read_hello(stream: &mut UnixStream, cohort: Option<&str>) -> Option<WorkerHello> {
+    // The handshake waits through these timeouts, which only blocking mode honors. The managed
+    // listener is nonblocking, and macOS hands that flag to every socket it accepts, so a hello
+    // still in flight would otherwise read as a would-block handshake timeout.
+    if stream.set_nonblocking(false).is_err()
+        || stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT)).is_err()
+        || stream.set_write_timeout(Some(HANDSHAKE_TIMEOUT)).is_err()
+        || require_same_effective_user(&*stream).is_err()
+    {
+        return None;
+    }
+
+    let message = match read_message(stream) {
+        Ok(message) => message,
+        Err(ReadMessageError::Protocol(ProtocolError::IncompatibleVersion { .. })) => {
+            send_rejection(stream, RejectionReason::IncompatibleProtocol);
+            return None;
+        }
+        Err(ReadMessageError::Io(error))
+            if matches!(
+                error.kind(),
+                io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+            ) =>
+        {
+            send_rejection(stream, RejectionReason::HandshakeTimeout);
+            return None;
+        }
+        Err(ReadMessageError::Io(_) | ReadMessageError::Protocol(_)) => {
+            send_rejection(stream, RejectionReason::MalformedFrame);
+            return None;
+        }
+    };
+    let LocalWorkerMessage::WorkerHello(hello) = message else {
+        send_rejection(stream, RejectionReason::WrongMessage);
+        return None;
+    };
+    if cohort.is_some_and(|cohort| hello.cohort() != cohort) {
+        send_rejection(stream, RejectionReason::IncompatibleCohort);
+        return None;
+    }
+    if CapabilityWorkerId::from_bytes(hello.worker_id().as_bytes()).is_err() {
+        send_rejection(stream, RejectionReason::MalformedFrame);
+        return None;
+    }
+    Some(hello)
 }
 
 fn send_rejection(stream: &mut UnixStream, reason: RejectionReason) {

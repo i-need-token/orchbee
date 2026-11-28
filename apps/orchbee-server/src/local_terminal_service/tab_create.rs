@@ -34,6 +34,7 @@ impl LocalTerminalService {
         expiry: Option<LeaseExpiresAtUnixMilliseconds>,
         capture: LaunchCapture,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
+        self.reach_context_node(&command);
         let (prepared, handle) = {
             let Ok(workers) = self.workers.lock() else {
                 return Ok(unavailable(

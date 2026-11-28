@@ -1,9 +1,11 @@
-//! Strict retained navigation without physical Worker authority or historical shapes.
+//! Strict retained navigation without physical Worker authority or historical shapes. A Directory
+//! of this computer restores onto its local Worker; one a remote node serves keeps its machine and
+//! the Worker id the Session chose for that node.
 use std::collections::BTreeMap;
 
 use orchbee_workbench_protocol::{
     Directory, Navigation, Project, WorkbenchDirectoryId, WorkbenchDirectoryPath,
-    WorkbenchProjectId, WorkbenchWorkspaceId, WorkerId, Workspace,
+    WorkbenchMachineId, WorkbenchProjectId, WorkbenchWorkspaceId, WorkerId, Workspace,
 };
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +27,17 @@ pub(super) struct StoredNavigation {
 struct StoredDirectory {
     directory_id: WorkbenchDirectoryId,
     path: WorkbenchDirectoryPath,
+    /// The remote node that serves the Directory; omitted for this computer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    node: Option<StoredNode>,
+}
+
+/// A remote node, as a Directory it serves names it.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct StoredNode {
+    machine: WorkbenchMachineId,
+    worker_id: WorkerId,
 }
 
 impl StoredDirectory {
@@ -32,8 +45,12 @@ impl StoredDirectory {
         Directory {
             directory_id: self.directory_id.clone(),
             path: self.path.clone(),
-            worker_id: worker.clone(),
-            machine: None,
+            worker_id: self
+                .node
+                .as_ref()
+                .map_or(worker, |node| &node.worker_id)
+                .clone(),
+            machine: self.node.as_ref().map(|node| node.machine.clone()),
         }
     }
 }
@@ -54,12 +71,20 @@ impl StoredNavigation {
             .directories
             .into_iter()
             .map(|directory| {
-                if directory.worker_id != *worker {
-                    return Err(WorkbenchCheckpointError::ForeignWorker);
-                }
+                let node = match directory.machine {
+                    Some(machine) => Some(StoredNode {
+                        machine,
+                        worker_id: directory.worker_id,
+                    }),
+                    None if directory.worker_id != *worker => {
+                        return Err(WorkbenchCheckpointError::ForeignWorker);
+                    }
+                    None => None,
+                };
                 Ok(StoredDirectory {
                     directory_id: directory.directory_id,
                     path: directory.path,
+                    node,
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;

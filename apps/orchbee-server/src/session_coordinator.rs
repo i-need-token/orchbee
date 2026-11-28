@@ -462,6 +462,39 @@ impl SessionCoordinator {
         orchbee_capability_node_protocol::WorkerId::from_bytes(value.to_be_bytes()).ok()
     }
 
+    /// The machine whose remote node serves `context`, through its Workspace's primary Directory;
+    /// none for a context on this computer.
+    pub(crate) fn context_machine(
+        &self,
+        context: &orchbee_workbench_protocol::WorkbenchTerminalContextId,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchMachineId> {
+        let navigation = &self.workbench.as_ref()?.snapshot().navigation;
+        let workspace = navigation
+            .workspaces
+            .iter()
+            .find(|workspace| &workspace.terminal_context_id == context)?;
+        navigation
+            .directory(workspace.primary_directory_id.as_ref()?)?
+            .machine
+            .clone()
+    }
+
+    /// The Worker id the Session's Directories name for `machine`'s remote node, which every Worker
+    /// of that node connects with; none before the Session placed anything there.
+    pub(crate) fn machine_worker(
+        &self,
+        machine: &orchbee_workbench_protocol::WorkbenchMachineId,
+    ) -> Option<orchbee_workbench_protocol::WorkerId> {
+        self.workbench
+            .as_ref()?
+            .snapshot()
+            .navigation
+            .directories
+            .iter()
+            .find(|directory| directory.machine.as_ref() == Some(machine))
+            .map(|directory| directory.worker_id.clone())
+    }
+
     pub(crate) fn viewer_target(
         &self,
         reference: &RequestId,

@@ -61,6 +61,18 @@ existing typed unavailable results.
 
 Created members are exposed through authorized snapshots and `attach-binding`. Pending/final command results, immutable completion tokens and unknown-outcome rules remain authoritative. A path removed after association produces a truthful launch failure and retains committed membership; no second home launch follows. Association validates one point in time, not future accessibility. Deadlines do not make arbitrary filesystem syscalls interruptible; process claims remain bounded by the supported host/filesystem cohort.
 
+## Remote nodes
+
+A `workspace.launch` whose options name `machine` places the Workspace on that machine's remote
+node: the node's Worker validates the directory and creates the first terminal, and the committed
+Directory names the machine and that Worker. The Server reaches the node before validation and
+starts it when none serves, connecting the machine first when it is not online; a node that cannot
+serve, or a Server that runs no remote nodes, reports `no-compatible-worker`. Later Tab, split,
+Panel and restored terminals of the Workspace reach the same node and run on its Worker, as the
+Directory's exact Worker constraint requires. A checkpoint keeps the node's Directory, with its
+machine and Worker, and none of its terminals' bindings or observations, so a restart keeps the
+Workspace without reopening those terminals.
+
 ## Correctness and evidence
 
 Server alone writes Directory identities, selection, revision and retained command results. Worker owns point-in-time path validation and launch admission. Tests must cover two Clients, concurrent validation, revision changes, Worker replacement, result loss/replay, capacity, exact cwd/Worker, joint commit and at-most-once execution. Unrelated Workspaces and terminals must survive unchanged. This workflow has no separate retained TLA model.
@@ -93,7 +105,7 @@ the next validation or Launch. Its two consecutive probes exercise that boundary
 Protocol, Server and Worker activate together as one unpublished local cohort. No shipped Desktop
 state is imported and no legacy writer is switched. Directory configuration retention and strict
 version 1–5 migration to normalized version 6 follow the [checkpoint contract](workbench-checkpoint.md).
-Association success alone does not prove restart or fresh terminal launch. Remote Workers,
-SSH, installation and public release remain separate work. Rollback restores the
+Association success alone does not prove restart or fresh terminal launch. Association on a
+remote node, SSH, installation and public release remain separate work. Rollback restores the
 prior unused cohort; it cannot discard accepted execution effects or revive terminated processes.
 This file remains with the Server as the maintained behavioral and evidence owner after delivery.

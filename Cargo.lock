@@ -1800,6 +1800,7 @@ dependencies = [
  "orchbee-local-peer-credentials",
  "orchbee-local-runtime",
  "orchbee-local-worker-protocol",
+ "orchbee-machine-hub-client",
  "orchbee-machine-protocol",
  "orchbee-terminal-protocol",
  "orchbee-workbench-protocol",

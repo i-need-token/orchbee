@@ -167,11 +167,12 @@ impl WorkbenchAuthority {
             terminal_context_id: terminal_context_id.clone(),
             label: label.as_str().to_owned(),
         });
+        // The caller probed the directory on the Worker of the node the launch names, if any.
         candidate.navigation.directories.push(Directory {
             directory_id: directory_id.clone(),
             worker_id: worker_id.clone(),
             path: path.clone(),
-            machine: None,
+            machine: options.machine,
         });
         super::super::workspace_organization::append_workspace_order(
             &mut candidate.navigation,

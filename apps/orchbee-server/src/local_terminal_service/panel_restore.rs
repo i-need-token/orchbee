@@ -21,6 +21,7 @@ impl LocalTerminalService {
         self: &Arc<Self>,
         command: WorkbenchCommand,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
+        self.reach_context_node(&command);
         let busy = |command: &WorkbenchCommand| {
             unavailable(command, WorkbenchCommandUnavailableReason::ServerBusy)
         };

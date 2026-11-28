@@ -20,6 +20,7 @@ impl SessionCoordinator {
             .ok_or_else(|| io::Error::other("Workbench unavailable"))
     }
 
+    /// The checkpoint's live terminals and their exact targets, a remote node's left out.
     pub(crate) fn checkpoint_observation_targets(
         &self,
     ) -> io::Result<(
@@ -35,8 +36,12 @@ impl SessionCoordinator {
         let facts = self
             .agent_registration_for_bindings(&bindings)
             .map_err(|_| io::Error::other("checkpoint membership unavailable"))?;
+        let nodes = workbench.node_workers();
         let mut targets = Vec::new();
         for fact in facts {
+            if nodes.contains(&fact.binding().worker_id) {
+                continue;
+            }
             let terminal_id = u128::from_str_radix(fact.binding().terminal_id.as_str(), 16)
                 .ok()
                 .and_then(|id| {

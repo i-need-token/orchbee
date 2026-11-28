@@ -126,6 +126,9 @@ impl WorkbenchAuthority {
         let directories = context_directories(snapshot, local_worker)?;
         let mut targets = Vec::new();
         for context in &snapshot.terminal_contexts {
+            if node_serves(snapshot, &context.terminal_context_id) {
+                continue;
+            }
             let working_directory = directories
                 .get(&context.terminal_context_id)
                 .ok_or(WorkbenchRestoreError::TargetChanged)?;
@@ -293,6 +296,9 @@ impl WorkbenchAuthority {
     }
 }
 
+/// The working directory of each Terminal Context this computer serves. A context whose Workspace a
+/// remote node serves has none, since its terminals are not restored yet; a Directory of any other
+/// Worker refuses.
 fn context_directories(
     snapshot: &Snapshot,
     local_worker: &WorkerId,
@@ -305,7 +311,7 @@ fn context_directories(
         .navigation
         .directories
         .iter()
-        .any(|directory| directory.worker_id != *local_worker)
+        .any(|directory| directory.machine.is_none() && directory.worker_id != *local_worker)
     {
         return Err(WorkbenchRestoreError::ForeignWorker);
     }
@@ -317,10 +323,13 @@ fn context_directories(
                 snapshot
                     .navigation
                     .directory(id)
-                    .map(|directory| directory.path.clone())
                     .ok_or(WorkbenchRestoreError::TargetChanged)
             })
             .transpose()?;
+        if directory.is_some_and(|directory| directory.machine.is_some()) {
+            continue;
+        }
+        let directory = directory.map(|directory| directory.path.clone());
         if directories
             .insert(workspace.terminal_context_id.clone(), directory)
             .is_some()
@@ -329,6 +338,18 @@ fn context_directories(
         }
     }
     Ok(directories)
+}
+
+/// Whether a remote node serves `context`, through its Workspace's primary Directory.
+fn node_serves(snapshot: &Snapshot, context: &WorkbenchTerminalContextId) -> bool {
+    snapshot
+        .navigation
+        .workspaces
+        .iter()
+        .find(|workspace| &workspace.terminal_context_id == context)
+        .and_then(|workspace| workspace.primary_directory_id.as_ref())
+        .and_then(|id| snapshot.navigation.directory(id))
+        .is_some_and(|directory| directory.machine.is_some())
 }
 
 fn find_presentation<'node>(

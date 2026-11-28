@@ -62,6 +62,8 @@ mod process_observer;
 mod projection;
 mod prompt_line;
 mod prompt_readiness;
+mod remote_nodes;
+pub(crate) use remote_nodes::RemoteNodes;
 mod send;
 mod tab_close;
 mod tab_create;
@@ -119,6 +121,7 @@ pub(crate) struct LocalTerminalService {
     terminal_output: std::sync::OnceLock<Arc<crate::terminal_output::TerminalOutput>>,
     terminal_runtime: Arc<crate::terminal_runtime::TerminalRuntime>,
     file_bar: std::sync::OnceLock<Arc<crate::file_bar::FileBar>>,
+    remote_nodes: std::sync::OnceLock<Arc<dyn RemoteNodes>>,
     workers: Arc<Mutex<WorkerRegistry>>,
     coordinator: RecordedLock<SessionCoordinator>,
     controllers: Mutex<
@@ -188,6 +191,7 @@ impl LocalTerminalService {
             terminal_output: std::sync::OnceLock::new(),
             terminal_runtime: Arc::default(),
             file_bar: std::sync::OnceLock::new(),
+            remote_nodes: std::sync::OnceLock::new(),
             workers,
             coordinator: RecordedLock::new(
                 SessionCoordinator::new(workbench).with_agent_catalog(catalog),

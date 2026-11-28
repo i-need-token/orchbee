@@ -1,7 +1,7 @@
-//! Composes admitted runtime locks, verified cohort artifacts, retained Worker startup, Client
-//! service, and checkpoint lifecycle for a managed Session. A Windows generation that kept its
-//! predecessor's running Host adopts it before serving. It does not define domain transitions or
-//! adopt an unregistered process as the Session owner.
+//! Composes admitted runtime locks, verified cohort artifacts, retained Worker startup, the remote
+//! nodes, Client service, and checkpoint lifecycle for a managed Session. A Windows generation that
+//! kept its predecessor's running Host adopts it before serving. It does not define domain
+//! transitions or adopt an unregistered process as the Session owner.
 
 use crate::{
     agent_service::{AgentPolicy, AgentService},
@@ -24,12 +24,27 @@ use std::{
 };
 mod adoption;
 mod checkpoint;
+mod nodes;
 mod replacement;
 #[cfg(unix)]
 mod signals;
 mod stop;
 mod successor;
 pub(super) use successor::{Refused, run as run_successor};
+
+/// Lets `terminals` place work on the Session's remote nodes, where this build runs them.
+fn configure_nodes(
+    terminals: &LocalTerminalService,
+    root: &orchbee_local_runtime::DataRoot,
+    record: &orchbee_local_runtime::RetainedSessionRecord,
+    cohort: &Cohort,
+    registry: &Arc<Mutex<WorkerRegistry>>,
+) {
+    let program = cohort.executable(CohortArtifact::Client);
+    if let Some(nodes) = nodes::Nodes::open(root, record, program, registry) {
+        terminals.configure_remote_nodes(nodes);
+    }
+}
 
 /// Wakes the lifecycle owner when a Worker connection ends, so its loss is seen at once rather
 /// than at the owner's next tick.
@@ -143,9 +158,10 @@ pub(super) fn run(
             std::ffi::OsStr::new(worker_id),
         ]);
     }
+    let root = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
+        .map_err(|_| io::Error::from(io::ErrorKind::NotFound))?;
     let mut worker = orchbee_local_runtime::spawn_session_child(
-        &orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
-            .map_err(|_| io::Error::from(io::ErrorKind::NotFound))?,
+        &root,
         runtime,
         orchbee_local_runtime::SessionChild::Worker,
         &executable,
@@ -196,6 +212,7 @@ pub(super) fn run(
             return Err(checkpoint::abort_before_launch(worker, carrier, error));
         }
     };
+    configure_nodes(&terminals, &root, &session_record, &cohort, &registry);
     let Some(carrier) = carrier else {
         return Err(checkpoint::abort_before_launch(
             worker,

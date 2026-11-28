@@ -169,6 +169,12 @@ struct StoredProfile {
 }
 
 impl WorkbenchAuthority {
+    /// The Worker ids of the Session's remote nodes, as its Directories name them. The Session does
+    /// not restore a node's terminals yet, so a checkpoint neither observes nor keeps them.
+    pub fn node_workers(&self) -> BTreeSet<WorkerId> {
+        node_workers(self.snapshot())
+    }
+
     /// Captures committed configuration without changing this authority or authorizing effects.
     pub fn checkpoint(&self, local_worker: &WorkerId) -> Result<Vec<u8>, WorkbenchCheckpointError> {
         self.checkpoint_with_observations(local_worker, &[], None)
@@ -215,13 +221,32 @@ impl WorkbenchAuthority {
         validate_recent_agents(recent_agents)?;
         // Serialization alone does not validate the shared graph. Validate before recursion.
         let projection = validate_projection(self.snapshot().clone())?;
-        let terminal_directories = directories::capture(self, local_worker, directories, outputs)?;
-        let agent_sessions =
-            agent_sessions::capture(self, local_worker, agent_sessions, &terminal_directories)?;
+        // A remote node's terminals are not restored yet, so nothing observed of them is kept.
+        let nodes = node_workers(self.snapshot());
+        let local = |binding: &PresentationBinding| !nodes.contains(&binding.worker_id);
+        let directories: Vec<_> = directories
+            .iter()
+            .filter(|(binding, _)| local(binding))
+            .cloned()
+            .collect();
+        let agent_sessions: Option<Vec<_>> = agent_sessions.map(|sessions| {
+            sessions
+                .iter()
+                .filter(|(binding, _)| local(binding))
+                .cloned()
+                .collect()
+        });
+        let terminal_directories = directories::capture(self, local_worker, &directories, outputs)?;
+        let agent_sessions = agent_sessions::capture(
+            self,
+            local_worker,
+            agent_sessions.as_deref(),
+            &terminal_directories,
+        )?;
         let mut snapshot = projection.snapshot().clone();
         for context in &mut snapshot.terminal_contexts {
             for tab in &mut context.tabs {
-                remove_local_bindings(&mut tab.root, local_worker)?;
+                remove_local_bindings(&mut tab.root, local_worker, &nodes)?;
             }
         }
         let profiles = self
@@ -500,14 +525,28 @@ fn validate_catalog(catalog: &[LaunchProfileEntry]) -> Result<(), WorkbenchCheck
     Ok(())
 }
 
+/// The Worker ids of the Session's remote nodes, as its Directories name them.
+fn node_workers(snapshot: &Snapshot) -> BTreeSet<WorkerId> {
+    snapshot
+        .navigation
+        .directories
+        .iter()
+        .filter(|directory| directory.machine.is_some())
+        .map(|directory| directory.worker_id.clone())
+        .collect()
+}
+
+/// Clears every binding of the local Worker and of the remote nodes `nodes` names; a binding of
+/// any other Worker refuses.
 fn remove_local_bindings(
     node: &mut PanelNode,
     local_worker: &WorkerId,
+    nodes: &BTreeSet<WorkerId>,
 ) -> Result<(), WorkbenchCheckpointError> {
     match node {
         PanelNode::Split { children, .. } => {
             for child in children.iter_mut() {
-                remove_local_bindings(&mut child.node, local_worker)?;
+                remove_local_bindings(&mut child.node, local_worker, nodes)?;
             }
         }
         PanelNode::Panel {
@@ -516,11 +555,9 @@ fn remove_local_bindings(
             ..
         } => {
             for presentation in std::iter::once(primary_presentation).chain(child_presentations) {
-                if presentation
-                    .binding
-                    .as_ref()
-                    .is_some_and(|binding| binding.worker_id != *local_worker)
-                {
+                if presentation.binding.as_ref().is_some_and(|binding| {
+                    binding.worker_id != *local_worker && !nodes.contains(&binding.worker_id)
+                }) {
                     return Err(WorkbenchCheckpointError::ForeignWorker);
                 }
                 presentation.binding = None;

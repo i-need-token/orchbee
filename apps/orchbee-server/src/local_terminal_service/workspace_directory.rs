@@ -1,6 +1,7 @@
-//! Validates a Workspace launch directory through the selected current Worker and commits only
-//! the matching observation before continuing the requested launch. It does not infer
-//! filesystem usability from wire syntax or modify a running shell's cwd.
+//! Validates a Workspace launch directory through the selected current Worker, the local one or that
+//! of the remote node of the machine the launch names, and commits only the matching observation
+//! before continuing the requested launch. It does not infer filesystem usability from wire syntax
+//! or modify a running shell's cwd.
 
 use super::{LocalTerminalService, placement};
 use crate::terminal_coordinator::CreateInputs;
@@ -39,6 +40,30 @@ impl LocalTerminalService {
     > {
         // Entropy is an inert candidate; its failure must not hide a retained acceptance.
         let operation_id = validation_identity();
+        // A launch that names a machine runs on its node, which may start first with no lock held;
+        // a retained result answers without it.
+        let node = match super::remote_nodes::launch_machine(command) {
+            None => None,
+            Some(machine) => {
+                let Ok(coordinator) = self.coordinator.lock() else {
+                    return Err(Box::new(unavailable(
+                        command,
+                        WorkbenchCommandUnavailableReason::ServerBusy,
+                    )));
+                };
+                if let Some(result) = coordinator.preflight_workspace_directory(command) {
+                    return Err(Box::new(result));
+                }
+                drop(coordinator);
+                let Some(handle) = self.reach_node(machine) else {
+                    return Err(Box::new(unavailable(
+                        command,
+                        WorkbenchCommandUnavailableReason::NoCompatibleWorker,
+                    )));
+                };
+                Some(handle)
+            }
+        };
         let (handle, request) = {
             let Ok(workers) = self.workers.lock() else {
                 return Err(Box::new(unavailable(
@@ -55,7 +80,11 @@ impl LocalTerminalService {
             if let Some(result) = coordinator.preflight_workspace_directory(command) {
                 return Err(Box::new(result));
             }
-            let Some(handle) = workers.request_handle() else {
+            let handle = match node {
+                Some(node) => Some(node).filter(|node| workers.is_current(node)),
+                None => workers.request_handle(),
+            };
+            let Some(handle) = handle else {
                 return Err(Box::new(unavailable(
                     command,
                     WorkbenchCommandUnavailableReason::NoCompatibleWorker,
@@ -143,7 +172,8 @@ impl LocalTerminalService {
             if let Some(result) = coordinator.preflight_workspace_directory(&command) {
                 return Ok(result);
             }
-            let handle = workers.request_handle();
+            // The Worker that validated the directory, local or remote, creates the terminal.
+            let handle = workers.handle_for_worker(request.worker_id);
             let inputs = CreateInputs::admitted_by(candidate, expiry, handle.as_ref(), capture);
             if let Err(reason) = validate_observation(&request, observed, inputs.worker().as_ref())
             {
@@ -174,7 +204,7 @@ impl LocalTerminalService {
         if let Some(result) = coordinator.preflight_workspace_directory(&command) {
             return result;
         }
-        let current = placement(workers.request_handle().as_ref());
+        let current = placement(workers.handle_for_worker(request.worker_id).as_ref());
         match validate_observation(&request, observed, current.as_ref()) {
             Ok(worker_id) => coordinator.accept_workspace_directory(command, worker_id),
             Err(reason) => unavailable(&command, reason),

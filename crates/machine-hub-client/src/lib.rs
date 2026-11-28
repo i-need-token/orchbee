@@ -30,6 +30,7 @@ pub use owner::{
 };
 pub use sessions::{SessionRead, read_sessions, runtime_base};
 
+use orchbee_connection_handshake::{ConnectionKind, NODE};
 use orchbee_local_runtime::{DataRoot, SessionName};
 use orchbee_machine_protocol::hub::HubState;
 use std::path::PathBuf;
@@ -46,6 +47,14 @@ pub struct Target {
     pub root: DataRoot,
     pub session: SessionName,
     pub program: PathBuf,
+}
+
+/// Whether this build's hub carries `node` channels, through which a Session's Server runs remote
+/// nodes on the machines it borrows. A build for the release environment does not yet.
+pub fn nodes() -> bool {
+    ConnectionKind::MachineHub
+        .capabilities_in(&orchbee_local_runtime::environment_name())
+        .contains(NODE)
 }
 
 /// What a client is to the hub, as `attach` states it.
