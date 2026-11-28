@@ -76,9 +76,7 @@ fn connect(
         .and_then(|activation| NodeGeneration::begin(&root, &name, activation, deadline))
         .map_err(|error| ("record", error))?;
     let session = generation.rendezvous();
-    let (ticket, worker) = fresh()
-        .and_then(|ticket| Ok((ticket, fresh()?)))
-        .map_err(|error| ("endpoint", error))?;
+    let ticket = fresh().map_err(|error| ("endpoint", error))?;
     let endpoint = session.successor_worker_socket_path(ticket);
     // The Unix listener removes its socket file once it closes.
     let listener = LocalListener::bind(&endpoint)
@@ -91,12 +89,12 @@ fn connect(
         std::fs::set_permissions(&endpoint, std::fs::Permissions::from_mode(0o600))
             .map_err(|error| ("endpoint", error))?;
     }
-    let (worker, ticket) = (hex(worker), hex(ticket));
+    let ticket = hex(ticket);
     let arguments = [
         OsStr::new("--runtime-directory"),
         session.runtime_directory().as_os_str(),
         OsStr::new("--worker-id"),
-        OsStr::new(&worker),
+        OsStr::new(node.worker.as_str()),
         OsStr::new("--ticket"),
         OsStr::new(&ticket),
     ];
@@ -139,7 +137,7 @@ fn connect(
     }
 }
 
-/// Sixteen random bytes, never all zero: a generation, an endpoint's ticket or a Worker ID.
+/// Sixteen random bytes, never all zero: a generation or an endpoint's ticket.
 fn fresh() -> io::Result<[u8; 16]> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes).map_err(|_| io::Error::from(io::ErrorKind::Other))?;
@@ -149,7 +147,7 @@ fn fresh() -> io::Result<[u8; 16]> {
     Ok(bytes)
 }
 
-/// `bytes` as lowercase hexadecimal digits, as a Worker reads its ID and ticket.
+/// `bytes` as lowercase hexadecimal digits, as a Worker reads its ticket.
 fn hex(bytes: [u8; 16]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

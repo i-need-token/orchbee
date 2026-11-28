@@ -39,7 +39,7 @@ use orchbee_local_runtime::{CohortArtifact, DataRoot, PrivateCache, machine_hub_
 use orchbee_local_worker_protocol::{LocalWorkerMessage, read_message, write_message};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, Id, InstallationId, MachineId, Message, Node,
-    ResetReason, SessionId, SessionName, Target,
+    ResetReason, SessionId, SessionName, Target, WorkerId,
     hub::{
         self, Attach, AttachOutcome, Channel, ClaimOutcome, Connect, ConnectFailure,
         ConnectOutcome, Draft, Event, HubState, MachineState, MachineStateName, Origin,
@@ -70,6 +70,8 @@ const SHORT_EXPIRY: &str = "20000";
 /// The shortest expiry override, which a hub without `presence` would outlive by little.
 const SHORTEST_EXPIRY: &str = "1000";
 const FIRST: &str = "11111111111111111111111111111111";
+/// The Worker ID a `node` open names, as a Session's Server chooses it.
+const WORKER: &str = "9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f";
 const SECOND: &str = "22222222222222222222222222222222";
 const ABSENT: &str = "33333333333333333333333333333333";
 /// The one machine Session `work` saves.
@@ -1358,6 +1360,7 @@ fn a_node_channel_through_the_hub_reaches_the_node_worker_which_ends_once_its_cl
         node: Node {
             installation: InstallationId::new(installation).unwrap(),
             session: SessionId::new(session).unwrap(),
+            worker: WorkerId::new(WORKER).unwrap(),
             version: ProductVersion::new(env!("CARGO_PKG_VERSION")).unwrap(),
             commit: option_env!("ORCHBEE_SOURCE_COMMIT")
                 .and_then(|commit| SourceCommit::parse(commit).ok()),

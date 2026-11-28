@@ -351,19 +351,22 @@ connection between that Worker and the Session's Server.
 | -------------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
 | `installation` | 32 lowercase hexadecimal digits: the installation of the Session's computer                 | Always                            |
 | `session`      | 32 lowercase hexadecimal digits: the Session, as that computer names it                     | Always                            |
+| `worker`       | 32 lowercase hexadecimal digits: the ID the node's Worker connects with                     | Always                            |
 | `version`      | The product version the node must run: the opener's own                                     | Always                            |
 | `commit`       | 40 lowercase hexadecimal digits: the source commit the opener's build names, as `OBHS` does | When the opener's build names one |
 
 - **Name.** `installation` and `session` name one node. The helper keeps the node's runtime files
   under `internal/nodes/<installation>/<session>/` in its own data root, never under `sessions/`,
-  so none of the machine's own Sessions lists the node.
+  so none of the machine's own Sessions lists the node. The Session's Server chooses `worker` and
+  sends the same one on every open for the node, so each Worker the node starts, a replacement
+  included, keeps the ID the Session's records of its terminals name.
 - **Release.** The helper resets the channel with `version-mismatch` unless `version` is its own
   product version and, outside the release environment, `commit` names the commit its own build
   names, or both name none. A node therefore runs the opener's release, built for the helper's
   platform.
-- **Start.** The helper starts the node's Worker as its own user, detached from the `ssh`
-  connection as `ensure-session` starts a Server, and sends `accept` once that Worker connected to
-  it. A Worker of the node that still serves an earlier channel is ended first: a Session's Server
+- **Start.** The helper starts the node's Worker as its own user with the ID `worker` names,
+  detached from the `ssh` connection as `ensure-session` starts a Server, and sends `accept` once
+  that Worker connected to it. A Worker of the node that still serves an earlier channel is ended first: a Session's Server
   holds one `node` channel per machine, so the earlier channel's link is gone or going. The node's
   Terminal Host keeps its terminals throughout, and the new Worker adopts it. A reset leaves the
   node's terminals as they were.

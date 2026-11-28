@@ -35,6 +35,7 @@ pub use record::{
 pub use value::{
     AnswerToken, Count, HostKey, Id, InstallationId, InvalidValue, KeyFingerprint, MAXIMUM_COUNT,
     MachineId, Name, PathText, Prompt, ResetReason, SessionId, SessionName, Target, Time, Token,
+    WorkerId,
 };
 
 /// A machine's free capacity, shared by both connections' `capacity` replies.

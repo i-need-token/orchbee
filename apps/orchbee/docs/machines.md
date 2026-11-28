@@ -466,8 +466,8 @@ generation in its record in `internal/nodes/<installation>/<session>/`, which is
 runtime folder: under the record's writer lock it ends the Worker the earlier generation recorded,
 by its process ID and creation time, and keeps every Host and Keeper still running registered for
 the new Worker to adopt. It then binds a Worker endpoint named by a fresh ticket and starts the
-node's Worker as a restart's Server starts its own, with that ticket and a fresh Worker ID, so the
-Worker connects to the helper and adopts what the node keeps. A Worker registers only in the
+node's Worker as a restart's Server starts its own, with that ticket and the Worker ID the open
+names, so the Worker connects to the helper and adopts what the node keeps. A Worker registers only in the
 generation its helper began, so of two helpers that start one node at once, the later one's Worker
 serves. The Worker is created as `ensure-session` creates a Server, outside Win32-OpenSSH's Job
 when the Job allows it, and each start writes `node-job` as `server-job` is written; on macOS and

@@ -153,6 +153,13 @@ text_value!(
     |text| is_lowercase_hex(text, NODE_ID_DIGITS)
 );
 text_value!(
+    /// A node Worker id: 32 lowercase hexadecimal digits by which the Session's Server names the
+    /// Worker of its node on one machine. Every Worker that node starts, a replacement included,
+    /// connects with it, so the Session's records of that Worker's terminals stay valid.
+    WorkerId,
+    |text| is_lowercase_hex(text, NODE_ID_DIGITS)
+);
+text_value!(
     /// A Session name: 1–64 bytes of ASCII letters, digits, `.`, `_`, and `-`, neither starting
     /// nor ending in `.`. Whether the remote platform accepts it is the remote helper's check.
     SessionName,

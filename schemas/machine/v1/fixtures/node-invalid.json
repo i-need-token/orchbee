@@ -5,7 +5,7 @@
 			"connection": "machine-link",
 			"direction": "initiator",
 			"kind": "open",
-			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\"}",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\"}",
 			"layer": "record"
 		},
 		{
@@ -13,7 +13,23 @@
 			"connection": "machine-link",
 			"direction": "initiator",
 			"kind": "open",
-			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"version\":\"0.1.0-beta.27\"}",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-node-open-without-worker",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"version\":\"0.1.0-beta.27\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-node-worker-uppercase",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9B2C4E6F8A1D3B5C7E9F0A2B4C6D8E1F\",\"version\":\"0.1.0-beta.27\"}",
 			"layer": "record"
 		},
 		{
@@ -21,7 +37,7 @@
 			"connection": "machine-link",
 			"direction": "initiator",
 			"kind": "open",
-			"payload": "{\"kind\":\"node\",\"installation\":\"5D41402ABC4B2A76B9719D911017C592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"version\":\"0.1.0-beta.27\"}",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5D41402ABC4B2A76B9719D911017C592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\"}",
 			"layer": "record"
 		},
 		{
@@ -29,7 +45,7 @@
 			"connection": "machine-link",
 			"direction": "initiator",
 			"kind": "open",
-			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e\",\"version\":\"0.1.0-beta.27\"}",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\"}",
 			"layer": "record"
 		},
 		{
@@ -37,7 +53,7 @@
 			"connection": "machine-link",
 			"direction": "initiator",
 			"kind": "open",
-			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"version\":\"0.1.0-beta.27\",\"commit\":\"0123456789abcdef0123456789abcdef0123456\"}",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\",\"commit\":\"0123456789abcdef0123456789abcdef0123456\"}",
 			"layer": "record"
 		},
 		{
@@ -45,7 +61,7 @@
 			"connection": "machine-link",
 			"direction": "initiator",
 			"kind": "open",
-			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"version\":\"0.1.0 beta\"}",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0 beta\"}",
 			"layer": "record"
 		},
 		{
@@ -53,7 +69,7 @@
 			"connection": "machine-link",
 			"direction": "initiator",
 			"kind": "open",
-			"payload": "{\"kind\":\"node\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"version\":\"0.1.0-beta.27\"}",
+			"payload": "{\"kind\":\"node\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\"}",
 			"layer": "record"
 		},
 		{
@@ -61,7 +77,7 @@
 			"connection": "machine-hub",
 			"direction": "initiator",
 			"kind": "open",
-			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"version\":\"0.1.0-beta.27\"}",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\"}",
 			"layer": "record"
 		},
 		{
@@ -69,7 +85,7 @@
 			"connection": "machine-hub",
 			"direction": "initiator",
 			"kind": "open",
-			"payload": "{\"kind\":\"node\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"version\":\"0.1.0-beta.27\",\"port\":22}",
+			"payload": "{\"kind\":\"node\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\",\"port\":22}",
 			"layer": "record"
 		}
 	]

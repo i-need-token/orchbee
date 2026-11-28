@@ -28,7 +28,7 @@ use orchbee_local_runtime::{
 use orchbee_local_worker_protocol::{LocalWorkerMessage, WorkerHello, read_message, write_message};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, INITIAL_CREDIT, InstallationId, Message, Node,
-    ResetReason, SessionId, SessionName, link,
+    ResetReason, SessionId, SessionName, WorkerId, link,
 };
 use process_wrap::std::{AllowBreakaway, ChildWrapper, CommandWrap, JobObject, KillOnJobClose};
 use serde_json::{Value, json};
@@ -52,6 +52,8 @@ use std::{
 
 /// Bounds each wait for the helper or a Session.
 const WAIT: Duration = Duration::from_secs(20);
+/// The Worker ID a `node` open names, as a Session's Server chooses it.
+const WORKER: &str = "9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f";
 /// Bounds a Session start through `ensure-session`, past the helper's own 30 seconds.
 const START: Duration = Duration::from_secs(40);
 /// What the flooding endpoint offers its channel.
@@ -260,8 +262,9 @@ fn a_session_started_inside_a_connection_job_outlives_the_job() {
 /// release starts the node's Worker outside the connection's Job and is accepted once that Worker
 /// connected: its hello comes through the channel, and the answer a Server gives goes back, so the
 /// Worker keeps serving past its own 2-second wait for that answer. A later channel for the same
-/// node ends that Worker, so the earlier channel closes `ended`, and its new Worker is another.
-/// The node's record sits in its own folder, where none of the machine's Sessions lists it.
+/// node ends that Worker, so the earlier channel closes `ended`; both Workers connect with the ID
+/// the opener chose. The node's record sits in its own folder, where none of the machine's
+/// Sessions lists it.
 #[test]
 fn a_node_channel_starts_the_node_worker_and_a_later_one_replaces_it() {
     let fixture = Fixture::new("rn1-node-", &[]);
@@ -271,6 +274,7 @@ fn a_node_channel_starts_the_node_worker_and_a_later_one_replaces_it() {
         link::Channel::Node(Node {
             installation: InstallationId::new(installation).unwrap(),
             session: SessionId::new(session).unwrap(),
+            worker: WorkerId::new(WORKER).unwrap(),
             version: ProductVersion::new(version).unwrap(),
             commit: option_env!("ORCHBEE_SOURCE_COMMIT")
                 .and_then(|commit| SourceCommit::parse(commit).ok()),
@@ -306,7 +310,13 @@ fn a_node_channel_starts_the_node_worker_and_a_later_one_replaces_it() {
     let replacement = hub.until(WAIT, "the second Worker's hello", |hub| {
         worker_hello(&hub.lanes[&second])
     });
-    assert_ne!(replacement.worker_id(), hello.worker_id());
+    // Both Workers connect with the ID the opener chose, which its records of their terminals name.
+    for hello in [&hello, &replacement] {
+        assert_eq!(
+            hello.worker_id().as_bytes(),
+            u128::from_str_radix(WORKER, 16).unwrap().to_be_bytes()
+        );
+    }
     let ended = hub.until(WAIT, "the first channel's end", |hub| {
         hub.lanes[&first].outcome
     });
