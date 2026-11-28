@@ -9,7 +9,7 @@ import type { WorkbenchKeyboardScope } from './WorkbenchKeyboardScopeRegistry';
  * Makes the element `reference` holds own `scope`'s keys while the calling component is mounted, at
  * every key press the element is rendered for; null registers nothing, for a component that owns
  * keys only where its owner asks. Declare `scope` once, as a module constant, or keep its `yields`
- * the same array across renders.
+ * the same array and its `hasTextFocus` the same function across renders.
  *
  * ```tsx
  * const EXPLORER_KEYBOARD_SCOPE: WorkbenchKeyboardScope = { kind: 'widget', widget: 'explorer' };
@@ -29,10 +29,14 @@ export function useWorkbenchKeyboardScope(
 	const widget = scope?.kind === 'widget' ? scope.widget : undefined;
 	const yields =
 		scope?.kind === 'code-editor' || scope?.kind === 'widget' ? scope.yields : undefined;
+	const hasTextFocus = scope?.kind === 'code-editor' ? scope.hasTextFocus : undefined;
 	React.useEffect(() => {
 		if (registry === null || kind === undefined) return undefined;
-		return registry.register(reference, registeredScope(kind, actionScope, widget, yields));
-	}, [actionScope, kind, reference, registry, widget, yields]);
+		return registry.register(
+			reference,
+			registeredScope(kind, actionScope, widget, yields, hasTextFocus),
+		);
+	}, [actionScope, hasTextFocus, kind, reference, registry, widget, yields]);
 }
 
 /** Rebuilds the scope from the values the effect depends on, so a new object each render is harmless. */
@@ -41,10 +45,11 @@ function registeredScope(
 	actionScope: ActionScope | undefined,
 	widget: string | undefined,
 	yields: readonly KeyboardShortcutChord[] | undefined,
+	hasTextFocus: (() => boolean) | undefined,
 ): WorkbenchKeyboardScope {
 	switch (kind) {
 		case 'code-editor':
-			return { actionScope, kind, yields: yields ?? [] };
+			return { actionScope, hasTextFocus, kind, yields: yields ?? [] };
 		case 'widget':
 			return { actionScope, kind, widget: widget ?? '', yields };
 		case 'file-bar':

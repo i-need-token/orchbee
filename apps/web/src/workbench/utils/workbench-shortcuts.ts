@@ -510,6 +510,11 @@ export interface WorkbenchScopedShortcutDefinition {
 	readonly actionId: string;
 	readonly defaults: Readonly<Partial<Record<WorkbenchShortcutPlatform, KeyboardShortcutSequence>>>;
 	/**
+	 * Whether a code editor's key applies only while the editor's text has the keys, and not while
+	 * one of the editor's widgets, such as its find box, has them: VS Code's `editorTextFocus`.
+	 */
+	readonly editorTextFocus?: boolean;
+	/**
 	 * The shortcut whose Action is never offered while this one's is, so that the two may hold the
 	 * same keys in one scope, as Pin Editor and Unpin Editor do in VS Code.
 	 */

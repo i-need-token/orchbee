@@ -12,6 +12,12 @@ export type WorkbenchKeyboardScope =
 			/** The Action scope the scope's bindings resolve in; the Workbench's when absent. */
 			readonly actionScope?: ActionScope | undefined;
 			/**
+			 * Whether the editor's text has the keys now, rather than one of its widgets such as its
+			 * find box. A binding for the editor's text applies only while this says so, and never in
+			 * an editor that cannot say.
+			 */
+			readonly hasTextFocus?: (() => boolean) | undefined;
+			/**
 			 * The chords the editor binds itself. While focus is inside it they go to the editor, which
 			 * no wider binding takes from it; `Mod+K` and a sequence's second step stay with the window.
 			 */

@@ -223,7 +223,8 @@ function groupScopedBindings(
 /**
  * The frames of the registered scopes around `target`, narrowest first. The File Bar's frame also
  * follows the file overlay's, since the overlay counts as inside the File Bar; a widget's frame is
- * left out while focus is in a text field inside it.
+ * left out while focus is in a text field inside it, and a code editor's bindings for its text
+ * while one of its widgets, such as its find box, has the keys.
  */
 function scopeFrames(
 	target: EventTarget | null,
@@ -247,13 +248,18 @@ function scopeFrames(
 		);
 	for (const { element, scope } of entries) {
 		switch (scope.kind) {
-			case 'code-editor':
+			case 'code-editor': {
+				const textFocus = scope.hasTextFocus?.() === true;
 				frames.push({
-					bindings: bindingsIn('code-editor', scope.actionScope),
+					bindings: bindingsIn('code-editor', scope.actionScope).filter(
+						({ target: bound }) =>
+							textFocus || bound.kind !== 'scoped' || bound.definition.editorTextFocus !== true,
+					),
 					sequences: true,
 					yields: scope.yields,
 				});
 				break;
+			}
 			case 'widget':
 				if (isWorkbenchTextEntryWithin(target, element)) break;
 				frames.push({

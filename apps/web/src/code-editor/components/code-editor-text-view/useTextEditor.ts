@@ -139,6 +139,7 @@ function textHandle(
 		changeLanguageMode: () => changeLanguageMode(instance, runtime),
 		contains: (node) => instance.getContainerDomNode().contains(node),
 		focus: () => instance.focus(),
+		hasTextFocus: () => instance.hasTextFocus(),
 		goToLine: () => startGoToLine(instance, runtime.editor),
 		run: (id) => instance.trigger('orchbee', id, null),
 		status,

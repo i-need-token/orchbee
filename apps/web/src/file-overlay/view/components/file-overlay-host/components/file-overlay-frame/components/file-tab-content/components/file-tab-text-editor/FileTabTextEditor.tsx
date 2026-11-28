@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
@@ -46,8 +47,10 @@ export function FileTabTextEditor({
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
 	useFileOverlayHostPublishTextEditor(handle);
 	const actionScope = useFileTabEditorActions(handle, host);
+	const hasTextFocus = useMemoizedFn(() => handle?.hasTextFocus() === true);
 	useWorkbenchKeyboardScope(rootReference, {
 		actionScope,
+		hasTextFocus,
 		kind: 'code-editor',
 		yields: codeEditorKeyChords(platform, navigator.userAgent),
 	});

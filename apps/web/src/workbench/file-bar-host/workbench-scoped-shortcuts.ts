@@ -328,96 +328,115 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	},
 	// The text editor's own `Mod+K` keys, which Monaco binds by default and the Workbench owns, since
 	// `Mod+K` never reaches Monaco: each runs Monaco's command of the same identity in the editor with
-	// the keys. VS Code's two that need a definition provider or a peek view are left out.
+	// the keys, under the condition VS Code binds it with at the pinned commit. VS Code's two that need
+	// a definition provider or a peek view are left out.
 	codeEditorAddLineComment: codeEditorSequence(
 		'code-editor.add-line-comment',
 		'editor.action.addCommentLine',
 		chord('KeyC', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorRemoveLineComment: codeEditorSequence(
 		'code-editor.remove-line-comment',
 		'editor.action.removeCommentLine',
 		chord('KeyU', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorMoveSelectionToNextFindMatch: codeEditorSequence(
 		'code-editor.move-selection-to-next-find-match',
 		'editor.action.moveSelectionToNextFindMatch',
 		chord('KeyD', ['mod']),
+		'editorFocus',
 	),
 	codeEditorSetSelectionAnchor: codeEditorSequence(
 		'code-editor.set-selection-anchor',
 		'editor.action.setSelectionAnchor',
 		chord('KeyB', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorSelectFromAnchorToCursor: codeEditorSequence(
 		'code-editor.select-from-anchor-to-cursor',
 		'editor.action.selectFromAnchorToCursor',
 		chord('KeyK', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorShowHover: codeEditorSequence(
 		'code-editor.show-hover',
 		'editor.action.showHover',
 		chord('KeyI', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorTrimTrailingWhitespace: codeEditorSequence(
 		'code-editor.trim-trailing-whitespace',
 		'editor.action.trimTrailingWhitespace',
 		chord('KeyX', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorToggleFold: codeEditorSequence(
 		'code-editor.toggle-fold',
 		'editor.toggleFold',
 		chord('KeyL', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorToggleFoldRecursively: codeEditorSequence(
 		'code-editor.toggle-fold-recursively',
 		'editor.toggleFoldRecursively',
 		chord('KeyL', ['mod', 'shift']),
+		'editorTextFocus',
 	),
 	codeEditorFoldRecursively: codeEditorSequence(
 		'code-editor.fold-recursively',
 		'editor.foldRecursively',
 		chord('BracketLeft', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorUnfoldRecursively: codeEditorSequence(
 		'code-editor.unfold-recursively',
 		'editor.unfoldRecursively',
 		chord('BracketRight', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorFoldAll: codeEditorSequence(
 		'code-editor.fold-all',
 		'editor.foldAll',
 		chord('Digit0', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorUnfoldAll: codeEditorSequence(
 		'code-editor.unfold-all',
 		'editor.unfoldAll',
 		chord('KeyJ', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorFoldAllBlockComments: codeEditorSequence(
 		'code-editor.fold-all-block-comments',
 		'editor.foldAllBlockComments',
 		chord('Slash', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorFoldAllRegions: codeEditorSequence(
 		'code-editor.fold-all-regions',
 		'editor.foldAllMarkerRegions',
 		chord('Digit8', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorUnfoldAllRegions: codeEditorSequence(
 		'code-editor.unfold-all-regions',
 		'editor.unfoldAllMarkerRegions',
 		chord('Digit9', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorFoldAllExcept: codeEditorSequence(
 		'code-editor.fold-all-except',
 		'editor.foldAllExcept',
 		chord('Minus', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorUnfoldAllExcept: codeEditorSequence(
 		'code-editor.unfold-all-except',
 		'editor.unfoldAllExcept',
 		chord('Equal', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorFoldLevel1: codeEditorFoldLevelSequence(1),
 	codeEditorFoldLevel2: codeEditorFoldLevelSequence(2),
@@ -430,11 +449,13 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		'code-editor.create-folding-range-from-selection',
 		'editor.createFoldingRangeFromSelection',
 		chord('Comma', ['mod']),
+		'editorTextFocus',
 	),
 	codeEditorRemoveManualFoldingRanges: codeEditorSequence(
 		'code-editor.remove-manual-folding-ranges',
 		'editor.removeManualFoldingRanges',
 		chord('Period', ['mod']),
+		'editorTextFocus',
 	),
 } as const satisfies Readonly<Record<string, WorkbenchScopedShortcutDefinition>>;
 
@@ -490,16 +511,22 @@ function fileTabPositionShortcut<const Position extends WorkbenchTabPositionInpu
 	} as const;
 }
 
-/** One of the text editor's keys: `Mod+K`, then `step`, running Monaco's command `monacoId`. */
+/**
+ * One of the text editor's keys: `Mod+K`, then `step`, running Monaco's command `monacoId` where
+ * VS Code's condition `when` holds: `editorTextFocus` while the editor's text has the keys, or
+ * `editorFocus` also while one of the editor's widgets, such as its find box, has them.
+ */
 function codeEditorSequence<const ShortcutId extends string>(
 	shortcutId: ShortcutId,
 	monacoId: string,
 	step: KeyboardShortcutChord,
+	when: 'editorFocus' | 'editorTextFocus',
 ) {
 	const sequence = [chord('KeyK', ['mod']), step] as const;
 	return {
 		actionId: codeEditorCommandActionId(monacoId),
 		defaults: { apple: sequence, standard: sequence },
+		editorTextFocus: when === 'editorTextFocus',
 		scope: 'code-editor',
 		shortcutId,
 	} as const;
@@ -511,5 +538,6 @@ function codeEditorFoldLevelSequence<const Level extends 1 | 2 | 3 | 4 | 5 | 6 |
 		`code-editor.fold-level.${level}`,
 		`editor.foldLevel${level}`,
 		chord(`Digit${level}`, ['mod']),
+		'editorTextFocus',
 	);
 }

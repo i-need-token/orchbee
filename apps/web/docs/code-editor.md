@@ -59,8 +59,16 @@ keyboard scope therefore yields the single keys that `codeEditorKeyChords.ts` ho
 operating system, as the pinned package's default keybinding registry declares them, so no wider
 scope takes a key Monaco would handle. The table is the module `src/code-editor-keys/` rather than
 part of this one, whose index loads with the Workbench's [File Bar host](workbench.md#file-bar-host),
-so it loads with the overlay that yields its keys. `Mod+K` never reaches Monaco, so VS Code's `Mod+K` editor keys are Workbench sequences in the
-same scope, and each runs one of the editor's commands as an Action.
+so it loads with the overlay that yields its keys. `Mod+K` never reaches Monaco, so VS Code's
+`Mod+K` editor keys are Workbench sequences in the same scope, and each runs one of the editor's
+commands as an Action.
+
+Each sequence keeps its VS Code key binding's condition at the pinned commit. Most need
+`editorTextFocus`, so they apply only while the editor's text has the keys, as Monaco's
+`hasTextFocus()` says, and not while its find box or another of its widgets does; Move Last
+Selection to Next Find Match needs only `editorFocus` and applies from the find box too. The File
+Bar's own `Mod+K` keys, such as Close All, are Workbench keys without an editor condition and apply
+there as well.
 
 The editor registers those Actions in a scope of its own from `getSupportedActions()`, which lists
 only the actions whose precondition holds, and reads the list again as it takes the keys and before

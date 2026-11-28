@@ -97,6 +97,8 @@ export interface CodeEditorTextHandle {
 	contains(node: Node): boolean;
 	/** Gives the editor the keys. */
 	focus(): void;
+	/** Whether the editor's text has the keys, rather than one of its widgets such as its find box. */
+	hasTextFocus(): boolean;
 	/** Starts Go to Line on the model the editor shows; null while it shows none. */
 	goToLine(): CodeEditorGoToLine | null;
 	/**

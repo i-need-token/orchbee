@@ -685,6 +685,11 @@ describe('useWorkbenchShortcuts keyboard scopes', () => {
 const OVERLAY_EDITOR_ACTION_SCOPE = new ActionRuntime().createScope('code-editor');
 const OVERLAY_SCOPE: WorkbenchKeyboardScope = { kind: 'file-overlay' };
 
+/** Whether the editor's text has the keys, as Monaco's `hasTextFocus` says, rather than its find box. */
+function editorTextFocused(): boolean {
+	return document.activeElement?.getAttribute('aria-label') === 'Editor input';
+}
+
 /** Each operating system the editor's key table follows, by a user agent that names it. */
 const OPERATING_SYSTEMS = [
 	{
@@ -728,9 +733,15 @@ function OverlayEditorHarness({
 					ScopedRegion,
 					{
 						label: 'Editor',
-						scope: { actionScope: OVERLAY_EDITOR_ACTION_SCOPE, kind: 'code-editor', yields },
+						scope: {
+							actionScope: OVERLAY_EDITOR_ACTION_SCOPE,
+							hasTextFocus: editorTextFocused,
+							kind: 'code-editor',
+							yields,
+						},
 					},
 					createElement('textarea', { 'aria-label': 'Editor input' }),
+					createElement('textarea', { 'aria-label': 'Find input' }),
 				),
 			),
 		),
@@ -755,6 +766,7 @@ function renderOverlayEditor(platform: KeyboardShortcutPlatform, userAgent: stri
 	return {
 		bindings,
 		editor: screen.getByRole('textbox', { name: 'Editor input' }),
+		findInput: screen.getByRole('textbox', { name: 'Find input' }),
 		invoke,
 		invokeShortcut,
 		table,
@@ -794,6 +806,7 @@ describe.each(OPERATING_SYSTEMS)(
 		it('runs the Workbench’s editor sequences in the editor’s Action scope', () => {
 			const { bindings, editor, invoke } = renderOverlayEditor(platform, userAgent);
 			const sequences = bindings.filter(({ definition }) => definition.scope === 'code-editor');
+			editor.focus();
 
 			const missed = sequences.filter(({ definition, sequence }) => {
 				const taken = sequence.every((step) => pressChord(editor, step, platform).defaultPrevented);
@@ -804,6 +817,31 @@ describe.each(OPERATING_SYSTEMS)(
 			expect(sequences.length).toBeGreaterThan(0);
 			expect(missed.map(({ definition }) => definition.shortcutId)).toEqual([]);
 			expect(invoke).toHaveBeenCalledTimes(sequences.length);
+		});
+
+		it('runs from the find box only the keys VS Code binds without the editor’s text focus', () => {
+			const { bindings, editor, findInput, invoke } = renderOverlayEditor(platform, userAgent);
+			const pressShortcut = (target: HTMLElement, shortcutId: WorkbenchScopedShortcutId) => {
+				const binding = bindings.find(({ definition }) => definition.shortcutId === shortcutId);
+				if (binding === undefined) throw new Error(shortcutId);
+				target.focus();
+				const taken = binding.sequence.every(
+					(step) => pressChord(target, step, platform).defaultPrevented,
+				);
+				expect(taken).toBe(true);
+				return binding.definition;
+			};
+
+			pressShortcut(findInput, 'code-editor.toggle-fold');
+			pressShortcut(findInput, 'code-editor.add-line-comment');
+			expect(invoke).not.toHaveBeenCalled();
+			const findMatch = pressShortcut(findInput, 'code-editor.move-selection-to-next-find-match');
+			expect(invoke).toHaveBeenLastCalledWith(findMatch, OVERLAY_EDITOR_ACTION_SCOPE);
+			const closeAll = pressShortcut(findInput, 'file-overlay.tab.close-all.held-modifier');
+			expect(invoke).toHaveBeenLastCalledWith(closeAll, undefined);
+			const toggleFold = pressShortcut(editor, 'code-editor.toggle-fold');
+			expect(invoke).toHaveBeenLastCalledWith(toggleFold, OVERLAY_EDITOR_ACTION_SCOPE);
+			expect(invoke).toHaveBeenCalledTimes(3);
 		});
 
 		it('gives F1 to Action search and the font size keys to the editor zoom, as the File Bar does', () => {
