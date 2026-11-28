@@ -58,8 +58,8 @@ Monaco's public API neither lists its key bindings nor evaluates their condition
 keyboard scope therefore yields the single keys that `codeEditorKeyChords.ts` holds for each
 operating system, as the pinned package's default keybinding registry declares them, so no wider
 scope takes a key Monaco would handle. The table is the module `src/code-editor-keys/` rather than
-part of this one, whose index the main bundle imports, so it loads with the overlay that yields its
-keys. `Mod+K` never reaches Monaco, so VS Code's `Mod+K` editor keys are Workbench sequences in the
+part of this one, whose index loads with the Workbench's [File Bar host](workbench.md#file-bar-host),
+so it loads with the overlay that yields its keys. `Mod+K` never reaches Monaco, so VS Code's `Mod+K` editor keys are Workbench sequences in the
 same scope, and each runs one of the editor's commands as an Action.
 
 The editor registers those Actions in a scope of its own from `getSupportedActions()`, which lists
@@ -154,10 +154,11 @@ a change that grows them reports the new sizes.
 | Production web build growth                      | 4,749,084 B | 1,288,318 B |
 
 What the editor adds to the main bundle counts toward the
-[File Bar's main bundle cost](workbench.md#file-bar-main-bundle-cost): the Workbench's `Mod+K` rows
-and their Settings names, the font size Actions, the store that keeps each Workspace's file
-documents for the overlay's tabs, the editor's messages, and in the main stylesheet the syntax roles
-of both appearances and every named theme and the multi-diff's geometry tokens.
+[File Bar's main bundle cost](workbench.md#file-bar-main-bundle-cost): the Settings names of its
+shortcut rows, the editor's messages, and in the main stylesheet the syntax roles of both
+appearances and every named theme and the multi-diff's geometry tokens. The rows, the font size
+Actions and the store that keeps each Workspace's file documents for the overlay's tabs load with
+the [File Bar host](workbench.md#file-bar-host).
 
 ## Upgrading Monaco
 

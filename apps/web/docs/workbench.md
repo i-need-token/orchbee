@@ -285,28 +285,31 @@ of other features, which a new measurement adds from the list of commits it prin
 ```sh
 pnpm --filter "@orchbee/web^..." build
 node apps/web/scripts/attribute-main-bundle.mjs --baseline 721b471ed \
-  --shared 651303768,a5ebd9a03,98209e3b0,c9bfb1168 --other 2ed28e713,19c6e46c4,16cdddf47
+  --shared 651303768,a5ebd9a03,98209e3b0,c9bfb1168 \
+  --other 2ed28e713,19c6e46c4,16cdddf47,ab1bf8841,8ac1076d7
 ```
 
 The baseline row builds `721b471ed` with the measured commit's `@orchbee/i18n` build, so neither side
 carries translator descriptions.
 
-| Main bundle scripts, measured at `00d12bc4b` | Raw         | Gzip        |
-| -------------------------------------------- | ----------- | ----------- |
-| At the baseline                              | 3,404,542 B | 933,757 B   |
-| At `00d12bc4b`                               | 3,700,543 B | 1,011,956 B |
-| File Bar lines                               | 239,580 B   | 63,038 B    |
-| Shared improvements                          | 28,880 B    | 8,229 B     |
-| Other features                               | 710 B       | 169 B       |
-| Growth that no changed line carries          | 26,831 B    | 7,453 B     |
+| Main bundle scripts, measured at `55099fbe6` | Raw         | Gzip      |
+| -------------------------------------------- | ----------- | --------- |
+| At the baseline                              | 3,404,542 B | 933,757 B |
+| At `55099fbe6`                               | 3,578,826 B | 973,340 B |
+| File Bar lines                               | 114,070 B   | 25,190 B  |
+| Shared improvements                          | 21,323 B    | 5,857 B   |
+| Other features                               | 2,344 B     | 331 B     |
+| Growth that no changed line carries          | 36,547 B    | 8,679 B   |
 
 Growth that no changed line carries is the rest of the difference from the baseline: longer module
 IDs, the loader's map of the new chunks, and parts of older modules that new code started to use.
-The File Bar's lines are in the main bundle because the Workbench holds them: its hooks, Actions
-and shortcut rows for the File Bar (15,592 B gzip), the file session and Git ports over a Server
-(7,518 B) with the `files` protocol (5,506 B), the overlay's tab model (6,280 B), and the file icons
-(5,902 B). Its message domains add 18,972 B because `@orchbee/i18n` carries every domain in one
-module. Each group is measured alone. The main stylesheet grew from 72,512 B to 77,136 B gzip.
+The File Bar's message domains add 17,283 B gzip of its lines because `@orchbee/i18n` carries
+every domain in one module. The rest is code that every window loads although only a window that
+offers the File Bar uses it: the Workbench's places for the File Bar, its toggle and the File Bar's
+Action IDs (2,793 B), the names and conflict rules that Settings gives the File Bar's shortcuts
+(1,572 B), the multiplex's check of `files` records, which every Desktop carrier negotiates
+(754 B), the File Bar's settings page (718 B), and settings keys and wiring under 300 B a group
+(1,242 B). Each group is measured alone. The main stylesheet grew from 72,512 B to 76,488 B gzip.
 
 ### Search modeling record
 
