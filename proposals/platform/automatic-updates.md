@@ -1174,15 +1174,15 @@ The TUI comes first, and the window follows it under the
 - No operating-system notification and no badge elsewhere: the person sees the control where they
   already look for Settings.
 
-| Text                   | `en-US`                                                                                       | `zh-CN`                                                |
-| ---------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Control                | Update                                                                                        | 更新                                                   |
-| Tooltip                | Switch to Orchbee {version}. Terminals keep running.                                          | 切换到 Orchbee {version}，终端继续运行。               |
-| Waiting                | This update applies when no terminal is running.                                              | 此更新将在没有终端运行时生效。                         |
-| TUI without a launcher | Run orchbee to open version {version}.                                                        | 运行 orchbee 打开 {version} 版本。                     |
-| Setting                | Automatic updates                                                                             | 自动更新                                               |
-| Setting description    | Download and install new versions in the background. Nothing restarts until you click Update. | 在后台下载并安装新版本。点击“更新”前不会重启任何内容。 |
-| TUI description        | Installs in the background; nothing restarts until you choose Update.                         | 在后台下载并安装新版本。点击“更新”前不会重启任何内容。 |
+| Text                   | `en-US`                                                                                                                           | `zh-CN`                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Control                | Update                                                                                                                            | 更新                                                                               |
+| Tooltip                | Switch to Orchbee {version}. Terminals keep running.                                                                              | 切换到 Orchbee {version}，终端继续运行。                                           |
+| Waiting                | This update applies when no terminal is running.                                                                                  | 此更新将在没有终端运行时生效。                                                     |
+| TUI without a launcher | Run orchbee to open version {version}.                                                                                            | 运行 orchbee 打开 {version} 版本。                                                 |
+| Setting                | Automatic updates                                                                                                                 | 自动更新                                                                           |
+| Setting description    | Download and install new versions in the background, for every Session on this computer. Nothing restarts until you click Update. | 在后台下载并安装新版本，对这台电脑上的所有会话生效。点击“更新”前不会重启任何内容。 |
+| TUI description        | For every Session; nothing restarts until you choose Update.                                                                      | 对所有会话生效；点击“更新”前不会重启任何内容。                                     |
 
 The copy is proposed for the owner's review before it ships. The TUI description is shorter in
 English because a Settings description fits 69 cells at 100 columns. The TUI tooltip needs one amendment

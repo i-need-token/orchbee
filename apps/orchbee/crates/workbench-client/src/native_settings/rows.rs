@@ -205,8 +205,13 @@ impl Row {
                 setting: None,
                 ..self.setting_row().declaration()
             },
+            // The language and automatic updates belong to the computer, so their lines say they
+            // reach every Session; every other row edits the Session on screen.
             Self::Language => row("Language", "语言")
-                .described("Language for menus and messages.", "菜单和提示使用的语言。")
+                .described(
+                    "Menus and messages in all Sessions.",
+                    "菜单和提示的语言，对所有会话生效。",
+                )
                 .setting(F::Locale, C::FiniteChoice, E::CurrentApplication),
             Self::Theme => row("Application theme", "应用主题")
                 .described(
@@ -341,8 +346,8 @@ impl Row {
                 .applies(NEW_TERMINALS),
             Self::AutomaticUpdates => row("Automatic updates", "自动更新")
                 .described(
-                    "Installs in the background; nothing restarts until you choose Update.",
-                    "在后台下载并安装新版本。点击“更新”前不会重启任何内容。",
+                    "For every Session; nothing restarts until you choose Update.",
+                    "对所有会话生效；点击“更新”前不会重启任何内容。",
                 )
                 .flag(
                     F::AutomaticUpdates,

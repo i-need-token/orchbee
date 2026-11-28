@@ -28,7 +28,10 @@ declared locale inputs. Confirmed Desktop snapshots update document lang/dir and
 without reload. User data, paths, commands and shared content are never translated.
 
 The locale is the `general.language` key. A selection is one edit and applies when its snapshot
-arrives; a refusal shows on the notice line. No browser record holds the locale.
+arrives; a refusal shows on the notice line. No browser record holds the locale. The key belongs
+to the computer, not the Session on screen
+([device and Session settings](../../../crates/local-runtime/README.md#device-and-session-settings)),
+so the description says the choice reaches every Session on this computer.
 
 ## Appearance and interaction preferences
 
@@ -120,7 +123,8 @@ Updates row. A search lists it alone, without the version and Updates rows. The 
 gate; the Server reads it before each background update check. It renders only while the settings
 registry marks the key for the page, which the
 [automatic updates proposal](../../../proposals/platform/automatic-updates.md#phases) turns on with
-its slice 1 switch. The description ends with “Nothing restarts until you click Update.”, because a
+its slice 1 switch. The key belongs to the computer, so the description says it reaches every
+Session on this computer, and it ends with “Nothing restarts until you click Update.”, because a
 click on the window's Update control relaunches the window on the new version.
 
 Workbench exposes increase, decrease, and reset font-size Actions through the same controller.

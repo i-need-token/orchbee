@@ -208,13 +208,14 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.themes.appliesDark': 'Applies when the app appearance is Dark.',
 	'terminal.settings.page.themes.appliesLight': 'Applies when the app appearance is Light.',
 	'terminal.settings.page.language.label': 'Language',
-	'terminal.settings.page.language.description': 'Language for menus and messages.',
+	'terminal.settings.page.language.description':
+		'Language for menus and messages, in every Session on this computer.',
 	'terminal.settings.page.restoreTerminals.label': 'Restore terminals after restart',
 	'terminal.settings.page.restoreTerminals.description':
 		'Resumes supported Agent conversations; other terminals show their recent output again. Kept on this computer; may include secrets.',
 	'terminal.settings.page.automaticUpdates.label': 'Automatic updates',
 	'terminal.settings.page.automaticUpdates.description':
-		'Download and install new versions in the background. Nothing restarts until you click Update.',
+		'Download and install new versions in the background, for every Session on this computer. Nothing restarts until you click Update.',
 	'terminal.settings.page.applicationTheme.label': 'Application theme',
 	'terminal.settings.page.applicationTheme.description':
 		'Light, dark, or follow the system. Pick the light and dark themes under Themes.',
