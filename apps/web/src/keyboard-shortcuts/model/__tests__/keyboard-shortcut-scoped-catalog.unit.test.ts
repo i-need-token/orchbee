@@ -7,9 +7,11 @@ import {
 	findKeyboardShortcutScopedConflict,
 	keyboardShortcutScopedDeclarations,
 	normalizeKeyboardShortcutScopedSequence,
+} from '../keyboard-shortcut-scoped-catalog';
+import {
 	replaceKeyboardShortcutScopedOverride,
 	type KeyboardShortcutScopedDeclaration,
-} from '../keyboard-shortcut-scoped-catalog';
+} from '../keyboard-shortcut-scoped-overrides';
 
 const PLATFORMS = ['apple', 'standard'] as const;
 /** The File Bar family's rows, which its host brings. */

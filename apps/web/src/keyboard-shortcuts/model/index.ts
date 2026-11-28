@@ -4,15 +4,14 @@ export {
 } from './keyboard-shortcut-settings-controller';
 export { isKeyboardShortcutId, keyboardShortcutDeclaration } from './keyboard-shortcut-catalog';
 export {
-	findKeyboardShortcutScopedShadow,
 	keyboardShortcutScopedDeclaration,
-	keyboardShortcutScopedRecording,
 	keyboardShortcutScopedSequence,
-} from './keyboard-shortcut-scoped-catalog';
+} from './keyboard-shortcut-scoped-overrides';
 export type {
 	KeyboardShortcutAnyId,
 	KeyboardShortcutScopedDeclaration,
-} from './keyboard-shortcut-scoped-catalog';
+} from './keyboard-shortcut-scoped-overrides';
+export { loadKeyboardShortcutScopedRules } from './loadKeyboardShortcutScopedRules';
 export { formatKeyboardShortcutActionName } from './formatKeyboardShortcutActionName';
 export { keyboardShortcutClaims } from './keyboardShortcutClaims';
 export type { KeyboardShortcutSettingsSnapshot } from './keyboard-shortcut-settings-controller';

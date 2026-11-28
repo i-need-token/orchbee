@@ -1,3 +1,4 @@
+import type { MessageDescriptor } from '@orchbee/i18n';
 import {
 	formatKeyboardShortcutChord,
 	matchesKeyboardShortcutChord,
@@ -498,6 +499,12 @@ export type WorkbenchScopedShortcutScope =
 	| 'shell'
 	| `widget:${string}`;
 
+/** A scoped shortcut's name in Settings: a message, and the values it shows. */
+export interface WorkbenchScopedShortcutName {
+	readonly message: MessageDescriptor;
+	readonly values?: Readonly<Record<string, number>>;
+}
+
 /**
  * A shortcut of the File Bar family. Its keys follow the scope's rule: the window scope keeps a
  * modifier other than Shift; a region scope also takes a function key alone, such as F4; a widget
@@ -521,6 +528,8 @@ export interface WorkbenchScopedShortcutDefinition {
 	readonly exclusiveWith?: string;
 	/** What the Action runs with; it runs without input when this is absent. */
 	readonly input?: unknown;
+	/** The name Settings lists the shortcut by, which names the action it runs. */
+	readonly name: WorkbenchScopedShortcutName;
 	readonly scope: WorkbenchScopedShortcutScope;
 	readonly shortcutId: string;
 }

@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadWorkbenchFileBarHost } from '../../../workbench';
 import { keyboardShortcutScopedDeclarations } from '../keyboard-shortcut-scoped-catalog';
 import {
-	readKeyboardShortcutOverrides,
 	readKeyboardShortcutSteps,
-	writeKeyboardShortcutOverrides,
 	writeKeyboardShortcutSteps,
+} from '../keyboard-shortcut-steps-storage';
+import {
+	readKeyboardShortcutOverrides,
+	writeKeyboardShortcutOverrides,
 } from '../keyboard-shortcut-storage';
 
 const STORAGE_KEY = 'orchbee:web:keyboard-shortcut-overrides:v1';

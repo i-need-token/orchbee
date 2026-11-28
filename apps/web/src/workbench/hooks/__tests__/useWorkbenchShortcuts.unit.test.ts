@@ -460,6 +460,7 @@ function scopedBinding(
 		definition: {
 			actionId,
 			defaults: { apple: sequence, standard: sequence },
+			name: { message: { defaultMessage: actionId, id: actionId } },
 			scope,
 			shortcutId: actionId,
 		},

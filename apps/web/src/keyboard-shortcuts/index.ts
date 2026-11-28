@@ -2,16 +2,15 @@ export { useKeyboardShortcutSettings } from './hooks';
 export {
 	INITIAL_KEYBOARD_SHORTCUT_SEARCH_STATE,
 	KeyboardShortcutSettingsController,
-	findKeyboardShortcutScopedShadow,
 	formatKeyboardShortcutActionName,
 	isKeyboardShortcutId,
 	keyboardShortcutBindingSource,
 	keyboardShortcutClaims,
 	keyboardShortcutDeclaration,
 	keyboardShortcutScopedDeclaration,
-	keyboardShortcutScopedRecording,
 	keyboardShortcutScopedSequence,
 	keyboardShortcutSearchQueryValue,
+	loadKeyboardShortcutScopedRules,
 	resolveKeyboardShortcutSearch,
 	transitionKeyboardShortcutSearch,
 } from './model';

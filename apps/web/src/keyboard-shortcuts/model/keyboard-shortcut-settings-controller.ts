@@ -28,21 +28,17 @@ import {
 } from './keyboard-shortcut-overrides';
 import {
 	createKeyboardShortcutScopedBindings,
-	findKeyboardShortcutScopedConflict,
 	keyboardShortcutScopedDeclaration,
-	keyboardShortcutScopedDeclarations,
 	keyboardShortcutScopedOverridesEqual,
-	normalizeKeyboardShortcutScopedSequence,
 	replaceKeyboardShortcutScopedOverride,
 	type KeyboardShortcutAnyId,
 	type KeyboardShortcutScopedDeclaration,
 	type KeyboardShortcutScopedOverride,
-} from './keyboard-shortcut-scoped-catalog';
+} from './keyboard-shortcut-scoped-overrides';
+import type { KeyboardShortcutScopedRules } from './keyboard-shortcut-scoped-rules';
 import {
 	readKeyboardShortcutOverrides,
-	readKeyboardShortcutSteps,
 	writeKeyboardShortcutOverrides,
-	writeKeyboardShortcutSteps,
 	type KeyboardShortcutPersistenceIssue,
 	type KeyboardShortcutStorage,
 } from './keyboard-shortcut-storage';
@@ -74,11 +70,16 @@ type KeyboardShortcutUpdateResult =
 interface KeyboardShortcutSettingsControllerOptions {
 	readonly platform: KeyboardShortcutPlatform;
 	/**
-	 * The File Bar family's shortcuts, which the File Bar's host brings where the window offers it.
-	 * Only with them does it list them and keep the v2 record beside v1; a release reads and writes
-	 * v1 alone.
+	 * The File Bar family's shortcuts, which the File Bar's host brings where the window offers it,
+	 * and the rules that load with them. Only with them does it list them and keep the v2 record
+	 * beside v1; a release reads and writes v1 alone.
 	 */
-	readonly scopedShortcuts?: readonly WorkbenchScopedShortcutEntry[] | undefined;
+	readonly scopedShortcuts?:
+		| {
+				readonly entries: readonly WorkbenchScopedShortcutEntry[];
+				readonly rules: KeyboardShortcutScopedRules;
+		  }
+		| undefined;
 	/** Whether the window offers Search; a release withholds it. Defaults to offered. */
 	readonly searchOffered?: boolean | undefined;
 	readonly storage: KeyboardShortcutStorage;
@@ -95,7 +96,8 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 	readonly declarations: readonly KeyboardShortcutDeclaration[];
 	/** The File Bar family's shortcuts this window lists; none without the File Bar. */
 	readonly scopedDeclarations: readonly KeyboardShortcutScopedDeclaration[];
-	readonly #fileBarOffered: boolean;
+	/** The rules for the File Bar family's shortcuts, which come with them; none without the File Bar. */
+	readonly scopedRules: KeyboardShortcutScopedRules | undefined;
 	readonly #listeners = new Set<Listener>();
 	readonly #platform: KeyboardShortcutPlatform;
 	readonly #persistence = new KeyboardShortcutWriteQueue();
@@ -111,19 +113,20 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 		storage,
 	}: KeyboardShortcutSettingsControllerOptions) {
 		this.declarations = offeredKeyboardShortcutDeclarations(searchOffered);
+		this.scopedRules = scopedShortcuts?.rules;
 		this.scopedDeclarations =
 			scopedShortcuts === undefined
 				? NO_SCOPED_DECLARATIONS
-				: keyboardShortcutScopedDeclarations(scopedShortcuts, platform);
-		this.#fileBarOffered = scopedShortcuts !== undefined;
+				: scopedShortcuts.rules.declarations(scopedShortcuts.entries, platform);
 		this.#platform = platform;
 		this.#storage = storage;
-		const restored = this.#fileBarOffered
-			? readKeyboardShortcutSteps(storage, this.scopedDeclarations, platform)
-			: {
-					...readKeyboardShortcutOverrides(storage, platform),
-					scopedOverrides: NO_SCOPED_OVERRIDES,
-				};
+		const restored =
+			scopedShortcuts === undefined
+				? {
+						...readKeyboardShortcutOverrides(storage, platform),
+						scopedOverrides: NO_SCOPED_OVERRIDES,
+					}
+				: scopedShortcuts.rules.readSteps(storage, this.scopedDeclarations, platform);
 		this.#snapshot = createSnapshot(
 			createKeyboardShortcutBindings(platform, restored.overrides),
 			restored.overrides,
@@ -177,8 +180,8 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 	): KeyboardShortcutUpdateResult {
 		if (this.#disposed) return { kind: 'disposed' };
 		const declaration = this.#scopedDeclaration(shortcutId);
-		if (declaration === undefined) return { kind: 'invalid' };
-		const sequence = normalizeKeyboardShortcutScopedSequence(declaration, input, this.#platform);
+		if (declaration === undefined || this.scopedRules === undefined) return { kind: 'invalid' };
+		const sequence = this.scopedRules.normalize(declaration, input, this.#platform);
 		if (sequence === null) return { kind: 'invalid' };
 		const isDefault =
 			keyboardShortcutSequenceKey(sequence, this.#platform) ===
@@ -223,9 +226,9 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 	#scopedBindings(
 		scopedOverrides: readonly KeyboardShortcutScopedOverride[],
 	): readonly WorkbenchScopedShortcutBinding[] {
-		return this.#fileBarOffered
-			? createKeyboardShortcutScopedBindings(this.scopedDeclarations, scopedOverrides)
-			: NO_SCOPED_BINDINGS;
+		return this.scopedRules === undefined
+			? NO_SCOPED_BINDINGS
+			: createKeyboardShortcutScopedBindings(this.scopedDeclarations, scopedOverrides);
 	}
 
 	#apply(
@@ -237,14 +240,13 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 		const bindings = createKeyboardShortcutBindings(this.#platform, overrides);
 		const conflictPair =
 			findKeyboardShortcutConflict(bindings, this.#platform) ??
-			(this.#fileBarOffered
-				? findKeyboardShortcutScopedConflict(
-						bindings,
-						this.scopedDeclarations,
-						scopedOverrides,
-						this.#platform,
-					)
-				: null);
+			this.scopedRules?.findConflict(
+				bindings,
+				this.scopedDeclarations,
+				scopedOverrides,
+				this.#platform,
+			) ??
+			null;
 		if (conflictPair !== null) {
 			const conflictingShortcutId =
 				conflictPair.firstShortcutId === shortcutId
@@ -274,9 +276,10 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 			this.#snapshot.persistenceIssue,
 		);
 		this.#persistence.write(() => {
-			const saved = this.#fileBarOffered
-				? writeKeyboardShortcutSteps(this.#storage, overrides, scopedOverrides)
-				: writeKeyboardShortcutOverrides(this.#storage, overrides);
+			const saved =
+				this.scopedRules === undefined
+					? writeKeyboardShortcutOverrides(this.#storage, overrides)
+					: this.scopedRules.writeSteps(this.#storage, overrides, scopedOverrides);
 			if (this.#disposed || this.#revision !== revision) return;
 			this.#snapshot = createSnapshot(
 				bindings,

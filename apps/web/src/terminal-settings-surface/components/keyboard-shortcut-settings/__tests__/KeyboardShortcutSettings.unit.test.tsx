@@ -6,7 +6,10 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { KeyboardShortcutSettingsController } from '../../../../keyboard-shortcuts';
+import {
+	KeyboardShortcutSettingsController,
+	loadKeyboardShortcutScopedRules,
+} from '../../../../keyboard-shortcuts';
 import { loadWorkbenchFileBarHost } from '../../../../workbench';
 import { KeyboardShortcutSettings } from '../KeyboardShortcutSettings';
 
@@ -165,7 +168,10 @@ async function createHarness(
 	const controller = new KeyboardShortcutSettingsController({
 		platform,
 		scopedShortcuts: fileBarOffered
-			? (await loadWorkbenchFileBarHost()).scopedShortcuts
+			? {
+					entries: (await loadWorkbenchFileBarHost()).scopedShortcuts,
+					rules: await loadKeyboardShortcutScopedRules(),
+				}
 			: undefined,
 		storage: { getItem: () => null, setItem },
 	});

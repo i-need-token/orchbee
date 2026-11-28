@@ -36,7 +36,10 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { ApplicationLocaleController } from '../../application-locale';
 import { createWebApplicationRouting } from '../../application-routing';
-import { KeyboardShortcutSettingsController } from '../../keyboard-shortcuts';
+import {
+	KeyboardShortcutSettingsController,
+	loadKeyboardShortcutScopedRules,
+} from '../../keyboard-shortcuts';
 import { MacosTerminalInputSettingsController } from '../../macos-terminal-input-settings';
 import { runApplicationCleanup } from '../../runApplicationCleanup';
 import {
@@ -326,9 +329,13 @@ async function run(
 	const searchOffered = false;
 	// The File Bar's code loads only where the window offers it, before anything that lists its
 	// shortcuts, opens its sessions or shows it, so nothing ever shows part of it.
-	const [openFileSessions, fileBarHost] = offersFileBar(bootstrap.distribution)
-		? await Promise.all([loadServerFileSessions(), loadWorkbenchFileBarHost()])
-		: [undefined, undefined];
+	const [openFileSessions, fileBarHost, scopedShortcutRules] = offersFileBar(bootstrap.distribution)
+		? await Promise.all([
+				loadServerFileSessions(),
+				loadWorkbenchFileBarHost(),
+				loadKeyboardShortcutScopedRules(),
+			])
+		: [undefined, undefined, undefined];
 	const environmentMarker =
 		bootstrap.distribution === 'release'
 			? undefined
@@ -356,7 +363,10 @@ async function run(
 	// Shortcut overrides are this device's own, so browser storage keeps them.
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
 		platform: shortcutPlatform,
-		scopedShortcuts: fileBarHost?.scopedShortcuts,
+		scopedShortcuts:
+			fileBarHost === undefined || scopedShortcutRules === undefined
+				? undefined
+				: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
 		searchOffered,
 		storage: storage.preferences,
 	});

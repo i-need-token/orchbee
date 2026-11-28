@@ -14,14 +14,12 @@ import * as React from 'react';
 
 import {
 	INITIAL_KEYBOARD_SHORTCUT_SEARCH_STATE,
-	findKeyboardShortcutScopedShadow,
 	formatKeyboardShortcutActionName,
 	isKeyboardShortcutId,
 	keyboardShortcutSearchQueryValue,
 	keyboardShortcutBindingSource,
 	keyboardShortcutDeclaration,
 	keyboardShortcutScopedDeclaration,
-	keyboardShortcutScopedRecording,
 	keyboardShortcutScopedSequence,
 	resolveKeyboardShortcutSearch,
 	transitionKeyboardShortcutSearch,
@@ -123,7 +121,10 @@ export function useKeyboardShortcutSettingsView({
 	const intl = useOrchbeeIntl();
 	const actionNameFor = (
 		declaration: KeyboardShortcutDeclaration | KeyboardShortcutScopedDeclaration,
-	): string => formatKeyboardShortcutActionName(intl, declaration);
+	): string =>
+		'definition' in declaration
+			? intl.formatMessage(declaration.definition.name.message, declaration.definition.name.values)
+			: formatKeyboardShortcutActionName(intl, declaration);
 	const scopeNameFor = (scope: KeyboardShortcutScope): string => {
 		switch (scope) {
 			case 'active-panel':
@@ -263,13 +264,14 @@ export function useKeyboardShortcutSettingsView({
 		const sequence = keyboardShortcutScopedSequence(declaration, snapshot.scopedOverrides);
 		const chord = formatKeyboardShortcutSequence(sequence, platform);
 		const availability = scopedAvailabilityNameFor(declaration.definition.scope);
-		const shadowedShortcutId = findKeyboardShortcutScopedShadow(
-			snapshot.bindings,
-			controller.scopedDeclarations,
-			snapshot.scopedOverrides,
-			declaration,
-			platform,
-		);
+		const shadowedShortcutId =
+			controller.scopedRules?.findShadow(
+				snapshot.bindings,
+				controller.scopedDeclarations,
+				snapshot.scopedOverrides,
+				declaration,
+				platform,
+			) ?? null;
 		const shadowed = shadowedShortcutId === null ? null : describeShortcut(shadowedShortcutId);
 		return {
 			actionName: actionNameFor(declaration),
@@ -319,8 +321,7 @@ export function useKeyboardShortcutSettingsView({
 			const { source, sourceKind } = row;
 			const target: KeyboardShortcutRowTarget = row.target;
 			const rowRecording = recording?.shortcutId === shortcutId ? recording : null;
-			const sequences =
-				target.kind === 'scoped' && keyboardShortcutScopedRecording(target.declaration).sequences;
+			const sequences = target.kind === 'scoped' && target.declaration.recording.sequences;
 			const setError = (error: string | undefined): void => {
 				setErrors((current) => ({ ...current, [shortcutId]: error }));
 			};
@@ -550,7 +551,7 @@ function recordKeys(
 			? { keys: [leader, captured.chord], kind: 'keys' }
 			: refusedPress(captured.reason);
 	}
-	const { rule, sequences } = keyboardShortcutScopedRecording(target.declaration);
+	const { rule, sequences } = target.declaration.recording;
 	const captured = captureKeyboardShortcutChord(event, platform, rule);
 	if (captured.kind !== 'captured') return refusedPress(captured.reason);
 	return sequences &&
@@ -574,7 +575,6 @@ function acceptsUnmodifiedKeys(
 	leader: KeyboardShortcutChord | null,
 ): boolean {
 	return (
-		target.kind === 'scoped' &&
-		(leader !== null || keyboardShortcutScopedRecording(target.declaration).rule === 'widget')
+		target.kind === 'scoped' && (leader !== null || target.declaration.recording.rule === 'widget')
 	);
 }

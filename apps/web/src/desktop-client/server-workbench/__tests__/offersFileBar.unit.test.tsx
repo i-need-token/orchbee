@@ -9,7 +9,10 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { ApplicationLocaleController } from '../../../application-locale';
 import { MemoryFileSessionPort } from '../../../file-session';
-import { KeyboardShortcutSettingsController } from '../../../keyboard-shortcuts';
+import {
+	KeyboardShortcutSettingsController,
+	loadKeyboardShortcutScopedRules,
+} from '../../../keyboard-shortcuts';
 import { TerminalSettingsController } from '../../../terminal-settings';
 import { WebApplication } from '../../../web-application';
 import { loadWorkbenchFileBarHost } from '../../../workbench';
@@ -59,8 +62,11 @@ async function composeWindow(distribution: Distribution) {
 		},
 		setItem: () => undefined,
 	};
-	// As the composition root does, the File Bar's host loads before anything lists or shows it.
-	const fileBarHost = offersFileBar(distribution) ? await loadWorkbenchFileBarHost() : undefined;
+	// As the composition root does, the File Bar's host and its shortcut rules load before anything
+	// lists or shows it.
+	const [fileBarHost, scopedShortcutRules] = offersFileBar(distribution)
+		? await Promise.all([loadWorkbenchFileBarHost(), loadKeyboardShortcutScopedRules()])
+		: [undefined, undefined];
 	const actionRuntime = new ActionRuntime();
 	const createScope = vi.spyOn(actionRuntime, 'createScope');
 	const fileSessions = new MemoryFileSessionPort();
@@ -80,7 +86,10 @@ async function composeWindow(distribution: Distribution) {
 	});
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
 		platform: 'standard',
-		scopedShortcuts: fileBarHost?.scopedShortcuts,
+		scopedShortcuts:
+			fileBarHost === undefined || scopedShortcutRules === undefined
+				? undefined
+				: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
 		storage,
 	});
 	const applicationLocaleController = new ApplicationLocaleController({

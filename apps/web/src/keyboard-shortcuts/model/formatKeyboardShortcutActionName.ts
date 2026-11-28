@@ -1,129 +1,16 @@
-import {
-	codeEditorMessages,
-	fileBarMessages,
-	fileExplorerMessages,
-	fileOverlayMessages,
-	keyboardShortcutMessages,
-	type IntlShape,
-} from '@orchbee/i18n';
+import { keyboardShortcutMessages, type IntlShape } from '@orchbee/i18n';
 
 import type { KeyboardShortcutDeclaration } from './keyboard-shortcut-catalog';
-import type { KeyboardShortcutScopedDeclaration } from './keyboard-shortcut-scoped-catalog';
 
-/** The name the shortcut settings give the action a shortcut runs. */
+/**
+ * The name the shortcut settings give the action a window shortcut runs. A File Bar family
+ * shortcut's definition carries its own.
+ */
 export function formatKeyboardShortcutActionName(
 	intl: IntlShape,
-	declaration: KeyboardShortcutDeclaration | KeyboardShortcutScopedDeclaration,
+	declaration: KeyboardShortcutDeclaration,
 ): string {
 	switch (declaration.name) {
-		case 'toggle-file-bar':
-			return intl.formatMessage(fileBarMessages.toggle);
-		case 'toggle-file-overlay-full':
-			return intl.formatMessage(fileOverlayMessages.toggleFull);
-		case 'close-all-editors':
-			return intl.formatMessage(fileOverlayMessages.closeAllEditors);
-		case 'close-editor':
-			return intl.formatMessage(fileOverlayMessages.closeEditor);
-		case 'close-file-overlay':
-			return intl.formatMessage(fileOverlayMessages.closeOverlay);
-		case 'close-other-editors':
-			return intl.formatMessage(fileOverlayMessages.closeOtherEditors);
-		case 'close-saved-editors':
-			return intl.formatMessage(fileOverlayMessages.closeSavedEditors);
-		case 'copy-path':
-			return intl.formatMessage(fileExplorerMessages.copyPath);
-		case 'copy-relative-path':
-			return intl.formatMessage(fileExplorerMessages.copyRelativePath);
-		case 'keep-editor':
-			return intl.formatMessage(fileOverlayMessages.keepEditor);
-		case 'last-editor':
-			return intl.formatMessage(fileOverlayMessages.lastEditor);
-		case 'move-editor-left':
-			return intl.formatMessage(fileOverlayMessages.moveEditorLeft);
-		case 'move-editor-right':
-			return intl.formatMessage(fileOverlayMessages.moveEditorRight);
-		case 'navigate-next-in-quick-open':
-			return intl.formatMessage(fileOverlayMessages.navigateNextInQuickOpen);
-		case 'navigate-previous-in-quick-open':
-			return intl.formatMessage(fileOverlayMessages.navigatePreviousInQuickOpen);
-		case 'next-editor':
-			return intl.formatMessage(fileOverlayMessages.nextEditor);
-		case 'open-to-side':
-			return intl.formatMessage(fileExplorerMessages.openToSide);
-		case 'pin-editor':
-			return intl.formatMessage(fileOverlayMessages.pinEditor);
-		case 'position-editor':
-			return intl.formatMessage(fileOverlayMessages.positionEditorNumbered, {
-				position: declaration.position,
-			});
-		case 'previous-editor':
-			return intl.formatMessage(fileOverlayMessages.previousEditor);
-		case 'quick-open-least-recently-used-editor':
-			return intl.formatMessage(fileOverlayMessages.quickOpenLeastRecentlyUsedEditor);
-		case 'quick-open-previous-recently-used-editor':
-			return intl.formatMessage(fileOverlayMessages.quickOpenPreviousRecentlyUsedEditor);
-		case 'reopen-closed-editor':
-			return intl.formatMessage(fileOverlayMessages.reopenClosedEditor);
-		case 'unpin-editor':
-			return intl.formatMessage(fileOverlayMessages.unpinEditor);
-		case 'increase-editor-font-size':
-			return intl.formatMessage(codeEditorMessages.fontZoomIn);
-		case 'decrease-editor-font-size':
-			return intl.formatMessage(codeEditorMessages.fontZoomOut);
-		case 'add-line-comment':
-			return intl.formatMessage(codeEditorMessages.addLineComment);
-		case 'remove-line-comment':
-			return intl.formatMessage(codeEditorMessages.removeLineComment);
-		case 'move-selection-to-next-find-match':
-			return intl.formatMessage(codeEditorMessages.moveSelectionToNextFindMatch);
-		case 'set-selection-anchor':
-			return intl.formatMessage(codeEditorMessages.setSelectionAnchor);
-		case 'select-from-anchor-to-cursor':
-			return intl.formatMessage(codeEditorMessages.selectFromAnchorToCursor);
-		case 'show-hover':
-			return intl.formatMessage(codeEditorMessages.showHover);
-		case 'trim-trailing-whitespace':
-			return intl.formatMessage(codeEditorMessages.trimTrailingWhitespace);
-		case 'toggle-fold':
-			return intl.formatMessage(codeEditorMessages.toggleFold);
-		case 'toggle-fold-recursively':
-			return intl.formatMessage(codeEditorMessages.toggleFoldRecursively);
-		case 'fold-recursively':
-			return intl.formatMessage(codeEditorMessages.foldRecursively);
-		case 'unfold-recursively':
-			return intl.formatMessage(codeEditorMessages.unfoldRecursively);
-		case 'fold-all':
-			return intl.formatMessage(codeEditorMessages.foldAll);
-		case 'unfold-all':
-			return intl.formatMessage(codeEditorMessages.unfoldAll);
-		case 'fold-all-block-comments':
-			return intl.formatMessage(codeEditorMessages.foldAllBlockComments);
-		case 'fold-all-regions':
-			return intl.formatMessage(codeEditorMessages.foldAllRegions);
-		case 'unfold-all-regions':
-			return intl.formatMessage(codeEditorMessages.unfoldAllRegions);
-		case 'fold-all-except':
-			return intl.formatMessage(codeEditorMessages.foldAllExcept);
-		case 'unfold-all-except':
-			return intl.formatMessage(codeEditorMessages.unfoldAllExcept);
-		case 'fold-level-1':
-			return intl.formatMessage(codeEditorMessages.foldLevel, { level: 1 });
-		case 'fold-level-2':
-			return intl.formatMessage(codeEditorMessages.foldLevel, { level: 2 });
-		case 'fold-level-3':
-			return intl.formatMessage(codeEditorMessages.foldLevel, { level: 3 });
-		case 'fold-level-4':
-			return intl.formatMessage(codeEditorMessages.foldLevel, { level: 4 });
-		case 'fold-level-5':
-			return intl.formatMessage(codeEditorMessages.foldLevel, { level: 5 });
-		case 'fold-level-6':
-			return intl.formatMessage(codeEditorMessages.foldLevel, { level: 6 });
-		case 'fold-level-7':
-			return intl.formatMessage(codeEditorMessages.foldLevel, { level: 7 });
-		case 'create-folding-range-from-selection':
-			return intl.formatMessage(codeEditorMessages.createFoldingRangeFromSelection);
-		case 'remove-manual-folding-ranges':
-			return intl.formatMessage(codeEditorMessages.removeManualFoldingRanges);
 		case 'actions-search':
 			return intl.formatMessage(keyboardShortcutMessages.actionsSearch);
 		case 'clear-terminal':
