@@ -50,7 +50,7 @@ Install exactly one localization provider above each product-semantic applicatio
 | Runtime catalog     | One complete catalog per locale with identical stable IDs                                                                  |
 | Public API guidance | Exported names and consumer examples live in the owning package `README.md`                                                |
 
-Stable IDs and English translator descriptions are source metadata. Adding a domain never creates another provider or locale contract.
+Stable IDs and English translator descriptions are source metadata. The package build leaves the descriptions out, and the package tests fail when a built descriptor keeps one. Adding a domain never creates another provider or locale contract.
 
 ## Product-message boundary
 

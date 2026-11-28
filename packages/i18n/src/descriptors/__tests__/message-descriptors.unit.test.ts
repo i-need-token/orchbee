@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { enUSMessages } from '../../locales';
 import { agentObservationMessages } from '../agent-observation';
+import { agentStartMessages } from '../agent-start';
 import { applicationRoutingMessages } from '../application-routing';
 import { codeEditorMessages } from '../code-editor';
 
@@ -17,9 +18,16 @@ import { fileExplorerMessages } from '../file-explorer';
 import { fileOverlayMessages } from '../file-overlay';
 import { keyboardShortcutMessages } from '../keyboard-shortcuts';
 import { projectedTerminalMessages } from '../projected-terminal';
+import { sessionConnectionMessages, sessionPathRefusalMessages } from '../session-connection';
 import { sourceControlMessages } from '../source-control';
 
 import { terminalSettingsMessages } from '../terminal-settings';
+import { websiteCliMessages } from '../website-cli';
+import { websiteDesktopMessages } from '../website-desktop';
+import { websiteHomeMessages } from '../website-home';
+import { websiteProductMessages } from '../website-product';
+import { websiteShellMessages } from '../website-shell';
+import { websiteTerminalMessages } from '../website-terminal';
 import { workbenchMessages } from '../workbench';
 import { workbenchTabMessages } from '../workbench-tabs';
 
@@ -28,6 +36,7 @@ const descriptorCollections: readonly (readonly [
 	descriptors: Readonly<Record<string, MessageDescriptor>>,
 ])[] = [
 	['agent observation', agentObservationMessages],
+	['agent start', agentStartMessages],
 	['application routing', applicationRoutingMessages],
 	['code editor', codeEditorMessages],
 
@@ -42,9 +51,17 @@ const descriptorCollections: readonly (readonly [
 	['file overlay', fileOverlayMessages],
 	['keyboard shortcuts', keyboardShortcutMessages],
 	['projected terminal', projectedTerminalMessages],
+	['Session connection', sessionConnectionMessages],
+	['Session path refusal', sessionPathRefusalMessages],
 	['Source Control', sourceControlMessages],
 
 	['terminal settings', terminalSettingsMessages],
+	['website CLI', websiteCliMessages],
+	['website Desktop', websiteDesktopMessages],
+	['website home', websiteHomeMessages],
+	['website product', websiteProductMessages],
+	['website shell', websiteShellMessages],
+	['website terminal', websiteTerminalMessages],
 	['Workbench', workbenchMessages],
 	['Workbench tabs', workbenchTabMessages],
 ];
@@ -87,5 +104,15 @@ describe('Orchbee message descriptors', () => {
 			}
 		}
 		expect(duplicateAssignments).toEqual([]);
+	});
+
+	it('ships no translator description', () => {
+		// The Vitest configuration loads each group as the package build ships it.
+		const described = descriptorCollections.flatMap(([owner, descriptors]) =>
+			Object.values(descriptors)
+				.filter((descriptor) => 'description' in descriptor)
+				.map((descriptor) => `${owner} ${String(descriptor.id)}`),
+		);
+		expect(described).toEqual([]);
 	});
 });
