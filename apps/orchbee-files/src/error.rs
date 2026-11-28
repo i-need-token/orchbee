@@ -37,7 +37,7 @@ fn code(error: &io::Error) -> ErrorCode {
 /// Windows reports a file another process holds open without sharing, or has locked, by error
 /// number alone.
 #[cfg(windows)]
-fn sharing_violation(error: &io::Error) -> bool {
+pub(crate) fn sharing_violation(error: &io::Error) -> bool {
     const ERROR_SHARING_VIOLATION: i32 = 32;
     const ERROR_LOCK_VIOLATION: i32 = 33;
     matches!(
@@ -47,6 +47,6 @@ fn sharing_violation(error: &io::Error) -> bool {
 }
 
 #[cfg(not(windows))]
-const fn sharing_violation(_error: &io::Error) -> bool {
+pub(crate) const fn sharing_violation(_error: &io::Error) -> bool {
     false
 }

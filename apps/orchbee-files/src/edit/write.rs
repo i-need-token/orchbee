@@ -1,6 +1,6 @@
 //! `fs.write`: the editor's text, encoded into the file in place. Nothing changes before the commit
-//! point, where the file opens for writing, so a failure before it leaves the file as it was; from
-//! the commit point on, a failure is `write-incomplete` with its cause.
+//! point, where the file is cut, so a failure before it leaves the file as it was; from the commit
+//! point on, a failure is `write-incomplete` with its cause.
 //!
 //! 1. The new content is measured first: its size, its SHA-256 digest and the characters its
 //!    encoding replaces, encoded piece by piece and never held whole.
@@ -10,15 +10,21 @@
 //!    `content-newer` otherwise; a file the same size as neither is not read. `create` needs
 //!    nothing at the path, and `none` checks nothing. A directory is `is-directory`, and anything
 //!    that is neither file nor directory is refused, since opening it could block.
-//! 3. A read-only file is `read-only`, unless `unlock` clears its read-only attribute or owner
-//!    write bit first, which a failure before the commit point sets again. A save leaves it
-//!    writable, as VS Code does.
-//! 4. The commit point: an existing file opens for writing without truncation, then is cut to
-//!    nothing through that handle and rewritten from its start, so its hidden attribute,
-//!    alternate data streams, ownership, hard links and link target survive, as in VS Code. Its
-//!    length is never set after the content, which would fill with zeros a file another writer
-//!    cut during the save. A missing file is created exclusively, and the folders missing above
-//!    it first, as VS Code creates them. No fsync.
+//! 3. A read-only file is `read-only`, once its digest has been checked, unless `unlock` clears its
+//!    read-only attribute or owner write bit first, which a failure before the commit point sets
+//!    again. A save leaves it writable, as VS Code does.
+//! 4. The file opens for writing without truncation and the digest is checked through that
+//!    handle, so content another writer saved before it opened is `content-newer` rather than
+//!    overwritten. On Windows the handle keeps other writers, renames and deletions out while the
+//!    save runs; where another program already holds the file open for writing, it opens shared,
+//!    as VS Code's save does. A missing file is created exclusively, and the folders missing above
+//!    it first, as VS Code creates them.
+//! 5. The commit point: the file is cut to nothing through that handle and rewritten from its
+//!    start, so its hidden attribute, alternate data streams, ownership, hard links and link target
+//!    survive, as in VS Code. Before each piece and after the last its length must be what the save
+//!    wrote, and outside Windows the path must still name it: another writer that cut, extended or
+//!    replaced the file meanwhile stops the save as `content-newer`, so the save never fills with
+//!    zeros what that writer cut, nor reports as saved what that writer replaced. No fsync.
 //!
 //! Each filesystem call runs on a helper under its deadline, reading or writing at most one piece.
 //! Writes to one path run one at a time in this process, so two Clients saving one file meet the
@@ -27,7 +33,7 @@
 use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions, Permissions},
-    io::{self, Read as _, Write as _},
+    io::{self, Read as _, Seek as _, SeekFrom, Write as _},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
@@ -63,7 +69,6 @@ pub(super) struct Write {
 #[derive(Clone, Debug)]
 pub(super) struct Found {
     kind: FoundKind,
-    size: u64,
     permissions: Permissions,
 }
 
@@ -96,10 +101,16 @@ pub(super) trait Disk: Clone + Send + Sync + 'static {
     fn read(&self, file: &mut Self::File, buffer: &mut [u8]) -> io::Result<usize>;
     fn set_permissions(&self, path: &Path, permissions: Permissions) -> io::Result<()>;
     fn create_folders(&self, path: &Path) -> io::Result<()>;
-    fn open_write(&self, path: &Path, open: Open) -> io::Result<Self::File>;
-    /// Cuts the file to nothing.
+    /// Opens the file for writing, and for reading as well with `read`, keeping other writers out
+    /// where the system can.
+    fn open_write(&self, path: &Path, open: Open, read: bool) -> io::Result<Self::File>;
+    /// The open file's length now.
+    fn length(&self, file: &Self::File) -> io::Result<u64>;
+    /// Cuts the file to nothing and goes back to its start.
     fn truncate(&self, file: &mut Self::File) -> io::Result<()>;
     fn write(&self, file: &mut Self::File, bytes: &[u8]) -> io::Result<()>;
+    /// Whether `path` still names the open file, which a rename over the path would replace.
+    fn names(&self, path: &Path, file: &Self::File) -> io::Result<bool>;
     fn close(&self, file: Self::File) -> io::Result<()>;
     /// The file's size and modification time once it closed.
     fn written(&self, path: &Path) -> io::Result<(u64, Signed)>;
@@ -127,7 +138,6 @@ impl Disk for System {
         };
         Ok(Some(Found {
             kind,
-            size: metadata.len(),
             permissions: metadata.permissions(),
         }))
     }
@@ -160,27 +170,46 @@ impl Disk for System {
         }
     }
 
-    fn open_write(&self, path: &Path, open: Open) -> io::Result<File> {
-        let mut options = OpenOptions::new();
-        options.write(true);
-        match open {
-            Open::Existing => {}
-            Open::New => {
-                options.create_new(true);
+    fn open_write(&self, path: &Path, open: Open, read: bool) -> io::Result<File> {
+        let options = |exclusive: bool| {
+            let mut options = OpenOptions::new();
+            options.read(read).write(true);
+            match open {
+                Open::Existing => {}
+                Open::New => {
+                    options.create_new(true);
+                }
+                Open::Any => {
+                    options.create(true);
+                }
             }
-            Open::Any => {
-                options.create(true);
+            if exclusive {
+                keep_writers_out(&mut options);
             }
+            options
+        };
+        match options(true).open(path) {
+            // Another program holds the file open for writing; VS Code's save shares it.
+            Err(error) if error::sharing_violation(&error) => options(false).open(path),
+            opened => opened,
         }
-        options.open(path)
+    }
+
+    fn length(&self, file: &File) -> io::Result<u64> {
+        Ok(file.metadata()?.len())
     }
 
     fn truncate(&self, file: &mut File) -> io::Result<()> {
-        file.set_len(0)
+        file.set_len(0)?;
+        file.seek(SeekFrom::Start(0)).map(|_| ())
     }
 
     fn write(&self, file: &mut File, bytes: &[u8]) -> io::Result<()> {
         file.write_all(bytes)
+    }
+
+    fn names(&self, path: &Path, file: &File) -> io::Result<bool> {
+        names(path, file)
     }
 
     fn close(&self, file: File) -> io::Result<()> {
@@ -210,6 +239,38 @@ fn set_permissions(path: &Path, permissions: Permissions) -> io::Result<()> {
 #[cfg(not(windows))]
 fn set_permissions(path: &Path, permissions: Permissions) -> io::Result<()> {
     fs::set_permissions(path, permissions)
+}
+
+/// Lets other handles only read the file while the save holds it: on Windows, sharing neither
+/// writing nor deleting keeps other writers, renames over the file and deletions out.
+#[cfg(windows)]
+fn keep_writers_out(options: &mut OpenOptions) {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    /// `FILE_SHARE_READ` (`winnt.h`).
+    const SHARE_READ: u32 = 0x0000_0001;
+    options.share_mode(SHARE_READ);
+}
+
+#[cfg(not(windows))]
+const fn keep_writers_out(_options: &mut OpenOptions) {}
+
+/// Whether `path` names the same file as `file`, by device and inode.
+#[cfg(unix)]
+fn names(path: &Path, file: &File) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt as _;
+    let (named, open) = (fs::metadata(path)?, file.metadata()?);
+    Ok(named.dev() == open.dev() && named.ino() == open.ino())
+}
+
+/// Windows tells a file's identity only through unsafe calls. While the handle shares no deletion
+/// no rename can replace the file; a handle opened shared cannot tell.
+#[cfg(not(unix))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the Unix check can fail, and both share one signature"
+)]
+const fn names(_path: &Path, _file: &File) -> io::Result<bool> {
+    Ok(true)
 }
 
 /// The writes running in this process, by path, each held while its write runs.
@@ -250,9 +311,20 @@ pub(super) fn run<D: Disk>(
     let measured = measure(write.target, &write.text);
     let path = &write.path;
     let found = call(helpers, disk, path, D::inspect)?;
-    let open = admit(helpers, disk, write, found.as_ref(), &measured)?;
+    let open = admit(write, found.as_ref())?;
+    let check =
+        open == Open::Existing && matches!(write.precondition, WritePrecondition::Version { .. });
     let relock = match &found {
         Some(found) if readonly(&found.permissions) => {
+            // A changed file is reported before a locked one, as VS Code reports them.
+            if check {
+                let file = call(helpers, disk, path, D::open_read)?;
+                let (file, holds) = holds(helpers, disk, write, &measured, file)?;
+                close(helpers, disk, file)?;
+                if !holds {
+                    return Err(FilesError::new(ErrorCode::ContentNewer));
+                }
+            }
             if !write.unlock {
                 return Err(FilesError::new(ErrorCode::ReadOnly));
             }
@@ -265,15 +337,16 @@ pub(super) fn run<D: Disk>(
         }
         _ => None,
     };
-    let file = commit(helpers, disk, write, open, cancelled).inspect_err(|_| {
-        if let Some(permissions) = relock {
-            // The write failed already; a relock that fails leaves the file writable.
-            let _ = call(helpers, disk, path, move |disk, path| {
-                disk.set_permissions(path, permissions)
-            });
-        }
-    })?;
-    rewrite(helpers, disk, write, file, open).map_err(incomplete)?;
+    let file =
+        commit(helpers, disk, write, open, check, &measured, cancelled).inspect_err(|_| {
+            if let Some(permissions) = relock {
+                // The write failed already; a relock that fails leaves the file writable.
+                let _ = call(helpers, disk, path, move |disk, path| {
+                    disk.set_permissions(path, permissions)
+                });
+            }
+        })?;
+    rewrite(helpers, disk, write, &measured, file, open)?;
     // The content is written; a file that cannot be read back now is reported as written.
     let (size, mtime_ms) =
         call(helpers, disk, path, D::written).unwrap_or((measured.size, Signed::default()));
@@ -306,14 +379,8 @@ fn measure(target: Target, text: &str) -> Measured {
     }
 }
 
-/// Checks the write's precondition against `found` and decides how the commit point opens.
-fn admit<D: Disk>(
-    helpers: &Helpers,
-    disk: &D,
-    write: &Write,
-    found: Option<&Found>,
-    measured: &Measured,
-) -> Result<Open, FilesError> {
+/// Decides how the file opens for what `found` is at the path, before any content is read.
+fn admit(write: &Write, found: Option<&Found>) -> Result<Open, FilesError> {
     let Some(found) = found else {
         return Ok(match write.precondition {
             WritePrecondition::None => Open::Any,
@@ -327,37 +394,43 @@ fn admit<D: Disk>(
     }
     match write.precondition {
         WritePrecondition::Create => Err(FilesError::new(ErrorCode::Exists)),
-        WritePrecondition::None => Ok(Open::Existing),
-        WritePrecondition::Version { size, sha256, .. } => {
-            let mut current = None;
-            if found.size == size.get() {
-                let digest = read_digest(helpers, disk, &write.path)?;
-                if digest == sha256 {
-                    return Ok(Open::Existing);
-                }
-                current = Some(digest);
-            }
-            if found.size == measured.size {
-                let digest = match current {
-                    Some(digest) => digest,
-                    None => read_digest(helpers, disk, &write.path)?,
-                };
-                if digest == measured.digest {
-                    return Ok(Open::Existing);
-                }
-            }
-            Err(FilesError::new(ErrorCode::ContentNewer))
-        }
+        WritePrecondition::None | WritePrecondition::Version { .. } => Ok(Open::Existing),
     }
 }
 
-/// The digest of the file at `path`, read one piece per helper call.
+/// Whether the open `file` meets a version precondition: it still has the version's digest, or
+/// already holds the new content. A file the same size as neither is not read. Hands the file
+/// back read to its end.
+fn holds<D: Disk>(
+    helpers: &Helpers,
+    disk: &D,
+    write: &Write,
+    measured: &Measured,
+    file: D::File,
+) -> Result<(D::File, bool), FilesError> {
+    let WritePrecondition::Version { size, sha256, .. } = write.precondition else {
+        return Ok((file, true));
+    };
+    let measuring = disk.clone();
+    let (file, length) = helpers.run(Operation::FsWrite, move || {
+        let length = measuring.length(&file);
+        (file, length)
+    })?;
+    let length = length.map_err(|failure| error::from_io(&failure))?;
+    if length != size.get() && length != measured.size {
+        return Ok((file, false));
+    }
+    let (file, digest) = read_digest(helpers, disk, file)?;
+    Ok((file, digest == sha256 || digest == measured.digest))
+}
+
+/// The digest of the open `file` from where it stands, read one piece per helper call; hands the
+/// file back read to its end.
 fn read_digest<D: Disk>(
     helpers: &Helpers,
     disk: &D,
-    path: &Path,
-) -> Result<Sha256Digest, FilesError> {
-    let mut file = call(helpers, disk, path, D::open_read)?;
+    mut file: D::File,
+) -> Result<(D::File, Sha256Digest), FilesError> {
     let mut digest = Sha256::new();
     let mut buffer = vec![0; PIECE];
     loop {
@@ -371,18 +444,21 @@ fn read_digest<D: Disk>(
         let read = read.map_err(|failure| error::from_io(&failure))?;
         digest.update(&filled[..read]);
         if read < filled.len() {
-            return Ok(Sha256Digest::from_bytes(digest.finalize().into()));
+            return Ok((returned, Sha256Digest::from_bytes(digest.finalize().into())));
         }
         (file, buffer) = (returned, filled);
     }
 }
 
-/// Opens the file at the commit point, unless the Client gave up first.
+/// Opens the file for the write and checks a version precondition through that handle, unless the
+/// Client gave up first.
 fn commit<D: Disk>(
     helpers: &Helpers,
     disk: &D,
     write: &Write,
     open: Open,
+    check: bool,
+    measured: &Measured,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<D::File, FilesError> {
     if cancelled() {
@@ -393,9 +469,9 @@ fn commit<D: Disk>(
         call(helpers, disk, path, D::create_folders)?;
     }
     let opened = call(helpers, disk, path, move |disk, path| {
-        disk.open_write(path, open)
+        disk.open_write(path, open, check)
     });
-    match opened {
+    let file = match opened {
         Err(error) if open == Open::New && error.code == ErrorCode::Exists => {
             // Something appeared at the path since it was inspected.
             let code = match write.precondition {
@@ -404,26 +480,58 @@ fn commit<D: Disk>(
                     ErrorCode::ContentNewer
                 }
             };
-            Err(FilesError::new(code))
+            return Err(FilesError::new(code));
         }
-        opened => opened,
+        opened => opened?,
+    };
+    if !check {
+        return Ok(file);
     }
+    let (file, holds) = holds(helpers, disk, write, measured, file)?;
+    if !holds {
+        close(helpers, disk, file)?;
+        return Err(FilesError::new(ErrorCode::ContentNewer));
+    }
+    if cancelled() {
+        close(helpers, disk, file)?;
+        return Err(FilesError::new(ErrorCode::Cancelled));
+    }
+    Ok(file)
 }
 
 /// Cuts `file` to nothing unless the write created it, writes the new content from its start and
-/// closes it.
+/// closes it. A failure is `write-incomplete` with its cause, and another writer's change to the
+/// file meanwhile is `content-newer`.
 fn rewrite<D: Disk>(
     helpers: &Helpers,
     disk: &D,
     write: &Write,
-    mut file: D::File,
+    measured: &Measured,
+    file: D::File,
     open: Open,
 ) -> Result<(), FilesError> {
+    match write_content(helpers, disk, write, measured, file, open) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(FilesError::new(ErrorCode::ContentNewer)),
+        Err(cause) => Err(incomplete(&cause)),
+    }
+}
+
+/// Writes the content as `rewrite` does: false when another writer changed the file meanwhile,
+/// which closes it and writes no more.
+fn write_content<D: Disk>(
+    helpers: &Helpers,
+    disk: &D,
+    write: &Write,
+    measured: &Measured,
+    mut file: D::File,
+    open: Open,
+) -> Result<bool, FilesError> {
     if open != Open::New {
-        let disk = disk.clone();
+        let cutter = disk.clone();
         let (returned, cut) = helpers.run(Operation::FsWrite, move || {
             let mut file = file;
-            let cut = disk.truncate(&mut file);
+            let cut = cutter.truncate(&mut file);
             (file, cut)
         })?;
         cut.map_err(|failure| error::from_io(&failure))?;
@@ -432,25 +540,57 @@ fn rewrite<D: Disk>(
     let mut encoder = Encoder::new(write.target, &write.text);
     let mut piece = Vec::new();
     let mut pending = Vec::new();
+    let mut written = 0_u64;
     loop {
         let more = encoder.next(&mut piece);
         pending.extend_from_slice(&piece);
         if pending.len() >= PIECE || (!more && !pending.is_empty()) {
-            let disk = disk.clone();
+            let writer = disk.clone();
             let bytes = std::mem::take(&mut pending);
-            let (returned, mut bytes, written) = helpers.run(Operation::FsWrite, move || {
+            let (returned, mut bytes, outcome) = helpers.run(Operation::FsWrite, move || {
                 let mut file = file;
-                let written = disk.write(&mut file, &bytes);
-                (file, bytes, written)
+                // Another writer cut or extended the file since the last piece: writing on would
+                // fill with zeros what it cut, or mix the two.
+                let outcome = match writer.length(&file) {
+                    Ok(length) if length == written => {
+                        writer.write(&mut file, &bytes).map(|()| true)
+                    }
+                    Ok(_) => Ok(false),
+                    Err(error) => Err(error),
+                };
+                (file, bytes, outcome)
             })?;
-            written.map_err(|failure| error::from_io(&failure))?;
+            file = returned;
+            if !outcome.map_err(|failure| error::from_io(&failure))? {
+                let _ = close(helpers, disk, file);
+                return Ok(false);
+            }
+            written += bytes.len() as u64;
             bytes.clear();
-            (file, pending) = (returned, bytes);
+            pending = bytes;
         }
         if !more {
             break;
         }
     }
+    let checker = disk.clone();
+    let path = write.path.clone();
+    let size = measured.size;
+    let (file, intact) = helpers.run(Operation::FsWrite, move || {
+        let intact = checker
+            .length(&file)
+            .and_then(|length| Ok(length == size && checker.names(&path, &file)?));
+        (file, intact)
+    })?;
+    if !intact.map_err(|failure| error::from_io(&failure))? {
+        let _ = close(helpers, disk, file);
+        return Ok(false);
+    }
+    close(helpers, disk, file)?;
+    Ok(true)
+}
+
+fn close<D: Disk>(helpers: &Helpers, disk: &D, file: D::File) -> Result<(), FilesError> {
     let disk = disk.clone();
     helpers
         .run(Operation::FsWrite, move || disk.close(file))?
@@ -471,7 +611,7 @@ fn call<D: Disk, T: Send + 'static>(
 }
 
 /// A failure after the commit point, which keeps its cause's operating system error.
-fn incomplete(cause: FilesError) -> FilesError {
+fn incomplete(cause: &FilesError) -> FilesError {
     let mut failure = FilesError::new(ErrorCode::WriteIncomplete);
     failure.os_error = cause.os_error;
     failure

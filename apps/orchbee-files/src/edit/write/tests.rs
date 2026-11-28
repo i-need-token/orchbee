@@ -1,16 +1,63 @@
 //! The commit boundary under a fault injected at each filesystem call, the precondition's rule,
-//! the in-place rewrite, and a save that another writer cuts.
+//! the in-place rewrite, and saves that another writer meets.
 
 use super::*;
 use crate::fs::tests::Scratch;
 
 /// This machine's filesystem, failing the call numbered `fail_at` and recording every call; with
-/// `cut`, another writer cuts that file after each piece the save writes.
+/// `other`, another writer changes the file once during the save.
 #[derive(Clone)]
 struct Faulty {
     fail_at: usize,
     calls: Arc<Mutex<Vec<&'static str>>>,
-    cut: Option<PathBuf>,
+    other: Option<OtherWriter>,
+}
+
+/// When another writer acts during a save.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Moment {
+    /// Just before the save opens the file for writing, after any earlier check of it.
+    BeforeOpen,
+    /// Just after the save writes its first piece.
+    AfterFirstPiece,
+}
+
+/// Another writer that replaces the file's content with `content` once, at `moment`.
+#[derive(Clone)]
+struct OtherWriter {
+    path: PathBuf,
+    content: Vec<u8>,
+    moment: Moment,
+    /// Whether its write landed, once it tried.
+    landed: Arc<Mutex<Option<bool>>>,
+}
+
+impl OtherWriter {
+    fn new(path: &Path, content: &[u8], moment: Moment) -> Self {
+        Self {
+            path: path.to_path_buf(),
+            content: content.to_vec(),
+            moment,
+            landed: Arc::default(),
+        }
+    }
+
+    fn act(&self, moment: Moment) {
+        let mut landed = self.landed.lock().unwrap();
+        if moment != self.moment || landed.is_some() {
+            return;
+        }
+        let written = OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(&self.path)
+            .and_then(|mut file| file.write_all(&self.content));
+        *landed = Some(written.is_ok());
+    }
+
+    fn landed(&self) -> bool {
+        self.landed.lock().unwrap().expect("the other writer acted")
+    }
 }
 
 impl Faulty {
@@ -18,7 +65,14 @@ impl Faulty {
         Self {
             fail_at,
             calls: Arc::default(),
-            cut: None,
+            other: None,
+        }
+    }
+
+    fn with(other: &OtherWriter) -> Self {
+        Self {
+            other: Some(other.clone()),
+            ..Self::new(usize::MAX)
         }
     }
 
@@ -34,6 +88,12 @@ impl Faulty {
 
     fn failed(&self) -> Option<&'static str> {
         self.calls.lock().unwrap().get(self.fail_at).copied()
+    }
+
+    fn other(&self, moment: Moment) {
+        if let Some(other) = &self.other {
+            other.act(moment);
+        }
     }
 }
 
@@ -65,9 +125,15 @@ impl Disk for Faulty {
         System.create_folders(path)
     }
 
-    fn open_write(&self, path: &Path, open: Open) -> io::Result<File> {
+    fn open_write(&self, path: &Path, open: Open, read: bool) -> io::Result<File> {
         self.step("open_write")?;
-        System.open_write(path, open)
+        self.other(Moment::BeforeOpen);
+        System.open_write(path, open, read)
+    }
+
+    fn length(&self, file: &File) -> io::Result<u64> {
+        self.step("length")?;
+        System.length(file)
     }
 
     fn truncate(&self, file: &mut File) -> io::Result<()> {
@@ -78,10 +144,13 @@ impl Disk for Faulty {
     fn write(&self, file: &mut File, bytes: &[u8]) -> io::Result<()> {
         self.step("write")?;
         System.write(file, bytes)?;
-        match &self.cut {
-            Some(path) => OpenOptions::new().write(true).open(path)?.set_len(0),
-            None => Ok(()),
-        }
+        self.other(Moment::AfterFirstPiece);
+        Ok(())
+    }
+
+    fn names(&self, path: &Path, file: &File) -> io::Result<bool> {
+        self.step("names")?;
+        System.names(path, file)
     }
 
     fn close(&self, file: File) -> io::Result<()> {
@@ -302,16 +371,42 @@ fn a_save_rewrites_the_file_in_place() {
 }
 
 #[test]
+fn content_another_writer_saved_before_the_save_opened_the_file_is_kept() {
+    let scratch = Scratch::new("write-before-open");
+    let path = scratch.path().join("file.txt");
+    fs::write(&path, "the original").unwrap();
+    let other = OtherWriter::new(&path, b"the other writer's", Moment::BeforeOpen);
+    let save = utf8(&path, "the save", version(b"the original"));
+    let result = run(&Helpers::new(), &Faulty::with(&other), &save, &|| false);
+    assert!(other.landed());
+    assert_eq!(
+        result.err().map(|error| error.code),
+        Some(ErrorCode::ContentNewer)
+    );
+    assert_eq!(fs::read(&path).unwrap(), b"the other writer's");
+}
+
+#[test]
 fn a_save_never_fills_with_zeros_what_another_writer_cut() {
     let scratch = Scratch::new("write-cut");
     let path = scratch.path().join("file.txt");
     fs::write(&path, "the original").unwrap();
-    let disk = Faulty {
-        cut: Some(path.clone()),
-        ..Faulty::new(usize::MAX)
-    };
-    let save = utf8(&path, "the save", version(b"the original"));
-    run(&Helpers::new(), &disk, &save, &|| false).unwrap();
-    // The other writer cut the file last, and the save leaves it as that writer did.
-    assert_eq!(fs::read(&path).unwrap(), b"");
+    // Three pieces, so that more follow the cut.
+    let text = "x".repeat(2 * PIECE + 1);
+    let other = OtherWriter::new(&path, b"", Moment::AfterFirstPiece);
+    let save = utf8(&path, &text, version(b"the original"));
+    let result = run(&Helpers::new(), &Faulty::with(&other), &save, &|| false);
+    let bytes = fs::read(&path).unwrap();
+    if other.landed() {
+        // The other writer cut the file last, and the save stops rather than write on past the cut.
+        assert_eq!(
+            result.err().map(|error| error.code),
+            Some(ErrorCode::ContentNewer)
+        );
+        assert_eq!(bytes, b"");
+    } else {
+        // The save kept the other writer out, as on Windows, and wrote all of its content.
+        assert!(result.is_ok());
+        assert_eq!(bytes, text.as_bytes());
+    }
 }
