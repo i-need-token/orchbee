@@ -259,6 +259,42 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.actions.more',
 		'Button on the Changes title that opens the menu of Source Control’s other Actions.',
 	),
+	noticeDontShowAgain: message(
+		'sourceControl.notice.dontShowAgain',
+		'Button on a Source Control warning that turns that warning off for good.',
+	),
+	noticeDownloadGit: message(
+		'sourceControl.notice.downloadGit',
+		'Button on the missing-Git warning that opens Git’s download page in the browser.',
+	),
+	noticeMissingGit: message(
+		'sourceControl.notice.missingGit',
+		'Warning when the machine holding a Git repository the Workspace opened has no Git.',
+	),
+	noticeOk: message(
+		'sourceControl.notice.ok',
+		'Button that closes the too-many-changes warning, which shows again in a later run.',
+	),
+	noticeParentAlways: message(
+		'sourceControl.notice.parentAlways',
+		'Answer to the parent repository question that opens these repositories and every later one without asking.',
+	),
+	noticeParentNever: message(
+		'sourceControl.notice.parentNever',
+		'Answer to the parent repository question that opens none and stops asking.',
+	),
+	noticeParentRepositories: message(
+		'sourceControl.notice.parentRepositories',
+		'Question when Git repositories above the open folder wait for the person’s consent; count is how many.',
+	),
+	noticeParentYes: message(
+		'sourceControl.notice.parentYes',
+		'Answer to the parent repository question that lists the repositories to pick which to open.',
+	),
+	noticeTooManyChanges: message(
+		'sourceControl.notice.tooManyChanges',
+		'Warning when a repository’s status stopped at its limit; path is the repository’s folder.',
+	),
 	parentRepositoriesPlaceholder: message(
 		'sourceControl.parentRepositories.placeholder',
 		'Placeholder of the quick pick that lists the repositories found in parent folders.',

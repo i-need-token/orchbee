@@ -3,6 +3,8 @@ interface WorkbenchNotificationRequest {
 	readonly buttons?: readonly string[] | undefined;
 	readonly message: string;
 	readonly severity: 'error' | 'info' | 'warning';
+	/** Withdraws the card as dismissed once it aborts, as when what it tells about goes away. */
+	readonly signal?: AbortSignal | undefined;
 }
 
 export type WorkbenchNotificationOutcome =
@@ -52,6 +54,8 @@ export class WorkbenchNotificationQueue {
 	readonly getSnapshot = (): readonly WorkbenchNotificationCard[] => this.#visible;
 
 	notify(request: WorkbenchNotificationRequest): Promise<WorkbenchNotificationOutcome> {
+		const { signal } = request;
+		if (signal?.aborted === true) return Promise.resolve(DISMISSED);
 		return new Promise((settle) => {
 			const id = this.#nextId;
 			this.#nextId += 1;
@@ -61,7 +65,16 @@ export class WorkbenchNotificationQueue {
 				message: request.message,
 				severity: request.severity,
 			});
-			this.#entries.push({ card, settle, timer: null });
+			const withdraw = (): void => this.dismiss(id);
+			signal?.addEventListener('abort', withdraw, { once: true });
+			this.#entries.push({
+				card,
+				settle: (outcome) => {
+					signal?.removeEventListener('abort', withdraw);
+					settle(outcome);
+				},
+				timer: null,
+			});
 			this.#update();
 		});
 	}

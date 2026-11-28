@@ -153,10 +153,11 @@ interface WorkbenchFileBarOverlay extends WorkbenchFileBarContent {
 	readonly width: number;
 }
 
-/** Source Control's part of the window for the held session, from the File Bar's chunk. */
+/** Source Control's part of the window, from the File Bar's chunk. */
 interface WorkbenchFileBarGitSession {
 	readonly GitSession: FileBarModule['FileBarGitSession'];
-	readonly session: FileWorkspaceSession;
+	/** The session the File Bar holds; null while it holds none. */
+	readonly session: FileWorkspaceSession | null;
 }
 
 /** Source Control's count badge on the File Bar's button, from the File Bar's chunk. */
@@ -188,8 +189,9 @@ export interface WorkbenchFileBarView {
 	 */
 	readonly fileOpened: () => boolean;
 	/**
-	 * Present while the File Bar holds a session and its chunk has loaded, shown or hidden, so Git's
-	 * questions for that Workspace reach the window.
+	 * Present from the load of the File Bar's chunk on, shown or hidden, so Git's questions for the
+	 * Workspace whose session the File Bar holds reach the window, and what Source Control told about
+	 * a Workspace is remembered for the run.
 	 */
 	readonly gitSession: WorkbenchFileBarGitSession | null;
 	/** Present while a drag of the docked File Bar's toggles row runs. */
@@ -277,7 +279,7 @@ function sameLayout(left: FileBarLayout, right: FileBarLayout): boolean {
  * device last left it, hidden at first, and the first show loads its views through the File Bar's
  * lazy entry. It holds the active Workspace's file session once it has shown that Workspace in this
  * run, hidden or not, so a session starts only for a Workspace whose files it showed, and the count
- * badge and Git's questions follow it from then on.
+ * badge and Source Control's questions and notices follow it from then on.
  *
  * It docks while the terminal area keeps 481px beside it at its narrowest, narrowing first as the
  * room does. With less room it steps aside, as the Sidebar does in a narrow window: its button opens
@@ -786,9 +788,7 @@ export function useWorkbenchFileBar({
 			}
 		: null;
 	const gitSession =
-		session === null || load.kind !== 'ready'
-			? null
-			: { GitSession: load.module.FileBarGitSession, session };
+		load.kind === 'ready' ? { GitSession: load.module.FileBarGitSession, session } : null;
 	const base = {
 		areaReference,
 		fileOpened,

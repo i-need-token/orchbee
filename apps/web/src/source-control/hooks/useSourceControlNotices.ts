@@ -1,0 +1,50 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { useOrchbeeIntl } from '@orchbee/i18n';
+import * as React from 'react';
+
+import type { FileWorkspaceSession } from '../../file-session';
+import type { UserSettingsControl } from '../../user-settings';
+import { ScmDiscoveryNotices } from '../model/ScmDiscoveryNotices';
+import type {
+	SourceControlNotifications,
+	SourceControlQuickInput,
+} from '../types/source-control-ports';
+import { useGitClientFocus } from './useGitClientFocus';
+
+interface SourceControlNoticePorts {
+	readonly notifications: SourceControlNotifications;
+	/** Opens a page in the person's browser; absent where the window has none to hand it to. */
+	readonly openExternal: ((target: string) => void) | undefined;
+	/** Where the parent repository question's Yes lists the repositories. */
+	readonly quickInput: SourceControlQuickInput;
+	readonly settings: UserSettingsControl | undefined;
+}
+
+/**
+ * Tells what VS Code's Git tells on its own about the session's Workspace while the caller keeps
+ * the session, whether or not Source Control shows, and remembers what it told for as long as the
+ * caller stays, so a Workspace shown again is not told twice.
+ */
+export function useSourceControlNotices(
+	session: FileWorkspaceSession | null,
+	{ notifications, openExternal, quickInput, settings }: SourceControlNoticePorts,
+): void {
+	const intl = useOrchbeeIntl();
+	const currentIntl = useMemoizedFn(() => intl);
+	const currentOpenExternal = useMemoizedFn(() => openExternal);
+	const [memory] = React.useState(() => ScmDiscoveryNotices.createMemory());
+	useGitClientFocus(session?.git ?? null);
+	React.useEffect(() => {
+		if (session === null) return undefined;
+		const notices = new ScmDiscoveryNotices({
+			intl: currentIntl,
+			memory,
+			notifications,
+			openExternal: currentOpenExternal,
+			quickInput,
+			session,
+			settings,
+		});
+		return () => notices.dispose();
+	}, [currentIntl, currentOpenExternal, memory, notifications, quickInput, session, settings]);
+}

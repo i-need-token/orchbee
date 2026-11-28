@@ -132,6 +132,8 @@ interface WorkbenchProps {
 	readonly onSettings?: WorkbenchHostActionCallback | undefined;
 	readonly onShortcuts?: WorkbenchHostActionCallback | undefined;
 	readonly onTerminalFontSizeChange?: WorkbenchTerminalFontSizeChangeCallback | undefined;
+	/** Opens an external HTTPS link in the person's browser; absent where no external browser port is wired. */
+	readonly openExternal?: ((target: string) => void) | undefined;
 	readonly preferencesUnreadable?: boolean | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly projectFolderAcquisition?: WorkbenchProjectFolderAcquisition | undefined;
@@ -177,6 +179,7 @@ export function Workbench({
 	onSettings,
 	onShortcuts,
 	onTerminalFontSizeChange,
+	openExternal,
 	preferencesUnreadable = false,
 	projectWorkspaceRuntime,
 	projectFolderAcquisition,
@@ -1103,7 +1106,13 @@ export function Workbench({
 			)}
 			{fileBarOffered ? <WorkbenchQuickInputSurface sessions={quickInputSessions} /> : null}
 			{fileBarGitSession === null || FileBarGitSession === null ? null : (
-				<FileBarGitSession quickInput={quickInputSessions} session={fileBarGitSession.session} />
+				<FileBarGitSession
+					notifications={notificationQueue}
+					openExternal={openExternal}
+					quickInput={quickInputSessions}
+					session={fileBarGitSession.session}
+					settings={userSettings}
+				/>
 			)}
 			{view.agentStart === undefined ? null : (
 				<WorkbenchAgentStartDialog

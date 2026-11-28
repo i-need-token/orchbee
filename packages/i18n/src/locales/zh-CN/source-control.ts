@@ -100,6 +100,17 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.input.placeholderNoBranch': '消息({key} 待提交)',
 	'sourceControl.input.tooManyChanges': '检测到过多更改。下面将仅显示第一个 {count, number} 更改。',
 	'sourceControl.input.validationClose': '关闭',
+	'sourceControl.notice.dontShowAgain': '不再显示',
+	'sourceControl.notice.downloadGit': '下载 Git',
+	'sourceControl.notice.missingGit': '未找到 Git。安装 Git 后才能使用源代码管理。',
+	'sourceControl.notice.ok': '确定',
+	'sourceControl.notice.parentAlways': '始终',
+	'sourceControl.notice.parentNever': '从不',
+	'sourceControl.notice.parentRepositories':
+		'{count, plural, other {在当前文件夹或已打开文件的上层文件夹中找到了 Git 仓库。是否打开？}}',
+	'sourceControl.notice.parentYes': '是',
+	'sourceControl.notice.tooManyChanges':
+		'位于“{path}”的 Git 仓库中活动更改过多，只会启用部分 Git 功能。',
 	'sourceControl.parentRepositories.placeholder': '选择要打开的仓库',
 	'sourceControl.parentRepositories.title': '在父文件夹中打开仓库',
 	'sourceControl.progress.label': '正在运行 Git',

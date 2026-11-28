@@ -95,12 +95,18 @@ export interface FileBarColumnProps {
 	readonly viewFocusRequest: number;
 }
 
-/** What the Workbench tells Source Control's part of the window while it holds a session. */
+/** What the Workbench tells Source Control's part of the window once the File Bar's chunk loaded. */
 export interface FileBarGitSessionProps {
+	/** Where Source Control tells what VS Code's Git tells on its own. */
+	readonly notifications: SourceControlNotifications;
+	/** Opens a page in the person's browser; absent where no external browser port is wired. */
+	readonly openExternal: ((target: string) => void) | undefined;
 	/** The window's quick input, where Git's questions show. */
 	readonly quickInput: SourceControlQuickInput;
-	/** The active Workspace's file session, held because the File Bar has shown it in this run. */
-	readonly session: FileWorkspaceSession;
+	/** The active Workspace's file session the File Bar holds; null while it holds none. */
+	readonly session: FileWorkspaceSession | null;
+	/** The user's settings, which the notices read and answer into; without them they keep defaults. */
+	readonly settings: UserSettingsControl | undefined;
 }
 
 /** What the Workbench tells the count badge it places on the File Bar's own button. */
@@ -116,8 +122,8 @@ export interface FileBarModule {
 	/** The column's content inside the Workbench's File Bar landmark, from its 36px row down. */
 	readonly FileBarColumn: ComponentType<FileBarColumnProps>;
 	/**
-	 * Git's questions for the held session's Workspace, which the Workbench keeps for as long as it
-	 * holds the session, shown or hidden; it renders nothing.
+	 * Source Control's part of the window for the session the File Bar holds, shown or hidden, which
+	 * the Workbench keeps while the chunk is loaded; it renders nothing.
 	 */
 	readonly FileBarGitSession: ComponentType<FileBarGitSessionProps>;
 	/** Source Control's count badge, which the File Bar's button carries while the column is hidden. */

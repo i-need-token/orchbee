@@ -12,6 +12,7 @@ import {
 	type SourceControlState,
 } from '../model/SourceControlModel';
 import type { SourceControlViewStateStorage } from '../model/source-control-view-state-storage';
+import { scmNameComparer } from '../utils/scmNameComparer';
 
 /** Workspaces whose Source Control memory stays while the view shows, least recently shown going. */
 const REMEMBERED_WORKSPACES = 50;
@@ -64,14 +65,8 @@ export function useSourceControlModel({
 			if (memories.size <= REMEMBERED_WORKSPACES) break;
 			memories.delete(workspaceId);
 		}
-		// VS Code's `compareFileNames`: numeric, case- and accent-insensitive, then by code unit.
-		const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
 		const built = new SourceControlModel({
-			compareNames: (one, other) => {
-				const result = collator.compare(one, other);
-				if (result !== 0 || one === other) return result;
-				return one < other ? -1 : 1;
-			},
+			compareNames: scmNameComparer(locale),
 			memory,
 			session,
 			settings,

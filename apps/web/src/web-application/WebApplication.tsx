@@ -257,6 +257,7 @@ export const WebApplication = React.memo(function WebApplication({
 					onSettings={view.onSettings}
 					onShortcuts={view.onShortcuts}
 					onTerminalFontSizeChange={view.onTerminalFontSizeChange}
+					openExternal={openExternal}
 					preferencesUnreadable={
 						!view.settingsOpen && isSettingsFileReadOnly(settingsFile.snapshot)
 					}

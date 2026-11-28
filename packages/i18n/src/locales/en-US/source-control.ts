@@ -102,6 +102,17 @@ export const enUSSourceControlMessages = {
 	'sourceControl.input.tooManyChanges':
 		'Too many changes were detected. Only the first {count, number} changes will be shown below.',
 	'sourceControl.input.validationClose': 'Close',
+	'sourceControl.notice.dontShowAgain': 'Don’t Show Again',
+	'sourceControl.notice.downloadGit': 'Download Git',
+	'sourceControl.notice.missingGit': 'Git not found. Install it to use Source Control.',
+	'sourceControl.notice.ok': 'OK',
+	'sourceControl.notice.parentAlways': 'Always',
+	'sourceControl.notice.parentNever': 'Never',
+	'sourceControl.notice.parentRepositories':
+		'{count, plural, one {A Git repository was found in the parent folders of the open folder or files. Would you like to open the repository?} other {Git repositories were found in the parent folders of the open folder or files. Would you like to open the repositories?}}',
+	'sourceControl.notice.parentYes': 'Yes',
+	'sourceControl.notice.tooManyChanges':
+		'The Git repository at “{path}” has too many active changes, only a subset of Git features will be enabled.',
 	'sourceControl.parentRepositories.placeholder': 'Pick a repository to open',
 	'sourceControl.parentRepositories.title': 'Open Repositories In Parent Folders',
 	'sourceControl.progress.label': 'Running Git',

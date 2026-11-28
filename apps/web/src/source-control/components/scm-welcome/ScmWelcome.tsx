@@ -3,6 +3,7 @@ import { Button } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import type { FilePathRules } from '../../../file-session';
+import { GIT_DOWNLOADS } from '../../constants/git-downloads';
 import type { ScmWelcomeItem } from '../../model/scmWelcomeItems';
 import styles from './ScmWelcome.module.css';
 
@@ -15,13 +16,6 @@ interface ScmWelcomeProps {
 	/** The system of the machine that holds the directory, whose Git download the welcome offers. */
 	readonly os: FilePathRules['os'] | null;
 }
-
-/** Git's download page for each system, as VS Code's welcome links them. */
-const GIT_DOWNLOADS = {
-	linux: 'https://git-scm.com/download/linux',
-	macos: 'https://git-scm.com/download/mac',
-	windows: 'https://git-scm.com/download/win',
-} as const satisfies Record<FilePathRules['os'], string>;
 
 const GIT_DOWNLOAD_MESSAGES = {
 	linux: sourceControlMessages.welcomeMissingGitDownloadLinux,

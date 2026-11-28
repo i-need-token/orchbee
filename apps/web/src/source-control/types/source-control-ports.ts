@@ -47,5 +47,7 @@ export interface SourceControlNotifications {
 		readonly buttons?: readonly string[] | undefined;
 		readonly message: string;
 		readonly severity: 'error' | 'info' | 'warning';
+		/** Withdraws the card as dismissed once it aborts, as when its Workspace is left. */
+		readonly signal?: AbortSignal | undefined;
 	}): Promise<{ readonly index: number; readonly kind: 'chosen' } | { readonly kind: 'dismissed' }>;
 }

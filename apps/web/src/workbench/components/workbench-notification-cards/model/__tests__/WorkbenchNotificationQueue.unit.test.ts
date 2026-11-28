@@ -49,14 +49,25 @@ describe('WorkbenchNotificationQueue', () => {
 		);
 	});
 
-	it('settles each card once, with its button or a dismissal', async () => {
+	it('settles each card once, with its button, a dismissal or its withdrawal', async () => {
 		vi.useFakeTimers();
 		const queue = new WorkbenchNotificationQueue();
 		const retry = queue.notify({ buttons: ['Retry'], message: 'Pull failed', severity: 'error' });
 		const info = queue.notify({ message: 'Branch published', severity: 'info' });
+		const left = new AbortController();
+		const question = queue.notify({
+			buttons: ['Yes'],
+			message: 'Open the parent repository?',
+			severity: 'info',
+			signal: left.signal,
+		});
 		const [retryCard, infoCard] = queue.getSnapshot();
 		if (retryCard === undefined || infoCard === undefined) throw new Error('Both cards show.');
 
+		left.abort();
+		await expect(question).resolves.toEqual({ kind: 'dismissed' });
+		const late = queue.notify({ message: 'Too late', severity: 'info', signal: left.signal });
+		await expect(late).resolves.toEqual({ kind: 'dismissed' });
 		queue.choose(retryCard.id, 1);
 		expect(messages(queue)).toEqual(['Pull failed', 'Branch published']);
 		queue.choose(retryCard.id, 0);

@@ -13,12 +13,12 @@ import * as React from 'react';
 
 import type { FileResult, FileWorkspaceSession } from '../../file-session';
 import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from '../actions/scm-action-categories';
+import { scmRepositoryPickEntries } from '../model/scmRepositoryPickEntries';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import type { ScmViewMode, ScmViewSortKey } from '../model/scm-view-state';
 import type { SourceControlMenuCommand } from '../types/source-control-menu';
 import type {
 	SourceControlNotifications,
-	SourceControlPickEntry,
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
 import { gitFailureNotice } from '../utils/gitFailureNotice';
@@ -110,12 +110,6 @@ function enabledWhen(condition: boolean, checked?: boolean): ActionAvailability 
 	return { checked, kind: condition ? 'enabled' : 'disabled' };
 }
 
-/** The last path segment, the label VS Code's repository pickers show. */
-function lastSegment(path: string, separator: string): string {
-	const trimmed = path.endsWith(separator) ? path.slice(0, -separator.length) : path;
-	return trimmed.slice(trimmed.lastIndexOf(separator) + 1) || path;
-}
-
 /**
  * Source Control's Actions while the view shows: VS Code's View & Sort commands, and the Git
  * commands its welcome offers, Initialize Repository, Open Repositories In Parent Folders, Manage
@@ -145,40 +139,18 @@ export function useSourceControlActions({
 			}
 			return { failure: { code: result.error.code }, kind: 'failed' };
 		};
-		/**
-		 * VS Code's repository picker: each repository by name with its path, sorted, and All
-		 * Repositories after them when there are several. Resolves to the chosen paths, or null.
-		 */
+		/** VS Code's repository picker, which resolves to the chosen paths, or null. */
 		const pickRepositories = async (
 			repositories: readonly string[],
 			title: string,
 			placeholder: string,
 		): Promise<readonly string[] | null> => {
 			if (model === null) return null;
-			const separator = model.state.rules?.separator ?? '/';
-			const sorted = repositories
-				.map((path) => ({ label: lastSegment(path, separator), path }))
-				.sort((one, other) => model.compareNames(one.label, other.label));
-			const entries: SourceControlPickEntry<readonly string[]>[] = sorted.map(
-				({ label, path }) => ({
-					description: path,
-					id: path,
-					kind: 'item',
-					label,
-					value: [path],
-				}),
-			);
-			if (sorted.length > 1) {
-				entries.push(
-					{ kind: 'separator' },
-					{
-						id: '',
-						kind: 'item',
-						label: intl.formatMessage(sourceControlMessages.repositoryPickerAll),
-						value: sorted.map(({ path }) => path),
-					},
-				);
-			}
+			const entries = scmRepositoryPickEntries(repositories, {
+				allLabel: intl.formatMessage(sourceControlMessages.repositoryPickerAll),
+				compareNames: model.compareNames,
+				separator: model.state.rules?.separator ?? '/',
+			});
 			const outcome = await quickInput.pick({ entries, placeholder, title });
 			return outcome.kind === 'accepted' ? outcome.value : null;
 		};
