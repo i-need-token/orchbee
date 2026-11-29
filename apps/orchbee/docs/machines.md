@@ -94,8 +94,14 @@ A form that adds a machine may offer the host aliases of the person's OpenSSH cl
 
 `machine connect <id|label>` and `machine disconnect <id|label>` resolve the operand in the
 catalog, then ask the [machine hub](#machine-hub) through one attachment that holds nothing and
-watches nothing. Neither writes the catalog, so the receipt reports `changed` and `committed`
-false, with the resolved `profileId` and the catalog it was read from.
+watches nothing. In a release build neither writes the catalog, so the receipt reports `changed`
+and `committed` false, with the resolved `profileId` and the catalog it was read from. Where
+remote nodes run, in development and test builds, each first saves the machine as
+[Settings](#machines-in-settings) does: connect saves it enabled and disconnect disabled, under
+the writer lock and before the hub is asked, so a machine a person disconnected stays
+disconnected, whatever needs it, until someone connects it. The receipt reports that save, and a
+save that fails ends the command before the hub is asked. A routed command on such a machine fails
+`disabled-machine`, which tells how to connect it.
 
 - **Connect** starts a hub when none runs, asks it to `reload` so a machine saved after the hub
   started is known to it, then sends `connect` with `origin` `command`. It returns when the reply

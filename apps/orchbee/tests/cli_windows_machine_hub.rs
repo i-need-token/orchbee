@@ -1,31 +1,31 @@
-//! The machine hub `--machine-hub` as real processes under scratch data roots, reached through
-//! the client owner's diagnostic entries `--machine-hub-state` and `--machine-hub-hold` and
-//! through the codec on its endpoint: eight attachments at once reach one hub; `presence` holds it,
-//! its leave starts the expiry that a 20-second override ends with `closing` and `bye`, and the next
+//! The machine hub `--machine-hub` as real processes under scratch data roots, reached through the
+//! client owner's diagnostic entries `--machine-hub-state` and `--machine-hub-hold` and through the
+//! codec on its endpoint: eight attachments at once reach one hub; `presence` holds it, its leave
+//! starts the expiry that a 20-second override ends with `closing` and `bye`, and the next
 //! attachment starts a new hub; a hub killed by its process id after a start-time check is replaced
 //! by its holder's re-attachment, which restores `presence`; a holder whose hub is asked to stop
 //! starts no hub; an endpoint that stays closing fails an attachment as `closing`; a full hub is
-//! retried and then reported; a catalog of two machines and its reload; each Session's clients reach
-//! only that Session's machines through the one hub; a real Session holds the hub
-//! through its stop and a new start; and uninstall's background step ends a hub a Session holds.
-//! Through the `ssh` stand-in, the Client under test run as the far end against a real scratch
-//! Session, `machine connect` brings a Machine online over one carrier child, which reconnects after
-//! it is killed and ends with `machine disconnect` and with the hub; a child receives no `ORCHBEE_*`
-//! or terminal variable but the askpass settings; and a far end that closes at once is the
-//! Machine's state. Routed commands start the hub, connect the Machine and share its one carrier,
-//! answer as the far Session does, and end with a definite failure when the carrier ends under
-//! them; a routed path operand is resolved by the far business process against the far home; a
-//! Session stream through the hub carries bytes both ways, its client leaving keeps the hub and the
-//! Machine, and `stop-session` stops the far Session through the link; a `node` channel through the
-//! hub reaches the node's Worker, which ends once its client leaves; a Workspace created with the
-//! prefix runs in this computer's Session on the machine's node, whose Host outlives its Worker's
-//! end, after which the node's next Worker reattaches the terminal with its screen; the Session's
-//! stop ends the node's terminals with its own, and its next start keeps the Workspace; and a far
-//! computer of its own without Orchbee receives this build through `machine connect --install`.
-//! Through a fake `ssh` that asks
-//! its questions through the askpass helper, `questions` covers the login episode and the answer
-//! path, and commands that wait for a person at the interfaces that ask. Every hub runs a stand-in,
-//! so no test starts `ssh` or names a reachable machine.
+//! retried and then reported; a catalog of two machines and its reload; each Session's clients
+//! reach only that Session's machines through the one hub; a real Session holds the hub through its
+//! stop and a new start; and uninstall's background step ends a hub a Session holds. Through the
+//! `ssh` stand-in, the Client under test run as the far end against a real scratch Session,
+//! `machine connect` brings a Machine online over one carrier child, which reconnects after it is
+//! killed and ends with `machine disconnect`, which keeps routed commands from connecting it again
+//! until `machine connect`, and with the hub; a child receives no `ORCHBEE_*` or terminal variable
+//! but the askpass settings; and a far end that closes at once is the Machine's state. Routed
+//! commands start the hub, connect the Machine and share its one carrier, answer as the far Session
+//! does, and end with a definite failure when the carrier ends under them; a routed path operand is
+//! resolved by the far business process against the far home; a Session stream through the hub
+//! carries bytes both ways, its client leaving keeps the hub and the Machine, and `stop-session`
+//! stops the far Session through the link; a `node` channel through the hub reaches the node's
+//! Worker, which ends once its client leaves; a Workspace created with the prefix runs in this
+//! computer's Session on the machine's node, whose Host outlives its Worker's end, after which the
+//! node's next Worker reattaches the terminal with its screen; the Session's stop ends the node's
+//! terminals with its own, and its next start keeps the Workspace; and a far computer of its own
+//! without Orchbee receives this build through `machine connect --install`. Through a fake `ssh`
+//! that asks its questions through the askpass helper, `questions` covers the login episode and the
+//! answer path, and commands that wait for a person at the interfaces that ask. Every hub runs a
+//! stand-in, so no test starts `ssh` or names a reachable machine.
 #![cfg(windows)]
 
 #[path = "cli_windows_machine_hub/questions.rs"]
@@ -759,18 +759,37 @@ fn connect_carries_one_child_that_reconnects_and_ends_with_disconnect_and_the_hu
     );
     drop(watcher);
 
-    // Disconnect ends the carrier and leaves the Machine offline, retrying nothing.
+    // Disconnect ends the carrier and, where remote nodes run, saves the Machine disabled, as
+    // Settings' Disconnect does: a routed command no longer connects it and says how to.
     let disconnected = carried.run(&["machine", "disconnect", FIRST]);
     assert_eq!(disconnected.code, Some(0), "{disconnected}");
+    assert_eq!(
+        disconnected.document["result"]["committed"], true,
+        "{disconnected}"
+    );
     second.wait_exit(WAIT);
     assert_eq!(
         carried.state().machines,
-        [(FIRST.to_owned(), "offline".to_owned())]
+        [(FIRST.to_owned(), "disabled".to_owned())]
+    );
+    let refused = carried.run(&["--machine", FIRST, "terminal", "list"]);
+    assert_eq!(refused.code, Some(3), "{refused}");
+    assert_eq!(
+        refused.document["failure"]["details"]["reason"], "disabled-machine",
+        "{refused}"
+    );
+    assert!(
+        children(&hub).is_empty(),
+        "a routed command connected a disconnected machine"
     );
 
-    // The hub's exit ends the carrier it holds.
+    // Connect saves it enabled again and connects it; the hub's exit ends the carrier it holds.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
+    assert_eq!(
+        connected.document["result"]["committed"], true,
+        "{connected}"
+    );
     let third = one_child(&hub, None);
     exit_hub(&endpoint);
     hub.wait_exit(WAIT);

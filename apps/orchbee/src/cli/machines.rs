@@ -378,22 +378,53 @@ fn execute(
                 enabled: *enabled,
             })
         }
+        // Where remote nodes run, connect and disconnect save the machine first as Settings'
+        // Connect and Disconnect do, so a machine a person disconnected stays disconnected,
+        // whatever needs it, until someone connects it.
         MachineCommand::Connect {
             machine,
             remember,
             install,
-        } => connect::connect(
-            &store,
-            machine,
-            (*remember, *install),
-            context,
-            report,
-            locale,
-        ),
+        } => {
+            if orchbee_machine_hub_client::nodes() {
+                save_enabled(&store, machine, true, context, report)?;
+            }
+            connect::connect(
+                &store,
+                machine,
+                (*remember, *install),
+                context,
+                report,
+                locale,
+            )
+        }
         MachineCommand::Disconnect(machine) => {
+            if orchbee_machine_hub_client::nodes() {
+                save_enabled(&store, machine, false, context, report)?;
+            }
             connect::disconnect(&store, machine, context, report)
         }
     }
+}
+/// Saves the machine an `<id|label>` operand names `enabled` before a connect or disconnect asks
+/// the hub, which takes the catalog before it acts, so this asks no hub itself. A save that fails
+/// ends the command before the hub is asked.
+fn save_enabled(
+    store: &Store,
+    machine: &str,
+    enabled: bool,
+    context: &mut Context,
+    report: &mut Report,
+) -> Result<(), Error> {
+    context.check()?;
+    let (catalog, changed, id) = store
+        .commit_selected(machine, |id| Edit::Enable { id, enabled })
+        .map_err(Error::Catalog)?;
+    report.id = Some(id);
+    report.catalog = Some(catalog);
+    report.changed = changed;
+    report.committed = changed;
+    Ok(())
 }
 /// Applies an edit to the machine an `<id|label>` operand names when the catalog is committed.
 fn commit_selected(
