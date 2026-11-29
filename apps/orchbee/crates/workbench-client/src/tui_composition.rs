@@ -24,6 +24,8 @@ pub enum WorkbenchCaptureOwner {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CaptureOwner {
     Machine,
+    /// The Session switcher's menu and dialogs.
+    Sessions,
     Native(WorkbenchCaptureOwner),
     Copy,
 }
@@ -128,11 +130,17 @@ impl CaptureClaims {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ClientCaptureClaims {
     machine: bool,
+    sessions: bool,
 }
 
 impl ClientCaptureClaims {
     pub const fn with_machine(mut self, captured: bool) -> Self {
         self.machine = captured;
+        self
+    }
+
+    pub const fn with_sessions(mut self, captured: bool) -> Self {
+        self.sessions = captured;
         self
     }
 }
@@ -181,6 +189,9 @@ pub const fn project_capture(
     if client.machine {
         return Some(CaptureOwner::Machine);
     }
+    if client.sessions {
+        return Some(CaptureOwner::Sessions);
+    }
     if let Some(owner) = project_native_capture(native) {
         return Some(CaptureOwner::Native(owner));
     }
@@ -198,7 +209,7 @@ pub(crate) const fn client_chrome_overlay_allowed(owner: Option<CaptureOwner>) -
         None => true,
         Some(CaptureOwner::Copy) => true,
         Some(CaptureOwner::Native(_)) => false,
-        Some(CaptureOwner::Machine) => false,
+        Some(CaptureOwner::Machine | CaptureOwner::Sessions) => false,
     }
 }
 

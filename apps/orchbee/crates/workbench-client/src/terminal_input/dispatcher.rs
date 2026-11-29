@@ -203,7 +203,9 @@ impl InputDispatcher {
         port: &(impl TerminalInputPort + ?Sized),
     ) -> Option<CaptureOwner> {
         let client = ClientCaptureClaims::default();
-        let client = client.with_machine(_view.machines.captures());
+        let client = client
+            .with_machine(_view.machines.captures())
+            .with_sessions(_view.sessions.captures());
         let native = port
             .native_capture_claims()
             .with_copy(port.copy_mode_active());
@@ -715,7 +717,11 @@ impl InputDispatcher {
         {
             self.popup_packet = true;
         }
-        if previous == Some(CaptureOwner::Machine) && current != previous {
+        if matches!(
+            previous,
+            Some(CaptureOwner::Machine | CaptureOwner::Sessions)
+        ) && current != previous
+        {
             self.machine_packet = true;
         }
         if matches!(
@@ -961,6 +967,52 @@ impl InputDispatcher {
             now,
         } = projected;
 
+        if owner == CaptureOwner::Sessions {
+            let mut regions_changed = false;
+            match item.kind {
+                DecodedKind::Key(key) => {
+                    view.sessions.key(key);
+                    regions_changed = true;
+                }
+                DecodedKind::Paste { text, .. } => {
+                    view.sessions.paste(&text);
+                    regions_changed = true;
+                }
+                DecodedKind::Mouse(event) if self.pointer.capture_enabled() => {
+                    self.pointer.external_capture_event(event);
+                    let decision = self.pointer.sessions_event(view, event);
+                    self.capture_modal_release(event);
+                    if event.action == super::MouseAction::Press
+                        && matches!(
+                            event.button,
+                            super::MouseButton::Left
+                                | super::MouseButton::Right
+                                | super::MouseButton::Middle
+                        )
+                    {
+                        self.modal_release = Some(event.button);
+                    }
+                    if decision {
+                        self.machine_packet = true;
+                        self.keys.capture_pending();
+                        regions_changed = true;
+                    }
+                }
+                _ => {}
+            }
+            // A closed switcher owns the rest of the packet, so no trailing byte reaches a pane.
+            if !view.sessions.captures() {
+                self.machine_packet = true;
+                self.keys.capture_pending();
+                regions_changed = true;
+            }
+            // A press, or the motion that shows a hover, keeps the painted page: dropping its map
+            // would cancel the press before its release.
+            if regions_changed {
+                self.pointer.invalidate_map_with_port(port);
+            }
+            return Ok(DispatchOutcome::Continue);
+        }
         if owner == CaptureOwner::Machine {
             let mut regions_changed = false;
             let login = view.machines.login().is_some()
@@ -1122,7 +1174,9 @@ impl InputDispatcher {
         }
 
         let native_owner = match owner {
-            CaptureOwner::Machine => unreachable!("the machine capture returned above"),
+            CaptureOwner::Machine | CaptureOwner::Sessions => {
+                unreachable!("the machine and Session captures returned above")
+            }
             CaptureOwner::Copy => unreachable!("the client capture returned above"),
             CaptureOwner::Native(owner) => owner,
         };
@@ -1881,7 +1935,14 @@ impl InputDispatcher {
                     return self.decide(view, port, now, item, after_layout, mode);
                 }
                 let intent = match item.kind {
-                    DecodedKind::Key(key) => view.machines.sidebar_key(key),
+                    // A stopped Session's sidebar lists nothing a key could act on.
+                    DecodedKind::Key(key) if !view.sessions.stopped() => {
+                        view.machines.sidebar_key(key)
+                    }
+                    DecodedKind::Key(key) => {
+                        view.machines.sidebar_key(key);
+                        crate::machine_picker::SidebarIntent::None
+                    }
                     _ => crate::machine_picker::SidebarIntent::None,
                 };
                 // Leaving a covering sidebar's navigation, as Esc does, closes it and returns the
@@ -2018,6 +2079,18 @@ impl InputDispatcher {
             DecodedKind::Key(event) if event.kind == KeyKind::Release => {
                 // Releases are consumed, never dispatched or forwarded.
             }
+            // The stopped Session's page holds no terminal: `Enter` starts the Session and no
+            // other key or paste reaches one, while the prefix and bound keys still act.
+            DecodedKind::Key(event)
+                if view.sessions.stopped() && view.bindings().find(event, false).is_none() =>
+            {
+                self.flush_pending(view, port);
+                if crate::client_view::Binding::new(KeyCode::Enter, Modifiers::NONE).matches(event)
+                {
+                    view.sessions.start();
+                }
+            }
+            DecodedKind::Paste { .. } if view.sessions.stopped() => self.flush_pending(view, port),
             DecodedKind::Mouse(event) => {
                 // Pointer reports are semantic input, never raw-forwarded:
                 // pending bytes flush first so pane-bound reports preserve
@@ -2090,6 +2163,17 @@ impl InputDispatcher {
                                             // The control and the menu row switch alike.
                                             crate::tui_hit_map::GlobalChromeAction::Update => {
                                                 Some(ClientAction::Update)
+                                            }
+                                            crate::tui_hit_map::GlobalChromeAction::Sessions => {
+                                                // Paste reaches the switcher's search, never a pane.
+                                                if view.sessions.offered() {
+                                                    mode(ModeRequest::BracketedPaste(true))?;
+                                                }
+                                                Some(ClientAction::OpenSessions)
+                                            }
+                                            crate::tui_hit_map::GlobalChromeAction::StartSession => {
+                                                view.sessions.start();
+                                                None
                                             }
                                             // The Tab list is the strip's own presentation; opening
                                             // or leaving it changes no Workbench state.
@@ -2436,6 +2520,7 @@ impl InputDispatcher {
                     | ClientAction::RequestRenamePanel
                     | ClientAction::OpenSettings
                     | ClientAction::OpenMachines
+                    | ClientAction::OpenSessions
                     | ClientAction::StartAgent
                     | ClientAction::RequestWorkspaceCreate
                     | ClientAction::RequestQuickWorkspace
@@ -2729,12 +2814,12 @@ impl InputDispatcher {
         let projected = Self::projected_capture(view, port);
         let native_owner = match projected {
             Some(CaptureOwner::Native(owner)) => Some(owner),
-            Some(CaptureOwner::Machine | CaptureOwner::Copy) => None,
+            Some(CaptureOwner::Machine | CaptureOwner::Sessions | CaptureOwner::Copy) => None,
             None => None,
         };
         let higher_exclusive = matches!(
             projected,
-            Some(CaptureOwner::Machine | CaptureOwner::Native(_))
+            Some(CaptureOwner::Machine | CaptureOwner::Sessions | CaptureOwner::Native(_))
         );
         let context = native_owner.and_then(|owner| port.native_capture_context(owner));
         let setup = match context.as_ref() {

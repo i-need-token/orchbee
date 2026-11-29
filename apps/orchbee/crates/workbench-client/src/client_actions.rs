@@ -62,6 +62,8 @@ pub enum ClientAction {
     FocusBusinessSidebar,
     OpenWorkbenchNavigator,
     OpenMachines,
+    /// Opens the Session switcher, in builds that offer it.
+    OpenSessions,
     PreviousAgent,
     NextAgent,
     FocusAgent(u8),
@@ -114,6 +116,7 @@ impl ClientAction {
             | Self::ResizePane { .. } => None,
             Self::ConfiguredCommand(_) => None,
             Self::OpenMachines
+            | Self::OpenSessions
             | Self::PreviousAgent
             | Self::NextAgent
             | Self::FocusAgent(_)

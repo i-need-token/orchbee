@@ -673,11 +673,13 @@ the sidebar's visibility and the action menu without knowing the prefix. Both in
 actions through global chrome, so no binding, action identity or surface is new:
 
 - The hide toggle `[«]` ends the visible sidebar's first fixed-action row, after
-  `[ New workspace ]`, at the list's last column before the right padding cell. It invokes
-  `ToggleBusinessSidebar` (`Ctrl+b b`), which closes a docked sidebar or an overlay alike.
+  `[ New workspace ]`, at the list's last column before the right padding cell, or the
+  [Session switcher control](#session-switcher-control)'s row before it where a build offers one.
+  It invokes `ToggleBusinessSidebar` (`Ctrl+b b`), which closes a docked sidebar or an overlay
+  alike.
 - While an available sidebar is hidden at Full or Compact, the show toggle `[»]` leads the Tab
-  strip, one strip cell before the Tabs, and invokes the same action. The toggle therefore stays on
-  the first row in both states.
+  strip, one strip cell before the Tabs or the switcher control, and invokes the same action. The
+  toggle therefore stays on the first row in both states.
 - Help `[?]` ends the Settings row in the hide toggle's columns and invokes `OpenActionMenu`, the
   same action menu as `Ctrl+b ?`, where every key can be searched.
 
@@ -750,6 +752,38 @@ checkout never names this one. The marker hides with the sidebar, and the touch 
 places it the same way, ending Settings' target, which otherwise reaches R-7, one cell before it. The GUI sidebar footer shows
 the same marker after Settings, before Update while it shows.
 
+## Session switcher control
+
+Where a build offers the [Session switcher](session-switcher.md#in-the-tui), its control names the
+Session this TUI shows, by its display name, `Default` (`默认`) for an unnamed `default`, or its
+name, followed by `▾`. It is an ordinary standing-chrome button whose name truncates with an
+ellipsis; a press opens the switcher as `Ctrl+b s` does, and it shows pressed while the menu is
+open.
+
+- The visible sidebar's first row holds the control, keeping two blank cells before the hide
+  toggle at the row's end; New workspace and Search start on the row after.
+- With the sidebar hidden at Full or Compact, the control follows the show toggle on the Tab strip,
+  at most 24 cells wide, and a blank cell, a rule and a blank cell set it off from the Tabs. It
+  gives way once fewer than 16 cells would remain for the Tabs.
+- The touch-spaced [list screen](#mobile-sidebar-list) gives the control and the toggle its first
+  touch row. The Mobile Tab bar has none.
+- Minimal and TooSmall paint none; `Ctrl+b s` remains.
+
+While a Session's [stopped page](session-switcher.md#in-the-tui) shows, the sidebar keeps only the
+control, the toggle and the Settings row, and the Tab strip and the Mobile Tab bar show no Tabs.
+The page takes the terminal area beside any covering sidebar: the title in bold, the sentence in
+secondary text, a blank line and Start, the one primary button, with `Enter`, centered together
+with two blank cells kept on each side. Where rows run short the blank line gives way first, then
+the sentence, then the title. While Start runs the page shows only "Starting “name”…"
+(`正在启动「name」…`) in secondary text.
+
+```text
+                 This Session is stopped
+Start it to open its Workspaces and terminals as they were.
+
+                     [ Start  Enter ]
+```
+
 ## Mobile sidebar list
 
 Below 60 columns the sidebar is a list screen that covers the whole window, top strip and terminal
@@ -781,7 +815,9 @@ cell, and line B the window's last:
 | 6 to B-3 | the list; each entry is its text and one touch line below it                                                        | the entry's own columns over its text and touch line                              |
 | B-2, B-1 | Line B-2: `[ Settings ]`, any [Update](#update-control) and [marker](#environment-marker), then `[ ? ]` at R-5..R-1 | Settings from the left edge to R-7, or to its brackets before Update; Help R-6..R |
 
-A group after the first keeps one inert blank line before it, and touch spacing replaces the
+Where a build offers the [Session switcher](#session-switcher-control), its control and `[ « ]`
+take line 1 as New workspace would, and New workspace, Search and the list each start two lines
+lower. A group after the first keeps one inert blank line before it, and touch spacing replaces the
 configured item gaps. On overflow the scrollbar runs down column R beside lines 6 to B-3. Hover
 and press fill a fixed
 action's part of its content line, hint included; hovering `[ « ]` or `[ ? ]` only brightens its

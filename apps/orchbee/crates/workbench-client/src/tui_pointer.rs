@@ -2035,6 +2035,8 @@ impl PointerState {
                 | HitTarget::SidebarHideButton
                 | HitTarget::ShortcutsButton
                 | HitTarget::UpdateButton
+                | HitTarget::SessionsButton
+                | HitTarget::SessionStartButton
                 | HitTarget::TabListButton
                 | HitTarget::TabListCloseButton
                 | HitTarget::ActionMenuRow { .. }
@@ -2119,6 +2121,7 @@ impl PointerState {
                 | HitTarget::MachineLogin { .. }
                 | HitTarget::MachineWaiting { .. }
                 | HitTarget::MachineMove { .. }
+                | HitTarget::Sessions { .. }
                 | HitTarget::HostReplacement { .. }
                 | HitTarget::MachineCard { .. }
                 | HitTarget::TabClose { .. }

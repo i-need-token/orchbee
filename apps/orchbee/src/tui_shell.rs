@@ -7,6 +7,7 @@
 mod divider;
 mod machines;
 mod measurement;
+mod sessions;
 
 use std::{
     fmt,
@@ -451,7 +452,7 @@ fn run_prepared_surface(
         .any(|name| std::env::var_os(name).is_some());
     let mut system_notifications = crate::notifications::SystemNotifications::new();
     let mut surface = SurfaceSlot::Owned(terminal_input);
-    let mut machines = None;
+    let mut retained = Retained::default();
     let run_result = run_surface_loop(
         &mut terminal,
         Chrome {
@@ -514,11 +515,10 @@ fn run_prepared_surface(
         dimensions,
         mouse,
         initial_view,
-        &mut machines,
+        &mut retained,
     )
     .map_err(LoopFailure::into_io_error);
-    let cleanup =
-        settle_background_exit(&mut surface, machines.as_mut(), &mut system_notifications);
+    let cleanup = settle_background_exit(&mut surface, &mut retained, &mut system_notifications);
     // Leaving for a newer version is not a detach: the launcher starts that version, or the
     // application names the command that does.
     let leaves_for_update = surface.active().leaves_for_update();
@@ -534,7 +534,7 @@ fn run_prepared_surface(
     }
     drop(terminal);
     drop(surface);
-    drop(machines);
+    drop(retained);
     // Windows releases its notification owner before restoration finishes; POSIX holds nothing.
     #[cfg(windows)]
     drop(system_notifications);
@@ -565,20 +565,35 @@ fn run_prepared_surface(
     })
 }
 
+/// The background owners a loop leaves for exit settlement besides its surface.
+#[derive(Default)]
+struct Retained {
+    machines: Option<machines::Manager>,
+    /// The Session switcher's steps and the surfaces of the Sessions this TUI left.
+    sessions: Option<sessions::Sessions>,
+}
+
 /// Observes every background owner against one process-exit deadline. The loop already asked
-/// the surface and the machine manager to stop; the system-notification owner is asked here,
-/// still before any wait. Every owner is observed even after a failure.
+/// the surface, the machine manager and the Session switcher to stop; the system-notification
+/// owner is asked here, still before any wait. Every owner is observed even after a failure.
 fn settle_background_exit(
     surface: &mut SurfaceSlot<'_>,
-    machines: Option<&mut machines::Manager>,
+    retained: &mut Retained,
     system_notifications: &mut crate::notifications::SystemNotifications,
 ) -> io::Result<()> {
     system_notifications.request_stop();
     let deadline = Instant::now() + crate::background_thread::EXIT_BUDGET;
     let surface = surface.active().stop_before(deadline);
-    let machines = machines.map_or(Ok(()), |machines| machines.stop_before(deadline));
+    let machines = retained
+        .machines
+        .as_mut()
+        .map_or(Ok(()), |machines| machines.stop_before(deadline));
+    let sessions = retained
+        .sessions
+        .as_mut()
+        .map_or(Ok(()), |sessions| sessions.stop_before(deadline));
     let notifications = system_notifications.stop_before(deadline);
-    surface.and(machines).and(notifications)
+    surface.and(machines).and(sessions).and(notifications)
 }
 
 /// Presentation inputs that travel together through the event loop: the
@@ -672,7 +687,7 @@ fn run_event_loop_with_modes<B: Backend + ResizableBackend>(
         dimensions,
         mouse,
         view,
-        &mut None,
+        &mut Retained::default(),
     )
     .map(|completion| completion.exit)
 }
@@ -720,7 +735,7 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
     mut dimensions: WindowDimensions,
     mouse: bool,
     mut view: ClientView,
-    retained_machines: &mut Option<machines::Manager>,
+    retained: &mut Retained,
 ) -> Result<LoopCompletion, LoopFailure<B::Error>> {
     let mut dispatcher = InputDispatcher::default();
     if crate::tui_capabilities::host_prints_unparsed_queries() {
@@ -728,8 +743,10 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
     }
     let wakeup = crate::workbench_client::UiWakeup::current();
     surface.active().set_ui_wakeup(Some(wakeup.clone()));
-    let mut machines = matches!(surface, SurfaceSlot::Owned(_))
-        .then(|| machines::Manager::new(&mut view, wakeup.clone()));
+    // Only an owned surface can be replaced by another machine's or Session's.
+    let owned = matches!(surface, SurfaceSlot::Owned(_));
+    let mut sessions = owned.then(|| sessions::Sessions::new(&mut view, wakeup.clone()));
+    let mut machines = owned.then(|| machines::Manager::new(&mut view, wakeup.clone()));
     let result = (|| {
         let (inputs, mode) = input_runtime;
         let measurements = inputs.measurements();
@@ -1001,6 +1018,7 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
                 redraw = true;
             }
             redraw |= view.machines.tick_host_replacement(now);
+            let mut switched = false;
             if let Some(machines) = &mut machines {
                 let change = machines.tick(surface, &mut view, dimensions, now, &mut |old| {
                     dispatcher.invalidate_hit_map(old);
@@ -1011,32 +1029,49 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
                     // TUI leaves for as a click on Update does.
                     return Ok(LoopExit::User);
                 }
-                if change.switched {
-                    surface.active().set_ui_wakeup(Some(wakeup.clone()));
-                    dispatcher.machine_surface_changed();
-                    if let Err(error) = mode(ModeRequest::WindowTitle(None)) {
-                        view.window_title_unavailable(error.kind() == io::ErrorKind::Unsupported);
-                    }
-
-                    // This new surface has not participated in the old surface's controller tick.
-                    surface.active().client_control_tick(
-                        &mut view,
-                        to_area(dimensions),
-                        chrome.locale,
-                    );
-                    synchronize_viewport(
-                        terminal,
-                        viewport,
-                        &mut view,
-                        surface.active(),
-                        &mut dimensions,
-                        dispatcher.graphics_facts().measurement,
-                        (
-                            &dispatcher.resize_projection(),
-                            dispatcher.resize_presentation_allowed(),
-                        ),
-                    )?;
+                switched |= change.switched;
+            }
+            if let Some(sessions) = &mut sessions {
+                redraw |= view.sessions.set_default_label(
+                    view.effective_locale(chrome.locale)
+                        .sessions_default_label(),
+                );
+                let change = sessions.tick(
+                    surface,
+                    &mut view,
+                    &mut machines,
+                    dimensions,
+                    now,
+                    &mut |old| {
+                        dispatcher.invalidate_hit_map(old);
+                    },
+                );
+                redraw |= change.redraw || change.switched;
+                switched |= change.switched;
+            }
+            if switched {
+                surface.active().set_ui_wakeup(Some(wakeup.clone()));
+                dispatcher.machine_surface_changed();
+                if let Err(error) = mode(ModeRequest::WindowTitle(None)) {
+                    view.window_title_unavailable(error.kind() == io::ErrorKind::Unsupported);
                 }
+
+                // This new surface has not participated in the old surface's controller tick.
+                surface
+                    .active()
+                    .client_control_tick(&mut view, to_area(dimensions), chrome.locale);
+                synchronize_viewport(
+                    terminal,
+                    viewport,
+                    &mut view,
+                    surface.active(),
+                    &mut dimensions,
+                    dispatcher.graphics_facts().measurement,
+                    (
+                        &dispatcher.resize_projection(),
+                        dispatcher.resize_presentation_allowed(),
+                    ),
+                )?;
             }
             let terminal_input = surface.active();
             terminal_input.observe_terminal(TerminalObservation::HostGraphics(
@@ -1091,11 +1126,15 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
     if let Some(machines) = &mut machines {
         machines.request_stop();
     }
-    *retained_machines = machines;
+    if let Some(sessions) = &mut sessions {
+        sessions.request_stop();
+    }
+    retained.machines = machines;
+    retained.sessions = sessions;
     result.map(|exit| LoopCompletion {
         exit,
         locale: view.effective_locale(chrome.locale),
-        return_command: return_command(crate::local_activation::selected_session_name()),
+        return_command: return_command(crate::local_activation::selected_session_name().as_deref()),
     })
 }
 
@@ -1291,6 +1330,7 @@ fn draw_measured_surface<B: Backend + ResizableBackend>(
             preview_painted,
             &mut hits,
         );
+        crate::tui_render::render_sessions(frame, view, chrome.locale, chrome.theme, &mut hits);
         if let Some(preview) = sidebar_reorder
             .as_ref()
             .and_then(|preview| hits.resolve_sidebar_reorder_preview(preview))
@@ -1309,7 +1349,13 @@ fn draw_measured_surface<B: Backend + ResizableBackend>(
             graphics.finish_frame(
                 receipt.graphics_draws(),
                 preview_painted
-                    || capture_owner == Some(crate::tui_composition::CaptureOwner::Machine)
+                    || matches!(
+                        capture_owner,
+                        Some(
+                            crate::tui_composition::CaptureOwner::Machine
+                                | crate::tui_composition::CaptureOwner::Sessions
+                        )
+                    )
                     || notification_painted
                     || sidebar_reorder.is_some(),
             );
@@ -1350,7 +1396,13 @@ fn draw_measured_surface<B: Backend + ResizableBackend>(
     }
     dispatcher.publish_hit_map(hits.finish());
     let pointer_projection_redraw = dispatcher.take_pointer_projection_redraw();
-    if capture_owner == Some(crate::tui_composition::CaptureOwner::Machine) {
+    if matches!(
+        capture_owner,
+        Some(
+            crate::tui_composition::CaptureOwner::Machine
+                | crate::tui_composition::CaptureOwner::Sessions
+        )
+    ) {
         // Covered native content cannot acknowledge successful visible presentation.
         surface.graphics_covered();
         surface.after_close_draw(crate::workbench_client::DrawReceipt::default());
@@ -1884,7 +1936,9 @@ const fn to_area(dimensions: WindowDimensions) -> Rect {
 
 fn client_capture_claims(_view: &ClientView) -> crate::tui_composition::ClientCaptureClaims {
     let claims = crate::tui_composition::ClientCaptureClaims::default();
-    claims.with_machine(_view.machines.captures())
+    claims
+        .with_machine(_view.machines.captures())
+        .with_sessions(_view.sessions.captures())
 }
 
 #[cfg(test)]

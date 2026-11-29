@@ -199,6 +199,8 @@ fn render_actions(
         ),
     ]
     .into_iter()
+    // A stopped Session has no Workspaces to make or search until it starts again.
+    .filter(|_| !view.sessions.stopped())
     .filter(|(command, _, _)| match command {
         SidebarCommand::NewWorkspace => view
             .capabilities()
@@ -207,8 +209,42 @@ fn render_actions(
         _ => true,
     })
     .collect::<Vec<_>>();
+    // Where a build offers the Session switcher, its control leads the first row and the toggle
+    // ends it; the fixed actions start on the row after.
+    let mut area = area;
+    let mut toggle_placed = false;
+    // The control leaves the toggle its cells and the gap before them.
+    let room = area
+        .width
+        .saturating_sub(3 + super::sidebar_chrome::TRAILING_GAP);
+    if let Some(label) =
+        super::sessions::control_label(frame, view, locale, theme, room, ControlSurface::Chrome)
+        && area.height > 0
+    {
+        let row = Rect::new(area.x, area.y, area.width, 1);
+        let control = super::sessions::render_control(
+            frame,
+            Rect::new(row.x, row.y, room, 1),
+            &label,
+            ControlSurface::Chrome,
+            view,
+            theme,
+            layer,
+            hits.as_deref_mut(),
+        );
+        super::sidebar_chrome::render_sidebar_toggle(
+            frame,
+            row,
+            control,
+            controls,
+            hits.as_deref_mut(),
+        );
+        toggle_placed = true;
+        area.y += 1;
+        area.height -= 1;
+    }
     // Without a fixed action the toggle keeps the first row on its own.
-    if actions.is_empty() && area.height > 0 {
+    if actions.is_empty() && area.height > 0 && !toggle_placed {
         let row = Rect::new(area.x, area.y, area.width, 1);
         super::sidebar_chrome::render_sidebar_toggle(frame, row, None, controls, hits);
         return;
@@ -241,7 +277,7 @@ fn render_actions(
         );
         // The first action shares its row with the hide toggle, as Settings shares its row with
         // Help, so the toggle stays on the first row whether the sidebar is shown or hidden.
-        let toggle = if offset == 0 {
+        let toggle = if offset == 0 && !toggle_placed {
             super::sidebar_chrome::render_sidebar_toggle(
                 frame,
                 row,
@@ -379,7 +415,8 @@ pub(super) fn render(
     // A withheld Search row gives its line back to the list.
     let action_rows = inner.height.min(
         if frame.area().height >= 24 { 3 } else { 2 }
-            - u16::from(!view.capabilities().offers_search()),
+            - u16::from(!view.capabilities().offers_search())
+            + u16::from(view.sessions.offered()),
     );
     inner.y += action_rows;
     inner.height -= action_rows;
@@ -461,6 +498,10 @@ pub(super) fn render(
         }
     }
     area.height = area.height.saturating_sub(footer_rows);
+    // A stopped Session's page lists none of its Workspaces.
+    if view.sessions.stopped() {
+        return;
+    }
     super::workspace_sidebar::render(
         frame,
         area,

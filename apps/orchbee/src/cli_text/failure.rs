@@ -548,7 +548,7 @@ impl super::CliText {
     fn cli_service_unavailable(self, failure: &Failure) -> String {
         self.cli_service_unavailable_for_selection(
             failure,
-            crate::local_activation::selected_session_name(),
+            crate::local_activation::selected_session_name().as_deref(),
         )
     }
 

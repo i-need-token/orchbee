@@ -167,6 +167,9 @@ pub mod application {
             Bindings, ClientView, KeyCode, KeyKind, Modifiers, Notice, Overlay, SidebarSurface,
             format_configuration_binding,
         };
+        pub mod sessions {
+            pub use crate::client_view::sessions::{Answer, Request, Row, RowState, Switcher};
+        }
     }
 
     pub mod local_activation {
@@ -178,8 +181,8 @@ pub mod application {
             target_session_name,
         };
         pub use crate::local_activation::{
-            activate_named_session, inside_selected_session, select_session,
-            session_client_endpoint,
+            activate_named_session, activate_switched_session, inside_selected_session,
+            inside_session_named, reselect_session, select_session, session_client_endpoint,
         };
         pub use crate::startup_status::{RefusedVersions, ServerSpawnFailure};
     }
@@ -488,8 +491,8 @@ pub mod application {
 
     pub mod tui_render {
         pub use crate::tui_render::{
-            render_divider_preview, render_sidebar_reorder_preview, render_tab_drag_preview,
-            render_terminal_shell_with_resize, render_width_preview,
+            render_divider_preview, render_sessions, render_sidebar_reorder_preview,
+            render_tab_drag_preview, render_terminal_shell_with_resize, render_width_preview,
         };
     }
 

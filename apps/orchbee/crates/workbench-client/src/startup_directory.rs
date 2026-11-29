@@ -124,7 +124,7 @@ impl StartupDirectory {
         }
     }
     /// A start that opens what the Session holds and never starts a Workspace of its own.
-    pub(crate) fn without_workspace() -> Self {
+    pub fn without_workspace() -> Self {
         Self {
             parameters: None,
             allowed: false,

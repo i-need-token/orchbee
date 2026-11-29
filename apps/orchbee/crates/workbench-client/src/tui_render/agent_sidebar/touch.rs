@@ -4,7 +4,9 @@
 //!
 //! Lines from the top: blank, New workspace and the toggle, blank, Search, blank, blank, then the
 //! list; Settings, Update while it shows, and Help take the line above the last, which their
-//! targets share. A build that withholds Search leaves its lines blank.
+//! targets share. A build that withholds Search leaves its lines blank. A build that offers the
+//! Session switcher gives its control and the toggle the first touch row, and New workspace,
+//! Search and the list each start two lines lower.
 
 use super::super::environment_marker;
 use super::super::sidebar_chrome::{self, TRAILING_GAP, TouchRow};
@@ -20,6 +22,9 @@ const SECOND_ACTION_LINE: u16 = 3;
 /// The list starts after the second action's blank line and one more, as unspaced rows keep one
 /// blank line after the actions.
 const LIST_LINE: u16 = 6;
+/// The lines the Session switcher's touch row adds above the fixed actions: its content line and
+/// the blank line under it.
+const SWITCHER_LINES: u16 = 2;
 
 pub(super) struct Context<'a> {
     pub(super) native: Option<&'a crate::workbench_client::WorkbenchClientView<'a>>,
@@ -99,6 +104,61 @@ pub(super) fn render(
     let top = sidebar.area.y;
     // Targets run through the trailing padding to the window's edge.
     let edge = inner.right().saturating_add(trailing_padding);
+    // The Session switcher's control owns the window's first line and shares its row with the
+    // toggle, which then leaves the fixed actions' rows.
+    let room = inner
+        .width
+        .saturating_sub(super::super::controls::TOUCH_ICON_ACTION_WIDTH + TRAILING_GAP);
+    let switcher = super::super::sessions::control_label(
+        frame,
+        view,
+        locale,
+        theme,
+        room,
+        super::super::controls::ControlSurface::Chrome,
+    );
+    let shift = if switcher.is_some() {
+        SWITCHER_LINES
+    } else {
+        0
+    };
+    if let Some(label) = switcher.as_deref() {
+        let row = Rect::new(inner.x, top + FIRST_ACTION_LINE, inner.width, 1);
+        let place = TouchRow {
+            row,
+            top,
+            height: 3,
+        };
+        let action = TouchAction {
+            label,
+            kind: ActionKind::Secondary,
+            enabled: true,
+            target: InteractionTarget::GlobalChrome(
+                crate::tui_hit_map::GlobalChromeAction::Sessions,
+            ),
+            place,
+        };
+        let resolved = resolve(frame, &action, theme);
+        let end = sidebar_chrome::touch_trailing_x(row, resolved).map_or(edge, |x| x - 1);
+        paint_action(
+            frame,
+            action,
+            end,
+            theme,
+            layer,
+            &mut halos,
+            hits.as_deref_mut(),
+        );
+        halos.text(row);
+        sidebar_chrome::render_touch_sidebar_toggle(
+            frame,
+            place,
+            resolved,
+            controls,
+            &mut halos,
+            hits.as_deref_mut(),
+        );
+    }
     let actions = [
         (
             SidebarCommand::NewWorkspace,
@@ -112,6 +172,8 @@ pub(super) fn render(
         ),
     ]
     .into_iter()
+    // A stopped Session has no Workspaces to make or search until it starts again.
+    .filter(|_| !view.sessions.stopped())
     .filter(|(command, _, _)| match command {
         SidebarCommand::NewWorkspace => view
             .capabilities()
@@ -121,7 +183,7 @@ pub(super) fn render(
         _ => true,
     })
     .collect::<Vec<_>>();
-    if actions.is_empty() {
+    if actions.is_empty() && switcher.is_none() {
         // Without a fixed action the toggle keeps the first action's place on its own.
         let row = Rect::new(inner.x, top + FIRST_ACTION_LINE, inner.width, 1);
         sidebar_chrome::render_touch_sidebar_toggle(
@@ -139,10 +201,12 @@ pub(super) fn render(
     }
     for (slot, (command, fixed, kind)) in actions.into_iter().enumerate() {
         // The first action also owns the window's first line, so the top edge has no dead line.
-        let (line, place_top, height) = if slot == 0 {
+        let (line, place_top, height) = if slot == 0 && shift == 0 {
             (FIRST_ACTION_LINE, 0, 3)
+        } else if slot == 0 {
+            (FIRST_ACTION_LINE + shift, FIRST_ACTION_LINE + shift, 2)
         } else {
-            (SECOND_ACTION_LINE, SECOND_ACTION_LINE, 2)
+            (SECOND_ACTION_LINE + shift, SECOND_ACTION_LINE + shift, 2)
         };
         let row = Rect::new(inner.x, top + line, inner.width, 1);
         let place = TouchRow {
@@ -162,7 +226,7 @@ pub(super) fn render(
         };
         let resolved = resolve(frame, &action, theme);
         // The first action shares its row with the toggle, as Settings shares its row with Help.
-        let toggle_x = (slot == 0)
+        let toggle_x = (slot == 0 && shift == 0)
             .then(|| sidebar_chrome::touch_trailing_x(row, resolved))
             .flatten();
         let end = toggle_x.map_or(edge, |x| x - 1);
@@ -301,8 +365,13 @@ pub(super) fn render(
         );
     }
 
+    // A stopped Session's page lists none of its Workspaces.
+    if view.sessions.stopped() {
+        halos.paint(frame, theme);
+        return;
+    }
     // The list runs from under the actions down to the blank line above Settings.
-    let list_top = top + LIST_LINE;
+    let list_top = top + LIST_LINE + shift;
     let area = Rect::new(
         inner.x,
         list_top,

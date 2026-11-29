@@ -11,7 +11,7 @@ use std::{io, process::Command, time::Instant};
 pub(crate) fn command(arguments: Vec<String>) -> io::Result<Command> {
     let mut command = Command::new(std::env::current_exe()?);
     if let Some(session) = crate::local_activation::selected_session_name() {
-        command.args(["--session", session]);
+        command.args(["--session", session.as_str()]);
     }
     command.args(arguments);
     Ok(command)

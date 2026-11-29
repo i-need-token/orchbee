@@ -40,6 +40,7 @@ pub(crate) enum ControlTarget {
         crate::machine_picker::WaitingControl,
     ),
     Move(u64, bool),
+    Sessions(u64, crate::client_view::sessions::Control),
     HostReplacement(u64, bool),
     Card(u64, bool),
 }
@@ -58,6 +59,7 @@ impl ControlTarget {
             HitTarget::MachineLogin { token, control } => Self::Login(*token, *control),
             HitTarget::MachineWaiting { login, control } => Self::Waiting(*login, *control),
             HitTarget::MachineMove { token, confirm } => Self::Move(*token, *confirm),
+            HitTarget::Sessions { token, control } => Self::Sessions(*token, *control),
             HitTarget::HostReplacement { token, confirm } => {
                 Self::HostReplacement(*token, *confirm)
             }
@@ -94,6 +96,10 @@ pub(crate) fn accepts_login(target: &ControlTarget) -> bool {
             | ControlTarget::HostReplacement(..)
             | ControlTarget::Card(..)
     )
+}
+
+pub(crate) fn accepts_sessions(target: &ControlTarget) -> bool {
+    matches!(target, ControlTarget::Sessions(..))
 }
 
 pub(crate) fn accepts_confirmation(target: &ControlTarget) -> bool {

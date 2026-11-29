@@ -68,6 +68,7 @@ mod panel_close;
 mod prefix;
 pub(crate) use prefix::PrefixDesc;
 mod session_status;
+mod sessions;
 pub(crate) use session_status::{
     ClientProjectionStatus, DisplayController, DisplayProvenance, DisplayRetirement,
     DuplicateProgress, DuplicateStop, LaunchFailure, LaunchProfile, NoticeContext, RefreshStatus,

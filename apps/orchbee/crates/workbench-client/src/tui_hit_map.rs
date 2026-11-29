@@ -164,6 +164,15 @@ pub enum HitTarget {
         login: orchbee_machine_protocol::Id,
         control: crate::machine_picker::WaitingControl,
     },
+    /// A row, action or button of the Session switcher's page painted with `token`.
+    Sessions {
+        token: u64,
+        control: crate::client_view::sessions::Control,
+    },
+    /// The Session switcher's control on the sidebar or the Tab strip.
+    SessionsButton,
+    /// Start on the stopped Session's page.
+    SessionStartButton,
     /// Cancel or Move of the question painted for one move of a Workspace.
     MachineMove {
         token: u64,
@@ -344,6 +353,10 @@ pub enum GlobalChromeAction {
     Shortcuts,
     /// The Update control on the Settings row while a newer version is active: the Update action.
     Update,
+    /// The Session switcher's control: the switcher, as `Ctrl+b s` opens it.
+    Sessions,
+    /// The stopped Session's Start, as `Enter` on its page.
+    StartSession,
     /// The Mobile bar's current Tab and Tabs button.
     OpenTabList,
     /// The Tab list's way back.

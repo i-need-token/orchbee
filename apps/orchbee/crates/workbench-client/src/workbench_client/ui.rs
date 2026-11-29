@@ -3461,6 +3461,7 @@ impl WorkbenchClientUi {
             ClientAction::OpenWorkbenchNavigator => self.open_navigator(),
             ClientAction::StartAgent => self.open_agent_picker(),
             ClientAction::FocusBusinessSidebar => ClientActionDisposition::KeepNavigator,
+            ClientAction::OpenSessions => ClientActionDisposition::DismissNavigator,
             ClientAction::ToggleBusinessSidebar
             | ClientAction::CloseWorkbenchNavigator
             | ClientAction::TogglePointerCapture

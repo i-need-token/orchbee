@@ -41,7 +41,8 @@ pub(crate) mod session_selection;
 
 mod store_start;
 pub use session_selection::{
-    inside_selected_session, select_session, selected_session_name, target_session_name,
+    inside_selected_session, inside_session_named, reselect_session, select_session,
+    selected_session_name, target_session_name,
 };
 pub use store_start::restart_cohort_directory;
 
@@ -124,13 +125,32 @@ pub fn activate_local_session(deadline: Instant) -> Result<StartedSession, Activ
     activate(
         deadline,
         #[cfg(windows)]
-        selected_session_name(),
+        selected_session_name().as_deref(),
         #[cfg(windows)]
         session_selection::location,
         #[cfg(windows)]
         ServerJob::Inherit,
         #[cfg(unix)]
         None,
+    )
+}
+
+/// [`activate_local_session`] for the Session a TUI's switcher moves to; a Server it starts runs
+/// as a local start's does.
+pub fn activate_switched_session(
+    name: &orchbee_local_runtime::SessionName,
+    deadline: Instant,
+) -> Result<StartedSession, ActivationFailure> {
+    activate(
+        deadline,
+        #[cfg(windows)]
+        Some(name.as_str()),
+        #[cfg(windows)]
+        || session_selection::location_of(Some(name)),
+        #[cfg(windows)]
+        ServerJob::Inherit,
+        #[cfg(unix)]
+        Some(name),
     )
 }
 
@@ -245,9 +265,11 @@ fn activate(
     let name = &selected;
     // The name given by `--session` or by the caller, which a store start passes on as on Windows.
     #[cfg(unix)]
+    let invocation = selected_session_name();
+    #[cfg(unix)]
     let explicit = match named {
         Some(name) => Some(name.as_str()),
-        None => selected_session_name(),
+        None => invocation.as_deref(),
     };
     let scope = SessionScope::parse(&scope_text)
         .map_err(|_| ActivationFailure::bare(StartupFailure::Runtime))?;

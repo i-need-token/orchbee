@@ -254,6 +254,20 @@ impl Manager {
         surface.request_stop();
         self.retired.push(surface);
     }
+
+    /// The update offer of the local surface, on screen or kept while a remote one shows, for the
+    /// surface of another Session that replaces them all.
+    pub(super) fn take_updater(
+        &mut self,
+        surface: &mut SurfaceSlot<'_>,
+    ) -> Option<crate::release_update::Updater> {
+        surface.active().take_updater().or_else(|| {
+            self.cached
+                .iter_mut()
+                .find(|cached| cached.profile.is_none())
+                .and_then(|cached| cached.surface.take_updater())
+        })
+    }
 }
 impl Drop for Manager {
     fn drop(&mut self) {
@@ -1343,6 +1357,8 @@ impl Manager {
         old_view.machines.forget_move();
         view.settle_pointer_released(old_view.pointer_released());
         view.machines = picker;
+        // The Session switcher belongs to this TUI's Session, not to one machine's surface.
+        view.sessions = std::mem::take(&mut old_view.sessions);
         let old = Cached {
             profile: self.current.take(),
             surface: surface.replace(next.surface),

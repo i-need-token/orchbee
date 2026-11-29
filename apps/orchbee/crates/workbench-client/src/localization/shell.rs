@@ -457,6 +457,14 @@ impl Locale {
                 Refusal::ClientTooOld => "没能切换。请更新这台机器上的 Orchbee。",
                 Refusal::SessionTooOld => "没能切换。请更新那台机器上的 Orchbee。",
             },
+            (Self::EnUs, Some(Notice::SessionSwitchFailed)) => "Couldn't open the Session.",
+            (Self::ZhCn, Some(Notice::SessionSwitchFailed)) => "没能打开会话。",
+            (Self::EnUs, Some(Notice::SessionHostsTui)) => {
+                "This TUI runs in that Session; open it from elsewhere."
+            }
+            (Self::ZhCn, Some(Notice::SessionHostsTui)) => {
+                "这个 TUI 运行在那个会话里；请从别处打开它。"
+            }
             (Self::EnUs, Some(Notice::PasswordNotSaved)) => "Couldn't save the password.",
             (Self::ZhCn, Some(Notice::PasswordNotSaved)) => "没能保存密码。",
             (Self::EnUs, Some(Notice::NoNotificationTarget)) => "No Agent notification",
@@ -620,6 +628,8 @@ impl Locale {
             | Notice::WorkspaceNavigationUnavailable
             | Notice::MachineRefused(_)
             | Notice::PasswordNotSaved
+            | Notice::SessionSwitchFailed
+            | Notice::SessionHostsTui
             | Notice::NoNotificationTarget
             | Notice::UpdateRestarting
             | Notice::UpdateWaiting

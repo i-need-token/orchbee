@@ -167,6 +167,9 @@ Ownership rules:
   primary intent: immediate action, navigation, provisional selection, explicit acceptance,
   disclosure, editing, or another reviewed component contract. The matching pointer route invokes
   that same intent rather than inferring behavior from row shape.
+- A row that `Enter` activates and that also offers its own actions, through a trailing trigger
+  such as `▸`, opens those actions with `→` and closes them with `←` or `Esc`. `Enter` keeps the
+  activation; it never opens the actions in its place.
 - `Tab`, arrows, page keys, and component mnemonics move only among targets in the last presented
   focus map. Hidden, non-drawable, occluded, and targets omitted for width or capability are
   skipped. A disabled target participates only when its component declares it focusable; while

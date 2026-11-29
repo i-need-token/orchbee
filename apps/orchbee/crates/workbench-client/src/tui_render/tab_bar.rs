@@ -97,6 +97,8 @@ pub(super) fn render_native(
         .filter_map(|index| native.tab(index))
         .filter(|tab| !native.tab_leaving(tab.tab_id()));
     let (count, current) = match pending {
+        // A stopped Session's page shows no Tabs until it starts again.
+        _ if view.sessions.stopped() => (0, None),
         Some(preview) => (
             1,
             Some(Current {

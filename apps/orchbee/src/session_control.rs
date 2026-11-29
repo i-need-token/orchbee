@@ -1,6 +1,6 @@
-//! The Sessions of this computer as `session list` and the desktop window's Session switcher read
-//! them, and the changes those make to one Session: create, rename, stop and delete. The commands
-//! and the window render the results; nothing here prints a result.
+//! The Sessions of this computer as `session list` and the Session switchers of the desktop window
+//! and the TUI read them, and the changes those make to one Session: create, rename, stop and
+//! delete. The commands and the clients render the results; nothing here prints a result.
 
 // module-layer: workflow
 
@@ -23,7 +23,8 @@ use orchbee_local_runtime::{
 use std::{io, time::Instant};
 
 /// Whether this build offers the Session switcher, which the desktop window reaches through
-/// `--desktop-sessions`: development and test builds only, until the owner opens it in a release.
+/// `--desktop-sessions` and the TUI through `Ctrl+b s`: development and test builds only, until the
+/// owner opens it in a release.
 pub(crate) fn switcher_offered() -> bool {
     !orchbee_local_runtime::is_release()
 }

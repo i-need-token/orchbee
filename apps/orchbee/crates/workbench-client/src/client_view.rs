@@ -14,6 +14,7 @@ mod copy;
 use crate::terminal_events::keys;
 pub(crate) mod navigator;
 pub(crate) mod notifications;
+pub mod sessions;
 pub(crate) mod tab_list;
 
 pub use bindings::Bindings;
@@ -187,6 +188,8 @@ pub struct ClientView {
     color_level: crate::tui_theme::ColorLevel,
     no_color: bool,
     pub notifications: notifications::State,
+    /// The Session switcher; the shell reads and changes the Sessions it shows.
+    pub sessions: sessions::Switcher,
     pub window_title: Option<orchbee_workbench_protocol::WindowTitleSnapshot>,
     notice: Option<Notice>,
     notice_timer: crate::transient_notice::NoticeTimer<Notice>,
@@ -237,6 +240,7 @@ impl ClientView {
             color_level: crate::tui_theme::ColorLevel::Ansi16,
             no_color: false,
             notifications: notifications::State::default(),
+            sessions: sessions::Switcher::default(),
             window_title: None,
             notice: None,
             notice_timer: Default::default(),
@@ -480,7 +484,9 @@ impl ClientView {
     /// Opens the Tab list in place of any other overlay, the sidebar list among them; only the
     /// Mobile tier has one.
     pub(crate) fn open_tab_list(&mut self) -> bool {
-        if self.viewport != ViewportClass::Mobile || self.tab_list_open() {
+        // A stopped Session's page has no Tabs to list.
+        if self.viewport != ViewportClass::Mobile || self.tab_list_open() || self.sessions.stopped()
+        {
             return false;
         }
         self.project_quick_entry_eligible = None;
@@ -769,6 +775,27 @@ impl ClientView {
     pub fn machine_refused(&mut self, refusal: crate::machine_refusal::Refusal) {
         self.notice = Some(Notice::MachineRefused(refusal));
     }
+    /// The view of another Session of this computer that the Session switcher moved to:
+    /// `template`, the view this TUI started with, keeping what this view learned of the host
+    /// terminal, the pointer release and the sidebar, with the switcher closed on `current`. The
+    /// Session's own settings reach it from its Server, as they reach a starting TUI.
+    pub fn for_switched_session(&self, template: &Self, current: String) -> Self {
+        let mut next = template.clone();
+        next.notice = None;
+        next.configure_host_terminal(self.host_appearance, self.host_colors);
+        next.pointer_released = self.pointer_released;
+        next.wide_sidebar_visible = self.wide_sidebar_visible;
+        next.sessions = self.sessions.switched(current);
+        next
+    }
+    /// The Session switcher's switch did not happen, for the reason `notice` names.
+    pub fn session_switch_refused(&mut self, hosts_tui: bool) {
+        self.notice = Some(if hosts_tui {
+            Notice::SessionHostsTui
+        } else {
+            Notice::SessionSwitchFailed
+        });
+    }
     /// A remembered answer the person asked for was not saved.
     pub fn password_not_saved(&mut self) {
         self.notice = Some(Notice::PasswordNotSaved);
@@ -994,6 +1021,15 @@ impl ClientView {
                 self.replace_overlay(None);
                 (action, ShellCommand::None)
             }
+            ClientAction::OpenSessions => {
+                self.dismiss_focus_modes();
+                self.prefix_active = false;
+                if self.overlay != Some(Overlay::BusinessSidebar) {
+                    self.replace_overlay(None);
+                }
+                self.sessions.open();
+                (action, ShellCommand::None)
+            }
             // Opening a card's Agent hands the keyboard to its Panel, as a chosen sidebar row does.
             ClientAction::OpenNotificationTarget if self.notifications.agent_card().is_some() => {
                 self.dismiss_focus_modes();
@@ -1041,6 +1077,15 @@ impl ClientView {
             PrefixInput::Key(event) => self.bindings.find(event, true).cloned(),
             PrefixInput::NonKey => None,
         };
+        // The Session switcher has no configurable binding: while a build offers it, `s` opens it
+        // unless a configured binding takes `s`.
+        if member.is_none()
+            && let PrefixInput::Key(event) = input
+            && self.sessions.offered()
+            && Binding::new(KeyCode::Char('s'), Modifiers::NONE).matches(event)
+        {
+            return self.apply_action_decision(ClientAction::OpenSessions);
+        }
         self.decide_member(input, member.as_ref())
     }
 

@@ -8,7 +8,7 @@ use super::{
 };
 use crate::tui_hit_map::modal::{
     ControlTarget, Fingerprint, Projection, accepts_confirmation, accepts_copy, accepts_find,
-    accepts_login, accepts_modal,
+    accepts_login, accepts_modal, accepts_sessions,
 };
 
 /// Live pointer position and hover for specialized modal controls. Press
@@ -472,6 +472,34 @@ impl PointerState {
             }
             Some(ControlTarget::Card(token, act)) => {
                 view.machines.card_control(token, act);
+            }
+            Some(_) => {}
+            None => self.modal_projection.clear_transport(),
+        }
+        self.stale_map();
+        true
+    }
+    /// A press and release on the Session switcher's painted page; true when it decided.
+    pub(crate) fn sessions_event(
+        &mut self,
+        view: &mut crate::client_view::ClientView,
+        event: MouseEvent,
+    ) -> bool {
+        self.observe_modal_motion(event, accepts_sessions);
+        let admit_new = self.can_admit_modal_press();
+        let ControlEvent::Released(target) = control_event(
+            self.map.as_ref(),
+            self.capture,
+            admit_new,
+            &mut self.modal_press,
+            event,
+            accepts_sessions,
+        ) else {
+            return false;
+        };
+        match target {
+            Some(ControlTarget::Sessions(token, control)) => {
+                view.sessions.control(token, control);
             }
             Some(_) => {}
             None => self.modal_projection.clear_transport(),

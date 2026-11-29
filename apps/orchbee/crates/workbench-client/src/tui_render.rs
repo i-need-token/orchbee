@@ -101,6 +101,7 @@ mod panel_reports;
 mod presentation_selector;
 mod recovery;
 mod selection;
+mod sessions;
 pub use agent_sidebar::render_width_preview;
 pub use divider_resize::render_divider_preview;
 pub use tabs::render_tab_drag_preview;
@@ -201,6 +202,17 @@ pub(crate) fn render_terminal_shell(
     )
 }
 
+/// Paints the Session switcher's open page over everything else; the area it covers.
+pub fn render_sessions(
+    frame: &mut Frame<'_>,
+    view: &ClientView,
+    locale: Locale,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) -> Option<Rect> {
+    sessions::render(frame, view, locale, theme, hits)
+}
+
 pub fn render_terminal_shell_with_resize<'a>(
     frame: &mut Frame<'_>,
     view: &ClientView,
@@ -215,7 +227,9 @@ pub fn render_terminal_shell_with_resize<'a>(
     }
     let area = frame.area();
     let client_claims = ClientCaptureClaims::default();
-    let client_claims = client_claims.with_machine(view.machines.captures());
+    let client_claims = client_claims
+        .with_machine(view.machines.captures())
+        .with_sessions(view.sessions.captures());
     let native_claims = match workbench_client.as_ref() {
         Some(native) => native.capture_claims(),
         _ => CaptureClaims::default(),
@@ -254,6 +268,9 @@ pub fn render_terminal_shell_with_resize<'a>(
     } else {
         None
     };
+    // The hidden sidebar's switcher control follows the toggle on the strip.
+    let strip_switcher = restore_button
+        .and_then(|_| sessions::take_strip_control(frame, view, locale, theme, &mut areas.tabs));
 
     let tier = areas.tier;
     if tier != ViewportTier::TooSmall {
@@ -264,6 +281,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     }
     let position_uncovered = workbench_client.is_some()
         && tier != ViewportTier::TooSmall
+        && !view.sessions.stopped()
         && capture_owner.is_none()
         && !view.prefix_active()
         && view.overlay().is_none()
@@ -389,6 +407,17 @@ pub fn render_terminal_shell_with_resize<'a>(
                     }
                 };
             }
+            // A stopped Session's page says what became of its terminals, so their lost
+            // connection names nothing.
+            let status = if view.sessions.stopped() {
+                status_persistent = None;
+                status_ordinary = false;
+                status_notice = false;
+                status_shorter.clear();
+                String::new()
+            } else {
+                status
+            };
             sidebar_status = phase_status.to_owned();
             if native.phase() == DisplayPhase::Ready
                 && native
@@ -446,6 +475,9 @@ pub fn render_terminal_shell_with_resize<'a>(
             },
             hits,
         );
+    }
+    if let Some((rect, label)) = &strip_switcher {
+        sessions::render_strip_control(frame, (*rect, label), view, theme, hits);
     }
     if let Some(button) = restore_button {
         sidebar_chrome::render_strip_toggle(
@@ -1482,6 +1514,26 @@ fn render_native_workbench(
         workspace_creation::render(frame, areas, preview, locale, theme);
         return;
     }
+    // A stopped Session's page stands in for its Tabs and terminals, beside a covering sidebar.
+    if client_view.sessions.stopped() {
+        let panel = match areas.sidebar {
+            Some(sidebar) if sidebar.covers() => {
+                let x = areas
+                    .panel
+                    .x
+                    .max(sidebar.area.right().min(areas.panel.right()));
+                Rect::new(
+                    x,
+                    areas.panel.y,
+                    areas.panel.right().saturating_sub(x),
+                    areas.panel.height,
+                )
+            }
+            _ => areas.panel,
+        };
+        sessions::render_stopped(frame, panel, client_view, locale, theme, hits);
+        return;
+    }
     let shell_text = locale.shell();
     let bound_text = shell_text.bind(
         &client_view
@@ -1493,7 +1545,8 @@ fn render_native_workbench(
     let pane_focused = pane_focused
         && !client_view.navigator_active()
         && !client_view.machines.sidebar_navigation_active()
-        && !client_view.machines.captures();
+        && !client_view.machines.captures()
+        && !client_view.sessions.captures();
     let input_enabled = pane_focused
         && client_view.overlay().is_none()
         && !client_view.prefix_active()
@@ -2781,39 +2834,42 @@ fn status_overlay_visible(
         || view.navigator_active()
         || view.machines.sidebar_navigation_active()
         || view.resize_pending;
+    // A stopped Session's page stands in for its terminals and what became of them.
     visible
-        || workbench_client.is_some_and(|native| {
-            // The first live frame is already visible while its draw acknowledgement
-            // settles. Do not flash a connection-only footer for that handoff.
-            let connecting_frame = matches!(
-                native.phase(),
-                DisplayPhase::Starting | DisplayPhase::Switching
-            ) && native.projection_status()
-                == ClientProjectionStatus::FrameAvailable;
-            // A pane closing after a normal Shell exit, or a Tab closing unreported, raises no
-            // automatic connection, view-only or exit cue while Server removes it.
-            let automatic = !native.normal_exit_closing()
-                && !native.close_quiet_on_selected()
-                && ((native.phase() != DisplayPhase::Ready && !connecting_frame)
-                    || native
-                        .focus_panel_id()
-                        .and_then(|panel| native.terminal_end(panel))
-                        .is_some()
-                    || native.controller() == Some(DisplayController::ReadOnly));
-            // While the Server replaces its Worker, or once it gave up, or while the shown
-            // Workspace's machine serves none of its terminals, the status says so.
-            let visible = automatic
-                || native.terminal_runtime()
-                    != orchbee_workbench_protocol::TerminalRuntimeState::Serving
-                || native.machine_runtime().is_some()
-                || native.notice().is_some()
-                || native.takeover_status().is_some()
-                || native.setup_status().is_some()
-                || native.announced_close_status().is_some()
-                || native.workspace_close_status().is_some()
-                || native.close_set_status().is_some();
-            visible || native.duplicate_progress().is_some()
-        })
+        || workbench_client
+            .filter(|_| !view.sessions.stopped())
+            .is_some_and(|native| {
+                // The first live frame is already visible while its draw acknowledgement
+                // settles. Do not flash a connection-only footer for that handoff.
+                let connecting_frame = matches!(
+                    native.phase(),
+                    DisplayPhase::Starting | DisplayPhase::Switching
+                ) && native.projection_status()
+                    == ClientProjectionStatus::FrameAvailable;
+                // A pane closing after a normal Shell exit, or a Tab closing unreported, raises no
+                // automatic connection, view-only or exit cue while Server removes it.
+                let automatic = !native.normal_exit_closing()
+                    && !native.close_quiet_on_selected()
+                    && ((native.phase() != DisplayPhase::Ready && !connecting_frame)
+                        || native
+                            .focus_panel_id()
+                            .and_then(|panel| native.terminal_end(panel))
+                            .is_some()
+                        || native.controller() == Some(DisplayController::ReadOnly));
+                // While the Server replaces its Worker, or once it gave up, or while the shown
+                // Workspace's machine serves none of its terminals, the status says so.
+                let visible = automatic
+                    || native.terminal_runtime()
+                        != orchbee_workbench_protocol::TerminalRuntimeState::Serving
+                    || native.machine_runtime().is_some()
+                    || native.notice().is_some()
+                    || native.takeover_status().is_some()
+                    || native.setup_status().is_some()
+                    || native.announced_close_status().is_some()
+                    || native.workspace_close_status().is_some()
+                    || native.close_set_status().is_some();
+                visible || native.duplicate_progress().is_some()
+            })
 }
 
 /// The tone of a Settings › Machines outcome on the dialog's status line.

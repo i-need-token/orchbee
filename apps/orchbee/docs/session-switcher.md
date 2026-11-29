@@ -1,7 +1,7 @@
 # Session switcher
 
-The Session switcher shows this computer's Sessions in a window, switches the window to one, and
-creates, renames, stops and deletes one. `session_control` reads the Sessions and makes those
+The Session switcher shows this computer's Sessions in a window or the TUI, switches it to one,
+and creates, renames, stops and deletes one. `session_control` reads the Sessions and makes those
 changes for the `session` commands and the switcher alike, so a Session the switcher stops or
 deletes ends as `session stop` and `session delete` end it. Rename sets only the display name; a
 Session's name is its folder and runtime name and never changes.
@@ -46,3 +46,31 @@ switcher acts on Sessions the window does not show. A stop answers once the Sess
 and the Session reads `stopping` meanwhile, even while its Server still answers.
 A switch never reaches the process: Main carries it out, as the
 [Desktop README](../../desktop/README.md#session-switching) describes.
+
+## In the TUI
+
+`Ctrl+b s` opens the switcher's menu, centered, at every presentable tier, and the switcher control
+opens it where the [shell layout](tui-shell-layout.md#session-switcher-control) places one. The `s`
+has no binding of its own to configure: it opens the menu unless a configured binding takes
+`Ctrl+b s`. In the menu `Enter` switches to the row under the cursor, and `→` or the row's `▸`
+opens its actions, which `←` and `Esc` close; a right-click stays reserved, as
+[mouse input](../../../docs/tui/mouse-input.md) keeps it. The TUI reads the Sessions as the desktop
+sessions process does, through `session_control`, while the menu shows them, at once after a
+change, and while its Session's Server is lost, and carries out a change on its own thread.
+
+A switch starts the Session when it is stopped and opens what the Session holds, as a later desktop
+document does: a Session holding no Workspace shows the no-Workspace entry. The Session this TUI
+leaves keeps running, and its surface stays on screen until the new one can draw; a switch that
+fails leaves it there and says "Couldn't open the Session.", and `Esc` while one runs abandons it
+and leaves running a Session it started. A Session whose terminal this TUI runs in is refused,
+since the TUI would show its own terminal.
+Once a switch lands, every later start, route and command of the process names the new Session,
+as does the command that reopens this TUI after it exits.
+
+When the Session this TUI shows stops, by its switcher, `session stop` or the tray, the TUI stays.
+Once a reading finds the Session stopped while nothing serves it, its page stands in for the Tabs
+and terminals: "This Session is stopped", what Start brings back, and Start, which `Enter` presses.
+The sidebar keeps the switcher control, its toggle, Settings and Help; the Tab strip shows no Tabs,
+and no key or paste reaches a terminal. Start runs a switch to the same Session. A Server that
+serves the Session again while the TUI [waits for one](machines.md#session-carrier), such as one
+someone else started, brings its terminals back without Start.

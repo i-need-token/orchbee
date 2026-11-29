@@ -1,26 +1,41 @@
-//! Immutable invocation selection; environment is consulted only during runtime discovery.
+//! The invocation's Session selection, which a TUI's Session switcher replaces; environment is
+//! consulted only during runtime discovery.
 
 // module-layer: state
 
 use orchbee_local_runtime::{SessionName, SessionScope};
-use std::{ffi::OsString, io, path::PathBuf, sync::OnceLock};
+use std::{
+    ffi::OsString,
+    io,
+    path::PathBuf,
+    sync::{PoisonError, RwLock},
+};
 
-static SELECTED: OnceLock<Option<SessionName>> = OnceLock::new();
+static SELECTED: RwLock<Option<SessionName>> = RwLock::new(None);
 
+/// The `--session` selection, set once after parsing.
 pub fn select_session(name: Option<SessionName>) {
-    SELECTED
-        .set(name)
-        .expect("invocation selection is initialized once after parsing");
+    *SELECTED.write().unwrap_or_else(PoisonError::into_inner) = name;
 }
 
-/// Return only the explicit, parser-validated `--session` selection. An
-/// inherited environment route remains inherited by the startup command and
-/// does not need to be copied into a hint.
-pub fn selected_session_name() -> Option<&'static str> {
+/// The TUI's Session switcher moved this process to the Session `name`: every later start, route
+/// and command it runs selects that Session as `--session` would.
+pub fn reselect_session(name: SessionName) {
+    select_session(Some(name));
+}
+
+fn selected() -> Option<SessionName> {
     SELECTED
-        .get()
-        .and_then(Option::as_ref)
-        .map(SessionName::as_str)
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+/// Return only the explicit, parser-validated `--session` selection, or the Session a switch
+/// moved to. An inherited environment route remains inherited by the startup command and does
+/// not need to be copied into a hint.
+pub fn selected_session_name() -> Option<String> {
+    selected().map(|name| name.as_str().to_owned())
 }
 
 pub(super) struct Location {
@@ -40,7 +55,7 @@ impl Location {
 /// The selected Session, spelled as its existing folder is, so `work` reaches the Session created
 /// as `Work` through the same runtime folder.
 pub(super) fn location() -> io::Result<Location> {
-    location_of(SELECTED.get().and_then(Option::as_ref))
+    location_of(selected().as_ref())
 }
 
 /// The Session `selected` names, or the invocation's inherited or default one when absent, spelled
@@ -62,11 +77,12 @@ pub fn target_session_name() -> Option<SessionName> {
 /// Same-Session nested TUIs would be able to select their own hosting terminal.
 /// CLI commands and explicit routes to another Session do not use this guard.
 pub fn inside_selected_session() -> io::Result<bool> {
-    inside_session(
-        SELECTED.get().and_then(Option::as_ref),
-        routed_environment(),
-        default_base()?,
-    )
+    inside_session(selected().as_ref(), routed_environment(), default_base()?)
+}
+
+/// Whether this process runs in a terminal of the Session `name`, which a switch to it refuses.
+pub fn inside_session_named(name: &SessionName) -> io::Result<bool> {
+    inside_session(Some(name), routed_environment(), default_base()?)
 }
 
 /// The process environment with another environment's inherited Session route removed.

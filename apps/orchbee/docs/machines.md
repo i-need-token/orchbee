@@ -1930,7 +1930,9 @@ Session again: the one a restart handed it to, or one someone started. The statu
 Reconnecting… meanwhile. A Session the automatic update's idle move ended names the version it moved
 to: a TUI whose update to that version is ready leaves for it as a click on Update does, and any
 other starts the Session within 20 seconds. A person's stop, or a crash nobody follows with a start,
-leaves the lost connection's status once the wait ends; a selection the person makes ends it.
+leaves the lost connection's status once the wait ends; a selection the person makes ends it. Where
+the build offers the [Session switcher](session-switcher.md#in-the-tui), a Session read as stopped
+shows its stopped page instead, with no status, while the wait goes on beneath it.
 
 While the machine on screen reads `reconnecting`, `offline`, `needs-login` or `login-failed`, a
 card replaces its terminals in the terminal area: a title for the state (`Connection lost`,

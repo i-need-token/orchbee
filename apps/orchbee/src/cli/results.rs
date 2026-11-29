@@ -2592,7 +2592,7 @@ pub(crate) fn status(snapshot: &Snapshot, facts: super::query::StatusFacts) -> P
     Projection::Status(StatusDoc {
         session_id: snapshot.session_id.as_str().to_owned(),
         revision: snapshot.revision.to_string(),
-        session_name: crate::local_activation::selected_session_name().map(str::to_owned),
+        session_name: crate::local_activation::selected_session_name(),
         client_version: env!("CARGO_PKG_VERSION").to_owned(),
         projects: snapshot.navigation.projects.len(),
         workspaces: snapshot.navigation.workspaces.len(),

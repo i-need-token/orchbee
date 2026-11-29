@@ -35,6 +35,7 @@ mod copy;
 mod divider;
 mod find;
 mod navigator;
+mod sessions;
 mod settings;
 mod sidebar_width;
 mod workspace_close;
