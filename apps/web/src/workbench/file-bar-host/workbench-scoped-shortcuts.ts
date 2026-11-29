@@ -3,6 +3,7 @@ import {
 	fileBarMessages,
 	fileExplorerMessages,
 	fileOverlayMessages,
+	fileSearchMessages,
 	keyboardShortcutMessages,
 } from '@orchbee/i18n';
 import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
@@ -377,6 +378,67 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: fileOverlayMessages.navigatePreviousInQuickOpen },
 		scope: 'quick-input',
 		shortcutId: 'file-overlay.tab-picker.navigate-previous',
+	},
+	// VS Code's Go to File keys: at window scope on a Mac; elsewhere inside the File Bar and the file
+	// overlay alone, as a terminal leaves Control with P and E to its shell, and Action search lists
+	// Go to File for the terminal.
+	quickOpen: {
+		actionId: WORKBENCH_ACTION_IDS.goToFile,
+		defaults: { apple: [chord('KeyP', ['mod'])] },
+		name: { message: fileSearchMessages.goToFile },
+		scope: 'shell',
+		shortcutId: 'file-search.quick-open.show',
+	},
+	quickOpenInFileBar: {
+		actionId: WORKBENCH_ACTION_IDS.goToFile,
+		defaults: { standard: [chord('KeyP', ['mod'])] },
+		name: { message: fileSearchMessages.goToFile },
+		scope: 'file-bar',
+		shortcutId: 'file-search.quick-open.show.in-file-bar',
+	},
+	// Go to File's second key in VS Code off a Mac.
+	quickOpenInFileBarEKey: {
+		actionId: WORKBENCH_ACTION_IDS.goToFile,
+		defaults: { standard: [chord('KeyE', ['mod'])] },
+		name: { message: fileSearchMessages.goToFile },
+		scope: 'file-bar',
+		shortcutId: 'file-search.quick-open.show.in-file-bar.e-key',
+	},
+	// While Quick Open shows, the same keys move through it, and with Shift back: VS Code's Quick
+	// Open Navigate Next and Previous in File Picker.
+	quickOpenNavigateNext: {
+		actionId: WORKBENCH_ACTION_IDS.navigateNextInQuickOpen,
+		defaults: {
+			apple: [chord('KeyP', ['mod'])],
+			standard: [chord('KeyP', ['mod'])],
+		},
+		name: { message: fileOverlayMessages.navigateNextInQuickOpen },
+		scope: 'quick-input',
+		shortcutId: 'file-search.quick-open.navigate-next',
+	},
+	quickOpenNavigateNextEKey: {
+		actionId: WORKBENCH_ACTION_IDS.navigateNextInQuickOpen,
+		defaults: { standard: [chord('KeyE', ['mod'])] },
+		name: { message: fileOverlayMessages.navigateNextInQuickOpen },
+		scope: 'quick-input',
+		shortcutId: 'file-search.quick-open.navigate-next.e-key',
+	},
+	quickOpenNavigatePrevious: {
+		actionId: WORKBENCH_ACTION_IDS.navigatePreviousInQuickOpen,
+		defaults: {
+			apple: [chord('KeyP', ['mod', 'shift'])],
+			standard: [chord('KeyP', ['mod', 'shift'])],
+		},
+		name: { message: fileOverlayMessages.navigatePreviousInQuickOpen },
+		scope: 'quick-input',
+		shortcutId: 'file-search.quick-open.navigate-previous',
+	},
+	quickOpenNavigatePreviousEKey: {
+		actionId: WORKBENCH_ACTION_IDS.navigatePreviousInQuickOpen,
+		defaults: { standard: [chord('KeyE', ['mod', 'shift'])] },
+		name: { message: fileOverlayMessages.navigatePreviousInQuickOpen },
+		scope: 'quick-input',
+		shortcutId: 'file-search.quick-open.navigate-previous.e-key',
 	},
 	// The Explorer's keys while its tree has focus. VS Code's Linux keys differ from its Windows
 	// ones for Copy Path and Copy Relative Path; the standard platform takes the Windows ones.

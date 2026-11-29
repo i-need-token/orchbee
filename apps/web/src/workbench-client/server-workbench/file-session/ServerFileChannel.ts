@@ -54,6 +54,7 @@ export class ServerFileChannel {
 	/** A restart dropped the grants, and the service has not answered since. */
 	#lost = false;
 	#restarts = 0;
+	#search = 0n;
 	#transfer = 0n;
 
 	private constructor(connection: ServerFileConnection, remote: boolean) {
@@ -103,6 +104,12 @@ export class ServerFileChannel {
 	nextTransfer(): bigint {
 		this.#transfer += 1n;
 		return this.#transfer;
+	}
+
+	/** A text search or file list ID no other search or list of the connection uses. */
+	nextSearch(): bigint {
+		this.#search += 1n;
+		return this.#search;
 	}
 
 	/**

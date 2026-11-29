@@ -13,6 +13,7 @@ export {
 	fileBarMessages,
 	fileExplorerMessages,
 	fileOverlayMessages,
+	fileSearchMessages,
 	keyboardShortcutMessages,
 	projectedTerminalMessages,
 	sessionConnectionMessages,

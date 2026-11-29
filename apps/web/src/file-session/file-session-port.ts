@@ -2,6 +2,7 @@ import type { FileContentPort } from './file-content-port';
 import type { FileGrantPort } from './file-grant-port';
 import type { FileMutationPort } from './file-mutation-port';
 import type { FilePathRules } from './file-resource';
+import type { FileSearchPort } from './file-search-port';
 import type { FileTreePort } from './file-tree-port';
 import type { GitPort } from './git-port';
 
@@ -68,6 +69,8 @@ export interface FileWorkspaceSession {
 	 * is; such a file asks before it opens past a smaller size.
 	 */
 	readonly remote: boolean;
+	/** Quick Open's file lists and typed paths; only with `files-search`. */
+	readonly search: FileSearchPort;
 	readonly tree: FileTreePort;
 	readonly workspaceId: string;
 	/** Ends the session's streams, cursors and grants; its pending requests settle `cancelled`. */

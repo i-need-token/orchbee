@@ -14,6 +14,7 @@ import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
+import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
@@ -26,8 +27,8 @@ import { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
 
 /**
  * Everything of the File Bar a Workbench shows: the File Bar itself, each Workspace's file overlay
- * and its editors, the file sessions they share with terminal file links, drops of files on
- * terminals, the quick input and the notification cards.
+ * and its editors, the file sessions they share with terminal file links and Quick Open, drops of
+ * files on terminals, the quick input and the notification cards.
  */
 export function useWorkbenchFileBarHost({
 	actionRuntime,
@@ -108,6 +109,8 @@ export function useWorkbenchFileBarHost({
 		}),
 		[currentTerminal, terminalPathDrops, view.openTerminalTab],
 	);
+	const fileBarShortcutBindings =
+		scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform);
 	const fileOverlay = useWorkbenchFileOverlay({
 		actionRuntime,
 		actionScope: view.actionScope,
@@ -121,8 +124,7 @@ export function useWorkbenchFileBarHost({
 		quickInputSessions: quickInput,
 		reportActionOutcome: view.reportActionOutcome,
 		rootReference: view.shortcutScopeReference,
-		scopedShortcutBindings:
-			scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform),
+		scopedShortcutBindings: fileBarShortcutBindings,
 		shortcutLabelForAction,
 		shortcutPlatform,
 		sidebarDocked: view.sidebarPresentation === 'docked',
@@ -156,9 +158,26 @@ export function useWorkbenchFileBarHost({
 		[contentsOf, sessions, tabsOf],
 	);
 	React.useEffect(() => () => fileOperations.dispose(), [fileOperations]);
+	const workspaceIds = React.useMemo(
+		() => new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)),
+		[view.projectWorkspaceState.workspaces],
+	);
 	React.useEffect(() => {
-		fileOperations.retain(new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)));
-	}, [fileOperations, view.projectWorkspaceState.workspaces]);
+		fileOperations.retain(workspaceIds);
+	}, [fileOperations, workspaceIds]);
+	useWorkbenchQuickOpen({
+		actionRuntime,
+		actionScope: view.actionScope,
+		fileOverlay,
+		quickInput,
+		reportActionOutcome: view.reportActionOutcome,
+		scopedShortcutBindings: fileBarShortcutBindings,
+		sessions,
+		shortcutPlatform,
+		storage: layoutStorage,
+		workspaceId,
+		workspaceIds,
+	});
 	const tabContent = useWorkbenchFileSaves({
 		actionScope: view.actionScope,
 		contents: fileTabContents.shown,

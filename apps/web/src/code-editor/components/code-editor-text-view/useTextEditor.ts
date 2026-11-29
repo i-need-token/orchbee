@@ -1,7 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
-import type { CodeEditorTextHandle } from '../../code-editor-text-handle';
+import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor, languages } from '../../monaco-entry';
 import { startGoToLine } from './startGoToLine';
@@ -41,6 +41,10 @@ interface TextEditorOptions {
 	readonly readOnly: boolean;
 	/** Receives the editor's handle once it exists, and null as it goes. */
 	readonly onHandle: ((handle: CodeEditorTextHandle | null) => void) | undefined;
+	/** Hears that the editor took a reveal, by its serial. */
+	readonly onRevealed: ((serial: number) => void) | undefined;
+	/** A range to select and reveal once the model shows, over the view state it restores. */
+	readonly reveal: CodeEditorTextReveal | null;
 	readonly runtime: TextEditorRuntime;
 	/** The key the shown file's view state is kept under. */
 	readonly viewStateKey: string;
@@ -63,7 +67,9 @@ export function useTextEditor({
 	model,
 	name,
 	onHandle,
+	onRevealed,
 	readOnly,
+	reveal,
 	runtime,
 	viewStateKey,
 	viewStates,
@@ -71,6 +77,7 @@ export function useTextEditor({
 	const [instance, setInstance] = useState<editor.IStandaloneCodeEditor | null>(null);
 	const saveShownReference = useRef<() => void>(() => undefined);
 	const announce = useMemoizedFn((handle: CodeEditorTextHandle | null): void => onHandle?.(handle));
+	const revealed = useMemoizedFn((serial: number): void => onRevealed?.(serial));
 
 	useLayoutEffect(() => {
 		const element = host.current;
@@ -127,6 +134,27 @@ export function useTextEditor({
 			saveShown();
 		};
 	}, [instance, model, viewStateKey, viewStates]);
+
+	// After the model's own effect, so the range wins over the view state it restored.
+	useLayoutEffect(() => {
+		if (instance === null || model === null || reveal === null) return undefined;
+		const apply = (): void => {
+			instance.setSelection(reveal.range);
+			instance.revealRangeInCenter(reveal.range);
+			revealed(reveal.serial);
+		};
+		if (instance.getLayoutInfo().height > 0) {
+			apply();
+			return undefined;
+		}
+		// An editor that just stopped hiding has no height to center in until its next layout.
+		const layout = instance.onDidLayoutChange((info) => {
+			if (info.height <= 0) return;
+			layout.dispose();
+			apply();
+		});
+		return () => layout.dispose();
+	}, [instance, model, reveal, revealed]);
 
 	useLayoutEffect(() => {
 		instance?.updateOptions({ ariaLabel: name, readOnly });

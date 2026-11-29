@@ -1,6 +1,15 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
-import { Dialog, DialogContent, ProductIcon } from '@orchbee/ui/components';
+import {
+	Button,
+	Dialog,
+	DialogContent,
+	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+	type ProductIconName,
+} from '@orchbee/ui/components';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
@@ -15,6 +24,8 @@ import type {
 } from '../../model/WorkbenchQuickInputSessions';
 import { useWorkbenchQuickInputFocusReturn } from './hooks/useWorkbenchQuickInputFocusReturn';
 import styles from './WorkbenchQuickInputSurface.module.css';
+
+type QuickPickRange = readonly [start: number, end: number];
 
 /** An open picker is the narrowest keyboard scope, so its own bindings win while it has focus. */
 const QUICK_INPUT_SCOPE: WorkbenchKeyboardScope = { kind: 'quick-input' };
@@ -57,6 +68,9 @@ function QuickInputSession({
 	const shown = session.kind === 'pick' ? session.rows : [];
 	const activeId = session.kind === 'pick' ? session.activeId : null;
 	const hasChoices = shown.some((row) => row.kind === 'item');
+	const empty =
+		(session.kind === 'pick' ? session.empty : undefined) ??
+		intl.formatMessage(workbenchMessages.quickInputNoMatches);
 	const label = session.frame.title ?? intl.formatMessage(workbenchMessages.quickInputLabel);
 	const prompt = session.kind === 'input' ? session.prompt : undefined;
 	const step = session.frame.step;
@@ -168,9 +182,7 @@ function QuickInputSession({
 							role='listbox'
 						>
 							{!hasChoices ? (
-								<div className={styles['empty']}>
-									{intl.formatMessage(workbenchMessages.quickInputNoMatches)}
-								</div>
+								<div className={styles['empty']}>{empty}</div>
 							) : (
 								shown.map((row, index) =>
 									row.kind === 'separator' ? (
@@ -201,11 +213,30 @@ function QuickInputSession({
 												className={styles['rowContent']}
 												data-italic={row.italic ? '' : undefined}
 											>
-												<span className={styles['rowLabel']}>{row.label}</span>
+												<span className={styles['rowLabel']}>
+													<HighlightedText ranges={row.highlights.label} text={row.label} />
+												</span>
 												{row.description === undefined ? null : (
-													<span className={styles['rowDescription']}>{row.description}</span>
+													<span className={styles['rowDescription']}>
+														<HighlightedText
+															ranges={row.highlights.description}
+															text={row.description}
+														/>
+													</span>
 												)}
 											</span>
+											{row.buttons.length === 0 ? null : (
+												<span className={styles['rowButtons']}>
+													{row.buttons.map((button) => (
+														<RowButton
+															icon={button.icon}
+															key={button.id}
+															label={button.label}
+															onPress={() => sessions.pressButton(session.id, row.id, button.id)}
+														/>
+													))}
+												</span>
+											)}
 										</div>
 									),
 								)
@@ -215,5 +246,69 @@ function QuickInputSession({
 				</div>
 			</DialogContent>
 		</Dialog>
+	);
+}
+
+/** A row's text with the spans the query matched highlighted, as VS Code's quick pick draws them. */
+function HighlightedText({
+	ranges,
+	text,
+}: {
+	readonly ranges: readonly QuickPickRange[] | undefined;
+	readonly text: string;
+}): React.ReactNode {
+	if (ranges === undefined || ranges.length === 0) return text;
+	const parts: React.ReactNode[] = [];
+	let position = 0;
+	for (const [start, end] of ranges) {
+		if (end <= start || end <= position) continue;
+		const from = Math.max(position, start);
+		if (position < from) parts.push(text.slice(position, from));
+		parts.push(
+			<span className={styles['highlight']} key={from}>
+				{text.slice(from, end)}
+			</span>,
+		);
+		position = end;
+	}
+	if (position < text.length) parts.push(text.slice(position));
+	return parts;
+}
+
+/**
+ * A button at a row's end, shown while the row is active or under the pointer. Pressing it keeps the
+ * keys in the field and does not choose the row.
+ */
+function RowButton({
+	icon,
+	label,
+	onPress,
+}: {
+	readonly icon: ProductIconName;
+	readonly label: string;
+	readonly onPress: () => void;
+}): React.ReactNode {
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<Button
+						aria-label={label}
+						className={styles['rowButton']}
+						size='icon-xs'
+						tabIndex={-1}
+						variant='ghost'
+						onClick={(event) => {
+							event.stopPropagation();
+							onPress();
+						}}
+						onPointerDown={(event) => event.preventDefault()}
+					/>
+				}
+			>
+				<ProductIcon name={icon} />
+			</TooltipTrigger>
+			<TooltipContent side='bottom'>{label}</TooltipContent>
+		</Tooltip>
 	);
 }

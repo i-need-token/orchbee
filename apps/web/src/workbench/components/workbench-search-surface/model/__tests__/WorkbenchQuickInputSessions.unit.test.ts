@@ -138,6 +138,61 @@ describe('WorkbenchQuickInputSessions', () => {
 		expect(sessions.navigate('next', [])).toBe(false);
 	});
 
+	it("shows a requester's rows for the current text alone, keeping the active item they hold", async () => {
+		const sessions = new WorkbenchQuickInputSessions();
+		type Update = Parameters<
+			NonNullable<Parameters<typeof sessions.pick<string>>[0]['provide']>
+		>[1];
+		const shows = new Map<string, Update>();
+		const signals = new Map<string, AbortSignal>();
+		const pressed: string[] = [];
+		const picked = sessions.pick<string>({
+			entries: [],
+			onButton: (value, button) => pressed.push(`${value}:${button}`),
+			provide: (filter, show, signal) => {
+				shows.set(filter, show);
+				signals.set(filter, signal);
+			},
+		});
+		const id = currentId(sessions);
+		const row = (name: string) =>
+			({
+				buttons: [{ icon: 'close', id: 'remove', label: 'Remove' }],
+				id: name,
+				kind: 'item',
+				label: name,
+				value: name,
+			}) as const;
+		const shown = (): readonly string[] => {
+			const session = sessions.getSnapshot();
+			return session?.kind === 'pick'
+				? session.rows.flatMap((each) => (each.kind === 'item' ? [each.id] : []))
+				: [];
+		};
+		shows.get('')?.({ entries: [row('a'), row('b')] });
+		expect(activeId(sessions)).toBe('a');
+		sessions.moveActive(id, 'next');
+		shows.get('')?.({ busy: true, entries: [row('a'), row('b'), row('c')] });
+		expect(activeId(sessions)).toBe('b');
+		expect(sessions.getSnapshot()).toMatchObject({ frame: { busy: true } });
+
+		sessions.changeFilter(id, 'x');
+		expect(signals.get('')?.aborted).toBe(true);
+		shows.get('')?.({ entries: [row('stale')] });
+		expect(shown()).toEqual(['a', 'b', 'c']);
+		shows.get('x')?.({ empty: 'Nothing', entries: [] });
+		expect(sessions.getSnapshot()).toMatchObject({ activeId: null, empty: 'Nothing', rows: [] });
+		shows.get('x')?.({ entries: [row('c'), row('d')] });
+		expect(activeId(sessions)).toBe('c');
+
+		sessions.pressButton(id, 'd', 'remove');
+		sessions.pressButton(id, 'd', 'missing');
+		expect(pressed).toEqual(['d:remove']);
+		expect(sessions.accept(id, 'd')).toBe(true);
+		await expect(picked).resolves.toEqual({ kind: 'accepted', value: 'd' });
+		expect(signals.get('x')?.aborted).toBe(true);
+	});
+
 	it('accepts the active item once a modifier key that opened a quick navigate is let go', async () => {
 		const sessions = new WorkbenchQuickInputSessions();
 		const switched = sessions.pick({

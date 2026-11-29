@@ -12,6 +12,7 @@ export { desktopWindowMessages } from './desktop-window';
 export { fileBarMessages } from './file-bar';
 export { fileExplorerMessages } from './file-explorer';
 export { fileOverlayMessages } from './file-overlay';
+export { fileSearchMessages } from './file-search';
 export { keyboardShortcutMessages } from './keyboard-shortcuts';
 export { projectedTerminalMessages } from './projected-terminal';
 export { sessionConnectionMessages, sessionPathRefusalMessages } from './session-connection';

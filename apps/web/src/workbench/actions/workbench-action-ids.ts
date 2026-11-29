@@ -133,6 +133,9 @@ export const WORKBENCH_ACTION_IDS = {
 	selectPreviousFileOverlayTab: 'file-overlay.tab.select-previous',
 	showRecentFileOverlayTabs: 'file-overlay.tab.show-recent',
 	unpinFileOverlayTab: 'file-overlay.tab.unpin',
+	goToFile: 'file-search.quick-open.show',
+	navigateNextInQuickOpen: 'file-search.quick-open.navigate-next',
+	navigatePreviousInQuickOpen: 'file-search.quick-open.navigate-previous',
 	toggleProjectExpansion: 'workbench.project.expansion.toggle',
 	toggleRecentsExpansion: 'workbench.recents.expansion.toggle',
 	toggleSidebar: 'workbench.sidebar.toggle',
@@ -428,7 +431,10 @@ export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTabRight]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTabToEnd]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTabToStart]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.goToFile]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.navigateNextInFileTabPicker]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.navigateNextInQuickOpen]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.navigatePreviousInQuickOpen]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.navigatePreviousInFileTabPicker]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.pinFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.quickOpenLeastRecentFileOverlayTab]: ActionSignature<void>;

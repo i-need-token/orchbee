@@ -18,6 +18,7 @@ import { enUSDesktopWindowMessages } from './desktop-window';
 import { enUSFileBarMessages } from './file-bar';
 import { enUSFileExplorerMessages } from './file-explorer';
 import { enUSFileOverlayMessages } from './file-overlay';
+import { enUSFileSearchMessages } from './file-search';
 import { enUSKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { enUSProjectedTerminalMessages } from './projected-terminal';
 import { enUSSessionConnectionMessages } from './session-connection';
@@ -48,6 +49,7 @@ export const enUSMessages = {
 	...enUSFileBarMessages,
 	...enUSFileExplorerMessages,
 	...enUSFileOverlayMessages,
+	...enUSFileSearchMessages,
 	...enUSKeyboardShortcutMessages,
 	...enUSProjectedTerminalMessages,
 	...enUSSessionConnectionMessages,

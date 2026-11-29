@@ -1,3 +1,18 @@
+/**
+ * A range, by 1-based lines and columns, for a text editor to select and reveal in its middle once
+ * it shows its model, as VS Code's `selection` editor option.
+ */
+export interface CodeEditorTextReveal {
+	readonly range: {
+		readonly endColumn: number;
+		readonly endLineNumber: number;
+		readonly startColumn: number;
+		readonly startLineNumber: number;
+	};
+	/** Tells one ask from the next, which the editor reports back once it took it. */
+	readonly serial: number;
+}
+
 /** One of the editor's own actions, by Monaco's identity, as a command palette lists it. */
 export interface CodeEditorActionEntry {
 	/** The action's English name, which a search in any language matches as well. */

@@ -24,6 +24,8 @@ const MAXIMUM_PROMPT_BYTES = 4096;
 const MAXIMUM_MESSAGE_BYTES = 16_384;
 const MAXIMUM_OUTPUT_BYTES = 131_072;
 const MAXIMUM_U64 = 18_446_744_073_709_551_615n;
+/** A search glob's and a Quick Open query's bound. */
+const MAXIMUM_GLOB_BYTES = 4096;
 
 /** The error codes `schemas/files` names; `remote-disconnected` is the Client's own. */
 const FILES_ERROR_CODES = [
@@ -543,7 +545,31 @@ const answerFields = {
 	workspaceId: identitySchema,
 };
 
-const pathsRequestSchema = <Op extends 'fs.release' | 'fs.stat' | 'fs.ungrant'>(op: Op) =>
+/** The globs a search or a file list takes, each relative to every folder searched. */
+const searchGlobsSchema = z.array(textSchema(MAXIMUM_GLOB_BYTES, 1)).max(256).optional();
+/** A text search's or a file list's identity, chosen by the Client and unique in the connection. */
+const searchIdentitySchema = transferSchema;
+const matchRangesSchema = z.array(z.tuple([safeIntegerSchema, safeIntegerSchema]));
+const foundFileSchema = z
+	.strictObject({
+		descriptionMatches: matchRangesSchema.optional(),
+		labelMatches: matchRangesSchema.optional(),
+		path: pathSchema,
+		score: safeIntegerSchema,
+	})
+	.transform(({ descriptionMatches, labelMatches, path, score }) => ({
+		descriptionMatches: descriptionMatches ?? [],
+		labelMatches: labelMatches ?? [],
+		path,
+		score,
+	}));
+const findFilesResultSchema = z.strictObject({
+	limitHit: z.boolean(),
+	results: z.array(foundFileSchema).max(512),
+	truncated: z.boolean(),
+});
+
+const pathsRequestSchema = <Op extends 'fs.release' | 'fs.ungrant'>(op: Op) =>
 	z.strictObject({ op: z.literal(op), paths: pathsSchema, workspaceId: identitySchema });
 const transferRequestSchema = <Op extends 'fs.copy' | 'fs.move'>(op: Op) =>
 	z.strictObject({
@@ -640,7 +666,15 @@ export const FILES_OPERATIONS = {
 		z.strictObject({
 			op: z.literal('fs.grant'),
 			path: pathSchema,
-			source: z.enum(['diff', 'os-open', 'restored', 'save-as', 'terminal-link', 'tree']),
+			source: z.enum([
+				'diff',
+				'os-open',
+				'quick-open',
+				'restored',
+				'save-as',
+				'terminal-link',
+				'tree',
+			]),
 			workspaceId: identitySchema,
 		}),
 		entryResultSchema,
@@ -697,7 +731,18 @@ export const FILES_OPERATIONS = {
 		}),
 		fsRestoreResultSchema,
 	),
-	'fs.stat': requestOperation(pathsRequestSchema('fs.stat'), fsStatResultSchema),
+	'fs.stat': requestOperation(
+		z
+			.strictObject({
+				op: z.literal('fs.stat'),
+				paths: pathsSchema,
+				// The one path the person typed in Quick Open, which may lie outside the scope.
+				source: z.literal('quick-open').optional(),
+				workspaceId: identitySchema,
+			})
+			.refine(({ paths, source }) => source === undefined || paths.length === 1),
+		fsStatResultSchema,
+	),
 	'fs.ungrant': requestOperation(pathsRequestSchema('fs.ungrant'), emptyResultSchema),
 	/** The new content follows as the Puts of `transfer`, `size` bytes of UTF-8, the last committing. */
 	'fs.write': requestOperation(
@@ -862,6 +907,30 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		requestOutcomeResultSchema,
+	),
+	'search.close-cache': requestOperation(
+		z.strictObject({
+			cache: searchIdentitySchema,
+			op: z.literal('search.close-cache'),
+			workspaceId: identitySchema,
+		}),
+		emptyResultSchema,
+	),
+	'search.find-files': requestOperation(
+		z.strictObject({
+			cache: searchIdentitySchema,
+			excludes: searchGlobsSchema,
+			folders: z.array(pathSchema).min(1).max(64),
+			followSymlinks: z.boolean(),
+			includes: searchGlobsSchema,
+			maxResults: z.int().min(1).max(512),
+			op: z.literal('search.find-files'),
+			query: textSchema(MAXIMUM_GLOB_BYTES, 0),
+			useIgnoreFiles: z.boolean(),
+			useParentIgnoreFiles: z.boolean(),
+			workspaceId: identitySchema,
+		}),
+		findFilesResultSchema,
 	),
 	'transfer.close': requestOperation(
 		z.strictObject({

@@ -1,6 +1,6 @@
 import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 
-import type { CodeEditorTextHandle } from '../../code-editor-text-handle';
+import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor } from '../../monaco-entry';
@@ -17,6 +17,10 @@ interface CodeEditorTextViewProps {
 	 * menu on the `contextmenu` events the view lets through.
 	 */
 	readonly onHandle?: ((handle: CodeEditorTextHandle | null) => void) | undefined;
+	/** Hears that the editor took `reveal`, by its serial. */
+	readonly onRevealed?: ((serial: number) => void) | undefined;
+	/** A range to select and reveal in the middle once the file shows; null or absent for none. */
+	readonly reveal?: CodeEditorTextReveal | null | undefined;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
 	readonly runtime: TextEditorRuntime;
 	/** The key the file's view state is kept under. */
@@ -32,6 +36,8 @@ export function CodeEditorTextView({
 	document,
 	name,
 	onHandle,
+	onRevealed,
+	reveal = null,
 	runtime,
 	viewStateKey,
 	viewStates,
@@ -44,7 +50,9 @@ export function CodeEditorTextView({
 		model,
 		name,
 		onHandle,
+		onRevealed,
 		readOnly: !document.writable,
+		reveal,
 		runtime,
 		viewStateKey,
 		viewStates,

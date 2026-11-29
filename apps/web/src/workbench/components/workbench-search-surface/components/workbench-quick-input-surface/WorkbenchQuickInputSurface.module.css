@@ -130,6 +130,28 @@
 	white-space: normal;
 }
 
+/* VS Code colors the characters a query matched with its list highlight foreground, a link blue. */
+.highlight {
+	color: var(--ob-sys-color-text-link);
+}
+
+/* VS Code shows an item's buttons while the item is active or under the pointer. */
+.rowButtons {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	visibility: hidden;
+}
+
+.row:hover .rowButtons,
+.row[data-highlighted='true'] .rowButtons {
+	visibility: visible;
+}
+
+.rowButton {
+	color: var(--ob-sys-color-icon-secondary);
+}
+
 /* VS Code sets an item in italics, label and description alike, as it does an editor in preview. */
 .rowContent[data-italic] .rowLabel,
 .rowContent[data-italic] .rowDescription {

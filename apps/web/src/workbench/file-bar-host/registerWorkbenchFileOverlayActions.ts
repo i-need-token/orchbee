@@ -16,6 +16,7 @@ import {
 	fileOverlayOpenInput,
 	type FileOverlayEvent,
 	type FileOverlayState,
+	type FileTabOpenings,
 } from '../../file-overlay';
 import type { WorkbenchQuickNavigateKeys } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import {
@@ -73,6 +74,8 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	readonly focusOverlay: (focus: boolean) => void;
 	/** The shown Workspace's overlay now, read whenever an Action asks. */
 	readonly getState: () => FileOverlayState;
+	/** What opens ask of the shown overlay's tabs beyond their files. */
+	readonly openings: FileTabOpenings;
 	/** The modifier keys of each chord bound to an Action now, which quick navigate waits on. */
 	readonly quickNavigateKeys: (actionId: string) => readonly WorkbenchQuickNavigateKeys[];
 	readonly scope: ActionScope;
@@ -258,6 +261,7 @@ export function registerWorkbenchFileOverlayActions({
 	fileOpened,
 	focusOverlay,
 	getState,
+	openings,
 	quickNavigateKeys,
 	scope,
 	tabPicker,
@@ -339,18 +343,22 @@ export function registerWorkbenchFileOverlayActions({
 					execute: (context, input) => {
 						if (input.workspaceId !== workspaceId) return SCOPE_CHANGED;
 						context.markCommitted();
-						const result = apply({
-							input: 'change' in input ? input.change : { kind: 'file', resource: input.resource },
-							preview: input.preview,
-							type: 'file-opened',
-						});
+						const opened =
+							'change' in input
+								? input.change
+								: ({ kind: 'file', resource: input.resource } as const);
+						if (!('change' in input)) {
+							// The tab's content takes these as it holds the file and shows it.
+							openings.note(opened, input.grant ?? null, input.selection ?? null);
+						}
+						const result = apply({ input: opened, preview: input.preview, type: 'file-opened' });
 						const keysLeftFileBar = fileOpened();
 						focusOverlay(input.focus || keysLeftFileBar);
 						return result;
 					},
 				},
-				// VS Code parity: opening an editor with its pinned and preserveFocus options, as
-				// vscode.open and the Explorer's open do.
+				// VS Code parity: opening an editor with its pinned, preserveFocus and selection options,
+				// as vscode.open, the Explorer's open and Quick Open's do.
 				id: FILE_OVERLAY_ACTION_IDS.openFile,
 				input: fileOverlayOpenInput,
 				title: fileOverlayMessages.openFile,

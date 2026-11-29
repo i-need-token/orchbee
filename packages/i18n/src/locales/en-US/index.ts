@@ -24,6 +24,8 @@ export type { FileExplorerMessageId } from './file-explorer';
 export type { FileBarMessageId } from './file-bar';
 export { enUSFileOverlayMessages } from './file-overlay';
 export type { FileOverlayMessageId } from './file-overlay';
+export { enUSFileSearchMessages } from './file-search';
+export type { FileSearchMessageId } from './file-search';
 export { enUSKeyboardShortcutMessages } from './keyboard-shortcuts';
 export type { KeyboardShortcutMessageId } from './keyboard-shortcuts';
 export { enUSProjectedTerminalMessages } from './projected-terminal';

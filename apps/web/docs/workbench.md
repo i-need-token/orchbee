@@ -271,6 +271,15 @@ it as a chunk of its own together with what it imports, such as the file session
 overlay's tab model and the file icons, and through type imports, which leave no code behind. The
 Server file sessions load the same way through `loadServerFileSessions()`.
 
+Go to File's Quick Open lives in `src/file-search/`, which only the host imports. It holds a
+Workspace's file session only while it shows. Each open makes a new list of the root's files, and
+the list the last open made answers meanwhile, as VS Code's file query caches do; a list belongs to
+the session that made it, so it outlasts a close only while the File Bar holds that session. Each
+Workspace's history of the files its overlay showed stays on the device, and a root that moves to
+another directory tree puts the old tree's files away until it returns, for at most 20 trees. A
+path typed past the root is stated alone and never listed, and it opens through the `quick-open`
+grant, as a history entry does.
+
 A window that offers the File Bar awaits both before it builds anything that lists, opens or shows
 a part of the File Bar, then hands the host's shortcut rows to the shortcut settings and the host to
 the Workbench. Settings' shortcut list, Action search, focus routing and keyboard scopes therefore

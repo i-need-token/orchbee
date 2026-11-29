@@ -74,6 +74,7 @@ export function FileTabContent(): ReactNode {
 					document={hold.document}
 					name={name}
 					runtime={runtime}
+					tabId={tabId}
 					viewStateKey={hold.viewStateKey}
 					viewStates={hold.viewStates}
 				/>

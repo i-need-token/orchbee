@@ -8,6 +8,7 @@ import type {
 	FileMutationPort,
 	FileResult,
 	FileRootEvent,
+	FileSearchPort,
 	FileStatItem,
 	FileTreePort,
 	FileWorkspaceSession,
@@ -16,6 +17,7 @@ import { FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileChannel';
 import { ServerFileMutations } from './ServerFileMutations';
 import { ServerFileRootStream } from './ServerFileRootStream';
+import { ServerFileSearch } from './ServerFileSearch';
 import { ServerGitPort } from './ServerGitPort';
 import { readServerFile } from './readServerFile';
 import { writeServerFile } from './writeServerFile';
@@ -60,6 +62,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	readonly machine: string;
 	readonly mutations: FileMutationPort;
 	readonly remote: boolean;
+	readonly search: FileSearchPort;
 	readonly tree: FileTreePort;
 	readonly workspaceId: string;
 	readonly #abort = new AbortController();
@@ -83,6 +86,9 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 			this.#run(signal, run),
 		);
 		this.remote = options.remote;
+		this.search = new ServerFileSearch(options.channel, options.workspaceId, (signal, run) =>
+			this.#run(signal, run),
+		);
 		this.workspaceId = options.workspaceId;
 		this.#channel = options.channel;
 		this.#onClosed = options.onClosed;

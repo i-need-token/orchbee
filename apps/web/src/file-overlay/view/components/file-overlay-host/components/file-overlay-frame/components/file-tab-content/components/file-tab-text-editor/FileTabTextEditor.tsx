@@ -1,6 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 
 import type {
 	CodeEditorTextHandle,
@@ -9,6 +9,7 @@ import type {
 import { codeEditorKeyChords } from '../../../../../../../../../../code-editor-keys';
 import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workbench-keyboard-scopes';
 import {
+	useFileOverlayHostContents,
 	useFileOverlayHostEditor,
 	useFileOverlayHostPlatform,
 	useFileOverlayHostPublishTextEditor,
@@ -25,8 +26,14 @@ interface FileTabTextEditorProps {
 	readonly document: TextViewProps['document'];
 	readonly name: string;
 	readonly runtime: CodeEditorRuntime;
+	/** The tab the editor shows, whose open may have asked for a range to select. */
+	readonly tabId: string;
 	readonly viewStateKey: string;
 	readonly viewStates: TextViewProps['viewStates'];
+}
+
+function subscribeToNothing(): () => void {
+	return () => undefined;
 }
 
 /**
@@ -38,10 +45,17 @@ export function FileTabTextEditor({
 	document,
 	name,
 	runtime,
+	tabId,
 	viewStateKey,
 	viewStates,
 }: FileTabTextEditorProps): ReactNode {
 	const platform = useFileOverlayHostPlatform();
+	const openings = useFileOverlayHostContents()?.store.openings ?? null;
+	const reveal = useSyncExternalStore(
+		openings?.subscribe ?? subscribeToNothing,
+		() => openings?.selection(tabId) ?? null,
+	);
+	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
 	const host = useFileOverlayHostEditor();
 	const rootReference = useRef<HTMLDivElement>(null);
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
@@ -62,6 +76,8 @@ export function FileTabTextEditor({
 					document={document}
 					name={name}
 					onHandle={setHandle}
+					onRevealed={onRevealed}
+					reveal={reveal}
 					runtime={runtime}
 					viewStateKey={viewStateKey}
 					viewStates={viewStates}

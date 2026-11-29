@@ -43,6 +43,9 @@ const editCorpus = z
 		requests: documents,
 	})
 	.parse(await readSchemaFile('files-edit-conformance-v1.json'));
+const searchCorpus = z
+	.looseObject({ replies: documents, requests: documents })
+	.parse(await readSchemaFile('files-search-conformance-v1.json'));
 /**
  * The edit capability's documents for its own operations. Its documents for the operations of other
  * capabilities, such as a Save As grant or an export read, belong to slices this binding has yet
@@ -57,12 +60,28 @@ const editDocument = (document: z.output<typeof documentCase>): boolean =>
 const corpus = {
 	notices: filesCorpus.notices,
 	replies: {
-		invalid: [...filesCorpus.replies.invalid, ...editCorpus.replies.invalid.filter(editDocument)],
-		valid: [...filesCorpus.replies.valid, ...editCorpus.replies.valid.filter(editDocument)],
+		invalid: [
+			...filesCorpus.replies.invalid,
+			...editCorpus.replies.invalid.filter(editDocument),
+			...searchCorpus.replies.invalid,
+		],
+		valid: [
+			...filesCorpus.replies.valid,
+			...editCorpus.replies.valid.filter(editDocument),
+			...searchCorpus.replies.valid,
+		],
 	},
 	requests: {
-		invalid: [...filesCorpus.requests.invalid, ...editCorpus.requests.invalid.filter(editDocument)],
-		valid: [...filesCorpus.requests.valid, ...editCorpus.requests.valid.filter(editDocument)],
+		invalid: [
+			...filesCorpus.requests.invalid,
+			...editCorpus.requests.invalid.filter(editDocument),
+			...searchCorpus.requests.invalid,
+		],
+		valid: [
+			...filesCorpus.requests.valid,
+			...editCorpus.requests.valid.filter(editDocument),
+			...searchCorpus.requests.valid,
+		],
 	},
 };
 const validateRequest = new Ajv2020({ strict: false, validateFormats: false }).compile(
@@ -143,6 +162,7 @@ const REQUIRED_FLAGS: ReadonlyMap<string, readonly string[]> = new Map([
 	['git.pull', ['rebase']],
 	['git.push', ['setUpstream', 'tags']],
 	['git.sync', ['rebase']],
+	['search.find-files', ['followSymlinks', 'useIgnoreFiles', 'useParentIgnoreFiles']],
 ]);
 const requestOp = z.looseObject({ op: z.string() });
 

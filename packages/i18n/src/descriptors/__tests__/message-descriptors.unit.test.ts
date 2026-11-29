@@ -16,6 +16,7 @@ import { desktopWindowMessages } from '../desktop-window';
 import { fileBarMessages } from '../file-bar';
 import { fileExplorerMessages } from '../file-explorer';
 import { fileOverlayMessages } from '../file-overlay';
+import { fileSearchMessages } from '../file-search';
 import { keyboardShortcutMessages } from '../keyboard-shortcuts';
 import { projectedTerminalMessages } from '../projected-terminal';
 import { sessionConnectionMessages, sessionPathRefusalMessages } from '../session-connection';
@@ -50,6 +51,7 @@ const descriptorCollections: readonly (readonly [
 	['File Bar', fileBarMessages],
 	['File Explorer', fileExplorerMessages],
 	['file overlay', fileOverlayMessages],
+	['file search', fileSearchMessages],
 	['keyboard shortcuts', keyboardShortcutMessages],
 	['projected terminal', projectedTerminalMessages],
 	['Session connection', sessionConnectionMessages],

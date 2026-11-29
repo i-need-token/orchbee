@@ -41,5 +41,6 @@ export type {
 	FileOverlayStore,
 	FileTabContentPort,
 	FileTabContents,
+	FileTabOpenings,
 	FileTabTextDocument,
 } from './workspace-stores';

@@ -1,12 +1,14 @@
 import type { ActionMessageDescriptor, ActionSignature } from '@orchbee/actions';
 import { fileOverlayMessages } from '@orchbee/i18n';
 
+import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../file-overlay-actions';
+
 /** VS Code's commands behind its status bar's editor items, as the info row's Actions. */
 export const FILE_OVERLAY_INFO_ROW_ACTION_IDS = {
 	changeEncoding: 'code-editor.encoding.change',
 	changeEndOfLine: 'code-editor.end-of-line.change',
 	changeLanguageMode: 'code-editor.language-mode.change',
-	goToLine: 'code-editor.position.go-to',
+	goToLine: FILE_OVERLAY_ACTION_IDS.goToLine,
 	selectIndentation: 'code-editor.indentation.change',
 } as const;
 

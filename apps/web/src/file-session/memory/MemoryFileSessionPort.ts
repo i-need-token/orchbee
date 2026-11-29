@@ -10,6 +10,7 @@ import type {
 	FileSessionPort,
 	FileWorkspaceSession,
 } from '../file-session-port';
+import type { FileFindResult } from '../file-search-port';
 import type { FileListPage, FileStatItem } from '../file-tree-port';
 import { MemoryAnswering } from './MemoryAnswering';
 import { MemoryFileSystem, type MemoryFileOptions, type MemoryNode } from './MemoryFileSystem';
@@ -385,6 +386,32 @@ export class MemoryFileSessionPort implements FileSessionPort {
 			machine: this.machine,
 			mutations: this.mutations.createPort(session),
 			remote: false,
+			search: {
+				list: (query) => {
+					let closed = false;
+					return {
+						close: () => {
+							closed = true;
+						},
+						find: (text, maximum, signal) =>
+							this.answering.answer(session, signal, () => {
+								if (closed) return failure('cancelled');
+								if (!this.capabilities.has('files-search')) return failure('invalid-request');
+								return ok(this.find(query.folders, text, maximum));
+							}),
+					};
+				},
+				statTyped: (path, signal) =>
+					this.answering.answer(session, signal, () => {
+						if (!this.capabilities.has('files-search')) return failure('invalid-request');
+						const node = this.files.node(path);
+						return ok<FileStatItem>(
+							node === null
+								? { error: { code: 'not-found' }, kind: 'error', path }
+								: { entry: this.files.entry(node), kind: 'entry', path },
+						);
+					}),
+			},
 			subscribe: (listener) => this.subscribe(session, listener),
 			tree: {
 				list: (request, signal) =>
@@ -515,6 +542,37 @@ export class MemoryFileSessionPort implements FileSessionPort {
 			chain.push({ entries: current.map((child) => this.files.entry(child)), path: folder });
 		}
 		return chain;
+	}
+
+	/**
+	 * The files under `folders` whose relative path holds the query's characters in order, ignoring
+	 * case and spaces, as the backend's list keeps them before it scores; each scores 1 here, for the
+	 * Client scores them again.
+	 */
+	private find(folders: readonly string[], query: string, maximum: number): FileFindResult {
+		const rules = this.files.rules;
+		const wanted = query.replaceAll(/\s/gu, '').toLowerCase();
+		const found: FileFindResult['results'][number][] = [];
+		for (const folder of folders) {
+			for (const node of this.files.within(folder)) {
+				if (node.kind !== 'file') continue;
+				const relative = node.path.slice(folder.length + 1).toLowerCase();
+				let index = 0;
+				for (const character of relative) {
+					if (index < wanted.length && character === wanted[index]) index += 1;
+				}
+				if (index < wanted.length) continue;
+				found.push({ descriptionMatches: [], labelMatches: [], path: node.path, score: 1 });
+			}
+		}
+		found.sort((one, other) =>
+			filePathKey(one.path, rules).localeCompare(filePathKey(other.path, rules)),
+		);
+		return {
+			limitHit: found.length > maximum,
+			results: wanted === '' ? [] : found.slice(0, maximum),
+			truncated: false,
+		};
 	}
 
 	private stat(session: MemorySessionState, path: string): FileStatItem {

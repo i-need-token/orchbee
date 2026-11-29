@@ -11,11 +11,21 @@ import type { FileChangeSide, FileTabChangeInput } from './file-tab-inputs';
 /**
  * The overlay's Actions that other features run: the views, terminal links and pickers open files
  * through them, never through the overlay's state. The Workbench registers them for the shown
- * Workspace's overlay while the window offers the File Bar.
+ * Workspace's overlay while the window offers the File Bar; Go to Line, which Quick Open's `:` hands
+ * over to, exists while the overlay shows a text editor.
  */
 export const FILE_OVERLAY_ACTION_IDS = {
+	goToLine: 'code-editor.position.go-to',
 	openFile: 'file-overlay.file.open',
 } as const;
+
+/** A range of a text file by its 1-based lines and columns, as Monaco's. */
+export interface FileTextRange {
+	readonly endColumn: number;
+	readonly endLineNumber: number;
+	readonly startColumn: number;
+	readonly startLineNumber: number;
+}
 
 /**
  * A file, or a change Source Control opens, to show in the shown Workspace's overlay, and how it
@@ -40,8 +50,18 @@ type FileOverlayOpenInput = {
 			readonly change: FileTabChangeInput;
 	  }
 	| {
+			/**
+			 * Admits a file outside the Workspace's root as one Quick Open picked, from its history or
+			 * as a typed path; without it, the file must be inside the root or already open.
+			 */
+			readonly grant?: 'quick-open' | undefined;
 			/** The file as the Workspace's file session names it: its path and the key it compares by. */
 			readonly resource: FileResource;
+			/**
+			 * Selects this range in the tab's text editor once it shows the file, revealed in the
+			 * middle, as VS Code's `selection` editor option does.
+			 */
+			readonly selection?: FileTextRange | undefined;
 	  }
 );
 
@@ -104,6 +124,29 @@ function change(input: unknown): FileTabChangeInput | null {
 		: null;
 }
 
+function isLineOrColumn(value: unknown): value is number {
+	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
+/** A range whose start comes no later than its end; undefined for none, null for one malformed. */
+function textRange(input: unknown): FileTextRange | null | undefined {
+	if (input === undefined) return undefined;
+	if (!isRecord(input)) return null;
+	const { endColumn, endLineNumber, startColumn, startLineNumber } = input;
+	if (
+		!isLineOrColumn(startLineNumber) ||
+		!isLineOrColumn(startColumn) ||
+		!isLineOrColumn(endLineNumber) ||
+		!isLineOrColumn(endColumn)
+	) {
+		return null;
+	}
+	const ordered =
+		startLineNumber < endLineNumber ||
+		(startLineNumber === endLineNumber && startColumn <= endColumn);
+	return ordered ? { endColumn, endLineNumber, startColumn, startLineNumber } : null;
+}
+
 const FAILURE = { code: 'expected-file-overlay-open-input', success: false } as const;
 
 export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> = {
@@ -115,8 +158,15 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 			return FAILURE;
 		}
 		const resource = fileResource(input['resource']);
-		if (resource !== null)
-			return { data: { focus, preview, resource, workspaceId }, success: true };
+		if (resource !== null) {
+			const { grant } = input;
+			const selection = textRange(input['selection']);
+			if ((grant !== undefined && grant !== 'quick-open') || selection === null) return FAILURE;
+			return {
+				data: { focus, grant, preview, resource, selection, workspaceId },
+				success: true,
+			};
+		}
 		const opened = change(input['change']);
 		return opened === null
 			? FAILURE

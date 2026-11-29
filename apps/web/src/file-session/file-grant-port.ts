@@ -5,6 +5,8 @@ import type { FileEntry } from './file-tree-port';
 export type FileGrantSource =
 	| 'diff'
 	| 'os-open'
+	/** A history entry or a typed path the person picked in Quick Open. */
+	| 'quick-open'
 	| 'restored'
 	| 'save-as'
 	| 'terminal-link'

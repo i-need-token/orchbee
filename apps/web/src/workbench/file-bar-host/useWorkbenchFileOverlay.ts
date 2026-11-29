@@ -8,7 +8,6 @@ import {
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
-import { keyboardShortcutChordModifiers } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
 import {
@@ -50,10 +49,7 @@ import type { WorkbenchFocusRegion } from '../model/resolveWorkbenchFocusTarget'
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
-import type {
-	WorkbenchQuickInputSessions,
-	WorkbenchQuickNavigateKeys,
-} from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
+import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchTerminalContext } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
 import { buildFileOverlayTitleActions, buildFileTabMenuEntries } from './file-overlay-menus';
@@ -61,6 +57,7 @@ import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-
 import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import { useWorkbenchFileOverlayReturnFocus } from './useWorkbenchFileOverlayReturnFocus';
+import { workbenchQuickNavigateKeys } from './workbenchQuickNavigateKeys';
 
 type FileOverlayLoad =
 	| { readonly kind: 'failed' }
@@ -474,14 +471,8 @@ export function useWorkbenchFileOverlay({
 		}),
 		[pickTab, quickInputSessions],
 	);
-	// VS Code's quick navigate waits on the modifier keys of every one-chord binding of its Action.
-	const quickNavigateKeys = useMemoizedFn(
-		(actionId: string): readonly WorkbenchQuickNavigateKeys[] =>
-			scopedShortcutBindings.flatMap(({ definition, sequence }) =>
-				definition.actionId === actionId && sequence.length === 1
-					? [keyboardShortcutChordModifiers(sequence[0], shortcutPlatform)]
-					: [],
-			),
+	const quickNavigateKeys = useMemoizedFn((actionId: string) =>
+		workbenchQuickNavigateKeys(scopedShortcutBindings, actionId, shortcutPlatform),
 	);
 	const focusOverlay = useMemoizedFn((focus: boolean) => {
 		const overlay = overlayReference.current;
@@ -535,6 +526,7 @@ export function useWorkbenchFileOverlay({
 			fileOpened,
 			focusOverlay,
 			getState: () => store.state.getState(),
+			openings: store.openings,
 			quickNavigateKeys,
 			scope: actionScope,
 			tabPicker,

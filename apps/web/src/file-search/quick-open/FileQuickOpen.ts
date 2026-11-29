@@ -1,0 +1,199 @@
+import { fileSearchMessages, type IntlShape } from '@orchbee/i18n';
+
+import type { FileResource, FileSessionRegistry } from '../../file-session';
+import {
+	EMPTY_QUICK_OPEN_HISTORY,
+	forgetQuickOpenHistory,
+	FuzzyItemComparer,
+	readQuickOpenHistory,
+	recordQuickOpenHistory,
+	writeQuickOpenHistory,
+	type QuickOpenHistory,
+	type QuickOpenHistoryStorage,
+	type QuickOpenRange,
+} from '../model';
+import { QuickOpenFileLists } from './QuickOpenFileLists';
+import { QuickOpenRun, type QuickOpenTexts } from './QuickOpenRun';
+import type { QuickOpenEntry, QuickOpenUpdate, QuickOpenValue } from './quick-open-picks';
+
+/** The file a person chose in Quick Open, and where in it to go. */
+interface FileQuickOpenChoice {
+	/**
+	 * It came from the history or was typed, so it may lie past the root and opens through the
+	 * backend's Quick Open grant.
+	 */
+	readonly granted: boolean;
+	readonly range: QuickOpenRange | null;
+	readonly resource: FileResource;
+	readonly workspaceId: string;
+}
+
+/** The pick Quick Open shows its rows in: the Workbench's quick input. */
+interface FileQuickOpenPicker {
+	pick(request: {
+		readonly entries: readonly QuickOpenEntry[];
+		readonly onButton: (value: QuickOpenValue, buttonId: string) => void;
+		readonly placeholder: string;
+		readonly provide: (
+			filter: string,
+			show: (update: QuickOpenUpdate) => void,
+			signal: AbortSignal,
+		) => void;
+		readonly signal: AbortSignal;
+	}): Promise<
+		{ readonly kind: 'accepted'; readonly value: QuickOpenValue } | { readonly kind: 'cancelled' }
+	>;
+}
+
+interface FileQuickOpenOptions {
+	/** Whether Go to Line would open now, which a typed `:` hands over to. */
+	readonly canGoToLine: () => boolean;
+	readonly goToLine: () => void;
+	readonly picker: FileQuickOpenPicker;
+	/** Opens Action search, which a typed `>` hands over to. */
+	readonly searchActions: () => void;
+	readonly sessions: FileSessionRegistry;
+	readonly storage: QuickOpenHistoryStorage | undefined;
+}
+
+/** What Quick Open keeps of one Workspace between its opens. */
+interface QuickOpenRecord {
+	history: QuickOpenHistory;
+	readonly lists: QuickOpenFileLists;
+}
+
+/**
+ * VS Code's Go to File: Quick Open's files session for one Workbench. Each Workspace has a history
+ * of the files its overlay showed, kept on this device, and the file lists its last opens made. A
+ * Workspace's file session is held only while its Quick Open shows.
+ */
+export class FileQuickOpen {
+	/** The Workspaces the window listed last, whose disappearance drops what the device keeps. */
+	#listed: ReadonlySet<string> = new Set();
+	readonly #options: FileQuickOpenOptions;
+	readonly #records = new Map<string, QuickOpenRecord>();
+	#showing = 0;
+
+	constructor(options: FileQuickOpenOptions) {
+		this.#options = options;
+	}
+
+	/** Whether a Quick Open shows, which its navigate keys move through. */
+	showing(): boolean {
+		return this.#showing > 0;
+	}
+
+	/**
+	 * Shows Quick Open for a Workspace and answers the file chosen, or null once it closes without
+	 * one or the signal aborts.
+	 */
+	async show(
+		workspaceId: string,
+		intl: IntlShape,
+		signal?: AbortSignal,
+	): Promise<FileQuickOpenChoice | null> {
+		if (signal?.aborted === true) return null;
+		const { canGoToLine, goToLine, picker, searchActions, sessions } = this.#options;
+		const record = this.#record(workspaceId);
+		const hold = sessions.hold(workspaceId);
+		const ended = new AbortController();
+		const end = (): void => ended.abort();
+		signal?.addEventListener('abort', end, { once: true });
+		const run = new QuickOpenRun({
+			canGoToLine,
+			comparer: new FuzzyItemComparer(intl.locale),
+			end,
+			goToLine,
+			searchActions,
+			session: hold.session,
+			texts: quickOpenTexts(intl),
+			workspace: {
+				history: () => record.history,
+				keep: (history) => {
+					record.history = history;
+					writeQuickOpenHistory(this.#options.storage, workspaceId, history);
+				},
+				lists: record.lists,
+			},
+		});
+		this.#showing += 1;
+		try {
+			const outcome = await picker.pick({
+				entries: [],
+				onButton: run.press,
+				placeholder: intl.formatMessage(fileSearchMessages.placeholder),
+				provide: run.provide,
+				signal: ended.signal,
+			});
+			if (outcome.kind !== 'accepted') return null;
+			return {
+				granted: outcome.value.source !== 'file',
+				range: run.range,
+				resource: outcome.value.resource,
+				workspaceId,
+			};
+		} finally {
+			this.#showing -= 1;
+			signal?.removeEventListener('abort', end);
+			run.dispose();
+			hold.release();
+		}
+	}
+
+	/** A file the Workspace's overlay showed, which becomes its history's most recent. */
+	record(workspaceId: string, resource: FileResource): void {
+		const record = this.#record(workspaceId);
+		const history = recordQuickOpenHistory(record.history, resource);
+		if (history === record.history) return;
+		record.history = history;
+		writeQuickOpenHistory(this.#options.storage, workspaceId, history);
+	}
+
+	/**
+	 * Keeps what Quick Open holds for the Workspaces the window lists; one that is gone has its lists
+	 * dropped and its saved history forgotten.
+	 */
+	retain(workspaceIds: ReadonlySet<string>): void {
+		const gone = new Set([...this.#listed].filter((workspaceId) => !workspaceIds.has(workspaceId)));
+		this.#listed = new Set(workspaceIds);
+		for (const [workspaceId, record] of this.#records) {
+			if (workspaceIds.has(workspaceId)) continue;
+			record.lists.close();
+			this.#records.delete(workspaceId);
+			gone.add(workspaceId);
+		}
+		forgetQuickOpenHistory(this.#options.storage, [...gone]);
+	}
+
+	/** Drops every list, as when the Workbench goes. */
+	dispose(): void {
+		for (const record of this.#records.values()) record.lists.close();
+		this.#records.clear();
+	}
+
+	#record(workspaceId: string): QuickOpenRecord {
+		let record = this.#records.get(workspaceId);
+		if (record === undefined) {
+			record = {
+				history:
+					readQuickOpenHistory(this.#options.storage, workspaceId) ?? EMPTY_QUICK_OPEN_HISTORY,
+				lists: new QuickOpenFileLists(),
+			};
+			this.#records.set(workspaceId, record);
+		}
+		return record;
+	}
+}
+
+function quickOpenTexts(intl: IntlShape): QuickOpenTexts {
+	return {
+		fileResults: intl.formatMessage(fileSearchMessages.fileResults),
+		fileResultsTruncated: intl.formatMessage(fileSearchMessages.fileResultsTruncated),
+		goToLineWithoutEditor: intl.formatMessage(fileSearchMessages.goToLineWithoutEditor),
+		noResults: intl.formatMessage(fileSearchMessages.noResults),
+		noResultsTruncated: intl.formatMessage(fileSearchMessages.noResultsTruncated),
+		recentlyOpened: intl.formatMessage(fileSearchMessages.recentlyOpened),
+		removeFromHistory: intl.formatMessage(fileSearchMessages.removeFromHistory),
+		searchFailed: intl.formatMessage(fileSearchMessages.searchFailed),
+	};
+}

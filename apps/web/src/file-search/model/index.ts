@@ -1,0 +1,24 @@
+export { extractQuickOpenRange } from './extractQuickOpenRange';
+export type { QuickOpenRange } from './extractQuickOpenRange';
+export { FILE_SEARCH_DEFAULT_EXCLUDES } from './file-search-excludes';
+export {
+	FuzzyItemComparer,
+	prepareFuzzyQuery,
+	scoreFuzzyItem,
+	topItems,
+} from './file-fuzzy-scorer';
+export type { FuzzyItem, FuzzyItemScore, FuzzyQuery, FuzzyRange } from './file-fuzzy-scorer';
+export {
+	EMPTY_QUICK_OPEN_HISTORY,
+	recordQuickOpenHistory,
+	removeQuickOpenHistory,
+	scopeQuickOpenHistory,
+} from './quick-open-history';
+export type { QuickOpenHistory } from './quick-open-history';
+export {
+	forgetQuickOpenHistory,
+	readQuickOpenHistory,
+	writeQuickOpenHistory,
+} from './quick-open-history-storage';
+export type { QuickOpenHistoryStorage } from './quick-open-history-storage';
+export { resolveQuickOpenPath } from './resolveQuickOpenPath';

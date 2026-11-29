@@ -1,0 +1,76 @@
+import type { FileGrantSource } from '../../file-session';
+import type { FileTextRange } from '../file-overlay-actions';
+import type { FileTabInput } from '../file-tab-inputs';
+import { fileTabId } from '../model';
+
+/** A range for a tab's text editor to select and reveal once it shows the tab's file. */
+export interface FileTabSelection {
+	readonly range: FileTextRange;
+	/** Tells one ask from the next, so the same range asked again reveals again. */
+	readonly serial: number;
+}
+
+/**
+ * What opens asked of their tabs beyond showing the file, kept with the Workspace's overlay until
+ * the tabs' content takes it: the gesture that admits a file outside the root, taken as the tab
+ * first holds its document, and where its text editor goes, taken once the editor shows the file.
+ * The overlay holds each only while its tab is open.
+ */
+export class FileTabOpenings {
+	readonly #grants = new Map<string, FileGrantSource>();
+	readonly #listeners = new Set<() => void>();
+	readonly #selections = new Map<string, FileTabSelection>();
+	#serial = 0;
+
+	/** Notes what an open asks of the tab it opens, before the open reaches the tabs. */
+	note(input: FileTabInput, grant: FileGrantSource | null, range: FileTextRange | null): void {
+		const tabId = fileTabId(input);
+		if (grant !== null) this.#grants.set(tabId, grant);
+		if (range === null) return;
+		this.#serial += 1;
+		this.#selections.set(tabId, { range, serial: this.#serial });
+		this.#notify();
+	}
+
+	/** The gesture that admits the tab's file, once; null for the tree's. */
+	takeGrant(tabId: string): FileGrantSource | null {
+		const grant = this.#grants.get(tabId) ?? null;
+		this.#grants.delete(tabId);
+		return grant;
+	}
+
+	/** The range the tab's text editor is still to select; null for none. */
+	selection(tabId: string): FileTabSelection | null {
+		return this.#selections.get(tabId) ?? null;
+	}
+
+	/** Hears that the tab's text editor took the selection with this serial. */
+	revealed(tabId: string, serial: number): void {
+		if (this.#selections.get(tabId)?.serial !== serial) return;
+		this.#selections.delete(tabId);
+		this.#notify();
+	}
+
+	/** Drops what was asked of tabs no longer open. */
+	retain(tabIds: ReadonlySet<string>): void {
+		for (const tabId of this.#grants.keys()) if (!tabIds.has(tabId)) this.#grants.delete(tabId);
+		let dropped = false;
+		for (const tabId of this.#selections.keys()) {
+			if (tabIds.has(tabId)) continue;
+			this.#selections.delete(tabId);
+			dropped = true;
+		}
+		if (dropped) this.#notify();
+	}
+
+	readonly subscribe = (listener: () => void): (() => void) => {
+		this.#listeners.add(listener);
+		return () => {
+			this.#listeners.delete(listener);
+		};
+	};
+
+	#notify(): void {
+		for (const listener of this.#listeners) listener();
+	}
+}

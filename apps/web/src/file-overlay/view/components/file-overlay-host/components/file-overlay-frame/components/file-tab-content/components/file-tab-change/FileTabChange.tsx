@@ -72,6 +72,7 @@ export function FileTabChange({
 				document={held.modified}
 				name={name}
 				runtime={runtime}
+				tabId={tabId}
 				viewStateKey={tabId}
 				viewStates={documents.textViewStates}
 			/>

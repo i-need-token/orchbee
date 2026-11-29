@@ -205,8 +205,10 @@ export class FileTabContents {
 	): CodeEditorOverlayHold {
 		const held = this.holds.get(tabId);
 		if (held !== undefined) return held;
+		const restored = this.restored.delete(tabId);
+		const granted = this.store.openings.takeGrant(tabId);
 		const hold = documents.open(resource, {
-			source: this.restored.delete(tabId) ? 'restored' : 'tree',
+			source: restored ? 'restored' : (granted ?? 'tree'),
 			text: this.asText.has(tabId),
 		});
 		this.holds.set(tabId, hold);

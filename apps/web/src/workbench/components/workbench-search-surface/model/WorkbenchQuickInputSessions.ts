@@ -1,3 +1,5 @@
+import type { ProductIconName } from '@orchbee/ui/components';
+
 /** The icon a pick's item shows before its label: VS Code's icon for a file. */
 interface WorkbenchQuickPickIcon {
 	readonly kind: 'file';
@@ -5,10 +7,29 @@ interface WorkbenchQuickPickIcon {
 	readonly path: string;
 }
 
+/** A span of an item's label or description that matched, `[start, end)` in UTF-16 units. */
+type WorkbenchQuickPickRange = readonly [start: number, end: number];
+
+/** What of an item's label and description shows as matched, as VS Code's quick pick highlights. */
+interface WorkbenchQuickPickHighlights {
+	readonly description?: readonly WorkbenchQuickPickRange[] | undefined;
+	readonly label?: readonly WorkbenchQuickPickRange[] | undefined;
+}
+
+/** A button at an item's end, as VS Code's Remove from Recently Opened; pressing it keeps the pick. */
+interface WorkbenchQuickPickButton {
+	readonly icon: ProductIconName;
+	readonly id: string;
+	/** The button's accessible name and tooltip. */
+	readonly label: string;
+}
+
 /** A row of a pick session: an item to choose, or a separator with an optional label. */
 type WorkbenchQuickPickEntry<Value> =
 	| {
+			readonly buttons?: readonly WorkbenchQuickPickButton[] | undefined;
 			readonly description?: string | undefined;
+			readonly highlights?: WorkbenchQuickPickHighlights | undefined;
 			readonly icon?: WorkbenchQuickPickIcon | undefined;
 			readonly id: string;
 			/** Shows the item in italics, as VS Code shows an editor in preview. */
@@ -18,6 +39,20 @@ type WorkbenchQuickPickEntry<Value> =
 			readonly value: Value;
 	  }
 	| { readonly kind: 'separator'; readonly label?: string | undefined };
+
+/** The rows a requester finds for the field's text, in place of the built-in filter. */
+interface WorkbenchQuickPickUpdate<Value> {
+	/** Shown while more rows for the same text are still coming. */
+	readonly busy?: boolean | undefined;
+	/** What the list says while it holds no item, in place of the default. */
+	readonly empty?: string | undefined;
+	readonly entries: readonly WorkbenchQuickPickEntry<Value>[];
+	/**
+	 * Whether the active item stays while it still shows. Without it, the text's first rows make
+	 * their first item active and later ones keep the active item.
+	 */
+	readonly keepActive?: boolean | undefined;
+}
 
 /** Which item a pick makes active first: by its place, or the item with an identity. */
 type WorkbenchQuickPickActivation = 'first' | 'last' | 'second' | { readonly id: string };
@@ -62,6 +97,22 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 	readonly ignoreFocusOut?: boolean | undefined;
 	/** Filters on the items' descriptions as well as their labels. */
 	readonly matchOnDescription?: boolean | undefined;
+	/** A press of an item's button, with the item's value; the pick stays open. */
+	readonly onButton?: ((value: Value, buttonId: string) => void) | undefined;
+	/**
+	 * Finds the rows for each text the field holds, in place of the built-in filter: called with the
+	 * empty text as the pick opens and again with each change, and its signal aborts at the next
+	 * change or as the session ends. Each `show` before then replaces the rows. The first one for a
+	 * text makes its first item active, `activation` naming it for the empty text; later ones keep
+	 * the active item while it still shows, unless an update says otherwise.
+	 */
+	readonly provide?:
+		| ((
+				filter: string,
+				show: (update: WorkbenchQuickPickUpdate<Value>) => void,
+				signal: AbortSignal,
+		  ) => void)
+		| undefined;
 	/**
 	 * VS Code's quick navigate: the chords that opened the pick. Letting go of a modifier key one of
 	 * them holds accepts the active item, once.
@@ -100,7 +151,9 @@ export type WorkbenchQuickInputOutcome<Value> =
 
 type WorkbenchQuickPickRow =
 	| {
+			readonly buttons: readonly WorkbenchQuickPickButton[];
 			readonly description?: string | undefined;
+			readonly highlights: WorkbenchQuickPickHighlights;
 			readonly icon?: WorkbenchQuickPickIcon | undefined;
 			readonly id: string;
 			readonly italic: boolean;
@@ -114,6 +167,8 @@ export type WorkbenchQuickInputSession =
 	| {
 			/** The shown item that Enter accepts, or null while none is active. */
 			readonly activeId: string | null;
+			/** What the list says while it holds no item; undefined for the default. */
+			readonly empty: string | undefined;
 			/** What the field holds, which the rows match. */
 			readonly filter: string;
 			readonly frame: WorkbenchQuickInputFrame;
@@ -139,12 +194,23 @@ export type WorkbenchQuickInputSession =
 type PickSnapshot = Extract<WorkbenchQuickInputSession, { readonly kind: 'pick' }>;
 type InputSnapshot = Extract<WorkbenchQuickInputSession, { readonly kind: 'input' }>;
 
+/** A pick whose requester finds its rows. */
+interface PickProvider {
+	/** Aborts as the text changes or the session ends. */
+	controller: AbortController;
+	/** Asks for the rows of one text; their updates show until the signal aborts. */
+	readonly provide: (filter: string, signal: AbortSignal, first: boolean) => void;
+}
+
 type ActiveSession =
 	| {
 			/** Every row the requester gave, before the filter. */
 			readonly entries: readonly WorkbenchQuickPickRow[];
 			readonly kind: 'pick';
 			readonly matchOnDescription: boolean;
+			/** Runs a press of an item's button. */
+			readonly press: (itemId: string, buttonId: string) => void;
+			provider: PickProvider | null;
 			/** The chords whose modifier keys accept once let go, until one is. */
 			quickNavigate: readonly WorkbenchQuickNavigateKeys[];
 			readonly settle: (itemId: string | null) => void;
@@ -188,23 +254,30 @@ export class WorkbenchQuickInputSessions {
 			const id = this.#replace();
 			const onAbort = (): void => this.cancel(id);
 			signal?.addEventListener('abort', onAbort, { once: true });
+			// The entries shown now, whose values an accept or a button press reads.
+			let shown = request.entries;
+			const entryOf = (itemId: string | null) =>
+				shown.find((candidate) => candidate.kind === 'item' && candidate.id === itemId);
+			const activation = request.activation ?? 'first';
 			const entries = Object.freeze(request.entries.map(pickRow));
-			const items = entries.filter((row) => row.kind === 'item');
-			const activeIndex = activationIndex(request.activation ?? 'first', items);
-			this.#active = {
+			const active: Extract<ActiveSession, { readonly kind: 'pick' }> = {
 				entries,
 				kind: 'pick',
 				matchOnDescription: request.matchOnDescription === true,
+				press: (itemId, buttonId) => {
+					const entry = entryOf(itemId);
+					if (entry?.kind === 'item') request.onButton?.(entry.value, buttonId);
+				},
+				provider: null,
 				quickNavigate: request.quickNavigate ?? [],
 				settle: (itemId) => {
 					signal?.removeEventListener('abort', onAbort);
-					const entry = request.entries.find(
-						(candidate) => candidate.kind === 'item' && candidate.id === itemId,
-					);
+					const entry = entryOf(itemId);
 					resolve(entry?.kind === 'item' ? { kind: 'accepted', value: entry.value } : CANCELLED);
 				},
 				snapshot: Object.freeze({
-					activeId: items[activeIndex]?.id ?? null,
+					activeId: activeItemId(entries, activation, null),
+					empty: undefined,
 					filter: '',
 					frame: request,
 					id,
@@ -214,7 +287,45 @@ export class WorkbenchQuickInputSessions {
 					rows: entries,
 				}),
 			};
+			const { provide } = request;
+			if (provide !== undefined) {
+				active.provider = {
+					controller: new AbortController(),
+					provide: (filter, providing, first) => {
+						let fresh = true;
+						provide(
+							filter,
+							(update) => {
+								if (providing.aborted || this.#active !== active) return;
+								shown = update.entries;
+								const rows = Object.freeze(update.entries.map(pickRow));
+								const keep = update.keepActive ?? !fresh;
+								const kept = keep ? active.snapshot.activeId : null;
+								active.snapshot = Object.freeze({
+									...active.snapshot,
+									activeId: activeItemId(rows, first && !keep ? activation : 'first', kept),
+									empty: update.empty,
+									frame: {
+										busy: update.busy === true || request.busy === true,
+										placeholder: request.placeholder,
+										step: request.step,
+										title: request.title,
+									},
+									rows,
+								});
+								fresh = false;
+								this.#emit();
+							},
+							providing,
+						);
+					},
+				};
+			}
+			this.#active = active;
 			this.#emit();
+			if (active.provider !== null) {
+				active.provider.provide('', active.provider.controller.signal, true);
+			}
 		});
 	}
 
@@ -274,10 +385,22 @@ export class WorkbenchQuickInputSessions {
 		return true;
 	}
 
-	/** Filters a pick's rows by what its field holds; the first item kept becomes active. */
+	/**
+	 * Filters a pick's rows by what its field holds; the first item kept becomes active. A pick whose
+	 * requester finds its rows asks it for this text's, keeping the rows shown until they come.
+	 */
 	changeFilter(sessionId: number, filter: string): void {
 		const active = this.#current(sessionId);
 		if (active?.kind !== 'pick' || active.snapshot.filter === filter) return;
+		const { provider } = active;
+		if (provider !== null) {
+			provider.controller.abort();
+			provider.controller = new AbortController();
+			active.snapshot = Object.freeze({ ...active.snapshot, filter });
+			this.#emit();
+			provider.provide(filter, provider.controller.signal, false);
+			return;
+		}
 		const rows = shownRows(active.entries, filter, active.matchOnDescription);
 		const first = rows.find((row) => row.kind === 'item');
 		active.snapshot = Object.freeze({
@@ -287,6 +410,16 @@ export class WorkbenchQuickInputSessions {
 			rows,
 		});
 		this.#emit();
+	}
+
+	/** A press of a shown item's button, which its requester runs; the pick stays open. */
+	pressButton(sessionId: number, itemId: string, buttonId: string): void {
+		const active = this.#current(sessionId);
+		if (active?.kind !== 'pick') return;
+		const row = active.snapshot.rows.find((each) => each.kind === 'item' && each.id === itemId);
+		if (row?.kind === 'item' && row.buttons.some((button) => button.id === buttonId)) {
+			active.press(itemId, buttonId);
+		}
 	}
 
 	/**
@@ -374,6 +507,7 @@ export class WorkbenchQuickInputSessions {
 
 	#end(active: ActiveSession, answer: string | null): void {
 		if (active.kind === 'input') active.controller?.abort();
+		else active.provider?.controller.abort();
 		this.#active = null;
 		active.settle(answer);
 		this.#emit();
@@ -400,19 +534,25 @@ export class WorkbenchQuickInputSessions {
 	}
 }
 
-/** The place of the item a pick makes active first among its items, or -1 for none. */
-function activationIndex(
+/**
+ * The item a pick's rows make active: the one already active while it still shows, else the one the
+ * activation names, if any.
+ */
+function activeItemId(
+	rows: readonly WorkbenchQuickPickRow[],
 	activation: WorkbenchQuickPickActivation,
-	items: readonly { readonly id: string }[],
-): number {
-	if (typeof activation === 'object') return items.findIndex((item) => item.id === activation.id);
+	kept: string | null,
+): string | null {
+	const items = rows.flatMap((row) => (row.kind === 'item' ? [row.id] : []));
+	if (kept !== null && items.includes(kept)) return kept;
+	if (typeof activation === 'object') return items.includes(activation.id) ? activation.id : null;
 	switch (activation) {
 		case 'first':
-			return 0;
+			return items[0] ?? null;
 		case 'second':
-			return 1;
+			return items[1] ?? null;
 		case 'last':
-			return items.length - 1;
+			return items.at(-1) ?? null;
 	}
 }
 
@@ -438,11 +578,16 @@ function shownRows(
 	);
 }
 
+const NO_BUTTONS: readonly WorkbenchQuickPickButton[] = Object.freeze([]);
+const NO_HIGHLIGHTS: WorkbenchQuickPickHighlights = Object.freeze({});
+
 function pickRow<Value>(entry: WorkbenchQuickPickEntry<Value>): WorkbenchQuickPickRow {
 	return entry.kind === 'separator'
 		? Object.freeze({ kind: 'separator', label: entry.label })
 		: Object.freeze({
+				buttons: entry.buttons ?? NO_BUTTONS,
 				description: entry.description,
+				highlights: entry.highlights ?? NO_HIGHLIGHTS,
 				icon: entry.icon,
 				id: entry.id,
 				italic: entry.italic === true,
