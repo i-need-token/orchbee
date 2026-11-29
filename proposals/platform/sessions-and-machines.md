@@ -1,11 +1,11 @@
 # Sessions and Machines
 
-| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status            | Proposed on 2026-11-28 from the product owner's requests of that day, and the owner agreed the same day to start along the Chosen rows. Rows marked Decided restate the owner's decisions; rows marked Chosen are this page's picks, which the owner may veto. [Open decision](#open-decisions) 1 waits until slice 5 and the others wait for the owner. Slice 1 has landed apart from each Session choosing its plugins, and its rules live in the owning references. Of slice 3, [installing on a machine](../../apps/orchbee/docs/machines.md#installing-on-a-machine) has landed for development and test builds; nothing else here is implemented until its slice lands |
-| Owner             | Maintainers of `apps/orchbee-server`, `apps/orchbee-worker`, `apps/terminal-host` and `crates/local-runtime` for the runtime; of `apps/orchbee` for the CLI, the TUI, the machine hub and the link helper; of `apps/web` and `apps/desktop` for the GUI; `@orchbee/i18n` maintainers for copy                                                                                                                                                                                                                                                                                                                                                                                |
-| Current authority | [Device and Session settings](../../crates/local-runtime/README.md#device-and-session-settings), the [Session catalog](../../crates/local-runtime/README.md#named-session-lifecycle), [Remote machines](../../apps/orchbee/docs/machines.md), the [machine contracts](../../schemas/machine/README.md), the [Distributed Session](native-runtime-topology.md#distributed-session) topology, the [data root layout](data-root-layout.md#tree), and the Session and Machine entries in the [glossary](../../docs/GLOSSARY.md)                                                                                                                                                  |
-| Exit condition    | Delete this proposal once its [slices](#slices) ship and their rules live in the owning package references, the glossary and the data root layout. [Sharing](#sharing) gets its own proposal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status            | Proposed on 2026-11-28 from the product owner's requests of that day, and the owner agreed the same day to start along the Chosen rows. Rows marked Decided restate the owner's decisions; rows marked Chosen are this page's picks, which the owner may veto. [Open decision](#open-decisions) 1 waits until slice 5 and the other waits for Sharing's proposal. Slice 1 has landed apart from each Session choosing its plugins, and its rules live in the owning references. Of slice 3, [installing on a machine](../../apps/orchbee/docs/machines.md#installing-on-a-machine) has landed for development and test builds; nothing else here is implemented until its slice lands |
+| Owner             | Maintainers of `apps/orchbee-server`, `apps/orchbee-worker`, `apps/terminal-host` and `crates/local-runtime` for the runtime; of `apps/orchbee` for the CLI, the TUI, the machine hub and the link helper; of `apps/web` and `apps/desktop` for the GUI; `@orchbee/i18n` maintainers for copy                                                                                                                                                                                                                                                                                                                                                                                         |
+| Current authority | [Device and Session settings](../../crates/local-runtime/README.md#device-and-session-settings), the [Session catalog](../../crates/local-runtime/README.md#named-session-lifecycle), [Remote machines](../../apps/orchbee/docs/machines.md), the [machine contracts](../../schemas/machine/README.md), the [Distributed Session](native-runtime-topology.md#distributed-session) topology, the [data root layout](data-root-layout.md#tree), and the Session and Machine entries in the [glossary](../../docs/GLOSSARY.md)                                                                                                                                                           |
+| Exit condition    | Delete this proposal once its [slices](#slices) ship and their rules live in the owning package references, the glossary and the data root layout. [Sharing](#sharing) gets its own proposal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Outcomes
 
@@ -78,6 +78,18 @@ Verified at `6cb8a5e3c`:
 | 19  | A node without a machine of its own takes its parent's                                                                                                                                                                                      | Open: [inheritance](#open-decisions) |
 | 20  | A machine the person disconnects stays disconnected until someone connects it; a dropped link still reconnects by itself                                                                                                                    | Decided                              |
 | 21  | A terminal created on a disconnected machine is refused without connecting it, with how to connect it                                                                                                                                       | Chosen                               |
+| 22  | The GUI's hide-sidebar button stays where it is today and the switcher follows it, whether the sidebar shows or not                                                                                                                         | Decided                              |
+| 23  | A window whose Session stops stays open, says so and offers Start, a TUI's included                                                                                                                                                         | Decided                              |
+| 24  | Creating a Session switches the window to it, and the Session it leaves keeps running                                                                                                                                                       | Decided                              |
+| 25  | `Ctrl+b s` opens the TUI's switcher menu. The GUI has no default key: the action search offers Switch Session…, which keyboard settings can bind                                                                                            | Decided                              |
+| 26  | One blue dot marks a background Session whose Agents did something the person has not seen; its tooltip and the notification say what                                                                                                       | Decided                              |
+| 27  | A Session row names only an unusual state: Stopped, Starting… or Stopping…                                                                                                                                                                  | Decided                              |
+| 28  | Each row offers Rename…, Stop Session… and Delete Session…: in the GUI from ⋯ on a hovered row, a right-click or →, in the TUI from the ▸ that ends every row                                                                               | Decided                              |
+| 29  | Delete Session… shows disabled on a running Session, saying to stop it first, and `default` never shows it                                                                                                                                  | Decided                              |
+| 30  | `default` reads as Default until it has a display name, and its tooltip gives the name commands use                                                                                                                                         | Decided                              |
+| 31  | An Agent notification starts with its Session's display name only while two or more Sessions exist                                                                                                                                          | Decided                              |
+| 32  | The menu always has a search field, which filters as the person types                                                                                                                                                                       | Decided                              |
+| 33  | While windows show different Sessions, the notification-area menu counts and stops the Session of the window used last and names it on its first line                                                                                       | Decided                              |
 
 ## Session isolation
 
@@ -91,32 +103,37 @@ Slice 1 landed. [Device and Session settings](../../crates/local-runtime/README.
 
 ### Switcher
 
-Decided placement with Chosen details; the owner reviews the visual design before slice 2 is built.
+Decided placement; the owner reviewed the visual design on 2026-11-28 and decided its details (decisions 22 to 33).
 
-- GUI with the sidebar shown: the switcher is the sidebar's first control, the Session's display name and a chevron. On macOS it starts after the room the traffic lights keep.
+- GUI with the sidebar shown: the switcher follows the sidebar button, the Session's display name and a chevron. On macOS the button starts after the room the traffic lights keep, and neither moves when the sidebar shows or hides (decision 22).
 - GUI with the sidebar hidden: it follows the sidebar toggle and comes before the Tab Strip or the [title row](../workbench/sub-agents-and-child-terminals.md#title-row).
 - TUI with the sidebar shown: a new first row holds the switcher and the hide toggle `[«]`, and New workspace and Search move down one row.
 - TUI with the sidebar hidden: the Tab strip leads with `[»]`, then the switcher, then the Tabs ([sidebar toggle](../../apps/orchbee/docs/tui-shell-layout.md#sidebar-toggle-and-help)).
 - A long display name truncates. The switcher shows even while `default` is the only Session, since it holds New Session….
+- `Ctrl+b s` opens the TUI's menu centered at every size. The Minimal tier has only that key, and Mobile puts the switcher on the list page's first touch row (decision 25).
 
 ### Menu
 
-Chosen:
+Decided:
 
-- The Sessions, by display name. The current one is checked, each reads running or stopped, and a dot marks one whose Agents need the person.
+- A search field, always shown, which filters the Sessions as the person types (decision 32).
+- The Sessions by display name, `default` first and then in the order they were made. `default` reads as Default until it has a display name (decision 30). The current one is checked, and a row names only an unusual state: Stopped, Starting… or Stopping… (decision 27).
+- A blue dot on a background Session whose Agents finished, failed or need the person since a window last showed it, and on the switcher while any does; the tooltip says what (decision 26).
 - New Session….
-- Per Session: Rename…, Stop Session… and Delete Session…. Delete is offered only for a stopped Session other than `default`.
+- Per Session: Rename…, Stop Session… and Delete Session… (decision 28). Delete shows disabled on a running Session, saying to stop it first, and `default` never shows it (decision 29).
 
 ### Behavior
 
 Chosen, except where marked:
 
 - Switching attaches the window to the chosen Session, and the Session it leaves keeps running. A stopped Session starts, as `--session <name>` starts one today.
+- Decided: creating a Session switches the window to it (decision 24).
+- Decided: when the Session on screen stops, by its window or anywhere else, the window stays, says the Session is stopped and offers Start; a TUI stays too instead of exiting (decision 23).
 - Each window shows one Session, so two windows can show two.
 - Rename changes the display name only. The name is the Session's folder and runtime name and never changes after creation.
-- Decided: the notification-area count covers the Session on screen, and Stop Session… stops that Session alone, on every machine it uses, after one confirmation with its counts.
+- Decided: the notification-area count covers the Session on screen, and Stop Session… stops that Session alone, on every machine it uses, after one confirmation with its counts. While windows show different Sessions it follows the window used last and names that Session on its first line (decision 33).
 - Quit Orchbee closes the windows and leaves every Session running, as today.
-- Decision 15 covers background Sessions. Opening such a notification switches the window to its Session.
+- Decision 15 covers background Sessions. Opening such a notification switches the window to its Session. Decided: a notification starts with its Session's display name only while two or more Sessions exist (decision 31).
 - Deleting a Session removes its remote nodes. When a machine is unreachable, the confirmation says its terminals keep running there until that machine restarts or reclaims them.
 
 ### CLI
@@ -221,7 +238,7 @@ Decided (decision 11): the File Bar shows the Workspace's starting directory on 
 
 Chosen:
 
-- A Session can start at sign-in without a window, through decision 23's `orchbee session enable` and a matching setting.
+- A Session can start at sign-in without a window, through the topology's `orchbee session enable` ([decision 23](native-runtime-topology.md#accepted-decisions-from-product-review)) and a matching setting.
 - The Server keeps its machines connected, so no window needs to stay open.
 - Without a window, only keys and remembered answers sign in. A question that needs a person, such as a new host key or a password that was not remembered, waits for a window, and the machine reads as needing a login until then.
 
@@ -262,8 +279,7 @@ Sharing follows in its own proposal.
 1. **Where a new node takes its machine from.** The Workspace `api` is on B, and its Tab `tests` was changed to C. With `tests` in focus, the person adds a Tab.
    - Parent, this page's pick: the new Tab goes to B, the Workspace's machine, and C applies only to new Panels and terminals inside `tests`. Changing the Workspace to D then sends every later Tab to D.
    - Sibling: the new Tab goes to C, the machine of the Tab in focus, as a new Workspace takes the focused Workspace's machine. The Workspace's own machine then decides only its first Tab.
-2. **A key for switching Sessions.** Neither Client has one. This page adds none until the owner names one, and the action menu offers Switch Session….
-3. **Sharing's pairing, authentication and encryption**, with Sharing's proposal.
+2. **Sharing's pairing, authentication and encryption**, with Sharing's proposal.
 
 ## Verification
 
