@@ -122,7 +122,8 @@ export function SessionNewDialog({
 		readonly value: string;
 		readonly which: FieldName;
 	}): ReactNode => {
-		const shown = validated.has(which) ? problem : null;
+		// While the create runs, the list can already hold the Session it makes; that is no problem.
+		const shown = validated.has(which) && !creating ? problem : null;
 		const descriptionId = `${id}-description`;
 		return (
 			<Field data-invalid={shown !== null || undefined}>
