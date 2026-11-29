@@ -1728,14 +1728,8 @@ fn await_saved(carried: &Carried, panels: &[&str], names: impl Fn(&Value) -> boo
     let deadline = Instant::now() + WAIT;
     loop {
         let checkpoint = newest_checkpoint(&folder);
-        let record = PrivateCache::read_existing(
-            &folder,
-            "bindings.json",
-            orchbee_local_runtime::MAXIMUM_BINDING_RECORD_BYTES,
-        );
         if panels.iter().all(|panel| checkpoint.contains(panel))
-            && let Ok(Some(bytes)) = record
-            && serde_json::from_slice::<Value>(&bytes).is_ok_and(|record| names(&record))
+            && binding_record(carried).is_some_and(|record| names(&record))
         {
             return;
         }
@@ -1745,6 +1739,17 @@ fn await_saved(carried: &Carried, panels: &[&str], names: impl Fn(&Value) -> boo
         );
         thread::sleep(Duration::from_millis(200));
     }
+}
+
+/// This computer's Session's binding record, while it keeps one.
+fn binding_record(carried: &Carried) -> Option<Value> {
+    let bytes = PrivateCache::read_existing(
+        &carried.root.sessions().join("default"),
+        "bindings.json",
+        orchbee_local_runtime::MAXIMUM_BINDING_RECORD_BYTES,
+    )
+    .ok()??;
+    serde_json::from_slice(&bytes).ok()
 }
 
 /// The payload of the newest checkpoint frame in a Session's `folder`, or nothing before the first.
@@ -1872,6 +1877,67 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
     assert_eq!(stopped.code, Some(0), "{stopped}");
     let started = carried.run(&["server", "start"]);
     assert_eq!(started.code, Some(0), "{started}");
+}
+
+#[test]
+fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_for_the_next_start() {
+    let carried = Carried::new("rn8-stop-", false);
+    let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
+    let hub = Hub::observe(query_pid(&carried.endpoint()));
+    let carrier = one_child(&hub, None);
+
+    // A person disconnects the machine, which here ends the node's Host too, since the stand-in
+    // far end runs in the carrier's Job; the Session's stop cannot know that.
+    let disconnected = carried.run(&["machine", "disconnect", FIRST]);
+    assert_eq!(disconnected.code, Some(0), "{disconnected}");
+    carrier.wait_exit(WAIT);
+    node.worker.wait_exit(WAIT);
+    let named = json!([{"machine": FIRST, "label": "First", "state": "disconnected"}]);
+    await_terminal_machines(&carried, &named);
+
+    // The Session stops while no Worker of the node serves, so its terminal there may still run:
+    // the binding record keeps it as a stop for the next start, and nothing of this computer.
+    let stopped = carried.run(&["server", "stop", "--confirm"]);
+    assert_eq!(stopped.code, Some(0), "{stopped}");
+    let record = binding_record(&carried).expect("the stop keeps the node's terminal");
+    let kept = &record["extensions"]["nodes"][0];
+    assert!(names_terminal(&kept["stops"], &node.terminal), "{record}");
+    assert_eq!(kept["terminals"], json!([]), "{record}");
+    assert_eq!(record["terminals"], json!([]), "{record}");
+
+    // The next start reaches for the node to end it, and keeps the machine named while the
+    // disconnect holds.
+    let started = carried.run(&["server", "start"]);
+    assert_eq!(started.code, Some(0), "{started}");
+    await_terminal_machines(&carried, &named);
+
+    // Connect brings the node back; its Worker finds the Host ended, which leaves nothing to stop,
+    // and the machine unnamed.
+    let connected = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(connected.code, Some(0), "{connected}");
+    await_terminal_machines(&carried, &json!([]));
+
+    // The Session's stop ends the Server's hold on the hub, which would otherwise start a hub again
+    // once the fixture ends this one.
+    let stopped = carried.run(&["server", "stop", "--confirm"]);
+    assert_eq!(stopped.code, Some(0), "{stopped}");
+    let started = carried.run(&["server", "start"]);
+    assert_eq!(started.code, Some(0), "{started}");
+}
+
+/// Waits until `orchbee status` names `machines` as the machines whose node serves none of the
+/// Session's terminals there.
+fn await_terminal_machines(carried: &Carried, machines: &Value) {
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let status = carried.run(&["status"]);
+        assert_eq!(status.code, Some(0), "{status}");
+        if &status.document["result"]["terminalMachines"] == machines {
+            return;
+        }
+        assert!(Instant::now() < deadline, "{status}");
+        thread::sleep(Duration::from_millis(200));
+    }
 }
 
 /// A Workspace created in this computer's Session on `FIRST`'s node, whose one terminal prints

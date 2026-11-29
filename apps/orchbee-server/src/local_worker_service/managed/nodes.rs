@@ -8,12 +8,12 @@
 //! machine a person disconnected is never connected for a node: its node returns once someone
 //! connects the machine. While a node serves none of its terminals, the Session's terminal runtime
 //! names its machine: reconnecting, disconnected while a person disconnected it, or given up once
-//! nothing reaches the node again until a terminal is created there. A returning node's Worker
-//! carries out the stops that Closes recorded while the machine was unreachable before it serves;
-//! no Session stop made meanwhile is kept, and no terminal of a gone Host is restored. A Server that
-//! starts after its predecessor ended without the Session's stop reaches each node whose terminals
-//! it restored from the binding record as after a loss, since that predecessor's channel ended
-//! with it.
+//! nothing reaches the node again until a terminal is created there. Before it serves, a returning
+//! node's Worker carries out the stops that Closes recorded while the machine was unreachable and
+//! those a Session stop left there; no terminal of a gone Host is restored. A Server that starts
+//! after its predecessor ended, by the Session's stop or not, reaches each node whose terminals or
+//! recorded stops it restored from the binding record as after a loss, since that predecessor's
+//! channel ended with it.
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{

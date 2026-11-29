@@ -1,7 +1,8 @@
 //! A Workspace whose Directory is on a remote node's Worker runs its terminals there: creation,
 //! each Close step and the Worker's retirement reach that node's carrier, never the local one. A
 //! Close made while no Worker of the node serves publishes at once, and the node's next Worker
-//! ends its terminal before it serves the Session, also after a Server that ended meanwhile.
+//! ends its terminal before it serves the Session, also after a Server that ended meanwhile. A
+//! Session stop made then leaves the terminal running, and the next start ends it the same way.
 use super::*;
 
 /// The machine whose node serves the fixture Workspace.
@@ -258,10 +259,90 @@ fn a_stop_recorded_while_no_worker_serves_the_node_outlives_a_server_that_ends_m
     first.end();
     let binding = close_unreachable(&service, &close, lost);
 
-    // The Server ends without the Session's stop, leaving its checkpoint and binding record, each
-    // read back from the bytes it is stored as.
+    // The Server ends without the Session's stop. The next Server enters the stop under a Worker
+    // generation no Worker serves, and the node's next Worker adopts the terminal from it and ends
+    // it first.
+    let saved = kept(&service, None);
+    service.stop_close_maintenance();
+    local.end();
+    let next = Restarted::from(saved);
+    assert_eq!(next.held.worker_id, lost.worker_id);
+    assert_eq!(
+        next.service.adoption_bindings(next.held).unwrap(),
+        [binding]
+    );
+    let worker = ends_the_stop_before_serving(
+        &next.service,
+        &next.registry,
+        next.held,
+        binding.terminal_id,
+    );
+
+    worker.end();
+    next.local.end();
+}
+
+#[test]
+fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_once_the_next_start_reaches_it()
+{
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut first = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let _close = create_tab(&service, &mut first.peer);
+    let lost = node_placement(first.generation);
+    first.end();
+    let running = service.adoption_bindings(lost).unwrap();
+    let [binding] = running.as_slice() else {
+        panic!("the terminal keeps running on the node: {running:?}")
+    };
+
+    // The Session stops while no Worker of the node serves, so the terminal keeps running there.
+    // The next start enters it as a stop, and the node's next Worker ends it before serving.
+    let saved = kept(&service, Some(&[]));
+    local.end();
+    let next = Restarted::from(saved);
+    assert_eq!(
+        next.service.adoption_bindings(next.held).unwrap(),
+        [*binding]
+    );
+    let worker = ends_the_stop_before_serving(
+        &next.service,
+        &next.registry,
+        next.held,
+        binding.terminal_id,
+    );
+    // Its Tab stays, showing no terminal, for the Session to reopen.
+    let node = orchbee_workbench_protocol::WorkerId::parse(&"07".repeat(16)).unwrap();
+    let unbound = next
+        .service
+        .coordinator
+        .lock()
+        .unwrap()
+        .close_authority()
+        .unwrap()
+        .node_restoration_targets(&node)
+        .unwrap()
+        .len();
+    assert_eq!(unbound, 1);
+
+    worker.end();
+    next.local.end();
+}
+
+/// What the Session keeps once its Server ends: the checkpoint, and the binding record, read back
+/// from the bytes it is stored as. With `stop`, the record is the one a Session stop leaves once
+/// the nodes `stop` names ended their terminals.
+fn kept(
+    service: &LocalTerminalService,
+    stop: Option<&[orchbee_capability_node_protocol::WorkerId]>,
+) -> (Vec<u8>, crate::binding_record::BindingRecord) {
     let local_worker = orchbee_workbench_protocol::WorkerId::parse(&"09".repeat(16)).unwrap();
     let (_, capture) = service.binding_capture(&local_worker).unwrap();
+    let capture = match stop {
+        Some(ended) => capture.after_session_stop(ended),
+        None => capture,
+    };
     let (record, _) = crate::binding_record::BindingRecord::assemble(
         [1; 16],
         capture,
@@ -278,32 +359,42 @@ fn a_stop_recorded_while_no_worker_serves_the_node_outlives_a_server_that_ends_m
         .unwrap()
         .checkpoint(&local_worker)
         .unwrap();
-    service.stop_close_maintenance();
-    local.end();
+    (checkpoint, record)
+}
 
-    // The next Server enters the stop under a Worker generation no Worker serves, and the node's
-    // next Worker adopts the terminal from it and ends it first.
-    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
-    let local = local_wire(&registry);
-    let (service, mut restore) = LocalTerminalService::from_checkpoint(
-        Arc::clone(&registry),
-        Some(orchbee_server::WorkbenchCheckpoint::parse(&checkpoint).unwrap()),
-        &orchbee_local_runtime::UserSettingsLoad::default(),
-        Some(&record),
-    )
-    .unwrap();
-    let service = Arc::new(service);
-    let restored = restore.take_restored_nodes();
-    let [(machine, held)] = restored.as_slice() else {
-        panic!("the node is restored: {restored:?}")
-    };
-    assert_eq!(machine.as_str(), MACHINE);
-    assert_eq!(held.worker_id, lost.worker_id);
-    assert_eq!(service.adoption_bindings(*held).unwrap(), [binding]);
-    let next = ends_the_stop_before_serving(&service, &registry, *held, binding.terminal_id);
+/// The next Server, restored from what its predecessor kept, with its own Worker registry and
+/// local Worker.
+struct Restarted {
+    registry: Arc<Mutex<WorkerRegistry>>,
+    local: Wire,
+    service: Arc<LocalTerminalService>,
+    /// The generation `MACHINE`'s node's terminals wait under, which no Worker serves.
+    held: WorkerPlacement,
+}
 
-    next.end();
-    local.end();
+impl From<(Vec<u8>, crate::binding_record::BindingRecord)> for Restarted {
+    fn from((checkpoint, record): (Vec<u8>, crate::binding_record::BindingRecord)) -> Self {
+        let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+        let local = local_wire(&registry);
+        let (service, mut restore) = LocalTerminalService::from_checkpoint(
+            Arc::clone(&registry),
+            Some(orchbee_server::WorkbenchCheckpoint::parse(&checkpoint).unwrap()),
+            &orchbee_local_runtime::UserSettingsLoad::default(),
+            Some(&record),
+        )
+        .unwrap();
+        let restored = restore.take_restored_nodes();
+        let [(machine, held)] = restored.as_slice() else {
+            panic!("the node is restored: {restored:?}")
+        };
+        assert_eq!(machine.as_str(), MACHINE);
+        Self {
+            held: *held,
+            registry,
+            local,
+            service: Arc::new(service),
+        }
+    }
 }
 
 /// Closes the Tab `create_tab` created while no Worker of the node serves, once its first Worker

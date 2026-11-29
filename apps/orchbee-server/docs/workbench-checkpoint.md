@@ -329,10 +329,10 @@ carries its bytes. macOS writes none until its Server can adopt a Host it did no
   Launch Profile provenance and explicit launch selection. `extensions.nodes` holds one entry for
   each remote node that keeps a terminal of the Session: its machine, the Worker id each of the
   node's Workers connects with, an entry like a terminal entry for each of its terminals a
-  Presentation shows, and one for each terminal whose Close recorded its stop while no Worker of the
-  node served, with the `AdoptBinding` fields but a Close in flight, the creation request, the
-  geometry it started at and whether its start was deferred. A node entry names no Host: the node's
-  Worker finds its own.
+  Presentation shows, and one for each terminal whose stop is recorded, by a Close while no Worker
+  of the node served or by a Session stop that left it running, with the `AdoptBinding` fields but a
+  Close in flight, the creation request, the geometry it started at and whether its start was
+  deferred. A node entry names no Host: the node's Worker finds its own.
 - **What is left out.** Popups, which no Presentation shows; a binding whose launch or start is in
   flight, unknown or unavailable, as a Worker replacement leaves them out; and a binding no
   Presentation shows, which stays in the coordinator only for replay. A Host's epoch is the one its
@@ -357,9 +357,11 @@ carries its bytes. macOS writes none until its Server can adopt a Host it did no
   last ones it wrote. While the Host is starting or cannot be observed, the write waits one second.
   On Windows the Server's [move turns](../README.md#managed-worker-replacement) write it before
   and right after every turn, so it names each Host a turn started and each terminal it moved. Every final capture,
-  of a stop or an `exit`, writes it right after the final checkpoint. A stop
-  removes it once the Worker's disposal, or the stop after that Worker exited, ended the Host, so
-  nothing is left to adopt; an `exit` keeps the Host running and leaves the record in place.
+  of a stop or an `exit`, writes it right after the final checkpoint. Once the Worker's disposal,
+  or the stop after that Worker exited, ended the Host and the remote nodes that serve answered, a
+  stop writes it again with only the nodes still running terminals of the Session, each terminal a
+  recorded stop, and removes it when none is left; an `exit` keeps the Host running and leaves the
+  record in place.
 - **Adoption.** A Server started for a generation that kept its predecessor's running Hosts decodes
   the record whole and requires an entry naming each Host `session.json` registered; crash recovery
   already read only those entries before admitting the generation. Each recorded terminal

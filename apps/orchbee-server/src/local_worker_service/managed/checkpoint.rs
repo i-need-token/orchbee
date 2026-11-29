@@ -183,6 +183,20 @@ impl Kept {
         }
     }
 
+    /// Writes the binding record a Session stop leaves once this computer's Host ended and the
+    /// remote nodes whose Worker ids `ended` names ended their terminals: each other node's
+    /// terminals as recorded stops, or none at all; a failure is reported only.
+    pub(super) fn write_stopped_bindings(
+        &self,
+        terminals: &LocalTerminalService,
+        worker: &orchbee_workbench_protocol::WorkerId,
+        ended: &[orchbee_capability_node_protocol::WorkerId],
+    ) {
+        if let Ok(mut bindings) = self.bindings.lock() {
+            bindings.write_stopped(terminals, worker, ended);
+        }
+    }
+
     /// The binding record this generation adopts its predecessor's Host from, read through the
     /// store; the record this generation writes keeps its `extensions`. An absent or unusable
     /// record fails.

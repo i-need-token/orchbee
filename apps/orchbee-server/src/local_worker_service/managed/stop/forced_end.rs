@@ -42,9 +42,13 @@ pub(super) fn end(
         disposed: failed.disposed,
         ..error
     })?;
-    // No Host is left to adopt.
+    // No Host is left to adopt here; the Session's terminals on its remote nodes keep running, as
+    // stops the next start carries out.
     if let Some(kept) = &owners.checkpoint {
-        kept.remove_bindings();
+        match super::checkpoint_worker(&owners.handle) {
+            Ok(worker) => kept.write_stopped_bindings(&owners.terminals, &worker, &[]),
+            Err(_) => kept.remove_bindings(),
+        }
     }
     shutdown.phase(attempt, StopPhase::Ingress);
     // Its socket goes with the Session's other endpoints, and its thread with the process.

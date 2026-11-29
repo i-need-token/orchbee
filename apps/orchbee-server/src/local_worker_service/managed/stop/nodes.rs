@@ -1,7 +1,7 @@
 //! A Session stop's end of the Session's terminals on its remote nodes: once this computer's Worker
 //! exited, each node whose Worker serves disposes them as that Worker did, all nodes side by side.
-//! A node that does not serve, or whose disposal fails, keeps them running until the machine ends
-//! them, and the stop neither fails for it nor records it.
+//! A node that does not serve, or whose disposal does not end them, keeps them running, and the
+//! stop never fails for it: the binding record keeps them as stops for the Session's next start.
 
 use crate::{
     worker_obcn_carrier::{WorkerOperationRequest, WorkerOperationResult, WorkerRequestHandle},
@@ -22,19 +22,28 @@ use std::{
 /// Host.
 const NODE_STOP_BUDGET: Duration = Duration::from_secs(15);
 
+/// What the nodes' disposal did.
+#[derive(Default)]
+pub(super) struct Disposal {
+    /// The terminals they disposed.
+    pub(super) disposed: u32,
+    /// The Worker id of each node whose Worker answered that its Host stopped, or that it had none.
+    pub(super) ended: Vec<WorkerId>,
+}
+
 /// Has the Worker of each node that serves dispose its terminals and stop its Host, under the stop
-/// `operation` and within `deadline`; the number of terminals they disposed.
+/// `operation` and within `deadline`.
 pub(super) fn dispose(
     registry: &Mutex<WorkerRegistry>,
     operation: [u8; 16],
     deadline: Instant,
-) -> u32 {
+) -> Disposal {
     let handles = registry
         .lock()
         .map(|registry| registry.node_handles())
         .unwrap_or_default();
     if handles.is_empty() {
-        return 0;
+        return Disposal::default();
     }
     let budget = deadline
         .saturating_duration_since(Instant::now())
@@ -42,16 +51,24 @@ pub(super) fn dispose(
     thread::scope(|scope| {
         let disposing: Vec<_> = handles
             .iter()
-            .map(|handle| scope.spawn(move || dispose_one(handle, operation, budget)))
+            .map(|handle| scope.spawn(move || (handle, dispose_one(handle, operation, budget))))
             .collect();
-        disposing
-            .into_iter()
-            .map(|one| one.join().unwrap_or(0))
-            .sum()
+        let mut disposal = Disposal::default();
+        for one in disposing {
+            let Ok((handle, (disposed, ended))) = one.join() else {
+                continue;
+            };
+            disposal.disposed += disposed;
+            if ended && let Ok(worker) = WorkerId::from_bytes(handle.worker_id().as_bytes()) {
+                disposal.ended.push(worker);
+            }
+        }
+        disposal
     })
 }
 
-fn dispose_one(handle: &WorkerRequestHandle, operation: [u8; 16], budget: Duration) -> u32 {
+/// The terminals one node's Worker disposed, and whether it answered that its Host stopped.
+fn dispose_one(handle: &WorkerRequestHandle, operation: [u8; 16], budget: Duration) -> (u32, bool) {
     let request = || {
         Some(WorkerShutdownRequest {
             operation_id: OperationId::from_bytes(operation).ok()?,
@@ -88,5 +105,5 @@ fn dispose_one(handle: &WorkerRequestHandle, operation: [u8; 16], budget: Durati
         "remote-node-stop",
         &[("outcome", LogValue::Token(outcome))],
     );
-    disposed
+    (disposed, outcome == "stopped")
 }

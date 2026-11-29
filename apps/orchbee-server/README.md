@@ -296,8 +296,11 @@ Once this computer's Worker exited, a stop also ends the Session's terminals on 
 each node whose Worker serves gets the same disposing shutdown request under the stop's identity,
 all of them side by side, with the attempt's remaining time, at most 15 seconds, as its budget, and
 the count a failed attempt reports includes the terminals they disposed. A node that does not
-serve, or whose request fails, keeps its terminals running until the machine ends them; the stop
-neither fails nor records anything for it.
+serve, or whose request does not answer that its Host stopped, keeps its terminals running, and the
+stop never fails for it: the [binding record](docs/workbench-checkpoint.md#binding-record) keeps
+each of them as a recorded stop, which the node's next Worker carries out before it serves once the
+Session starts again, as [remote node loss](#remote-node-loss) states. Until then they keep running
+unless the machine ends them, and a Session deleted meanwhile never reaches the node again.
 
 A Worker that already exited can neither sample a directory nor stop its Host, and the final
 capture keeps each terminal's last cached directory. The stop then ends that Worker's Host itself,
@@ -434,9 +437,9 @@ once it serves, before its machine reads served, and one recorded later by Close
 and retires those with a recorded stop; `host-unverified`, `host-mismatch` and `host-refused` end
 the attempts until placement next reaches the node. The
 [binding record](docs/workbench-checkpoint.md#binding-record) keeps each node's terminals and
-recorded stops, so a Server started after its predecessor ended without the Session's stop binds
-them again under a Worker generation no Worker is admitted with, names the machine `reconnecting`,
-and reaches the node as after a loss.
+recorded stops, and a Session stop keeps those it left running as recorded stops, so the Server of
+the Session's next start binds them again under a Worker generation no Worker is admitted with,
+names the machine `reconnecting`, and reaches the node as after a loss.
 
 While no Worker of the node serves its terminals, the [terminal-runtime state](#terminal-runtime)
 names its machine: `reconnecting` from the loss, `disconnected` while a person disconnected the

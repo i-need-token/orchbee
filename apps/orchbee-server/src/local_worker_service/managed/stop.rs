@@ -487,12 +487,17 @@ fn settle(
         .terminals
         .finish_process_observer_after_worker_exit(&owners.handle)
         .map_err(|error| failure(StopPhase::WorkerExit, error))?;
+    let nodes = nodes::dispose(&owners.registry, attempt.id.bytes(), deadline);
+    disposed += nodes.disposed;
     // The Worker's disposal, or the stop after that Worker exited, ended the Host, so no running
-    // terminal is left to adopt.
+    // terminal is left to adopt here; a remote node that did not end the Session's terminals keeps
+    // them, as stops the next start carries out.
     if let Some(kept) = &owners.checkpoint {
-        kept.remove_bindings();
+        match checkpoint_worker(&owners.handle) {
+            Ok(worker) => kept.write_stopped_bindings(&owners.terminals, &worker, &nodes.ended),
+            Err(_) => kept.remove_bindings(),
+        }
     }
-    disposed += nodes::dispose(&owners.registry, attempt.id.bytes(), deadline);
     shutdown.phase(attempt, StopPhase::Ingress);
     stop_ingress(owners, deadline).map_err(|error| {
         let mut error = failure(StopPhase::Ingress, error);

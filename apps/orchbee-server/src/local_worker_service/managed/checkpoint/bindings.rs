@@ -1,7 +1,8 @@
 //! Keeps the binding record in step with the Session: the saver looks at the bindings on every poll
 //! and writes the record once a change has waited [`DEBOUNCE`], each final capture writes it at
-//! once, and a stop that ended the Host removes it. It runs on the saver thread or the stopping
-//! thread, never on a Client request or under the Session gate. A record that cannot be written is
+//! once, and a stop that ended the Host keeps only the remote nodes still running the Session's
+//! terminals, or removes it when none is left. It runs on the saver thread or the stopping thread,
+//! never on a Client request or under the Session gate. A record that cannot be written is
 //! removed, so no reader adopts from one that no longer describes the Session.
 
 use crate::{
@@ -131,6 +132,40 @@ impl Writer {
         self.observed = None;
     }
 
+    /// The write a Session stop makes once this computer's Host ended and the remote nodes whose
+    /// Worker ids `ended` names ended their terminals: the record keeps each other node's
+    /// terminals as recorded stops for the next start to carry out, and is removed when no node
+    /// keeps one.
+    pub(super) fn write_stopped(
+        &mut self,
+        terminals: &LocalTerminalService,
+        worker: &WorkerId,
+        ended: &[orchbee_capability_node_protocol::WorkerId],
+    ) {
+        self.due = None;
+        let capture = match terminals.binding_capture(worker) {
+            Ok((_, capture)) => capture.after_session_stop(ended),
+            Err(error) => {
+                let _ = self.unwritable("capture", &error);
+                return;
+            }
+        };
+        if capture.nodes.is_empty() {
+            self.remove();
+            return;
+        }
+        let activation_id = match self.session.current_activation_id() {
+            Ok(activation_id) => activation_id,
+            Err(error) => {
+                let _ = self.unwritable("activation", &error);
+                return;
+            }
+        };
+        let (record, _) =
+            BindingRecord::assemble(activation_id, capture, &[], self.extensions.clone());
+        let _ = self.publish(&record);
+    }
+
     /// Removes the record once no running terminal is left to adopt.
     pub(super) fn remove(&mut self) {
         let removed = self
@@ -186,7 +221,13 @@ impl Writer {
                 "orchbee-server diagnostic component=checkpoint operation=bindings stage=hosts cause=mixed-epochs"
             );
         }
-        let bytes = match binding_record::encode(&record) {
+        self.publish(&record)
+    }
+
+    /// Publishes `record`, without its launch selections when it is over the bound, unless the
+    /// last publication wrote the same bytes.
+    fn publish(&mut self, record: &BindingRecord) -> Wrote {
+        let bytes = match binding_record::encode(record) {
             Some(bytes) => bytes,
             None => {
                 if !self.reported_bound {

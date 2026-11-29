@@ -108,8 +108,7 @@ impl RecordedTerminal {
 }
 
 /// A remote node of the Session and its terminals there: each one a Presentation shows, and each
-/// one whose Close recorded its stop while no Worker of the node served it. The node's Worker finds
-/// its own Host, so the entry names none.
+/// one whose stop is recorded. The node's Worker finds its own Host, so the entry names none.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct RecordedNode {
     pub(crate) machine: WorkbenchMachineId,
@@ -119,9 +118,9 @@ pub(crate) struct RecordedNode {
     pub(crate) stops: Vec<RecordedNodeStop>,
 }
 
-/// A terminal whose Close recorded its stop while no Worker of its remote node served it: what an
-/// adoption sends for it, and what the coordinator enters it with again until the stop is carried
-/// out.
+/// A terminal of a remote node whose stop is recorded, by a Close while no Worker of the node served
+/// it or by a Session stop that left it running: what an adoption sends for it, and what the
+/// coordinator enters it with again until the stop is carried out.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct RecordedNodeStop {
     /// Its product Terminal ID, Host identity, state and highest fence; never a Close in flight.
@@ -130,6 +129,29 @@ pub(crate) struct RecordedNodeStop {
     pub(crate) geometry: Option<Geometry>,
     pub(crate) create_request: RequestId,
     pub(crate) deferred: bool,
+}
+
+impl RecordedNode {
+    /// This node once a Session stop left its terminals running: each becomes a recorded stop,
+    /// which the node's next Worker carries out before it serves, so the Session's next start ends
+    /// it before anything else there.
+    fn stopped(self) -> Self {
+        let mut stops = self.stops;
+        stops.extend(self.terminals.into_iter().map(|terminal| RecordedNodeStop {
+            binding: AdoptBinding {
+                close: None,
+                ..terminal.binding
+            },
+            geometry: terminal.geometry,
+            create_request: terminal.create_request,
+            deferred: terminal.deferred,
+        }));
+        Self {
+            terminals: Vec::new(),
+            stops,
+            ..self
+        }
+    }
 }
 
 impl RecordedNodeStop {
@@ -180,6 +202,24 @@ pub(crate) struct Capture {
     pub(crate) terminals: Vec<RecordedTerminal>,
     /// Each remote node that holds a settled terminal of the Session.
     pub(crate) nodes: Vec<RecordedNode>,
+}
+
+impl Capture {
+    /// What a Session stop leaves of this capture once this computer's Host ended and the remote
+    /// nodes whose Worker ids `ended` names ended their terminals: no terminal of this computer, and
+    /// each other node with every terminal it keeps running as a recorded stop.
+    pub(crate) fn after_session_stop(self, ended: &[WorkerId]) -> Self {
+        Self {
+            terminals: Vec::new(),
+            nodes: self
+                .nodes
+                .into_iter()
+                .filter(|node| !ended.contains(&node.worker_id))
+                .map(RecordedNode::stopped)
+                .collect(),
+            ..self
+        }
+    }
 }
 
 impl BindingRecord {
