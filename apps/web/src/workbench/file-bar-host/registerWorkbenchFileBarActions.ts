@@ -151,6 +151,19 @@ export function registerWorkbenchFileBarActions({
 				category: VIEW_CATEGORY,
 				execution,
 				getAvailability: () => ({ kind: 'enabled' }),
+				handler: showViewHandler('search'),
+				// VS Code parity: workbench.view.search.
+				id: WORKBENCH_ACTION_IDS.showSearch,
+				input: noActionInput,
+				title: fileBarMessages.showSearch,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: VIEW_CATEGORY,
+				execution,
+				getAvailability: () => ({ kind: 'enabled' }),
 				handler: showViewHandler('source-control'),
 				// VS Code parity: workbench.view.scm.
 				id: WORKBENCH_ACTION_IDS.showSourceControl,

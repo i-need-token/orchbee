@@ -14,11 +14,11 @@
 	block-size: 100%;
 	inline-size: 2%;
 	background: var(--ob-sys-color-status-info);
-	animation: scm-progress calc(var(--ob-sys-motion-duration-spin) * 3)
+	animation: view-progress calc(var(--ob-sys-motion-duration-spin) * 3)
 		var(--ob-sys-motion-easing-linear) infinite;
 }
 
-@keyframes scm-progress {
+@keyframes view-progress {
 	from {
 		transform: translateX(0%) scaleX(1);
 	}

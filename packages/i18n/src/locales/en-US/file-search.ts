@@ -9,6 +9,58 @@ export const enUSFileSearchMessages = {
 	'fileSearch.quickOpen.recentlyOpened': 'recently opened',
 	'fileSearch.quickOpen.removeFromHistory': 'Remove from Recently Opened',
 	'fileSearch.quickOpen.searchFailed': 'The files could not be searched',
+	'fileSearch.view.cancel': 'Cancel Search',
+	'fileSearch.view.cancelled':
+		'Search was canceled before any results could be found - <again>Search again</again>',
+	'fileSearch.view.clear': 'Clear Search Results',
+	'fileSearch.view.collapseAll': 'Collapse All',
+	'fileSearch.view.emptySearch': 'Empty Search',
+	'fileSearch.view.excludes': 'files to exclude',
+	'fileSearch.view.excludesPlaceholder': 'e.g. *.ts, src/**/exclude',
+	'fileSearch.view.expandAll': 'Expand All',
+	'fileSearch.view.fileMatches': '{count, plural, one {# match found} other {# matches found}}',
+	'fileSearch.view.fileRow': '{count} matches in file {name} of folder {folder}, Search result',
+	'fileSearch.view.folderRow': '{count} matches in folder root {name}, Search result',
+	'fileSearch.view.includes': 'files to include',
+	'fileSearch.view.includesPlaceholder': 'e.g. *.ts, src/**/include',
+	'fileSearch.view.limitHit':
+		'The result set only contains a subset of all matches. Be more specific in your search to narrow down the results.',
+	'fileSearch.view.matchCase': 'Match Case',
+	'fileSearch.view.matchRow': '“{text}” at column {column} found {match}',
+	'fileSearch.view.matchWholeWord': 'Match Whole Word',
+	'fileSearch.view.moreLines': '+ {count} more lines',
+	'fileSearch.view.noResults':
+		'No results found. Review your configured exclusions and check your gitignore files',
+	'fileSearch.view.noResultsExcludes':
+		'No results found excluding “{excludes}” - <again>Search again in all files</again>',
+	'fileSearch.view.noResultsIncludes':
+		'No results found in “{includes}” - <again>Search again in all files</again>',
+	'fileSearch.view.noResultsIncludesExcludes':
+		'No results found in “{includes}” excluding “{excludes}” - <again>Search again in all files</again>',
+	'fileSearch.view.omittedLongLines':
+		'{count, plural, one {# matched line was} other {# matched lines were}} too long to show and left out.',
+	'fileSearch.view.otherFiles': 'Other files',
+	'fileSearch.view.otherFilesRow': '{count} matches outside the searched folders, Search result',
+	'fileSearch.view.progress': 'Searching',
+	'fileSearch.view.refresh': 'Refresh',
+	'fileSearch.view.regexParseError': 'Regex parse error',
+	'fileSearch.view.regexParseErrorDetail': 'Regex parse error: {detail}',
+	'fileSearch.view.resultCount':
+		'{results, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}',
+	'fileSearch.view.resultCountExcludesDisabled':
+		'{count} - exclude settings and ignore files are disabled (<enable>enable</enable>)',
+	'fileSearch.view.searchFailed': 'The files could not be searched.',
+	'fileSearch.view.searchInput': 'Search',
+	'fileSearch.view.searchReturned': 'Search returned {results} results in {files} files',
+	'fileSearch.view.searchUnavailable':
+		'Search is unavailable: the search tool that comes with Orchbee is missing or damaged on this machine.',
+	'fileSearch.view.symlinkLoops':
+		'Symbolic links in “{folder}” were not followed because they form too many loops, so results may be incomplete. Exclude the folders that contain the loops to avoid this.',
+	'fileSearch.view.title': 'Search',
+	'fileSearch.view.toggleDetails': 'Toggle Search Details',
+	'fileSearch.view.treeLabel': '{count} - Search: {pattern}',
+	'fileSearch.view.useExcludeSettings': 'Use Exclude Settings and Ignore Files',
+	'fileSearch.view.useRegex': 'Use Regular Expression',
 } as const;
 
 export type FileSearchMessageId = keyof typeof enUSFileSearchMessages;

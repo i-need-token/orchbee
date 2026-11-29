@@ -79,6 +79,10 @@ export const fileBarMessages = defineMessages({
 		'fileBar.actions.moveRight',
 		'Action and menu item that moves the File Bar to the right of the terminal area, as VS Code’s Move Primary Side Bar Right.',
 	),
+	search: message(
+		'fileBar.views.search',
+		'Name of the File Bar view that searches the text of the active Workspace’s files, as VS Code names its Search.',
+	),
 	showExplorer: message(
 		'fileBar.actions.showExplorer',
 		'Action that shows the File Bar’s Explorer view and focuses it, or returns focus to the terminal from the focused view.',
@@ -86,6 +90,10 @@ export const fileBarMessages = defineMessages({
 	showFileBar: message(
 		'fileBar.actions.show',
 		'Label of the button that shows the File Bar column while it is hidden.',
+	),
+	showSearch: message(
+		'fileBar.actions.showSearch',
+		'Action that shows the File Bar’s Search view and focuses its search box, or returns focus to the terminal from the focused view.',
 	),
 	showSourceControl: message(
 		'fileBar.actions.showSourceControl',

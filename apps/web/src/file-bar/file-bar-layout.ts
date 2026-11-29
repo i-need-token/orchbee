@@ -1,5 +1,5 @@
 /** The File Bar's views, in the order the toggles row shows them. */
-export const FILE_BAR_VIEW_IDS = ['explorer', 'source-control'] as const;
+export const FILE_BAR_VIEW_IDS = ['explorer', 'search', 'source-control'] as const;
 
 export type FileBarViewId = (typeof FILE_BAR_VIEW_IDS)[number];
 

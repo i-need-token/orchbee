@@ -13,6 +13,7 @@ export type ProductIconName =
 	| 'arrow-left'
 	| 'arrow-up'
 	| 'bell'
+	| 'case-sensitive'
 	| 'clipboard'
 	| 'chevron-down'
 	| 'chevron-right'
@@ -29,6 +30,7 @@ export type ProductIconName =
 	| 'discard'
 	| 'edit'
 	| 'ellipsis'
+	| 'exclude'
 	| 'expand-all'
 	| 'file'
 	| 'files'
@@ -55,11 +57,13 @@ export type ProductIconName =
 	| 'pin-unsaved'
 	| 'question'
 	| 'refresh'
+	| 'regex'
 	| 'remove'
 	| 'repo'
 	| 'restore'
 	| 'search'
 	| 'search-fuzzy'
+	| 'search-stop'
 	| 'screen-full'
 	| 'screen-normal'
 	| 'select-all'
@@ -77,7 +81,8 @@ export type ProductIconName =
 	| 'trash'
 	| 'ungroup'
 	| 'unsaved'
-	| 'warning';
+	| 'warning'
+	| 'whole-word';
 
 interface ProductIconProps {
 	readonly name: ProductIconName;
@@ -98,6 +103,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'arrow-left' && styles['arrowLeft'],
 				name === 'arrow-up' && styles['arrowUp'],
 				name === 'bell' && styles['bell'],
+				name === 'case-sensitive' && styles['caseSensitive'],
 				name === 'clipboard' && styles['clipboard'],
 				name === 'chevron-down' && styles['chevronDown'],
 				name === 'chevron-right' && styles['chevronRight'],
@@ -114,6 +120,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'discard' && styles['discard'],
 				name === 'edit' && styles['edit'],
 				name === 'ellipsis' && styles['ellipsis'],
+				name === 'exclude' && styles['exclude'],
 				name === 'expand-all' && styles['expandAll'],
 				name === 'file' && styles['file'],
 				name === 'files' && styles['files'],
@@ -140,11 +147,13 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'pin-unsaved' && styles['pinUnsaved'],
 				name === 'question' && styles['question'],
 				name === 'refresh' && styles['refresh'],
+				name === 'regex' && styles['regex'],
 				name === 'remove' && styles['remove'],
 				name === 'repo' && styles['repo'],
 				name === 'restore' && styles['restore'],
 				name === 'search' && styles['search'],
 				name === 'search-fuzzy' && styles['searchFuzzy'],
+				name === 'search-stop' && styles['searchStop'],
 				name === 'screen-full' && styles['screenFull'],
 				name === 'screen-normal' && styles['screenNormal'],
 				name === 'select-all' && styles['selectAll'],
@@ -163,6 +172,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'ungroup' && styles['ungroup'],
 				name === 'unsaved' && styles['unsaved'],
 				name === 'warning' && styles['warning'],
+				name === 'whole-word' && styles['wholeWord'],
 			)}
 			data-icon={name}
 			data-icon-size={size}

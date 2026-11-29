@@ -141,12 +141,15 @@ describe('the File Bar toggles row menu', () => {
 
 	it('runs each item: a checkbox hides or keeps its toggle, the others their Actions', async () => {
 		const { menu, move, runs, setToggleShown, toggle } = createHarness('right');
+		const flips: [FileBarViewId, boolean][] = [];
 		for (const layout of [
 			SHOWN,
 			{ ...SHOWN, hiddenToggles: ['source-control'] },
 		] satisfies FileBarLayout[]) {
 			for (const entry of menu(layout)) {
-				if (entry.kind === 'toggle' && !entry.disabled) entry.run();
+				if (entry.kind !== 'toggle' || entry.disabled) continue;
+				entry.run();
+				flips.push([entry.id, !entry.checked]);
 			}
 		}
 		for (const entry of menu(SHOWN)) {
@@ -154,11 +157,8 @@ describe('the File Bar toggles row menu', () => {
 		}
 		await Promise.all(runs);
 
-		expect(setToggleShown.mock.calls).toEqual([
-			['explorer', false],
-			['source-control', false],
-			['source-control', true],
-		]);
+		expect(flips).toContainEqual(['source-control', true]);
+		expect(setToggleShown.mock.calls).toEqual(flips);
 		expect(move.mock.calls).toEqual([['left']]);
 		expect(toggle).toHaveBeenCalledTimes(1);
 	});
@@ -171,14 +171,15 @@ describe('the File Bar toggles row menu', () => {
 			hiddenToggles: ['source-control'],
 		});
 		expect(hideFileBarToggle(SHOWN, 'explorer')).toMatchObject({
-			activeView: 'source-control',
+			activeView: 'search',
 			hiddenToggles: ['explorer'],
 		});
 		// The last pinned container stays, and an unpinned one shows while it is active.
 		const explorerHidden = hideFileBarToggle(sourceControlActive, 'explorer');
-		expect(hideFileBarToggle(explorerHidden, 'source-control')).toBe(explorerHidden);
-		expect(shownFileBarToggles(explorerHidden)).toEqual(['source-control']);
-		expect(shownFileBarToggles({ ...explorerHidden, activeView: 'explorer' })).toEqual([
+		const onlySourceControl = hideFileBarToggle(explorerHidden, 'search');
+		expect(hideFileBarToggle(onlySourceControl, 'source-control')).toBe(onlySourceControl);
+		expect(shownFileBarToggles(onlySourceControl)).toEqual(['source-control']);
+		expect(shownFileBarToggles({ ...onlySourceControl, activeView: 'explorer' })).toEqual([
 			'explorer',
 			'source-control',
 		]);

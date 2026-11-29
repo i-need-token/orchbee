@@ -3,6 +3,7 @@ import * as React from 'react';
 
 import type { FileBarTerminals } from '../../file-bar';
 import type { FileTabContentPort } from '../../file-overlay';
+import type { FileSearchOpenText } from '../../file-search';
 import { FileSessionRegistry } from '../../file-session';
 import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
 import { useWorkbenchNotificationQueue } from '../components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
@@ -157,6 +158,21 @@ export function useWorkbenchFileBarHost({
 		() => new WorkbenchFileOperations({ contentsOf, sessions, tabsOf }),
 		[contentsOf, sessions, tabsOf],
 	);
+	// Search reads the text documents the Workspace's file tabs hold, in the row's order, as VS Code
+	// searches the models of its open editors; a tab never shown holds none, and its file is read
+	// from the disk.
+	const openTexts = useMemoizedFn((id: string): readonly FileSearchOpenText[] => {
+		const { store } = tabsOf(id);
+		const contents = contentsOf(id, store);
+		if (contents === null) return [];
+		const texts: FileSearchOpenText[] = [];
+		for (const tab of store.state.getState().tabs.tabs) {
+			if (tab.input.kind !== 'file') continue;
+			const state = contents.textDocument(tab.id)?.getState();
+			if (state?.kind === 'text') texts.push({ model: state.model, resource: tab.input.resource });
+		}
+		return texts;
+	});
 	React.useEffect(() => () => fileOperations.dispose(), [fileOperations]);
 	const workspaceIds = React.useMemo(
 		() => new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)),
@@ -211,6 +227,7 @@ export function useWorkbenchFileBarHost({
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
 		openTerminalFile,
+		openTexts,
 		quickInput,
 		QuickInputSurface: WorkbenchQuickInputSurface,
 		terminalPathDrops,

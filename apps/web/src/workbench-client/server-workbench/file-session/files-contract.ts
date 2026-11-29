@@ -568,6 +568,39 @@ const findFilesResultSchema = z.strictObject({
 	results: z.array(foundFileSchema).max(512),
 	truncated: z.boolean(),
 });
+/** A text search's pattern bound, which the binding counts in UTF-8 bytes. */
+const MAXIMUM_PATTERN_BYTES = 16_384;
+const searchFolderSchema = z.strictObject({ includes: searchGlobsSchema, path: pathSchema });
+const searchSpanSchema = z.tuple([
+	safeIntegerSchema,
+	safeIntegerSchema,
+	safeIntegerSchema,
+	safeIntegerSchema,
+]);
+const searchMatchSchema = z.strictObject({
+	preview: z.string(),
+	ranges: z
+		.array(z.strictObject({ preview: searchSpanSchema, source: searchSpanSchema }))
+		.min(1)
+		.max(20_000),
+});
+const searchFileSchema = z
+	.strictObject({
+		// Context lines are asked for only by a search with `context`, which this Client never sends.
+		context: z.array(z.strictObject({ line: safeIntegerSchema, text: z.string() })).optional(),
+		matches: z.array(searchMatchSchema).optional(),
+		path: pathSchema,
+	})
+	.transform(({ matches, path }) => ({ matches: matches ?? [], path }));
+const searchNextResultSchema = z
+	.strictObject({
+		done: z.boolean(),
+		files: z.array(searchFileSchema),
+		limitHit: z.boolean(),
+		omittedLongLines: safeIntegerSchema,
+		symlinkLoops: z.array(pathSchema).optional(),
+	})
+	.transform(({ symlinkLoops, ...batch }) => ({ ...batch, symlinkLoops: symlinkLoops ?? [] }));
 
 const pathsRequestSchema = <Op extends 'fs.release' | 'fs.ungrant'>(op: Op) =>
 	z.strictObject({ op: z.literal(op), paths: pathsSchema, workspaceId: identitySchema });
@@ -931,6 +964,40 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		findFilesResultSchema,
+	),
+	'search.next': requestOperation(
+		z.strictObject({
+			op: z.literal('search.next'),
+			search: searchIdentitySchema,
+			workspaceId: identitySchema,
+		}),
+		searchNextResultSchema,
+	),
+	'search.text': requestOperation(
+		z.strictObject({
+			caseSensitive: z.boolean(),
+			context: z.int().min(1).max(100).optional(),
+			encoding: encodingSchema.optional(),
+			excludes: searchGlobsSchema,
+			folders: z.array(searchFolderSchema).min(1).max(64),
+			followSymlinks: z.boolean(),
+			includes: searchGlobsSchema,
+			maxResults: z.int().min(1).max(20_000),
+			multiline: z.boolean(),
+			op: z.literal('search.text'),
+			pattern: textSchema(MAXIMUM_PATTERN_BYTES, 1),
+			preview: z.strictObject({
+				charsPerLine: z.int().min(1).max(10_000),
+				matchLines: z.int().min(1).max(100),
+			}),
+			regex: z.boolean(),
+			search: searchIdentitySchema,
+			useIgnoreFiles: z.boolean(),
+			useParentIgnoreFiles: z.boolean(),
+			wholeWord: z.boolean(),
+			workspaceId: identitySchema,
+		}),
+		emptyResultSchema,
 	),
 	'transfer.close': requestOperation(
 		z.strictObject({

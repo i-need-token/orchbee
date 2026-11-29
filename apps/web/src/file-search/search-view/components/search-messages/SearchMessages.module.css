@@ -1,0 +1,70 @@
+/* VS Code's search messages: 22px in at both ends, 8px above the results, and in the dimmer color
+   it gives the result count. */
+.root {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-5) var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+	cursor: default;
+}
+
+.head,
+.warning {
+	margin: var(--ob-ref-space-0);
+	user-select: text;
+}
+
+.warning {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+}
+
+.warningIcon {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-status-warning);
+}
+
+/* VS Code's link buttons, inline in the sentence they end. */
+.link {
+	display: inline;
+	margin: var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-0);
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+	text-decoration: var(--ob-sys-text-decoration-link);
+	cursor: pointer;
+}
+
+.link:hover {
+	color: var(--ob-sys-color-text-link-hover);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.link:active {
+	color: var(--ob-sys-color-text-link-pressed);
+}
+
+.link:focus-visible {
+	border-radius: var(--ob-ref-radius-ui-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	color: var(--ob-sys-color-text-link-focus);
+	text-decoration: var(--ob-sys-text-decoration-link-focus);
+}
+
+.liveRegion {
+	position: absolute;
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

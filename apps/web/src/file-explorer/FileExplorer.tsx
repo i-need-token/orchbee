@@ -2,7 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
+import { ContextMenu, ContextMenuTrigger, ViewProgress } from '@orchbee/ui/components';
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import type { FileOverlayOpenFile } from '../file-overlay';
@@ -11,7 +11,6 @@ import type { UserSettingsControl } from '../user-settings';
 import { VirtualTree, type VirtualTreeRow, type VirtualTreeRowState } from '../virtual-tree';
 import { ExplorerContextMenu } from './components/explorer-context-menu/ExplorerContextMenu';
 import { ExplorerHeader } from './components/explorer-header/ExplorerHeader';
-import { ExplorerProgress } from './components/explorer-progress/ExplorerProgress';
 import { ExplorerQuestionDialog } from './components/explorer-question-dialog/ExplorerQuestionDialog';
 import { ExplorerRow } from './components/explorer-row/ExplorerRow';
 import { ExplorerUnresolvedRow } from './components/explorer-unresolved-row/ExplorerUnresolvedRow';
@@ -248,7 +247,9 @@ export function FileExplorer({
 			ref={rootReference}
 			tabIndex={-1}
 		>
-			{state.kind === 'loading' && progress ? <ExplorerProgress /> : null}
+			{state.kind === 'loading' && progress ? (
+				<ViewProgress label={intl.formatMessage(fileExplorerMessages.progress)} />
+			) : null}
 			{state.kind === 'none' ? (
 				<p className={styles['empty']}>{intl.formatMessage(fileExplorerMessages.noDirectory)}</p>
 			) : null}
@@ -265,7 +266,9 @@ export function FileExplorer({
 						onRefresh={commands.refresh}
 					/>
 					<div className={styles['content']}>
-						{progress ? <ExplorerProgress /> : null}
+						{progress ? (
+							<ViewProgress label={intl.formatMessage(fileExplorerMessages.progress)} />
+						) : null}
 						{state.kind === 'tree' ? (
 							<ContextMenu>
 								<ContextMenuTrigger

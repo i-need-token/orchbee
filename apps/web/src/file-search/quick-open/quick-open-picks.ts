@@ -1,12 +1,6 @@
+import { filePathName, type FilePathRules, type FileResource } from '../../file-session';
 import {
-	filePathKey,
-	filePathName,
-	filePathParent,
-	isFilePathWithin,
-	type FilePathRules,
-	type FileResource,
-} from '../../file-session';
-import {
+	describeFileFolder,
 	scoreFuzzyItem,
 	topItems,
 	type FuzzyItem,
@@ -95,18 +89,6 @@ interface ScoredPick {
 	readonly source: QuickOpenSource;
 }
 
-/**
- * VS Code's description of a file in Quick Open, the label of its folder relative to the workspace:
- * the folder below the root, nothing for a file at the root, and the whole folder outside it.
- */
-function describeQuickOpenFile(path: string, root: string | null, rules: FilePathRules): string {
-	const parent = filePathParent(path, rules);
-	if (parent === null) return '';
-	if (root === null || !isFilePathWithin(parent, root, rules)) return parent;
-	if (filePathKey(parent, rules) === filePathKey(root, rules)) return '';
-	return parent.slice(root.endsWith(rules.separator) ? root.length : root.length + 1);
-}
-
 /** A whole label and description, highlighted as VS Code highlights a path typed whole. */
 function wholeHighlights(label: string, description: string): QuickOpenHighlights {
 	return {
@@ -123,7 +105,7 @@ function scoredPick(
 	labelOnly: boolean,
 	{ root, rules }: QuickOpenPickContext,
 ): ScoredPick {
-	const description = describeQuickOpenFile(resource.path, root, rules);
+	const description = describeFileFolder(resource.path, root, rules);
 	const item = {
 		description: labelOnly ? '' : description,
 		label: filePathName(resource.path, rules),
@@ -161,7 +143,7 @@ export function matchQuickOpenHistory(
 	const { rules, root } = context;
 	if (query.normalized === '') {
 		return entries.map((resource) => ({
-			description: describeQuickOpenFile(resource.path, root, rules),
+			description: describeFileFolder(resource.path, root, rules),
 			highlights: undefined,
 			label: filePathName(resource.path, rules),
 			resource,
@@ -209,7 +191,7 @@ export function typedQuickOpenPick(
 	resource: FileResource,
 	{ root, rules }: Pick<QuickOpenPickContext, 'root' | 'rules'>,
 ): QuickOpenPick {
-	const description = describeQuickOpenFile(resource.path, root, rules);
+	const description = describeFileFolder(resource.path, root, rules);
 	const label = filePathName(resource.path, rules);
 	return {
 		description,

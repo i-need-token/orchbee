@@ -32,7 +32,7 @@ describe('File Bar layout storage', () => {
 		'{"activeView":"timeline","hiddenToggles":[],"visible":true,"width":360}',
 		'{"activeView":"explorer","hiddenToggles":["timeline"],"visible":true,"width":360}',
 		'{"activeView":"explorer","hiddenToggles":["explorer","explorer"],"visible":true,"width":360}',
-		'{"activeView":"explorer","hiddenToggles":["explorer","source-control"],"visible":true,"width":360}',
+		'{"activeView":"explorer","hiddenToggles":["explorer","search","source-control"],"visible":true,"width":360}',
 		'{"activeView":"explorer","hiddenToggles":[],"visible":"yes","width":360}',
 		'{"activeView":"explorer","hiddenToggles":[],"visible":true,"width":0}',
 		'{"activeView":"explorer","hiddenToggles":[],"visible":true,"width":100000}',

@@ -2,7 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
+import { ContextMenu, ContextMenuTrigger, ViewProgress } from '@orchbee/ui/components';
 import * as React from 'react';
 import type { Ref } from 'react';
 
@@ -12,7 +12,6 @@ import { VirtualTree, type VirtualTreeOpenEvent, type VirtualTreeRow } from '../
 import type { ScmGitCommands } from './actions/scmGitActions';
 import { ScmChangesMenu } from './components/scm-changes-menu/ScmChangesMenu';
 import { ScmContextMenuContent } from './components/scm-context-menu-content/ScmContextMenuContent';
-import { ScmProgress } from './components/scm-progress/ScmProgress';
 import { ScmRepositoryRow } from './components/scm-repository-row/ScmRepositoryRow';
 import { ScmSash } from './components/scm-sash/ScmSash';
 import { ScmSectionHeader } from './components/scm-section-header/ScmSectionHeader';
@@ -273,7 +272,7 @@ export function SourceControl({
 	if (welcome.length > 0) {
 		return (
 			<div className={styles['root']} data-slot='source-control' ref={rootReference} tabIndex={-1}>
-				{busy ? <ScmProgress /> : null}
+				{busy ? <ViewProgress label={intl.formatMessage(sourceControlMessages.progress)} /> : null}
 				<ScmWelcome
 					items={welcome}
 					os={state.rules?.os ?? null}
@@ -290,7 +289,7 @@ export function SourceControl({
 	const bothExpanded = !sections.repositoriesCollapsed && !sections.changesCollapsed;
 	return (
 		<div className={styles['root']} data-slot='source-control' ref={rootReference} tabIndex={-1}>
-			{busy ? <ScmProgress /> : null}
+			{busy ? <ViewProgress label={intl.formatMessage(sourceControlMessages.progress)} /> : null}
 			<section
 				className={styles['section']}
 				data-collapsed={sections.repositoriesCollapsed ? '' : undefined}

@@ -18,16 +18,21 @@ import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/wo
 /** Each view's checkbox, labelled with its name as VS Code labels a container's. */
 const VIEW_LABELS: Readonly<Record<FileBarViewId, MessageDescriptor>> = {
 	explorer: fileBarMessages.explorer,
+	search: fileBarMessages.search,
 	'source-control': fileBarMessages.sourceControl,
 };
+
+const SHOW_VIEW_ACTION_IDS = {
+	explorer: WORKBENCH_ACTION_IDS.showExplorer,
+	search: WORKBENCH_ACTION_IDS.showSearch,
+	'source-control': WORKBENCH_ACTION_IDS.showSourceControl,
+} as const satisfies Readonly<Record<FileBarViewId, string>>;
 
 /** The Action that shows each view, whose shortcut its checkbox shows as VS Code's does. */
 export function showFileBarViewActionId(
 	view: FileBarViewId,
-): typeof WORKBENCH_ACTION_IDS.showExplorer | typeof WORKBENCH_ACTION_IDS.showSourceControl {
-	return view === 'explorer'
-		? WORKBENCH_ACTION_IDS.showExplorer
-		: WORKBENCH_ACTION_IDS.showSourceControl;
+): (typeof SHOW_VIEW_ACTION_IDS)[FileBarViewId] {
+	return SHOW_VIEW_ACTION_IDS[view];
 }
 
 interface FileBarRowMenuOptions {

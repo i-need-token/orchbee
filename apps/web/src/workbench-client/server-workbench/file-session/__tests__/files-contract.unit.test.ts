@@ -163,6 +163,18 @@ const REQUIRED_FLAGS: ReadonlyMap<string, readonly string[]> = new Map([
 	['git.push', ['setUpstream', 'tags']],
 	['git.sync', ['rebase']],
 	['search.find-files', ['followSymlinks', 'useIgnoreFiles', 'useParentIgnoreFiles']],
+	[
+		'search.text',
+		[
+			'caseSensitive',
+			'followSymlinks',
+			'multiline',
+			'regex',
+			'useIgnoreFiles',
+			'useParentIgnoreFiles',
+			'wholeWord',
+		],
+	],
 ]);
 const requestOp = z.looseObject({ op: z.string() });
 

@@ -21,11 +21,13 @@ import styles from './FileBarViewSwitcher.module.css';
 
 const VIEW_ICONS: Readonly<Record<FileBarViewId, ProductIconName>> = {
 	explorer: 'files',
+	search: 'search',
 	'source-control': 'source-control',
 };
 
 const VIEW_LABELS: Readonly<Record<FileBarViewId, MessageDescriptor>> = {
 	explorer: fileBarMessages.explorer,
+	search: fileBarMessages.search,
 	'source-control': fileBarMessages.sourceControl,
 };
 

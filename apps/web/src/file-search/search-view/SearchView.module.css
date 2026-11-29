@@ -1,0 +1,34 @@
+/* The view fills the File Bar's panel: its title, then the search widgets, the messages and the
+   results, which take the room left. The progress line lies over the top edge below the title, and
+   the view holds focus itself only while nothing inside it does, ringed as the File Bar's view is. */
+.root {
+	position: relative;
+	display: flex;
+	height: 100%;
+	min-height: 0;
+	flex-direction: column;
+	outline: none;
+}
+
+.root:focus-visible {
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+.body {
+	position: relative;
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+}
+
+.widgets {
+	flex: none;
+}
+
+/* The tree needs a definite size, which the room below the messages gives it. */
+.results {
+	position: relative;
+	min-height: 0;
+	flex: 1;
+}

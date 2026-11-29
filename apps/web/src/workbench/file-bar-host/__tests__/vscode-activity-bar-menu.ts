@@ -71,7 +71,11 @@ export const VSCODE_ACTIVITY_BAR_MENU: readonly (readonly VSCodeActivityBarMenuI
 		{
 			checkbox: true,
 			id: 'workbench.view.search',
-			orchbee: { kind: 'pending', slice: 'R1' },
+			orchbee: {
+				entry: 'search',
+				kind: 'offered',
+				shortcutOf: 'workbench.file-bar.show-search',
+			},
 			title: 'Search',
 		},
 		{

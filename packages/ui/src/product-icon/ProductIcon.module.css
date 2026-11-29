@@ -35,6 +35,10 @@
 	composes: codicon-bell from global;
 }
 
+.caseSensitive {
+	composes: codicon-case-sensitive from global;
+}
+
 .clipboard {
 	composes: codicon-clippy from global;
 }
@@ -97,6 +101,10 @@
 
 .ellipsis {
 	composes: codicon-ellipsis from global;
+}
+
+.exclude {
+	composes: codicon-exclude from global;
 }
 
 .expandAll {
@@ -203,6 +211,10 @@
 	composes: codicon-refresh from global;
 }
 
+.regex {
+	composes: codicon-regex from global;
+}
+
 .remove {
 	composes: codicon-remove from global;
 }
@@ -221,6 +233,10 @@
 
 .searchFuzzy {
 	composes: codicon-search-fuzzy from global;
+}
+
+.searchStop {
+	composes: codicon-search-stop from global;
 }
 
 .screenFull {
@@ -293,4 +309,8 @@
 
 .warning {
 	composes: codicon-warning from global;
+}
+
+.wholeWord {
+	composes: codicon-whole-word from global;
 }

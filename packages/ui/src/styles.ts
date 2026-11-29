@@ -4,9 +4,11 @@ import * as shadcnCompatibilityStyles from './styles.css';
 import * as fileIconStyles from './file-icon/FileIcon.module.css';
 import * as menuSearchStyles from './menu-search/MenuSearch.module.css';
 import * as productIconStyles from './product-icon/ProductIcon.module.css';
+import * as viewProgressStyles from './view-progress/ViewProgress.module.css';
 
 void designTokenStyles;
 void shadcnCompatibilityStyles;
 void fileIconStyles;
 void menuSearchStyles;
 void productIconStyles;
+void viewProgressStyles;

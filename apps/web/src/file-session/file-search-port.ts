@@ -46,6 +46,72 @@ export interface FileList {
 	find(query: string, maximum: number, signal: AbortSignal): Promise<FileResult<FileFindResult>>;
 }
 
+/**
+ * `[startLine, startColumn, endLine, endColumn]` from 0, columns in UTF-16 code units and the end
+ * exclusive, as VS Code's search ranges count them.
+ */
+export type FileTextSpan = readonly [
+	startLine: number,
+	startColumn: number,
+	endLine: number,
+	endColumn: number,
+];
+
+/** One matched range: where it lies in its file and in its match's preview. */
+export interface FileTextRange {
+	readonly preview: FileTextSpan;
+	readonly source: FileTextSpan;
+}
+
+/**
+ * A matched line, or the lines one match spans, as VS Code's text search result carries it; a line's
+ * ranges may arrive in more than one match, each with the same preview.
+ */
+export interface FileTextMatch {
+	/** The matched lines, cut around the matches as VS Code's preview options cut them. */
+	readonly preview: string;
+	readonly ranges: readonly FileTextRange[];
+}
+
+/** Matches in one file; a file's matches may span consecutive files of a batch and batches, in order. */
+export interface FileTextFile {
+	readonly matches: readonly FileTextMatch[];
+	readonly path: string;
+}
+
+/** A text search, as VS Code's text query names it for the folders it reads. */
+export interface FileTextQuery {
+	readonly caseSensitive: boolean;
+	/** Globs relative to each folder whose files are left out; a `!` glob is an exception. */
+	readonly excludes: readonly string[];
+	/** The folders read, each with globs its files must match beside the query's own. */
+	readonly folders: readonly { readonly includes: readonly string[]; readonly path: string }[];
+	readonly followSymlinks: boolean;
+	/** Globs relative to each folder that its files must match, when there are any. */
+	readonly includes: readonly string[];
+	/** The most matched ranges to report. */
+	readonly maxResults: number;
+	readonly multiline: boolean;
+	/** Literal text, or a JavaScript regular expression with `regex`. */
+	readonly pattern: string;
+	readonly preview: { readonly charsPerLine: number; readonly matchLines: number };
+	readonly regex: boolean;
+	readonly useIgnoreFiles: boolean;
+	/** Also reads ignore files above the folders, as VS Code's `search.useParentIgnoreFiles` does. */
+	readonly useParentIgnoreFiles: boolean;
+	readonly wholeWord: boolean;
+}
+
+/** How a text search ended once its last batch came. */
+export interface FileTextSearchEnd {
+	/** The search stopped at its maximum. */
+	readonly limitHit: boolean;
+	/** Matched lines left out because they are too long to carry. */
+	readonly omittedLongLines: number;
+	/** Folders searched again without following links, which form too many loops in them. */
+	readonly symlinkLoops: readonly string[];
+}
+
 /** Searching a Workspace's files, which the `files-search` capability offers. */
 export interface FileSearchPort {
 	/** A new file list of the files `query` names, made by its first find. */
@@ -55,4 +121,14 @@ export interface FileSearchPort {
 	 * as VS Code's Quick Open states a typed path before it shows it.
 	 */
 	statTyped(path: string, signal: AbortSignal): Promise<FileResult<FileStatItem>>;
+	/**
+	 * Searches the files' text as VS Code's text search does, handing `onFiles` each batch of results
+	 * as it comes, and settles once the last one came. Aborting `signal` stops the search, and no
+	 * batch comes after it.
+	 */
+	text(
+		query: FileTextQuery,
+		onFiles: (files: readonly FileTextFile[]) => void,
+		signal: AbortSignal,
+	): Promise<FileResult<FileTextSearchEnd>>;
 }

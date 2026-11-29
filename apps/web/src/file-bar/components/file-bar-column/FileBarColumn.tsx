@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 
 import { prefetchCodeEditor } from '../../../code-editor';
 import { FileExplorer, type FileExplorerFocus } from '../../../file-explorer';
+import { SearchView, type SearchViewFocus } from '../../../file-search';
 import {
 	SourceControl,
 	useSourceControlCount,
@@ -42,6 +43,7 @@ export function FileBarColumn({
 	onRowPointerDown,
 	onSelectView,
 	openFile,
+	openTexts,
 	platform,
 	quickInput,
 	reportActionOutcome,
@@ -72,13 +74,22 @@ export function FileBarColumn({
 	const viewId = `${idPrefix}-view`;
 	const [explorerMounted, setExplorerMounted] = useState(activeView === 'explorer');
 	if (activeView === 'explorer' && !explorerMounted) setExplorerMounted(true);
+	const [searchMounted, setSearchMounted] = useState(activeView === 'search');
+	if (activeView === 'search' && !searchMounted) setSearchMounted(true);
 	const [sourceControlMounted, setSourceControlMounted] = useState(activeView === 'source-control');
 	if (activeView === 'source-control' && !sourceControlMounted) setSourceControlMounted(true);
 	const explorerReference = useRef<FileExplorerFocus>(null);
+	const searchReference = useRef<SearchViewFocus>(null);
 	const sourceControlReference = useRef<SourceControlFocus>(null);
 	const focusView = useMemoizedFn((): boolean => {
-		const view =
-			activeView === 'explorer' ? explorerReference.current : sourceControlReference.current;
+		const references: Readonly<
+			Record<FileBarViewId, { readonly current: { focus(): void } | null }>
+		> = {
+			explorer: explorerReference,
+			search: searchReference,
+			'source-control': sourceControlReference,
+		};
+		const view = references[activeView].current;
 		view?.focus();
 		return view !== null;
 	});
@@ -148,6 +159,20 @@ export function FileBarColumn({
 							shortcutLabelForAction={shortcutLabelForAction}
 							storage={storage}
 							terminals={terminals}
+						/>
+					</div>
+				) : null}
+				{searchMounted ? (
+					<div className={styles['viewContent']} hidden={activeView !== 'search'}>
+						<SearchView
+							actionScope={actionScope}
+							openFile={openFile}
+							openTexts={openTexts}
+							platform={platform}
+							ref={searchReference}
+							returnToTerminal={returnToTerminal}
+							session={session}
+							shown={activeView === 'search'}
 						/>
 					</div>
 				) : null}

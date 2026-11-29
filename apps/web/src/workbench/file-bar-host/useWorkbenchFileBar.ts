@@ -463,8 +463,8 @@ export function useWorkbenchFileBar({
 		if (containsFocus(elementReference.current)) focusTerminal();
 		commit({ ...current, visible: false });
 	});
-	// VS Code's Show Explorer and Show Source Control: they show the view and focus it, and from the
-	// focused view they return focus to the terminal, as VS Code's return to the editor.
+	// VS Code's Show Explorer, Show Search and Show Source Control: they show the view and focus it,
+	// and from the focused view they return focus to the terminal, as VS Code's return to the editor.
 	const showView = useMemoizedFn((view: FileBarViewId) => {
 		const current = layoutReference.current;
 		if (shown && current.activeView === view && containsFocus(elementReference.current)) {

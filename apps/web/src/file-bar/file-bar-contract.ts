@@ -5,6 +5,7 @@ import type { ComponentType, PointerEvent, ReactElement } from 'react';
 
 import type { FileExplorerProps } from '../file-explorer';
 import type { FileOverlayChanges } from '../file-overlay';
+import type { FileSearchOpenText } from '../file-search';
 import type { FileResource, FileWorkspaceSession } from '../file-session';
 import type { SourceControlNotifications, SourceControlQuickInput } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
@@ -40,6 +41,12 @@ export type FileBarTerminals = FileExplorerProps['terminals'];
 /** What the Explorer's file operations share with the window: clipboard, tabs and undo. */
 export type FileBarFileOperations = FileExplorerProps['fileOperations'];
 
+/**
+ * The text a Workspace's open file tabs hold, unsaved edits included, which Search reads before the
+ * files on disk, as VS Code searches its open editors first.
+ */
+export type FileBarOpenTexts = (workspaceId: string) => readonly FileSearchOpenText[];
+
 /** What the Workbench tells the File Bar's column, which owns the views and their toggles. */
 export interface FileBarColumnProps {
 	readonly actionRuntime: ActionRuntime;
@@ -73,13 +80,15 @@ export interface FileBarColumnProps {
 	readonly onRowPointerDown: ((event: PointerEvent<HTMLElement>) => void) | null;
 	/** Opens a file in the shown Workspace's overlay, where the views open their files. */
 	readonly openFile: FileExplorerProps['openFile'];
+	/** The text a Workspace's open tabs hold, which Search reads before the disk. */
+	readonly openTexts: FileBarOpenTexts;
 	/** Which platform's keys the views answer to, as VS Code's lists do on it. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** The window's quick input, where the views ask what VS Code asks there. */
 	readonly quickInput: SourceControlQuickInput;
 	/** Runs an Action chosen from a view's context menu and says its refusal or failure. */
 	readonly reportActionOutcome: FileExplorerProps['reportActionOutcome'];
-	/** Gives the keys back to the current terminal, which Escape in the Explorer does. */
+	/** Gives the keys back to the current terminal, which Escape in the views does. */
 	readonly returnToTerminal: FileExplorerProps['returnToTerminal'];
 	/**
 	 * The toggles row's menu as it opens, VS Code's activity bar menu with File Bar wording: a checkbox

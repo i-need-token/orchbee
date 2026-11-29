@@ -69,7 +69,7 @@ export interface FileWorkspaceSession {
 	 * is; such a file asks before it opens past a smaller size.
 	 */
 	readonly remote: boolean;
-	/** Quick Open's file lists and typed paths; only with `files-search`. */
+	/** Quick Open's file lists and typed paths, and the Search view's text searches; only with `files-search`. */
 	readonly search: FileSearchPort;
 	readonly tree: FileTreePort;
 	readonly workspaceId: string;

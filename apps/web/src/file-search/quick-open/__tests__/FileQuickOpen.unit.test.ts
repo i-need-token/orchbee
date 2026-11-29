@@ -119,6 +119,7 @@ function machine() {
 						stated.push(path);
 						return session.search.statTyped(path, signal);
 					},
+					text: (query, onFiles, signal) => session.search.text(query, onFiles, signal),
 				},
 			};
 		},

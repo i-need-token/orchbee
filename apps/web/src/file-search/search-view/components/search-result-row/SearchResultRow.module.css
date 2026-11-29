@@ -1,0 +1,80 @@
+/* VS Code's search result labels: a name, its quieter folder 6px after it, and the count badge
+   12px from the row's end. */
+.root {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+
+.label {
+	display: flex;
+	min-width: 0;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+
+.name {
+	min-width: 0;
+	flex: 0 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The folder gives up its room long before the name does. */
+.description {
+	min-width: 0;
+	flex: 0 100 auto;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* VS Code's count badge at the row's end. */
+.count {
+	box-sizing: border-box;
+	min-width: var(--ob-ref-size-control-2xs);
+	flex: none;
+	margin-inline: auto var(--ob-ref-space-3);
+	padding-inline: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: center;
+}
+
+/* VS Code's +N before a match that spans more lines, quieter than the text. */
+.lines {
+	flex: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+}
+
+/* A match's line keeps its spaces and cuts at the row's end. */
+.match {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: pre;
+}
+
+/* VS Code's find match highlight, in the color the trees highlight what a find matched. */
+.inside {
+	color: var(--ob-sys-color-text-link);
+}
+
+.spoken {
+	position: absolute;
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

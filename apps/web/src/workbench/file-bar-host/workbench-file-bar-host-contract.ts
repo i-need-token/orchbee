@@ -1,6 +1,6 @@
 import type { ActionRuntime } from '@orchbee/actions';
 
-import type { FileBarFileOperations, FileBarTerminals } from '../../file-bar';
+import type { FileBarFileOperations, FileBarOpenTexts, FileBarTerminals } from '../../file-bar';
 import type { FileOverlayEditorHost, FileTabContents } from '../../file-overlay';
 import type { FileSessionPort } from '../../file-session';
 import type { UserSettingsControl } from '../../user-settings';
@@ -72,6 +72,8 @@ export interface WorkbenchFileBarHostView {
 	readonly notifications: WorkbenchNotificationQueue;
 	/** Opens a followed terminal file link in the overlay; absent without file sessions. */
 	readonly openTerminalFile: WorkbenchTerminalFileOpener | undefined;
+	/** The text each Workspace's open file tabs hold, which Search reads before the disk. */
+	readonly openTexts: FileBarOpenTexts;
 	readonly quickInput: WorkbenchQuickInputSessions;
 	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
 	/** Drops of the File Bar's files on terminals. */

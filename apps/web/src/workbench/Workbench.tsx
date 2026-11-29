@@ -647,6 +647,7 @@ export function Workbench({
 						onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
 						onSelectView={fileBarContent.onSelectView}
 						openFile={fileBarView.fileOverlay.openFile}
+						openTexts={fileBarView.openTexts}
 						platform={shortcutPlatform}
 						quickInput={fileBarView.quickInput}
 						reportActionOutcome={view.reportActionOutcome}

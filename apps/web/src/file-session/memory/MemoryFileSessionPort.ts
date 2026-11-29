@@ -10,13 +10,14 @@ import type {
 	FileSessionPort,
 	FileWorkspaceSession,
 } from '../file-session-port';
-import type { FileFindResult } from '../file-search-port';
+import type { FileFindResult, FileTextSearchEnd } from '../file-search-port';
 import type { FileListPage, FileStatItem } from '../file-tree-port';
 import { MemoryAnswering } from './MemoryAnswering';
 import { MemoryFileSystem, type MemoryFileOptions, type MemoryNode } from './MemoryFileSystem';
 import { MemoryGit } from './MemoryGit';
 import { MemoryMutations } from './MemoryMutations';
 import { memoryDigest, memoryVersion, readMemoryContent } from './memory-content';
+import { searchMemoryText, type MemoryTextFound } from './searchMemoryText';
 import { filePathChild, filePathParent, isFilePathWithin } from '../file-paths';
 import type { MemoryRootStream, MemorySessionState } from './memory-session-state';
 
@@ -411,6 +412,30 @@ export class MemoryFileSessionPort implements FileSessionPort {
 								: { entry: this.files.entry(node), kind: 'entry', path },
 						);
 					}),
+				// Each file found answers as a batch of its own, so a test that holds answers sees them
+				// arrive one by one.
+				text: async (query, onFiles, signal) => {
+					const found = await this.answering.answer(session, signal, () => {
+						if (!this.capabilities.has('files-search')) {
+							return failure<MemoryTextFound>('invalid-request');
+						}
+						const searched = searchMemoryText(this.files, query);
+						return searched === null ? failure<MemoryTextFound>('invalid-regex') : ok(searched);
+					});
+					if (found.kind === 'error') return found;
+					for (const file of found.value.files) {
+						const batch = await this.answering.answer(session, signal, () => ok(file));
+						if (batch.kind === 'error') return batch;
+						onFiles([batch.value]);
+					}
+					return this.answering.answer(session, signal, () =>
+						ok<FileTextSearchEnd>({
+							limitHit: found.value.limitHit,
+							omittedLongLines: 0,
+							symlinkLoops: [],
+						}),
+					);
+				},
 			},
 			subscribe: (listener) => this.subscribe(session, listener),
 			tree: {

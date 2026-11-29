@@ -22,3 +22,9 @@ export {
 } from './quick-open-history-storage';
 export type { QuickOpenHistoryStorage } from './quick-open-history-storage';
 export { resolveQuickOpenPath } from './resolveQuickOpenPath';
+export { compareSearchPaths } from './compareSearchPaths';
+export { describeFileFolder } from './describeFileFolder';
+export { previewTextMatch, textSearchRowPreview } from './text-search-preview';
+export type { TextSearchRowPreview } from './text-search-preview';
+export { planTextSearch, searchRegexError } from './text-search-query';
+export type { TextSearchInput } from './text-search-query';
