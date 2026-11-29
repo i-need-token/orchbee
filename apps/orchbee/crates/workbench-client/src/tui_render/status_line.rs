@@ -198,6 +198,10 @@ pub(super) fn render(
             }
             PersistentStatus::Disconnected => (copy.disconnected.to_owned(), Role::StatusError),
             PersistentStatus::Reconnecting => (copy.reconnecting.to_owned(), Role::StatusWarning),
+            PersistentStatus::MachineDisconnected => {
+                (copy.machine_disconnected.to_owned(), Role::StatusWarning)
+            }
+            PersistentStatus::MachineGivenUp => (copy.cant_reconnect.to_owned(), Role::StatusError),
             PersistentStatus::TerminalEnded(TerminalEnd::Exited(_)) => {
                 (copy.terminal_exited.to_owned(), Role::StatusWarning)
             }

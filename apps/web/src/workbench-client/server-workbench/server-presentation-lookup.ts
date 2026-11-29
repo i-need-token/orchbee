@@ -18,6 +18,26 @@ export function findServerPresentation(
 	return null;
 }
 
+/**
+ * The machine whose remote node runs a Presentation's terminal, as its Workspace's Directory names
+ * it; null when it runs on this computer or this snapshot holds no such Presentation.
+ */
+export function findServerPresentationMachine(
+	snapshot: WorkbenchSnapshot,
+	presentationId: string,
+): string | null {
+	const context = snapshot.terminalContexts.find((candidate) =>
+		candidate.tabs.some((tab) => findInNode(tab.root, presentationId) !== null),
+	);
+	if (context === undefined) return null;
+	const { directories, workspaces } = snapshot.navigation;
+	const directoryId = workspaces.find(
+		(workspace) => workspace.terminalContextId === context.terminalContextId,
+	)?.primaryDirectoryId;
+	if (directoryId === null || directoryId === undefined) return null;
+	return directories.find((directory) => directory.directoryId === directoryId)?.machine ?? null;
+}
+
 function findInNode(
 	node: WorkbenchPanelNode,
 	presentationId: string,

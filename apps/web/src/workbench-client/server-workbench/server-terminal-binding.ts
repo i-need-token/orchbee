@@ -1,7 +1,7 @@
 import type { WorkbenchPanelNode, WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
 
 import type { ServerTerminalBinding } from '../server-connection';
-import { findServerPresentation } from './findServerPresentation';
+import { findServerPresentation } from './server-presentation-lookup';
 
 /** The terminal a Presentation is bound to in this snapshot, if it holds one. */
 export function findServerTerminalBinding(

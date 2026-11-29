@@ -4,7 +4,7 @@ import {
 } from '@orchbee/workbench-client-protocol';
 
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
-import { findServerPresentation } from './findServerPresentation';
+import { findServerPresentation } from './server-presentation-lookup';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 
 /** The Server applies an acknowledgement under one lock, so a later answer was lost. */

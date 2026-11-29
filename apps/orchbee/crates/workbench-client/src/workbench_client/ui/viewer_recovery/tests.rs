@@ -4,7 +4,7 @@ use crate::workbench_client::mailbox::{
     CommandLease, EventDeadline, MutationResult, QueuedCommand, UiReply, WorkerEvent,
 };
 use crate::workbench_client::ui::tests::publication_hint::{
-    attach_split_peer, ready_split_ui, ready_split_ui_with_mode, split_snapshot,
+    attach_split_peer, ready_split_ui, ready_split_ui_with_mode, ready_ui_over, split_snapshot,
     split_survivor_snapshot, starting_split_ui,
 };
 use crate::workbench_state::{
@@ -131,6 +131,99 @@ fn reconnecting_drops_typed_keys_and_serving_reattaches_at_once() {
     assert_eq!(selected.tab_id(), focus.pane().tab_id());
     assert_eq!(selected.panel(), focus.pane().panel());
     assert!(selected.generation() > focus.pane().generation());
+    assert!(ui.state.as_ref().unwrap().invariant_holds());
+}
+
+/// While the shown Workspace's machine serves none of its terminals, what is typed there is
+/// dropped, never sent late, and no re-attach starts however long it takes; once its node serves
+/// again, the shown Tab re-attaches at once, as serving again does. Both locales name the state.
+#[test]
+fn an_unreachable_machine_drops_typed_keys_and_its_return_reattaches_at_once() {
+    use crate::localization::{Locale, PersistentStatus};
+    use orchbee_workbench_protocol::{
+        Directory, TerminalRuntimeMachine, TerminalRuntimeMachineState, WorkbenchDirectoryId,
+        WorkbenchDirectoryPath, WorkbenchMachineId, WorkerId,
+    };
+    let machine = WorkbenchMachineId::parse(&format!("{:032x}", 4_001)).unwrap();
+    let directory = WorkbenchDirectoryId::parse(&format!("{:032x}", 4_002)).unwrap();
+    let mut snapshot = split_snapshot(1);
+    snapshot.navigation.directories.push(Directory {
+        directory_id: directory.clone(),
+        worker_id: WorkerId::parse(&format!("{:032x}", 4_003)).unwrap(),
+        path: WorkbenchDirectoryPath::parse("/home/build").unwrap(),
+        machine: Some(machine.clone()),
+    });
+    snapshot.navigation.workspaces[0].primary_directory_id = Some(directory);
+    let controller = ControllerMode::Controlling(ControllerId::parse(&"33".repeat(16)).unwrap());
+    let (mut ui, mailbox, clock, elapsed) = ready_ui_over(&snapshot, controller);
+    while let Some(lease) = mailbox.try_recv().unwrap() {
+        mailbox.finish_lease(lease).unwrap();
+    }
+
+    ui.terminal_runtime
+        .observe_machines(vec![TerminalRuntimeMachine {
+            machine: machine.clone(),
+            state: TerminalRuntimeMachineState::Disconnected,
+        }]);
+    ui.tick();
+    assert_eq!(
+        ui.view().machine_runtime(),
+        Some(TerminalRuntimeMachineState::Disconnected)
+    );
+    for (locale, state) in [
+        (Locale::EnUs, "Machine disconnected"),
+        (Locale::ZhCn, "机器已断开"),
+    ] {
+        let status = ui.view().status(locale, 120);
+        assert_eq!(
+            status.persistent,
+            Some(PersistentStatus::MachineDisconnected)
+        );
+        assert!(status.text.ends_with(state), "{}", status.text);
+    }
+    assert!(
+        ui.forward(b"typed while disconnected"),
+        "the keys are taken without a refusal notice"
+    );
+    while let Some(lease) = mailbox.try_recv().unwrap() {
+        assert!(
+            !matches!(lease.record(), QueuedCommand::Input(_)),
+            "nothing typed while the machine is disconnected is sent"
+        );
+        mailbox.finish_lease(lease).unwrap();
+    }
+
+    let focus = ui.state.as_ref().unwrap().focus_pane_ref().unwrap();
+    mailbox
+        .publish_notice_before(
+            WorkerEvent::PaneFailed {
+                key: focus.clone(),
+                fault: PaneFault::ViewerLost,
+            },
+            clock.now() + OPERATION_TOTAL,
+            &clock,
+        )
+        .unwrap();
+    ui.tick();
+    assert!(ui.state.as_ref().unwrap().focused_viewer_lost());
+    let lost_at = elapsed.load(Ordering::SeqCst);
+    elapsed.store(lost_at + 10_000, Ordering::SeqCst);
+    ui.tick();
+    assert!(
+        queued_switch(&mailbox).is_none(),
+        "no attempt starts while the machine is unreachable"
+    );
+
+    ui.terminal_runtime.observe_machines(Vec::new());
+    ui.tick();
+    assert_eq!(ui.view().machine_runtime(), None);
+    let lease = queued_switch(&mailbox).expect("the re-attach once the node serves again");
+    let QueuedCommand::Switch(marker) = lease.record() else {
+        unreachable!("queued_switch answers a Switch");
+    };
+    let selected = marker.target().selected().key();
+    assert_eq!(selected.tab_id(), focus.pane().tab_id());
+    assert_eq!(selected.panel(), focus.pane().panel());
     assert!(ui.state.as_ref().unwrap().invariant_holds());
 }
 

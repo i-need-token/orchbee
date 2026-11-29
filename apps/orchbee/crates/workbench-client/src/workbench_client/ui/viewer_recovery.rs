@@ -8,7 +8,8 @@
 //! While the Session's Server replaces a lost Worker, or once it gave up, no attach can succeed,
 //! so no attempt starts. When it serves again, the shown Tab re-attaches at once under a fresh
 //! recovery deadline, the attempt budget starts over, and the Agent streams the Server closed open
-//! again; nothing announces the return.
+//! again; nothing announces the return. The same holds while the shown Workspace's machine serves
+//! none of its terminals: once its node serves again, the shown Tab re-attaches as it would.
 
 use super::{
     ActionBuildError, AdmissionError, CarrierFailure, CommandMailbox, OperationDeadlines,
@@ -96,9 +97,10 @@ impl ViewerRecovery {
 
 impl WorkbenchClientUi {
     /// Settles the Session's terminal-runtime stream. Serving again after a replacement arms the
-    /// shown Tab's re-attach and reopens the Agent streams the Server closed. A shared connection
-    /// that lost its Server retires the Client: what reconnects may be another Server, which holds
-    /// none of its viewers or registration, so the shell starts a new Client in its place.
+    /// shown Tab's re-attach and reopens the Agent streams the Server closed; a machine whose node
+    /// serves again arms the re-attach alone. A shared connection that lost its Server retires the
+    /// Client: what reconnects may be another Server, which holds none of its viewers or
+    /// registration, so the shell starts a new Client in its place.
     pub(super) fn drive_terminal_runtime(&mut self) -> bool {
         let session = self
             .state
@@ -112,8 +114,15 @@ impl WorkbenchClientUi {
         let previous = std::mem::replace(&mut self.terminal_runtime_state, state);
         // A replacement too quick for its frames to arrive still ends in a later serving revision.
         let served_again = self.terminal_runtime.take_served_again();
+        let machines_changed = self.terminal_machines != self.terminal_runtime.machines();
+        if machines_changed {
+            self.terminal_machines = self.terminal_runtime.machines().to_vec();
+        }
+        if self.terminal_runtime.take_machine_returned() && state == TerminalRuntimeState::Serving {
+            self.runtime_reattach = true;
+        }
         if previous == state && !served_again {
-            return false;
+            return machines_changed;
         }
         self.runtime_reattach = state == TerminalRuntimeState::Serving;
         if self.runtime_reattach {
@@ -133,7 +142,9 @@ impl WorkbenchClientUi {
     /// shortly without spending an attempt and never shows a busy notice; only a broken Client
     /// invariant, identity, or carrier ends the Client.
     pub(super) fn drive_viewer_recovery(&mut self, mailbox: &Arc<CommandMailbox>) -> bool {
-        if self.terminal_runtime_state != TerminalRuntimeState::Serving {
+        if self.terminal_runtime_state != TerminalRuntimeState::Serving
+            || self.shown_machine_unreachable()
+        {
             // Spent attempts belonged to a Worker that is gone; the replacement starts afresh.
             self.viewer_recovery = ViewerRecovery::default();
             return false;

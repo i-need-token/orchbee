@@ -1647,7 +1647,9 @@ the local Session.
   nothing, the hub's own retries included, connects it again until Connect saves it enabled; its
   Session and terminals keep running. The hub connects a machine saved enabled once it reloads the
   catalog, as it keeps every enabled machine while the TUI holds it. A save that fails leaves the
-  machine as it was and says so.
+  machine as it was and says so. In development and test builds, the terminals this Session runs
+  on the machine's remote node keep running too and show the machine
+  [unreachable](native-panel-lifecycle.md#unreachable-machine) until it is connected.
 - **Logins.** Connect, Retry, Retry now, Log in, Install and Update let that machine's login ask
   this TUI for 60 seconds, and for as long as its question is open or its install runs, since only
   a login the person waits for may [ask](#login-questions); an install logs in again for its copy

@@ -32,6 +32,15 @@ command fails with the usual unavailable failure (exit 4); a refused handshake i
 that fails after the snapshot fails the command with that failure, never a partial document. Where
 the platform cannot ask a Session for its processes, `result.server` is `{"kind":"unsupported"}`.
 
+When the Session's handshake answer lists `terminal-runtime`, `status` also reads its
+[terminal-runtime state](../../../schemas/workbench/README.md#session-terminal-runtime-reads) on the
+snapshot's connection: text adds a Terminals line (Ready, Reconnecting… or Can't reconnect) and the
+document `result.terminalRuntime`. When that state names machines whose remote node serves none of
+the Session's terminals, which it does only in development and test builds, text adds a Machine line
+for each, with the label the Session's saved machines give it, or its ID, and its state
+(Reconnecting…, Disconnected or Can't reconnect), and `result.terminalMachines` lists them, empty
+while none is named.
+
 ## `doctor`
 
 `doctor` runs six fixed checks in order. Each folds the facts one existing collector gathers into a

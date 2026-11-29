@@ -156,6 +156,7 @@ impl WorkbenchClientUi {
         self.agent_catalog.close();
         self.terminal_runtime.close();
         self.terminal_runtime_state = orchbee_workbench_protocol::TerminalRuntimeState::Serving;
+        self.terminal_machines.clear();
         self.runtime_reattach = false;
         self.board.retire_start_catalog();
         self.settings.close();

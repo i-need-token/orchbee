@@ -296,6 +296,7 @@ fn status_text_reports_selected_session_identity_client_version_and_counts() {
                 bound_terminals: 6,
                 server: None,
                 terminal_runtime: None,
+                terminal_machines: None,
             }),
             json!({"kind":"workbench-snapshot","sessionId":ID,"revision":"999"}),
             &QueryCommand::Status,
@@ -358,6 +359,7 @@ fn status_text_reports_selected_session_identity_client_version_and_counts() {
             bound_terminals: 0,
             server: None,
             terminal_runtime: None,
+            terminal_machines: None,
         }),
         json!({"kind":"workbench-snapshot","sessionId":ID,"revision":"999"}),
         &QueryCommand::Status,
@@ -395,6 +397,82 @@ fn processes() -> orchbee_connection_handshake::QueryResult {
     .unwrap()
 }
 
+/// Each machine the Session's terminal runtime names reads by its saved label, or by its ID
+/// without one, in both locales, and the document `status` writes matches its schema.
+#[test]
+fn status_names_each_unreachable_machine_and_its_document_matches_the_schema() {
+    use crate::cli::results::StatusMachine;
+    use orchbee_workbench_protocol::{TerminalRuntimeMachineState, TerminalRuntimeState};
+    let unlabeled = "0123456789abcdef0123456789abcdef";
+    let doc = StatusDoc {
+        session_id: ID.to_owned(),
+        revision: "3".to_owned(),
+        session_name: None,
+        client_version: env!("CARGO_PKG_VERSION").to_owned(),
+        projects: 0,
+        workspaces: 1,
+        tabs: 1,
+        panels: 1,
+        bound_terminals: 1,
+        server: None,
+        terminal_runtime: Some(TerminalRuntimeState::Serving),
+        terminal_machines: Some(vec![
+            StatusMachine {
+                machine: "fedcba9876543210fedcba9876543210".to_owned(),
+                label: Some("build".to_owned()),
+                state: TerminalRuntimeMachineState::Disconnected,
+            },
+            StatusMachine {
+                machine: unlabeled.to_owned(),
+                label: None,
+                state: TerminalRuntimeMachineState::Reconnecting,
+            },
+        ]),
+    };
+    let source = json!({"kind":"workbench-snapshot","sessionId":ID,"revision":"3"});
+    for (locale, machine, disconnected, reconnecting) in [
+        (Locale::EnUs, "Machine", "Disconnected", "Reconnecting…"),
+        (Locale::ZhCn, "机器", "已断开", "正在重新连接…"),
+    ] {
+        let output = success_output(
+            Projection::Status(doc.clone()),
+            source.clone(),
+            &QueryCommand::Status,
+            OutputFormat::Text,
+            locale,
+        );
+        let text = String::from_utf8(output.stdout).unwrap();
+        for value in [
+            format!("build · {disconnected}"),
+            format!("{unlabeled} · {reconnecting}"),
+        ] {
+            assert!(
+                text.lines()
+                    .any(|line| line.starts_with(machine) && line.trim_end().ends_with(&value)),
+                "{text}"
+            );
+        }
+    }
+    let output = success_output(
+        Projection::Status(doc),
+        source,
+        &QueryCommand::Status,
+        OutputFormat::Json,
+        Locale::EnUs,
+    );
+    let mut document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let schema: Value =
+        serde_json::from_str(include_str!("../schemas/orchbee.status.json")).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    validator.validate(&document).unwrap();
+    assert_eq!(
+        document["result"]["terminalMachines"][1],
+        json!({"machine": unlabeled, "label": null, "state": "reconnecting"})
+    );
+    document["result"]["terminalMachines"][0]["state"] = json!("serving");
+    assert!(!validator.is_valid(&document));
+}
+
 #[test]
 fn status_text_lists_each_session_process_on_its_own_line() {
     for (locale, server, worker, restart) in [
@@ -419,6 +497,7 @@ fn status_text_lists_each_session_process_on_its_own_line() {
                 bound_terminals: 0,
                 server: Some(processes()),
                 terminal_runtime: None,
+                terminal_machines: None,
             }),
             json!({"kind":"workbench-snapshot","sessionId":ID,"revision":"1"}),
             &QueryCommand::Status,
@@ -550,6 +629,7 @@ fn list_and_status_machine_documents_keep_their_exact_json_bytes() {
         bound_terminals: 5,
         server: Some(processes()),
         terminal_runtime: None,
+        terminal_machines: None,
     };
     let status_output = success_output(
         Projection::Status(status.clone()),

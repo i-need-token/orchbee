@@ -112,6 +112,18 @@ pub(crate) struct StatusDoc {
     pub(crate) server: Option<orchbee_connection_handshake::QueryResult>,
     /// The Session's terminal-runtime state; none from a Server without that read.
     pub(crate) terminal_runtime: Option<orchbee_workbench_protocol::TerminalRuntimeState>,
+    /// Each machine whose remote node serves none of the Session's terminals; none from a Server
+    /// that names no machines to this Client.
+    pub(crate) terminal_machines: Option<Vec<StatusMachine>>,
+}
+
+/// A machine `status` names: its ID, its saved label when the Session's catalog has one, and why
+/// its node serves none of the Session's terminals.
+#[derive(Clone, Debug)]
+pub(crate) struct StatusMachine {
+    pub(crate) machine: String,
+    pub(crate) label: Option<String>,
+    pub(crate) state: orchbee_workbench_protocol::TerminalRuntimeMachineState,
 }
 
 #[derive(Clone, Debug)]
@@ -1492,6 +1504,18 @@ impl Projection {
                 if let Some(state) = doc.terminal_runtime {
                     result["terminalRuntime"] = json!(state);
                 }
+                if let Some(machines) = &doc.terminal_machines {
+                    result["terminalMachines"] = machines
+                        .iter()
+                        .map(|machine| {
+                            json!({
+                                "machine": machine.machine,
+                                "label": machine.label,
+                                "state": machine.state,
+                            })
+                        })
+                        .collect();
+                }
                 result
             }
             Self::ProjectList(rows) => json!({
@@ -2576,7 +2600,20 @@ pub(crate) fn status(snapshot: &Snapshot, facts: super::query::StatusFacts) -> P
         panels,
         bound_terminals,
         server: facts.server,
-        terminal_runtime: facts.terminal_runtime,
+        terminal_runtime: facts.terminal_runtime.as_ref().map(|runtime| runtime.state),
+        terminal_machines: facts
+            .terminal_runtime
+            .and_then(|runtime| runtime.machines)
+            .map(|machines| {
+                machines
+                    .into_iter()
+                    .map(|named| StatusMachine {
+                        label: facts.machine_labels.get(named.machine.as_str()).cloned(),
+                        machine: named.machine.as_str().to_owned(),
+                        state: named.state,
+                    })
+                    .collect()
+            }),
     })
 }
 

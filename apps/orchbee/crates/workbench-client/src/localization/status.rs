@@ -12,8 +12,12 @@ pub(crate) struct StatusText {
     pub(crate) focus_sidebar: &'static str,
     pub(crate) directory_missing: &'static str,
     pub(crate) disconnected: &'static str,
-    /// The Server is replacing a lost Worker.
+    /// The Server is replacing a lost Worker, or reaching a machine's node again.
     pub(crate) reconnecting: &'static str,
+    /// A person disconnected the shown Workspace's machine.
+    pub(crate) machine_disconnected: &'static str,
+    /// The Server gave up replacing a lost Worker, or reaching a machine's node.
+    pub(crate) cant_reconnect: &'static str,
     pub(crate) terminal_exited: &'static str,
     pub(crate) resize_pending: &'static str,
     pub(crate) divider: &'static str,
@@ -46,6 +50,8 @@ const EN_US: StatusText = StatusText {
     directory_missing: "Directory missing",
     disconnected: "Disconnected",
     reconnecting: "Reconnecting…",
+    machine_disconnected: "Machine disconnected",
+    cant_reconnect: "Can't reconnect",
     terminal_exited: "Terminal exited",
     resize_pending: "Resizing",
     divider: "Divider",
@@ -77,6 +83,8 @@ const ZH_CN: StatusText = StatusText {
     directory_missing: "目录不存在",
     disconnected: "已断开",
     reconnecting: "正在重新连接…",
+    machine_disconnected: "机器已断开",
+    cant_reconnect: "无法重新连接",
     terminal_exited: "终端已退出",
     resize_pending: "正在调整",
     divider: "分隔线",
@@ -147,7 +155,12 @@ pub(crate) enum PersistentStatus {
     /// placeholder offers the actions.
     DirectoryUnavailable,
     Disconnected,
-    /// The Server is replacing a lost Worker.
+    /// The Server is replacing a lost Worker, or reaching the shown Workspace's machine again.
     Reconnecting,
+    /// A person disconnected the shown Workspace's machine, whose node serves none of its
+    /// terminals.
+    MachineDisconnected,
+    /// The Server stopped reaching the shown Workspace's machine.
+    MachineGivenUp,
     TerminalEnded(super::TerminalEnd),
 }

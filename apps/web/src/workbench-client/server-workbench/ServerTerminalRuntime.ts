@@ -16,11 +16,16 @@ type TerminalRuntimeOutcome = Extract<
 	WorkbenchResponse,
 	{ readonly kind: 'workbench.terminal-runtime.result' }
 >['outcome'];
+type CurrentRuntime = Extract<TerminalRuntimeOutcome, { readonly kind: 'current' }>['runtime'];
 /** `serving`, `reconnecting` while the Server replaces a lost Worker, or `given-up`. */
-export type ServerTerminalRuntimeState = Extract<
-	TerminalRuntimeOutcome,
-	{ readonly kind: 'current' }
->['runtime']['state'];
+export type ServerTerminalRuntimeState = CurrentRuntime['state'];
+/**
+ * Why a machine's remote node serves none of the Session's terminals: `reconnecting` while the
+ * Server reaches it again, `disconnected` while a person disconnected the machine, or `given-up`.
+ */
+export type ServerTerminalMachineState = NonNullable<CurrentRuntime['machines']>[number]['state'];
+
+const NO_MACHINES: ReadonlyMap<string, ServerTerminalMachineState> = new Map();
 
 /** A stream the Server closed opens again after this long. */
 const REOPEN_MILLISECONDS = 2000;
@@ -33,8 +38,10 @@ interface ServerTerminalRuntimeOptions {
 /**
  * The Session's terminal-runtime state, read over one `workbench.terminal-runtime` State stream that
  * this window holds while it is connected; only a Server whose handshake lists the capability is
- * asked. A later revision replaces the state shown. While no stream answers, the state is `serving`,
- * so each terminal keeps its own recovery as it would without the read.
+ * asked. A later revision replaces the state shown, and every frame names the machines whose remote
+ * node serves no terminal, which change without a new revision. While no stream answers, the state
+ * is `serving` and no machine is named, so each terminal keeps its own recovery as it would without
+ * the read.
  */
 export class ServerTerminalRuntime {
 	readonly #connection: ServerTerminalRuntimeOptions['connection'];
@@ -46,6 +53,7 @@ export class ServerTerminalRuntime {
 	/** The revision the open stream last answered with; a reopened stream starts again. */
 	#revision: bigint | null = null;
 	#state: ServerTerminalRuntimeState = 'serving';
+	#machines = NO_MACHINES;
 
 	constructor({ connection, sessionId }: ServerTerminalRuntimeOptions) {
 		this.#connection = connection;
@@ -54,6 +62,10 @@ export class ServerTerminalRuntime {
 	}
 
 	getSnapshot = (): ServerTerminalRuntimeState => this.#state;
+
+	/** Why `machine`'s remote node serves none of the Session's terminals, or null while it serves. */
+	getMachineState = (machine: string): ServerTerminalMachineState | null =>
+		this.#machines.get(machine) ?? null;
 
 	subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
@@ -69,9 +81,17 @@ export class ServerTerminalRuntime {
 		this.#listeners.clear();
 	}
 
-	#set(state: ServerTerminalRuntimeState): void {
-		if (this.#disposed || state === this.#state) return;
+	#set(
+		state: ServerTerminalRuntimeState,
+		machines: ReadonlyMap<string, ServerTerminalMachineState>,
+	): void {
+		if (this.#disposed) return;
+		const machinesChanged =
+			machines.size !== this.#machines.size ||
+			[...machines].some(([machine, named]) => this.#machines.get(machine) !== named);
+		if (state === this.#state && !machinesChanged) return;
 		this.#state = state;
+		this.#machines = machines;
 		for (const listener of this.#listeners) listener();
 	}
 
@@ -86,13 +106,18 @@ export class ServerTerminalRuntime {
 			return;
 		}
 		if (response.outcome.kind !== 'current') {
-			this.#set('serving');
+			this.#set('serving', NO_MACHINES);
 			return;
 		}
-		const { revision, state } = response.outcome.runtime;
-		if (this.#revision !== null && BigInt(revision) <= this.#revision) return;
+		const { machines = [], revision, state } = response.outcome.runtime;
+		// A change of the machines alone keeps the revision, so each frame names them as they stand.
+		const named = new Map(machines.map((entry) => [entry.machine, entry.state] as const));
+		if (this.#revision !== null && BigInt(revision) <= this.#revision) {
+			this.#set(this.#state, named);
+			return;
+		}
 		this.#revision = BigInt(revision);
-		this.#set(state);
+		this.#set(state, named);
 	}
 
 	#observe(): void {
@@ -117,7 +142,7 @@ export class ServerTerminalRuntime {
 				onClosed: () => {
 					if (this.#observation !== observation) return;
 					this.#observation = null;
-					this.#set('serving');
+					this.#set('serving', NO_MACHINES);
 					this.#reopen = setTimeout(() => {
 						this.#reopen = null;
 						this.#observe();

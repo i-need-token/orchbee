@@ -50,6 +50,7 @@ import {
 	createServerWorkbenchAuthority,
 	createServerWorkspaceLocations,
 	findServerPresentation,
+	findServerPresentationMachine,
 	findServerTerminalBinding,
 	listServerTerminalBindings,
 	mergeServerTerminalTitle,
@@ -547,7 +548,17 @@ export function createServerWorkbenchRuntime({
 		...(terminalCompletionReminderObserver === undefined
 			? {}
 			: { terminalCompletionReminderObserver }),
-		terminalRuntimeSource,
+		terminalRuntimeSource:
+			terminalRuntimeSource === undefined
+				? undefined
+				: {
+						getMachineSnapshot: (presentationId) => {
+							const machine = findServerPresentationMachine(session.snapshot, presentationId);
+							return machine === null ? null : terminalRuntimeSource.getMachineState(machine);
+						},
+						getSnapshot: terminalRuntimeSource.getSnapshot,
+						subscribe: terminalRuntimeSource.subscribe,
+					},
 	};
 
 	return {

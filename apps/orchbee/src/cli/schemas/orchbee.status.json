@@ -81,6 +81,27 @@
 					"description": "The Session's terminal-runtime state, absent from a Server without that read.",
 					"enum": ["serving", "reconnecting", "given-up"]
 				},
+				"terminalMachines": {
+					"description": "Each machine whose remote node serves none of the Session's terminals now, with the label the Session's saved machines give it, or null when they give none; absent from a Server that names no machines.",
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"type": "object",
+						"required": ["machine", "label", "state"],
+						"additionalProperties": false,
+						"properties": {
+							"machine": {
+								"$ref": "#/$defs/id"
+							},
+							"label": {
+								"type": ["string", "null"]
+							},
+							"state": {
+								"enum": ["reconnecting", "disconnected", "given-up"]
+							}
+						}
+					}
+				},
 				"server": {
 					"oneOf": [
 						{

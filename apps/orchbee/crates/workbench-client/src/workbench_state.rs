@@ -4407,6 +4407,14 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.cache.terminal_context_id()
     }
 
+    /// The machine whose remote node serves the current Workspace's Directory; `None` on this
+    /// computer.
+    pub(crate) fn workspace_machine(
+        &self,
+    ) -> Option<&'a orchbee_workbench_protocol::WorkbenchMachineId> {
+        self.state.cache.directory()?.machine.as_ref()
+    }
+
     pub(crate) fn unbound_panel_key(
         &self,
         panel: &crate::workbench_projection::ClientPanel,

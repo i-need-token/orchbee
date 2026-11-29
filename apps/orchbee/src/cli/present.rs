@@ -10,7 +10,8 @@ use serde_json::Value;
 use orchbee_agent_observation_protocol::AgentListOutcome;
 use orchbee_agent_observation_protocol::{AgentGetOutcome, AgentSessionDetail};
 use orchbee_workbench_protocol::{
-    LaunchProfileEntry, TerminalRuntimeState, WorktreeEntry, WorktreeEntryText,
+    LaunchProfileEntry, TerminalRuntimeMachineState, TerminalRuntimeState, WorktreeEntry,
+    WorktreeEntryText,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -941,6 +942,12 @@ fn status(
     ]
     .into_iter()
     .chain(doc.terminal_runtime.map(|_| text.status_terminals))
+    .chain(
+        doc.terminal_machines
+            .as_ref()
+            .filter(|machines| !machines.is_empty())
+            .map(|_| text.status_machine),
+    )
     .chain(processes.iter().map(|(label, _)| *label))
     .map(display_width)
     .max()
@@ -964,6 +971,25 @@ fn status(
             TerminalRuntimeState::GivenUp => text.status_terminals_given_up,
         };
         status_field(out, 0, text.status_terminals, value, label_width)?;
+    }
+    // Each machine whose node serves none of the Session's terminals, by its saved label.
+    for machine in doc.terminal_machines.iter().flatten() {
+        let state = match machine.state {
+            TerminalRuntimeMachineState::Reconnecting => text.status_terminals_reconnecting,
+            TerminalRuntimeMachineState::Disconnected => text.status_machine_disconnected,
+            TerminalRuntimeMachineState::GivenUp => text.status_terminals_given_up,
+        };
+        let name = machine
+            .label
+            .as_deref()
+            .map_or_else(|| machine.machine.clone(), escape);
+        status_field(
+            out,
+            0,
+            text.status_machine,
+            &format!("{name} · {state}"),
+            label_width,
+        )?;
     }
     status_field(
         out,

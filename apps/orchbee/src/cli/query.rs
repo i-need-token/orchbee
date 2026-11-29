@@ -127,10 +127,14 @@ pub(crate) fn read_snapshot() -> Result<Snapshot, Failure> {
 }
 
 /// What `status` reports beyond the snapshot: the Session's processes, none where the platform
-/// cannot ask, and its terminal-runtime state, none from a Server without that read.
+/// cannot ask, and its terminal-runtime state, none from a Server without that read, with the
+/// saved label of each machine it names.
 pub(crate) struct StatusFacts {
     pub(crate) server: Option<orchbee_connection_handshake::QueryResult>,
-    pub(crate) terminal_runtime: Option<orchbee_workbench_protocol::TerminalRuntimeState>,
+    pub(crate) terminal_runtime: Option<orchbee_workbench_protocol::WorkbenchTerminalRuntime>,
+    /// By machine ID, as the targeted Session's machine catalog saves them; empty when the runtime
+    /// names no machine or the catalog cannot be read.
+    pub(crate) machine_labels: std::collections::BTreeMap<String, String>,
 }
 
 /// `status`: the snapshot and, on the same connection, the Session's terminal-runtime state when
@@ -167,12 +171,19 @@ pub(crate) fn status_read() -> Result<(Snapshot, StatusFacts), Failure> {
         None
     };
     drop(client);
+    let machine_labels = terminal_runtime
+        .as_ref()
+        .and_then(|runtime| runtime.machines.as_ref())
+        .filter(|machines| !machines.is_empty())
+        .map(|_| saved_machine_labels())
+        .unwrap_or_default();
     if super::execution::admit(super::execution::Capability::RuntimeStatus).is_err() {
         return Ok((
             snapshot,
             StatusFacts {
                 server: None,
                 terminal_runtime,
+                machine_labels,
             },
         ));
     }
@@ -183,17 +194,34 @@ pub(crate) fn status_read() -> Result<(Snapshot, StatusFacts), Failure> {
         StatusFacts {
             server: Some(processes),
             terminal_runtime,
+            machine_labels,
         },
     ))
 }
 
-/// The snapshot's Session's terminal-runtime state, read once before `deadline`. Its failures
-/// classify like the snapshot read's on the same connection, under the `terminal-runtime` stage.
+/// The label of each machine the targeted Session's catalog saves, by ID; none when it cannot be
+/// read, so `status` names those machines by ID.
+fn saved_machine_labels() -> std::collections::BTreeMap<String, String> {
+    crate::machines::Store::configured()
+        .and_then(|store| store.read())
+        .map(|catalog| {
+            catalog
+                .profiles
+                .into_iter()
+                .map(|profile| (profile.id.as_str().to_owned(), profile.draft.label))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The snapshot's Session's terminal-runtime state, read once before `deadline`, with the machines
+/// it names when this Client's handshake listed them. Its failures classify like the snapshot
+/// read's on the same connection, under the `terminal-runtime` stage.
 fn read_terminal_runtime(
     client: &mut LocalClient,
     snapshot: &Snapshot,
     deadline: Instant,
-) -> Result<orchbee_workbench_protocol::TerminalRuntimeState, Failure> {
+) -> Result<orchbee_workbench_protocol::WorkbenchTerminalRuntime, Failure> {
     use crate::local_client::TerminalRuntimeReadError;
     use orchbee_workbench_protocol::{
         TerminalRuntimeFailure, TerminalRuntimeOutcome, TerminalRuntimeRequest,
@@ -206,7 +234,7 @@ fn read_terminal_runtime(
     let failed = |kind| Failure::new(kind).details(stage_details("terminal-runtime"));
     match client.terminal_runtime_before(request, deadline) {
         Ok(result) => match result.outcome {
-            TerminalRuntimeOutcome::Current { runtime } => Ok(runtime.state),
+            TerminalRuntimeOutcome::Current { runtime } => Ok(runtime),
             TerminalRuntimeOutcome::Failed {
                 reason: TerminalRuntimeFailure::Denied,
             } => Err(Failure::new(FailureKind::Denied)),

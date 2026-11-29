@@ -29,7 +29,10 @@ export { ServerWorkbenchSession } from './ServerWorkbenchSession';
 export { createServerWorkbenchAuthority } from './createServerWorkbenchAuthority';
 export type { ServerLaunchProfileSource } from './createServerWorkbenchAuthority';
 export { createServerWorkspaceLocations } from './createServerWorkspaceLocations';
-export { findServerPresentation } from './findServerPresentation';
+export {
+	findServerPresentation,
+	findServerPresentationMachine,
+} from './server-presentation-lookup';
 export { projectServerSnapshot } from './projectServerSnapshot';
 export { serverNavigationRows } from './serverNavigationRows';
 export {

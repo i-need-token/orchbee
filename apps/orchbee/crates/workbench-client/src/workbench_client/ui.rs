@@ -58,8 +58,9 @@ use crate::{
 };
 use orchbee_client_server_protocol::{ControlInput, Geometry, TerminalViewerAction};
 use orchbee_workbench_protocol::{
-    ProtocolVersion, TerminalRuntimeState, WorkbenchAction, WorkbenchCommand, WorkbenchLabel,
-    WorkbenchPanelId, WorkbenchTabId, WorkbenchTabMoveDirection, WorkbenchTerminalGeometry,
+    ProtocolVersion, TerminalRuntimeMachine, TerminalRuntimeMachineState, TerminalRuntimeState,
+    WorkbenchAction, WorkbenchCommand, WorkbenchLabel, WorkbenchPanelId, WorkbenchTabId,
+    WorkbenchTabMoveDirection, WorkbenchTerminalGeometry,
 };
 use std::sync::Arc;
 
@@ -363,6 +364,8 @@ pub struct WorkbenchClientView<'a> {
     /// Whether the Session's terminals are served, or the Server is replacing a lost Worker or
     /// gave up on it.
     terminal_runtime: TerminalRuntimeState,
+    /// Each machine whose remote node serves none of the Session's terminals, and why.
+    terminal_machines: &'a [TerminalRuntimeMachine],
     /// Whether the new-Tab menu offers more than `[+]`'s own click, so `[v]` beside it opens it.
     new_tab_menu: bool,
 }
@@ -392,6 +395,16 @@ impl<'a> WorkbenchClientView<'a> {
     /// gave up on it; serving where the Server does not publish it.
     pub(crate) const fn terminal_runtime(&self) -> TerminalRuntimeState {
         self.terminal_runtime
+    }
+
+    /// Why the shown Workspace's machine serves none of its terminals, while its remote node does
+    /// not; `None` on this computer, for a node that serves, or where the Server names no machine.
+    pub(crate) fn machine_runtime(&self) -> Option<TerminalRuntimeMachineState> {
+        let machine = self.state.as_ref()?.workspace_machine()?;
+        self.terminal_machines
+            .iter()
+            .find(|named| &named.machine == machine)
+            .map(|named| named.state)
     }
 
     pub(crate) fn launch_failure(
@@ -1381,6 +1394,7 @@ impl<'a> WorkbenchClientView<'a> {
             popup: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
+            terminal_machines: &[],
             new_tab_menu: false,
         }
     }
@@ -1430,6 +1444,7 @@ impl<'a> WorkbenchClientView<'a> {
             popup: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
+            terminal_machines: &[],
             new_tab_menu: false,
         }
     }
@@ -1573,6 +1588,9 @@ pub(super) struct WorkbenchClientUi {
     /// The Session's terminal-runtime stream and the state it last reported.
     terminal_runtime: super::terminal_runtime::Lane,
     terminal_runtime_state: TerminalRuntimeState,
+    /// The machines whose remote node serves none of the Session's terminals, as the stream last
+    /// reported them.
+    terminal_machines: Vec<TerminalRuntimeMachine>,
     /// The Server serves again after a replacement: the shown Tab re-attaches at once.
     runtime_reattach: bool,
     /// The Server serves again: the composition reopens the title streams it closed.
@@ -1723,6 +1741,7 @@ impl WorkbenchClientUi {
             agent_catalog: Default::default(),
             terminal_runtime: Default::default(),
             terminal_runtime_state: TerminalRuntimeState::Serving,
+            terminal_machines: Vec::new(),
             runtime_reattach: false,
             runtime_served: false,
             worktrees: worktree_launch::Coordinator::default(),
@@ -1847,6 +1866,7 @@ impl WorkbenchClientUi {
             popup: Some(&self.popup),
             update: self.update_version.as_deref(),
             terminal_runtime: self.terminal_runtime_state,
+            terminal_machines: &self.terminal_machines,
             // `[v]` is painted only beside a current Workspace's `[+]`, so this skips the
             // new-Tab menu's own Workspace check, which reads this view.
             new_tab_menu: self.preferences.launch_profiles.profiles.len()
@@ -2617,14 +2637,30 @@ impl WorkbenchClientUi {
         self.retired_peer_attempt.is_some()
     }
 
+    /// Whether the shown Workspace's machine serves none of its terminals now.
+    fn shown_machine_unreachable(&self) -> bool {
+        self.state
+            .as_ref()
+            .and_then(|state| state.cache().directory())
+            .and_then(|directory| directory.machine.as_ref())
+            .is_some_and(|machine| {
+                self.terminal_machines
+                    .iter()
+                    .any(|named| &named.machine == machine)
+            })
+    }
+
     pub(super) fn forward(&mut self, input: &[u8]) -> bool {
         // A held restore has no terminal; its focused placeholder owns its own keys.
         if let Some(consumed) = self.held_restore_key(input) {
             return consumed;
         }
-        // While the Server replaces its Worker, or once it gave up, what is typed is dropped,
-        // never held or sent; the status already says why, so no refusal notice follows.
-        if self.terminal_runtime_state != TerminalRuntimeState::Serving {
+        // While the Server replaces its Worker, or once it gave up, or while the shown Workspace's
+        // machine serves none of its terminals, what is typed is dropped, never held or sent; the
+        // status already says why, so no refusal notice follows.
+        if self.terminal_runtime_state != TerminalRuntimeState::Serving
+            || self.shown_machine_unreachable()
+        {
             return true;
         }
         if let Some(admitted) = self.hold_focus_input(input) {

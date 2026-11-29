@@ -1648,6 +1648,14 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
         children(&hub).is_empty(),
         "the Server connected a disconnected machine"
     );
+    // Meanwhile the Session's terminal runtime names the machine disconnected, by its saved label.
+    let status = carried.run(&["status"]);
+    assert_eq!(status.code, Some(0), "{status}");
+    assert_eq!(
+        status.document["result"]["terminalMachines"],
+        json!([{"machine": FIRST, "label": "First", "state": "disconnected"}]),
+        "{status}"
+    );
 
     // A terminal created there is refused with how to connect the machine, and connects nothing.
     let split = carried.run(&["panel", "split", &node.panel, "--direction", "right"]);
@@ -1672,6 +1680,19 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
         assert!(
             Instant::now() < deadline,
             "the node did not return once the machine connected"
+        );
+        thread::sleep(Duration::from_millis(200));
+    }
+    // That return leaves the machine unnamed: its node keeps no terminal of the Session here.
+    loop {
+        let status = carried.run(&["status"]);
+        assert_eq!(status.code, Some(0), "{status}");
+        if status.document["result"]["terminalMachines"] == json!([]) {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the machine stayed named once its node returned: {status}"
         );
         thread::sleep(Duration::from_millis(200));
     }

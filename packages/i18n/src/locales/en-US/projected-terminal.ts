@@ -32,6 +32,13 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.disconnected': 'Disconnected',
 	'terminal.projected.exited': 'Terminal exited',
 	'terminal.projected.connectionRetry': 'Retry',
+	'terminal.projected.machine.disconnected': 'Machine disconnected',
+	'terminal.projected.machine.disconnectedDescription':
+		"Programs keep running there; anything you type isn't sent. To connect the machine, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
+	'terminal.projected.machine.givenUpDescription':
+		"Orchbee stopped reconnecting to this Workspace's machine and can't reach its terminals. A new terminal on the machine tries again.",
+	'terminal.projected.machine.reconnectingDescription':
+		"Orchbee lost contact with this Workspace's machine and is reconnecting. Programs keep running there; anything you type until then isn't sent.",
 	'terminal.projected.runtime.givenUp': "Can't reconnect",
 	'terminal.projected.runtime.givenUpDescription':
 		"Programs keep running, but Orchbee can't reach them. Stop Session stops them; the next start reopens your layout.",

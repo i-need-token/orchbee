@@ -33,6 +33,13 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.disconnected': '已断开',
 	'terminal.projected.exited': '终端已退出',
 	'terminal.projected.connectionRetry': '重试',
+	'terminal.projected.machine.disconnected': '机器已断开',
+	'terminal.projected.machine.disconnectedDescription':
+		'程序会在那里继续运行；输入的内容不会发送。要连接这台机器，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。',
+	'terminal.projected.machine.givenUpDescription':
+		'Orchbee 已停止重新连接此工作区所在的机器，无法连接那里的终端。在这台机器上新建终端时会再试一次。',
+	'terminal.projected.machine.reconnectingDescription':
+		'Orchbee 与此工作区所在的机器失去联系，正在重新连接。程序会在那里继续运行；在此之前输入的内容不会发送。',
 	'terminal.projected.runtime.givenUp': '无法重新连接',
 	'terminal.projected.runtime.givenUpDescription':
 		'程序仍在运行，但 Orchbee 无法连接它们。“停止会话”会停止这些程序，下次启动时恢复布局。',

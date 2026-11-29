@@ -38,6 +38,10 @@ pub(crate) struct CliLabels {
     pub(crate) status_terminals_serving: &'static str,
     pub(crate) status_terminals_reconnecting: &'static str,
     pub(crate) status_terminals_given_up: &'static str,
+    /// The label of each machine whose remote node serves none of the Session's terminals.
+    pub(crate) status_machine: &'static str,
+    /// A person disconnected that machine.
+    pub(crate) status_machine_disconnected: &'static str,
     pub(crate) tab: &'static str,
     pub(crate) tab_id: &'static str,
     pub(crate) tabs: &'static str,
@@ -99,6 +103,8 @@ const EN_US_LABELS: CliLabels = CliLabels {
     status_terminals_serving: "Ready",
     status_terminals_reconnecting: "Reconnecting…",
     status_terminals_given_up: "Can't reconnect",
+    status_machine: "Machine",
+    status_machine_disconnected: "Disconnected",
     tab: "Tab",
     tab_id: "Tab ID",
     tabs: "Tabs",
@@ -169,6 +175,8 @@ const ZH_CN_LABELS: CliLabels = CliLabels {
     status_terminals_serving: "就绪",
     status_terminals_reconnecting: "正在重新连接…",
     status_terminals_given_up: "无法重新连接",
+    status_machine: "机器",
+    status_machine_disconnected: "已断开",
     tab: "Tab",
     tab_id: "Tab ID",
     tabs: "Tab",

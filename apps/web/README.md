@@ -114,6 +114,16 @@ explanation as its description, and Stop Session… replaces Retry and asks Desk
 existing [Quit All confirmation](../desktop/docs/window-lifecycle.md); where Desktop offers no Quit
 All, the button is absent. A closed or refused stream counts as serving and opens again after two seconds.
 
+To a Session whose handshake answer lists `terminal-runtime-machines`, the same read also names each
+machine whose remote node serves none of the Session's terminals, and a terminal whose Workspace's
+Directory names that machine follows it as the TUI's [unreachable
+machine](../orchbee/docs/native-panel-lifecycle.md#unreachable-machine) does: Reconnecting… while
+the Server reaches the node again, Machine disconnected while a person disconnected the machine,
+with how to connect it, and Can't reconnect once the Server gave up, each with its description. The
+terminal freezes and drops typed input as above, pauses its own retries, and attaches at once when
+the node serves again. Terminals on this computer or on other machines are unaffected, and the
+Session's own state speaks over the machine's.
+
 The recovery controller reserves each opening attempt before notifying observers or acquiring its
 request. Synchronous retention, resumption, or disposal cannot overwrite a replacement attempt, leak
 a late request result, or continue promotion after its owner retires. Resource ownership moves

@@ -5,7 +5,7 @@ use super::WorkbenchClientView;
 pub(crate) use crate::localization::PersistentStatus;
 use crate::localization::{Locale, WorkbenchClientNotice};
 use crate::workbench_state::workspace_setup::{LocationLabelStatus, SetupStatus};
-use orchbee_workbench_protocol::TerminalRuntimeState;
+use orchbee_workbench_protocol::{TerminalRuntimeMachineState, TerminalRuntimeState};
 
 /// One selected status fact, with its short form when it names a lasting state.
 #[derive(Debug, Eq, PartialEq)]
@@ -179,6 +179,17 @@ impl WorkbenchClientView<'_> {
                     && view.phase() == crate::localization::DisplayPhase::Retired))
         {
             Some(PersistentStatus::Disconnected)
+        } else if text == phase
+            && view.retirement().is_none()
+            && view.notice().is_none()
+            && setup.is_none()
+            && let Some(machine) = view.machine_runtime()
+        {
+            Some(match machine {
+                TerminalRuntimeMachineState::Reconnecting => PersistentStatus::Reconnecting,
+                TerminalRuntimeMachineState::Disconnected => PersistentStatus::MachineDisconnected,
+                TerminalRuntimeMachineState::GivenUp => PersistentStatus::MachineGivenUp,
+            })
         } else {
             None
         };
@@ -187,6 +198,7 @@ impl WorkbenchClientView<'_> {
             && view.notice().is_none()
             && setup.is_none()
             && view.quick_workspace_recovery().is_none()
+            && view.machine_runtime().is_none()
             && view.phase() == crate::localization::DisplayPhase::Ready
             && view.controller() == Some(crate::localization::DisplayController::Controlling)
             && view.active_position().is_some();
@@ -224,6 +236,20 @@ impl WorkbenchClientView<'_> {
                 }
                 TerminalRuntimeState::GivenUp => {
                     return locale.terminal_cant_reconnect(view.safe_tab_label(locale).as_deref());
+                }
+            }
+            // The shown Workspace's machine speaks for each of its terminals in the same way.
+            let label = || view.safe_tab_label(locale);
+            match view.machine_runtime() {
+                None => {}
+                Some(TerminalRuntimeMachineState::Reconnecting) => {
+                    return locale.terminal_reconnecting(label().as_deref());
+                }
+                Some(TerminalRuntimeMachineState::Disconnected) => {
+                    return locale.terminal_machine_disconnected(label().as_deref());
+                }
+                Some(TerminalRuntimeMachineState::GivenUp) => {
+                    return locale.terminal_cant_reconnect(label().as_deref());
                 }
             }
         }

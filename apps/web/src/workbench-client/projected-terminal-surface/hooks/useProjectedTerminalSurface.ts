@@ -18,6 +18,7 @@ import {
 import type { ProjectedTerminalConnectionState } from '../components/projected-terminal-connection-status/ProjectedTerminalConnectionStatus';
 import {
 	ProjectedTerminalSurfaceCapabilityContext,
+	type ProjectedTerminalMachineState,
 	type ProjectedTerminalRuntimeState,
 	type ProjectedTerminalSurfaceCapability,
 } from '../contexts/projected-terminal-surface-capability';
@@ -66,6 +67,7 @@ type ProjectedTerminalSessionPolicy = 'project' | 'retain';
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 const readServing = (): ProjectedTerminalRuntimeState => 'serving';
+const readNoMachine = (): ProjectedTerminalMachineState | null => null;
 
 type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 	WorkbenchTerminalSurfaceProps,
@@ -142,8 +144,16 @@ export function useProjectedTerminalSurface(
 		runtimeSource?.subscribe ?? subscribeToNothing,
 		runtimeSource?.getSnapshot ?? readServing,
 	);
-	const runtimeStateReference = React.useRef(runtimeState);
-	runtimeStateReference.current = runtimeState;
+	// The machine this terminal runs on speaks for it as the Session's state does for every terminal.
+	const machineState = React.useSyncExternalStore(
+		runtimeSource?.subscribe ?? subscribeToNothing,
+		runtimeSource === undefined
+			? readNoMachine
+			: () => runtimeSource.getMachineSnapshot(presentation.presentationId),
+	);
+	const served = runtimeState === 'serving' && machineState === null;
+	const servedReference = React.useRef(served);
+	servedReference.current = served;
 	// The renderer hears an end first, but the surface names it only once the Presentation has
 	// ended too, so a composition decides when the person sees it, as the Server path holds a pane
 	// whose shell exited cleanly while the Server closes it.
@@ -335,8 +345,9 @@ export function useProjectedTerminalSurface(
 				presentationId: presentation.presentationId,
 			});
 		});
-		// A terminal mounted while the Server replaces its Worker waits for it before attaching.
-		if (runtimeStateReference.current !== 'serving') controller.hold();
+		// A terminal mounted while the Server replaces its Worker, or while its machine's node serves
+		// none, waits for it before attaching.
+		if (!servedReference.current) controller.hold();
 		if (sessionPolicyReference.current === 'retain') controller.retain();
 		else controller.start();
 		return () => {
@@ -383,21 +394,21 @@ export function useProjectedTerminalSurface(
 			recovery.controller.start();
 		}
 	}, [presentation.presentationId, sessionPolicy]);
-	// Reconnecting holds every attachment and drops what is typed; serving attaches each shown
-	// terminal at once.
+	// Reconnecting holds every attachment and drops what is typed, as an unreachable machine holds
+	// its own; serving attaches each shown terminal at once.
 	React.useEffect(() => {
 		const recovery = recoveryController.current;
 		if (recovery?.presentationId !== presentation.presentationId) return;
-		if (runtimeState === 'serving') recovery.controller.release();
+		if (served) recovery.controller.release();
 		else recovery.controller.hold();
-	}, [presentation.presentationId, projectable, runtimeState]);
+	}, [presentation.presentationId, projectable, served]);
 	React.useLayoutEffect(() => {
 		if (presentationMode === 'retained') return;
-		if (!projectable || currentRecovery?.kind === 'failed' || runtimeState !== 'serving') {
+		if (!projectable || currentRecovery?.kind === 'failed' || !served) {
 			reportPresentationReady('display-ready');
 			reportPresentationReady('activation-ready');
 		}
-	}, [currentRecovery?.kind, presentationMode, projectable, reportPresentationReady, runtimeState]);
+	}, [currentRecovery?.kind, presentationMode, projectable, reportPresentationReady, served]);
 	React.useEffect(() => {
 		if (presentationMode !== 'active' || !autoFocus || currentRecovery?.kind !== 'ready') return;
 		const recovery = recoveryController.current;
@@ -436,6 +447,9 @@ export function useProjectedTerminalSurface(
 			runtimeState === 'reconnecting'
 				? { kind: 'reconnecting' }
 				: { kind: 'given-up', onQuitAll: capability.quitAll ?? null };
+	} else if (projectable && !ended && machineState !== null) {
+		projectionState = machineState === 'reconnecting' ? 'recovering' : 'failed';
+		connectionStatus = { kind: 'machine', state: machineState };
 	} else if (currentRecovery?.kind === 'recovering') {
 		projectionState = 'recovering';
 		connectionStatus = { kind: 'recovering' };

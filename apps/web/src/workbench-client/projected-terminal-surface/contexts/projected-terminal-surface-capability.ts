@@ -41,8 +41,16 @@ type ProjectedTerminalLaunchFailure =
  */
 export type ProjectedTerminalRuntimeState = 'given-up' | 'reconnecting' | 'serving';
 
+/**
+ * Why the remote node of the machine a terminal runs on serves none of the Session's terminals: the
+ * Server is `reconnecting` to it, a person `disconnected` the machine, or the Server `given-up`.
+ */
+export type ProjectedTerminalMachineState = 'disconnected' | 'given-up' | 'reconnecting';
+
 interface ProjectedTerminalRuntimeSource {
 	getSnapshot(): ProjectedTerminalRuntimeState;
+	/** The state of the machine a terminal runs on, or null while its node serves or it runs here. */
+	getMachineSnapshot(presentationId: TerminalPresentationId): ProjectedTerminalMachineState | null;
 	subscribe(listener: () => void): () => void;
 }
 

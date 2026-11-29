@@ -1,18 +1,19 @@
 //! The Session's terminal-runtime state over one UI-owned `workbench.terminal-runtime` State
 //! stream on the shared connection, without a bridge thread: the Server sends the state as it
-//! stands first, then one frame per revision. Only a Session whose handshake answer lists
-//! `terminal-runtime` is asked. While no stream answers, the state is serving, so each terminal
-//! keeps its own recovery as it would without the read; an ended or refused stream opens again
-//! after a delay.
+//! stands first, then one frame per revision, and to this Client one per change of the machines
+//! whose remote node serves no terminal, which keeps the revision. Only a Session whose handshake
+//! answer lists `terminal-runtime` is asked. While no stream answers, the state is serving and no
+//! machine is named, so each terminal keeps its own recovery as it would without the read; an
+//! ended or refused stream opens again after a delay.
 use crate::local_client::{
     LocalClientOrigin, LocalOperationClock,
     multiplex::{StreamEvent, Subscription as Stream},
 };
 use orchbee_connection_handshake::TERMINAL_RUNTIME;
 use orchbee_workbench_protocol::{
-    ProtocolVersion, SessionId, StreamMode, TerminalRuntimeOutcome, TerminalRuntimeRequest,
-    TerminalRuntimeState, WorkbenchRequest, WorkbenchResponse, WorkbenchRevision,
-    read_workbench_response,
+    ProtocolVersion, SessionId, StreamMode, TerminalRuntimeMachine, TerminalRuntimeOutcome,
+    TerminalRuntimeRequest, TerminalRuntimeState, WorkbenchRequest, WorkbenchResponse,
+    WorkbenchRevision, read_workbench_response,
 };
 use std::{
     io::Cursor,
@@ -40,6 +41,11 @@ pub(super) struct Lane {
     /// A later serving revision arrived on the open stream. The revision advances only when the
     /// state changes, so the Worker was replaced even when the frames between were never seen.
     served_again: bool,
+    /// Each machine whose remote node serves none of the Session's terminals, as the last frame
+    /// named them.
+    machines: Vec<TerminalRuntimeMachine>,
+    /// A machine the open stream named was left out of a later frame: its node serves again.
+    machine_returned: bool,
     /// The shared connection lost its Server since the last call. It reconnects by itself, maybe
     /// to another Server that holds none of this Client's viewers or registration.
     carrier_lost: bool,
@@ -54,6 +60,8 @@ impl Default for Lane {
             reopen_at: None,
             state: TerminalRuntimeState::Serving,
             served_again: false,
+            machines: Vec::new(),
+            machine_returned: false,
             carrier_lost: false,
         }
     }
@@ -81,6 +89,7 @@ impl Lane {
             self.session = Some(session.clone());
             self.open = None;
             self.state = TerminalRuntimeState::Serving;
+            self.machines.clear();
             self.reopen_at = Some(now);
         }
         if self.open.is_none() && self.reopen_at.is_some_and(|at| now >= at) {
@@ -100,6 +109,17 @@ impl Lane {
         std::mem::take(&mut self.served_again)
     }
 
+    /// Each machine whose remote node serves none of the Session's terminals, as of every frame
+    /// received so far.
+    pub(super) fn machines(&self) -> &[TerminalRuntimeMachine] {
+        &self.machines
+    }
+
+    /// Whether a machine's node served again since the last call.
+    pub(super) fn take_machine_returned(&mut self) -> bool {
+        std::mem::take(&mut self.machine_returned)
+    }
+
     /// Whether the shared connection lost its Server since the last call.
     pub(super) fn take_carrier_lost(&mut self) -> bool {
         std::mem::take(&mut self.carrier_lost)
@@ -111,6 +131,16 @@ impl Lane {
         self.state = state;
     }
 
+    /// Stands in for the machines the stream's frames name in a harness without a Server.
+    #[cfg(test)]
+    pub(super) fn observe_machines(&mut self, machines: Vec<TerminalRuntimeMachine>) {
+        self.machine_returned |= self
+            .machines
+            .iter()
+            .any(|named| !machines.iter().any(|now| now.machine == named.machine));
+        self.machines = machines;
+    }
+
     /// Closes the stream and forgets the origin; the composition's connection ended.
     pub(super) fn close(&mut self) {
         self.open = None;
@@ -118,6 +148,7 @@ impl Lane {
         self.reopen_at = None;
         self.origin = None;
         self.state = TerminalRuntimeState::Serving;
+        self.machines.clear();
     }
 
     /// Drains the stream. A record that does not answer it, or a refusal, ends the stream, which
@@ -126,13 +157,20 @@ impl Lane {
         while let Some(open) = &mut self.open {
             let ended = match open.stream.poll() {
                 Ok(Some(StreamEvent::Record(bytes))) => match runtime(&open.request, &bytes) {
-                    Some((revision, state)) => {
+                    Some((revision, state, machines)) => {
                         if open.revision.is_none_or(|adopted| revision > adopted) {
                             self.served_again |=
                                 open.revision.is_some() && state == TerminalRuntimeState::Serving;
                             open.revision = Some(revision);
                             self.state = state;
                         }
+                        // A change of the machines alone keeps the revision, so each frame names
+                        // them as they stand.
+                        self.machine_returned |= self
+                            .machines
+                            .iter()
+                            .any(|named| !machines.iter().any(|now| now.machine == named.machine));
+                        self.machines = machines;
                         false
                     }
                     None => true,
@@ -148,6 +186,7 @@ impl Lane {
             if ended {
                 self.open = None;
                 self.state = TerminalRuntimeState::Serving;
+                self.machines.clear();
                 self.reopen_at = Some(now + REOPEN_DELAY);
             }
         }
@@ -179,12 +218,16 @@ fn open(origin: &LocalClientOrigin, session: &SessionId) -> Option<Open> {
     })
 }
 
-/// The revision and state one record carries, or `None` for a refusal or a record that does not
-/// answer `request`.
+/// The revision, state and machines one record carries, or `None` for a refusal or a record that
+/// does not answer `request`.
 fn runtime(
     request: &TerminalRuntimeRequest,
     bytes: &[u8],
-) -> Option<(WorkbenchRevision, TerminalRuntimeState)> {
+) -> Option<(
+    WorkbenchRevision,
+    TerminalRuntimeState,
+    Vec<TerminalRuntimeMachine>,
+)> {
     let Ok(WorkbenchResponse::TerminalRuntime(result)) =
         read_workbench_response(&mut Cursor::new(bytes))
     else {
@@ -194,7 +237,11 @@ fn runtime(
         return None;
     }
     match result.outcome {
-        TerminalRuntimeOutcome::Current { runtime } => Some((runtime.revision, runtime.state)),
+        TerminalRuntimeOutcome::Current { runtime } => Some((
+            runtime.revision,
+            runtime.state,
+            runtime.machines.unwrap_or_default(),
+        )),
         TerminalRuntimeOutcome::Failed { .. } => None,
     }
 }

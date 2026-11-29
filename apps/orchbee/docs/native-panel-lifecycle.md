@@ -237,6 +237,13 @@ the switch's own snapshot and attach: when that snapshot no longer holds the Pan
 lands on the Tab's surviving leaf, and a failed attach parks as an ordinary attach fault and is not
 retried automatically. A reselection still retries at once.
 
+The maximized state is a Client-local per-Tab flag, and it belongs to the leaf it draws: the focus in the selected
+Tab, the remembered Panel in a background Tab. Focus moving inside the Tab carries the maximized state along.
+When the drawn Panel leaves the Tab by any route, such as the close action, its shell exiting or
+another Client's close, the install drops the flag and the surviving leaves return to their normal
+layout; the leaf that takes the focus does not inherit it. A hidden leaf leaving keeps the maximized state, and
+a plugin overlay still restores the maximized state of its return Panel.
+
 ### Worker replacement
 
 While the Session's Server replaces a lost Worker, the Client follows its
@@ -259,12 +266,26 @@ A Panel without a running terminal, an ended terminal, a held restore and a fail
 they showed before. An ended or refused stream counts as serving and opens again after two seconds;
 the capability is checked again every two seconds, because a reconnect may reach another Server.
 
-The maximized state is a Client-local per-Tab flag, and it belongs to the leaf it draws: the focus in the selected
-Tab, the remembered Panel in a background Tab. Focus moving inside the Tab carries the maximized state along.
-When the drawn Panel leaves the Tab by any route, such as the close action, its shell exiting or
-another Client's close, the install drops the flag and the surviving leaves return to their normal
-layout; the leaf that takes the focus does not inherit it. A hidden leaf leaving keeps the maximized state, and
-a plugin overlay still restores the maximized state of its return Panel.
+### Unreachable machine
+
+The same read names each machine whose remote node serves none of the Session's terminals, to a
+Client whose handshake answer lists `terminal-runtime-machines`. While it names the machine of the
+shown Workspace's Directory, every running terminal there shows the state after its label and a
+description across its top rows, and the status line shows the state:
+
+- `reconnecting`: `{label} · Reconnecting…`, while the Server reaches the node again; the
+  description says that the programs keep running on the Workspace's machine.
+- `disconnected`: `{label} · Machine disconnected`, while a person disconnected the machine; the
+  description says how to connect it, with Connect in Settings › Machines or
+  `orchbee machine connect`.
+- `given-up`: `{label} · Can't reconnect`, once the Server stopped reaching the node; the
+  description says that a new terminal on the machine tries again.
+
+As while the Server replaces a Worker, keys typed there are dropped without a notice and never
+sent, and no automatic re-attach starts or spends its budget. Once the node serves again, the shown
+Tab re-attaches at once through the same switch, and nothing announces the return. A Workspace on
+this computer or on another machine is unaffected, and the Session's own state, when it is not
+serving, speaks over the machine's.
 
 ## Membership and focus fences
 
