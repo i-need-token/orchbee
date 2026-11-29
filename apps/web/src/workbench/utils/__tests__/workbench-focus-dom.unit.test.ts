@@ -35,10 +35,23 @@ describe('Workbench focus DOM boundaries', () => {
 		expect(isWorkbenchExclusiveFocusTarget(ordinary)).toBe(false);
 		expect(isWorkbenchExclusiveFocusTarget(null)).toBe(false);
 
+		// Monaco presents a code editor's find box as a dialog and keeps it once it closes.
+		const editor = document.createElement('div');
+		const findBox = document.createElement('div');
+		const findInput = document.createElement('textarea');
+		editor.className = 'monaco-editor';
+		findBox.role = 'dialog';
+		findBox.append(findInput);
+		editor.append(findBox);
+		expect(isWorkbenchExclusiveFocusTarget(findInput)).toBe(false);
+		dialog.append(editor);
+		expect(isWorkbenchExclusiveFocusTarget(findInput)).toBe(true);
+
 		const root = document.createElement('main');
 		root.append(ordinary, dialog);
 		expect(hasWorkbenchExclusiveFocusSurface(root)).toBe(true);
 		dialog.remove();
+		root.append(editor);
 		expect(hasWorkbenchExclusiveFocusSurface(root)).toBe(false);
 	});
 });

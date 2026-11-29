@@ -1,7 +1,12 @@
 import type { WorkbenchFocusRegion } from '../model/resolveWorkbenchFocusTarget';
 
+/**
+ * A surface that keeps the keys while it is open. Monaco presents some of a code editor's own
+ * widgets as dialogs, such as its find box, and keeps them after they close; they are part of
+ * their editor.
+ */
 const WORKBENCH_EXCLUSIVE_FOCUS_SURFACE_SELECTOR =
-	'[data-workbench-keyboard-capture="true"], [role="dialog"], [role="menu"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="context-menu-content"], [data-slot="dropdown-menu-content"]';
+	'[data-workbench-keyboard-capture="true"], [role="dialog"]:not(.monaco-editor [role="dialog"]), [role="menu"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="context-menu-content"], [data-slot="dropdown-menu-content"]';
 
 /** The surface whose rows run focus Actions, which act once it has closed and given focus back. */
 const WORKBENCH_COMMAND_SURFACE_SELECTOR = '[data-workbench-command-surface="true"]';
