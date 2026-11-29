@@ -47,7 +47,7 @@ pub(crate) trait StopWatch {
     fn wake(&self) -> Option<LocalIo<'_>>;
 }
 
-/// The watcher of a stop nothing interrupts but its deadline: the switchers'.
+/// The watcher of a stop nothing interrupts but its deadline: the desktop window's switcher's.
 pub(crate) struct Unwatched;
 
 impl StopWatch for Unwatched {

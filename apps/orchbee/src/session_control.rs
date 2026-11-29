@@ -5,6 +5,7 @@
 // module-layer: workflow
 
 mod stop;
+pub(crate) mod switcher;
 
 pub(crate) use stop::{
     Answer, Observation, SessionEnd, StopWatch, Unwatched, observe_session, stop_session,

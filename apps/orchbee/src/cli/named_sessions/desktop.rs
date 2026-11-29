@@ -8,19 +8,18 @@
 //! contract.
 
 use crate::cli::Output;
-use crate::cli_outcome::SessionState;
-use crate::session_control::{self, SessionEnd, Unwatched};
-use orchbee_local_runtime::{
-    NamedSessionDeleteOutcome, NamedSessionDeleteReason as DeleteReason, SessionChangeFailure,
-    SessionLabel, SessionName,
+use crate::session_control::{
+    self,
+    switcher::{Answer, Intent, Row, RowState},
 };
+use orchbee_local_runtime::{SessionLabel, SessionName};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     io::{self, BufRead, Write},
     sync::mpsc,
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// The longest line Main writes; a longer one is discarded up to its LF.
@@ -29,12 +28,6 @@ const MAIN_LINE: usize = 16 * 1024;
 const LARGEST_REQUEST: u64 = (1 << 53) - 1;
 /// How often the list is read while nothing asks for it sooner.
 const POLL: Duration = Duration::from_millis(1_500);
-/// How long one reading of the list may take.
-const READ: Duration = Duration::from_secs(3);
-/// How long a stop may take, as long as `server stop` waits by default and then some.
-const STOP: Duration = Duration::from_secs(65);
-/// How long a deletion may take, as `session delete` allows.
-const DELETE: Duration = Duration::from_secs(5);
 
 /// One line of Main's.
 enum Line {
@@ -44,29 +37,6 @@ enum Line {
         request: u64,
         intent: Intent,
     },
-}
-
-enum Intent {
-    Create {
-        name: SessionName,
-        label: Option<SessionLabel>,
-        copy: Option<SessionName>,
-    },
-    Rename {
-        name: SessionName,
-        label: Option<SessionLabel>,
-    },
-    Stop(SessionName),
-    Delete(SessionName),
-}
-
-impl Intent {
-    const fn name(&self) -> &SessionName {
-        match self {
-            Self::Create { name, .. } | Self::Rename { name, .. } => name,
-            Self::Stop(name) | Self::Delete(name) => name,
-        }
-    }
 }
 
 /// What reaches the serving loop.
@@ -81,18 +51,8 @@ enum Event {
         request: u64,
         /// The Session a stop ended for, which no longer reads as stopping for it.
         stopped: Option<String>,
-        answer: Value,
+        answer: Answer,
     },
-}
-
-/// One Session as the switcher shows it.
-#[derive(Clone, PartialEq, Eq)]
-struct Row {
-    name: String,
-    label: Option<String>,
-    state: &'static str,
-    /// The terminals its Server runs, while one answers.
-    terminals: Option<u32>,
 }
 
 pub(crate) fn serve() -> Output {
@@ -144,7 +104,10 @@ pub(crate) fn serve() -> Output {
                 let spawned = thread::Builder::new()
                     .name("desktop-sessions-request".to_owned())
                     .spawn(move || {
-                        let answer = carry(intent);
+                        let answer = session_control::switcher::carry(
+                            intent,
+                            &mut session_control::Unwatched,
+                        );
                         let _ = answers.send(Event::Answer {
                             request,
                             stopped,
@@ -164,7 +127,7 @@ pub(crate) fn serve() -> Output {
             Event::Answer {
                 request,
                 stopped,
-                mut answer,
+                answer: carried,
             } => {
                 if let Some(key) = stopped
                     && let Some(count) = stopping.get_mut(&key)
@@ -175,8 +138,10 @@ pub(crate) fn serve() -> Output {
                     }
                 }
                 let _ = refresh.send(());
-                answer["request"] = json!(request);
-                write(&mut out, &answer)
+                write(
+                    &mut out,
+                    &answer(request, carried.outcome.word(), carried.reason),
+                )
             }
             Event::Sessions(rows) => {
                 observed = Some(rows);
@@ -193,8 +158,10 @@ pub(crate) fn serve() -> Output {
             .iter()
             .map(|row| {
                 let mut row = row.clone();
-                if row.state != "stopped" && stopping.contains_key(&row.name.to_ascii_lowercase()) {
-                    row.state = "stopping";
+                if row.state != RowState::Stopped
+                    && stopping.contains_key(&row.name.to_ascii_lowercase())
+                {
+                    row.state = RowState::Stopping;
                 }
                 row
             })
@@ -203,7 +170,7 @@ pub(crate) fn serve() -> Output {
             let sessions: Vec<Value> = shown
                 .iter()
                 .map(|row| {
-                    json!({ "name": row.name, "label": row.label, "state": row.state,
+                    json!({ "name": row.name, "label": row.label, "state": row.state.word(),
                         "terminals": row.terminals })
                 })
                 .collect();
@@ -237,7 +204,10 @@ fn answer(request: u64, outcome: &str, reason: Option<&str>) -> Value {
 /// Reads the list at once and then every [`POLL`], or sooner when the loop asks.
 fn list(events: &mpsc::Sender<Event>, refreshes: &mpsc::Receiver<()>) {
     loop {
-        if events.send(Event::Sessions(rows())).is_err() {
+        if events
+            .send(Event::Sessions(session_control::switcher::rows()))
+            .is_err()
+        {
             return;
         }
         match refreshes.recv_timeout(POLL) {
@@ -245,105 +215,6 @@ fn list(events: &mpsc::Sender<Event>, refreshes: &mpsc::Receiver<()>) {
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
         }
-    }
-}
-
-/// Every Session but one being deleted, with the state the switcher names. A Session this read
-/// cannot place reads as stopped, since switching to it starts it and says what stops it.
-fn rows() -> Vec<Row> {
-    let deadline = Instant::now() + READ;
-    let Ok(entries) = session_control::entries(deadline) else {
-        return Vec::new();
-    };
-    entries
-        .iter()
-        .filter(|entry| !entry.deleting)
-        .map(|entry| {
-            let observed = session_control::observe(entry, deadline, None).ok();
-            let state = match observed.as_ref().map(|observed| observed.state) {
-                Some(SessionState::Running) => "running",
-                Some(SessionState::Starting) => "starting",
-                Some(SessionState::Stopping | SessionState::Deleting) => "stopping",
-                _ => "stopped",
-            };
-            Row {
-                name: entry.name.as_str().to_owned(),
-                label: entry.label.clone(),
-                state,
-                terminals: observed.and_then(|observed| observed.terminals),
-            }
-        })
-        .collect()
-}
-
-/// Carries out one request; the answer has every member but the request number.
-fn carry(intent: Intent) -> Value {
-    let (outcome, reason) = match intent {
-        Intent::Create { name, label, copy } => change(|catalog| {
-            catalog
-                .create(&name, label.as_ref(), copy.as_ref(), &|variable| {
-                    std::env::var_os(variable)
-                })
-                .map(|()| true)
-        }),
-        Intent::Rename { name, label } => {
-            change(|catalog| catalog.set_label(&name, label.as_ref()))
-        }
-        Intent::Stop(name) => stop(&name),
-        Intent::Delete(name) => delete(&name),
-    };
-    json!({ "version": 1, "kind": "answer", "outcome": outcome, "reason": reason })
-}
-
-fn change(
-    effect: impl FnOnce(&orchbee_local_runtime::SessionCatalog) -> Result<bool, SessionChangeFailure>,
-) -> (&'static str, Option<&'static str>) {
-    match session_control::change(effect) {
-        Ok(Ok(_)) => ("done", None),
-        Ok(Err(failure)) => ("refused", Some(super::change_reason(&failure))),
-        Err(failed) => ("failed", Some(failed.stage)),
-    }
-}
-
-/// Stops the Session `name`, wherever its runtime folder is; one that is not running is done.
-fn stop(name: &SessionName) -> (&'static str, Option<&'static str>) {
-    let deadline = Instant::now() + STOP;
-    let entries = match session_control::entries(deadline) {
-        Ok(entries) => entries,
-        Err(failed) => return ("failed", Some(failed.stage)),
-    };
-    let Some(entry) = entries.iter().find(|entry| entry.name == *name) else {
-        return ("refused", Some("not-found"));
-    };
-    match session_control::observe(entry, deadline, None).map(|observed| observed.state) {
-        Ok(SessionState::Running | SessionState::Stopping | SessionState::Starting) => {}
-        Ok(_) => return ("done", None),
-        Err(failed) => return ("failed", Some(failed.stage)),
-    }
-    match session_control::stop_session(&entry.runtime, deadline, &mut Unwatched) {
-        SessionEnd::Stopped => ("done", None),
-        SessionEnd::Failed(reason) => ("failed", Some(reason)),
-    }
-}
-
-fn delete(name: &SessionName) -> (&'static str, Option<&'static str>) {
-    match session_control::delete(name, Instant::now() + DELETE, || Ok(false)) {
-        Ok(Ok(NamedSessionDeleteOutcome::Deleted | NamedSessionDeleteOutcome::Absent)) => {
-            ("done", None)
-        }
-        Ok(Err(failure)) => (
-            if matches!(
-                failure.reason,
-                DeleteReason::Filesystem | DeleteReason::TimedOut
-            ) || failure.pending
-            {
-                "failed"
-            } else {
-                "refused"
-            },
-            Some(super::delete_reason(failure.reason)),
-        ),
-        Err(failed) => ("failed", Some(failed.stage)),
     }
 }
 

@@ -7,7 +7,10 @@ use super::destructive_request::{DestructiveCommand, admit};
 use super::{Failure, FailureKind, Output, failure_output, output};
 use crate::cli_outcome::SessionState;
 use crate::cli_text::CliText;
-use crate::session_control;
+use crate::session_control::{
+    self,
+    switcher::{change_reason, delete_reason},
+};
 use crate::{
     invocation::{NamedSessionCommand, OutputFormat, ServerStopCommand},
     localization::Locale,
@@ -227,19 +230,6 @@ fn change(
     }
 }
 
-/// The reason a refused `session create` or `session rename` document names.
-const fn change_reason(failure: &SessionChangeFailure) -> &'static str {
-    match failure {
-        SessionChangeFailure::Exists => "exists",
-        SessionChangeFailure::NotFound => "not-found",
-        SessionChangeFailure::Deleting => "deleting",
-        SessionChangeFailure::InUse => "in-use",
-        SessionChangeFailure::Unreadable => "unreadable",
-        SessionChangeFailure::Settings(_) => "settings",
-        SessionChangeFailure::Filesystem => "filesystem",
-    }
-}
-
 /// The document of a `session create` or `session rename`; a refusal also writes its text to
 /// standard error, and under `text` only there.
 fn change_output(
@@ -422,19 +412,6 @@ fn delete_output(
         }
     }
     output
-}
-
-/// The reason a refused or unfinished `session delete` names.
-const fn delete_reason(reason: Reason) -> &'static str {
-    match reason {
-        Reason::DefaultSession => "default-session",
-        Reason::InUse => "in-use",
-        Reason::RecoveryRequired => "recovery-required",
-        Reason::Filesystem => "filesystem",
-        Reason::TimedOut => "timed-out",
-        Reason::Interrupted => "interrupted",
-        Reason::Unsupported => "unsupported-platform",
-    }
 }
 
 fn emit(
