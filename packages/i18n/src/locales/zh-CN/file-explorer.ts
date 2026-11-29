@@ -49,6 +49,9 @@ export const zhCNFileExplorerMessages = {
 		'{shape, select, several {你正在删除有未保存更改的文件。是否继续？} folder {{count, plural, other {你正在删除文件夹 {name}，其中 # 个文件有未保存的更改。是否继续？}}} other {你正在删除有未保存更改的 {name}。是否继续？}}',
 	'fileExplorer.delete.unsavedDetail': '如果不保存，你的更改将丢失。',
 	'fileExplorer.empty.noDirectory': '尚未配置目录。',
+	'fileExplorer.find.folderMatches': '{count, plural, other {目录包含 # 个匹配项}}',
+	'fileExplorer.find.subset':
+		'结果集仅包含所有匹配项的子集。请使你的搜索更加具体，以缩小结果范围。',
 	'fileExplorer.folder.unreadable': '无法读取文件夹 {name}（{reason}）',
 	'fileExplorer.mutationFailure.busy': '它正被其他程序使用',
 	'fileExplorer.mutationFailure.diskFull': '磁盘已满',

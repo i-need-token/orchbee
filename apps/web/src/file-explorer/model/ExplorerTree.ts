@@ -15,6 +15,7 @@ import {
 } from '../../file-session';
 import { VirtualTreeModel } from '../../virtual-tree';
 import { EXPLORER_ROW_HEIGHT } from '../constants/explorer-row-height';
+import type { ExplorerFindTree, ExplorerFound } from './ExplorerFind';
 import { ExplorerListError } from './ExplorerListError';
 import { ExplorerListings } from './ExplorerListings';
 import { ExplorerTreeSource } from './ExplorerTreeSource';
@@ -58,6 +59,8 @@ interface ExplorerTreeOptions {
 	readonly session: FileWorkspaceSession;
 }
 
+type ExplorerTreeViewState = ReturnType<VirtualTreeModel<string, ExplorerItem>['viewState']>;
+
 /** One root's tree and the source that reads its folders. */
 interface RootTree {
 	/** The root's comparison key, as its rows' keys are their paths'. */
@@ -68,6 +71,11 @@ interface RootTree {
 	readonly root: string;
 	readonly rules: FilePathRules;
 	readonly source: ExplorerTreeSource;
+	/**
+	 * The view from before a filtering find showed its items, which comes back when it ends; null
+	 * while none shows.
+	 */
+	filtered: ExplorerTreeViewState | null;
 	/** Stops following the model, once the tree shows. */
 	unsubscribe: (() => void) | null;
 }
@@ -111,6 +119,11 @@ function shownTree(tree: RootTree): ExplorerTreeState {
 
 function unresolvedTree(tree: RootTree, error: FileError): ExplorerTreeState {
 	return { error, kind: 'unresolved', name: rootName(tree.root, tree.rules), root: tree.root };
+}
+
+/** A tree's view as the person left it: before a filtering find expanded what it found. */
+function viewOf(tree: RootTree): ExplorerTreeViewState {
+	return tree.filtered ?? tree.model.viewState();
 }
 
 /** Why a tree's root could not be listed: a folder below it that fails shows empty instead. */
@@ -179,7 +192,7 @@ function excludedOnWay(
  * It follows the file the overlay's active tab shows, as VS Code's Explorer follows the active
  * editor: what `files.exclude` hides shows on the way to that file, and the file can be revealed.
  */
-export class ExplorerTree {
+export class ExplorerTree implements ExplorerFindTree {
 	/** The file the overlay's active tab shows; null without tabs. */
 	#activeFile: string | null = null;
 	/** The refreshes that drew the entries on the way to the active file, which a reveal waits for. */
@@ -230,6 +243,11 @@ export class ExplorerTree {
 		return this.#progress;
 	}
 
+	/** Whether the shown tree shows a filtering find's items, which Refresh Explorer waits for. */
+	get filtering(): boolean {
+		return (this.#current?.filtered ?? null) !== null;
+	}
+
 	/** The file session the tree shows. */
 	get session(): FileWorkspaceSession {
 		return this.#session;
@@ -243,10 +261,69 @@ export class ExplorerTree {
 		};
 	};
 
-	/** Lists every loaded folder again, as Refresh Explorer does; a root's first listing runs anyway. */
+	/**
+	 * Lists every loaded folder again, as Refresh Explorer does; a root's first listing runs anyway.
+	 * While a filtering find shows its items, it does nothing, as VS Code's Explorer then refreshes
+	 * nothing.
+	 */
 	refresh(): void {
 		const current = this.#current;
-		if (current !== null && this.#state.kind !== 'opening') this.#reload(current);
+		if (current !== null && this.#state.kind !== 'opening' && current.filtered === null) {
+			this.#reload(current);
+		}
+	}
+
+	/**
+	 * Shows what a filtering find found in `model`'s tree while it shows, as VS Code's Explorer find
+	 * adds placeholders and lists its tree again with every folder expanded: each folder holds the
+	 * items found in it besides its own, one the tree never read holds only those, and the folders
+	 * above them expand. The view from before the first such find returns with `endFound`; meanwhile
+	 * the expanded folders are neither saved nor remembered.
+	 */
+	async showFound(
+		model: VirtualTreeModel<string, ExplorerItem>,
+		found: ExplorerFound,
+	): Promise<void> {
+		const tree = this.#current;
+		if (tree === null || tree.model !== model) return;
+		const started = tree.filtered === null;
+		// A find that ends restores its view before it stops filtering, so a new one keeps that view.
+		tree.filtered ??= model.viewState();
+		tree.source.found = found.children;
+		if (started) this.#notify();
+		// Collapsed folders forget their children, so they read them with the items found on expanding.
+		await model.refresh(null, { recursive: true }).catch(() => undefined);
+		if (this.#current !== tree || tree.source.found !== found.children) return;
+		const view = model.viewState();
+		await model
+			.restoreViewState({ ...view, expanded: [...new Set([...view.expanded, ...found.folders])] })
+			.catch(() => undefined);
+	}
+
+	/**
+	 * Takes a filtering find's items out of `model`'s tree and restores the view from before it
+	 * showed them, as VS Code's Explorer restores its tree's view state when filtering ends.
+	 */
+	async endFound(model: VirtualTreeModel<string, ExplorerItem>): Promise<void> {
+		const tree = this.#current;
+		const saved = tree?.filtered ?? null;
+		if (tree === null || tree.model !== model || saved === null || tree.source.found === null) {
+			return;
+		}
+		tree.source.found = null;
+		const kept = new Set(saved.expanded);
+		for (const key of model.viewState().expanded) {
+			if (!kept.has(key)) model.collapse(key);
+		}
+		// The placeholders go as the folders list again, collapsed ones once they expand.
+		await model.refresh(null, { recursive: true }).catch(() => undefined);
+		// A filtering find that showed meanwhile keeps the view from before the first.
+		if (this.#current !== tree || tree.source.found !== null) return;
+		await model.restoreViewState(saved).catch(() => undefined);
+		if (this.#current !== tree || tree.source.found !== null) return;
+		// The view is the person's again, which the expanded folders saved before the find match.
+		tree.filtered = null;
+		this.#notify();
 	}
 
 	/**
@@ -452,7 +529,7 @@ export class ExplorerTree {
 		this.#listeners.clear();
 		this.#pendingReveal = null;
 		const current = this.#current;
-		if (current !== null) this.#memory.rememberView(current.key, current.model.viewState());
+		if (current !== null) this.#memory.rememberView(current.key, viewOf(current));
 		for (const tree of [this.#current, this.#pending]) {
 			if (tree === null) continue;
 			tree.unsubscribe?.();
@@ -558,10 +635,11 @@ export class ExplorerTree {
 		const current = this.#current;
 		const restore = this.#memory.restore(
 			key,
-			current === null ? null : { root: current.key, state: current.model.viewState() },
+			current === null ? null : { root: current.key, state: viewOf(current) },
 			rules,
 		);
 		const tree: RootTree = {
+			filtered: null,
 			key,
 			model,
 			previousRoot: restore.previousRoot,
@@ -593,7 +671,7 @@ export class ExplorerTree {
 		}
 		this.#current = tree;
 		if (previous !== null) {
-			this.#memory.rememberView(previous.key, previous.model.viewState());
+			this.#memory.rememberView(previous.key, viewOf(previous));
 			this.#discard(previous, tree);
 		}
 		tree.unsubscribe = tree.model.subscribe((event) => {
@@ -614,6 +692,8 @@ export class ExplorerTree {
 
 	/** Saves the expanded folders once for an operation that changes several, as a reveal does. */
 	#noteExpansionChange(tree: RootTree): void {
+		// What a filtering find expands is not the person's.
+		if (tree.filtered !== null) return;
 		if (this.#expansionChanged === null) queueMicrotask(() => this.#saveExpansion());
 		else if (this.#expansionChanged !== tree) this.#saveExpansion();
 		this.#expansionChanged = tree;
@@ -623,7 +703,7 @@ export class ExplorerTree {
 		const tree = this.#expansionChanged;
 		if (tree === null) return;
 		this.#expansionChanged = null;
-		this.#memory.noteExpansion(tree.key, tree.model.viewState().expanded, tree.rules);
+		this.#memory.noteExpansion(tree.key, viewOf(tree).expanded, tree.rules);
 	}
 
 	/** Lists again the folders a tree drew from listings that may lack changes. */
@@ -674,7 +754,7 @@ export class ExplorerTree {
 		const current = this.#current;
 		if (current === null) return;
 		this.#current = null;
-		this.#memory.rememberView(current.key, current.model.viewState());
+		this.#memory.rememberView(current.key, viewOf(current));
 		this.#discard(current, null);
 	}
 
@@ -769,6 +849,10 @@ export class ExplorerTree {
 	#setProgress(progress: boolean): void {
 		if (this.#progress === progress) return;
 		this.#progress = progress;
+		this.#notify();
+	}
+
+	#notify(): void {
 		for (const listener of this.#listeners) listener();
 	}
 
@@ -776,7 +860,7 @@ export class ExplorerTree {
 		if (this.#disposed) return;
 		this.#state = state;
 		if (state.kind !== 'loading' && state.kind !== 'opening') this.#settled = true;
-		for (const listener of this.#listeners) listener();
+		this.#notify();
 		const reveal = this.#pendingReveal;
 		const current = this.#current;
 		if (reveal === null || current === null || state.kind !== 'tree') return;

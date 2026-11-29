@@ -3,8 +3,17 @@ export type { VirtualTreeProps } from './VirtualTree';
 export { VirtualTreeLabel } from './components/virtual-tree-label/VirtualTreeLabel';
 export { VirtualTreeSegments } from './components/virtual-tree-segments/VirtualTreeSegments';
 export { VirtualTreeModel } from './model/VirtualTreeModel';
-export type { VirtualTreeRow, VirtualTreeSource } from './model/virtual-tree-types';
+export type {
+	VirtualTreeFindMatchType,
+	VirtualTreeRow,
+	VirtualTreeSource,
+} from './model/virtual-tree-types';
 export type { VirtualTreeDragAndDrop } from './types/virtual-tree-drag';
+export type {
+	VirtualTreeFindMode,
+	VirtualTreeFindProvider,
+	VirtualTreeFindResult,
+} from './types/virtual-tree-find';
 export type { VirtualTreeRowState } from './types/virtual-tree-row-renderer';
 export type {
 	VirtualTreeContextMenuEvent,

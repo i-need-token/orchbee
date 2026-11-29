@@ -183,8 +183,10 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   The answer's `matchCount` and `warning` replace the tree's own count and message, its `isMatch`
   adds rows that keys may land on, and while filtering, `isVisible` may hide rows until the next
   answer or a change of mode. `startSession` runs before a session's first request, and
-  `endSession` once the input empties or the tree goes. A provider that rejects leaves the rows and
-  the message as they were, so it reports its own failures:
+  `endSession` once the input empties or the tree goes. Emptying the input while filtering leaves
+  the rows filtered until `endSession` settles, so the provider takes back what it loaded first, as
+  VS Code's asynchronous find does. A provider that rejects leaves the rows and the message as they
+  were, so it reports its own failures:
 
   ```tsx
   <VirtualTree

@@ -30,6 +30,8 @@ interface ExplorerTreeOptions {
 }
 
 interface ExplorerTreeView {
+	/** Whether the tree shows a filtering find's items, which Refresh Explorer waits for. */
+	readonly filtering: boolean;
 	/** Whether a listing has run long enough for the progress bar to show. */
 	readonly progress: boolean;
 	readonly state: ExplorerTreeState;
@@ -94,5 +96,9 @@ export function useExplorerTree({
 		tree === null ? subscribeToNothing : tree.subscribe,
 		() => tree?.progress === true,
 	);
-	return { progress, state, tree };
+	const filtering = React.useSyncExternalStore(
+		tree === null ? subscribeToNothing : tree.subscribe,
+		() => tree?.filtering === true,
+	);
+	return { filtering, progress, state, tree };
 }

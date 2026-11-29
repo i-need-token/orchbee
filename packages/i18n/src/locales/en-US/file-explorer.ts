@@ -50,6 +50,10 @@ export const enUSFileExplorerMessages = {
 		'{shape, select, several {You are deleting files with unsaved changes. Do you want to continue?} folder {{count, plural, =1 {You are deleting a folder {name} with unsaved changes in 1 file. Do you want to continue?} other {You are deleting a folder {name} with unsaved changes in # files. Do you want to continue?}}} other {You are deleting {name} with unsaved changes. Do you want to continue?}}',
 	'fileExplorer.delete.unsavedDetail': 'Your changes will be lost if you don’t save them.',
 	'fileExplorer.empty.noDirectory': 'No directory configured.',
+	'fileExplorer.find.folderMatches':
+		'{count, plural, =1 {Directory contains 1 match} other {Directory contains # matches}}',
+	'fileExplorer.find.subset':
+		'The result set only contains a subset of all matches. Be more specific in your search to narrow down the results.',
 	'fileExplorer.folder.unreadable': 'Unable to read the folder {name} ({reason})',
 	'fileExplorer.mutationFailure.busy': 'it is in use by another program',
 	'fileExplorer.mutationFailure.diskFull': 'the disk is full',

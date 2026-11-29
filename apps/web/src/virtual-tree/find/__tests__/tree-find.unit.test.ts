@@ -279,9 +279,9 @@ describe('tree find provider', () => {
 		expect(endSession).toHaveBeenCalledTimes(2);
 	});
 
-	it('hides the rows its isVisible rejects while filtering, from its answer until the mode changes', async () => {
+	it('hides the rows its isVisible rejects while filtering, from its answer until the mode changes or the session ends', async () => {
 		vi.useFakeTimers();
-		const { provider, request } = waitingProvider((row) => row.key !== 'alpine');
+		const { endSession, provider, request } = waitingProvider((row) => row.key !== 'alpine');
 		const { find, model } = await openTree(['alpha', 'alpine', 'beta'], provider);
 		find.setMode('filter');
 		find.open();
@@ -299,6 +299,16 @@ describe('tree find provider', () => {
 		expect(rowKeys(model)).toEqual(['alpha', 'alpine']);
 		await vi.advanceTimersByTimeAsync(250);
 		expect(request(1).options.mode).toBe('filter');
+
+		// Emptying the input shows every row only once the session ended.
+		request(1).settle({ isMatch: () => false, matchCount: 1 });
+		await vi.advanceTimersByTimeAsync(0);
+		find.type('');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(rowKeys(model)).toEqual(['alpha']);
+		await vi.advanceTimersByTimeAsync(250);
+		expect(endSession).toHaveBeenCalledTimes(1);
+		expect(rowKeys(model)).toEqual(['alpha', 'alpine', 'beta']);
 	});
 
 	it('leaves the rows and messages as they were when the provider fails, and asks again for the next pattern', async () => {

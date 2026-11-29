@@ -273,13 +273,14 @@ Server file sessions load the same way through `loadServerFileSessions()`.
 
 Go to File's Quick Open and the File Bar's Search view live in `src/file-search/`: the host imports
 Quick Open and the File Bar's column the Search view, so both load only where the File Bar is
-offered. Quick Open holds a Workspace's file session only while it shows. Each open makes a new list of the root's files, and
-the list the last open made answers meanwhile, as VS Code's file query caches do; a list belongs to
-the session that made it, so it outlasts a close only while the File Bar holds that session. Each
-Workspace's history of the files its overlay showed stays on the device, and a root that moves to
-another directory tree puts the old tree's files away until it returns, for at most 20 trees. A
-path typed past the root is stated alone and never listed, and it opens through the `quick-open`
-grant, as a history entry does.
+offered, and the Explorer's find takes only the default excludes it shares with them. Quick Open
+holds a Workspace's file session only while it shows. Each open makes a new list of the root's
+files, and the list the last open made answers meanwhile, as VS Code's file query caches do; a list
+belongs to the session that made it, so it outlasts a close only while the File Bar holds that
+session. Each Workspace's history of the files its overlay showed stays on the device, and a root
+that moves to another directory tree puts the old tree's files away until it returns, for at most 20
+trees. A path typed past the root is stated alone and never listed, and it opens through the
+`quick-open` grant, as a history entry does.
 
 Search reads the open tabs' text before the files on disk, as VS Code searches its open editors
 first: the host's `openTexts` hands it the text document of each of the Workspace's file tabs that

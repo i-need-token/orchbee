@@ -3,7 +3,15 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { ContextMenu, ContextMenuTrigger, ViewProgress } from '@orchbee/ui/components';
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import {
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type KeyboardEvent,
+	type ReactNode,
+	type Ref,
+} from 'react';
 
 import type { FileOverlayOpenFile } from '../file-overlay';
 import type { FileResource, FileWorkspaceSession } from '../file-session';
@@ -17,6 +25,7 @@ import { ExplorerUnresolvedRow } from './components/explorer-unresolved-row/Expl
 import { EXPLORER_ROW_HEIGHT } from './constants/explorer-row-height';
 import { useExplorerActiveFile } from './hooks/useExplorerActiveFile';
 import { useExplorerDrag } from './hooks/useExplorerDrag';
+import { useExplorerFind } from './hooks/useExplorerFind';
 import { useExplorerFileActions } from './hooks/useExplorerFileActions';
 import { useExplorerFileCommands } from './hooks/useExplorerFileCommands';
 import { useExplorerFocus } from './hooks/useExplorerFocus';
@@ -85,6 +94,10 @@ export interface FileExplorerProps {
  */
 const EXPLORER_WIDGET = 'explorer';
 
+function subscribeToNothing(): () => void {
+	return () => undefined;
+}
+
 // Typing moves to the next entry whose name starts with what was typed, as in VS Code's Explorer,
 // which names a compact row by its folders' names joined with `/`.
 function navigationLabel(row: VirtualTreeRow<string, ExplorerItem>): string {
@@ -132,12 +145,22 @@ export function FileExplorer({
 	const treeReference = useRef<HTMLDivElement>(null);
 	const [edit] = useState(() => new ExplorerEdit());
 	const [questions] = useState(() => new ExplorerQuestions());
-	const { progress, state, tree } = useExplorerTree({ notifications, session, storage });
+	const { filtering, progress, state, tree } = useExplorerTree({
+		notifications,
+		session,
+		storage,
+	});
+	const find = useExplorerFind(tree, state, session);
+	const findOptions = useMemo(() => (find === null ? undefined : { provider: find }), [find]);
+	const finding = useSyncExternalStore(
+		find === null ? subscribeToNothing : find.subscribe,
+		() => find?.progress === true,
+	);
 	const decorations = useExplorerGitDecorations(session);
 	const { clipboard } = fileOperations;
 	const machine = session?.machine ?? '';
-	// Rows follow the decorations, the edit and the clipboard themselves, so the renderer changes
-	// only when they do.
+	// Rows follow the decorations, the edit, the clipboard and the find themselves, so the renderer
+	// changes only when they do.
 	const renderRow = useMemo(
 		() =>
 			(row: VirtualTreeRow<string, ExplorerItem>, rowState: VirtualTreeRowState): ReactNode => (
@@ -145,12 +168,13 @@ export function FileExplorer({
 					clipboard={clipboard}
 					decorations={decorations}
 					edit={edit}
+					find={find}
 					machine={machine}
 					row={row}
 					state={rowState}
 				/>
 			),
-		[clipboard, decorations, edit, machine],
+		[clipboard, decorations, edit, find, machine],
 	);
 	const canCollapse = useHasExpandedFolder(state.kind === 'tree' ? state.model : null);
 	const dragAndDrop = useExplorerDrag(state.kind === 'tree' ? state.rules : null);
@@ -258,6 +282,7 @@ export function FileExplorer({
 					<ExplorerHeader
 						canCollapse={canCollapse}
 						canCreate={state.kind === 'tree' && fileCommands?.editable === true}
+						canRefresh={!filtering}
 						name={state.name}
 						path={state.root}
 						onCollapse={commands.collapseFolders}
@@ -266,7 +291,7 @@ export function FileExplorer({
 						onRefresh={commands.refresh}
 					/>
 					<div className={styles['content']}>
-						{progress ? (
+						{progress || finding ? (
 							<ViewProgress label={intl.formatMessage(fileExplorerMessages.progress)} />
 						) : null}
 						{state.kind === 'tree' ? (
@@ -278,6 +303,7 @@ export function FileExplorer({
 									<VirtualTree
 										alignIconWithTwistie={hasFileIcon}
 										dragAndDrop={dragAndDrop}
+										find={findOptions}
 										keyboardNavigationLabel={navigationLabel}
 										keyboardScope={{ actionScope: commands.scope, widget: EXPLORER_WIDGET }}
 										label={intl.formatMessage(fileExplorerMessages.tree)}

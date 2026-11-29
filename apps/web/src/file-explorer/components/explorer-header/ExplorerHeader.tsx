@@ -15,6 +15,8 @@ interface ExplorerHeaderProps {
 	readonly canCollapse: boolean;
 	/** Whether New File and New Folder can add an item, as a session that may change files can. */
 	readonly canCreate: boolean;
+	/** Whether Refresh Explorer can list the tree again, which it cannot while a find filters it. */
+	readonly canRefresh: boolean;
 	/** What VS Code titles the root: its folder's name, as the machine spells it. */
 	readonly name: string;
 	readonly onCollapse: () => void;
@@ -65,6 +67,7 @@ function ExplorerHeaderTool({
 export function ExplorerHeader({
 	canCollapse,
 	canCreate,
+	canRefresh,
 	name,
 	onCollapse,
 	onNewFile,
@@ -104,7 +107,7 @@ export function ExplorerHeader({
 					onPress={onNewFolder}
 				/>
 				<ExplorerHeaderTool
-					disabled={false}
+					disabled={!canRefresh}
 					icon='refresh'
 					label={intl.formatMessage(fileExplorerMessages.refresh)}
 					onPress={onRefresh}

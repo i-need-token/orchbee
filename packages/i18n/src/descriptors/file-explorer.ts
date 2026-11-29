@@ -119,6 +119,14 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.delete.unsavedDetail',
 		'Detail in the Explorer’s question when items it deletes have tabs with unsaved changes, as VS Code words it.',
 	),
+	findFolderMatches: message(
+		'fileExplorer.find.folderMatches',
+		'Accessible name and tooltip of the count after a collapsed Explorer folder while the Explorer’s find highlights, as VS Code words it; {count} is how many of the items it found lie below the folder.',
+	),
+	findSubset: message(
+		'fileExplorer.find.subset',
+		'Warning under the Explorer’s find when its search stopped at a limit, so the items it shows are only some of those that match, as VS Code words it.',
+	),
 	folderUnreadable: message(
 		'fileExplorer.folder.unreadable',
 		'Error notification when a folder in the Explorer tree could not be listed, so it shows empty, as VS Code reports it; {name} is the folder name and {reason} one of the read failure reasons, in lowercase.',

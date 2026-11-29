@@ -61,7 +61,9 @@ const NOT_FOUND: TreeFindMessage = { kind: 'notFound' };
  * typing rests for 250 ms, one request at a time: its answer brings focus to a match again, sets the
  * message and the announcement, and, while filtering, lets its `isVisible` hide rows until the next
  * answer or a change of mode. A session starts with its first request and ends when the input
- * empties, or when the tree goes, once the provider is asked again.
+ * empties, or when the tree goes, once the provider is asked again. Emptying the input of a filtering
+ * session leaves the rows filtered until the session has ended, as VS Code's asynchronous find shows
+ * every row again only once its provider took back what it brought into the tree.
  */
 export class TreeFind<K, T> {
 	private readonly viewport: TreeViewport<K, T>;
@@ -87,6 +89,11 @@ export class TreeFind<K, T> {
 	private result: VirtualTreeFindResult<K, T> | null = null;
 	/** The provider's `isVisible` since its latest answer while filtering; a new one settles the rows. */
 	private visible: ((row: VirtualTreeRow<K, T>) => boolean) | null = null;
+	/**
+	 * Whether focus moves once the rows show unfiltered, after the filtering session the input's
+	 * emptying ends; null while no request waits for that.
+	 */
+	private afterSession: boolean | null = null;
 	private abort: AbortController | null = null;
 	private timer: ReturnType<typeof setTimeout> | null = null;
 	private step: Promise<void> | null = null;
@@ -124,6 +131,7 @@ export class TreeFind<K, T> {
 			this.disconnect?.();
 			this.disconnect = null;
 			this.cancelProvider();
+			this.afterSession = null;
 			const provider = this.options.provider();
 			if (this.session && provider !== null) {
 				this.session = false;
@@ -244,11 +252,16 @@ export class TreeFind<K, T> {
 			this.waiting = true;
 			this.update({ message: null });
 			this.scheduleProvider();
+			if (this.session && this.snapshot.value === '' && this.requested?.filter === true) {
+				this.afterSession = (this.afterSession ?? false) || moveFocus;
+				return;
+			}
 		}
 		this.request(moveFocus);
 	}
 
 	private request(moveFocus: boolean): void {
+		this.afterSession = null;
 		const { matchType, mode, value } = this.snapshot;
 		const filter = mode === 'filter';
 		const query =
@@ -380,6 +393,8 @@ export class TreeFind<K, T> {
 			this.result = null;
 			this.visible = null;
 			await provider.endSession?.().catch(() => undefined);
+			const moveFocus = this.afterSession;
+			if (moveFocus !== null && !signal.aborted) this.request(moveFocus);
 			return;
 		}
 		if (!this.session) {

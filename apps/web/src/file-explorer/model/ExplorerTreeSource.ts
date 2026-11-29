@@ -44,6 +44,9 @@ export interface ExplorerNewItem {
  * What `files.exclude` hides shows only on the way to the file the overlay's active tab shows, as VS
  * Code's Explorer shows the files open in its visible editors and the folders that hold them. Below
  * a folder that shows that way, everything else stays hidden too.
+ *
+ * While a filtering find shows, each folder also holds what the find found in it, as VS Code's
+ * Explorer find adds placeholders to its model, and a folder the tree never read holds only that.
  */
 export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerItem> {
 	readonly key = (item: ExplorerItem): string => filePathKey(item.path, this.#rules);
@@ -66,9 +69,14 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 		if (kept !== null) {
 			this.#read.add(key);
 			if (!kept.held) this.#outdated.add(key);
-			return this.#withNew(key, this.#shown(item, kept.listing));
+			return this.#withNew(key, this.#withFound(key, this.#shown(item, kept.listing)));
 		}
 		const read = this.#read.has(key);
+		// While a filtering find shows, a folder this tree never read holds only what the find found
+		// in it, as VS Code's Explorer shows its placeholders, and is not listed.
+		if (this.#found !== null && !read && item.entry !== null) {
+			return this.#withNew(key, this.#withFound(key, NO_ITEMS));
+		}
 		// The root's only child does not join it, so only a folder below the root lists its chain.
 		return this.#listings.list(item.path, signal, item.entry !== null).then(
 			({ chain, listing }) => {
@@ -78,7 +86,7 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 				// Gathered changes list again only folders the tree had read, so a listing that a change
 				// or a rescan overtook before then lists again at once.
 				if (!read && this.#listings.peek(key) === null) this.#outdated.add(key);
-				return this.#withNew(key, this.#shown(item, listing));
+				return this.#withNew(key, this.#withFound(key, this.#shown(item, listing)));
 			},
 			(error: unknown) => {
 				// The root, which alone has no entry, shows its failure as the unresolved row instead.
@@ -100,6 +108,8 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 	readonly #excludedThrough = new WeakMap<ExplorerItem, ExplorerItem>();
 	/** Folders found gone whose parents were asked to list again. */
 	readonly #gone = new Set<string>();
+	/** While a filtering find shows, what it found, by the key of the folder that holds each. */
+	#found: ReadonlyMap<string, readonly ExplorerItem[]> | null = null;
 	readonly #listings: ExplorerListings;
 	#new: ExplorerNewItem | null = null;
 	readonly #onGone: (folder: ExplorerItem) => void;
@@ -122,6 +132,18 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 		this.#onGone = options.onGone;
 		this.#onUnreadable = options.onUnreadable;
 		this.#rules = options.rules;
+	}
+
+	/**
+	 * What a filtering find found, by the key of the folder that holds each item, which a folder adds
+	 * to its children where its listing lacks them once it next reads them; null while none shows.
+	 */
+	get found(): ReadonlyMap<string, readonly ExplorerItem[]> | null {
+		return this.#found;
+	}
+
+	set found(value: ReadonlyMap<string, readonly ExplorerItem[]> | null) {
+		this.#found = value;
 	}
 
 	/** The row for a new item's name, which its folder shows once it next reads its children. */
@@ -159,6 +181,15 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 		const files = created.item.directory ? 0 : items.findIndex((item) => !item.directory);
 		const index = files < 0 ? items.length : files;
 		return [...items.slice(0, index), created.item, ...items.slice(index)];
+	}
+
+	/** A folder's children with what a filtering find found in it that they lack, in order. */
+	#withFound(key: string, items: readonly ExplorerItem[]): readonly ExplorerItem[] {
+		const found = this.#found?.get(key);
+		if (found === undefined) return items;
+		const listed = new Set(items.map(this.key));
+		const missing = found.filter((item) => !listed.has(this.key(item)));
+		return missing.length === 0 ? items : [...items, ...missing].sort(this.#listings.compare);
 	}
 
 	/** A folder's children as the tree shows them, the listing's own while nothing excluded shows. */

@@ -149,12 +149,14 @@ export function registerFileExplorerActions({
 				category: VIEW_CATEGORY,
 				execution,
 				// A root that cannot be listed refreshes too, which retries it, and so does one whose
-				// first listing runs, as VS Code's Refresh stays enabled while the title shows.
+				// first listing runs, as VS Code's Refresh stays enabled while the title shows. A find
+				// that filters the tree disables it, as VS Code's `ExplorerFindProviderActive` does.
 				getAvailability: () => ({
 					kind:
-						tree?.state.kind === 'opening' ||
-						tree?.state.kind === 'tree' ||
-						tree?.state.kind === 'unresolved'
+						tree?.filtering !== true &&
+						(tree?.state.kind === 'opening' ||
+							tree?.state.kind === 'tree' ||
+							tree?.state.kind === 'unresolved')
 							? 'enabled'
 							: 'disabled',
 				}),

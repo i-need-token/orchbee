@@ -1,3 +1,4 @@
+import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import { useSyncExternalStore, type ReactNode } from 'react';
@@ -9,6 +10,7 @@ import {
 	type VirtualTreeRowState,
 } from '../../../virtual-tree';
 import type { ExplorerEdit } from '../../model/ExplorerEdit';
+import type { ExplorerFind } from '../../model/ExplorerFind';
 import { explorerCutKeys } from '../../model/explorerCutKeys';
 import type { ExplorerGitDecorations } from '../../model/ExplorerGitDecorations';
 import type { ExplorerItem } from '../../model/explorer-item';
@@ -27,6 +29,8 @@ interface ExplorerRowProps {
 	readonly decorations: ExplorerGitDecorations | null;
 	/** The inline name edit, whose input takes the place of its row's label. */
 	readonly edit: ExplorerEdit;
+	/** The find through the session's file lists, which counts its matches below folders; or none. */
+	readonly find: ExplorerFind | null;
 	/** The machine that holds the tree's files, where alone a cut dims rows. */
 	readonly machine: string;
 	readonly row: VirtualTreeRow<string, ExplorerItem>;
@@ -39,6 +43,26 @@ interface ExplorerRowMarkProps {
 	readonly color: ExplorerRowDecoration['color'];
 	/** What the mark means, as its name and tooltip say it. */
 	readonly tooltip: string;
+}
+
+function subscribeToNothing(): () => void {
+	return () => undefined;
+}
+
+/** VS Code's count of the find's matches below a collapsed folder, after the folder's name. */
+function ExplorerRowMatches({ count }: { readonly count: number }): ReactNode {
+	const intl = useOrchbeeIntl();
+	const tooltip = intl.formatMessage(fileExplorerMessages.findFolderMatches, { count });
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={<span aria-label={tooltip} className={styles['matches']} role='img' />}
+			>
+				{intl.formatNumber(count)}
+			</TooltipTrigger>
+			<TooltipContent side='bottom'>{tooltip}</TooltipContent>
+		</Tooltip>
+	);
 }
 
 function ExplorerRowMark({ badge, color, tooltip }: ExplorerRowMarkProps): ReactNode {
@@ -70,14 +94,16 @@ function ExplorerRowMark({ badge, color, tooltip }: ExplorerRowMarkProps): React
  * A compact row names each of its folders, as VS Code's compact folders do, and carries the
  * decorations of the last. An entry `files.exclude` hides, which shows only on the way to the
  * overlay's active file, is deemphasized as VS Code's Explorer draws it, unless Git colors it. The
- * characters the tree's find matched are highlighted in the names. While an edit names an item of
- * the row, its input stands in the label's place, and a row whose item was cut is dimmed until a
- * paste moves it, as in VS Code.
+ * characters the tree's find matched are highlighted in the names, and while it highlights, a
+ * collapsed folder counts the matches its search found below it after its name. While an edit names
+ * an item of the row, its input stands in the label's place, and a row whose item was cut is dimmed
+ * until a paste moves it, as in VS Code.
  */
 export function ExplorerRow({
 	clipboard,
 	decorations,
 	edit,
+	find,
 	machine,
 	row,
 	state,
@@ -93,6 +119,9 @@ export function ExplorerRow({
 	const cut = useSyncExternalStore(
 		clipboard.subscribe,
 		() => explorerCutKeys(clipboard.get(), machine)?.has(row.key) === true,
+	);
+	const matches = useSyncExternalStore(find === null ? subscribeToNothing : find.subscribe, () =>
+		find === null || !item.directory ? 0 : find.matchesBelow(row.key),
 	);
 	// The row itself holds the input; its sticky copy keeps the label.
 	if (editing !== null && !state.sticky) {
@@ -119,6 +148,7 @@ export function ExplorerRow({
 					/>
 				)}
 			</span>
+			{matches > 0 && row.collapsed ? <ExplorerRowMatches count={matches} /> : null}
 			{decoration !== null && decoration.badge !== null ? (
 				<ExplorerRowMark
 					badge={decoration.badge}
