@@ -56,15 +56,12 @@ impl LocalTerminalService {
             if !handle.is_active() {
                 break;
             }
+            // No Agent resumes in a reopened terminal, so the output kept for it replays.
+            let seed = riders.reopened_seed(self, &target);
             let Some(mut pending) = self.prepare_reopen(handle, &target, &capture) else {
                 continue;
             };
-            // No Agent resumes in a reopened terminal, so the output kept for it replays.
-            riders::attach_seed(
-                self,
-                pending.terminal_mut(),
-                riders.restored_output(&target, false),
-            );
+            riders::attach_read_seed(pending.terminal_mut(), seed);
             let completion = self.submit(handle, pending.command());
             let Ok(workers) = self.workers.lock() else {
                 break;

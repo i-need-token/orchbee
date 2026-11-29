@@ -31,6 +31,38 @@ impl SessionCoordinator {
         orchbee_workbench_protocol::WorkbenchRevision,
         Vec<super::ProcessObservationTarget>,
     )> {
+        self.observation_targets(false)
+    }
+
+    /// The live terminals of the Session's remote nodes and their exact targets, whose kept output
+    /// a background save captures through each node's Worker; nothing else of them is observed.
+    pub(crate) fn node_output_targets(&self) -> io::Result<Vec<super::ProcessObservationTarget>> {
+        self.observation_targets(true).map(|(_, targets)| targets)
+    }
+
+    /// Every terminal a Presentation of a remote node's Workspace shows, running or not, whose kept
+    /// output the checkpoint names until that Presentation shows another.
+    pub(crate) fn node_bindings(&self) -> Vec<orchbee_workbench_protocol::PresentationBinding> {
+        let Some(workbench) = self.workbench.as_ref() else {
+            return Vec::new();
+        };
+        let nodes = workbench.node_workers();
+        workbench
+            .terminal_restart_bindings()
+            .into_iter()
+            .filter(|binding| nodes.contains(&binding.worker_id))
+            .collect()
+    }
+
+    /// The live checkpoint terminals of this computer's Worker, or of the Session's remote nodes
+    /// with `on_nodes`, and their exact targets.
+    fn observation_targets(
+        &self,
+        on_nodes: bool,
+    ) -> io::Result<(
+        orchbee_workbench_protocol::WorkbenchRevision,
+        Vec<super::ProcessObservationTarget>,
+    )> {
         use crate::terminal_coordinator::BindingViewerTarget;
         let workbench = self
             .workbench
@@ -43,7 +75,7 @@ impl SessionCoordinator {
         let nodes = workbench.node_workers();
         let mut targets = Vec::new();
         for fact in facts {
-            if nodes.contains(&fact.binding().worker_id) {
+            if nodes.contains(&fact.binding().worker_id) != on_nodes {
                 continue;
             }
             let terminal_id = u128::from_str_radix(fact.binding().terminal_id.as_str(), 16)

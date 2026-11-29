@@ -1,4 +1,6 @@
-//! Retained per-Presentation directory intent; physical observation admission belongs to the Session.
+//! Retained per-Presentation directory intent and kept output; physical observation admission
+//! belongs to the Session. A Presentation of a remote node's Workspace keeps only its output, in
+//! the folder it retained, else its Workspace's folder on the machine.
 use super::super::terminal_membership::visit_panel_presentations;
 use super::{WorkbenchAuthority, WorkbenchCheckpointError as Error};
 use orchbee_workbench_protocol::{
@@ -67,9 +69,30 @@ pub(super) fn capture(
             return Err(Error::InvalidTerminalDirectory);
         }
     }
+    let nodes = node_folders(authority.snapshot());
     Ok(retained
         .into_iter()
         .filter_map(|(id, binding)| {
+            if let Some(folder) = nodes.get(&id) {
+                // A node's terminal names the output captured from it, else the output its
+                // Presentation was restored with, which that terminal shows while no capture
+                // reached it: a node kept it running, or its node no longer runs it.
+                let output = outputs.and_then(|outputs| {
+                    binding
+                        .as_ref()
+                        .and_then(|binding| captured(outputs, binding))
+                        .or_else(|| authority.restart_outputs.get(&id).copied().map(OutputToken))
+                })?;
+                return Some(StoredDirectory {
+                    path: authority
+                        .restart_directories
+                        .get(&id)
+                        .unwrap_or(folder)
+                        .clone(),
+                    presentation_id: id,
+                    output: Some(output),
+                });
+            }
             let path = binding
                 .as_ref()
                 .and_then(|b| paths.get(&b.terminal_id).copied())
@@ -78,10 +101,7 @@ pub(super) fn capture(
             // A bound terminal names only output captured from it; an unbound one keeps the
             // output it was restored with until it starts.
             let output = outputs.and_then(|outputs| match &binding {
-                Some(binding) => outputs
-                    .iter()
-                    .find(|(observed, _)| observed == binding)
-                    .and_then(|(_, token)| (*token != 0).then_some(OutputToken(*token))),
+                Some(binding) => captured(outputs, binding),
                 None => authority.restart_outputs.get(&id).copied().map(OutputToken),
             });
             Some(StoredDirectory {
@@ -92,6 +112,36 @@ pub(super) fn capture(
         })
         .collect())
 }
+
+/// The token captured from the terminal `binding` names, if any.
+fn captured(
+    outputs: &[(PresentationBinding, u64)],
+    binding: &PresentationBinding,
+) -> Option<OutputToken> {
+    outputs
+        .iter()
+        .find(|(observed, _)| observed == binding)
+        .and_then(|(_, token)| (*token != 0).then_some(OutputToken(*token)))
+}
+
+/// The Workspace folder on its machine of each Presentation in a remote node's Workspace.
+fn node_folders(snapshot: &Snapshot) -> BTreeMap<TerminalPresentationId, WorkbenchDirectoryPath> {
+    let mut folders = BTreeMap::new();
+    for context in &snapshot.terminal_contexts {
+        let Some(directory) =
+            super::restore::node_directory(snapshot, &context.terminal_context_id)
+        else {
+            continue;
+        };
+        for tab in &context.tabs {
+            visit_panel_presentations(&tab.root, &mut |_, presentation| {
+                folders.insert(presentation.presentation_id.clone(), directory.path.clone());
+            });
+        }
+    }
+    folders
+}
+
 impl WorkbenchAuthority {
     /// Complete checkpoint membership, without the canonical Agent registration read quota.
     pub fn terminal_restart_bindings(&self) -> Vec<PresentationBinding> {

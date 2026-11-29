@@ -456,7 +456,9 @@ missing leaves it unavailable. A fresh Presentation replaces such a one in its P
 Client takes the new terminal for the one it showed, and the old binding retires. It starts them
 one at a time, before the node takes anything else its start was for, each in the folder its
 Presentation retained, else its Workspace's folder on the machine, with the current default program
-as a restore launches it and no Agent resumed; a launch that fails stays failed on its Presentation.
+as a restore launches it and no Agent resumed, showing first the
+[output kept](docs/workbench-checkpoint.md#terminal-output-replay) for the terminal it replaces; a
+launch that fails stays failed on its Presentation.
 Nothing starts again while a stop recorded for the node still waits, since that terminal may still
 run and no Presentation names it, nor while the Host the Worker adopted keeps a terminal no binding
 names, which a binding record written before that terminal settled leaves out: it may be the

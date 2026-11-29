@@ -481,7 +481,7 @@ fn context_directories(
 /// The primary Directory of `context`'s Workspace when a remote node serves it, which names that
 /// node's Worker and the Workspace's folder on the machine; none for a context this computer
 /// serves.
-fn node_directory<'snapshot>(
+pub(super) fn node_directory<'snapshot>(
     snapshot: &'snapshot Snapshot,
     context: &WorkbenchTerminalContextId,
 ) -> Option<&'snapshot Directory> {

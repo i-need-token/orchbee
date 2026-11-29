@@ -410,8 +410,9 @@ save.
   slots, written atomically and named `<number>.bin`. Numbers count up from the highest kept file,
   and the index remembers a digest of the Presentation id and content it wrote, in memory only, so
   unchanged output is never rewritten. The payload begins with the owning Presentation
-  id and the time it was kept. A bound terminal names only output captured from it; a restored
-  Presentation that is still unbound (held) keeps naming the output it was restored with.
+  id and the time it was kept. A bound terminal of this computer names only output captured from
+  it; a restored Presentation that is still unbound (held) keeps naming the output it was restored
+  with.
 - **Deletion.** After every committed save the Server removes each file the checkpoint does not name,
   so a closed terminal's file is gone by the next save. With the preference off the checkpoint names
   none, so every file goes at the next save; turning it off through the Server's settings removes
@@ -433,6 +434,15 @@ save.
   no output, because the resumed Agent shows its own conversation.
 - **Held restore.** A held Presentation keeps its file while held and replays it on Retry or Start
   in home folder.
+- **Remote nodes.** A terminal on a remote node keeps its output on this computer too. Each
+  background capture reaches the nodes' live terminals through each node's Worker, after this
+  computer's and within the same 5 s; the clean-stop capture reaches no node, so a stop names what
+  the last background save kept, at most one save period old. A node's terminal names the output
+  captured from it, else the output its Presentation was restored with, and keeps naming it while
+  its node no longer runs that terminal, so the node replays it where it starts the terminal again
+  ([remote node loss](../README.md#remote-node-loss)), into a fresh Presentation too. Its
+  `terminalDirectories` row is written only to name that output, with the folder it retained, else
+  its Workspace's folder on the machine.
 
 ## Layout lineage
 

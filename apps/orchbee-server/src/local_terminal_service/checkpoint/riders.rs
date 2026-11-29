@@ -98,7 +98,9 @@ impl Riders {
     }
 
     /// The checkpoint of `coordinator`'s Workbench with these directories, recording each
-    /// terminal's Agent session and kept output where those are on.
+    /// terminal's Agent session and kept output where those are on. A remote node's terminals
+    /// keep their output whether or not they still run, for the node to replay where it starts them
+    /// again.
     pub(super) fn checkpoint(
         self,
         service: &LocalTerminalService,
@@ -109,7 +111,8 @@ impl Riders {
         entries: &resume::Entries,
     ) -> io::Result<Vec<u8>> {
         let agents = self.resume().agent_sessions(coordinator, targets, entries);
-        let outputs = service.checkpoint_outputs(self.restore, targets);
+        let outputs =
+            service.checkpoint_outputs(self.restore, targets, &coordinator.node_bindings());
         coordinator.checkpoint_with_observations(
             worker,
             directories,
@@ -149,6 +152,29 @@ impl Riders {
                 presentation_id: target.presentation_id().clone(),
                 token,
             })
+    }
+
+    /// The kept output a Presentation a remote node starts again replays, while replay is on: the
+    /// output kept in this run for the terminal it still shows, else the output it was restored
+    /// with. It is read before the Presentation changes, while the checkpoint still names it, and
+    /// is kept under the Presentation that showed it, which a fresh one may replace.
+    pub(super) fn reopened_seed(
+        self,
+        service: &LocalTerminalService,
+        target: &WorkbenchRestoreTarget,
+    ) -> Seed {
+        if !self.restore {
+            return None;
+        }
+        let kept = target.replaces().and_then(|shown| {
+            service
+                .terminal_output()?
+                .tokens_for(std::slice::from_ref(shown))
+                .first()
+                .map(|(_, token)| *token)
+        });
+        let token = kept.or(target.restored_output())?;
+        service.restored_output_seed(target.presentation_id(), token)
     }
 
     /// The kept output a held Presentation replays when it starts, read outside every gate.
@@ -222,8 +248,15 @@ pub(super) fn attach_seed(
     terminal: &mut PendingOperation,
     output: Output,
 ) {
-    if let Some(output) = output
-        && let Some(seed) = service.restored_output_seed(&output.presentation_id, output.token)
+    let seed = output
+        .and_then(|output| service.restored_output_seed(&output.presentation_id, output.token));
+    attach_read_seed(terminal, seed);
+}
+
+/// Attaches kept output already read to a launch, which reaches the Host before the program's
+/// first byte.
+pub(super) fn attach_read_seed(terminal: &mut PendingOperation, seed: Seed) {
+    if let Some(seed) = seed
         && terminal.set_output_seed(seed).is_err()
     {
         eprintln!(

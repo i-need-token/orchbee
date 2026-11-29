@@ -221,7 +221,8 @@ impl WorkbenchAuthority {
         validate_recent_agents(recent_agents)?;
         // Serialization alone does not validate the shared graph. Validate before recursion.
         let projection = validate_projection(self.snapshot().clone())?;
-        // Nothing observed of a remote node's terminals is kept; the binding record keeps them.
+        // Of a remote node's terminals only their kept output is kept: nothing observed of their
+        // directories or Agents, and the binding record keeps the terminals themselves.
         let nodes = node_workers(self.snapshot());
         let local = |binding: &PresentationBinding| !nodes.contains(&binding.worker_id);
         let directories: Vec<_> = directories

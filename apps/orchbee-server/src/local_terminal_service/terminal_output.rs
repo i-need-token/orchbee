@@ -1,7 +1,8 @@
 //! Connects kept terminal output to the Session: it reads the setting, captures each live
-//! terminal's recent output on a temporary viewer before a save, prunes files after a committed
-//! save, and builds the seed a restored terminal shows before its program starts. The format,
-//! caps and storage belong to `crate::terminal_output`.
+//! terminal's recent output on a temporary viewer before a save, a remote node's through that
+//! node's Worker before a background save only, prunes files after a committed save, and builds
+//! the seed a restored or reopened terminal shows before its program starts. The format, caps and
+//! storage belong to `crate::terminal_output`.
 
 use super::LocalTerminalService;
 use super::viewer_connection::process_sampling::screen::{ReplayCapture, replay_capture};
@@ -72,14 +73,20 @@ impl LocalTerminalService {
         }
     }
 
-    /// The tokens the next checkpoint names for `targets`, or `None` when replay is off.
+    /// The tokens the next checkpoint names for `targets` and for `nodes`, the terminals the
+    /// Presentations of the Session's remote nodes show, or `None` when replay is off.
     pub(crate) fn checkpoint_outputs(
         &self,
         enabled: bool,
         targets: &[ProcessObservationTarget],
+        nodes: &[PresentationBinding],
     ) -> Option<Vec<(PresentationBinding, u64)>> {
         enabled.then(|| {
-            let bindings: Vec<_> = targets.iter().map(|t| t.binding.clone()).collect();
+            let bindings: Vec<_> = targets
+                .iter()
+                .map(|t| t.binding.clone())
+                .chain(nodes.iter().cloned())
+                .collect();
             self.terminal_output()
                 .map(|output| output.tokens_for(&bindings))
                 .unwrap_or_default()
@@ -87,8 +94,9 @@ impl LocalTerminalService {
     }
 
     /// Captures every live terminal's recent output before a background save, one temporary
-    /// viewer at a time through the shared observer. A busy observer, a failed capture or the
-    /// deadline keeps that terminal's previous file.
+    /// viewer at a time through the shared observer, this computer's terminals first and then each
+    /// remote node's through that node's Worker. A busy observer, a failed capture or the deadline
+    /// keeps that terminal's previous file.
     pub(crate) fn capture_terminal_output(&self, deadline: Instant) {
         let Some(output) = self.terminal_output() else {
             return;
@@ -162,7 +170,8 @@ impl LocalTerminalService {
         }
     }
 
-    /// Every live checkpoint terminal and the Presentation it shows.
+    /// Every live checkpoint terminal, this computer's and then the remote nodes', and the
+    /// Presentation it shows.
     pub(crate) fn output_targets(
         &self,
     ) -> std::io::Result<Vec<(ProcessObservationTarget, TerminalPresentationId)>> {
@@ -170,7 +179,8 @@ impl LocalTerminalService {
             .coordinator
             .lock()
             .map_err(|_| std::io::Error::other("coordinator failed"))?;
-        let (_, targets) = coordinator.checkpoint_observation_targets()?;
+        let (_, mut targets) = coordinator.checkpoint_observation_targets()?;
+        targets.extend(coordinator.node_output_targets()?);
         let presentations = coordinator.checkpoint_presentations();
         Ok(targets
             .into_iter()

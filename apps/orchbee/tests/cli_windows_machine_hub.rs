@@ -1533,7 +1533,7 @@ fn an_install_brings_a_machine_without_this_build_online_and_the_release_stays()
 #[test]
 fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() {
     let carried = Carried::new("rn3-place-", false);
-    let node = NodeWorkspace::create(&carried, "ping -n 60 127.0.0.1 >nul");
+    let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
 
     // The Workspace is this Session's, and its Directory names the machine whose node serves it.
     let snapshot = carried.run(&["api", "snapshot"]);
@@ -1547,7 +1547,8 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
     );
 
     // The Session's stop ends its terminals on the node with its own: the node's Worker disposes
-    // them, stops its Host and ends.
+    // them, stops its Host and ends. A background save kept the node's terminal's output first.
+    await_kept_output(&carried, "node-terminal");
     start_command_prompt(&carried);
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
@@ -1584,9 +1585,10 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
     );
 
     // It starts the Panel's terminal again on the node, run by the node's next Worker in a Host of
-    // its own, in the Workspace's folder there.
+    // its own, in the Workspace's folder there, showing the output kept before the stop.
     let reopened = await_bound_terminal(&carried, &node.panel, None);
     await_terminal_text(&carried, &reopened, "Microsoft Windows");
+    await_replayed(&carried, &reopened, "node-terminal");
     let typed = carried.run(&[
         "terminal",
         "send",
@@ -1921,6 +1923,7 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
     let carrier = one_child(&hub, None);
     let shown = presentation_of(&carried, &node.terminal);
     start_command_prompt(&carried);
+    await_kept_output(&carried, "node-terminal");
 
     // A person disconnects the machine: its carrier ends, and the node's Worker and Host with it, as
     // the machine's restart ends them, since the stand-in far end runs in the carrier's Job.
@@ -1932,7 +1935,7 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
 
     // Connect brings the node back. Its next Worker finds the Host gone, so a Worker with nothing to
     // adopt serves the node at once and starts the Panel's terminal there again, in the Workspace's
-    // folder, shown by a fresh Presentation in the same Panel.
+    // folder, shown by a fresh Presentation in the same Panel with the output a save kept.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     let reopened = await_bound_terminal(&carried, &node.panel, Some(&node.terminal));
@@ -1942,6 +1945,7 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
         "a fresh Presentation shows the new terminal"
     );
     await_terminal_text(&carried, &reopened, "Microsoft Windows");
+    await_replayed(&carried, &reopened, "node-terminal");
     let typed = carried.run(&[
         "terminal",
         "send",
@@ -2191,6 +2195,63 @@ fn await_bound_terminal(carried: &Carried, panel: &str, not: Option<&str>) -> St
             return terminal.to_owned();
         }
         assert!(Instant::now() < deadline, "{listed}");
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// Waits, past the 30 s periodic save, until a terminal's kept output holds `text`.
+fn await_kept_output(carried: &Carried, text: &str) {
+    let deadline = Instant::now() + Duration::from_secs(45);
+    while !kept_output(carried).iter().any(|kept| {
+        kept.windows(text.len())
+            .any(|window| window == text.as_bytes())
+    }) {
+        assert!(Instant::now() < deadline, "no kept output holds {text}");
+        thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// The bytes of every kept terminal output file the fixture's Session wrote.
+fn kept_output(carried: &Carried) -> Vec<Vec<u8>> {
+    let mut kept = Vec::new();
+    let mut directories = vec![PathBuf::from(carried.fixture.path(""))];
+    while let Some(directory) = directories.pop() {
+        let Ok(entries) = fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                directories.push(path);
+            } else if path.parent().and_then(Path::file_name) == Some("terminal-output".as_ref())
+                && path.extension() == Some("bin".as_ref())
+                && let Ok(bytes) = fs::read(&path)
+            {
+                kept.push(bytes);
+            }
+        }
+    }
+    kept
+}
+
+/// Waits until `terminal`'s recent output holds the output kept before, `text`, and the divider a
+/// replay draws below it; without the bundled ConPTY the Host pushes both into history.
+fn await_replayed(carried: &Carried, terminal: &str, text: &str) {
+    let deadline = Instant::now() + WAIT * 3;
+    loop {
+        let read = carried.run(&["terminal", "read", terminal, "--source", "recent"]);
+        if read.document["result"]["content"]["text"]
+            .as_str()
+            .and_then(|recent| {
+                recent
+                    .find(text)
+                    .zip(recent.find("Output before restart ("))
+            })
+            .is_some_and(|(kept, divider)| kept < divider)
+        {
+            return;
+        }
+        assert!(Instant::now() < deadline, "the terminal's output: {read}");
         thread::sleep(Duration::from_millis(200));
     }
 }
