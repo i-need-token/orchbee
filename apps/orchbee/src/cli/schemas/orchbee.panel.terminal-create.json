@@ -566,6 +566,7 @@
 								"service-unavailable",
 								"terminal-busy",
 								"terminal-limit-reached",
+								"machine-disconnected",
 								"terminal-runtime-unavailable",
 								"directory-unavailable"
 							]

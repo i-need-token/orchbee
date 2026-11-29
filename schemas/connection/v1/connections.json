@@ -13,6 +13,7 @@
 				{ "name": "files-edit", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-history", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-search", "addedIn": "0.1.0-beta.27" },
+				{ "name": "machine-disconnected", "addedIn": "0.1.0-beta.27" },
 				{ "name": "project-identity", "addedIn": "0.1.0-beta.23" },
 				{ "name": "prompt-gated-input", "addedIn": "0.1.0" },
 				{ "name": "reconnect", "addedIn": "0.1.0-beta.23" },
@@ -326,6 +327,9 @@
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-machine-conformance-v1.json"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-command-machine-disconnected-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-project-identity-conformance-v1.json"

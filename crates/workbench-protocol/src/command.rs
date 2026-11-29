@@ -1217,6 +1217,10 @@ pub enum WorkbenchCommandUnavailableReason {
     /// The Session already retains its bound of terminals; closing some lets a new one start.
     /// Sent only to a Client whose handshake answer lists `terminal-limit-reached`.
     TerminalLimitReached,
+    /// The machine whose remote node would run the terminal is disconnected: a person
+    /// disconnected it, and nothing connects it until someone does. Sent only to a Client whose
+    /// handshake answer lists `machine-disconnected`.
+    MachineDisconnected,
     ServiceUnavailable,
     DirectoryUnavailable,
     /// The Worker found nothing at a requested directory path.

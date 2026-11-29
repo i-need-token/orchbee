@@ -373,6 +373,7 @@ fn classify_outcome(
                     | WorkbenchCommandUnavailableReason::TerminalBusy
                     | WorkbenchCommandUnavailableReason::ServerBusy
                     | WorkbenchCommandUnavailableReason::TerminalLimitReached
+                    | WorkbenchCommandUnavailableReason::MachineDisconnected
                     | WorkbenchCommandUnavailableReason::ServiceUnavailable
             ) =>
         {

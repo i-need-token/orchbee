@@ -404,8 +404,10 @@ fn compatible_unavailable(
         WorkbenchCommandUnavailableReason::TerminalRuntimeUnavailable => {
             matches!(action, WorkbenchAction::ProjectDissolveIfIdle { .. })
         }
-        // The Server names the terminal limit only for Tab and Panel creation, none of these.
-        WorkbenchCommandUnavailableReason::TerminalLimitReached => false,
+        // The Server names the terminal limit and a disconnected machine only for terminal
+        // creations, none of these.
+        WorkbenchCommandUnavailableReason::TerminalLimitReached
+        | WorkbenchCommandUnavailableReason::MachineDisconnected => false,
     }
 }
 

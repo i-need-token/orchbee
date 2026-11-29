@@ -244,6 +244,7 @@ fn classify_outcome(
                         | WorkbenchCommandUnavailableReason::NoCompatibleWorker
                         | WorkbenchCommandUnavailableReason::ServerBusy
                         | WorkbenchCommandUnavailableReason::TerminalLimitReached
+                        | WorkbenchCommandUnavailableReason::MachineDisconnected
                         | WorkbenchCommandUnavailableReason::ServiceUnavailable
                         | WorkbenchCommandUnavailableReason::TerminalBusy
                 ) =>

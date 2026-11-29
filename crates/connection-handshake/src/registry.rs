@@ -103,6 +103,13 @@ pub const FILES_HISTORY: &str = "files-history";
 /// without it reads `server-busy` for that refusal, as its own release did.
 pub const TERMINAL_LIMIT_REACHED: &str = "terminal-limit-reached";
 
+/// The `client-server` capability before a Server may refuse a terminal create with
+/// `machine-disconnected`, when a person disconnected the machine whose remote node would run
+/// it. A Client without it reads `no-compatible-worker` for that refusal, as its own release did.
+/// Remote nodes are unfinished, so a build for the release environment neither offers nor lists
+/// it.
+pub const MACHINE_DISCONNECTED: &str = "machine-disconnected";
+
 /// The `client-server` capability before a Client may read or change how a Server answers an
 /// Agent's routine confirmations, with the `confirmations`, `confirmation-choose` and
 /// `confirmation-decline` Panel Agent actions. A Client without it shows nothing about them.
@@ -263,6 +270,7 @@ impl ConnectionKind {
                 FILES_EDIT,
                 FILES_HISTORY,
                 FILES_SEARCH,
+                MACHINE_DISCONNECTED,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,
@@ -293,9 +301,9 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`], [`INSTALL`] and [`NODE`]
-    /// in the release environment, whose File Bar, remote installation and remote nodes are
-    /// unfinished.
+    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`], [`INSTALL`],
+    /// [`MACHINE_DISCONNECTED`] and [`NODE`] in the release environment, whose File Bar, remote
+    /// installation and remote nodes are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -306,6 +314,7 @@ impl ConnectionKind {
                 .without(FILES_HISTORY)
                 .without(FILES_SEARCH)
                 .without(INSTALL)
+                .without(MACHINE_DISCONNECTED)
                 .without(NODE)
         } else {
             capabilities
@@ -327,6 +336,7 @@ impl ConnectionKind {
                 FILES_EDIT,
                 FILES_HISTORY,
                 FILES_SEARCH,
+                MACHINE_DISCONNECTED,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,

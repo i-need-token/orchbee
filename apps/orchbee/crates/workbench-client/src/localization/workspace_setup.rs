@@ -50,6 +50,7 @@ impl FieldError {
             | R::TerminalRuntimeUnavailable
             | R::ServerBusy
             | R::TerminalLimitReached
+            | R::MachineDisconnected
             | R::ServiceUnavailable => None,
         }
     }

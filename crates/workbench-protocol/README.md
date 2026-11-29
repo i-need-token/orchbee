@@ -296,6 +296,13 @@ lists `terminal-limit-reached`; any other Client, such as 0.1.0-beta.19, cannot 
 `server-busy` for the same refusal. The sealed command corpus keeps its bytes, so the reason's case
 lives in `workbench-command-terminal-limit-reached-conformance-v1.json`, which both bindings check.
 
+A creation the Server refuses because a person disconnected the machine whose remote node would run
+its terminal answers `unavailable` with `machine-disconnected`, which `admits_creation_outcome`
+admits beside `no-compatible-worker`, sent only when the Client's handshake answer lists
+`machine-disconnected`; any other Client reads `no-compatible-worker`, as before the reason. Its
+case lives in `workbench-command-machine-disconnected-conformance-v1.json`, which both bindings
+check.
+
 ## Semantic event contract
 
 Closed `workbench.events` request/result kinds 55/56 have independent 256 KiB limits. Subscribe,

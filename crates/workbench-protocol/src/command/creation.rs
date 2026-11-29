@@ -102,6 +102,7 @@ impl WorkbenchCommand {
                     Unavailable::NoCompatibleWorker
                     | Unavailable::ServerBusy
                     | Unavailable::TerminalLimitReached
+                    | Unavailable::MachineDisconnected
                     | Unavailable::TerminalRuntimeUnavailable
                     | Unavailable::DirectoryUnavailable
                     | Unavailable::DirectoryMissing

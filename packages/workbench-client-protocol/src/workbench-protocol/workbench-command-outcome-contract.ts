@@ -68,6 +68,8 @@ const WorkbenchCommandUnavailableReasonSchema = z.enum([
 	'server-busy',
 	// Sent only to a Client whose handshake answer lists `terminal-limit-reached`.
 	'terminal-limit-reached',
+	// Sent only to a Client whose handshake answer lists `machine-disconnected`.
+	'machine-disconnected',
 	'service-unavailable',
 	'directory-unavailable',
 	'directory-missing',

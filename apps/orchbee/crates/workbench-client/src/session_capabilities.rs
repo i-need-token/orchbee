@@ -6,8 +6,9 @@
 use orchbee_connection_handshake::{
     AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_INPUT_AREA, COMPATIBILITY_WINDOW,
     CONFIGURED_COMMAND_SOURCE_EXITED, CapabilitySet, FILES, FILES_EDIT, FILES_HISTORY,
-    FILES_SEARCH, PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN,
-    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
+    FILES_SEARCH, MACHINE_DISCONNECTED, PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT,
+    STREAM_OUTCOME_UNKNOWN, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, UPDATE_CHECK, UPDATE_PHASES,
+    WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -46,6 +47,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     (FILES_EDIT, &[]),
     (FILES_HISTORY, &[]),
     (FILES_SEARCH, &[]),
+    // The Server reads it itself: without it, a terminal created on a machine a person
+    // disconnected is refused as no-compatible-worker instead of saying how to connect it.
+    (MACHINE_DISCONNECTED, &[]),
     // Only a random Project identity joins Projects of different Sessions, and a Session without
     // it allocates none; the TUI names no Project identity of its own.
     (PROJECT_IDENTITY, &[]),

@@ -367,6 +367,7 @@
 		"unavailableReason": {
 			"enum": [
 				"directory-unavailable",
+				"machine-disconnected",
 				"no-compatible-worker",
 				"request-ledger-full",
 				"server-busy",

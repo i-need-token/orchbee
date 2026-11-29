@@ -1568,6 +1568,7 @@
 				"no-compatible-worker",
 				"server-busy",
 				"terminal-limit-reached",
+				"machine-disconnected",
 				"service-unavailable",
 				"terminal-busy",
 				"terminal-runtime-unavailable",

@@ -726,6 +726,7 @@ fn classify_tab_create_outcome(
                     | WorkbenchCommandUnavailableReason::NoCompatibleWorker
                     | WorkbenchCommandUnavailableReason::ServerBusy
                     | WorkbenchCommandUnavailableReason::TerminalLimitReached
+                    | WorkbenchCommandUnavailableReason::MachineDisconnected
                     | WorkbenchCommandUnavailableReason::ServiceUnavailable
             ) =>
         {
