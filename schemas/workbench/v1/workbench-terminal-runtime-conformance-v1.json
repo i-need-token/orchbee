@@ -29,6 +29,330 @@
 			}
 		},
 		{
+			"name": "machines",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000b",
+								"state": "disconnected"
+							},
+							{
+								"machine": "0000000000000000000000000000000c",
+								"state": "given-up"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "no-machines",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": []
+					}
+				}
+			}
+		},
+		{
+			"name": "most-machines",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "00000000000000000000000000000001",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000002",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000003",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000004",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000005",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000006",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000007",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000008",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000009",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000b",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000c",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000d",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000e",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000f",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000010",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000011",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000012",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000013",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000014",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000015",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000016",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000017",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000018",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000019",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001b",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001c",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001d",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001e",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001f",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000020",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000021",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000022",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000023",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000024",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000025",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000026",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000027",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000028",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000029",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002b",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002c",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002d",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002e",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002f",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000030",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000031",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000032",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000033",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000034",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000035",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000036",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000037",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000038",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000039",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003b",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003c",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003d",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003e",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003f",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000040",
+								"state": "reconnecting"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
 			"name": "reconnecting",
 			"direction": "response",
 			"document": {
@@ -347,6 +671,432 @@
 				"terminals": 2
 			},
 			"boundary": "schema"
+		},
+		{
+			"name": "machine-unknown-state",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "offline"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "machine-with-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "reconnecting",
+								"label": "Build"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "machine-without-state",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "machine-not-an-identity",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "Build",
+								"state": "reconnecting"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "machines-not-a-list",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": {
+							"machine": "0000000000000000000000000000000a",
+							"state": "reconnecting"
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "machines-beyond-bound",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "00000000000000000000000000000001",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000002",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000003",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000004",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000005",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000006",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000007",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000008",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000009",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000b",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000c",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000d",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000e",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000f",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000010",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000011",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000012",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000013",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000014",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000015",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000016",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000017",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000018",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000019",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001b",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001c",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001d",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001e",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000001f",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000020",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000021",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000022",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000023",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000024",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000025",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000026",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000027",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000028",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000029",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002b",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002c",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002d",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002e",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000002f",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000030",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000031",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000032",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000033",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000034",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000035",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000036",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000037",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000038",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000039",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003b",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003c",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003d",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003e",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000003f",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000040",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "00000000000000000000000000000041",
+								"state": "reconnecting"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "machine-named-twice",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "reconnecting"
+							},
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "disconnected"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
 		}
 	]
 }

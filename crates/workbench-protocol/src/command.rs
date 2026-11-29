@@ -185,8 +185,9 @@ pub use agent_catalog::{
 };
 mod terminal_runtime;
 pub use terminal_runtime::{
-    TerminalRuntimeFailure, TerminalRuntimeOutcome, TerminalRuntimeRequest, TerminalRuntimeResult,
-    TerminalRuntimeState, WorkbenchTerminalRuntime,
+    TERMINAL_RUNTIME_MACHINES_MAX, TerminalRuntimeFailure, TerminalRuntimeMachine,
+    TerminalRuntimeMachineState, TerminalRuntimeOutcome, TerminalRuntimeRequest,
+    TerminalRuntimeResult, TerminalRuntimeState, WorkbenchTerminalRuntime,
 };
 mod workspace_idle;
 pub use workspace_idle::{

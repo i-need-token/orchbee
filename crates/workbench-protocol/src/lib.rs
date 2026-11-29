@@ -86,8 +86,9 @@ pub use command::{
     graphics_base64_bytes, graphics_layer_id, graphics_rgba_bytes,
 };
 pub use command::{
-    TerminalRuntimeFailure, TerminalRuntimeOutcome, TerminalRuntimeRequest, TerminalRuntimeResult,
-    TerminalRuntimeState, WorkbenchTerminalRuntime,
+    TERMINAL_RUNTIME_MACHINES_MAX, TerminalRuntimeFailure, TerminalRuntimeMachine,
+    TerminalRuntimeMachineState, TerminalRuntimeOutcome, TerminalRuntimeRequest,
+    TerminalRuntimeResult, TerminalRuntimeState, WorkbenchTerminalRuntime,
 };
 mod directory;
 mod identity;

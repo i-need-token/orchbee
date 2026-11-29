@@ -928,8 +928,14 @@ Session; it opens a State stream, whose first frame is the current state and whi
 per later revision. An outcome is `current` with a `runtime` or `failed` with `denied` or
 `unavailable`. A runtime carries a nonzero `revision` that advances on each change and a `state`:
 `serving` while a Worker serves the terminals, `reconnecting` while the Server replaces a lost one,
-or `given-up` once it stopped trying until the Session stops. A Client sends the read only to a
-Server whose `client-server` answer lists the
+or `given-up` once it stopped trying until the Session stops. To a Client whose `client-server`
+answer lists `terminal-runtime-machines`, a runtime also carries `machines`: each machine whose
+remote node serves none of the Session's terminals there now, at most 64 and each named once,
+`reconnecting` while the Server reaches the node again, `disconnected` once a person disconnected
+the machine, or `given-up` once the Server stopped reaching the node until a terminal is next
+created there. A change of `machines` alone keeps the revision, which moves only with the state, so
+a State stream frame with a revision already read can carry new machines. A Client sends the read
+only to a Server whose `client-server` answer lists the
 [`terminal-runtime` capability](../connection/README.md#generation-registry). The
 [shared corpus](v1/workbench-terminal-runtime-conformance-v1.json) checks closed shapes, the
 vocabulary and the revision bounds in Rust, TypeScript and JSON Schema; the request and result keep

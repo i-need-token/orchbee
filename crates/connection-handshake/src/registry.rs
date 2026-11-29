@@ -44,6 +44,11 @@ pub const COMPATIBILITY_WINDOW: &str = "compatibility-window";
 /// Session's Serving, Reconnecting, or Given-up state while the Server replaces a lost Worker. A
 /// Client whose Server lacks it never sends the read.
 pub const TERMINAL_RUNTIME: &str = "terminal-runtime";
+/// The `client-server` capability before a Server's `workbench.terminal-runtime` answers name each
+/// machine whose remote node serves none of the Session's terminals there now, with why. A Client
+/// without it reads the Session's state alone. As for [`NODE`], a build for the release
+/// environment neither offers nor lists it.
+pub const TERMINAL_RUNTIME_MACHINES: &str = "terminal-runtime-machines";
 /// The `client-server` capability before a Client may send `workbench.update-check`, which asks the
 /// Session Server to run its automatic-update job now. A Client shows Check for updates as
 /// unavailable on a Session without it.
@@ -277,6 +282,7 @@ impl ConnectionKind {
                 STREAM_OUTCOME_UNKNOWN,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
+                TERMINAL_RUNTIME_MACHINES,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKSPACE_IDLE,
@@ -302,8 +308,8 @@ impl ConnectionKind {
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
     /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`], [`INSTALL`],
-    /// [`MACHINE_DISCONNECTED`] and [`NODE`] in the release environment, whose File Bar, remote
-    /// installation and remote nodes are unfinished.
+    /// [`MACHINE_DISCONNECTED`], [`NODE`] and [`TERMINAL_RUNTIME_MACHINES`] in the release
+    /// environment, whose File Bar, remote installation and remote nodes are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -316,6 +322,7 @@ impl ConnectionKind {
                 .without(INSTALL)
                 .without(MACHINE_DISCONNECTED)
                 .without(NODE)
+                .without(TERMINAL_RUNTIME_MACHINES)
         } else {
             capabilities
         }
@@ -343,6 +350,7 @@ impl ConnectionKind {
                 STREAM_OUTCOME_UNKNOWN,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
+                TERMINAL_RUNTIME_MACHINES,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKSPACE_IDLE,

@@ -263,6 +263,7 @@ fn terminal_runtime_response(stream: &UnixStream) {
                 runtime: WorkbenchTerminalRuntime {
                     revision: WorkbenchRevision::new(1),
                     state: TerminalRuntimeState::Serving,
+                    machines: None,
                 },
             },
         }),

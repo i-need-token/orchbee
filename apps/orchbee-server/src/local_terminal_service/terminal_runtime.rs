@@ -33,6 +33,7 @@ impl LocalTerminalService {
                             State::Reconnecting => TerminalRuntimeState::Reconnecting,
                             State::GivenUp => TerminalRuntimeState::GivenUp,
                         },
+                        machines: None,
                     },
                 }
             }
