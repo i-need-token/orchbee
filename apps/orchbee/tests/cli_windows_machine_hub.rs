@@ -1585,7 +1585,7 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
 
     // It starts the Panel's terminal again on the node, run by the node's next Worker in a Host of
     // its own, in the Workspace's folder there.
-    let reopened = await_bound_terminal(&carried, &node.panel);
+    let reopened = await_bound_terminal(&carried, &node.panel, None);
     await_terminal_text(&carried, &reopened, "Microsoft Windows");
     let typed = carried.run(&[
         "terminal",
@@ -1914,6 +1914,65 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
 }
 
 #[test]
+fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentation() {
+    let carried = Carried::new("rn9-gone-", false);
+    let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
+    let hub = Hub::observe(query_pid(&carried.endpoint()));
+    let carrier = one_child(&hub, None);
+    let shown = presentation_of(&carried, &node.terminal);
+    start_command_prompt(&carried);
+
+    // A person disconnects the machine: its carrier ends, and the node's Worker and Host with it, as
+    // the machine's restart ends them, since the stand-in far end runs in the carrier's Job.
+    let disconnected = carried.run(&["machine", "disconnect", FIRST]);
+    assert_eq!(disconnected.code, Some(0), "{disconnected}");
+    carrier.wait_exit(WAIT);
+    node.worker.wait_exit(WAIT);
+    node.host.wait_exit(WAIT);
+
+    // Connect brings the node back. Its next Worker finds the Host gone, so a Worker with nothing to
+    // adopt serves the node at once and starts the Panel's terminal there again, in the Workspace's
+    // folder, shown by a fresh Presentation in the same Panel.
+    let connected = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(connected.code, Some(0), "{connected}");
+    let reopened = await_bound_terminal(&carried, &node.panel, Some(&node.terminal));
+    assert_ne!(
+        presentation_of(&carried, &reopened),
+        shown,
+        "a fresh Presentation shows the new terminal"
+    );
+    await_terminal_text(&carried, &reopened, "Microsoft Windows");
+    let typed = carried.run(&[
+        "terminal",
+        "send",
+        &reopened,
+        "--text",
+        "echo reopened-%CD:~-4%",
+        "--enter",
+    ]);
+    assert_eq!(typed.code, Some(0), "{typed}");
+    await_terminal_text(&carried, &reopened, "reopened-work");
+    let listed = carried.run(&["terminal", "list"]);
+    assert!(
+        listed.document["result"]["terminals"]
+            .as_array()
+            .is_some_and(|terminals| terminals
+                .iter()
+                .all(|terminal| terminal["terminalId"] != node.terminal.as_str())),
+        "the ended terminal is gone: {listed}"
+    );
+    await_terminal_machines(&carried, &json!([]));
+    let worker = Hub::observe(node.worker_pid());
+    assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
+    let reopened = NodeWorkspace {
+        terminal: reopened,
+        host: node_host(&worker),
+        ..node
+    };
+    end_with_nothing_on_the_node(&carried, &reopened, &worker);
+}
+
+#[test]
 fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_for_the_next_start() {
     let carried = Carried::new("rn8-stop-", false);
     let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
@@ -1952,7 +2011,7 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     await_terminal_machines(&carried, &json!([]));
-    let reopened = await_bound_terminal(&carried, &node.panel);
+    let reopened = await_bound_terminal(&carried, &node.panel, None);
     await_terminal_text(&carried, &reopened, "Microsoft Windows");
     let worker = Hub::observe(node.worker_pid());
     assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
@@ -2113,8 +2172,9 @@ fn bound_terminal(carried: &Carried, panel: &str) -> String {
         .to_owned()
 }
 
-/// Waits until `panel` shows a terminal, as `terminal list` names it; that terminal.
-fn await_bound_terminal(carried: &Carried, panel: &str) -> String {
+/// Waits until `panel` shows a terminal other than `not`, as `terminal list` names it; that
+/// terminal.
+fn await_bound_terminal(carried: &Carried, panel: &str, not: Option<&str>) -> String {
     let deadline = Instant::now() + WAIT * 2;
     loop {
         let listed = carried.run(&["terminal", "list"]);
@@ -2126,12 +2186,28 @@ fn await_bound_terminal(carried: &Carried, panel: &str) -> String {
                     .find(|terminal| terminal["boundTo"]["panelId"] == panel)
             })
             .and_then(|terminal| terminal["terminalId"].as_str())
+            .filter(|terminal| Some(*terminal) != not)
         {
             return terminal.to_owned();
         }
         assert!(Instant::now() < deadline, "{listed}");
         thread::sleep(Duration::from_millis(200));
     }
+}
+
+/// The Presentation that shows `terminal`, as `terminal list` names it.
+fn presentation_of(carried: &Carried, terminal: &str) -> String {
+    let listed = carried.run(&["terminal", "list"]);
+    listed.document["result"]["terminals"]
+        .as_array()
+        .and_then(|terminals| {
+            terminals
+                .iter()
+                .find(|listed| listed["terminalId"] == terminal)
+        })
+        .and_then(|listed| listed["boundTo"]["presentationId"].as_str())
+        .unwrap_or_else(|| panic!("{listed}"))
+        .to_owned()
 }
 
 /// Reads `terminal`'s visible screen until it shows `text`.

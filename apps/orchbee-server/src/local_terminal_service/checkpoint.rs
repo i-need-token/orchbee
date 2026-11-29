@@ -265,7 +265,7 @@ impl LocalTerminalService {
                     ))
                     .map_err(io::Error::other)?;
                     authority
-                        .node_restoration_targets(&worker)
+                        .node_restoration_targets(&worker, &[])
                         .map_err(io::Error::other)
                 })
                 .collect::<io::Result<Vec<_>>>()?,

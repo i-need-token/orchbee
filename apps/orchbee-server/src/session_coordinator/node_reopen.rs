@@ -1,9 +1,11 @@
 //! Prepares and settles the terminals the Session starts again on a remote node once a Worker of
 //! that node serves: each Presentation of the node's Workspaces left unbound is reserved a terminal
-//! on that Worker and bound to it under the Session gate, as a restore binds one, and its launch
-//! settles as a restored one does. While a stop recorded for a terminal of the node still waits,
-//! nothing is reopened there, since that terminal may still run and no Presentation names it. It
-//! sends nothing to a Worker and never decides when a node serves.
+//! on that Worker and bound to it under the Session gate, as a restore binds one, and each that
+//! still shows a terminal the node's Host no longer runs is replaced by a fresh Presentation bound
+//! to the new one, whose old binding retires. Each launch settles as a restored one does. While a
+//! stop recorded for a terminal of the node still waits, nothing is reopened there, since that
+//! terminal may still run and no Presentation names it. It sends nothing to a Worker and never
+//! decides when a node serves.
 
 use super::{PostcommitCoordinationError, SessionCoordinator};
 use crate::terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement};
@@ -44,8 +46,9 @@ impl SessionCoordinator {
             .unwrap_or_default()
     }
 
-    /// The unbound Presentations of the Workspaces the remote node of `worker` serves, each to be
-    /// started there again; none while a stop recorded for a terminal of that node still waits.
+    /// The unbound Presentations of the Workspaces the remote node of `worker` serves, and those
+    /// that still show a terminal its Host no longer runs, each to be started there again; none
+    /// while a stop recorded for a terminal of that node still waits.
     pub(crate) fn node_reopen_targets(
         &self,
         worker: orchbee_capability_node_protocol::WorkerId,
@@ -55,15 +58,22 @@ impl SessionCoordinator {
         }
         let owner = WorkerId::parse(&format!("{:032x}", u128::from_be_bytes(worker.as_bytes())))
             .map_err(io::Error::other)?;
+        let gone: Vec<PresentationBinding> = self
+            .terminals
+            .gone_terminals(worker)
+            .into_iter()
+            .filter_map(super::presentation_binding)
+            .collect();
         self.workbench
             .as_ref()
             .ok_or_else(|| io::Error::other("Workbench unavailable"))?
-            .node_restoration_targets(&owner)
+            .node_restoration_targets(&owner, &gone)
             .map_err(io::Error::other)
     }
 
     /// Reserves `target`'s terminal on the Worker `inputs` admit it on and binds the still unbound
-    /// Presentation to it in one revision; no launch IPC is performed here.
+    /// Presentation to it in one revision, or replaces the one that still shows the binding the
+    /// target replaces, which then retires; no launch IPC is performed here.
     pub(crate) fn prepare_node_reopen(
         &mut self,
         target: &WorkbenchRestoreTarget,
@@ -77,9 +87,27 @@ impl SessionCoordinator {
             return Err(io::Error::other("a recorded stop still waits on the node"));
         }
         let (terminal, binding, _revision) = self.prepare_restore_binding(target, inputs, cwd)?;
+        // No committed Presentation shows the replaced terminal any more.
+        if let Some((terminal_id, worker_id)) = target
+            .replaces()
+            .and_then(super::terminal_retirement::physical_ids)
+        {
+            let _retired = self.terminals.retire_gone(terminal_id, worker_id);
+        }
+        let presentation_id = self
+            .workbench
+            .as_ref()
+            .and_then(|workbench| {
+                workbench
+                    .terminal_restart_presentations()
+                    .into_iter()
+                    .find(|(shown, _)| *shown == binding)
+            })
+            .map(|(_, presentation_id)| presentation_id)
+            .ok_or_else(|| io::Error::other("reopened Presentation unavailable"))?;
         Ok(PendingNodeReopen {
             terminal,
-            presentation_id: target.presentation_id().clone(),
+            presentation_id,
             binding,
         })
     }

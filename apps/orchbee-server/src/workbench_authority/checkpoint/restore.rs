@@ -1,8 +1,10 @@
 //! Prepares exact restored presentation bindings against checkpoint topology and commits a
 //! validated projection advance, or holds a Presentation unbound when its directory is
 //! unavailable. A Presentation in a Workspace a remote node serves is bound to a terminal that node
-//! kept running, or to one started there again in its Workspace's folder once the node serves. It
-//! neither reads checkpoint storage nor probes, launches or adopts a physical terminal.
+//! kept running, or to one started there again in its Workspace's folder once the node serves; one
+//! that still shows a terminal the node no longer runs gives way to a fresh Presentation bound to
+//! the new one. It neither reads checkpoint storage nor probes, launches or adopts a physical
+//! terminal.
 
 use std::{collections::BTreeMap, fmt};
 
@@ -68,6 +70,9 @@ pub struct WorkbenchRestoreTarget {
     working_directory: Option<WorkbenchDirectoryPath>,
     restored_directory: Option<WorkbenchDirectoryPath>,
     restored_output: Option<u64>,
+    /// The binding the Presentation still shows of a terminal its node no longer runs, which a
+    /// fresh Presentation bound to the new terminal replaces in its place.
+    replaces: Option<PresentationBinding>,
 }
 
 impl WorkbenchRestoreTarget {
@@ -92,6 +97,12 @@ impl WorkbenchRestoreTarget {
     pub const fn restored_output(&self) -> Option<u64> {
         self.restored_output
     }
+    /// The binding of a terminal its node no longer runs that this Presentation still shows, which
+    /// a fresh Presentation replaces once the new terminal is reserved; none for an unbound one.
+    #[must_use]
+    pub const fn replaces(&self) -> Option<&PresentationBinding> {
+        self.replaces.as_ref()
+    }
     #[must_use]
     pub fn working_directory(&self) -> Option<&WorkbenchDirectoryPath> {
         self.restored_directory
@@ -109,11 +120,16 @@ pub struct PreparedWorkbenchRestoreBinding<'authority> {
     authority: &'authority mut WorkbenchAuthority,
     advance: PreparedProjectionAdvance,
     revision: WorkbenchRevision,
+    /// The identity a fresh Presentation took, which the commit makes the last one issued.
+    last_identity: Option<u128>,
 }
 
 impl PreparedWorkbenchRestoreBinding<'_> {
     pub fn commit(self) -> WorkbenchRevision {
         self.authority.projection.commit_prepared(self.advance);
+        if let Some(last) = self.last_identity {
+            self.authority.last_identity = last;
+        }
         self.revision
     }
 }
@@ -157,6 +173,7 @@ impl WorkbenchAuthority {
                                     .restart_outputs
                                     .get(&presentation.presentation_id)
                                     .copied(),
+                                replaces: None,
                             });
                         }
                     },
@@ -168,11 +185,13 @@ impl WorkbenchAuthority {
 
     /// The unbound Presentations of each Terminal Context whose Workspace the remote node of
     /// `worker` serves: those a Server binds again to the terminals that node kept running, and
-    /// then those it starts there again once the node serves. Each names its Workspace's folder on
-    /// the machine.
+    /// then those it starts there again once the node serves, with each Presentation that still
+    /// shows one of `gone`, a terminal the node no longer runs, which a fresh Presentation
+    /// replaces. Each names its Workspace's folder on the machine.
     pub fn node_restoration_targets(
         &self,
         worker: &WorkerId,
+        gone: &[PresentationBinding],
     ) -> Result<Vec<WorkbenchRestoreTarget>, WorkbenchRestoreError> {
         if self.retired {
             return Err(WorkbenchRestoreError::Unavailable);
@@ -189,7 +208,11 @@ impl WorkbenchAuthority {
                 super::super::terminal_membership::visit_panel_presentations(
                     &tab.root,
                     &mut |panel_id, presentation| {
-                        if presentation.binding.is_none() {
+                        let replaces = presentation
+                            .binding
+                            .as_ref()
+                            .filter(|shown| gone.contains(shown));
+                        if presentation.binding.is_none() || replaces.is_some() {
                             targets.push(WorkbenchRestoreTarget {
                                 session_id: snapshot.session_id.clone(),
                                 worker: worker.clone(),
@@ -206,6 +229,7 @@ impl WorkbenchAuthority {
                                     .restart_outputs
                                     .get(&presentation.presentation_id)
                                     .copied(),
+                                replaces: replaces.cloned(),
                             });
                         }
                     },
@@ -276,17 +300,33 @@ impl WorkbenchAuthority {
         if binding.worker_id != target.worker {
             return Err(WorkbenchRestoreError::ForeignWorker);
         }
+        // A replaced Presentation gives way to a fresh one in its place, so that no Client takes
+        // the new terminal for the one it showed.
+        let fresh = match target.replaces {
+            None => None,
+            Some(_) => {
+                let last = super::super::allocate(self.last_identity, 1)
+                    .map_err(|_| WorkbenchRestoreError::Unavailable)?;
+                let id = TerminalPresentationId::parse(&super::super::identity(last))
+                    .map_err(|_| WorkbenchRestoreError::Unavailable)?;
+                Some((last, id))
+            }
+        };
         let (advance, revision) = self.prepare_target_change(target, |presentation| {
             presentation.binding = Some(binding);
             presentation.launch_program = launch_program;
             presentation.launch_failure = None;
             presentation.agent_not_resumed = None;
             presentation.agent_start_failure = None;
+            if let Some((_, id)) = &fresh {
+                presentation.presentation_id = id.clone();
+            }
         })?;
         Ok(PreparedWorkbenchRestoreBinding {
             authority: self,
             advance,
             revision,
+            last_identity: fresh.map(|(last, _)| last),
         })
     }
 
@@ -318,7 +358,8 @@ impl WorkbenchAuthority {
     }
 
     /// Rechecks the target against current topology and retained directories, then validates the
-    /// complete projection with `change` applied to the still unbound Presentation.
+    /// complete projection with `change` applied to the still unbound Presentation, or to the one
+    /// that still shows the binding the target replaces.
     fn prepare_target_change(
         &self,
         target: &WorkbenchRestoreTarget,
@@ -364,8 +405,11 @@ impl WorkbenchAuthority {
             .ok_or(WorkbenchRestoreError::TargetChanged)?;
         let presentation =
             find_presentation(&mut tab.root, target).ok_or(WorkbenchRestoreError::TargetChanged)?;
-        if presentation.binding.is_some() {
-            return Err(WorkbenchRestoreError::AlreadyBound);
+        match (&presentation.binding, &target.replaces) {
+            (None, None) => {}
+            (Some(shown), Some(replaced)) if shown == replaced => {}
+            (Some(_), None) => return Err(WorkbenchRestoreError::AlreadyBound),
+            _ => return Err(WorkbenchRestoreError::TargetChanged),
         }
         change(presentation);
         let revision = WorkbenchRevision::new(

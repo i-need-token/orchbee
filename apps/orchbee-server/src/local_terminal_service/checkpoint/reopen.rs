@@ -1,8 +1,9 @@
 //! Starts again on a remote node each terminal the Session no longer runs there, once a Worker of
 //! that node serves: every Presentation of the node's Workspaces left unbound, whose terminal a
-//! stop of the Session ended. Each starts in the folder its Presentation retained, else in its
-//! Workspace's folder on the machine, and replays the output kept for it. Launches go one at a
-//! time, outside every gate, so a Worker whose channel ends leaves the rest unbound for the node's
+//! stop of the Session ended, and every one that still shows a terminal the node's Host no longer
+//! runs, which a fresh Presentation replaces. Each starts in the folder its Presentation retained,
+//! else in its Workspace's folder on the machine, and replays the output kept for it. Launches go
+//! one at a time, outside every gate, so a Worker whose channel ends leaves the rest for the node's
 //! next Worker. A launch that fails stays failed on its Presentation, and it never decides when a
 //! node serves.
 

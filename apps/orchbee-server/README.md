@@ -450,7 +450,10 @@ names the machine `reconnecting`, and reaches the node as after a loss.
 
 Once a Worker of the node serves, the Server starts there again each terminal of the Session that
 no longer runs there: each Presentation of the node's Workspaces left unbound, as the Session's
-next start leaves one whose terminal its stop ended, at once or by a recorded stop. It starts them
+next start leaves one whose terminal its stop ended, at once or by a recorded stop, and each that
+still shows a terminal the node's Host no longer runs, as `host-gone` or an adoption that found it
+missing leaves it unavailable. A fresh Presentation replaces such a one in its Panel, so that no
+Client takes the new terminal for the one it showed, and the old binding retires. It starts them
 one at a time, before the node takes anything else its start was for, each in the folder its
 Presentation retained, else its Workspace's folder on the machine, with the current default program
 as a restore launches it and no Agent resumed; a launch that fails stays failed on its Presentation.

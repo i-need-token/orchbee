@@ -100,6 +100,45 @@ impl TerminalCoordinator {
         true
     }
 
+    /// The Workbench bindings of the Worker named `worker_id`, of any generation, whose terminal
+    /// that Worker's Host no longer runs, as an adoption that found it missing or a gone Host
+    /// leaves them.
+    pub(crate) fn gone_terminals(
+        &self,
+        worker_id: WorkerId,
+    ) -> Vec<TerminalOperationAuthorization> {
+        self.bindings
+            .values()
+            .filter(|binding| {
+                !binding.popup_owned
+                    && binding.authorization.worker_id() == worker_id
+                    && matches!(binding.phase, TerminalPhase::Unavailable(Some(_)))
+            })
+            .map(|binding| binding.authorization)
+            .collect()
+    }
+
+    /// Retires the Workbench binding of `terminal_id` on `worker_id` whose terminal its Host no
+    /// longer runs, once a fresh terminal took its place. The caller proves that no committed
+    /// Presentation names it; no Worker keeps a record of it to forget.
+    pub(crate) fn retire_gone(&mut self, terminal_id: TerminalId, worker_id: WorkerId) -> bool {
+        let Some(reference) = self
+            .bindings
+            .iter()
+            .find(|(_, binding)| {
+                !binding.popup_owned
+                    && binding.authorization.terminal_id() == terminal_id
+                    && binding.authorization.worker_id() == worker_id
+                    && matches!(binding.phase, TerminalPhase::Unavailable(Some(_)))
+            })
+            .map(|(reference, _)| reference.clone())
+        else {
+            return false;
+        };
+        self.bindings.remove(&reference);
+        true
+    }
+
     pub(super) fn queue_worker_retirement(&mut self, retirement: WorkerRetirement) {
         // Past the bound the oldest record stays with the Worker, which no longer counts it.
         if self.worker_retirements.len() >= MAXIMUM_TERMINAL_BINDINGS {
