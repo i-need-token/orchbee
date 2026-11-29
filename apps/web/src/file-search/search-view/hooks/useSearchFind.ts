@@ -53,6 +53,9 @@ export function useSearchFind({
 			if (ask.kind === 'files') {
 				const next = ask.seed === null ? input : seedTextSearchInput(input, ask.seed);
 				if (!sameInput(next, input)) search.update(next, 'pattern-typed');
+				// The box would show the new text only as the view renders again, and that would
+				// drop the selection made below, so it takes the text now.
+				if (box !== null) box.value = next.pattern;
 			} else {
 				if (ask.includes !== '') {
 					showDetails();
