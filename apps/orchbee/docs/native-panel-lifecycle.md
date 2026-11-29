@@ -282,10 +282,13 @@ description across its top rows, and the status line shows the state:
   description says that a new terminal on the machine tries again.
 
 As while the Server replaces a Worker, keys typed there are dropped without a notice and never
-sent, and no automatic re-attach starts or spends its budget. Once the node serves again, the shown
-Tab re-attaches at once through the same switch, and nothing announces the return. A Workspace on
-this computer or on another machine is unaffected, and the Session's own state, when it is not
-serving, speaks over the machine's.
+sent, and no automatic re-attach starts or spends its budget. Closing a Tab, Panel or the Workspace
+there asks first, since the Server cannot read its terminals, and once confirmed closes at once; the
+programs end on the machine when its node serves again, before anything there re-attaches
+([remote node loss](../../orchbee-server/README.md#remote-node-loss)). Once the node serves again,
+the shown Tab re-attaches at once through the same switch, and nothing announces the return. A
+Workspace on this computer or on another machine is unaffected, and the Session's own state, when it
+is not serving, speaks over the machine's.
 
 ## Membership and focus fences
 

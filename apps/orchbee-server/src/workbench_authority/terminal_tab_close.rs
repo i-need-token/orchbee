@@ -144,6 +144,12 @@ pub enum WorkbenchTabCloseMemberRuntime {
     Uncreated {
         binding: orchbee_workbench_protocol::PresentationBinding,
     },
+    /// A terminal that awaits its start or runs on a remote node no Worker serves now. A confirmed
+    /// Close publishes without ending it, and the Session records its stop for the node's next
+    /// Worker.
+    Unreachable {
+        binding: orchbee_workbench_protocol::PresentationBinding,
+    },
 }
 
 impl WorkbenchTabCloseMemberRuntime {
@@ -152,7 +158,9 @@ impl WorkbenchTabCloseMemberRuntime {
             Self::Runtime { target, .. } | Self::QuietRuntime { target, .. } => {
                 target.matches_member(member)
             }
-            Self::Uncreated { binding } => binding == member.binding(),
+            Self::Uncreated { binding } | Self::Unreachable { binding } => {
+                binding == member.binding()
+            }
         }
     }
 }

@@ -410,9 +410,11 @@ them. The supervision never ends a Host or a Keeper.
 
 A remote node's Worker runs on the machine, so none of this supervision applies to it. Its channel's
 end retires its carrier, and its terminals keep running in the node's Host; while no Worker of the
-node serves, every operation on them is refused, a stop or close included, and nothing is kept to
-send later. The Server reaches the node again 1 second after the loss, doubling the wait after each
-failed attempt up to 30 seconds, with no limit on attempts, while the Session runs and keeps
+node serves, every operation on them is refused and nothing is kept to send later, except a
+confirmed Close, which publishes at once and records the stop of each terminal it closes there
+([unreachable remote node](docs/terminal-tab-close.md#unreachable-remote-node)). The Server reaches
+the node again 1 second after the loss, doubling the wait after each failed attempt up to 30
+seconds, with no limit on attempts, while the Session runs and keeps
 terminals there; a machine the hub reports `online` ends a wait at once. It never connects a machine
 a person disconnected, which Disconnect in Settings and `orchbee machine disconnect` save disabled:
 the hub answers that connect `disabled-machine`, so a terminal there is
@@ -420,17 +422,25 @@ the hub answers that connect `disabled-machine`, so a terminal there is
 attempt waits until the machine reads `online`, which someone's Connect or `orchbee machine connect`
 brings, or 5 minutes in case the hub's notices ended. The node's next Worker, which connects with
 the same Worker ID, adopts the Host in the first slot, the only one a node's Worker starts, with the
-bindings its predecessor settled and the epoch they share: those it imports move into its
-generation, those its inventory lacks read unavailable, and moved ones are rebound. `host-gone`
-leaves every binding of the lost Worker unavailable, as after the machine's restart;
-`host-unverified`, `host-mismatch` and `host-refused` end the attempts until placement next reaches
-the node. The loss stays unrecorded: a Server's restart reopens none of the node's terminals.
+bindings its predecessor settled and the epoch they share, and moved ones are rebound. Before that
+Worker serves the Session, the Server carries out the recorded stop of each terminal it adopted as a
+Close ends one: asked to end, forced once 5 seconds pass, then disposed and forgotten by the Worker,
+all within 15 seconds. Each Worker tries a stop once; one it does not finish stays recorded for the
+node's next Worker while this one serves, since no Tab names that terminal any more. Then the
+bindings it imports move into its generation, and those its inventory lacks read unavailable, or
+retire when they hold a recorded stop. A stop recorded while that Worker adopted is carried out
+once it serves, before its machine reads served, and one recorded later by Close maintenance.
+`host-gone` leaves every binding of the lost Worker unavailable, as after the machine's restart,
+and retires those with a recorded stop; `host-unverified`, `host-mismatch` and `host-refused` end
+the attempts until placement next reaches the node. The loss stays unrecorded: a Server's restart
+reopens none of the node's terminals and forgets their recorded stops.
 
 While no Worker of the node serves its terminals, the [terminal-runtime state](#terminal-runtime)
 names its machine: `reconnecting` from the loss, `disconnected` while a person disconnected the
 machine, as the hub's machine events and a start it refused as `disabled-machine` say, and
 `given-up` once the attempts end, until placement next reaches the node. A Worker that serves the
-node again, or a node left with no terminal of the Session, removes the name. Every change is made
+node again removes the name once it carried out the recorded stops, and so does a node left with no
+terminal of the Session. Every change is made
 under one lock, and a loss or a give-up names the node only while the Worker it concerns is the
 one that served it last, so a late loss or event never names a node that serves again.
 

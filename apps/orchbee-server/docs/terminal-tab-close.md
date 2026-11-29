@@ -539,7 +539,9 @@ supplies local attachment disposal proof; a Viewer-issued Start fence is histori
 maintenance cleanup validates the primary's entire accepted runtime including its fence. Close
 admission resolves exactly one retained binding: Creating/Starting is TerminalBusy; unknown,
 unavailable with a retained Host identity, missing or duplicate association is TerminalRuntimeUnavailable. A definitive uncreated binding follows the failed-launch removal contract below. A known identity also
-requires the current Worker generation. Historical Started never implies that Host is still Running.
+requires the current Worker generation, except on a remote node no Worker serves, where a confirmed
+Close resolves the member [unreachable](#unreachable-remote-node). Historical Started never implies
+that Host is still Running.
 
 Preserve existing session/request/sequence/current-Worker checks. Newly fenced Attach uses
 TerminalUnavailable, Control uses ViewerUnavailable, and Start uses TerminalCreateUnavailable.
@@ -762,9 +764,23 @@ tests; full platform acceptance remains a separate obligation. This workflow has
 
 A Tab, Panel or Workspace containing a definitively failed Create remains closable. Under the Session gate, TerminalCoordinator resolves every captured binding before Close admission. Exactly one binding in `Unavailable(None)` with a retained failed/unavailable Create outcome proves no Host terminal was committed; absence of an identity alone is insufficient. Host Create failures occur before its infallible terminal commit. Start and lifecycle failures do not establish this fact.
 
-`WorkbenchTabCloseMemberRuntime` carries either an exact runtime observation or the exact `Uncreated` product binding. Every captured member stays in the ordered Close record and reservation accounting. An Uncreated member has no runtime identity and starts at publication; it issues neither lifecycle commands nor controller cleanup, because no successful identity could admit a Viewer/controller. `disposed-awaiting-publication` describes proven absence here and does not claim a Host Dispose acknowledgment. Mixed scopes still require every runtime member to resolve before any admission effect. The maintenance owner remains required, while an all-Uncreated scope needs no connected Worker.
+`WorkbenchTabCloseMemberRuntime` carries an exact runtime observation, the exact `Uncreated` product binding, or an [`Unreachable`](#unreachable-remote-node) one. Every captured member stays in the ordered Close record and reservation accounting. An Uncreated member has no runtime identity and starts at publication; it issues neither lifecycle commands nor controller cleanup, because no successful identity could admit a Viewer/controller. `disposed-awaiting-publication` describes proven absence here and does not claim a Host Dispose acknowledgment. Mixed scopes still require every runtime member to resolve before any admission effect. The maintenance owner remains required, while an all-Uncreated scope needs no connected Worker.
 
 Creating/Starting stays busy. Unknown, unavailable with a retained identity, missing/duplicate bindings and contradictory accepted Create facts remain unavailable. Existing membership fencing, request replay, publication revision, failure parking and explicit resume rules apply unchanged. Publication revalidates the full ordered scope, including Uncreated members. Tests exercise actual failed-Create settlement, no-Worker removal, mixed scopes and unknown-outcome refusal.
+
+## Unreachable remote node
+
+A confirmed Tab, Panel or Workspace Close resolves a member `Unreachable`, its exact product binding,
+instead of refusing `terminal-runtime-unavailable`, when that member's one binding awaits its start
+or started, belongs to no popup, and names a remote node's Worker, one a committed Directory with a
+machine names, while no Worker of that node serves. Like an Uncreated member it starts at
+publication and issues no lifecycle command or controller cleanup, so its terminal keeps running on
+the machine. Once the Close published, the retirement of released terminals records the member's
+stop on its binding, which stays until a Worker of the node carries the stop out, as
+[remote node loss](../README.md#remote-node-loss) states. A conditional Close still answers
+`confirmation-required`: a terminal no Worker serves gives no idle evidence. Tests exercise the
+publication with no Worker of the node and the stop the node's next Worker carries out before it
+serves.
 
 ## Normal Shell exit
 

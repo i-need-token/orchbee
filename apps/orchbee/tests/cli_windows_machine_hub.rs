@@ -1669,6 +1669,21 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
         "a terminal created on a disconnected machine connected it"
     );
 
+    // Closing the terminal's Panel takes effect at once, and its stop waits for the machine, so the
+    // node is still reached once the machine connects; here it finds the Host ended, which leaves
+    // nothing to stop.
+    let closed = carried.run(&["panel", "close", &node.panel, "--confirm"]);
+    assert_eq!(closed.code, Some(0), "{closed}");
+    let listed = carried.run(&["terminal", "list"]);
+    assert!(
+        listed.document["result"]["terminals"]
+            .as_array()
+            .is_some_and(|terminals| terminals
+                .iter()
+                .all(|terminal| terminal["terminalId"] != node.terminal.as_str())),
+        "{listed}"
+    );
+
     // Connect brings the machine online, which ends that wait at once: the node begins a new
     // generation long before the 5 minutes the Server would otherwise wait. Its Worker finds the
     // node's Host ended with the carrier and ends at once, so the record shows the return; a

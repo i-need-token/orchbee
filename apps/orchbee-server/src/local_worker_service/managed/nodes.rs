@@ -8,8 +8,9 @@
 //! machine a person disconnected is never connected for a node: its node returns once someone
 //! connects the machine. While a node serves none of its terminals, the Session's terminal runtime
 //! names its machine: reconnecting, disconnected while a person disconnected it, or given up once
-//! nothing reaches the node again until a terminal is created there. It carries out no stop made
-//! while the machine is unreachable and restores no terminal of a gone Host.
+//! nothing reaches the node again until a terminal is created there. A returning node's Worker
+//! carries out the stops that Closes recorded while the machine was unreachable before it serves;
+//! no Session stop made meanwhile is kept, and no terminal of a gone Host is restored.
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
@@ -428,6 +429,17 @@ impl Nodes {
                 return failed(NotStarted { failure, again });
             }
         };
+        if let Some(lost) = lost {
+            // A binding closed since the loss keeps nothing to rebind.
+            for moved in &outcome.moved {
+                let _ = terminals.rebind_moved(lost, moved.terminal_id, moved.from, moved.to);
+            }
+            // The stops made while the node was unreachable end their terminals before its Worker
+            // serves anything else.
+            if !terminals.carry_out_recorded_stops(&adopting, lost, &outcome.missing) {
+                log_event(LogLevel::Warning, "remote-node-stop-unfinished", &[]);
+            }
+        }
         let serves = match lost {
             Some(lost) => matches!(
                 terminals.serve_replacement(lost, generation, &sent, &outcome.missing),
@@ -446,11 +458,11 @@ impl Nodes {
         if let Ok(mut served) = self.served.lock() {
             served.insert(machine.clone(), placement);
         }
-        self.name(machine, RuntimeNaming::Unnamed);
-        // A binding closed since the loss keeps nothing to rebind.
-        for moved in &outcome.moved {
-            let _ = terminals.rebind_moved(placement, moved.terminal_id, moved.from, moved.to);
+        // A stop recorded while the Worker adopted is carried out before the machine reads served.
+        if !terminals.carry_out_recorded_stops(&adopting, placement, &[]) {
+            log_event(LogLevel::Warning, "remote-node-stop-unfinished", &[]);
         }
+        self.name(machine, RuntimeNaming::Unnamed);
         if began_serving(&life, placement) {
             Self::channel_ended(&self.own, machine.clone(), placement);
         }

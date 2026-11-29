@@ -143,6 +143,7 @@ impl TerminalCoordinator {
             TerminalBinding {
                 popup_owned: false,
                 popup_closing: false,
+                recorded_stop: None,
                 authorization,
                 completion_seal: Arc::new(TerminalCompletionSeal),
                 deferred: recorded.deferred,

@@ -595,7 +595,8 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
                         }),
                     ),
                 ),
-                WorkbenchTabCloseMemberRuntime::Uncreated { .. } => {
+                WorkbenchTabCloseMemberRuntime::Uncreated { .. }
+                | WorkbenchTabCloseMemberRuntime::Unreachable { .. } => {
                     (None, CloseContinuation::prepare_uncreated(now))
                 }
             };

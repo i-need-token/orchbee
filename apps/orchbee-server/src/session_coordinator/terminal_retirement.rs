@@ -1,5 +1,7 @@
 //! Retires the terminal bindings that retained Closes ended once no committed Presentation names
-//! them. It reads Close evidence and Workbench membership; it never closes, disposes or publishes.
+//! them, and records the stop of a terminal a published Close left running on a remote node no
+//! Worker served. It reads Close evidence and Workbench membership; it never closes, disposes or
+//! publishes.
 
 use orchbee_capability_node_protocol::{
     LeaseExpiresAtUnixMilliseconds, TerminalId, TerminalLifecycleRequest, WorkerId,
@@ -12,7 +14,8 @@ use crate::terminal_coordinator::WorkerPlacement;
 impl SessionCoordinator {
     /// Retires every Workbench binding whose terminal a retained Close disposed, or whose create a
     /// published Close ended without a terminal, once no committed Presentation names it. A
-    /// rebound or published-away member therefore stops counting against the binding bound.
+    /// rebound or published-away member therefore stops counting against the binding bound. A
+    /// binding whose terminal a published Close could not reach keeps its terminal's stop instead.
     pub(crate) fn retire_released_terminals(&mut self) {
         let Self {
             terminals,
@@ -50,8 +53,13 @@ impl SessionCoordinator {
         }
         let named = authority.terminal_restart_bindings();
         for (binding, terminal_id, worker_id, identity) in candidates {
-            if !named.contains(&binding) {
-                terminals.retire_closed(terminal_id, worker_id, identity);
+            // A Close that published while no Worker of the terminal's remote node served it left
+            // the terminal running there, so its stop waits for the node's next Worker.
+            if !named.contains(&binding)
+                && !terminals.retire_closed(terminal_id, worker_id, identity)
+                && identity.is_none()
+            {
+                terminals.record_stop(terminal_id, worker_id);
             }
         }
     }

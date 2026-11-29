@@ -62,6 +62,7 @@ mod process_observer;
 mod projection;
 mod prompt_line;
 mod prompt_readiness;
+mod recorded_stops;
 mod remote_nodes;
 pub(crate) use remote_nodes::{NodeUnreached, RemoteNodes};
 mod send;

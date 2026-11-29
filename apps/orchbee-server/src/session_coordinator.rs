@@ -61,6 +61,7 @@ mod presentation_titles;
 mod process_observation;
 mod recorded_bindings;
 pub(crate) use recorded_bindings::BindingObservation;
+mod recorded_stops;
 mod semantic_events;
 mod worker_adoption;
 #[cfg(all(test, windows))]

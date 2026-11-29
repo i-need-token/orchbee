@@ -31,11 +31,13 @@ mod create_inputs;
 mod launch_capture;
 mod outcomes;
 mod recorded;
+mod recorded_stops;
 mod retirement;
 pub(crate) use adoption::AdoptionImport;
 pub(crate) use create_inputs::CreateInputs;
 pub(crate) use launch_capture::LaunchCapture;
 pub(crate) use recorded::{RecordedBinding, RecordedState};
+pub(crate) use recorded_stops::RecordedStop;
 
 pub(crate) const MAXIMUM_TERMINAL_BINDINGS: usize = 1_024;
 
@@ -311,6 +313,8 @@ impl TerminalPhase {
 struct TerminalBinding {
     popup_owned: bool,
     popup_closing: bool,
+    /// The stop a Close recorded while no Worker of the binding's remote node served it.
+    recorded_stop: Option<recorded_stops::RecordedStopState>,
     authorization: TerminalOperationAuthorization,
     completion_seal: Arc<TerminalCompletionSeal>,
     deferred: bool,
@@ -440,6 +444,7 @@ impl TerminalCoordinator {
                 && binding.authorization.worker_id() == target.worker.worker_id
                 && binding.authorization.worker_generation() == target.worker.generation
                 && !binding.popup_closing
+                && binding.recorded_stop.is_none()
                 && matches!(binding.phase, TerminalPhase::AwaitingStart(identity)
                     | TerminalPhase::Started { identity, .. } if identity == target.identity)
         })
@@ -909,6 +914,7 @@ impl TerminalCoordinator {
             binding: TerminalBinding {
                 popup_owned: false,
                 popup_closing: false,
+                recorded_stop: None,
                 authorization,
                 completion_seal,
                 deferred: matches!(mode, TerminalLaunchMode::Deferred),

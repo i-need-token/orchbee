@@ -48,8 +48,9 @@ impl TerminalCoordinator {
 
     /// Moves each binding of `lost` named in `sent` into `replacement`'s generation, keeping its
     /// operation, fence and lease, once the replacement adopted their Host. A binding the complete
-    /// Host inventory lacked, named in `missing`, becomes unavailable instead: its program is gone.
-    /// A binding that is no longer settled, or no longer `lost`'s, is left alone.
+    /// Host inventory lacked, named in `missing`, becomes unavailable instead: its program is gone,
+    /// and one that held a recorded stop retires, with nothing left to stop. A binding that is no
+    /// longer settled, or no longer `lost`'s, is left alone.
     pub(crate) fn import_adopted(
         &mut self,
         lost: WorkerPlacement,
@@ -58,7 +59,8 @@ impl TerminalCoordinator {
         missing: &[TerminalId],
     ) -> AdoptionImport {
         let mut import = AdoptionImport::default();
-        for binding in self.bindings.values_mut() {
+        let mut ended = Vec::new();
+        for (reference, binding) in &mut self.bindings {
             let terminal = binding.authorization.terminal_id();
             if !matches_placement(binding.authorization, lost) || !sent.contains(&terminal) {
                 continue;
@@ -71,10 +73,17 @@ impl TerminalCoordinator {
             if missing.contains(&terminal) {
                 binding.phase = TerminalPhase::Unavailable(Some(identity));
                 import.missing += 1;
+                // A recorded stop whose terminal is gone has nothing left to stop.
+                if binding.recorded_stop.is_some() {
+                    ended.push(reference.clone());
+                }
                 continue;
             }
             binding.authorization = moved(binding.authorization, replacement);
             import.imported += 1;
+        }
+        for reference in ended {
+            self.bindings.remove(&reference);
         }
         import
     }
@@ -108,7 +117,8 @@ impl TerminalCoordinator {
     }
 }
 
-fn moved(
+/// `authorization` in `replacement`'s generation.
+pub(super) fn moved(
     authorization: TerminalOperationAuthorization,
     replacement: WorkerPlacement,
 ) -> TerminalOperationAuthorization {

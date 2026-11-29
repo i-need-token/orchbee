@@ -282,6 +282,7 @@ impl SessionCoordinator {
             ..
         } = self;
         let workbench = workbench.as_mut()?;
+        let nodes = workbench.node_workers();
         let grant =
             WorkbenchGrant::read_only(workbench.session_id().clone()).with_terminal_lifecycle();
         let begin = match set {
@@ -312,7 +313,18 @@ impl SessionCoordinator {
         let runtimes = admission
             .members()
             .iter()
-            .map(|member| Self::terminal_tab_close_runtime(terminals, member.binding(), serving))
+            .map(|member| {
+                if conditional {
+                    Self::terminal_tab_close_runtime(terminals, member.binding(), serving)
+                } else {
+                    Self::terminal_close_runtime_recording_stops(
+                        terminals,
+                        &nodes,
+                        member.binding(),
+                        serving,
+                    )
+                }
+            })
             .collect::<Result<Vec<_>, _>>();
         let mut runtimes = match runtimes {
             Ok(runtimes) => runtimes,
@@ -397,6 +409,7 @@ impl SessionCoordinator {
             ..
         } = self;
         let workbench = workbench.as_mut()?;
+        let nodes = workbench.node_workers();
         let grant =
             WorkbenchGrant::read_only(workbench.session_id().clone()).with_terminal_lifecycle();
         let begin = if let Some((operation_id, attempt, index)) = group {
@@ -431,7 +444,18 @@ impl SessionCoordinator {
         let runtimes = admission
             .members()
             .iter()
-            .map(|member| Self::terminal_tab_close_runtime(terminals, member.binding(), serving))
+            .map(|member| {
+                if conditional {
+                    Self::terminal_tab_close_runtime(terminals, member.binding(), serving)
+                } else {
+                    Self::terminal_close_runtime_recording_stops(
+                        terminals,
+                        &nodes,
+                        member.binding(),
+                        serving,
+                    )
+                }
+            })
             .collect::<Result<Vec<_>, _>>();
         let mut runtimes = match runtimes {
             Ok(runtimes) => runtimes,

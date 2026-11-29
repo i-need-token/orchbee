@@ -252,6 +252,7 @@ fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>) {
             return;
         };
         let popup_due = service.popup_maintenance_turn();
+        service.recorded_stops_turn();
         let graphics_due = service.graphics_maintenance_turn();
         let Ok(due) = service.close_maintenance_turn(&mut cursor) else {
             return;

@@ -74,7 +74,9 @@ impl LocalTerminalService {
         let mut live = Vec::new();
         for member in &members {
             let verdict = match &member.runtime {
-                None => Some(Reason::Unknown),
+                None | Some((WorkbenchTabCloseMemberRuntime::Unreachable { .. }, _)) => {
+                    Some(Reason::Unknown)
+                }
                 Some((
                     WorkbenchTabCloseMemberRuntime::Uncreated { .. }
                     | WorkbenchTabCloseMemberRuntime::QuietRuntime { .. },
