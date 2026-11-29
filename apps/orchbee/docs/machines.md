@@ -1682,7 +1682,8 @@ ship together, so its name carries no version and a release may change it. Neith
 [session relay](#desktop-session-relay) takes a Session argument: where Desktop names its Session,
 in development and test, Main starts both with `ORCHBEE_SESSION` naming it and without an
 inherited `ORCHBEE_RUNTIME_SCOPE`, so they reach the saved machines of the Session the window
-shows. Every line is one UTF-8 JSON object ended by LF with
+shows. A switch to another Session with the [Session switcher](session-switcher.md) starts the
+machines process again for that Session. Every line is one UTF-8 JSON object ended by LF with
 `"version": 1`; a line of another shape, version or kind is dropped with a diagnostic on standard
 error and never ends the process. Main's lines are at most 512 KiB, a longer one is discarded up to
 its LF, and the process's records for the page are at most 1 MiB. The process holds the hub as the

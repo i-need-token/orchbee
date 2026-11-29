@@ -90,6 +90,7 @@ export const WORKBENCH_ACTION_IDS = {
 	selectTabByPosition: 'workbench.tab.select-by-position',
 	showExplorer: 'workbench.file-bar.show-explorer',
 	showSourceControl: 'workbench.file-bar.show-source-control',
+	switchSession: 'workbench.session.switch',
 	closeActiveTerminal: 'workbench.terminal.active.close',
 	splitActivePanelAbove: 'workbench.panel.active.split-above',
 	splitActivePanelBelow: 'workbench.panel.active.split-below',
@@ -401,6 +402,7 @@ export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.selectTabByPosition]: ActionSignature<WorkbenchTabPositionInput>;
 	readonly [WORKBENCH_ACTION_IDS.showExplorer]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.showSourceControl]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.switchSession]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.closeActiveTerminal]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.splitActivePanelAbove]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.splitActivePanelBelow]: ActionSignature<WorkbenchAgentStartOption>;

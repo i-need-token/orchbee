@@ -92,3 +92,15 @@ export {
 	type DesktopMachineSessionReply,
 	type DesktopMachineSessionWindowMessage,
 } from './desktop-machine-session-contract';
+
+export {
+	DesktopSessionNameSchema,
+	DesktopSessionRowSchema,
+	DesktopSessionsMainMessageSchema,
+	DesktopSessionsRendererMessageSchema,
+} from './desktop-session-switcher-contract';
+export type {
+	DesktopSessionRow,
+	DesktopSessionsMainMessage,
+	DesktopSessionsRendererMessage,
+} from './desktop-session-switcher-contract';

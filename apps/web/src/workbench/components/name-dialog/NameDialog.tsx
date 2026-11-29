@@ -21,6 +21,8 @@ export type NameDialogBlankRule =
 interface NameDialogProps {
 	readonly blank: NameDialogBlankRule;
 	readonly finalFocus?: (() => HTMLElement | null) | undefined;
+	/** The most characters a name may have; a Workbench label's limit unless the name's owner sets less. */
+	readonly limit?: number | undefined;
 	readonly messages: NameDialogMessages;
 	readonly name: string;
 	readonly onClose: () => void;
@@ -34,9 +36,14 @@ interface NameDialogProps {
 }
 
 /** Why the name is refused, or null when it is not. */
-function refusal(name: string, blank: NameDialogBlankRule, tooLong: string): string | null {
+function refusal(
+	name: string,
+	blank: NameDialogBlankRule,
+	limit: number,
+	tooLong: string,
+): string | null {
 	if (blank.kind === 'refuse' && !/[^\p{White_Space}]/u.test(name)) return blank.reason;
-	return [...name].length > WORKBENCH_MAXIMUM_LABEL_LENGTH ? tooLong : null;
+	return [...name].length > limit ? tooLong : null;
 }
 
 /**
@@ -47,6 +54,7 @@ function refusal(name: string, blank: NameDialogBlankRule, tooLong: string): str
 export function NameDialog({
 	blank,
 	finalFocus,
+	limit = WORKBENCH_MAXIMUM_LABEL_LENGTH,
 	messages,
 	name,
 	onClose,
@@ -62,7 +70,7 @@ export function NameDialog({
 	// Not `autoFocus`: the menu this opens from returns focus as it closes, after that has run.
 	const input = useRef<HTMLInputElement>(null);
 	const [validated, setValidated] = useState(false);
-	const error = refusal(name, blank, messages.nameTooLong);
+	const error = refusal(name, blank, limit, messages.nameTooLong);
 	const shownError = validated ? error : null;
 	let description: ReactNode = null;
 	if (shownError !== null) {

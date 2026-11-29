@@ -129,6 +129,12 @@ The maintained model, ownership, and correctness contract lives in [`project-wor
 
 Workbench accepts host-normalized Directory descriptors and, without a native Folder capability, one typed path, and performs no filesystem, Git, PTY, or persistence effect itself. Desktop owns native existing-Folder selection, validation and bounded creation of one absent child through the [Folder acquisition contract](../../desktop/docs/project-folder-acquisition.md). Ongoing Directory observation and Git effects remain outside this capability.
 
+## Session switcher
+
+Where the host supplies `sessions`, this computer's Sessions, the Session switcher follows the sidebar button: the window's Session by its display name, Default for `default` until it has one, and a chevron. It shows while `default` is the only Session, since it holds New Session…. It stands at the same place in the sidebar's top row, short of the row's end, and floating over the chrome beneath while the sidebar hides, so neither it nor the button moves when the sidebar shows or hides; floating, it widens the chrome's place for the sidebar button by its own width, so the Tabs start after it. The mobile layout's bar leaves it out and its sidebar list holds it. It follows the drag region of the row it stands in, in the document, because Electron folds app regions in document order. Desktop supplies `sessions` in development and test builds only, and the served Web Client supplies none.
+
+The host carries out a switch: Desktop loads the window again for the chosen Session, and the Session the window leaves keeps running. New Session… switches to the Session it creates. A row names its state only when it is unusual, Stopped, Starting… or Stopping…, so a list of running Sessions reads as names alone. Delete Session… on a running Session stays in its menu, disabled with Stop it first to delete it, and `default`, which cannot be deleted, has none. Switch Session… opens the menu from the Actions surface, showing the sidebar list first where the layout leaves the switcher out, and it has no default key.
+
 ## Unified search
 
 The maintained behavior, ownership, transition, and correctness model lives in [`unified-search.md`](unified-search.md).

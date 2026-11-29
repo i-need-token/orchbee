@@ -44,3 +44,5 @@ one: `session` commands, a TUI, an Agent. A stop and a deletion run in the proce
 stop` and `session delete` run them, rather than through the page's Server connection, because the
 switcher acts on Sessions the window does not show. A stop answers once the Session has stopped,
 and the Session reads `stopping` meanwhile, even while its Server still answers.
+A switch never reaches the process: Main carries it out, as the
+[Desktop README](../../desktop/README.md#session-switching) describes.

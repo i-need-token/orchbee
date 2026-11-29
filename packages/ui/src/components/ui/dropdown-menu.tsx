@@ -105,10 +105,16 @@ function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
 function DropdownMenuSubTrigger({
 	className,
 	inset,
+	disclosure = true,
 	children,
 	...props
 }: MenuPrimitive.SubmenuTrigger.Props & {
 	inset?: boolean;
+	/**
+	 * Orchbee adaptation: `false` drops the trailing arrow, for a row whose own command runs on a
+	 * press and whose submenu opens from a mark the row shows itself.
+	 */
+	disclosure?: boolean;
 }) {
 	return (
 		<MenuPrimitive.SubmenuTrigger
@@ -121,7 +127,7 @@ function DropdownMenuSubTrigger({
 			{...props}
 		>
 			{children}
-			<ChevronRightIcon className='ml-auto' />
+			{disclosure ? <ChevronRightIcon className='ml-auto' /> : null}
 		</MenuPrimitive.SubmenuTrigger>
 	);
 }

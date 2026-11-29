@@ -304,6 +304,8 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.closeWorkspaceConfirmed &&
 						// The Project creation workflow registers its own entry.
 						actionId !== WORKBENCH_ACTION_IDS.newProject &&
+						// The Session switcher registers its own, where the window reads this computer's Sessions.
+						actionId !== WORKBENCH_ACTION_IDS.switchSession &&
 						// Only the Panel close's own question runs this, after the authority has asked.
 						actionId !== WORKBENCH_ACTION_IDS.closePanelTargetConfirmed &&
 						// Only the authority's answer names the Tab this asks about.

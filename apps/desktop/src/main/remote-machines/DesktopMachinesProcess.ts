@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { MessagePortMain } from 'electron';
 import { z } from 'zod';
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
+import { readLines } from '../process-lines';
 
 /** The longest record a page may post, in UTF-16 code units. */
 const PAGE_RECORD_UNITS = 65_536;
@@ -33,23 +34,41 @@ export interface DesktopMachinesProcessOptions {
 /**
  * Supervises `orchbee --desktop-machines` for Desktop's life and carries the page's records to
  * it and its records to the attached document's port, reading only the envelope. One that says the
- * host lacks saved machines, or exits, is not started again.
+ * host lacks saved machines, or exits, is not started again; a switch to another Session starts it
+ * again for that Session's saved machines.
  */
 export class DesktopMachinesProcess {
 	#attached: { readonly document: string; readonly port: MessagePortMain } | undefined;
 	#child: ChildProcessWithoutNullStreams | undefined;
+	/** The environment that names the Session whose saved machines the process reaches. */
+	#environment: NodeJS.ProcessEnv;
 	readonly #options: DesktopMachinesProcessOptions;
 	/** Whether Desktop has a window, which a process started after the window learns at start. */
 	#window = false;
 
 	constructor(options: DesktopMachinesProcessOptions) {
+		this.#environment = options.clientEnvironment;
 		this.#options = options;
+	}
+
+	/**
+	 * Ends the process and starts one for the Session `environment` names, before the window's next
+	 * document attaches; the attached document's port closes with the old one.
+	 */
+	restart(environment: NodeJS.ProcessEnv): void {
+		const previous = this.#child;
+		this.#environment = environment;
+		this.#child = undefined;
+		this.#attached?.port.close();
+		this.#attached = undefined;
+		if (previous !== undefined) void this.#end(previous);
+		this.start();
 	}
 
 	start(): void {
 		const options = this.#options;
 		const child = spawn(options.clientExecutable, ['--desktop-machines'], {
-			env: options.clientEnvironment,
+			env: this.#environment,
 			stdio: ['pipe', 'pipe', 'pipe'],
 			windowsHide: true,
 		});
@@ -60,6 +79,7 @@ export class DesktopMachinesProcess {
 		child.stderr.resume();
 		readLines(
 			child.stdout,
+			PROCESS_LINE_BYTES,
 			(line) => this.#receive(line),
 			() => options.recordEvent('warning', 'desktop-machines-line-dropped'),
 		);
@@ -119,6 +139,11 @@ export class DesktopMachinesProcess {
 	async stop(): Promise<void> {
 		const child = this.#child;
 		if (child === undefined) return;
+		await this.#end(child);
+	}
+
+	async #end(child: ChildProcessWithoutNullStreams): Promise<void> {
+		if (child.exitCode !== null || child.signalCode !== null) return;
 		const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
 		child.stdin.end();
 		const timer = new Promise<'late'>((resolve) =>
@@ -153,39 +178,4 @@ export class DesktopMachinesProcess {
 		if (child === undefined || !child.stdin.writable) return;
 		child.stdin.write(`${JSON.stringify({ ...line, version: 1 })}\n`);
 	}
-}
-
-/** Calls `line` with each LF-ended UTF-8 line of `stream`, and `dropped` for one over the bound. */
-function readLines(
-	stream: NodeJS.ReadableStream,
-	line: (text: string) => void,
-	dropped: () => void,
-): void {
-	let pending: Buffer[] = [];
-	let length = 0;
-	let discarding = false;
-	stream.on('data', (chunk: Buffer) => {
-		let rest = chunk;
-		for (let end = rest.indexOf(0x0a); end !== -1; end = rest.indexOf(0x0a)) {
-			const head = rest.subarray(0, end);
-			rest = rest.subarray(end + 1);
-			if (!discarding && length + head.length <= PROCESS_LINE_BYTES) {
-				line(Buffer.concat([...pending, head]).toString('utf8'));
-			} else {
-				dropped();
-			}
-			pending = [];
-			length = 0;
-			discarding = false;
-		}
-		if (discarding) return;
-		if (length + rest.length > PROCESS_LINE_BYTES) {
-			pending = [];
-			length = 0;
-			discarding = true;
-			return;
-		}
-		pending.push(rest);
-		length += rest.length;
-	});
 }

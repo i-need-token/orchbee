@@ -18,6 +18,7 @@ import {
 	workbenchMessages,
 } from '@orchbee/i18n';
 import { normalizePermittedExternalTerminalUrl } from '@orchbee/terminal';
+import { TooltipProvider } from '@orchbee/ui/components';
 import {
 	WorkbenchWorkspaceIdSchema,
 	type WorkbenchSnapshot,
@@ -28,6 +29,7 @@ import {
 	resolveActiveTerminalPresentationId,
 	WorkbenchUpdateCheckModel,
 	type WorkbenchClientUpdate,
+	type WorkbenchSessions,
 	type WorkbenchShortcutPlatform,
 	type WorkbenchUpdateCheckUnavailableReason,
 } from '../../workbench';
@@ -72,8 +74,8 @@ import { DesktopWindowUpdateClient } from '../window-update';
 import { DesktopWorkbench } from '../desktop-workbench';
 import { receiveDesktopFileDrops } from '../file-drop';
 import { DesktopProjectFolderAcquisitionClient } from '../project-folder-acquisition';
-import { SessionDisconnectedStatus } from '../session-disconnected-status';
 import { SessionUnavailable, type DesktopSystem } from '../session-unavailable';
+import { DesktopSessionsClient } from '../sessions';
 import { WorkbenchFailure } from '../workbench-failure';
 import { followDesktopWindowCaption } from '../window-caption';
 import { forwardDesktopWindowFaults } from '../window-fault';
@@ -98,6 +100,7 @@ interface DesktopServerConnectionAnnouncement {
 	readonly connectionPort: MessagePort;
 	readonly machinesPort: MessagePort;
 	readonly projectFolderPort: MessagePort;
+	readonly sessionsPort: MessagePort;
 	readonly windowUpdatePort: MessagePort;
 }
 
@@ -113,6 +116,7 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 			const backgroundStatusPort = portFor('background-status');
 			const windowUpdatePort = portFor('window-update');
 			const machinesPort = portFor('machines');
+			const sessionsPort = portFor('sessions');
 			const message = DesktopServerConnectionWindowMessageSchema.safeParse(event.data);
 			if (
 				message.success &&
@@ -121,7 +125,8 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 				projectFolderPort !== undefined &&
 				backgroundStatusPort !== undefined &&
 				windowUpdatePort !== undefined &&
-				machinesPort !== undefined
+				machinesPort !== undefined &&
+				sessionsPort !== undefined
 			) {
 				resolve({
 					backgroundStatusPort,
@@ -129,6 +134,7 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 					connectionPort,
 					machinesPort,
 					projectFolderPort,
+					sessionsPort,
 					windowUpdatePort,
 				});
 				return;
@@ -206,7 +212,8 @@ function browserPlatformEffects(targetWindow: Window): ProjectedTerminalPlatform
 
 /**
  * The Session holds the person's language and theme, so a window that cannot reach it follows the
- * system's. Trying again reloads the document, which has Main start the Session again.
+ * system's. Trying again reloads the document, which has Main start the Session again; the Session
+ * switcher, where the build offers it, shows another Session instead.
  */
 function showSessionUnavailable(
 	targetWindow: Window,
@@ -215,6 +222,7 @@ function showSessionUnavailable(
 	preferredLocales: readonly string[],
 	system: DesktopSystem,
 	refusal: DesktopSessionRefusal | null,
+	sessions?: WorkbenchSessions,
 ): void {
 	const locale = resolveOrchbeeLocale(preferredLocales);
 	documentElement.lang = locale;
@@ -226,11 +234,16 @@ function showSessionUnavailable(
 		createElement(
 			OrchbeeI18nProvider,
 			{ locale },
-			createElement(SessionUnavailable, {
-				onTryAgain: () => targetWindow.location.reload(),
-				refusal,
-				system,
-			}),
+			createElement(
+				TooltipProvider,
+				null,
+				createElement(SessionUnavailable, {
+					onTryAgain: () => targetWindow.location.reload(),
+					refusal,
+					sessions,
+					system,
+				}),
+			),
 		),
 	);
 }
@@ -251,10 +264,15 @@ async function run(
 		connectionPort,
 		machinesPort,
 		projectFolderPort,
+		sessionsPort,
 		windowUpdatePort,
 	} = await receiveConnection(targetWindow);
 	const backgroundStatus = new DesktopBackgroundStatusClient(backgroundStatusPort);
 	targetWindow.addEventListener('unload', () => backgroundStatus.dispose(), { once: true });
+	// Main closes its end where the build offers no Session switcher; then no list ever arrives and
+	// no switcher shows.
+	const sessions = new DesktopSessionsClient(sessionsPort);
+	targetWindow.addEventListener('unload', () => sessions.dispose(), { once: true });
 	let runtime: ServerWorkbenchRuntime | undefined;
 	// The relaunched window opens at the terminal this one displays, else at its Workspace.
 	const windowUpdate = new DesktopWindowUpdateClient(
@@ -284,9 +302,13 @@ async function run(
 			preferredLocales,
 			system,
 			bootstrap.sessionRefusal,
+			sessions,
 		);
 		return;
 	}
+	// The list is read every few seconds; a connection that ends reads it at once, so a window whose
+	// Session stopped says so without waiting.
+	session.onEnded(() => sessions.refresh());
 	// The Sessions of other machines the window holds but does not show, once the machines are read.
 	let background: DesktopBackgroundSessions | undefined;
 	// Quit All in the menu of Main's notification-area or menu-bar icon stops the Session through
@@ -506,6 +528,7 @@ async function run(
 			openExternalBrowserUrl(targetWindow, target);
 		},
 		searchOffered,
+		sessions,
 		shortcutPlatform,
 		terminalDefaultSettingsControl: terminalDefaultSettingsClient,
 		terminalFeedbackSettingsController,
@@ -515,6 +538,11 @@ async function run(
 		terminalSurface: ProjectedTerminalSurface,
 	};
 	const localRuntime = runtime;
+	// Whether the window's own Session connection has ended, with the identity every render keeps.
+	const sessionEnded = {
+		getSnapshot: () => session.ended !== null,
+		subscribe: (listener: () => void) => session.onEnded(listener),
+	};
 	const remoteSessions = new DesktopRemoteSessions((machine) =>
 		requestMachineSession(targetWindow, machine),
 	);
@@ -603,20 +631,16 @@ async function run(
 			reactRoot.render(
 				createElement(DesktopWorkbench, {
 					applicationLocaleSource: applicationLocaleController,
-					// Main reloads the window once a Server serves the Session again; the person's Reconnect
-					// is a reload too, which starts the Session again when it stopped, then connects.
-					connectionStatus: createElement(SessionDisconnectedStatus, {
-						ended: {
-							getSnapshot: () => session.ended !== null,
-							subscribe: (listener) => session.onEnded(listener),
-						},
-						onReconnect: () => targetWindow.location.reload(),
-					}),
+					ended: sessionEnded,
 					// A Workbench that failed to render recovers as a lost connection does, by a reload.
 					failure: createElement(WorkbenchFailure, {
 						onReload: () => targetWindow.location.reload(),
 					}),
+					// Main reloads the window once a Server serves the Session again; the person's Reconnect
+					// and a stopped Session's Start are reloads too, which start the Session, then connect.
+					onReconnect: () => targetWindow.location.reload(),
 					router: surface.routing.router,
+					sessions,
 					terminalSurfaceCapability: surface.runtime.terminalSurfaceCapability,
 					windowControls: shortcutPlatform === 'apple' ? 'leading' : 'trailing',
 				}),

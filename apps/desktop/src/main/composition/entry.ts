@@ -70,6 +70,7 @@ import {
 	windowVersionResources,
 } from '../window-update';
 import { DesktopMachinesProcess, machineEnvironment } from '../remote-machines';
+import { DesktopSessionsProcess } from '../session-switcher';
 import { createDesktopFolder, DesktopFolderNotCreated } from './desktop-folder';
 import { DesktopDataRootRefusal } from './data-root-version-record';
 import { DesktopServerClientApplication } from './DesktopServerClientApplication';
@@ -326,7 +327,7 @@ function startDetached(
  * environment; a version that joins starts through the window launcher at the place the asking
  * document shows, and this window then quits as Quit Orchbee does.
  */
-function createWindowUpdate(sessionArguments: readonly string[]): DesktopWindowUpdate {
+function createWindowUpdate(): DesktopWindowUpdate {
 	const desktopRoot = windowDesktopRoot;
 	const stem = distribution.artifactStem;
 	const clientName = process.platform === 'win32' ? `${stem}.exe` : stem;
@@ -365,26 +366,26 @@ function createWindowUpdate(sessionArguments: readonly string[]): DesktopWindowU
 		ownVersion,
 		readPointer: readWindowPointer,
 		readSessionMoves: () =>
-			readSessionMoves(resolveClientExecutable(), sessionArguments, resolveClientEnvironment()),
+			readSessionMoves(resolveClientExecutable(), sessionArguments(), resolveClientEnvironment()),
 		recordEvent,
 		restartForVersion: (root, version, request) =>
 			restartForUpdate(
 				path.join(versionCohort(root, version), clientName),
-				sessionArguments,
+				sessionArguments(),
 				resolveClientEnvironment(),
 				request,
 			),
 		restartSession: (request) =>
 			restartForUpdate(
 				resolveClientExecutable(),
-				sessionArguments,
+				sessionArguments(),
 				resolveClientEnvironment(),
 				request,
 			),
 		startVersionClient: (root, version) =>
 			readServerStartAnswer(
 				path.join(versionCohort(root, version), clientName),
-				sessionArguments,
+				sessionArguments(),
 				resolveClientEnvironment(),
 			),
 		// A window started hidden has no background runtime and stops nothing.
@@ -431,9 +432,7 @@ function resolveTrayIconDirectory(): string {
  * and the panel on Linux. Closing the window while terminals run keeps Desktop running behind it,
  * and on macOS in the Dock whatever runs. A window started hidden for automation keeps no icon.
  */
-async function createBackground(
-	sessionArguments: readonly string[],
-): Promise<DesktopBackgroundRuntime | undefined> {
+async function createBackground(): Promise<DesktopBackgroundRuntime | undefined> {
 	const platform = process.platform;
 	if (windowHidden || (platform !== 'win32' && platform !== 'darwin' && platform !== 'linux'))
 		return undefined;
@@ -461,7 +460,7 @@ async function createBackground(
 		noticeShown: await record.readNoticeShown(),
 		quit: () => app.quit(),
 		readStopStatus: (stopId) =>
-			readServerStopStatus(clientExecutable, sessionArguments, clientEnvironment, stopId),
+			readServerStopStatus(clientExecutable, sessionArguments(), clientEnvironment, stopId),
 		record,
 		recordEvent,
 		release: platform === 'darwin' ? 'close-window' : 'quit',
@@ -603,6 +602,14 @@ let removePlatformActions: (() => void) | undefined;
 let windowUpdate: DesktopWindowUpdate | undefined;
 /** The saved machines' process, started once Desktop runs. */
 let machines: DesktopMachinesProcess | undefined;
+/** This computer's Sessions' process, which the Session switcher reads; started once Desktop runs. */
+let sessions: DesktopSessionsProcess | undefined;
+/**
+ * The Session the window shows, by the name Main gives every process it runs for the window:
+ * Desktop's own until the person switches with the Session switcher; undefined while Desktop names
+ * none, when the Client's own environment chooses.
+ */
+let windowSession: string | undefined;
 let saveDiagnosticBundle: (() => boolean) | undefined;
 let windowStoreTendTimer: ReturnType<typeof setTimeout> | undefined;
 /** A Save Diagnostic Bundle task that started Orchbee waits for the Action to be installed. */
@@ -666,29 +673,63 @@ async function isSetupLaunch(update: DesktopWindowUpdate): Promise<boolean> {
 	});
 }
 
+/** What names the window's Session to a process Main starts for it now. */
+function sessionArguments(): readonly string[] {
+	return windowSession === undefined ? [] : ['--session', windowSession];
+}
+
+/** The environment of the machine helpers and the Sessions' process, which name the window's Session. */
+function helperEnvironment(): NodeJS.ProcessEnv {
+	return machineEnvironment(resolveClientEnvironment(), windowSession);
+}
+
+/**
+ * Shows the Session `name` in the window, as the Session switcher asks: every process Main starts
+ * for the window names it from now on, the saved machines' process starts again for its machines,
+ * and the window loads again, which starts the Session when it is stopped. The Session the window
+ * showed keeps running.
+ */
+function switchSession(name: string): void {
+	// Letter case does not tell Sessions apart.
+	if (sessions?.current?.toLowerCase() === name.toLowerCase()) return;
+	windowSession = name;
+	machines?.restart(helperEnvironment());
+	sessions?.currentChanged();
+	application?.reloadWindow();
+	recordEvent('info', 'session-switched');
+}
+
 async function start(): Promise<void> {
 	const rendererUrl = await resolveRendererUrl();
 	if (!isPermittedDesktopRendererUrl(rendererUrl)) {
 		throw new Error('The Desktop renderer URL is not permitted.');
 	}
-	const session =
+	windowSession =
 		automationEnvironment[SESSION_ENVIRONMENT_KEY] ?? resolveDesktopSessionName(distribution);
-	const sessionArguments = session === undefined ? [] : ['--session', session];
-	background = await createBackground(sessionArguments);
+	background = await createBackground();
 	// A first instance has no Setup launch to answer; it deletes a marker that Setup left unread.
 	if (process.platform === 'win32' && windowDesktopRoot !== null) {
 		await discardSetupLaunch(windowDesktopRoot);
 	}
-	windowUpdate = createWindowUpdate(sessionArguments);
+	windowUpdate = createWindowUpdate();
 	windowUpdate.start();
 	// The process answers whether this host reaches saved machines, as the TUI's capability does.
-	const machineHelpers = machineEnvironment(resolveClientEnvironment(), session);
 	machines = new DesktopMachinesProcess({
-		clientEnvironment: machineHelpers,
+		clientEnvironment: helperEnvironment(),
 		clientExecutable: resolveClientExecutable(),
 		recordEvent,
 	});
 	machines.start();
+	// The process answers whether this build offers the Session switcher, and names the Session the
+	// window shows while Desktop names none.
+	sessions = new DesktopSessionsProcess({
+		clientEnvironment: helperEnvironment(),
+		clientExecutable: resolveClientExecutable(),
+		current: () => windowSession,
+		recordEvent,
+		switchTo: switchSession,
+	});
+	sessions.start();
 	const started = new DesktopServerClientApplication({
 		applicationVersion: ownVersion,
 		background,
@@ -713,7 +754,7 @@ async function start(): Promise<void> {
 			app.exit(1);
 			return true;
 		},
-		machineEnvironment: machineHelpers,
+		machineEnvironment: helperEnvironment,
 		machines,
 		platform: process.platform,
 		preloadPath: path.join(__dirname, '..', 'preload', 'preload.cjs'),
@@ -722,6 +763,7 @@ async function start(): Promise<void> {
 		relaunchPlace: readRelaunchPlace(process.argv),
 		rendererUrl,
 		sessionArguments,
+		sessions,
 		windowHidden,
 		windowStateOwner: new DesktopWindowStateOwner(
 			new FileDesktopWindowStateStore(dataRoot.windowStateFile, {
@@ -807,6 +849,7 @@ app.once('will-quit', () => {
 	windowUpdate?.dispose();
 	// The process leaves the hub once its standard input closes, whether or not Main is still there.
 	void machines?.stop();
+	sessions?.stop();
 	recordEvent('info', 'exited');
 });
 

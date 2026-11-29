@@ -31,6 +31,7 @@ export function WorkbenchRoute(): ReactNode {
 		projectFolderAcquisition,
 		projectWorkspaceRuntime,
 		searchOffered,
+		sessions,
 		shortcutPlatform,
 		terminalDefaultSettingsControl,
 		terminalFeedbackSettingsController,
@@ -66,6 +67,7 @@ export function WorkbenchRoute(): ReactNode {
 			projectFolderAcquisition={projectFolderAcquisition}
 			projectWorkspaceRuntime={projectWorkspaceRuntime}
 			searchOffered={searchOffered}
+			sessions={sessions}
 			shortcutPlatform={shortcutPlatform}
 			terminalDefaultSettingsControl={terminalDefaultSettingsControl}
 			terminalFeedbackSettingsController={terminalFeedbackSettingsController}

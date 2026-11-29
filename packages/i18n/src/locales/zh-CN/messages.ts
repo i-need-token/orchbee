@@ -22,6 +22,7 @@ import { zhCNFileOverlayMessages } from './file-overlay';
 import { zhCNKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { zhCNProjectedTerminalMessages } from './projected-terminal';
 import { zhCNSessionConnectionMessages } from './session-connection';
+import { zhCNSessionSwitcherMessages } from './session-switcher';
 import { zhCNSourceControlMessages } from './source-control';
 
 import { zhCNTerminalSettingsMessages } from './terminal-settings';
@@ -51,6 +52,7 @@ export const zhCNMessages = {
 	...zhCNKeyboardShortcutMessages,
 	...zhCNProjectedTerminalMessages,
 	...zhCNSessionConnectionMessages,
+	...zhCNSessionSwitcherMessages,
 	...zhCNSourceControlMessages,
 
 	...zhCNTerminalSettingsMessages,

@@ -32,7 +32,7 @@ that stops the Session, and it asks first.
 
 ## Server connection
 
-Each document gets one `orchbee server connect` process and five transferred ports, in the order
+Each document gets one `orchbee server connect` process and six transferred ports, in the order
 `DESKTOP_SERVER_CONNECTION_PORT_ROLES` fixes. `ServerConnectionRelay` moves bytes between the
 process and the first port without reading any, bounded both ways: the page reports each chunk
 it has read, and Main pauses the process's output while 4 MiB it relayed are unread, until half is
@@ -62,13 +62,23 @@ under an identity the reply must repeat: a reload can hand the next document wha
 last one, and a load event cannot tell them apart. Its asking ends the previous document's
 connection, and closing the process's standard input ends it.
 
+The sixth is its sessions port, which `src/main/session-switcher/` connects to this computer's
+Sessions' process, `orchbee --desktop-sessions`
+([contract](../orchbee/docs/session-switcher.md#desktop-sessions-process)), which Main starts once
+for Desktop's life; the page's Session switcher reads it. A page's request reaches the process under
+a number of Main's own, so its answer reaches only the document that asked. Where the process
+answers that the build withholds the switcher, Main closes the port, so no list arrives and the page
+shows no switcher.
+
 A connection the process ends before Main or the page closed it, because its Server ended, is
 waited on for `DESKTOP_SESSION_REJOIN_MILLISECONDS`, as the TUI waits. Main runs `status server`
 about once a second, which starts nothing, and reloads the window once a Server serves the Session
 again. A Session the automatic update's idle move ended reports `movedTo`: Main switches to the
 newer window as a click on Update does when its Client joins, and otherwise reloads, which starts
 the Session. The page reads Reconnecting… meanwhile and Disconnected after it; the person's
-Reconnect reloads at any time, and a newer document ends the wait.
+Reconnect reloads at any time, and a newer document ends the wait. Where the Sessions' list reads the
+window's Session stopped, the page says so instead, as [Session switching](#session-switching)
+describes.
 
 One window, connection, message, or request never ends Main. A document whose connection cannot be
 made gets none, and a reload asks again; a throw or rejection that nothing else handled is
@@ -99,6 +109,23 @@ the Session's, which a Session older than the handshake never states. Any other 
 a reason a newer CLI names, announces no reason, and so does a refusal the page cannot read, so the
 page shows its general sentence. A successful start also names the Session's `sessionVersion`, which
 [Session update](#session-update) compares with the window's own.
+
+### Session switching
+
+A switch the Session switcher asks for is Main's. From then on Main names the chosen Session to
+every process it starts for the window, with `--session` to the Client's commands and
+`ORCHBEE_SESSION` to the machines process and the session relays; it starts the
+[machines process](../orchbee/docs/machines.md#desktop-machines-process) again for that Session's
+saved machines, and it loads the window again. The next document connects to that Session, which
+starts when it is stopped, as `--session` starts one, and the Session the window showed keeps
+running. Moving the document's connection in place was rejected: every port a document holds was
+made for the Session it connected to, and a reload makes them all again.
+
+The window stays when its Session stops, by the switcher's Stop Session… or anywhere else, as the
+TUI stays. Once its connection has ended and the Sessions' list reads that Session stopped, the page
+says the Session is stopped and offers Start, which loads the window again and so starts it. The
+switcher shows on that page and on a start refusal's, so the window can always go to another
+Session.
 
 ## Window Update
 
@@ -269,7 +296,7 @@ the restart, again.
 
 - A hidden title bar, with the system's controls drawn over the page. On macOS the traffic lights sit
   at `(12, 12)`, and the renderer centers the sidebar toggle in the same `36px` horizontal Tab row
-  at x `76`, after the reserved native-control space. On Windows and Linux the caption buttons draw
+  at x `76`, after the reserved native-control space, with the Session switcher after it. On Windows and Linux the caption buttons draw
   over the page's top end, so the horizontal Tab bar, the mobile bar, and the Tab list each end in a trailing
   reserve as wide as the window leaves past `env(titlebar-area-x)` and `env(titlebar-area-width)`;
   Tabs that do not fit overflow within the remaining width, and the New Tab control stays clear of
@@ -353,18 +380,18 @@ the restart, again.
   | Unoccupied sidebar top-row background, docked, overlaid, or filling the window            | `drag`         | Starts native window movement                    |
   | Unoccupied horizontal Tab-bar, mobile-bar, open Tab-list band, or no-Workspace background | `drag`         | Starts native window movement                    |
   | Reserved trailing space under the Windows caption buttons                                 | `drag`         | The native caption buttons take the pointer      |
-  | Sidebar toggle, its place in the chrome beneath it, Tab, group, or button geometry        | `no-drag`      | Retains the control's ordinary pointer behavior  |
+  | Sidebar toggle, Session switcher, their place in the chrome beneath, Tab, group, button   | `no-drag`      | Retains the control's ordinary pointer behavior  |
   | Overlay sidebar's scrim                                                                   | `no-drag`      | A click outside the overlay closes it            |
-  | Layout covered by the overlay sidebar, the filling sidebar, or the open Tab list          | Unset          | The covering surface alone decides               |
+  | Layout covered by the overlay or filling sidebar, the Tab list, or a stopped Session      | Unset          | The covering surface alone decides               |
   | Content outside the horizontal chrome                                                     | Unset          | Retains its existing non-window-drag interaction |
 
 - **Invariants and transitions:** Native window controls and rendered Workbench controls always
   take precedence over a background drag region. Electron folds app regions in document order, a
   drag region adding its box and a no-drag region removing its own, so a drag region later in the
   document covers an earlier control whatever their stacking. Every drag region therefore precedes
-  the controls over it: a control inside a drag region follows it; the sidebar toggle, which
-  precedes the layout to stay first in the focus order, has a no-drag place inside each chrome that
-  can lie beneath it; and the surfaces that cover the layout, which precede it for the same reason,
+  the controls over it: a control inside a drag region follows it; the sidebar toggle and the Session
+  switcher floating after it, which precede the layout to stay first in the focus order, have a
+  no-drag place inside each chrome that can lie beneath them; and the surfaces that cover the layout, which precede it for the same reason,
   leave the covered layout without any app region. The z-index never decides the projection.
   Because the blank Tab bar is a drag region, a double-click there maximizes or restores the window,
   as the operating system does, and never reaches the Tab Strip's blank-track New Tab double-click;

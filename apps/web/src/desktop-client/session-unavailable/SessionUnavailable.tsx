@@ -7,6 +7,9 @@ import {
 import { Button } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
+import type { WorkbenchSessions } from '../../workbench';
+import { StandaloneSessionSwitcher } from '../standalone-session-switcher';
+
 import styles from './SessionUnavailable.module.css';
 
 /** The system a Desktop window and its Session run on. */
@@ -16,6 +19,8 @@ export interface SessionUnavailableProps {
 	readonly onTryAgain: () => void;
 	/** Why starting the Session was refused, or null when nothing says why the window cannot reach it. */
 	readonly refusal: DesktopSessionRefusal | null;
+	/** This computer's Sessions, where the build offers the Session switcher, which leads elsewhere. */
+	readonly sessions?: WorkbenchSessions | undefined;
 	/** The system this window and its Session run on, whose own way to end a process the copy names. */
 	readonly system: DesktopSystem;
 }
@@ -100,12 +105,13 @@ function describe(
  * Takes the place of a window that never reached its Session, as a TUI that cannot start says why
  * and stops. A refusal names its own remedy; a Session too old to join was already restarted where
  * that keeps its terminals, so its remedy names only what the person can do on the system. Trying
- * again is the only effect here. The window keeps a title-bar strip to be moved by, since no
- * Workbench draws one.
+ * again is the only effect here, besides the Session switcher's, which shows another Session. The
+ * window keeps a title-bar strip to be moved by, since no Workbench draws one.
  */
 export function SessionUnavailable({
 	onTryAgain,
 	refusal,
+	sessions,
 	system,
 }: SessionUnavailableProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -116,6 +122,12 @@ export function SessionUnavailable({
 			data-slot='session-unavailable'
 		>
 			<div aria-hidden='true' className={styles['dragRegion']} />
+			{sessions === undefined ? null : (
+				<StandaloneSessionSwitcher
+					sessions={sessions}
+					windowControls={system === 'macos' ? 'leading' : 'trailing'}
+				/>
+			)}
 			<div className={styles['content']}>
 				<h1 className={styles['title']}>
 					{intl.formatMessage(sessionConnectionMessages.unavailableTitle)}

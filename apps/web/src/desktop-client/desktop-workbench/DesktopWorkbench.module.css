@@ -29,6 +29,7 @@
 		:is(
 			[data-slot='workbench-sidebar-toggle-position'],
 			[data-sidebar-toggle-place],
+			[data-slot='workbench-session-switcher'],
 			[data-slot='workbench-file-bar-toggle-position'],
 			[data-file-bar-toggle-place],
 			[data-slot='workbench-sidebar-scrim'],
@@ -64,12 +65,34 @@
 	inset-inline-start: calc(var(--ob-ref-space-16) + var(--ob-ref-space-3));
 }
 
+/* The Session switcher after it starts where its place ends. */
+.root[data-window-controls='leading'] :global([data-slot='workbench-session-switcher-position']) {
+	inset-inline-start: calc(
+		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) +
+			var(--ob-ref-space-2)
+	);
+}
+
+.root[data-window-controls='leading']
+	:global([data-workbench-touch] [data-slot='workbench-session-switcher-position']) {
+	inset-inline-start: calc(
+		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-lg) +
+			var(--ob-ref-space-2)
+	);
+}
+
 .root[data-window-controls='leading'] :global([data-slot='workbench-tab-bar-leading-actions']),
 .root[data-window-controls='leading']
 	:global(
 		:is([data-slot='workbench-window-drag-region'], [data-slot='file-bar-toggles-row'])
 			[data-sidebar-toggle-place]
-	),
+	) {
+	width: calc(
+		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) +
+			var(--ob-ref-space-2) + var(--ob-comp-workbench-session-switcher-inline-size)
+	);
+}
+
 .root[data-window-controls='leading'] :global([data-slot='workbench-mobile-bar-leading']) {
 	width: calc(
 		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) +
@@ -113,7 +136,13 @@
 .root[data-window-controls='leading']
 	:global(
 		[data-slot='workbench-mobile-bar'][data-touch] [data-slot='workbench-mobile-bar-leading']
-	),
+	) {
+	width: calc(
+		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-lg) +
+			var(--ob-ref-space-2)
+	);
+}
+
 .root[data-window-controls='leading']
 	:global(
 		[data-workbench-touch]
@@ -122,7 +151,7 @@
 	) {
 	width: calc(
 		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-lg) +
-			var(--ob-ref-space-2)
+			var(--ob-ref-space-2) + var(--ob-comp-workbench-session-switcher-inline-size)
 	);
 }
 

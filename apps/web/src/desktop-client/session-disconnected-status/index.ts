@@ -1,1 +1,4 @@
-export { SessionDisconnectedStatus } from './SessionDisconnectedStatus';
+export {
+	SessionDisconnectedStatus,
+	type SessionConnectionEndSource,
+} from './SessionDisconnectedStatus';

@@ -21,6 +21,7 @@ import { enUSFileOverlayMessages } from './file-overlay';
 import { enUSKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { enUSProjectedTerminalMessages } from './projected-terminal';
 import { enUSSessionConnectionMessages } from './session-connection';
+import { enUSSessionSwitcherMessages } from './session-switcher';
 import { enUSSourceControlMessages } from './source-control';
 
 import { enUSTerminalSettingsMessages } from './terminal-settings';
@@ -50,6 +51,7 @@ export const enUSMessages = {
 	...enUSKeyboardShortcutMessages,
 	...enUSProjectedTerminalMessages,
 	...enUSSessionConnectionMessages,
+	...enUSSessionSwitcherMessages,
 	...enUSSourceControlMessages,
 
 	...enUSTerminalSettingsMessages,

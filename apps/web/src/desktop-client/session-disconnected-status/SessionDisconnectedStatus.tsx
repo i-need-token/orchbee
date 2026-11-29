@@ -10,7 +10,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import styles from './SessionDisconnectedStatus.module.css';
 
 /** Whether this window's Session connection has ended. Both functions keep their identity. */
-interface SessionConnectionEndSource {
+export interface SessionConnectionEndSource {
 	readonly getSnapshot: () => boolean;
 	readonly subscribe: (listener: () => void) => () => void;
 }

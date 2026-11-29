@@ -1,0 +1,42 @@
+/* The Session's label at the label role, ahead of a muted ⌄. It shortens before it outgrows the
+   place it is given. */
+.trigger {
+	max-width: 100%;
+	min-width: 0;
+	justify-content: flex-start;
+	gap: var(--ob-ref-space-1-5);
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.trigger [data-icon] {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+/* Touch sizes (D19): as tall as the sidebar button's 44 px target beside it, its fill 4 px inside
+   it as the sidebar button's is. */
+.trigger[data-touch] {
+	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	border-width: var(--ob-ref-space-1);
+	border-color: transparent;
+	border-radius: calc(var(--ob-ref-radius-ui-md) + var(--ob-ref-space-1));
+}
+
+.trigger[data-touch]:focus-visible {
+	border-color: transparent;
+}
+
+.name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A shortened label shows whole above what the button does. */
+.tooltipLines {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}

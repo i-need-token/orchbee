@@ -12,7 +12,10 @@
 .leadingActions {
 	box-sizing: border-box;
 	height: 100%;
-	width: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
+	width: calc(
+		var(--ob-ref-size-control-sm) + var(--ob-ref-space-4) +
+			var(--ob-comp-workbench-session-switcher-inline-size)
+	);
 }
 
 /* The File Bar button's fill and 8 px on each side, as the File Bar's toggles row keeps it. */

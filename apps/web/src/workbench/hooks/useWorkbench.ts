@@ -372,6 +372,7 @@ export interface WorkbenchView {
 	readonly submitNameEditor: () => void;
 	/** Reports a refusal or failure of an Action a person invoked, unless a surface already said it. */
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
+	readonly reportSessionSwitcherFailure: WorkbenchAuthorityNoticeView['reportSessionSwitcherFailure'];
 	readonly updateNameEditor: (title: string) => void;
 	/** The active Workspace's context; null while no Workspace is open. */
 	readonly terminalContext: WorkbenchTerminalContext | null;
@@ -1230,6 +1231,7 @@ export function useWorkbench({
 		workspaceAgentLaunch,
 		closeAgentStart: agentDialogs.closeStart,
 		reportActionOutcome: authorityNotice.reportActionOutcome,
+		reportSessionSwitcherFailure: authorityNotice.reportSessionSwitcherFailure,
 		startAgent,
 		worktreeForm: worktreeForm.form,
 		authority: authorityNotice.authority,

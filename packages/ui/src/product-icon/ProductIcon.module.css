@@ -259,6 +259,10 @@
 	composes: codicon-split-vertical from global;
 }
 
+.stop {
+	composes: codicon-debug-stop from global;
+}
+
 .sync {
 	composes: codicon-sync from global;
 }

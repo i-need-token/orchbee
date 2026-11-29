@@ -42,6 +42,7 @@ import type { WorkbenchConfiguredCommands } from '../types/workbench-configured-
 import type { WorkbenchWorktrees } from '../types/workbench-worktrees';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
 import type { WorkbenchSessionUpdateOffer } from './useWorkbenchClientUpdate';
+import type { WorkbenchSessionSwitcherNotice } from './useWorkbenchSessionSwitcher';
 import { formatWorkbenchAgentProvider } from '../utils/workbench-agent-names';
 
 export interface WorkbenchAuthorityNoticeView {
@@ -64,6 +65,8 @@ export interface WorkbenchAuthorityNoticeView {
 	 * `null` withdraws what such a move said. The TUI says the same.
 	 */
 	readonly reportSessionUpdate: (offer: WorkbenchSessionUpdateOffer | null) => void;
+	/** A change the Session switcher asked for did not finish; it stays until a press. */
+	readonly reportSessionSwitcherFailure: (failure: WorkbenchSessionSwitcherNotice) => void;
 	/** Update could not switch or launch; the TUI says the same. */
 	readonly reportUpdateUnavailable: () => void;
 	/** Update could not switch yet; the TUI says the same. */
@@ -490,6 +493,15 @@ export function useWorkbenchAuthorityNotice(
 		read();
 		return agentConfirmations.subscribe(read);
 	}, [agentConfirmations, projectWorkspaceRuntime, setNotice]);
+	const reportSessionSwitcherFailure = useMemoizedFn(
+		({ descriptor, values }: WorkbenchSessionSwitcherNotice) => {
+			setNotice(
+				values === undefined
+					? { descriptor, lifetime: 'until-press' }
+					: { descriptor, lifetime: 'until-press', values },
+			);
+		},
+	);
 	const withdrawDirectoryRefusal = useMemoizedFn(() => {
 		setNotice((current) =>
 			current !== null && isWorkbenchDirectoryRefusalNotice(current) ? null : current,
@@ -521,6 +533,7 @@ export function useWorkbenchAuthorityNotice(
 		reportActionOutcome,
 		reportAgentNavigationUnavailable,
 		reportDuplicationStopped,
+		reportSessionSwitcherFailure,
 		reportSessionUpdate,
 		reportUpdateUnavailable,
 		reportUpdateWaiting,

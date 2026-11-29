@@ -1,0 +1,37 @@
+.content {
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.header {
+	padding-inline-end: var(--ob-ref-space-6);
+}
+
+.title {
+	font: var(--ob-sys-typography-heading-xs);
+}
+
+.description {
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.target,
+.consequence,
+.line {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+.target {
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* One blank row between the Session and the prose, as the TUI leaves it. */
+.consequence,
+.target + .line {
+	margin-block-start: var(--ob-ref-space-2);
+}
+
+.footer :global([data-slot='alert-dialog-action']),
+.footer :global([data-slot='alert-dialog-cancel']) {
+	font: var(--ob-sys-typography-control-sm);
+}

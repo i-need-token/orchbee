@@ -1,0 +1,73 @@
+/* The current Session's check, the label, an unusual state, then the ⋯ that opens the actions. */
+.check {
+	display: inline-flex;
+	width: var(--ob-ref-size-icon-md);
+	flex: none;
+	justify-content: center;
+}
+
+.label {
+	min-width: 0;
+	flex: 0 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The state and the ⋯ keep to the row's end. */
+.state,
+.label + .actions {
+	margin-inline-start: auto;
+}
+
+.state {
+	flex: none;
+	padding-inline-start: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+/* The menus standard's ellipsis row: hidden at rest, shown muted while the row is hovered or
+   highlighted, primary while directly hovered or open. */
+.actions {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	visibility: hidden;
+}
+
+.actions [data-icon] {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.row:is(:hover, :focus, [data-highlighted], [data-popup-open]) .actions {
+	visibility: visible;
+}
+
+.actions:hover [data-icon],
+.row[data-popup-open] .actions [data-icon] {
+	color: var(--ob-sys-color-icon-primary);
+}
+
+/* Without hover, the ⋯ stays where a press can find it. */
+@media (hover: none) {
+	.actions {
+		visibility: visible;
+	}
+}
+
+/* Delete Session… on a running Session says why it is unavailable beneath its label. */
+.command {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+}
+
+.reason {
+	font: var(--ob-sys-typography-label-sm);
+}

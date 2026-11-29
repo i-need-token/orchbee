@@ -944,6 +944,10 @@
 	--ob-comp-workbench-navigation-reorder-inline-start: 0px;
 	--ob-comp-workbench-navigation-reorder-translate-y: 0px;
 	--ob-comp-workbench-sidebar-overlay-inline-size: 15.625rem;
+	/* The Session switcher after the sidebar button: the widest it grows, and how much it widens the
+	   button's place in the chrome beneath it while it floats there, which the Workbench measures. */
+	--ob-comp-workbench-session-switcher-max-inline-size: 12.5rem;
+	--ob-comp-workbench-session-switcher-inline-size: 0px;
 	/* The File Bar opened over the terminal area without room to dock: its own width, and where
 	   the terminal area starts, which it opens from on the left and never passes on either side. */
 	--ob-comp-workbench-file-bar-overlay-inline-size: 18.75rem;

@@ -31,6 +31,17 @@ export type {
 	WorkbenchOtherMachineWorkspaces,
 } from './types/workbench-other-machines';
 export type {
+	WorkbenchSessionChange,
+	WorkbenchSessionChangeAnswer,
+	WorkbenchSessions,
+	WorkbenchSessionsSnapshot,
+} from './types/workbench-sessions';
+export { currentWorkbenchSession } from './model/workbench-session-rows';
+export { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
+export { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
+export { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
+export type { WorkbenchSessionSwitcherNotice } from './hooks/useWorkbenchSessionSwitcher';
+export type {
 	WorkbenchConfiguredCommandOutcome,
 	WorkbenchConfiguredCommands,
 } from './types/workbench-configured-commands';

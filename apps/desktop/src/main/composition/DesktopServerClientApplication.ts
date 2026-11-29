@@ -59,6 +59,7 @@ import {
 	type DesktopMachinesAttachment,
 	type DesktopMachinesProcess,
 } from '../remote-machines';
+import type { DesktopSessionsAttachment, DesktopSessionsProcess } from '../session-switcher';
 import type { DesktopWindowStateAttachment, DesktopWindowStateOwner } from '../window-state';
 import type { DesktopWindowUpdateFocus, DesktopWindowUpdatePort } from '../window-update';
 import { followRendererCrashes } from './followRendererCrashes';
@@ -82,8 +83,11 @@ export interface DesktopServerClientApplicationOptions {
 	 * unknown; true when Desktop exits instead, and that document is never connected.
 	 */
 	readonly exitsOnFirstStartAnswer: (refusal: DesktopSessionRefusal | null) => boolean;
-	/** The environment of each document's remote Session relays, which names Desktop's Session. */
-	readonly machineEnvironment: NodeJS.ProcessEnv;
+	/**
+	 * The environment of each document's remote Session relays, which names the window's Session as
+	 * it is when the document connects.
+	 */
+	readonly machineEnvironment: () => NodeJS.ProcessEnv;
 	/**
 	 * The saved machines' process, which each document's machines port reaches; absent while Desktop
 	 * offers no remote machines, when Main closes that port at once.
@@ -98,7 +102,13 @@ export interface DesktopServerClientApplicationOptions {
 	/** Where the first document opens when Update relaunched this window; null otherwise. */
 	readonly relaunchPlace: DesktopRelaunchPlace | null;
 	readonly rendererUrl: URL;
-	readonly sessionArguments: readonly string[];
+	/** What names the window's Session to each process Main runs for it, as it is when one starts. */
+	readonly sessionArguments: () => readonly string[];
+	/**
+	 * This computer's Sessions' process, which each document's sessions port reaches; absent where
+	 * Desktop offers no Session switcher, when Main closes that port at once.
+	 */
+	readonly sessions: Pick<DesktopSessionsProcess, 'attach'> | undefined;
 	/** A window started hidden for automation is never shown and neither restores nor records its place. */
 	readonly windowHidden: boolean;
 	readonly windowStateOwner: DesktopWindowStateOwner;
@@ -228,8 +238,8 @@ function hideWindow(window: BrowserWindow, platform: NodeJS.Platform): void {
 
 /**
  * What Main holds for one document: its Client connection, the folder picker it may open, its
- * background-status port, its window-update port, its machines port and its remote Session
- * connections, which exist only while Desktop offers remote machines.
+ * background-status port, its window-update port, its machines port, its remote Session
+ * connections, which exist only while Desktop offers remote machines, and its sessions port.
  */
 interface DocumentConnection {
 	readonly backgroundStatus: DesktopBackgroundStatusPort;
@@ -238,6 +248,7 @@ interface DocumentConnection {
 	readonly machineSessions: DesktopMachineSessions | undefined;
 	readonly machines: DesktopMachinesAttachment;
 	readonly relay: ServerConnectionRelay;
+	readonly sessions: DesktopSessionsAttachment;
 	readonly windowUpdate: { close(): void };
 }
 
@@ -324,6 +335,16 @@ export class DesktopServerClientApplication {
 		if (window === undefined || window.isDestroyed()) return 'unavailable';
 		if (window.isFullScreen()) return 'full-screen';
 		return window.isMaximized() ? 'maximized' : 'normal';
+	}
+
+	/**
+	 * Loads the window's page again, whose new document connects to the Session `sessionArguments`
+	 * names now, as a switch to another Session does.
+	 */
+	reloadWindow(): void {
+		const window = this.#window;
+		if (window === undefined || window.isDestroyed()) return;
+		window.webContents.reload();
 	}
 
 	/** Asks the current document's page to stop the Session under `stopId`; false without one. */
@@ -465,6 +486,7 @@ export class DesktopServerClientApplication {
 			current?.windowUpdate.close();
 			current?.machines.close();
 			current?.machineSessions?.close();
+			current?.sessions.close();
 			if (this.#document === current) this.#document = undefined;
 			// A folder made for a Project the document never confirmed is reported to the person here.
 			current?.folderAcquisition.dispose();
@@ -485,7 +507,7 @@ export class DesktopServerClientApplication {
 			const start = (): Promise<ServerStartAnswer> =>
 				readServerStartAnswer(
 					options.clientExecutable,
-					options.sessionArguments,
+					options.sessionArguments(),
 					options.clientEnvironment,
 				);
 			this.#installedShells ??= detectInstalledShells(options.platform, options.clientEnvironment);
@@ -597,7 +619,7 @@ export class DesktopServerClientApplication {
 		while (current() && Date.now() < until) {
 			const state = await readServerState(
 				options.clientExecutable,
-				options.sessionArguments,
+				options.sessionArguments(),
 				options.clientEnvironment,
 			);
 			if (!current()) return;
@@ -620,7 +642,7 @@ export class DesktopServerClientApplication {
 		const options = this.#options;
 		const relayProcess = spawn(
 			options.clientExecutable,
-			[...options.sessionArguments, 'server', 'connect'],
+			[...options.sessionArguments(), 'server', 'connect'],
 			{ env: options.clientEnvironment, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true },
 		);
 		const connection = new MessageChannelMain();
@@ -628,6 +650,7 @@ export class DesktopServerClientApplication {
 		const backgroundStatus = new MessageChannelMain();
 		const windowUpdate = new MessageChannelMain();
 		const machines = new MessageChannelMain();
+		const sessions = new MessageChannelMain();
 		let lost = (): void => undefined;
 		const relay = new ServerConnectionRelay(
 			relayProcess,
@@ -642,11 +665,12 @@ export class DesktopServerClientApplication {
 		let backgroundStatusPort: DesktopBackgroundStatusPort | undefined;
 		let windowUpdatePort: { close(): void } | undefined;
 		let machinesAttachment: DesktopMachinesAttachment | undefined;
+		let sessionsAttachment: DesktopSessionsAttachment | undefined;
 		const machineSessions =
 			options.machines === undefined
 				? undefined
 				: new DesktopMachineSessions({
-						clientEnvironment: options.machineEnvironment,
+						clientEnvironment: options.machineEnvironment(),
 						clientExecutable: options.clientExecutable,
 						recordEvent: options.recordEvent,
 					});
@@ -664,11 +688,18 @@ export class DesktopServerClientApplication {
 			} else {
 				machinesAttachment = options.machines.attach(reply.document, machines.port1);
 			}
+			if (options.sessions === undefined) {
+				sessions.port1.close();
+				sessionsAttachment = { close: () => undefined };
+			} else {
+				sessionsAttachment = options.sessions.attach(reply.document, sessions.port1);
+			}
 			const pagePorts: Readonly<Record<DesktopServerConnectionPortRole, MessagePortMain>> = {
 				'background-status': backgroundStatus.port2,
 				machines: machines.port2,
 				'project-folder-acquisition': folders.port2,
 				'server-connection': connection.port2,
+				sessions: sessions.port2,
 				'window-update': windowUpdate.port2,
 			};
 			window.webContents.postMessage(
@@ -681,6 +712,7 @@ export class DesktopServerClientApplication {
 			backgroundStatusPort?.close();
 			windowUpdatePort?.close();
 			machinesAttachment?.close();
+			sessionsAttachment?.close();
 			machineSessions?.close();
 			folderAcquisition.dispose();
 			throw error;
@@ -692,6 +724,7 @@ export class DesktopServerClientApplication {
 			machineSessions,
 			machines: machinesAttachment,
 			relay,
+			sessions: sessionsAttachment,
 			windowUpdate: windowUpdatePort,
 		};
 		lost = () => {

@@ -16,6 +16,7 @@ export {
 	keyboardShortcutMessages,
 	projectedTerminalMessages,
 	sessionConnectionMessages,
+	sessionSwitcherMessages,
 	sourceControlMessages,
 	sessionPathRefusalMessages,
 	terminalSettingsMessages,

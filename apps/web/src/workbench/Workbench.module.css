@@ -223,15 +223,44 @@ button.statusNoticeText {
 }
 
 /* The sidebar button's place in the chrome beneath it: its fill and 8 px on each side, as the
-   horizontal Tab bar reserves it. */
+   horizontal Tab bar reserves it, and the Session switcher floating after it. */
 .sidebarTogglePlace {
 	display: block;
-	width: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
+	width: calc(
+		var(--ob-ref-size-control-sm) + var(--ob-ref-space-4) +
+			var(--ob-comp-workbench-session-switcher-inline-size)
+	);
 	height: 100%;
 }
 
 .root[data-workbench-touch] .sidebarTogglePlace {
-	width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	width: calc(
+		var(--ob-ref-size-control-lg) + var(--ob-ref-space-2) +
+			var(--ob-comp-workbench-session-switcher-inline-size)
+	);
+}
+
+/* The Session switcher starts where the sidebar button's place ends, at the button's height, and
+   grows to its maximum. In the sidebar's top row it never passes the row's end; floating, the box is
+   as wide as the switcher, which the chrome beneath reserves. */
+.sessionSwitcher {
+	position: absolute;
+	inset-block-start: calc(
+		(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm)) / 2
+	);
+	inset-inline-start: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
+	z-index: var(--ob-ref-layer-raised);
+	display: flex;
+	max-inline-size: var(--ob-comp-workbench-session-switcher-max-inline-size);
+}
+
+.leftPanel > .sessionSwitcher {
+	inset-inline-end: var(--ob-ref-space-2);
+}
+
+.root[data-workbench-touch] .sessionSwitcher {
+	inset-block-start: var(--ob-ref-space-0);
+	inset-inline-start: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
 
 .root[data-workbench-touch] .noWorkspaceChrome,

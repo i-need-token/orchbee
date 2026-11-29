@@ -1,26 +1,64 @@
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 
+import {
+	currentWorkbenchSession,
+	type WorkbenchSessions,
+	type WorkbenchSessionsSnapshot,
+} from '../../workbench';
 import {
 	WorkbenchClientApplication,
 	type WorkbenchClientApplicationProps,
 } from '../../workbench-client';
+import {
+	SessionDisconnectedStatus,
+	type SessionConnectionEndSource,
+} from '../session-disconnected-status';
+import { SessionStopped } from '../session-stopped';
 
 import styles from './DesktopWorkbench.module.css';
 
-export interface DesktopWorkbenchProps extends Omit<WorkbenchClientApplicationProps, 'children'> {
-	/** What the window shows about its Session connection. */
-	readonly connectionStatus?: ReactNode;
+const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
+const NO_SNAPSHOT = (): WorkbenchSessionsSnapshot | null => null;
+
+export interface DesktopWorkbenchProps extends Omit<
+	WorkbenchClientApplicationProps,
+	'children' | 'cover'
+> {
+	/** Whether the window's Session connection has ended; only loading the window again ends that. */
+	readonly ended: SessionConnectionEndSource;
+	/** Loads the window again, which starts its Session when it is stopped, then connects. */
+	readonly onReconnect: () => void;
+	/** This computer's Sessions, where the build offers the Session switcher. */
+	readonly sessions: WorkbenchSessions | undefined;
 	readonly windowControls: 'leading' | 'trailing';
 }
 
+/**
+ * The window's Workbench and what it shows once its Session connection ends: the stopped Session's
+ * page over it where the Session switcher reads that Session stopped, else the disconnected status.
+ */
 export function DesktopWorkbench({
 	applicationLocaleSource,
-	connectionStatus,
+	ended,
 	failure,
+	onReconnect,
 	router,
+	sessions,
 	terminalSurfaceCapability,
 	windowControls,
 }: DesktopWorkbenchProps): ReactNode {
+	const disconnected = useSyncExternalStore(ended.subscribe, ended.getSnapshot);
+	const snapshot = useSyncExternalStore(
+		sessions?.subscribe ?? NO_SUBSCRIPTION,
+		sessions?.getSnapshot ?? NO_SNAPSHOT,
+	);
+	const stopped =
+		disconnected &&
+		snapshot !== null &&
+		currentWorkbenchSession(snapshot)?.state === 'stopped' &&
+		sessions !== undefined
+			? sessions
+			: undefined;
 	return (
 		<div
 			className={styles['root']}
@@ -29,11 +67,22 @@ export function DesktopWorkbench({
 		>
 			<WorkbenchClientApplication
 				applicationLocaleSource={applicationLocaleSource}
+				cover={
+					stopped === undefined ? undefined : (
+						<SessionStopped
+							onStart={onReconnect}
+							sessions={stopped}
+							windowControls={windowControls}
+						/>
+					)
+				}
 				failure={failure}
 				router={router}
 				terminalSurfaceCapability={terminalSurfaceCapability}
 			>
-				{connectionStatus}
+				{stopped === undefined ? (
+					<SessionDisconnectedStatus ended={ended} onReconnect={onReconnect} />
+				) : null}
 			</WorkbenchClientApplication>
 		</div>
 	);

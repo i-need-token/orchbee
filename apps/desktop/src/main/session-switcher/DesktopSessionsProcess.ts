@@ -1,0 +1,246 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import {
+	DesktopSessionNameSchema,
+	DesktopSessionRowSchema,
+	DesktopSessionsRendererMessageSchema,
+	type DesktopSessionRow,
+	type DesktopSessionsMainMessage,
+} from '@orchbee/desktop-client-protocol';
+import type { MessagePortMain } from 'electron';
+import { z } from 'zod';
+
+import type { DesktopDiagnosticRecorder } from '../diagnostics';
+import { readLines } from '../process-lines';
+
+/** The longest line the process writes; a longer one is discarded up to its LF. */
+const PROCESS_LINE_BYTES = 1024 * 1024;
+
+const ProcessLineSchema = z.discriminatedUnion('kind', [
+	z.strictObject({
+		available: z.boolean(),
+		kind: z.literal('started'),
+		/** The Session the process's environment names, which the window shows until it switches. */
+		session: DesktopSessionNameSchema.nullable(),
+		version: z.literal(1),
+	}),
+	z.strictObject({
+		kind: z.literal('sessions'),
+		sessions: z.array(DesktopSessionRowSchema).max(257),
+		version: z.literal(1),
+	}),
+	z.strictObject({
+		kind: z.literal('answer'),
+		outcome: z.enum(['done', 'failed', 'refused']),
+		reason: z.string().max(64).nullable(),
+		request: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+		version: z.literal(1),
+	}),
+]);
+
+export interface DesktopSessionsAttachment {
+	close(): void;
+}
+
+export interface DesktopSessionsProcessOptions {
+	readonly clientEnvironment: NodeJS.ProcessEnv;
+	readonly clientExecutable: string;
+	/**
+	 * The Session the window shows now, by the name Main chose; undefined while Main names none, when
+	 * the process's own environment names it.
+	 */
+	readonly current: () => string | undefined;
+	readonly recordEvent: DesktopDiagnosticRecorder;
+	/** The page asks the window to show `session`; Main reloads it for that Session. */
+	readonly switchTo: (session: string) => void;
+}
+
+/** A document's request in flight, by the number Main gave it, and the page's own number. */
+interface PendingRequest {
+	readonly document: string;
+	readonly request: number;
+}
+
+/**
+ * Supervises `orchbee --desktop-sessions` for Desktop's life: carries the attached document's
+ * requests to it and its list and answers back, and gives the document the Session the window shows.
+ * A switch is Main's own, which reloads the window. One that says this build offers no Session
+ * switcher, or exits, is not started again, and every document's port closes.
+ */
+export class DesktopSessionsProcess {
+	#attached: { readonly document: string; readonly port: MessagePortMain } | undefined;
+	#child: ChildProcessWithoutNullStreams | undefined;
+	#nextRequest = 1;
+	readonly #options: DesktopSessionsProcessOptions;
+	readonly #pending = new Map<number, PendingRequest>();
+	/** The Session the process's environment names, once it said. */
+	#reported: string | null = null;
+	#sessions: readonly DesktopSessionRow[] | undefined;
+
+	constructor(options: DesktopSessionsProcessOptions) {
+		this.#options = options;
+	}
+
+	/** The Session the window shows, by name; null while neither Main nor the process named one. */
+	get current(): string | null {
+		return this.#options.current() ?? this.#reported;
+	}
+
+	start(): void {
+		const options = this.#options;
+		const child = spawn(options.clientExecutable, ['--desktop-sessions'], {
+			env: options.clientEnvironment,
+			stdio: ['pipe', 'pipe', 'pipe'],
+			windowsHide: true,
+		});
+		this.#child = child;
+		child.stdin.on('error', () => undefined);
+		// Standard error carries the process's diagnostics, which name no fact Main records.
+		child.stderr.resume();
+		readLines(
+			child.stdout,
+			PROCESS_LINE_BYTES,
+			(line) => this.#receive(line),
+			() => options.recordEvent('warning', 'desktop-sessions-line-dropped'),
+		);
+		const ended = (): void => {
+			if (this.#child !== child) return;
+			this.#child = undefined;
+			this.#sessions = undefined;
+			this.#pending.clear();
+			this.#attached?.port.close();
+			this.#attached = undefined;
+		};
+		child.on('error', () => {
+			options.recordEvent('error', 'desktop-sessions-start-failed');
+			ended();
+		});
+		child.on('exit', ended);
+	}
+
+	/** Connects `document`'s port, replacing the attached document; without a process, closes it. */
+	attach(document: string, port: MessagePortMain): DesktopSessionsAttachment {
+		if (this.#child === undefined) {
+			port.close();
+			return { close: () => undefined };
+		}
+		this.#attached?.port.close();
+		this.#attached = { document, port };
+		port.on('message', (event) => {
+			if (this.#attached?.port !== port) return;
+			this.#fromPage(document, event.data);
+		});
+		let closed = false;
+		const close = (): void => {
+			if (closed) return;
+			closed = true;
+			if (this.#attached?.port === port) this.#attached = undefined;
+			port.close();
+		};
+		port.on('close', close);
+		port.start();
+		this.#post();
+		return { close };
+	}
+
+	/** The window shows another Session now; the attached document hears it with the list. */
+	currentChanged(): void {
+		this.#post();
+	}
+
+	/** Closes the process's standard input; the process ends once it reads the end. */
+	stop(): void {
+		this.#child?.stdin.end();
+	}
+
+	#fromPage(document: string, data: unknown): void {
+		const message = DesktopSessionsRendererMessageSchema.safeParse(data);
+		if (!message.success) {
+			this.#options.recordEvent('warning', 'desktop-sessions-message-dropped');
+			return;
+		}
+		switch (message.data.type) {
+			case 'desktop-sessions-refresh':
+				this.#write({ kind: 'refresh' });
+				return;
+			case 'desktop-sessions-switch':
+				this.#options.switchTo(message.data.session);
+				return;
+			case 'desktop-sessions-request': {
+				const { intent, request } = message.data;
+				const own = this.#take({ document, request });
+				if (!this.#write({ intent, kind: 'request', request: own })) {
+					this.#pending.delete(own);
+					this.#send({
+						outcome: 'failed',
+						reason: 'unavailable',
+						request,
+						type: 'desktop-sessions-answer',
+					});
+				}
+			}
+		}
+	}
+
+	#post(): void {
+		const sessions = this.#sessions;
+		const current = this.current;
+		if (sessions === undefined || current === null) return;
+		this.#send({ current, sessions: [...sessions], type: 'desktop-sessions-changed' });
+	}
+
+	#receive(text: string): void {
+		let value: unknown;
+		try {
+			value = JSON.parse(text);
+		} catch {
+			value = undefined;
+		}
+		const line = ProcessLineSchema.safeParse(value);
+		if (!line.success) {
+			this.#options.recordEvent('warning', 'desktop-sessions-line-dropped');
+			return;
+		}
+		switch (line.data.kind) {
+			case 'started':
+				this.#reported = line.data.session;
+				// The process exits itself; until then no document is attached.
+				if (!line.data.available) this.#attached?.port.close();
+				return;
+			case 'sessions':
+				this.#sessions = line.data.sessions;
+				this.#post();
+				return;
+			case 'answer': {
+				const pending = this.#pending.get(line.data.request);
+				this.#pending.delete(line.data.request);
+				// An answer to a document no longer attached goes no further.
+				if (pending === undefined || pending.document !== this.#attached?.document) return;
+				this.#send({
+					outcome: line.data.outcome,
+					reason: line.data.reason,
+					request: pending.request,
+					type: 'desktop-sessions-answer',
+				});
+			}
+		}
+	}
+
+	#send(message: DesktopSessionsMainMessage): void {
+		this.#attached?.port.postMessage(message);
+	}
+
+	/** A request number of this process's own, remembering whose request it carries. */
+	#take(pending: PendingRequest): number {
+		const own = this.#nextRequest;
+		this.#nextRequest += 1;
+		this.#pending.set(own, pending);
+		return own;
+	}
+
+	#write(line: Readonly<Record<string, unknown>>): boolean {
+		const child = this.#child;
+		if (child === undefined || !child.stdin.writable) return false;
+		child.stdin.write(`${JSON.stringify({ ...line, version: 1 })}\n`);
+		return true;
+	}
+}

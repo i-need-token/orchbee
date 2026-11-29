@@ -69,6 +69,7 @@ export type ProductIconName =
 	| 'sidebar-right-off'
 	| 'source-control'
 	| 'split-down'
+	| 'stop'
 	| 'sync'
 	| 'tabs'
 	| 'terminal'
@@ -152,6 +153,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'sidebar-right-off' && styles['sidebarRightOff'],
 				name === 'source-control' && styles['sourceControl'],
 				name === 'split-down' && styles['splitDown'],
+				name === 'stop' && styles['stop'],
 				name === 'sync' && styles['sync'],
 				name === 'tabs' && styles['tabs'],
 				name === 'terminal' && styles['terminal'],

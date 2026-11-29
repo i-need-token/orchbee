@@ -19,6 +19,7 @@ import { fileOverlayMessages } from '../file-overlay';
 import { keyboardShortcutMessages } from '../keyboard-shortcuts';
 import { projectedTerminalMessages } from '../projected-terminal';
 import { sessionConnectionMessages, sessionPathRefusalMessages } from '../session-connection';
+import { sessionSwitcherMessages } from '../session-switcher';
 import { sourceControlMessages } from '../source-control';
 
 import { terminalSettingsMessages } from '../terminal-settings';
@@ -53,6 +54,7 @@ const descriptorCollections: readonly (readonly [
 	['projected terminal', projectedTerminalMessages],
 	['Session connection', sessionConnectionMessages],
 	['Session path refusal', sessionPathRefusalMessages],
+	['Session switcher', sessionSwitcherMessages],
 	['Source Control', sourceControlMessages],
 
 	['terminal settings', terminalSettingsMessages],

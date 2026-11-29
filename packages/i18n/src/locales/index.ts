@@ -15,6 +15,7 @@ export {
 	enUSProjectedTerminalMessages,
 	enUSMessages,
 	enUSSessionConnectionMessages,
+	enUSSessionSwitcherMessages,
 	enUSSourceControlMessages,
 	enUSTerminalSettingsMessages,
 	enUSWorkbenchMessages,

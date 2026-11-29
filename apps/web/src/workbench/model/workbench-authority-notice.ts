@@ -1,5 +1,5 @@
 import type { ActionResult } from '@orchbee/actions';
-import { workbenchMessages } from '@orchbee/i18n';
+import { workbenchMessages, type sessionSwitcherMessages } from '@orchbee/i18n';
 
 import {
 	collectPanelLeaves,
@@ -28,7 +28,9 @@ import {
 import { workbenchWorktreeFailureDescriptor } from './workbench-worktree-failure';
 
 export interface WorkbenchAuthorityNotice {
-	readonly descriptor: (typeof workbenchMessages)[keyof typeof workbenchMessages];
+	readonly descriptor:
+		| (typeof sessionSwitcherMessages)[keyof typeof sessionSwitcherMessages]
+		| (typeof workbenchMessages)[keyof typeof workbenchMessages];
 	/**
 	 * `until-press` is what the person has to act on. `until-replaced` describes work still running,
 	 * so a press does not end it. A `timed` notice never replaces one that stays until a press.

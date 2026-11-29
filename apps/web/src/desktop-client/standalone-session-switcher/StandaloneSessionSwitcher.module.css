@@ -1,0 +1,44 @@
+/* Where the Desktop Workbench places the switcher, after the sidebar button's place, which keeps the
+   switcher still as the window changes pages. Over the page's drag strip, it keeps its clicks. */
+.position {
+	position: absolute;
+	inset-block-start: calc(
+		(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm)) / 2
+	);
+	inset-inline-start: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
+	z-index: var(--ob-ref-layer-raised);
+	display: flex;
+	max-inline-size: var(--ob-comp-workbench-session-switcher-max-inline-size);
+	-webkit-app-region: no-drag;
+	app-region: no-drag;
+}
+
+/* After the traffic lights, which start at x 12, and the sidebar button's place at x 76. */
+.position[data-window-controls='leading'] {
+	inset-inline-start: calc(
+		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) +
+			var(--ob-ref-space-2)
+	);
+}
+
+/* The Workbench's status line at the bottom end, which waits for a key or a press. */
+.notice {
+	position: absolute;
+	inset-block-end: var(--ob-ref-space-2);
+	inset-inline-end: var(--ob-ref-space-2);
+	z-index: var(--ob-ref-layer-raised);
+	max-inline-size: calc(100% - var(--ob-ref-space-4));
+	pointer-events: none;
+}
+
+.noticeText {
+	display: block;
+	padding-block: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-3);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	color: var(--ob-sys-color-status-danger-text);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	font: var(--ob-sys-typography-body-sm);
+}

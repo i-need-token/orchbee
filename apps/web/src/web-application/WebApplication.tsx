@@ -13,6 +13,7 @@ import {
 	type WorkbenchOtherMachines,
 	type WorkbenchProjectWorkspaceRuntime,
 	type WorkbenchProjectFolderAcquisition,
+	type WorkbenchSessions,
 	type WorkbenchShortcutPlatform,
 	type WorkbenchShortcutClaim,
 	type WorkbenchTerminalActionShortcutLabels,
@@ -99,6 +100,8 @@ export interface WebApplicationProps {
 	readonly projectFolderAcquisition?: WorkbenchProjectFolderAcquisition | undefined;
 	/** Whether the window offers Search, which the Workbench follows. Search defaults to withheld. */
 	readonly searchOffered?: boolean | undefined;
+	/** This computer's Sessions, which the Session switcher lists; without them it shows none. */
+	readonly sessions?: WorkbenchSessions | undefined;
 
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
 
@@ -142,6 +145,7 @@ export const WebApplication = React.memo(function WebApplication({
 	projectWorkspaceRuntime,
 	projectFolderAcquisition,
 	searchOffered,
+	sessions,
 	shortcutPlatform,
 	terminalSettingsController,
 	terminalInteractionSettingsController,
@@ -269,6 +273,7 @@ export const WebApplication = React.memo(function WebApplication({
 					projectFolderAcquisition={projectFolderAcquisition}
 					scopedShortcutBindings={keyboardShortcuts.scopedBindings}
 					searchOffered={searchOffered}
+					sessions={sessions}
 					shortcutBindings={keyboardShortcuts.bindings}
 					shortcutPlatform={shortcutPlatform}
 					suppressClientUpdateFailureNotice={view.settingsOpen}

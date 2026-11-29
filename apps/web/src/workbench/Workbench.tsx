@@ -36,6 +36,8 @@ import type { WorkbenchOtherMachines } from './types/workbench-other-machines';
 import { WorkbenchProjectCreation } from './components/workbench-project-creation/WorkbenchProjectCreation';
 import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/WorkbenchPanelWorkspace';
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
+import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
+import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
@@ -49,6 +51,8 @@ import { EMPTY_WORKBENCH_SEARCH_PROVIDERS } from './constants/search-providers';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
+import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
+import { useWorkbenchSessionSwitcherPlace } from './hooks/useWorkbenchSessionSwitcherPlace';
 import type {
 	WorkbenchFileBarHost,
 	WorkbenchFileBarHostOptions,
@@ -66,6 +70,7 @@ import type {
 } from './types/workbench-host-actions';
 import type { WorkbenchShortcutPlatform } from './types/workbench-shortcut-platform';
 import type { WorkbenchSearchProvider } from './types/workbench-search-provider';
+import type { WorkbenchSessions } from './types/workbench-sessions';
 import type { WorkbenchTerminalSurface } from './types/workbench-terminal-surface';
 import type { WorkbenchAgentNotificationObserver } from './types/workbench-agent-notification';
 import type {
@@ -143,6 +148,11 @@ interface WorkbenchProps {
 	/** Whether the window offers Search in the Workbench. Search defaults to withheld. */
 	readonly searchOffered?: boolean | undefined;
 	/**
+	 * This computer's Sessions, which the Session switcher after the sidebar button lists; without
+	 * them, or before their first reading, the window shows no switcher.
+	 */
+	readonly sessions?: WorkbenchSessions | undefined;
+	/**
 	 * The keys of the File Bar family's shortcuts. With the File Bar they default to their platform
 	 * defaults; without it there are none, whatever this says.
 	 */
@@ -187,6 +197,7 @@ export function Workbench({
 	projectFolderAcquisition,
 	searchProviders = EMPTY_WORKBENCH_SEARCH_PROVIDERS,
 	searchOffered = false,
+	sessions,
 	scopedShortcutBindings,
 	shortcutBindings,
 	shortcutPlatform,
@@ -243,6 +254,24 @@ export function Workbench({
 	});
 	const terminalContext = view.terminalContext;
 	const tabListShown = view.tabListOpen && terminalContext !== null;
+	// The Session switcher follows the sidebar button, from the end of the button's place: in the
+	// sidebar's top row while the sidebar shows, floating while it hides, and left out of the mobile
+	// layout's bar and Tab list, which hold the button's row.
+	let sessionSwitcherPlace: 'floating' | 'none' | 'sidebar' = 'none';
+	if (view.sidebarPresentation !== 'hidden') sessionSwitcherPlace = 'sidebar';
+	else if (!view.mobileLayout) sessionSwitcherPlace = 'floating';
+	const sessionSwitcher = useWorkbenchSessionSwitcher({
+		actionRuntime,
+		actionScope: view.actionScope,
+		report: view.reportSessionSwitcherFailure,
+		reveal: view.toggleSidebar,
+		sessions,
+		shown: sessionSwitcherPlace !== 'none',
+	});
+	const sessionSwitcherReference = useWorkbenchSessionSwitcherPlace(
+		view.shortcutScopeReference,
+		sessionSwitcher !== null && sessionSwitcherPlace === 'floating',
+	);
 	const useFileBarView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView | null =
 		mountedFileBarHost?.useView ?? useNoFileBarView;
 	const fileBarView = useFileBarView({
@@ -381,6 +410,12 @@ export function Workbench({
 			>
 				{sidebarTogglePlace}
 			</div>
+			{/* After the drag region, so its no-drag region takes the switcher out of it. */}
+			{sessionSwitcher === null || sessionSwitcherPlace !== 'sidebar' ? null : (
+				<div className={styles['sessionSwitcher']} data-slot='workbench-session-switcher-position'>
+					<WorkbenchSessionSwitcher switcher={sessionSwitcher} touch={view.touchSizes} />
+				</div>
+			)}
 		</div>
 	);
 	const projectWorkspaceConfirmationSurface =
@@ -783,6 +818,16 @@ export function Workbench({
 					{sidebarToggle}
 				</div>
 			)}
+			{/* The chrome beneath widens the sidebar button's place by the switcher floating after it. */}
+			{sessionSwitcher === null || sessionSwitcherPlace !== 'floating' ? null : (
+				<div
+					className={styles['sessionSwitcher']}
+					data-slot='workbench-session-switcher-position'
+					ref={sessionSwitcherReference}
+				>
+					<WorkbenchSessionSwitcher switcher={sessionSwitcher} />
+				</div>
+			)}
 			{/* The list's strip stays mounted through the mobile layout, hidden and inert while the list
 			    is closed, because the Tab Actions and their shortcuts resolve through it. */}
 			{view.mobileLayout && terminalContext !== null ? (
@@ -1050,6 +1095,7 @@ export function Workbench({
 			{projectWorkspaceConfirmationSurface}
 			{hostReplacementSurface}
 			{nameEditorSurface}
+			{sessionSwitcher === null ? null : <WorkbenchSessionDialogs switcher={sessionSwitcher} />}
 			<WorkbenchProjectCreation
 				messages={view.projectCreationMessages}
 				view={view.projectCreation}

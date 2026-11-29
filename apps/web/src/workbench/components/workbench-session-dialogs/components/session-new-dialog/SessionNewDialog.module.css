@@ -1,0 +1,11 @@
+.error {
+	margin: 0;
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+/* A long display name in Copy of “…” shortens instead of widening the form. */
+.source {
+	width: 100%;
+	min-width: 0;
+}
