@@ -20,12 +20,13 @@
 //! stops the far Session through the link; a `node` channel through the hub reaches the node's
 //! Worker, which ends once its client leaves; a Workspace created with the prefix runs in this
 //! computer's Session on the machine's node, whose Host outlives its Worker's end, after which the
-//! node's next Worker reattaches the terminal with its screen; the Session's stop ends the node's
-//! terminals with its own, and its next start keeps the Workspace; and a far computer of its own
-//! without Orchbee receives this build through `machine connect --install`. Through a fake `ssh`
-//! that asks its questions through the askpass helper, `questions` covers the login episode and the
-//! answer path, and commands that wait for a person at the interfaces that ask. Every hub runs a
-//! stand-in, so no test starts `ssh` or names a reachable machine.
+//! node's next Worker reattaches the terminal with its screen; a disconnected machine's node waits
+//! for the machine's connect and returns then; the Session's stop ends the node's terminals with
+//! its own, and its next start keeps the Workspace; and a far computer of its own without Orchbee
+//! receives this build through `machine connect --install`. Through a fake `ssh` that asks its
+//! questions through the askpass helper, `questions` covers the login episode and the answer path,
+//! and commands that wait for a person at the interfaces that ask. Every hub runs a stand-in, so no
+//! test starts `ssh` or names a reachable machine.
 #![cfg(windows)]
 
 #[path = "cli_windows_machine_hub/questions.rs"]
@@ -1619,6 +1620,52 @@ fn a_node_terminal_outlives_its_workers_end_and_reattaches_with_its_screen() {
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
     node.host.wait_exit(WAIT);
+    returned.wait_exit(WAIT);
+    let started = carried.run(&["server", "start"]);
+    assert_eq!(started.code, Some(0), "{started}");
+}
+
+#[test]
+fn a_disconnected_machines_node_waits_for_its_connect_and_returns_then() {
+    let carried = Carried::new("rn3-held-", false);
+    let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
+    let hub = Hub::observe(query_pid(&carried.endpoint()));
+    let carrier = one_child(&hub, None);
+
+    // A person disconnects the machine: its carrier ends, and the node with it, which here takes
+    // the node's Host too, since the stand-in far end runs in the carrier's Job.
+    let disconnected = carried.run(&["machine", "disconnect", FIRST]);
+    assert_eq!(disconnected.code, Some(0), "{disconnected}");
+    carrier.wait_exit(WAIT);
+    node.worker.wait_exit(WAIT);
+
+    // The Server reaches the node again 1 second after the loss, and the hub refuses to connect the
+    // machine for it. The claim concerns the Server's own schedule, so real time passes that
+    // attempt: past it, the Server waits for the machine to come online.
+    thread::sleep(Duration::from_secs(3));
+    assert!(
+        children(&hub).is_empty(),
+        "the Server connected a disconnected machine"
+    );
+
+    // Connect brings the machine online, which ends that wait at once: the node runs a new Worker
+    // long before the Server's 30-second backoff would have tried again.
+    let connected = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(connected.code, Some(0), "{connected}");
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while record_worker(&node.node) == node.worker.pid {
+        assert!(
+            Instant::now() < deadline,
+            "the node did not return once the machine connected"
+        );
+        thread::sleep(Duration::from_millis(200));
+    }
+
+    // The Session's stop ends the returned Worker, and with it the Server's hold on the hub, which
+    // would otherwise start a hub again once the fixture ends this one.
+    let returned = Hub::observe(record_worker(&node.node));
+    let stopped = carried.run(&["server", "stop", "--confirm"]);
+    assert_eq!(stopped.code, Some(0), "{stopped}");
     returned.wait_exit(WAIT);
     let started = carried.run(&["server", "start"]);
     assert_eq!(started.code, Some(0), "{started}");

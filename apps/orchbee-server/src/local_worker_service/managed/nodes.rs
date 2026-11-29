@@ -4,9 +4,10 @@
 //! first needs it, and a machine that is not online is connected first, as a command that answers
 //! no sign-in question connects it. A node whose channel ends keeps its terminals running on the
 //! machine: the Server reaches it again until one of its Workers serves, and that Worker adopts the
-//! node's Host with the Session's bindings, or leaves them unavailable when the Host is gone. It
-//! carries out no stop made while the machine is unreachable and restores no terminal of a gone
-//! Host.
+//! node's Host with the Session's bindings, or leaves them unavailable when the Host is gone. A
+//! machine a person disconnected is never connected for a node: its node returns once someone
+//! connects the machine. It carries out no stop made while the machine is unreachable and restores
+//! no terminal of a gone Host.
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
@@ -30,7 +31,10 @@ use orchbee_machine_hub_client::{
 };
 use orchbee_machine_protocol::{
     InstallationId, MachineId, Node, ResetReason, SessionId, WorkerId as NodeWorkerId,
-    hub::{Channel, Connect, ConnectOutcome, Origin, Reply, Request},
+    hub::{
+        Channel, Connect, ConnectFailure, ConnectOutcome, Event, MachineState, Origin, Reply,
+        Request,
+    },
 };
 use orchbee_workbench_protocol::{WorkbenchMachineId, WorkerId};
 use std::{
@@ -38,7 +42,7 @@ use std::{
     io,
     path::PathBuf,
     sync::{
-        Arc, Mutex, Weak,
+        Arc, Condvar, Mutex, Weak,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -56,6 +60,11 @@ const RETURN_FIRST: Duration = Duration::from_secs(1);
 /// The longest wait between two attempts to reach a node again. No attempt count or overall time
 /// ends them while the Session runs and keeps terminals there.
 const RETURN_MOST: Duration = Duration::from_secs(30);
+/// The longest wait for a machine a person disconnected to read `online` before its node is tried
+/// again, in case the hub's notices ended with its owner.
+const RETURN_HELD: Duration = Duration::from_secs(300);
+/// How a node start fails on a machine a person disconnected.
+const DISCONNECTED: &str = "disconnected";
 
 pub(super) struct Nodes {
     target: Target,
@@ -75,6 +84,10 @@ pub(super) struct Nodes {
     workers: Mutex<BTreeMap<MachineId, NodeWorkerId>>,
     /// The Worker each machine's node served last, whose terminals its next Worker adopts.
     served: Mutex<BTreeMap<MachineId, WorkerPlacement>>,
+    /// How often a machine read `online` or the hub was attached again, which wakes the nodes that
+    /// wait to be reached again.
+    returns: Mutex<u64>,
+    returned: Condvar,
 }
 
 /// Why a node did not start, and whether reaching it again may serve.
@@ -160,6 +173,8 @@ impl Nodes {
             starts: Mutex::default(),
             workers: Mutex::default(),
             served: Mutex::default(),
+            returns: Mutex::default(),
+            returned: Condvar::new(),
         }))
     }
 
@@ -200,29 +215,40 @@ impl Nodes {
         let attachment = Attachment {
             presence: true,
             asks: false,
-            watch: false,
+            watch: true,
         };
         let (client, _attached) =
             HubClient::open(self.target.clone(), attachment, deadline).map_err(|_| "hub")?;
         let client = Arc::new(client);
-        // Only re-attachments and the owner's end are noticed; nothing here reads them, and taking
-        // them keeps the owner from pausing on a full queue.
+        // A machine that reads `online`, or a hub attached again, wakes the nodes waiting to be
+        // reached again; every other notice is taken and dropped, which keeps the owner from
+        // pausing on a full queue.
         let notices = Arc::clone(&client);
+        let own = self.own.clone();
         thread::Builder::new()
             .name("orchbee-node-hub".to_owned())
             .spawn(move || {
-                while !matches!(
-                    notices.next(Instant::now() + NOTICES),
-                    Some(Notice::Ended(_))
-                ) {}
+                loop {
+                    match notices.next(Instant::now() + NOTICES) {
+                        Some(Notice::Ended(_)) => return,
+                        Some(Notice::Event(Event::Machine(event)))
+                            if event.state == MachineState::Online =>
+                        {
+                            Self::woken(&own);
+                        }
+                        Some(Notice::Reattached(_)) => Self::woken(&own),
+                        _ => {}
+                    }
+                }
             })
             .map_err(|_| "thread")?;
         *hub = Some(Arc::clone(&client));
         Ok(client)
     }
 
-    /// Opens `machine`'s `node` channel, connecting the machine once when it is not online, and
-    /// waits for the helper to accept it, which it does once the node's Worker connected there.
+    /// Opens `machine`'s `node` channel, connecting the machine once when it is not online unless a
+    /// person disconnected it, and waits for the helper to accept it, which it does once the node's
+    /// Worker connected there.
     fn open_channel(
         &self,
         machine: &MachineId,
@@ -264,8 +290,14 @@ impl Nodes {
                 install: false,
             });
             match hub.request(connect, deadline) {
-                Ok(Reply::Connect(result))
-                    if matches!(result.outcome, ConnectOutcome::Online { .. }) => {}
+                Ok(Reply::Connect(result)) => match result.outcome {
+                    ConnectOutcome::Online { .. } => {}
+                    // A person disconnected it, saving it disabled: no node connects it.
+                    ConnectOutcome::NotOnline(ConnectFailure::DisabledMachine) => {
+                        return Err(DISCONNECTED);
+                    }
+                    ConnectOutcome::NotOnline(_) => return Err("not-online"),
+                },
                 _ => return Err("not-online"),
             }
         }
@@ -472,12 +504,17 @@ impl Nodes {
 
     /// Reaches `machine`'s node until a Worker after `lost` serves it, waiting twice as long after
     /// each attempt up to [`RETURN_MOST`], while the Session runs, keeps terminals of `lost` and
-    /// no other Worker served the node since.
+    /// no other Worker served the node since. A machine that reads `online` ends a wait early;
+    /// one a person disconnected is tried again only then, or after [`RETURN_HELD`].
     fn reach_again(&self, machine: &MachineId, lost: WorkerPlacement) {
+        let mut backoff = RETURN_FIRST;
         let mut wait = RETURN_FIRST;
+        let mut seen = self.returns();
         loop {
-            thread::sleep(wait);
-            wait = (wait * 2).min(RETURN_MOST);
+            self.await_return(wait, seen);
+            seen = self.returns();
+            backoff = (backoff * 2).min(RETURN_MOST);
+            wait = backoff;
             let Some(terminals) = self.terminals.upgrade() else {
                 return;
             };
@@ -497,9 +534,42 @@ impl Nodes {
                     return;
                 }
                 Err(NotStarted { again: false, .. }) => return,
+                Err(NotStarted {
+                    failure: DISCONNECTED,
+                    ..
+                }) => wait = RETURN_HELD,
                 Err(_) => {}
             }
         }
+    }
+
+    /// How often a machine read `online` or the hub was attached again.
+    fn returns(&self) -> u64 {
+        self.returns.lock().map_or(0, |returns| *returns)
+    }
+
+    /// Waits `wait`, or less once a machine reads `online` or the hub is attached again after the
+    /// count `seen`.
+    fn await_return(&self, wait: Duration, seen: u64) {
+        match self.returns.lock() {
+            Ok(returns) => {
+                let _woken = self
+                    .returned
+                    .wait_timeout_while(returns, wait, |returns| *returns == seen);
+            }
+            Err(_) => thread::sleep(wait),
+        }
+    }
+
+    /// Wakes the nodes of `own` that wait to be reached again.
+    fn woken(own: &Weak<Self>) {
+        let Some(nodes) = own.upgrade() else {
+            return;
+        };
+        if let Ok(mut returns) = nodes.returns.lock() {
+            *returns = returns.wrapping_add(1);
+        }
+        nodes.returned.notify_all();
     }
 }
 
