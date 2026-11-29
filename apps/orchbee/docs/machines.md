@@ -101,7 +101,9 @@ remote nodes run, in development and test builds, each first saves the machine a
 the writer lock and before the hub is asked, so a machine a person disconnected stays
 disconnected, whatever needs it, until someone connects it. The receipt reports that save, and a
 save that fails ends the command before the hub is asked. A routed command on such a machine fails
-`disabled-machine`, which tells how to connect it.
+`disabled-machine`, which tells how to connect it, and a terminal created on its remote node is
+[refused](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) with the same
+words.
 
 - **Connect** starts a hub when none runs, asks it to `reload` so a machine saved after the hub
   started is known to it, then sends `connect` with `origin` `command`. It returns when the reply

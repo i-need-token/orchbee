@@ -1,4 +1,6 @@
 export const enUSWorkbenchMessages = {
+	'workbench.launch.machineDisconnected':
+		"This Workspace's machine is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
 	'workbench.launch.requestTooLarge':
 		"Couldn't start the terminal; shorten the program's arguments or environment variables in Settings.",
 	'workbench.launch.terminalLimitReached':

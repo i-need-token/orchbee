@@ -1,23 +1,47 @@
 //! The port through which Workspace placement reaches the Session's remote nodes, which the managed
 //! Server runs: a launch that names a machine runs on that machine's node, and a terminal created in
 //! a Workspace there reaches the node first. A Server that runs no nodes refuses such a launch. It
-//! does not start a node or choose the machine a launch names.
+//! does not start a node or choose the machine a launch names. A creation refused because a person
+//! disconnected the node's machine says so, so the person learns how to connect it.
 
 use super::LocalTerminalService;
 use crate::worker_obcn_carrier::WorkerRequestHandle;
-use orchbee_workbench_protocol::{WorkbenchAction, WorkbenchCommand, WorkbenchMachineId, WorkerId};
+use orchbee_workbench_protocol::{
+    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
+    WorkbenchCommandUnavailableReason, WorkbenchMachineId, WorkerId,
+};
 use std::sync::Arc;
+
+/// Why a remote node does not serve.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum NodeUnreached {
+    /// A person disconnected its machine, which nothing connects until someone does.
+    Disconnected,
+    /// It could not be reached or started.
+    Unavailable,
+}
+
+impl NodeUnreached {
+    /// The reason a creation it refuses names: a disconnected machine, or the absence of a Worker
+    /// any other node failure reads as.
+    pub(crate) const fn reason(self) -> WorkbenchCommandUnavailableReason {
+        match self {
+            Self::Disconnected => WorkbenchCommandUnavailableReason::MachineDisconnected,
+            Self::Unavailable => WorkbenchCommandUnavailableReason::NoCompatibleWorker,
+        }
+    }
+}
 
 /// The Session's remote nodes.
 pub(crate) trait RemoteNodes: Send + Sync {
     /// The serving carrier of the Worker of `machine`'s remote node, starting the node when none
     /// serves; `worker` is the id that Worker connects with when the Session's records already
-    /// name one for the machine. Blocks while the node starts; `None` when it cannot serve.
+    /// name one for the machine. Blocks while the node starts; why it cannot serve otherwise.
     fn reach(
         &self,
         machine: &WorkbenchMachineId,
         worker: Option<&WorkerId>,
-    ) -> Option<WorkerRequestHandle>;
+    ) -> Result<WorkerRequestHandle, NodeUnreached>;
 }
 
 impl LocalTerminalService {
@@ -26,18 +50,27 @@ impl LocalTerminalService {
         let _set = self.remote_nodes.set(nodes);
     }
 
-    /// The serving carrier of `machine`'s node Worker, reached first; none where this Server runs
-    /// no nodes or the node cannot serve. The caller holds neither the registry nor the Session.
-    pub(super) fn reach_node(&self, machine: &WorkbenchMachineId) -> Option<WorkerRequestHandle> {
-        let nodes = self.remote_nodes.get()?;
-        let known = self.coordinator.lock().ok()?.machine_worker(machine);
+    /// The serving carrier of `machine`'s node Worker, reached first, or why it cannot serve, which
+    /// is unavailable where this Server runs no nodes. The caller holds neither the registry nor
+    /// the Session.
+    pub(super) fn reach_node(
+        &self,
+        machine: &WorkbenchMachineId,
+    ) -> Result<WorkerRequestHandle, NodeUnreached> {
+        let nodes = self.remote_nodes.get().ok_or(NodeUnreached::Unavailable)?;
+        let known = self
+            .coordinator
+            .lock()
+            .map_err(|_| NodeUnreached::Unavailable)?
+            .machine_worker(machine);
         nodes.reach(machine, known.as_ref())
     }
 
     /// Reaches the node that serves `command`'s Terminal Context, so the creation finds its Worker
-    /// serving; nothing for a context on this computer. A node that cannot serve leaves the
-    /// creation to refuse as it does without a Worker.
-    pub(super) fn reach_context_node(&self, command: &WorkbenchCommand) {
+    /// serving, and says why it cannot serve; nothing for a context on this computer. A node that
+    /// cannot serve leaves the creation to refuse as it does without a Worker, which
+    /// [`answered_unreached`] then words.
+    pub(super) fn reach_context_node(&self, command: &WorkbenchCommand) -> Option<NodeUnreached> {
         let (WorkbenchAction::TabCreate {
             terminal_context_id,
             ..
@@ -55,19 +88,33 @@ impl LocalTerminalService {
             ..
         }) = &command.action
         else {
-            return;
+            return None;
         };
-        if self.remote_nodes.get().is_none() {
-            return;
-        }
+        self.remote_nodes.get()?;
         let machine = match self.coordinator.lock() {
             Ok(coordinator) => coordinator.context_machine(terminal_context_id),
             Err(_) => None,
         };
-        if let Some(machine) = machine {
-            let _reached = self.reach_node(&machine);
-        }
+        self.reach_node(&machine?).err()
     }
+}
+
+/// `result` as a creation whose context's node did not serve for `unreached` answers it: a machine
+/// a person disconnected names that, so the person learns how to connect it, where the creation
+/// would otherwise read `no-compatible-worker` as for any Worker's absence.
+pub(super) fn answered_unreached<E>(
+    result: Result<WorkbenchCommandResult, E>,
+    unreached: Option<NodeUnreached>,
+) -> Result<WorkbenchCommandResult, E> {
+    let unavailable = |reason| WorkbenchCommandOutcome::Unavailable { reason };
+    result.map(|mut result| {
+        if let Some(unreached) = unreached
+            && result.outcome == unavailable(WorkbenchCommandUnavailableReason::NoCompatibleWorker)
+        {
+            result.outcome = unavailable(unreached.reason());
+        }
+        result
+    })
 }
 
 /// The machine a Workspace launch names, if any.

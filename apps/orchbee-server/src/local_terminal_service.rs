@@ -63,7 +63,7 @@ mod projection;
 mod prompt_line;
 mod prompt_readiness;
 mod remote_nodes;
-pub(crate) use remote_nodes::RemoteNodes;
+pub(crate) use remote_nodes::{NodeUnreached, RemoteNodes};
 mod send;
 mod tab_close;
 mod tab_create;

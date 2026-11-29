@@ -279,6 +279,10 @@ function failureNotice(
 	if (result.kind === 'failed' && result.failure.code === 'terminal-limit-reached') {
 		return { descriptor: workbenchMessages.terminalLimitReached, lifetime: 'until-press' };
 	}
+	// A person disconnected the Workspace's machine, so the words say where to connect it.
+	if (result.kind === 'failed' && result.failure.code === 'machine-disconnected') {
+		return { descriptor: workbenchMessages.machineDisconnected, lifetime: 'until-press' };
+	}
 	switch (result.kind) {
 		case 'blocked':
 			return {

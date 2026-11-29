@@ -69,7 +69,11 @@ Directory names the machine and that Worker. The Server reaches the node before 
 starts it when none serves, connecting the machine first when it is not online; a node that cannot
 serve, or a Server that runs no remote nodes, reports `no-compatible-worker`. Later Tab, split,
 Panel and restored terminals of the Workspace reach the same node and run on its Worker, as the
-Directory's exact Worker constraint requires. A checkpoint keeps the node's Directory, with its
+Directory's exact Worker constraint requires, and are refused the same way when it cannot serve.
+A machine a person disconnected, whose connect the hub refuses as `disabled-machine`, is never
+connected for a node: the launch or creation reports `machine-disconnected` instead, to a Client
+whose handshake answer lists that capability, which says how to connect the machine in the TUI,
+Desktop and CLI alike. A checkpoint keeps the node's Directory, with its
 machine and Worker, and none of its terminals' bindings or observations, so a restart keeps the
 Workspace without reopening those terminals.
 

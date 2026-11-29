@@ -1,6 +1,8 @@
 import type { WorkbenchMessageId } from '../en-US';
 
 export const zhCNWorkbenchMessages = {
+	'workbench.launch.machineDisconnected':
+		'此工作区所在的机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。',
 	'workbench.launch.requestTooLarge': '没能启动终端，请在设置中缩短程序的参数或环境变量。',
 	'workbench.launch.terminalLimitReached':
 		'此会话已达到 1,024 个终端的上限，请关闭一些终端后再打开新终端。',

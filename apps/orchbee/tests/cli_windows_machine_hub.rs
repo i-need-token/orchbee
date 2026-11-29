@@ -20,13 +20,14 @@
 //! stops the far Session through the link; a `node` channel through the hub reaches the node's
 //! Worker, which ends once its client leaves; a Workspace created with the prefix runs in this
 //! computer's Session on the machine's node, whose Host outlives its Worker's end, after which the
-//! node's next Worker reattaches the terminal with its screen; a disconnected machine's node waits
-//! for the machine's connect and returns then; the Session's stop ends the node's terminals with
-//! its own, and its next start keeps the Workspace; and a far computer of its own without Orchbee
-//! receives this build through `machine connect --install`. Through a fake `ssh` that asks its
-//! questions through the askpass helper, `questions` covers the login episode and the answer path,
-//! and commands that wait for a person at the interfaces that ask. Every hub runs a stand-in, so no
-//! test starts `ssh` or names a reachable machine.
+//! node's next Worker reattaches the terminal with its screen; a disconnected machine refuses a
+//! terminal created there with how to connect it, and its node returns once the machine connects;
+//! the Session's stop ends the node's terminals with its own, and its next start keeps the
+//! Workspace; and a far computer of its own without Orchbee receives this build through `machine
+//! connect --install`. Through a fake `ssh` that asks its questions through the askpass helper,
+//! `questions` covers the login episode and the answer path, and commands that wait for a person at
+//! the interfaces that ask. Every hub runs a stand-in, so no test starts `ssh` or names a reachable
+//! machine.
 #![cfg(windows)]
 
 #[path = "cli_windows_machine_hub/questions.rs"]
@@ -1626,7 +1627,7 @@ fn a_node_terminal_outlives_its_workers_end_and_reattaches_with_its_screen() {
 }
 
 #[test]
-fn a_disconnected_machines_node_waits_for_its_connect_and_returns_then() {
+fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connected() {
     let carried = Carried::new("rn3-held-", false);
     let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
     let hub = Hub::observe(query_pid(&carried.endpoint()));
@@ -1648,12 +1649,26 @@ fn a_disconnected_machines_node_waits_for_its_connect_and_returns_then() {
         "the Server connected a disconnected machine"
     );
 
-    // Connect brings the machine online, which ends that wait at once: the node runs a new Worker
-    // long before the Server's 30-second backoff would have tried again.
+    // A terminal created there is refused with how to connect the machine, and connects nothing.
+    let split = carried.run(&["panel", "split", &node.panel, "--direction", "right"]);
+    assert_ne!(split.code, Some(0), "{split}");
+    assert_eq!(
+        split.document["failure"]["details"]["reason"], "machine-disconnected",
+        "{split}"
+    );
+    assert!(
+        children(&hub).is_empty(),
+        "a terminal created on a disconnected machine connected it"
+    );
+
+    // Connect brings the machine online, which ends that wait at once: the node begins a new
+    // generation long before the 5 minutes the Server would otherwise wait. Its Worker finds the
+    // node's Host ended with the carrier and ends at once, so the record shows the return; a
+    // generation names its Worker only once that Worker starts.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     let deadline = Instant::now() + Duration::from_secs(15);
-    while record_worker(&node.node) == node.worker.pid {
+    while recorded_worker(&node.node).is_none_or(|worker| worker == node.worker.pid) {
         assert!(
             Instant::now() < deadline,
             "the node did not return once the machine connected"
@@ -1661,12 +1676,10 @@ fn a_disconnected_machines_node_waits_for_its_connect_and_returns_then() {
         thread::sleep(Duration::from_millis(200));
     }
 
-    // The Session's stop ends the returned Worker, and with it the Server's hold on the hub, which
-    // would otherwise start a hub again once the fixture ends this one.
-    let returned = Hub::observe(record_worker(&node.node));
+    // The Session's stop ends the Server's hold on the hub, which would otherwise start a hub again
+    // once the fixture ends this one.
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
-    returned.wait_exit(WAIT);
     let started = carried.run(&["server", "start"]);
     assert_eq!(started.code, Some(0), "{started}");
 }
@@ -1786,10 +1799,18 @@ impl NodeWorkspace {
 
 /// The Worker process a node's record names.
 fn record_worker(node: &Path) -> u32 {
+    recorded_worker(node).expect("the node's record names its Worker")
+}
+
+/// The Worker process a node's record names, or `None` while the generation it records has not
+/// started its Worker yet.
+fn recorded_worker(node: &Path) -> Option<u32> {
     let record: Value =
         serde_json::from_slice(&fs::read(node.join("session.json")).unwrap()).unwrap();
     let identity = &record["processes"]["worker"]["identity"];
-    u32::try_from(identity["pid"].as_u64().unwrap()).unwrap()
+    identity["pid"]
+        .as_u64()
+        .map(|pid| u32::try_from(pid).unwrap())
 }
 
 #[test]

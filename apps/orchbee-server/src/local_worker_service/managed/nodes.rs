@@ -12,7 +12,7 @@
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
     fault_records::io_token,
-    local_terminal_service::{LocalTerminalService, RemoteNodes},
+    local_terminal_service::{LocalTerminalService, NodeUnreached, RemoteNodes},
     session_shutdown::SessionShutdown,
     terminal_coordinator::WorkerPlacement,
     worker_obcn_carrier::WorkerRequestHandle,
@@ -578,9 +578,13 @@ impl RemoteNodes for Nodes {
         &self,
         machine: &WorkbenchMachineId,
         known: Option<&WorkerId>,
-    ) -> Option<WorkerRequestHandle> {
-        let machine = MachineId::new(machine.as_str()).ok()?;
-        self.reach_machine(&machine, known).ok()
+    ) -> Result<WorkerRequestHandle, NodeUnreached> {
+        let machine = MachineId::new(machine.as_str()).map_err(|_| NodeUnreached::Unavailable)?;
+        self.reach_machine(&machine, known)
+            .map_err(|not_started| match not_started.failure {
+                DISCONNECTED => NodeUnreached::Disconnected,
+                _ => NodeUnreached::Unavailable,
+            })
     }
 }
 

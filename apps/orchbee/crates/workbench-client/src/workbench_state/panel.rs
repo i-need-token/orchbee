@@ -466,6 +466,7 @@ enum PreparedPanelResult {
     NotApplied,
     LaunchRequestTooLarge,
     TerminalLimitReached,
+    MachineDisconnected,
     /// The Server asks before this conditional close: the armed confirmation presents.
     ConfirmationRequired,
     Unchanged,
@@ -651,6 +652,9 @@ impl WorkbenchClientState {
             PanelResult::Precommit(PanelPrecommit::Unavailable {
                 reason: WorkbenchCommandUnavailableReason::TerminalLimitReached,
             }) => PreparedPanelResult::TerminalLimitReached,
+            PanelResult::Precommit(PanelPrecommit::Unavailable {
+                reason: WorkbenchCommandUnavailableReason::MachineDisconnected,
+            }) => PreparedPanelResult::MachineDisconnected,
             PanelResult::NotSubmitted | PanelResult::Precommit(_) => {
                 PreparedPanelResult::NotApplied
             }
@@ -799,6 +803,9 @@ impl WorkbenchClientState {
             }
             PreparedPanelResult::TerminalLimitReached => {
                 self.notice = Some(WorkbenchClientNotice::TerminalLimitReached)
+            }
+            PreparedPanelResult::MachineDisconnected => {
+                self.notice = Some(WorkbenchClientNotice::MachineDisconnected)
             }
             PreparedPanelResult::Unchanged | PreparedPanelResult::ConfirmationRequired => {
                 self.notice = None;

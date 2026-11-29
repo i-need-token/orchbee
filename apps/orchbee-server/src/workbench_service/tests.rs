@@ -577,7 +577,7 @@ mod window_title;
 
 mod configured_commands;
 
-mod terminal_limit;
+mod named_reasons;
 
 mod agent_integration;
 

@@ -21,7 +21,14 @@ impl LocalTerminalService {
         self: &Arc<Self>,
         command: WorkbenchCommand,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
-        self.reach_context_node(&command);
+        let unreached = self.reach_context_node(&command);
+        super::remote_nodes::answered_unreached(self.restore_panel(command), unreached)
+    }
+
+    fn restore_panel(
+        self: &Arc<Self>,
+        command: WorkbenchCommand,
+    ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
         let busy = |command: &WorkbenchCommand| {
             unavailable(command, WorkbenchCommandUnavailableReason::ServerBusy)
         };

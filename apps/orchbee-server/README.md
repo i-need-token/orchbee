@@ -415,15 +415,16 @@ send later. The Server reaches the node again 1 second after the loss, doubling 
 failed attempt up to 30 seconds, with no limit on attempts, while the Session runs and keeps
 terminals there; a machine the hub reports `online` ends a wait at once. It never connects a machine
 a person disconnected, which Disconnect in Settings and `orchbee machine disconnect` save disabled:
-the hub answers that connect `disabled-machine`, so a launch there is refused, and the next attempt
-waits until the machine reads `online`, which someone's Connect or `orchbee machine connect` brings,
-or 5 minutes in case the hub's notices ended. The node's next Worker, which connects with the same
-Worker ID, adopts the Host in the first slot, the only one a node's Worker starts, with the bindings
-its predecessor settled and the epoch they share: those it imports move into its generation, those
-its inventory lacks read unavailable, and moved ones are rebound. `host-gone` leaves every binding
-of the lost Worker unavailable, as after the machine's restart; `host-unverified`, `host-mismatch`
-and `host-refused` end the attempts until placement next reaches the node. The loss stays
-unrecorded: a Server's restart reopens none of the node's terminals.
+the hub answers that connect `disabled-machine`, so a terminal there is
+[refused](docs/workspace-terminal-directory.md#remote-nodes) without connecting it, and the next
+attempt waits until the machine reads `online`, which someone's Connect or `orchbee machine connect`
+brings, or 5 minutes in case the hub's notices ended. The node's next Worker, which connects with
+the same Worker ID, adopts the Host in the first slot, the only one a node's Worker starts, with the
+bindings its predecessor settled and the epoch they share: those it imports move into its
+generation, those its inventory lacks read unavailable, and moved ones are rebound. `host-gone`
+leaves every binding of the lost Worker unavailable, as after the machine's restart;
+`host-unverified`, `host-mismatch` and `host-refused` end the attempts until placement next reaches
+the node. The loss stays unrecorded: a Server's restart reopens none of the node's terminals.
 
 ## Cold adoption
 

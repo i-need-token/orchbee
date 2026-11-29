@@ -585,6 +585,16 @@ impl super::CliText {
             (Locale::ZhCn, "command") if reason == Some("terminal-limit-reached") => {
                 "此会话已达到 1,024 个终端的上限。请关闭一些终端后再试；未应用任何修改。\n".to_owned()
             }
+            // Nothing connects a machine a person disconnected, so the words say how to, as the TUI
+            // and Desktop do.
+            (Locale::EnUs, "command") if reason == Some("machine-disconnected") => {
+                "This Workspace's machine is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'. Nothing was applied.\n"
+                    .to_owned()
+            }
+            (Locale::ZhCn, "command") if reason == Some("machine-disconnected") => {
+                "此工作区所在的机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。未应用任何修改。\n"
+                    .to_owned()
+            }
             (Locale::EnUs, "admission") if reason == Some("stopping") => {
                 "The local session is shutting down and accepts no new requests.\n".to_owned()
             }

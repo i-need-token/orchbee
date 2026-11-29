@@ -5267,6 +5267,10 @@ const fn create_precommit_notice(outcome: &CreatePrecommitOutcome) -> WorkbenchC
             reason:
                 orchbee_workbench_protocol::WorkbenchCommandUnavailableReason::TerminalLimitReached,
         }) => WorkbenchClientNotice::TerminalLimitReached,
+        CreatePrecommitOutcome::Returned(WorkbenchTabCreatePrecommit::Unavailable {
+            reason:
+                orchbee_workbench_protocol::WorkbenchCommandUnavailableReason::MachineDisconnected,
+        }) => WorkbenchClientNotice::MachineDisconnected,
         CreatePrecommitOutcome::OutcomeUnknown => WorkbenchClientNotice::ChangeOutcomeUnknown,
         CreatePrecommitOutcome::NotSubmitted
         | CreatePrecommitOutcome::Returned(WorkbenchTabCreatePrecommit::Rejected { .. })

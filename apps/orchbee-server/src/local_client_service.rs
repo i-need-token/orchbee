@@ -21,9 +21,9 @@ use std::{
 use orchbee_connection_handshake::{
     AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, CANDIDATE_DEADLINE,
     CONFIGURED_COMMAND_SOURCE_EXITED, CohortIdentity, ConnectionKind, Decision, DrainResult,
-    ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, ProductVersion,
-    RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_LIMIT_REACHED,
-    Unsupported, encode_acceptor_frame, read_initiator_message,
+    ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED,
+    ProductVersion, RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN,
+    TERMINAL_LIMIT_REACHED, Unsupported, encode_acceptor_frame, read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -397,7 +397,7 @@ fn handle_candidate_control(
         control_slot_free: true,
         state: control.offer_state(),
     };
-    let (intent_unknown, names_source_exited, names_terminal_limit, names_files) = match profile
+    let (intent_unknown, names_source_exited, named_reasons, names_files) = match profile
         .decide(&message, load)
     {
         Decision::Accept(answer) => {
@@ -409,7 +409,10 @@ fn handle_candidate_control(
             let source_exited = answer
                 .capabilities
                 .contains(CONFIGURED_COMMAND_SOURCE_EXITED);
-            let terminal_limit = answer.capabilities.contains(TERMINAL_LIMIT_REACHED);
+            let named = crate::workbench_service::NamedReasons {
+                terminal_limit: answer.capabilities.contains(TERMINAL_LIMIT_REACHED),
+                machine_disconnected: answer.capabilities.contains(MACHINE_DISCONNECTED),
+            };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer
                 .capabilities
@@ -418,7 +421,7 @@ fn handle_candidate_control(
             if !send_handshake(&mut stream, &AcceptorMessage::Answer(answer)) {
                 return;
             }
-            (unknown, source_exited, terminal_limit, files)
+            (unknown, source_exited, named, files)
         }
         Decision::Reject(rejection) => {
             let _delivered = send_handshake(&mut stream, &AcceptorMessage::Rejection(rejection));
@@ -568,7 +571,7 @@ fn handle_candidate_control(
     let workbench_connection = workbench
         .client_connection(generation)
         .naming_source_exited(names_source_exited)
-        .naming_terminal_limit(names_terminal_limit);
+        .naming(named_reasons);
     if write_message(
         &mut stream,
         &LocalClientMessage::ClientAccepted { generation },

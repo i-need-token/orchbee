@@ -55,13 +55,12 @@ impl LocalTerminalService {
                     return Err(Box::new(result));
                 }
                 drop(coordinator);
-                let Some(handle) = self.reach_node(machine) else {
-                    return Err(Box::new(unavailable(
-                        command,
-                        WorkbenchCommandUnavailableReason::NoCompatibleWorker,
-                    )));
-                };
-                Some(handle)
+                match self.reach_node(machine) {
+                    Ok(handle) => Some(handle),
+                    Err(unreached) => {
+                        return Err(Box::new(unavailable(command, unreached.reason())));
+                    }
+                }
             }
         };
         let (handle, request) = {

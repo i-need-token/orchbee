@@ -112,7 +112,7 @@ impl WorkbenchService {
             event_capture: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             view_lane: std::sync::Mutex::new(None),
             names_source_exited: false,
-            names_terminal_limit: false,
+            named: NamedReasons::default(),
         }
     }
 
@@ -1081,9 +1081,8 @@ pub(crate) struct WorkbenchClientConnection<'a> {
     /// The Client's handshake answer lists `configured-command-source-exited`, so its configured
     /// commands may be refused with `source-exited`; any other Client reads `unavailable`.
     names_source_exited: bool,
-    /// The Client's handshake answer lists `terminal-limit-reached`, so a create the binding bound
-    /// refuses names that reason; any other Client reads `server-busy`.
-    names_terminal_limit: bool,
+    /// The reasons the Client's handshake answer lets this connection name.
+    named: NamedReasons,
     view_lane: std::sync::Mutex<Option<orchbee_workbench_protocol::MultiplexLaneId>>,
     event_capture: Arc<std::sync::atomic::AtomicBool>,
     events: std::sync::Mutex<
@@ -1099,9 +1098,9 @@ impl WorkbenchClientConnection<'_> {
         self.names_source_exited = named;
         self
     }
-    /// Records whether the Client's handshake answer lists `terminal-limit-reached`.
-    pub(crate) fn naming_terminal_limit(mut self, named: bool) -> Self {
-        self.names_terminal_limit = named;
+    /// Records which reasons the Client's handshake answer lists.
+    pub(crate) fn naming(mut self, named: NamedReasons) -> Self {
+        self.named = named;
         self
     }
     /// Forgets this connection's title listening. When it was in front, the Clients still listening
@@ -1188,7 +1187,7 @@ impl WorkbenchClientConnection<'_> {
         if changes {
             self.service.changes.notify();
         }
-        terminal_limit_for_client(result, self.names_terminal_limit)
+        named_for_client(result, self.named)
     }
 
     fn execute_inner(
@@ -1431,21 +1430,34 @@ impl Drop for WorkbenchClientConnection<'_> {
     }
 }
 
-/// The answer a Client reads. One whose handshake answer lacks `terminal-limit-reached` cannot
-/// decode that reason, so it reads `server-busy`, its own release's answer to a create the binding
-/// bound refuses; nothing was created either way, and no other outcome changes.
-fn terminal_limit_for_client(execution: WorkbenchExecution, named: bool) -> WorkbenchExecution {
+/// The `unavailable` reasons a Client can decode only when its handshake answer lists their
+/// capability of the same name.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct NamedReasons {
+    /// `terminal-limit-reached`: the Session already holds its bound of terminals.
+    pub(crate) terminal_limit: bool,
+    /// `machine-disconnected`: a person disconnected the machine whose node would run the
+    /// terminal.
+    pub(crate) machine_disconnected: bool,
+}
+
+/// The answer a Client reads. One whose handshake answer lacks a reason's capability cannot
+/// decode that reason, so it reads its own release's answer to the same refusal: `server-busy` for
+/// `terminal-limit-reached` and `no-compatible-worker` for `machine-disconnected`. Nothing was
+/// created either way, and no other outcome changes.
+fn named_for_client(execution: WorkbenchExecution, named: NamedReasons) -> WorkbenchExecution {
+    use WorkbenchCommandUnavailableReason as Reason;
     match execution {
-        WorkbenchExecution::Response(WorkbenchResponse::Command(mut result))
-            if !named
-                && result.outcome
-                    == (WorkbenchCommandOutcome::Unavailable {
-                        reason: WorkbenchCommandUnavailableReason::TerminalLimitReached,
-                    }) =>
-        {
-            result.outcome = WorkbenchCommandOutcome::Unavailable {
-                reason: WorkbenchCommandUnavailableReason::ServerBusy,
-            };
+        WorkbenchExecution::Response(WorkbenchResponse::Command(mut result)) => {
+            if let WorkbenchCommandOutcome::Unavailable { reason } = &mut result.outcome {
+                *reason = match *reason {
+                    Reason::TerminalLimitReached if !named.terminal_limit => Reason::ServerBusy,
+                    Reason::MachineDisconnected if !named.machine_disconnected => {
+                        Reason::NoCompatibleWorker
+                    }
+                    reason => reason,
+                };
+            }
             WorkbenchExecution::Response(WorkbenchResponse::Command(result))
         }
         execution => execution,

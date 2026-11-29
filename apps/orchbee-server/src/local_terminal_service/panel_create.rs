@@ -47,7 +47,20 @@ impl LocalTerminalService {
         expiry: Option<LeaseExpiresAtUnixMilliseconds>,
         capture: LaunchCapture,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
-        self.reach_context_node(&command);
+        let unreached = self.reach_context_node(&command);
+        super::remote_nodes::answered_unreached(
+            self.create_terminal_panel(command, candidate, expiry, capture),
+            unreached,
+        )
+    }
+
+    fn create_terminal_panel(
+        &self,
+        command: WorkbenchCommand,
+        candidate: Option<RequestId>,
+        expiry: Option<LeaseExpiresAtUnixMilliseconds>,
+        capture: LaunchCapture,
+    ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
         let (prepared, handle) = {
             let Ok(workers) = self.workers.lock() else {
                 return Ok(unavailable(
