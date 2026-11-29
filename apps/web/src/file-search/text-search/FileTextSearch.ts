@@ -194,6 +194,15 @@ function resultOf(file: FileTextFile, rules: FilePathRules): TextSearchFileResul
 	return { key: filePathKey(file.path, rules), matches: [...rows.values()], path: file.path };
 }
 
+/** One file's results from two batches, in the order they came, each row once. */
+function joined(earlier: TextSearchFileResult, later: TextSearchFileResult): TextSearchFileResult {
+	const keys = new Set(earlier.matches.map((row) => row.key));
+	return {
+		...earlier,
+		matches: [...earlier.matches, ...later.matches.filter((row) => !keys.has(row.key))],
+	};
+}
+
 /**
  * The File Bar's text search of one Workspace, VS Code's Search view model: each search reads the
  * boxes, searches the open tabs' text in memory first, unsaved edits included, and streams the
@@ -479,7 +488,12 @@ export class FileTextSearch {
 			const group = run.folders.findIndex(
 				(folder) => file.path === folder || isFilePathWithin(file.path, folder, run.rules),
 			);
-			run.files.set(file.key, { file, group });
+			// A file's matches can come in more than one batch, which join as VS Code's results do.
+			const earlier = run.files.get(file.key)?.file;
+			run.files.set(file.key, {
+				file: earlier === undefined ? file : joined(earlier, file),
+				group,
+			});
 		}
 	}
 

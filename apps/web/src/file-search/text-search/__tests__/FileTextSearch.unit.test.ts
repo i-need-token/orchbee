@@ -124,6 +124,30 @@ describe('FileTextSearch', () => {
 		search.dispose();
 	});
 
+	it('joins the matches of a file that come in more than one batch', async () => {
+		const { port, session } = machine();
+		port.writeFile('/repo/c.ts', 'alpha\nalpha alpha');
+		const text = session.search.text.bind(session.search);
+		// The backend may hand a file's matches in several batches, one match each here.
+		vi.spyOn(session.search, 'text').mockImplementation((query, onFiles, signal) =>
+			text(
+				query,
+				(files) => {
+					for (const file of files) {
+						for (const match of file.matches) onFiles([{ ...file, matches: [match] }]);
+					}
+				},
+				signal,
+			),
+		);
+		const search = textSearch(session);
+		search.update({ ...INPUT, pattern: 'alpha' }, 'now');
+		await settle(1000);
+		expect(search.state).toMatchObject({ phase: 'complete', resultCount: 5 });
+		expect(shown(search.state)['/repo/c.ts']).toEqual(['0:0', '1:0', '1:6']);
+		search.dispose();
+	});
+
 	it('keeps the results shown until the next search finds its first and drops a stale search', async () => {
 		const { port, session } = machine({ answering: 'manual' });
 		const search = textSearch(session);
