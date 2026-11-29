@@ -423,6 +423,17 @@ pub trait TerminalInputPort {
         crate::client_view::notifications::TargetOpening::Unavailable
     }
 
+    /// Opens the Agent of this Session a notification announced while another Session was on
+    /// screen, once a switch to this one landed: the terminal `physical` names, revalidated as a
+    /// card's target is. The default opens nothing.
+    fn open_session_agent(
+        &mut self,
+        _physical: &orchbee_agent_observation_protocol::AgentLaunchBinding,
+        _agent: &str,
+    ) -> crate::client_view::notifications::TargetOpening {
+        crate::client_view::notifications::TargetOpening::Unavailable
+    }
+
     /// Runs a click on Update: leave for the active version, wait for the Session to move, or
     /// refuse because the control is no longer Ready. The default has no control.
     fn switch_to_update(&mut self) -> crate::release_update::UpdateSwitch {

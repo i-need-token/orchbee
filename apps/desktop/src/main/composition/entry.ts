@@ -14,6 +14,7 @@ import {
 	sessionPathRefusalMessages,
 	sessionSwitcherMessages,
 } from '@orchbee/i18n';
+import type { DesktopRelaunchPlace } from '@orchbee/desktop-client-protocol';
 import { app, dialog, net, protocol } from 'electron';
 
 import { DesktopDevelopmentRestartRequestSchema } from '../../development';
@@ -704,16 +705,16 @@ function followWindowSession(): void {
 /**
  * Shows the Session `name` in the window, as the Session switcher asks: every process Main starts
  * for the window names it from now on, the saved machines' process starts again for its machines,
- * and the window loads again, which starts the Session when it is stopped. The Session the window
- * showed keeps running.
+ * and the window loads again at `place`, which starts the Session when it is stopped. The Session
+ * the window showed keeps running.
  */
-function switchSession(name: string): void {
+function switchSession(name: string, place: DesktopRelaunchPlace | null): void {
 	// Letter case does not tell Sessions apart.
 	if (sessions?.current?.toLowerCase() === name.toLowerCase()) return;
 	windowSession = name;
 	machines?.restart(helperEnvironment());
 	sessions?.currentChanged();
-	application?.reloadWindow();
+	application?.reloadWindow(place);
 	recordEvent('info', 'session-switched');
 }
 

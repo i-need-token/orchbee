@@ -16,6 +16,9 @@
 //! The Move Tab keys are serialized: a press made while this Client's earlier Tab change is still
 //! on its way waits as well, and the presses held together run oldest first, one request at a
 //! time, each against the order the one before it produced.
+//!
+//! An Agent a notification announced in a Session in the background, whose opening switched to
+//! that Session, waits the same way until the Client the switch started may navigate.
 
 use super::WorkbenchClientUi;
 use super::worktree_launch::WorktreeMode;
@@ -71,6 +74,12 @@ pub(super) enum HeldIntent {
     /// A notification's Agent target, revalidated in full when it replays. Terminal input waits
     /// with it, as it does with a held focus move.
     AgentTarget(Box<crate::machine_agents::Target>),
+    /// The terminal and Agent a switch to this Session was for, placed and revalidated in full
+    /// when it replays. Terminal input waits with it.
+    SessionAgent(
+        Box<orchbee_agent_observation_protocol::AgentLaunchBinding>,
+        String,
+    ),
 }
 
 /// The close confirmation whose `Enter` a held close replays.
@@ -398,6 +407,7 @@ impl WorkbenchClientUi {
                 HeldIntent::Context { .. }
                     | HeldIntent::LastPanel
                     | HeldIntent::AgentTarget(_)
+                    | HeldIntent::SessionAgent(..)
                     | HeldIntent::Structure(
                         StructureAction::Focus(_)
                             | StructureAction::FocusPanel(_)
@@ -553,19 +563,25 @@ impl WorkbenchClientUi {
     pub(super) fn replay_held_intent(&mut self) -> bool {
         self.lapse_destination_uncertainty();
         let mut changed = false;
-        if let Some((until, close, tab_moves)) = self.held_intents.held.as_ref().map(|held| {
-            let close = match held.intent {
-                HeldIntent::Close(close) => Some(close),
-                _ => None,
-            };
-            let tab_moves = matches!(held.intent, HeldIntent::TabMoves(_));
-            (held.until, close, tab_moves)
-        }) {
+        if let Some((until, close, tab_moves, session_agent)) =
+            self.held_intents.held.as_ref().map(|held| {
+                let close = match held.intent {
+                    HeldIntent::Close(close) => Some(close),
+                    _ => None,
+                };
+                let tab_moves = matches!(held.intent, HeldIntent::TabMoves(_));
+                let session_agent = matches!(held.intent, HeldIntent::SessionAgent(..));
+                (held.until, close, tab_moves, session_agent)
+            })
+        {
             // A confirmed close waits for its busy slot up to its bound; Tab moves also wait for
-            // this Client's Tab change in flight; any other held action waits while the
-            // background read or landing switch settles.
+            // this Client's Tab change in flight; a Session's Agent also waits for this Client
+            // to start; any other held action waits while the background read or landing switch
+            // settles.
             let settling = if tab_moves {
                 self.tab_move_waits()
+            } else if session_agent {
+                self.session_agent_waits()
             } else {
                 self.settling_for_user_action()
             };
@@ -661,6 +677,12 @@ impl WorkbenchClientUi {
                     }
                     HeldIntent::AgentTarget(target) => {
                         let opening = self.open_notification_target(&target);
+                        self.held_intents.layout_replayed |=
+                            opening == crate::client_view::notifications::TargetOpening::Opened;
+                        changed = true;
+                    }
+                    HeldIntent::SessionAgent(physical, agent) => {
+                        let opening = self.open_session_agent_now(&physical, &agent);
                         self.held_intents.layout_replayed |=
                             opening == crate::client_view::notifications::TargetOpening::Opened;
                         changed = true;

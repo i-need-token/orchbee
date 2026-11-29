@@ -2719,12 +2719,24 @@ impl InputDispatcher {
         view: &mut ClientView,
         port: &mut (impl TerminalInputPort + ?Sized),
     ) -> bool {
-        use crate::client_view::notifications::TargetOpening;
+        use crate::client_view::notifications::{CardTarget, TargetOpening};
 
         let Some((token, target)) = view.notifications.agent_card() else {
             return false;
         };
-        let target = target.clone();
+        let target = match target.clone() {
+            CardTarget::Agent(target) => target,
+            // An Agent of a Session in the background opens once the switch to its Session lands;
+            // a Session no longer listed leaves the card as it is.
+            CardTarget::Session(opening) => {
+                if !view.sessions.open_agent(&opening) {
+                    return false;
+                }
+                view.notifications.dismiss(token);
+                self.pointer.invalidate_map_with_port(port);
+                return true;
+            }
+        };
         // An Agent on another machine is chosen as its sidebar row is; a choice under way keeps
         // the card for the next attempt.
         match view.machines.open_remote_agent(&target) {

@@ -176,6 +176,57 @@ impl WorkbenchClientUi {
             }
         }
     }
+
+    /// Opens an Agent of this Session that a notification announced while another Session was on
+    /// screen, once the switch to this one landed: the terminal `physical` names, wherever the
+    /// canonical Workbench places it now, through the same navigation as a card's target. This
+    /// Client's first frame can come before it may navigate, so the opening waits for that as a
+    /// held invocation does.
+    pub(in crate::workbench_client) fn open_session_agent(
+        &mut self,
+        physical: &orchbee_agent_observation_protocol::AgentLaunchBinding,
+        agent: &str,
+    ) -> crate::client_view::notifications::TargetOpening {
+        use crate::client_view::notifications::TargetOpening;
+
+        if self.session_agent_waits() {
+            self.hold_intent(super::held_intent::HeldIntent::SessionAgent(
+                Box::new(physical.clone()),
+                agent.to_owned(),
+            ));
+            return TargetOpening::Held;
+        }
+        self.open_session_agent_now(physical, agent)
+    }
+
+    /// Whether this Client cannot navigate yet: it still starts or settles, or other work of its
+    /// own holds the selection.
+    pub(super) fn session_agent_waits(&self) -> bool {
+        self.settling_for_user_action()
+            || self
+                .state
+                .as_ref()
+                .is_none_or(|state| !state.context_selection_available())
+    }
+
+    /// Opens the Agent a switch to this Session was for. A terminal this Session no longer holds
+    /// is unavailable, and the notice says so.
+    pub(super) fn open_session_agent_now(
+        &mut self,
+        physical: &orchbee_agent_observation_protocol::AgentLaunchBinding,
+        agent: &str,
+    ) -> crate::client_view::notifications::TargetOpening {
+        use crate::client_view::notifications::TargetOpening;
+        use crate::localization::WorkbenchClientNotice;
+
+        if let Some(target) = self.agent_target(physical.clone(), agent.to_owned()) {
+            return self.open_notification_target(&target);
+        }
+        if let Some(state) = self.state.as_mut() {
+            state.set_notice(WorkbenchClientNotice::AgentUnavailable);
+        }
+        TargetOpening::Unavailable
+    }
 }
 
 #[cfg(test)]

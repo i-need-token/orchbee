@@ -60,6 +60,18 @@ of its Agents ask for each. The dot follows the Agents, so it goes once they no 
 Session the window or TUI shows marks its Agents on its sidebar and Tabs instead. A stopped Session
 has no Agents to list.
 
+Their Agents notify as the shown Session's do, under the same profile, delay and transitions, read
+from each reading's `agents`: a finished turn, or a new request for input. The body begins with the
+Session's label, as a shown Session's body does while two or more Sessions exist, such as
+`Personal · Blog redesign · Fix the login page · Panel 1 · Main terminal` on the desktop. Nothing on
+screen shows those Agents, so no paint withholds one; an Agent first read, and every Agent after a
+switch, is a baseline, so a switch raises nothing. Opening the notification shows its Session and
+then that Agent. The TUI's card, by a click or `Ctrl+b o`, switches and then
+[opens the Agent](windows-notifications.md#opening-the-notification-target) through the same checks
+as a shown Session's card. A desktop notification switches the window, whose next document opens at
+that terminal's Tab and Panel while the Session still holds it, as a relaunched window opens at its
+place.
+
 ## In the TUI
 
 `Ctrl+b s` opens the switcher's menu, centered, at every presentable tier, and the switcher control

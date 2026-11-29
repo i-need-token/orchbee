@@ -118,8 +118,11 @@ every process it starts for the window, with `--session` to the Client's command
 [machines process](../orchbee/docs/machines.md#desktop-machines-process) again for that Session's
 saved machines, and it loads the window again. The next document connects to that Session, which
 starts when it is stopped, as `--session` starts one, and the Session the window showed keeps
-running. Moving the document's connection in place was rejected: every port a document holds was
-made for the Session it connected to, and a reload makes them all again.
+running. A switch that a notification about one of that Session's Agents asks for names that
+Agent's terminal, which the next document receives as `relaunchPlace` and opens at, as a window
+that Update relaunched opens at its place; nothing stores it. Moving the document's connection in
+place was rejected: every port a document holds was made for the Session it connected to, and a
+reload makes them all again.
 
 The window stays when its Session stops, by the switcher's Stop Session… or anywhere else, as the
 TUI stays. Once its connection has ended and the Sessions' list reads that Session stopped, the page

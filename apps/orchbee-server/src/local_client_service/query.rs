@@ -123,6 +123,8 @@ fn extensions(
                 Ok(serde_json::json!({
                     "presentationId": agent.presentation_id.as_str(),
                     "generation": agent.generation,
+                    "hostEpoch": agent.host_epoch,
+                    "hostTerminalId": agent.host_terminal_id,
                     "sequence": agent.sequence.value().to_string(),
                     "agent": agent.agent,
                     "state": serde_json::to_value(agent.state).map_err(|_| InvalidValue)?,

@@ -5,8 +5,11 @@
 
 // module-layer: state
 
+mod notifications;
+
 use super::{KeyCode, KeyEvent, KeyKind, Modifiers};
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
+use orchbee_agent_observation_protocol::AgentLaunchBinding;
 use orchbee_workbench_protocol::{AgentCompletion, PanelAgentState};
 
 /// The Session every environment starts when none is named.
@@ -50,6 +53,9 @@ pub struct Agent {
     pub presentation_id: String,
     /// The terminal's incarnation, which a terminal that replaces it does not share.
     pub generation: String,
+    /// Its Terminal Host's epoch and terminal, which opening the Agent checks the terminal against.
+    pub host_epoch: String,
+    pub host_terminal_id: String,
     /// Advances when the Agent's label or state changes.
     pub sequence: u64,
     pub agent: String,
@@ -86,11 +92,23 @@ impl Row {
     }
 }
 
+/// An Agent of a Session in the background that a notification announced, as its Server listed
+/// it: opening it shows that Session and then the Agent, while the same terminal still hosts it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AgentOpening {
+    pub session: String,
+    pub physical: AgentLaunchBinding,
+    /// The Agent's label.
+    pub agent: String,
+}
+
 /// One change the shell carries out.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Request {
     /// Show the Session `name`, starting it when it is stopped.
     Switch(String),
+    /// Show the Session of an Agent a notification announced, then open that Agent.
+    Open(Box<AgentOpening>),
     /// Start the Session this TUI shows again, from its stopped page.
     Start,
     Create {
@@ -258,6 +276,11 @@ pub struct Switcher {
     /// What `default` shows without a display name, in the language the TUI shows.
     default_label: &'static str,
     next_token: u64,
+    /// Changes with every reading that changed the rows, so notifications observe each once.
+    revision: u64,
+    /// The opening a notification card asked for, while its switch runs.
+    opening: Option<AgentOpening>,
+    notifications: notifications::Notifications,
 }
 
 impl Switcher {
@@ -350,6 +373,7 @@ impl Switcher {
         if rows == self.rows {
             return false;
         }
+        self.revision = self.revision.wrapping_add(1);
         // A press armed on a row whose place another Session took no longer acts.
         let moved = rows.len() != self.rows.len()
             || rows
@@ -450,6 +474,7 @@ impl Switcher {
     pub fn awaits(&self, request: &Request) -> bool {
         match request {
             Request::Start => self.starting,
+            Request::Open(opening) => self.opening.as_ref() == Some(&**opening),
             _ => self
                 .menu
                 .as_ref()
@@ -462,6 +487,19 @@ impl Switcher {
             menu.pending = Some(request.clone());
         }
         self.request = Some(request);
+    }
+
+    /// Opens the Agent a notification card about a Session in the background announced: asks the
+    /// shell to show that Session, then the Agent. False while that Session is not listed or is
+    /// the one on screen.
+    pub(crate) fn open_agent(&mut self, opening: &AgentOpening) -> bool {
+        if !self.offered || opening.session == self.current || self.row(&opening.session).is_none()
+        {
+            return false;
+        }
+        self.opening = Some(opening.clone());
+        self.request = Some(Request::Open(Box::new(opening.clone())));
+        true
     }
 
     /// The stopped page's Start; false while one runs.
@@ -477,9 +515,18 @@ impl Switcher {
     /// How the request the shell carried out ended. A change that succeeded closes its page, and a
     /// new Session opens at once; a refusal or failure stays on its page.
     pub fn answer(&mut self, request: &Request, answer: Answer) {
-        if matches!(request, Request::Start) {
-            self.starting = false;
-            return;
+        match request {
+            Request::Start => {
+                self.starting = false;
+                return;
+            }
+            Request::Open(opening) => {
+                if self.opening.as_ref() == Some(&**opening) {
+                    self.opening = None;
+                }
+                return;
+            }
+            _ => {}
         }
         let Some(menu) = &mut self.menu else {
             return;

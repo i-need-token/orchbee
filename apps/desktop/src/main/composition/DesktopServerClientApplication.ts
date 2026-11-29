@@ -302,6 +302,8 @@ function isSupersededLoad(error: unknown): boolean {
 export class DesktopServerClientApplication {
 	/** The current document's connection, which Quit All's Session stop goes through. */
 	#document: DocumentConnection | undefined;
+	/** Where the next document opens, as the last Session switch named it; taken once. */
+	#nextPlace: DesktopRelaunchPlace | null = null;
 	/** Read once, when the first document asks; a shell installed later shows after a restart. */
 	#installedShells: Promise<DesktopInstalledShell[]> | undefined;
 	readonly #options: DesktopServerClientApplicationOptions;
@@ -339,11 +341,12 @@ export class DesktopServerClientApplication {
 
 	/**
 	 * Loads the window's page again, whose new document connects to the Session `sessionArguments`
-	 * names now, as a switch to another Session does.
+	 * names now, as a switch to another Session does, and opens at `place` when it still resolves.
 	 */
-	reloadWindow(): void {
+	reloadWindow(place: DesktopRelaunchPlace | null = null): void {
 		const window = this.#window;
 		if (window === undefined || window.isDestroyed()) return;
+		this.#nextPlace = place;
 		window.webContents.reload();
 	}
 
@@ -468,6 +471,13 @@ export class DesktopServerClientApplication {
 		}
 	}
 
+	/** The place the last Session switch named, for the one document that connects next. */
+	#takePlace(): DesktopRelaunchPlace | null {
+		const place = this.#nextPlace;
+		this.#nextPlace = null;
+		return place;
+	}
+
 	/**
 	 * A document asks once it is listening, and its asking ends what the one it replaced held; a
 	 * request that does not parse is dropped, and the window's first such is recorded.
@@ -540,7 +550,7 @@ export class DesktopServerClientApplication {
 							negotiatedCapabilities:
 								negotiatedCapabilities.length === 0 ? null : [...negotiatedCapabilities],
 							quitAllAvailable: options.background !== undefined,
-							relaunchPlace: everConnected ? null : options.relaunchPlace,
+							relaunchPlace: everConnected ? this.#takePlace() : options.relaunchPlace,
 							sessionRefusal: refusal,
 							terminalHostName: hostname(),
 							windowUpdatesOffered: options.windowUpdate.offersUpdates,

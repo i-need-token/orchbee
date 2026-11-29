@@ -290,11 +290,21 @@ impl WorkbenchClientUi {
             host_epoch: obap::AgentHostEpoch::parse(&identity.host_epoch).ok()?,
             host_terminal_id: obap::AgentHostTerminalId::parse(&identity.host_terminal_id).ok()?,
         };
+        self.agent_target(physical, command.agent.clone())
+    }
+
+    /// The Agent `agent` the terminal `physical` names, where the canonical Workbench places its
+    /// Presentation now.
+    pub(in crate::workbench_client) fn agent_target(
+        &self,
+        physical: orchbee_agent_observation_protocol::AgentLaunchBinding,
+        agent: String,
+    ) -> Option<crate::machine_agents::Target> {
         let snapshot = self.state.as_ref()?.cache().canonical_snapshot();
         let placement = crate::machine_agents::placements(snapshot)
             .ok()?
             .into_iter()
-            .find(|placement| placement.member.as_str() == identity.presentation_id)?;
+            .find(|placement| placement.member.as_str() == physical.presentation_id.as_str())?;
         Some(crate::machine_agents::Target {
             context: placement.context,
             tab: placement.tab,
@@ -302,7 +312,7 @@ impl WorkbenchClientUi {
             member: placement.member,
             terminal: placement.terminal,
             physical,
-            agent: command.agent.clone(),
+            agent,
         })
     }
 

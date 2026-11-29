@@ -696,13 +696,17 @@ impl WorkbenchClient {
         view: &mut crate::client_view::ClientView,
         locale: crate::localization::Locale,
     ) -> bool {
+        use crate::client_view::notifications::CardTarget;
+
         let mut changed = view.notifications.tick(std::time::Instant::now());
         if let Some(native) = self.backend.native_mut() {
             let automatic_accepting = view.notifications.empty()
                 && (!native.agent_notification_requires_card()
                     || ui::notification_available(view, Some(native.view())));
-            let session = view.sessions.notification_label();
-            // The Session on screen first, then the Agents on the other machines.
+            let session = view.sessions.notification_label().map(str::to_owned);
+            let session = session.as_deref();
+            // The Session on screen first, then the Agents on the other machines, then those of
+            // this computer's Sessions in the background.
             if let Some((delivery, message, target)) = native
                 .take_agent_notification(locale, automatic_accepting, session)
                 .or_else(|| {
@@ -712,6 +716,20 @@ impl WorkbenchClient {
                         std::time::Instant::now(),
                         session,
                     )
+                })
+                .map(|(delivery, message, target)| {
+                    (delivery, message, target.map(CardTarget::Agent))
+                })
+                .or_else(|| {
+                    view.sessions
+                        .take_background_notification(
+                            locale,
+                            automatic_accepting,
+                            std::time::Instant::now(),
+                        )
+                        .map(|(delivery, message, opening)| {
+                            (delivery, message, opening.map(CardTarget::Session))
+                        })
                 })
             {
                 changed |= view.notifications.install_automatic(
@@ -1180,6 +1198,16 @@ impl TerminalInputPort for WorkbenchClient {
     ) -> crate::client_view::notifications::TargetOpening {
         match &mut self.backend {
             ClientBackend::Native(native) => native.open_notification_target(target),
+        }
+    }
+
+    fn open_session_agent(
+        &mut self,
+        physical: &orchbee_agent_observation_protocol::AgentLaunchBinding,
+        agent: &str,
+    ) -> crate::client_view::notifications::TargetOpening {
+        match &mut self.backend {
+            ClientBackend::Native(native) => native.open_session_agent(physical, agent),
         }
     }
 

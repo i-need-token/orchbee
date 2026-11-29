@@ -16,6 +16,9 @@ pub struct SessionAgent {
     pub presentation_id: TerminalPresentationId,
     /// The terminal's incarnation; a terminal that replaces it has another.
     pub generation: String,
+    /// The Terminal Host's epoch and its terminal, which an opening checks the terminal against.
+    pub host_epoch: String,
+    pub host_terminal_id: String,
     /// Advances when the Agent's label or state changes.
     pub sequence: WorkbenchRevision,
     pub agent: String,
@@ -96,10 +99,9 @@ impl WorkbenchAuthority {
                     };
                     agents.push(SessionAgent {
                         presentation_id: presentation.presentation_id.clone(),
-                        generation: format!(
-                            "{:032x}",
-                            u128::from_be_bytes(fact.identity.creation_id().as_bytes())
-                        ),
+                        generation: hex(fact.identity.creation_id().as_bytes()),
+                        host_epoch: hex(fact.identity.host_epoch().as_bytes()),
+                        host_terminal_id: hex(fact.identity.terminal_id().as_bytes()),
                         sequence: resource.semantic.sequence(),
                         agent: bounded(&agent),
                         state: view.state,
@@ -131,6 +133,11 @@ fn leaves<'a>(node: &'a PanelNode, panels: &mut Vec<(&'a Presentation, &'a [Pres
             }
         }
     }
+}
+
+/// An identity as the panel Agent reads spell it: 32 lowercase hexadecimal digits.
+fn hex(bytes: [u8; 16]) -> String {
+    format!("{:032x}", u128::from_be_bytes(bytes))
 }
 
 fn bounded(label: &str) -> String {

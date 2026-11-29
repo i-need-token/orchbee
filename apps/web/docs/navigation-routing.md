@@ -104,8 +104,9 @@ ACK.
   View recovery and recovery across native-window or application restart remain excluded, with one
   exception: a window that Update relaunches receives its place as the bootstrap member
   `relaunchPlace` of its first document, either the displayed terminal, projected as this record
-  is, or else the selected Workspace, opened by itself. It replaces this record for that document,
-  nothing stores it, and a place that no longer resolves changes nothing.
+  is, or else the selected Workspace, opened by itself; the first document after a Session switch
+  that names a terminal receives that terminal the same way. It replaces this record for that
+  document, nothing stores it, and a place that no longer resolves changes nothing.
 - TLA+ is not selected because the record has one synchronous writer, no asynchronous completion,
   and no ordering or cancellation state.
 

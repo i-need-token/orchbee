@@ -55,6 +55,7 @@ import {
 import { EMPTY_WORKBENCH_SEARCH_PROVIDERS } from './constants/search-providers';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
+import { useWorkbenchSessionAgentNotifications } from './hooks/useWorkbenchSessionAgentNotifications';
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
 import { useWorkbenchSessionSwitcherPlace } from './hooks/useWorkbenchSessionSwitcherPlace';
@@ -332,6 +333,8 @@ export function Workbench({
 		terminalContext,
 	});
 	const confirmationOffer = agentPresentation.confirmationOffer;
+	// The Agents of this computer's other Sessions notify too, and each notification shows its Session.
+	useWorkbenchSessionAgentNotifications({ intl, observer: agentNotificationObserver, sessions });
 	const environmentMarkerView = React.useMemo(
 		() =>
 			environmentMarker === undefined

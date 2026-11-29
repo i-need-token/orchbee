@@ -165,8 +165,9 @@ const DesktopServerConnectionBootstrapSchema = z.strictObject({
 	 */
 	quitAllAvailable: z.boolean(),
 	/**
-	 * Where the first document of a window relaunched by Update opens, from the window's command
-	 * line; null for every other document.
+	 * Where the document opens: for the first document of a window relaunched by Update, the place
+	 * on the window's command line; for the first document after a switch to another Session, the
+	 * place the switch named; null for every other document.
 	 */
 	relaunchPlace: DesktopRelaunchPlaceSchema.nullable(),
 	/**

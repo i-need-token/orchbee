@@ -124,7 +124,8 @@ decoders only.
   failed and why, as that Worker's diagnostics record them. While its Workbench can say, it adds
   `agents`: at most 64 objects, one for each terminal holding an Agent, in Workspace, Tab and Panel
   order, leaving out the terminals an accepted Close is removing. Each has exactly `presentationId`;
-  `generation`, 32 lowercase hexadecimal digits naming the terminal's incarnation; `sequence`,
+  `generation`, 32 lowercase hexadecimal digits naming the terminal's incarnation; `hostEpoch`
+  and `hostTerminalId`, its Terminal Host's epoch and terminal in the same spelling; `sequence`,
   decimal digits that advance when the Agent's label or state changes; `agent`, its label; `state`
   and `completion`, as the panel Agent reads spell them; `workspace`; `tab`, the Tab's shown name;
   `panel`, the Panel's place in its Tab from 1; `child`, the terminal's place among its Panel's

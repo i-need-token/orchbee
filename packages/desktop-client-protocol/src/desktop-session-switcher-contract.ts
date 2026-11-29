@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { DesktopRelaunchPlaceSchema } from './desktop-window-update-contract';
+
 /**
  * A Session name as the Client spells it: 1–64 ASCII letters, digits, `.`, `_` and `-`. The Client
  * holds the rest of its rules and refuses a name they reject.
@@ -15,6 +17,9 @@ const RequestSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 /** A name an Agent carries: at most 64 characters, which UTF-16 spells in at most 128 code units. */
 const DesktopSessionAgentTextSchema = z.string().max(128);
 
+/** An identity as the Server spells it: 32 lowercase hexadecimal digits. */
+const DesktopSessionIdentitySchema = z.string().regex(/^[0-9a-f]{32}$/u);
+
 /** A place from 1, as a Panel among its Tab's Panels. */
 const DesktopSessionPlaceSchema = z.number().int().min(1).max(1_000_000);
 
@@ -28,7 +33,11 @@ const DesktopSessionAgentSchema = z.strictObject({
 	child: DesktopSessionPlaceSchema.nullable(),
 	completion: z.enum(['acknowledged', 'awaiting-input', 'none']),
 	/** The terminal's incarnation, which a terminal that replaces it does not share. */
-	generation: z.string().regex(/^[0-9a-f]{32}$/u),
+	generation: DesktopSessionIdentitySchema,
+	/** Its Terminal Host's epoch. */
+	hostEpoch: DesktopSessionIdentitySchema,
+	/** Its terminal within that Terminal Host. */
+	hostTerminalId: DesktopSessionIdentitySchema,
 	/** The terminal's own label. */
 	label: DesktopSessionAgentTextSchema,
 	/** The Panel's place among its Tab's Panels. */
@@ -100,12 +109,17 @@ export const DesktopSessionsMainMessageSchema = z.discriminatedUnion('type', [
 
 /**
  * What the page sends Main over the same port: read the Sessions again at once, as the menu does
- * when it opens; show another Session in the window, which starts it when it is stopped; and one
- * change to a Session.
+ * when it opens; show another Session in the window, which starts it when it is stopped, at the
+ * place a notification about one of its Agents names; and one change to a Session.
  */
 export const DesktopSessionsRendererMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({ type: z.literal('desktop-sessions-refresh') }),
-	z.strictObject({ session: DesktopSessionNameSchema, type: z.literal('desktop-sessions-switch') }),
+	z.strictObject({
+		/** Where the window opens in that Session; null where the Session itself would open. */
+		place: DesktopRelaunchPlaceSchema.nullable(),
+		session: DesktopSessionNameSchema,
+		type: z.literal('desktop-sessions-switch'),
+	}),
 	z.strictObject({
 		intent: DesktopSessionIntentSchema,
 		request: RequestSchema,

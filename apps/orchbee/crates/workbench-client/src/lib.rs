@@ -169,7 +169,7 @@ pub mod application {
         };
         pub mod sessions {
             pub use crate::client_view::sessions::{
-                Agent, Answer, Request, Row, RowState, Switcher,
+                Agent, AgentOpening, Answer, Request, Row, RowState, Switcher,
             };
         }
     }

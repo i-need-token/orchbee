@@ -54,8 +54,18 @@ export class DesktopSessionsClient implements WorkbenchSessions {
 		this.#send({ type: 'desktop-sessions-refresh' });
 	};
 
-	readonly switchTo = (name: string): void => {
-		this.#send({ session: name, type: 'desktop-sessions-switch' });
+	readonly switchTo = (name: string, presentationId?: string): void => {
+		const message = DesktopSessionsRendererMessageSchema.safeParse({
+			place: presentationId === undefined ? null : { kind: 'terminal', presentationId },
+			session: name,
+			type: 'desktop-sessions-switch',
+		});
+		// A terminal the contract cannot name still switches; the Session opens where it would.
+		this.#send(
+			message.success
+				? message.data
+				: { place: null, session: name, type: 'desktop-sessions-switch' },
+		);
 	};
 
 	readonly change = (change: WorkbenchSessionChange): Promise<WorkbenchSessionChangeAnswer> => {

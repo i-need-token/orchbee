@@ -3,6 +3,7 @@ import {
 	DesktopSessionNameSchema,
 	DesktopSessionRowSchema,
 	DesktopSessionsRendererMessageSchema,
+	type DesktopRelaunchPlace,
 	type DesktopSessionRow,
 	type DesktopSessionsMainMessage,
 } from '@orchbee/desktop-client-protocol';
@@ -58,8 +59,11 @@ export interface DesktopSessionsProcessOptions {
 	 */
 	readonly current: () => string | undefined;
 	readonly recordEvent: DesktopDiagnosticRecorder;
-	/** The page asks the window to show `session`; Main reloads it for that Session. */
-	readonly switchTo: (session: string) => void;
+	/**
+	 * The page asks the window to show `session`; Main reloads it for that Session, opening at
+	 * `place` when the page names one.
+	 */
+	readonly switchTo: (session: string, place: DesktopRelaunchPlace | null) => void;
 }
 
 /** A document's request in flight, by the number Main gave it, and the page's own number. */
@@ -196,7 +200,7 @@ export class DesktopSessionsProcess {
 				this.#write({ kind: 'refresh' });
 				return;
 			case 'desktop-sessions-switch':
-				this.#options.switchTo(message.data.session);
+				this.#options.switchTo(message.data.session, message.data.place);
 				return;
 			case 'desktop-sessions-request': {
 				const { intent, request } = message.data;

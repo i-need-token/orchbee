@@ -1,5 +1,6 @@
 //! Client-local transient notification card state: delivery policy, the one visible card, and
 //! the one pending outside effect. Painting, transport, and host effects live in `notifications`.
+use crate::client_view::sessions::AgentOpening;
 use crate::machine_agents::checkpoint::Target;
 use orchbee_local_runtime::{NotificationDelivery as Delivery, NotificationSettings};
 use orchbee_workbench_protocol::{
@@ -36,6 +37,14 @@ pub enum TargetOpening {
     /// nothing moved.
     Unavailable,
 }
+/// What an automatic notification's card opens.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum CardTarget {
+    /// An Agent of the Session on screen or of another machine, as observed when it was raised.
+    Agent(Target),
+    /// An Agent of a Session in the background, whose Session opening it shows first.
+    Session(AgentOpening),
+}
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Visible {
     message: Notification,
@@ -44,7 +53,7 @@ struct Visible {
     token: CardToken,
     /// The Agent an automatic notification announced, as observed when it was raised. Custom
     /// notifications have none.
-    target: Option<Box<Target>>,
+    target: Option<Box<CardTarget>>,
 }
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct State {
@@ -65,7 +74,7 @@ impl State {
         self.visible.as_ref().map(|visible| &visible.message)
     }
     /// The visible card's Agent target, if the card announces an Agent.
-    pub(crate) fn agent_card(&self) -> Option<(CardToken, &Target)> {
+    pub(crate) fn agent_card(&self) -> Option<(CardToken, &CardTarget)> {
         let visible = self.visible.as_ref()?;
         Some((visible.token, visible.target.as_deref()?))
     }
@@ -105,7 +114,7 @@ impl State {
         &mut self,
         message: Notification,
         delivery: Delivery,
-        target: Option<Target>,
+        target: Option<CardTarget>,
         now: Instant,
     ) -> bool {
         self.install_with_delivery(message, delivery, target, now)
@@ -114,7 +123,7 @@ impl State {
         &mut self,
         mut message: Notification,
         delivery: Delivery,
-        target: Option<Target>,
+        target: Option<CardTarget>,
         now: Instant,
     ) -> bool {
         if !self.empty() {

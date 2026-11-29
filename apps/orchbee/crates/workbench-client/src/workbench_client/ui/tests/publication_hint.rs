@@ -737,7 +737,7 @@ pub(in crate::workbench_client::ui) fn starting_split_ui() -> (
 }
 
 /// `starting_split_ui` over another snapshot whose first Tab's first leaf is the bound focus.
-fn starting_ui_over(
+pub(in crate::workbench_client::ui) fn starting_ui_over(
     split: &Snapshot,
 ) -> (
     WorkbenchClientUi,

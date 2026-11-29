@@ -9,6 +9,10 @@ export interface WorkbenchSessionAgent {
 	readonly completion: 'acknowledged' | 'awaiting-input' | 'none';
 	/** The terminal's incarnation, which a terminal that replaces it does not share. */
 	readonly generation: string;
+	/** Its Terminal Host's epoch. */
+	readonly hostEpoch: string;
+	/** Its terminal within that Terminal Host. */
+	readonly hostTerminalId: string;
 	/** The terminal's own label. */
 	readonly label: string;
 	/** The Panel's place among its Tab's Panels, from 1. */
@@ -75,6 +79,9 @@ export interface WorkbenchSessions {
 	/** Reads the Sessions again at once, as the menu does when it opens. */
 	readonly refresh: () => void;
 	readonly subscribe: (listener: () => void) => () => void;
-	/** Shows `name` in this window, which starts it when it is stopped; the window reloads for it. */
-	readonly switchTo: (name: string) => void;
+	/**
+	 * Shows `name` in this window, which starts it when it is stopped; the window reloads for it,
+	 * at the terminal `presentationId` names while that Session still holds it.
+	 */
+	readonly switchTo: (name: string, presentationId?: string) => void;
 }

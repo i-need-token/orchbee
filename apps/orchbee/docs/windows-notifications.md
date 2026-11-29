@@ -127,6 +127,15 @@ Presentation, canonical binding and expected physical host must still match, Wor
 switch as needed, and the Panel takes focus. Navigation stays inside the notification's source
 Session and never switches machines.
 
+A card about an Agent of a
+[Session in the background](session-switcher.md#sessions-in-the-background) keeps that Session and
+the Agent's launch binding as its Server listed them. Opening it switches to that Session, which
+closes the card, and once the switch lands it opens the Agent through the same navigation, at the
+place that Session's canonical placements give the Presentation then. Until the Client the switch
+started may navigate, the opening is held as Held below describes; the outcomes below follow. A
+switch that fails says so and opens nothing, and a Session no longer listed leaves the card as it
+is.
+
 | Outcome     | Effect                                                                                                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Opened      | The target was current or its selection was admitted. The card closes and the Agent's current versions are marked seen, as [explicit Agent focus](native-client-attention.md) marks them.                                                                     |

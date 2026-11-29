@@ -471,3 +471,34 @@ fn direct_host_replacement_discards_old_pixels_using_shared_viewport_geometry() 
         );
     }
 }
+
+/// A switch to this Session for one of its Agents can land while the Client it started still
+/// starts. The opening then waits, moving nothing and refusing nothing, and opens the Agent under
+/// its host fence once the Client is ready.
+#[test]
+fn a_session_agent_opening_waits_for_the_starting_client() {
+    use crate::client_view::notifications::TargetOpening;
+    let (mut ui, mailbox, _clock, _elapsed) =
+        crate::workbench_client::ui::tests::publication_hint::starting_ui_over(
+            &crate::machine_agents::test_support::fixture(),
+        );
+    let destination = crate::machine_agents::test_support::target();
+    assert_eq!(
+        ui.open_session_agent(&destination.physical, &destination.agent),
+        TargetOpening::Held
+    );
+    assert!(!ui.replay_held_intent());
+    assert!(mailbox.try_recv().unwrap().is_none());
+    assert_eq!(ui.view().notice(), None);
+    make_desired_ready(&mut ui, 1);
+    assert!(ui.replay_held_intent());
+    let lease = mailbox.try_recv().unwrap().unwrap();
+    let QueuedCommand::Switch(marker) = lease.record() else {
+        panic!("one exact member switch");
+    };
+    assert_eq!(marker.target().selected().key().tab_id(), &destination.tab);
+    assert_eq!(
+        marker.target().expected_host.as_deref(),
+        Some(&destination.physical)
+    );
+}

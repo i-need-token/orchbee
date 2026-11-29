@@ -103,6 +103,9 @@ pub(crate) struct SessionAgent {
     pub(crate) presentation_id: String,
     /// The terminal's incarnation, which a terminal that replaces it does not share.
     pub(crate) generation: String,
+    /// Its Terminal Host's epoch and terminal, which opening the Agent checks the terminal against.
+    pub(crate) host_epoch: String,
+    pub(crate) host_terminal_id: String,
     /// Decimal digits that advance when the Agent's label or state changes.
     pub(crate) sequence: String,
     pub(crate) agent: String,
@@ -120,12 +123,16 @@ pub(crate) struct SessionAgent {
 impl SessionAgent {
     fn valid(&self) -> bool {
         let text = |value: &str| value.chars().count() <= AGENT_TEXT;
+        let identity = |value: &str| {
+            value.len() == 32
+                && value
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+        };
         (1..=128).contains(&self.presentation_id.len())
-            && self.generation.len() == 32
-            && self
-                .generation
-                .bytes()
-                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+            && [&self.generation, &self.host_epoch, &self.host_terminal_id]
+                .into_iter()
+                .all(|value| identity(value))
             && self
                 .sequence
                 .parse::<u64>()

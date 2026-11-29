@@ -9,7 +9,7 @@ use crate::{
     background_thread::BackgroundThread,
     client_view::{
         ClientView, Notice,
-        sessions::{Agent, Answer, Request, Row, RowState},
+        sessions::{Agent, AgentOpening, Answer, Request, Row, RowState},
     },
     local_activation::StartedSession,
     session_control::{SessionAgent, StopWatch, switcher},
@@ -181,6 +181,10 @@ impl Sessions {
                     let name = name.clone();
                     self.begin_switch(request, &name, view, now);
                 }
+                Request::Open(opening) => {
+                    let name = opening.session.clone();
+                    self.begin_switch(request, &name, view, now);
+                }
                 Request::Start => {
                     let current = view.sessions.current().to_owned();
                     self.begin_switch(request, &current, view, now);
@@ -192,8 +196,21 @@ impl Sessions {
             let opened = self.advance(switch, view, dimensions, now);
             // A switch that ended changed what the switcher shows.
             change.redraw |= self.switch.is_none();
-            if let Some(opened) = opened {
-                self.install(opened, surface, view, machines, dimensions, before_switch);
+            if let Some((name, opened, opening)) = opened {
+                self.install(
+                    (name, opened),
+                    surface,
+                    view,
+                    machines,
+                    dimensions,
+                    before_switch,
+                );
+                // The Agent a notification card announced opens in its Session once it shows.
+                if let Some(opening) = opening {
+                    surface
+                        .active()
+                        .open_session_agent(&opening.physical, &opening.agent);
+                }
                 self.next_read = now;
                 change.switched = true;
             }
@@ -237,6 +254,9 @@ impl Sessions {
                 change.redraw |= view.sessions.set_stopped(true);
             }
         }
+        change.redraw |= view
+            .sessions
+            .observe_notifications(view.notifications.policy(), now);
         if view.sessions.offered() && self.read.is_none() && now >= self.next_read {
             self.next_read = now + READ_EVERY;
             self.read =
@@ -300,15 +320,16 @@ impl Sessions {
         }
     }
 
-    /// Moves a switch one step on; the Client it opened once its first frame is ready. A switch
-    /// the switcher no longer waits for is abandoned, and one that fails says so.
+    /// Moves a switch one step on; the Client it opened once its first frame is ready, with the
+    /// Agent to open there. A switch the switcher no longer waits for is abandoned, and one that
+    /// fails says so.
     fn advance(
         &mut self,
         mut switch: Switch,
         view: &mut ClientView,
         dimensions: WindowDimensions,
         now: Instant,
-    ) -> Option<(SessionName, Opened)> {
+    ) -> Option<(SessionName, Opened, Option<Box<AgentOpening>>)> {
         if !view.sessions.awaits(&switch.request) {
             self.abandon(switch);
             return None;
@@ -335,7 +356,11 @@ impl Sessions {
                 if opened.client.startup_draw_ready() {
                     opened.client.finish_local_startup();
                     view.sessions.answer(&switch.request, Answer::Done);
-                    return Some((switch.name, opened));
+                    let opening = match switch.request {
+                        Request::Open(opening) => Some(opening),
+                        _ => None,
+                    };
+                    return Some((switch.name, opened, opening));
                 }
                 if now >= switch.deadline
                     || matches!(
@@ -511,7 +536,7 @@ fn intent_for(request: &Request) -> Option<switcher::Intent> {
         },
         Request::Stop(stopped) => switcher::Intent::Stop(name(stopped)?),
         Request::Delete(deleted) => switcher::Intent::Delete(name(deleted)?),
-        Request::Switch(_) | Request::Start => return None,
+        Request::Switch(_) | Request::Open(_) | Request::Start => return None,
     })
 }
 
@@ -553,6 +578,8 @@ fn agent_for(agent: SessionAgent) -> Option<Agent> {
     Some(Agent {
         presentation_id: agent.presentation_id,
         generation: agent.generation,
+        host_epoch: agent.host_epoch,
+        host_terminal_id: agent.host_terminal_id,
         sequence: agent.sequence.parse().ok()?,
         agent: agent.agent,
         state: agent.state,
