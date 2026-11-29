@@ -90,6 +90,22 @@ export const desktopTrayMessages = defineMessages({
 		'desktop.tray.status',
 		'First, inert line of the menu of the Windows notification-area icon, the macOS menu-bar icon or the Linux panel icon, also used in the icon tooltip: how many terminals run, none included, and how many Agents failed, need attention, or finished a turn the person has not seen, naming them as Agents.',
 	),
+	statusSession: message(
+		'desktop.tray.status.session',
+		'The status line of the Windows notification-area icon, the macOS menu-bar icon or the Linux panel icon, and of its tooltip, while two or more Sessions exist: {session} is the label of the Session the window shows, which the icon counts; {status} is the status line.',
+	),
+	stopSessionConfirm: message(
+		'desktop.tray.stopSession.confirm',
+		'Button of the Stop Session confirmation, where the build offers the Session switcher, that stops the Session the window shows; Orchbee and its window stay.',
+	),
+	stopSessionDetail: message(
+		'desktop.tray.stopSession.detail',
+		'Body of the Stop Session confirmation, where the build offers the Session switcher. {terminals} is the number of running terminals that stop; {agents} is how many Agents are working in them.',
+	),
+	stopSessionTitle: message(
+		'desktop.tray.stopSession.title',
+		'Main instruction of the Stop Session confirmation dialog, where the build offers the Session switcher and Orchbee stays once the Session stops.',
+	),
 	tooltip: message(
 		'desktop.tray.tooltip',
 		'Tooltip of the Windows notification-area icon, the macOS menu-bar icon and the Linux panel icon. {application} is the application name; {status} is the status line.',

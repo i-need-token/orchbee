@@ -226,13 +226,17 @@ export class DesktopBackgroundTray implements DesktopBackgroundSurface {
 				return undefined;
 			case 'stopping':
 				return intl.formatMessage(desktopTrayMessages.quitAllStopping);
-			case 'summary':
-				return intl.formatMessage(desktopTrayMessages.status, {
+			case 'summary': {
+				const status = intl.formatMessage(desktopTrayMessages.status, {
 					attention: line.summary.attention,
 					done: line.summary.doneUnseen,
 					failed: line.summary.failed,
 					terminals: line.summary.runningTerminals,
 				});
+				return line.label === null
+					? status
+					: intl.formatMessage(desktopTrayMessages.statusSession, { session: line.label, status });
+			}
 		}
 	}
 

@@ -12,6 +12,9 @@ import { z } from 'zod';
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
 import { readLines } from '../process-lines';
 
+/** The Session every computer has, which shows as Default without a display name. */
+const DEFAULT_SESSION = 'default';
+
 /** The longest line the process writes; a longer one is discarded up to its LF. */
 const PROCESS_LINE_BYTES = 1024 * 1024;
 
@@ -42,6 +45,11 @@ export interface DesktopSessionsAttachment {
 }
 
 export interface DesktopSessionsProcessOptions {
+	/**
+	 * What the process offers changed: it said whether the build offers the switcher, read the
+	 * Sessions again or ended, or the window shows another Session.
+	 */
+	readonly changed: () => void;
 	readonly clientEnvironment: NodeJS.ProcessEnv;
 	readonly clientExecutable: string;
 	/**
@@ -70,6 +78,8 @@ export class DesktopSessionsProcess {
 	#attached: { readonly document: string; readonly port: MessagePortMain } | undefined;
 	#child: ChildProcessWithoutNullStreams | undefined;
 	#nextRequest = 1;
+	/** Whether the process said this build offers the switcher, while it runs. */
+	#offered = false;
 	readonly #options: DesktopSessionsProcessOptions;
 	readonly #pending = new Map<number, PendingRequest>();
 	/** The Session the process's environment names, once it said. */
@@ -83,6 +93,26 @@ export class DesktopSessionsProcess {
 	/** The Session the window shows, by name; null while neither Main nor the process named one. */
 	get current(): string | null {
 		return this.#options.current() ?? this.#reported;
+	}
+
+	/** Whether this build offers the Session switcher, as the running process said. */
+	get offered(): boolean {
+		return this.#offered;
+	}
+
+	/**
+	 * The label the window's Session shows while two or more Sessions exist, `defaultLabel` for an
+	 * unnamed `default`; null with fewer, or before the first reading.
+	 */
+	windowLabel(defaultLabel: string): string | null {
+		const rows = this.#sessions ?? [];
+		const current = this.current;
+		if (rows.length < 2 || current === null) return null;
+		// Letter case does not tell Sessions apart.
+		const named = current.toLowerCase();
+		const row = rows.find((candidate) => candidate.name.toLowerCase() === named);
+		if (row !== undefined && row.label !== null) return row.label;
+		return named === DEFAULT_SESSION ? defaultLabel : (row?.name ?? current);
 	}
 
 	start(): void {
@@ -105,10 +135,12 @@ export class DesktopSessionsProcess {
 		const ended = (): void => {
 			if (this.#child !== child) return;
 			this.#child = undefined;
+			this.#offered = false;
 			this.#sessions = undefined;
 			this.#pending.clear();
 			this.#attached?.port.close();
 			this.#attached = undefined;
+			options.changed();
 		};
 		child.on('error', () => {
 			options.recordEvent('error', 'desktop-sessions-start-failed');
@@ -145,6 +177,7 @@ export class DesktopSessionsProcess {
 	/** The window shows another Session now; the attached document hears it with the list. */
 	currentChanged(): void {
 		this.#post();
+		this.#options.changed();
 	}
 
 	/** Closes the process's standard input; the process ends once it reads the end. */
@@ -203,12 +236,15 @@ export class DesktopSessionsProcess {
 		switch (line.data.kind) {
 			case 'started':
 				this.#reported = line.data.session;
+				this.#offered = line.data.available;
 				// The process exits itself; until then no document is attached.
 				if (!line.data.available) this.#attached?.port.close();
+				this.#options.changed();
 				return;
 			case 'sessions':
 				this.#sessions = line.data.sessions;
 				this.#post();
+				this.#options.changed();
 				return;
 			case 'answer': {
 				const pending = this.#pending.get(line.data.request);

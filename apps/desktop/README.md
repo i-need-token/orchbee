@@ -127,6 +127,13 @@ says the Session is stopped and offers Start, which loads the window again and s
 switcher shows on that page and on a start refusal's, so the window can always go to another
 Session.
 
+Where the switcher is offered, the icon follows the window's Session: it counts that Session, its
+first line begins with that Session's label while two or more Sessions exist, and Stop Session…
+stops that Session and keeps Desktop. The confirmation is titled Stop Session? and leaves out the
+sentence about terminal windows, which stay too; once the stop completes, the window shows the
+stopped Session, and a hidden window ends as when its last terminal ends
+([Window lifecycle](docs/window-lifecycle.md#running-in-the-notification-area)).
+
 ## Window Update
 
 A window that runs from `desktop\versions\<its own version>\` offers Update in the sidebar footer
@@ -329,7 +336,8 @@ the restart, again.
   square; its tooltip and its menu's first line count the running terminals and those Agents. Left
   click and double-click show and focus the window, hidden, minimized or behind others; the menu
   holds Open Orchbee, then, while terminals run, Stop Session…, which asks in a native dialog before
-  it stops every terminal and quits, and last Quit Orchbee. The icons are generated
+  it stops every terminal and quits, or keeps Desktop where the
+  [Session switcher](#session-switching) is offered, and last Quit Orchbee. The icons are generated
   into `resources/brand/ico/tray/`, which a Windows package carries as `resources/tray`.
 - On macOS, the menu-bar icon, from start until quit, with the same menu, which a click opens. Its
   image is a template image that follows the menu bar's color: the hive ring and, outside a

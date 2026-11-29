@@ -27,5 +27,10 @@ export const zhCNDesktopTrayMessages = {
 	'desktop.tray.quitKeepRunning': '退出 Orchbee',
 	'desktop.tray.status':
 		'{terminals, plural, =0 {没有终端在运行} other {# 个终端正在运行}}{failed, plural, =0 {} other { · # 个智能体失败}}{attention, plural, =0 {} other { · # 个智能体需要处理}}{done, plural, =0 {} other { · # 个智能体已完成}}',
+	'desktop.tray.status.session': '{session} · {status}',
+	'desktop.tray.stopSession.confirm': '停止',
+	'desktop.tray.stopSession.detail':
+		'{terminals, plural, other {# 个终端将停止}}{agents, plural, =0 {。} other {，其中 # 个智能体正在工作。}}布局和工作目录会保存；屏幕内容和智能体进行中的工作不会保存。',
+	'desktop.tray.stopSession.title': '停止会话？',
 	'desktop.tray.tooltip': '{application} · {status}',
 } as const satisfies Readonly<Record<DesktopTrayMessageId, string>>;

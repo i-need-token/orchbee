@@ -143,6 +143,8 @@ describe('Desktop background lifecycle', () => {
 			{ kind: 'summary-changed', summary: summary(0) },
 			{ kind: 'summary-changed', summary: summary(1, { attention: 1 }) },
 			{ kind: 'summary-changed', summary: summary(2, { failed: 1, doneUnseen: 1 }) },
+			{ kind: 'switcher-changed', switcher: { label: null } },
+			{ kind: 'switcher-changed', switcher: null },
 			{ kind: 'window-closed' },
 			{ kind: 'window-shown' },
 		];
@@ -176,6 +178,16 @@ describe('Desktop background lifecycle', () => {
 					state.release === 'close-window' &&
 					next.commands.some(({ kind }) => kind === 'quit') &&
 					event.kind !== 'quit-all-stopped'
+				) {
+					violations.push(state);
+				}
+				// Where the Session switcher is offered, a completed stop keeps Desktop, unless its
+				// window is hidden with nothing left running, as when the last terminal ends.
+				if (
+					state.switcher !== null &&
+					event.kind === 'quit-all-stopped' &&
+					next.commands.some(({ kind }) => kind === 'quit') &&
+					(state.window !== 'hidden' || state.summary.runningTerminals > 0)
 				) {
 					violations.push(state);
 				}

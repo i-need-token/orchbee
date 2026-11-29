@@ -15,6 +15,7 @@ import {
 	type DesktopBackgroundMenuView,
 	type DesktopBackgroundRelease,
 	type DesktopBackgroundState,
+	type DesktopBackgroundSwitcher,
 } from './desktop-background-lifecycle';
 import type {
 	DesktopBackgroundSurface,
@@ -131,6 +132,11 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 		this.#dispatch({ kind: 'summary-changed', summary });
 	}
 
+	/** The window's Session as the icon follows it; null while the build offers no Session switcher. */
+	switcherChanged(switcher: DesktopBackgroundSwitcher | null): void {
+		this.#dispatch({ kind: 'switcher-changed', switcher });
+	}
+
 	windowClosed(): void {
 		this.#dispatch({ kind: 'window-closed' });
 	}
@@ -157,7 +163,12 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 		for (const command of commands) {
 			switch (command.kind) {
 				case 'confirm-quit-all':
-					void confirmDesktopQuitAll(intl, applicationName, state.summary).then((confirmed) =>
+					void confirmDesktopQuitAll(
+						intl,
+						applicationName,
+						state.summary,
+						state.switcher !== null,
+					).then((confirmed) =>
 						this.#dispatch({ kind: confirmed ? 'quit-all-confirmed' : 'quit-all-cancelled' }),
 					);
 					break;

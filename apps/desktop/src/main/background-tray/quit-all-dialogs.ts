@@ -14,27 +14,36 @@ const FAILURE_MESSAGES = {
 } as const satisfies Readonly<Record<DesktopQuitAllFailure, unknown>>;
 
 /**
- * Asks, in a native dialog that needs no window, whether to stop every terminal and quit. Cancel has
- * the focus and answers Esc. Resolves whether the person confirmed.
+ * Asks, in a native dialog that needs no window, whether to stop every terminal and quit, or, where
+ * the stop `keepsDesktop` because the build offers the Session switcher, whether to stop the
+ * window's Session. Cancel has the focus and answers Esc. Resolves whether the person confirmed.
  */
 export function confirmDesktopQuitAll(
 	intl: IntlShape,
 	applicationName: string,
 	summary: DesktopBackgroundStatusSummary,
+	keepsDesktop: boolean,
 ): Promise<boolean> {
+	const counts = { agents: summary.workingAgents, terminals: summary.runningTerminals };
 	return dialog
 		.showMessageBox({
 			buttons: [
 				intl.formatMessage(desktopTrayMessages.quitAllCancel),
-				intl.formatMessage(desktopTrayMessages.quitAllConfirm),
+				intl.formatMessage(
+					keepsDesktop
+						? desktopTrayMessages.stopSessionConfirm
+						: desktopTrayMessages.quitAllConfirm,
+				),
 			],
 			cancelId: 0,
 			defaultId: 0,
-			detail: intl.formatMessage(desktopTrayMessages.quitAllDetail, {
-				agents: summary.workingAgents,
-				terminals: summary.runningTerminals,
-			}),
-			message: intl.formatMessage(desktopTrayMessages.quitAllTitle),
+			detail: intl.formatMessage(
+				keepsDesktop ? desktopTrayMessages.stopSessionDetail : desktopTrayMessages.quitAllDetail,
+				counts,
+			),
+			message: intl.formatMessage(
+				keepsDesktop ? desktopTrayMessages.stopSessionTitle : desktopTrayMessages.quitAllTitle,
+			),
 			noLink: true,
 			title: applicationName,
 			type: 'warning',

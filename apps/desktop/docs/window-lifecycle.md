@@ -108,7 +108,9 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
 - The menu's first, inert line counts the running terminals and the Agents that failed, need
   attention, or finished a turn not yet seen, on this computer and on every saved machine the page
   holds a connection to, or says that Quit All is stopping them; it is absent
-  while no window's page reports, as before the first document does. Open Orchbee follows, always,
+  while no window's page reports, as before the first document does. Where the build offers the
+  Session switcher and two or more Sessions exist, it begins with the label of the Session the
+  window shows ([Session switching](../README.md#session-switching)). Open Orchbee follows, always,
   as Docker Desktop's and 1Password's icon menus keep their open entry. Stop Session… and Quit
   Orchbee follow, in that order, so the menu ends with the quit. Stop Session… is the item this
   record and the code call Quit All, and its name matches `orchbee session stop`; it is offered only
@@ -137,7 +139,10 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   only once a stopped receipt proves the stop, which also ends every Client, an attached TUI
   included. A stop that was refused, never sent, failed, or not proven within 75 seconds shows the
   window with the reason in plain words, records the reason in the diagnostic log, and nothing
-  quits.
+  quits. Where the build offers the Session switcher, the dialog is titled Stop Session?, its body
+  leaves out terminal windows, whose TUI stays on its stopped page, and its button is Stop; a proven
+  stop keeps Desktop: a shown window shows the stopped Session, and a hidden one ends as when its
+  last terminal ends.
   Once the Server gave up reconnecting a lost Worker's terminals, each terminal's Stop Session… button
   opens the same confirmation: the page asks for it over the background-status port, and the
   bootstrap's `quitAllAvailable` offers the button only to a window whose Main keeps Quit All.

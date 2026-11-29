@@ -12,6 +12,7 @@ import {
 	type IntlShape,
 	resolveOrchbeeLocale,
 	sessionPathRefusalMessages,
+	sessionSwitcherMessages,
 } from '@orchbee/i18n';
 import { app, dialog, net, protocol } from 'electron';
 
@@ -684,6 +685,23 @@ function helperEnvironment(): NodeJS.ProcessEnv {
 }
 
 /**
+ * Tells the icon which Session the window shows where the build offers the Session switcher: the
+ * icon then counts that Session and, while two or more Sessions exist, names it.
+ */
+function followWindowSession(): void {
+	const process = sessions;
+	if (background === undefined || process === undefined) return;
+	if (!process.offered) {
+		background.switcherChanged(null);
+		return;
+	}
+	const intl = createOrchbeeIntl(resolveOrchbeeLocale(app.getPreferredSystemLanguages()));
+	background.switcherChanged({
+		label: process.windowLabel(intl.formatMessage(sessionSwitcherMessages.defaultLabel)),
+	});
+}
+
+/**
  * Shows the Session `name` in the window, as the Session switcher asks: every process Main starts
  * for the window names it from now on, the saved machines' process starts again for its machines,
  * and the window loads again, which starts the Session when it is stopped. The Session the window
@@ -723,6 +741,7 @@ async function start(): Promise<void> {
 	// The process answers whether this build offers the Session switcher, and names the Session the
 	// window shows while Desktop names none.
 	sessions = new DesktopSessionsProcess({
+		changed: followWindowSession,
 		clientEnvironment: helperEnvironment(),
 		clientExecutable: resolveClientExecutable(),
 		current: () => windowSession,

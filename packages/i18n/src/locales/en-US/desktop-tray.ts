@@ -26,6 +26,11 @@ export const enUSDesktopTrayMessages = {
 	'desktop.tray.quitKeepRunning': 'Quit Orchbee',
 	'desktop.tray.status':
 		'{terminals, plural, =0 {No terminals running} one {# terminal running} other {# terminals running}}{failed, plural, =0 {} one { · # Agent failed} other { · # Agents failed}}{attention, plural, =0 {} one { · # Agent needs attention} other { · # Agents need attention}}{done, plural, =0 {} one { · # Agent finished} other { · # Agents finished}}',
+	'desktop.tray.status.session': '{session} · {status}',
+	'desktop.tray.stopSession.confirm': 'Stop',
+	'desktop.tray.stopSession.detail':
+		'{terminals, plural, one {# terminal will stop} other {# terminals will stop}}{agents, plural, =0 {.} one {, including # working Agent.} other {, including # working Agents.}} The layout and working directories are kept; screen contents and the Agents’ work in progress are not.',
+	'desktop.tray.stopSession.title': 'Stop Session?',
 	'desktop.tray.tooltip': '{application} · {status}',
 } as const;
 

@@ -12,7 +12,10 @@
  * Quit All, the Stop Session… item of the icon's menu and the macOS application menu, stops the
  * Session and then quits,
  * but only once the person confirms it and the stop has completed; a stop that fails shows the
- * window with the reason and nothing quits.
+ * window with the reason and nothing quits. Where the build offers the Session switcher, the icon
+ * follows the window's Session instead: its status line names that Session while two or more exist,
+ * and a completed stop keeps Desktop, the window showing the stopped Session, or, hidden, ending as
+ * when its last terminal ends.
  *
  * Invariants: a hidden window has terminals running or a Quit All stopping or reporting its failure,
  * unless the application is ending; the icon shows until the application quits, so a hidden window
@@ -57,6 +60,14 @@ type DesktopQuitAll =
  */
 export type DesktopBackgroundRelease = 'close-window' | 'quit';
 
+/**
+ * The window's Session as the icon follows it where the build offers the Session switcher: its
+ * label, while two or more Sessions exist, or null, when the status line names none.
+ */
+export interface DesktopBackgroundSwitcher {
+	readonly label: string | null;
+}
+
 export interface DesktopBackgroundState {
 	readonly ending: DesktopBackgroundEnding;
 	/** Whether the one-time notice that Orchbee keeps running has been shown, in this or an earlier run. */
@@ -65,6 +76,11 @@ export interface DesktopBackgroundState {
 	readonly release: DesktopBackgroundRelease;
 	/** The page's latest summary; all zero until it reports one. */
 	readonly summary: DesktopBackgroundStatusSummary;
+	/**
+	 * The window's Session while the build offers the Session switcher; null in a release, and until
+	 * the Sessions' process says the build offers it.
+	 */
+	readonly switcher: DesktopBackgroundSwitcher | null;
 	readonly window: DesktopBackgroundWindow;
 }
 
@@ -86,6 +102,8 @@ export type DesktopBackgroundEvent =
 	/** Windows asked whether its session may end, or said it is ending. */
 	| { readonly kind: 'session-ending' }
 	| { readonly kind: 'summary-changed'; readonly summary: DesktopBackgroundStatusSummary }
+	/** The Session switcher became offered or withdrawn, or the window's Session or its label changed. */
+	| { readonly kind: 'switcher-changed'; readonly switcher: DesktopBackgroundSwitcher | null }
 	| { readonly kind: 'window-closed' }
 	/** The window showed, however it was asked to: the icon, another start, a notification. */
 	| { readonly kind: 'window-shown' };
@@ -119,7 +137,12 @@ export type DesktopBackgroundStatusLine =
 	/** No window's page reports, so nothing is known. */
 	| { readonly kind: 'none' }
 	| { readonly kind: 'stopping' }
-	| { readonly kind: 'summary'; readonly summary: DesktopBackgroundStatusSummary };
+	| {
+			readonly kind: 'summary';
+			/** The window's Session's label, which begins the line while two or more Sessions exist. */
+			readonly label: string | null;
+			readonly summary: DesktopBackgroundStatusSummary;
+	  };
 
 /**
  * What the icon's menu offers besides Open Orchbee, which it always offers; the macOS application
@@ -167,6 +190,7 @@ export function createDesktopBackgroundState(
 		quitAll: { kind: 'idle' },
 		release,
 		summary: EMPTY_SUMMARY,
+		switcher: null,
 		window: 'absent',
 	};
 }
@@ -217,10 +241,18 @@ export function transitionDesktopBackground(
 						state: { ...state, quitAll: { kind: 'stopping' } },
 					}
 				: { commands: [], state: { ...state, quitAll: { kind: 'idle' } } };
-		case 'quit-all-stopped':
-			return state.quitAll.kind === 'stopping' && state.ending === 'none'
-				? { commands: [{ kind: 'quit' }], state: { ...state, ending: 'quitting' } }
-				: unchanged(state);
+		case 'quit-all-stopped': {
+			if (state.quitAll.kind !== 'stopping' || state.ending !== 'none') return unchanged(state);
+			if (state.switcher === null) {
+				return { commands: [{ kind: 'quit' }], state: { ...state, ending: 'quitting' } };
+			}
+			// Where the Session switcher is offered, the stop keeps Desktop: a shown window shows the
+			// stopped Session, and a hidden one has nothing left to reopen for once no terminal runs.
+			const next: DesktopBackgroundState = { ...state, quitAll: { kind: 'idle' } };
+			return state.window === 'hidden' && !hasRunningTerminals(next)
+				? releaseHiddenWindow(next)
+				: { commands: [], state: next };
+		}
 		case 'quit-all-failed':
 			if (state.quitAll.kind !== 'stopping' || state.ending !== 'none') return unchanged(state);
 			return {
@@ -257,6 +289,8 @@ export function transitionDesktopBackground(
 			}
 			return { commands: [], state: next };
 		}
+		case 'switcher-changed':
+			return { commands: [], state: { ...state, switcher: event.switcher } };
 		case 'window-closed':
 			return { commands: [], state: { ...state, window: 'absent' } };
 		case 'window-shown':
@@ -288,7 +322,9 @@ export function projectDesktopBackgroundMenu(
 	const reporting = state.window !== 'absent';
 	let status: DesktopBackgroundStatusLine = { kind: 'none' };
 	if (stopping) status = { kind: 'stopping' };
-	else if (reporting) status = { kind: 'summary', summary: state.summary };
+	else if (reporting) {
+		status = { kind: 'summary', label: state.switcher?.label ?? null, summary: state.summary };
+	}
 	return {
 		quit: !stopping,
 		quitAll:
