@@ -108,6 +108,7 @@ export const WORKBENCH_ACTION_IDS = {
 	closeFileOverlayTabsToTheRight: 'file-overlay.tab.close-right',
 	closeOtherFileOverlayTabs: 'file-overlay.tab.close-others',
 	closeSavedFileOverlayTabs: 'file-overlay.tab.close-saved',
+	compareFileOverlayTabWithSaved: 'file-overlay.tab.compare-with-saved',
 	keepFileOverlayTab: 'file-overlay.tab.keep',
 	moveFileOverlayTab: 'file-overlay.tab.move',
 	moveFileOverlayTabLeft: 'file-overlay.tab.move-left',
@@ -418,6 +419,7 @@ export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.keepFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTabLeft]: ActionSignature<void>;

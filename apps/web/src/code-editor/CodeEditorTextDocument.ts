@@ -32,6 +32,11 @@ export interface CodeEditorTextModel {
 
 interface CodeEditorTextState<Model> {
 	readonly content: Omit<CodeEditorTextContent, 'text'>;
+	/**
+	 * The file is gone from disk while the model keeps its text, as VS Code's orphaned model; a save
+	 * writes the file again.
+	 */
+	readonly deleted: boolean;
 	readonly kind: 'text';
 	readonly model: Model;
 	/** The model holds edits the file does not, as VS Code's dirty working copy does. */
@@ -67,6 +72,12 @@ export type CodeEditorSaveOutcome =
 export interface CodeEditorTextDocumentOptions<Model> {
 	/** Creates the model from the text a read decoded; the document disposes of it. */
 	readonly createModel: (content: CodeEditorTextContent) => Model;
+	/**
+	 * Says whether the file is still there without reading it, null when it cannot tell. A document
+	 * with unsaved edits reads nothing as the file changes, so it asks this instead, as VS Code checks
+	 * that a dirty model's file is gone before it marks the model orphaned.
+	 */
+	readonly exists?: ((signal: AbortSignal) => Promise<boolean | null>) | undefined;
 	/** The Client's ceiling in bytes before VS Code's large-file confirmation. */
 	readonly limit: number;
 	/** Reads the file as text, as `FileContentPort.read` does with the document's path. */
@@ -115,7 +126,8 @@ function requestId(): string {
  * document last read or wrote, so the backend refuses it as `content-newer` once another writer
  * changed the file. Saves run one at a time, and those asked for while one runs share the next. A
  * reload never touches unsaved edits, nor text edited while its read ran; one asked for while a save
- * runs follows the save, so a change another writer made meanwhile still arrives.
+ * runs follows the save, so a change another writer made meanwhile still arrives. A file gone from
+ * disk keeps its text, marked deleted until the file is found again or a save writes it.
  */
 export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 	/** Whether the document saves, which every editor that shows it follows. */
@@ -180,9 +192,10 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 	 * Reads the file again after it changed on disk. Shown text stays text, as a resolved VS Code
 	 * model does: it reads past the binary check and the Client's ceiling, and its new text goes
 	 * into the same model, so the editors keep their view. A failed read keeps the text, as VS Code
-	 * keeps a model whose file is missing. A placeholder stays until the read lands, and a load
-	 * still running starts again, so it reads what changed. Unsaved edits stay as they are, as VS
-	 * Code ignores a dirty model's file changes. A change during a save waits for the save to end,
+	 * keeps a model whose file is missing, and a file that is gone marks it deleted. A placeholder
+	 * stays until the read lands, and a load still running starts again, so it reads what changed.
+	 * Unsaved edits stay as they are, as VS Code ignores a dirty model's file changes: the document
+	 * only asks whether the file is still there. A change during a save waits for the save to end,
 	 * and is read then unless edits made meanwhile are unsaved.
 	 */
 	public reload(): void {
@@ -196,7 +209,10 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 				this.reloadAfterSave = true;
 				return;
 			}
-			if (this.state.unsaved) return;
+			if (this.state.unsaved) {
+				this.check();
+				return;
+			}
 		}
 		this.read();
 	}
@@ -263,6 +279,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 			return { kind: 'ok', value: null };
 		}
 		if (result.kind === 'error' && result.error.code === 'not-found') {
+			this.markDeleted(true);
 			return { kind: 'ok', value: null };
 		}
 		this.savedAlternative = before;
@@ -325,6 +342,27 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		);
 	}
 
+	/**
+	 * Asks whether the file is still there, replacing any read still running; the answer marks the
+	 * text deleted or not, unless a save wrote the file meanwhile.
+	 */
+	private check(): void {
+		const { exists } = this.options;
+		if (exists === undefined) return;
+		this.controller?.abort();
+		const controller = new AbortController();
+		this.controller = controller;
+		const { version } = this;
+		const settle = (found: boolean | null): void => {
+			// A disposed document, one that started another read, or one whose save took a new
+			// version ignores this answer.
+			if (this.disposed || this.controller !== controller || this.version !== version) return;
+			this.controller = null;
+			if (found !== null) this.markDeleted(!found);
+		};
+		void exists(controller.signal).then(settle, () => settle(null));
+	}
+
 	private settled(result: FileResult<FileContent>): CodeEditorTextDocumentState<Model> {
 		if (result.kind === 'error') {
 			return result.error.code === 'too-large'
@@ -340,15 +378,29 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		this.version = version.sha256 === null ? null : version;
 		this.savedAlternative = model.getAlternativeVersionId();
 		if (this.writable) this.watch(model);
-		return { content: { bom, encoding, lineEnding }, kind: 'text', model, unsaved: false };
+		return {
+			content: { bom, encoding, lineEnding },
+			deleted: false,
+			kind: 'text',
+			model,
+			unsaved: false,
+		};
 	}
 
 	private reloaded(
 		shown: CodeEditorTextState<Model>,
 		result: FileResult<FileContent>,
 	): CodeEditorTextDocumentState<Model> | null {
-		if (result.kind === 'error' || result.value.kind !== 'text') return null;
-		if (this.writable && (shown.unsaved || this.saving !== null)) return null;
+		if (result.kind === 'error') {
+			// A file gone from disk keeps its text, as VS Code's orphaned model does.
+			return result.error.code === 'not-found' && !shown.deleted
+				? { ...shown, deleted: true }
+				: null;
+		}
+		// The file is there again, whatever the read found in it.
+		const found = shown.deleted ? { ...shown, deleted: false } : null;
+		if (result.value.kind !== 'text') return found;
+		if (this.writable && (shown.unsaved || this.saving !== null)) return found;
 		return this.take(shown, result.value);
 	}
 
@@ -368,6 +420,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		this.savedAlternative = shown.model.getAlternativeVersionId();
 		const state: CodeEditorTextState<Model> = {
 			content: { bom, encoding, lineEnding },
+			deleted: false,
 			kind: 'text',
 			model: shown.model,
 			unsaved: false,
@@ -395,6 +448,11 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 	private markSaved(alternative: number): void {
 		this.savedAlternative = alternative;
 		this.followEdits();
+	}
+
+	private markDeleted(deleted: boolean): void {
+		const shown = this.state;
+		if (shown.kind === 'text' && shown.deleted !== deleted) this.update({ ...shown, deleted });
 	}
 
 	/** Runs a save as the running one; once the last ends, a change that came meanwhile is read. */
@@ -438,9 +496,11 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		if (this.disposed) return SKIPPED;
 		if (result.kind === 'error') return { error: result.error, kind: 'failed' };
 		this.version = result.value.version;
-		// The file now holds the text as it was when the save began, whatever was edited since.
+		// The file now holds the text as it was when the save began, whatever was edited since, and a
+		// file that was gone is back.
 		if (this.state.kind === 'text' && this.state.model === model) {
 			this.markSaved(model.getVersionId() === edit ? model.getAlternativeVersionId() : alternative);
+			this.markDeleted(false);
 		}
 		return { kind: 'saved' };
 	}

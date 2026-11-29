@@ -101,6 +101,13 @@
 	color: var(--ob-sys-color-text-muted);
 }
 
+/* A file gone from disk strikes its label through in the error color, as VS Code decorates an
+   orphaned file's tab. */
+.tab[data-deleted] :is(.label, .description) {
+	color: var(--ob-sys-color-status-danger-text);
+	text-decoration: var(--ob-sys-text-decoration-deleted);
+}
+
 /* The button keeps its place while hidden, so the pointer reaching a tab never moves its label. A
    sticky tab always shows its pin, and an unsaved tab its dot. */
 .action {

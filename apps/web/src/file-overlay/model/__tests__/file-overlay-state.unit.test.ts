@@ -17,6 +17,7 @@ type FileTabInput = Extract<
 type FileTabCloseTarget = Extract<FileOverlayEvent, { readonly type: 'close-requested' }>['target'];
 
 interface ReferenceTab {
+	deleted: boolean;
 	readonly id: string;
 	readonly input: FileTabInput;
 	preview: boolean;
@@ -128,7 +129,13 @@ class ReferenceOverlay {
 			},
 			pending: this.pending === null ? null : { ...this.pending },
 			recent: this.recent,
-			row: this.row.map(({ id, preview, sticky, unsaved }) => ({ id, preview, sticky, unsaved })),
+			row: this.row.map(({ deleted, id, preview, sticky, unsaved }) => ({
+				deleted,
+				id,
+				preview,
+				sticky,
+				unsaved,
+			})),
 		};
 	}
 
@@ -170,6 +177,11 @@ class ReferenceOverlay {
 				}
 				return [];
 			}
+			case 'deleted-changed': {
+				const tab = this.tab(event.id);
+				if (tab !== undefined) tab.deleted = event.deleted;
+				return [];
+			}
 			case 'unsaved-changed': {
 				const tab = this.tab(event.id);
 				if (tab === undefined) return [];
@@ -187,7 +199,12 @@ class ReferenceOverlay {
 				if (pending === null || pending.saving) return [];
 				const unsaved = this.row
 					.filter((tab) => tab.unsaved && pending.ids.includes(tab.id))
-					.map(({ id, input, unsaved: isUnsaved }) => ({ id, input, unsaved: isUnsaved }));
+					.map(({ deleted, id, input, unsaved: isUnsaved }) => ({
+						deleted,
+						id,
+						input,
+						unsaved: isUnsaved,
+					}));
 				if (event.decision === 'cancel') {
 					this.pending = null;
 					return [];
@@ -277,7 +294,14 @@ class ReferenceOverlay {
 				};
 			}
 		}
-		this.row.splice(target, 0, { id, input, preview: !pinned, sticky, unsaved: false });
+		this.row.splice(target, 0, {
+			deleted: false,
+			id,
+			input,
+			preview: !pinned,
+			sticky,
+			unsaved: false,
+		});
 		this.activate(id);
 	}
 
@@ -289,6 +313,7 @@ class ReferenceOverlay {
 			...unique.filter((id) => id === this.active),
 		];
 		const closed: {
+			readonly deleted: boolean;
 			readonly id: string;
 			readonly input: FileTabInput;
 			readonly unsaved: boolean;
@@ -303,7 +328,7 @@ class ReferenceOverlay {
 			if (this.active === id) this.active = this.recent[0] ?? null;
 			this.closed.push({ batch: this.batches, id, index, input: tab.input, sticky: tab.sticky });
 			if (this.closed.length > 20) this.closed.shift();
-			closed.push({ id, input: tab.input, unsaved: tab.unsaved });
+			closed.push({ deleted: tab.deleted, id, input: tab.input, unsaved: tab.unsaved });
 		}
 		return closed.length === 0 ? [] : [{ kind: 'closed', tabs: closed }];
 	}
@@ -406,7 +431,8 @@ function view(state: FileOverlayState): unknown {
 				? null
 				: { ids: tabs.pendingClose.ids, saving: tabs.pendingClose.phase === 'saving' },
 		recent: tabs.recent,
-		row: tabs.tabs.map(({ id, unsaved }, index) => ({
+		row: tabs.tabs.map(({ deleted, id, unsaved }, index) => ({
+			deleted,
 			id,
 			preview: id === tabs.previewId,
 			sticky: index < tabs.stickyCount,
@@ -507,6 +533,12 @@ const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 			.record({ id: idArbitrary, unsaved: fc.boolean() })
 			.map(({ id, unsaved }): FileOverlayEvent => ({ id, type: 'unsaved-changed', unsaved })),
 		weight: 3,
+	},
+	{
+		arbitrary: fc
+			.record({ deleted: fc.boolean(), id: idArbitrary })
+			.map(({ deleted, id }): FileOverlayEvent => ({ deleted, id, type: 'deleted-changed' })),
+		weight: 1,
 	},
 	{
 		arbitrary: targetArbitrary.map(

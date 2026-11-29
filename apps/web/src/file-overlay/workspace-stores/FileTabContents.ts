@@ -27,7 +27,8 @@ export interface FileTabShown {
  * Documents come from the code editor, which loads with the content area, so no tab holds one until
  * it is attached; from then on the tabs are followed whether the overlay shows or not. A change that
  * Source Control opened holds its documents from its content, only while it shows. Each tab shows
- * whether its text document holds unsaved edits, as VS Code's tab shows its dirty model.
+ * whether its text document holds unsaved edits, as VS Code's tab shows its dirty model, and whether
+ * its file is gone from disk, as VS Code decorates an orphaned file's tab.
  */
 export class FileTabContents {
 	/** Tabs that show their file in the text editor whatever its name, by Open in Text Editor. */
@@ -158,15 +159,20 @@ export class FileTabContents {
 		this.holds.delete(tabId);
 	}
 
-	/** Shows on the tab whether its text document holds unsaved edits, as they come and go. */
+	/** Shows on the tab whether its text document holds unsaved edits and its file is gone. */
 	private watch(tabId: string, document: FileTabTextDocument): void {
 		const report = (): void => {
 			const state = document.getState();
 			const unsaved = state.kind === 'text' && state.unsaved;
+			const deleted = state.kind === 'text' && state.deleted;
 			const tab = this.store.state.getState().tabs.tabs.find((each) => each.id === tabId);
-			// Tracking unsaved edits asks nothing of the Workbench, so no effect follows.
-			if (tab !== undefined && tab.unsaved !== unsaved) {
+			if (tab === undefined) return;
+			// Tracking either asks nothing of the Workbench, so no effect follows.
+			if (tab.unsaved !== unsaved) {
 				this.store.dispatch({ id: tabId, type: 'unsaved-changed', unsaved });
+			}
+			if (tab.deleted !== deleted) {
+				this.store.dispatch({ deleted, id: tabId, type: 'deleted-changed' });
 			}
 		};
 		this.unwatch.set(tabId, document.subscribe(report));

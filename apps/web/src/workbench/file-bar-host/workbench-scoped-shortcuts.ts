@@ -140,6 +140,17 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.tab.save-without-formatting',
 	},
+	// VS Code's Compare Active File with Saved keys.
+	fileTabCompareWithSaved: {
+		actionId: WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyD', [])],
+			standard: [chord('KeyK', ['mod']), chord('KeyD', [])],
+		},
+		name: { message: fileOverlayMessages.compareWithSaved },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.compare-with-saved',
+	},
 	fileTabClose: {
 		actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTab,
 		defaults: {

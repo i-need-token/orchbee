@@ -12,6 +12,8 @@ import styles from './FileTab.module.css';
 
 interface FileTabProps {
 	readonly active: boolean;
+	/** Its file is gone from disk, which strikes the label through in the error color. */
+	readonly deleted: boolean;
 	/** The folders that tell the tab from another showing the same name; empty when none do. */
 	readonly description: string;
 	readonly domId: string;
@@ -40,10 +42,12 @@ function pressedAction(target: EventTarget): boolean {
  * on a Mac, which asks for its menu, and a touch, which shows it on release so that a swipe can
  * scroll the row. A middle click closes it unless it is sticky, and a double-click keeps a preview
  * tab. Its button closes it, or unpins a sticky tab; the dot of unsaved edits stands in the button's
- * place until the pointer reaches the button.
+ * place until the pointer reaches the button. A file gone from disk shows as VS Code decorates an
+ * orphaned file: struck through in the error color, its tooltip adding that it was deleted.
  */
 export function FileTab({
 	active,
+	deleted,
 	description,
 	domId,
 	fileName,
@@ -101,6 +105,7 @@ export function FileTab({
 	} else if (sticky) {
 		accessibleName = intl.formatMessage(fileOverlayMessages.pinnedTabName, { name: label });
 	}
+	const title = preview ? intl.formatMessage(fileOverlayMessages.previewTabPath, { path }) : path;
 	return (
 		<Tooltip>
 			{/* The tab's id goes to the trigger, which Base UI tracks by its id: given only to the element it
@@ -114,6 +119,7 @@ export function FileTab({
 						aria-selected={active}
 						className={styles['tab']}
 						data-active={active ? '' : undefined}
+						data-deleted={deleted ? '' : undefined}
 						data-preview={preview ? '' : undefined}
 						data-slot='file-tab'
 						data-sticky={sticky ? '' : undefined}
@@ -147,7 +153,7 @@ export function FileTab({
 				/>
 			</TooltipTrigger>
 			<TooltipContent align='start' className={styles['path']} side='bottom'>
-				{preview ? intl.formatMessage(fileOverlayMessages.previewTabPath, { path }) : path}
+				{deleted ? intl.formatMessage(fileOverlayMessages.deletedTabPath, { title }) : title}
 			</TooltipContent>
 		</Tooltip>
 	);

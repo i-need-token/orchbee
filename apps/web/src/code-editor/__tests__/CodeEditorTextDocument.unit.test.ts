@@ -165,7 +165,9 @@ describe('CodeEditorTextDocument', () => {
 
 		document.reload();
 		await answer({ error: { code: 'not-found' }, kind: 'error' });
-		expect(document.getState()).toBe(reloaded);
+		const kept = document.getState();
+		expect(kept.kind === 'text' ? kept.model : null).toBe(shown.model);
+		expect(shown.model.text).toBe('world');
 	});
 });
 
@@ -184,7 +186,7 @@ function diskText(text: string): FileResult<FileContent> {
 }
 
 /** A document that saves, over a read and a write whose answers the test gives. */
-async function writable() {
+async function writable(exists?: (signal: AbortSignal) => Promise<boolean | null>) {
 	const reads: ((result: FileResult<FileContent>) => void)[] = [];
 	const writes: {
 		readonly request: Omit<FileWriteRequest, 'path'>;
@@ -196,6 +198,7 @@ async function writable() {
 			model = new FakeModel(content);
 			return model;
 		},
+		exists,
 		limit: 10,
 		read: () => new Promise((resolve) => reads.push(resolve)),
 		updateModel: (shown, content) => shown.edit(content.text),
@@ -255,6 +258,37 @@ describe('CodeEditorTextDocument saves', () => {
 		await Promise.resolve();
 		expect(model.text).toBe('agent');
 		expect(unsaved()).toBe(false);
+	});
+
+	it('marks the text deleted while its file is gone, unsaved or not, until a save writes it', async () => {
+		const found: ((exists: boolean) => void)[] = [];
+		const { document, model, reads, writes } = await writable(
+			() => new Promise((resolve) => found.push(resolve)),
+		);
+		const deleted = (): boolean => {
+			const state = document.getState();
+			return state.kind === 'text' && state.deleted;
+		};
+		document.reload();
+		reads.shift()?.({ error: { code: 'not-found' }, kind: 'error' });
+		await Promise.resolve();
+		expect(model.text).toBe('hello');
+		expect(deleted()).toBe(true);
+
+		model.edit('edited');
+		document.reload();
+		found.shift()?.(true);
+		await Promise.resolve();
+		expect(deleted()).toBe(false);
+		document.reload();
+		found.shift()?.(false);
+		await Promise.resolve();
+		expect(deleted()).toBe(true);
+
+		const saved = document.save();
+		writes[0]?.resolve(WRITTEN);
+		await saved;
+		expect(deleted()).toBe(false);
 	});
 
 	it('keeps edits typed during a save unsaved once it ends', async () => {

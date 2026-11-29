@@ -12,6 +12,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.closeOverlay': 'Close File Overlay',
 	'fileOverlay.actions.closeSavedEditors': 'Close Saved Editors',
 	'fileOverlay.actions.collapseAllDiffs': 'Collapse All Diffs',
+	'fileOverlay.actions.compareWithSaved': 'Compare Active File with Saved',
 	'fileOverlay.actions.expand': 'Expand',
 	'fileOverlay.actions.expandAllDiffs': 'Expand All Diffs',
 	'fileOverlay.actions.goToLine': 'Go to Line/Column…',
@@ -96,6 +97,8 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.saveQuestion.saveAll': 'Save All',
 	'fileOverlay.saveQuestion.title':
 		'{count, plural, =1 {Do you want to save the changes you made to {name}?} other {Do you want to save the changes to the following # files?}}',
+	'fileOverlay.tabs.compareWithSavedTitle': '{name} (in file) ↔ {name}',
+	'fileOverlay.tabs.deletedPath': '{title} • Deleted',
 	'fileOverlay.tabs.label': 'Open Editors',
 	'fileOverlay.tabs.menu.close': 'Close',
 	'fileOverlay.tabs.menu.closeAll': 'Close All',

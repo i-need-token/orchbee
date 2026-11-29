@@ -8,6 +8,7 @@ import {
 	type FileResource,
 	type FileResult,
 	type FileRootEvent,
+	type FileTreePort,
 	type FileWorkspaceSession,
 	type GitSummaryEvent,
 } from '../file-session';
@@ -301,16 +302,17 @@ export class CodeEditorFileDocuments<
 	private textDocument(
 		path: string,
 		read: CodeEditorTextDocumentOptions<Model>['read'],
-		write?: CodeEditorTextDocumentOptions<Model>['write'],
+		saves?: Pick<CodeEditorTextDocumentOptions<Model>, 'exists' | 'write'>,
 	): CodeEditorTextDocument<Model> {
 		const { models } = this.options;
 		return new CodeEditorTextDocument<Model>({
 			createModel: (text) =>
 				models.create(text, path, this.rules?.os === 'windows' ? 'crlf' : 'lf'),
+			exists: saves?.exists,
 			limit: this.lease?.session.remote === true ? REMOTE_LIMIT : LOCAL_LIMIT,
 			read,
 			updateModel: (model, text) => models.update(model, text),
-			write,
+			write: saves?.write,
 		});
 	}
 
@@ -347,7 +349,7 @@ export class CodeEditorFileDocuments<
 	): DocumentEntry<Model> {
 		const lease = this.hold();
 		const file = this.openFile(lease.session, resource, source);
-		const { content } = lease.session;
+		const { content, tree } = lease.session;
 		const { path } = resource;
 		if (kind === 'image') {
 			const document = new ImagePreviewDocument({
@@ -368,7 +370,11 @@ export class CodeEditorFileDocuments<
 					content.read({ encoding, forceText, limit, mode: 'text', path }, signal),
 				),
 			writable
-				? (request, signal) => file.granted.then(() => content.write({ ...request, path }, signal))
+				? {
+						exists: (signal) => file.granted.then(() => fileExists(tree, path, signal)),
+						write: (request, signal) =>
+							file.granted.then(() => content.write({ ...request, path }, signal)),
+					}
 				: undefined,
 		);
 		return { document, holders: 0, kind, resource };
@@ -487,6 +493,19 @@ export class CodeEditorFileDocuments<
 			if (changed(entry.resource.path)) entry.document.reload();
 		}
 	}
+}
+
+/** Whether the file at `path` is there, by its stat; null when the stat cannot tell. */
+async function fileExists(
+	tree: FileTreePort,
+	path: string,
+	signal: AbortSignal,
+): Promise<boolean | null> {
+	const result = await tree.stat([path], signal);
+	const item = result.kind === 'ok' ? result.value[0] : undefined;
+	if (item === undefined) return null;
+	if (item.kind === 'entry') return true;
+	return item.error.code === 'not-found' ? false : null;
 }
 
 /**

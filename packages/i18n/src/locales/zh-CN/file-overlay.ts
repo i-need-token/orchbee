@@ -14,6 +14,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.actions.closeOverlay': '关闭文件浮窗',
 	'fileOverlay.actions.closeSavedEditors': '关闭已保存的编辑器',
 	'fileOverlay.actions.collapseAllDiffs': '折叠所有差异',
+	'fileOverlay.actions.compareWithSaved': '将活动文件与已保存的文件进行比较',
 	'fileOverlay.actions.expand': '展开',
 	'fileOverlay.actions.expandAllDiffs': '展开所有差异',
 	'fileOverlay.actions.goToLine': '转到行/列…',
@@ -93,6 +94,8 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.saveQuestion.saveAll': '全部保存',
 	'fileOverlay.saveQuestion.title':
 		'{count, plural, =1 {是否要保存对 {name} 的更改？} other {是否要保存对下列 # 个文件的更改？}}',
+	'fileOverlay.tabs.compareWithSavedTitle': '{name}（文件中）↔ {name}',
+	'fileOverlay.tabs.deletedPath': '{title} • 已删除',
 	'fileOverlay.tabs.label': '打开的编辑器',
 	'fileOverlay.tabs.menu.close': '关闭',
 	'fileOverlay.tabs.menu.closeAll': '全部关闭',

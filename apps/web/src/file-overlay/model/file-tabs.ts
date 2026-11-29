@@ -4,6 +4,11 @@ import type { FileChangeSide, FileTabFileInput, FileTabInput } from '../file-tab
 const MAXIMUM_CLOSED_TABS = 20;
 
 export interface FileTab {
+	/**
+	 * Its file is gone from disk while its content keeps the text, as VS Code's orphaned file, which
+	 * only its label shows.
+	 */
+	readonly deleted: boolean;
 	/** Its kind with its sides' keys and Git references, so a file's text and diff tabs coexist. */
 	readonly id: string;
 	readonly input: FileTabInput;
@@ -92,6 +97,8 @@ export type FileTabsEvent =
 	| { readonly id: string; readonly index: number; readonly type: 'tab-moved' }
 	| { readonly id: string; readonly type: 'tab-stuck' }
 	| { readonly id: string; readonly type: 'tab-unstuck' }
+	/** The tab's file went missing from disk or came back. */
+	| { readonly deleted: boolean; readonly id: string; readonly type: 'deleted-changed' }
 	/** The tab's content gained or lost unsaved edits; gaining them pins a preview tab. */
 	| { readonly id: string; readonly type: 'unsaved-changed'; readonly unsaved: boolean };
 
@@ -127,7 +134,14 @@ interface FileTabsDraft {
 
 function sideId(side: FileChangeSide | null): string {
 	if (side === null) return '';
-	return `${side.kind === 'git' ? side.ref : side.kind}:${side.resource.key}`;
+	switch (side.kind) {
+		case 'disk':
+			return `${side.purpose}:${side.resource.key}`;
+		case 'file':
+			return `file:${side.resource.key}`;
+		case 'git':
+			return `${side.ref}:${side.resource.key}`;
+	}
 }
 
 function fileTabId(input: FileTabInput): string {
@@ -339,7 +353,7 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 		draft.stickyCount += 1;
 		if (!isStickyIndex(draft, target)) target = draft.stickyCount - 1;
 	}
-	const tab: FileTab = { id, input, unsaved: false };
+	const tab: FileTab = { deleted: false, id, input, unsaved: false };
 	const replaced = pinned ? null : draft.previewId;
 	if (replaced === null) {
 		insert(draft, target, tab);
@@ -514,6 +528,14 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 		case 'tab-unstuck':
 			unstick(draft, event.id);
 			break;
+		case 'deleted-changed': {
+			const index = indexOfTab(draft, event.id);
+			const tab = draft.tabs[index];
+			if (tab !== undefined && tab.deleted !== event.deleted) {
+				draft.tabs[index] = { ...tab, deleted: event.deleted };
+			}
+			break;
+		}
 		case 'unsaved-changed': {
 			const index = indexOfTab(draft, event.id);
 			const tab = draft.tabs[index];
@@ -586,7 +608,7 @@ export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapsho
  */
 export function restoreFileTabs(snapshot: FileTabsSnapshot): FileTabs | null {
 	const tabs = snapshot.inputs.map(
-		(input): FileTab => ({ id: fileTabId(input), input, unsaved: false }),
+		(input): FileTab => ({ deleted: false, id: fileTabId(input), input, unsaved: false }),
 	);
 	const ids = tabs.map((tab) => tab.id);
 	const { activeIndex, previewIndex, stickyCount } = snapshot;

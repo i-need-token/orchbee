@@ -118,6 +118,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 						return (
 							<FileTab
 								active={tab.id === tabs.activeId}
+								deleted={tab.deleted}
 								description={input.kind === 'multi-diff' ? '' : (labels[index]?.description ?? '')}
 								domId={fileTabDomId(idPrefix, index)}
 								fileName={input.kind === 'multi-diff' ? null : fileName}

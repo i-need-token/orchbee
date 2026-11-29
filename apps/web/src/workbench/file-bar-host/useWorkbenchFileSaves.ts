@@ -50,8 +50,9 @@ const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
 
 /**
- * VS Code's Save, Save All and Revert File for the shown Workspace's overlay, the two actions of
- * the diff that resolves a save conflict, and the saves and reverts the save question asks for.
+ * VS Code's Save, Save without Formatting, Save All, Revert File and Compare with Saved for the shown
+ * Workspace's overlay, the two actions of the diff that resolves a save conflict, and the saves and
+ * reverts the save question asks for.
  * Save takes the active tab, or the tab named, and writes even without unsaved edits, as VS Code's
  * does; a diff saves the file it shows on its right. Save All writes every tab with unsaved edits.
  * Nothing saves on its own: Desktop's VS Code leaves auto save off.
@@ -65,26 +66,41 @@ export function useWorkbenchFileSaves({
 	workspaceId,
 }: UseWorkbenchFileSavesOptions): FileTabContentPort {
 	const intl = useOrchbeeIntl();
-	// VS Code's Compare opens the diff pinned and gives it the keys.
-	const compare = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
-		const { resource } = target;
-		const title = intl.formatMessage(fileOverlayMessages.saveConflictTitle, {
-			name: splitFileTabPath(resource.path).name,
-		});
-		void openFile(
-			{
-				change: {
-					kind: 'change',
-					left: { kind: 'disk', resource },
-					right: { kind: 'file', resource },
-					title,
+	/**
+	 * The file on disk beside its text in Orchbee, opened pinned with the keys, as VS Code opens the
+	 * diffs of its save conflict and of Compare with Saved.
+	 */
+	const openDiskDiff = useMemoizedFn(
+		(
+			target: WorkbenchFileSaveTarget,
+			purpose: 'conflict' | 'saved',
+			invocation: ActionInvocation,
+		): Promise<ActionResult<void>> => {
+			const { resource } = target;
+			const title = intl.formatMessage(
+				purpose === 'conflict'
+					? fileOverlayMessages.saveConflictTitle
+					: fileOverlayMessages.compareWithSavedTitle,
+				{ name: splitFileTabPath(resource.path).name },
+			);
+			return openFile(
+				{
+					change: {
+						kind: 'change',
+						left: { kind: 'disk', purpose, resource },
+						right: { kind: 'file', resource },
+						title,
+					},
+					focus: true,
+					preview: false,
+					workspaceId: target.workspaceId,
 				},
-				focus: true,
-				preview: false,
-				workspaceId: target.workspaceId,
-			},
-			{ scope: actionScope, source: 'button' },
-		).completion;
+				invocation,
+			).completion;
+		},
+	);
+	const compare = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
+		void openDiskDiff(target, 'conflict', { scope: actionScope, source: 'button' });
 	});
 	const format = useMemoizedFn(
 		(descriptor: Parameters<typeof intl.formatMessage>[0], values: { readonly name: string }) =>
@@ -141,7 +157,8 @@ export function useWorkbenchFileSaves({
 			input: WorkbenchFileOverlayTabInput,
 		): { readonly diff: FileTab; readonly target: WorkbenchFileSaveTarget } | null => {
 			const diff = namedTab(input);
-			if (diff?.input.kind !== 'change' || diff.input.left?.kind !== 'disk') return null;
+			const left = diff?.input.kind === 'change' ? diff.input.left : null;
+			if (diff === undefined || left?.kind !== 'disk' || left.purpose !== 'conflict') return null;
 			const target = targetOf(diff);
 			return target === null ? null : { diff, target };
 		};
@@ -254,6 +271,30 @@ export function useWorkbenchFileSaves({
 				defineAction({
 					category: FILE_CATEGORY,
 					execution: tabExecution,
+					getAvailability: (_context, input) =>
+						targetOf(namedTab(input)) === null ? HIDDEN : ENABLED,
+					handler: {
+						execute: (context, input) => {
+							const target = targetOf(namedTab(input));
+							if (target === null) return SCOPE_CHANGED;
+							context.markCommitted();
+							return openDiskDiff(target, 'saved', {
+								scope: context.scope,
+								source: context.source,
+							});
+						},
+					},
+					// VS Code parity: workbench.files.action.compareWithSaved.
+					id: WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved,
+					input: workbenchFileOverlayTabInput,
+					title: fileOverlayMessages.compareWithSaved,
+				}),
+			),
+			typedRuntime.register(
+				actionScope,
+				defineAction({
+					category: FILE_CATEGORY,
+					execution: tabExecution,
 					getAvailability: (_context, input) => (conflictOf(input) === null ? HIDDEN : ENABLED),
 					handler: {
 						execute: async (context, input) => {
@@ -299,7 +340,7 @@ export function useWorkbenchFileSaves({
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [actionScope, contents, save, saves, targetOf, typedRuntime, workspaceId]);
+	}, [actionScope, contents, openDiskDiff, save, saves, targetOf, typedRuntime, workspaceId]);
 
 	return React.useMemo<FileTabContentPort>(
 		() => ({ closed: () => undefined, revert, save }),

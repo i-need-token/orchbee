@@ -14,10 +14,12 @@ interface FileGitVersion {
 
 /**
  * A file's content on disk, read apart from the text its editors share, as VS Code's save conflict
- * shows it beside that text.
+ * and Compare with Saved show it beside that text.
  */
 interface FileDiskVersion {
 	readonly kind: 'disk';
+	/** The diff it opens in: the one that resolves a save conflict, or Compare with Saved's. */
+	readonly purpose: 'conflict' | 'saved';
 	readonly resource: FileResource;
 }
 

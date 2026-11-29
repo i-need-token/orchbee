@@ -76,9 +76,12 @@ function fileResource(input: unknown): FileResource | null {
 function changeSide(input: unknown): FileChangeSide | null {
 	if (!isRecord(input)) return null;
 	const resource = fileResource(input['resource']);
-	const { kind, ref, repository } = input;
+	const { kind, purpose, ref, repository } = input;
 	if (resource === null) return null;
-	if (kind === 'file' || kind === 'disk') return { kind, resource };
+	if (kind === 'file') return { kind, resource };
+	if (kind === 'disk') {
+		return purpose === 'conflict' || purpose === 'saved' ? { kind, purpose, resource } : null;
+	}
 	return kind === 'git' && (ref === 'HEAD' || ref === 'index') && isName(repository)
 		? { kind, ref, repository, resource }
 		: null;

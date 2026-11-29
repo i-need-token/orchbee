@@ -59,6 +59,18 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.collapseAllDiffs',
 		'Action and title button that collapses every file of a multi-diff tab.',
 	),
+	compareWithSaved: message(
+		'fileOverlay.actions.compareWithSaved',
+		'Action that opens a diff of the active file’s content on disk, on the left, with its text in Orchbee, on the right, as VS Code’s Compare Active File with Saved.',
+	),
+	compareWithSavedTitle: message(
+		'fileOverlay.tabs.compareWithSavedTitle',
+		'Title of the diff tab that Compare Active File with Saved opens, comparing a file’s content on disk, on the left, with its text in Orchbee, on the right. {name} is the file name.',
+	),
+	deletedTabPath: message(
+		'fileOverlay.tabs.deletedPath',
+		'Tooltip of a file tab whose file is gone from disk while the tab keeps its text. {title} is the tab’s tooltip otherwise: the file’s full path, or that path marked as a preview.',
+	),
 	expand: message(
 		'fileOverlay.actions.expand',
 		'Label of the button at the end of the file overlay’s tab row that widens the overlay to the whole window.',
