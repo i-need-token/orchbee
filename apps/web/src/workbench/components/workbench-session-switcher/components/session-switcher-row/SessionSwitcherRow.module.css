@@ -1,4 +1,5 @@
-/* The current Session's check, the label, an unusual state, then the ⋯ that opens the actions. */
+/* The current Session's check, the label, the dot of a Session in the background whose Agent asks
+   for the person, an unusual state, then the ⋯ that opens the actions. */
 .check {
 	display: inline-flex;
 	width: var(--ob-ref-size-icon-md);
@@ -14,9 +15,18 @@
 	white-space: nowrap;
 }
 
+.dot {
+	flex: none;
+	width: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-status-unread);
+}
+
 /* The state and the ⋯ keep to the row's end. */
 .state,
-.label + .actions {
+.label + .actions,
+.dot + .actions {
 	margin-inline-start: auto;
 }
 

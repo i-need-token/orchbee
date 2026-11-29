@@ -22,6 +22,8 @@ mod explanation;
 pub use explanation::TerminalAgentExplainContext;
 mod observation;
 mod semantic;
+mod session_agents;
+pub use session_agents::SessionAgent;
 
 /// Pure name-ownership observation; never grants canonical Agent authority.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

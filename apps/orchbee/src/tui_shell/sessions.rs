@@ -1,17 +1,18 @@
-//! The TUI's Session switcher at work: reads this computer's Sessions, often while the switcher
-//! shows them and less often otherwise, carries out the changes it asks for, and moves this TUI to
-//! another Session, starting it when it is stopped. The Session it leaves keeps running, and the old surface stays on screen until the
-//! new one can draw; a switch that fails leaves it there.
+//! The TUI's Session switcher at work: reads this computer's Sessions and their Agents, at once
+//! when the switcher opens and otherwise every second and a half, carries out the changes it asks
+//! for, and moves this TUI to another Session, starting it when it is stopped. The Session it
+//! leaves keeps running, and the old surface stays on screen until the new one can draw; a switch
+//! that fails leaves it there.
 
 use super::{SurfaceSlot, TerminalSurface, machines, terminal_geometry};
 use crate::{
     background_thread::BackgroundThread,
     client_view::{
         ClientView, Notice,
-        sessions::{Answer, Request, Row, RowState},
+        sessions::{Agent, Answer, Request, Row, RowState},
     },
     local_activation::StartedSession,
-    session_control::{StopWatch, switcher},
+    session_control::{SessionAgent, StopWatch, switcher},
     terminal_device::WindowDimensions,
     workbench_client::{StartupDirectory, TerminalStatus, UiWakeup, WorkbenchClient},
 };
@@ -27,12 +28,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// How often the Sessions are read again while the switcher shows them, as the desktop window's
-/// sessions process reads them.
+/// How often the Sessions are read again, as the desktop window's sessions process reads them: the
+/// switcher marks a Session in the background whose Agent asks for the person, and a notification
+/// names this TUI's Session only while two or more exist.
 const READ_EVERY: Duration = Duration::from_millis(1500);
-/// How often they are read while it does not: a notification names this TUI's Session only while
-/// two or more exist.
-const WATCH_EVERY: Duration = Duration::from_secs(5);
 /// How long a switch may take, from starting the Session to the first frame it can show.
 const SWITCH: Duration = Duration::from_secs(30);
 
@@ -239,7 +238,7 @@ impl Sessions {
             }
         }
         if view.sessions.offered() && self.read.is_none() && now >= self.next_read {
-            self.next_read = now + if wanted { READ_EVERY } else { WATCH_EVERY };
+            self.next_read = now + READ_EVERY;
             self.read =
                 Job::spawn("orchbee-session-read", self.wakeup.clone(), switcher::rows).ok();
         }
@@ -541,5 +540,25 @@ fn row_for(row: switcher::Row) -> Row {
             switcher::RowState::Stopped => RowState::Stopped,
         },
         terminals: row.terminals,
+        agents: row
+            .agents
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(agent_for)
+            .collect(),
     }
+}
+
+fn agent_for(agent: SessionAgent) -> Option<Agent> {
+    Some(Agent {
+        presentation_id: agent.presentation_id,
+        generation: agent.generation,
+        sequence: agent.sequence.parse().ok()?,
+        agent: agent.agent,
+        state: agent.state,
+        completion: agent.completion,
+        workspace: agent.workspace,
+        tab: agent.tab,
+        label: agent.label,
+    })
 }

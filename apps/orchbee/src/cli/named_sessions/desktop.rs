@@ -28,6 +28,9 @@ const MAIN_LINE: usize = 16 * 1024;
 const LARGEST_REQUEST: u64 = (1 << 53) - 1;
 /// How often the list is read while nothing asks for it sooner.
 const POLL: Duration = Duration::from_millis(1_500);
+/// The most Agents one `sessions` line carries, which keeps it far below the line Main accepts; a
+/// Session whose Agents would pass it carries none.
+const LINE_AGENTS: usize = 256;
 
 /// One line of Main's.
 enum Line {
@@ -167,11 +170,14 @@ pub(crate) fn serve() -> Output {
             })
             .collect();
         if sent.as_ref() != Some(&shown) {
+            let mut room = LINE_AGENTS;
             let sessions: Vec<Value> = shown
                 .iter()
                 .map(|row| {
+                    let agents = row.agents.as_ref().filter(|agents| agents.len() <= room);
+                    room -= agents.map_or(0, Vec::len);
                     json!({ "name": row.name, "label": row.label, "state": row.state.word(),
-                        "terminals": row.terminals })
+                        "terminals": row.terminals, "agents": agents })
                 })
                 .collect();
             if write(

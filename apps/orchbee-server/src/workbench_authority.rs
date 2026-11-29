@@ -38,7 +38,7 @@ mod agent_reports;
 mod panel_agent;
 mod report_membership;
 pub use panel_agent::{
-    TerminalAgentBinding, TerminalAgentExplainContext, TerminalAgentNameOwner,
+    SessionAgent, TerminalAgentBinding, TerminalAgentExplainContext, TerminalAgentNameOwner,
     TerminalAgentProcessObservation, TerminalAgentProcessOutcome, TerminalAgentScreenObservation,
 };
 mod panel_metadata;

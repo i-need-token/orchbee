@@ -34,7 +34,17 @@
 	white-space: nowrap;
 }
 
-/* A shortened label shows whole above what the button does. */
+/* The unread dot of a Session in the background whose Agent asks for the person. */
+.dot {
+	flex: none;
+	width: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-status-unread);
+}
+
+/* A shortened label shows whole above what the button does, and what the Sessions in the
+   background ask for follows it. */
 .tooltipLines {
 	display: flex;
 	flex-direction: column;

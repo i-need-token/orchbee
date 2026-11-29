@@ -149,6 +149,7 @@ pub(super) fn render(
             &mut halos,
             hits.as_deref_mut(),
         );
+        super::super::sessions::tint_dot(frame, row, view, theme);
         halos.text(row);
         sidebar_chrome::render_touch_sidebar_toggle(
             frame,

@@ -25,7 +25,7 @@ pub use workbench_authority::{
     PreparedWorkbenchRestoreBinding, PreparedWorkbenchTabClose,
     PreparedWorkbenchTabClosePublication, PreparedWorkbenchTabCloseResume,
     PreparedWorkbenchTabCreate, PreparedWorkbenchTabMove, PreparedWorkbenchTabSettlement,
-    PreparedWorktreeRebind, RetainedAgentSession, StagedWorkbenchPanelCreateMetadata,
+    PreparedWorktreeRebind, RetainedAgentSession, SessionAgent, StagedWorkbenchPanelCreateMetadata,
     StagedWorkbenchTabCreateMetadata, TabDuplicatePlan, TabSetCloseAdmission, TabSetCloseBegin,
     TabSetCloseMemberPlan, TabSetCloseMemberState, TabSetClosePlan, TerminalAgentBinding,
     TerminalAgentExplainContext, TerminalAgentNameOwner, TerminalAgentProcessObservation,

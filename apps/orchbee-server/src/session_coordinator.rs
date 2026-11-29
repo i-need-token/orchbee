@@ -125,6 +125,13 @@ impl SessionCoordinator {
             .count()
     }
 
+    /// At most `limit` of the Session's Agents, as a `query` reply lists them; none without a
+    /// Workbench or while its terminals' generations cannot be read.
+    pub(crate) fn session_agents(&self, limit: usize) -> Option<Vec<orchbee_server::SessionAgent>> {
+        let facts = self.terminal_agent_bindings().ok()?;
+        Some(self.workbench.as_ref()?.session_agents(&facts, limit))
+    }
+
     /// Whether a terminal runs or may run: one counted by [`Self::terminal_count`], or a launch
     /// that has not settled.
     pub(crate) fn terminal_activity(&self) -> bool {

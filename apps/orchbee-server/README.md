@@ -102,7 +102,8 @@ generations, is left out rather than listed with guessed facts; a Server that di
 Worker lists neither. Its `extensions` carry `clients`, on Windows while a Worker is listed
 `background-programs`, which a restart's check reads, and while a Worker is listed whose moves a
 failed move stopped, `moves-stopped` ([messages](../../schemas/connection/README.md#messages)),
-which `status server` reads. The query
+which `status server` reads, and the Session's Agents as `agents`, which the
+[Session switchers](../orchbee/docs/session-switcher.md#sessions-in-the-background) read. The query
 creates no Connection generation or Workbench/viewer state, acquires no shutdown record lease, and
 closes after one reply, including when Client capacity is full. These are diagnostic facts, never an operation grant or proof of
 future availability. The [runtime status contract](../orchbee/docs/native-runtime-status.md) owns

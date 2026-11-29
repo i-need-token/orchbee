@@ -1,8 +1,33 @@
+import type { WorkbenchAgentState } from './workbench-agent-observation';
+
+/** One Agent a Session's Server lists, and where its terminal sits. */
+export interface WorkbenchSessionAgent {
+	/** The reported Agent label, such as `claude`. */
+	readonly agent: string;
+	/** The terminal's place among its Panel's child terminals, from 1; null for the primary one. */
+	readonly child: number | null;
+	readonly completion: 'acknowledged' | 'awaiting-input' | 'none';
+	/** The terminal's incarnation, which a terminal that replaces it does not share. */
+	readonly generation: string;
+	/** The terminal's own label. */
+	readonly label: string;
+	/** The Panel's place among its Tab's Panels, from 1. */
+	readonly panel: number;
+	readonly presentationId: string;
+	/** Decimal digits that advance when the Agent's label or state changes. */
+	readonly sequence: string;
+	readonly state: WorkbenchAgentState;
+	readonly tab: string;
+	readonly workspace: string;
+}
+
 /**
  * One Session of this computer as the Session switcher shows it. A Session that is neither running
  * nor starting or stopping reads as stopped, since switching to it starts it.
  */
 export interface WorkbenchSessionRow {
+	/** The Agents its Server lists, while one answers and lists them. */
+	readonly agents: readonly WorkbenchSessionAgent[] | null;
 	/** Its display name, which replaces its name in the switcher; null without one. */
 	readonly label: string | null;
 	/** The name commands select it by. */

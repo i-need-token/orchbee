@@ -168,7 +168,9 @@ pub mod application {
             format_configuration_binding,
         };
         pub mod sessions {
-            pub use crate::client_view::sessions::{Answer, Request, Row, RowState, Switcher};
+            pub use crate::client_view::sessions::{
+                Agent, Answer, Request, Row, RowState, Switcher,
+            };
         }
     }
 

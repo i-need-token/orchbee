@@ -217,6 +217,12 @@ impl LocalTerminalService {
         u32::try_from(coordinator.terminal_count()).unwrap_or(u32::MAX)
     }
 
+    /// At most `limit` of the Session's Agents, as the `query` reply lists them; none while the
+    /// coordinator cannot say.
+    pub(crate) fn session_agents(&self, limit: usize) -> Option<Vec<orchbee_server::SessionAgent>> {
+        self.coordinator.lock().ok()?.session_agents(limit)
+    }
+
     /// Whether a terminal runs, or a launch has not settled. A poisoned coordinator reads as one.
     pub(crate) fn terminal_activity(&self) -> bool {
         self.coordinator

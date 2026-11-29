@@ -17,6 +17,8 @@ use orchbee_connection_handshake::{
 };
 use orchbee_local_ipc::LocalStream;
 
+use orchbee_server::SessionAgent;
+
 use super::{ServerIdentity, diagnostic, send_handshake};
 use crate::{
     client_connection_registry::ClientOffer, local_terminal_service::LocalTerminalService,
@@ -31,6 +33,9 @@ const CLIENTS: &str = "clients";
 const BACKGROUND_PROGRAMS: &str = "background-programs";
 /// The extension that names the step and reason of the failed move that stopped the Worker's moves.
 const MOVES_STOPPED: &str = "moves-stopped";
+/// The extension that lists the Session's Agents, and how many it lists at most.
+const AGENTS: &str = "agents";
+const AGENT_ROWS: usize = 64;
 
 /// Sends the `query-result` for the connection accepted at `accepted`; the caller closes the
 /// connection. `clients` is what each connected Client offered, and `keeps_terminals` whether this
@@ -59,7 +64,8 @@ pub(super) fn respond(
         .worker
         .get()
         .and_then(|_| terminals.moves_stopped());
-    let built = extensions(clients, programs, stopped).and_then(|extensions| {
+    let agents = terminals.session_agents(AGENT_ROWS);
+    let built = extensions(clients, programs, stopped, agents.as_deref()).and_then(|extensions| {
         result(
             identity,
             state,
@@ -80,12 +86,14 @@ pub(super) fn respond(
 }
 
 /// The reply's `extensions`: each connected Client's offer as `clients`, the count of background
-/// programs the Worker runs as `background-programs` when it gave one, and the step and reason of
-/// the failed move that stopped its moves as `moves-stopped` when one did.
+/// programs the Worker runs as `background-programs` when it gave one, the step and reason of the
+/// failed move that stopped its moves as `moves-stopped` when one did, and the Session's Agents as
+/// `agents` when the coordinator listed them.
 fn extensions(
     clients: &[ClientOffer],
     programs: Option<u32>,
     stopped: Option<(TerminalMoveToken, TerminalMoveToken)>,
+    agents: Option<&[SessionAgent]>,
 ) -> Result<Extensions, InvalidValue> {
     let mut extensions = Extensions::new();
     let clients = clients
@@ -107,6 +115,27 @@ fn extensions(
             CapabilityName::new(MOVES_STOPPED)?,
             serde_json::json!({ "step": step.as_str(), "reason": reason.as_str() }),
         )?;
+    }
+    if let Some(agents) = agents {
+        let agents = agents
+            .iter()
+            .map(|agent| {
+                Ok(serde_json::json!({
+                    "presentationId": agent.presentation_id.as_str(),
+                    "generation": agent.generation,
+                    "sequence": agent.sequence.value().to_string(),
+                    "agent": agent.agent,
+                    "state": serde_json::to_value(agent.state).map_err(|_| InvalidValue)?,
+                    "completion": serde_json::to_value(agent.completion).map_err(|_| InvalidValue)?,
+                    "workspace": agent.workspace,
+                    "tab": agent.tab,
+                    "panel": agent.panel,
+                    "child": agent.child,
+                    "label": agent.label,
+                }))
+            })
+            .collect::<Result<Vec<_>, InvalidValue>>()?;
+        extensions.insert(CapabilityName::new(AGENTS)?, agents.into())?;
     }
     Ok(extensions)
 }

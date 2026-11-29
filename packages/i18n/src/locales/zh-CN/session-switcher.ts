@@ -2,6 +2,9 @@ import type { SessionSwitcherMessageId } from '../en-US';
 
 export const zhCNSessionSwitcherMessages = {
 	'session.switcher.action': '切换会话…',
+	'session.switcher.background.attention': '{session}：{count} 个智能体需要处理',
+	'session.switcher.background.failed': '{session}：{count} 个智能体失败',
+	'session.switcher.background.finished': '{session}：{count} 个智能体已完成',
 	'session.switcher.cancel': '取消',
 	'session.switcher.close': '关闭',
 	'session.switcher.commandName': '命令里叫 {name}',

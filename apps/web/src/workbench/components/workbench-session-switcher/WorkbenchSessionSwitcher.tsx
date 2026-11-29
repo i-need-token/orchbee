@@ -16,6 +16,7 @@ import { useRef, useState, type ReactNode } from 'react';
 
 import type { WorkbenchSessionSwitcherView } from '../../hooks/useWorkbenchSessionSwitcher';
 import { matchingSessions } from '../../model/workbench-session-rows';
+import { formatWorkbenchSessionCalls } from '../../utils/formatWorkbenchSessionCalls';
 import { SessionSwitcherRow } from './components/session-switcher-row/SessionSwitcherRow';
 import styles from './WorkbenchSessionSwitcher.module.css';
 
@@ -28,7 +29,9 @@ interface WorkbenchSessionSwitcherProps {
 /**
  * The button naming the Session this window shows, after the sidebar button, and its menu: every
  * Session of this computer under a search field, then New Session…. A row's press shows its Session
- * here; its ⋯, a right-click or → opens what can be done to it.
+ * here; its ⋯, a right-click or → opens what can be done to it. While an Agent of a Session in the
+ * background asks for the person, the button and that Session's row show a dot, and the button's
+ * tooltip says what each such Session's Agents ask for.
  */
 export function WorkbenchSessionSwitcher({
 	switcher,
@@ -48,6 +51,15 @@ export function WorkbenchSessionSwitcher({
 	const label = switcher.current?.label ?? '';
 	const nameCut = measured !== null && measured.label === label && measured.cut;
 	const rows = matchingSessions(switcher.rows, (row) => row.label, query);
+	// Session names are unique, and one Session's lines differ from each other.
+	const calls = switcher.rows.flatMap((row) =>
+		row.calls === null
+			? []
+			: formatWorkbenchSessionCalls(intl, row.label, row.calls).map((text) => ({
+					key: `${row.name}\0${text}`,
+					text,
+				})),
+	);
 	return (
 		<Tooltip
 			onOpenChange={(open) => {
@@ -73,6 +85,9 @@ export function WorkbenchSessionSwitcher({
 						<TooltipTrigger
 							render={
 								<Button
+									aria-description={
+										calls.length === 0 ? undefined : calls.map((call) => call.text).join('\n')
+									}
 									aria-label={intl.formatMessage(sessionSwitcherMessages.triggerName, {
 										session: label,
 									})}
@@ -90,6 +105,7 @@ export function WorkbenchSessionSwitcher({
 					<span className={styles['name']} ref={name}>
 						{label}
 					</span>
+					{calls.length === 0 ? null : <span className={styles['dot']} />}
 					<ProductIcon name='chevron-down' size='disclosure' />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align='start'>
@@ -125,12 +141,16 @@ export function WorkbenchSessionSwitcher({
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
-			{/* A shortened name shows whole above what the button does. */}
+			{/* A shortened name shows whole above what the button does, and what the Sessions in the
+			    background ask for follows it. */}
 			<TooltipContent align='start' side='bottom'>
-				{nameCut ? (
+				{nameCut || calls.length > 0 ? (
 					<span className={styles['tooltipLines']}>
-						<span>{label}</span>
+						{nameCut ? <span>{label}</span> : null}
 						<span>{intl.formatMessage(sessionSwitcherMessages.trigger)}</span>
+						{calls.map((call) => (
+							<span key={call.key}>{call.text}</span>
+						))}
 					</span>
 				) : (
 					intl.formatMessage(sessionSwitcherMessages.trigger)

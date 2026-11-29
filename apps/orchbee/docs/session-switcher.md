@@ -31,8 +31,11 @@ ends it.
 | Main    | `refresh`  |                                | Read the list again at once, as the menu asks when it opens                                                                      |
 | Main    | `request`  | `request`, `intent`            | One change, under a number from 1 to 2⁵³ − 1 that its answer repeats; the process carries requests out side by side as they come |
 
-A Session is its `name`, `label` (its display name, or null), `state` and `terminals` (how many
-its Server runs, or null while none answers). `state` is `running`, `starting`, `stopping` or
+A Session is its `name`, `label` (its display name, or null), `state`, `terminals` (how many
+its Server runs, or null while none answers) and `agents` (the Agents its Server lists in its
+[`query` answer](../../../schemas/connection/README.md#messages), as that answer spells them, or
+null while none answers or lists them). One line carries at most 256 Agents, and a Session whose
+Agents would pass that carries null. `state` is `running`, `starting`, `stopping` or
 `stopped`; a Session the read cannot place reads `stopped`, since switching to it starts it and a
 start that fails says why. An intent is `create` with `name`, `label` and `copy` (the Session whose
 settings and saved machines it copies, or null for the defaults), `rename` with `name` and `label`
@@ -47,6 +50,16 @@ and the Session reads `stopping` meanwhile, even while its Server still answers.
 A switch never reaches the process: Main carries it out, as the
 [Desktop README](../../desktop/README.md#session-switching) describes.
 
+## Sessions in the background
+
+A Session the window or TUI does not show is in the background. While one of its Agents needs
+attention, failed, or finished a turn no one has looked at since, as its Server's `agents` say, the
+switcher shows the unread dot after the Session's label in the menu and after the current Session's
+label on the switcher itself; the desktop switcher's tooltip says, for each such Session, how many
+of its Agents ask for each. The dot follows the Agents, so it goes once they no longer ask, and a
+Session the window or TUI shows marks its Agents on its sidebar and Tabs instead. A stopped Session
+has no Agents to list.
+
 ## In the TUI
 
 `Ctrl+b s` opens the switcher's menu, centered, at every presentable tier, and the switcher control
@@ -55,9 +68,10 @@ has no binding of its own to configure: it opens the menu unless a configured bi
 `Ctrl+b s`. In the menu `Enter` switches to the row under the cursor, and `→` or the row's `▸`
 opens its actions, which `←` and `Esc` close; a right-click stays reserved, as
 [mouse input](../../../docs/tui/mouse-input.md) keeps it. The TUI reads the Sessions as the desktop
-sessions process does, through `session_control`, while the menu shows them, at once after a
-change, and while its Session's Server is lost, and otherwise every five seconds, so that a
-notification knows whether two or more Sessions exist; it carries out a change on its own thread.
+sessions process does, through `session_control`, about every one and a half seconds, and at once
+when the menu opens, a change ends or its Session's Server is lost, so that it marks the
+[Sessions in the background](#sessions-in-the-background) and a notification knows whether two or
+more Sessions exist; it carries out a change on its own thread.
 
 A switch starts the Session when it is stopped and opens what the Session holds, as a later desktop
 document does: a Session holding no Workspace shows the no-Workspace entry. The Session this TUI

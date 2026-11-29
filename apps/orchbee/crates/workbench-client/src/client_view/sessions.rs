@@ -7,6 +7,7 @@
 
 use super::{KeyCode, KeyEvent, KeyKind, Modifiers};
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
+use orchbee_workbench_protocol::{AgentCompletion, PanelAgentState};
 
 /// The Session every environment starts when none is named.
 pub const DEFAULT_SESSION: &str = "default";
@@ -39,6 +40,36 @@ pub struct Row {
     pub state: RowState,
     /// The terminals its Server runs, while one answers.
     pub terminals: Option<u32>,
+    /// The Agents its Server lists; none while none answers or lists them.
+    pub agents: Vec<Agent>,
+}
+
+/// One Agent a Session's Server lists, and where its terminal sits.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Agent {
+    pub presentation_id: String,
+    /// The terminal's incarnation, which a terminal that replaces it does not share.
+    pub generation: String,
+    /// Advances when the Agent's label or state changes.
+    pub sequence: u64,
+    pub agent: String,
+    pub state: PanelAgentState,
+    pub completion: AgentCompletion,
+    pub workspace: String,
+    pub tab: String,
+    /// The terminal's own label.
+    pub label: String,
+}
+
+impl Agent {
+    /// Whether it asks for the person: it needs attention, failed, or finished a turn no one has
+    /// looked at since.
+    fn calls(&self) -> bool {
+        matches!(
+            self.completion.display(self.state),
+            PanelAgentState::Blocked | PanelAgentState::Error | PanelAgentState::Done
+        )
+    }
 }
 
 impl Row {
@@ -263,6 +294,18 @@ impl Switcher {
         }
         self.current_row()
             .map(|row| Self::label(row, self.default_label))
+    }
+
+    /// Whether `row` is a Session in the background one of whose Agents asks for the person, which
+    /// its row's dot says.
+    pub(crate) fn calls(&self, row: &Row) -> bool {
+        row.name != self.current && row.agents.iter().any(Agent::calls)
+    }
+
+    /// Whether any Session in the background has an Agent that asks for the person, which the
+    /// switcher control's dot says.
+    pub(crate) fn background_calls(&self) -> bool {
+        self.rows.iter().any(|row| self.calls(row))
     }
 
     /// The state the last reading found the Session this TUI shows in.

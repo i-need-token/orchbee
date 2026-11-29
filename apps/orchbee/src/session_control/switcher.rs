@@ -46,6 +46,8 @@ pub(crate) struct Row {
     pub(crate) state: RowState,
     /// The terminals its Server runs, while one answers.
     pub(crate) terminals: Option<u32>,
+    /// The Agents its Server lists, while one answers and lists them.
+    pub(crate) agents: Option<Vec<super::SessionAgent>>,
 }
 
 /// One change a switcher asks for.
@@ -139,11 +141,15 @@ pub(crate) fn rows() -> Vec<Row> {
                 Some(SessionState::Stopping | SessionState::Deleting) => RowState::Stopping,
                 _ => RowState::Stopped,
             };
+            let (terminals, agents) = observed.map_or((None, None), |observed| {
+                (observed.terminals, observed.agents)
+            });
             Row {
                 name: entry.name.as_str().to_owned(),
                 label: entry.label.clone(),
                 state,
-                terminals: observed.and_then(|observed| observed.terminals),
+                terminals,
+                agents,
             }
         })
         .collect()

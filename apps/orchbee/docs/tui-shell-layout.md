@@ -756,7 +756,9 @@ the same marker after Settings, before Update while it shows.
 
 Where a build offers the [Session switcher](session-switcher.md#in-the-tui), its control names the
 Session this TUI shows, by its display name, `Default` (`默认`) for an unnamed `default`, or its
-name, followed by `▾`. It is an ordinary standing-chrome button whose name truncates with an
+name, followed by `▾`. While a [Session in the background](session-switcher.md#sessions-in-the-background)
+asks for the person, the unread `•` precedes the `▾` after a blank, as it follows that Session's
+label in the menu. It is an ordinary standing-chrome button whose name truncates with an
 ellipsis; a press opens the switcher as `Ctrl+b s` does, and it shows pressed while the menu is
 open.
 

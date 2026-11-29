@@ -1,5 +1,11 @@
 export const enUSSessionSwitcherMessages = {
 	'session.switcher.action': 'Switch Session…',
+	'session.switcher.background.attention':
+		'{session}: {count, plural, one {# Agent needs} other {# Agents need}} attention',
+	'session.switcher.background.failed':
+		'{session}: {count, plural, one {# Agent} other {# Agents}} failed',
+	'session.switcher.background.finished':
+		'{session}: {count, plural, one {# Agent} other {# Agents}} finished',
 	'session.switcher.cancel': 'Cancel',
 	'session.switcher.close': 'Close',
 	'session.switcher.commandName': 'Commands call it {name}',

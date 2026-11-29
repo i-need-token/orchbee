@@ -12,11 +12,42 @@ const DesktopSessionLabelSchema = z.string().min(1).max(128);
 /** The page's number for one request, which its answer repeats. */
 const RequestSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
+/** A name an Agent carries: at most 64 characters, which UTF-16 spells in at most 128 code units. */
+const DesktopSessionAgentTextSchema = z.string().max(128);
+
+/** A place from 1, as a Panel among its Tab's Panels. */
+const DesktopSessionPlaceSchema = z.number().int().min(1).max(1_000_000);
+
+/**
+ * One Agent a Session's Server lists, and where its terminal sits: what the switcher's dot and the
+ * notifications about a Session the window does not show come from.
+ */
+const DesktopSessionAgentSchema = z.strictObject({
+	agent: DesktopSessionAgentTextSchema.min(1),
+	/** The terminal's place among its Panel's child terminals; null for the primary one. */
+	child: DesktopSessionPlaceSchema.nullable(),
+	completion: z.enum(['acknowledged', 'awaiting-input', 'none']),
+	/** The terminal's incarnation, which a terminal that replaces it does not share. */
+	generation: z.string().regex(/^[0-9a-f]{32}$/u),
+	/** The terminal's own label. */
+	label: DesktopSessionAgentTextSchema,
+	/** The Panel's place among its Tab's Panels. */
+	panel: DesktopSessionPlaceSchema,
+	presentationId: z.string().min(1).max(128),
+	/** Decimal digits that advance when the Agent's label or state changes. */
+	sequence: z.string().regex(/^(?:0|[1-9][0-9]{0,19})$/u),
+	state: z.enum(['blocked', 'done', 'error', 'idle', 'opening', 'unknown', 'working']),
+	tab: DesktopSessionAgentTextSchema,
+	workspace: DesktopSessionAgentTextSchema,
+});
+
 /**
  * One Session as the switcher shows it. A Session that reads as neither running nor in a start or
  * stop reads as stopped, since switching to it starts it and says what stops it.
  */
 export const DesktopSessionRowSchema = z.strictObject({
+	/** The Agents the Session's Server lists, while one answers and lists them. */
+	agents: z.array(DesktopSessionAgentSchema).max(64).nullable(),
 	label: DesktopSessionLabelSchema.nullable(),
 	name: DesktopSessionNameSchema,
 	state: z.enum(['running', 'starting', 'stopped', 'stopping']),

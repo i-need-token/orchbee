@@ -12,7 +12,7 @@ pub(crate) use stop::{
 };
 
 use crate::cli_outcome::SessionState;
-use orchbee_connection_handshake::ProcessState;
+use orchbee_connection_handshake::{ProcessState, QueryResult};
 use orchbee_local_client_protocol::ConnectClientError;
 use orchbee_local_ipc::LocalIo;
 use orchbee_local_runtime::{
@@ -20,7 +20,15 @@ use orchbee_local_runtime::{
     NamedSessionDeleteFailure, NamedSessionDeleteOutcome, NamedSessionEntry, RendezvousError,
     SessionCatalog as Catalog, SessionChangeFailure, SessionLifetimeObservation, SessionName,
 };
+use orchbee_workbench_protocol::{AgentCompletion, PanelAgentState};
+use serde::{Deserialize, Serialize};
 use std::{io, time::Instant};
+
+/// The `query` extension that lists a Session's Agents, how many it lists at most, and the
+/// characters of each name it carries.
+const AGENTS: &str = "agents";
+const AGENT_ROWS: usize = 64;
+const AGENT_TEXT: usize = 64;
 
 /// Whether this build offers the Session switcher, which the desktop window reaches through
 /// `--desktop-sessions` and the TUI through `Ctrl+b s`: development and test builds only, until the
@@ -71,6 +79,8 @@ pub(crate) struct Observed {
     pub(crate) pid: Option<u32>,
     /// The terminals that Server runs.
     pub(crate) terminals: Option<u32>,
+    /// The Agents that Server lists, when it lists them.
+    pub(crate) agents: Option<Vec<SessionAgent>>,
 }
 
 impl Observed {
@@ -79,8 +89,61 @@ impl Observed {
             state,
             pid: None,
             terminals: None,
+            agents: None,
         }
     }
+}
+
+/// One Agent a Session's Server lists in its `query` answer, and where its terminal sits, as the
+/// [connection messages](../../../schemas/connection/README.md#messages) spell it: what a
+/// switcher's dot and notifications about a Session the window does not show come from.
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SessionAgent {
+    pub(crate) presentation_id: String,
+    /// The terminal's incarnation, which a terminal that replaces it does not share.
+    pub(crate) generation: String,
+    /// Decimal digits that advance when the Agent's label or state changes.
+    pub(crate) sequence: String,
+    pub(crate) agent: String,
+    pub(crate) state: PanelAgentState,
+    pub(crate) completion: AgentCompletion,
+    pub(crate) workspace: String,
+    pub(crate) tab: String,
+    /// The Panel's place among its Tab's Panels, from 1.
+    pub(crate) panel: u32,
+    /// The terminal's place among its Panel's child terminals, from 1; none for the primary one.
+    pub(crate) child: Option<u32>,
+    pub(crate) label: String,
+}
+
+impl SessionAgent {
+    fn valid(&self) -> bool {
+        let text = |value: &str| value.chars().count() <= AGENT_TEXT;
+        (1..=128).contains(&self.presentation_id.len())
+            && self.generation.len() == 32
+            && self
+                .generation
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+            && self
+                .sequence
+                .parse::<u64>()
+                .is_ok_and(|sequence| sequence.to_string() == self.sequence)
+            && !self.agent.is_empty()
+            && [&self.agent, &self.workspace, &self.tab, &self.label]
+                .into_iter()
+                .all(|value| text(value))
+            && self.panel >= 1
+            && self.child.is_none_or(|child| child >= 1)
+    }
+}
+
+/// The Agents `result` lists; none when it lists none, or one falls outside the grammar.
+fn agents(result: &QueryResult) -> Option<Vec<SessionAgent>> {
+    let agents: Vec<SessionAgent> =
+        serde_json::from_value(result.extensions().get(AGENTS)?.clone()).ok()?;
+    (agents.len() <= AGENT_ROWS && agents.iter().all(SessionAgent::valid)).then_some(agents)
 }
 
 /// The lifecycle state of the Session `entry` names, with its Server's process and terminals while
@@ -139,6 +202,7 @@ pub(crate) fn observe(
                 },
                 pid: Some(server.pid.get()),
                 terminals: Some(server.terminals),
+                agents: agents(&result),
             },
             None => Observed::at_rest(SessionState::Running),
         }),

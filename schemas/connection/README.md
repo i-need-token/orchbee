@@ -121,8 +121,16 @@ decoders only.
   outlive a restart and are not counted. While it lists a Worker whose moves of terminals from older
   Terminal Hosts a failed move stopped, it adds `moves-stopped`: an object with exactly `step` and
   `reason`, each 1 to 32 bytes of lowercase ASCII letters, digits and `-`, naming the step that
-  failed and why, as that Worker's diagnostics record them. A reader that does not know them
-  ignores them.
+  failed and why, as that Worker's diagnostics record them. While its Workbench can say, it adds
+  `agents`: at most 64 objects, one for each terminal holding an Agent, in Workspace, Tab and Panel
+  order, leaving out the terminals an accepted Close is removing. Each has exactly `presentationId`;
+  `generation`, 32 lowercase hexadecimal digits naming the terminal's incarnation; `sequence`,
+  decimal digits that advance when the Agent's label or state changes; `agent`, its label; `state`
+  and `completion`, as the panel Agent reads spell them; `workspace`; `tab`, the Tab's shown name;
+  `panel`, the Panel's place in its Tab from 1; `child`, the terminal's place among its Panel's
+  child terminals from 1, or null for the primary one; and `label`, the terminal's own label. The
+  four names carry at most 64 characters, a longer one ending in `…`. A reader that does not know
+  them ignores them.
 
 ## Admission
 

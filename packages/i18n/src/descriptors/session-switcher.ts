@@ -8,6 +8,18 @@ const message = createMessageDescriptorFactory(enUSSessionSwitcherMessages);
 /** `session` is a Session's label as the switcher shows it: its display name, Default, or its name. */
 export const sessionSwitcherMessages = defineMessages({
 	action: message('session.switcher.action', 'Action search entry that opens the Session menu.'),
+	backgroundAttention: message(
+		'session.switcher.background.attention',
+		'Tooltip line of the Session switcher button for a Session in the background. count is how many of its Agents need attention.',
+	),
+	backgroundFailed: message(
+		'session.switcher.background.failed',
+		'Tooltip line of the Session switcher button for a Session in the background. count is how many of its Agents failed.',
+	),
+	backgroundFinished: message(
+		'session.switcher.background.finished',
+		'Tooltip line of the Session switcher button for a Session in the background. count is how many of its Agents finished a turn no one has looked at.',
+	),
 	cancel: message('session.switcher.cancel'),
 	close: message('session.switcher.close'),
 	commandName: message(

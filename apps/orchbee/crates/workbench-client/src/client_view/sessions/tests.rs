@@ -10,6 +10,7 @@ fn row(name: &str) -> Row {
         label: None,
         state: RowState::Running,
         terminals: None,
+        agents: Vec::new(),
     }
 }
 
