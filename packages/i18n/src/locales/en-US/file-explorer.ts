@@ -6,6 +6,7 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.actions.cut': 'Cut',
 	'fileExplorer.actions.delete': 'Delete',
 	'fileExplorer.actions.deletePermanently': 'Delete Permanently',
+	'fileExplorer.actions.findInFolder': 'Find in Folder…',
 	'fileExplorer.actions.insertPaths': 'Insert Path into Terminal',
 	'fileExplorer.actions.newFile': 'New File…',
 	'fileExplorer.actions.newFolder': 'New Folder…',

@@ -78,6 +78,8 @@ export const zhCNKeyboardShortcutMessages = {
 	'keyboard.shortcuts.availability.tabPosition': '对应标签页位置存在时可用',
 	'keyboard.shortcuts.availability.widget': '焦点在列表或树的某一行上时可用',
 	'keyboard.shortcuts.availability.workbench': '窗口内任意位置可用',
+	'keyboard.shortcuts.availability.workbenchOutsideTerminals':
+		'窗口内除终端及其查找栏外任意位置可用，终端里这个键留给终端',
 	'keyboard.shortcuts.category': '键盘快捷键',
 	'keyboard.shortcuts.conflict':
 		'{shortcut} 与“{action}”冲突（{scope}，{source}；{availability}）。',

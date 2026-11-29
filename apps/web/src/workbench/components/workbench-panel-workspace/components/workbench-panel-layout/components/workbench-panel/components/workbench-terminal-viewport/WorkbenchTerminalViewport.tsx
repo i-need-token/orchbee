@@ -15,6 +15,7 @@ import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelM
 import { useWorkbenchTerminalContextMenu } from './hooks/useWorkbenchTerminalContextMenu';
 import { useWorkbenchTerminalActions } from './hooks/useWorkbenchTerminalActions';
 import { useWorkbenchTerminalPathDrop } from './hooks/useWorkbenchTerminalPathDrop';
+import { useWorkbenchTerminalSelection } from './hooks/useWorkbenchTerminalSelection';
 import styles from './WorkbenchTerminalViewport.module.css';
 
 interface WorkbenchTerminalViewportProps {
@@ -62,6 +63,11 @@ export function WorkbenchTerminalViewport({
 		terminal.presentationId,
 		terminalActions.scope,
 		viewportRef,
+	);
+	useWorkbenchTerminalSelection(
+		layer.mode === 'active' ? view.terminalSelections : undefined,
+		viewportRef,
+		terminalActions.selectionText,
 	);
 	const panelEntries = buildWorkbenchPanelMenuEntries({
 		panelId,

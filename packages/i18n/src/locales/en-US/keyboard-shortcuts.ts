@@ -79,6 +79,8 @@ export const enUSKeyboardShortcutMessages = {
 	'keyboard.shortcuts.availability.tabPosition': 'When that tab position exists',
 	'keyboard.shortcuts.availability.widget': 'When a list or tree row has focus',
 	'keyboard.shortcuts.availability.workbench': 'Anywhere in the window',
+	'keyboard.shortcuts.availability.workbenchOutsideTerminals':
+		'Anywhere in the window except a terminal and its find bar, which keep the keys',
 	'keyboard.shortcuts.category': 'Keyboard shortcuts',
 	'keyboard.shortcuts.conflict':
 		'{shortcut} conflicts with {action} ({scope}, {source}; {availability}).',

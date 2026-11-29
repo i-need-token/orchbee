@@ -28,3 +28,5 @@ export { previewTextMatch, textSearchRowPreview } from './text-search-preview';
 export type { TextSearchRowPreview } from './text-search-preview';
 export { planTextSearch, searchRegexError } from './text-search-query';
 export type { TextSearchInput } from './text-search-query';
+export { seedTextSearchInput } from './seedTextSearchInput';
+export type { TextSearchSeed } from './seedTextSearchInput';

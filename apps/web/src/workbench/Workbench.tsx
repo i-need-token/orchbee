@@ -634,6 +634,7 @@ export function Workbench({
 								: fileBarOverlay.atWindowEnd
 						}
 						fileOperations={fileBarView.fileOperations}
+						findInFolders={fileBarContent.findInFolders}
 						leadingPlace={
 							(
 								fileBarOverlay === null
@@ -653,6 +654,7 @@ export function Workbench({
 						reportActionOutcome={view.reportActionOutcome}
 						returnToTerminal={view.returnToTerminal}
 						rowMenu={fileBarContent.rowMenu}
+						searchFind={fileBarContent.searchFind}
 						session={fileBarContent.session}
 						settings={userSettings}
 						shortcutLabelForAction={shortcutLabelForAction}
@@ -944,6 +946,7 @@ export function Workbench({
 												terminalContextId={terminalContext.terminalContextId}
 												terminalFocusRequest={view.terminalFocusRequest}
 												terminalPathDrops={fileBarView?.terminalPathDrops}
+												terminalSelections={fileBarView?.terminalSelections}
 												terminalSurface={terminalSurface}
 											/>
 										) : (

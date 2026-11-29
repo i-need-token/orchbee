@@ -19,6 +19,8 @@ import type { ExplorerClipboard } from '../types/explorer-clipboard';
 import type { ExplorerTerminals } from '../types/explorer-terminals';
 
 interface UseFileExplorerActionsOptions {
+	/** Shows the Search view searching files to include: where Find in Folder searches. */
+	readonly findInFolders: (includes: string) => void;
 	/** Opens a file in the file overlay. */
 	readonly openFile: FileOverlayOpenFile;
 	/** The scope the Explorer's own scope nests in. */
@@ -58,6 +60,7 @@ function windowClipboard(): ExplorerClipboard {
  * finds its title Actions only then.
  */
 export function useFileExplorerActions({
+	findInFolders,
 	openFile,
 	parentScope,
 	runtime,
@@ -76,6 +79,7 @@ export function useFileExplorerActions({
 	React.useEffect(() => {
 		const registrations = registerFileExplorerActions({
 			clipboard: windowClipboard(),
+			findInFolders,
 			openFile,
 			scope,
 			session,
@@ -86,7 +90,7 @@ export function useFileExplorerActions({
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [openFile, scope, session, terminals, tree, typedRuntime]);
+	}, [findInFolders, openFile, scope, session, terminals, tree, typedRuntime]);
 	return React.useMemo(() => {
 		// The handlers cannot fail, and an unavailable Action is a disabled button, so no outcome shows.
 		const press = (actionId: ActionCatalogId<FileExplorerActionCatalog>): void => {

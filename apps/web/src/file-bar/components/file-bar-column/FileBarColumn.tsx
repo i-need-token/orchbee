@@ -38,6 +38,7 @@ export function FileBarColumn({
 	activeView,
 	atWindowEnd,
 	fileOperations,
+	findInFolders,
 	leadingPlace,
 	notifications,
 	onRowPointerDown,
@@ -49,6 +50,7 @@ export function FileBarColumn({
 	reportActionOutcome,
 	returnToTerminal,
 	rowMenu,
+	searchFind,
 	session,
 	settings,
 	shortcutLabelForAction,
@@ -148,6 +150,7 @@ export function FileBarColumn({
 							actionScope={actionScope}
 							activeFile={activeFile}
 							fileOperations={fileOperations}
+							findInFolders={findInFolders}
 							notifications={notifications}
 							openFile={openFile}
 							platform={platform}
@@ -166,6 +169,7 @@ export function FileBarColumn({
 					<div className={styles['viewContent']} hidden={activeView !== 'search'}>
 						<SearchView
 							actionScope={actionScope}
+							find={searchFind}
 							openFile={openFile}
 							openTexts={openTexts}
 							platform={platform}

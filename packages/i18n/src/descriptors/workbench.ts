@@ -209,6 +209,11 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.actions.categories.projects'],
 		description: 'Action category for Project and Workspace commands.',
 	},
+	actionCategorySearch: {
+		id: 'workbench.actions.categories.search',
+		defaultMessage: enUSWorkbenchMessages['workbench.actions.categories.search'],
+		description: 'Action category for commands that search the text of the Workspace’s files.',
+	},
 	actionCategoryTerminal: {
 		id: 'workbench.actions.categories.terminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.actions.categories.terminal'],

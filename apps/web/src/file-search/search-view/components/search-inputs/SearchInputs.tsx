@@ -1,6 +1,7 @@
 import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	Input,
+	Kbd,
 	ProductIcon,
 	Toggle,
 	Tooltip,
@@ -8,7 +9,7 @@ import {
 	TooltipTrigger,
 	type ProductIconName,
 } from '@orchbee/ui/components';
-import { useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useId, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import type { TextSearchInput } from '../../../model';
 import type { TextSearchTrigger } from '../../../text-search';
@@ -17,7 +18,13 @@ import styles from './SearchInputs.module.css';
 interface SearchInputsProps {
 	/** Whether files to include and files to exclude show, as Toggle Search Details turns them. */
 	readonly detailsShown: boolean;
+	/** Holds files to exclude, which the view's keys move to. */
+	readonly excludesBoxReference: RefObject<HTMLInputElement | null>;
+	/** Holds files to include, which the view's keys move to. */
+	readonly includesBoxReference: RefObject<HTMLInputElement | null>;
 	readonly input: TextSearchInput;
+	/** The keys of the search box's toggles, which their tooltips show beside their names. */
+	readonly keyLabels: Readonly<Record<'caseSensitive' | 'regex' | 'wholeWord', string>>;
 	/** Holds the search box, which a focus request selects. */
 	readonly searchBoxReference: RefObject<HTMLInputElement | null>;
 	/** VS Code's error under the search box: why its text could not be searched; null for none. */
@@ -32,12 +39,20 @@ interface SearchInputsProps {
 
 interface SearchToggleProps {
 	readonly icon: ProductIconName;
+	/** The toggle's key, which its tooltip shows; none for a toggle without one. */
+	readonly keyLabel?: string | undefined;
 	readonly label: string;
 	readonly onPressedChange: (pressed: boolean, event: Event) => void;
 	readonly pressed: boolean;
 }
 
-function SearchToggle({ icon, label, onPressedChange, pressed }: SearchToggleProps): ReactNode {
+function SearchToggle({
+	icon,
+	keyLabel,
+	label,
+	onPressedChange,
+	pressed,
+}: SearchToggleProps): ReactNode {
 	return (
 		<Tooltip>
 			<TooltipTrigger
@@ -54,7 +69,10 @@ function SearchToggle({ icon, label, onPressedChange, pressed }: SearchTogglePro
 			>
 				<ProductIcon name={icon} />
 			</TooltipTrigger>
-			<TooltipContent side='bottom'>{label}</TooltipContent>
+			<TooltipContent side='bottom'>
+				{label}
+				{keyLabel === undefined ? null : <Kbd>{keyLabel}</Kbd>}
+			</TooltipContent>
 		</Tooltip>
 	);
 }
@@ -83,7 +101,10 @@ function boxKey(event: KeyboardEvent<HTMLInputElement>): 'Enter' | 'Escape' | nu
 export function SearchInputs({
 	detailsShown,
 	error,
+	excludesBoxReference,
+	includesBoxReference,
 	input,
+	keyLabels,
 	onChange,
 	onDetailsToggle,
 	onEscape,
@@ -92,7 +113,6 @@ export function SearchInputs({
 }: SearchInputsProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const id = useId();
-	const excludesBox = useRef<HTMLInputElement | null>(null);
 	const searchLabel = intl.formatMessage(fileSearchMessages.viewSearchInput);
 	const detailsLabel = intl.formatMessage(fileSearchMessages.viewToggleDetails);
 	const includesLabel = intl.formatMessage(fileSearchMessages.viewIncludes);
@@ -128,6 +148,7 @@ export function SearchInputs({
 				<div className={styles['toggles']}>
 					<SearchToggle
 						icon='case-sensitive'
+						keyLabel={keyLabels.caseSensitive}
 						label={intl.formatMessage(fileSearchMessages.viewMatchCase)}
 						onPressedChange={(pressed, event) =>
 							toggle({ ...input, caseSensitive: pressed }, event, searchBoxReference.current)
@@ -136,6 +157,7 @@ export function SearchInputs({
 					/>
 					<SearchToggle
 						icon='whole-word'
+						keyLabel={keyLabels.wholeWord}
 						label={intl.formatMessage(fileSearchMessages.viewMatchWholeWord)}
 						onPressedChange={(pressed, event) =>
 							toggle({ ...input, wholeWord: pressed }, event, searchBoxReference.current)
@@ -144,6 +166,7 @@ export function SearchInputs({
 					/>
 					<SearchToggle
 						icon='regex'
+						keyLabel={keyLabels.regex}
 						label={intl.formatMessage(fileSearchMessages.viewUseRegex)}
 						onPressedChange={(pressed, event) =>
 							toggle({ ...input, regex: pressed }, event, searchBoxReference.current)
@@ -188,6 +211,7 @@ export function SearchInputs({
 					}
 					onKeyDown={onBoxKeyDown}
 					placeholder={intl.formatMessage(fileSearchMessages.viewIncludesPlaceholder)}
+					ref={includesBoxReference}
 					spellCheck={false}
 					value={input.includes}
 				/>
@@ -203,7 +227,7 @@ export function SearchInputs({
 						}
 						onKeyDown={onBoxKeyDown}
 						placeholder={intl.formatMessage(fileSearchMessages.viewExcludesPlaceholder)}
-						ref={excludesBox}
+						ref={excludesBoxReference}
 						spellCheck={false}
 						value={input.excludes}
 					/>
@@ -212,7 +236,11 @@ export function SearchInputs({
 							icon='exclude'
 							label={intl.formatMessage(fileSearchMessages.viewUseExcludeSettings)}
 							onPressedChange={(pressed, event) =>
-								toggle({ ...input, useExcludeSettings: pressed }, event, excludesBox.current)
+								toggle(
+									{ ...input, useExcludeSettings: pressed },
+									event,
+									excludesBoxReference.current,
+								)
 							}
 							pressed={input.useExcludeSettings}
 						/>

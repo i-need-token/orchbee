@@ -17,6 +17,7 @@ import {
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import {
 	isWorkbenchExclusiveFocusTarget,
+	isWorkbenchTerminalTarget,
 	isWorkbenchTextEntryWithin,
 } from '../utils/workbench-focus-dom';
 import {
@@ -64,9 +65,9 @@ const WORKBENCH_TARGET: WorkbenchShortcutTarget = { kind: 'workbench' };
 /**
  * The Workbench's one key listener. It walks the scopes around focus from narrowest to widest: a
  * registered code editor, widget, file overlay and File Bar, then configured commands, then the
- * window's shortcuts; the first available match takes the key, and any other key goes on to the
- * focused element, the terminal's own bindings included. `Mod+K` starts a sequence where a
- * registered scope admits one.
+ * window's shortcuts, less those that yield to a terminal while one has focus; the first available
+ * match takes the key, and any other key goes on to the focused element, the terminal's own
+ * bindings included. `Mod+K` starts a sequence where a registered scope admits one.
  *
  * It listens in the document's capture phase. A window shortcut keeps its key from the focused
  * element; every other key it takes also skips the document's later listeners, as a configured
@@ -123,10 +124,17 @@ export function useWorkbenchShortcuts(
 		const frames = scopeFrames(event.target, scopes?.registry, scopedBindings, exclusive);
 		if (exclusive && frames.length === 0) return;
 		if (!exclusive) {
+			const windowBindings = scopedBindings.get('shell') ?? [];
 			frames.push(
 				{ bindings: [], fallback: CONFIGURED_COMMAND_TARGET, sequences: false },
 				{
-					bindings: scopedBindings.get('shell') ?? [],
+					// A window key that yields to a terminal goes on to the terminal while it has focus.
+					bindings: isWorkbenchTerminalTarget(event.target)
+						? windowBindings.filter(
+								({ target: bound }) =>
+									bound.kind !== 'scoped' || bound.definition.yieldsToTerminal !== true,
+							)
+						: windowBindings,
 					fallback: WORKBENCH_TARGET,
 					sequences: false,
 				},

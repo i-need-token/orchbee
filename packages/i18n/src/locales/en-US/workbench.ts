@@ -50,6 +50,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.actions.categories.navigation': 'Navigation',
 	'workbench.actions.categories.panels': 'Panels',
 	'workbench.actions.categories.projects': 'Projects',
+	'workbench.actions.categories.search': 'Search',
 	'workbench.actions.categories.terminal': 'Terminal',
 	'workbench.actions.categories.tabs': 'Tabs',
 	'workbench.actions.categories.view': 'View',

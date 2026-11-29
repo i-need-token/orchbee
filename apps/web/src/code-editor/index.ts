@@ -4,6 +4,7 @@ export type {
 	CodeEditorActionEntry,
 	CodeEditorGoToLineTarget,
 	CodeEditorLanguageMode,
+	CodeEditorSearchSeed,
 	CodeEditorTextHandle,
 	CodeEditorTextStatus,
 } from './code-editor-text-handle';

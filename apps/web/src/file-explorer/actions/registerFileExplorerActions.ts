@@ -40,6 +40,8 @@ type ShownTree = Extract<ExplorerTreeState, { readonly kind: 'tree' }>;
 interface FileExplorerActionsOptions {
 	/** Where Copy Path and Copy Relative Path write. */
 	readonly clipboard: ExplorerClipboard;
+	/** Shows the Search view searching files to include: where Find in Folder searches. */
+	readonly findInFolders: (includes: string) => void;
 	/** Opens a file in the file overlay, where Open to the Side opens the files. */
 	readonly openFile: FileOverlayOpenFile;
 	/** The Explorer's own scope. */
@@ -94,6 +96,42 @@ function terminalPaths(
 	};
 }
 
+/** The item whose row holds focus, a compact row's focused folder; null without focus. */
+function focusedItem(shown: ShownTree): ExplorerItem | null {
+	const { focus } = shown.model;
+	const index = focus === null ? -1 : shown.model.indexOf(focus);
+	if (index < 0) return null;
+	return (
+		shown.model.rowAt(index).segments.find((segment) => segment.key === focus)?.element ?? null
+	);
+}
+
+/** VS Code's `escapeGlobPattern`: a glob that matches the path's own characters. */
+function escapeGlob(path: string): string {
+	return path.replaceAll(/[?*[\]]/gu, '[$&]');
+}
+
+/**
+ * Files to include for VS Code's Find in Folder in a folder opened on its own: a glob from the root
+ * for each folder and each file's folder, once, `./` and forward slashes on every machine. The root
+ * itself and a path outside it give none.
+ */
+function searchIncludes(
+	items: readonly ExplorerItem[],
+	root: string,
+	rules: FilePathRules,
+): string {
+	const prefix = root.endsWith(rules.separator) ? root : `${root}${rules.separator}`;
+	const includes = new Set<string>();
+	for (const item of items) {
+		const folder = item.directory ? item.path : filePathParent(item.path, rules);
+		if (folder === null || !folder.startsWith(prefix)) continue;
+		const relative = folder.slice(prefix.length).split(rules.separator).join('/');
+		if (relative !== '') includes.add(escapeGlob(`./${relative}`));
+	}
+	return [...includes].join(', ');
+}
+
 /**
  * The Explorer's Actions: its title Actions, Refresh Explorer and Collapse Folders in Explorer, and
  * its rows' commands, which act on what VS Code's Explorer commands act on, the selected rows or the
@@ -102,6 +140,7 @@ function terminalPaths(
  */
 export function registerFileExplorerActions({
 	clipboard,
+	findInFolders,
 	openFile,
 	scope,
 	session,
@@ -262,6 +301,34 @@ export function registerFileExplorerActions({
 				id: FILE_EXPLORER_ACTION_IDS.openInTerminal,
 				input: noActionInput,
 				title: fileExplorerMessages.openInTerminal,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: VIEW_CATEGORY,
+				execution,
+				// VS Code's key acts only while a folder's row has focus; its menu shows the command for
+				// a folder or the root.
+				getAvailability: (context) => {
+					const shown = shownTree();
+					if (shown === null || rowAvailability(context).kind === 'hidden') return HIDDEN;
+					if (context.source !== 'keyboard') return ENABLED;
+					return focusedItem(shown)?.directory === true ? ENABLED : HIDDEN;
+				},
+				handler: {
+					execute: (context) => {
+						const shown = shownTree();
+						if (shown === null) return TREE_CHANGED;
+						context.markCommitted();
+						findInFolders(searchIncludes(explorerContext(shown), shown.root, shown.rules));
+						return { kind: 'completed' };
+					},
+				},
+				// VS Code parity: filesExplorer.findInFolder.
+				id: FILE_EXPLORER_ACTION_IDS.findInFolder,
+				input: noActionInput,
+				title: fileExplorerMessages.findInFolder,
 			}),
 		),
 		typedRuntime.register(

@@ -4,6 +4,7 @@ import type { TerminalCloseImpact } from '../../../model/terminal-close-impact';
 import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAgentStatus';
 import type { WorkbenchTerminalBellEffect } from '../../../model/WorkbenchTerminalBellEffectCoordinator';
 import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
+import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
 import type { WorkbenchTerminalFileOpener } from '../../../types/workbench-terminal-surface';
 import type {
 	PanelLayoutNode,
@@ -136,6 +137,8 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly state: PanelWorkspaceState;
 	/** Where the File Bar's files and folders drop on terminals; absent where it is not offered. */
 	readonly terminalPathDrops?: WorkbenchTerminalPathDrops | undefined;
+	/** Where Find in Files reads a focused terminal's selected text; absent where it is not offered. */
+	readonly terminalSelections?: WorkbenchTerminalSelections | undefined;
 	readonly togglePanelMaximization: (panelId: string, source?: ActionInvocationSource) => void;
 	readonly workspaceReference: RefObject<HTMLDivElement | null>;
 }

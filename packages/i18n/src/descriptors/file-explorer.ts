@@ -123,6 +123,10 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.find.folderMatches',
 		'Accessible name and tooltip of the count after a collapsed Explorer folder while the Explorer’s find highlights, as VS Code words it; {count} is how many of the items it found lie below the folder.',
 	),
+	findInFolder: message(
+		'fileExplorer.actions.findInFolder',
+		'Explorer context menu command on a folder or the root that shows the Search view with the selected folders as files to include, as VS Code names it.',
+	),
 	findSubset: message(
 		'fileExplorer.find.subset',
 		'Warning under the Explorer’s find when its search stopped at a limit, so the items it shows are only some of those that match, as VS Code words it.',

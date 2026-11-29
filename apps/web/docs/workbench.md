@@ -154,7 +154,7 @@ renderer reads only for the environment marker and the [File Bar](#release-withh
 Client gets the Workbench's default, which also withholds Search; the shortcut settings controller
 still defaults to offered, so pass `searchOffered: false` to it too.
 
-The sidebar Search control and the platform All-search binding—`Mod+Shift+F` on Apple and `Mod+Shift+K` on Standard—open one upper-viewport modal with the `All` filter and an empty query. `Mod+Shift+P` opens the same surface with the `Actions` filter. Each global open starts a new in-memory session; switching among `All`, `Agents`, `Actions`, and `Settings` preserves the current query, while closing discards the session. File search is intentionally absent.
+The sidebar Search control and the All-search binding, `Mod+Shift+K` on both platforms, open one upper-viewport modal with the `All` filter and an empty query. `Mod+Shift+P` opens the same surface with the `Actions` filter. Each global open starts a new in-memory session; switching among `All`, `Agents`, `Actions`, and `Settings` preserves the current query, while closing discards the session. File search is intentionally absent.
 
 The current local provider projects Actions by requesting subtree discovery from the mounted application `ActionRuntime`. It keeps every runtime-owned prepared or unbound invocation intact, groups results by localized Action category, explains disabled capabilities, displays the composing application's current shortcut label for Workbench and descendant terminal Actions, and invokes a selected ready result through `executePrepared(...)`. An Action that needs input opens an in-surface picker supplied by `argumentPickerForAction`, binds the selected value through `prepareInvocation(...)`, and then executes that same scope-bound token. The Settings provider projects the stable root Settings destination through `workbench.settings.open`.
 
@@ -265,7 +265,7 @@ its own source, whose steps check each file before they touch it.
 The host is the Workbench's one entry to the code it runs for the File Bar.
 `src/workbench/file-bar-host/` holds that code: the Hooks that place the File Bar and keep each
 Workspace's file overlay, their Actions and menus, the File Bar family's shortcut rows, terminal
-file links and path drops, and the quick input and notification cards, which only File Bar features
+file links, path drops and the selections Find in Files searches for, and the quick input and notification cards, which only File Bar features
 use. The rest of the application reaches it only through `loadWorkbenchFileBarHost()`, which loads
 it as a chunk of its own together with what it imports, such as the file session registry, the
 overlay's tab model and the file icons, and through type imports, which leave no code behind. The

@@ -1,7 +1,8 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 
-import type { FileOverlayFocus } from '../../../file-overlay-contract';
+import type { CodeEditorSearchSeed } from '../../../../../code-editor';
+import type { FileOverlayHandle } from '../../../file-overlay-contract';
 
 /**
  * The asks to give the overlay the keys, as its components see them: the active tab takes an ask
@@ -18,15 +19,17 @@ export interface FileOverlayFocusRequest {
 
 /**
  * Receives the Workbench's asks to give the overlay the keys. An ask waits until the overlay shows
- * the change dispatched with it, which can take more than one render while the overlay opens.
+ * the change dispatched with it, which can take more than one render while the overlay opens. The
+ * handle the Workbench holds also reads Find in Files' seed through `searchSeed`.
  */
 export function useFileOverlayFocusRequest(
-	reference: Ref<FileOverlayFocus> | undefined,
+	reference: Ref<FileOverlayHandle> | undefined,
+	searchSeed: () => CodeEditorSearchSeed | null,
 ): FileOverlayFocusRequest {
 	const [count, setCount] = useState(0);
 	const taken = useRef(0);
 	const ask = useMemoizedFn(() => setCount((asked) => asked + 1));
-	useImperativeHandle(reference, () => ({ focus: ask }), [ask]);
+	useImperativeHandle(reference, () => ({ focus: ask, searchSeed }), [ask, searchSeed]);
 	// Each render's own take: the row's layout effects run before this component's, so a callback
 	// that this component's layout effect brings up to date would still hold the previous count.
 	return useMemo(

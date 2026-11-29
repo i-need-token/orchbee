@@ -1,4 +1,5 @@
 export const enUSFileSearchMessages = {
+	'fileSearch.actions.findInFiles': 'Find in Files',
 	'fileSearch.actions.goToFile': 'Go to File…',
 	'fileSearch.quickOpen.fileResults': 'file results',
 	'fileSearch.quickOpen.fileResultsTruncated': 'file results (some files were not searched)',

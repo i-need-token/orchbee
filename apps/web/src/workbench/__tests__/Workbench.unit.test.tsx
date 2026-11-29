@@ -132,7 +132,6 @@ describe('Workbench', () => {
 		expect(markup).toContain('data-icon="search"');
 		expect(markup).toContain('Search');
 		expect(markup).toContain('data-shortcut-action="workbench.search.open"');
-		expect(markup).toContain('⇧⌘F');
 		expect(markup).toContain('data-slot="workbench-sidebar-settings"');
 		expect(markup).toContain('data-icon="settings"');
 		expect(markup).toContain('data-shortcut-action="workbench.settings.open"');

@@ -379,6 +379,24 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'quick-input',
 		shortcutId: 'file-overlay.tab-picker.navigate-previous',
 	},
+	// VS Code's Find in Files keys. A Mac's reach a terminal too, as Command keys never go to its
+	// program there, and search for its selected text; elsewhere a terminal and its find bar keep
+	// Control+Shift+F for Find in terminal.
+	findInFiles: {
+		actionId: WORKBENCH_ACTION_IDS.findInFiles,
+		defaults: { apple: [chord('KeyF', ['mod', 'shift'])] },
+		name: { message: fileSearchMessages.findInFiles },
+		scope: 'shell',
+		shortcutId: 'file-search.find-in-files',
+	},
+	findInFilesOutsideTerminals: {
+		actionId: WORKBENCH_ACTION_IDS.findInFiles,
+		defaults: { standard: [chord('KeyF', ['mod', 'shift'])] },
+		name: { message: fileSearchMessages.findInFiles },
+		scope: 'shell',
+		shortcutId: 'file-search.find-in-files.outside-terminals',
+		yieldsToTerminal: true,
+	},
 	// VS Code's Go to File keys: at window scope on a Mac; elsewhere inside the File Bar and the file
 	// overlay alone, as a terminal leaves Control with P and E to its shell, and Action search lists
 	// Go to File for the terminal.
@@ -451,6 +469,16 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: fileExplorerMessages.openToSide },
 		scope: 'widget:explorer',
 		shortcutId: FILE_EXPLORER_ACTION_IDS.openToSide,
+	},
+	explorerFindInFolder: {
+		actionId: FILE_EXPLORER_ACTION_IDS.findInFolder,
+		defaults: {
+			apple: [chord('KeyF', ['alt', 'shift'])],
+			standard: [chord('KeyF', ['alt', 'shift'])],
+		},
+		name: { message: fileExplorerMessages.findInFolder },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.findInFolder,
 	},
 	explorerCopyPath: {
 		actionId: FILE_EXPLORER_ACTION_IDS.copyPath,

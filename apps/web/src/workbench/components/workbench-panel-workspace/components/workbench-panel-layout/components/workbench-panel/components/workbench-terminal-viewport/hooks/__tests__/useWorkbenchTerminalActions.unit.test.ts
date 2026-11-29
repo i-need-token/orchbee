@@ -104,6 +104,7 @@ describe('useWorkbenchTerminalActions', () => {
 			executePrepared: vi.fn<WorkbenchTerminalActionContextProvider['executePrepared']>(
 				(invocation) => runtime.executePrepared(invocation),
 			),
+			selectionText: () => null,
 		};
 		let providerRegistration:
 			| ReturnType<typeof rendered.result.current.bindActionContextProvider>
@@ -168,6 +169,7 @@ describe('useWorkbenchTerminalActions', () => {
 		const providerRegistration = rendered.result.current.bindActionContextProvider({
 			capture: () => ({ kind: 'terminal-owned' }),
 			executePrepared: (invocation) => runtime.executePrepared(invocation),
+			selectionText: () => null,
 		});
 
 		act(() => {

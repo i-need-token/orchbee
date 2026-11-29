@@ -8,6 +8,7 @@ import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import type { ProductIconName } from '@orchbee/ui/components';
 import type { ComponentType, Ref, RefObject } from 'react';
 
+import type { CodeEditorSearchSeed } from '../../code-editor';
 import type { FileResource } from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
 import type { FileChangeSide, FileTabChange } from '../file-tab-inputs';
@@ -59,14 +60,19 @@ export interface FileOverlayTitleActions {
 	readonly more: readonly FileOverlayMenuEntry[];
 }
 
-/** How the Workbench gives the keys to the shown overlay. */
-export interface FileOverlayFocus {
+/** How the Workbench reaches the shown overlay. */
+export interface FileOverlayHandle {
 	/**
 	 * Gives the overlay the keys once it shows the change just dispatched: the active tab while the
 	 * overlay is open, as VS Code focuses the editor it opens, or picture-in-picture while it stays
 	 * shrunk. Nothing happens while the overlay is closed.
 	 */
 	focus(): void;
+	/**
+	 * What Find in Files seeds its search from in the active tab's text editor, as VS Code's seeds
+	 * from its active editor; null while no text editor shows or it gives nothing.
+	 */
+	searchSeed(): CodeEditorSearchSeed | null;
 }
 
 /** The Actions the overlay's controls run; each runs as a press of its control. */
@@ -230,7 +236,7 @@ export interface FileOverlayHostProps {
 	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
 	readonly pipPosition: FileOverlayPipPosition | null;
 	/** Receives how the Workbench gives the keys to the overlay. */
-	readonly ref?: Ref<FileOverlayFocus> | undefined;
+	readonly ref?: Ref<FileOverlayHandle> | undefined;
 	readonly regions: FileOverlayRegionElements;
 	/**
 	 * Gives the keys back as the overlay closes with them: to the control that last brought it up, if

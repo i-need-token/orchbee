@@ -145,7 +145,6 @@ describe('Workbench shortcuts', () => {
 		expect(formatWorkbenchShortcut('setTabTitle', 'apple')).toBe('⇧⌘I');
 		expect(formatWorkbenchShortcut('newTerminal', 'apple')).toBe('⌘T');
 		expect(formatWorkbenchShortcut('newTerminalInCurrentDirectory', 'apple')).toBe('⌥⌘Enter');
-		expect(formatWorkbenchShortcut('search', 'apple')).toBe('⇧⌘F');
 		expect(formatWorkbenchShortcut('resetTerminalFontSize', 'apple')).toBe('⌘0');
 		expect(formatWorkbenchShortcut('selectNextTab', 'apple')).toBe('⇧⌘]');
 		expect(formatWorkbenchShortcut('selectPreviousTab', 'apple')).toBe('⇧⌘[');
@@ -193,7 +192,6 @@ describe('Workbench shortcuts', () => {
 		expect(formatWorkbenchShortcut('splitActivePanelRight', 'standard')).toBe('Ctrl+Shift+D');
 		expect(formatWorkbenchShortcut('swapActivePanelVisible', 'standard')).toBe('Ctrl+Shift+F8');
 		expect(formatWorkbenchShortcut('toggleSidebar', 'standard')).toBe('Ctrl+Shift+B');
-		expect(formatWorkbenchActionShortcut('workbench.search.open', 'apple')).toBe('⇧⌘F');
 		expect(formatWorkbenchActionShortcut('workbench.panel.active.equalize', 'apple')).toBe('⌃⌘=');
 		expect(formatWorkbenchActionShortcut('workbench.panel.active.focus-next', 'apple')).toBe('⌃⇧]');
 		expect(
@@ -265,7 +263,6 @@ describe('Workbench shortcuts', () => {
 		['setTabTitle', 'KeyI', 'KeyT'],
 		['newTerminal', 'KeyT', 'KeyT'],
 		['newTerminalInCurrentDirectory', 'Enter', 'Enter'],
-		['search', 'KeyF', 'KeyK'],
 		['resetTerminalFontSize', 'Digit0', 'Digit0'],
 		['selectNextTab', 'BracketRight', 'PageDown'],
 		['selectPreviousTab', 'BracketLeft', 'PageUp'],

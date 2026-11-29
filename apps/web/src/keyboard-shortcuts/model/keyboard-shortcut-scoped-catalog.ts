@@ -18,6 +18,7 @@ import {
 import {
 	KEYBOARD_SHORTCUT_CATALOG,
 	type KeyboardShortcutBindings,
+	type KeyboardShortcutScope,
 } from './keyboard-shortcut-catalog';
 import {
 	keyboardShortcutScopedDeclaration,
@@ -77,10 +78,32 @@ export function normalizeKeyboardShortcutScopedSequence(
 }
 
 /**
+ * Where a key press reaches a binding: inside a scope that registers, or at window scope with focus
+ * in a terminal (`terminal`) or anywhere else (`shell`).
+ */
+type KeySpace = WorkbenchScopedShortcutScope | 'terminal';
+
+const WINDOW_KEY_SPACES: readonly KeySpace[] = Object.freeze(['shell', 'terminal']);
+const TERMINAL_KEY_SPACES: readonly KeySpace[] = Object.freeze(['terminal']);
+const OUTSIDE_TERMINAL_KEY_SPACES: readonly KeySpace[] = Object.freeze(['shell']);
+
+/** Whether a window shortcut applies only while focus is in a terminal or its find bar. */
+function terminalOnly(scope: KeyboardShortcutScope): boolean {
+	return scope === 'focused-terminal' || scope === 'focused-terminal-or-find';
+}
+
+/** Where a scoped shortcut's key presses reach it. */
+function scopedKeySpaces(definition: WorkbenchScopedShortcutDefinition): readonly KeySpace[] {
+	if (definition.scope !== 'shell') return [definition.scope];
+	return definition.yieldsToTerminal === true ? OUTSIDE_TERMINAL_KEY_SPACES : WINDOW_KEY_SPACES;
+}
+
+/**
  * Two bindings conflict when one key press reaches both at the same step of the scope walk: the
  * same keys in the same scope, where the window scope holds every window shortcut as well, unless
- * one names the other as never offered together with it. A narrower scope's binding for a wider
- * one's keys is a shadow, not a conflict.
+ * one names the other as never offered together with it. A terminal's own shortcut and a window
+ * shortcut that yields to terminals never reach the same press. A narrower scope's binding for a
+ * wider one's keys is a shadow, not a conflict.
  */
 export function findKeyboardShortcutScopedConflict(
 	bindings: KeyboardShortcutBindings,
@@ -97,21 +120,24 @@ export function findKeyboardShortcutScopedConflict(
 	};
 	for (const declaration of KEYBOARD_SHORTCUT_CATALOG) {
 		const chordKey = keyboardShortcutChordKey(bindings[declaration.shortcutId], platform);
-		hold(scopedKey('shell', chordKey), declaration.shortcutId);
+		const spaces = terminalOnly(declaration.scope) ? TERMINAL_KEY_SPACES : WINDOW_KEY_SPACES;
+		for (const space of spaces) hold(scopedKey(space, chordKey), declaration.shortcutId);
 	}
 	for (const declaration of declarations) {
-		const sequence = keyboardShortcutScopedSequence(declaration, overrides);
-		const key = scopedKey(
-			declaration.definition.scope,
-			keyboardShortcutSequenceKey(sequence, platform),
+		const sequenceKey = keyboardShortcutSequenceKey(
+			keyboardShortcutScopedSequence(declaration, overrides),
+			platform,
 		);
-		const firstShortcutId = holdersByKey
-			.get(key)
-			?.find((holder) => !scopedShortcutsExclusive(declarations, declaration, holder));
+		const keys = scopedKeySpaces(declaration.definition).map((space) =>
+			scopedKey(space, sequenceKey),
+		);
+		const firstShortcutId = keys
+			.flatMap((key) => holdersByKey.get(key) ?? [])
+			.find((holder) => !scopedShortcutsExclusive(declarations, declaration, holder));
 		if (firstShortcutId !== undefined) {
 			return { firstShortcutId, secondShortcutId: declaration.shortcutId };
 		}
-		hold(key, declaration.shortcutId);
+		for (const key of keys) hold(key, declaration.shortcutId);
 	}
 	return null;
 }
@@ -129,7 +155,10 @@ function scopedShortcutsExclusive(
 	);
 }
 
-/** The wider binding whose keys `declaration` takes while focus is inside its scope, if any. */
+/**
+ * The wider binding whose keys `declaration` takes while focus is inside its scope, if any. Focus
+ * inside a scope is never in a terminal, so a terminal's own shortcut is never taken.
+ */
 export function findKeyboardShortcutScopedShadow(
 	bindings: KeyboardShortcutBindings,
 	declarations: readonly KeyboardShortcutScopedDeclaration[],
@@ -153,13 +182,15 @@ export function findKeyboardShortcutScopedShadow(
 		if (wider !== undefined) return wider.shortcutId;
 		if (scope !== 'shell') continue;
 		const windowShortcut = KEYBOARD_SHORTCUT_CATALOG.find(
-			(candidate) => keyboardShortcutChordKey(bindings[candidate.shortcutId], platform) === key,
+			(candidate) =>
+				!terminalOnly(candidate.scope) &&
+				keyboardShortcutChordKey(bindings[candidate.shortcutId], platform) === key,
 		);
 		if (windowShortcut !== undefined) return windowShortcut.shortcutId;
 	}
 	return null;
 }
 
-function scopedKey(scope: WorkbenchScopedShortcutScope, keys: string): string {
-	return `${scope}\u0000${keys}`;
+function scopedKey(space: KeySpace, keys: string): string {
+	return `${space}\u0000${keys}`;
 }

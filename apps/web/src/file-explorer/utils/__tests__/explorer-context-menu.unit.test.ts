@@ -184,6 +184,7 @@ async function createHarness() {
 				return Promise.resolve();
 			},
 		},
+		findInFolders: () => undefined,
 		openFile,
 		scope,
 		session,

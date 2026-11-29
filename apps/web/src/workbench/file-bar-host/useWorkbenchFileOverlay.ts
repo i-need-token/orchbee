@@ -10,6 +10,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import * as React from 'react';
 
+import type { CodeEditorSearchSeed } from '../../code-editor';
 import {
 	dispatchFileOverlayEvent,
 	FILE_OVERLAY_ACTION_IDS,
@@ -22,7 +23,7 @@ import {
 	type FileOverlayCommandSource,
 	type FileOverlayCommands,
 	type FileOverlayEvent,
-	type FileOverlayFocus,
+	type FileOverlayHandle,
 	type FileOverlayMenuEntry,
 	type FileOverlayModule,
 	type FileOverlayOpenFile,
@@ -138,7 +139,7 @@ interface WorkbenchFileOverlayHost {
 	readonly pipPosition: FileOverlayPipPosition | null;
 	readonly platform: WorkbenchShortcutPlatform;
 	/** Receives how the Workbench gives the overlay the keys. */
-	readonly reference: React.RefCallback<FileOverlayFocus>;
+	readonly reference: React.RefCallback<FileOverlayHandle>;
 	readonly regions: FileOverlayRegionElements;
 	readonly returnFocus: () => void;
 	readonly scrimDrop: PointerDropTarget | null;
@@ -161,6 +162,11 @@ export interface WorkbenchFileOverlayView {
 	readonly host: WorkbenchFileOverlayHost | null;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
+	/**
+	 * What Find in Files seeds its search from in the shown overlay's text editor, as VS Code's seeds
+	 * from its active editor; null while the overlay is closed or shows no text editor.
+	 */
+	readonly searchSeed: () => CodeEditorSearchSeed | null;
 	/** The Sidebar's panel, whose box left-expand covers. */
 	readonly sidebarReference: React.RefObject<HTMLDivElement | null>;
 	/** The terminal area, whose box the default tier covers. */
@@ -271,7 +277,7 @@ export function useWorkbenchFileOverlay({
 	});
 	const sidebarReference = React.useRef<HTMLDivElement>(null);
 	const terminalAreaReference = React.useRef<HTMLDivElement>(null);
-	const overlayReference = React.useRef<FileOverlayFocus>(null);
+	const overlayReference = React.useRef<FileOverlayHandle>(null);
 	// The overlay mounts once the change that shows it renders, after the Action that asked for the
 	// keys with that change has returned; until then the ask waits.
 	const focusWaiting = React.useRef(false);
@@ -479,7 +485,8 @@ export function useWorkbenchFileOverlay({
 		focusWaiting.current = focus && overlay === null;
 		if (focus) overlay?.focus();
 	});
-	const attachOverlay = useMemoizedFn((overlay: FileOverlayFocus | null) => {
+	const searchSeed = useMemoizedFn(() => overlayReference.current?.searchSeed() ?? null);
+	const attachOverlay = useMemoizedFn((overlay: FileOverlayHandle | null) => {
 		overlayReference.current = overlay;
 		if (overlay === null || !focusWaiting.current) return;
 		focusWaiting.current = false;
@@ -621,6 +628,7 @@ export function useWorkbenchFileOverlay({
 		activeFile,
 		host,
 		openFile,
+		searchSeed,
 		sidebarReference,
 		terminalAreaReference,
 		typedRuntime,

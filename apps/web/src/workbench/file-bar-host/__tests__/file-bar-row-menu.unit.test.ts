@@ -88,6 +88,7 @@ function createHarness(position: FileBarPosition) {
 	);
 	const toggle = vi.fn<() => void>();
 	registerWorkbenchFileBarActions({
+		findInFiles: () => undefined,
 		isVisible: true,
 		move,
 		position,

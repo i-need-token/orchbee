@@ -14,6 +14,7 @@ import { FileOverlayCloseDialog } from './components/file-overlay-close-dialog/F
 import { FileOverlayEdge } from './components/file-overlay-edge/FileOverlayEdge';
 import { FileOverlayFrame } from './components/file-overlay-frame/FileOverlayFrame';
 import {
+	createFileOverlayTextEditorSlot,
 	FileOverlayHostStoreProvider,
 	useFileOverlayHostDispatch,
 	useFileOverlayHostFocusRequest,
@@ -49,7 +50,9 @@ export function FileOverlayHost({
 	store,
 	workspaceId,
 }: FileOverlayHostProps): ReactNode {
-	const focusRequest = useFileOverlayFocusRequest(ref);
+	const [textEditor] = useState(createFileOverlayTextEditorSlot);
+	const searchSeed = useMemoizedFn(() => textEditor.get()?.searchSeed() ?? null);
+	const focusRequest = useFileOverlayFocusRequest(ref, searchSeed);
 	return (
 		<FileOverlayHostStoreProvider
 			changes={changes}
@@ -63,6 +66,7 @@ export function FileOverlayHost({
 			returnFocus={returnFocus}
 			shortcutLabels={shortcutLabels}
 			store={store}
+			textEditor={textEditor}
 			workspaceId={workspaceId}
 		>
 			<FileOverlayLayer

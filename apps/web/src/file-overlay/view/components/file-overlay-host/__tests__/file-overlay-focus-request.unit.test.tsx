@@ -11,10 +11,13 @@ import { FileOverlayRegistry } from '../../../../workspace-stores';
 import type {
 	FileOverlayCommands,
 	FileOverlayEditorHost,
-	FileOverlayFocus,
+	FileOverlayHandle,
 } from '../../../file-overlay-contract';
 import { FileOverlayFrame } from '../components/file-overlay-frame/FileOverlayFrame';
-import { FileOverlayHostStoreProvider } from '../contexts/file-overlay-host-store';
+import {
+	createFileOverlayTextEditorSlot,
+	FileOverlayHostStoreProvider,
+} from '../contexts/file-overlay-host-store';
 import { useFileOverlayFocusRequest } from '../hooks/useFileOverlayFocusRequest';
 
 afterEach(() => {
@@ -64,9 +67,10 @@ function renderOverlay(paths: readonly string[]) {
 			type: 'file-opened',
 		});
 	}
-	const reference = createRef<FileOverlayFocus>();
+	const reference = createRef<FileOverlayHandle>();
+	const textEditor = createFileOverlayTextEditorSlot();
 	function Overlay(): ReactNode {
-		const focusRequest = useFileOverlayFocusRequest(reference);
+		const focusRequest = useFileOverlayFocusRequest(reference, () => null);
 		return (
 			<FileOverlayHostStoreProvider
 				changes={null}
@@ -82,6 +86,7 @@ function renderOverlay(paths: readonly string[]) {
 				returnFocus={() => undefined}
 				shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}
 				store={store}
+				textEditor={textEditor}
 				workspaceId='workspace'
 			>
 				<FileOverlayFrame pip={null} />

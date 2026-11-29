@@ -101,6 +101,20 @@ export interface CodeEditorLanguageMode {
 }
 
 /**
+ * What VS Code's Find in Files seeds its search from in an editor: the find box's text with its
+ * options while the find box has the keys and its text is selected, else the selected text.
+ */
+export type CodeEditorSearchSeed =
+	| {
+			readonly caseSensitive: boolean;
+			readonly kind: 'find';
+			readonly regex: boolean;
+			readonly text: string;
+			readonly wholeWord: boolean;
+	  }
+	| { readonly kind: 'selection'; readonly text: string };
+
+/**
  * What a text view's owner may do with its editor while the editor exists: list and run the
  * editor's own actions, give it the keys, and read and run what VS Code's status bar shows for it. It
  * holds no Monaco object, so it crosses into code that never loads Monaco.
@@ -116,6 +130,12 @@ export interface CodeEditorTextHandle {
 	hasTextFocus(): boolean;
 	/** Starts Go to Line on the model the editor shows; null while it shows none. */
 	goToLine(): CodeEditorGoToLine | null;
+	/**
+	 * What Find in Files searches for from this editor, by VS Code's rule: the find box's text and
+	 * options while the find box has the keys with its text selected, or the selection's text, its
+	 * lines joined by a line feed. Null when neither gives any, which an empty selection does not.
+	 */
+	searchSeed(): CodeEditorSearchSeed | null;
 	/**
 	 * Runs the editor's command `id`, as its key would: one of its actions, or a command such as
 	 * `editor.action.clipboardCopyAction` that acts on the editor with the keys. Nothing happens where

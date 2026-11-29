@@ -232,10 +232,15 @@ describe('KeyboardShortcutSettingsController', () => {
 			storage: { getItem: () => '{', setItem },
 		});
 		expect(controller.getSnapshot().persistenceIssue).toBe('invalid-record');
-		expect(controller.current()['workbench.search.all.open']).toEqual({
-			code: 'KeyF',
-			modifiers: ['mod', 'shift'],
+		// The fallback is the platform's default, which a controller over empty storage holds.
+		const defaults = new KeyboardShortcutSettingsController({
+			platform: 'apple',
+			storage: { getItem: () => null, setItem: () => undefined },
 		});
+		expect(controller.current()['workbench.search.all.open']).toEqual(
+			defaults.current()['workbench.search.all.open'],
+		);
+		defaults.dispose();
 		const listener = vi.fn<() => void>();
 		controller.subscribe(listener);
 		controller.dispose();

@@ -2,7 +2,10 @@ import { keyboardShortcutSequenceKey } from '@orchbee/keyboard-shortcuts';
 import { describe, expect, it } from 'vitest';
 
 import { loadWorkbenchFileBarHost } from '../../../workbench';
-import { defaultKeyboardShortcutBindings } from '../keyboard-shortcut-catalog';
+import {
+	defaultKeyboardShortcutBindings,
+	KEYBOARD_SHORTCUT_CATALOG,
+} from '../keyboard-shortcut-catalog';
 import {
 	findKeyboardShortcutScopedConflict,
 	keyboardShortcutScopedDeclarations,
@@ -75,6 +78,48 @@ describe('keyboard shortcut scoped catalog', () => {
 						null;
 					if (accepted !== exclusive(holder, taker)) {
 						misjudged.push(`${taker.shortcutId} on the keys of ${holder.shortcutId}`);
+					}
+				}
+			}
+			expect(misjudged).toEqual([]);
+		},
+	);
+
+	it.each(PLATFORMS)(
+		'lets a %s window shortcut take the keys of a terminal shortcut only when it yields to terminals',
+		(platform) => {
+			const bindings = defaultKeyboardShortcutBindings(platform);
+			const declarations = keyboardShortcutScopedDeclarations(scopedShortcuts, platform);
+			const terminalShortcuts = KEYBOARD_SHORTCUT_CATALOG.filter(
+				(shortcut) =>
+					shortcut.scope === 'focused-terminal' || shortcut.scope === 'focused-terminal-or-find',
+			);
+			const terminalShortcutIds = new Set<string>(
+				terminalShortcuts.map((shortcut) => shortcut.shortcutId),
+			);
+			const misjudged: string[] = [];
+			for (const taker of declarations) {
+				if (taker.definition.scope !== 'shell') continue;
+				for (const terminal of terminalShortcuts) {
+					const overrides = replaceKeyboardShortcutScopedOverride([], taker.shortcutId, [
+						bindings[terminal.shortcutId],
+					]);
+					const conflict = findKeyboardShortcutScopedConflict(
+						bindings,
+						declarations,
+						overrides,
+						platform,
+					);
+					// One key press reaches a terminal's shortcut or a yielding one, never both; any other
+					// window shortcut on those keys meets the terminal's in it.
+					const misjudgedHere =
+						taker.definition.yieldsToTerminal === true
+							? conflict !== null &&
+								(terminalShortcutIds.has(conflict.firstShortcutId) ||
+									terminalShortcutIds.has(conflict.secondShortcutId))
+							: conflict === null;
+					if (misjudgedHere) {
+						misjudged.push(`${taker.shortcutId} on the keys of ${terminal.shortcutId}`);
 					}
 				}
 			}

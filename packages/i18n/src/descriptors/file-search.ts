@@ -15,6 +15,10 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.quickOpen.fileResultsTruncated',
 		'Separator label in Quick Open above the files found, when the Workspace holds more files than its file list keeps, so some were left out of the search. Lowercase like the plain file results label.',
 	),
+	findInFiles: message(
+		'fileSearch.actions.findInFiles',
+		'Action that shows the Search view with its search box focused, filled from the selected text, to search the text of the Workspace’s files, as VS Code names it.',
+	),
 	goToFile: message(
 		'fileSearch.actions.goToFile',
 		'Action that opens Quick Open to find a file of the Workspace by name and open it, as VS Code names it.',

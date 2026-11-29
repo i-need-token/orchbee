@@ -8,12 +8,14 @@ import {
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
-import { fileBarMessages, workbenchMessages } from '@orchbee/i18n';
+import { fileBarMessages, fileSearchMessages, workbenchMessages } from '@orchbee/i18n';
 
 import type { FileBarPosition, FileBarViewId } from '../../file-bar';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 
 interface RegisterWorkbenchFileBarActionsOptions {
+	/** Shows the Search view with its search box filled from the selected text and focused. */
+	readonly findInFiles: () => void;
 	/** Whether the File Bar shows now, which Toggle File Bar reports as its checked state. */
 	readonly isVisible: boolean;
 	/**
@@ -34,12 +36,17 @@ const VIEW_CATEGORY = {
 	id: 'view',
 	title: workbenchMessages.actionCategoryView,
 };
+const SEARCH_CATEGORY = {
+	id: 'search',
+	title: workbenchMessages.actionCategorySearch,
+};
 
 /**
  * The File Bar's Actions. They exist only in a window that offers the File Bar, so a release lists
  * none of them anywhere.
  */
 export function registerWorkbenchFileBarActions({
+	findInFiles,
 	isVisible,
 	move,
 	position,
@@ -169,6 +176,25 @@ export function registerWorkbenchFileBarActions({
 				id: WORKBENCH_ACTION_IDS.showSourceControl,
 				input: noActionInput,
 				title: fileBarMessages.showSourceControl,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: SEARCH_CATEGORY,
+				execution,
+				getAvailability: () => ({ kind: 'enabled' }),
+				handler: {
+					execute: (context) => {
+						context.markCommitted();
+						findInFiles();
+						return { kind: 'completed' };
+					},
+				},
+				// VS Code parity: workbench.action.findInFiles.
+				id: WORKBENCH_ACTION_IDS.findInFiles,
+				input: noActionInput,
+				title: fileSearchMessages.findInFiles,
 			}),
 		),
 	];

@@ -335,8 +335,9 @@ export const WORKBENCH_SHORTCUTS = {
 		shortcutId: WORKBENCH_ACTION_IDS.createTerminalInCurrentDirectory,
 	},
 	search: {
+		// Shift+K on both platforms: Apple's Cmd+Shift+F is Find in Files, as in VS Code.
 		defaults: {
-			apple: chord('KeyF', ['mod', 'shift']),
+			apple: chord('KeyK', ['mod', 'shift']),
 			standard: chord('KeyK', ['mod', 'shift']),
 		},
 		id: WORKBENCH_ACTION_IDS.openSearch,
@@ -532,6 +533,11 @@ export interface WorkbenchScopedShortcutDefinition {
 	readonly name: WorkbenchScopedShortcutName;
 	readonly scope: WorkbenchScopedShortcutScope;
 	readonly shortcutId: string;
+	/**
+	 * Whether a window shortcut leaves its keys to a terminal while focus is in one or in its find
+	 * bar, where the terminal's own binding for them runs, or else its program receives them.
+	 */
+	readonly yieldsToTerminal?: boolean;
 }
 
 /**

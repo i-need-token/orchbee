@@ -22,6 +22,7 @@ import { projectWorkbenchPanelWorkspaceTabView } from './model/projectWorkbenchP
 import type { TerminalTabPresentationLayer } from './types/terminal-tab-presentation-layer';
 import type { WorkbenchTerminalFocusRequest } from '../../model/resolveWorkbenchFocusTarget';
 import type { WorkbenchTerminalPathDrops } from '../../file-bar-host/WorkbenchTerminalPathDrops';
+import type { WorkbenchTerminalSelections } from '../../file-bar-host/WorkbenchTerminalSelections';
 import styles from './WorkbenchPanelWorkspace.module.css';
 
 interface WorkbenchPanelWorkspaceProps {
@@ -42,6 +43,8 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly terminalFocusRequest: WorkbenchTerminalFocusRequest | null;
 	/** Where the File Bar's files and folders drop on terminals; absent where it is not offered. */
 	readonly terminalPathDrops?: WorkbenchTerminalPathDrops | undefined;
+	/** Where Find in Files reads a focused terminal's selected text; absent where it is not offered. */
+	readonly terminalSelections?: WorkbenchTerminalSelections | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
 }
 
@@ -60,6 +63,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	terminalContextId,
 	terminalFocusRequest,
 	terminalPathDrops,
+	terminalSelections,
 	terminalSurface,
 }: WorkbenchPanelWorkspaceProps): React.ReactNode {
 	const view = useWorkbenchPanelWorkspace({
@@ -75,6 +79,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		shortcutLabelForAction,
 		terminalContextId,
 		terminalPathDrops,
+		terminalSelections,
 	});
 	const handoff = useTerminalTabPresentationHandoff({
 		activeTab: view.activeTab,

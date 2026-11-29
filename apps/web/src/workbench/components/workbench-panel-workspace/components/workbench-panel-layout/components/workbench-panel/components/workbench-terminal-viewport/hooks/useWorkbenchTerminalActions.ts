@@ -40,6 +40,8 @@ interface WorkbenchTerminalActions {
 	readonly onMenuOpenChange: (open: boolean) => void;
 	readonly onMenuOpenChangeComplete: (open: boolean) => void;
 	readonly scope: ActionScope;
+	/** The terminal's selected text, which Find in Files searches for; null for none. */
+	readonly selectionText: () => string | null;
 	/** Offered only while another Client holds the terminal; the panel section places it. */
 	readonly takeControl: WorkbenchActionMenuCommand | undefined;
 }
@@ -132,6 +134,7 @@ export function useWorkbenchTerminalActions({
 			};
 		},
 	);
+	const selectionText = useMemoizedFn(() => provider.current?.selectionText() ?? null);
 	const captureContext = useMemoizedFn((event: React.MouseEvent<HTMLElement>): boolean => {
 		const capture = provider.current?.capture({
 			altKey: event.altKey,
@@ -227,6 +230,7 @@ export function useWorkbenchTerminalActions({
 		onMenuOpenChange,
 		onMenuOpenChangeComplete,
 		scope,
+		selectionText,
 		takeControl: commands.takeControl,
 	};
 }

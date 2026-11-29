@@ -5,7 +5,7 @@ import type { ComponentType, PointerEvent, ReactElement } from 'react';
 
 import type { FileExplorerProps } from '../file-explorer';
 import type { FileOverlayChanges } from '../file-overlay';
-import type { FileSearchOpenText } from '../file-search';
+import type { FileSearchOpenText, SearchViewFindRequest } from '../file-search';
 import type { FileResource, FileWorkspaceSession } from '../file-session';
 import type { SourceControlNotifications, SourceControlQuickInput } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
@@ -78,12 +78,19 @@ export interface FileBarColumnProps {
 	 * File Bar to the other side of the terminal area; null while the File Bar cannot move that way.
 	 */
 	readonly onRowPointerDown: ((event: PointerEvent<HTMLElement>) => void) | null;
+	/** Shows the Search view searching the folders given as files to include: Find in Folder. */
+	readonly findInFolders: FileExplorerProps['findInFolders'];
 	/** Opens a file in the shown Workspace's overlay, where the views open their files. */
 	readonly openFile: FileExplorerProps['openFile'];
 	/** The text a Workspace's open tabs hold, which Search reads before the disk. */
 	readonly openTexts: FileBarOpenTexts;
 	/** Which platform's keys the views answer to, as VS Code's lists do on it. */
 	readonly platform: KeyboardShortcutPlatform;
+	/**
+	 * The latest Find in Files or Find in Folder ask for the Search view, which takes it once; null
+	 * before the first.
+	 */
+	readonly searchFind: SearchViewFindRequest | null;
 	/** The window's quick input, where the views ask what VS Code asks there. */
 	readonly quickInput: SourceControlQuickInput;
 	/** Runs an Action chosen from a view's context menu and says its refusal or failure. */

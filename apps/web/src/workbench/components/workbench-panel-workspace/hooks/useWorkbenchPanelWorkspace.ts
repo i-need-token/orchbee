@@ -13,6 +13,7 @@ import {
 	type WorkbenchTerminalBellEffect,
 } from '../../../model/WorkbenchTerminalBellEffectCoordinator';
 import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
+import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
 import type { WorkbenchTerminalFileOpener } from '../../../types/workbench-terminal-surface';
 import type {
 	WorkbenchAuthority,
@@ -77,6 +78,8 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly terminalContextId: string;
 	/** Where the File Bar's files and folders drop on terminals; absent where it is not offered. */
 	readonly terminalPathDrops?: WorkbenchTerminalPathDrops | undefined;
+	/** Where Find in Files reads a focused terminal's selected text; absent where it is not offered. */
+	readonly terminalSelections?: WorkbenchTerminalSelections | undefined;
 }
 
 interface PanelDragSession {
@@ -134,6 +137,7 @@ export function useWorkbenchPanelWorkspace({
 	shortcutLabelForAction,
 	terminalContextId,
 	terminalPathDrops,
+	terminalSelections,
 }: UseWorkbenchPanelWorkspaceOptions): WorkbenchPanelWorkspaceView {
 	const intl = useOrchbeeIntl();
 	const workspaceReference = React.useRef<HTMLDivElement>(null);
@@ -887,6 +891,7 @@ export function useWorkbenchPanelWorkspace({
 		startPanelDrag,
 		state,
 		terminalPathDrops,
+		terminalSelections,
 		togglePanelMaximization: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			executePanelAction(
 				PANEL_ACTION_IDS.toggleMaximization,

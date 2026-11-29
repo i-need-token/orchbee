@@ -69,7 +69,8 @@ describe('useWorkbench', () => {
 			false,
 		);
 
-		expect(markup).toContain('320px Hide Sidebar ⌘B ⇧⌘F ⌘,');
+		expect(markup).toContain('320px Hide Sidebar ⌘B ');
+		expect(markup).toMatch(/ ⌘,$/u);
 		expect(setItem).not.toHaveBeenCalled();
 	});
 

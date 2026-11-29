@@ -61,6 +61,11 @@ export interface FileExplorerProps {
 	 * overlay's tabs, which follow what they move and delete, and each Workspace's undo stack.
 	 */
 	readonly fileOperations: ExplorerFileOperations;
+	/**
+	 * Shows the Search view with `includes` as files to include, a glob for each folder, as VS Code's
+	 * Find in Folder fills it; empty, it searches every file.
+	 */
+	readonly findInFolders: (includes: string) => void;
 	/** Where a folder that could not be listed is reported. */
 	readonly notifications: FileExplorerNotifications;
 	/** Opens a file in the file overlay, where the tree opens its files. */
@@ -128,6 +133,7 @@ export function FileExplorer({
 	actionScope,
 	activeFile,
 	fileOperations,
+	findInFolders,
 	notifications,
 	openFile,
 	platform,
@@ -179,6 +185,7 @@ export function FileExplorer({
 	const canCollapse = useHasExpandedFolder(state.kind === 'tree' ? state.model : null);
 	const dragAndDrop = useExplorerDrag(state.kind === 'tree' ? state.rules : null);
 	const commands = useFileExplorerActions({
+		findInFolders,
 		openFile,
 		parentScope: actionScope,
 		runtime: actionRuntime,

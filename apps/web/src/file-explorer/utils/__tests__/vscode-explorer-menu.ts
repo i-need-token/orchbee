@@ -262,9 +262,10 @@ export const VSCODE_EXPLORER_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'filesExplorer.findInFolder',
 		group: '4_search',
-		orchbee: { kind: 'pending', slice: 'R1' },
+		orchbee: { action: 'file-explorer.folder.find', kind: 'offered' },
 		order: 10,
 		title: 'Find in Folder...',
+		when: FOLDER,
 	},
 	{
 		command: 'filesExplorer.findInWorkspace',

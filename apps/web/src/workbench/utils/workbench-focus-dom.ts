@@ -5,6 +5,7 @@ const WORKBENCH_EXCLUSIVE_FOCUS_SURFACE_SELECTOR =
 
 /** The surface whose rows run focus Actions, which act once it has closed and given focus back. */
 const WORKBENCH_COMMAND_SURFACE_SELECTOR = '[data-workbench-command-surface="true"]';
+const TERMINAL_VIEWPORT_SELECTOR = '[data-slot="workbench-terminal-viewport"]';
 
 /** An element that takes typed text or keys of its own: a text field, a select, editable content. */
 const TEXT_ENTRY_SELECTOR = [
@@ -69,6 +70,14 @@ export function isWorkbenchTextEntryWithin(target: EventTarget | null, root: Ele
 	if (!(target instanceof Element)) return false;
 	const entry = target.closest(TEXT_ENTRY_SELECTOR);
 	return entry !== null && entry !== root && root.contains(entry);
+}
+
+/**
+ * Whether `target` is in a terminal's viewport: the terminal itself or its find bar, which receive
+ * every key the window leaves them.
+ */
+export function isWorkbenchTerminalTarget(target: EventTarget | null): boolean {
+	return target instanceof Element && target.closest(TERMINAL_VIEWPORT_SELECTOR) !== null;
 }
 
 export function hasWorkbenchCommandSurface(root: ParentNode): boolean {

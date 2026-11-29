@@ -7,6 +7,7 @@ import type { editor, languages } from '../../monaco-entry';
 import { startGoToLine } from './startGoToLine';
 import { changeLanguageMode } from './text-editor-languages';
 import { followTextEditorStatus } from './followTextEditorStatus';
+import { textEditorSearchSeed } from './textEditorSearchSeed';
 
 /**
  * The text editor over Monaco's defaults: read only until its document saves, without word-based
@@ -174,6 +175,7 @@ function textHandle(
 		hasTextFocus: () => instance.hasTextFocus(),
 		goToLine: () => startGoToLine(instance, runtime.editor),
 		run: (id) => instance.trigger('orchbee', id, null),
+		searchSeed: () => textEditorSearchSeed(instance),
 		status,
 		subscribeStatus,
 		supportedActions: () =>

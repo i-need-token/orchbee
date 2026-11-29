@@ -7,7 +7,8 @@ import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
  * `new-file` is `explorer.newFile`, `new-folder` is `explorer.newFolder`, `open-to-side` is
  * `explorer.openToSide`, `open-in-terminal` is `openInIntegratedTerminal`, `cut`, `copy` and `paste`
  * are `filesExplorer.cut`, `filesExplorer.copy` and `filesExplorer.paste`, `copy-path` is
- * `copyFilePath`, `copy-relative-path` is `copyRelativeFilePath`, `rename` is `renameFile`, `delete`
+ * `copyFilePath`, `copy-relative-path` is `copyRelativeFilePath`, `find-in-folder` is
+ * `filesExplorer.findInFolder`, `rename` is `renameFile`, `delete`
  * is `moveFileToTrash` and `delete-permanently` is `deleteFile`. `insert-paths`, Insert Path into
  * Terminal, is Orchbee's own.
  */
@@ -18,6 +19,7 @@ export type ExplorerMenuCommand =
 	| 'cut'
 	| 'delete'
 	| 'delete-permanently'
+	| 'find-in-folder'
 	| 'insert-paths'
 	| 'new-file'
 	| 'new-folder'
@@ -49,6 +51,10 @@ export const EXPLORER_MENU_COMMANDS = {
 		actionId: FILE_EXPLORER_ACTION_IDS.deletePermanently,
 		title: fileExplorerMessages.deletePermanently,
 	},
+	'find-in-folder': {
+		actionId: FILE_EXPLORER_ACTION_IDS.findInFolder,
+		title: fileExplorerMessages.findInFolder,
+	},
 	'insert-paths': {
 		actionId: FILE_EXPLORER_ACTION_IDS.insertPaths,
 		title: fileExplorerMessages.insertPaths,
@@ -75,8 +81,9 @@ export const EXPLORER_MENU_COMMANDS = {
 /**
  * The Explorer's context menu for a target, group by group, as VS Code's shows the commands Orchbee
  * offers at its default settings: New File and New Folder for a folder or the root, Open to the Side
- * for a file, and Open in Integrated Terminal; Cut and Copy for an item and Paste for a folder or
- * the root; Copy Path and Copy Relative Path; then Rename and Delete for an item. VS Code sorts the
+ * for a file, and Open in Integrated Terminal; Find in Folder for a folder or the root; Cut and Copy
+ * for an item and Paste for a folder or the root; Copy Path and Copy Relative Path; then Rename and
+ * Delete for an item. VS Code sorts the
  * groups by its menu rule, `navigation` first and then by name. Insert Path into Terminal follows
  * VS Code's terminal commands in their group. With `alternative`, Alt held as the menu opens, or
  * Shift off a Mac, Delete gives its place to Delete Permanently, VS Code's alternative command.
@@ -94,7 +101,9 @@ export function explorerMenu(
 		root: ['paste'],
 	};
 	const copyPath: readonly ExplorerMenuCommand[] = ['copy-path', 'copy-relative-path'];
-	const groups = [navigation, cutCopyPaste[target], copyPath];
+	const search: readonly (readonly ExplorerMenuCommand[])[] =
+		target === 'file' ? [] : [['find-in-folder']];
+	const groups = [navigation, ...search, cutCopyPaste[target], copyPath];
 	if (target === 'root') return groups;
 	return [...groups, ['rename', alternative ? 'delete-permanently' : 'delete']];
 }

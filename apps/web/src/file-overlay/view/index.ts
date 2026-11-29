@@ -5,7 +5,7 @@ export type {
 	FileOverlayCommandSource,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
-	FileOverlayFocus,
+	FileOverlayHandle,
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 	FileOverlayModule,

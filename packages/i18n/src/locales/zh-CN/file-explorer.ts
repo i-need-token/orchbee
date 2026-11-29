@@ -8,6 +8,7 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.actions.cut': '剪切',
 	'fileExplorer.actions.delete': '删除',
 	'fileExplorer.actions.deletePermanently': '永久删除',
+	'fileExplorer.actions.findInFolder': '在文件夹中查找…',
 	'fileExplorer.actions.insertPaths': '将路径插入终端',
 	'fileExplorer.actions.newFile': '新建文件…',
 	'fileExplorer.actions.newFolder': '新建文件夹…',

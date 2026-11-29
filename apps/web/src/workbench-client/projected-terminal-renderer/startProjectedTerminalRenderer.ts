@@ -1019,6 +1019,8 @@ export async function startProjectedTerminalRenderer(
 					};
 				},
 				executePrepared: (invocation) => activeActions.executePrepared(invocation),
+				selectionText: () =>
+					terminal.selection.state === 'active' ? terminal.selection.preview : null,
 			});
 			pendingSubscriptions.push(
 				terminal.onBell((event) => {

@@ -66,6 +66,7 @@ function TestTerminalSurface({
 				target: { id: 'attachment-1', type: 'terminal-attachment' },
 			}),
 			executePrepared: (invocation) => actionRuntime.executePrepared(invocation),
+			selectionText: () => null,
 		});
 		return () => {
 			contextRegistration.dispose();

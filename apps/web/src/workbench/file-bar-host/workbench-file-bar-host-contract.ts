@@ -22,6 +22,7 @@ import type { WorkbenchFileBarView } from './useWorkbenchFileBar';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import type { WorkbenchScopedShortcutEntry } from './workbench-scoped-shortcuts';
 import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
+import type { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections';
 
 /** What the File Bar host takes from the Workbench on each render. */
 export interface WorkbenchFileBarHostOptions {
@@ -78,6 +79,8 @@ export interface WorkbenchFileBarHostView {
 	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
 	/** Drops of the File Bar's files on terminals. */
 	readonly terminalPathDrops: WorkbenchTerminalPathDrops;
+	/** The terminals' selected text, which Find in Files searches for from a focused one. */
+	readonly terminalSelections: WorkbenchTerminalSelections;
 	/** The Explorer's terminal commands. */
 	readonly terminals: FileBarTerminals;
 	/** The sidebar's Workspace menu items that show the File Bar's views. */

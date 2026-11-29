@@ -39,6 +39,11 @@ export interface WorkbenchTerminalActionContextProvider {
 		request: WorkbenchTerminalActionContextCaptureRequest,
 	): WorkbenchTerminalActionContextCapture;
 	executePrepared(invocation: PreparedActionInvocation): ActionExecution;
+	/**
+	 * The terminal's selected text as its selection reports it, which Find in Files searches for;
+	 * null while nothing is selected or the selection is too long to report.
+	 */
+	selectionText(): string | null;
 }
 
 /** A local file a followed terminal link names, its path resolved against the terminal's directory. */

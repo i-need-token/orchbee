@@ -14,11 +14,14 @@ import { SearchHeader } from './components/search-header/SearchHeader';
 import { SearchInputs } from './components/search-inputs/SearchInputs';
 import { SearchMessages } from './components/search-messages/SearchMessages';
 import { SearchResultRow } from './components/search-result-row/SearchResultRow';
+import { useSearchFind } from './hooks/useSearchFind';
 import { useSearchFocus } from './hooks/useSearchFocus';
 import { useSearchOpen } from './hooks/useSearchOpen';
 import { useSearchResultsTree } from './hooks/useSearchResultsTree';
+import { useSearchViewKeys } from './hooks/useSearchViewKeys';
 import { useTextSearch } from './hooks/useTextSearch';
 import type { SearchTreeItem } from './types/search-tree-item';
+import type { SearchViewFindRequest } from './types/search-view-find';
 import type { SearchViewFocus } from './types/search-view-focus';
 import styles from './SearchView.module.css';
 
@@ -28,6 +31,8 @@ const ROW_HEIGHT = 22;
 export interface SearchViewProps {
 	/** The scope the view runs the overlay's open Action in. */
 	readonly actionScope: ActionScope;
+	/** The latest Find in Files or Find in Folder ask, which the view takes once it can search. */
+	readonly find: SearchViewFindRequest | null;
 	/** Opens a match in the file overlay. */
 	readonly openFile: FileOverlayOpenFile;
 	/** The text a Workspace's open tabs hold, unsaved edits included, which each search reads first. */
@@ -71,10 +76,12 @@ function errorText(intl: IntlShape, state: TextSearchState | null): string | nul
  * Toggle Search Details, the messages that count the results or say why there are none, and the
  * results, which stream in as the search finds them, the open tabs' text first, and open a match in
  * the file overlay at its place. Escape stops a running search, and once nothing runs gives the keys
- * back to the current terminal.
+ * back to the current terminal. VS Code's keys move between the boxes and the results and toggle the
+ * options and the details, and Find in Files and Find in Folder fill the boxes as they show the view.
  */
 export function SearchView({
 	actionScope,
+	find,
 	openFile,
 	openTexts,
 	platform,
@@ -85,6 +92,8 @@ export function SearchView({
 }: SearchViewProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const searchBoxReference = useRef<HTMLInputElement>(null);
+	const includesBoxReference = useRef<HTMLInputElement>(null);
+	const excludesBoxReference = useRef<HTMLInputElement>(null);
 	const treeReference = useRef<HTMLDivElement>(null);
 	const [detailsShown, setDetailsShown] = useState(false);
 	const { input, search, state } = useTextSearch({ openTexts, session, shown });
@@ -94,6 +103,20 @@ export function SearchView({
 	const hasResults = (state?.fileCount ?? 0) > 0;
 	const focus = useSearchFocus(ref, searchBoxReference, treeReference, hasResults);
 	const open = useSearchOpen(openFile, actionScope, session);
+	const keys = useSearchViewKeys({
+		detailsShown,
+		excludesBoxReference,
+		includesBoxReference,
+		input,
+		model: resultsTree.model,
+		platform,
+		search,
+		searchBoxReference,
+		setDetailsShown,
+		treeReference,
+	});
+	const showDetails = useMemoizedFn(() => setDetailsShown(true));
+	useSearchFind({ find, search, searchBoxReference, session, showDetails });
 	const renderRow = useMemo(
 		() =>
 			(row: VirtualTreeRow<string, SearchTreeItem>, _rowState: VirtualTreeRowState): ReactNode => {
@@ -169,7 +192,13 @@ export function SearchView({
 					pattern,
 				});
 	return (
-		<div className={styles['root']} data-slot='file-search' onKeyDown={onKeyDown} tabIndex={-1}>
+		<div
+			className={styles['root']}
+			data-slot='file-search'
+			onKeyDown={onKeyDown}
+			onKeyDownCapture={keys.onKeyDownCapture}
+			tabIndex={-1}
+		>
 			<SearchHeader
 				// VS Code offers Collapse All, disabled, until there are results to collapse.
 				canCollapse={!hasResults || resultsTree.canCollapse}
@@ -193,7 +222,10 @@ export function SearchView({
 					<SearchInputs
 						detailsShown={detailsShown}
 						error={errorText(intl, state)}
+						excludesBoxReference={excludesBoxReference}
+						includesBoxReference={includesBoxReference}
 						input={input}
+						keyLabels={keys.labels}
 						onChange={change}
 						onDetailsToggle={() => setDetailsShown((was) => !was)}
 						onEscape={onInputsEscape}

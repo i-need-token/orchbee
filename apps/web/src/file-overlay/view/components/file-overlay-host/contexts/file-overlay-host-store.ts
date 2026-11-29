@@ -5,7 +5,6 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
-	useState,
 	useSyncExternalStore,
 	type ReactNode,
 } from 'react';
@@ -38,14 +37,17 @@ interface FileOverlayHostValue {
 	readonly workspaceId: string;
 }
 
-/** The active tab's text editor, which its view publishes and the info row reads. */
-interface FileOverlayTextEditorSlot {
+/**
+ * The active tab's text editor, which its view publishes and the info row and the Workbench's Find
+ * in Files read.
+ */
+export interface FileOverlayTextEditorSlot {
 	readonly get: () => CodeEditorTextHandle | null;
 	readonly set: (handle: CodeEditorTextHandle | null) => void;
 	readonly subscribe: (listener: () => void) => () => void;
 }
 
-function createTextEditorSlot(): FileOverlayTextEditorSlot {
+export function createFileOverlayTextEditorSlot(): FileOverlayTextEditorSlot {
 	let handle: CodeEditorTextHandle | null = null;
 	const listeners = new Set<() => void>();
 	return {
@@ -66,7 +68,7 @@ function createTextEditorSlot(): FileOverlayTextEditorSlot {
 
 const FileOverlayHostContext = createContext<FileOverlayHostValue | null>(null);
 
-interface FileOverlayHostStoreProviderProps extends Omit<FileOverlayHostValue, 'textEditor'> {
+interface FileOverlayHostStoreProviderProps extends FileOverlayHostValue {
 	readonly children: ReactNode;
 }
 
@@ -87,9 +89,9 @@ export function FileOverlayHostStoreProvider({
 	returnFocus,
 	shortcutLabels,
 	store,
+	textEditor,
 	workspaceId,
 }: FileOverlayHostStoreProviderProps): ReactNode {
-	const [textEditor] = useState(createTextEditorSlot);
 	const value = useMemo(
 		() => ({
 			changes,

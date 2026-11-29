@@ -49,6 +49,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.actions.categories.navigation': '导航',
 	'workbench.actions.categories.panels': '面板',
 	'workbench.actions.categories.projects': '项目',
+	'workbench.actions.categories.search': '搜索',
 	'workbench.actions.categories.terminal': '终端',
 	'workbench.actions.categories.tabs': '标签页',
 	'workbench.actions.categories.view': '视图',

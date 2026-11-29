@@ -187,10 +187,18 @@ export function useKeyboardShortcutSettingsView({
 				return intl.formatMessage(keyboardShortcutMessages.availabilityTabPosition);
 		}
 	};
-	const scopedAvailabilityNameFor = (scope: ScopedShortcutScope): string => {
+	// A window shortcut that yields to terminals says that it applies everywhere else.
+	const scopedAvailabilityNameFor = (
+		scope: ScopedShortcutScope,
+		yieldsToTerminal: boolean | undefined,
+	): string => {
 		switch (scope) {
 			case 'shell':
-				return intl.formatMessage(keyboardShortcutMessages.availabilityWorkbench);
+				return intl.formatMessage(
+					yieldsToTerminal === true
+						? keyboardShortcutMessages.availabilityWorkbenchOutsideTerminals
+						: keyboardShortcutMessages.availabilityWorkbench,
+				);
 			case 'file-bar':
 				return intl.formatMessage(keyboardShortcutMessages.availabilityFileBar);
 			case 'file-overlay':
@@ -227,7 +235,10 @@ export function useKeyboardShortcutSettingsView({
 		if (scoped !== undefined) {
 			return {
 				action: actionNameFor(scoped),
-				availability: scopedAvailabilityNameFor(scoped.definition.scope),
+				availability: scopedAvailabilityNameFor(
+					scoped.definition.scope,
+					scoped.definition.yieldsToTerminal,
+				),
 				scope: scopedScopeNameFor(scoped.definition.scope),
 			};
 		}
@@ -263,7 +274,10 @@ export function useKeyboardShortcutSettingsView({
 	const scopedRows = controller.scopedDeclarations.map((declaration) => {
 		const sequence = keyboardShortcutScopedSequence(declaration, snapshot.scopedOverrides);
 		const chord = formatKeyboardShortcutSequence(sequence, platform);
-		const availability = scopedAvailabilityNameFor(declaration.definition.scope);
+		const availability = scopedAvailabilityNameFor(
+			declaration.definition.scope,
+			declaration.definition.yieldsToTerminal,
+		);
 		const shadowedShortcutId =
 			controller.scopedRules?.findShadow(
 				snapshot.bindings,

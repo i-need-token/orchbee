@@ -46,7 +46,7 @@ those surfaces owns another binding copy.
 | `workbench.panel.active.resize-down`          | Active panel                      | `Ctrl+Cmd+Down`          | `Alt+Shift+Down`       |
 | `workbench.panel.active.split-right`          | Active panel                      | `Cmd+D`                  | `Ctrl+Shift+D`         |
 | `workbench.panel.active.split-below`          | Active panel                      | `Cmd+Shift+D`            | `Ctrl+Shift+E`         |
-| `workbench.search.all.open`                   | Workbench                         | `Cmd+Shift+F`            | `Ctrl+Shift+K`         |
+| `workbench.search.all.open`                   | Workbench                         | `Cmd+Shift+K`            | `Ctrl+Shift+K`         |
 | `workbench.settings.open`                     | Workbench                         | `Cmd+,`                  | `Ctrl+,`               |
 | `workbench.shortcuts.open`                    | Workbench                         | `Cmd+/`                  | `Ctrl+Shift+/`         |
 | `workbench.workspace.create`                  | Workbench                         | `Cmd+Shift+N`            | `Ctrl+Shift+N`         |
@@ -68,8 +68,9 @@ those surfaces owns another binding copy.
 
 No distribution offers `workbench.search.all.open`; see [release-withheld Search](workbench.md#release-withheld-search).
 
-The application registers separate defaults for new Tab, active-terminal close, Panel maximization, splits, paste and Tab navigation. Apple All search uses `Cmd+Shift+F`, leaving
-the familiar `Cmd+K` to clear only the focused terminal. Standard Clear uses `Ctrl+Shift+L`;
+The application registers separate defaults for new Tab, active-terminal close, Panel maximization, splits, paste and Tab navigation. Apple All search uses `Cmd+Shift+K`, Standard's key with Command,
+leaving the familiar `Cmd+K` to clear only the focused terminal and `Cmd+Shift+F` to Find in Files
+where the File Bar is offered. Standard Clear uses `Ctrl+Shift+L`;
 Standard defaults deliberately leave unshifted `Ctrl+B/T/W/K/F/D/E/V/A/L` and `Ctrl+C` available
 to the shell, terminal applications, and multiplexers. A user may deliberately record another
 supported custom chord. Product conflicts remain prohibited even when an Action is temporarily
@@ -483,7 +484,11 @@ Where the File Bar is offered, Settings also lists the File Bar family's rows wi
 availability, and records each under its scope's rule. Their conflicts follow the resolution walk
 instead of global uniqueness: the same keys in the same scope conflict, where the window scope holds
 every catalog chord and every `shell` row, and a narrower row with a wider binding's keys is a
-shadow that the row notes. Keys no press could reach are refused: a sequence in the window or a
+shadow that the row notes. A `shell` row that yields to terminals, `yieldsToTerminal`, applies
+everywhere in the window but a focused terminal and its find bar, which the listener leaves it out
+for; it therefore shares its keys with a terminal's own shortcut, which applies only there, as
+Standard Find in Files shares `Ctrl+Shift+F` with Find in terminal, and Settings names that
+availability. Keys no press could reach are refused: a sequence in the window or a
 picker, and a lone `Mod+K` where it starts one.
 
 A configured command's direct key sits outside this catalog and is not a conflicting edit: it takes

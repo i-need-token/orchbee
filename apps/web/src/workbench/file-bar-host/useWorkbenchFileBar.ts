@@ -25,6 +25,7 @@ import {
 	type FileBarRowMenuEntry,
 	type FileBarViewId,
 } from '../../file-bar';
+import type { SearchViewFind, SearchViewFindRequest, TextSearchSeed } from '../../file-search';
 import type { FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActions';
@@ -97,6 +98,10 @@ interface WorkbenchFileBarContent {
 	readonly onSelectView: (view: FileBarViewId) => void;
 	/** The toggles row's menu as it opens. */
 	readonly rowMenu: () => readonly FileBarRowMenuEntry[];
+	/** Shows the Search view searching the folders given as files to include: Find in Folder. */
+	readonly findInFolders: (includes: string) => void;
+	/** The latest Find in Files or Find in Folder ask for the Search view; null before the first. */
+	readonly searchFind: SearchViewFindRequest | null;
 	/** The active Workspace's file session the File Bar holds; null until the hold has started. */
 	readonly session: FileWorkspaceSession | null;
 	/** The view toggles the row shows, in its order. */
@@ -231,6 +236,11 @@ interface UseWorkbenchFileBarOptions {
 	readonly rootReference: React.RefObject<HTMLElement | null>;
 	/** The Client's file sessions, which the Workbench shares; without them the File Bar opens none. */
 	readonly sessions: FileSessionRegistry | null;
+	/**
+	 * What Find in Files fills the search box from as it runs outside the Search view: the selected
+	 * text of the terminal with focus, or what the overlay's text editor gives; null for nothing.
+	 */
+	readonly searchSeed: () => TextSearchSeed | null;
 	/** The shortcut the toggles row's menu shows for an Action, as VS Code's menus show keybindings. */
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** Decides the File Bar's minimum: Windows and Linux draw caption buttons over its row. */
@@ -294,6 +304,7 @@ export function useWorkbenchFileBar({
 	mobile,
 	reportActionOutcome,
 	rootReference,
+	searchSeed,
 	sessions,
 	shortcutLabelForAction,
 	shortcutPlatform,
@@ -482,6 +493,41 @@ export function useWorkbenchFileBar({
 		commit({ ...current, activeView: view, visible: true });
 		setViewFocusRequest((request) => request + 1);
 	});
+	// Find in Files and Find in Folder show the Search view as VS Code's open it, without focusing it
+	// first, and leave its search box to take the keys as the view takes the ask.
+	const pendingFind = React.useRef<SearchViewFind | null>(null);
+	const [searchFind, setSearchFind] = React.useState<SearchViewFindRequest | null>(null);
+	const find = useMemoizedFn((ask: SearchViewFind) => {
+		pendingFind.current = ask;
+		setSearchFind({
+			take: () => {
+				const taken = pendingFind.current;
+				pendingFind.current = null;
+				return taken;
+			},
+		});
+		const current = layoutReference.current;
+		if (!dockable) {
+			commit({ ...current, activeView: 'search' });
+			if (!overlayShown) {
+				closeSurfacesOverContent();
+				prepareShow();
+				setOverlayOpen(true);
+			}
+			return;
+		}
+		if (!current.visible) prepareShow();
+		commit({ ...current, activeView: 'search', visible: true });
+	});
+	// VS Code's seed comes from outside its Search view: from inside, the boxes stay as they are.
+	const findInFiles = useMemoizedFn(() => {
+		const inSearch =
+			shown &&
+			layoutReference.current.activeView === 'search' &&
+			containsFocus(elementReference.current);
+		find({ kind: 'files', seed: inSearch ? null : searchSeed() });
+	});
+	const findInFolders = useMemoizedFn((includes: string) => find({ includes, kind: 'folders' }));
 	// Over the terminal area every tier of the file overlay lies over the File Bar's views, which
 	// shrink it as they take the keys, so only a docked File Bar's row controls take the full tier off.
 	const uncover = (): void => {
@@ -624,6 +670,7 @@ export function useWorkbenchFileBar({
 	);
 	React.useEffect(() => {
 		const registration = registerWorkbenchFileBarActions({
+			findInFiles,
 			isVisible: shown,
 			move,
 			position,
@@ -633,7 +680,7 @@ export function useWorkbenchFileBar({
 			typedRuntime,
 		});
 		return () => registration.dispose();
-	}, [actionScope, move, position, shown, showView, toggle, typedRuntime]);
+	}, [actionScope, findInFiles, move, position, shown, showView, toggle, typedRuntime]);
 	// The room the File Bar shares with the terminal area decides whether it docks. As the room
 	// narrows, the terminal area's minimum takes from the docked File Bar, whose pixel width the panel
 	// group then keeps as the room widens again, so the File Bar widens back itself, a frame later,
@@ -799,9 +846,11 @@ export function useWorkbenchFileBar({
 		attachElement,
 		content: load.kind === 'ready' ? load.module.FileBarColumn : null,
 		failure: load.kind === 'failed' ? intl.formatMessage(fileBarMessages.loadFailed) : null,
+		findInFolders,
 		label: intl.formatMessage(fileBarMessages.label),
 		onSelectView: selectView,
 		rowMenu,
+		searchFind,
 		session,
 		toggles,
 		viewFocusRequest,

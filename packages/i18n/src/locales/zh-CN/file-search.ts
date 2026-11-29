@@ -1,6 +1,7 @@
 import type { FileSearchMessageId } from '../en-US';
 
 export const zhCNFileSearchMessages = {
+	'fileSearch.actions.findInFiles': '在文件中查找',
 	'fileSearch.actions.goToFile': '转到文件…',
 	'fileSearch.quickOpen.fileResults': '文件结果',
 	'fileSearch.quickOpen.fileResultsTruncated': '文件结果（部分文件未搜索）',

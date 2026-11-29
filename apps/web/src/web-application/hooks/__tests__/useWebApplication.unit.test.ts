@@ -360,6 +360,7 @@ function ShortcutProjectionTerminalSurface({
 		const contextRegistration = bindActionContextProvider({
 			capture: () => ({ focus: { terminal: true }, kind: 'product' }),
 			executePrepared: (invocation) => actionRuntime.executePrepared(invocation),
+			selectionText: () => null,
 		});
 		return () => {
 			contextRegistration.dispose();

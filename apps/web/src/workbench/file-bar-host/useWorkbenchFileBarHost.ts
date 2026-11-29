@@ -3,7 +3,7 @@ import * as React from 'react';
 
 import type { FileBarTerminals } from '../../file-bar';
 import type { FileTabContentPort } from '../../file-overlay';
-import type { FileSearchOpenText } from '../../file-search';
+import type { FileSearchOpenText, TextSearchSeed } from '../../file-search';
 import { FileSessionRegistry } from '../../file-session';
 import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
 import { useWorkbenchNotificationQueue } from '../components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
@@ -25,6 +25,7 @@ import type {
 } from './workbench-file-bar-host-contract';
 import { defaultWorkbenchScopedShortcutBindings } from './workbench-scoped-shortcuts';
 import { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
+import { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections';
 
 /**
  * Everything of the File Bar a Workbench shows: the File Bar itself, each Workspace's file overlay
@@ -51,6 +52,7 @@ export function useWorkbenchFileBarHost({
 		() => new WorkbenchTerminalPathDrops(actionRuntime, view.reportActionOutcome),
 		[actionRuntime, view.reportActionOutcome],
 	);
+	const [terminalSelections] = React.useState(() => new WorkbenchTerminalSelections());
 	const workspaceId =
 		view.projectWorkspaceState.activeLocation.kind === 'workspace'
 			? view.projectWorkspaceState.activeLocation.workspaceId
@@ -64,6 +66,14 @@ export function useWorkbenchFileBarHost({
 	// The File Bar's row controls first take the full tier of the overlay below off the File Bar; the
 	// overlay needs the File Bar's side, so it is built after the File Bar.
 	const uncoverFileBarViews = useMemoizedFn(() => fileOverlay.uncoverFileBar());
+	// Find in Files searches for the selected text of the terminal with focus, as VS Code's terminal
+	// Search Workspace does, and otherwise for what the overlay's text editor gives, as VS Code's
+	// Find in Files does from its active editor.
+	const searchSeed = useMemoizedFn((): TextSearchSeed | null => {
+		const selected = terminalSelections.focused();
+		if (selected !== null) return { kind: 'terminal', text: selected };
+		return fileOverlay.searchSeed();
+	});
 	// The overlay's save question saves and reverts through the tabs' content, which needs the overlay.
 	const saveTabs = useMemoizedFn((tabs: Parameters<FileTabContentPort['save']>[0]) =>
 		tabContent.save(tabs),
@@ -83,6 +93,7 @@ export function useWorkbenchFileBarHost({
 		mobile: view.mobileLayout,
 		reportActionOutcome: view.reportActionOutcome,
 		rootReference: view.shortcutScopeReference,
+		searchSeed,
 		sessions,
 		shortcutLabelForAction,
 		shortcutPlatform,
@@ -232,6 +243,7 @@ export function useWorkbenchFileBarHost({
 		QuickInputSurface: WorkbenchQuickInputSurface,
 		terminalPathDrops,
 		terminals,
+		terminalSelections,
 		workspaceMenu,
 	};
 }
