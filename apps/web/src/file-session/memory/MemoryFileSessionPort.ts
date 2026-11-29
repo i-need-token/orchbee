@@ -14,6 +14,7 @@ import type { FileListPage, FileStatItem } from '../file-tree-port';
 import { MemoryAnswering } from './MemoryAnswering';
 import { MemoryFileSystem, type MemoryFileOptions, type MemoryNode } from './MemoryFileSystem';
 import { MemoryGit } from './MemoryGit';
+import { MemoryMutations } from './MemoryMutations';
 import { memoryDigest, memoryVersion, readMemoryContent } from './memory-content';
 import { filePathChild, filePathParent, isFilePathWithin } from '../file-paths';
 import type { MemoryRootStream, MemorySessionState } from './memory-session-state';
@@ -119,6 +120,7 @@ function boundRescan(
  */
 export class MemoryFileSessionPort implements FileSessionPort {
 	public readonly git: MemoryGit;
+	public readonly mutations: MemoryMutations;
 	private readonly admitted: MemoryGrant[] = [];
 	private readonly answering: MemoryAnswering;
 	private readonly capabilities: ReadonlySet<FileCapability>;
@@ -145,6 +147,13 @@ export class MemoryFileSessionPort implements FileSessionPort {
 			answering: this.answering,
 			pageSize: this.pageSize,
 			sessionsOf: (workspaceId) => this.openSessions(workspaceId),
+		});
+		this.mutations = new MemoryMutations({
+			answering: this.answering,
+			browsable: (session, path) => this.browsable(session, path),
+			editable: this.capabilities.has('files-edit'),
+			files: this.files,
+			publish: (changes) => this.publish(changes, null),
 		});
 	}
 
@@ -374,6 +383,7 @@ export class MemoryFileSessionPort implements FileSessionPort {
 				},
 			},
 			machine: this.machine,
+			mutations: this.mutations.createPort(session),
 			remote: false,
 			subscribe: (listener) => this.subscribe(session, listener),
 			tree: {

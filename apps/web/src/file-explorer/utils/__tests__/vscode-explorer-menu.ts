@@ -31,9 +31,17 @@
 
 /**
  * The context keys the offered items read, by VS Code's names. Each is about the item the menu is
- * for: the row right-clicked, or the root on the empty space below the rows.
+ * for: the row right-clicked, or the root on the empty space below the rows; `fileCopied` is about
+ * the Explorer's clipboard.
  */
-type VSCodeContextKey = 'explorerResourceIsFolder' | 'isFileSystemResource' | 'resourceSet';
+export type VSCodeContextKey =
+	| 'explorerResourceIsFolder'
+	| 'explorerResourceIsRoot'
+	| 'explorerResourceMoveableToTrash'
+	| 'explorerResourceReadonly'
+	| 'fileCopied'
+	| 'isFileSystemResource'
+	| 'resourceSet';
 
 export type VSCodeCondition =
 	| { readonly and: readonly VSCodeCondition[] }
@@ -41,6 +49,15 @@ export type VSCodeCondition =
 	| { readonly not: VSCodeCondition };
 
 export interface VSCodeMenuItem {
+	/**
+	 * The command VS Code's menu shows in the item's place while Alt is held as it opens, or Shift
+	 * off a Mac, when both are enabled.
+	 */
+	readonly alt?: {
+		readonly command: string;
+		readonly orchbee: VSCodeMenuItem['orchbee'];
+		readonly title: string;
+	};
 	readonly command: string;
 	readonly group: string;
 	readonly orchbee:
@@ -54,7 +71,9 @@ export interface VSCodeMenuItem {
 	readonly when?: VSCodeCondition;
 }
 
-const NO_FILE_OPERATIONS_YET = 'W4';
+const WRITABLE: VSCodeCondition = { not: { key: 'explorerResourceReadonly' } };
+const NOT_ROOT: VSCodeCondition = { not: { key: 'explorerResourceIsRoot' } };
+const FOLDER: VSCodeCondition = { key: 'explorerResourceIsFolder' };
 const NO_TEST_PROVIDERS = 'Orchbee runs no test providers.';
 const NO_LANGUAGE_SERVER = 'Orchbee runs no language server that finds file references.';
 const ONE_FOLDER =
@@ -72,16 +91,20 @@ export const VSCODE_EXPLORER_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'explorer.newFile',
 		group: 'navigation',
-		orchbee: { kind: 'pending', slice: NO_FILE_OPERATIONS_YET },
+		orchbee: { action: 'file-explorer.file.new', kind: 'offered' },
 		order: 4,
+		precondition: WRITABLE,
 		title: 'New File...',
+		when: FOLDER,
 	},
 	{
 		command: 'explorer.newFolder',
 		group: 'navigation',
-		orchbee: { kind: 'pending', slice: NO_FILE_OPERATIONS_YET },
+		orchbee: { action: 'file-explorer.folder.new', kind: 'offered' },
 		order: 6,
+		precondition: WRITABLE,
 		title: 'New Folder...',
+		when: FOLDER,
 	},
 	{
 		command: 'explorer.openToSide',
@@ -278,23 +301,27 @@ export const VSCODE_EXPLORER_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'filesExplorer.cut',
 		group: '5_cutcopypaste',
-		orchbee: { kind: 'pending', slice: NO_FILE_OPERATIONS_YET },
+		orchbee: { action: 'file-explorer.items.cut', kind: 'offered' },
 		order: 8,
 		title: 'Cut',
+		when: { and: [NOT_ROOT, WRITABLE] },
 	},
 	{
 		command: 'filesExplorer.copy',
 		group: '5_cutcopypaste',
-		orchbee: { kind: 'pending', slice: NO_FILE_OPERATIONS_YET },
+		orchbee: { action: 'file-explorer.items.copy', kind: 'offered' },
 		order: 10,
 		title: 'Copy',
+		when: NOT_ROOT,
 	},
 	{
 		command: 'filesExplorer.paste',
 		group: '5_cutcopypaste',
-		orchbee: { kind: 'pending', slice: NO_FILE_OPERATIONS_YET },
+		orchbee: { action: 'file-explorer.items.paste', kind: 'offered' },
 		order: 20,
+		precondition: { and: [WRITABLE, { key: 'fileCopied' }] },
 		title: 'Paste',
+		when: FOLDER,
 	},
 	{
 		command: 'explorer.download',
@@ -350,23 +377,32 @@ export const VSCODE_EXPLORER_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'renameFile',
 		group: '7_modification',
-		orchbee: { kind: 'pending', slice: NO_FILE_OPERATIONS_YET },
+		orchbee: { action: 'file-explorer.item.rename', kind: 'offered' },
 		order: 10,
+		precondition: WRITABLE,
 		title: 'Rename...',
+		when: NOT_ROOT,
 	},
 	{
+		alt: {
+			command: 'deleteFile',
+			orchbee: { action: 'file-explorer.items.delete', kind: 'offered' },
+			title: 'Delete Permanently',
+		},
 		command: 'moveFileToTrash',
 		group: '7_modification',
-		orchbee: { kind: 'pending', slice: NO_FILE_OPERATIONS_YET },
+		orchbee: { action: 'file-explorer.items.trash', kind: 'offered' },
 		order: 20,
 		title: 'Delete',
+		when: { and: [NOT_ROOT, { key: 'explorerResourceMoveableToTrash' }] },
 	},
 	{
 		command: 'deleteFile',
 		group: '7_modification',
-		orchbee: { kind: 'pending', slice: NO_FILE_OPERATIONS_YET },
+		orchbee: { action: 'file-explorer.items.delete', kind: 'offered' },
 		order: 20,
 		title: 'Delete Permanently',
+		when: { and: [NOT_ROOT, { not: { key: 'explorerResourceMoveableToTrash' } }] },
 	},
 	{
 		command: 'github.copilot.chat.copilotCLI.addFileReference',

@@ -76,6 +76,11 @@ export interface VirtualTreeProps<K, T> {
 	readonly keyboardScope?:
 		| { readonly widget: string; readonly actionScope?: ActionScope | undefined }
 		| undefined;
+	/**
+	 * The view's own Escape, between closing the find and clearing the selection, which reports
+	 * whether it applied, as VS Code's Explorer cancels a cut there.
+	 */
+	readonly onEscape?: (() => boolean) | undefined;
 	/** Opens a row: on a click, a double click, a middle click, or a key that selects one row. */
 	readonly onOpen?: ((event: VirtualTreeOpenEvent<K, T>) => void) | undefined;
 	/**
@@ -124,6 +129,7 @@ export function VirtualTree<K, T>({
 	maxStickyRows,
 	model,
 	onContextMenu,
+	onEscape,
 	onOpen,
 	paddingBottom,
 	platform,
@@ -161,7 +167,8 @@ export function VirtualTree<K, T>({
 		frameReference.current?.focus();
 	});
 	const find = useTreeFind(viewport, rowLabel, findOptions, focusTree);
-	useTreeKeyboard(frameReference, viewport, platform, open, rowLabel, find);
+	const escape = useMemoizedFn(() => onEscape?.() === true);
+	useTreeKeyboard(frameReference, viewport, platform, open, rowLabel, find, escape);
 	useTreePointer(frameReference, scrollbarReference, viewport, platform, open, showContextMenu);
 	const dragItems = useMemoizedFn(
 		(items: readonly VirtualTreeSegment<K, T>[]) => dragAndDrop?.drag?.(items) ?? null,

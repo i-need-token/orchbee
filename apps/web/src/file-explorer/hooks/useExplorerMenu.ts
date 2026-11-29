@@ -1,10 +1,12 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
 import type { VirtualTreeContextMenuEvent, VirtualTreeModel } from '../../virtual-tree';
 import type { ExplorerItem } from '../model/explorer-item';
 import type { ExplorerMenuTarget } from '../model/explorer-menus';
 import type { ExplorerMenuGroup, ExplorerMenuItem } from '../types/explorer-menu';
+import { canTakeFocus } from '../utils/canTakeFocus';
 
 interface ExplorerMenu {
 	/** Keeps a chosen row, which runs as the closed menu hands the keys back to the tree. */
@@ -18,17 +20,20 @@ interface ExplorerMenu {
 	readonly onTriggerContextMenu: (event: { readonly preventBaseUIHandler: () => void }) => void;
 }
 
-/** Whether the tree can take the keys back: still in the document and not in a hidden view. */
-function canTakeFocus(element: HTMLElement | null): element is HTMLElement {
-	return element !== null && element.isConnected && element.closest('[hidden]') === null;
-}
-
 /** The menu a request asks for: its row's file or folder, or the root below the rows. */
 function menuTarget({
 	row,
 }: VirtualTreeContextMenuEvent<string, ExplorerItem>): ExplorerMenuTarget {
 	if (row === null) return 'root';
 	return row.element.directory ? 'folder' : 'file';
+}
+
+/**
+ * Whether a request asks for VS Code's alternative commands: Alt held, or Shift off a Mac, as VS
+ * Code's menus read the modifiers as they open.
+ */
+function wantsAlternative(event: MouseEvent, platform: KeyboardShortcutPlatform): boolean {
+	return event.altKey || (platform !== 'apple' && event.shiftKey);
 }
 
 /**
@@ -41,7 +46,8 @@ function menuTarget({
 export function useExplorerMenu(
 	model: VirtualTreeModel<string, ExplorerItem> | null,
 	treeReference: React.RefObject<HTMLElement | null>,
-	build: (target: ExplorerMenuTarget) => readonly ExplorerMenuGroup[],
+	platform: KeyboardShortcutPlatform,
+	build: (target: ExplorerMenuTarget, alternative: boolean) => readonly ExplorerMenuGroup[],
 ): ExplorerMenu {
 	const [groups, setGroups] = React.useState<readonly ExplorerMenuGroup[]>([]);
 	const asked = React.useRef<readonly ExplorerMenuGroup[] | null>(null);
@@ -52,7 +58,7 @@ export function useExplorerMenu(
 			if (row !== null && model !== null && !model.selection.has(row.key)) {
 				model.setSelection([row.key]);
 			}
-			const next = build(menuTarget(event));
+			const next = build(menuTarget(event), wantsAlternative(event.browserEvent, platform));
 			asked.current = next;
 			chosen.current = null;
 			setGroups(next);

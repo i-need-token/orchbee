@@ -410,6 +410,106 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'widget:explorer',
 		shortcutId: FILE_EXPLORER_ACTION_IDS.copyRelativePath,
 	},
+	// VS Code's file operation keys in its Explorer. Enter renames on a Mac, and opens there with
+	// Cmd+Down; without an item to rename it goes on to the tree.
+	explorerRename: {
+		actionId: FILE_EXPLORER_ACTION_IDS.rename,
+		defaults: {
+			apple: [chord('Enter', [])],
+			standard: [chord('F2', [])],
+		},
+		name: { message: fileExplorerMessages.rename },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.rename,
+	},
+	explorerTrash: {
+		actionId: FILE_EXPLORER_ACTION_IDS.trash,
+		defaults: {
+			apple: [chord('Backspace', ['mod'])],
+			standard: [chord('Delete', [])],
+		},
+		name: { message: fileExplorerMessages.delete },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.trash,
+	},
+	// Delete's second key on a Mac in VS Code.
+	explorerTrashDeleteKey: {
+		actionId: FILE_EXPLORER_ACTION_IDS.trash,
+		defaults: { apple: [chord('Delete', [])] },
+		name: { message: fileExplorerMessages.delete },
+		scope: 'widget:explorer',
+		shortcutId: 'file-explorer.items.trash.delete-key',
+	},
+	explorerDeletePermanently: {
+		actionId: FILE_EXPLORER_ACTION_IDS.deletePermanently,
+		defaults: {
+			apple: [chord('Backspace', ['alt', 'mod'])],
+			standard: [chord('Delete', ['shift'])],
+		},
+		name: { message: fileExplorerMessages.deletePermanently },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.deletePermanently,
+	},
+	explorerCut: {
+		actionId: FILE_EXPLORER_ACTION_IDS.cut,
+		defaults: {
+			apple: [chord('KeyX', ['mod'])],
+			standard: [chord('KeyX', ['mod'])],
+		},
+		name: { message: fileExplorerMessages.cut },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.cut,
+	},
+	explorerCopy: {
+		actionId: FILE_EXPLORER_ACTION_IDS.copy,
+		defaults: {
+			apple: [chord('KeyC', ['mod'])],
+			standard: [chord('KeyC', ['mod'])],
+		},
+		name: { message: fileExplorerMessages.copy },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.copy,
+	},
+	explorerPaste: {
+		actionId: FILE_EXPLORER_ACTION_IDS.paste,
+		defaults: {
+			apple: [chord('KeyV', ['mod'])],
+			standard: [chord('KeyV', ['mod'])],
+		},
+		name: { message: fileExplorerMessages.paste },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.paste,
+	},
+	// VS Code's Undo and Redo keys, which undo and redo the Explorer's file operations while it has
+	// the keys.
+	explorerUndo: {
+		actionId: FILE_EXPLORER_ACTION_IDS.undo,
+		defaults: {
+			apple: [chord('KeyZ', ['mod'])],
+			standard: [chord('KeyZ', ['mod'])],
+		},
+		name: { message: fileExplorerMessages.undo },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.undo,
+	},
+	explorerRedo: {
+		actionId: FILE_EXPLORER_ACTION_IDS.redo,
+		defaults: {
+			apple: [chord('KeyZ', ['mod', 'shift'])],
+			standard: [chord('KeyY', ['mod'])],
+		},
+		name: { message: fileExplorerMessages.redo },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.redo,
+	},
+	// Redo's second key in VS Code off a Mac.
+	explorerRedoShiftKey: {
+		actionId: FILE_EXPLORER_ACTION_IDS.redo,
+		defaults: { standard: [chord('KeyZ', ['mod', 'shift'])] },
+		name: { message: fileExplorerMessages.redo },
+		scope: 'widget:explorer',
+		shortcutId: 'file-explorer.operation.redo.shift-key',
+	},
 	// The text editor's own `Mod+K` keys, which Monaco binds by default and the Workbench owns, since
 	// `Mod+K` never reaches Monaco: each runs Monaco's command of the same identity in the editor with
 	// the keys, under the condition VS Code binds it with at the pinned commit. VS Code's two that need

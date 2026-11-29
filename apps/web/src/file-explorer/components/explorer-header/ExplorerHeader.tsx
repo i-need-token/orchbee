@@ -13,9 +13,13 @@ import styles from './ExplorerHeader.module.css';
 interface ExplorerHeaderProps {
 	/** Whether a folder is expanded for Collapse Folders in Explorer to collapse. */
 	readonly canCollapse: boolean;
+	/** Whether New File and New Folder can add an item, as a session that may change files can. */
+	readonly canCreate: boolean;
 	/** What VS Code titles the root: its folder's name, as the machine spells it. */
 	readonly name: string;
 	readonly onCollapse: () => void;
+	readonly onNewFile: () => void;
+	readonly onNewFolder: () => void;
 	readonly onRefresh: () => void;
 	/** The root's whole path, which the title's tooltip shows. */
 	readonly path: string;
@@ -60,8 +64,11 @@ function ExplorerHeaderTool({
  */
 export function ExplorerHeader({
 	canCollapse,
+	canCreate,
 	name,
 	onCollapse,
+	onNewFile,
+	onNewFolder,
 	onRefresh,
 	path,
 }: ExplorerHeaderProps): ReactNode {
@@ -84,6 +91,18 @@ export function ExplorerHeader({
 				</TooltipContent>
 			</Tooltip>
 			<div className={styles['tools']}>
+				<ExplorerHeaderTool
+					disabled={!canCreate}
+					icon='new-file'
+					label={intl.formatMessage(fileExplorerMessages.newFile)}
+					onPress={onNewFile}
+				/>
+				<ExplorerHeaderTool
+					disabled={!canCreate}
+					icon='new-folder'
+					label={intl.formatMessage(fileExplorerMessages.newFolder)}
+					onPress={onNewFolder}
+				/>
 				<ExplorerHeaderTool
 					disabled={false}
 					icon='refresh'

@@ -37,6 +37,9 @@ export type FileBarRowMenuEntry =
 /** The Workbench's terminals, where the Explorer's terminal commands act. */
 export type FileBarTerminals = FileExplorerProps['terminals'];
 
+/** What the Explorer's file operations share with the window: clipboard, tabs and undo. */
+export type FileBarFileOperations = FileExplorerProps['fileOperations'];
+
 /** What the Workbench tells the File Bar's column, which owns the views and their toggles. */
 export interface FileBarColumnProps {
 	readonly actionRuntime: ActionRuntime;
@@ -46,6 +49,8 @@ export interface FileBarColumnProps {
 	readonly activeFile: FileResource | null;
 	/** The view the column shows. */
 	readonly activeView: FileBarViewId;
+	/** What the Explorer's file operations share with the window. */
+	readonly fileOperations: FileBarFileOperations;
 	/**
 	 * Whether the column touches the window's end, as it does on the right of the terminal area or
 	 * open across it, so its row keeps the places of the File Bar button and the caption buttons that
@@ -83,7 +88,10 @@ export interface FileBarColumnProps {
 	readonly rowMenu: () => readonly FileBarRowMenuEntry[];
 	/** The active Workspace's file session the File Bar holds; null while it holds none. */
 	readonly session: FileWorkspaceSession | null;
-	/** The user's settings, which Source Control reads and answers into; without them it keeps defaults. */
+	/**
+	 * The user's settings, which the Explorer and Source Control read and answer into; without them
+	 * they keep defaults.
+	 */
 	readonly settings: UserSettingsControl | undefined;
 	/** The keys that run an Action now, which the views' context menus show beside their commands. */
 	readonly shortcutLabelForAction: FileExplorerProps['shortcutLabelForAction'];

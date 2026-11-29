@@ -83,6 +83,7 @@ function StickySlot<K, T>({ index, renderRow, viewport }: StickySlotProps<K, T>)
 				focused: false,
 				highlights: viewport.model.highlightsOf(row),
 				selected: false,
+				sticky: true,
 			})}
 		</VirtualTreeRowView>
 	);

@@ -77,10 +77,11 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
 - Expanded rows whose descendants scroll beneath them stick at the top, as VS Code's sticky scroll
   does: outermost first, at most `maxStickyRows`, 7 unless set and 0 for none, and never more than
   40% of the tree's height. A row slides up beneath its parent as its last descendant scrolls past,
-  and `renderRow` draws sticky rows too, never focused or selected. Clicking a sticky row scrolls its
-  row to just below its ancestors' sticky rows, then focuses, anchors and selects it; clicking its
-  twistie also collapses it, with Alt every row below it too. `reveal` keeps a row clear of the rows
-  that would stick above it.
+  and `renderRow` draws sticky rows too, never focused or selected, with `state.sticky` set, so
+  what a row may show only once, such as an input, stays in its own place. Clicking a sticky row
+  scrolls its row to just below its ancestors' sticky rows, then focuses, anchors and selects it;
+  clicking its twistie also collapses it, with Alt every row below it too. `reveal` keeps a row
+  clear of the rows that would stick above it.
 
 ## Compact rows
 
@@ -162,7 +163,9 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
 - In the input, Enter returns to the tree and leaves the find open, Up and Down walk the last 100
   patterns, and Down past the newest returns to the tree. Escape, in the input or in the tree,
   closes the find: every row shows again and focus returns to the tree. The find opens again with
-  the pattern it closed with, selected.
+  the pattern it closed with, selected. With no find open, Escape runs `onEscape`, the view's own
+  Escape, and clears the selection and focus only when that reports it did nothing, as VS Code's
+  Explorer cancels a cut before it clears its selection.
 - The find says under its input when nothing matched, and announces each pattern's count politely
   through a status region that the tree keeps while it can find. Rows that load or change while a
   pattern applies update the count without announcing it again.

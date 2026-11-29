@@ -16,6 +16,7 @@ import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
+import { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import type {
 	WorkbenchFileBarHostOptions,
 	WorkbenchFileBarHostView,
@@ -145,9 +146,22 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 		workspaces: view.projectWorkspaceState.workspaces,
 	});
+	// The Explorer's clipboard, undo stacks and the tabs its operations move and close.
+	const tabsOf = useMemoizedFn((id: string) => fileOverlay.workspaceTabs(id));
+	const contentsOf = useMemoizedFn((...args: Parameters<typeof fileTabContents.peek>) =>
+		fileTabContents.peek(...args),
+	);
+	const fileOperations = React.useMemo(
+		() => new WorkbenchFileOperations({ contentsOf, sessions, tabsOf }),
+		[contentsOf, sessions, tabsOf],
+	);
+	React.useEffect(() => () => fileOperations.dispose(), [fileOperations]);
+	React.useEffect(() => {
+		fileOperations.retain(new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)));
+	}, [fileOperations, view.projectWorkspaceState.workspaces]);
 	const tabContent = useWorkbenchFileSaves({
 		actionScope: view.actionScope,
-		contents: fileTabContents,
+		contents: fileTabContents.shown,
 		notifications,
 		openFile: fileOverlay.openFile,
 		typedRuntime: fileOverlay.typedRuntime,
@@ -172,8 +186,9 @@ export function useWorkbenchFileBarHost({
 	return {
 		codeEditor,
 		fileBar,
+		fileOperations,
 		fileOverlay,
-		fileTabContents,
+		fileTabContents: fileTabContents.shown,
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
 		openTerminalFile,

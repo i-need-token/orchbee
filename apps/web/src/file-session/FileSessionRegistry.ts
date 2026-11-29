@@ -1,7 +1,7 @@
 import type { FileSessionPort, FileWorkspaceSession } from './file-session-port';
 
 /** A hold on one Workspace's session, which stays open while any hold does. */
-interface FileSessionHold {
+export interface FileSessionHold {
 	readonly session: FileWorkspaceSession;
 	/** Ends this hold; releasing it again does nothing. */
 	release(): void;

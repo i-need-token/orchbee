@@ -249,6 +249,17 @@ unmounting the Workbench dismisses every card. A File Bar feature that notifies 
 from the Workbench, as the overlay does for a failed load and the Explorer for a folder it cannot
 list; a release window renders no card.
 
+The host also keeps what the Explorer's file operations share with the window, which the File Bar
+passes to the Explorer as its `fileOperations`: one Explorer clipboard for the window, which a cut
+or copy in any Workspace's Explorer fills and a paste on the same machine reads; each Workspace's
+overlay tabs, which follow the files those operations move and close for the files they delete; and
+each Workspace's undo stack, a `WorkbenchFileUndo` that lives while the Workspace does and goes with
+it. The stack holds the `file-session` module's `FileUndoElement`s, each named by the view that
+made it, whose own Undo and Redo take only its elements. An undo or a redo holds the Workspace's
+file session while it runs, since the session the change was made in may have closed with the
+Workspace's switch. Search's Replace All is to push one element for every file it changed, under
+its own source, whose steps check each file before they touch it.
+
 #### File Bar host
 
 The host is the Workbench's one entry to the code it runs for the File Bar.

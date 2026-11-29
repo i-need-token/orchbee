@@ -617,6 +617,7 @@ export function Workbench({
 								? fileBarView.fileBar.position === 'right'
 								: fileBarOverlay.atWindowEnd
 						}
+						fileOperations={fileBarView.fileOperations}
 						leadingPlace={
 							(
 								fileBarOverlay === null

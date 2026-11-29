@@ -3,19 +3,23 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
-import { useMemo, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import type { FileOverlayOpenFile } from '../file-overlay';
 import type { FileResource, FileWorkspaceSession } from '../file-session';
+import type { UserSettingsControl } from '../user-settings';
 import { VirtualTree, type VirtualTreeRow, type VirtualTreeRowState } from '../virtual-tree';
 import { ExplorerContextMenu } from './components/explorer-context-menu/ExplorerContextMenu';
 import { ExplorerHeader } from './components/explorer-header/ExplorerHeader';
 import { ExplorerProgress } from './components/explorer-progress/ExplorerProgress';
+import { ExplorerQuestionDialog } from './components/explorer-question-dialog/ExplorerQuestionDialog';
 import { ExplorerRow } from './components/explorer-row/ExplorerRow';
 import { ExplorerUnresolvedRow } from './components/explorer-unresolved-row/ExplorerUnresolvedRow';
 import { EXPLORER_ROW_HEIGHT } from './constants/explorer-row-height';
 import { useExplorerActiveFile } from './hooks/useExplorerActiveFile';
 import { useExplorerDrag } from './hooks/useExplorerDrag';
+import { useExplorerFileActions } from './hooks/useExplorerFileActions';
+import { useExplorerFileCommands } from './hooks/useExplorerFileCommands';
 import { useExplorerFocus } from './hooks/useExplorerFocus';
 import { useExplorerGitDecorations } from './hooks/useExplorerGitDecorations';
 import { useExplorerMenu } from './hooks/useExplorerMenu';
@@ -24,14 +28,18 @@ import { useExplorerShown } from './hooks/useExplorerShown';
 import { useExplorerTree } from './hooks/useExplorerTree';
 import { useFileExplorerActions } from './hooks/useFileExplorerActions';
 import { useHasExpandedFolder } from './hooks/useHasExpandedFolder';
+import { ExplorerEdit } from './model/ExplorerEdit';
 import type { ExplorerItem } from './model/explorer-item';
 import type { ExplorerExpansionStorage } from './model/explorer-expansion-storage';
 import type { ExplorerMenuTarget } from './model/explorer-menus';
+import { ExplorerQuestions } from './model/ExplorerQuestions';
+import type { ExplorerFileOperations } from './types/explorer-file-operations';
 import type { FileExplorerReportActionOutcome } from './types/explorer-menu';
 import type { ExplorerTerminals } from './types/explorer-terminals';
 import type { FileExplorerFocus } from './types/file-explorer-focus';
 import type { FileExplorerNotifications } from './types/file-explorer-notifications';
 import { buildExplorerMenu } from './utils/buildExplorerMenu';
+import { canTakeFocus } from './utils/canTakeFocus';
 import styles from './FileExplorer.module.css';
 
 export interface FileExplorerProps {
@@ -40,6 +48,11 @@ export interface FileExplorerProps {
 	readonly actionScope: ActionScope;
 	/** The file the overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
+	/**
+	 * What the Explorer's file operations share with the window: the Explorer clipboard, the
+	 * overlay's tabs, which follow what they move and delete, and each Workspace's undo stack.
+	 */
+	readonly fileOperations: ExplorerFileOperations;
 	/** Where a folder that could not be listed is reported. */
 	readonly notifications: FileExplorerNotifications;
 	/** Opens a file in the file overlay, where the tree opens its files. */
@@ -54,6 +67,11 @@ export interface FileExplorerProps {
 	readonly returnToTerminal: () => void;
 	/** The active Workspace's file session; null while there is none to show. */
 	readonly session: FileWorkspaceSession | null;
+	/**
+	 * The user's settings, where Do not ask me again turns the trash's confirmation off; without them
+	 * it stays on.
+	 */
+	readonly settings: UserSettingsControl | undefined;
 	/** The keys that run an Action now, which the context menu shows beside its command. */
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** Where each Workspace's expanded folders are saved between runs; without it they are not. */
@@ -88,13 +106,16 @@ function hasFileIcon(row: VirtualTreeRow<string, ExplorerItem>): boolean {
  * directory. Its tree answers keys, clicks and type navigation as VS Code's Explorer does, opens
  * files in the file overlay and follows the overlay's active tab, its rows carry VS Code's Git
  * decorations from the status Source Control reads, and they drag as the File Bar's files and folders.
- * Its context menu holds the commands of VS Code's that Orchbee offers, and Escape returns the keys
- * to the current terminal once VS Code's Escape has nothing left to do in the tree.
+ * Its context menu holds the commands of VS Code's that Orchbee offers, among them VS Code's file
+ * operations, which name items in their rows, ask VS Code's questions in a dialog and undo through
+ * the Workspace's stack. Escape returns the keys to the current terminal once VS Code's Escape has
+ * nothing left to do in the tree.
  */
 export function FileExplorer({
 	actionRuntime,
 	actionScope,
 	activeFile,
+	fileOperations,
 	notifications,
 	openFile,
 	platform,
@@ -102,6 +123,7 @@ export function FileExplorer({
 	reportActionOutcome,
 	returnToTerminal,
 	session,
+	settings,
 	shortcutLabelForAction,
 	storage,
 	terminals,
@@ -109,15 +131,27 @@ export function FileExplorer({
 	const intl = useOrchbeeIntl();
 	const rootReference = useRef<HTMLDivElement>(null);
 	const treeReference = useRef<HTMLDivElement>(null);
+	const [edit] = useState(() => new ExplorerEdit());
+	const [questions] = useState(() => new ExplorerQuestions());
 	const { progress, state, tree } = useExplorerTree({ notifications, session, storage });
 	const decorations = useExplorerGitDecorations(session);
-	// Rows follow the decorations themselves, so the renderer changes only when they do.
+	const { clipboard } = fileOperations;
+	const machine = session?.machine ?? '';
+	// Rows follow the decorations, the edit and the clipboard themselves, so the renderer changes
+	// only when they do.
 	const renderRow = useMemo(
 		() =>
 			(row: VirtualTreeRow<string, ExplorerItem>, rowState: VirtualTreeRowState): ReactNode => (
-				<ExplorerRow decorations={decorations} row={row} state={rowState} />
+				<ExplorerRow
+					clipboard={clipboard}
+					decorations={decorations}
+					edit={edit}
+					machine={machine}
+					row={row}
+					state={rowState}
+				/>
 			),
-		[decorations],
+		[clipboard, decorations, edit, machine],
 	);
 	const canCollapse = useHasExpandedFolder(state.kind === 'tree' ? state.model : null);
 	const dragAndDrop = useExplorerDrag(state.kind === 'tree' ? state.rules : null);
@@ -129,8 +163,35 @@ export function FileExplorer({
 		terminals,
 		tree,
 	});
-	const buildMenu = useMemoizedFn((target: ExplorerMenuTarget) =>
+	const focusTree = useMemoizedFn(() => {
+		const frame = treeReference.current;
+		if (canTakeFocus(frame)) frame.focus({ preventScroll: true });
+	});
+	const fileCommands = useExplorerFileCommands({
+		edit,
+		focusTree,
+		notifications,
+		openFile,
+		operations: fileOperations,
+		questions,
+		scope: commands.scope,
+		settings,
+		tree,
+	});
+	const fileActions = useExplorerFileActions({
+		commands: fileCommands,
+		scope: commands.scope,
+		typedRuntime: commands.actions,
+	});
+	// VS Code's Escape calls a cut off before it clears the tree's selection.
+	const cancelCut = useMemoizedFn(() => fileCommands?.cancelCut() === true);
+	const questionFocus = useMemoizedFn((): HTMLElement | true => {
+		const frame = treeReference.current;
+		return canTakeFocus(frame) ? frame : true;
+	});
+	const buildMenu = useMemoizedFn((target: ExplorerMenuTarget, alternative: boolean) =>
 		buildExplorerMenu({
+			alternative,
 			formatMessage: (descriptor) => intl.formatMessage(descriptor),
 			report: reportActionOutcome,
 			scope: commands.scope,
@@ -142,6 +203,7 @@ export function FileExplorer({
 	const menu = useExplorerMenu(
 		state.kind === 'tree' ? state.model : null,
 		treeReference,
+		platform,
 		buildMenu,
 	);
 	const open = useExplorerOpen(
@@ -194,9 +256,12 @@ export function FileExplorer({
 				<>
 					<ExplorerHeader
 						canCollapse={canCollapse}
+						canCreate={state.kind === 'tree' && fileCommands?.editable === true}
 						name={state.name}
 						path={state.root}
 						onCollapse={commands.collapseFolders}
+						onNewFile={fileActions.newFile}
+						onNewFolder={fileActions.newFolder}
 						onRefresh={commands.refresh}
 					/>
 					<div className={styles['content']}>
@@ -215,6 +280,7 @@ export function FileExplorer({
 										label={intl.formatMessage(fileExplorerMessages.tree)}
 										model={state.model}
 										onContextMenu={menu.onTreeContextMenu}
+										onEscape={cancelCut}
 										onOpen={open}
 										paddingBottom={EXPLORER_ROW_HEIGHT}
 										platform={platform}
@@ -238,6 +304,7 @@ export function FileExplorer({
 					</div>
 				</>
 			) : null}
+			<ExplorerQuestionDialog finalFocus={questionFocus} questions={questions} />
 		</div>
 	);
 }

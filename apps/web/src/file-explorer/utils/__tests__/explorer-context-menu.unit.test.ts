@@ -3,30 +3,39 @@ import { describe, expect, it } from 'vitest';
 
 import type { FileExplorerActionCatalog } from '../../../file-explorer-actions';
 import type { FileOverlayOpenFile } from '../../../file-overlay';
-import { MemoryFileSessionPort } from '../../../file-session';
+import { MemoryFileSessionPort, type FileUndoStack } from '../../../file-session';
+import { registerExplorerFileActions } from '../../actions/registerExplorerFileActions';
 import { registerFileExplorerActions } from '../../actions/registerFileExplorerActions';
+import { ExplorerEdit } from '../../model/ExplorerEdit';
+import { ExplorerFileCommands } from '../../model/ExplorerFileCommands';
 import { EXPLORER_MENU_COMMANDS, type ExplorerMenuTarget } from '../../model/explorer-menus';
+import { ExplorerQuestions } from '../../model/ExplorerQuestions';
 import { ExplorerTree } from '../../model/ExplorerTree';
 import { ExplorerViewMemory } from '../../model/ExplorerViewMemory';
+import type { ExplorerFileOperations } from '../../types/explorer-file-operations';
 import type { ExplorerMenuGroup } from '../../types/explorer-menu';
 import type { ExplorerTerminals } from '../../types/explorer-terminals';
 import { buildExplorerMenu } from '../buildExplorerMenu';
 import {
 	VSCODE_EXPLORER_CONTEXT,
 	type VSCodeCondition,
+	type VSCodeContextKey,
 	type VSCodeMenuItem,
 } from './vscode-explorer-menu';
 
 const WORKSPACE = 'workspace';
 
+/** What VS Code's menu knows of the item it is for and of the Explorer's clipboard. */
+type MenuContext = Readonly<Record<VSCodeContextKey, boolean>>;
+
 /**
- * What VS Code's menu knows of the item it is for. The empty space below the rows stands for the
- * root, which VS Code describes as a folder.
+ * The row a right click asks for each menu with, which takes the focus as it does; the empty space
+ * below the rows stands for the root and leaves no row focused.
  */
-const TARGETS: Readonly<Record<ExplorerMenuTarget, { readonly folder: boolean }>> = {
-	file: { folder: false },
-	folder: { folder: true },
-	root: { folder: true },
+const CLICKED: Readonly<Record<ExplorerMenuTarget, string | null>> = {
+	file: '/w/a.txt',
+	folder: '/w/docs',
+	root: null,
 };
 
 /**
@@ -68,36 +77,52 @@ function compareVSCodeMenuItems(first: VSCodeMenuItem, second: VSCodeMenuItem): 
 	return first.title.localeCompare(second.title);
 }
 
-/** Evaluates a condition with the context keys VS Code sets for the item a menu is for. */
-function holds(condition: VSCodeCondition | undefined, folder: boolean): boolean {
+/**
+ * The context keys VS Code sets for the item a menu is for: the root counts as a folder, every item
+ * is a resource of the file system that can be written and moved to the trash, as on a local disk,
+ * and nothing is cut or copied.
+ */
+function contextOf(target: ExplorerMenuTarget): MenuContext {
+	return {
+		explorerResourceIsFolder: target !== 'file',
+		explorerResourceIsRoot: target === 'root',
+		explorerResourceMoveableToTrash: true,
+		explorerResourceReadonly: false,
+		fileCopied: false,
+		isFileSystemResource: true,
+		resourceSet: true,
+	};
+}
+
+function holds(condition: VSCodeCondition | undefined, context: MenuContext): boolean {
 	if (condition === undefined) return true;
-	if ('and' in condition) return condition.and.every((part) => holds(part, folder));
-	if ('not' in condition) return !holds(condition.not, folder);
-	switch (condition.key) {
-		case 'explorerResourceIsFolder':
-			return folder;
-		// Every item the Explorer shows is a resource of the file system.
-		case 'isFileSystemResource':
-		case 'resourceSet':
-			return true;
-	}
+	if ('and' in condition) return condition.and.every((part) => holds(part, context));
+	if ('not' in condition) return !holds(condition.not, context);
+	return context[condition.key];
 }
 
 /**
  * The items Orchbee offers that VS Code's menu shows for a target, with Orchbee's additions, group by
- * group.
+ * group, each in its alternative's place when `alternative` asks for it. Orchbee's English titles end
+ * in an ellipsis where VS Code's end in three dots.
  */
-function expectedGroups(target: ExplorerMenuTarget): ShownItem[][] {
-	const { folder } = TARGETS[target];
+function expectedGroups(target: ExplorerMenuTarget, alternative: boolean): ShownItem[][] {
+	const context = contextOf(target);
 	const groups = new Map<string, ShownItem[]>();
 	for (const item of [...VSCODE_EXPLORER_CONTEXT, ...ORCHBEE_ADDITIONS].sort(
 		compareVSCodeMenuItems,
 	)) {
-		if (item.orchbee.kind !== 'offered' || !holds(item.when, folder)) continue;
+		if (item.orchbee.kind !== 'offered' || !holds(item.when, context)) continue;
+		const enabled = holds(item.precondition, context);
+		const { alt } = item;
+		const command =
+			alternative && enabled && alt?.orchbee.kind === 'offered'
+				? { action: alt.orchbee.action, title: alt.title }
+				: { action: item.orchbee.action, title: item.title };
 		const shown = {
-			action: item.orchbee.action,
-			disabled: !holds(item.precondition, folder),
-			label: item.title,
+			action: command.action,
+			disabled: !enabled,
+			label: command.title.replace(/\.\.\.$/u, '…'),
 		};
 		groups.set(item.group, [...(groups.get(item.group) ?? []), shown]);
 	}
@@ -118,9 +143,19 @@ async function settle(): Promise<void> {
 	for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
 }
 
+/** Undo that holds nothing, which the menu never reaches. */
+const NO_UNDO: FileUndoStack = {
+	canRedo: () => false,
+	canUndo: () => false,
+	push: () => undefined,
+	redo: () => Promise.resolve({ kind: 'none' }),
+	subscribe: () => () => undefined,
+	undo: () => Promise.resolve({ kind: 'none' }),
+};
+
 /** An Explorer over a Workspace directory with its Actions, its menus, and what they copy. */
 async function createHarness() {
-	const port = new MemoryFileSessionPort();
+	const port = new MemoryFileSessionPort({ capabilities: ['files', 'files-edit'] });
 	port.writeFile('/w/a.txt', 'a');
 	port.writeFile('/w/deep/a/b/c.txt', 'c');
 	port.writeFile('/w/docs/d.md', 'd');
@@ -163,9 +198,31 @@ async function createHarness() {
 		tree,
 		typedRuntime,
 	});
+	const operations: ExplorerFileOperations = {
+		clipboard: { get: () => null, set: () => undefined, subscribe: () => () => undefined },
+		hold: () => null,
+		tabs: { deleted: () => undefined, moved: () => undefined, unsaved: () => [] },
+		undo: () => NO_UNDO,
+	};
+	const commands = new ExplorerFileCommands({
+		edit: new ExplorerEdit(),
+		focusTree: () => undefined,
+		formatMessage: (descriptor) =>
+			typeof descriptor.defaultMessage === 'string' ? descriptor.defaultMessage : '',
+		notifications: { notify: () => Promise.resolve({ kind: 'dismissed' }) },
+		openFile,
+		operations,
+		questions: new ExplorerQuestions(),
+		scope,
+		session,
+		settings: undefined,
+		tree,
+	});
+	registerExplorerFileActions({ commands, scope, typedRuntime });
 	const runs: Promise<unknown>[] = [];
-	const menu = (target: ExplorerMenuTarget) =>
+	const menu = (target: ExplorerMenuTarget, alternative = false) =>
 		buildExplorerMenu({
+			alternative,
 			// The English labels, which are VS Code's titles.
 			formatMessage: (descriptor) =>
 				typeof descriptor.defaultMessage === 'string' ? descriptor.defaultMessage : '',
@@ -190,12 +247,18 @@ describe('Explorer context menu', () => {
 	});
 
 	it('shows VS Code’s menu for a file, a folder and the root: its items, groups and titles', async () => {
-		const { menu } = await createHarness();
-		for (const target of ['file', 'folder', 'root'] as const) {
-			expect({ target, groups: shownGroups(menu(target)) }).toEqual({
-				target,
-				groups: expectedGroups(target),
-			});
+		const { menu, model } = await createHarness();
+		for (const alternative of [false, true]) {
+			for (const target of ['file', 'folder', 'root'] as const) {
+				const clicked = CLICKED[target];
+				model.setSelection(clicked === null ? [] : [clicked]);
+				model.setFocus(clicked);
+				expect({ alternative, target, groups: shownGroups(menu(target, alternative)) }).toEqual({
+					alternative,
+					target,
+					groups: expectedGroups(target, alternative),
+				});
+			}
 		}
 	});
 

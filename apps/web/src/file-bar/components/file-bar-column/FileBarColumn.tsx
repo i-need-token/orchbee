@@ -36,6 +36,7 @@ export function FileBarColumn({
 	activeFile,
 	activeView,
 	atWindowEnd,
+	fileOperations,
 	leadingPlace,
 	notifications,
 	onRowPointerDown,
@@ -135,6 +136,7 @@ export function FileBarColumn({
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
 							activeFile={activeFile}
+							fileOperations={fileOperations}
 							notifications={notifications}
 							openFile={openFile}
 							platform={platform}
@@ -142,6 +144,7 @@ export function FileBarColumn({
 							reportActionOutcome={reportActionOutcome}
 							returnToTerminal={returnToTerminal}
 							session={session}
+							settings={settings}
 							shortcutLabelForAction={shortcutLabelForAction}
 							storage={storage}
 							terminals={terminals}

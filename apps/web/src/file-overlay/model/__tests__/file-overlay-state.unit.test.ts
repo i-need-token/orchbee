@@ -223,7 +223,49 @@ class ReferenceOverlay {
 				this.pending = null;
 				return this.close(pending.ids.filter((id) => !event.failedIds.includes(id)));
 			}
+			case 'tabs-retargeted': {
+				const opened = new Set(this.row.map((tab) => tab.id));
+				const taken = new Set(opened);
+				for (const move of event.moves) {
+					const id = `file:${move.input.resource.key}`;
+					const tab = this.tab(move.id);
+					if (!opened.has(move.id) || tab === undefined) continue;
+					if (
+						id === move.id ? tab.input.resource.path === move.input.resource.path : taken.has(id)
+					) {
+						continue;
+					}
+					taken.add(id);
+					this.follow(tab, id, move.input);
+				}
+				return [];
+			}
+			case 'tabs-discarded': {
+				if (this.pending !== null) return [];
+				const unsaved = this.row
+					.filter((tab) => tab.unsaved && event.ids.includes(tab.id))
+					.map(({ deleted, id, input, unsaved: isUnsaved }) => ({
+						deleted,
+						id,
+						input,
+						unsaved: isUnsaved,
+					}));
+				const closed = this.close(event.ids);
+				return unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }, ...closed] : closed;
+			}
 		}
+	}
+
+	/** A moved file's tab takes its new path where it stands. */
+	private follow(tab: ReferenceTab, id: string, input: FileTabInput): void {
+		const from = tab.id;
+		this.closed = this.closed.filter((entry) => entry.id !== id);
+		this.row[this.row.indexOf(tab)] = { ...tab, id, input };
+		const rename = (each: string): string => (each === from ? id : each);
+		if (this.active === from) this.active = id;
+		this.recent = this.recent.map(rename);
+		if (this.pending !== null)
+			this.pending = { ...this.pending, ids: this.pending.ids.map(rename) };
 	}
 
 	private tab(id: string): ReferenceTab | undefined {
@@ -453,14 +495,23 @@ function brokenInvariants(
 	const pending = tabs.pendingClose;
 	const resolvedSave = (id: string): boolean =>
 		(event.type === 'close-decided' && event.decision === 'discard') ||
-		(event.type === 'close-saved' && !event.failedIds.includes(id));
+		(event.type === 'close-saved' && !event.failedIds.includes(id)) ||
+		(event.type === 'tabs-discarded' && event.ids.includes(id));
+	const followed = (id: string): boolean =>
+		event.type === 'tabs-retargeted' &&
+		event.moves.some(
+			(move) =>
+				move.id === id &&
+				tabs.tabs.some((tab) => tab.id === `file:${move.input.resource.key}` && tab.unsaved),
+		);
 	const holds: Record<string, boolean> = {
 		'a waiting close takes open tabs':
 			pending === null || (pending.ids.length > 0 && pending.ids.every((id) => ids.includes(id))),
 		'an active tab exactly while tabs are open': (tabs.activeId === null) === (ids.length === 0),
-		'an unsaved tab leaves only through a resolved save decision': before.tabs.tabs.every(
-			(tab) => !tab.unsaved || ids.includes(tab.id) || resolvedSave(tab.id),
-		),
+		'an unsaved tab leaves only through a resolved save decision or follows its file':
+			before.tabs.tabs.every(
+				(tab) => !tab.unsaved || ids.includes(tab.id) || resolvedSave(tab.id) || followed(tab.id),
+			),
 		'closed exactly while no tab is open': (mode.kind === 'closed') === (ids.length === 0),
 		'left-expand appears only while offered':
 			mode.leftExpandOffered || (mode.tier !== 'left-expand' && mode.restoreTier !== 'left-expand'),
@@ -562,6 +613,21 @@ const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 		weight: 2,
 	},
 	{ arbitrary: fc.constant<FileOverlayEvent>({ type: 'reopen-requested' }), weight: 3 },
+	{
+		arbitrary: fc
+			.uniqueArray(fc.record({ id: idArbitrary, input: inputArbitrary }), {
+				maxLength: 2,
+				selector: (move) => move.id,
+			})
+			.map((moves): FileOverlayEvent => ({ moves, type: 'tabs-retargeted' })),
+		weight: 2,
+	},
+	{
+		arbitrary: fc
+			.uniqueArray(idArbitrary, { maxLength: 3 })
+			.map((ids): FileOverlayEvent => ({ ids, type: 'tabs-discarded' })),
+		weight: 2,
+	},
 	{
 		arbitrary: fc.constantFrom<FileOverlayEvent>(
 			{ type: 'dismissed' },

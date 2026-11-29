@@ -1,5 +1,6 @@
 import type { FileContentPort } from './file-content-port';
 import type { FileGrantPort } from './file-grant-port';
+import type { FileMutationPort } from './file-mutation-port';
 import type { FilePathRules } from './file-resource';
 import type { FileTreePort } from './file-tree-port';
 import type { GitPort } from './git-port';
@@ -61,6 +62,7 @@ export interface FileWorkspaceSession {
 	readonly grants: FileGrantPort;
 	/** The machine that holds the Workspace's Directory, as the Server names it. */
 	readonly machine: string;
+	readonly mutations: FileMutationPort;
 	/**
 	 * That machine is another computer, a saved machine the hub reaches, as a VS Code remote window
 	 * is; such a file asks before it opens past a smaller size.

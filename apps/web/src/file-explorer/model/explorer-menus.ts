@@ -4,16 +4,27 @@ import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
 
 /**
  * A command of the Explorer's context menu, named after the VS Code command it stands for:
- * `open-to-side` is `explorer.openToSide`, `open-in-terminal` is `openInIntegratedTerminal`,
- * `copy-path` is `copyFilePath` and `copy-relative-path` is `copyRelativeFilePath`. `insert-paths`,
- * Insert Path into Terminal, is Orchbee's own.
+ * `new-file` is `explorer.newFile`, `new-folder` is `explorer.newFolder`, `open-to-side` is
+ * `explorer.openToSide`, `open-in-terminal` is `openInIntegratedTerminal`, `cut`, `copy` and `paste`
+ * are `filesExplorer.cut`, `filesExplorer.copy` and `filesExplorer.paste`, `copy-path` is
+ * `copyFilePath`, `copy-relative-path` is `copyRelativeFilePath`, `rename` is `renameFile`, `delete`
+ * is `moveFileToTrash` and `delete-permanently` is `deleteFile`. `insert-paths`, Insert Path into
+ * Terminal, is Orchbee's own.
  */
 export type ExplorerMenuCommand =
+	| 'copy'
 	| 'copy-path'
 	| 'copy-relative-path'
+	| 'cut'
+	| 'delete'
+	| 'delete-permanently'
 	| 'insert-paths'
+	| 'new-file'
+	| 'new-folder'
 	| 'open-in-terminal'
-	| 'open-to-side';
+	| 'open-to-side'
+	| 'paste'
+	| 'rename';
 
 /**
  * What a menu is for: a file's row, a folder's, or the empty space below the rows, which stands for
@@ -23,6 +34,7 @@ export type ExplorerMenuTarget = 'file' | 'folder' | 'root';
 
 /** The Action each command runs, and the title the Action and its menu row show. */
 export const EXPLORER_MENU_COMMANDS = {
+	copy: { actionId: FILE_EXPLORER_ACTION_IDS.copy, title: fileExplorerMessages.copy },
 	'copy-path': {
 		actionId: FILE_EXPLORER_ACTION_IDS.copyPath,
 		title: fileExplorerMessages.copyPath,
@@ -31,9 +43,20 @@ export const EXPLORER_MENU_COMMANDS = {
 		actionId: FILE_EXPLORER_ACTION_IDS.copyRelativePath,
 		title: fileExplorerMessages.copyRelativePath,
 	},
+	cut: { actionId: FILE_EXPLORER_ACTION_IDS.cut, title: fileExplorerMessages.cut },
+	delete: { actionId: FILE_EXPLORER_ACTION_IDS.trash, title: fileExplorerMessages.delete },
+	'delete-permanently': {
+		actionId: FILE_EXPLORER_ACTION_IDS.deletePermanently,
+		title: fileExplorerMessages.deletePermanently,
+	},
 	'insert-paths': {
 		actionId: FILE_EXPLORER_ACTION_IDS.insertPaths,
 		title: fileExplorerMessages.insertPaths,
+	},
+	'new-file': { actionId: FILE_EXPLORER_ACTION_IDS.newFile, title: fileExplorerMessages.newFile },
+	'new-folder': {
+		actionId: FILE_EXPLORER_ACTION_IDS.newFolder,
+		title: fileExplorerMessages.newFolder,
 	},
 	'open-in-terminal': {
 		actionId: FILE_EXPLORER_ACTION_IDS.openInTerminal,
@@ -43,20 +66,35 @@ export const EXPLORER_MENU_COMMANDS = {
 		actionId: FILE_EXPLORER_ACTION_IDS.openToSide,
 		title: fileExplorerMessages.openToSide,
 	},
+	paste: { actionId: FILE_EXPLORER_ACTION_IDS.paste, title: fileExplorerMessages.paste },
+	rename: { actionId: FILE_EXPLORER_ACTION_IDS.rename, title: fileExplorerMessages.rename },
 } as const satisfies Readonly<
 	Record<ExplorerMenuCommand, { readonly actionId: string; readonly title: MessageDescriptor }>
 >;
 
 /**
  * The Explorer's context menu for a target, group by group, as VS Code's shows the commands Orchbee
- * offers at its default settings: Open to the Side for a file and Open in Integrated Terminal, then
- * Copy Path and Copy Relative Path. VS Code sorts the groups by its menu rule, `navigation` first and
- * then by name. Insert Path into Terminal follows VS Code's terminal commands in their group.
+ * offers at its default settings: New File and New Folder for a folder or the root, Open to the Side
+ * for a file, and Open in Integrated Terminal; Cut and Copy for an item and Paste for a folder or
+ * the root; Copy Path and Copy Relative Path; then Rename and Delete for an item. VS Code sorts the
+ * groups by its menu rule, `navigation` first and then by name. Insert Path into Terminal follows
+ * VS Code's terminal commands in their group. With `alternative`, Alt held as the menu opens, or
+ * Shift off a Mac, Delete gives its place to Delete Permanently, VS Code's alternative command.
  */
 export function explorerMenu(
 	target: ExplorerMenuTarget,
+	alternative: boolean,
 ): readonly (readonly ExplorerMenuCommand[])[] {
 	const terminal: readonly ExplorerMenuCommand[] = ['open-in-terminal', 'insert-paths'];
-	const copy: readonly ExplorerMenuCommand[] = ['copy-path', 'copy-relative-path'];
-	return [target === 'file' ? ['open-to-side', ...terminal] : terminal, copy];
+	const navigation: readonly ExplorerMenuCommand[] =
+		target === 'file' ? ['open-to-side', ...terminal] : ['new-file', 'new-folder', ...terminal];
+	const cutCopyPaste: Readonly<Record<ExplorerMenuTarget, readonly ExplorerMenuCommand[]>> = {
+		file: ['cut', 'copy'],
+		folder: ['cut', 'copy', 'paste'],
+		root: ['paste'],
+	};
+	const copyPath: readonly ExplorerMenuCommand[] = ['copy-path', 'copy-relative-path'];
+	const groups = [navigation, cutCopyPaste[target], copyPath];
+	if (target === 'root') return groups;
+	return [...groups, ['rename', alternative ? 'delete-permanently' : 'delete']];
 }

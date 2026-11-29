@@ -224,7 +224,8 @@ const fsStatResultSchema = z
 			.max(256),
 	})
 	.transform(({ items }) => items);
-const fsGrantResultSchema = z.strictObject({ entry: entrySchema }).transform(({ entry }) => entry);
+/** The entry a grant admitted, or the item a creation or a rename left at its path. */
+const entryResultSchema = z.strictObject({ entry: entrySchema }).transform(({ entry }) => entry);
 const readResultSchema = z.strictObject({
 	binary: z.boolean(),
 	bom: z.boolean(),
@@ -431,7 +432,8 @@ const gitOutputResultSchema = z.strictObject({
 	text: textSchema(MAXIMUM_OUTPUT_BYTES, 0),
 });
 
-const gitCleanItemsSchema = z
+/** What a mutation of several paths did to each: nothing to report, or why it failed there. */
+const pathItemsSchema = z
 	.array(
 		z
 			.strictObject({ error: errorSchema.optional(), path: pathSchema })
@@ -440,8 +442,36 @@ const gitCleanItemsSchema = z
 	.min(1)
 	.max(256);
 const doneSchema = emptyResultSchema.transform(() => ({ kind: 'done' as const }));
+/** Where each source of a move or copy went, why it failed, or both after a partial move. */
+const fsTransferResultSchema = z
+	.strictObject({
+		items: z
+			.array(
+				z
+					.strictObject({
+						error: errorSchema.optional(),
+						path: pathSchema.optional(),
+						source: pathSchema,
+					})
+					.refine(({ error, path }) => error !== undefined || path !== undefined)
+					.transform(({ error, path, source }) => ({
+						error: error ?? null,
+						path: path ?? null,
+						source,
+					})),
+			)
+			.min(1)
+			.max(256),
+	})
+	.transform(({ items }) => items);
+const fsDeleteResultSchema = z
+	.strictObject({ items: pathItemsSchema, stash: identitySchema.optional() })
+	.transform(({ items, stash }) => ({ items, stash: stash ?? null }));
+const fsRestoreResultSchema = z
+	.strictObject({ items: pathItemsSchema })
+	.transform(({ items }) => items);
 const gitCleanResultSchema = z
-	.strictObject({ items: gitCleanItemsSchema })
+	.strictObject({ items: pathItemsSchema })
 	.transform(({ items }) => ({ items, kind: 'cleaned' as const }));
 const gitCommitResultSchema = z
 	.strictObject({ commit: commitSchema })
@@ -515,6 +545,15 @@ const answerFields = {
 
 const pathsRequestSchema = <Op extends 'fs.release' | 'fs.stat' | 'fs.ungrant'>(op: Op) =>
 	z.strictObject({ op: z.literal(op), paths: pathsSchema, workspaceId: identitySchema });
+const transferRequestSchema = <Op extends 'fs.copy' | 'fs.move'>(op: Op) =>
+	z.strictObject({
+		conflict: z.enum(['fail', 'increment', 'merge', 'replace']),
+		op: z.literal(op),
+		requestId: identitySchema,
+		sources: pathsSchema,
+		targetDirectory: pathSchema,
+		workspaceId: identitySchema,
+	});
 const repositoryRequestSchema = <Op extends 'repository.close' | 'repository.consent'>(op: Op) =>
 	z.strictObject({ op: z.literal(op), repository: pathSchema, workspaceId: identitySchema });
 
@@ -566,6 +605,37 @@ export const FILES_OPERATIONS = {
 		}),
 		emptyResultSchema,
 	),
+	'fs.clipboard': requestOperation(
+		z.strictObject({
+			cut: flagSchema,
+			op: z.literal('fs.clipboard'),
+			paths: z.array(pathSchema).max(256),
+			workspaceId: identitySchema,
+		}),
+		emptyResultSchema,
+	),
+	'fs.copy': requestOperation(transferRequestSchema('fs.copy'), fsTransferResultSchema),
+	'fs.create': requestOperation(
+		z.strictObject({
+			op: z.literal('fs.create'),
+			path: pathSchema,
+			requestId: identitySchema,
+			type: z.enum(['directory', 'file']),
+			workspaceId: identitySchema,
+		}),
+		entryResultSchema,
+	),
+	'fs.delete': requestOperation(
+		z.strictObject({
+			capture: flagSchema,
+			mode: z.enum(['permanent', 'trash']),
+			op: z.literal('fs.delete'),
+			paths: pathsSchema,
+			requestId: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		fsDeleteResultSchema,
+	),
 	'fs.grant': requestOperation(
 		z.strictObject({
 			op: z.literal('fs.grant'),
@@ -573,7 +643,7 @@ export const FILES_OPERATIONS = {
 			source: z.enum(['diff', 'os-open', 'restored', 'save-as', 'terminal-link', 'tree']),
 			workspaceId: identitySchema,
 		}),
-		fsGrantResultSchema,
+		entryResultSchema,
 	),
 	'fs.guess-encoding': requestOperation(
 		z.strictObject({
@@ -593,6 +663,7 @@ export const FILES_OPERATIONS = {
 		}),
 		fsListResultSchema,
 	),
+	'fs.move': requestOperation(transferRequestSchema('fs.move'), fsTransferResultSchema),
 	'fs.read': requestOperation(
 		z.strictObject({
 			encoding: encodingSchema.optional(),
@@ -607,6 +678,25 @@ export const FILES_OPERATIONS = {
 		readResultSchema,
 	),
 	'fs.release': requestOperation(pathsRequestSchema('fs.release'), emptyResultSchema),
+	'fs.rename': requestOperation(
+		z.strictObject({
+			from: pathSchema,
+			op: z.literal('fs.rename'),
+			requestId: identitySchema,
+			to: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		entryResultSchema,
+	),
+	'fs.restore': requestOperation(
+		z.strictObject({
+			op: z.literal('fs.restore'),
+			requestId: identitySchema,
+			stash: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		fsRestoreResultSchema,
+	),
 	'fs.stat': requestOperation(pathsRequestSchema('fs.stat'), fsStatResultSchema),
 	'fs.ungrant': requestOperation(pathsRequestSchema('fs.ungrant'), emptyResultSchema),
 	/** The new content follows as the Puts of `transfer`, `size` bytes of UTF-8, the last committing. */

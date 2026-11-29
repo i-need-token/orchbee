@@ -27,6 +27,12 @@ export class FileTabContentRegistry {
 		return contents;
 	}
 
+	/** The content behind a Workspace's tabs in its overlay `store`, if anything has asked for it. */
+	public peek(workspaceId: string, store: FileOverlayStore): FileTabContents | null {
+		const current = this.contents.get(workspaceId);
+		return current?.store === store ? current : null;
+	}
+
 	/**
 	 * Drops the content of Workspaces that are gone, except where tabs hold unsaved edits, which the
 	 * overlay keeps until the person saves or discards them.

@@ -175,6 +175,10 @@
 	composes: codicon-kebab-vertical from global;
 }
 
+.newFile {
+	composes: codicon-new-file from global;
+}
+
 .newFolder {
 	composes: codicon-new-folder from global;
 }

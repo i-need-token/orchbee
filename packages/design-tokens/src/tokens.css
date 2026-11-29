@@ -978,6 +978,10 @@
 	/* A drag's label follows the pointer, placed from the viewport's corner. */
 	--ob-comp-pointer-drag-label-inline-start: 0px;
 	--ob-comp-pointer-drag-label-block-start: 0px;
+	/* Where the message of the Explorer's inline name input shows, below the input. */
+	--ob-comp-explorer-name-message-block-start: 0px;
+	--ob-comp-explorer-name-message-inline-size: 0px;
+	--ob-comp-explorer-name-message-inline-start: 0px;
 	/* Source Control's runtime geometry: the Repositories list's height while the Changes list
 	   shows below it, a commit input's height as its content measures, where the input's message
 	   shows below the input, and VS Code's widest welcome button. */

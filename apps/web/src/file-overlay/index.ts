@@ -1,7 +1,9 @@
 export { FILE_OVERLAY_ACTION_IDS, fileOverlayOpenInput } from './file-overlay-actions';
 export type { FileOverlayActionCatalog, FileOverlayOpenFile } from './file-overlay-actions';
 export {
+	fileTabMoves,
 	fileTabPath,
+	fileTabsWithin,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
 	writeFileOverlayPipPosition,

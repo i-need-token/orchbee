@@ -925,6 +925,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Explorer asks before it deletes files and folders.",
     )
+    .page()
     .clients(DESKTOP)
     .unreferenced(),
     key(

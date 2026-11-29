@@ -7,6 +7,11 @@
 	gap: var(--ob-ref-space-1-5);
 }
 
+/* VS Code draws a cut item at half opacity until a paste moves it. */
+.root[data-cut] {
+	opacity: var(--ob-sys-opacity-disabled);
+}
+
 .name {
 	min-width: 0;
 	overflow: hidden;

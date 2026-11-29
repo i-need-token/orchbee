@@ -1,6 +1,7 @@
 import type { CodeEditorOverlayDocuments, CodeEditorOverlayHold } from '../../code-editor';
-import type { FileSessionRegistry } from '../../file-session';
+import type { FilePathRules, FileResource, FileSessionRegistry } from '../../file-session';
 import type { FileTabMultiDiff } from '../file-tab-inputs';
+import { fileTabId, fileTabMoves, type FileTabMove } from '../model';
 import type { FileOverlayStore } from './FileOverlayRegistry';
 
 /** Holds the Workspace's file session for the documents. */
@@ -33,8 +34,15 @@ export interface FileTabShown {
 export class FileTabContents {
 	/** Tabs that show their file in the text editor whatever its name, by Open in Text Editor. */
 	private readonly asText = new Set<string>();
+	/**
+	 * The unsaved text of files moved from within Orchbee, by the moved file's key, which its tab's
+	 * new document takes as an edit once it loads.
+	 */
+	private readonly carried = new Map<string, string>();
 	private disposed = false;
 	private documents: CodeEditorOverlayDocuments | null = null;
+	/** A retarget is moving tabs, whose documents are followed once it is through. */
+	private retargeting = false;
 	private readonly holds = new Map<string, CodeEditorOverlayHold>();
 	private readonly lease: FileTabSessionLease;
 	private readonly listeners = new Set<() => void>();
@@ -95,6 +103,43 @@ export class FileTabContents {
 		return hold?.kind === 'text' ? hold.document : null;
 	}
 
+	/**
+	 * Moves the tabs of files moved or renamed from within Orchbee to their new paths, as VS Code's
+	 * editors follow such a move, keeping each one's unsaved edits: the moved tab's new document takes
+	 * the old one's text as an edit once it loads, and the old document goes with the old tab.
+	 */
+	public retarget(moves: readonly FileTabMove[], rules: FilePathRules): void {
+		if (this.disposed) return;
+		const retargeted = fileTabMoves(this.store.state.getState().tabs.tabs, moves, rules);
+		if (retargeted.length === 0) return;
+		// A rename that changes only case keeps the tab, whose document stays with it.
+		const moved = retargeted.filter(({ id, input }) => fileTabId(input) !== id);
+		const texts = new Map<string, string>();
+		for (const { id, input } of moved) {
+			const state = this.textDocument(id)?.getState();
+			if (state?.kind === 'text' && state.unsaved) {
+				texts.set(input.resource.key, state.model.getValue());
+			}
+		}
+		// The old documents go only once the moved tabs know what they carry.
+		this.retargeting = true;
+		try {
+			this.store.dispatch({ moves: retargeted, type: 'tabs-retargeted' });
+		} finally {
+			this.retargeting = false;
+		}
+		// A tab whose new place another tab took stays where it was, with its own document.
+		const open = new Set(this.store.state.getState().tabs.tabs.map((tab) => tab.id));
+		for (const { id, input } of moved) {
+			const movedId = fileTabId(input);
+			if (open.has(id) || !open.has(movedId)) continue;
+			const text = texts.get(input.resource.key);
+			if (text !== undefined) this.carried.set(input.resource.key, text);
+			if (this.asText.has(id)) this.asText.add(movedId);
+		}
+		this.follow();
+	}
+
 	/** Open in Text Editor: the tab shows its file in the text editor while it stays open. */
 	public openAsText(tabId: string): void {
 		if (this.disposed || this.asText.has(tabId)) return;
@@ -122,7 +167,7 @@ export class FileTabContents {
 	/** Lets go of the documents of tabs that left the row, and holds the active tab's. */
 	private follow(): void {
 		const { documents } = this;
-		if (documents === null) return;
+		if (documents === null || this.retargeting) return;
 		const { tabs } = this.store.state.getState();
 		const open = new Set(tabs.tabs.map((tab) => tab.id));
 		// A Map visits on past the entry its loop deletes.
@@ -130,26 +175,43 @@ export class FileTabContents {
 		for (const tabIds of [this.asText, this.restored]) {
 			for (const tabId of tabIds) if (!open.has(tabId)) tabIds.delete(tabId);
 		}
+		// A moved tab with unsaved edits holds its new document at once, which takes them as it loads.
+		for (const tab of tabs.tabs) {
+			if (tab.input.kind === 'file' && this.carried.has(tab.input.resource.key)) {
+				this.hold(documents, tab.id, tab.input.resource);
+			}
+		}
 		const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
 		let shown: FileTabShown | null = null;
 		if (active?.input.kind === 'file') {
-			let hold = this.holds.get(active.id);
-			if (hold === undefined) {
-				hold = documents.open(active.input.resource, {
-					source: this.restored.delete(active.id) ? 'restored' : 'tree',
-					text: this.asText.has(active.id),
-				});
-				this.holds.set(active.id, hold);
-				if (hold.kind === 'text') this.watch(active.id, hold.document);
-			}
+			const hold = this.hold(documents, active.id, active.input.resource);
+			// A rename that changes only case keeps the document under the new spelling.
+			const { path } = active.input.resource;
 			shown =
-				this.shown?.hold === hold
+				this.shown?.hold === hold && this.shown.path === path
 					? this.shown
-					: { hold, path: active.input.resource.path, tabId: active.id };
+					: { hold, path, tabId: active.id };
 		}
 		if (shown === this.shown) return;
 		this.shown = shown;
 		this.notify();
+	}
+
+	/** The document a file tab holds, opened the first time it is asked for. */
+	private hold(
+		documents: CodeEditorOverlayDocuments,
+		tabId: string,
+		resource: FileResource,
+	): CodeEditorOverlayHold {
+		const held = this.holds.get(tabId);
+		if (held !== undefined) return held;
+		const hold = documents.open(resource, {
+			source: this.restored.delete(tabId) ? 'restored' : 'tree',
+			text: this.asText.has(tabId),
+		});
+		this.holds.set(tabId, hold);
+		if (hold.kind === 'text') this.watch(tabId, resource.key, hold.document);
+		return hold;
 	}
 
 	private release(tabId: string): void {
@@ -159,10 +221,27 @@ export class FileTabContents {
 		this.holds.delete(tabId);
 	}
 
-	/** Shows on the tab whether its text document holds unsaved edits and its file is gone. */
-	private watch(tabId: string, document: FileTabTextDocument): void {
+	/**
+	 * Shows on the tab whether its text document holds unsaved edits and its file is gone, once the
+	 * document has taken any text its file carried from before a move.
+	 */
+	private watch(tabId: string, key: string, document: FileTabTextDocument): void {
 		const report = (): void => {
-			const state = document.getState();
+			let state = document.getState();
+			const text = this.carried.get(key);
+			if (text !== undefined) {
+				// The tab shows the edits it carries until its document has loaded.
+				if (state.kind === 'loading') return;
+				this.carried.delete(key);
+				if (state.kind === 'text') {
+					// One step of the new document's undo stack, as an edit typed into it.
+					const { model } = state;
+					model.pushStackElement();
+					model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
+					model.pushStackElement();
+					state = document.getState();
+				}
+			}
 			const unsaved = state.kind === 'text' && state.unsaved;
 			const deleted = state.kind === 'text' && state.deleted;
 			const tab = this.store.state.getState().tabs.tabs.find((each) => each.id === tabId);

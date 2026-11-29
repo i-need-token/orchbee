@@ -1,0 +1,72 @@
+/* VS Code's inline input takes the label's place: the file icon's column, then the input over the
+   rest of the row. */
+.root {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+
+/* VS Code's 20 px input without padding, its focus border drawn inside it. */
+.input {
+	height: calc(var(--ob-ref-size-control-2xs) + var(--ob-ref-space-0-5));
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.input:focus-visible {
+	border-color: var(--ob-sys-color-border-focus);
+	box-shadow: none;
+}
+
+.input[data-message='error'] {
+	border-color: var(--ob-sys-color-status-danger-border);
+}
+
+.input[data-message='warning'] {
+	border-color: var(--ob-sys-color-status-warning-border);
+}
+
+/* VS Code's message below the input, over the rows below it. */
+.message {
+	position: fixed;
+	z-index: var(--ob-ref-layer-dropdown);
+	top: var(--ob-comp-explorer-name-message-block-start);
+	left: var(--ob-comp-explorer-name-message-inline-start);
+	box-sizing: border-box;
+	width: var(--ob-comp-explorer-name-message-inline-size);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
+	border: var(--ob-ref-border-width-default) solid;
+	border-top: none;
+	border-end-end-radius: var(--ob-ref-radius-ui-sm);
+	border-end-start-radius: var(--ob-ref-radius-ui-sm);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+.message[data-kind='error'] {
+	border-color: var(--ob-sys-color-status-danger-border);
+	background:
+		linear-gradient(
+			var(--ob-sys-color-status-danger-surface),
+			var(--ob-sys-color-status-danger-surface)
+		),
+		var(--ob-sys-color-surface-overlay);
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.message[data-kind='warning'] {
+	border-color: var(--ob-sys-color-status-warning-border);
+	background:
+		linear-gradient(
+			var(--ob-sys-color-status-warning-surface),
+			var(--ob-sys-color-status-warning-surface)
+		),
+		var(--ob-sys-color-surface-overlay);
+	color: var(--ob-sys-color-status-warning-text);
+}

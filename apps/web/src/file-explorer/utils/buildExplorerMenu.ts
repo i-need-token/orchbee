@@ -14,6 +14,8 @@ import type {
 } from '../types/explorer-menu';
 
 interface ExplorerMenuOptions {
+	/** Whether the menu shows VS Code's alternative commands, as a held modifier asks. */
+	readonly alternative: boolean;
 	readonly formatMessage: (descriptor: MessageDescriptor) => string;
 	readonly report: FileExplorerReportActionOutcome;
 	/** The Explorer's own scope, where its Actions resolve. */
@@ -30,6 +32,7 @@ interface ExplorerMenuOptions {
  * a command's keybinding. A group whose commands are all withheld leaves no empty group behind.
  */
 export function buildExplorerMenu({
+	alternative,
 	formatMessage,
 	report,
 	scope,
@@ -38,7 +41,7 @@ export function buildExplorerMenu({
 	typedRuntime,
 }: ExplorerMenuOptions): readonly ExplorerMenuGroup[] {
 	const invocation = { scope, source: 'context-menu' } as const;
-	return explorerMenu(target).flatMap((group) => {
+	return explorerMenu(target, alternative).flatMap((group) => {
 		const items = group.flatMap((command): ExplorerMenuItem[] => {
 			const { actionId, title } = EXPLORER_MENU_COMMANDS[command];
 			const resolved = typedRuntime.resolveAction(actionId, undefined, invocation);

@@ -1,0 +1,53 @@
+{
+	"source": "https://github.com/microsoft/vscode/tree/ef5ca45a6e545e4767e0117905ee9d6120b86e11",
+	"reference": "validateFileName in src/vs/workbench/contrib/files/browser/fileActions.ts for a new item, with the names of src/vs/base/test/common/extpath.test.ts (isValidBasename) and src/vs/workbench/contrib/files/test/browser/explorerModel.test.ts, on Windows and on other systems",
+	"both": {
+		"empty": ["", "  ", "\t", "\t\t/"],
+		"slash": ["/slashAtBeginning", "/test.txt", "\\test.txt", "/path/to/stat/fileNested/aChild"],
+		"valid": [
+			"test.txt",
+			"test.txt\t",
+			"Read Me",
+			".foo",
+			"foo.bar",
+			"foo",
+			"foo/bar",
+			"foo\\bar",
+			"all/slashes/are/same",
+			"theres/one/different\\slash",
+			"a/b/c.txt",
+			"a/b/",
+			"LPT00",
+			"aux1",
+			"aux1.txt",
+			"aux1.aux.txt"
+		],
+		"invalid": [".", "..", "a/../b"]
+	},
+	"windows": {
+		"invalid": [
+			"aux",
+			"Aux",
+			"LPT0",
+			"aux.txt",
+			"com0.abc",
+			"test.txt.",
+			"test.txt..",
+			"test.txt ",
+			" test.txt",
+			"tes:t.txt",
+			"tes\"t.txt",
+			"foo:bar",
+			"foo*bar",
+			"foo?bar",
+			"foo<bar",
+			"foo>bar",
+			"foo|bar",
+			"a/aux/b"
+		]
+	},
+	"other": {
+		"valid": ["aux", "LPT0", "aux.txt", "test.txt.", "tes:t.txt", "foo:bar", "foo*bar", "foo|bar"],
+		"whitespace": ["test.txt ", " test.txt", "a/ b/c"]
+	}
+}

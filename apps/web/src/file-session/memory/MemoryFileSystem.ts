@@ -142,6 +142,44 @@ export class MemoryFileSystem {
 		return changes;
 	}
 
+	/** Every node at or below a path, each folder before what it holds. */
+	public within(path: string): readonly MemoryNode[] {
+		const existing = this.node(path);
+		if (existing === null) return [];
+		return [...this.nodes.values()]
+			.filter((node) => isFilePathWithin(node.path, existing.path, this.rules))
+			.sort((one, other) => one.path.length - other.path.length);
+	}
+
+	/** Puts nodes back as they were, creating the folders above the first, and returns what changed. */
+	public restore(nodes: readonly MemoryNode[]): FileChange[] {
+		const [first] = nodes;
+		const parent = first === undefined ? null : filePathParent(first.path, this.rules);
+		const changes = parent === null ? [] : this.makeDirectory(parent);
+		for (const node of nodes) {
+			this.nodes.set(filePathKey(node.path, this.rules), { ...node, mtimeMs: this.tick() });
+			changes.push({ directory: node.kind === 'directory', path: node.path, type: 'added' });
+		}
+		return changes;
+	}
+
+	/**
+	 * Puts an item with everything below it at `to`, moving it or leaving a copy, and returns what
+	 * changed. A move to the same key respells the item, as a case-only rename does.
+	 */
+	public transfer(from: string, to: string, kind: 'copy' | 'move'): FileChange[] {
+		const existing = this.node(from);
+		if (existing === null) return [];
+		const nodes = this.within(from);
+		const changes = kind === 'move' ? this.remove(from) : [];
+		const moved = nodes.map((node) => ({
+			...node,
+			path: `${to}${node.path.slice(existing.path.length)}`,
+		}));
+		changes.push(...this.restore(moved));
+		return changes;
+	}
+
 	private tick(): number {
 		this.time += TICK_MS;
 		return this.time;

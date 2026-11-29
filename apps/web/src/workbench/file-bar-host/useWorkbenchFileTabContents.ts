@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import {
@@ -19,6 +20,13 @@ interface UseWorkbenchFileTabContentsOptions {
 	readonly workspaces: readonly WorkbenchWorkspace[];
 }
 
+interface WorkbenchFileTabContentsView {
+	/** The content behind a Workspace's tabs in its overlay `store`, once anything asked for it. */
+	readonly peek: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
+	/** The content behind the shown overlay's tabs; null while no overlay shows. */
+	readonly shown: FileTabContents | null;
+}
+
 /**
  * Keeps the content behind each Workspace's file tabs for this Workbench while its Workspace exists,
  * and gives the shown overlay its Workspace's. New file sessions, as a new connection brings, start
@@ -29,7 +37,7 @@ export function useWorkbenchFileTabContents({
 	store,
 	workspaceId,
 	workspaces,
-}: UseWorkbenchFileTabContentsOptions): FileTabContents | null {
+}: UseWorkbenchFileTabContentsOptions): WorkbenchFileTabContentsView {
 	const registry = React.useMemo(
 		() => (sessions === null ? null : new FileTabContentRegistry(sessions)),
 		[sessions],
@@ -38,7 +46,10 @@ export function useWorkbenchFileTabContents({
 	React.useEffect(() => {
 		registry?.retain(new Set(workspaces.map((workspace) => workspace.id)));
 	}, [registry, workspaces]);
-	return registry === null || store === null || workspaceId === null
-		? null
-		: registry.of(workspaceId, store);
+	const peek = useMemoizedFn((id: string, of: FileOverlayStore) => registry?.peek(id, of) ?? null);
+	const shown =
+		registry === null || store === null || workspaceId === null
+			? null
+			: registry.of(workspaceId, store);
+	return React.useMemo(() => ({ peek, shown }), [peek, shown]);
 }

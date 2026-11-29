@@ -1,0 +1,48 @@
+.content {
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.title {
+	font: var(--ob-sys-typography-heading-xs);
+	overflow-wrap: anywhere;
+}
+
+.description {
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.names,
+.name,
+.detail {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+.name {
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* VS Code leaves one blank line between the names and what follows from the answer. */
+.names + .detail {
+	margin-block-start: var(--ob-ref-space-2);
+}
+
+.checkbox {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-control-sm);
+}
+
+.footer :global([data-slot='alert-dialog-action']),
+.footer :global([data-slot='alert-dialog-cancel']) {
+	font: var(--ob-sys-typography-control-sm);
+}
+
+.shortcut {
+	color: currentColor;
+	background: transparent;
+	font: var(--ob-sys-typography-label-xs);
+	opacity: var(--ob-sys-opacity-muted);
+}

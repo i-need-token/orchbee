@@ -150,6 +150,13 @@ interface WorkbenchFileOverlayHost {
 	readonly workspaceId: string;
 }
 
+/** A Workspace's overlay tabs, whatever Workspace shows. */
+export interface WorkbenchWorkspaceTabs {
+	/** Applies an event to the Workspace's overlay and runs the effects it returns. */
+	readonly dispatch: (event: FileOverlayEvent) => void;
+	readonly store: FileOverlayStore;
+}
+
 export interface WorkbenchFileOverlayView {
 	/** The file the shown overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
@@ -171,6 +178,11 @@ export interface WorkbenchFileOverlayView {
 	 * tier it had before, so the File Bar it acts on shows.
 	 */
 	readonly uncoverFileBar: () => void;
+	/**
+	 * A Workspace's tabs, which follow the files the Explorer moves and deletes even once another
+	 * Workspace shows.
+	 */
+	readonly workspaceTabs: (workspaceId: string) => WorkbenchWorkspaceTabs;
 }
 
 /**
@@ -318,6 +330,15 @@ export function useWorkbenchFileOverlay({
 		}
 	});
 	const uncoverFileBar = useMemoizedFn(() => dispatch({ type: 'file-bar-control-activated' }));
+	const workspaceTabs = useMemoizedFn((id: string): WorkbenchWorkspaceTabs => {
+		const tabsStore = registry.store(id);
+		return {
+			dispatch: (event) => {
+				dispatchFileOverlayEvent(tabsStore, event, { content: tabContent, focusTerminal });
+			},
+			store: tabsStore,
+		};
+	});
 	// The overlay keeps one function across renders, whichever the Workbench passes.
 	const returnToTerminal = useMemoizedFn(() => focusTerminal());
 	const returnFocus = useWorkbenchFileOverlayReturnFocus(store, returnToTerminal);
@@ -612,5 +633,6 @@ export function useWorkbenchFileOverlay({
 		terminalAreaReference,
 		typedRuntime,
 		uncoverFileBar,
+		workspaceTabs,
 	};
 }

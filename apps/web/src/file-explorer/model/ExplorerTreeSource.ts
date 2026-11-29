@@ -22,6 +22,14 @@ interface ExplorerTreeSourceOptions {
 
 const NO_ITEMS: readonly ExplorerItem[] = Object.freeze([]);
 
+/** The row VS Code's Explorer inserts in a folder for a new file's or folder's name. */
+export interface ExplorerNewItem {
+	/** The folder's key. */
+	readonly folder: string;
+	/** Named nothing, under a path no entry can have. */
+	readonly item: ExplorerItem;
+}
+
 /**
  * One root's tree as the virtual tree reads it, keyed by each path's comparison key so a root moved
  * to another spelling of a folder still finds its rows, and with VS Code's compact folders, whose
@@ -43,7 +51,7 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 	// drops the twistie only of a nesting parent whose nested files are all hidden. A name that is not
 	// valid UTF-8 cannot be named in a listing, so its folder never opens.
 	readonly hasChildren = (item: ExplorerItem): boolean =>
-		item.directory && item.entry?.unrepresentable !== true;
+		item.directory && item.entry?.unrepresentable !== true && item !== this.#new?.item;
 	/**
 	 * VS Code's compact folders: a folder that is its parent's only child, once the default excludes
 	 * leave it alone, shows in its parent's row; a file never joins, nor a folder that cannot open.
@@ -58,7 +66,7 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 		if (kept !== null) {
 			this.#read.add(key);
 			if (!kept.held) this.#outdated.add(key);
-			return this.#shown(item, kept.listing);
+			return this.#withNew(key, this.#shown(item, kept.listing));
 		}
 		const read = this.#read.has(key);
 		// The root's only child does not join it, so only a folder below the root lists its chain.
@@ -70,7 +78,7 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 				// Gathered changes list again only folders the tree had read, so a listing that a change
 				// or a rescan overtook before then lists again at once.
 				if (!read && this.#listings.peek(key) === null) this.#outdated.add(key);
-				return this.#shown(item, listing);
+				return this.#withNew(key, this.#shown(item, listing));
 			},
 			(error: unknown) => {
 				// The root, which alone has no entry, shows its failure as the unresolved row instead.
@@ -93,6 +101,7 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 	/** Folders found gone whose parents were asked to list again. */
 	readonly #gone = new Set<string>();
 	readonly #listings: ExplorerListings;
+	#new: ExplorerNewItem | null = null;
 	readonly #onGone: (folder: ExplorerItem) => void;
 	readonly #onUnreadable: (folder: ExplorerItem, error: FileError) => void;
 	/**
@@ -115,6 +124,15 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 		this.#rules = options.rules;
 	}
 
+	/** The row for a new item's name, which its folder shows once it next reads its children. */
+	get newItem(): ExplorerNewItem | null {
+		return this.#new;
+	}
+
+	set newItem(value: ExplorerNewItem | null) {
+		this.#new = value;
+	}
+
 	/** Whether this tree has read a folder. */
 	reads(key: string): boolean {
 		return this.#read.has(key);
@@ -129,6 +147,18 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 		const taken = [...this.#outdated];
 		this.#outdated.clear();
 		return taken;
+	}
+
+	/**
+	 * A folder's children with the row for a new item's name where VS Code's Explorer sorts it, which
+	 * names nothing: a folder's first among the folders, a file's first among the files.
+	 */
+	#withNew(key: string, items: readonly ExplorerItem[]): readonly ExplorerItem[] {
+		const created = this.#new;
+		if (created === null || created.folder !== key) return items;
+		const files = created.item.directory ? 0 : items.findIndex((item) => !item.directory);
+		const index = files < 0 ? items.length : files;
+		return [...items.slice(0, index), created.item, ...items.slice(index)];
 	}
 
 	/** A folder's children as the tree shows them, the listing's own while nothing excluded shows. */

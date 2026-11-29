@@ -132,6 +132,20 @@ export class ExplorerListings {
 	}
 
 	/**
+	 * Whether a kept listing of a folder has a child the name names, as the machine compares names,
+	 * other than the item keyed `except`: the names VS Code's Explorer refuses for a new or renamed
+	 * item, which it finds in the folder's children. A folder that is not listed has none.
+	 */
+	hasChild(key: string, name: string, except: string | null): boolean {
+		const listing = this.#kept.get(key);
+		if (listing === undefined) return false;
+		const child = filePathKey(filePathChild(listing.folder, name, this.#rules), this.#rules);
+		if (child === except) return false;
+		const named = (item: ExplorerItem): boolean => filePathKey(item.path, this.#rules) === child;
+		return listing.items.some(named) || listing.excluded.some(named);
+	}
+
+	/**
 	 * Lists a folder; the Server then keeps it loaded and reports its changes until it is released.
 	 * With `singleChild`, each folder below it that is its parent's only child lists with it, so the
 	 * compact row they make draws from one request.

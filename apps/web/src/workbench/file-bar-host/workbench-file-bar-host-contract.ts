@@ -1,6 +1,6 @@
 import type { ActionRuntime } from '@orchbee/actions';
 
-import type { FileBarTerminals } from '../../file-bar';
+import type { FileBarFileOperations, FileBarTerminals } from '../../file-bar';
 import type { FileOverlayEditorHost, FileTabContents } from '../../file-overlay';
 import type { FileSessionPort } from '../../file-session';
 import type { UserSettingsControl } from '../../user-settings';
@@ -62,6 +62,8 @@ export interface WorkbenchFileBarHostOptions {
 export interface WorkbenchFileBarHostView {
 	readonly codeEditor: FileOverlayEditorHost;
 	readonly fileBar: WorkbenchFileBarView;
+	/** What the Explorer's file operations share with the window: clipboard, tabs and undo. */
+	readonly fileOperations: FileBarFileOperations;
 	readonly fileOverlay: WorkbenchFileOverlayView;
 	/** The content behind the shown overlay's tabs; null while no view shows it. */
 	readonly fileTabContents: FileTabContents | null;

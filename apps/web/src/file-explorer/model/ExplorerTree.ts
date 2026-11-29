@@ -7,6 +7,7 @@ import {
 	type FileRoot,
 	type FileRootEvent,
 	type FileWorkspaceSession,
+	filePathChild,
 	filePathKey,
 	filePathName,
 	filePathParent,
@@ -87,6 +88,8 @@ const RESOLVED: Promise<void> = Promise.resolve();
  * depth: the active file is not revealed at or below a folder of these names.
  */
 const AUTO_REVEAL_EXCLUDED: ReadonlySet<string> = new Set(['bower_components', 'node_modules']);
+/** What the row for a new item's name is named in its path, which no entry's name can hold. */
+const NEW_ITEM_NAME = '\u0000';
 
 function rootName(root: string, rules: FilePathRules): string {
 	return filePathName(root, rules) || root;
@@ -227,6 +230,11 @@ export class ExplorerTree {
 		return this.#progress;
 	}
 
+	/** The file session the tree shows. */
+	get session(): FileWorkspaceSession {
+		return this.#session;
+	}
+
 	/** Hears every change of `state` and `progress`; bound, for `useSyncExternalStore`. */
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
@@ -291,6 +299,144 @@ export class ExplorerTree {
 		const current = this.#current;
 		if (current !== null && this.#state.kind === 'tree') void this.#reveal(current, path, signal);
 		else this.#pendingReveal = { path, signal };
+	}
+
+	/**
+	 * Inserts the row for a new file's or folder's name in a folder of the shown tree, as VS Code's
+	 * Explorer does: the folder expands and draws the row, which scrolls into sight. Resolves the
+	 * row's key once it shows, or null when the tree changed meanwhile or another row took its place.
+	 */
+	async beginNew(folder: string, directory: boolean): Promise<string | null> {
+		const tree = this.#current;
+		if (tree === null || this.#state.kind !== 'tree') return null;
+		const { model, rules, source } = tree;
+		const item: ExplorerItem = {
+			directory,
+			entry: {
+				mtimeMs: 0,
+				name: '',
+				readonly: false,
+				size: 0,
+				symlink: false,
+				type: directory ? 'directory' : 'file',
+				unrepresentable: false,
+			},
+			excluded: false,
+			name: '',
+			path: filePathChild(folder, NEW_ITEM_NAME, rules),
+		};
+		const folderKey = filePathKey(folder, rules);
+		source.newItem = { folder: folderKey, item };
+		const row = folderKey === tree.key ? null : folderKey;
+		if (row !== null) await model.expand(row).catch(() => undefined);
+		await model.refresh(row).catch(() => undefined);
+		const key = source.key(item);
+		if (this.#current !== tree || source.newItem?.item !== item) return null;
+		// The folder could not be listed, or hides below a collapsed folder.
+		if (model.indexOf(key) < 0) {
+			this.endNew();
+			return null;
+		}
+		model.reveal(key);
+		return key;
+	}
+
+	/** Takes the row for a new item's name away again. */
+	endNew(): void {
+		const tree = this.#current;
+		const created = tree?.source.newItem ?? null;
+		if (tree === null || created === null) return;
+		tree.source.newItem = null;
+		void tree.model.refresh(created.folder === tree.key ? null : created.folder).catch(() => {
+			// The folder went meanwhile.
+		});
+	}
+
+	/**
+	 * Whether a folder's listing has a child the name names, as its machine compares names, other
+	 * than the item keyed `except`.
+	 */
+	hasChild(folder: string, name: string, except: string | null): boolean {
+		const listings = this.#listings;
+		const rules = this.#rules;
+		return (
+			listings !== null &&
+			rules !== null &&
+			listings.hasChild(filePathKey(folder, rules), name, except)
+		);
+	}
+
+	/**
+	 * Lists folders of the shown tree again at once after the Explorer changed them, as VS Code's
+	 * Explorer applies its own operations to its tree before the watcher reports them, and settles
+	 * once the tree shows their new children.
+	 */
+	async settle(folders: readonly string[]): Promise<void> {
+		const tree = this.#current;
+		const listings = this.#listings;
+		if (tree === null || listings === null) return;
+		const keys = [...new Set(folders.map((folder) => filePathKey(folder, tree.rules)))].filter(
+			(key) => listings.lists(key),
+		);
+		for (const key of keys) listings.invalidate(key);
+		await Promise.all(
+			outermost(keys, tree.rules).map((key) =>
+				tree.model.refresh(key === tree.key ? null : key).catch(() => undefined),
+			),
+		);
+	}
+
+	/**
+	 * Lists the folders a rename changed again and keeps what the tree showed of the item at its new
+	 * path, its expanded folders, focus and selection, as VS Code's Explorer renames its item in place.
+	 */
+	async settleRename(from: string, to: string): Promise<void> {
+		const tree = this.#current;
+		if (tree === null) return;
+		const { model, rules } = tree;
+		const fromKey = filePathKey(from, rules);
+		const toKey = filePathKey(to, rules);
+		const carried = (key: string): string =>
+			isFilePathWithin(key, fromKey, rules) ? `${toKey}${key.slice(fromKey.length)}` : key;
+		const { expanded, focus, selection } = model.viewState();
+		const parents = [from, to].flatMap((path) => filePathParent(path, rules) ?? []);
+		await this.settle(parents);
+		// A rename in case alone keeps the keys, and with them what the tree shows.
+		const moved =
+			fromKey === toKey
+				? []
+				: expanded
+						.filter((key) => isFilePathWithin(key, fromKey, rules))
+						.map(carried)
+						.sort((one, other) => one.length - other.length);
+		for (const key of moved) {
+			if (this.#current !== tree) return;
+			await model.expand(key).catch(() => undefined);
+		}
+		if (this.#current !== tree) return;
+		if (focus !== null) model.setFocus(carried(focus));
+		model.setSelection(selection.map(carried));
+	}
+
+	/**
+	 * Selects an item below the root as VS Code's Explorer selects what it created or pasted: the
+	 * folders above it expand, its row scrolls to the middle unless it shows already, and it takes
+	 * the focus and the selection.
+	 */
+	async select(path: string): Promise<void> {
+		const tree = this.#current;
+		if (tree === null) return;
+		const { model, root, rules } = tree;
+		if (!isBelow(root, path, rules)) return;
+		for (const folder of foldersBetween(root, path, rules)) {
+			if (this.#current !== tree) return;
+			await model.expand(filePathKey(folder, rules)).catch(() => undefined);
+		}
+		const key = filePathKey(path, rules);
+		if (this.#current !== tree || model.indexOf(key) < 0) return;
+		model.reveal(key, { onlyOutOfSight: true, relativeTop: 0.5 });
+		model.setFocus(key);
+		model.setSelection([key]);
 	}
 
 	dispose(): void {

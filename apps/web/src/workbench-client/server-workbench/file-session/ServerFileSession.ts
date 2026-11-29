@@ -5,6 +5,7 @@ import type {
 	FileGrantPort,
 	FileGrantSource,
 	FileListPage,
+	FileMutationPort,
 	FileResult,
 	FileRootEvent,
 	FileStatItem,
@@ -13,6 +14,7 @@ import type {
 } from '../../../file-session';
 import { FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileChannel';
+import { ServerFileMutations } from './ServerFileMutations';
 import { ServerFileRootStream } from './ServerFileRootStream';
 import { ServerGitPort } from './ServerGitPort';
 import { readServerFile } from './readServerFile';
@@ -56,6 +58,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	readonly git: ServerGitPort;
 	readonly grants: FileGrantPort;
 	readonly machine: string;
+	readonly mutations: FileMutationPort;
 	readonly remote: boolean;
 	readonly tree: FileTreePort;
 	readonly workspaceId: string;
@@ -76,6 +79,9 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.capabilities = options.capabilities;
 		this.git = new ServerGitPort(options.channel, options.workspaceId);
 		this.machine = options.machine;
+		this.mutations = new ServerFileMutations(options.channel, options.workspaceId, (signal, run) =>
+			this.#run(signal, run),
+		);
 		this.remote = options.remote;
 		this.workspaceId = options.workspaceId;
 		this.#channel = options.channel;

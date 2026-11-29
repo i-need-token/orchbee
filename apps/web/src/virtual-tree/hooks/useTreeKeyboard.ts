@@ -26,6 +26,7 @@ export function useTreeKeyboard<K, T>(
 	open: OpenTreeRow<K, T>,
 	label: VirtualTreeKeyboardNavigationLabel<K, T> | null,
 	find: TreeFind<K, T> | null,
+	escape: () => boolean,
 ): void {
 	React.useEffect(() => {
 		const frame = frameReference.current;
@@ -48,7 +49,7 @@ export function useTreeKeyboard<K, T>(
 				return;
 			}
 			for (const command of treeKeyCommands(event, platform)) {
-				if (!runTreeKeyCommand(viewport, command, { find, open })) continue;
+				if (!runTreeKeyCommand(viewport, command, { escape, find, open })) continue;
 				event.preventDefault();
 				return;
 			}
@@ -75,7 +76,7 @@ export function useTreeKeyboard<K, T>(
 			frame.removeEventListener('blur', onBlur);
 			typeNavigation.dispose();
 		};
-	}, [find, frameReference, label, open, platform, viewport]);
+	}, [escape, find, frameReference, label, open, platform, viewport]);
 }
 
 /** The element showing a row, which the tree's `aria-activedescendant` names while it is focused. */

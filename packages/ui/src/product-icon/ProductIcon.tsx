@@ -48,6 +48,7 @@ export type ProductIconName =
 	| 'loading'
 	| 'machine'
 	| 'more-vertical'
+	| 'new-file'
 	| 'new-folder'
 	| 'panels'
 	| 'pin'
@@ -132,6 +133,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'loading' && styles['loading'],
 				name === 'machine' && styles['machine'],
 				name === 'more-vertical' && styles['moreVertical'],
+				name === 'new-file' && styles['newFile'],
 				name === 'new-folder' && styles['newFolder'],
 				name === 'panels' && styles['panels'],
 				name === 'pin' && styles['pin'],

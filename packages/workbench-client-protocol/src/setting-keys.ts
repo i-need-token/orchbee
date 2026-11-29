@@ -791,7 +791,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'file-bar',
 			group: 'explorer',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'explorer.confirm_drag_and_drop',

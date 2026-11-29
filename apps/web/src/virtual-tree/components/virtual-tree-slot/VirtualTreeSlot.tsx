@@ -72,7 +72,13 @@ export function VirtualTreeSlot<K, T>({
 			selected={selected}
 			top={shown.top}
 		>
-			{renderRow(row, { compact, focused, highlights: viewport.model.highlightsOf(row), selected })}
+			{renderRow(row, {
+				compact,
+				focused,
+				highlights: viewport.model.highlightsOf(row),
+				selected,
+				sticky: false,
+			})}
 		</VirtualTreeRowView>
 	);
 }

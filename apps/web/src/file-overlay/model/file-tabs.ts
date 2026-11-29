@@ -99,6 +99,20 @@ export type FileTabsEvent =
 	| { readonly id: string; readonly type: 'tab-unstuck' }
 	/** The tab's file went missing from disk or came back. */
 	| { readonly deleted: boolean; readonly id: string; readonly type: 'deleted-changed' }
+	/**
+	 * Files moved or renamed from within Orchbee, as VS Code's editors follow such a move: each file tab
+	 * takes its file's new input in its place, staying active, a preview, sticky or unsaved as it was.
+	 * A tab whose new id another open tab has already stays as it was.
+	 */
+	| {
+			readonly moves: readonly { readonly id: string; readonly input: FileTabFileInput }[];
+			readonly type: 'tabs-retargeted';
+	  }
+	/**
+	 * Files deleted from within Orchbee, as VS Code closes the editors of a file its Explorer deletes
+	 * once the person agreed to lose their unsaved edits: these tabs close without the save question.
+	 */
+	| { readonly ids: readonly string[]; readonly type: 'tabs-discarded' }
 	/** The tab's content gained or lost unsaved edits; gaining them pins a preview tab. */
 	| { readonly id: string; readonly type: 'unsaved-changed'; readonly unsaved: boolean };
 
@@ -144,7 +158,8 @@ function sideId(side: FileChangeSide | null): string {
 	}
 }
 
-function fileTabId(input: FileTabInput): string {
+/** A tab's id: its kind with its sides' keys and Git references. */
+export function fileTabId(input: FileTabInput): string {
 	switch (input.kind) {
 		case 'file':
 			return sideId(input);
@@ -437,6 +452,39 @@ function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readon
 	}
 }
 
+/**
+ * Gives moved files' tabs their new inputs, each in its place and state. The moves read the tabs as
+ * they were, as one file operation moves its files at once: a move from a path no tab had, or to a
+ * path whose tab is open or that an earlier move took, leaves its tab as it was.
+ */
+function retarget(
+	draft: FileTabsDraft,
+	moves: readonly { readonly id: string; readonly input: FileTabFileInput }[],
+): void {
+	const opened = new Set(draft.tabs.map((tab) => tab.id));
+	const taken = new Set(opened);
+	for (const moved of moves) {
+		const index = indexOfTab(draft, moved.id);
+		const tab = draft.tabs[index];
+		if (!opened.has(moved.id) || tab?.input.kind !== 'file') continue;
+		const id = fileTabId(moved.input);
+		const unchanged =
+			id === moved.id ? tab.input.resource.path === moved.input.resource.path : taken.has(id);
+		if (unchanged) continue;
+		taken.add(id);
+		forget(draft, id);
+		draft.tabs[index] = { ...tab, id, input: moved.input };
+		const follow = (each: string): string => (each === moved.id ? id : each);
+		if (draft.activeId === moved.id) draft.activeId = id;
+		if (draft.previewId === moved.id) draft.previewId = id;
+		draft.recent = draft.recent.map(follow);
+		const pending = draft.pendingClose;
+		if (pending?.ids.includes(moved.id) === true) {
+			draft.pendingClose = { ...pending, ids: pending.ids.map(follow) };
+		}
+	}
+}
+
 function unsavedTabs(draft: FileTabsDraft, ids: readonly string[]): readonly FileTab[] {
 	return draft.tabs.filter((tab) => tab.unsaved && ids.includes(tab.id));
 }
@@ -542,6 +590,18 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			if (tab === undefined || tab.unsaved === event.unsaved) break;
 			draft.tabs[index] = { ...tab, unsaved: event.unsaved };
 			if (event.unsaved) pin(draft, event.id);
+			break;
+		}
+		case 'tabs-retargeted':
+			retarget(draft, event.moves);
+			break;
+		case 'tabs-discarded': {
+			// A close waiting on the save question keeps its tabs; their files show as deleted.
+			if (draft.pendingClose !== null) break;
+			const ids = [...new Set(event.ids)].filter((id) => indexOfTab(draft, id) >= 0);
+			const unsaved = unsavedTabs(draft, ids);
+			const closed = close(draft, ids);
+			effects = unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }, ...closed] : closed;
 			break;
 		}
 		case 'close-requested':

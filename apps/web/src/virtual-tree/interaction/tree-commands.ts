@@ -13,6 +13,11 @@ export interface TreeKeyContext<K, T> {
 	readonly open: OpenTreeRow<K, T>;
 	/** The tree's find, which also decides where moving focus may land; null when it finds nothing. */
 	readonly find: TreeFind<K, T> | null;
+	/**
+	 * The view's own Escape, which runs after the find closes and before the selection clears, and
+	 * reports whether it applied, as VS Code's Explorer cancels a cut there.
+	 */
+	readonly escape?: (() => boolean) | undefined;
 }
 
 /** Whether a key that moves focus may land on a row. */
@@ -36,7 +41,7 @@ const SCROLL_STEP = 10;
 export function runTreeKeyCommand<K, T>(
 	viewport: TreeViewport<K, T>,
 	command: TreeKeyCommand,
-	{ find, open }: TreeKeyContext<K, T>,
+	{ escape, find, open }: TreeKeyContext<K, T>,
 ): boolean {
 	const count = viewport.model.rowCount;
 	const allows: FocusFilter<K, T> = find?.allowsFocus ?? anyRow;
@@ -89,7 +94,7 @@ export function runTreeKeyCommand<K, T>(
 		case 'toggleSelection':
 			return toggleSelection(viewport);
 		case 'clear':
-			return clear(viewport.model);
+			return escape?.() === true || clear(viewport.model);
 		case 'scrollUp':
 			if (viewport.scrollTop === 0) return false;
 			viewport.scrollTo(viewport.scrollTop - SCROLL_STEP);

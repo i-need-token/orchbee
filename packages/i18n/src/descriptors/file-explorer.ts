@@ -15,6 +15,10 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.decorations.containsEmphasizedItems',
 		'Accessible name and tooltip of the dot at the end of an Explorer folder row when decorations below it, such as changed files, color the folder, as VS Code words it.',
 	),
+	copy: message(
+		'fileExplorer.actions.copy',
+		'Explorer context menu command that copies the selected files and folders for a later Paste, as VS Code names it.',
+	),
 	copyPath: message(
 		'fileExplorer.actions.copyPath',
 		'Explorer context menu command that copies the absolute paths of the selected files and folders to the clipboard, one per line, as VS Code names it.',
@@ -23,6 +27,98 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.actions.copyRelativePath',
 		'Explorer context menu command that copies the paths of the selected files and folders below the folder the Explorer shows to the clipboard, one per line, as VS Code names it.',
 	),
+	createFailed: message(
+		'fileExplorer.create.failed',
+		'Error notification when the Explorer could not create a file or folder, which offers to try again; {name} is the name as typed and {reason} one of the failure reasons, in lowercase.',
+	),
+	createRetry: message(
+		'fileExplorer.create.retry',
+		'Button of the notification for a failed creation that tries it again, as VS Code words it.',
+	),
+	cut: message(
+		'fileExplorer.actions.cut',
+		'Explorer context menu command that marks the selected files and folders to move with a later Paste, as VS Code names it.',
+	),
+	delete: message(
+		'fileExplorer.actions.delete',
+		'Explorer context menu command that moves the selected files and folders to the trash of the machine that holds them, as VS Code names it.',
+	),
+	deleteConfirm: message(
+		'fileExplorer.delete.confirm',
+		'Button in the Explorer’s question that deletes the items without the trash, as VS Code words it.',
+	),
+	deleteContinue: message(
+		'fileExplorer.delete.continue',
+		'Button in the Explorer’s question about read-only items that deletes them anyway, as VS Code words it.',
+	),
+	deleteDoNotAskAgain: message(
+		'fileExplorer.delete.doNotAskAgain',
+		'Checkbox in the Explorer’s question before it moves items to the trash, which stops the question for later deletions, as VS Code words it.',
+	),
+	deleteFailed: message(
+		'fileExplorer.delete.failed',
+		'Title in the Explorer’s question when deleting an item without the trash failed; {name} is the item’s name and {reason} one of the failure reasons, in lowercase.',
+	),
+	deleteIrreversible: message(
+		'fileExplorer.delete.irreversible',
+		'Detail in the Explorer’s question before it deletes a folder without the trash, which Undo brings back empty, as VS Code words it.',
+	),
+	deleteMoreFiles: message(
+		'fileExplorer.delete.moreFiles',
+		'Last line of the names listed in the Explorer’s question about a deletion, when it lists only the first 10, as VS Code words it; {count} is how many more there are.',
+	),
+	deleteMoveToTrash: message(
+		'fileExplorer.delete.moveToTrash',
+		'Button in the Explorer’s question that moves the items to the trash, as VS Code words it; {os} is the system of the machine whose trash takes them.',
+	),
+	deletePermanently: message(
+		'fileExplorer.actions.deletePermanently',
+		'Explorer context menu command, shown while Alt is held in place of Delete, that deletes the selected files and folders without the trash, as VS Code names it.',
+	),
+	deletePermanentlyQuestion: message(
+		'fileExplorer.delete.permanentlyQuestion',
+		'Title in the Explorer’s question before it deletes files and folders without the trash, as VS Code words it; {shape} is mixed for files and folders, folders or files for several of one kind, folder for one folder, and file otherwise; {count} is how many and {name} the one item’s name.',
+	),
+	deleteQuestion: message(
+		'fileExplorer.delete.question',
+		'Title in the Explorer’s question before it moves files and folders to the trash, as VS Code words it; {shape} is mixed for files and folders, folders or files for several of one kind, folder for one folder, and file otherwise; {count} is how many and {name} the one item’s name.',
+	),
+	deleteReadOnly: message(
+		'fileExplorer.delete.readOnly',
+		'Title in the Explorer’s question when items it deletes are read-only, as VS Code words it; {shape} is several for several read-only items, folder for one folder and file otherwise, and {name} its name.',
+	),
+	deleteReadOnlyDetail: message(
+		'fileExplorer.delete.readOnlyDetail',
+		'Detail in the Explorer’s question when items it deletes are read-only, as VS Code words it.',
+	),
+	deleteRestoreFromTrash: message(
+		'fileExplorer.delete.restoreFromTrash',
+		'Detail in the Explorer’s question before it moves files and folders to the trash, as VS Code words it; {os} is the system of the machine whose trash takes them and {count} how many items go.',
+	),
+	deleteRestoreWithUndo: message(
+		'fileExplorer.delete.restoreWithUndo',
+		'Detail in the Explorer’s question before it deletes only files without the trash, which Undo brings back, as VS Code words it; {count} is how many files go.',
+	),
+	deleteRetry: message(
+		'fileExplorer.delete.retry',
+		'Button in the Explorer’s question after a deletion failed that tries it again, as VS Code words it.',
+	),
+	deleteTrashFailed: message(
+		'fileExplorer.delete.trashFailed',
+		'Title in the Explorer’s question when the trash of the machine that holds the items did not take them, as VS Code words it; {os} is that machine’s system.',
+	),
+	deleteTrashFailedConfirm: message(
+		'fileExplorer.delete.trashFailedConfirm',
+		'Button in the Explorer’s question after the trash failed that deletes the items without it, as VS Code words it.',
+	),
+	deleteUnsaved: message(
+		'fileExplorer.delete.unsaved',
+		'Title in the Explorer’s question when items it deletes have tabs with unsaved changes, as VS Code words it; {shape} is several for several items, folder for one folder and file otherwise; {name} is the one item’s name and {count} how many of its files have unsaved changes.',
+	),
+	deleteUnsavedDetail: message(
+		'fileExplorer.delete.unsavedDetail',
+		'Detail in the Explorer’s question when items it deletes have tabs with unsaved changes, as VS Code words it.',
+	),
 	folderUnreadable: message(
 		'fileExplorer.folder.unreadable',
 		'Error notification when a folder in the Explorer tree could not be listed, so it shows empty, as VS Code reports it; {name} is the folder name and {reason} one of the read failure reasons, in lowercase.',
@@ -30,6 +126,74 @@ export const fileExplorerMessages = defineMessages({
 	insertPaths: message(
 		'fileExplorer.actions.insertPaths',
 		'Explorer context menu command, an Orchbee addition, that types the paths of the selected files and folders into the current terminal as dropping them there does.',
+	),
+	mutationFailureBusy: message(
+		'fileExplorer.mutationFailure.busy',
+		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: another program holds it open.',
+	),
+	mutationFailureDiskFull: message(
+		'fileExplorer.mutationFailure.diskFull',
+		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: the disk has no room left.',
+	),
+	mutationFailureExists: message(
+		'fileExplorer.mutationFailure.exists',
+		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: another item already has the name it would take.',
+	),
+	mutationFailureExpired: message(
+		'fileExplorer.mutationFailure.expired',
+		'Why an undo or redo in the Explorer failed, quoted in lowercase by its failure message: the machine let go of the deleted content it would bring back.',
+	),
+	mutationFailureInvalidName: message(
+		'fileExplorer.mutationFailure.invalidName',
+		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: the machine takes no such name.',
+	),
+	mutationFailureOutsideScope: message(
+		'fileExplorer.mutationFailure.outsideScope',
+		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: the item lies outside the Workspace’s folders and was not copied or cut in this window.',
+	),
+	mutationFailureReadOnly: message(
+		'fileExplorer.mutationFailure.readOnly',
+		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: the item or its folder cannot be written.',
+	),
+	mutationFailureTimeout: message(
+		'fileExplorer.mutationFailure.timeout',
+		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: the machine that holds it did not finish in time.',
+	),
+	mutationFailureTrash: message(
+		'fileExplorer.mutationFailure.trash',
+		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: moving it to the trash failed.',
+	),
+	nameEmpty: message(
+		'fileExplorer.name.empty',
+		'Error under the Explorer’s name field while it holds no name, as VS Code words it.',
+	),
+	nameExists: message(
+		'fileExplorer.name.exists',
+		'Error under the Explorer’s name field when another item of the folder has the name, as VS Code words it; {name} is the name typed, in bold.',
+	),
+	nameInput: message(
+		'fileExplorer.nameInput.label',
+		'Accessible name of the field in an Explorer row where a new file or folder is named or an item renamed, as VS Code words it.',
+	),
+	nameInvalid: message(
+		'fileExplorer.name.invalid',
+		'Error under the Explorer’s name field when the machine that holds the folder takes no such name, as VS Code words it; {name} is the name typed, in bold.',
+	),
+	nameSlash: message(
+		'fileExplorer.name.slash',
+		'Error under the Explorer’s name field when the name typed starts with a slash, as VS Code words it.',
+	),
+	nameWhitespace: message(
+		'fileExplorer.name.whitespace',
+		'Warning under the Explorer’s name field when a name typed starts or ends with whitespace, which still lets it through, as VS Code words it.',
+	),
+	newFile: message(
+		'fileExplorer.actions.newFile',
+		'Action and Explorer header button that adds a row where a name typed creates a file, as VS Code names it.',
+	),
+	newFolder: message(
+		'fileExplorer.actions.newFolder',
+		'Action and Explorer header button that adds a row where a name typed creates a folder, as VS Code names it.',
 	),
 	noDirectory: message(
 		'fileExplorer.empty.noDirectory',
@@ -43,9 +207,25 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.actions.openToSide',
 		'Explorer context menu command that opens the selected files in the file overlay as tabs that stay open and moves the keyboard there, as VS Code names the command that opens them beside the current editor.',
 	),
+	paste: message(
+		'fileExplorer.actions.paste',
+		'Explorer context menu command that copies or moves the files and folders last copied or cut into the folder, as VS Code names it.',
+	),
+	pasteAncestor: message(
+		'fileExplorer.paste.ancestor',
+		'Error notification when a paste would put a folder inside itself, as VS Code words it.',
+	),
+	pasteFailed: message(
+		'fileExplorer.paste.failed',
+		'Error notification when the Explorer could not copy or move an item a paste took; {name} is the item’s name and {reason} one of the failure reasons, in lowercase.',
+	),
 	progress: message(
 		'fileExplorer.progress.label',
 		'Accessible name of the thin progress bar at the top of the Explorer while folders are slow to list.',
+	),
+	questionCancel: message(
+		'fileExplorer.question.cancel',
+		'Button in the Explorer’s question that answers it with no and changes nothing.',
 	),
 	readFailureDisconnected: message(
 		'fileExplorer.readFailure.disconnected',
@@ -79,9 +259,25 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.readFailure.unsupportedLocation',
 		'Why a folder could not be listed, quoted in lowercase by the unresolved root’s tooltip and by the notification for a folder that could not be read: the folder is a kind of location the Explorer cannot browse, such as a Windows network share path.',
 	),
+	redo: message(
+		'fileExplorer.actions.redo',
+		'Action, run by its keys while the Explorer has focus, that makes again the last file change the Explorer undid.',
+	),
+	redoFailed: message(
+		'fileExplorer.redo.failed',
+		'Error notification when Redo in the Explorer could not make a change again; {label} names the change and {reason} is one of the failure reasons, in lowercase.',
+	),
 	refresh: message(
 		'fileExplorer.actions.refresh',
 		'Action and Explorer header button that lists every loaded folder in the Explorer tree again, as VS Code names it.',
+	),
+	rename: message(
+		'fileExplorer.actions.rename',
+		'Explorer context menu command that turns the row’s name into a field to type a new one, as VS Code names it.',
+	),
+	renameFailed: message(
+		'fileExplorer.rename.failed',
+		'Error notification when the Explorer could not rename an item; {name} is its old name and {reason} one of the failure reasons, in lowercase.',
 	),
 	section: message(
 		'fileExplorer.section.label',
@@ -94,6 +290,46 @@ export const fileExplorerMessages = defineMessages({
 	tree: message(
 		'fileExplorer.tree.label',
 		'Accessible name of the Explorer tree of files and folders, as VS Code names it.',
+	),
+	undo: message(
+		'fileExplorer.actions.undo',
+		'Action, run by its keys while the Explorer has focus, that takes back the Explorer’s last file change.',
+	),
+	undoCreate: message(
+		'fileExplorer.undo.create',
+		'What the undo question and an undo failure call the creation of an item in the Explorer, as VS Code words it; {name} is the name as typed.',
+	),
+	undoDelete: message(
+		'fileExplorer.undo.delete',
+		'What an undo failure calls a deletion in the Explorer, as VS Code words it; {count} is how many items went and {name} the one item’s name.',
+	),
+	undoFailed: message(
+		'fileExplorer.undo.failed',
+		'Error notification when Undo in the Explorer could not take a change back; {label} names the change and {reason} is one of the failure reasons, in lowercase.',
+	),
+	undoMove: message(
+		'fileExplorer.undo.move',
+		'What an undo failure calls a paste of cut items in the Explorer, as VS Code words it; {count} is how many items moved and {name} the one item’s new name.',
+	),
+	undoNo: message(
+		'fileExplorer.undo.no',
+		'Button of the undo question that keeps the change, as VS Code words it.',
+	),
+	undoPaste: message(
+		'fileExplorer.undo.paste',
+		'What the undo question and an undo failure call a paste of copied items in the Explorer, as VS Code words it; {count} is how many copies it made and {name} the one copy’s name.',
+	),
+	undoQuestion: message(
+		'fileExplorer.undo.question',
+		'Title of the question before Undo takes back a creation or a paste in the Explorer, as VS Code words it; {label} names the change, such as Create a.txt.',
+	),
+	undoRename: message(
+		'fileExplorer.undo.rename',
+		'What an undo failure calls a rename in the Explorer, as VS Code words it; {from} is the old name and {to} the new one as typed.',
+	),
+	undoYes: message(
+		'fileExplorer.undo.yes',
+		'Button of the undo question that takes the change back, as VS Code words it.',
 	),
 	unknownType: message(
 		'fileExplorer.decorations.unknownType',
