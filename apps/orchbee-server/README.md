@@ -426,6 +426,14 @@ leaves every binding of the lost Worker unavailable, as after the machine's rest
 `host-unverified`, `host-mismatch` and `host-refused` end the attempts until placement next reaches
 the node. The loss stays unrecorded: a Server's restart reopens none of the node's terminals.
 
+While no Worker of the node serves its terminals, the [terminal-runtime state](#terminal-runtime)
+names its machine: `reconnecting` from the loss, `disconnected` while a person disconnected the
+machine, as the hub's machine events and a start it refused as `disabled-machine` say, and
+`given-up` once the attempts end, until placement next reaches the node. A Worker that serves the
+node again, or a node left with no terminal of the Session, removes the name. Every change is made
+under one lock, and a loss or a give-up names the node only while the Worker it concerns is the
+one that served it last, so a late loss or event never names a node that serves again.
+
 ## Cold adoption
 
 A Server can start for a generation that kept its predecessor's running Terminal Host:
@@ -1741,14 +1749,19 @@ Server replaces a lost Worker, or `GivenUp` once it stops trying until the Sessi
 wakes its watchers, held weakly and woken after its lock is released, so a change never waits on a
 Client connection. The Worker replacement is its writer, and a restart's `prepare` sets
 `Reconnecting` once it releases its Worker ([Server and Worker restart](#server-and-worker-restart)).
+It also names each machine whose remote node serves none of the Session's terminals, at most 64,
+which [remote node loss](#remote-node-loss) writes through `set_machine`: a change of them wakes the
+watchers and keeps the revision, which moves only with the state.
 
 The read-only [`workbench.terminal-runtime`](../../schemas/workbench/README.md#session-terminal-runtime-reads)
 answers from it: `current` for the Session's own Workbench, `denied` for another Session and
-`unavailable` before the Workbench exists. Its State streams follow only this state's revisions,
-never commits or terminal output; a change wakes every watching connection, which rereads the state
-once and sends a frame only when the bytes changed, so a slow Client receives the latest state
-rather than a backlog. The Server advertises the read as the `client-server` capability
-`terminal-runtime`.
+`unavailable` before the Workbench exists. Its State streams follow only this state and its
+machines, never commits or terminal output; a change wakes every watching connection, which
+rereads the state once and sends a frame only when the bytes changed, so a slow Client receives the
+latest state rather than a backlog. The Server advertises the read as the `client-server`
+capability `terminal-runtime`, and names the machines only to a Client whose handshake answer lists
+`terminal-runtime-machines`, which release builds withhold; for any other Client the connection
+leaves them out.
 
 ## Agent start delivery
 

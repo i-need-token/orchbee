@@ -6,8 +6,10 @@
 //! machine: the Server reaches it again until one of its Workers serves, and that Worker adopts the
 //! node's Host with the Session's bindings, or leaves them unavailable when the Host is gone. A
 //! machine a person disconnected is never connected for a node: its node returns once someone
-//! connects the machine. It carries out no stop made while the machine is unreachable and restores
-//! no terminal of a gone Host.
+//! connects the machine. While a node serves none of its terminals, the Session's terminal runtime
+//! names its machine: reconnecting, disconnected while a person disconnected it, or given up once
+//! nothing reaches the node again until a terminal is created there. It carries out no stop made
+//! while the machine is unreachable and restores no terminal of a gone Host.
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
@@ -15,6 +17,7 @@ use crate::{
     local_terminal_service::{LocalTerminalService, NodeUnreached, RemoteNodes},
     session_shutdown::SessionShutdown,
     terminal_coordinator::WorkerPlacement,
+    terminal_runtime::MachineRuntimeState,
     worker_obcn_carrier::WorkerRequestHandle,
     worker_registry::WorkerRegistry,
 };
@@ -38,7 +41,7 @@ use orchbee_machine_protocol::{
 };
 use orchbee_workbench_protocol::{WorkbenchMachineId, WorkerId};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io,
     path::PathBuf,
     sync::{
@@ -84,10 +87,30 @@ pub(super) struct Nodes {
     workers: Mutex<BTreeMap<MachineId, NodeWorkerId>>,
     /// The Worker each machine's node served last, whose terminals its next Worker adopts.
     served: Mutex<BTreeMap<MachineId, WorkerPlacement>>,
+    /// The machines a person disconnected, as the hub's notices and the starts it refused last
+    /// said. Every change of what the terminal runtime says of a machine is made under this lock,
+    /// so a late notice or loss never names a node that serves again; the locks of `served` and of
+    /// the runtime are taken under it.
+    disconnected: Mutex<BTreeSet<MachineId>>,
     /// How often a machine read `online` or the hub was attached again, which wakes the nodes that
     /// wait to be reached again.
     returns: Mutex<u64>,
     returned: Condvar,
+}
+
+/// A change of what the Session's terminal runtime says of one machine's node.
+#[derive(Clone, Copy, Debug)]
+enum RuntimeNaming {
+    /// The channel of the Worker that served the node ended: reconnecting, or disconnected while a
+    /// person disconnected the machine.
+    Lost(WorkerPlacement),
+    /// The hub's notice, or a start the hub refused, says whether a person disconnected the
+    /// machine; a machine named reconnecting or disconnected follows it.
+    Disconnected(bool),
+    /// The Server stopped reaching the node whose terminals that Worker served.
+    GivenUp(WorkerPlacement),
+    /// The node serves its terminals again, or keeps none there.
+    Unnamed,
 }
 
 /// Why a node did not start, and whether reaching it again may serve.
@@ -173,6 +196,7 @@ impl Nodes {
             starts: Mutex::default(),
             workers: Mutex::default(),
             served: Mutex::default(),
+            disconnected: Mutex::default(),
             returns: Mutex::default(),
             returned: Condvar::new(),
         }))
@@ -221,8 +245,8 @@ impl Nodes {
             HubClient::open(self.target.clone(), attachment, deadline).map_err(|_| "hub")?;
         let client = Arc::new(client);
         // A machine that reads `online`, or a hub attached again, wakes the nodes waiting to be
-        // reached again; every other notice is taken and dropped, which keeps the owner from
-        // pausing on a full queue.
+        // reached again, and each machine's event says whether a person disconnected it; every
+        // other notice is taken and dropped, which keeps the owner from pausing on a full queue.
         let notices = Arc::clone(&client);
         let own = self.own.clone();
         thread::Builder::new()
@@ -231,10 +255,14 @@ impl Nodes {
                 loop {
                     match notices.next(Instant::now() + NOTICES) {
                         Some(Notice::Ended(_)) => return,
-                        Some(Notice::Event(Event::Machine(event)))
-                            if event.state == MachineState::Online =>
-                        {
-                            Self::woken(&own);
+                        Some(Notice::Event(Event::Machine(event))) => {
+                            if let Some(nodes) = own.upgrade() {
+                                let disabled = event.state == MachineState::Disabled;
+                                nodes.name(&event.machine, RuntimeNaming::Disconnected(disabled));
+                            }
+                            if event.state == MachineState::Online {
+                                Self::woken(&own);
+                            }
                         }
                         Some(Notice::Reattached(_)) => Self::woken(&own),
                         _ => {}
@@ -418,6 +446,7 @@ impl Nodes {
         if let Ok(mut served) = self.served.lock() {
             served.insert(machine.clone(), placement);
         }
+        self.name(machine, RuntimeNaming::Unnamed);
         // A binding closed since the loss keeps nothing to rebind.
         for moved in &outcome.moved {
             let _ = terminals.rebind_moved(placement, moved.terminal_id, moved.from, moved.to);
@@ -443,6 +472,7 @@ impl Nodes {
         if let Ok(mut served) = self.served.lock() {
             served.remove(machine);
         }
+        self.name(machine, RuntimeNaming::Unnamed);
         log_event(LogLevel::Warning, "remote-node-host-gone", &[]);
     }
 
@@ -470,11 +500,22 @@ impl Nodes {
         let started = self.start(machine, &worker, Instant::now() + START);
         match &started {
             Ok(_) => log_event(LogLevel::Info, "remote-node-started", &[]),
-            Err(not_started) => log_event(
-                LogLevel::Warning,
-                "remote-node-not-started",
-                &[("failure", LogValue::Token(not_started.failure))],
-            ),
+            Err(not_started) => {
+                log_event(
+                    LogLevel::Warning,
+                    "remote-node-not-started",
+                    &[("failure", LogValue::Token(not_started.failure))],
+                );
+                if not_started.failure == DISCONNECTED {
+                    self.name(machine, RuntimeNaming::Disconnected(true));
+                } else if !not_started.again
+                    && let Some(lost) = self.served(machine)
+                {
+                    // Terminals the node's last Worker served stay there, and nothing reaches it
+                    // again until a terminal is created there.
+                    self.name(machine, RuntimeNaming::GivenUp(lost));
+                }
+            }
         }
         started
     }
@@ -489,6 +530,7 @@ impl Nodes {
         if nodes.ending() || nodes.served(&machine) != Some(lost) {
             return;
         }
+        nodes.name(&machine, RuntimeNaming::Lost(lost));
         log_event(LogLevel::Info, "remote-node-lost", &[]);
         let spawned = thread::Builder::new()
             .name("orchbee-node-return".to_owned())
@@ -518,13 +560,20 @@ impl Nodes {
             let Some(terminals) = self.terminals.upgrade() else {
                 return;
             };
-            if self.ending()
-                || self.served(machine) != Some(lost)
-                || !terminals
-                    .adoption_bindings(lost)
-                    .is_ok_and(|bindings| !bindings.is_empty())
-            {
+            if self.ending() || self.served(machine) != Some(lost) {
                 return;
+            }
+            match terminals.adoption_bindings(lost) {
+                Ok(bindings) if !bindings.is_empty() => {}
+                // Every terminal there closed meanwhile.
+                Ok(_) => {
+                    self.name(machine, RuntimeNaming::Unnamed);
+                    return;
+                }
+                Err(_) => {
+                    self.name(machine, RuntimeNaming::GivenUp(lost));
+                    return;
+                }
             }
             match self.reach_machine(machine, None) {
                 // The lost Worker's carrier has not retired yet.
@@ -570,6 +619,57 @@ impl Nodes {
             *returns = returns.wrapping_add(1);
         }
         nodes.returned.notify_all();
+    }
+
+    /// Changes what the Session's terminal runtime says of `machine`'s node, under
+    /// [`Self::disconnected`]. A loss or a give-up names the node only while the Worker it
+    /// concerns is still the one that served it last: a node another Worker serves since is not
+    /// named.
+    fn name(&self, machine: &MachineId, naming: RuntimeNaming) {
+        let (Some(terminals), Ok(id)) = (
+            self.terminals.upgrade(),
+            WorkbenchMachineId::parse(machine.as_str()),
+        ) else {
+            return;
+        };
+        let Ok(mut disconnected) = self.disconnected.lock() else {
+            return;
+        };
+        if let RuntimeNaming::Lost(lost) | RuntimeNaming::GivenUp(lost) = naming
+            && self.served(machine) != Some(lost)
+        {
+            return;
+        }
+        let runtime = terminals.terminal_runtime();
+        let state = match naming {
+            RuntimeNaming::Lost(_) => Some(if disconnected.contains(machine) {
+                MachineRuntimeState::Disconnected
+            } else {
+                MachineRuntimeState::Reconnecting
+            }),
+            RuntimeNaming::Disconnected(now) => {
+                if now {
+                    disconnected.insert(machine.clone());
+                } else {
+                    disconnected.remove(machine);
+                }
+                match runtime.machine(&id) {
+                    Some(MachineRuntimeState::Reconnecting | MachineRuntimeState::Disconnected) => {
+                        Some(if now {
+                            MachineRuntimeState::Disconnected
+                        } else {
+                            MachineRuntimeState::Reconnecting
+                        })
+                    }
+                    // A node given up on stays so until a terminal created there reaches it, and
+                    // one that serves is not named.
+                    named => named,
+                }
+            }
+            RuntimeNaming::GivenUp(_) => Some(MachineRuntimeState::GivenUp),
+            RuntimeNaming::Unnamed => None,
+        };
+        runtime.set_machine(&id, state);
     }
 }
 

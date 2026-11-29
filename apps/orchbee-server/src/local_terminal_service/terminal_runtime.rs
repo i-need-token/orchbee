@@ -1,14 +1,16 @@
 //! The `workbench.terminal-runtime` read: it answers from the Session's terminal-runtime state, and
-//! its State stream follows that state's own revisions, never commits or terminal output. A change
+//! its State stream follows that state's own changes, never commits or terminal output. A change
 //! wakes every watching Client connection, whose dispatcher reads the state once and sends a frame
 //! only when its bytes changed, so a slow Client receives the latest state rather than a backlog.
+//! The answer names the machines whose remote node serves no terminal; the Client connection
+//! leaves them out for a Client whose handshake answer does not list `terminal-runtime-machines`.
 use super::LocalTerminalService;
-use crate::terminal_runtime::TerminalRuntimeState as State;
+use crate::terminal_runtime::{MachineRuntimeState, TerminalRuntimeState as State};
 use orchbee_server::SessionChangeSignal;
 use orchbee_workbench_protocol::{
-    ProtocolVersion, TerminalRuntimeFailure as Failure, TerminalRuntimeOutcome as Outcome,
-    TerminalRuntimeRequest, TerminalRuntimeResult, TerminalRuntimeState, WorkbenchRevision,
-    WorkbenchTerminalRuntime,
+    ProtocolVersion, TerminalRuntimeFailure as Failure, TerminalRuntimeMachine,
+    TerminalRuntimeMachineState, TerminalRuntimeOutcome as Outcome, TerminalRuntimeRequest,
+    TerminalRuntimeResult, TerminalRuntimeState, WorkbenchRevision, WorkbenchTerminalRuntime,
 };
 use std::sync::Arc;
 
@@ -33,7 +35,26 @@ impl LocalTerminalService {
                             State::Reconnecting => TerminalRuntimeState::Reconnecting,
                             State::GivenUp => TerminalRuntimeState::GivenUp,
                         },
-                        machines: None,
+                        machines: Some(
+                            current
+                                .machines
+                                .into_iter()
+                                .map(|(machine, state)| TerminalRuntimeMachine {
+                                    machine,
+                                    state: match state {
+                                        MachineRuntimeState::Reconnecting => {
+                                            TerminalRuntimeMachineState::Reconnecting
+                                        }
+                                        MachineRuntimeState::Disconnected => {
+                                            TerminalRuntimeMachineState::Disconnected
+                                        }
+                                        MachineRuntimeState::GivenUp => {
+                                            TerminalRuntimeMachineState::GivenUp
+                                        }
+                                    },
+                                })
+                                .collect(),
+                        ),
                     },
                 }
             }

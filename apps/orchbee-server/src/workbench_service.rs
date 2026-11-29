@@ -112,7 +112,7 @@ impl WorkbenchService {
             event_capture: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             view_lane: std::sync::Mutex::new(None),
             names_source_exited: false,
-            named: NamedReasons::default(),
+            named: Naming::default(),
         }
     }
 
@@ -1081,8 +1081,8 @@ pub(crate) struct WorkbenchClientConnection<'a> {
     /// The Client's handshake answer lists `configured-command-source-exited`, so its configured
     /// commands may be refused with `source-exited`; any other Client reads `unavailable`.
     names_source_exited: bool,
-    /// The reasons the Client's handshake answer lets this connection name.
-    named: NamedReasons,
+    /// What the Client's handshake answer lets this connection name.
+    named: Naming,
     view_lane: std::sync::Mutex<Option<orchbee_workbench_protocol::MultiplexLaneId>>,
     event_capture: Arc<std::sync::atomic::AtomicBool>,
     events: std::sync::Mutex<
@@ -1098,8 +1098,8 @@ impl WorkbenchClientConnection<'_> {
         self.names_source_exited = named;
         self
     }
-    /// Records which reasons the Client's handshake answer lists.
-    pub(crate) fn naming(mut self, named: NamedReasons) -> Self {
+    /// Records what the Client's handshake answer lets this connection name.
+    pub(crate) fn naming(mut self, named: Naming) -> Self {
         self.named = named;
         self
     }
@@ -1430,22 +1430,26 @@ impl Drop for WorkbenchClientConnection<'_> {
     }
 }
 
-/// The `unavailable` reasons a Client can decode only when its handshake answer lists their
-/// capability of the same name.
+/// What a Client can decode only when its handshake answer lists the capability of the same name:
+/// two `unavailable` reasons and a terminal runtime's machines.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) struct NamedReasons {
+pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
     pub(crate) terminal_limit: bool,
     /// `machine-disconnected`: a person disconnected the machine whose node would run the
     /// terminal.
     pub(crate) machine_disconnected: bool,
+    /// `terminal-runtime-machines`: the machines whose remote node serves none of the Session's
+    /// terminals.
+    pub(crate) runtime_machines: bool,
 }
 
 /// The answer a Client reads. One whose handshake answer lacks a reason's capability cannot
 /// decode that reason, so it reads its own release's answer to the same refusal: `server-busy` for
 /// `terminal-limit-reached` and `no-compatible-worker` for `machine-disconnected`. Nothing was
-/// created either way, and no other outcome changes.
-fn named_for_client(execution: WorkbenchExecution, named: NamedReasons) -> WorkbenchExecution {
+/// created either way, and no other outcome changes. One without `terminal-runtime-machines`
+/// would refuse a terminal runtime that names machines, so it reads the state alone.
+fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
     match execution {
         WorkbenchExecution::Response(WorkbenchResponse::Command(mut result)) => {
@@ -1459,6 +1463,16 @@ fn named_for_client(execution: WorkbenchExecution, named: NamedReasons) -> Workb
                 };
             }
             WorkbenchExecution::Response(WorkbenchResponse::Command(result))
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(mut result))
+            if !named.runtime_machines =>
+        {
+            if let orchbee_workbench_protocol::TerminalRuntimeOutcome::Current { runtime } =
+                &mut result.outcome
+            {
+                runtime.machines = None;
+            }
+            WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(result))
         }
         execution => execution,
     }

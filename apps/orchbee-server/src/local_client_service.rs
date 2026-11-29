@@ -23,7 +23,8 @@ use orchbee_connection_handshake::{
     CONFIGURED_COMMAND_SOURCE_EXITED, CohortIdentity, ConnectionKind, Decision, DrainResult,
     ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED,
     ProductVersion, RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN,
-    TERMINAL_LIMIT_REACHED, Unsupported, encode_acceptor_frame, read_initiator_message,
+    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_MACHINES, Unsupported, encode_acceptor_frame,
+    read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -409,9 +410,10 @@ fn handle_candidate_control(
             let source_exited = answer
                 .capabilities
                 .contains(CONFIGURED_COMMAND_SOURCE_EXITED);
-            let named = crate::workbench_service::NamedReasons {
+            let named = crate::workbench_service::Naming {
                 terminal_limit: answer.capabilities.contains(TERMINAL_LIMIT_REACHED),
                 machine_disconnected: answer.capabilities.contains(MACHINE_DISCONNECTED),
+                runtime_machines: answer.capabilities.contains(TERMINAL_RUNTIME_MACHINES),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer

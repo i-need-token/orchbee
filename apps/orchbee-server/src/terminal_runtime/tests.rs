@@ -33,3 +33,33 @@ fn each_change_advances_the_revision_and_wakes_watchers_and_a_repeat_does_neithe
         revision = current.revision;
     }
 }
+
+/// A Client takes a later serving revision to mean its Worker was replaced, so a change of the
+/// machines alone must wake watchers and keep the revision, and the runtime never names more
+/// machines than its document admits.
+#[test]
+fn a_machine_change_wakes_watchers_and_keeps_the_revision() {
+    use super::MachineRuntimeState::{Disconnected, GivenUp, Reconnecting};
+    use orchbee_workbench_protocol::{TERMINAL_RUNTIME_MACHINES_MAX, WorkbenchMachineId};
+    let runtime = TerminalRuntime::default();
+    let signal = Arc::new(SessionChangeSignal::default());
+    runtime.watch(&signal);
+    let machine = |index: usize| WorkbenchMachineId::parse(&format!("{index:032x}")).unwrap();
+    for state in [Some(Reconnecting), Some(Disconnected), Some(GivenUp), None] {
+        let woken = signal.terminal_runtime_revision();
+        runtime.set_machine(&machine(1), state);
+        assert_eq!(runtime.machine(&machine(1)), state);
+        assert_eq!(runtime.current().revision.get(), 1);
+        assert_ne!(signal.terminal_runtime_revision(), woken);
+    }
+    let woken = signal.terminal_runtime_revision();
+    runtime.set_machine(&machine(1), None);
+    assert_eq!(signal.terminal_runtime_revision(), woken);
+    for index in 1..=TERMINAL_RUNTIME_MACHINES_MAX + 1 {
+        runtime.set_machine(&machine(index), Some(Reconnecting));
+    }
+    assert_eq!(
+        runtime.current().machines.len(),
+        TERMINAL_RUNTIME_MACHINES_MAX
+    );
+}
