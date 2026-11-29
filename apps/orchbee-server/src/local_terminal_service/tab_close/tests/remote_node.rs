@@ -1,7 +1,7 @@
 //! A Workspace whose Directory is on a remote node's Worker runs its terminals there: creation,
 //! each Close step and the Worker's retirement reach that node's carrier, never the local one. A
 //! Close made while no Worker of the node serves publishes at once, and the node's next Worker
-//! ends its terminal before it serves the Session.
+//! ends its terminal before it serves the Session, also after a Server that ended meanwhile.
 use super::*;
 
 /// The machine whose node serves the fixture Workspace.
@@ -237,7 +237,83 @@ fn a_close_while_no_worker_serves_the_node_publishes_and_its_next_worker_ends_th
     // The node's Worker ends, as a lost link ends it, and its terminal keeps running there.
     first.end();
 
-    // The confirmed Close publishes at once, with no step sent.
+    // The confirmed Close publishes at once, and the terminal's binding stays, so the node's next
+    // Worker adopts the terminal and ends it first.
+    let binding = close_unreachable(&service, &close, lost);
+    let next = ends_the_stop_before_serving(&service, &registry, lost, binding.terminal_id);
+
+    service.stop_close_maintenance();
+    next.end();
+    local.end();
+}
+
+#[test]
+fn a_stop_recorded_while_no_worker_serves_the_node_outlives_a_server_that_ends_meanwhile() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut first = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let close = create_tab(&service, &mut first.peer);
+    let lost = node_placement(first.generation);
+    first.end();
+    let binding = close_unreachable(&service, &close, lost);
+
+    // The Server ends without the Session's stop, leaving its checkpoint and binding record, each
+    // read back from the bytes it is stored as.
+    let local_worker = orchbee_workbench_protocol::WorkerId::parse(&"09".repeat(16)).unwrap();
+    let (_, capture) = service.binding_capture(&local_worker).unwrap();
+    let (record, _) = crate::binding_record::BindingRecord::assemble(
+        [1; 16],
+        capture,
+        &[],
+        serde_json::Map::new(),
+    );
+    let record =
+        crate::binding_record::decode(&crate::binding_record::encode(&record).unwrap()).unwrap();
+    let checkpoint = service
+        .coordinator
+        .lock()
+        .unwrap()
+        .close_authority()
+        .unwrap()
+        .checkpoint(&local_worker)
+        .unwrap();
+    service.stop_close_maintenance();
+    local.end();
+
+    // The next Server enters the stop under a Worker generation no Worker serves, and the node's
+    // next Worker adopts the terminal from it and ends it first.
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let (service, mut restore) = LocalTerminalService::from_checkpoint(
+        Arc::clone(&registry),
+        Some(orchbee_server::WorkbenchCheckpoint::parse(&checkpoint).unwrap()),
+        &orchbee_local_runtime::UserSettingsLoad::default(),
+        Some(&record),
+    )
+    .unwrap();
+    let service = Arc::new(service);
+    let restored = restore.take_restored_nodes();
+    let [(machine, held)] = restored.as_slice() else {
+        panic!("the node is restored: {restored:?}")
+    };
+    assert_eq!(machine.as_str(), MACHINE);
+    assert_eq!(held.worker_id, lost.worker_id);
+    assert_eq!(service.adoption_bindings(*held).unwrap(), [binding]);
+    let next = ends_the_stop_before_serving(&service, &registry, *held, binding.terminal_id);
+
+    next.end();
+    local.end();
+}
+
+/// Closes the Tab `create_tab` created while no Worker of the node serves, once its first Worker
+/// ended: the Close publishes at once, with no step sent, and the terminal's binding stays under
+/// `lost`, holding its stop. Answers that binding.
+fn close_unreachable(
+    service: &Arc<LocalTerminalService>,
+    close: &WorkbenchCommand,
+    lost: WorkerPlacement,
+) -> orchbee_capability_node_protocol::AdoptBinding {
     service.start_close_maintenance().unwrap();
     assert!(matches!(
         service
@@ -247,26 +323,35 @@ fn a_close_while_no_worker_serves_the_node_publishes_and_its_next_worker_ends_th
         WorkbenchCommandOutcome::TabCloseAccepted { .. }
     ));
     let deadline = Instant::now() + Duration::from_secs(5);
-    while !closed(&service, &close) {
+    while !closed(service, close) {
         assert!(Instant::now() < deadline, "the Close did not publish");
         thread::sleep(Duration::from_millis(10));
     }
-    // The terminal's binding stays, so the node's next Worker adopts the terminal.
     let adopted = service.adoption_bindings(lost).unwrap();
     let [binding] = adopted.as_slice() else {
         panic!("the closed terminal is adopted: {adopted:?}")
     };
+    *binding
+}
 
-    // That Worker ends it before serving: asked to end, observed ended, disposed and forgotten.
-    let mut next = node_wire(&registry, false);
+/// The node's next Worker, which adopts what `held` holds and ends `terminal`, whose stop is
+/// recorded, before it serves: asked to end, observed ended, disposed and forgotten. Nothing of
+/// that terminal moves into the Worker's generation once it serves.
+fn ends_the_stop_before_serving(
+    service: &Arc<LocalTerminalService>,
+    registry: &Arc<Mutex<WorkerRegistry>>,
+    held: WorkerPlacement,
+    terminal: orchbee_capability_node_protocol::TerminalId,
+) -> Wire {
+    let mut next = node_wire(registry, false);
     let adopting = registry
         .lock()
         .unwrap()
         .adopting_handle_at(next.generation)
         .unwrap();
     let stopper = {
-        let service = Arc::clone(&service);
-        thread::spawn(move || service.carry_out_recorded_stops(&adopting, lost, &[]))
+        let service = Arc::clone(service);
+        thread::spawn(move || service.carry_out_recorded_stops(&adopting, held, &[]))
     };
     let running = TerminalLifecycleOutcome::InventoryPage(LifecycleInventoryPage {
         inventory_generation: NonZeroU64::MIN,
@@ -304,7 +389,7 @@ fn a_close_while_no_worker_serves_the_node_publishes_and_its_next_worker_ends_th
     for (action, outcome) in steps {
         let step = lifecycle(&mut next.peer);
         assert_eq!(step.action, action);
-        assert_eq!(step.authorization.terminal_id, binding.terminal_id);
+        assert_eq!(step.authorization.terminal_id, terminal);
         assert_eq!(
             step.authorization.worker_generation.get(),
             next.generation.get()
@@ -312,9 +397,8 @@ fn a_close_while_no_worker_serves_the_node_publishes_and_its_next_worker_ends_th
         reply(&mut next.peer, step, outcome);
     }
     assert!(stopper.join().unwrap(), "the recorded stop ended");
-    // Nothing of the stopped terminal moves into the Worker's generation once it serves.
     assert!(matches!(
-        service.serve_replacement(lost, next.generation, &[binding.terminal_id], &[]),
+        service.serve_replacement(held, next.generation, &[terminal], &[]),
         Ok(Some(crate::terminal_coordinator::AdoptionImport {
             imported: 0,
             missing: 0
@@ -326,8 +410,5 @@ fn a_close_while_no_worker_serves_the_node_publishes_and_its_next_worker_ends_th
             .unwrap()
             .is_empty()
     );
-
-    service.stop_close_maintenance();
-    next.end();
-    local.end();
+    next
 }

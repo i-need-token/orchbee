@@ -1,0 +1,81 @@
+{
+	"version": 1,
+	"extensions": {
+		"added_later": { "member": 1 },
+		"nodes": [
+			{
+				"machine": "11111111111111111111111111111111",
+				"worker_id": "0000000000000000000000000000a002",
+				"terminals": [
+					{
+						"terminal_id": "00000000000000000000000000000031",
+						"create_request": "0000000000000000000000000000c031",
+						"presentation_id": "0000000000000000000000000000b031",
+						"launch_program": "cmd.exe",
+						"host": {
+							"creation_id": "000000000000000000000000000000c3",
+							"epoch": "000000000000000000000000000000e3",
+							"terminal_id": "00000000000000000000000000000001"
+						},
+						"phase": "started",
+						"geometry": { "columns": 100, "rows": 40, "cell_width": 8, "cell_height": 16 },
+						"fence": 2,
+						"deferred": false,
+						"interactive_shell": false,
+						"profile": null,
+						"launch_selection": {
+							"executable": "C:\\Windows\\System32\\cmd.exe",
+							"arguments": ["/d"]
+						},
+						"close": null
+					}
+				],
+				"stops": [
+					{
+						"terminal_id": "00000000000000000000000000000032",
+						"create_request": "0000000000000000000000000000c032",
+						"host": {
+							"creation_id": "000000000000000000000000000000c4",
+							"epoch": "000000000000000000000000000000e3",
+							"terminal_id": "00000000000000000000000000000002"
+						},
+						"phase": "awaiting-start",
+						"geometry": null,
+						"fence": 1,
+						"deferred": true
+					}
+				]
+			}
+		]
+	},
+	"activation_id": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
+	"worker_id": "0000000000000000000000000000a001",
+	"next_identity": "00000000000000000000000000000041",
+	"hosts": [
+		{
+			"process": { "pid": 4300, "creation_time": 134000000000000003 },
+			"epoch": "000000000000000000000000000000e1"
+		}
+	],
+	"terminals": [
+		{
+			"terminal_id": "00000000000000000000000000000021",
+			"create_request": "0000000000000000000000000000c021",
+			"presentation_id": "0000000000000000000000000000b021",
+			"launch_program": "pwsh.exe",
+			"host": {
+				"creation_id": "000000000000000000000000000000c1",
+				"epoch": "000000000000000000000000000000e1",
+				"terminal_id": "00000000000000000000000000000001"
+			},
+			"phase": "started",
+			"geometry": { "columns": 120, "rows": 30, "cell_width": 9, "cell_height": 18 },
+			"fence": 3,
+			"deferred": false,
+			"interactive_shell": true,
+			"profile": { "id": "pwsh", "catalog_revision": 7 },
+			"launch_selection": null,
+			"close": null
+		}
+	]
+}

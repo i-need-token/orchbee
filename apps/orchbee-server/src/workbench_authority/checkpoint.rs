@@ -169,8 +169,8 @@ struct StoredProfile {
 }
 
 impl WorkbenchAuthority {
-    /// The Worker ids of the Session's remote nodes, as its Directories name them. The Session does
-    /// not restore a node's terminals yet, so a checkpoint neither observes nor keeps them.
+    /// The Worker ids of the Session's remote nodes, as its Directories name them. A checkpoint
+    /// neither observes nor keeps their terminals; the binding record keeps those.
     pub fn node_workers(&self) -> BTreeSet<WorkerId> {
         node_workers(self.snapshot())
     }
@@ -221,7 +221,7 @@ impl WorkbenchAuthority {
         validate_recent_agents(recent_agents)?;
         // Serialization alone does not validate the shared graph. Validate before recursion.
         let projection = validate_projection(self.snapshot().clone())?;
-        // A remote node's terminals are not restored yet, so nothing observed of them is kept.
+        // Nothing observed of a remote node's terminals is kept; the binding record keeps them.
         let nodes = node_workers(self.snapshot());
         let local = |binding: &PresentationBinding| !nodes.contains(&binding.worker_id);
         let directories: Vec<_> = directories

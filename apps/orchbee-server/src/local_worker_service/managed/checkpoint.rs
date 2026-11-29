@@ -201,6 +201,14 @@ impl Kept {
         Ok(record)
     }
 
+    /// The binding record the generation before this one left, when this build can use it, for a
+    /// start that adopts no Host here: the Session's remote nodes may keep terminals it names
+    /// running.
+    pub(super) fn recorded(&self) -> Option<crate::binding_record::BindingRecord> {
+        let bytes = self.store.lock().ok()?.read_bindings().ok()??;
+        crate::binding_record::decode(&bytes)
+    }
+
     /// The store kept terminal output shares with the checkpoint.
     pub(super) fn output_store(&self) -> Arc<dyn crate::terminal_output::TerminalOutputStore> {
         Arc::clone(&self.store) as _

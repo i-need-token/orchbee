@@ -1,6 +1,7 @@
 //! Prepares exact restored presentation bindings against checkpoint topology and commits a
 //! validated projection advance, or holds a Presentation unbound when its directory is
-//! unavailable. It neither reads checkpoint storage nor probes, launches or adopts a physical
+//! unavailable. A Presentation in a Workspace a remote node serves is bound only to a terminal that
+//! node kept running. It neither reads checkpoint storage nor probes, launches or adopts a physical
 //! terminal.
 
 use std::{collections::BTreeMap, fmt};
@@ -56,7 +57,9 @@ impl std::error::Error for WorkbenchRestoreError {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorkbenchRestoreTarget {
     session_id: SessionId,
-    local_worker: WorkerId,
+    /// The Worker the target is bound on: this computer's, or the Worker of the remote node that
+    /// serves its Workspace.
+    worker: WorkerId,
     terminal_context_id: WorkbenchTerminalContextId,
     tab_id: WorkbenchTabId,
     panel_id: WorkbenchPanelId,
@@ -126,7 +129,7 @@ impl WorkbenchAuthority {
         let directories = context_directories(snapshot, local_worker)?;
         let mut targets = Vec::new();
         for context in &snapshot.terminal_contexts {
-            if node_serves(snapshot, &context.terminal_context_id) {
+            if node_worker(snapshot, &context.terminal_context_id).is_some() {
                 continue;
             }
             let working_directory = directories
@@ -139,12 +142,58 @@ impl WorkbenchAuthority {
                         if presentation.binding.is_none() {
                             targets.push(WorkbenchRestoreTarget {
                                 session_id: snapshot.session_id.clone(),
-                                local_worker: local_worker.clone(),
+                                worker: local_worker.clone(),
                                 terminal_context_id: context.terminal_context_id.clone(),
                                 tab_id: tab.tab_id.clone(),
                                 panel_id: panel_id.clone(),
                                 presentation_id: presentation.presentation_id.clone(),
                                 working_directory: working_directory.clone(),
+                                restored_directory: self
+                                    .restart_directories
+                                    .get(&presentation.presentation_id)
+                                    .cloned(),
+                                restored_output: self
+                                    .restart_outputs
+                                    .get(&presentation.presentation_id)
+                                    .copied(),
+                            });
+                        }
+                    },
+                );
+            }
+        }
+        Ok(targets)
+    }
+
+    /// The unbound Presentations of each Terminal Context whose Workspace the remote node of
+    /// `worker` serves, which a Server binds again to the terminals that node kept running. Nothing
+    /// launches them here, so none names a directory.
+    pub fn node_restoration_targets(
+        &self,
+        worker: &WorkerId,
+    ) -> Result<Vec<WorkbenchRestoreTarget>, WorkbenchRestoreError> {
+        if self.retired {
+            return Err(WorkbenchRestoreError::Unavailable);
+        }
+        let snapshot = self.snapshot();
+        let mut targets = Vec::new();
+        for context in &snapshot.terminal_contexts {
+            if node_worker(snapshot, &context.terminal_context_id) != Some(worker) {
+                continue;
+            }
+            for tab in &context.tabs {
+                super::super::terminal_membership::visit_panel_presentations(
+                    &tab.root,
+                    &mut |panel_id, presentation| {
+                        if presentation.binding.is_none() {
+                            targets.push(WorkbenchRestoreTarget {
+                                session_id: snapshot.session_id.clone(),
+                                worker: worker.clone(),
+                                terminal_context_id: context.terminal_context_id.clone(),
+                                tab_id: tab.tab_id.clone(),
+                                panel_id: panel_id.clone(),
+                                presentation_id: presentation.presentation_id.clone(),
+                                working_directory: None,
                                 restored_directory: self
                                     .restart_directories
                                     .get(&presentation.presentation_id)
@@ -189,7 +238,7 @@ impl WorkbenchAuthority {
         if self.session_id() != &target.session_id {
             return Err(WorkbenchRestoreError::TargetChanged);
         }
-        if binding.worker_id != target.local_worker {
+        if binding.worker_id != target.worker {
             return Err(WorkbenchRestoreError::ForeignWorker);
         }
         let (advance, revision) = self.prepare_target_change(target, |presentation| {
@@ -252,9 +301,16 @@ impl WorkbenchAuthority {
             return Err(WorkbenchRestoreError::TargetChanged);
         }
         let current = self.snapshot();
-        let directories = context_directories(current, &target.local_worker)?;
-        if directories.get(&target.terminal_context_id) != Some(&target.working_directory) {
-            return Err(WorkbenchRestoreError::TargetChanged);
+        match node_worker(current, &target.terminal_context_id) {
+            // A node's context restores no directory; the same node must still serve it.
+            Some(worker) if *worker == target.worker && target.working_directory.is_none() => {}
+            Some(_) => return Err(WorkbenchRestoreError::TargetChanged),
+            None => {
+                let directories = context_directories(current, &target.worker)?;
+                if directories.get(&target.terminal_context_id) != Some(&target.working_directory) {
+                    return Err(WorkbenchRestoreError::TargetChanged);
+                }
+            }
         }
         let mut candidate = current.clone();
         let tab = candidate
@@ -297,8 +353,8 @@ impl WorkbenchAuthority {
 }
 
 /// The working directory of each Terminal Context this computer serves. A context whose Workspace a
-/// remote node serves has none, since its terminals are not restored yet; a Directory of any other
-/// Worker refuses.
+/// remote node serves has none, since nothing launches its terminals again here; a Directory of any
+/// other Worker refuses.
 fn context_directories(
     snapshot: &Snapshot,
     local_worker: &WorkerId,
@@ -340,8 +396,12 @@ fn context_directories(
     Ok(directories)
 }
 
-/// Whether a remote node serves `context`, through its Workspace's primary Directory.
-fn node_serves(snapshot: &Snapshot, context: &WorkbenchTerminalContextId) -> bool {
+/// The Worker of the remote node that serves `context`, through its Workspace's primary Directory;
+/// none for a context this computer serves.
+fn node_worker<'snapshot>(
+    snapshot: &'snapshot Snapshot,
+    context: &WorkbenchTerminalContextId,
+) -> Option<&'snapshot WorkerId> {
     snapshot
         .navigation
         .workspaces
@@ -349,7 +409,8 @@ fn node_serves(snapshot: &Snapshot, context: &WorkbenchTerminalContextId) -> boo
         .find(|workspace| &workspace.terminal_context_id == context)
         .and_then(|workspace| workspace.primary_directory_id.as_ref())
         .and_then(|id| snapshot.navigation.directory(id))
-        .is_some_and(|directory| directory.machine.is_some())
+        .filter(|directory| directory.machine.is_some())
+        .map(|directory| &directory.worker_id)
 }
 
 fn find_presentation<'node>(

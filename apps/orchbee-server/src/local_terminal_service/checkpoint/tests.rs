@@ -69,6 +69,7 @@ fn restored_terminals_launch_in_the_saved_folder_with_the_session_preferences()
         Arc::clone(&registry),
         Some(checkpoint),
         &configuration,
+        None,
     )?;
     let service = Arc::new(service);
     let restoring = {

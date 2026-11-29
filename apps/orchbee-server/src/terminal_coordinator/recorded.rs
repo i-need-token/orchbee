@@ -1,7 +1,8 @@
 //! What the binding record keeps of the coordinator: each settled binding with the facts a Server
-//! that did not create it needs to serve it, and the next identity the coordinator would allocate. A
-//! binding whose launch or start is in flight or unknown is left out, as an adoption leaves it out.
-//! A Server that adopts the Host such a record names imports both back.
+//! that did not create it needs to serve it, whether it holds a recorded stop, and the next identity
+//! the coordinator would allocate. A binding whose launch or start is in flight or unknown is left
+//! out, as an adoption leaves it out. A Server that adopts the Host such a record names, or that
+//! starts while a remote node keeps the Session's terminals, imports both back.
 
 use std::{num::NonZeroU64, sync::Arc};
 
@@ -33,6 +34,8 @@ pub(crate) struct RecordedBinding {
     pub(crate) closes_on_exit: bool,
     pub(crate) profile_provenance: Option<LaunchProfileProvenance>,
     pub(crate) launch_selection: Option<LaunchSelection>,
+    /// Whether a Close recorded its stop while no Worker of its remote node served it.
+    pub(crate) stop: bool,
 }
 
 /// What can change about a recorded binding while its terminal runs.
@@ -43,6 +46,7 @@ pub(crate) struct RecordedState {
     pub(crate) identity: HostTerminalIdentity,
     pub(crate) geometry: Option<Geometry>,
     pub(crate) fence: TerminalFence,
+    pub(crate) stop: bool,
 }
 
 impl TerminalCoordinator {
@@ -72,6 +76,7 @@ impl TerminalCoordinator {
                     closes_on_exit: binding.closes_on_exit,
                     profile_provenance: binding.profile_provenance.clone(),
                     launch_selection: binding.launch_selection.clone(),
+                    stop: state.stop,
                 })
             })
             .collect()
@@ -97,12 +102,13 @@ impl TerminalCoordinator {
             .map(|(next, floor)| next.max(floor));
     }
 
-    /// Enters `recorded`, a settled binding a binding record kept, as a binding of `worker`, the
-    /// generation that adopted its Host: the recorded fence and phase with a fresh operation and
-    /// lease, and the creation outcome its Client saw. One the Host's inventory lacked, `missing`,
-    /// enters unavailable, its program gone. Returns its authorization; none when its creation
-    /// request is already bound, the coordinator is full, no identity is left or the binding
-    /// contradicts itself.
+    /// Enters `recorded`, a settled binding a binding record kept, as a binding of `worker`: the
+    /// generation that adopted its Host, or for a remote node's terminal one no Worker serves, until
+    /// the node's next Worker adopts it. It keeps the recorded fence, phase and recorded stop, with a
+    /// fresh operation and lease, and the creation outcome its Client saw. One the Host's inventory
+    /// lacked, `missing`, enters unavailable, its program gone. Returns its authorization; none when
+    /// its creation request is already bound, the coordinator is full, no identity is left or the
+    /// binding contradicts itself.
     pub(crate) fn import_recorded(
         &mut self,
         recorded: &RecordedBinding,
@@ -143,7 +149,9 @@ impl TerminalCoordinator {
             TerminalBinding {
                 popup_owned: false,
                 popup_closing: false,
-                recorded_stop: None,
+                recorded_stop: recorded
+                    .stop
+                    .then_some(super::recorded_stops::RecordedStopState::Untried),
                 authorization,
                 completion_seal: Arc::new(TerminalCompletionSeal),
                 deferred: recorded.deferred,
@@ -180,5 +188,6 @@ fn recorded_state(binding: &TerminalBinding) -> Option<RecordedState> {
         identity,
         geometry,
         fence: binding.authorization.fence(),
+        stop: binding.recorded_stop.is_some(),
     })
 }

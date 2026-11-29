@@ -326,21 +326,31 @@ carries its bytes. macOS writes none until its Server can adopt a Host it did no
   `AdoptBinding`. Beside them it holds what serving the terminal needs: the Presentation that shows
   it and the program name that Presentation displays, the creation request a Client's start names, the
   geometry it started at, whether its start was deferred, whether it is an interactive shell, and its
-  Launch Profile provenance and explicit launch selection.
+  Launch Profile provenance and explicit launch selection. `extensions.nodes` holds one entry for
+  each remote node that keeps a terminal of the Session: its machine, the Worker id each of the
+  node's Workers connects with, an entry like a terminal entry for each of its terminals a
+  Presentation shows, and one for each terminal whose Close recorded its stop while no Worker of the
+  node served, with the `AdoptBinding` fields but a Close in flight, the creation request, the
+  geometry it started at and whether its start was deferred. A node entry names no Host: the node's
+  Worker finds its own.
 - **What is left out.** Popups, which no Presentation shows; a binding whose launch or start is in
   flight, unknown or unavailable, as a Worker replacement leaves them out; and a binding no
   Presentation shows, which stays in the coordinator only for replay. A Host's epoch is the one its
   Worker wrote into `session.json`; a lone Host without one takes the epoch every remaining terminal
   shares. A terminal no running Host serves is left out, and when those terminals share no epoch, or
-  several Hosts have none, they are left out with a diagnostic.
+  several Hosts have none, they are left out with a diagnostic. A remote node's terminals run in no
+  Host of this computer, and none of them is left out for that.
 - **Rules.** It belongs to the class of `session.json`: two installed versions read it at once, later
   facts go into `extensions`, which a writer that adopted the record writes back unchanged, and
   nothing restores it from a backup. It is not a versioned record of the
   [persisted data versions](../../../crates/local-runtime/README.md#persisted-data-versions) rules: it
   never migrates, and a reader that cannot use it (another version, an unknown member outside
-  `extensions`, or contents that contradict each other) treats it as absent. Every publication
-  passes the same decoder first. A record over the bound is written without the launch selections,
-  with a diagnostic; one still over it is not written.
+  `extensions`, or contents that contradict each other) treats it as absent. `nodes` is the one
+  member of `extensions` this build reads and writes itself: one it cannot use, by its shape, its
+  bound, or entries that contradict each other or the rest of the record, reads as no node, leaves
+  the rest of the record usable, and is not written back. Every publication passes the same decoder
+  first, and its nodes must decode back. A record over the bound is written without the launch
+  selections, with a diagnostic; one still over it is not written.
 - **When it is written.** The saver looks at the settled bindings, their fences, geometry and Closes
   in flight, and the Workbench revision on every poll; it writes 500 ms after the first change it
   has not written, without restarting that wait for later changes, and skips bytes identical to the
@@ -358,6 +368,13 @@ carries its bytes. macOS writes none until its Server can adopt a Host it did no
   Host no longer runs leaves its Presentation unavailable. Every other Presentation restores as
   [above](#managed-startup-and-clean-stop). The Server's
   [cold adoption](../README.md#cold-adoption) owns the sequence and its failures.
+- **Remote nodes.** Every start reads the node entries of the record its predecessor left, whether
+  or not it adopts a Host here, and then allocates no identity below the floor an adoption uses, so
+  none a node's terminal holds is issued again. Each node terminal whose Presentation the restored
+  checkpoint holds is bound to it again, and each recorded stop entered again, under a Worker
+  generation reserved for that node, which no Worker is admitted with; a terminal whose Presentation
+  is gone is not entered. The Server then reaches the node as after a loss, and its next Worker
+  adopts them, as [remote node loss](../README.md#remote-node-loss) states.
 - **Failure.** A record that cannot be captured or published is removed, since it no longer
   describes the Session, and tried again a second later; removal failures and repeated causes are
   reported once as diagnostics. The record never fails a save or a stop.

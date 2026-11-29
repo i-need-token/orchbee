@@ -3,7 +3,9 @@
 //! them from their Host. The checkpoint saver writes it while the Server runs and exactly at every
 //! final capture; the local runtime carries its bytes. It belongs to the class of `session.json`:
 //! version 1, an `extensions` object written back unchanged, read by two installed versions at
-//! once, never restored from a backup. A reader that cannot use a record treats it as absent.
+//! once, never restored from a backup. A reader that cannot use a record treats it as absent. The
+//! Session's remote nodes and their terminals ride in `extensions` under `nodes`, which this build
+//! reads and writes; a `nodes` member it cannot use reads as no node.
 
 use std::{
     collections::BTreeSet,
@@ -19,7 +21,9 @@ use orchbee_client_server_protocol::{
     Geometry, LaunchProfileProvenance, LaunchSelection, RequestId,
 };
 use orchbee_local_runtime::MAXIMUM_BINDING_RECORD_BYTES;
-use orchbee_workbench_protocol::{PresentationLaunchProgram, TerminalPresentationId};
+use orchbee_workbench_protocol::{
+    PresentationLaunchProgram, TerminalPresentationId, WorkbenchMachineId,
+};
 use serde::{Deserialize, Serialize};
 
 const VERSION: u8 = 1;
@@ -29,6 +33,8 @@ const MAXIMUM_TERMINALS: usize = crate::terminal_coordinator::MAXIMUM_TERMINAL_B
 /// How far past the recorded next identity an adopting Server starts allocating: the writer may have
 /// issued identities after its last write, and the Host may hold receipts naming them.
 const ADOPTION_IDENTITY_MARGIN: u128 = 1 << 64;
+/// The `extensions` member that holds the Session's remote nodes.
+const NODES: &str = "nodes";
 
 /// One binding record.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -42,6 +48,8 @@ pub(crate) struct BindingRecord {
     pub(crate) next_identity: u128,
     pub(crate) hosts: Vec<RecordedHost>,
     pub(crate) terminals: Vec<RecordedTerminal>,
+    /// The Session's remote nodes, kept in `extensions` under `nodes`.
+    pub(crate) nodes: Vec<RecordedNode>,
     /// Members a later release added, kept unread and written back unchanged.
     pub(crate) extensions: serde_json::Map<String, serde_json::Value>,
 }
@@ -94,6 +102,55 @@ impl RecordedTerminal {
             closes_on_exit: self.closes_on_exit,
             profile_provenance: self.profile.clone(),
             launch_selection: self.launch_selection.clone(),
+            stop: false,
+        }
+    }
+}
+
+/// A remote node of the Session and its terminals there: each one a Presentation shows, and each
+/// one whose Close recorded its stop while no Worker of the node served it. The node's Worker finds
+/// its own Host, so the entry names none.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct RecordedNode {
+    pub(crate) machine: WorkbenchMachineId,
+    /// The id every Worker of the node connects with.
+    pub(crate) worker_id: WorkerId,
+    pub(crate) terminals: Vec<RecordedTerminal>,
+    pub(crate) stops: Vec<RecordedNodeStop>,
+}
+
+/// A terminal whose Close recorded its stop while no Worker of its remote node served it: what an
+/// adoption sends for it, and what the coordinator enters it with again until the stop is carried
+/// out.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct RecordedNodeStop {
+    /// Its product Terminal ID, Host identity, state and highest fence; never a Close in flight.
+    pub(crate) binding: AdoptBinding,
+    /// The geometry it started at, exactly when it started.
+    pub(crate) geometry: Option<Geometry>,
+    pub(crate) create_request: RequestId,
+    pub(crate) deferred: bool,
+}
+
+impl RecordedNodeStop {
+    /// The binding a Server enters for this terminal in `worker`'s generation, holding its stop.
+    pub(crate) fn recorded_binding(
+        &self,
+        worker: crate::terminal_coordinator::WorkerPlacement,
+    ) -> crate::terminal_coordinator::RecordedBinding {
+        crate::terminal_coordinator::RecordedBinding {
+            reference: self.create_request.clone(),
+            binding: AdoptBinding {
+                close: None,
+                ..self.binding
+            },
+            worker,
+            geometry: self.geometry,
+            deferred: self.deferred,
+            closes_on_exit: false,
+            profile_provenance: None,
+            launch_selection: None,
+            stop: true,
         }
     }
 }
@@ -121,6 +178,8 @@ pub(crate) struct Capture {
     pub(crate) worker_id: WorkerId,
     pub(crate) next_identity: Option<u128>,
     pub(crate) terminals: Vec<RecordedTerminal>,
+    /// Each remote node that holds a settled terminal of the Session.
+    pub(crate) nodes: Vec<RecordedNode>,
 }
 
 impl BindingRecord {
@@ -128,7 +187,8 @@ impl BindingRecord {
     /// only with a running Host that serves its epoch: the epoch the Host recorded, or for the one
     /// Host that recorded none, the epoch every terminal no recorded epoch names shares. When they
     /// share none, or several Hosts recorded none, those terminals are left out and `true` comes
-    /// back so the writer can report it.
+    /// back so the writer can report it. A remote node's terminals run in no Host of this computer
+    /// and are recorded as captured.
     pub(crate) fn assemble(
         activation_id: [u8; 16],
         capture: Capture,
@@ -139,6 +199,7 @@ impl BindingRecord {
             worker_id,
             next_identity,
             mut terminals,
+            nodes,
         } = capture;
         let known: Vec<HostEpoch> = hosts.iter().filter_map(|host| host.epoch).collect();
         let mut others = terminals
@@ -174,6 +235,7 @@ impl BindingRecord {
                 next_identity: next_identity.unwrap_or(u128::MAX),
                 hosts,
                 terminals,
+                nodes,
                 extensions,
             },
             mixed,
@@ -190,7 +252,8 @@ impl BindingRecord {
     /// large members; a record over the bound is written this way.
     pub(crate) fn without_launch_selections(&self) -> Self {
         let mut record = self.clone();
-        for terminal in &mut record.terminals {
+        let nodes = record.nodes.iter_mut().flat_map(|node| &mut node.terminals);
+        for terminal in record.terminals.iter_mut().chain(nodes) {
             terminal.launch_selection = None;
         }
         record
@@ -224,6 +287,30 @@ struct Stored {
     next_identity: String,
     hosts: Vec<StoredHost>,
     terminals: Vec<StoredTerminal>,
+}
+
+/// A remote node, as `extensions` holds it under `nodes`.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredNode {
+    machine: String,
+    worker_id: String,
+    terminals: Vec<StoredTerminal>,
+    stops: Vec<StoredStop>,
+}
+
+/// A terminal whose recorded stop a remote node's next Worker carries out.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredStop {
+    terminal_id: String,
+    create_request: String,
+    host: StoredHostTerminal,
+    phase: StoredPhase,
+    #[serde(deserialize_with = "Option::deserialize")]
+    geometry: Option<StoredGeometry>,
+    fence: u64,
+    deferred: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -317,9 +404,16 @@ struct StoredClose {
 
 impl From<&BindingRecord> for Stored {
     fn from(record: &BindingRecord) -> Self {
+        let mut extensions = record.extensions.clone();
+        let nodes: Vec<StoredNode> = record.nodes.iter().map(StoredNode::from).collect();
+        if !nodes.is_empty()
+            && let Ok(nodes) = serde_json::to_value(nodes)
+        {
+            extensions.insert(NODES.to_owned(), nodes);
+        }
         Self {
             version: VERSION,
-            extensions: record.extensions.clone(),
+            extensions,
             activation_id: hex(record.activation_id),
             worker_id: hex(record.worker_id.as_bytes()),
             next_identity: hex(record.next_identity.to_be_bytes()),
@@ -339,9 +433,63 @@ impl From<&BindingRecord> for Stored {
     }
 }
 
+impl From<&RecordedNode> for StoredNode {
+    fn from(node: &RecordedNode) -> Self {
+        Self {
+            machine: node.machine.as_str().to_owned(),
+            worker_id: hex(node.worker_id.as_bytes()),
+            terminals: node.terminals.iter().map(StoredTerminal::from).collect(),
+            stops: node.stops.iter().map(StoredStop::from).collect(),
+        }
+    }
+}
+
+impl From<&RecordedNodeStop> for StoredStop {
+    fn from(stop: &RecordedNodeStop) -> Self {
+        Self {
+            terminal_id: hex(stop.binding.terminal_id.as_bytes()),
+            create_request: stop.create_request.as_str().to_owned(),
+            host: StoredHostTerminal::from(stop.binding.identity),
+            phase: StoredPhase::from(stop.binding.state),
+            geometry: stop.geometry.map(StoredGeometry::from),
+            fence: stop.binding.fence.get(),
+            deferred: stop.deferred,
+        }
+    }
+}
+
+impl From<HostTerminalIdentity> for StoredHostTerminal {
+    fn from(identity: HostTerminalIdentity) -> Self {
+        Self {
+            creation_id: hex(identity.creation_id().as_bytes()),
+            epoch: hex(identity.host_epoch().as_bytes()),
+            terminal_id: hex(identity.terminal_id().as_bytes()),
+        }
+    }
+}
+
+impl From<AdoptBindingState> for StoredPhase {
+    fn from(state: AdoptBindingState) -> Self {
+        match state {
+            AdoptBindingState::AwaitingStart => Self::AwaitingStart,
+            AdoptBindingState::Started => Self::Started,
+        }
+    }
+}
+
+impl From<Geometry> for StoredGeometry {
+    fn from(geometry: Geometry) -> Self {
+        Self {
+            columns: geometry.columns(),
+            rows: geometry.rows(),
+            cell_width: geometry.cell_pixel_width(),
+            cell_height: geometry.cell_pixel_height(),
+        }
+    }
+}
+
 impl From<&RecordedTerminal> for StoredTerminal {
     fn from(terminal: &RecordedTerminal) -> Self {
-        let identity = terminal.binding.identity;
         Self {
             terminal_id: hex(terminal.binding.terminal_id.as_bytes()),
             create_request: terminal.create_request.as_str().to_owned(),
@@ -350,21 +498,9 @@ impl From<&RecordedTerminal> for StoredTerminal {
                 .launch_program
                 .as_ref()
                 .map(|program| program.as_str().to_owned()),
-            host: StoredHostTerminal {
-                creation_id: hex(identity.creation_id().as_bytes()),
-                epoch: hex(identity.host_epoch().as_bytes()),
-                terminal_id: hex(identity.terminal_id().as_bytes()),
-            },
-            phase: match terminal.binding.state {
-                AdoptBindingState::AwaitingStart => StoredPhase::AwaitingStart,
-                AdoptBindingState::Started => StoredPhase::Started,
-            },
-            geometry: terminal.geometry.map(|geometry| StoredGeometry {
-                columns: geometry.columns(),
-                rows: geometry.rows(),
-                cell_width: geometry.cell_pixel_width(),
-                cell_height: geometry.cell_pixel_height(),
-            }),
+            host: StoredHostTerminal::from(terminal.binding.identity),
+            phase: StoredPhase::from(terminal.binding.state),
+            geometry: terminal.geometry.map(StoredGeometry::from),
             fence: terminal.binding.fence.get(),
             deferred: terminal.deferred,
             closes_on_exit: terminal.closes_on_exit,
@@ -390,7 +526,8 @@ impl From<&RecordedTerminal> for StoredTerminal {
 }
 
 impl Stored {
-    fn admit(self) -> Option<BindingRecord> {
+    fn admit(mut self) -> Option<BindingRecord> {
+        let nodes = self.extensions.remove(NODES);
         if self.version != VERSION
             || self.hosts.len() > MAXIMUM_HOSTS
             || self.terminals.len() > MAXIMUM_TERMINALS
@@ -427,15 +564,156 @@ impl Stored {
                 let identity = terminal.binding.identity;
                 (identity.host_epoch(), identity.terminal_id())
             }));
-        consistent.then_some(BindingRecord {
+        let mut record = consistent.then_some(BindingRecord {
             activation_id,
             worker_id,
             next_identity,
             hosts,
             terminals,
+            nodes: Vec::new(),
             extensions: self.extensions,
+        })?;
+        record.nodes = nodes
+            .and_then(|nodes| admit_nodes(nodes, &record))
+            .unwrap_or_default();
+        Some(record)
+    }
+}
+
+/// The remote nodes `nodes` names, or `None` when this build cannot use them: a shape it does not
+/// know, more terminals than the bound, or a node or terminal that contradicts another or `record`.
+/// A node keeps a terminal of the Session, so there are no more nodes than terminals.
+fn admit_nodes(nodes: serde_json::Value, record: &BindingRecord) -> Option<Vec<RecordedNode>> {
+    let stored: Vec<StoredNode> = serde_json::from_value(nodes).ok()?;
+    if stored.len() > MAXIMUM_TERMINALS {
+        return None;
+    }
+    let nodes = stored
+        .into_iter()
+        .map(StoredNode::admit)
+        .collect::<Option<Vec<_>>>()?;
+    let shown = || {
+        record
+            .terminals
+            .iter()
+            .chain(nodes.iter().flat_map(|node| &node.terminals))
+    };
+    let bindings = || {
+        shown()
+            .map(|terminal| (&terminal.binding, &terminal.create_request))
+            .chain(
+                nodes
+                    .iter()
+                    .flat_map(|node| &node.stops)
+                    .map(|stop| (&stop.binding, &stop.create_request)),
+            )
+    };
+    let consistent = bindings().count() <= MAXIMUM_TERMINALS
+        && distinct(nodes.iter().map(|node| node.machine.as_str()))
+        && distinct(
+            nodes
+                .iter()
+                .map(|node| node.worker_id.as_bytes())
+                .chain([record.worker_id.as_bytes()]),
+        )
+        && bindings().all(|(binding, _)| {
+            u128::from_be_bytes(binding.terminal_id.as_bytes()) < record.next_identity
+        })
+        && distinct(bindings().map(|(binding, _)| binding.terminal_id))
+        && distinct(bindings().map(|(_, request)| request))
+        && distinct(shown().map(|terminal| &terminal.presentation_id))
+        && nodes.iter().all(|node| {
+            distinct(
+                node.terminals
+                    .iter()
+                    .map(|terminal| &terminal.binding)
+                    .chain(node.stops.iter().map(|stop| &stop.binding))
+                    .map(|binding| {
+                        (
+                            binding.identity.host_epoch(),
+                            binding.identity.terminal_id(),
+                        )
+                    }),
+            )
+        });
+    consistent.then_some(nodes)
+}
+
+impl StoredNode {
+    fn admit(self) -> Option<RecordedNode> {
+        Some(RecordedNode {
+            machine: WorkbenchMachineId::parse(&self.machine).ok()?,
+            worker_id: WorkerId::from_bytes(identity(&self.worker_id)?).ok()?,
+            terminals: self
+                .terminals
+                .into_iter()
+                .map(StoredTerminal::admit)
+                .collect::<Option<_>>()?,
+            stops: self
+                .stops
+                .into_iter()
+                .map(StoredStop::admit)
+                .collect::<Option<_>>()?,
         })
     }
+}
+
+impl StoredStop {
+    fn admit(self) -> Option<RecordedNodeStop> {
+        let (binding, geometry) = admit_binding(
+            &self.terminal_id,
+            &self.host,
+            self.phase,
+            self.geometry,
+            self.fence,
+        )?;
+        Some(RecordedNodeStop {
+            binding,
+            geometry,
+            create_request: RequestId::parse(&self.create_request).ok()?,
+            deferred: self.deferred,
+        })
+    }
+}
+
+/// What a terminal entry and a stop entry share: the binding without a Close, and the geometry a
+/// started terminal has and one awaiting its start lacks.
+fn admit_binding(
+    terminal_id: &str,
+    host: &StoredHostTerminal,
+    phase: StoredPhase,
+    geometry: Option<StoredGeometry>,
+    fence: u64,
+) -> Option<(AdoptBinding, Option<Geometry>)> {
+    let geometry = match geometry {
+        Some(geometry) => Some(
+            Geometry::new(
+                geometry.columns,
+                geometry.rows,
+                geometry.cell_width,
+                geometry.cell_height,
+            )
+            .ok()?,
+        ),
+        None => None,
+    };
+    let state = match (phase, geometry.is_some()) {
+        (StoredPhase::AwaitingStart, false) => AdoptBindingState::AwaitingStart,
+        (StoredPhase::Started, true) => AdoptBindingState::Started,
+        _ => return None,
+    };
+    let binding = AdoptBinding {
+        terminal_id: TerminalId::from_bytes(identity(terminal_id)?).ok()?,
+        identity: HostTerminalIdentity::new(
+            HostCreationId::from_bytes(identity(&host.creation_id)?).ok()?,
+            HostEpoch::from_bytes(identity(&host.epoch)?).ok()?,
+            HostTerminalId::from_bytes(identity(&host.terminal_id)?).ok()?,
+        ),
+        state,
+        fence: TerminalFence::new(NonZeroU64::new(fence)?),
+        close: None,
+    };
+    Some((binding, geometry))
 }
 
 impl StoredHost {
@@ -457,23 +735,13 @@ impl StoredHost {
 
 impl StoredTerminal {
     fn admit(self) -> Option<RecordedTerminal> {
-        let geometry = match self.geometry {
-            Some(geometry) => Some(
-                Geometry::new(
-                    geometry.columns,
-                    geometry.rows,
-                    geometry.cell_width,
-                    geometry.cell_height,
-                )
-                .ok()?,
-            ),
-            None => None,
-        };
-        let state = match (self.phase, geometry.is_some()) {
-            (StoredPhase::AwaitingStart, false) => AdoptBindingState::AwaitingStart,
-            (StoredPhase::Started, true) => AdoptBindingState::Started,
-            _ => return None,
-        };
+        let (binding, geometry) = admit_binding(
+            &self.terminal_id,
+            &self.host,
+            self.phase,
+            self.geometry,
+            self.fence,
+        )?;
         let close = match self.close {
             Some(close) => Some(AdoptCloseInFlight {
                 close_operation_id: OperationId::from_bytes(identity(&close.operation_id)?).ok()?,
@@ -500,17 +768,7 @@ impl StoredTerminal {
             None => None,
         };
         Some(RecordedTerminal {
-            binding: AdoptBinding {
-                terminal_id: TerminalId::from_bytes(identity(&self.terminal_id)?).ok()?,
-                identity: HostTerminalIdentity::new(
-                    HostCreationId::from_bytes(identity(&self.host.creation_id)?).ok()?,
-                    HostEpoch::from_bytes(identity(&self.host.epoch)?).ok()?,
-                    HostTerminalId::from_bytes(identity(&self.host.terminal_id)?).ok()?,
-                ),
-                state,
-                fence: TerminalFence::new(NonZeroU64::new(self.fence)?),
-                close,
-            },
+            binding: AdoptBinding { close, ..binding },
             geometry,
             create_request: RequestId::parse(&self.create_request).ok()?,
             presentation_id: TerminalPresentationId::parse(&self.presentation_id).ok()?,

@@ -13,7 +13,11 @@ fn samples() -> PathBuf {
 }
 
 fn sample() -> Value {
-    serde_json::from_slice(&fs::read(samples().join("bindings-v1.json")).unwrap()).unwrap()
+    read_sample("bindings-v1.json")
+}
+
+fn read_sample(name: &str) -> Value {
+    serde_json::from_slice(&fs::read(samples().join(name)).unwrap()).unwrap()
 }
 
 /// Two installed versions read the record at once: every released format still decodes, and what
@@ -65,5 +69,52 @@ fn a_record_this_build_cannot_use_reads_as_absent() {
             None,
             "{case}"
         );
+    }
+}
+
+/// Remote nodes ride in `extensions` under `nodes`, so a `nodes` member this build cannot use reads
+/// as no node: the rest of the record stays usable exactly as without it.
+#[test]
+fn a_nodes_member_this_build_cannot_use_reads_as_no_node() {
+    let mut record = read_sample("bindings-v1-nodes.json");
+    let read = decode(&serde_json::to_vec(&record).unwrap()).unwrap();
+    assert_eq!(read.nodes.len(), 1);
+    assert_eq!(
+        (read.nodes[0].terminals.len(), read.nodes[0].stops.len()),
+        (1, 1)
+    );
+    record["extensions"]
+        .as_object_mut()
+        .unwrap()
+        .remove("nodes");
+    let without = decode(&serde_json::to_vec(&record).unwrap()).unwrap();
+    let unusable: [(&str, Change); 6] = [
+        ("an unknown shape", |record| {
+            record["extensions"]["nodes"] = true.into();
+        }),
+        ("an unknown member", |record| {
+            record["extensions"]["nodes"][0]["added"] = true.into();
+        }),
+        ("one terminal recorded twice", |record| {
+            let node = &mut record["extensions"]["nodes"][0];
+            node["stops"][0]["terminal_id"] = node["terminals"][0]["terminal_id"].clone();
+        }),
+        ("a Presentation shown twice", |record| {
+            record["extensions"]["nodes"][0]["terminals"][0]["presentation_id"] =
+                record["terminals"][0]["presentation_id"].clone();
+        }),
+        ("the record's own Worker", |record| {
+            record["extensions"]["nodes"][0]["worker_id"] = record["worker_id"].clone();
+        }),
+        ("a terminal the next identity does not follow", |record| {
+            record["extensions"]["nodes"][0]["terminals"][0]["terminal_id"] =
+                record["next_identity"].clone();
+        }),
+    ];
+    for (case, change) in unusable {
+        let mut record = read_sample("bindings-v1-nodes.json");
+        change(&mut record);
+        let read = decode(&serde_json::to_vec(&record).unwrap());
+        assert_eq!(read.as_ref(), Some(&without), "{case}");
     }
 }

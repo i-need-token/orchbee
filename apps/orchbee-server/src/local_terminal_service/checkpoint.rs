@@ -1,21 +1,24 @@
 //! Loads admitted checkpoint values into the coordinator, samples current terminal directory
 //! facts, and dispatches prepared restoration launches outside the state lock. A Server that adopts
-//! its predecessor's running Host binds the terminals that Host kept instead of launching them. It
-//! does not define the checkpoint format or own filesystem storage publication.
+//! its predecessor's running Host binds the terminals that Host kept instead of launching them, and
+//! every Server binds the terminals its predecessor's binding record names on a remote node, for
+//! that node's next Worker to adopt. It does not define the checkpoint format or own filesystem
+//! storage publication.
 
 use super::{LocalTerminalService, create_reference, lease_expiry, placement, random_session_id};
 use crate::{
     binding_record::{BindingRecord, RecordedTerminal},
     session_coordinator::SessionCoordinator,
-    terminal_coordinator::{Completion, CreateInputs, PendingOperation},
+    terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement},
     worker_obcn_carrier::WorkerRequestHandle,
     worker_registry::WorkerRegistry,
 };
 use orchbee_capability_node_protocol::{
-    AdoptBinding, AdoptMovedBinding, HostTerminalIdentity, TerminalId,
+    AdoptBinding, AdoptMovedBinding, HostTerminalIdentity, LeaseExpiresAtUnixMilliseconds,
+    TerminalId, WorkerGeneration,
 };
 use orchbee_server::{WorkbenchAuthority, WorkbenchCheckpoint, WorkbenchRestoreTarget};
-use orchbee_workbench_protocol::{TerminalPresentationId, WorkerId};
+use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchMachineId, WorkerId};
 use std::{
     collections::BTreeMap,
     io,
@@ -50,9 +53,18 @@ pub(crate) struct CheckpointRestore {
     /// Each restored launch and, when replay is on, the kept output its Presentation replays.
     pending: Vec<(PendingOperation, riders::Output)>,
     resumes: riders::Resumes,
+    /// Each remote node whose terminals the restore bound, with the generation they wait under.
+    nodes: Vec<(WorkbenchMachineId, WorkerPlacement)>,
 }
 
 impl CheckpointRestore {
+    /// The remote nodes whose terminals this restore bound under a Worker generation no Worker
+    /// serves, each with that generation, which the Server reaches again as after a loss. Taking
+    /// them leaves none behind.
+    pub(crate) fn take_restored_nodes(&mut self) -> Vec<(WorkbenchMachineId, WorkerPlacement)> {
+        std::mem::take(&mut self.nodes)
+    }
+
     /// The Presentations whose retained Agent session reference survived startup, in restoration
     /// order. Taking them leaves none behind.
     pub(crate) fn take_agent_resume(&mut self) -> super::agent_resume::AgentResumeCandidates {
@@ -161,17 +173,20 @@ impl LocalTerminalService {
     /// Reconstructs and reserves every terminal before any request can launch a Host. Restored
     /// launches take their settings from `configuration`, the Session's startup read that later
     /// becomes its configuration, so they capture the same values as the first later creation.
+    /// `kept`, the binding record the generation before this one left, names the terminals the
+    /// Session's remote nodes may keep running; this computer's terminals in it are not adopted.
     pub(crate) fn from_checkpoint(
         workers: Arc<Mutex<WorkerRegistry>>,
         checkpoint: Option<WorkbenchCheckpoint>,
         configuration: &orchbee_local_runtime::UserSettingsLoad,
+        kept: Option<&BindingRecord>,
     ) -> io::Result<(Self, CheckpointRestore)> {
         let handle = workers
             .lock()
             .map_err(|_| io::Error::other("Worker registry failed"))?
             .request_handle()
             .ok_or_else(|| io::Error::other("Worker unavailable"))?;
-        Self::restore(workers, &handle, checkpoint, configuration, None)
+        Self::restore(workers, &handle, checkpoint, configuration, None, kept)
     }
 
     /// [`Self::from_checkpoint`] for a Server that adopts the Host its predecessor left running,
@@ -197,15 +212,24 @@ impl LocalTerminalService {
             record,
             adopt: Box::new(adopt),
         };
-        Self::restore(workers, &handle, checkpoint, configuration, Some(adoption))
+        Self::restore(
+            workers,
+            &handle,
+            checkpoint,
+            configuration,
+            Some(adoption),
+            Some(record),
+        )
     }
 
+    /// `kept` is the binding record whose remote nodes' terminals are bound again.
     fn restore(
         workers: Arc<Mutex<WorkerRegistry>>,
         handle: &WorkerRequestHandle,
         checkpoint: Option<WorkbenchCheckpoint>,
         configuration: &orchbee_local_runtime::UserSettingsLoad,
         adoption: Option<Adoption<'_>>,
+        kept: Option<&BindingRecord>,
     ) -> io::Result<(Self, CheckpointRestore)> {
         let worker = placement(Some(handle)).ok_or_else(|| io::Error::other("invalid Worker"))?;
         let owner = WorkerId::parse(&format!(
@@ -226,6 +250,25 @@ impl LocalTerminalService {
         let targets = authority
             .restoration_targets(&owner)
             .map_err(io::Error::other)?;
+        let kept = kept.filter(|record| !record.nodes.is_empty());
+        let node_targets = match kept {
+            Some(record) => record
+                .nodes
+                .iter()
+                .map(|node| {
+                    let worker = WorkerId::parse(&format!(
+                        "{:032x}",
+                        u128::from_be_bytes(node.worker_id.as_bytes())
+                    ))
+                    .map_err(io::Error::other)?;
+                    authority
+                        .node_restoration_targets(&worker)
+                        .map_err(io::Error::other)
+                })
+                .collect::<io::Result<Vec<_>>>()?,
+            None => Vec::new(),
+        };
+        let registry = Arc::clone(&workers);
         let mut service = Self::from_workbench(workers, Some(authority));
         // The Agent catalog owns Recent; the checkpoint only carried it.
         if let Some(recent) = &recent {
@@ -247,6 +290,11 @@ impl LocalTerminalService {
             .get_mut()
             .map_err(|_| io::Error::other("coordinator failed"))?;
         let expiry = lease_expiry().ok_or_else(|| io::Error::other("restore lease unavailable"))?;
+        // A remote node's terminals keep the identities the record's writer issued, so none of them
+        // is issued again.
+        if let Some(record) = kept {
+            coordinator.raise_identity_floor(record.identity_floor());
+        }
         let mut adopted = match adoption {
             Some(adoption) => offer_recorded(coordinator, &targets, adoption)?,
             None => BTreeMap::new(),
@@ -298,7 +346,18 @@ impl LocalTerminalService {
                 output,
             ));
         }
-        Ok((service, CheckpointRestore { pending, resumes }))
+        let nodes = match kept {
+            Some(record) => restore_nodes(coordinator, &registry, record, &node_targets, expiry)?,
+            None => Vec::new(),
+        };
+        Ok((
+            service,
+            CheckpointRestore {
+                pending,
+                resumes,
+                nodes,
+            },
+        ))
     }
 
     pub(crate) fn launch_checkpoint_terminals(
@@ -417,6 +476,55 @@ impl LocalTerminalService {
             &entries,
         )
     }
+}
+
+/// Binds each terminal a remote node of `record` keeps running to the restored Presentation in
+/// `targets` that showed it, and enters each stop recorded there, under a Worker generation
+/// `workers` admits no Worker with, so the node's next Worker adopts them as after a loss. A
+/// terminal whose Presentation is gone is not entered, as an adoption here leaves it. Answers each
+/// node entered, with that generation.
+fn restore_nodes(
+    coordinator: &mut SessionCoordinator,
+    workers: &Mutex<WorkerRegistry>,
+    record: &BindingRecord,
+    targets: &[Vec<WorkbenchRestoreTarget>],
+    expiry: LeaseExpiresAtUnixMilliseconds,
+) -> io::Result<Vec<(WorkbenchMachineId, WorkerPlacement)>> {
+    let mut restored = Vec::new();
+    for (node, targets) in record.nodes.iter().zip(targets) {
+        let generation = workers
+            .lock()
+            .map_err(|_| io::Error::other("Worker registry failed"))?
+            .reserve_generation()
+            .ok_or_else(|| io::Error::other("Worker generations exhausted"))?;
+        let placement = WorkerPlacement {
+            worker_id: node.worker_id,
+            generation: WorkerGeneration::new(generation),
+        };
+        let mut entered = false;
+        for terminal in &node.terminals {
+            let Some(target) = targets
+                .iter()
+                .find(|target| target.presentation_id() == &terminal.presentation_id)
+            else {
+                continue;
+            };
+            coordinator.adopt_recorded_terminal(target, terminal, false, placement, expiry)?;
+            entered = true;
+        }
+        for stop in &node.stops {
+            coordinator.adopt_recorded_stop(
+                &stop.recorded_binding(placement),
+                placement,
+                expiry,
+            )?;
+            entered = true;
+        }
+        if entered {
+            restored.push((node.machine.clone(), placement));
+        }
+    }
+    Ok(restored)
 }
 
 /// Raises `coordinator`'s identity floor past every identity the record's writer may have issued,

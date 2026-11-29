@@ -237,13 +237,21 @@ impl WorkerRegistry {
         WorkerAdmission::Accepted { generation }
     }
 
+    /// A generation no Worker is ever admitted with, for the terminals a Server restored on a remote
+    /// node before any Worker of that node connected: they read as held by a Worker that no longer
+    /// serves, which the node's next Worker replaces.
+    pub(crate) fn reserve_generation(&mut self) -> Option<NonZeroU64> {
+        let generation = self.next_generation?;
+        self.next_generation = generation.get().checked_add(1).and_then(NonZeroU64::new);
+        Some(generation)
+    }
+
     fn next_worker(
         &mut self,
         worker_id: WorkerId,
         system_shell: Option<PresentationLaunchProgram>,
     ) -> Option<ActiveWorker> {
-        let generation = self.next_generation?;
-        self.next_generation = generation.get().checked_add(1).and_then(NonZeroU64::new);
+        let generation = self.reserve_generation()?;
         Some(ActiveWorker {
             carrier: None,
             generation,

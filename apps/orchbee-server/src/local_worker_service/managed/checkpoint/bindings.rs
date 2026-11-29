@@ -206,12 +206,16 @@ impl Writer {
         if self.written.as_deref() == Some(bytes.as_slice()) {
             return Wrote::Unchanged;
         }
+        // A remote node this build could not read back would be lost to the next Server.
+        let nodes = record.nodes.len();
         let published = self
             .store
             .lock()
             .map_err(|_| io::Error::other("checkpoint store failed"))
             .and_then(|mut store| {
-                store.publish_bindings(&bytes, |bytes| binding_record::decode(bytes).is_some())
+                store.publish_bindings(&bytes, |bytes| {
+                    binding_record::decode(bytes).is_some_and(|read| read.nodes.len() == nodes)
+                })
             });
         match published {
             Ok(()) => {

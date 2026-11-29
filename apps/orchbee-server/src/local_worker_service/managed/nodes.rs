@@ -10,7 +10,10 @@
 //! names its machine: reconnecting, disconnected while a person disconnected it, or given up once
 //! nothing reaches the node again until a terminal is created there. A returning node's Worker
 //! carries out the stops that Closes recorded while the machine was unreachable before it serves;
-//! no Session stop made meanwhile is kept, and no terminal of a gone Host is restored.
+//! no Session stop made meanwhile is kept, and no terminal of a gone Host is restored. A Server that
+//! starts after its predecessor ended without the Session's stop reaches each node whose terminals
+//! it restored from the binding record as after a loss, since that predecessor's channel ended
+//! with it.
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
@@ -542,11 +545,37 @@ impl Nodes {
         if nodes.ending() || nodes.served(&machine) != Some(lost) {
             return;
         }
-        nodes.name(&machine, RuntimeNaming::Lost(lost));
         log_event(LogLevel::Info, "remote-node-lost", &[]);
+        nodes.reach_again_later(machine, lost);
+    }
+
+    /// Reaches `machine`'s node again for the terminals this Server restored onto `lost`, a
+    /// generation no Worker is admitted with, as after a loss: the channel of the Server before it
+    /// ended with that Server. The node's Workers connect with `lost`'s Worker id.
+    pub(super) fn resume(&self, machine: &WorkbenchMachineId, lost: WorkerPlacement) {
+        let (Some(nodes), Ok(machine), Ok(worker)) = (
+            self.own.upgrade(),
+            MachineId::new(machine.as_str()),
+            NodeWorkerId::new(hex(lost.worker_id.as_bytes())),
+        ) else {
+            return;
+        };
+        if let Ok(mut workers) = self.workers.lock() {
+            workers.insert(machine.clone(), worker);
+        }
+        if let Ok(mut served) = self.served.lock() {
+            served.insert(machine.clone(), lost);
+        }
+        log_event(LogLevel::Info, "remote-node-restored", &[]);
+        nodes.reach_again_later(machine, lost);
+    }
+
+    /// Names `machine`'s node reconnecting and reaches it again on a thread of its own.
+    fn reach_again_later(self: Arc<Self>, machine: MachineId, lost: WorkerPlacement) {
+        self.name(&machine, RuntimeNaming::Lost(lost));
         let spawned = thread::Builder::new()
             .name("orchbee-node-return".to_owned())
-            .spawn(move || nodes.reach_again(&machine, lost));
+            .spawn(move || self.reach_again(&machine, lost));
         if spawned.is_err() {
             log_event(
                 LogLevel::Warning,

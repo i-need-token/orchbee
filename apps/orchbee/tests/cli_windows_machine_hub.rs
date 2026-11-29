@@ -20,14 +20,15 @@
 //! stops the far Session through the link; a `node` channel through the hub reaches the node's
 //! Worker, which ends once its client leaves; a Workspace created with the prefix runs in this
 //! computer's Session on the machine's node, whose Host outlives its Worker's end, after which the
-//! node's next Worker reattaches the terminal with its screen; a disconnected machine refuses a
-//! terminal created there with how to connect it, and its node returns once the machine connects;
-//! the Session's stop ends the node's terminals with its own, and its next start keeps the
-//! Workspace; and a far computer of its own without Orchbee receives this build through `machine
-//! connect --install`. Through a fake `ssh` that asks its questions through the askpass helper,
-//! `questions` covers the login episode and the answer path, and commands that wait for a person at
-//! the interfaces that ask. Every hub runs a stand-in, so no test starts `ssh` or names a reachable
-//! machine.
+//! node's next Worker reattaches the terminal with its screen; a Server that ends without the
+//! Session's stop leaves that terminal running, and the next Server binds it again from the binding
+//! record and reaches the node with it; a disconnected machine refuses a terminal created there
+//! with how to connect it, and its node returns once the machine connects; the Session's stop ends
+//! the node's terminals with its own, and its next start keeps the Workspace; and a far computer of
+//! its own without Orchbee receives this build through `machine connect --install`. Through a fake
+//! `ssh` that asks its questions through the askpass helper, `questions` covers the login episode
+//! and the answer path, and commands that wait for a person at the interfaces that ask. Every hub
+//! runs a stand-in, so no test starts `ssh` or names a reachable machine.
 #![cfg(windows)]
 
 #[path = "cli_windows_machine_hub/questions.rs"]
@@ -1627,6 +1628,159 @@ fn a_node_terminal_outlives_its_workers_end_and_reattaches_with_its_screen() {
 }
 
 #[test]
+fn a_server_ended_without_its_stop_leaves_the_node_running_and_the_next_reaches_it_again() {
+    let carried = Carried::new("rn7-restart-", false);
+    let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
+
+    // The Server ends without the Session's stop, as a crash ends it, once the checkpoint names the
+    // node's Panel and the binding record its terminal. This computer runs no Host of the Session,
+    // so the next Server adopts none here and binds the node's terminal from the record alone.
+    await_saved(&carried, &[&node.panel], |record| {
+        names_terminal(
+            &record["extensions"]["nodes"][0]["terminals"],
+            &node.terminal,
+        )
+    });
+    let returned = crash_and_return(&carried, &node, &node.worker);
+
+    // A terminal this computer starts afterwards gets an identity the node's terminal does not
+    // hold, though the next Server issued none before.
+    let work = carried.fixture.path("local");
+    fs::create_dir_all(&work).unwrap();
+    let panel = create_workspace(
+        &carried,
+        None,
+        &work,
+        "echo local-terminal& ping -n 300 127.0.0.1 >nul",
+    );
+    let local = bound_terminal(&carried, &panel);
+    assert_ne!(local, node.terminal);
+    await_terminal_text(&carried, &local, "local-terminal");
+
+    // The same holds when the next Server adopts this computer's Host, which kept its terminal.
+    await_saved(&carried, &[&node.panel, &panel], |record| {
+        names_terminal(&record["terminals"], &local)
+            && names_terminal(
+                &record["extensions"]["nodes"][0]["terminals"],
+                &node.terminal,
+            )
+    });
+    let returned = crash_and_return(&carried, &node, &returned);
+    await_terminal_text(&carried, &local, "local-terminal");
+    assert_eq!(bound_terminal(&carried, &panel), local);
+
+    // The Session's stop ends the terminal through the node's returned Worker.
+    let stopped = carried.run(&["server", "stop", "--confirm"]);
+    assert_eq!(stopped.code, Some(0), "{stopped}");
+    node.host.wait_exit(WAIT);
+    returned.wait_exit(WAIT);
+    let started = carried.run(&["server", "start"]);
+    assert_eq!(started.code, Some(0), "{started}");
+}
+
+/// Ends this computer's Server by force, as a crash ends it: its channel to `node` ends with it,
+/// and `worker`, the node's Worker, with that channel, while the node's Host keeps the terminal.
+/// Then starts the Session again, once crash recovery sees the Server's own Worker ended, and
+/// answers the node's next Worker once the terminal reads its screen again through it, still bound
+/// to its Panel.
+fn crash_and_return(carried: &Carried, node: &NodeWorkspace, worker: &Hub) -> Hub {
+    let status = carried.run(&["status", "server"]);
+    assert_eq!(status.code, Some(0), "{status}");
+    let [server, own] = ["server", "worker"].map(|role| {
+        status.document["result"]["server"]["processes"]
+            .as_array()
+            .and_then(|processes| processes.iter().find(|process| process["role"] == role))
+            .and_then(|process| process["processId"].as_u64())
+            .and_then(|pid| u32::try_from(pid).ok())
+            .map(Hub::observe)
+            .unwrap_or_else(|| panic!("{status}"))
+    });
+    server.terminate_checked();
+    server.wait_exit(WAIT);
+    own.wait_exit(WAIT);
+    worker.wait_exit(WAIT);
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let started = carried.run(&["server", "start"]);
+        if started.code == Some(0) {
+            break;
+        }
+        assert!(Instant::now() < deadline, "{started}");
+        thread::sleep(Duration::from_millis(200));
+    }
+    node.await_text(carried, "node-terminal");
+    let returned = Hub::observe(node.worker_pid());
+    assert_ne!(returned.pid, worker.pid, "the node runs a new Worker");
+    assert_eq!(
+        node.host.exited(Duration::ZERO),
+        None,
+        "the node's Host kept running"
+    );
+    assert_eq!(bound_terminal(carried, &node.panel), node.terminal);
+    returned
+}
+
+/// Waits until this computer's Session saved what a crash must not lose: a checkpoint that names
+/// each of `panels`, and a binding record that satisfies `names`. Each is saved apart, after its
+/// own wait.
+fn await_saved(carried: &Carried, panels: &[&str], names: impl Fn(&Value) -> bool) {
+    let folder = carried.root.sessions().join("default");
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let checkpoint = newest_checkpoint(&folder);
+        let record = PrivateCache::read_existing(
+            &folder,
+            "bindings.json",
+            orchbee_local_runtime::MAXIMUM_BINDING_RECORD_BYTES,
+        );
+        if panels.iter().all(|panel| checkpoint.contains(panel))
+            && let Ok(Some(bytes)) = record
+            && serde_json::from_slice::<Value>(&bytes).is_ok_and(|record| names(&record))
+        {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the checkpoint or binding record does not name the terminals"
+        );
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// The payload of the newest checkpoint frame in a Session's `folder`, or nothing before the first.
+/// A frame is a five-byte magic, a little-endian generation and a digest before its payload.
+fn newest_checkpoint(folder: &Path) -> String {
+    const HEADER: usize = 45;
+    [
+        "checkpoint.json",
+        "checkpoint.previous-1.json",
+        "checkpoint.previous-2.json",
+    ]
+    .into_iter()
+    .filter_map(|slot| {
+        let bytes = fs::read(folder.join(slot)).ok()?;
+        (bytes.len() > HEADER && bytes.starts_with(b"OBCK")).then(|| {
+            (
+                u64::from_le_bytes(bytes[5..13].try_into().unwrap()),
+                String::from_utf8_lossy(&bytes[HEADER..]).into_owned(),
+            )
+        })
+    })
+    .max_by_key(|(generation, _)| *generation)
+    .map(|(_, payload)| payload)
+    .unwrap_or_default()
+}
+
+/// Whether `terminals`, entries of a binding record, name `terminal`.
+fn names_terminal(terminals: &Value, terminal: &str) -> bool {
+    terminals.as_array().is_some_and(|terminals| {
+        terminals
+            .iter()
+            .any(|recorded| recorded["terminal_id"] == terminal)
+    })
+}
+
+#[test]
 fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connected() {
     let carried = Carried::new("rn3-held-", false);
     let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
@@ -1738,35 +1892,12 @@ impl NodeWorkspace {
         assert_eq!(connected.code, Some(0), "{connected}");
         let work = carried.fixture.path("work");
         fs::create_dir_all(&work).unwrap();
-        let shell = session::system_program("cmd.exe");
-        let script = format!("echo node-terminal& {command}");
-        let mut words = vec![
-            "--machine",
-            FIRST,
-            "workspace",
-            "create",
-            "--label",
-            "Remote",
-            "--cwd",
+        let panel = create_workspace(
+            carried,
+            Some(FIRST),
             &work,
-            "--no-focus",
-            "--exec",
-            &shell,
-            "--arg",
-            "/d",
-            "--arg",
-            "/c",
-            "--arg",
-            &script,
-        ];
-        let environment = carried.fixture.terminal_environment();
-        words.extend(environment.iter().map(String::as_str));
-        let created = carried.run(&words);
-        assert_eq!(created.code, Some(0), "{created}");
-        let panel = created.document["result"]["workspace"]["result"]["panelId"]
-            .as_str()
-            .unwrap_or_else(|| panic!("{created}"))
-            .to_owned();
+            &format!("echo node-terminal& {command}"),
+        );
 
         // The node is named by this root's installation ID and the Session's ID, and its Worker
         // runs the terminal's Host.
@@ -1785,17 +1916,7 @@ impl NodeWorkspace {
         let worker = Hub::observe(record_worker(&node));
         let host = node_host(&worker);
 
-        let listed = carried.run(&["terminal", "list"]);
-        let terminal = listed.document["result"]["terminals"]
-            .as_array()
-            .and_then(|terminals| {
-                terminals
-                    .iter()
-                    .find(|terminal| terminal["boundTo"]["panelId"] == panel.as_str())
-            })
-            .and_then(|terminal| terminal["terminalId"].as_str())
-            .unwrap_or_else(|| panic!("{listed}"))
-            .to_owned();
+        let terminal = bound_terminal(carried, &panel);
         let created = Self {
             work,
             panel,
@@ -1810,26 +1931,76 @@ impl NodeWorkspace {
 
     /// Reads the terminal's visible screen until it shows `text`.
     fn await_text(&self, carried: &Carried, text: &str) {
-        let deadline = Instant::now() + WAIT * 3;
-        loop {
-            let read = carried.run(&["terminal", "read", &self.terminal, "--source", "visible"]);
-            if read.document["result"]["content"]["text"]
-                .as_str()
-                .is_some_and(|screen| screen.contains(text))
-            {
-                return;
-            }
-            assert!(
-                Instant::now() < deadline,
-                "the node terminal's output: {read}"
-            );
-            thread::sleep(Duration::from_millis(200));
-        }
+        await_terminal_text(carried, &self.terminal, text);
     }
 
     /// The process the node's record names as its Worker now.
     fn worker_pid(&self) -> u32 {
         record_worker(&self.node)
+    }
+}
+
+/// Creates a Workspace in this computer's Session, `Remote` on `machine`'s node or else `Local` on
+/// this computer, whose one terminal starts in `work` and runs `script` in `cmd.exe`; answers its
+/// Panel.
+fn create_workspace(carried: &Carried, machine: Option<&str>, work: &str, script: &str) -> String {
+    let shell = session::system_program("cmd.exe");
+    let mut words = machine.map_or_else(Vec::new, |machine| vec!["--machine", machine]);
+    words.extend([
+        "workspace",
+        "create",
+        "--label",
+        if machine.is_some() { "Remote" } else { "Local" },
+        "--cwd",
+        work,
+        "--no-focus",
+        "--exec",
+        &shell,
+        "--arg",
+        "/d",
+        "--arg",
+        "/c",
+        "--arg",
+        script,
+    ]);
+    let environment = carried.fixture.terminal_environment();
+    words.extend(environment.iter().map(String::as_str));
+    let created = carried.run(&words);
+    assert_eq!(created.code, Some(0), "{created}");
+    created.document["result"]["workspace"]["result"]["panelId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{created}"))
+        .to_owned()
+}
+
+/// The terminal `panel` shows, as `terminal list` names it.
+fn bound_terminal(carried: &Carried, panel: &str) -> String {
+    let listed = carried.run(&["terminal", "list"]);
+    listed.document["result"]["terminals"]
+        .as_array()
+        .and_then(|terminals| {
+            terminals
+                .iter()
+                .find(|terminal| terminal["boundTo"]["panelId"] == panel)
+        })
+        .and_then(|terminal| terminal["terminalId"].as_str())
+        .unwrap_or_else(|| panic!("{listed}"))
+        .to_owned()
+}
+
+/// Reads `terminal`'s visible screen until it shows `text`.
+fn await_terminal_text(carried: &Carried, terminal: &str, text: &str) {
+    let deadline = Instant::now() + WAIT * 3;
+    loop {
+        let read = carried.run(&["terminal", "read", terminal, "--source", "visible"]);
+        if read.document["result"]["content"]["text"]
+            .as_str()
+            .is_some_and(|screen| screen.contains(text))
+        {
+            return;
+        }
+        assert!(Instant::now() < deadline, "the terminal's output: {read}");
+        thread::sleep(Duration::from_millis(200));
     }
 }
 

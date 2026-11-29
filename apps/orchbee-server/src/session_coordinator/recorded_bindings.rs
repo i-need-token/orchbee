@@ -1,8 +1,11 @@
 //! Joins what the coordinator settled with the Presentation that shows each terminal and the Close
-//! in flight on it, as the binding record keeps them, and gives the cheap observation the
-//! checkpoint saver compares to decide when to write that record again. A Server that adopted the
-//! Host such a record names joins them back: each terminal the Host kept enters the coordinator and
-//! its Presentation shows it again. It writes nothing and sends nothing to a Worker.
+//! in flight on it, as the binding record keeps them, this computer's terminals and each remote
+//! node's with the stops recorded there, and gives the cheap observation the checkpoint saver
+//! compares to decide when to write that record again. A Server that adopted the Host such a record
+//! names joins them back: each terminal the Host kept enters the coordinator and its Presentation
+//! shows it again. A remote node's terminals and recorded stops enter the same way under a Worker
+//! generation no Worker serves, for the node's next Worker to adopt. It writes nothing and sends
+//! nothing to a Worker.
 
 use std::{collections::BTreeMap, io};
 
@@ -10,12 +13,12 @@ use orchbee_capability_node_protocol::{
     AdoptCloseInFlight, LeaseExpiresAtUnixMilliseconds, TerminalId, WorkerGeneration, WorkerId,
 };
 use orchbee_server::{WorkbenchAuthority, WorkbenchRestoreTarget, WorkbenchTabCloseInFlight};
-use orchbee_workbench_protocol::WorkbenchRevision;
+use orchbee_workbench_protocol::{WorkbenchMachineId, WorkbenchRevision};
 
 use super::{SessionCoordinator, presentation_binding};
 use crate::{
-    binding_record::{Capture, RecordedTerminal},
-    terminal_coordinator::{RecordedState, WorkerPlacement},
+    binding_record::{Capture, RecordedNode, RecordedNodeStop, RecordedTerminal},
+    terminal_coordinator::{RecordedBinding, RecordedState, WorkerPlacement},
 };
 
 /// Everything the binding record says that can change while the Session runs, short of what a
@@ -50,15 +53,18 @@ impl SessionCoordinator {
     }
 
     /// Each settled binding of the Session Worker `worker_id` that a Presentation shows, with the
-    /// Close in flight on it, and the identity the coordinator allocates next. A binding no
-    /// Presentation shows is left out: its terminal was disposed and it stays only for replay.
+    /// Close in flight on it, and the identity the coordinator allocates next; and for each remote
+    /// node the Session's Directories name, the same of its Worker id with each binding holding a
+    /// recorded stop. Any other binding no Presentation shows is left out: its terminal was disposed
+    /// and it stays only for replay.
     pub(crate) fn binding_capture(&self, worker_id: WorkerId) -> Capture {
-        let (presentations, closes) = match self.workbench.as_ref() {
+        let (presentations, closes, machines) = match self.workbench.as_ref() {
             Some(workbench) => (
                 workbench.bound_presentations(),
                 workbench.terminal_tab_closes_in_flight(),
+                node_machines(workbench),
             ),
-            None => (Vec::new(), Vec::new()),
+            None => (Vec::new(), Vec::new(), BTreeMap::new()),
         };
         let mut shown = BTreeMap::new();
         for (binding, presentation_id, launch_program) in presentations {
@@ -72,52 +78,97 @@ impl SessionCoordinator {
                 .entry((terminal, worker))
                 .or_insert((presentation_id, launch_program));
         }
-        let worker = u128::from_be_bytes(worker_id.as_bytes());
-        let terminals = self
-            .terminals
-            .recorded_bindings()
-            .into_iter()
-            .filter(|recorded| recorded.worker.worker_id == worker_id)
-            .filter_map(|recorded| {
-                let terminal = recorded.binding.terminal_id;
-                let (presentation_id, launch_program) = shown
-                    .get(&(u128::from_be_bytes(terminal.as_bytes()), worker))?
-                    .clone();
-                let close = closes
-                    .iter()
-                    .find(|(worker_id, generation, closing, _)| {
-                        *worker_id == recorded.worker.worker_id
-                            && *generation == recorded.worker.generation
-                            && *closing == terminal
+        let recorded = self.terminals.recorded_bindings();
+        let terminals_of = |worker_id: WorkerId| -> Vec<RecordedTerminal> {
+            let worker = u128::from_be_bytes(worker_id.as_bytes());
+            recorded
+                .iter()
+                .filter(|recorded| !recorded.stop && recorded.worker.worker_id == worker_id)
+                .filter_map(|recorded| {
+                    let terminal = recorded.binding.terminal_id;
+                    let (presentation_id, launch_program) = shown
+                        .get(&(u128::from_be_bytes(terminal.as_bytes()), worker))?
+                        .clone();
+                    let close = closes
+                        .iter()
+                        .find(|(worker_id, generation, closing, _)| {
+                            *worker_id == recorded.worker.worker_id
+                                && *generation == recorded.worker.generation
+                                && *closing == terminal
+                        })
+                        .map(|(_, _, _, close)| AdoptCloseInFlight {
+                            close_operation_id: close.close_operation_id,
+                            attempt_generation: close.attempt_generation,
+                            step_ordinal: close.step_ordinal,
+                            step_effect_unknown: close.step_effect_unknown,
+                        });
+                    Some(RecordedTerminal {
+                        binding: orchbee_capability_node_protocol::AdoptBinding {
+                            close,
+                            ..recorded.binding
+                        },
+                        geometry: recorded.geometry,
+                        create_request: recorded.reference.clone(),
+                        presentation_id,
+                        launch_program,
+                        deferred: recorded.deferred,
+                        closes_on_exit: recorded.closes_on_exit,
+                        profile: recorded.profile_provenance.clone(),
+                        launch_selection: recorded.launch_selection.clone(),
                     })
-                    .map(|(_, _, _, close)| AdoptCloseInFlight {
-                        close_operation_id: close.close_operation_id,
-                        attempt_generation: close.attempt_generation,
-                        step_ordinal: close.step_ordinal,
-                        step_effect_unknown: close.step_effect_unknown,
-                    });
-                Some(RecordedTerminal {
-                    binding: orchbee_capability_node_protocol::AdoptBinding {
-                        close,
-                        ..recorded.binding
-                    },
-                    geometry: recorded.geometry,
-                    create_request: recorded.reference,
-                    presentation_id,
-                    launch_program,
-                    deferred: recorded.deferred,
-                    closes_on_exit: recorded.closes_on_exit,
-                    profile: recorded.profile_provenance,
-                    launch_selection: recorded.launch_selection,
+                })
+                .collect()
+        };
+        let nodes = machines
+            .into_iter()
+            .filter_map(|(worker, machine)| {
+                let worker_id = capability_worker(&worker)?;
+                let terminals = terminals_of(worker_id);
+                let stops: Vec<RecordedNodeStop> = recorded
+                    .iter()
+                    .filter(|recorded| recorded.stop && recorded.worker.worker_id == worker_id)
+                    .map(|recorded| RecordedNodeStop {
+                        binding: recorded.binding,
+                        geometry: recorded.geometry,
+                        create_request: recorded.reference.clone(),
+                        deferred: recorded.deferred,
+                    })
+                    .collect();
+                (!terminals.is_empty() || !stops.is_empty()).then_some(RecordedNode {
+                    machine,
+                    worker_id,
+                    terminals,
+                    stops,
                 })
             })
             .collect();
         Capture {
             worker_id,
             next_identity: self.terminals.next_identity(),
-            terminals,
+            terminals: terminals_of(worker_id),
+            nodes,
         }
     }
+}
+
+/// The machine of each remote node the Session's Directories name, by the Worker id every Worker
+/// of that node connects with.
+fn node_machines(
+    workbench: &WorkbenchAuthority,
+) -> BTreeMap<orchbee_workbench_protocol::WorkerId, WorkbenchMachineId> {
+    workbench
+        .snapshot()
+        .navigation
+        .directories
+        .iter()
+        .filter_map(|directory| Some((directory.worker_id.clone(), directory.machine.clone()?)))
+        .collect()
+}
+
+/// `worker` as the capability node protocol names it.
+fn capability_worker(worker: &orchbee_workbench_protocol::WorkerId) -> Option<WorkerId> {
+    let id = u128::from_str_radix(worker.as_str(), 16).ok()?;
+    WorkerId::from_bytes(id.to_be_bytes()).ok()
 }
 
 impl SessionCoordinator {
@@ -154,5 +205,21 @@ impl SessionCoordinator {
             .map_err(io::Error::other)?
             .commit();
         Ok(())
+    }
+
+    /// Enters `binding`, a remote node's terminal whose Close recorded its stop while no Worker of
+    /// the node served it, as a binding of `worker`, a generation no Worker serves, still holding
+    /// that stop, so the node's next Worker carries it out. No Presentation shows it. Only used while
+    /// this entire coordinator is unpublished.
+    pub(crate) fn adopt_recorded_stop(
+        &mut self,
+        binding: &RecordedBinding,
+        worker: WorkerPlacement,
+        expiry: LeaseExpiresAtUnixMilliseconds,
+    ) -> io::Result<()> {
+        self.terminals
+            .import_recorded(binding, false, worker, expiry)
+            .map(drop)
+            .ok_or_else(|| io::Error::other("recorded stop import unavailable"))
     }
 }

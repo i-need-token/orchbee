@@ -32,7 +32,9 @@ mod stop;
 mod successor;
 pub(super) use successor::{Refused, run as run_successor};
 
-/// Lets `terminals` place work on the Session's remote nodes, where this build runs them.
+/// Lets `terminals` place work on the Session's remote nodes, where this build runs them, and
+/// reaches each node of `restored` again for the terminals the start bound there under the
+/// generation it names.
 fn configure_nodes(
     terminals: &Arc<LocalTerminalService>,
     shutdown: &Arc<SessionShutdown>,
@@ -40,10 +42,17 @@ fn configure_nodes(
     record: &orchbee_local_runtime::RetainedSessionRecord,
     cohort: &Cohort,
     registry: &Arc<Mutex<WorkerRegistry>>,
+    restored: Vec<(
+        orchbee_workbench_protocol::WorkbenchMachineId,
+        crate::terminal_coordinator::WorkerPlacement,
+    )>,
 ) {
     let program = cohort.executable(CohortArtifact::Client);
     if let Some(nodes) = nodes::Nodes::open(root, record, program, registry, terminals, shutdown) {
-        terminals.configure_remote_nodes(nodes);
+        terminals.configure_remote_nodes(Arc::clone(&nodes) as _);
+        for (machine, lost) in restored {
+            nodes.resume(&machine, lost);
+        }
     }
 }
 
@@ -199,15 +208,19 @@ pub(super) fn run(
             .map_err(|_| io::Error::other("Worker registry failed"))?
             .request_handle()
             .ok_or_else(|| io::Error::other("Worker carrier disappeared"))?;
+        // A Server that ended without the Session's stop left the terminals its remote nodes keep
+        // running in its binding record.
+        let recorded = kept.as_ref().and_then(checkpoint::Kept::recorded);
         let (mut terminals, pending) = LocalTerminalService::from_checkpoint(
             Arc::clone(&registry),
             checkpoint,
             &configuration,
+            recorded.as_ref(),
         )?;
         terminals.configure_graphics_files(runtime);
         Ok::<_, io::Error>((handle, Arc::new(terminals), pending))
     })();
-    let (handle, terminals, pending) = match initialized {
+    let (handle, terminals, mut pending) = match initialized {
         Ok(initialized) => initialized,
         Err(error) => {
             return Err(checkpoint::abort_before_launch(worker, carrier, error));
@@ -220,6 +233,7 @@ pub(super) fn run(
         &session_record,
         &cohort,
         &registry,
+        pending.take_restored_nodes(),
     );
     let Some(carrier) = carrier else {
         return Err(checkpoint::abort_before_launch(

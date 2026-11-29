@@ -224,7 +224,7 @@ pub(in crate::local_worker_service) fn run(
         &configuration,
         commit_deadline,
     );
-    let (kept, handle, terminals, pending) = match taken {
+    let (kept, handle, terminals, mut pending) = match taken {
         Ok(taken) => taken,
         Err((phase, error)) => {
             end_worker(worker);
@@ -279,6 +279,7 @@ pub(in crate::local_worker_service) fn run(
         &session_record,
         &cohort,
         &registry,
+        pending.take_restored_nodes(),
     );
     stop::run(
         stop::Owners {
