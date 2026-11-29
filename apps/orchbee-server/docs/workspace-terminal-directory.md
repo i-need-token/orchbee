@@ -74,8 +74,10 @@ A machine a person disconnected, whose connect the hub refuses as `disabled-mach
 connected for a node: the launch or creation reports `machine-disconnected` instead, to a Client
 whose handshake answer lists that capability, which says how to connect the machine in the TUI,
 Desktop and CLI alike. A checkpoint keeps the node's Directory, with its
-machine and Worker, and none of its terminals' bindings or observations, so a restart keeps the
-Workspace without reopening those terminals.
+machine and Worker, and none of its terminals' bindings or observations: a restart binds again the
+terminals the [binding record](workbench-checkpoint.md#binding-record) keeps running there and
+starts the others there again once the node serves, as
+[remote node loss](../README.md#remote-node-loss) states.
 
 ## Correctness and evidence
 

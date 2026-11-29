@@ -10,10 +10,12 @@
 //! names its machine: reconnecting, disconnected while a person disconnected it, or given up once
 //! nothing reaches the node again until a terminal is created there. Before it serves, a returning
 //! node's Worker carries out the stops that Closes recorded while the machine was unreachable and
-//! those a Session stop left there; no terminal of a gone Host is restored. A Server that starts
-//! after its predecessor ended, by the Session's stop or not, reaches each node whose terminals or
-//! recorded stops it restored from the binding record as after a loss, since that predecessor's
-//! channel ended with it.
+//! those a Session stop left there; no terminal of a gone Host is restored. Once it serves, the
+//! Session starts there again each terminal its stop ended, unless the Host it adopted keeps a
+//! terminal no binding names, which may be one of them. A Server that starts after its
+//! predecessor ended, by the Session's stop or not, reaches each node whose terminals or recorded
+//! stops it restored from the binding record, or whose terminals it starts there again, as after
+//! a loss, since that predecessor's channel ended with it.
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
@@ -72,6 +74,9 @@ const RETURN_MOST: Duration = Duration::from_secs(30);
 const RETURN_HELD: Duration = Duration::from_secs(300);
 /// How a node start fails on a machine a person disconnected.
 const DISCONNECTED: &str = "disconnected";
+/// How often a start looks whether the node's previous Worker retired; its channel's carry notices
+/// its end within 100 milliseconds.
+const RETIRE_POLL: Duration = Duration::from_millis(20);
 
 pub(super) struct Nodes {
     target: Target,
@@ -423,7 +428,20 @@ impl Nodes {
             Adoption::Failed(failure, class) => {
                 let again = match (class, lost) {
                     (Class::HostGone, Some(lost)) => {
-                        self.lose(machine, lost, &terminals);
+                        if self.lose(machine, lost, &terminals) {
+                            // A Worker with nothing to adopt serves the terminals the Session
+                            // starts there again, so one starts at once, after this one retired:
+                            // the node admits one Worker at a time. It adopts no Host, so it finds
+                            // none gone.
+                            stop.store(true, Ordering::Release);
+                            if self.await_retired(machine, deadline) {
+                                return self.start(machine, worker, deadline);
+                            }
+                            return Err(NotStarted {
+                                failure,
+                                again: true,
+                            });
+                        }
                         true
                     }
                     (Class::GiveUp, _) => false,
@@ -469,14 +487,45 @@ impl Nodes {
         if began_serving(&life, placement) {
             Self::channel_ended(&self.own, machine.clone(), placement);
         }
-        self.serving(machine)
+        let handle = self
+            .serving(machine)
             .filter(|handle| WorkerPlacement::of(handle) == Some(placement))
-            .ok_or_else(|| "lost".into())
+            .ok_or("lost")?;
+        // The terminals a stop of the Session ended there start again, before the node takes
+        // anything else this start was for. A terminal the adopted Host keeps that no binding
+        // names may be the one an unbound Presentation showed, which a binding record written
+        // before that terminal settled leaves out, so none starts again while that Host runs.
+        if outcome.quarantined > 0 {
+            log_event(
+                LogLevel::Warning,
+                "remote-node-reopen-withheld",
+                &[("terminals", LogValue::Count(u64::from(outcome.quarantined)))],
+            );
+        } else if !self.ending() {
+            let reopened = terminals.reopen_node_terminals(&handle);
+            if reopened > 0 {
+                log_event(
+                    LogLevel::Info,
+                    "remote-node-reopened",
+                    &[(
+                        "terminals",
+                        LogValue::Count(u64::try_from(reopened).unwrap_or(u64::MAX)),
+                    )],
+                );
+            }
+        }
+        Ok(handle)
     }
 
     /// Leaves the terminals of `lost` unavailable once the node's Host is gone, as the machine's
-    /// restart leaves it, so the node's next Worker starts with none to adopt.
-    fn lose(&self, machine: &MachineId, lost: WorkerPlacement, terminals: &LocalTerminalService) {
+    /// restart leaves it, so the node's next Worker starts with none to adopt. Whether the Session
+    /// keeps terminals to start there again, for which the node is still reached.
+    fn lose(
+        &self,
+        machine: &MachineId,
+        lost: WorkerPlacement,
+        terminals: &LocalTerminalService,
+    ) -> bool {
         let gone: Vec<TerminalId> = terminals
             .adoption_bindings(lost)
             .unwrap_or_default()
@@ -484,11 +533,28 @@ impl Nodes {
             .map(|binding| binding.terminal_id)
             .collect();
         let _ = terminals.lose_unadopted(lost, &gone);
+        log_event(LogLevel::Warning, "remote-node-host-gone", &[]);
+        if terminals.reopens_on(lost.worker_id) {
+            return true;
+        }
         if let Ok(mut served) = self.served.lock() {
             served.remove(machine);
         }
         self.name(machine, RuntimeNaming::Unnamed);
-        log_event(LogLevel::Warning, "remote-node-host-gone", &[]);
+        false
+    }
+
+    /// Waits until no Worker of `machine`'s node is admitted, as once the carrier of a channel
+    /// that was told to end retired, until `deadline`; whether none is.
+    fn await_retired(&self, machine: &MachineId, deadline: Instant) -> bool {
+        loop {
+            match self.registry.lock() {
+                Ok(registry) if !registry.admits_node(machine) => return true,
+                Ok(_) if Instant::now() < deadline => {}
+                _ => return false,
+            }
+            thread::sleep(RETIRE_POLL);
+        }
     }
 
     /// The serving carrier of `machine`'s node, started when none serves, one start at a time.
@@ -550,8 +616,9 @@ impl Nodes {
     }
 
     /// Reaches `machine`'s node again for the terminals this Server restored onto `lost`, a
-    /// generation no Worker is admitted with, as after a loss: the channel of the Server before it
-    /// ended with that Server. The node's Workers connect with `lost`'s Worker id.
+    /// generation no Worker is admitted with, or starts there again, as after a loss: the channel
+    /// of the Server before it ended with that Server. The node's Workers connect with `lost`'s
+    /// Worker id.
     pub(super) fn resume(&self, machine: &WorkbenchMachineId, lost: WorkerPlacement) {
         let (Some(nodes), Ok(machine), Ok(worker)) = (
             self.own.upgrade(),
@@ -586,9 +653,10 @@ impl Nodes {
     }
 
     /// Reaches `machine`'s node until a Worker after `lost` serves it, waiting twice as long after
-    /// each attempt up to [`RETURN_MOST`], while the Session runs, keeps terminals of `lost` and
-    /// no other Worker served the node since. A machine that reads `online` ends a wait early;
-    /// one a person disconnected is tried again only then, or after [`RETURN_HELD`].
+    /// each attempt up to [`RETURN_MOST`], while the Session runs, keeps terminals of `lost` or
+    /// terminals to start there again, and no other Worker served the node since. A machine that
+    /// reads `online` ends a wait early; one a person disconnected is tried again only then, or
+    /// after [`RETURN_HELD`].
     fn reach_again(&self, machine: &MachineId, lost: WorkerPlacement) {
         let mut backoff = RETURN_FIRST;
         let mut wait = RETURN_FIRST;
@@ -606,6 +674,8 @@ impl Nodes {
             }
             match terminals.adoption_bindings(lost) {
                 Ok(bindings) if !bindings.is_empty() => {}
+                // The Session starts terminals there again once the node serves.
+                Ok(_) if terminals.reopens_on(lost.worker_id) => {}
                 // Every terminal there closed meanwhile.
                 Ok(_) => {
                     self.name(machine, RuntimeNaming::Unnamed);

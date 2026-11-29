@@ -1,13 +1,17 @@
 //! Joins checkpoint membership and retained launch state to prepare exact terminal restoration
-//! requests and checkpoint directory facts. It does not read storage, launch a terminal, or
-//! adopt a physical terminal from another incarnation.
+//! requests and checkpoint directory facts, and settles a restored terminal's launch. It does not
+//! read storage, launch a terminal, or adopt a physical terminal from another incarnation.
 
-use super::{SessionCoordinator, presentation_binding};
-use crate::terminal_coordinator::{CreateInputs, PendingOperation};
+use super::{PostcommitCoordinationError, SessionCoordinator, presentation_binding};
+use crate::terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement};
 use orchbee_client_server_protocol::{
     Geometry, StartMode, TerminalCreateRequest, WorkerConstraint, WorkerId, WorkingDirectory,
 };
 use orchbee_server::WorkbenchRestoreTarget;
+use orchbee_workbench_protocol::{
+    PresentationBinding, TerminalPresentationId, WorkbenchTerminalGeometry,
+    WorkbenchTerminalOutcome,
+};
 use std::io;
 
 impl SessionCoordinator {
@@ -193,5 +197,37 @@ impl SessionCoordinator {
         let pending = terminal.commit();
         let revision = rebind.commit();
         Ok((pending, binding, revision))
+    }
+
+    /// Settles the one dispatched launch of a terminal `prepare_restore_binding` reserved for
+    /// `presentation_id`, bound as `binding`, and records a known failure on that Presentation, as
+    /// any creation does; the terminal's outcome. Nothing here retries.
+    pub(super) fn settle_restored_launch(
+        &mut self,
+        terminal: Box<PendingOperation>,
+        completion: Completion,
+        current_worker: Option<WorkerPlacement>,
+        presentation_id: &TerminalPresentationId,
+        binding: &PresentationBinding,
+    ) -> Result<WorkbenchTerminalOutcome, PostcommitCoordinationError> {
+        let reference = terminal.create_reference().clone();
+        let message = self
+            .complete(terminal, completion, current_worker)
+            .map_err(|_mismatch| PostcommitCoordinationError)?;
+        // The restored launch geometry `prepare_restore_binding` requested.
+        let geometry = WorkbenchTerminalGeometry::new(80, 24, 8, 16)
+            .map_err(|_| PostcommitCoordinationError)?;
+        let outcome = super::tab_create::terminal_outcome(&reference, geometry, &message)
+            .ok_or(PostcommitCoordinationError)?;
+        if let Some(workbench) = self.workbench.as_mut() {
+            super::tab_create::record_launch_failure(
+                workbench,
+                &outcome,
+                presentation_id,
+                binding,
+                None,
+            );
+        }
+        Ok(outcome)
     }
 }

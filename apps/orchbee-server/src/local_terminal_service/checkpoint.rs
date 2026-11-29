@@ -2,8 +2,9 @@
 //! facts, and dispatches prepared restoration launches outside the state lock. A Server that adopts
 //! its predecessor's running Host binds the terminals that Host kept instead of launching them, and
 //! every Server binds the terminals its predecessor's binding record names on a remote node, for
-//! that node's next Worker to adopt. It does not define the checkpoint format or own filesystem
-//! storage publication.
+//! that node's next Worker to adopt. A remote node's other terminals start again there once a
+//! Worker of the node serves ([`reopen`]). It does not define the checkpoint format or own
+//! filesystem storage publication.
 
 use super::{LocalTerminalService, create_reference, lease_expiry, placement, random_session_id};
 use crate::{
@@ -26,6 +27,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod reopen;
 mod riders;
 pub(super) use riders::{Riders, attach_held_seed};
 
@@ -53,14 +55,15 @@ pub(crate) struct CheckpointRestore {
     /// Each restored launch and, when replay is on, the kept output its Presentation replays.
     pending: Vec<(PendingOperation, riders::Output)>,
     resumes: riders::Resumes,
-    /// Each remote node whose terminals the restore bound, with the generation they wait under.
+    /// Each remote node whose terminals the restore bound, or whose Workspaces keep terminals to
+    /// start there again, with the generation they wait under.
     nodes: Vec<(WorkbenchMachineId, WorkerPlacement)>,
 }
 
 impl CheckpointRestore {
     /// The remote nodes whose terminals this restore bound under a Worker generation no Worker
-    /// serves, each with that generation, which the Server reaches again as after a loss. Taking
-    /// them leaves none behind.
+    /// serves, or whose Workspaces keep terminals to start there again, each with that generation,
+    /// which the Server reaches again as after a loss. Taking them leaves none behind.
     pub(crate) fn take_restored_nodes(&mut self) -> Vec<(WorkbenchMachineId, WorkerPlacement)> {
         std::mem::take(&mut self.nodes)
     }
@@ -346,10 +349,11 @@ impl LocalTerminalService {
                 output,
             ));
         }
-        let nodes = match kept {
+        let mut nodes = match kept {
             Some(record) => restore_nodes(coordinator, &registry, record, &node_targets, expiry)?,
             None => Vec::new(),
         };
+        reach_to_reopen(coordinator, &registry, &mut nodes)?;
         Ok((
             service,
             CheckpointRestore {
@@ -525,6 +529,41 @@ fn restore_nodes(
         }
     }
     Ok(restored)
+}
+
+/// Adds to `nodes` each remote node that owes the Session terminals to start again there and that
+/// the binding record entered none for, under a Worker generation `workers` admits no Worker with,
+/// so the Server reaches it as after a loss with nothing to adopt: the Session's stop ended its
+/// terminals there.
+fn reach_to_reopen(
+    coordinator: &SessionCoordinator,
+    workers: &Mutex<WorkerRegistry>,
+    nodes: &mut Vec<(WorkbenchMachineId, WorkerPlacement)>,
+) -> io::Result<()> {
+    for (machine, worker) in coordinator.nodes_to_reopen() {
+        if nodes.iter().any(|(entered, _)| *entered == machine) {
+            continue;
+        }
+        let worker_id = u128::from_str_radix(worker.as_str(), 16)
+            .ok()
+            .and_then(|id| {
+                orchbee_capability_node_protocol::WorkerId::from_bytes(id.to_be_bytes()).ok()
+            })
+            .ok_or_else(|| io::Error::other("node Worker identity invalid"))?;
+        let generation = workers
+            .lock()
+            .map_err(|_| io::Error::other("Worker registry failed"))?
+            .reserve_generation()
+            .ok_or_else(|| io::Error::other("Worker generations exhausted"))?;
+        nodes.push((
+            machine,
+            WorkerPlacement {
+                worker_id,
+                generation: WorkerGeneration::new(generation),
+            },
+        ));
+    }
+    Ok(())
 }
 
 /// Raises `coordinator`'s identity floor past every identity the record's writer may have issued,

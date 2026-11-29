@@ -252,6 +252,11 @@ select themselves. This policy never replays a prior command.
 
 Before launch IPC, the coordinator prepares all fresh shell reservations and Workbench bindings. Failure before dispatch leaves no Host/terminal; it terminates the creation-owned Worker and confirms exit. Each prepared request dispatches and settles once; failure/unknown outcomes remain explicit and are never retried automatically. Restored directories precede Workspace/home defaults; a target whose selected directory is missing or inaccessible is held, not launched. Geometry starts at 80x24 with 8x16 cells until resized. Primary and child members restore without an extra Tab. Undispatched requests settle unavailable at the deadline. Later boot failure stops maintenance, requests owned Host/terminal shutdown, confirms Worker/transport exit and stops observation. Unconfirmed cleanup retains recovery state; Worker termination alone does not prove Host cleanup.
 
+A Presentation of a Workspace on a remote machine launches nothing at startup, since its terminal
+runs only on that machine: one the binding record keeps there is bound again
+([Remote nodes](#binding-record)), and every other one starts again on the machine's node once a
+Worker of the node serves, as [remote node loss](../README.md#remote-node-loss) states.
+
 Clean stop saves after request/background quiescence and before Worker disposal. Encoding or
 publication failure prevents disposal and fails the attempt; preceding valid snapshots remain,
 and any displaced invalid original remains in its raw archive. A failed Windows stop then waits for
@@ -308,12 +313,12 @@ forced end, which takes no capture, so the saver stays the only writer until the
 
 ## Binding record
 
-A Windows Session also keeps `bindings.json` in its Session folder: which running terminal each
+Each Session also keeps `bindings.json` in its Session folder: which running terminal each
 Presentation shows and what this Server issued for it, so that a Server which did not create those
 terminals can adopt them from their Host. `binding_record.rs` owns the document;
 `local_worker_service/managed/checkpoint/bindings.rs` owns when it is written; the
 [storage contract](../../../crates/local-runtime/docs/windows-checkpoint-storage.md#binding-record)
-carries its bytes. macOS writes none until its Server can adopt a Host it did not start.
+carries its bytes.
 
 - **Contents.** One JSON object of at most 1 MiB with snake_case members and identities as 32
   lowercase hexadecimal digits: `version` 1; `extensions`; the activation id of the generation that
@@ -376,7 +381,9 @@ carries its bytes. macOS writes none until its Server can adopt a Host it did no
   checkpoint holds is bound to it again, and each recorded stop entered again, under a Worker
   generation reserved for that node, which no Worker is admitted with; a terminal whose Presentation
   is gone is not entered. The Server then reaches the node as after a loss, and its next Worker
-  adopts them, as [remote node loss](../README.md#remote-node-loss) states.
+  adopts them, as [remote node loss](../README.md#remote-node-loss) states. A node whose Workspaces
+  keep a Presentation no entry binds again is reached the same way, under a generation reserved
+  for it, to start that terminal there again.
 - **Failure.** A record that cannot be captured or published is removed, since it no longer
   describes the Session, and tried again a second later; removal failures and repeated causes are
   reported once as diagnostics. The record never fails a save or a stop.

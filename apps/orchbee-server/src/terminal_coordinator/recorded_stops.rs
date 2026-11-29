@@ -78,6 +78,14 @@ impl TerminalCoordinator {
         true
     }
 
+    /// Whether a binding of the Worker named `worker_id`, of any generation, still holds a
+    /// recorded stop, whose terminal may still run on that Worker's node.
+    pub(crate) fn holds_recorded_stop(&self, worker_id: WorkerId) -> bool {
+        self.bindings.values().any(|binding| {
+            binding.authorization.worker_id() == worker_id && binding.recorded_stop.is_some()
+        })
+    }
+
     /// The recorded stops of the bindings `held` holds, but those of `skip`, that `on`, the Worker
     /// that adopted them or `held` itself, has not tried; each now marked tried on `on`'s
     /// generation, with a fresh Close operation for its steps.

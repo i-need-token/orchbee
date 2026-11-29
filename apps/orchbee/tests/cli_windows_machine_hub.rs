@@ -1548,6 +1548,7 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
 
     // The Session's stop ends its terminals on the node with its own: the node's Worker disposes
     // them, stops its Host and ends.
+    start_command_prompt(&carried);
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
     assert!(
@@ -1559,8 +1560,7 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
         "the node's Worker ends with the Session"
     );
 
-    // The Session's next start keeps the Workspace and the machine its Directory names; it does not
-    // reopen the node's terminal yet.
+    // The Session's next start keeps the Workspace and the machine its Directory names.
     let started = carried.run(&["server", "start"]);
     assert_eq!(started.code, Some(0), "{started}");
     let snapshot = carried.run(&["api", "snapshot"]);
@@ -1582,6 +1582,34 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
                 .any(|directory| directory["machine"] == FIRST)),
         "{snapshot}"
     );
+
+    // It starts the Panel's terminal again on the node, run by the node's next Worker in a Host of
+    // its own, in the Workspace's folder there.
+    let reopened = await_bound_terminal(&carried, &node.panel);
+    await_terminal_text(&carried, &reopened, "Microsoft Windows");
+    let typed = carried.run(&[
+        "terminal",
+        "send",
+        &reopened,
+        "--text",
+        "echo reopened-%CD:~-4%",
+        "--enter",
+    ]);
+    assert_eq!(typed.code, Some(0), "{typed}");
+    await_terminal_text(&carried, &reopened, "reopened-work");
+    let worker = Hub::observe(node.worker_pid());
+    assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
+    let _host = node_host(&worker);
+
+    // Closing the Panel ends that terminal, so the Session's next start keeps nothing to start
+    // on the node; the Session's stop ends the Server's hold on the hub, which would otherwise
+    // start a hub again once the fixture ends this one.
+    let closed = carried.run(&["panel", "close", &node.panel, "--confirm"]);
+    assert_eq!(closed.code, Some(0), "{closed}");
+    let stopped = carried.run(&["server", "stop", "--confirm"]);
+    assert_eq!(stopped.code, Some(0), "{stopped}");
+    let started = carried.run(&["server", "start"]);
+    assert_eq!(started.code, Some(0), "{started}");
 }
 
 #[test]
@@ -1618,13 +1646,8 @@ fn a_node_terminal_outlives_its_workers_end_and_reattaches_with_its_screen() {
         "{listed}"
     );
 
-    // The Session's stop ends the terminal through the node's returned Worker.
-    let stopped = carried.run(&["server", "stop", "--confirm"]);
-    assert_eq!(stopped.code, Some(0), "{stopped}");
-    node.host.wait_exit(WAIT);
-    returned.wait_exit(WAIT);
-    let started = carried.run(&["server", "start"]);
-    assert_eq!(started.code, Some(0), "{started}");
+    // The node's returned Worker serves the Session until its stop.
+    end_with_nothing_on_the_node(&carried, &node, &returned);
 }
 
 #[test]
@@ -1669,11 +1692,22 @@ fn a_server_ended_without_its_stop_leaves_the_node_running_and_the_next_reaches_
     await_terminal_text(&carried, &local, "local-terminal");
     assert_eq!(bound_terminal(&carried, &panel), local);
 
-    // The Session's stop ends the terminal through the node's returned Worker.
+    // The node's returned Worker serves the Session until its stop.
+    end_with_nothing_on_the_node(&carried, &node, &returned);
+}
+
+/// Closes `node`'s Panel, which ends its terminal through `worker`, the Worker that serves the
+/// node, so the Session's next start keeps nothing to start there; then stops the Session, which
+/// ends that Worker and the node's Host, and the Server's hold on the hub, which would otherwise
+/// start a hub again once the fixture ends this one; and starts it again for the fixture's own
+/// stop.
+fn end_with_nothing_on_the_node(carried: &Carried, node: &NodeWorkspace, worker: &Hub) {
+    let closed = carried.run(&["panel", "close", &node.panel, "--confirm"]);
+    assert_eq!(closed.code, Some(0), "{closed}");
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
     node.host.wait_exit(WAIT);
-    returned.wait_exit(WAIT);
+    worker.wait_exit(WAIT);
     let started = carried.run(&["server", "start"]);
     assert_eq!(started.code, Some(0), "{started}");
 }
@@ -1897,6 +1931,7 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
 
     // The Session stops while no Worker of the node serves, so its terminal there may still run:
     // the binding record keeps it as a stop for the next start, and nothing of this computer.
+    start_command_prompt(&carried);
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
     let record = binding_record(&carried).expect("the stop keeps the node's terminal");
@@ -1912,17 +1947,41 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
     await_terminal_machines(&carried, &named);
 
     // Connect brings the node back; its Worker finds the Host ended, which leaves nothing to stop,
-    // and the machine unnamed.
+    // so a Worker with nothing to adopt serves the node at once and leaves the machine unnamed. It
+    // starts the Panel's terminal there again, as a new terminal.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     await_terminal_machines(&carried, &json!([]));
+    let reopened = await_bound_terminal(&carried, &node.panel);
+    await_terminal_text(&carried, &reopened, "Microsoft Windows");
+    let worker = Hub::observe(node.worker_pid());
+    assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
+    let reopened = NodeWorkspace {
+        terminal: reopened,
+        host: node_host(&worker),
+        ..node
+    };
+    end_with_nothing_on_the_node(&carried, &reopened, &worker);
+}
 
-    // The Session's stop ends the Server's hold on the hub, which would otherwise start a hub again
-    // once the fixture ends this one.
-    let stopped = carried.run(&["server", "stop", "--confirm"]);
-    assert_eq!(stopped.code, Some(0), "{stopped}");
-    let started = carried.run(&["server", "start"]);
-    assert_eq!(started.code, Some(0), "{started}");
+/// Has the terminals the Session starts from its next start on run Command Prompt, which reads no
+/// profile.
+fn start_command_prompt(carried: &Carried) {
+    carried.fixture.set_values(|values| {
+        values.launch_profiles = serde_json::from_value(json!({
+            "version": 1,
+            "defaultProfileId": "cmd",
+            "profiles": [
+                {"id": "system-default", "name": null, "command": {"kind": "system-shell", "login": false}},
+                {"id": "cmd", "name": "Command Prompt", "command": {
+                    "kind": "custom-executable",
+                    "executable": session::system_program("cmd.exe"),
+                    "arguments": ["/D"],
+                }},
+            ],
+        }))
+        .unwrap();
+    });
 }
 
 /// Waits until `orchbee status` names `machines` as the machines whose node serves none of the
@@ -2052,6 +2111,27 @@ fn bound_terminal(carried: &Carried, panel: &str) -> String {
         .and_then(|terminal| terminal["terminalId"].as_str())
         .unwrap_or_else(|| panic!("{listed}"))
         .to_owned()
+}
+
+/// Waits until `panel` shows a terminal, as `terminal list` names it; that terminal.
+fn await_bound_terminal(carried: &Carried, panel: &str) -> String {
+    let deadline = Instant::now() + WAIT * 2;
+    loop {
+        let listed = carried.run(&["terminal", "list"]);
+        if let Some(terminal) = listed.document["result"]["terminals"]
+            .as_array()
+            .and_then(|terminals| {
+                terminals
+                    .iter()
+                    .find(|terminal| terminal["boundTo"]["panelId"] == panel)
+            })
+            .and_then(|terminal| terminal["terminalId"].as_str())
+        {
+            return terminal.to_owned();
+        }
+        assert!(Instant::now() < deadline, "{listed}");
+        thread::sleep(Duration::from_millis(200));
+    }
 }
 
 /// Reads `terminal`'s visible screen until it shows `text`.

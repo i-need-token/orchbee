@@ -199,24 +199,13 @@ impl SessionCoordinator {
         completion: Completion,
         current_worker: Option<WorkerPlacement>,
     ) -> Result<CompletedHeldRestore, PostcommitCoordinationError> {
-        let reference = pending.terminal.create_reference().clone();
-        let message = self
-            .complete(pending.terminal, completion, current_worker)
-            .map_err(|_mismatch| PostcommitCoordinationError)?;
-        // The restored launch geometry `prepare_restore_binding` requested.
-        let geometry = orchbee_workbench_protocol::WorkbenchTerminalGeometry::new(80, 24, 8, 16)
-            .map_err(|_| PostcommitCoordinationError)?;
-        let terminal_outcome = super::tab_create::terminal_outcome(&reference, geometry, &message)
-            .ok_or(PostcommitCoordinationError)?;
-        if let Some(workbench) = self.workbench.as_mut() {
-            super::tab_create::record_launch_failure(
-                workbench,
-                &terminal_outcome,
-                &pending.presentation_id,
-                &pending.binding,
-                None,
-            );
-        }
+        let terminal_outcome = self.settle_restored_launch(
+            pending.terminal,
+            completion,
+            current_worker,
+            &pending.presentation_id,
+            &pending.binding,
+        )?;
         let started = matches!(
             terminal_outcome,
             orchbee_workbench_protocol::WorkbenchTerminalOutcome::Started { .. }

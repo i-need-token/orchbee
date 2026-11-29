@@ -2,8 +2,10 @@
 //! each Close step and the Worker's retirement reach that node's carrier, never the local one. A
 //! Close made while no Worker of the node serves publishes at once, and the node's next Worker
 //! ends its terminal before it serves the Session, also after a Server that ended meanwhile. A
-//! Session stop made then leaves the terminal running, and the next start ends it the same way. A
-//! viewer whose node went away before it answered holds back no observation.
+//! Session stop made then leaves the terminal running, and the next start ends it the same way,
+//! then starts its Tab's terminal there again in the Workspace's folder; nothing starts in its
+//! place while its stop waits. A viewer whose node went away before it answered holds back no
+//! observation.
 use super::*;
 
 /// The machine whose node serves the fixture Workspace.
@@ -135,31 +137,7 @@ fn create_tab(service: &Arc<LocalTerminalService>, peer: &mut UnixStream) -> Wor
     };
     let creator = Arc::clone(service);
     let creation = thread::spawn(move || creator.execute_terminal_tab_create(create));
-    let CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) = read_message(peer).unwrap()
-    else {
-        panic!("the node's Worker launches the Workspace's terminal")
-    };
-    let TerminalLaunchMode::Immediate(geometry) = launch.mode() else {
-        panic!("immediate")
-    };
-    write_message(
-        peer,
-        &CapabilityNodeMessage::TerminalLaunchResult(
-            TerminalLaunchResult::new(
-                launch.authorization(),
-                TerminalLaunchOutcome::HostAccepted(HostLaunchAccepted::new(
-                    HostTerminalIdentity::new(
-                        HostCreationId::from_bytes([3; 16]).unwrap(),
-                        HostEpoch::from_bytes([4; 16]).unwrap(),
-                        HostTerminalId::from_bytes([5; 16]).unwrap(),
-                    ),
-                    HostLaunchState::Started(geometry),
-                )),
-            )
-            .unwrap(),
-        ),
-    )
-    .unwrap();
+    let _launch = start_launch(peer, 5);
     let WorkbenchCommandOutcome::TabCreated { tab_id, .. } =
         creation.join().unwrap().unwrap().outcome
     else {
@@ -176,6 +154,40 @@ fn create_tab(service: &Arc<LocalTerminalService>, peer: &mut UnixStream) -> Wor
             tab_id,
         },
     }
+}
+
+/// Starts the terminal of the next launch the node's Worker on `peer` is asked for, as the Host
+/// terminal `terminal`; that launch.
+fn start_launch(
+    peer: &mut UnixStream,
+    terminal: u8,
+) -> orchbee_capability_node_protocol::AuthorizedTerminalLaunch {
+    let CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) = read_message(peer).unwrap()
+    else {
+        panic!("the node's Worker launches the Workspace's terminal")
+    };
+    let TerminalLaunchMode::Immediate(geometry) = launch.mode() else {
+        panic!("immediate")
+    };
+    write_message(
+        peer,
+        &CapabilityNodeMessage::TerminalLaunchResult(
+            TerminalLaunchResult::new(
+                launch.authorization(),
+                TerminalLaunchOutcome::HostAccepted(HostLaunchAccepted::new(
+                    HostTerminalIdentity::new(
+                        HostCreationId::from_bytes([3; 16]).unwrap(),
+                        HostEpoch::from_bytes([4; 16]).unwrap(),
+                        HostTerminalId::from_bytes([terminal; 16]).unwrap(),
+                    ),
+                    HostLaunchState::Started(geometry),
+                )),
+            )
+            .unwrap(),
+        ),
+    )
+    .unwrap();
+    launch
 }
 
 fn closed(service: &LocalTerminalService, close: &WorkbenchCommand) -> bool {
@@ -284,8 +296,8 @@ fn a_stop_recorded_while_no_worker_serves_the_node_outlives_a_server_that_ends_m
 }
 
 #[test]
-fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_once_the_next_start_reaches_it()
-{
+fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_start_and_starts_its_tab_there_again()
+ {
     let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
     let local = local_wire(&registry);
     let mut first = node_wire(&registry, true);
@@ -307,25 +319,36 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_once_the_nex
         next.service.adoption_bindings(next.held).unwrap(),
         [*binding]
     );
-    let worker = ends_the_stop_before_serving(
+    // Its Tab stays, showing no terminal; while the stop waits, that terminal may still run there,
+    // so nothing starts in its place.
+    assert!(!next.service.reopens_on(next.held.worker_id));
+    let mut worker = ends_the_stop_before_serving(
         &next.service,
         &next.registry,
         next.held,
         binding.terminal_id,
     );
-    // Its Tab stays, showing no terminal, for the Session to reopen.
-    let node = orchbee_workbench_protocol::WorkerId::parse(&"07".repeat(16)).unwrap();
-    let unbound = next
-        .service
-        .coordinator
-        .lock()
-        .unwrap()
-        .close_authority()
-        .unwrap()
-        .node_restoration_targets(&node)
-        .unwrap()
-        .len();
-    assert_eq!(unbound, 1);
+    assert!(next.service.reopens_on(next.held.worker_id));
+    // Once the node's Worker serves, the Tab's terminal starts there again, in the Workspace's
+    // folder on the machine.
+    let machine = orchbee_machine_protocol::MachineId::new(MACHINE).unwrap();
+    let handle = next.registry.lock().unwrap().node_handle(&machine).unwrap();
+    let reopening = {
+        let service = Arc::clone(&next.service);
+        thread::spawn(move || service.reopen_node_terminals(&handle))
+    };
+    let launch = start_launch(&mut worker.peer, 6);
+    assert_eq!(reopening.join().unwrap(), 1);
+    let snapshot = read_snapshot(&next.service);
+    assert_eq!(
+        launch.cwd().map(|cwd| cwd.as_str()),
+        Some(snapshot.navigation.directories[0].path.as_str())
+    );
+    assert_eq!(
+        launch.authorization().worker_generation().get(),
+        worker.generation.get()
+    );
+    assert!(!next.service.reopens_on(next.held.worker_id));
 
     worker.end();
     next.local.end();

@@ -422,7 +422,8 @@ the node's helper ends it before the node's next Worker starts, so its viewers e
 observation, capture or stop waits for the node to return. The Server reaches
 the node again 1 second after the loss, doubling the wait after each failed attempt up to 30
 seconds, with no limit on attempts, while the Session runs and keeps
-terminals there; a machine the hub reports `online` ends a wait at once. It never connects a machine
+terminals there or terminals to start there again; a machine the hub reports `online` ends a wait
+at once. It never connects a machine
 a person disconnected, which Disconnect in Settings and `orchbee machine disconnect` save disabled:
 the hub answers that connect `disabled-machine`, so a terminal there is
 [refused](docs/workspace-terminal-directory.md#remote-nodes) without connecting it, and the next
@@ -438,12 +439,26 @@ bindings it imports move into its generation, and those its inventory lacks read
 retire when they hold a recorded stop. A stop recorded while that Worker adopted is carried out
 once it serves, before its machine reads served, and one recorded later by Close maintenance.
 `host-gone` leaves every binding of the lost Worker unavailable, as after the machine's restart,
-and retires those with a recorded stop; `host-unverified`, `host-mismatch` and `host-refused` end
+and retires those with a recorded stop; when that leaves terminals to start there again, a Worker
+with nothing to adopt starts at once, after the one that found the Host gone retired, since a node
+admits one Worker at a time. `host-unverified`, `host-mismatch` and `host-refused` end
 the attempts until placement next reaches the node. The
 [binding record](docs/workbench-checkpoint.md#binding-record) keeps each node's terminals and
 recorded stops, and a Session stop keeps those it left running as recorded stops, so the Server of
 the Session's next start binds them again under a Worker generation no Worker is admitted with,
 names the machine `reconnecting`, and reaches the node as after a loss.
+
+Once a Worker of the node serves, the Server starts there again each terminal of the Session that
+no longer runs there: each Presentation of the node's Workspaces left unbound, as the Session's
+next start leaves one whose terminal its stop ended, at once or by a recorded stop. It starts them
+one at a time, before the node takes anything else its start was for, each in the folder its
+Presentation retained, else its Workspace's folder on the machine, with the current default program
+as a restore launches it and no Agent resumed; a launch that fails stays failed on its Presentation.
+Nothing starts again while a stop recorded for the node still waits, since that terminal may still
+run and no Presentation names it, nor while the Host the Worker adopted keeps a terminal no binding
+names, which a binding record written before that terminal settled leaves out: it may be the
+terminal an unbound Presentation showed. A start whose Workspaces keep such a Presentation reaches
+its node as after a loss, even when the binding record names none of the node's terminals.
 
 While no Worker of the node serves its terminals, the [terminal-runtime state](#terminal-runtime)
 names its machine: `reconnecting` from the loss, `disconnected` while a person disconnected the

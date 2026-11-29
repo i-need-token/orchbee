@@ -24,6 +24,8 @@ mod configured_command;
 mod exit_close;
 mod held_restore;
 pub(crate) use held_restore::PendingHeldRestore;
+mod node_reopen;
+pub(crate) use node_reopen::PendingNodeReopen;
 mod independent_popup;
 mod plugin_popup;
 mod tab_close;

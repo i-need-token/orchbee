@@ -511,6 +511,12 @@ impl WorkerRegistry {
         self.nodes.get(machine).and_then(serving_handle)
     }
 
+    /// Whether a Worker of `machine`'s remote node is admitted, serving or not: the node admits
+    /// its next Worker only once none is.
+    pub(crate) fn admits_node(&self, machine: &MachineId) -> bool {
+        self.nodes.contains_key(machine)
+    }
+
     /// The serving carrier of each remote node, whichever generation serves it now; none while a
     /// restart holds the Session's Workers.
     pub(crate) fn node_handles(&self) -> Vec<WorkerRequestHandle> {

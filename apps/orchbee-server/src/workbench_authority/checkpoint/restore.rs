@@ -1,16 +1,17 @@
 //! Prepares exact restored presentation bindings against checkpoint topology and commits a
 //! validated projection advance, or holds a Presentation unbound when its directory is
-//! unavailable. A Presentation in a Workspace a remote node serves is bound only to a terminal that
-//! node kept running. It neither reads checkpoint storage nor probes, launches or adopts a physical
-//! terminal.
+//! unavailable. A Presentation in a Workspace a remote node serves is bound to a terminal that node
+//! kept running, or to one started there again in its Workspace's folder once the node serves. It
+//! neither reads checkpoint storage nor probes, launches or adopts a physical terminal.
 
 use std::{collections::BTreeMap, fmt};
 
 use orchbee_workbench_protocol::{
-    ContractError, PanelNode, Presentation, PresentationBinding, PresentationLaunchFailure,
-    PresentationLaunchProgram, SessionId, Snapshot, TerminalPresentationId, WorkbenchDirectoryPath,
-    WorkbenchPanelId, WorkbenchProtocolDocument, WorkbenchRevision, WorkbenchTabId,
-    WorkbenchTerminalContextId, WorkerId, serialize_document,
+    ContractError, Directory, PanelNode, Presentation, PresentationBinding,
+    PresentationLaunchFailure, PresentationLaunchProgram, SessionId, Snapshot,
+    TerminalPresentationId, WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPanelId,
+    WorkbenchProtocolDocument, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
+    WorkerId, serialize_document,
 };
 
 use super::WorkbenchAuthority;
@@ -129,7 +130,7 @@ impl WorkbenchAuthority {
         let directories = context_directories(snapshot, local_worker)?;
         let mut targets = Vec::new();
         for context in &snapshot.terminal_contexts {
-            if node_worker(snapshot, &context.terminal_context_id).is_some() {
+            if node_directory(snapshot, &context.terminal_context_id).is_some() {
                 continue;
             }
             let working_directory = directories
@@ -166,8 +167,9 @@ impl WorkbenchAuthority {
     }
 
     /// The unbound Presentations of each Terminal Context whose Workspace the remote node of
-    /// `worker` serves, which a Server binds again to the terminals that node kept running. Nothing
-    /// launches them here, so none names a directory.
+    /// `worker` serves: those a Server binds again to the terminals that node kept running, and
+    /// then those it starts there again once the node serves. Each names its Workspace's folder on
+    /// the machine.
     pub fn node_restoration_targets(
         &self,
         worker: &WorkerId,
@@ -178,9 +180,11 @@ impl WorkbenchAuthority {
         let snapshot = self.snapshot();
         let mut targets = Vec::new();
         for context in &snapshot.terminal_contexts {
-            if node_worker(snapshot, &context.terminal_context_id) != Some(worker) {
+            let Some(directory) = node_directory(snapshot, &context.terminal_context_id)
+                .filter(|directory| directory.worker_id == *worker)
+            else {
                 continue;
-            }
+            };
             for tab in &context.tabs {
                 super::super::terminal_membership::visit_panel_presentations(
                     &tab.root,
@@ -193,7 +197,7 @@ impl WorkbenchAuthority {
                                 tab_id: tab.tab_id.clone(),
                                 panel_id: panel_id.clone(),
                                 presentation_id: presentation.presentation_id.clone(),
-                                working_directory: None,
+                                working_directory: Some(directory.path.clone()),
                                 restored_directory: self
                                     .restart_directories
                                     .get(&presentation.presentation_id)
@@ -209,6 +213,37 @@ impl WorkbenchAuthority {
             }
         }
         Ok(targets)
+    }
+
+    /// Each remote node, by its machine and Worker, whose Workspaces hold an unbound Presentation:
+    /// a terminal the Session no longer runs there, which it starts there again once the node
+    /// serves.
+    #[must_use]
+    pub fn nodes_to_reopen(&self) -> Vec<(WorkbenchMachineId, WorkerId)> {
+        let snapshot = self.snapshot();
+        let mut nodes = BTreeMap::new();
+        for context in &snapshot.terminal_contexts {
+            let Some(directory) = node_directory(snapshot, &context.terminal_context_id) else {
+                continue;
+            };
+            let Some(machine) = &directory.machine else {
+                continue;
+            };
+            let mut unbound = false;
+            for tab in &context.tabs {
+                super::super::terminal_membership::visit_panel_presentations(
+                    &tab.root,
+                    &mut |_, presentation| unbound |= presentation.binding.is_none(),
+                );
+            }
+            if unbound {
+                nodes.insert(directory.worker_id.clone(), machine.clone());
+            }
+        }
+        nodes
+            .into_iter()
+            .map(|(worker, machine)| (machine, worker))
+            .collect()
     }
 
     /// The one restore target naming `presentation_id`, if that Presentation is still unbound.
@@ -301,9 +336,12 @@ impl WorkbenchAuthority {
             return Err(WorkbenchRestoreError::TargetChanged);
         }
         let current = self.snapshot();
-        match node_worker(current, &target.terminal_context_id) {
-            // A node's context restores no directory; the same node must still serve it.
-            Some(worker) if *worker == target.worker && target.working_directory.is_none() => {}
+        match node_directory(current, &target.terminal_context_id) {
+            // A node's context restores in its Workspace's folder there; the same node must still
+            // serve it from that folder.
+            Some(directory)
+                if directory.worker_id == target.worker
+                    && target.working_directory.as_ref() == Some(&directory.path) => {}
             Some(_) => return Err(WorkbenchRestoreError::TargetChanged),
             None => {
                 let directories = context_directories(current, &target.worker)?;
@@ -353,8 +391,8 @@ impl WorkbenchAuthority {
 }
 
 /// The working directory of each Terminal Context this computer serves. A context whose Workspace a
-/// remote node serves has none, since nothing launches its terminals again here; a Directory of any
-/// other Worker refuses.
+/// remote node serves has none, since its terminals start again only on that node; a Directory of
+/// any other Worker refuses.
 fn context_directories(
     snapshot: &Snapshot,
     local_worker: &WorkerId,
@@ -396,12 +434,13 @@ fn context_directories(
     Ok(directories)
 }
 
-/// The Worker of the remote node that serves `context`, through its Workspace's primary Directory;
-/// none for a context this computer serves.
-fn node_worker<'snapshot>(
+/// The primary Directory of `context`'s Workspace when a remote node serves it, which names that
+/// node's Worker and the Workspace's folder on the machine; none for a context this computer
+/// serves.
+fn node_directory<'snapshot>(
     snapshot: &'snapshot Snapshot,
     context: &WorkbenchTerminalContextId,
-) -> Option<&'snapshot WorkerId> {
+) -> Option<&'snapshot Directory> {
     snapshot
         .navigation
         .workspaces
@@ -410,7 +449,6 @@ fn node_worker<'snapshot>(
         .and_then(|workspace| workspace.primary_directory_id.as_ref())
         .and_then(|id| snapshot.navigation.directory(id))
         .filter(|directory| directory.machine.is_some())
-        .map(|directory| &directory.worker_id)
 }
 
 fn find_presentation<'node>(
