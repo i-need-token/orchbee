@@ -415,7 +415,10 @@ A remote node's Worker runs on the machine, so none of this supervision applies 
 end retires its carrier, and its terminals keep running in the node's Host; while no Worker of the
 node serves, every operation on them is refused and nothing is kept to send later, except a
 confirmed Close, which publishes at once and records the stop of each terminal it closes there
-([unreachable remote node](docs/terminal-tab-close.md#unreachable-remote-node)). The Server reaches
+([unreachable remote node](docs/terminal-tab-close.md#unreachable-remote-node)). A temporary
+viewer that the end left unconfirmed is owed nothing: the Worker exits once its channel ends, and
+the node's helper ends it before the node's next Worker starts, so its viewers end with it and no
+observation, capture or stop waits for the node to return. The Server reaches
 the node again 1 second after the loss, doubling the wait after each failed attempt up to 30
 seconds, with no limit on attempts, while the Session runs and keeps
 terminals there; a machine the hub reports `online` ends a wait at once. It never connects a machine

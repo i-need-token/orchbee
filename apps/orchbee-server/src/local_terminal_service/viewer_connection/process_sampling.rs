@@ -38,6 +38,13 @@ impl PendingCleanup {
         self.handle.worker_id() == handle.worker_id()
             && self.handle.generation() == handle.generation()
     }
+    /// Whether this cleanup is owed to a remote node's Worker rather than this computer's.
+    pub(in crate::local_terminal_service) fn addresses_node(
+        &self,
+        service: &LocalTerminalService,
+    ) -> bool {
+        service.viewer_worker_addresses_node(&self.handle)
+    }
     pub(in crate::local_terminal_service) fn settle(&self, service: &LocalTerminalService) -> bool {
         if service.target_lifecycle(self.target) == Some(TargetLifecycle::Disposed) {
             return true;
@@ -45,6 +52,11 @@ impl PendingCleanup {
         // A replacement serves only once the Worker it replaced is proven gone, and that Worker's
         // viewers ended with it.
         if service.viewer_worker_replaced(&self.handle) {
+            return true;
+        }
+        // A remote node's Worker whose channel ended took its viewers with it, so no capture or
+        // observation waits for that node to return.
+        if service.viewer_worker_left_with_node(&self.handle) {
             return true;
         }
         if !service.viewer_worker_is_current(&self.handle) {

@@ -250,7 +250,13 @@ impl LocalTerminalService {
             .pending
             .lock()
             .map_err(|_| io::Error::other("Process observer cleanup poisoned"))?;
-        if pending.as_ref().is_some_and(|p| !p.matches_worker(worker)) {
+        // A remote node's viewer never holds back the end of this computer's Worker: the stop then
+        // disposes that node's terminals or leaves them for the next start, and nothing attaches a
+        // viewer after this.
+        if pending
+            .as_ref()
+            .is_some_and(|p| !p.matches_worker(worker) && !p.addresses_node(self))
+        {
             return Err(io::Error::other(
                 "Process observer cleanup belongs to another Worker",
             ));

@@ -154,6 +154,9 @@ pub(crate) struct WorkerRegistry {
     /// generations come from the local Worker's counter, so a generation names one Worker of the
     /// Session, and no two Workers share an id.
     nodes: BTreeMap<MachineId, ActiveWorker>,
+    /// The local Worker's id once one was admitted. Its replacements keep it, so any other Worker
+    /// id names a remote node's Worker, also once that Worker's carrier retired.
+    local: Option<WorkerId>,
     next_generation: Option<NonZeroU64>,
     viewer_ready: Arc<ViewerReadyRoutes>,
     titles: Arc<TerminalTitles>,
@@ -168,6 +171,7 @@ impl WorkerRegistry {
         Self {
             active: None,
             nodes: BTreeMap::new(),
+            local: None,
             next_generation: Some(NonZeroU64::MIN),
             viewer_ready: Arc::default(),
             titles: Arc::default(),
@@ -212,6 +216,7 @@ impl WorkerRegistry {
         };
         let generation = worker.generation;
         self.active = Some(worker);
+        self.local = Some(worker_id);
         WorkerAdmission::Accepted { generation }
     }
 
@@ -455,6 +460,12 @@ impl WorkerRegistry {
         self.workers()
             .find(|worker| worker.worker_id == handle.worker_id())
             .and_then(serving_handle)
+    }
+
+    /// Whether `handle` addresses a remote node's Worker rather than the local one, also once its
+    /// carrier retired.
+    pub(crate) fn addresses_node(&self, handle: &WorkerRequestHandle) -> bool {
+        self.local.is_some_and(|local| local != handle.worker_id())
     }
 
     /// Whether `handle` is the live carrier its Worker serves through now.

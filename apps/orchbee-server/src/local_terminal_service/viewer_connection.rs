@@ -303,6 +303,20 @@ impl LocalTerminalService {
             .is_some_and(|current| current.generation() > handle.generation())
     }
 
+    /// Whether `handle` addresses a remote node's Worker rather than this computer's.
+    pub(super) fn viewer_worker_addresses_node(&self, handle: &WorkerRequestHandle) -> bool {
+        self.workers
+            .lock()
+            .is_ok_and(|workers| workers.addresses_node(handle))
+    }
+
+    /// Whether `handle` addresses a remote node's Worker whose carrier ended. Nothing reaches that
+    /// Worker any more, and its viewers end with it: it exits once its channel ends, and the node's
+    /// helper ends it before the node's next Worker adopts the Host.
+    pub(super) fn viewer_worker_left_with_node(&self, handle: &WorkerRequestHandle) -> bool {
+        !handle.is_active() && self.viewer_worker_addresses_node(handle)
+    }
+
     fn issue_viewer(&self, reference: &RequestId) -> Result<IssuedViewer<'_>, Outcome> {
         let workers = self
             .workers

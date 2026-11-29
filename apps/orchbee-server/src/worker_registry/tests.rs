@@ -335,6 +335,7 @@ fn admits_the_last_nonzero_generation_before_exhaustion() {
     let mut registry = WorkerRegistry {
         active: None,
         nodes: std::collections::BTreeMap::new(),
+        local: None,
         next_generation: Some(maximum_generation),
         viewer_ready: Arc::default(),
         titles: Arc::default(),

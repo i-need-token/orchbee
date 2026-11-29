@@ -2,7 +2,8 @@
 //! each Close step and the Worker's retirement reach that node's carrier, never the local one. A
 //! Close made while no Worker of the node serves publishes at once, and the node's next Worker
 //! ends its terminal before it serves the Session, also after a Server that ended meanwhile. A
-//! Session stop made then leaves the terminal running, and the next start ends it the same way.
+//! Session stop made then leaves the terminal running, and the next start ends it the same way. A
+//! viewer whose node went away before it answered holds back no observation.
 use super::*;
 
 /// The machine whose node serves the fixture Workspace.
@@ -328,6 +329,42 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_once_the_nex
 
     worker.end();
     next.local.end();
+}
+
+#[test]
+fn a_viewer_whose_node_went_away_before_it_answered_holds_back_no_observation() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut node = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let _close = create_tab(&service, &mut node.peer);
+    let target = service
+        .coordinator
+        .lock()
+        .unwrap()
+        .process_observation_targets()
+        .unwrap()
+        .remove(0);
+
+    // A sample attaches a temporary viewer through the node's Worker, whose channel ends before it
+    // answers, so that Worker can never confirm the viewer's end.
+    let sampler = {
+        let service = Arc::clone(&service);
+        thread::spawn(move || {
+            let stop = std::sync::atomic::AtomicBool::new(false);
+            service.sample_close_facts(&target, &stop, &mut |_| {})
+        })
+    };
+    let CapabilityNodeMessage::TerminalViewerRequest(_) = read_message(&mut node.peer).unwrap()
+    else {
+        panic!("the sample attaches its viewer through the node's Worker")
+    };
+    node.end();
+    // The viewer ended with that Worker, so nothing waits for the node to return.
+    let pending = sampler.join().unwrap();
+    assert!(pending.is_none_or(|cleanup| cleanup.settle(&service)));
+
+    local.end();
 }
 
 /// What the Session keeps once its Server ends: the checkpoint, and the binding record, read back
