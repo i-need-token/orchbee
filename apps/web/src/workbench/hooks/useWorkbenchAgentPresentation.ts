@@ -62,6 +62,8 @@ interface UseWorkbenchAgentPresentationOptions {
 	readonly nameSource?: WorkbenchAgentNameSource | undefined;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
 	readonly notificationObserver: WorkbenchAgentNotificationObserver | undefined;
+	/** The label a notification names its Session by, read as it is raised; null names none. */
+	readonly notificationSession: () => string | null;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly root: React.RefObject<HTMLElement | null>;
 	readonly source: WorkbenchAgentSource | undefined;
@@ -163,6 +165,7 @@ export function useWorkbenchAgentPresentation({
 	nameSource,
 	navigateAgent,
 	notificationObserver,
+	notificationSession,
 	projectWorkspaceRuntime,
 	root,
 	source,
@@ -175,6 +178,7 @@ export function useWorkbenchAgentPresentation({
 		navigateAgent,
 		observer: notificationObserver,
 		projectWorkspaceRuntime,
+		session: notificationSession,
 		source,
 	});
 	const { presentation: snapshot, unread } = useWorkbenchAgentAttention(

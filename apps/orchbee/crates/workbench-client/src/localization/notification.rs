@@ -10,6 +10,15 @@ impl Locale {
         }
     }
 
+    /// A notification body led by its Session's label, as bodies read while two or more Sessions
+    /// exist.
+    pub(crate) fn agent_notification_in_session(session: &str, context: Option<&str>) -> String {
+        context.map_or_else(
+            || session.to_owned(),
+            |context| format!("{session} · {context}"),
+        )
+    }
+
     pub(crate) fn agent_notification_context(
         self,
         workspace: Option<&str>,

@@ -56,7 +56,8 @@ has no binding of its own to configure: it opens the menu unless a configured bi
 opens its actions, which `←` and `Esc` close; a right-click stays reserved, as
 [mouse input](../../../docs/tui/mouse-input.md) keeps it. The TUI reads the Sessions as the desktop
 sessions process does, through `session_control`, while the menu shows them, at once after a
-change, and while its Session's Server is lost, and carries out a change on its own thread.
+change, and while its Session's Server is lost, and otherwise every five seconds, so that a
+notification knows whether two or more Sessions exist; it carries out a change on its own thread.
 
 A switch starts the Session when it is stopped and opens what the Session holds, as a later desktop
 document does: a Session holding no Workspace shows the no-Workspace entry. The Session this TUI

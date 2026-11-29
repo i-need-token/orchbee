@@ -117,12 +117,14 @@ impl Picker {
     }
 
     /// The next due notification about an Agent on another machine, worded as a local one, with
-    /// the machine's name beside its Workspace as the sidebar writes it.
+    /// the machine's name beside its Workspace as the sidebar writes it. One about this computer's
+    /// Agent begins with `session`, its Session's label, while two or more Sessions exist.
     pub(crate) fn take_remote_notification(
         &mut self,
         locale: Locale,
         sink_available: bool,
         now: Instant,
+        session: Option<&str>,
     ) -> Option<(NotificationDelivery, Notification, Option<Target>)> {
         let now_millis = self.remote_notifications.millis(now)?;
         let command = self
@@ -146,6 +148,12 @@ impl Picker {
             row.tab_label.as_deref(),
             &row.label,
         );
+        let body = match (choice, session) {
+            (Choice::Local, Some(session)) => {
+                Locale::agent_notification_in_session(session, Some(&body))
+            }
+            _ => body,
+        };
         let sound = match (command.sound, command.kind) {
             (false, _) => NotificationSound::None,
             (true, AgentNotificationKind::Done) => NotificationSound::Done,

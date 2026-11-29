@@ -17,6 +17,8 @@ interface UseWorkbenchAgentNotificationsOptions {
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
 	readonly observer: WorkbenchAgentNotificationObserver | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	/** The label a notification names its Session by, read as it is raised; null names none. */
+	readonly session: () => string | null;
 	readonly source: WorkbenchAgentSource | undefined;
 }
 
@@ -26,6 +28,7 @@ export function useWorkbenchAgentNotifications({
 	navigateAgent,
 	observer,
 	projectWorkspaceRuntime,
+	session,
 	source,
 }: UseWorkbenchAgentNotificationsOptions): WorkbenchAgentNotificationScheduler['painted'] {
 	const deliver = useMemoizedFn((candidate: WorkbenchAgentNotificationCandidate): void => {
@@ -34,6 +37,7 @@ export function useWorkbenchAgentNotifications({
 			intl,
 			navigateAgent,
 			runtime: projectWorkspaceRuntime,
+			session: session(),
 		});
 		if (notification !== null) observer?.observeAgentNotification(notification);
 	});

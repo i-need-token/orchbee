@@ -31,6 +31,11 @@ interface DesktopBackgroundSessionsOptions {
 	/** Shows a Workspace of a machine, `local` for this computer. */
 	readonly open: (machine: string, workspaceId: string) => void;
 	readonly remoteSessions: DesktopRemoteSessions;
+	/**
+	 * The label this computer's notifications name the window's Session by while two or more of its
+	 * Sessions exist; null names none.
+	 */
+	readonly session: () => string | null;
 	/** The machine on screen, null for this computer. */
 	readonly shown: () => string | null;
 }
@@ -189,12 +194,13 @@ export class DesktopBackgroundSessions {
 	}
 
 	#notifyLocal(candidate: WorkbenchAgentNotificationCandidate): void {
-		const { intl, local, observer, open } = this.#options;
+		const { intl, local, observer, open, session } = this.#options;
 		const notification = projectWorkbenchAgentNotification({
 			candidate,
 			intl: intl(),
 			navigateAgent: (input) => open(LOCAL_MACHINE, input.workspaceId),
 			runtime: local.runtime,
+			session: session(),
 		});
 		if (notification !== null) observer.observeAgentNotification(notification);
 	}

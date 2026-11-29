@@ -46,6 +46,7 @@ describe('useWorkbenchAgentPresentation', () => {
 				useWorkbenchAgentPresentation({
 					navigateAgent: () => undefined,
 					notificationObserver: undefined,
+					notificationSession: () => null,
 					projectWorkspaceRuntime,
 					root: { current: null },
 					source,

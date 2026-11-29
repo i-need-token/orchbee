@@ -40,8 +40,10 @@ their system delivery follows the [session routes](tui-platforms.md#linux-and-ma
 The Windows main-TUI Client may notify for state changes from already detected terminal Agents. This
 first slice uses only complete physical observations; canonical-only Agents do not enter the model,
 and canonical plus physical observations are never merged heuristically. A notification carries a
-normalized detected Agent label and bounded workspace, Tab and pane context. It never includes the
-Agent's prompt, response, report message or terminal contents.
+normalized detected Agent label and bounded workspace, Tab and pane context, which the label of the
+Session the Agent runs in leads while two or more of this computer's Sessions exist, as the
+[Session switcher](session-switcher.md) shows it. It never includes the Agent's prompt, response,
+report message or terminal contents.
 
 `notifications.agent_reminder` and `notifications.sound` govern automatic reminders. Both
 default to off (`never` and `false`). The same table supplies the delay and per-Agent sound

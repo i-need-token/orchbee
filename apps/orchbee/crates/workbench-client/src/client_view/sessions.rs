@@ -255,6 +255,16 @@ impl Switcher {
         self.rows.iter().find(|row| row.name == self.current)
     }
 
+    /// The label a notification names this TUI's Session by while two or more Sessions exist, as the
+    /// switcher shows it; none with fewer, or before the first reading.
+    pub(crate) fn notification_label(&self) -> Option<&str> {
+        if self.rows.len() < 2 {
+            return None;
+        }
+        self.current_row()
+            .map(|row| Self::label(row, self.default_label))
+    }
+
     /// The state the last reading found the Session this TUI shows in.
     pub fn current_state(&self) -> Option<RowState> {
         self.current_row().map(|row| row.state)
@@ -269,7 +279,7 @@ impl Switcher {
         self.menu.is_some()
     }
 
-    /// Whether the shell should read the Sessions now: never read yet, or the menu is open.
+    /// Whether the shell should read the Sessions now and often: never read yet, or the menu is open.
     pub const fn wants_rows(&self) -> bool {
         self.offered && (!self.read || self.menu.is_some())
     }

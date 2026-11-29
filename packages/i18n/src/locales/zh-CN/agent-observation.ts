@@ -40,6 +40,7 @@ export const zhCNAgentObservationMessages = {
 	'agent.observation.provider.openClaw': 'OpenClaw',
 	'agent.observation.provider.primeAgent': 'Prime Agent',
 	'agent.observation.notification.body': '{workspace} · {location}',
+	'agent.observation.notification.sessionBody': '{session} · {workspace} · {location}',
 	'agent.observation.notification.done.title': '{provider} 已完成',
 	'agent.observation.notification.request.title': '{provider} 需要处理',
 	'agent.observation.status.failed': '失败',

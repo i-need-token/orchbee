@@ -36,7 +36,7 @@ export type {
 	WorkbenchSessions,
 	WorkbenchSessionsSnapshot,
 } from './types/workbench-sessions';
-export { currentWorkbenchSession } from './model/workbench-session-rows';
+export { currentWorkbenchSession, notificationSessionLabel } from './model/workbench-session-rows';
 export { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 export { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 export { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';

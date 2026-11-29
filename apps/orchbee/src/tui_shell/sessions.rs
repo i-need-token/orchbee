@@ -1,6 +1,6 @@
-//! The TUI's Session switcher at work: reads this computer's Sessions while the switcher shows them,
-//! carries out the changes it asks for, and moves this TUI to another Session, starting it when it
-//! is stopped. The Session it leaves keeps running, and the old surface stays on screen until the
+//! The TUI's Session switcher at work: reads this computer's Sessions, often while the switcher
+//! shows them and less often otherwise, carries out the changes it asks for, and moves this TUI to
+//! another Session, starting it when it is stopped. The Session it leaves keeps running, and the old surface stays on screen until the
 //! new one can draw; a switch that fails leaves it there.
 
 use super::{SurfaceSlot, TerminalSurface, machines, terminal_geometry};
@@ -30,6 +30,9 @@ use std::{
 /// How often the Sessions are read again while the switcher shows them, as the desktop window's
 /// sessions process reads them.
 const READ_EVERY: Duration = Duration::from_millis(1500);
+/// How often they are read while it does not: a notification names this TUI's Session only while
+/// two or more exist.
+const WATCH_EVERY: Duration = Duration::from_secs(5);
 /// How long a switch may take, from starting the Session to the first frame it can show.
 const SWITCH: Duration = Duration::from_secs(30);
 
@@ -235,8 +238,8 @@ impl Sessions {
                 change.redraw |= view.sessions.set_stopped(true);
             }
         }
-        if wanted && self.read.is_none() && now >= self.next_read {
-            self.next_read = now + READ_EVERY;
+        if view.sessions.offered() && self.read.is_none() && now >= self.next_read {
+            self.next_read = now + if wanted { READ_EVERY } else { WATCH_EVERY };
             self.read =
                 Job::spawn("orchbee-session-read", self.wakeup.clone(), switcher::rows).ok();
         }

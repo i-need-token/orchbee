@@ -15,6 +15,8 @@ interface ProjectWorkbenchAgentNotificationOptions {
 	readonly intl: IntlShape;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
+	/** The label of the Session the Agent runs in while two or more Sessions exist, else null. */
+	readonly session: string | null;
 }
 
 /**
@@ -26,18 +28,26 @@ export function projectWorkbenchAgentNotification({
 	intl,
 	navigateAgent,
 	runtime,
+	session,
 }: ProjectWorkbenchAgentNotificationOptions): WorkbenchAgentNotification | null {
 	const destination = findWorkbenchAgentDestination(runtime, candidate.presentationId);
 	if (destination === null) return null;
 	const { agent, binding, sequence } = candidate.observation;
 	const provider = formatWorkbenchAgentName(intl, agent);
+	const place = {
+		location: formatWorkbenchAgentLocation(intl, destination),
+		workspace: destination.workspaceName,
+	};
 	return {
 		key: `${destination.presentationId}\0${binding}\0${sequence}`,
 		notification: {
-			body: intl.formatMessage(agentObservationMessages.notificationBody, {
-				location: formatWorkbenchAgentLocation(intl, destination),
-				workspace: destination.workspaceName,
-			}),
+			body:
+				session === null
+					? intl.formatMessage(agentObservationMessages.notificationBody, place)
+					: intl.formatMessage(agentObservationMessages.notificationSessionBody, {
+							...place,
+							session,
+						}),
 			onActivate: () =>
 				navigateAgent({
 					binding,

@@ -556,11 +556,11 @@ fn another_machines_agent_notifies_as_a_local_one_and_its_card_chooses_it() {
     let due = start + Duration::from_secs(1);
     assert!(
         picker
-            .take_remote_notification(Locale::EnUs, true, due - Duration::from_millis(1))
+            .take_remote_notification(Locale::EnUs, true, due - Duration::from_millis(1), None)
             .is_none()
     );
     let (_, message, target) = picker
-        .take_remote_notification(Locale::EnUs, true, due)
+        .take_remote_notification(Locale::EnUs, true, due, None)
         .expect("the Agent on devbox finished its turn");
     assert!(message.body.unwrap().contains("@devbox"));
     let target = target.unwrap();
@@ -585,7 +585,7 @@ fn another_machines_agent_notifies_as_a_local_one_and_its_card_chooses_it() {
     picker.observe_remote_notifications(&settings, due);
     assert!(
         picker
-            .take_remote_notification(Locale::EnUs, true, due + Duration::from_secs(1))
+            .take_remote_notification(Locale::EnUs, true, due + Duration::from_secs(1), None)
             .is_none()
     );
     assert_eq!(picker.open_remote_agent(&asks.target), None);

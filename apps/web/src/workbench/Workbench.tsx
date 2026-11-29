@@ -13,7 +13,12 @@ import {
 	ResizablePanelGroup,
 } from '@orchbee/ui/components';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { keyboardShortcutMessages, terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	keyboardShortcutMessages,
+	sessionSwitcherMessages,
+	terminalSettingsMessages,
+	useOrchbeeIntl,
+} from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import * as React from 'react';
 import type { CSSProperties } from 'react';
@@ -82,6 +87,7 @@ import type { WorkbenchProjectFolderAcquisition } from './types/workbench-projec
 import type { WorkbenchProjectWorkspaceRuntime } from './model/WorkbenchProjectWorkspaceRuntime';
 import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMarkerView';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
+import { notificationSessionLabel } from './model/workbench-session-rows';
 import type { WorkbenchEnvironmentMarker } from './types/workbench-environment-marker';
 import {
 	defaultWorkbenchShortcutBindings,
@@ -308,11 +314,18 @@ export function Workbench({
 	// The File Bar's button stays at the window's end, over the toggles row only while the File Bar
 	// docks there; otherwise the Tab bar keeps its place, and the window's controls, at its end.
 	const tabBarAtWindowEnd = fileBarColumn === null || fileBar?.position === 'left';
+	const notificationSession = useMemoizedFn(() =>
+		notificationSessionLabel(
+			sessions?.getSnapshot() ?? null,
+			intl.formatMessage(sessionSwitcherMessages.defaultLabel),
+		),
+	);
 	const agentPresentation = useWorkbenchAgentPresentation({
 		confirmations: view.authority.agentConfirmations,
 		nameSource: agentNameSource,
 		navigateAgent: view.navigateAgent,
 		notificationObserver: agentNotificationObserver,
+		notificationSession,
 		projectWorkspaceRuntime,
 		source: agentObservationSource,
 		root: view.shortcutScopeReference,

@@ -15,6 +15,7 @@ import {
 	getOrchbeeTextDirection,
 	OrchbeeI18nProvider,
 	resolveOrchbeeLocale,
+	sessionSwitcherMessages,
 	workbenchMessages,
 } from '@orchbee/i18n';
 import { normalizePermittedExternalTerminalUrl } from '@orchbee/terminal';
@@ -26,6 +27,7 @@ import {
 import {
 	loadWorkbenchFileBarHost,
 	matchesWorkbenchProjectCreation,
+	notificationSessionLabel,
 	resolveActiveTerminalPresentationId,
 	WorkbenchUpdateCheckModel,
 	type WorkbenchClientUpdate,
@@ -556,6 +558,13 @@ async function run(
 		observer: terminalFeedbackSettingsController,
 		open: (machine, workspaceId) => surfaces?.open(machine, workspaceId),
 		remoteSessions,
+		session: () =>
+			notificationSessionLabel(
+				sessions.getSnapshot(),
+				createOrchbeeIntl(applicationLocaleController.current()).formatMessage(
+					sessionSwitcherMessages.defaultLabel,
+				),
+			),
 		shown: () => surfaces?.shown() ?? null,
 	});
 	// What Main's notification-area or menu-bar icon shows: every connected machine's Session.

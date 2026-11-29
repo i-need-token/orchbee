@@ -42,6 +42,21 @@ export function sessionLabel(
 	return isDefaultSession(row.name) ? defaultLabel : row.name;
 }
 
+/**
+ * The label a notification names the window's Session by while two or more Sessions exist, as the
+ * switcher shows it; null with fewer, or before the first reading.
+ */
+export function notificationSessionLabel(
+	snapshot: WorkbenchSessionsSnapshot | null,
+	defaultLabel: string,
+): string | null {
+	if (snapshot === null || snapshot.sessions.length < 2) return null;
+	return sessionLabel(
+		currentWorkbenchSession(snapshot) ?? { label: null, name: snapshot.current },
+		defaultLabel,
+	);
+}
+
 /** The rows whose label or name holds the query, ignoring letter case and surrounding spaces. */
 export function matchingSessions<Row extends Pick<WorkbenchSessionRow, 'name'>>(
 	rows: readonly Row[],

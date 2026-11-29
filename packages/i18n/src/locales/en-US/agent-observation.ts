@@ -38,6 +38,7 @@ export const enUSAgentObservationMessages = {
 	'agent.observation.provider.openClaw': 'OpenClaw',
 	'agent.observation.provider.primeAgent': 'Prime Agent',
 	'agent.observation.notification.body': '{workspace} · {location}',
+	'agent.observation.notification.sessionBody': '{session} · {workspace} · {location}',
 	'agent.observation.notification.done.title': '{provider} finished',
 	'agent.observation.notification.request.title': '{provider} needs attention',
 	'agent.observation.status.failed': 'Failed',

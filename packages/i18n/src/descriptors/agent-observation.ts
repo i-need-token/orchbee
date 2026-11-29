@@ -24,6 +24,12 @@ export const agentObservationMessages = defineMessages({
 		defaultMessage: enUSAgentObservationMessages['agent.observation.notification.request.title'],
 		description: 'System notification title when a terminal Agent waits for the person.',
 	},
+	notificationSessionBody: {
+		id: 'agent.observation.notification.sessionBody',
+		defaultMessage: enUSAgentObservationMessages['agent.observation.notification.sessionBody'],
+		description:
+			'Agent system notification body while two or more Sessions exist: {session} is the label of the Session the Agent runs in, followed by its Workspace and terminal location.',
+	},
 	providerAgents: {
 		id: 'agent.observation.provider.agents',
 		defaultMessage: enUSAgentObservationMessages['agent.observation.provider.agents'],

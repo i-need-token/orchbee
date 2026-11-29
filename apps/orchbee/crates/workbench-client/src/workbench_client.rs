@@ -701,14 +701,16 @@ impl WorkbenchClient {
             let automatic_accepting = view.notifications.empty()
                 && (!native.agent_notification_requires_card()
                     || ui::notification_available(view, Some(native.view())));
+            let session = view.sessions.notification_label();
             // The Session on screen first, then the Agents on the other machines.
             if let Some((delivery, message, target)) = native
-                .take_agent_notification(locale, automatic_accepting)
+                .take_agent_notification(locale, automatic_accepting, session)
                 .or_else(|| {
                     view.machines.take_remote_notification(
                         locale,
                         automatic_accepting,
                         std::time::Instant::now(),
+                        session,
                     )
                 })
             {

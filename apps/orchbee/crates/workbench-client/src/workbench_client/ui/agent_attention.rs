@@ -192,10 +192,13 @@ impl WorkbenchClientUi {
         true
     }
 
+    /// The next due notification about an Agent of the Session on screen; its body begins with
+    /// `session`, the Session's label, while two or more Sessions exist.
     pub(in crate::workbench_client) fn take_agent_notification(
         &mut self,
         locale: crate::localization::Locale,
         sink_available: bool,
+        session: Option<&str>,
     ) -> Option<(
         orchbee_local_runtime::NotificationDelivery,
         orchbee_workbench_protocol::Notification,
@@ -245,6 +248,13 @@ impl WorkbenchClientUi {
                 &panel_label,
             )
         });
+        let body = match session {
+            Some(session) => Some(crate::localization::Locale::agent_notification_in_session(
+                session,
+                body.as_deref(),
+            )),
+            None => body,
+        };
         let sound = if command.sound {
             match command.kind {
                 AgentNotificationKind::Done => NotificationSound::Done,
