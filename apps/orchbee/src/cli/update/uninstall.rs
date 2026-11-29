@@ -563,16 +563,13 @@ fn stop_sessions(report: &mut Report, signals: &mut ArmedSignals) -> Result<(), 
     for index in 0..report.sessions.len() {
         check(report, signals)?;
         let runtime = report.sessions[index].runtime.clone();
-        match super::super::server_stop::stop_session(
-            &runtime,
-            Instant::now() + STOP_BUDGET,
-            signals,
-        ) {
-            super::super::server_stop::SessionEnd::Stopped => {
+        match crate::session_control::stop_session(&runtime, Instant::now() + STOP_BUDGET, signals)
+        {
+            crate::session_control::SessionEnd::Stopped => {
                 report.sessions[index].outcome = SessionOutcome::Stopped;
                 report.changed = true;
             }
-            super::super::server_stop::SessionEnd::Failed(reason) => {
+            crate::session_control::SessionEnd::Failed(reason) => {
                 report.sessions[index].outcome = SessionOutcome::Failed;
                 let name = crate::cli_text::escape::escape(&report.sessions[index].name);
                 report.stop(Stop::Sessions, name, reason);

@@ -7,23 +7,23 @@ use super::destructive_request::{DestructiveCommand, admit};
 use super::{Failure, FailureKind, Output, failure_output, output};
 use crate::cli_outcome::SessionState;
 use crate::cli_text::CliText;
+use crate::session_control;
 use crate::{
     invocation::{NamedSessionCommand, OutputFormat, ServerStopCommand},
     localization::Locale,
 };
-use orchbee_connection_handshake::ProcessState;
-use orchbee_local_client_protocol::ConnectClientError;
 use orchbee_local_runtime::{
-    ActivationState, ModeCheckedLocalSessionRendezvous as Rendezvous, NamedSessionDeleteFailure,
-    NamedSessionDeleteOutcome, NamedSessionDeleteReason as Reason, NamedSessionEntry,
-    RendezvousError, SessionCatalog as Catalog, SessionChangeFailure, SessionLabel,
-    SessionLifetimeObservation, SessionName,
+    ModeCheckedLocalSessionRendezvous as Rendezvous, NamedSessionDeleteFailure,
+    NamedSessionDeleteOutcome, NamedSessionDeleteReason as Reason, SessionCatalog as Catalog,
+    SessionChangeFailure, SessionLabel, SessionName,
 };
 use serde_json::{Value, json};
 use std::{
     io,
     time::{Duration, Instant},
 };
+
+pub(crate) mod desktop;
 
 pub(crate) fn run(command: &NamedSessionCommand, format: OutputFormat, locale: Locale) -> Output {
     if let Err(failure) = super::execution::admit(super::execution::Capability::NamedSessions) {
@@ -91,14 +91,10 @@ fn delete(
     };
     let result = (|| {
         signals.check_before(deadline)?;
-        let (base, _) = crate::local_activation::runtime_location()
-            .map_err(|error| local_error_at(error, "runtime-base"))?;
-        let root = data_root()?;
-        let catalog = Catalog::try_lock(&base, &root)
-            .map_err(|error| local_error_at(error, "runtime-base"))?;
-        Ok::<_, Failure>(catalog.delete(name, deadline, || {
+        session_control::delete(name, deadline, || {
             signals.take().map(|signal| signal.is_some())
-        }))
+        })
+        .map_err(failed_step)
     })();
     let pending = matches!(&result, Ok(Err(failure)) if failure.pending);
     let mut finalization = None;
@@ -170,7 +166,7 @@ fn rename(
     format: OutputFormat,
     locale: Locale,
 ) -> Output {
-    let (result, finalization) = change(|catalog| catalog.set_label(name, label));
+    let (result, finalization) = change(|catalog| catalog.set_label(name, Some(label)));
     let mut output = match result {
         Ok(result) => {
             let reason = result.as_ref().err().map(change_reason);
@@ -219,18 +215,7 @@ fn change(
     };
     let result = (|| -> Result<Result<bool, SessionChangeFailure>, Failure> {
         signals.check_before(deadline)?;
-        // A computer where no Session ran yet has no runtime base, which the catalog lock needs.
-        let base = crate::local_activation::prepared_runtime_base()
-            .map_err(|error| local_error_at(error, "runtime-base"))?;
-        let root = data_root()?;
-        let catalog = match Catalog::try_lock(&base, &root) {
-            Ok(catalog) => catalog,
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                return Ok(Err(SessionChangeFailure::InUse));
-            }
-            Err(error) => return Err(local_error_at(error, "runtime-base")),
-        };
-        Ok(effect(&catalog))
+        session_control::change(effect).map_err(failed_step)
     })();
     match signals.finish() {
         Ok(Finish::Clear) => (result, None),
@@ -287,12 +272,8 @@ fn failed(failure: Failure, format: OutputFormat, locale: Locale) -> Output {
         locale,
     )
 }
-fn data_root() -> Result<orchbee_local_runtime::DataRoot, Failure> {
-    orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
-        .map_err(|_| local_error(io::ErrorKind::NotFound.into()))
-}
-fn local_error(error: io::Error) -> Failure {
-    local_error_at(error, "runtime-directory")
+fn failed_step(failed: session_control::Failed) -> Failure {
+    local_error_at(failed.error, failed.stage)
 }
 fn local_error_at(error: io::Error, stage: &str) -> Failure {
     if error.kind() == io::ErrorKind::TimedOut {
@@ -309,17 +290,7 @@ fn list(format: OutputFormat, locale: Locale) -> Output {
         Err(_) => return failed(Failure::new(FailureKind::InternalFailure), format, locale),
     };
     let collected = (|| {
-        let (base, _) = crate::local_activation::runtime_location()
-            .map_err(|error| local_error_at(error, "runtime-base"))?;
-        let unstarted = crate::local_activation::runtime_base_unstarted()
-            .map_err(|error| local_error_at(error, "runtime-base"))?;
-        let root = data_root()?;
-        let entries = if unstarted {
-            Vec::new()
-        } else {
-            Catalog::list(&base, &root, deadline)
-                .map_err(|error| local_error_at(error, "runtime-base"))?
-        };
+        let entries = session_control::entries(deadline).map_err(failed_step)?;
         let mut documents = Vec::new();
         let mut rows = Vec::new();
         let mut absent = false;
@@ -335,7 +306,9 @@ fn list(format: OutputFormat, locale: Locale) -> Output {
             {
                 return Err(Failure::new(FailureKind::Cancelled));
             }
-            let (state, pid) = observe(&entry, deadline, &signals)?;
+            let session_control::Observed { state, pid, .. } =
+                session_control::observe(&entry, deadline, signals.poll_fd())
+                    .map_err(failed_step)?;
             let [endpoint, _] = Rendezvous::socket_paths(&entry.runtime);
             let path = Value::Object(serde_json::Map::from_iter([crate::native_path::detail(
                 &entry.runtime,
@@ -394,90 +367,6 @@ fn list(format: OutputFormat, locale: Locale) -> Output {
     output
 }
 
-fn observe(
-    entry: &NamedSessionEntry,
-    deadline: Instant,
-    signals: &ArmedSignals,
-) -> Result<(SessionState, Option<u32>), Failure> {
-    if entry.deleting {
-        return Ok((SessionState::Deleting, None));
-    }
-    if entry.unreadable {
-        return Ok((SessionState::Unreadable, None));
-    }
-    // Activation and deletion refuse this name while two folders spell it.
-    if entry.conflicted {
-        return Ok((SessionState::RecoveryRequired, None));
-    }
-    if entry.cold_recoverable().map_err(local_error)? {
-        return Ok((SessionState::Recoverable, None));
-    }
-    let session = match Rendezvous::from_runtime_directory(&entry.runtime) {
-        Ok(session) => session,
-        Err(RendezvousError::System { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
-            let state = match entry.absent_runtime_state().map_err(local_error)? {
-                // A Session `session create` made, or one that keeps only its settings or
-                // saved machines, has never run.
-                None if entry.has_folder => SessionState::Stopped,
-                None => SessionState::Absent,
-                Some(ActivationState::Stopped { .. }) => SessionState::Stopped,
-                _ => SessionState::RecoveryRequired,
-            };
-            return Ok((state, None));
-        }
-        Err(_) => return Err(local_error(io::ErrorKind::InvalidData.into())),
-    };
-    match super::server_query::read(session.client_socket_path(), deadline, signals.poll_fd()) {
-        // The answering Server comes first.
-        Ok(result) => Ok(match result.processes().first() {
-            Some(server) => (
-                if server.state == ProcessState::Stopping {
-                    SessionState::Stopping
-                } else {
-                    SessionState::Running
-                },
-                Some(server.pid.get()),
-            ),
-            None => (SessionState::Running, None),
-        }),
-        Err(ConnectClientError::ConnectFailed(error))
-            if matches!(
-                error.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-            ) =>
-        {
-            let marker = session.activation_state().map_err(local_error)?;
-            let lifetime = session
-                .observe_session_lifetime_lock()
-                .map_err(local_error)?;
-            let state = if entry.accepts_runtime_state(marker) {
-                inactive_state(marker, lifetime)
-            } else {
-                SessionState::RecoveryRequired
-            };
-            Ok((state, None))
-        }
-        Err(ConnectClientError::ConnectFailed(error) | ConnectClientError::Io(error)) => {
-            Err(local_error(error))
-        }
-        Err(_) => Err(local_error_at(io::ErrorKind::InvalidData.into(), "socket")),
-    }
-}
-
-fn inactive_state(marker: ActivationState, lifetime: SessionLifetimeObservation) -> SessionState {
-    match (marker, lifetime) {
-        (
-            ActivationState::Absent,
-            SessionLifetimeObservation::Absent | SessionLifetimeObservation::Free,
-        ) => SessionState::Absent,
-        (ActivationState::Stopped { .. }, SessionLifetimeObservation::Free) => {
-            SessionState::Stopped
-        }
-        (ActivationState::Active, SessionLifetimeObservation::Held) => SessionState::Starting,
-        _ => SessionState::RecoveryRequired,
-    }
-}
-
 fn delete_output(
     name: &str,
     result: Result<NamedSessionDeleteOutcome, NamedSessionDeleteFailure>,
@@ -515,15 +404,7 @@ fn delete_output(
             },
         ),
     };
-    let reason_token = reason.map(|reason| match reason {
-        Reason::DefaultSession => "default-session",
-        Reason::InUse => "in-use",
-        Reason::RecoveryRequired => "recovery-required",
-        Reason::Filesystem => "filesystem",
-        Reason::TimedOut => "timed-out",
-        Reason::Interrupted => "interrupted",
-        Reason::Unsupported => "unsupported-platform",
-    });
+    let reason_token = reason.map(delete_reason);
     let result = json!({"name":name,"outcome":outcome,"reason":reason_token,"pending":pending});
     let diagnostic = CliText::new(locale).cli_session_delete(name, outcome, reason);
     let mut output = emit(
@@ -541,6 +422,19 @@ fn delete_output(
         }
     }
     output
+}
+
+/// The reason a refused or unfinished `session delete` names.
+const fn delete_reason(reason: Reason) -> &'static str {
+    match reason {
+        Reason::DefaultSession => "default-session",
+        Reason::InUse => "in-use",
+        Reason::RecoveryRequired => "recovery-required",
+        Reason::Filesystem => "filesystem",
+        Reason::TimedOut => "timed-out",
+        Reason::Interrupted => "interrupted",
+        Reason::Unsupported => "unsupported-platform",
+    }
 }
 
 fn emit(

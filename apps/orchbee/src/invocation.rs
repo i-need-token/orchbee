@@ -716,6 +716,8 @@ pub(crate) enum Request {
     MachineLink,
     /// The desktop window's saved machines, for its Main over pipes.
     DesktopMachines,
+    /// This computer's Sessions for the desktop window's Session switcher, over pipes.
+    DesktopSessions,
     /// One admitted Client connection to a saved machine's Session, relayed for the desktop window.
     DesktopSession(String),
     Machine {

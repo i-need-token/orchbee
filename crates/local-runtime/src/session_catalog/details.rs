@@ -146,12 +146,13 @@ pub(crate) fn create(
     writer.replace(&serde_json::to_vec_pretty(&record).map_err(io::Error::other)?)
 }
 
-/// Sets `session`'s display name and keeps the rest of its details; answers whether it changed.
-/// A record this build cannot use is refused as `InvalidData` and stays as it is.
+/// Sets `session`'s display name, or removes it for `None`, and keeps the rest of its details;
+/// answers whether it changed. A record this build cannot use is refused as `InvalidData` and
+/// stays as it is.
 pub(crate) fn set_label(
     root: &DataRoot,
     session: &SessionName,
-    label: &SessionLabel,
+    label: Option<&SessionLabel>,
 ) -> io::Result<bool> {
     let (mut writer, opened) = file(root, session).acquire(LIMIT, admits)?;
     let mut record = match opened? {
@@ -159,10 +160,10 @@ pub(crate) fn set_label(
         OpenedRecord::Readable(bytes) => parse(&bytes).ok_or(io::ErrorKind::InvalidData)?,
         OpenedRecord::Unusable(_) => return Err(io::ErrorKind::InvalidData.into()),
     };
-    if record.label.as_deref() == Some(label.as_str()) {
+    if record.label.as_deref() == label.map(SessionLabel::as_str) {
         return Ok(false);
     }
-    record.label = Some(label.as_str().to_owned());
+    record.label = label.map(|label| label.as_str().to_owned());
     writer.replace(&serde_json::to_vec_pretty(&record).map_err(io::Error::other)?)?;
     Ok(true)
 }

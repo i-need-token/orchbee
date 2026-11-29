@@ -1,27 +1,8 @@
 //! Stop observation rendering keeps known facts separate from wait disposition.
-use super::{Locale, Output, OutputFormat, StopId, emit, id_text};
+use super::{Locale, Output, OutputFormat, emit, id_text};
+use crate::session_control::{Answer, Observation};
 use orchbee_local_client_protocol::{SessionStopStatus, StopFailure, StopPhase};
 use serde_json::{Value, json};
-
-#[derive(Clone, Copy)]
-pub(super) enum Observation {
-    Stopped,
-    /// The Server and its Worker ended through `exit` with no terminal open; no stop record exists.
-    Exited,
-    Server(SessionStopStatus),
-    Unavailable(&'static str),
-    Unknown(&'static str),
-}
-
-pub(super) struct Answer {
-    pub(super) id: StopId,
-    pub(super) observation: Observation,
-    pub(super) wait: Option<&'static str>,
-    pub(super) query: bool,
-    /// The Session runs as administrator and refused this standard Client; text only, the
-    /// document keeps its `unavailable` reason.
-    pub(super) elevated_session: bool,
-}
 
 fn phase(phase: StopPhase) -> &'static str {
     match phase {

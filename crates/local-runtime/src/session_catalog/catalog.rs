@@ -220,12 +220,12 @@ impl SessionCatalog {
         made
     }
 
-    /// Sets the display name of the Session `name`; answers whether it changed. `default` always
-    /// exists, even before anything is saved for it.
+    /// Sets the display name of the Session `name`, or removes it for `None`; answers whether it
+    /// changed. `default` always exists, even before anything is saved for it.
     pub fn set_label(
         &self,
         name: &SessionName,
-        label: &SessionLabel,
+        label: Option<&SessionLabel>,
     ) -> Result<bool, SessionChangeFailure> {
         let name = self.existing(name)?;
         details::set_label(self.durable.root(), &name, label)

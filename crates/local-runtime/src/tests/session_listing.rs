@@ -90,10 +90,10 @@ fn created_sessions_list_in_order_and_a_copy_takes_only_settings_and_machines() 
     std::thread::sleep(Duration::from_millis(5));
     catalog.create(&name("alpha"), None, None, &env).unwrap();
     let renamed = SessionLabel::parse("Client work").unwrap();
-    assert!(catalog.set_label(&name("Work"), &renamed).unwrap());
-    assert!(!catalog.set_label(&name("work"), &renamed).unwrap());
+    assert!(catalog.set_label(&name("Work"), Some(&renamed)).unwrap());
+    assert!(!catalog.set_label(&name("work"), Some(&renamed)).unwrap());
     assert!(matches!(
-        catalog.set_label(&name("nobody"), &renamed),
+        catalog.set_label(&name("nobody"), Some(&renamed)),
         Err(SessionChangeFailure::NotFound)
     ));
     drop(catalog);

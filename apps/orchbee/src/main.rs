@@ -18,6 +18,7 @@ mod presentation;
 mod relaunch;
 mod release_store;
 mod self_command;
+mod session_control;
 mod startup_wait;
 mod tui_backend;
 mod tui_shell;
@@ -165,6 +166,7 @@ fn main() -> ExitCode {
             Ok(invocation::Request::MachineHubHold) => cli::machines::hub::hold(locale),
             Ok(invocation::Request::MachineLink) => cli::machines::link::serve(locale),
             Ok(invocation::Request::DesktopMachines) => cli::machines::desktop::serve(locale),
+            Ok(invocation::Request::DesktopSessions) => cli::named_sessions::desktop::serve(),
             Ok(invocation::Request::DesktopSession(machine)) => {
                 cli::machines::desktop_session::serve(&machine)
             }

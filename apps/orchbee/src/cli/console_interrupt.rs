@@ -52,6 +52,15 @@ impl SignalWatch for ArmedSignals {
     }
 }
 
+impl crate::session_control::StopWatch for ArmedSignals {
+    fn interrupted(&mut self) -> bool {
+        self.take().is_ok_and(|signal| signal.is_some())
+    }
+    fn wake(&self) -> Option<LocalIo<'_>> {
+        self.poll_fd()
+    }
+}
+
 pub(super) enum Finish {
     Clear,
     Cancelled { finalization: SourceFinalization },
