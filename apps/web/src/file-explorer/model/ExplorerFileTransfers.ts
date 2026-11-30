@@ -3,15 +3,13 @@ import { fileExplorerMessages } from '@orchbee/i18n';
 import {
 	type FileEntry,
 	type FilePathRules,
-	type FileResult,
-	type FileTreePort,
-	filePathBatches,
 	filePathChild,
 	filePathKey,
 	filePathName,
 } from '../../file-session';
 import type { ExplorerMovedFile } from '../types/explorer-file-operations';
 import { mutationFailureReason } from '../utils/mutationFailureReason';
+import { askOverwrite, type ExplorerOverwrite } from './askOverwrite';
 import { distinctParents } from './distinctParents';
 import type { ExplorerFileContext, ExplorerFileRun } from './ExplorerFileContext';
 import type { ExplorerItem } from './explorer-item';
@@ -19,6 +17,7 @@ import { explorerDropFolder, isDirectlyIn } from './explorer-drop';
 import type { ExplorerUndoElements } from './ExplorerUndoElements';
 import { filePathParents } from './filePathParents';
 import { isNameableItem } from './isNameableItem';
+import { standingAt } from './standingAt';
 import { type ExplorerFileFailure, transferFiles } from './transferFiles';
 
 interface ExplorerFileTransfersOptions {
@@ -26,32 +25,11 @@ interface ExplorerFileTransfersOptions {
 	readonly elements: ExplorerUndoElements;
 }
 
-/** What to do about the items that already stand where a move goes. */
-type Overwrite = 'merge' | 'replace';
-
 /** An item to move and where it goes, with what stands there. */
 interface PlannedMove {
 	readonly item: ExplorerItem;
 	readonly standing: FileEntry | null;
 	readonly to: string;
-}
-
-/** What stands at each of these paths, by its key. */
-async function standingAt(
-	tree: FileTreePort,
-	paths: readonly string[],
-	rules: FilePathRules,
-	signal: AbortSignal,
-): Promise<FileResult<ReadonlyMap<string, FileEntry>>> {
-	const standing = new Map<string, FileEntry>();
-	for (const batch of filePathBatches(paths)) {
-		const result = await tree.stat(batch, signal);
-		if (result.kind === 'error') return result;
-		for (const item of result.value) {
-			if (item.kind === 'entry') standing.set(filePathKey(item.path, rules), item.entry);
-		}
-	}
-	return { kind: 'ok', value: standing };
 }
 
 /** Whether a folder stands where a folder goes, so VS Code offers to merge them; links never merge. */
@@ -170,7 +148,14 @@ export class ExplorerFileTransfers {
 			return { item, standing: standing.value.get(filePathKey(to, rules)) ?? null, to };
 		});
 		const taken = moves.filter((move) => move.standing !== null);
-		const overwrite = taken.length === 0 ? null : await this.#askOverwrite(taken);
+		const overwrite =
+			taken.length === 0
+				? null
+				: await askOverwrite(
+						this.#context,
+						taken.map(({ item, to }) => ({ name: item.name, path: to })),
+						taken.some(merges),
+					);
 		if (taken.length > 0 && overwrite === null) return;
 		const suffix = this.#suffix(items);
 		const moved: ExplorerMovedFile[] = [];
@@ -206,7 +191,7 @@ export class ExplorerFileTransfers {
 		{ cancelled, requests, session }: ExplorerFileRun,
 		moves: readonly PlannedMove[],
 		folder: string,
-		overwrite: Overwrite | null,
+		overwrite: ExplorerOverwrite | null,
 		rules: FilePathRules,
 		moved: ExplorerMovedFile[],
 	): Promise<ExplorerFileFailure | null> {
@@ -241,37 +226,6 @@ export class ExplorerFileTransfers {
 			);
 		}
 		return failure;
-	}
-
-	/**
-	 * VS Code's question about items that already stand where others go: whether to replace them, or,
-	 * when a folder meets a folder, to merge or replace; null for neither.
-	 */
-	async #askOverwrite(taken: readonly PlannedMove[]): Promise<Overwrite | null> {
-		const { format } = this.#context;
-		const names = this.#context.names(taken.map(({ item, to }) => ({ name: item.name, path: to })));
-		const values = { count: taken.length, name: taken[0]?.item.name ?? '' };
-		const replace = format(fileExplorerMessages.replaceConfirm);
-		if (!taken.some(merges)) {
-			const answer = await this.#context.ask({
-				detail: format(fileExplorerMessages.questionIrreversible),
-				focus: 'cancel',
-				message: format(fileExplorerMessages.replaceQuestion, values),
-				names,
-				primary: replace,
-			});
-			return answer.choice === 'primary' ? 'replace' : null;
-		}
-		const answer = await this.#context.ask({
-			detail: format(fileExplorerMessages.mergeDetail),
-			focus: 'cancel',
-			message: format(fileExplorerMessages.mergeQuestion, values),
-			names,
-			primary: format(fileExplorerMessages.mergeConfirm),
-			secondary: replace,
-		});
-		if (answer.choice === 'primary') return 'merge';
-		return answer.choice === 'secondary' ? 'replace' : null;
 	}
 
 	#reportMove(failure: ExplorerFileFailure | null, rules: FilePathRules): void {

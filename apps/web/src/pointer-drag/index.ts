@@ -8,3 +8,4 @@ export type {
 } from './pointer-drag-types';
 export { registerPointerDropTarget } from './pointer-drop-targets';
 export { startPointerDrag } from './startPointerDrag';
+export { registerSystemFileDropTarget, SYSTEM_FILE_DRAG } from './system-file-drag';

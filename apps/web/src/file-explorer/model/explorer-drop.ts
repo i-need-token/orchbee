@@ -31,6 +31,18 @@ export function explorerDropFolder(
 }
 
 /**
+ * How the Explorer takes a drag of files from outside over `target`, or over the space below its rows
+ * for null, as VS Code's does: it copies them wherever its own could go; null refuses.
+ */
+export function explorerImportReaction(
+	target: ExplorerItem | null,
+): VirtualTreeDropReaction | null {
+	if (target === null) return { copies: true };
+	if (!isNameableItem(target)) return null;
+	return target.directory ? { autoExpand: true, copies: true } : { bubble: 'up', copies: true };
+}
+
+/**
  * How the Explorer takes a drag of its own `items` over `target`, or over the space below its rows
  * for null, by VS Code's rules; null refuses. Nothing drops on itself or inside itself, and a move
  * has somewhere to go. A folder takes the drop and opens under a pointer that rests on it; a file

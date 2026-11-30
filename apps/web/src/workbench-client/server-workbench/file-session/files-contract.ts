@@ -134,6 +134,10 @@ const identitySchema = z
 	.refine((value) => /[1-9a-f]/.test(value));
 const pathSchema = textSchema(MAXIMUM_PATH_BYTES, 1);
 const pathsSchema = z.array(pathSchema).min(1).max(256);
+/** A path below a folder: names joined by `/`. */
+const relativePathSchema = pathSchema.refine((path) =>
+	path.split('/').every((name) => name !== '' && name !== '.' && name !== '..'),
+);
 const pageCursorSchema = z.string().regex(/^[0-9a-f]{32}$/);
 const encodingSchema = z.string().regex(/^[a-z0-9]{1,24}$/);
 const tokenSchema = z
@@ -472,6 +476,26 @@ const fsTransferResultSchema = z
 			.max(256),
 	})
 	.transform(({ items }) => items);
+/** How each folder an import declared ended: where it stands below the target folder, or why not. */
+const fsImportResultSchema = z
+	.strictObject({
+		items: z
+			.array(
+				z.union([
+					z
+						.strictObject({ index: safeIntegerSchema, path: relativePathSchema })
+						.transform((item) => ({ ...item, kind: 'ok' as const })),
+					z
+						.strictObject({ error: errorSchema, index: safeIntegerSchema })
+						.transform((item) => ({ ...item, kind: 'error' as const })),
+				]),
+			)
+			.max(1000),
+	})
+	.transform(({ items }) => items);
+const fsImportFileResultSchema = z
+	.strictObject({ path: relativePathSchema })
+	.transform(({ path }) => path);
 const fsDeleteResultSchema = z
 	.strictObject({ items: pathItemsSchema, stash: identitySchema.optional() })
 	.transform(({ items, stash }) => ({ items, stash: stash ?? null }));
@@ -610,15 +634,30 @@ const searchNextResultSchema = z
 
 const pathsRequestSchema = <Op extends 'fs.release' | 'fs.ungrant'>(op: Op) =>
 	z.strictObject({ op: z.literal(op), paths: pathsSchema, workspaceId: identitySchema });
+const conflictSchema = z.enum(['fail', 'increment', 'merge', 'replace']);
 const transferRequestSchema = <Op extends 'fs.copy' | 'fs.move'>(op: Op) =>
 	z.strictObject({
-		conflict: z.enum(['fail', 'increment', 'merge', 'replace']),
+		conflict: conflictSchema,
 		op: z.literal(op),
 		requestId: identitySchema,
 		sources: pathsSchema,
 		targetDirectory: pathSchema,
 		workspaceId: identitySchema,
 	});
+const importItemSchema = z.discriminatedUnion('type', [
+	z.strictObject({
+		conflict: conflictSchema,
+		path: relativePathSchema,
+		type: z.literal('directory'),
+	}),
+	z.strictObject({
+		conflict: conflictSchema,
+		path: relativePathSchema,
+		size: safeIntegerSchema,
+		type: z.literal('file'),
+	}),
+]);
+const importItemsSchema = z.array(importItemSchema).min(1).max(1000);
 const repositoryRequestSchema = <Op extends 'repository.close' | 'repository.consent'>(op: Op) =>
 	z.strictObject({ op: z.literal(op), repository: pathSchema, workspaceId: identitySchema });
 
@@ -725,6 +764,45 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		fsGuessEncodingResultSchema,
+	),
+	'fs.import-begin': requestOperation(
+		z.strictObject({
+			import: sessionSchema,
+			items: importItemsSchema,
+			op: z.literal('fs.import-begin'),
+			requestId: identitySchema,
+			targetDirectory: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		fsImportResultSchema,
+	),
+	'fs.import-end': requestOperation(
+		z.strictObject({
+			import: sessionSchema,
+			op: z.literal('fs.import-end'),
+			workspaceId: identitySchema,
+		}),
+		emptyResultSchema,
+	),
+	/** The file's content follows as the Puts of `transfer`, the last committing. */
+	'fs.import-file': requestOperation(
+		z.strictObject({
+			import: sessionSchema,
+			index: safeIntegerSchema,
+			op: z.literal('fs.import-file'),
+			transfer: transferSchema,
+			workspaceId: identitySchema,
+		}),
+		fsImportFileResultSchema,
+	),
+	'fs.import-items': requestOperation(
+		z.strictObject({
+			import: sessionSchema,
+			items: importItemsSchema,
+			op: z.literal('fs.import-items'),
+			workspaceId: identitySchema,
+		}),
+		fsImportResultSchema,
 	),
 	'fs.list': requestOperation(
 		z.strictObject({
@@ -1042,6 +1120,11 @@ export const FILES_OPERATIONS = {
 		emptyResultSchema,
 	),
 } as const;
+
+/** Whether the contract admits an item of an import, whose request it would otherwise refuse whole. */
+export function admitsFilesImportItem(item: z.input<typeof importItemSchema>): boolean {
+	return importItemSchema.safeParse(item).success;
+}
 
 const fsReadChunkRequestSchema = z.strictObject({
 	length: z.int().min(16_384).max(131_072),

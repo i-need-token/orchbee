@@ -344,6 +344,9 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.confirmPasteNative.label': 'Confirm paste from outside',
 	'terminal.settings.page.fileBar.confirmPasteNative.description':
 		'Ask before pasting files and folders copied outside Orchbee.',
+	'terminal.settings.page.fileBar.autoOpenDroppedFile.label': 'Open dropped files',
+	'terminal.settings.page.fileBar.autoOpenDroppedFile.description':
+		'Open a file dropped on Explorer from outside Orchbee.',
 	'terminal.settings.page.fileBar.enableUndo.label': 'Undo',
 	'terminal.settings.page.fileBar.enableUndo.description':
 		'Undo and redo file and folder operations in Explorer.',

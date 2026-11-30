@@ -127,6 +127,18 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.folder.unreadable',
 		'Error notification when a folder in the Explorer tree could not be listed, so it shows empty, as VS Code reports it; {name} is the folder name and {reason} one of the read failure reasons, in lowercase.',
 	),
+	importFoldersConfirm: message(
+		'fileExplorer.import.foldersConfirm',
+		'Button in the Explorer’s question before it copies in folders dropped on the root from outside Orchbee, as VS Code words it; {count} is how many folders.',
+	),
+	importFoldersQuestion: message(
+		'fileExplorer.import.foldersQuestion',
+		'Title in the Explorer’s question before it copies in folders dropped on the root from outside Orchbee, as VS Code words it; {count} is how many folders and {name} the one folder’s name.',
+	),
+	importUnreadable: message(
+		'fileExplorer.import.unreadable',
+		'Error notification when the Explorer could not read files dropped on it from outside Orchbee, as VS Code words it; {count} is how many.',
+	),
 	insertPaths: message(
 		'fileExplorer.actions.insertPaths',
 		'Explorer context menu command, an Orchbee addition, that types the paths of the selected files and folders into the current terminal as dropping them there does.',
@@ -171,6 +183,10 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.mutationFailure.expired',
 		'Why an undo or redo in the Explorer failed, quoted in lowercase by its failure message: the machine let go of the deleted content it would bring back.',
 	),
+	mutationFailureIntoItself: message(
+		'fileExplorer.mutationFailure.intoItself',
+		'Why the Explorer copied no item dropped on it from outside Orchbee, quoted in lowercase by its failure message: it would be copied to where it is, or into itself.',
+	),
 	mutationFailureInvalidName: message(
 		'fileExplorer.mutationFailure.invalidName',
 		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: the machine takes no such name.',
@@ -183,9 +199,17 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.mutationFailure.readOnly',
 		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: the item or its folder cannot be written.',
 	),
+	mutationFailureReplacesItsFolder: message(
+		'fileExplorer.mutationFailure.replacesItsFolder',
+		'Why the Explorer copied no item dropped on it from outside Orchbee, quoted in lowercase by its failure message: what it would replace is a folder it lies in.',
+	),
 	mutationFailureTimeout: message(
 		'fileExplorer.mutationFailure.timeout',
 		'Why a change to a file or folder failed, quoted in lowercase by the Explorer’s failure messages: the machine that holds it did not finish in time.',
+	),
+	mutationFailureTooManyFiles: message(
+		'fileExplorer.mutationFailure.tooManyFiles',
+		'Why the Explorer could not copy in what was dropped on it from outside Orchbee, quoted in lowercase by its failure message: it holds more files and folders than one import takes.',
 	),
 	mutationFailureTrash: message(
 		'fileExplorer.mutationFailure.trash',
@@ -258,6 +282,10 @@ export const fileExplorerMessages = defineMessages({
 	progressCopying: message(
 		'fileExplorer.progress.copying',
 		'Notification with a Cancel button while the Explorer copies several items that take a while, as VS Code words it; {shape} is folders, files or mixed, and {count} how many.',
+	),
+	progressImporting: message(
+		'fileExplorer.progress.importing',
+		'Notification with a Cancel button while the Explorer copies in what was dropped on it from outside Orchbee and it takes a while, as VS Code words it; {count} is how many items were dropped and {name} the one item’s name.',
 	),
 	progressMoving: message(
 		'fileExplorer.progress.moving',
@@ -374,6 +402,10 @@ export const fileExplorerMessages = defineMessages({
 	undoFailed: message(
 		'fileExplorer.undo.failed',
 		'Error notification when Undo in the Explorer could not take a change back; {label} names the change and {reason} is one of the failure reasons, in lowercase.',
+	),
+	undoImport: message(
+		'fileExplorer.undo.import',
+		'What the undo question and an undo failure call items copied in by a drop from outside Orchbee, as VS Code words it; {count} is how many items and {name} the one item’s name.',
 	),
 	undoMove: message(
 		'fileExplorer.undo.move',

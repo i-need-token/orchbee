@@ -4,6 +4,11 @@ type DesktopFileHostSystem = 'linux' | 'macos' | 'windows';
 /** What Desktop does with this computer's own files that no Worker can, as VS Code's native host does. */
 export interface DesktopLocalFileHost {
 	readonly system: DesktopFileHostSystem;
+	/**
+	 * Where the files of the drop being handled are on this computer, in the drop's order, empty for
+	 * one that is nowhere on disk; null when Desktop does not tell. Call it while the drop event runs.
+	 */
+	droppedPaths(): Promise<readonly string[] | null>;
 	/** Shows the file or folder at a path on this computer selected in the system's file manager. */
 	reveal(path: string): void;
 	/**

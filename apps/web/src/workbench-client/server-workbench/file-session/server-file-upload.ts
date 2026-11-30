@@ -60,6 +60,62 @@ export async function putServerData<Value>(
 	return failed?.kind === 'error' ? failed : answer;
 }
 
+/**
+ * Sends a blob on `laneId` as `putServerData` sends bytes, reading it as the connection takes it;
+ * null once its content cannot be read, which leaves the transfer for its lane's close to end.
+ */
+export async function putServerBlob<Value>(
+	channel: ServerFileChannel,
+	laneId: bigint,
+	transfer: bigint,
+	content: Blob,
+	opening: Promise<FileResult<Value>>,
+	signal: AbortSignal,
+): Promise<FileResult<Value> | null> {
+	const { size } = content;
+	const sending = new Set<Promise<void>>();
+	let refused: FileResult<null> | null = null;
+	let answered = false;
+	void opening.then(() => {
+		answered = true;
+	});
+	let offset = 0;
+	do {
+		const end = Math.min(offset + channel.chunkLength, size);
+		const piece = await readBlob(content, offset, end);
+		if (piece === null) return null;
+		// An answer before the last piece is a failure, as a refused piece is.
+		if (answered || signal.aborted) break;
+		const sent: Promise<void> = put(
+			channel,
+			laneId,
+			transfer,
+			offset,
+			end === size,
+			piece,
+			signal,
+		).then((answer) => {
+			sending.delete(sent);
+			if (answer.kind === 'error') refused ??= answer;
+		});
+		sending.add(sent);
+		offset = end;
+		if (sending.size >= channel.chunkWindow) await Promise.race(sending);
+	} while (offset < size && refused === null);
+	const [answer] = await Promise.all([opening, ...sending]);
+	return answer.kind === 'ok' && refused !== null ? refused : answer;
+}
+
+/** A piece of a blob; null when its content cannot be read, as a file's that changed cannot. */
+async function readBlob(content: Blob, start: number, end: number): Promise<Uint8Array | null> {
+	try {
+		const piece = new Uint8Array(await content.slice(start, end).arrayBuffer());
+		return piece.byteLength === end - start ? piece : null;
+	} catch {
+		return null;
+	}
+}
+
 async function put(
 	channel: ServerFileChannel,
 	laneId: bigint,

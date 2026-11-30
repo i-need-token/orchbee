@@ -134,7 +134,7 @@ function hasFileIcon(row: VirtualTreeRow<string, ExplorerItem>): boolean {
  * files in the file overlay and follows the overlay's active tab, its rows carry VS Code's Git
  * decorations from the status Source Control reads, and they drag as the File Bar's files and folders,
  * which its tree takes as VS Code's does: a drop moves them, and copies them with the copy key held.
- * Its context menu holds the commands of VS Code's that Orchbee offers, among them VS Code's file
+ * A drop of files from outside Orchbee copies them in. Its context menu holds the commands of VS Code's that Orchbee offers, among them VS Code's file
  * operations, which name items in their rows, ask VS Code's questions in a dialog and undo through
  * the Workspace's stack. Escape returns the keys to the current terminal once VS Code's Escape has
  * nothing left to do in the tree.
@@ -227,10 +227,12 @@ export function FileExplorer({
 		tree,
 	});
 	const fileCommands = files?.commands ?? null;
+	const droppedPaths = useMemoizedFn(() => localFileHost?.droppedPaths() ?? Promise.resolve(null));
 	const dragAndDrop = useExplorerDrag({
+		droppedPaths,
+		files: fileCommands?.editable === true ? files : null,
 		platform,
 		state,
-		transfers: fileCommands?.editable === true ? (files?.transfers ?? null) : null,
 		workspaceId: session?.workspaceId ?? '',
 	});
 	const fileActions = useExplorerFileActions({

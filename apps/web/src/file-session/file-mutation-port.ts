@@ -6,7 +6,7 @@ import type { FileEntry } from './file-tree-port';
  * folder: fail it, replace that item, take the next free name as VS Code's simple incremental naming
  * does, "name copy" then "name copy 2", or merge a folder into the folder there.
  */
-type FileTransferConflict = 'fail' | 'increment' | 'merge' | 'replace';
+export type FileTransferConflict = 'fail' | 'increment' | 'merge' | 'replace';
 
 /** Each mutation names a fresh ID of 32 lowercase hex digits, under which the backend keeps it. */
 interface FileMutationRequest {

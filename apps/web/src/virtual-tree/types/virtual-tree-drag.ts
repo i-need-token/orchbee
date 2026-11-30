@@ -31,7 +31,7 @@ export interface VirtualTreeDragAndDrop<K, T> {
 	 * Whether `drag` may drop on `target`, or on the tree itself for null, below the rows or over its
 	 * scrollbar, and how the tree shows it; null refuses. The target is the row under the pointer, or
 	 * the item of a compact row whose name is under it. It runs again when the target or the keys
-	 * held change.
+	 * held change. Files dragged in from outside Orchbee arrive as a `SYSTEM_FILE_DRAG`.
 	 */
 	readonly over?:
 		| ((

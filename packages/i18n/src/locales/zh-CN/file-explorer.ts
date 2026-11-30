@@ -55,6 +55,11 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.find.subset':
 		'结果集仅包含所有匹配项的子集。请使你的搜索更加具体，以缩小结果范围。',
 	'fileExplorer.folder.unreadable': '无法读取文件夹 {name}（{reason}）',
+	'fileExplorer.import.foldersConfirm': '{count, plural, other {复制文件夹}}',
+	'fileExplorer.import.foldersQuestion':
+		'{count, plural, =1 {确定要复制“{name}”吗？} other {确定要复制这些文件夹吗？}}',
+	'fileExplorer.import.unreadable':
+		'{count, plural, =1 {无法访问拖入的文件，未能导入。} other {部分或全部拖入的文件无法访问，未能导入。}}',
 	'fileExplorer.merge.confirm': '合并',
 	'fileExplorer.merge.detail': '合并会将文件夹的内容合在一起，并替换同名文件。此操作不可逆！',
 	'fileExplorer.merge.question':
@@ -67,10 +72,13 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.mutationFailure.diskFull': '磁盘已满',
 	'fileExplorer.mutationFailure.exists': '已有同名的文件或文件夹',
 	'fileExplorer.mutationFailure.expired': '所需的内容已不再保留',
+	'fileExplorer.mutationFailure.intoItself': '目标是它自身或在它里面',
 	'fileExplorer.mutationFailure.invalidName': '名称无效',
 	'fileExplorer.mutationFailure.outsideScope': '它不在 Orchbee 可以在此更改的文件夹中',
 	'fileExplorer.mutationFailure.readOnly': '它是只读的',
+	'fileExplorer.mutationFailure.replacesItsFolder': '它会替换自身所在的文件夹',
 	'fileExplorer.mutationFailure.timeout': '机器响应超时',
+	'fileExplorer.mutationFailure.tooManyFiles': '文件太多',
 	'fileExplorer.mutationFailure.trash': '回收站未能接收它',
 	'fileExplorer.name.empty': '必须提供文件或文件夹名称。',
 	'fileExplorer.name.exists': '此位置已存在文件或文件夹 <b>{name}</b>。请选择其他名称。',
@@ -82,6 +90,8 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.paste.failed': '无法粘贴“{name}”（{reason}）',
 	'fileExplorer.progress.copying':
 		'{shape, select, folders {正在复制 {count} 个文件夹} files {正在复制 {count} 个文件} other {正在复制 {count} 个文件和文件夹}}',
+	'fileExplorer.progress.importing':
+		'{count, plural, =1 {正在复制 {name}} other {正在复制 # 个项目}}',
 	'fileExplorer.progress.label': '正在加载文件夹',
 	'fileExplorer.progress.moving':
 		'{shape, select, folders {正在移动 {count} 个文件夹} files {正在移动 {count} 个文件} other {正在移动 {count} 个文件和文件夹}}',
@@ -110,6 +120,7 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.undo.create': '创建 {name}',
 	'fileExplorer.undo.delete': '{count, plural, =1 {删除 {name}} other {删除 # 个文件}}',
 	'fileExplorer.undo.failed': '无法撤销“{label}”（{reason}）',
+	'fileExplorer.undo.import': '{count, plural, =1 {导入 {name}} other {导入 # 个项目}}',
 	'fileExplorer.undo.move': '{count, plural, =1 {移动 {name}} other {移动 # 个文件}}',
 	'fileExplorer.undo.moveItems':
 		'{shape, select, one {移动 {name}} folders {移动 {count} 个文件夹} files {移动 {count} 个文件} other {移动 {count} 个文件和文件夹}}',

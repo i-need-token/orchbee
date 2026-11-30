@@ -277,7 +277,12 @@ async function run(
 	} = await receiveConnection(targetWindow);
 	const backgroundStatus = new DesktopBackgroundStatusClient(backgroundStatusPort);
 	targetWindow.addEventListener('unload', () => backgroundStatus.dispose(), { once: true });
-	const fileHost = new DesktopFileHostClient(fileHostPort, system);
+	const takeFileDrop = receiveDesktopFileDrops(targetWindow);
+	const fileHost = new DesktopFileHostClient(
+		fileHostPort,
+		system,
+		async () => (await takeFileDrop())?.paths ?? null,
+	);
 	targetWindow.addEventListener('unload', () => fileHost.dispose(), { once: true });
 	// Before the unmount below, which the same end of the document runs on its unload.
 	targetWindow.addEventListener('pagehide', () => fileHost.leaveEdits(), { once: true });
@@ -522,7 +527,7 @@ async function run(
 		terminalInteractionConfigurationSource: terminalInteractionSettingsController,
 		terminalPlatformEffects: {
 			...browserPlatformEffects(targetWindow),
-			takeDroppedFileText: receiveDesktopFileDrops(targetWindow),
+			takeDroppedFileText: async () => (await takeFileDrop())?.text ?? null,
 		},
 		terminalPresentationConfigurationSource: terminalSettingsController,
 		terminalRuntime: serverSessionServes(

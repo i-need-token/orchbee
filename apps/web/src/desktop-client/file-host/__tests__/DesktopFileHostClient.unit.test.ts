@@ -13,7 +13,9 @@ function createClient() {
 		postMessage: (message: unknown) => messages.push(message),
 		start: () => undefined,
 	};
-	const client = new DesktopFileHostClient(port as unknown as MessagePort, 'windows');
+	const client = new DesktopFileHostClient(port as unknown as MessagePort, 'windows', () =>
+		Promise.resolve(null),
+	);
 	const { edits, quit } = client.portFor(null);
 	return {
 		client,

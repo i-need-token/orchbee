@@ -4,20 +4,33 @@ import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { useMemo, useRef } from 'react';
 
 import { FILE_DRAG, type FileDrag } from '../../file-drag';
-import type { PointerDrag } from '../../pointer-drag';
+import { type PointerDrag, SYSTEM_FILE_DRAG } from '../../pointer-drag';
 import type { VirtualTreeDragAndDrop, VirtualTreeSegment } from '../../virtual-tree';
 import { canOpenExplorerItem } from '../model/canOpenExplorerItem';
 import type { ExplorerItem } from '../model/explorer-item';
-import { explorerDropReaction } from '../model/explorer-drop';
+import { explorerDropReaction, explorerImportReaction } from '../model/explorer-drop';
+import type { ExplorerFileImports } from '../model/ExplorerFileImports';
 import type { ExplorerFileTransfers } from '../model/ExplorerFileTransfers';
 import type { ExplorerTreeState } from '../model/ExplorerTree';
+import { incomingItems } from '../model/incoming-files';
+
+/** What drops on the tree run. */
+interface ExplorerDropFiles {
+	readonly imports: ExplorerFileImports;
+	readonly transfers: ExplorerFileTransfers;
+}
 
 interface ExplorerDragOptions {
+	/** What drops on the tree run; null where its files cannot change, which refuses them. */
+	readonly files: ExplorerDropFiles | null;
+	/**
+	 * Where the files of the drop being handled are on the machine that holds the tree, in its order;
+	 * null when that is another machine.
+	 */
+	readonly droppedPaths: () => Promise<readonly string[] | null>;
 	/** Which platform's key makes a drop copy: Option on a Mac, Ctrl elsewhere. */
 	readonly platform: KeyboardShortcutPlatform;
 	readonly state: ExplorerTreeState;
-	/** What drops on the tree run; null where its files cannot change, which refuses them. */
-	readonly transfers: ExplorerFileTransfers | null;
 	readonly workspaceId: string;
 }
 
@@ -30,13 +43,15 @@ interface DraggedItems {
 /**
  * The Explorer's part in dragging its rows and dropping them on its tree, while one shows. A drag
  * carries the files and folders it holds, labelled as VS Code's Explorer labels one, with the entry's
- * name, or with how many entries it holds. The tree takes its own drags alone, as VS Code's does: a
- * drop moves what they carry, and copies it with the platform's copy key held.
+ * name, or with how many entries it holds. The tree takes its own drags, whose drop moves what they
+ * carry, and copies it with the platform's copy key held, and drags from outside Orchbee, whose drop
+ * copies the files in, as VS Code's does; it refuses every other.
  */
 export function useExplorerDrag({
+	droppedPaths,
+	files,
 	platform,
 	state,
-	transfers,
 	workspaceId,
 }: ExplorerDragOptions): VirtualTreeDragAndDrop<string, ExplorerItem> | undefined {
 	const intl = useOrchbeeIntl();
@@ -51,39 +66,41 @@ export function useExplorerDrag({
 		const own = dragged.current;
 		return own !== null && FILE_DRAG.read(drag) === own.drag ? own.items : null;
 	});
+	const sources = useMemoizedFn(() => droppedPaths());
 	return useMemo<VirtualTreeDragAndDrop<string, ExplorerItem> | undefined>(() => {
 		if (root === null || rules === null) return undefined;
 		const drag = (rows: readonly VirtualTreeSegment<string, ExplorerItem>[]) => {
 			const items = rows.map((row) => row.element);
 			const [first] = items;
-			const files: FileDrag = {
+			const carried: FileDrag = {
 				files: items.filter(canOpenExplorerItem).map((item) => item.path),
 				paths: items.map((item) => item.path),
 				rules,
 				workspaceId,
 			};
-			dragged.current = { drag: files, items };
+			dragged.current = { drag: carried, items };
 			const label =
 				items.length === 1 && first !== undefined ? first.name : intl.formatNumber(items.length);
-			return FILE_DRAG.carry(files, label);
+			return FILE_DRAG.carry(carried, label);
 		};
-		if (transfers === null) return { drag };
+		if (files === null) return { drag };
+		const { imports, transfers } = files;
 		return {
 			drag,
 			drop: (active, target) => {
+				const item = target?.element ?? null;
+				const transfer = SYSTEM_FILE_DRAG.read(active)?.transfer;
+				if (transfer) void imports.drop(incomingItems(transfer), item, sources());
 				const items = itemsOf(active);
-				if (items === null) return;
-				void transfers.drop(items, target?.element ?? null, copies(active));
+				if (items !== null) void transfers.drop(items, item, copies(active));
 			},
 			over: (active, target) => {
+				const item = target?.element ?? null;
+				if (SYSTEM_FILE_DRAG.read(active) !== undefined) return explorerImportReaction(item);
 				const items = itemsOf(active);
 				if (items === null) return null;
-				return explorerDropReaction(items, target?.element ?? null, {
-					copies: copies(active),
-					root,
-					rules,
-				});
+				return explorerDropReaction(items, item, { copies: copies(active), root, rules });
 			},
 		};
-	}, [copies, intl, itemsOf, root, rules, transfers, workspaceId]);
+	}, [copies, files, intl, itemsOf, root, rules, sources, workspaceId]);
 }

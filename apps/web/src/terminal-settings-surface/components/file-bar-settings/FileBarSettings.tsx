@@ -17,6 +17,7 @@ interface FileBarSettingsProps {
 
 /** The File Bar's on and off keys: what its views confirm, suggest, fetch and warn about. */
 type FileBarSwitchKey =
+	| 'explorer.auto_open_dropped_file'
 	| 'explorer.confirm_delete'
 	| 'explorer.confirm_drag_and_drop'
 	| 'explorer.confirm_paste_native'
@@ -55,6 +56,12 @@ const EXPLORER_SWITCHES: readonly FileBarSwitch[] = [
 		key: 'explorer.confirm_paste_native',
 		label: terminalSettingsMessages.pageFileBarConfirmPasteNativeLabel,
 		settingId: 'file-bar.confirm-paste-native',
+	},
+	{
+		description: terminalSettingsMessages.pageFileBarAutoOpenDroppedFileDescription,
+		key: 'explorer.auto_open_dropped_file',
+		label: terminalSettingsMessages.pageFileBarAutoOpenDroppedFileLabel,
+		settingId: 'file-bar.auto-open-dropped-file',
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarEnableUndoDescription,

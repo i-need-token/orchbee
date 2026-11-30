@@ -9,6 +9,7 @@ import type {
 	PointerDropTarget,
 } from './pointer-drag-types';
 import { dropTargetAt } from './pointer-drop-targets';
+import { pointerDragModifiers } from './pointerDragModifiers';
 
 /** The Tab Strip's threshold: a press turns into a drag once the pointer travels farther. */
 const DRAG_THRESHOLD = 10;
@@ -37,15 +38,6 @@ class ActivePointerDrag implements PointerDrag {
 function swallowEvent(event: MouseEvent): void {
 	event.preventDefault();
 	event.stopPropagation();
-}
-
-function modifiersOf(event: KeyboardEvent | PointerEvent): PointerDragModifiers {
-	return {
-		altKey: event.altKey,
-		ctrlKey: event.ctrlKey,
-		metaKey: event.metaKey,
-		shiftKey: event.shiftKey,
-	};
 }
 
 /**
@@ -149,7 +141,7 @@ export function startPointerDrag(
 		clientY = event.clientY;
 		if (drag !== null) {
 			event.preventDefault();
-			drag.modifiers = modifiersOf(event);
+			drag.modifiers = pointerDragModifiers(event);
 			placeLabel();
 			return;
 		}
@@ -170,7 +162,7 @@ export function startPointerDrag(
 		}
 		clientX = event.clientX;
 		clientY = event.clientY;
-		active.modifiers = modifiersOf(event);
+		active.modifiers = pointerDragModifiers(event);
 		follow(active);
 		const landed = target;
 		const point = accepted;
@@ -188,7 +180,7 @@ export function startPointerDrag(
 		if (active === null) return;
 		event.preventDefault();
 		event.stopPropagation();
-		active.modifiers = modifiersOf(event);
+		active.modifiers = pointerDragModifiers(event);
 		if (event.type === 'keydown' && event.key === 'Escape') cancel(true);
 		else follow(active);
 	};
@@ -213,7 +205,7 @@ export function startPointerDrag(
 	};
 
 	const begin = (cargo: PointerDragCargo, event: PointerEvent) => {
-		const active = new ActivePointerDrag(cargo.label, modifiersOf(event));
+		const active = new ActivePointerDrag(cargo.label, pointerDragModifiers(event));
 		drag = active;
 		attachCargo(cargo, active);
 		try {

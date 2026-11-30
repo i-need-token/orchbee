@@ -4,6 +4,7 @@ import type { FileMutationPort } from './file-mutation-port';
 import type { FilePickerPort } from './file-picker-port';
 import type { FilePathRules } from './file-resource';
 import type { FileSearchPort } from './file-search-port';
+import type { FileTransferPort } from './file-transfer-port';
 import type { FileTreePort } from './file-tree-port';
 import type { GitPort } from './git-port';
 
@@ -74,6 +75,8 @@ export interface FileWorkspaceSession {
 	readonly remote: boolean;
 	/** Quick Open's file lists and typed paths, and the Search view's text searches; only with `files-search`. */
 	readonly search: FileSearchPort;
+	/** Brings the Client's own files in; only with `files-edit`. */
+	readonly transfers: FileTransferPort;
 	readonly tree: FileTreePort;
 	readonly workspaceId: string;
 	/** Ends the session's streams, cursors and grants; its pending requests settle `cancelled`. */

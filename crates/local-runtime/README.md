@@ -1564,7 +1564,8 @@ every key's purpose, allowed values and default.
 | `agents.auto_allow.offer`                                                                   | `true`                           | file only                            |
 | `agents.quota_resume.enabled`                                                               | `false`                          | Agents / Resume after quota reset    |
 | `agents.quota_resume.prompt`                                                                | `"continue"`                     | Agents / Resume after quota reset    |
-| `explorer.confirm_delete`, `confirm_drag_and_drop`, `enable_undo`                           | `true`                           | File Bar / Explorer (Desktop)        |
+| `explorer.confirm_delete`, `confirm_drag_and_drop`                                          | `true`                           | File Bar / Explorer (Desktop)        |
+| `explorer.auto_open_dropped_file`, `enable_undo`                                            | `true`                           | File Bar / Explorer (Desktop)        |
 | `explorer.confirm_undo`                                                                     | `"default"`                      | File Bar / Explorer (Desktop)        |
 | `explorer.confirm_paste_native`                                                             | `true`                           | file only (Desktop)                  |
 | `git.open_repository_in_parent_folders`                                                     | `"prompt"`                       | file only (Desktop)                  |

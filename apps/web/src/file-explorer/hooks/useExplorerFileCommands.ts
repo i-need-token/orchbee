@@ -8,6 +8,7 @@ import type { UserSettingsControl } from '../../user-settings';
 import type { ExplorerEdit } from '../model/ExplorerEdit';
 import { ExplorerFileCommands } from '../model/ExplorerFileCommands';
 import { ExplorerFileContext } from '../model/ExplorerFileContext';
+import { ExplorerFileImports } from '../model/ExplorerFileImports';
 import type { ExplorerFileProgress } from '../model/ExplorerFileProgress';
 import { ExplorerFileTransfers } from '../model/ExplorerFileTransfers';
 import type { ExplorerQuestions } from '../model/ExplorerQuestions';
@@ -35,6 +36,7 @@ interface ExplorerFileCommandsOptions {
 /** A tree's file operations, by its commands and by drops on it. */
 interface ExplorerTreeFiles {
 	readonly commands: ExplorerFileCommands;
+	readonly imports: ExplorerFileImports;
 	readonly transfers: ExplorerFileTransfers;
 }
 
@@ -83,7 +85,11 @@ export function useExplorerFileCommands({
 		});
 		const elements = new ExplorerUndoElements(context);
 		const commands = new ExplorerFileCommands({ context, edit, elements, focusTree });
-		setFiles({ commands, transfers: new ExplorerFileTransfers({ context, elements }) });
+		setFiles({
+			commands,
+			imports: new ExplorerFileImports({ context, elements }),
+			transfers: new ExplorerFileTransfers({ context, elements }),
+		});
 		return () => {
 			setFiles(null);
 			commands.dispose();

@@ -3,10 +3,12 @@
 `src/pointer-drag/` drags things inside the window with the pointer, such as the File Bar's rows. It
 turns a press into a drag, shows the drag's label and the `grabbing` cursor, finds the drop target
 under the pointer, and ends the drag with a drop or a cancel. It never decides what a drop does: a
-target's `drop` invokes its owner's Action, as [Frontend Actions](../../../docs/frontend/actions.md)
-asks of a gesture's committed result. It never sees files dragged in from the operating system,
-which arrive as the browser's own drag events. The API and its contracts are the TSDoc of
-`startPointerDrag`, `PointerDragKind`, `registerPointerDropTarget` and `pointer-drag-types.ts`.
+target's `drop` hands it to the target's owner, which runs an Action where another invocation path
+has the same result, as [Frontend Actions](../../../docs/frontend/actions.md) asks. Files dragged in
+from outside Orchbee arrive as the browser's own drag events, which it turns into the same drags for
+the targets that take them. The API and its contracts are the TSDoc of `startPointerDrag`,
+`PointerDragKind`, `registerPointerDropTarget`, `registerSystemFileDropTarget` and
+`pointer-drag-types.ts`.
 
 ## Dragging from a surface and dropping on one
 
@@ -20,14 +22,17 @@ which arrive as the browser's own drag events. The API and its contracts are the
   returned function when it unmounts. The innermost registered element under the pointer takes the
   drag. `over` runs on every frame while the drag is over the element, so cache its answer by what
   it depends on, as the virtual tree caches it by row and keys held.
+- Register an element that also takes files from outside with `registerSystemFileDropTarget` and the
+  same target. Such a drag is of the kind `SYSTEM_FILE_DRAG`, whose payload holds the drop's
+  `DataTransfer` once it drops; read what it carries before `drop` returns.
 
 ## Decisions
 
 - **Pointer events, not the browser's drag and drop**, as the File Bar proposal asks. A browser
   drag shows the system's cursor and a snapshot for its image and carries only strings; a pointer
   drag shows the `grabbing` cursor every Orchbee drag shows, draws its label with the theme, and
-  carries live objects. Files from the system still need the browser's drag, which alone brings
-  them in.
+  carries live objects. Only the browser's drag brings files in from outside, so its events stand in
+  for the pointer there: the system draws that drag, and Escape and the keys held belong to it.
 - **Every key belongs to the drag.** A key pressed during a drag changes only the modifiers its
   targets read, and Escape cancels; no binding beneath hears it, as none hears keys during a system
   drag.
@@ -49,3 +54,5 @@ which arrive as the browser's own drag events. The API and its contracts are the
   listener removed by a zero-delay timeout swallows exactly that click.
 - While the source holds the pointer's capture, Chromium keeps `:hover` on the source, so nothing
   beneath shows hover during a drag and a target shows only its drop feedback.
+- Chromium names the element a drag enters as the `relatedTarget` of `dragleave`, and fires it at the
+  element the drag was over even when that element has left the document, where no ancestor hears it.

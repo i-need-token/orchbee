@@ -18,9 +18,10 @@ interface DesktopFileDropWindow {
 type DroppedFilePath = (file: File) => string;
 
 /**
- * Posts the paths of each drop of files to the page, which pastes them into the terminal it was
- * dropped on. The page sees a drop only where it accepted the drag, and only the preload can read a
- * dropped file's path, so this listens before the page's own listeners do.
+ * Posts the paths of each drop of files to the page, which pastes them into the terminal they were
+ * dropped on and compares them with where the Explorer would copy them. The page sees a drop only
+ * where it accepted the drag, and only the preload can read a dropped file's path, so this listens
+ * before the page's own listeners do.
  */
 export function installDesktopFileDropBridge(
 	targetWindow: DesktopFileDropWindow,
@@ -32,10 +33,13 @@ export function installDesktopFileDropBridge(
 		(event) => {
 			const files = event.dataTransfer?.files;
 			if (files === undefined || files.length === 0) return;
-			const paths = Array.from(files, pathOf).filter((path) => path !== '');
-			if (paths.length === 0) return;
+			const paths = Array.from(files, pathOf);
 			const message = DesktopFileDropWindowMessageSchema.safeParse({
-				text: formatDroppedPaths(paths, platform === 'win32' ? 'windows' : 'posix'),
+				paths,
+				text: formatDroppedPaths(
+					paths.filter((path) => path !== ''),
+					platform === 'win32' ? 'windows' : 'posix',
+				),
 				type: DESKTOP_FILE_DROP_WINDOW_MESSAGE,
 			});
 			if (!message.success) return;

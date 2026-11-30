@@ -121,6 +121,7 @@ function createHarness() {
 		getState: () => store.state.getState(),
 		// Desktop's file manager on Windows, whose name VS Code's titles below carry.
 		localFileHost: {
+			droppedPaths: () => Promise.resolve(null),
 			reveal: (path) => revealed.push(path),
 			saveAs: () => Promise.resolve(null),
 			system: 'windows',

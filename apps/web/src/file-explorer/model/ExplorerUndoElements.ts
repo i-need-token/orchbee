@@ -191,6 +191,39 @@ export class ExplorerUndoElements {
 		};
 	}
 
+	/**
+	 * Items brought in from outside, which an undo deletes. A redo brings back what the undo kept of
+	 * them, as VS Code's does.
+	 */
+	imported(paths: readonly string[], label: string, rules: FilePathRules): FileUndoElement {
+		const { operations, workspaceId } = this.#context;
+		const parents = filePathParents(paths, rules);
+		let stashes: readonly string[] = [];
+		return {
+			confirmBeforeUndo: this.#context.confirmsUndo(true),
+			label,
+			redo: (signal) =>
+				this.#held(async (mutations) => {
+					if (stashes.length === 0) return { code: 'undo-expired' };
+					const { error } = await restoreFiles(mutations, stashes, signal);
+					this.#context.settleLater(parents);
+					return error;
+				}),
+			resources: paths.map((path) => filePathKey(path, rules)),
+			source: EXPLORER_UNDO_SOURCE,
+			undo: (signal) =>
+				this.#held(async (mutations) => {
+					const discarded = await discardFiles(mutations, paths, true, signal);
+					if (discarded.error === null) {
+						stashes = discarded.stashes;
+						operations.tabs.deleted(workspaceId, paths, rules);
+					}
+					this.#context.settleLater(parents);
+					return discarded.error;
+				}),
+		};
+	}
+
 	/** Deleted items, of which an undo brings back what `stashes` keep. */
 	deleted(
 		deletion: ExplorerDeletion,

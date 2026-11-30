@@ -56,6 +56,11 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.find.subset':
 		'The result set only contains a subset of all matches. Be more specific in your search to narrow down the results.',
 	'fileExplorer.folder.unreadable': 'Unable to read the folder {name} ({reason})',
+	'fileExplorer.import.foldersConfirm': '{count, plural, =1 {Copy Folder} other {Copy Folders}}',
+	'fileExplorer.import.foldersQuestion':
+		'{count, plural, =1 {Are you sure you want to copy “{name}”?} other {Are you sure you want to copy folders?}}',
+	'fileExplorer.import.unreadable':
+		'{count, plural, =1 {The dropped file could not be accessed for import.} other {Some or all of the dropped files could not be accessed for import.}}',
 	'fileExplorer.merge.confirm': 'Merge',
 	'fileExplorer.merge.detail':
 		'Merging combines the contents of the folders and replaces files with the same name. This action is irreversible!',
@@ -69,10 +74,13 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.mutationFailure.diskFull': 'the disk is full',
 	'fileExplorer.mutationFailure.exists': 'a file or folder with that name already exists',
 	'fileExplorer.mutationFailure.expired': 'what it needs is no longer kept',
+	'fileExplorer.mutationFailure.intoItself': 'it would be copied onto or into itself',
 	'fileExplorer.mutationFailure.invalidName': 'the name is not valid',
 	'fileExplorer.mutationFailure.outsideScope': 'it is outside the folders Orchbee may change here',
 	'fileExplorer.mutationFailure.readOnly': 'it is read-only',
+	'fileExplorer.mutationFailure.replacesItsFolder': 'it would replace the folder it is in',
 	'fileExplorer.mutationFailure.timeout': 'the machine took too long to respond',
+	'fileExplorer.mutationFailure.tooManyFiles': 'there are too many files',
 	'fileExplorer.mutationFailure.trash': 'the trash did not take it',
 	'fileExplorer.name.empty': 'A file or folder name must be provided.',
 	'fileExplorer.name.exists':
@@ -86,6 +94,8 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.paste.failed': 'Unable to paste “{name}” ({reason})',
 	'fileExplorer.progress.copying':
 		'{shape, select, folders {Copying {count} folders} files {Copying {count} files} other {Copying {count} files and folders}}',
+	'fileExplorer.progress.importing':
+		'{count, plural, =1 {Copying {name}} other {Copying # resources}}',
 	'fileExplorer.progress.label': 'Loading folders',
 	'fileExplorer.progress.moving':
 		'{shape, select, folders {Moving {count} folders} files {Moving {count} files} other {Moving {count} files and folders}}',
@@ -115,6 +125,7 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.undo.create': 'Create {name}',
 	'fileExplorer.undo.delete': '{count, plural, =1 {Delete {name}} other {Delete # files}}',
 	'fileExplorer.undo.failed': 'Unable to undo “{label}” ({reason})',
+	'fileExplorer.undo.import': '{count, plural, =1 {Import {name}} other {Import # resources}}',
 	'fileExplorer.undo.move': '{count, plural, =1 {Move {name}} other {Move # files}}',
 	'fileExplorer.undo.moveItems':
 		'{shape, select, one {Move {name}} folders {Move {count} folders} files {Move {count} files} other {Move {count} files and folders}}',

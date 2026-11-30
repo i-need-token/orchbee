@@ -47,6 +47,7 @@ export type {
 	FileTextSearchEnd,
 	FileTextSpan,
 } from './file-search-port';
+export type { FileImportItem, FileImportOutcome, FileTransferPort } from './file-transfer-port';
 export type { FileUndoElement, FileUndoOutcome, FileUndoStack, FileUndoStep } from './file-undo';
 export type {
 	GitMutation,

@@ -64,7 +64,12 @@ export class DesktopFileHostClient {
 	readonly #savingAs = new Map<number, (path: string | null) => void>();
 	#unsaved = false;
 
-	constructor(port: MessagePort, system: DesktopSystem) {
+	/** `droppedPaths` takes the paths of the drop being handled, which the preload tells the page. */
+	constructor(
+		port: MessagePort,
+		system: DesktopSystem,
+		droppedPaths: () => Promise<readonly string[] | null>,
+	) {
 		this.#port = port;
 		this.#quit = {
 			answer: (ask) => {
@@ -80,6 +85,7 @@ export class DesktopFileHostClient {
 			},
 		};
 		this.#local = {
+			droppedPaths,
 			reveal: (path) => this.#post({ path, type: 'desktop-file-host-reveal-requested' }),
 			saveAs: (defaultPath) => this.#saveAs(defaultPath),
 			system,

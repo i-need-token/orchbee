@@ -27,6 +27,8 @@ export function mutationFailureReason(error: FileError): MessageDescriptor {
 			return fileExplorerMessages.mutationFailureReadOnly;
 		case 'timeout':
 			return fileExplorerMessages.mutationFailureTimeout;
+		case 'too-large':
+			return fileExplorerMessages.mutationFailureTooManyFiles;
 		case 'trash-failed':
 		case 'trash-unavailable':
 			return fileExplorerMessages.mutationFailureTrash;

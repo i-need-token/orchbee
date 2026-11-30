@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import {
 	registerPointerDropTarget,
+	registerSystemFileDropTarget,
 	startPointerDrag,
 	type PointerDrag,
 	type PointerDragCargo,
@@ -171,8 +172,10 @@ export function useTreeDrag<K, T>(
 			},
 		};
 		const unregister = registerPointerDropTarget(frame, target);
+		const unregisterFiles = registerSystemFileDropTarget(frame, target);
 		return () => {
 			unregister();
+			unregisterFiles();
 			viewport.setDropTarget(null);
 		};
 	}, [drop, frameReference, over, scrollbarReference, viewport]);

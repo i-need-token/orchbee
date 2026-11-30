@@ -248,6 +248,14 @@ export class ExplorerFileContext {
 		return true;
 	}
 
+	/** Whether a file dropped in from outside opens, VS Code's `explorer.autoOpenDroppedFile`. */
+	get opensDropped(): boolean {
+		return readSetting(
+			this.#settings?.getSnapshot().snapshot ?? null,
+			'explorer.auto_open_dropped_file',
+		);
+	}
+
 	/** Whether the Explorer undoes and redoes its operations, VS Code's `explorer.enableUndo`. */
 	get undoes(): boolean {
 		return readSetting(this.#settings?.getSnapshot().snapshot ?? null, 'explorer.enable_undo');

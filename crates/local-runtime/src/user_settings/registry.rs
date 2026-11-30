@@ -950,6 +950,17 @@ pub const SETTING_KEYS: &[SettingKey] = &[
     .clients(DESKTOP)
     .unreferenced(),
     key(
+        "explorer.auto_open_dropped_file",
+        V::Boolean,
+        D::Boolean(true),
+        (C::FileBar, G::Explorer),
+        CLIENT,
+        "Explorer opens a file dropped on it from outside Orchbee.",
+    )
+    .page()
+    .clients(DESKTOP)
+    .unreferenced(),
+    key(
         "explorer.enable_undo",
         V::Boolean,
         D::Boolean(true),
