@@ -33,15 +33,15 @@ const FILE_CAPABILITIES: readonly FileCapability[] = [
  * same connection; disposing it closes the sessions it opened.
  */
 export class ServerFileSessionPort implements FileSessionPort {
+	readonly capabilities: ReadonlySet<FileCapability>;
 	readonly scope: FileSessionScope | null;
-	readonly #capabilities: ReadonlySet<FileCapability>;
 	readonly #channel: ServerFileChannel;
 	readonly #machine: string;
 	readonly #remote: boolean;
 	readonly #sessions = new Set<ServerFileSession>();
 
 	constructor(options: ServerFileSessionOptions) {
-		this.#capabilities = new Set(
+		this.capabilities = new Set(
 			FILE_CAPABILITIES.filter((capability) => options.capabilities.includes(capability)),
 		);
 		this.#channel = ServerFileChannel.of(options.connection, options.remote);
@@ -55,7 +55,7 @@ export class ServerFileSessionPort implements FileSessionPort {
 
 	open(workspaceId: string): FileWorkspaceSession {
 		const session: ServerFileSession = new ServerFileSession({
-			capabilities: this.#capabilities,
+			capabilities: this.capabilities,
 			channel: this.#channel,
 			machine: this.#machine,
 			onClosed: () => this.#sessions.delete(session),

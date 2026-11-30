@@ -438,6 +438,80 @@ const gitRefsResultSchema = z
 			.max(256),
 	})
 	.transform(({ cursor, refs, remotes }) => ({ cursor: cursor ?? null, refs, remotes }));
+/** A commit message's bound, past which the backend cuts it. */
+const MAXIMUM_LOG_MESSAGE_BYTES = 65_536;
+const logPatternSchema = textSchema(MAXIMUM_NAME_BYTES, 1);
+const gitLogResultSchema = z
+	.strictObject({
+		commits: z
+			.array(
+				z
+					.strictObject({
+						authorEmail: textSchema(MAXIMUM_NAME_BYTES, 0),
+						authorName: textSchema(MAXIMUM_NAME_BYTES, 0),
+						authorTimeMs: z.int(),
+						commit: commitSchema,
+						commitTimeMs: z.int(),
+						message: textSchema(MAXIMUM_LOG_MESSAGE_BYTES, 0),
+						messageCut: z.boolean().optional(),
+						parents: z.array(commitSchema).max(256),
+						path: pathSchema.optional(),
+						refs: z.array(textSchema(MAXIMUM_NAME_BYTES, 1)).max(256),
+						statistics: z
+							.strictObject({
+								deletions: safeIntegerSchema,
+								files: safeIntegerSchema,
+								insertions: safeIntegerSchema,
+							})
+							.optional(),
+					})
+					.transform(({ path, statistics, ...commit }) => ({
+						...commit,
+						path: path ?? null,
+						statistics: statistics ?? null,
+					})),
+			)
+			.max(1000),
+		cursor: pageCursorSchema.optional(),
+	})
+	.transform(({ commits, cursor }) => ({ commits, cursor: cursor ?? null }));
+const gitChangesResultSchema = z
+	.strictObject({
+		changes: z
+			.array(
+				z
+					.strictObject({
+						deletions: safeIntegerSchema.optional(),
+						insertions: safeIntegerSchema.optional(),
+						original: pathSchema.optional(),
+						path: pathSchema,
+						type: z.enum(['added', 'deleted', 'modified', 'renamed']),
+					})
+					.transform(({ original, path, type }) => ({ original: original ?? null, path, type })),
+			)
+			.max(2000),
+		cursor: pageCursorSchema.optional(),
+	})
+	.transform(({ changes, cursor }) => ({ changes, cursor: cursor ?? null }));
+const historyEntrySchema = z
+	.strictObject({
+		id: identitySchema,
+		label: textSchema(MAXIMUM_NAME_BYTES, 1).optional(),
+		size: safeIntegerSchema,
+		source: z.enum(['move', 'rename', 'restore', 'save']),
+		timestamp: z.int(),
+	})
+	.transform(({ label, ...entry }) => ({ ...entry, label: label ?? null }));
+const historyListResultSchema = z
+	.strictObject({ entries: z.array(historyEntrySchema).max(50) })
+	.transform(({ entries }) => entries);
+const historyFilesResultSchema = z.strictObject({
+	more: z.boolean(),
+	paths: z.array(pathSchema).max(512),
+});
+const historyLocateResultSchema = z
+	.strictObject({ path: pathSchema })
+	.transform(({ path }) => path);
 const gitUserConfigResultSchema = z
 	.strictObject({
 		email: textSchema(MAXIMUM_NAME_BYTES, 0).optional(),
@@ -579,6 +653,9 @@ const fetchFields = {
 	requestId: identitySchema,
 	workspaceId: identitySchema,
 };
+const historyMutationFields = <Op extends 'history.delete' | 'history.rename' | 'history.restore'>(
+	op: Op,
+) => ({ op: z.literal(op), requestId: identitySchema, workspaceId: identitySchema });
 const answerFields = {
 	op: z.literal('relay.answer'),
 	prompt: identitySchema,
@@ -871,6 +948,7 @@ export const FILES_OPERATIONS = {
 		z.strictObject({
 			encoding: encodingSchema.optional(),
 			forceText: flagSchema,
+			history: identitySchema.optional(),
 			limit: z.int().min(0),
 			mode: z.enum(['bytes', 'text']),
 			op: z.literal('fs.read'),
@@ -930,6 +1008,17 @@ export const FILES_OPERATIONS = {
 		}),
 		fsWriteResultSchema,
 	),
+	'git.changes': requestOperation(
+		z.strictObject({
+			cursor: pageCursorSchema.optional(),
+			from: commitSchema.optional(),
+			op: z.literal('git.changes'),
+			repository: pathSchema,
+			to: commitSchema,
+			workspaceId: identitySchema,
+		}),
+		gitChangesResultSchema,
+	),
 	'git.check-ignore': requestOperation(
 		z.strictObject({
 			op: z.literal('git.check-ignore'),
@@ -978,6 +1067,23 @@ export const FILES_OPERATIONS = {
 		doneSchema,
 	),
 	'git.init': requestOperation(gitPathRequestSchema('git.init'), gitInitResultSchema),
+	'git.log': requestOperation(
+		z.strictObject({
+			all: flagSchema,
+			author: logPatternSchema.optional(),
+			cursor: pageCursorSchema.optional(),
+			follow: flagSchema,
+			grep: logPatternSchema.optional(),
+			limit: z.int().min(1).max(1000),
+			op: z.literal('git.log'),
+			path: pathSchema.optional(),
+			repository: pathSchema,
+			revisions: z.array(gitNameSchema).min(1).max(256).optional(),
+			statistics: flagSchema,
+			workspaceId: identitySchema,
+		}),
+		gitLogResultSchema,
+	),
 	'git.mark-safe': requestOperation(gitPathRequestSchema('git.mark-safe'), doneSchema),
 	'git.output': requestOperation(
 		z.strictObject({
@@ -1059,6 +1165,60 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		gitUserConfigResultSchema,
+	),
+	'history.delete': requestOperation(
+		z.union([
+			z.strictObject({
+				...historyMutationFields('history.delete'),
+				all: otherFormSchema,
+				entries: z.array(identitySchema).min(1).max(50),
+				path: pathSchema,
+			}),
+			z.strictObject({ ...historyMutationFields('history.delete'), all: z.literal(true) }),
+		]),
+		emptyResultSchema,
+	),
+	'history.files': requestOperation(
+		z.strictObject({
+			after: pathSchema.optional(),
+			op: z.literal('history.files'),
+			workspaceId: identitySchema,
+		}),
+		historyFilesResultSchema,
+	),
+	'history.list': requestOperation(
+		z.strictObject({
+			op: z.literal('history.list'),
+			path: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		historyListResultSchema,
+	),
+	'history.locate': requestOperation(
+		z.strictObject({
+			entry: identitySchema,
+			op: z.literal('history.locate'),
+			path: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		historyLocateResultSchema,
+	),
+	'history.rename': requestOperation(
+		z.strictObject({
+			...historyMutationFields('history.rename'),
+			entry: identitySchema,
+			label: textSchema(MAXIMUM_NAME_BYTES, 1),
+			path: pathSchema,
+		}),
+		emptyResultSchema,
+	),
+	'history.restore': requestOperation(
+		z.strictObject({
+			...historyMutationFields('history.restore'),
+			entry: identitySchema,
+			path: pathSchema,
+		}),
+		emptyResultSchema,
 	),
 	'picker.close': requestOperation(
 		z.strictObject({

@@ -17,7 +17,7 @@ pub use edit::{
 pub use history::{
     BlameCommit, BlameRange, GitBlameResult, GitChange, GitChangeKind, GitChangesResult,
     GitLogCommit, GitLogResult, GitMergeBaseResult, GitStash, GitStashesResult, GitStatistics,
-    HistoryEntry, HistoryListResult, HistorySource,
+    HistoryEntry, HistoryFilesResult, HistoryListResult, HistoryLocateResult, HistorySource,
 };
 pub use search::{
     FoundFile, SearchContextLine, SearchFile, SearchFindFilesResult, SearchFindNamesResult,
@@ -827,6 +827,10 @@ pub enum FilesReply {
     GitStashes(GitStashesResult),
     /// `history.list`.
     HistoryList(HistoryListResult),
+    /// `history.files`.
+    HistoryFiles(HistoryFilesResult),
+    /// `history.locate`.
+    HistoryLocate(HistoryLocateResult),
 }
 
 /// Reads the JSON body of the Result record that answers a request of `operation`: its error, or
@@ -927,6 +931,8 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         Operation::GitMergeBase => FilesReply::GitMergeBase(read_object(json)?),
         Operation::GitStashes => FilesReply::GitStashes(read_object(json)?),
         Operation::HistoryList => FilesReply::HistoryList(read_object(json)?),
+        Operation::HistoryFiles => FilesReply::HistoryFiles(read_object(json)?),
+        Operation::HistoryLocate => FilesReply::HistoryLocate(read_object(json)?),
     })
 }
 
@@ -973,6 +979,8 @@ pub fn encode_reply(reply: &FilesReply) -> Vec<u8> {
         FilesReply::GitMergeBase(result) => serde_json::to_vec(result),
         FilesReply::GitStashes(result) => serde_json::to_vec(result),
         FilesReply::HistoryList(result) => serde_json::to_vec(result),
+        FilesReply::HistoryFiles(result) => serde_json::to_vec(result),
+        FilesReply::HistoryLocate(result) => serde_json::to_vec(result),
     };
     encoded.expect("every reply value encodes as JSON")
 }

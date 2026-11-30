@@ -503,6 +503,12 @@ impl Services {
             FilesRequest::HistoryList(request) => self.detach(call, move |services, call| {
                 services.history.list(call, &view, &request);
             }),
+            FilesRequest::HistoryFiles(request) => self.detach(call, move |services, call| {
+                services.history.files(call, &view, &request);
+            }),
+            FilesRequest::HistoryLocate(request) => self.detach(call, move |services, call| {
+                services.history.locate(call, &view, &request);
+            }),
             FilesRequest::HistoryRestore(request) => self.detach(call, move |services, call| {
                 services
                     .history

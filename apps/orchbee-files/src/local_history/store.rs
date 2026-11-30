@@ -352,15 +352,31 @@ impl Hold<'_> {
             .collect())
     }
 
-    /// The copy entry `id` of `path` holds.
-    pub(crate) fn content(&self, path: &NativePath, id: &str) -> Result<Vec<u8>, StoreError> {
+    /// The files with history and their keys, in the order of the keys.
+    pub(crate) fn files(&self) -> Vec<(String, NativePath)> {
+        let mut files: Vec<_> = self
+            .index
+            .iter()
+            .map(|folder| (folder.key.clone(), folder.source.clone()))
+            .collect();
+        files.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+        files
+    }
+
+    /// The copy entry `id` of `path` keeps its content in.
+    pub(crate) fn copy(&self, path: &NativePath, id: &str) -> Result<PathBuf, StoreError> {
         let number = self.find(path).ok_or(StoreError::NotFound)?;
         let entries = self.entries_of(number)?.ok_or(StoreError::Newer)?;
         let entry = entries
             .iter()
             .find(|entry| entry.id == id)
             .ok_or(StoreError::NotFound)?;
-        let copy = self.folder(number).join(&entry.file);
+        Ok(self.folder(number).join(&entry.file))
+    }
+
+    /// The content the copy of entry `id` of `path` holds.
+    pub(crate) fn content(&self, path: &NativePath, id: &str) -> Result<Vec<u8>, StoreError> {
+        let copy = self.copy(path, id)?;
         read_bounded(&copy, self.store.limits.content)?.ok_or(StoreError::NotFound)
     }
 

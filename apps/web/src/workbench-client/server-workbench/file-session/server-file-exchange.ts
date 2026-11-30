@@ -12,6 +12,12 @@ export type ServerFileConnection = Pick<
 	'closeLane' | 'exchange' | 'onEnded' | 'openLane' | 'subscribe'
 >;
 
+/** Runs a request under the caller's signal and the session's, as the session runs every request. */
+export type ServerFileRun = <Value>(
+	signal: AbortSignal,
+	request: (combined: AbortSignal) => Promise<FileResult<Value>>,
+) => Promise<FileResult<Value>>;
+
 export const CANCELLED: FileResult<never> = { error: { code: 'cancelled' }, kind: 'error' };
 
 export function fileFailure(code: FileError['code']): FileResult<never> {

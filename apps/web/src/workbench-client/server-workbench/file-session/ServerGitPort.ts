@@ -127,6 +127,43 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		);
 	}
 
+	changes(
+		request: Parameters<GitPort['changes']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['changes']> {
+		const operation = FILES_OPERATIONS['git.changes'];
+		return this.#read(
+			signal,
+			operation.encode({
+				cursor: request.cursor,
+				from: request.from ?? undefined,
+				op: 'git.changes',
+				repository: request.repository,
+				to: request.to,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
+	log(request: Parameters<GitPort['log']>[0], signal: AbortSignal): ReturnType<GitPort['log']> {
+		const operation = FILES_OPERATIONS['git.log'];
+		return this.#read(
+			signal,
+			operation.encode({
+				cursor: request.cursor,
+				follow: request.follow,
+				limit: request.limit,
+				op: 'git.log',
+				path: request.path,
+				repository: request.repository,
+				statistics: request.statistics,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
 	checkIgnore(
 		request: { readonly paths: readonly string[]; readonly repository: string },
 		signal: AbortSignal,

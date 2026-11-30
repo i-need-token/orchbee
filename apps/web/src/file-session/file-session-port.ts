@@ -8,6 +8,7 @@ import type { FileSearchPort } from './file-search-port';
 import type { FileTransferPort } from './file-transfer-port';
 import type { FileTreePort } from './file-tree-port';
 import type { GitPort } from './git-port';
+import type { LocalHistoryPort } from './local-history-port';
 
 /** The File Bar capabilities a machine's Server negotiated, one per batch. */
 export type FileCapability = 'files' | 'files-edit' | 'files-history' | 'files-search';
@@ -64,6 +65,8 @@ export interface FileWorkspaceSession {
 	readonly content: FileContentPort;
 	readonly git: GitPort;
 	readonly grants: FileGrantPort;
+	/** The versions Local History keeps of the Workspace's files; only with `files-history`. */
+	readonly history: LocalHistoryPort;
 	/** The machine that holds the Workspace's Directory, as the Server names it. */
 	readonly machine: string;
 	readonly mutations: FileMutationPort;
@@ -88,6 +91,8 @@ export interface FileWorkspaceSession {
 
 /** Where the Client's file sessions come from: one per Workspace, opened on first need. */
 export interface FileSessionPort {
+	/** What every session it opens offers. */
+	readonly capabilities: ReadonlySet<FileCapability>;
 	/**
 	 * Whose Workspaces they are, which what this device keeps of one between runs goes by; null where
 	 * the Client cannot name the Session, and keeps nothing.

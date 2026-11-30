@@ -7,17 +7,12 @@ import type {
 } from '../../../file-session';
 import { FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
+import type { ServerFileRun } from './server-file-exchange';
 import { onServerLane } from './server-file-upload';
 
 type MutationRequests = {
 	readonly [Name in keyof FileMutationPort]: Parameters<FileMutationPort[Name]>[0];
 };
-
-/** Runs a request under the caller's signal and the session's, as the session runs every request. */
-type ServerFileRun = <Value>(
-	signal: AbortSignal,
-	request: (combined: AbortSignal) => Promise<FileResult<Value>>,
-) => Promise<FileResult<Value>>;
 
 /**
  * How long a move, a copy, a deletion or a restore may take once sent: it walks a whole tree, which
@@ -33,11 +28,19 @@ const TREE_DEADLINE_MILLISECONDS = 9 * 60 * 60 * 1000;
  */
 export class ServerFileMutations implements FileMutationPort {
 	readonly #channel: ServerFileChannel;
+	readonly #onMoved: () => void;
 	readonly #run: ServerFileRun;
 	readonly #workspaceId: string;
 
-	constructor(channel: ServerFileChannel, workspaceId: string, run: ServerFileRun) {
+	/** `onMoved` hears that a rename or a move took items to another path. */
+	constructor(
+		channel: ServerFileChannel,
+		workspaceId: string,
+		run: ServerFileRun,
+		onMoved: () => void,
+	) {
 		this.#channel = channel;
+		this.#onMoved = onMoved;
 		this.#run = run;
 		this.#workspaceId = workspaceId;
 	}
@@ -75,9 +78,12 @@ export class ServerFileMutations implements FileMutationPort {
 		);
 	}
 
-	rename(request: MutationRequests['rename'], signal: AbortSignal): Promise<FileResult<FileEntry>> {
+	async rename(
+		request: MutationRequests['rename'],
+		signal: AbortSignal,
+	): Promise<FileResult<FileEntry>> {
 		const operation = FILES_OPERATIONS['fs.rename'];
-		return this.#run(signal, (combined) =>
+		const result = await this.#run(signal, (combined) =>
 			this.#channel.request(
 				operation.encode({
 					from: request.from,
@@ -90,9 +96,11 @@ export class ServerFileMutations implements FileMutationPort {
 				{ signal: combined },
 			),
 		);
+		if (result.kind === 'ok') this.#onMoved();
+		return result;
 	}
 
-	transfer(
+	async transfer(
 		request: MutationRequests['transfer'],
 		signal: AbortSignal,
 	): Promise<FileResult<readonly FileTransferItem[]>> {
@@ -109,13 +117,15 @@ export class ServerFileMutations implements FileMutationPort {
 				: FILES_OPERATIONS['fs.move'].encode({ ...fields, op: 'fs.move' });
 		// Both answer with where each source went.
 		const operation = FILES_OPERATIONS['fs.move'];
-		return this.#onLane(signal, (laneId, combined) =>
+		const result = await this.#onLane(signal, (laneId, combined) =>
 			this.#channel.request(record, (answer) => operation.decode(answer), {
 				laneId,
 				signal: combined,
 				timeoutMilliseconds: TREE_DEADLINE_MILLISECONDS,
 			}),
 		);
+		if (result.kind === 'ok' && request.kind === 'move') this.#onMoved();
+		return result;
 	}
 
 	delete(

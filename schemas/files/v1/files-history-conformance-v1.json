@@ -205,6 +205,20 @@
 			"result": "historyListResult"
 		},
 		{
+			"op": "history.files",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "historyFilesResult"
+		},
+		{
+			"op": "history.locate",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": true,
+			"result": "historyLocateResult"
+		},
+		{
 			"op": "history.restore",
 			"stream": "request",
 			"grant": "lifecycle",
@@ -607,6 +621,30 @@
 					"op": "history.list",
 					"workspaceId": "0123456789abcdef0123456789abcdef",
 					"path": "/home/dev/project/src/main.rs"
+				}
+			},
+			{
+				"name": "history-files",
+				"json": {
+					"op": "history.files",
+					"workspaceId": "0123456789abcdef0123456789abcdef"
+				}
+			},
+			{
+				"name": "history-files-next-page",
+				"json": {
+					"op": "history.files",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"after": "/home/dev/project/src/main.rs"
+				}
+			},
+			{
+				"name": "history-locate",
+				"json": {
+					"op": "history.locate",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"path": "/home/dev/project/src/main.rs",
+					"entry": "00112233445566778899aabbccddeeff"
 				}
 			},
 			{
@@ -1063,6 +1101,31 @@
 				"json": {
 					"op": "history.list",
 					"workspaceId": "0123456789abcdef0123456789abcdef"
+				}
+			},
+			{
+				"name": "history-files-null-after",
+				"json": {
+					"op": "history.files",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"after": null
+				}
+			},
+			{
+				"name": "history-locate-without-entry",
+				"json": {
+					"op": "history.locate",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"path": "/home/dev/project/src/main.rs"
+				}
+			},
+			{
+				"name": "history-locate-zero-entry",
+				"json": {
+					"op": "history.locate",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"path": "/home/dev/project/src/main.rs",
+					"entry": "00000000000000000000000000000000"
 				}
 			},
 			{
@@ -1535,6 +1598,38 @@
 				}
 			},
 			{
+				"name": "history-files",
+				"op": "history.files",
+				"json": {
+					"paths": ["/home/dev/project/Cargo.toml", "/home/dev/project/src/main.rs"],
+					"more": true
+				}
+			},
+			{
+				"name": "history-files-empty",
+				"op": "history.files",
+				"json": {
+					"paths": [],
+					"more": false
+				}
+			},
+			{
+				"name": "history-locate",
+				"op": "history.locate",
+				"json": {
+					"path": "/home/dev/.orchbee/internal/local-history/000001/2026-11-27T08-30-15-123Z.rs"
+				}
+			},
+			{
+				"name": "history-locate-gone",
+				"op": "history.locate",
+				"json": {
+					"error": {
+						"code": "not-found"
+					}
+				}
+			},
+			{
 				"name": "history-restore",
 				"op": "history.restore",
 				"json": {}
@@ -1793,6 +1888,18 @@
 						}
 					]
 				}
+			},
+			{
+				"name": "history-files-without-more",
+				"op": "history.files",
+				"json": {
+					"paths": ["/home/dev/project/src/main.rs"]
+				}
+			},
+			{
+				"name": "history-locate-without-path",
+				"op": "history.locate",
+				"json": {}
 			},
 			{
 				"name": "history-list-past-bound",

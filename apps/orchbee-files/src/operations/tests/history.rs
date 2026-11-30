@@ -1,7 +1,8 @@
 //! Local History through the dispatch: a save that names a reason is recorded, an entry reads back
 //! through a read transfer, a restore writes an entry over its file under its identity and is
 //! recorded in turn, a named entry takes no later save, deletions remove what they name, and a
-//! rename takes the history along. A clone reaches beyond the root only through an open picker.
+//! rename takes the history along. Only files in scope are listed as having history, and a located
+//! entry is the copy it reads back as. A clone reaches beyond the root only through an open picker.
 
 use std::{
     fs,
@@ -14,11 +15,11 @@ use std::{
 use orchbee_files_protocol::{
     CallClose, Chunk, ChunkLength, Counter, Empty, ErrorCode, FilePath, FilesRecord, FilesReply,
     FilesRequest, FrameKind, FsRead, FsReadChunk, FsRename, GitClone, GitName, HistoryDelete,
-    HistoryEntry, HistoryEntryId, HistoryRename, HistoryRestore, HistorySource, HistoryTarget,
-    LinkFrame, LinkMessage, List, MutationReply, MutationState, Operation, PathRequest,
-    PickerRequest, ReadMode, ReadSource, RecordPlace, RequestId, RequestOutcome,
-    RequestOutcomeResult, SafeInteger, SessionId, Text, TransferId, WorkspaceScope, WriteHistory,
-    decode_files_record,
+    HistoryEntry, HistoryEntryId, HistoryFiles, HistoryLocate, HistoryRename, HistoryRestore,
+    HistorySource, HistoryTarget, LinkFrame, LinkMessage, List, MutationReply, MutationState,
+    Operation, PathRequest, PickerRequest, ReadMode, ReadSource, RecordPlace, RequestId,
+    RequestOutcome, RequestOutcomeResult, SafeInteger, SessionId, Text, TransferId, WorkspaceScope,
+    WriteHistory, decode_files_record,
 };
 use orchbee_local_runtime::DataRoot;
 
@@ -93,6 +94,21 @@ fn listed(
         assert!(Instant::now() < deadline, "the history never settled");
         thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// The files in scope that have history.
+fn files(link: &Link, calls: &mut Calls) -> Vec<FilePath> {
+    let id = calls.next();
+    let files = FilesRequest::HistoryFiles(HistoryFiles {
+        workspace_id: workspace(),
+        after: None,
+    });
+    link.request(id, &files);
+    let FilesReply::HistoryFiles(page) = link.reply(id, Operation::HistoryFiles) else {
+        panic!("expected the files");
+    };
+    assert!(!page.more);
+    page.paths.as_slice().to_vec()
 }
 
 /// Each entry's source, size and label.
@@ -257,6 +273,23 @@ fn saves_are_recorded_read_restored_named_deleted_and_follow_a_rename() {
     );
     assert_eq!((entries[0].id, entries[1].id), (one, two));
     assert!(listed(&link, &mut calls, &file, |_| true).is_empty());
+
+    // Only files in scope are listed, and an entry's copy holds its content.
+    assert_eq!(files(&link, &mut calls), std::slice::from_ref(&renamed));
+    link.scope(WorkspaceScope::Root(fixture.path("folder")));
+    assert!(files(&link, &mut calls).is_empty());
+    link.scope(WorkspaceScope::Root(fixture.path("root")));
+    let locate = FilesRequest::HistoryLocate(HistoryLocate {
+        workspace_id: workspace(),
+        path: renamed.clone(),
+        entry: one,
+    });
+    let id = calls.next();
+    link.request(id, &locate);
+    let FilesReply::HistoryLocate(located) = link.reply(id, Operation::HistoryLocate) else {
+        panic!("expected the copy");
+    };
+    assert_eq!(fs::read(located.path.as_str()).unwrap(), b"one");
 
     // Deleting entries keeps the others; deleting every entry leaves no history.
     let delete = FilesRequest::HistoryDelete(HistoryDelete {

@@ -24,6 +24,7 @@ import { ServerFileRootStream } from './ServerFileRootStream';
 import { ServerFileSearch } from './ServerFileSearch';
 import { ServerFileTransfers } from './ServerFileTransfers';
 import { ServerGitPort } from './ServerGitPort';
+import { ServerLocalHistory } from './ServerLocalHistory';
 import { readServerFile } from './readServerFile';
 import { writeServerFile } from './writeServerFile';
 import { CANCELLED, fileFailure, untilAborted } from './server-file-exchange';
@@ -64,6 +65,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	readonly content: FileContentPort;
 	readonly git: ServerGitPort;
 	readonly grants: FileGrantPort;
+	readonly history: ServerLocalHistory;
 	readonly machine: string;
 	readonly mutations: FileMutationPort;
 	readonly pickers: FilePickerPort;
@@ -88,9 +90,16 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	constructor(options: ServerFileSessionOptions) {
 		this.capabilities = options.capabilities;
 		this.git = new ServerGitPort(options.channel, options.workspaceId);
-		this.machine = options.machine;
-		this.mutations = new ServerFileMutations(options.channel, options.workspaceId, (signal, run) =>
+		const history = new ServerLocalHistory(options.channel, options.workspaceId, (signal, run) =>
 			this.#run(signal, run),
+		);
+		this.history = history;
+		this.machine = options.machine;
+		this.mutations = new ServerFileMutations(
+			options.channel,
+			options.workspaceId,
+			(signal, run) => this.#run(signal, run),
+			() => history.recorded(null),
 		);
 		this.pickers = new ServerFilePickers(options.channel, options.workspaceId, (signal, run) =>
 			this.#run(signal, run),
@@ -123,10 +132,13 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 				this.#run(signal, (combined) =>
 					readServerFile(this.#channel, this.workspaceId, request, combined),
 				),
-			write: (request, signal) =>
-				this.#run(signal, (combined) =>
+			write: async (request, signal) => {
+				const result = await this.#run(signal, (combined) =>
 					writeServerFile(this.#channel, this.workspaceId, request, combined),
-				),
+				);
+				if (result.kind === 'ok') history.recorded(request.path);
+				return result;
+			},
 		};
 		this.grants = {
 			closeRepository: (repository, signal) =>
@@ -155,6 +167,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.#unfollow();
 		this.#root.close();
 		this.git.close();
+		this.history.close();
 		const { loads } = this.#channel;
 		for (const folder of this.#loaded) loads.drop(this.workspaceId, folder);
 		this.#loaded.clear();

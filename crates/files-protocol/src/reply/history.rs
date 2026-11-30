@@ -275,3 +275,21 @@ pub struct HistoryListResult {
     /// The file's entries, oldest first, at most 50.
     pub entries: List<HistoryEntry, 0, 50>,
 }
+
+/// `history.files`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct HistoryFilesResult {
+    /// The files, in an order every page keeps, at most 512.
+    pub paths: List<FilePath, 0, 512>,
+    /// More files follow the last one.
+    pub more: bool,
+}
+
+/// `history.locate`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct HistoryLocateResult {
+    /// The copy that keeps the entry's content, on the machine holding the file.
+    pub path: FilePath,
+}

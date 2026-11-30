@@ -122,13 +122,13 @@ function boundRescan(
  * @internal Tests drive it; production sessions come from the wire adapters.
  */
 export class MemoryFileSessionPort implements FileSessionPort {
+	public readonly capabilities: ReadonlySet<FileCapability>;
 	public readonly git: MemoryGit;
 	public readonly mutations: MemoryMutations;
 	public readonly scope = null;
 	private readonly transfers: MemoryTransfers;
 	private readonly admitted: MemoryGrant[] = [];
 	private readonly answering: MemoryAnswering;
-	private readonly capabilities: ReadonlySet<FileCapability>;
 	/** Consented repositories by comparison key; consent is kept per machine. */
 	private readonly consented = new Map<string, string>();
 	private readonly files: MemoryFileSystem;
@@ -340,6 +340,7 @@ export class MemoryFileSessionPort implements FileSessionPort {
 					const issued = this.files.node(request.path);
 					return this.answering.answer(session, signal, () => {
 						if (!this.readable(session, request.path)) return failure('outside-scope');
+						if (request.history !== undefined) return failure('not-found');
 						const node = this.files.node(request.path);
 						if (node === null) return failure('not-found');
 						if (node.kind === 'directory') return failure('is-directory');
@@ -402,6 +403,19 @@ export class MemoryFileSessionPort implements FileSessionPort {
 				ungrant: (paths) => {
 					for (const path of paths) session.granted.delete(filePathKey(path, rules));
 				},
+			},
+			// Nothing is recorded, so no file has history.
+			history: {
+				delete: (_request, signal) => this.answering.answer(session, signal, () => ok(null)),
+				files: (signal) => this.answering.answer(session, signal, () => ok([])),
+				list: (_path, signal) => this.answering.answer(session, signal, () => ok([])),
+				locate: (_request, signal) =>
+					this.answering.answer(session, signal, () => failure('not-found')),
+				rename: (_request, signal) =>
+					this.answering.answer(session, signal, () => failure('not-found')),
+				restore: (_request, signal) =>
+					this.answering.answer(session, signal, () => failure('not-found')),
+				subscribe: () => () => undefined,
 			},
 			machine: this.machine,
 			mutations: this.mutations.createPort(session),

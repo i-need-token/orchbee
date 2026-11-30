@@ -2500,6 +2500,44 @@
 			"required": ["op", "workspaceId", "path"],
 			"additionalProperties": false
 		},
+		"historyFilesRequest": {
+			"description": "One page of the files in scope that have Local History.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "history.files"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"after": {
+					"description": "The previous page's last file; absent for the first page.",
+					"$ref": "#/$defs/path"
+				}
+			},
+			"required": ["op", "workspaceId"],
+			"additionalProperties": false
+		},
+		"historyLocateRequest": {
+			"description": "Where the entry's content is kept.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "history.locate"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"path": {
+					"$ref": "#/$defs/path"
+				},
+				"entry": {
+					"$ref": "#/$defs/historyEntryId"
+				}
+			},
+			"required": ["op", "workspaceId", "path", "entry"],
+			"additionalProperties": false
+		},
 		"historyRestoreRequest": {
 			"description": "Copies the entry's content over `path`, then records the restore.",
 			"type": "object",
@@ -2827,6 +2865,12 @@
 				},
 				{
 					"$ref": "#/$defs/historyListRequest"
+				},
+				{
+					"$ref": "#/$defs/historyFilesRequest"
+				},
+				{
+					"$ref": "#/$defs/historyLocateRequest"
 				},
 				{
 					"$ref": "#/$defs/historyRestoreRequest"
@@ -4080,6 +4124,37 @@
 				}
 			},
 			"required": ["entries"],
+			"additionalProperties": false
+		},
+		"historyFilesResult": {
+			"type": "object",
+			"properties": {
+				"paths": {
+					"description": "In an order every page keeps.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/path"
+					},
+					"minItems": 0,
+					"maxItems": 512
+				},
+				"more": {
+					"description": "More files follow the last one.",
+					"type": "boolean"
+				}
+			},
+			"required": ["paths", "more"],
+			"additionalProperties": false
+		},
+		"historyLocateResult": {
+			"type": "object",
+			"properties": {
+				"path": {
+					"description": "The copy that keeps the entry's content, on the machine holding the file.",
+					"$ref": "#/$defs/path"
+				}
+			},
+			"required": ["path"],
 			"additionalProperties": false
 		},
 		"root": {

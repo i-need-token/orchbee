@@ -1,4 +1,4 @@
-import type { FileSessionPort, FileWorkspaceSession } from './file-session-port';
+import type { FileCapability, FileSessionPort, FileWorkspaceSession } from './file-session-port';
 
 /** A hold on one Workspace's session, which stays open while any hold does. */
 export interface FileSessionHold {
@@ -22,6 +22,11 @@ export class FileSessionRegistry {
 
 	public constructor(port: FileSessionPort) {
 		this.port = port;
+	}
+
+	/** What each Workspace's session offers. */
+	public get capabilities(): ReadonlySet<FileCapability> {
+		return this.port.capabilities;
 	}
 
 	public hold(workspaceId: string): FileSessionHold {

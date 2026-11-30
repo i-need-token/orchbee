@@ -18,8 +18,8 @@ pub use history::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
     GitChanges, GitCheckout, GitClone, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,
     GitRemoteRef, GitRevision, GitStashApply, GitStashDrop, GitStashPush, GitStashes, GitTagCreate,
-    GitUndoCommit, HistoryDelete, HistoryLabel, HistoryRename, HistoryRestore, HistoryTarget,
-    LogLimit, LogPattern, RepositoryMutation,
+    GitUndoCommit, HistoryDelete, HistoryFiles, HistoryLabel, HistoryLocate, HistoryRename,
+    HistoryRestore, HistoryTarget, LogLimit, LogPattern, RepositoryMutation,
 };
 use orchbee_connection_handshake::{FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH};
 pub use search::{
@@ -397,6 +397,10 @@ operations! {
     GitClone(GitClone) = "git.clone", FilesHistory, Request, Lifecycle, false;
     /// A file's Local History entries.
     HistoryList(PathRequest) = "history.list", FilesHistory, Request, TerminalCreate, true;
+    /// One page of the files in scope that have Local History.
+    HistoryFiles(HistoryFiles) = "history.files", FilesHistory, Request, TerminalCreate, false;
+    /// Where a Local History entry's content is kept.
+    HistoryLocate(HistoryLocate) = "history.locate", FilesHistory, Request, TerminalCreate, true;
     /// Copies a Local History entry's content over its file.
     HistoryRestore(HistoryRestore) = "history.restore", FilesHistory, Request, Lifecycle, true;
     /// Names a Local History entry.

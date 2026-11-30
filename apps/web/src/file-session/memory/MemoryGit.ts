@@ -279,6 +279,11 @@ export class MemoryGit {
 			focus: (focused) => {
 				if (!session.closed) this.focuses.set(workspaceId, focused);
 			},
+			// No repository here holds commits.
+			changes: (_request, signal) =>
+				this.answering.answer(session, signal, () => ok({ changes: [], cursor: null })),
+			log: (_request, signal) =>
+				this.answering.answer(session, signal, () => ok({ commits: [], cursor: null })),
 			checkIgnore: (request, signal) =>
 				this.answering.answer(session, signal, () => {
 					const ignored = this.ignored.get(request.repository);

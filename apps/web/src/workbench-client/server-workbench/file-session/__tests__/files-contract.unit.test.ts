@@ -43,6 +43,9 @@ const editCorpus = z
 		requests: documents,
 	})
 	.parse(await readSchemaFile('files-edit-conformance-v1.json'));
+const historyCorpus = z
+	.looseObject({ replies: documents, requests: documents })
+	.parse(await readSchemaFile('files-history-conformance-v1.json'));
 const searchCorpus = z
 	.looseObject({ replies: documents, requests: documents })
 	.parse(await readSchemaFile('files-search-conformance-v1.json'));
@@ -63,11 +66,13 @@ const corpus = {
 		invalid: [
 			...filesCorpus.replies.invalid,
 			...editCorpus.replies.invalid.filter(editDocument),
+			...historyCorpus.replies.invalid,
 			...searchCorpus.replies.invalid,
 		],
 		valid: [
 			...filesCorpus.replies.valid,
 			...editCorpus.replies.valid.filter(editDocument),
+			...historyCorpus.replies.valid,
 			...searchCorpus.replies.valid,
 		],
 	},
@@ -75,11 +80,13 @@ const corpus = {
 		invalid: [
 			...filesCorpus.requests.invalid,
 			...editCorpus.requests.invalid.filter(editDocument),
+			...historyCorpus.requests.invalid,
 			...searchCorpus.requests.invalid,
 		],
 		valid: [
 			...filesCorpus.requests.valid,
 			...editCorpus.requests.valid.filter(editDocument),
+			...historyCorpus.requests.valid,
 			...searchCorpus.requests.valid,
 		],
 	},

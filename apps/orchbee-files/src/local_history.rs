@@ -28,10 +28,11 @@ use std::{
 };
 
 use orchbee_files_protocol::{
-    Empty, ErrorCode, ErrorReply, FilesError, FilesReply, HistoryDelete, HistoryEntry,
-    HistoryEntryId, HistoryListResult, HistoryRename, HistoryRestore, HistorySource, HistoryTarget,
-    List, MutationReply, Operation, PathRequest, RequestOutcome, SafeInteger, Signed, Text,
-    WriteHistory,
+    Empty, ErrorCode, ErrorReply, FilePath, FilesError, FilesReply, HistoryDelete, HistoryEntry,
+    HistoryEntryId, HistoryFiles, HistoryFilesResult, HistoryListResult, HistoryLocate,
+    HistoryLocateResult, HistoryRename, HistoryRestore, HistorySource, HistoryTarget, List,
+    MAXIMUM_REPLY_BYTES, MutationReply, Operation, PathRequest, RequestOutcome, SafeInteger,
+    Signed, Text, WriteHistory,
 };
 use orchbee_local_runtime::{LogLevel, LogValue, log_event};
 
@@ -47,6 +48,10 @@ use crate::{
 
 /// The most entries `history.list` answers, as many as a file keeps.
 const LISTED: usize = 50;
+/// The most files one page of `history.files` answers.
+const PAGE: usize = 512;
+/// A `history.files` result without paths, at its longest.
+const PAGE_ENVELOPE: usize = r#"{"paths":[],"more":false}"#.len();
 
 /// Local History of one data root.
 pub(crate) struct Service {
@@ -79,6 +84,25 @@ impl Service {
             });
         let reply = listed.map_or_else(FilesReply::Error, |entries| {
             FilesReply::HistoryList(HistoryListResult { entries })
+        });
+        finish(call, &reply);
+    }
+
+    /// `history.files` under `view`. It waits on the store, so it runs on a thread of its own.
+    pub(crate) fn files(&self, call: Call, view: &View, request: &HistoryFiles) {
+        let reply = self
+            .page(view, request.after.as_ref())
+            .map_or_else(FilesReply::Error, FilesReply::HistoryFiles);
+        finish(call, &reply);
+    }
+
+    /// `history.locate` under `view`. It waits on the store, so it runs on a thread of its own.
+    pub(crate) fn locate(&self, call: Call, view: &View, request: &HistoryLocate) {
+        let located = view
+            .read(&request.path)
+            .and_then(|path| self.copy(&path, request.entry));
+        let reply = located.map_or_else(FilesReply::Error, |path| {
+            FilesReply::HistoryLocate(HistoryLocateResult { path })
         });
         finish(call, &reply);
     }
@@ -211,6 +235,71 @@ impl Service {
             })?
             .map(Option::unwrap_or_default)
             .map_err(failure)
+    }
+
+    /// The files `view` reads that have history, after `after` in the order of their keys, while
+    /// they fit one Result record; a file the wire cannot name is left out.
+    fn page(
+        &self,
+        view: &View,
+        after: Option<&FilePath>,
+    ) -> Result<HistoryFilesResult, FilesError> {
+        let after = after
+            .map(|path| NativePath::parse(path.as_str()))
+            .transpose()?
+            .map(|path| path.key());
+        let files = match &self.store {
+            Some(store) => {
+                let store = Arc::clone(store);
+                self.helpers
+                    .run(Operation::HistoryFiles, move || {
+                        store.read(|hold| Ok(hold.files()))
+                    })?
+                    .map(Option::unwrap_or_default)
+                    .map_err(failure)?
+            }
+            None => Vec::new(),
+        };
+        let mut paths = Vec::new();
+        let mut size = PAGE_ENVELOPE;
+        let mut more = false;
+        for (key, path) in files {
+            if after.as_ref().is_some_and(|after| key <= *after) {
+                continue;
+            }
+            let Some(path) = FilePath::new(path.as_str())
+                .ok()
+                .filter(|path| view.read(path).is_ok())
+            else {
+                continue;
+            };
+            // The path's JSON and the comma before it.
+            size += serde_json::to_vec(&path).map_or(MAXIMUM_REPLY_BYTES, |json| json.len() + 1);
+            if paths.len() == PAGE || size > MAXIMUM_REPLY_BYTES {
+                more = true;
+                break;
+            }
+            paths.push(path);
+        }
+        let paths = List::new(paths).map_err(|_| FilesError::new(ErrorCode::Failed))?;
+        Ok(HistoryFilesResult { paths, more })
+    }
+
+    /// The copy entry `entry` of the file at `path` keeps its content in.
+    fn copy(&self, path: &NativePath, entry: HistoryEntryId) -> Result<FilePath, FilesError> {
+        let Some(store) = &self.store else {
+            return Err(FilesError::new(ErrorCode::NotFound));
+        };
+        let (store, path, id) = (Arc::clone(store), path.clone(), entry.to_string());
+        self.helpers
+            .run(Operation::HistoryLocate, move || {
+                store.read(|hold| hold.copy(&path, &id))
+            })?
+            .map_err(failure)?
+            .ok_or_else(|| FilesError::new(ErrorCode::NotFound))?
+            .to_str()
+            .and_then(|copy| FilePath::new(copy).ok())
+            .ok_or_else(|| FilesError::new(ErrorCode::Failed))
     }
 
     /// Runs `change` on the store as it is, on a helper; `None` without a store.

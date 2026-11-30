@@ -40,7 +40,7 @@ pub use record::{
 pub use reply::{
     BlameCommit, BlameRange, GitBlameResult, GitChange, GitChangeKind, GitChangesResult,
     GitLogCommit, GitLogResult, GitMergeBaseResult, GitStash, GitStashesResult, GitStatistics,
-    HistoryEntry, HistoryListResult, HistorySource,
+    HistoryEntry, HistoryFilesResult, HistoryListResult, HistoryLocateResult, HistorySource,
 };
 pub use reply::{
     Descendant, Empty, Entry, EntryKind, ErrorCode, ErrorReply, ExportEntry, ExportFacts,
@@ -61,8 +61,8 @@ pub use request::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
     GitChanges, GitCheckout, GitClone, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,
     GitRemoteRef, GitRevision, GitStashApply, GitStashDrop, GitStashPush, GitStashes, GitTagCreate,
-    GitUndoCommit, HistoryDelete, HistoryLabel, HistoryRename, HistoryRestore, HistoryTarget,
-    LogLimit, LogPattern, RepositoryMutation,
+    GitUndoCommit, HistoryDelete, HistoryFiles, HistoryLabel, HistoryLocate, HistoryRename,
+    HistoryRestore, HistoryTarget, LogLimit, LogPattern, RepositoryMutation,
 };
 pub use request::{
     ChunkLength, CleanMode, ClientFocus, CommitAll, CommitMessage, Conflict, CreateKind,

@@ -12,7 +12,7 @@ import type {
 } from '../../../file-session';
 import { FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
-import { CANCELLED, fileFailure } from './server-file-exchange';
+import { CANCELLED, fileFailure, type ServerFileRun } from './server-file-exchange';
 import { onServerLane } from './server-file-upload';
 
 /**
@@ -22,11 +22,6 @@ import { onServerLane } from './server-file-upload';
 const FIND_DEADLINE_MILLISECONDS = 10 * 60 * 1000;
 /** The most names one page of them holds. */
 const MAXIMUM_PAGE_NAMES = 512;
-
-type SessionRun = <Value>(
-	signal: AbortSignal,
-	request: (combined: AbortSignal) => Promise<FileResult<Value>>,
-) => Promise<FileResult<Value>>;
 
 /** Globs as the contract carries them: absent when there are none. */
 function globs(patterns: readonly string[]): string[] | undefined {
@@ -42,10 +37,10 @@ function globs(patterns: readonly string[]): string[] | undefined {
  */
 export class ServerFileSearch implements FileSearchPort {
 	readonly #channel: ServerFileChannel;
-	readonly #run: SessionRun;
+	readonly #run: ServerFileRun;
 	readonly #workspaceId: string;
 
-	constructor(channel: ServerFileChannel, workspaceId: string, run: SessionRun) {
+	constructor(channel: ServerFileChannel, workspaceId: string, run: ServerFileRun) {
 		this.#channel = channel;
 		this.#run = run;
 		this.#workspaceId = workspaceId;

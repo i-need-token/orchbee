@@ -104,6 +104,47 @@ interface GitRefsPage {
 	readonly remotes: readonly GitRemote[];
 }
 
+/** One commit of a page of `log`. */
+export interface GitLogCommit {
+	readonly authorEmail: string;
+	readonly authorName: string;
+	readonly authorTimeMs: number;
+	readonly commit: string;
+	readonly commitTimeMs: number;
+	/** The raw message without its last line end, cut when it is very long. */
+	readonly message: string;
+	readonly parents: readonly string[];
+	/** The followed file's path in this commit; null when Git reports none. */
+	readonly path: string | null;
+	/** What it changed, when the page asked; a merge's are its first parent's diff. */
+	readonly statistics: {
+		readonly deletions: number;
+		readonly files: number;
+		readonly insertions: number;
+	} | null;
+}
+
+/** Commits, newest first in Git's default order. */
+interface GitLogPage {
+	readonly commits: readonly GitLogCommit[];
+	/** Present while more pages follow. */
+	readonly cursor: string | null;
+}
+
+/** One path that changed between two commits. */
+export interface GitCommitChange {
+	/** A renamed path's path in the earlier commit. */
+	readonly original: string | null;
+	/** Its path in the later commit; a deleted path's in the earlier one. */
+	readonly path: string;
+	readonly type: 'added' | 'deleted' | 'modified' | 'renamed';
+}
+
+interface GitChangesPage {
+	readonly changes: readonly GitCommitChange[];
+	readonly cursor: string | null;
+}
+
 /** New Git Output text since a cursor; `dropped` counts text the bounded log lost meanwhile. */
 interface GitOutputPage {
 	readonly cursor: string;
@@ -219,6 +260,19 @@ export type GitPromptAnswer =
 /** Source Control for one Workspace: its summary, status, contents at a reference and changes. */
 export interface GitPort {
 	answer(promptId: string, answer: GitPromptAnswer, signal: AbortSignal): Promise<FileResult<null>>;
+	/**
+	 * The paths that changed from a commit's merge base with a later one to that one, or every path
+	 * the later one holds without an earlier one; only with `files-history`.
+	 */
+	changes(
+		request: {
+			readonly cursor?: string | undefined;
+			readonly from: string | null;
+			readonly repository: string;
+			readonly to: string;
+		},
+		signal: AbortSignal,
+	): Promise<FileResult<GitChangesPage>>;
 	checkIgnore(
 		request: { readonly paths: readonly string[]; readonly repository: string },
 		signal: AbortSignal,
@@ -229,6 +283,20 @@ export interface GitPort {
 	 * refreshes after file changes wait for a focused Client.
 	 */
 	focus(focused: boolean): void;
+	/** The commits HEAD reaches that changed a file or folder; only with `files-history`. */
+	log(
+		request: {
+			readonly cursor?: string | undefined;
+			/** Follows the file through renames, and says its path in each commit. */
+			readonly follow: boolean;
+			readonly limit: number;
+			/** The repository's toplevel lists every commit. */
+			readonly path: string;
+			readonly repository: string;
+			readonly statistics: boolean;
+		},
+		signal: AbortSignal,
+	): Promise<FileResult<GitLogPage>>;
 	/** Answers whether a change sent with this ID ran, so an uncertain one is never repeated. */
 	outcome(requestId: string, signal: AbortSignal): Promise<FileResult<GitRequestOutcome>>;
 	output(cursor: string | null, signal: AbortSignal): Promise<FileResult<GitOutputPage>>;

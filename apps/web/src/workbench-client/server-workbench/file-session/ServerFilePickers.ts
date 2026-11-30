@@ -1,12 +1,7 @@
 import type { FilePicker, FilePickerPort, FileResult } from '../../../file-session';
 import { FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
-import { CANCELLED } from './server-file-exchange';
-
-type SessionRun = <Value>(
-	signal: AbortSignal,
-	request: (combined: AbortSignal) => Promise<FileResult<Value>>,
-) => Promise<FileResult<Value>>;
+import { CANCELLED, type ServerFileRun } from './server-file-exchange';
 
 /**
  * Pickers over a Server connection, each a picker session of the connection under an ID the Client
@@ -14,10 +9,10 @@ type SessionRun = <Value>(
  */
 export class ServerFilePickers implements FilePickerPort {
 	readonly #channel: ServerFileChannel;
-	readonly #run: SessionRun;
+	readonly #run: ServerFileRun;
 	readonly #workspaceId: string;
 
-	constructor(channel: ServerFileChannel, workspaceId: string, run: SessionRun) {
+	constructor(channel: ServerFileChannel, workspaceId: string, run: ServerFileRun) {
 		this.#channel = channel;
 		this.#run = run;
 		this.#workspaceId = workspaceId;

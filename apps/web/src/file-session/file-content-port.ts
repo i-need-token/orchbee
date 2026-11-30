@@ -91,8 +91,9 @@ export interface FileContentPort {
 	 * it suggests none, as plain ASCII does.
 	 */
 	guessEncoding(path: string, signal: AbortSignal): Promise<FileResult<string | null>>;
+	/** Reads a file, or with `history` the content that Local History entry of the file keeps. */
 	read(
-		request: FileReadOptions & { readonly path: string },
+		request: FileReadOptions & { readonly history?: string | undefined; readonly path: string },
 		signal: AbortSignal,
 	): Promise<FileResult<FileContent>>;
 	/**

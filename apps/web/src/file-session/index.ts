@@ -64,7 +64,9 @@ export type {
 } from './file-transfer-port';
 export type { FileUndoElement, FileUndoOutcome, FileUndoStack, FileUndoStep } from './file-undo';
 export type {
+	GitCommitChange,
 	GitCommitTemplate,
+	GitLogCommit,
 	GitMutation,
 	GitMutationOutput,
 	GitPort,
@@ -78,5 +80,6 @@ export type {
 	GitSummary,
 	GitSummaryEvent,
 } from './git-port';
+export type { LocalHistoryEntry, LocalHistoryPort } from './local-history-port';
 /** @internal The deterministic backend for tests; production sessions come from the wire adapters. */
 export { MemoryFileSessionPort } from './memory';

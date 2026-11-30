@@ -10,18 +10,12 @@ import { admitsFilesImportItem, FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
 import { exportServerFiles } from './exportServerFiles';
 import { onServerLane, putServerBlob } from './server-file-upload';
-import { CANCELLED, fileFailure } from './server-file-exchange';
+import { CANCELLED, fileFailure, type ServerFileRun } from './server-file-exchange';
 
 type ImportRequest = Parameters<FileTransferPort['import']>[0];
 type WireItem = Parameters<
 	(typeof FILES_OPERATIONS)['fs.import-items']['encode']
 >[0]['items'][number];
-
-/** Runs a request under the caller's signal and the session's, as the session runs every request. */
-type ServerFileRun = <Value>(
-	signal: AbortSignal,
-	request: (combined: AbortSignal) => Promise<FileResult<Value>>,
-) => Promise<FileResult<Value>>;
 
 interface ServerFileImportOptions {
 	readonly channel: ServerFileChannel;

@@ -218,6 +218,8 @@ the canonical toplevel path.
 | `search.close-cache` | `cache`                                                                                                                                                                                                                                                                                | —                                                                                                                                                 |
 
 `files-history`, batch ④: `history.list` (`path` → entries `{id, source, label?, timestamp, size}`),
+`history.files` (`after?` → the next `paths` in scope that have history, and whether `more` follow),
+`history.locate` (`path`, `entry` → the `path` of the entry's copy, which the desktop reveals),
 `history.restore`, `history.rename`, `history.delete` (one entry or all), `git.log` (paged, with
 graph parents and refs), `git.blame` (paged), and `git.checkout`, `git.branch`, `git.merge`,
 `git.rebase`, `git.cherry-pick`, `git.stash`, `git.tag`, `git.remote`, `git.clone`,

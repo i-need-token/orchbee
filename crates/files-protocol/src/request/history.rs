@@ -472,6 +472,33 @@ pub struct GitClone {
 /// A Local History entry's name, which `history.rename` gives it: 1 to 1,024 bytes.
 pub type HistoryLabel = Text<1, 1024>;
 
+/// `history.files`: one page of the files in scope that have Local History.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct HistoryFiles {
+    /// The Workspace.
+    pub workspace_id: WorkspaceId,
+    /// The previous page's last file; absent for the first page.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<FilePath>,
+}
+
+/// `history.locate`: where an entry's content is kept.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct HistoryLocate {
+    /// The Workspace.
+    pub workspace_id: WorkspaceId,
+    /// The file.
+    pub path: FilePath,
+    /// The entry.
+    pub entry: HistoryEntryId,
+}
+
 /// `history.restore`: copies an entry's content over its file.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]

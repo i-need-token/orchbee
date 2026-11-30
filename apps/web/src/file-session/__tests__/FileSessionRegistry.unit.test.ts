@@ -7,6 +7,7 @@ import type { FileSessionPort, FileWorkspaceSession } from '../file-session-port
 function recordingPort() {
 	const open: string[] = [];
 	const port: FileSessionPort = {
+		capabilities: new Set(),
 		scope: null,
 		open: (workspaceId) => {
 			open.push(workspaceId);
