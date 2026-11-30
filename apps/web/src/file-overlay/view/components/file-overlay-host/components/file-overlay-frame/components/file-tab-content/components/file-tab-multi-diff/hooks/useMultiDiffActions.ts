@@ -21,7 +21,10 @@ import type {
 	CodeEditorMultiDiffHandle,
 } from '../../../../../../../../../../../code-editor';
 import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../../../file-overlay-actions';
-import type { FileTabMultiDiff } from '../../../../../../../../../../file-tab-inputs';
+import type {
+	FileTabChangeList,
+	FileTabMultiDiff,
+} from '../../../../../../../../../../file-tab-inputs';
 import type { FileOverlayChange } from '../../../../../../../../../file-overlay-contract';
 import {
 	useFileOverlayHostChanges,
@@ -32,6 +35,7 @@ import {
 	useFileTabTitleButtons,
 	type FileTabTitleItem,
 } from '../../../hooks/useFileTabTitleButtons';
+import { listedChanges } from '../utils/listedChanges';
 
 const MULTI_DIFF_ACTION_IDS = {
 	collapseAll: 'file-overlay.multi-diff.collapse-all',
@@ -116,19 +120,21 @@ const TITLE_ITEMS: readonly FileTabTitleItem[] = [
  * and as its title button: Collapse All Diffs until every file is collapsed, then Expand All Diffs,
  * which a list without files shows, as all its files count as collapsed. Returns the buttons of each
  * file's header: the group's Stage or Unstage Changes of VS Code's Git, then Open File, which opens
- * the file at the selection its diff has, as a preview with the keys.
+ * the file at the selection its diff has, as a preview with the keys. A commit's files open as the
+ * commit has them, as VS Code opens the side the header names.
  */
 export function useMultiDiffActions(
 	handle: CodeEditorMultiDiffHandle | null,
-	{ group, repository }: FileTabMultiDiff,
+	list: FileTabChangeList,
 ): readonly CodeEditorMultiDiffAction[] {
 	const intl = useOrchbeeIntl();
 	const changes = useFileOverlayHostChanges();
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const { actionRuntime, actionScope, reportActionOutcome } = useFileOverlayHostEditor();
+	const group = list.kind === 'multi-diff' ? list.group : null;
 	const listed = useMemoizedFn((path: string): FileOverlayChange | null => {
-		const list = changes?.group(repository, group) ?? [];
-		return list.find((change) => change.resource.path === path) ?? null;
+		const found = changes === null ? null : listedChanges(changes, list);
+		return found?.find((change) => change.resource.path === path) ?? null;
 	});
 	const stageFile = useMemoizedFn(
 		(
@@ -136,13 +142,13 @@ export function useMultiDiffActions(
 			context: ActionExecutionContext,
 		): Promise<ActionResult<void>> | ActionResult<void> => {
 			const change = listed(path);
-			if (changes === null || change === null) return UNCHANGED;
+			if (changes === null || change === null || group === null) return UNCHANGED;
 			if (group !== 'index') return changes.stage(change.resource, context);
 			context.markCommitted();
 			return changes.unstage(change.resource, context.signal);
 		},
 	);
-	const command = FILE_COMMANDS[group];
+	const command = group === null ? null : FILE_COMMANDS[group];
 	useEffect(() => {
 		if (command === null) return undefined;
 		const registration = actionRuntime.register(
@@ -216,12 +222,17 @@ export function useMultiDiffActions(
 			id: 'multiDiffEditor.goToFile',
 			label: intl.formatMessage(fileOverlayMessages.openFile),
 			run: (path, selection) => {
-				const resource = listed(path)?.resource;
-				if (resource === undefined) return;
+				const change = listed(path);
+				if (change === null) return;
+				const side = change.modified ?? change.original;
+				const opened =
+					group === null && side !== null
+						? { change: { kind: 'change', left: null, right: side, title: change.name } }
+						: { resource: change.resource };
 				const input = {
+					...opened,
 					focus: true,
 					preview: true,
-					resource,
 					selection: selection ?? undefined,
 					workspaceId,
 				};
@@ -244,5 +255,5 @@ export function useMultiDiffActions(
 			},
 			openFile,
 		];
-	}, [actionRuntime, actionScope, command, intl, listed, reportActionOutcome, workspaceId]);
+	}, [actionRuntime, actionScope, command, group, intl, listed, reportActionOutcome, workspaceId]);
 }

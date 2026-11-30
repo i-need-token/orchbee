@@ -17,6 +17,7 @@ import { fileBarMessages } from '../file-bar';
 import { fileExplorerMessages } from '../file-explorer';
 import { fileOverlayMessages } from '../file-overlay';
 import { fileSearchMessages } from '../file-search';
+import { fileTimelineMessages } from '../file-timeline';
 import { keyboardShortcutMessages } from '../keyboard-shortcuts';
 import { markdownPreviewMessages } from '../markdown-preview';
 import { projectedTerminalMessages } from '../projected-terminal';
@@ -53,6 +54,7 @@ const descriptorCollections: readonly (readonly [
 	['File Explorer', fileExplorerMessages],
 	['file overlay', fileOverlayMessages],
 	['file search', fileSearchMessages],
+	['file timeline', fileTimelineMessages],
 	['keyboard shortcuts', keyboardShortcutMessages],
 	['Markdown preview', markdownPreviewMessages],
 	['projected terminal', projectedTerminalMessages],

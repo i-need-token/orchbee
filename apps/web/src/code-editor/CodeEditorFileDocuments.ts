@@ -105,6 +105,15 @@ interface CodeEditorFileOpenOptions {
 	readonly text: boolean;
 }
 
+/** How a file's document is made. */
+interface CodeEditorFileCreateOptions {
+	/** A text document saves where this is set and the session has the edit capability. */
+	readonly editable?: boolean;
+	readonly encoding?: string | undefined;
+	/** The entry of the file's local history it shows instead of what the disk holds now. */
+	readonly history?: string;
+}
+
 interface CodeEditorFileHoldBase {
 	/** The key the file's view state is kept under. */
 	readonly viewStateKey: string;
@@ -137,7 +146,8 @@ interface CodeEditorGitVersion {
 	 * version in its file's; found out when absent.
 	 */
 	readonly encoding?: string | undefined;
-	readonly ref: 'HEAD' | 'index';
+	/** `HEAD`, `index`, or a commit's whole hash, whose versions never change. */
+	readonly ref: string;
 	/** The repository's toplevel path, which names it to Git. */
 	readonly repository: string;
 	readonly resource: FileResource;
@@ -171,6 +181,8 @@ const DERIVED = {
 
 /** A version's document and the holds on it. */
 interface VersionEntry<Model extends CodeEditorTextModel> {
+	/** Whether it is a commit's, which the repository's status does not move on from. */
+	readonly commit: boolean;
 	readonly document: CodeEditorTextDocument<Model>;
 	holders: number;
 	readonly repository: string;
@@ -182,6 +194,8 @@ type FileDocument<Model extends CodeEditorTextModel> =
 
 /** A document and the holds on it. */
 type DocumentEntry<Model extends CodeEditorTextModel> = FileDocument<Model> & {
+	/** Whether it shows what the disk holds now, rather than what the file's local history kept. */
+	readonly current: boolean;
 	holders: number;
 	readonly resource: FileResource;
 };
@@ -204,8 +218,8 @@ interface OpenedFile {
  * a change to it, to a folder above it that is added or deleted, a rescan at or above it, and the
  * snapshot that ends a gap in the stream. Versions of files in Git, which the diffs of Source
  * Control's changes show, are read again whenever their repository's status moves on, as VS Code
- * reads its `git:` documents again on every change to the repository. The session is held while any
- * document is open.
+ * reads its `git:` documents again on every change to the repository; a commit's version and what a
+ * file's local history kept never change. The session is held while any document is open.
  */
 export class CodeEditorFileDocuments<
 	Model extends CodeEditorTextModel,
@@ -249,7 +263,7 @@ export class CodeEditorFileDocuments<
 		const kind =
 			options.text || imagePreviewMimeType(resource.path) === undefined ? 'text' : 'image';
 		const { entry: held, release } = this.take(`${kind}:${resource.key}`, () =>
-			this.create(kind, resource, options.source, true, options.encoding),
+			this.create(kind, resource, options.source, { editable: true, encoding: options.encoding }),
 		);
 		const viewStateKey = resource.key;
 		return held.kind === 'text'
@@ -276,12 +290,17 @@ export class CodeEditorFileDocuments<
 	 */
 	public openDisk(resource: FileResource): CodeEditorTextHold<Model> {
 		if (this.disposed) throw new Error('The file documents were disposed of.');
-		const { entry, release } = this.take(`disk:${resource.key}`, () =>
-			this.create('text', resource, 'diff', false),
-		);
-		if (entry.kind === 'text') return { document: entry.document, release };
-		release();
-		throw new Error('A file opened as text opened in the image preview.');
+		return this.takeText(`disk:${resource.key}`, resource, {});
+	}
+
+	/**
+	 * Holds a file's content as an entry of its local history kept it, as a read-only text document,
+	 * opening it with the first hold, as VS Code shows a `vscode-local-history:` resource; disposed
+	 * documents open nothing.
+	 */
+	public openHistory(resource: FileResource, entry: string): CodeEditorTextHold<Model> {
+		if (this.disposed) throw new Error('The file documents were disposed of.');
+		return this.takeText(`history:${entry}:${resource.key}`, resource, { history: entry });
 	}
 
 	/**
@@ -298,6 +317,7 @@ export class CodeEditorFileDocuments<
 			this.unfollowGit ??= git.subscribe((event) => this.followGit(event));
 			const { path } = resource;
 			entry = {
+				commit: ref !== 'HEAD' && ref !== 'index',
 				document: this.textDocument(
 					path,
 					(options, signal) =>
@@ -565,13 +585,23 @@ export class CodeEditorFileDocuments<
 		return { entry: held, release };
 	}
 
-	/** A file's document; a text one saves where `editable` and the session has the edit capability. */
+	/** Holds a read-only text document of a file apart from the one its editors share. */
+	private takeText(
+		id: string,
+		resource: FileResource,
+		options: CodeEditorFileCreateOptions,
+	): CodeEditorTextHold<Model> {
+		const { entry, release } = this.take(id, () => this.create('text', resource, 'diff', options));
+		if (entry.kind === 'text') return { document: entry.document, release };
+		release();
+		throw new Error('A file opened as text opened in the image preview.');
+	}
+
 	private create(
 		kind: 'image' | 'text',
 		resource: FileResource,
 		source: FileGrantSource,
-		editable: boolean,
-		savedEncoding?: string,
+		{ editable = false, encoding: savedEncoding, history }: CodeEditorFileCreateOptions,
 	): DocumentEntry<Model> {
 		const lease = this.hold();
 		const file = this.openFile(lease.session, resource, source);
@@ -585,7 +615,7 @@ export class CodeEditorFileDocuments<
 						content.read({ limit: IMAGE_LIMIT, mode: 'bytes', path }, signal),
 					),
 			});
-			return { document, holders: 0, kind, resource };
+			return { current: true, document, holders: 0, kind, resource };
 		}
 		// The session saves only with the edit capability, which a release Server withholds.
 		const writable = editable && lease.session.capabilities.has('files-edit');
@@ -593,10 +623,15 @@ export class CodeEditorFileDocuments<
 			path,
 			({ encoding, forceText, limit }, signal) =>
 				file.granted.then(() =>
-					content.read({ encoding, forceText, limit, mode: 'text', path }, signal),
+					content.read({ encoding, forceText, history, limit, mode: 'text', path }, signal),
 				),
 			{
-				guessEncoding: (signal) => file.granted.then(() => content.guessEncoding(path, signal)),
+				...(history === undefined
+					? {
+							guessEncoding: (signal: AbortSignal) =>
+								file.granted.then(() => content.guessEncoding(path, signal)),
+						}
+					: {}),
 				...(writable
 					? {
 							exists: (signal: AbortSignal) =>
@@ -608,7 +643,7 @@ export class CodeEditorFileDocuments<
 			},
 			savedEncoding,
 		);
-		return { document, holders: 0, kind, resource };
+		return { current: history === undefined, document, holders: 0, kind, resource };
 	}
 
 	/** Grants a file as it opens in its first document, and counts the documents that show it. */
@@ -683,8 +718,8 @@ export class CodeEditorFileDocuments<
 
 	/**
 	 * Reads a repository's versions again as its status moves on, as a commit or staging changes
-	 * them. The revision the versions opened at is only noted, except that a version read before Git
-	 * found its repository, as a restored tab's is, failed and is read again.
+	 * them; a commit's stay. The revision the versions opened at is only noted, except that a version
+	 * read before Git found its repository, as a restored tab's is, failed and is read again.
 	 */
 	private followGit(event: GitSummaryEvent): void {
 		if (event.kind !== 'summary') return;
@@ -692,10 +727,10 @@ export class CodeEditorFileDocuments<
 			const known = this.revisions.get(repository);
 			this.revisions.set(repository, revision);
 			if (known === revision) continue;
-			for (const { document, repository: own } of this.versions.values()) {
+			for (const { commit, document, repository: own } of this.versions.values()) {
 				if (own !== repository) continue;
 				if (known === undefined) retryFailedRead(document);
-				else document.reload();
+				else if (!commit) document.reload();
 			}
 		}
 	}
@@ -724,7 +759,7 @@ export class CodeEditorFileDocuments<
 
 	private reloadWhere(changed: (path: string) => boolean): void {
 		for (const entry of this.documents.values()) {
-			if (changed(entry.resource.path)) entry.document.reload();
+			if (entry.current && changed(entry.resource.path)) entry.document.reload();
 		}
 	}
 }

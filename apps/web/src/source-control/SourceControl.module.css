@@ -44,6 +44,6 @@
 
 /* A section below another one draws VS Code's pane separator along its header's top edge. */
 .section + .section,
-[data-slot='scm-sash'] + .section {
+[data-slot='view-section-sash'] + .section {
 	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }

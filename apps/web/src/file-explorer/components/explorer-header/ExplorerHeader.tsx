@@ -1,14 +1,11 @@
 import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import {
-	ProductIcon,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-	type ProductIconName,
-} from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import styles from './ExplorerHeader.module.css';
+import {
+	ViewSectionHeader,
+	ViewSectionTool,
+	type ViewSectionDisclosure,
+} from '../../../view-section';
 
 interface ExplorerHeaderProps {
 	/** Whether a folder is expanded for Collapse Folders in Explorer to collapse. */
@@ -17,47 +14,16 @@ interface ExplorerHeaderProps {
 	readonly canCreate: boolean;
 	/** Whether Refresh Explorer can list the tree again, which it cannot while a find filters it. */
 	readonly canRefresh: boolean;
-	/** What VS Code titles the root: its folder's name, as the machine spells it. */
+	/** Null while the Explorer is the view's only section, as VS Code merges the only view's header. */
+	readonly disclosure: ViewSectionDisclosure | null;
+	/** What VS Code titles the root: its folder's name, as the machine spells it, or its view's. */
 	readonly name: string;
 	readonly onCollapse: () => void;
 	readonly onNewFile: () => void;
 	readonly onNewFolder: () => void;
 	readonly onRefresh: () => void;
-	/** The root's whole path, which the title's tooltip shows. */
-	readonly path: string;
-}
-
-interface ExplorerHeaderToolProps {
-	readonly disabled: boolean;
-	readonly icon: ProductIconName;
-	readonly label: string;
-	readonly onPress: () => void;
-}
-
-function ExplorerHeaderTool({
-	disabled,
-	icon,
-	label,
-	onPress,
-}: ExplorerHeaderToolProps): ReactNode {
-	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<button
-						aria-label={label}
-						className={styles['tool']}
-						disabled={disabled}
-						type='button'
-						onClick={onPress}
-					/>
-				}
-			>
-				<ProductIcon name={icon} size='section-action' />
-			</TooltipTrigger>
-			<TooltipContent side='bottom'>{label}</TooltipContent>
-		</Tooltip>
-	);
+	/** The root's whole path, which the title's tooltip shows; none while there is no root. */
+	readonly path: string | undefined;
 }
 
 /**
@@ -68,6 +34,7 @@ export function ExplorerHeader({
 	canCollapse,
 	canCreate,
 	canRefresh,
+	disclosure,
 	name,
 	onCollapse,
 	onNewFile,
@@ -77,48 +44,36 @@ export function ExplorerHeader({
 }: ExplorerHeaderProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
-		<div className={styles['root']} data-slot='file-explorer-header'>
-			<Tooltip>
-				<TooltipTrigger
-					render={
-						<h2
-							aria-label={intl.formatMessage(fileExplorerMessages.section, { name })}
-							className={styles['title']}
-						/>
-					}
-				>
-					{name}
-				</TooltipTrigger>
-				<TooltipContent align='start' side='bottom'>
-					{path}
-				</TooltipContent>
-			</Tooltip>
-			<div className={styles['tools']}>
-				<ExplorerHeaderTool
-					disabled={!canCreate}
-					icon='new-file'
-					label={intl.formatMessage(fileExplorerMessages.newFile)}
-					onPress={onNewFile}
-				/>
-				<ExplorerHeaderTool
-					disabled={!canCreate}
-					icon='new-folder'
-					label={intl.formatMessage(fileExplorerMessages.newFolder)}
-					onPress={onNewFolder}
-				/>
-				<ExplorerHeaderTool
-					disabled={!canRefresh}
-					icon='refresh'
-					label={intl.formatMessage(fileExplorerMessages.refresh)}
-					onPress={onRefresh}
-				/>
-				<ExplorerHeaderTool
-					disabled={!canCollapse}
-					icon='collapse-all'
-					label={intl.formatMessage(fileExplorerMessages.collapse)}
-					onPress={onCollapse}
-				/>
-			</div>
-		</div>
+		<ViewSectionHeader
+			disclosure={disclosure}
+			label={intl.formatMessage(fileExplorerMessages.section, { name })}
+			title={name}
+			tooltip={path}
+		>
+			<ViewSectionTool
+				disabled={!canCreate}
+				icon='new-file'
+				label={intl.formatMessage(fileExplorerMessages.newFile)}
+				onPress={onNewFile}
+			/>
+			<ViewSectionTool
+				disabled={!canCreate}
+				icon='new-folder'
+				label={intl.formatMessage(fileExplorerMessages.newFolder)}
+				onPress={onNewFolder}
+			/>
+			<ViewSectionTool
+				disabled={!canRefresh}
+				icon='refresh'
+				label={intl.formatMessage(fileExplorerMessages.refresh)}
+				onPress={onRefresh}
+			/>
+			<ViewSectionTool
+				disabled={!canCollapse}
+				icon='collapse-all'
+				label={intl.formatMessage(fileExplorerMessages.collapse)}
+				onPress={onCollapse}
+			/>
+		</ViewSectionHeader>
 	);
 }

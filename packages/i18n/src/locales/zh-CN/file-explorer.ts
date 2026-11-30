@@ -15,6 +15,7 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.actions.newFolder': '新建文件夹…',
 	'fileExplorer.actions.openContainingFolder': '打开所在的文件夹',
 	'fileExplorer.actions.openInTerminal': '在集成终端中打开',
+	'fileExplorer.actions.openTimeline': '打开时间线',
 	'fileExplorer.actions.openToSide': '在侧边打开',
 	'fileExplorer.actions.paste': '粘贴',
 	'fileExplorer.actions.redo': '重做',
@@ -125,6 +126,7 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.replace.question':
 		'{count, plural, =1 {目标文件夹中已存在名为“{name}”的文件或文件夹。是否要替换它？} other {以下 # 个文件和/或文件夹已存在于目标文件夹中。是否要替换它们？}}',
 	'fileExplorer.root.unresolved': '无法解析工作区文件夹（{reason}）',
+	'fileExplorer.section.folders': '文件夹',
 	'fileExplorer.section.label': '资源管理器分区：{name}',
 	'fileExplorer.tree.label': '文件资源管理器',
 	'fileExplorer.undo.copy':

@@ -31,6 +31,7 @@ import { explorerRelativePath } from '../model/explorerRelativePath';
 import type { ExplorerTree, ExplorerTreeState } from '../model/ExplorerTree';
 import { hasExpandedFolder } from '../model/hasExpandedFolder';
 import type { ExplorerClipboard } from '../types/explorer-clipboard';
+import type { ExplorerOpenTimeline } from '../types/explorer-open-timeline';
 import type { ExplorerTerminalPaths, ExplorerTerminals } from '../types/explorer-terminals';
 
 const VIEW_CATEGORY = { id: 'view', title: workbenchMessages.actionCategoryView };
@@ -49,6 +50,8 @@ interface FileExplorerActionsOptions {
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Opens a file in the file overlay, where Open to the Side opens the files and Open Preview one. */
 	readonly openFile: FileOverlayOpenFile;
+	/** Shows and pins an item's timeline; null offers none. */
+	readonly openTimeline: ExplorerOpenTimeline | null;
 	/** The Explorer's own scope. */
 	readonly scope: ActionScope;
 	/** The Workspace whose overlay the Explorer's files open in; null while there is none. */
@@ -135,6 +138,7 @@ export function registerFileExplorerActions({
 	findInFolders,
 	localFileHost,
 	openFile,
+	openTimeline,
 	scope,
 	session,
 	terminals,
@@ -389,6 +393,33 @@ export function registerFileExplorerActions({
 				id: FILE_EXPLORER_ACTION_IDS.insertPaths,
 				input: noActionInput,
 				title: fileExplorerMessages.insertPaths,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: VIEW_CATEGORY,
+				execution,
+				getAvailability: (context) => (openTimeline === null ? HIDDEN : rowAvailability(context)),
+				handler: {
+					// One item's, the one the command was asked for on, whatever else is selected.
+					execute: (context) => {
+						const shown = shownTree();
+						if (shown === null || openTimeline === null) return TREE_CHANGED;
+						const item = focusedItem(shown) ?? explorerContext(shown)[0];
+						if (item === undefined || !isNameable(item)) return { kind: 'unchanged' };
+						context.markCommitted();
+						openTimeline({
+							directory: item.directory,
+							resource: { key: filePathKey(item.path, shown.rules), path: item.path },
+						});
+						return { kind: 'completed' };
+					},
+				},
+				// VS Code parity: files.openTimeline.
+				id: FILE_EXPLORER_ACTION_IDS.openTimeline,
+				input: noActionInput,
+				title: fileExplorerMessages.openTimeline,
 			}),
 		),
 		typedRuntime.register(

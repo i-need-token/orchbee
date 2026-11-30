@@ -211,6 +211,7 @@ async function createHarness() {
 			system: 'windows',
 		},
 		openFile,
+		openTimeline: () => undefined,
 		scope,
 		session,
 		terminals: {

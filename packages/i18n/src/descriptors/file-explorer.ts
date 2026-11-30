@@ -147,6 +147,10 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.folder.unreadable',
 		'Error notification when a folder in the Explorer tree could not be listed, so it shows empty, as VS Code reports it; {name} is the folder name and {reason} one of the read failure reasons, in lowercase.',
 	),
+	folders: message(
+		'fileExplorer.section.folders',
+		'Title of the Explorer’s section while no folder shows in it, VS Code’s name for the view.',
+	),
 	importFoldersConfirm: message(
 		'fileExplorer.import.foldersConfirm',
 		'Button in the Explorer’s question before it copies in folders dropped on the root from outside Orchbee, as VS Code words it; {count} is how many folders.',
@@ -278,6 +282,10 @@ export const fileExplorerMessages = defineMessages({
 	openInTerminal: message(
 		'fileExplorer.actions.openInTerminal',
 		'Explorer context menu command that opens a new terminal tab in the selected folder, or in the folder of the selected file, as VS Code names it.',
+	),
+	openTimeline: message(
+		'fileExplorer.actions.openTimeline',
+		'Explorer context menu command that shows and pins the timeline of the file or folder, as VS Code names it.',
 	),
 	openToSide: message(
 		'fileExplorer.actions.openToSide',

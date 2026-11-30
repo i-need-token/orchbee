@@ -1,0 +1,8 @@
+.tool {
+	composes: tool from '../view-section-tool/ViewSectionTool.module.css';
+}
+
+.tool[data-popup-open] {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
+}

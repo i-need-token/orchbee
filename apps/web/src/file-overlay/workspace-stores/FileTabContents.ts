@@ -6,9 +6,9 @@ import type {
 import type { FilePathRules, FileResource, FileSessionRegistry } from '../../file-session';
 import { isMarkdownPath, MARKDOWN_LANGUAGE_ID } from '../../markdown-preview';
 import type {
+	FileTabChangeList,
 	FileTabInput,
 	FileTabMarkdownPreviewInput,
-	FileTabMultiDiff,
 } from '../file-tab-inputs';
 import {
 	fileChangesMoved,
@@ -98,8 +98,8 @@ export class FileTabContents {
 	private readonly markdownPlaces = new Map<string, FileTabMarkdownPlace>();
 	/** Restored tabs not yet shown, whose files the backend admits as restored ones. */
 	private readonly restored: Set<string>;
-	/** Multi-diff opens whose list has been scrolled to the change they name. */
-	private readonly revealed = new WeakSet<FileTabMultiDiff>();
+	/** Opens of a list of changes that has been scrolled to the change they name. */
+	private readonly revealed = new WeakSet<FileTabChangeList>();
 	private shown: FileTabShown | null = null;
 	private unfollow: (() => void) | null = null;
 	/** By tab: stops reporting its text document's unsaved edits on it. */
@@ -144,10 +144,10 @@ export class FileTabContents {
 	}
 
 	/**
-	 * Whether a multi-diff open is yet to scroll its list to the change it names, which it does once,
-	 * as VS Code's multi-diff reveals it as it opens rather than each time it shows again.
+	 * Whether an open of a list of changes is yet to scroll it to the change it names, which it does
+	 * once, as VS Code's multi-diff reveals it as it opens rather than each time it shows again.
 	 */
-	public takeReveal(open: FileTabMultiDiff): boolean {
+	public takeReveal(open: FileTabChangeList): boolean {
 		if (this.revealed.has(open)) return false;
 		this.revealed.add(open);
 		return true;

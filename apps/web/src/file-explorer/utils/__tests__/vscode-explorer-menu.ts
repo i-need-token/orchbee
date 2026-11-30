@@ -284,7 +284,7 @@ export const VSCODE_EXPLORER_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'files.openTimeline',
 		group: '4_timeline',
-		orchbee: { kind: 'pending', slice: 'H1' },
+		orchbee: { action: 'file-explorer.timeline.open', kind: 'offered' },
 		order: 1,
 		title: 'Open Timeline',
 	},

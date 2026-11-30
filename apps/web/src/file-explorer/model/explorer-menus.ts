@@ -10,8 +10,9 @@ import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
  * A command of the Explorer's context menu, named after the VS Code command it stands for:
  * `new-file` is `explorer.newFile`, `new-folder` is `explorer.newFolder`, `open-to-side` is
  * `explorer.openToSide`, `open-preview` is `markdown.showPreview`, `open-in-terminal` is
- * `openInIntegratedTerminal`, `cut`, `copy` and `paste` are `filesExplorer.cut`,
- * `filesExplorer.copy` and `filesExplorer.paste`, `download` is `explorer.download`, `copy-path` is
+ * `openInIntegratedTerminal`, `open-timeline` is `files.openTimeline`, `cut`, `copy` and `paste` are
+ * `filesExplorer.cut`, `filesExplorer.copy` and `filesExplorer.paste`, `download` is
+ * `explorer.download`, `copy-path` is
  * `copyFilePath`, `copy-relative-path` is `copyRelativeFilePath`, `find-in-folder` is
  * `filesExplorer.findInFolder`, `rename` is `renameFile`, `delete`
  * is `moveFileToTrash`, `delete-permanently` is `deleteFile` and `reveal-in-os` is
@@ -31,6 +32,7 @@ export type ExplorerMenuCommand =
 	| 'new-folder'
 	| 'open-in-terminal'
 	| 'open-preview'
+	| 'open-timeline'
 	| 'open-to-side'
 	| 'paste'
 	| 'rename'
@@ -81,6 +83,10 @@ export const EXPLORER_MENU_COMMANDS = {
 		actionId: FILE_EXPLORER_ACTION_IDS.openPreview,
 		title: markdownPreviewMessages.openPreview,
 	},
+	'open-timeline': {
+		actionId: FILE_EXPLORER_ACTION_IDS.openTimeline,
+		title: fileExplorerMessages.openTimeline,
+	},
 	'open-to-side': {
 		actionId: FILE_EXPLORER_ACTION_IDS.openToSide,
 		title: fileExplorerMessages.openToSide,
@@ -99,9 +105,8 @@ export const EXPLORER_MENU_COMMANDS = {
  * The Explorer's context menu for a target, group by group, as VS Code's shows the commands Orchbee
  * offers at its default settings: New File and New Folder for a folder or the root, Open Preview for
  * a Markdown file and Open to the Side for any file, Reveal in File Explorer in Desktop, and Open in
- * Integrated Terminal; Find in Folder for
- * a folder or the root; Cut and Copy
- * for an item and Paste for a folder or the root; Download in a Desktop window of another machine;
+ * Integrated Terminal; Find in Folder for a folder or the root; Open Timeline; Cut and Copy for an
+ * item and Paste for a folder or the root; Download in a Desktop window of another machine;
  * Copy Path and Copy Relative Path; then Rename and Delete for an item. VS Code sorts the
  * groups by its menu rule, `navigation` first and then by name. Insert Path into Terminal follows
  * VS Code's terminal commands in their group. With `alternative`, Alt held as the menu opens, or
@@ -124,7 +129,14 @@ export function explorerMenu(
 	const copyPath: readonly ExplorerMenuCommand[] = ['copy-path', 'copy-relative-path'];
 	const search: readonly (readonly ExplorerMenuCommand[])[] =
 		target === 'file' ? [] : [['find-in-folder']];
-	const groups = [navigation, ...search, cutCopyPaste[target], ['download'] as const, copyPath];
+	const groups: readonly (readonly ExplorerMenuCommand[])[] = [
+		navigation,
+		...search,
+		['open-timeline'],
+		cutCopyPaste[target],
+		['download'],
+		copyPath,
+	];
 	if (target === 'root') return groups;
 	return [...groups, ['rename', alternative ? 'delete-permanently' : 'delete']];
 }

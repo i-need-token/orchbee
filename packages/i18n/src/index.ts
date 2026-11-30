@@ -14,6 +14,7 @@ export {
 	fileExplorerMessages,
 	fileOverlayMessages,
 	fileSearchMessages,
+	fileTimelineMessages,
 	keyboardShortcutMessages,
 	markdownPreviewMessages,
 	projectedTerminalMessages,

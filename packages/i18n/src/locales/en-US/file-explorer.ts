@@ -13,6 +13,7 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.actions.newFolder': 'New Folder…',
 	'fileExplorer.actions.openContainingFolder': 'Open Containing Folder',
 	'fileExplorer.actions.openInTerminal': 'Open in Integrated Terminal',
+	'fileExplorer.actions.openTimeline': 'Open Timeline',
 	'fileExplorer.actions.openToSide': 'Open to the Side',
 	'fileExplorer.actions.paste': 'Paste',
 	'fileExplorer.actions.redo': 'Redo',
@@ -129,6 +130,7 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.replace.question':
 		'{count, plural, =1 {A file or folder with the name “{name}” already exists in the destination folder. Do you want to replace it?} other {The following # files and/or folders already exist in the destination folder. Do you want to replace them?}}',
 	'fileExplorer.root.unresolved': 'Unable to resolve workspace folder ({reason})',
+	'fileExplorer.section.folders': 'Folders',
 	'fileExplorer.section.label': 'Explorer Section: {name}',
 	'fileExplorer.tree.label': 'Files Explorer',
 	'fileExplorer.undo.copy':

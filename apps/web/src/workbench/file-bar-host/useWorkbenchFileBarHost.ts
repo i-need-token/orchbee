@@ -19,12 +19,14 @@ import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
+import { useWorkbenchLocalHistory } from './useWorkbenchLocalHistory';
 import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
 import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
+import { useWorkbenchTimelineFollowing } from './useWorkbenchTimelineFollowing';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import type {
@@ -252,7 +254,7 @@ export function useWorkbenchFileBarHost({
 	React.useEffect(() => {
 		fileOperations.retain(workspaceIds);
 	}, [fileOperations, workspaceIds]);
-	useWorkbenchQuickOpen({
+	const { recentFiles } = useWorkbenchQuickOpen({
 		actionRuntime,
 		actionScope: view.actionScope,
 		fileOverlay,
@@ -265,6 +267,21 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 		workspaceIds,
 	});
+	const localHistory = useWorkbenchLocalHistory({
+		actionRuntime,
+		actionScope: view.actionScope,
+		contentsOf,
+		localFileHost,
+		notifications,
+		openFile: fileOverlay.openFile,
+		questions,
+		quickInput,
+		recentFiles,
+		sessions,
+		tabsOf,
+		workspaceId,
+	});
+	const timelineFollowing = useWorkbenchTimelineFollowing(workspaceId, tabsOf);
 	const {
 		content: tabContent,
 		saveText,
@@ -335,6 +352,7 @@ export function useWorkbenchFileBarHost({
 		gitSessions,
 		leaveWorkspaces,
 		localFileHost,
+		localHistory,
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
 		openTerminalFile,
@@ -349,6 +367,7 @@ export function useWorkbenchFileBarHost({
 		terminalPathDrops,
 		terminals,
 		terminalSelections,
+		timelineFollowing,
 		workspaceMenu,
 	};
 }

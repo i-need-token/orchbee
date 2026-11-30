@@ -12,6 +12,7 @@ export {
 	enUSFileExplorerMessages,
 	enUSFileOverlayMessages,
 	enUSFileSearchMessages,
+	enUSFileTimelineMessages,
 	enUSKeyboardShortcutMessages,
 	enUSMarkdownPreviewMessages,
 	enUSProjectedTerminalMessages,

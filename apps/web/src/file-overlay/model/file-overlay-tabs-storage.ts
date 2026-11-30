@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { FILE_GIT_REF } from '../file-tab-inputs';
 import {
 	FILE_RECORD_WORKSPACE_SHAPE,
 	fileRecordWorkspace,
@@ -48,12 +49,23 @@ const StoredFileSchema = z.strictObject({
 	resource: StoredResourceSchema,
 });
 
+const StoredGitRefSchema = z.string().regex(FILE_GIT_REF);
+
 const StoredSideSchema = z.discriminatedUnion('kind', [
 	StoredFileSchema,
 	z.strictObject({
+		kind: z.literal('empty'),
+		resource: StoredResourceSchema,
+	}),
+	z.strictObject({
 		kind: z.literal('git'),
-		ref: z.enum(['HEAD', 'index']),
+		ref: StoredGitRefSchema,
 		repository: StoredPathSchema,
+		resource: StoredResourceSchema,
+	}),
+	z.strictObject({
+		entry: z.string().regex(/^[0-9a-f]{32}$/u),
+		kind: z.literal('history'),
 		resource: StoredResourceSchema,
 	}),
 ]);
@@ -64,6 +76,14 @@ const StoredTabSchema = z.discriminatedUnion('kind', [
 		kind: z.literal('change'),
 		left: StoredSideSchema.nullable(),
 		right: StoredSideSchema,
+		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
+	}),
+	z.strictObject({
+		commit: StoredGitRefSchema,
+		kind: z.literal('commit-diff'),
+		parent: StoredGitRefSchema.nullable(),
+		repository: StoredPathSchema,
+		reveal: z.null(),
 		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
 	}),
 	z.strictObject({

@@ -651,6 +651,7 @@ export function Workbench({
 						findInFolders={fileBarContent.findInFolders}
 						gitSessions={fileBarView.gitSessions}
 						localFileHost={fileBarView.localFileHost}
+						localHistory={fileBarView.localHistory}
 						leadingPlace={
 							(
 								fileBarOverlay === null
@@ -663,6 +664,7 @@ export function Workbench({
 						notifications={fileBarView.notifications}
 						onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
 						onSelectView={fileBarContent.onSelectView}
+						openExternal={openExternal}
 						openFile={fileBarView.fileOverlay.openFile}
 						questions={fileBarView.questions}
 						platform={shortcutPlatform}
@@ -677,6 +679,7 @@ export function Workbench({
 						shortcutLabelForAction={shortcutLabelForAction}
 						storage={fileBarView.recordStorage}
 						terminals={fileBarView.terminals}
+						timelineFollowing={fileBarView.timelineFollowing}
 						toggles={fileBarContent.toggles}
 						viewFocusRequest={fileBarContent.viewFocusRequest}
 					/>
@@ -1105,6 +1108,7 @@ export function Workbench({
 			)}
 			{fileBarView === null ? null : (
 				<fileBarView.QuickInputSurface
+					isCovered={fileBarView.fileOverlay.covers}
 					platform={shortcutPlatform}
 					returnFocus={fileBarView.fileOverlay.focusFront}
 					sessions={fileBarView.quickInput}

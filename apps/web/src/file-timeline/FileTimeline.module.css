@@ -1,0 +1,32 @@
+/* The section fills the room its view gives it: its header, then its list. It holds focus itself only
+   while it has no list, ringed as the File Bar's view is. */
+.root {
+	display: flex;
+	height: 100%;
+	min-height: 0;
+	flex-direction: column;
+	outline: none;
+}
+
+.root:focus-visible {
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+/* The list needs a definite size, which the rest of the section below the header gives it. */
+.body {
+	position: relative;
+	min-height: 0;
+	flex: 1;
+}
+
+/* What VS Code says in place of items, over the empty list, which keeps the pointer. */
+.message {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	margin: 0;
+	padding: var(--ob-ref-space-2-5) var(--ob-ref-space-5) 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	pointer-events: none;
+}

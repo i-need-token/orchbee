@@ -19,6 +19,7 @@ import { enUSFileBarMessages } from './file-bar';
 import { enUSFileExplorerMessages } from './file-explorer';
 import { enUSFileOverlayMessages } from './file-overlay';
 import { enUSFileSearchMessages } from './file-search';
+import { enUSFileTimelineMessages } from './file-timeline';
 import { enUSKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { enUSMarkdownPreviewMessages } from './markdown-preview';
 import { enUSProjectedTerminalMessages } from './projected-terminal';
@@ -51,6 +52,7 @@ export const enUSMessages = {
 	...enUSFileExplorerMessages,
 	...enUSFileOverlayMessages,
 	...enUSFileSearchMessages,
+	...enUSFileTimelineMessages,
 	...enUSKeyboardShortcutMessages,
 	...enUSMarkdownPreviewMessages,
 	...enUSProjectedTerminalMessages,

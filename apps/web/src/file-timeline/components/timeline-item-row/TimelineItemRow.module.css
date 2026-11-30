@@ -1,0 +1,69 @@
+/* VS Code's timeline row: the item's icon, its label, its quieter description 6px after it, and at
+   the far end when it happened and its buttons. */
+.root {
+	position: relative;
+	display: flex;
+	height: 100%;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+
+.label {
+	min-width: 0;
+	flex: 0 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The description gives up its room long before the label does. */
+.description {
+	min-width: 0;
+	flex: 0 100 auto;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.end {
+	display: flex;
+	height: 100%;
+	flex: 1 0 auto;
+	align-items: center;
+	justify-content: flex-end;
+	margin-inline-end: var(--ob-ref-space-1);
+}
+
+.time {
+	margin-inline: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+/* A time that reads as the one above's is a line down the list instead, until its row is hovered,
+   focused or selected. */
+.root:not(:hover, [data-focused], [data-selected]) .time[data-same]::before {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: var(--ob-ref-space-2);
+	border-inline-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	content: '';
+}
+
+.root:not(:hover, [data-focused], [data-selected]) .time[data-same] .timeText {
+	display: none;
+}
+
+.actions {
+	display: flex;
+	flex: none;
+}
+
+.root:not(:hover, [data-focused]) .actions {
+	display: none;
+}

@@ -9,6 +9,7 @@ import type { FileTabInput } from './file-tab-inputs';
 export function fileTabName(input: FileTabInput, fileName: string, intl: IntlShape): string {
 	switch (input.kind) {
 		case 'change':
+		case 'commit-diff':
 		case 'multi-diff':
 			return input.title;
 		case 'markdown-preview': {

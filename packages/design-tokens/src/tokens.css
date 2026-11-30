@@ -956,6 +956,10 @@
 	   starts in the Workbench, against the terminal area's far edge. */
 	--ob-comp-workbench-file-bar-move-zone-inline-size: 18.75rem;
 	--ob-comp-workbench-file-bar-move-zone-inline-start: 0px;
+	/* The Explorer's sections: the least each keeps beside the other expanded, VS Code's 120px below
+	   a 22px header, and the timeline's height, VS Code's share of the room until it is dragged. */
+	--ob-comp-file-bar-section-min-block-size: 8.875rem;
+	--ob-comp-file-bar-timeline-block-size: 37.5%;
 	/* A machine's color where its name is written: a --ob-sys-color-machine-* token, or the custom
 	   color as chosen, set on the element that writes it. */
 	--ob-comp-machine-color: currentcolor;

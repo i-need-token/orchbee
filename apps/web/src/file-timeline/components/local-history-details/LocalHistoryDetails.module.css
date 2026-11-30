@@ -1,0 +1,10 @@
+.date {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
+.label {
+	margin-top: var(--ob-ref-space-2);
+	overflow-wrap: anywhere;
+}

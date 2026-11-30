@@ -1,0 +1,71 @@
+export const enUSFileTimelineMessages = {
+	'fileTimeline.actions.compareSelected': 'Compare Selected',
+	'fileTimeline.actions.compareWithFile': 'Compare with File',
+	'fileTimeline.actions.compareWithPrevious': 'Compare with Previous',
+	'fileTimeline.actions.compareWithSelected': 'Compare with Selected',
+	'fileTimeline.actions.deleteEntry': 'Delete',
+	'fileTimeline.actions.filter': 'Filter Timeline',
+	'fileTimeline.actions.findEntry': 'Local History: Find Entry to Restore…',
+	'fileTimeline.actions.findEntryCommand': 'Find Entry to Restore',
+	'fileTimeline.actions.more': 'More Actions…',
+	'fileTimeline.actions.pin': 'Pin Current Timeline',
+	'fileTimeline.actions.pinWorkspace': 'Pin Workspace Timeline',
+	'fileTimeline.actions.refresh': 'Refresh',
+	'fileTimeline.actions.rename': 'Rename',
+	'fileTimeline.actions.restore': 'Restore Contents',
+	'fileTimeline.actions.reveal':
+		'{system, select, windows {Reveal in File Explorer} macos {Reveal in Finder} other {Open Containing Folder}}',
+	'fileTimeline.actions.selectForCompare': 'Select for Compare',
+	'fileTimeline.actions.showContents': 'Show Contents',
+	'fileTimeline.actions.unpin': 'Unpin Current Timeline',
+	'fileTimeline.compare.entries':
+		'{leftName} ({leftLabel} • {leftDate}) ↔ {rightName} ({rightLabel} • {rightDate})',
+	'fileTimeline.compare.file': '{name} ({label} • {date}) ↔ {name}',
+	'fileTimeline.compare.selected': '{leftName} ({left}) ↔ {rightName} ({right})',
+	'fileTimeline.entry.contents': '{name} ({label} • {date})',
+	'fileTimeline.entry.moved': 'File Moved',
+	'fileTimeline.entry.renamed': 'File Renamed',
+	'fileTimeline.entry.restored': 'File Restored',
+	'fileTimeline.entry.saved': 'File Saved',
+	'fileTimeline.findEntry.entry': 'Select the local history entry to open',
+	'fileTimeline.findEntry.file': 'Select the file to show local history for',
+	'fileTimeline.item.renameInput':
+		'Type timeline item name. Press Enter to confirm or Escape to cancel.',
+	'fileTimeline.message.allFiltered': 'All timeline sources have been filtered out.',
+	'fileTimeline.message.loading': 'Loading timeline for {name}…',
+	'fileTimeline.message.loadingWorkspace': 'Loading workspace timeline…',
+	'fileTimeline.message.noFiltered': 'No filtered timeline information was provided.',
+	'fileTimeline.message.noInformation': 'No timeline information was provided.',
+	'fileTimeline.message.noLocalHistory':
+		'Local History will track recent changes as you save them unless the file has been excluded or is too large.',
+	'fileTimeline.message.noTarget': 'The active editor cannot provide timeline information.',
+	'fileTimeline.message.withoutSourceControl': '{message} Source Control has not been configured.',
+	'fileTimeline.more.load': 'Load more',
+	'fileTimeline.more.loading': 'Loading…',
+	'fileTimeline.question.cancel': 'Cancel',
+	'fileTimeline.question.delete': 'Delete',
+	'fileTimeline.question.deleteDetail': 'This action is irreversible!',
+	'fileTimeline.question.deleteEntries': 'Do you want to delete {count} local history entries?',
+	'fileTimeline.question.deleteEntry':
+		'Do you want to delete the local history entry of “{name}” from {date}?',
+	'fileTimeline.question.restore': 'Do you want to restore the contents of “{name}”?',
+	'fileTimeline.question.restoreConfirm': 'Restore',
+	'fileTimeline.question.restoreDetail': 'Restoring will discard any unsaved changes.',
+	'fileTimeline.restore.failed': 'Unable to restore “{name}” ({reason})',
+	'fileTimeline.section.label': '{name} Section',
+	'fileTimeline.section.pinned': '{name} (pinned)',
+	'fileTimeline.section.title': 'Timeline',
+	'fileTimeline.section.workspace': 'Workspace',
+	'fileTimeline.sources.localHistory': 'Local History',
+	'fileTimeline.time.ago':
+		'{unit, select, now {now} second {{count, plural, one {# sec ago} other {# secs ago}}} minute {{count, plural, one {# min ago} other {# mins ago}}} hour {{count, plural, one {# hr ago} other {# hrs ago}}} day {{count, plural, one {# day ago} other {# days ago}}} week {{count, plural, one {# wk ago} other {# wks ago}}} month {{count, plural, one {# mo ago} other {# mos ago}}} other {{count, plural, one {# yr ago} other {# yrs ago}}}}',
+	'fileTimeline.time.full':
+		'{unit, select, now {now} second {{count, plural, one {# second} other {# seconds}}} minute {{count, plural, one {# minute} other {# minutes}}} hour {{count, plural, one {# hour} other {# hours}}} day {{count, plural, one {# day} other {# days}}} week {{count, plural, one {# week} other {# weeks}}} month {{count, plural, one {# month} other {# months}}} other {{count, plural, one {# year} other {# years}}}}',
+	'fileTimeline.time.fullAgo':
+		'{unit, select, now {now} second {{count, plural, one {# second ago} other {# seconds ago}}} minute {{count, plural, one {# minute ago} other {# minutes ago}}} hour {{count, plural, one {# hour ago} other {# hours ago}}} day {{count, plural, one {# day ago} other {# days ago}}} week {{count, plural, one {# week ago} other {# weeks ago}}} month {{count, plural, one {# month ago} other {# months ago}}} other {{count, plural, one {# year ago} other {# years ago}}}}',
+	'fileTimeline.time.future': 'in {time}',
+	'fileTimeline.time.short':
+		'{unit, select, now {now} second {{count, plural, one {# sec} other {# secs}}} minute {{count, plural, one {# min} other {# mins}}} hour {{count, plural, one {# hr} other {# hrs}}} day {{count, plural, one {# day} other {# days}}} week {{count, plural, one {# wk} other {# wks}}} month {{count, plural, one {# mo} other {# mos}}} other {{count, plural, one {# yr} other {# yrs}}}}',
+} as const;
+
+export type FileTimelineMessageId = keyof typeof enUSFileTimelineMessages;

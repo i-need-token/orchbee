@@ -6,12 +6,13 @@ import type {
 } from '../../../../../../../../../../../code-editor';
 import type {
 	FileChangeSide,
-	FileTabMultiDiff,
+	FileTabChangeList,
 } from '../../../../../../../../../../file-tab-inputs';
 import type {
 	FileOverlayChange,
 	FileOverlayChanges,
 } from '../../../../../../../../../file-overlay-contract';
+import { listedChanges } from '../utils/listedChanges';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 type MultiDiffEntry = ComponentProps<
@@ -28,10 +29,11 @@ function sideId(side: FileChangeSide | null, path: string): string {
 }
 
 /**
- * A group's changes as the multi-diff lists them, each with the documents of its sides, held while
- * the list is followed, as VS Code's multi-diff resolves every listed file's models: the working
- * tree's file as text, a version from Git, or an empty document for the side a change does not
- * have. Each change keeps its entry, and the list its array, while nothing in them changes.
+ * A group's or a commit's changes as the multi-diff lists them, each with the documents of its
+ * sides, held while the list is followed, as VS Code's multi-diff resolves every listed file's
+ * models: the working tree's file as text, a version from Git, or an empty document for the side a
+ * change does not have. Each change keeps its entry, and the list its array, while nothing in them
+ * changes.
  */
 class MultiDiffEntries {
 	private entries: readonly MultiDiffEntry[] | null = null;
@@ -40,22 +42,20 @@ class MultiDiffEntries {
 	private readonly listeners = new Set<() => void>();
 	private readonly changes: FileOverlayChanges;
 	private readonly documents: CodeEditorOverlayDocuments;
-	private readonly group: FileTabMultiDiff['group'];
-	private readonly repository: string;
+	private readonly listed: FileTabChangeList;
 	private stop: (() => void) | null = null;
 
 	public constructor(
 		documents: CodeEditorOverlayDocuments,
 		changes: FileOverlayChanges,
-		{ group, repository }: Pick<FileTabMultiDiff, 'group' | 'repository'>,
+		listed: FileTabChangeList,
 	) {
 		this.changes = changes;
 		this.documents = documents;
-		this.group = group;
-		this.repository = repository;
+		this.listed = listed;
 	}
 
-	/** The listed changes; null until the group's rows are read while the list is followed. */
+	/** The listed changes; null until they are read while the list is followed. */
 	public readonly getEntries = (): readonly MultiDiffEntry[] | null => this.entries;
 
 	public readonly subscribe = (listener: () => void): (() => void) => {
@@ -80,7 +80,7 @@ class MultiDiffEntries {
 	};
 
 	private update(): void {
-		const list = this.changes.group(this.repository, this.group);
+		const list = listedChanges(this.changes, this.listed);
 		// A list once read stays until the next one is.
 		if (list === null || list === this.list) return;
 		this.list = list;
@@ -136,19 +136,18 @@ const subscribeToNothing = (): (() => void) => () => undefined;
 const nothingListed = (): null => null;
 
 /**
- * The entries of a multi-diff tab's group while the calling content is mounted, with their documents
- * held until it goes; null until the group's rows are read, or without Source Control's changes. The
- * list follows the group, whichever change an open reveals.
+ * The entries of a multi-diff's list while the calling content is mounted, with their documents held
+ * until it goes; null until its changes are read, or without Source Control's changes. A group's list
+ * follows the group.
  */
 export function useMultiDiffEntries(
 	documents: CodeEditorOverlayDocuments,
 	changes: FileOverlayChanges | null,
-	{ group, repository }: FileTabMultiDiff,
+	listed: FileTabChangeList,
 ): readonly MultiDiffEntry[] | null {
 	const entries = useMemo(
-		() =>
-			changes === null ? null : new MultiDiffEntries(documents, changes, { group, repository }),
-		[changes, documents, group, repository],
+		() => (changes === null ? null : new MultiDiffEntries(documents, changes, listed)),
+		[changes, documents, listed],
 	);
 	return useSyncExternalStore(
 		entries?.subscribe ?? subscribeToNothing,

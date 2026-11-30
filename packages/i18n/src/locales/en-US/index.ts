@@ -26,6 +26,8 @@ export { enUSFileOverlayMessages } from './file-overlay';
 export type { FileOverlayMessageId } from './file-overlay';
 export { enUSFileSearchMessages } from './file-search';
 export type { FileSearchMessageId } from './file-search';
+export { enUSFileTimelineMessages } from './file-timeline';
+export type { FileTimelineMessageId } from './file-timeline';
 export { enUSKeyboardShortcutMessages } from './keyboard-shortcuts';
 export type { KeyboardShortcutMessageId } from './keyboard-shortcuts';
 export { enUSMarkdownPreviewMessages } from './markdown-preview';

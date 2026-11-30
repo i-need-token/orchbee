@@ -1,7 +1,5 @@
-/* Positioned for the progress bar, which sits at the top while no root shows yet. The Explorer
-   holds focus itself only until its tree loads, ringed as the File Bar's view is. */
+/* The Explorer holds focus itself only until its tree loads, ringed as the File Bar's view is. */
 .root {
-	position: relative;
 	display: flex;
 	flex-direction: column;
 	height: 100%;
@@ -13,7 +11,8 @@
 	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
 }
 
-/* The tree needs a definite size, which the rest of the column below the header gives it. */
+/* The tree needs a definite size, which the rest of the column below the header gives it. The
+   progress bar sits at its top. */
 .content {
 	position: relative;
 	min-height: 0;

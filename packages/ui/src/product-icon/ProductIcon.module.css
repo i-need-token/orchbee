@@ -3,6 +3,10 @@
 	flex: none;
 }
 
+.account {
+	composes: codicon-account from global;
+}
+
 .action {
 	composes: codicon-terminal-cmd from global;
 }
@@ -53,6 +57,10 @@
 
 .check {
 	composes: codicon-check from global;
+}
+
+.circleOutline {
+	composes: codicon-circle-outline from global;
 }
 
 .clearAll {
@@ -123,6 +131,10 @@
 	composes: codicon-files from global;
 }
 
+.filter {
+	composes: codicon-filter from global;
+}
+
 .folder {
 	composes: codicon-folder from global;
 }
@@ -153,6 +165,10 @@
 
 .goToFile {
 	composes: codicon-go-to-file from global;
+}
+
+.history {
+	composes: codicon-history from global;
 }
 
 .info {
@@ -205,6 +221,10 @@
 
 .pin {
 	composes: codicon-pinned from global;
+}
+
+.pinOutline {
+	composes: codicon-pin from global;
 }
 
 .pinUnsaved {

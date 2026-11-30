@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { splitFileTabPath } from '../../../../../../../model';
+import { isFileTabChangeList, splitFileTabPath } from '../../../../../../../model';
 import {
 	useFileOverlayHostContents,
 	useFileOverlayHostStore,
@@ -18,9 +18,9 @@ import { useFileTabDocuments } from './hooks/useFileTabDocuments';
 /**
  * The active tab's content: its file in the text editor or the image preview, each keeping one
  * editor while it shows and moving it from file to file, a commit's message among them, the Markdown
- * preview of a file or in its text's place, or the change or group of changes Source Control opened
- * in it. Nothing shows while the code editor loads, and a chunk that failed to load says so, as
- * VS Code says an editor failed to open, with Try Again.
+ * preview of a file or in its text's place, or the change or list of changes Source Control or the
+ * Timeline opened in it. Nothing shows while the code editor loads, and a chunk that failed to load
+ * says so, as VS Code says an editor failed to open, with Try Again.
  */
 export function FileTabContent(): ReactNode {
 	const contents = useFileOverlayHostContents();
@@ -33,11 +33,13 @@ export function FileTabContent(): ReactNode {
 	if (load.kind !== 'ready' || contents === null) return null;
 	const { runtime } = load;
 	if (active === null || input === null) return null;
-	if (input.kind === 'change' || input.kind === 'multi-diff') {
-		if (documents === null) return null;
-		return input.kind === 'change' ? (
+	if (input.kind === 'change') {
+		return documents === null ? null : (
 			<FileTabChange change={input} documents={documents} runtime={runtime} tabId={active.id} />
-		) : (
+		);
+	}
+	if (isFileTabChangeList(input)) {
+		return documents === null ? null : (
 			<FileTabMultiDiff
 				documents={documents}
 				multiDiff={input}

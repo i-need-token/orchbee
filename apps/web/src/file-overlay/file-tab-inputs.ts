@@ -3,12 +3,29 @@ import type { FileResource } from '../file-session';
 /** A file's text. */
 export type FileTabFileInput = { readonly kind: 'file'; readonly resource: FileResource };
 
-/** A file's content in its repository's `HEAD` commit or index, as Git reads it. */
+/** What names a file's version to Git: the `HEAD` commit, the index, or a commit by its whole hash. */
+export const FILE_GIT_REF = /^(?:HEAD|index|[0-9a-f]{40}|[0-9a-f]{64})$/u;
+
+/** A file's content in a commit or the index of its repository, as Git reads it. */
 interface FileGitVersion {
 	readonly kind: 'git';
-	readonly ref: 'HEAD' | 'index';
+	/** As `FILE_GIT_REF` admits. */
+	readonly ref: string;
 	/** The repository's toplevel path, which names it to Git. */
 	readonly repository: string;
+	readonly resource: FileResource;
+}
+
+/** A file's content as an entry of its local history kept it. */
+interface FileHistoryVersion {
+	readonly entry: string;
+	readonly kind: 'history';
+	readonly resource: FileResource;
+}
+
+/** A file without content, where a change starts before its first commit. */
+interface FileEmptyVersion {
+	readonly kind: 'empty';
 	readonly resource: FileResource;
 }
 
@@ -43,13 +60,16 @@ interface FileConflictsSide {
 }
 
 /**
- * One side of a change: the working tree's file, a version of it in Git, its content on disk, its
- * text with the Search view's replacements, or with a side of its merge conflicts.
+ * One side of a change: the working tree's file, a version of it in Git or in its local history, no
+ * content, its content on disk, its text with the Search view's replacements, or with a side of its
+ * merge conflicts.
  */
 export type FileChangeSide =
 	| FileConflictsSide
 	| FileDiskVersion
+	| FileEmptyVersion
 	| FileGitVersion
+	| FileHistoryVersion
 	| FileReplacePreview
 	| FileTabFileInput;
 
@@ -75,10 +95,29 @@ export interface FileTabMultiDiff {
 }
 
 /**
- * What a tab opened from Source Control shows, with the title its opener gave it, as VS Code's Git
- * titles the editors it opens.
+ * A commit's changes in one list, as VS Code's Git opens a commit: from the files of its parent to
+ * its own.
  */
-export type FileTabChangeInput = FileTabChange | FileTabMultiDiff;
+interface FileTabCommitDiff {
+	/** The commit's whole hash. */
+	readonly commit: string;
+	readonly kind: 'commit-diff';
+	/** The parent's whole hash; null for a commit without one, compared with nothing. */
+	readonly parent: string | null;
+	readonly repository: string;
+	/** The path of the change the list scrolls to as it opens; null leaves it where it was. */
+	readonly reveal: string | null;
+	readonly title: string;
+}
+
+/** What a tab that lists changes shows. */
+export type FileTabChangeList = FileTabCommitDiff | FileTabMultiDiff;
+
+/**
+ * What a tab opened from Source Control or the Timeline shows, with the title its opener gave it, as
+ * VS Code's Git titles the editors it opens.
+ */
+export type FileTabChangeInput = FileTabChange | FileTabChangeList;
 
 /**
  * A new file's text, which no file holds until Save As writes one, as VS Code's untitled editor; its
@@ -110,7 +149,7 @@ export interface FileTabMarkdownPreviewInput {
 
 /**
  * What a tab shows: a file's text, a new file's, a commit's message, a Markdown preview, or a change
- * opened from Source Control.
+ * opened from Source Control or the Timeline.
  */
 export type FileTabInput =
 	| FileTabChangeInput
@@ -120,18 +159,23 @@ export type FileTabInput =
 	| FileTabUntitledInput;
 
 /** A side that names what it shows, so a later run shows it again. */
-type FileTabRestorableSide = FileGitVersion | FileTabFileInput;
+export type FileTabRestorableSide =
+	| FileEmptyVersion
+	| FileGitVersion
+	| FileHistoryVersion
+	| FileTabFileInput;
 
 /**
- * What a tab that a later run restores shows: a file's text, a Markdown preview, a group's changes, or
- * a change between a file and its versions in Git. A new file's text is in memory alone, a commit's
- * message is its commit's, and the other changes show what one run made, as a save conflict.
+ * What a tab that a later run restores shows: a file's text, a Markdown preview, a group's or a
+ * commit's changes, or a change between a file and its versions in Git and its local history. A new
+ * file's text is in memory alone, a commit's message is its commit's, and the other changes show what
+ * one run made, as a save conflict.
  */
 export type FileTabRestorableInput =
 	| (Omit<FileTabChange, 'left' | 'right'> & {
 			readonly left: FileTabRestorableSide | null;
 			readonly right: FileTabRestorableSide;
 	  })
+	| FileTabChangeList
 	| FileTabFileInput
-	| FileTabMarkdownPreviewInput
-	| FileTabMultiDiff;
+	| FileTabMarkdownPreviewInput;

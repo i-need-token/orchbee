@@ -14,6 +14,7 @@ import type {
 	FileRecordStorage,
 	FileSessionPort,
 } from '../../file-session';
+import type { LocalHistoryCommands, TimelineFollowing } from '../../file-timeline';
 import type { SourceControlGitSessions } from '../../source-control';
 import type { UserSettingsControl } from '../../user-settings';
 import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
@@ -93,6 +94,8 @@ export interface WorkbenchFileBarHostView {
 	readonly leaveWorkspaces: WorkbenchLeaveWorkspaces;
 	/** This computer's file manager, which reveals the Workbench's files; null where it cannot. */
 	readonly localFileHost: DesktopLocalFileHost | null;
+	/** The window's commands on local history entries. */
+	readonly localHistory: LocalHistoryCommands;
 	/** The cards above the floating status notice. */
 	readonly NotificationCards: typeof WorkbenchNotificationCards;
 	readonly notifications: WorkbenchNotificationQueue;
@@ -120,6 +123,8 @@ export interface WorkbenchFileBarHostView {
 	readonly terminalSelections: WorkbenchTerminalSelections;
 	/** The Explorer's terminal commands. */
 	readonly terminals: FileBarTerminals;
+	/** What the shown overlay's active tab is of, whose timeline the Explorer's timeline shows. */
+	readonly timelineFollowing: TimelineFollowing;
 	/** The sidebar's Workspace menu items that show the File Bar's views. */
 	readonly workspaceMenu: WorkspaceFileBarMenu;
 }

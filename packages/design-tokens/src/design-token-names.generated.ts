@@ -15,6 +15,8 @@ export const designTokenNames = [
 	'--ob-comp-explorer-name-message-block-start',
 	'--ob-comp-explorer-name-message-inline-size',
 	'--ob-comp-explorer-name-message-inline-start',
+	'--ob-comp-file-bar-section-min-block-size',
+	'--ob-comp-file-bar-timeline-block-size',
 	'--ob-comp-file-overlay-cover-block-size',
 	'--ob-comp-file-overlay-cover-block-start',
 	'--ob-comp-file-overlay-cover-inline-size',

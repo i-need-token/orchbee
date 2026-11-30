@@ -1,4 +1,5 @@
-.trigger {
+/* VS Code's title Action: a 16px icon with 2px around it, square, filled while hovered. */
+.tool {
 	display: inline-flex;
 	width: var(--ob-ref-size-control-2xs);
 	height: var(--ob-ref-size-control-2xs);
@@ -14,17 +15,20 @@
 	cursor: default;
 }
 
-.trigger:hover,
-.trigger[data-popup-open] {
+.tool:hover:not(:disabled) {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-icon-primary);
 }
 
-.trigger:active {
+.tool:active:not(:disabled) {
 	background: var(--ob-sys-color-surface-pressed);
 }
 
-.trigger:focus-visible {
+.tool:disabled {
+	color: var(--ob-sys-color-icon-disabled);
+}
+
+.tool:focus-visible {
 	outline: none;
 	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
 }

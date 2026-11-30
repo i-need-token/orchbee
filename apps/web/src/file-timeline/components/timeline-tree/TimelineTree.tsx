@@ -1,0 +1,147 @@
+import type { ActionInvocationSource } from '@orchbee/actions';
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { fileTimelineMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
+import { createHoverCardHandle, HoverCard } from '@orchbee/ui/components';
+import * as React from 'react';
+
+import type { FileOverlayOpenFile } from '../../../file-overlay';
+import {
+	VirtualTree,
+	VirtualTreeMenu,
+	type VirtualTreeOpenEvent,
+	type VirtualTreeRow,
+	type VirtualTreeRowState,
+} from '../../../virtual-tree';
+import { TIMELINE_ROW_HEIGHT } from '../../constants/timeline-rows';
+import type { TimelineCommands } from '../../hooks/useTimelineCommands';
+import { useTimelineMenu } from '../../hooks/useTimelineMenu';
+import type { TimelineModel, TimelineState, TimelineTreeItem } from '../../model/TimelineModel';
+import type { TimelineCommand, TimelineItem } from '../../types/timeline';
+import { TimelineItemRow } from '../timeline-item-row/TimelineItemRow';
+import { TimelineMoreRow } from '../timeline-more-row/TimelineMoreRow';
+
+interface TimelineTreeProps {
+	readonly commands: TimelineCommands;
+	readonly model: TimelineModel;
+	/** Opens what an item opens, from the section's own scope. */
+	readonly openFile: (input: Parameters<FileOverlayOpenFile>[0]) => void;
+	readonly platform: KeyboardShortcutPlatform;
+	readonly state: TimelineState;
+	readonly treeReference: React.RefObject<HTMLDivElement | null>;
+	readonly workspaceId: string;
+}
+
+/**
+ * The timeline's list: VS Code's tree of items without twisties, whose rows show their hover beside
+ * the list. A click previews what an item opens and leaves the keys in the list.
+ */
+export function TimelineTree({
+	commands,
+	model,
+	openFile,
+	platform,
+	state,
+	treeReference,
+	workspaceId,
+}: TimelineTreeProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const [hover] = React.useState(() => createHoverCardHandle<TimelineItem>());
+	const menu = useTimelineMenu({ commands, model, treeReference, workspaceId });
+	const run = useMemoizedFn((command: TimelineCommand, source: ActionInvocationSource) =>
+		commands.run(command, source),
+	);
+	const loadMore = useMemoizedFn(() => model.loadMore());
+	const subscribeToTree = React.useMemo(
+		() => (listener: () => void) => model.tree.subscribe(listener),
+		[model],
+	);
+	const severalSelected = React.useSyncExternalStore(
+		subscribeToTree,
+		() => model.tree.selection.size > 1,
+	);
+	const { editing } = state;
+	const finishRename = useMemoizedFn((item: TimelineItem, name: string | null) => {
+		if (name !== null && name !== '' && name !== item.rename?.value) item.rename?.apply(name);
+		const tree = treeReference.current;
+		model.edit(null);
+		// The keys go back to the list unless the person took them elsewhere.
+		const active = tree?.ownerDocument.activeElement ?? null;
+		if (tree === null || active === null) return;
+		if (active === tree.ownerDocument.body || tree.contains(active)) {
+			tree.focus({ preventScroll: true });
+		}
+	});
+	const renderRow = React.useMemo(
+		() =>
+			(
+				row: VirtualTreeRow<string, TimelineTreeItem>,
+				{ focused, selected, sticky }: VirtualTreeRowState,
+			): React.ReactNode => {
+				const { element } = row;
+				if (element.kind === 'root') return null;
+				if (element.kind === 'more') return <TimelineMoreRow row={element} onLoad={loadMore} />;
+				const { item } = element;
+				// The buttons act on one item, so the rows of several selected show none.
+				const several = selected && severalSelected;
+				return (
+					<TimelineItemRow
+						focused={focused}
+						hover={hover}
+						inline={
+							several
+								? []
+								: item.inline().filter((command) => commands.offered(command, 'button') !== null)
+						}
+						row={element}
+						selected={selected}
+						onRename={
+							editing === element.key && !sticky ? (name) => finishRename(item, name) : null
+						}
+						onRun={(command) => run(command, 'button')}
+					/>
+				);
+			},
+		[commands, editing, finishRename, hover, loadMore, run, severalSelected],
+	);
+	// VS Code's `open` of an item runs its command, unless several are selected.
+	const open = useMemoizedFn(
+		({ pinned, preserveFocus, row }: VirtualTreeOpenEvent<string, TimelineTreeItem>) => {
+			const { element } = row;
+			if (element.kind === 'more') {
+				model.loadMore();
+				return;
+			}
+			if (element.kind !== 'item' || model.tree.selection.size > 1) return;
+			const input = element.item.open({ focus: !preserveFocus, preview: !pinned });
+			if (input !== null) openFile(input);
+		},
+	);
+	const navigationLabel = useMemoizedFn(
+		({ element }: VirtualTreeRow<string, TimelineTreeItem>): string => {
+			if (element.kind === 'item') return element.item.label;
+			return element.kind === 'more' ? intl.formatMessage(fileTimelineMessages.loadMore) : '';
+		},
+	);
+	return (
+		<>
+			<VirtualTreeMenu menu={menu}>
+				<VirtualTree
+					keyboardNavigationLabel={navigationLabel}
+					label={intl.formatMessage(fileTimelineMessages.title)}
+					maxStickyRows={0}
+					model={model.tree}
+					platform={platform}
+					renderRow={renderRow}
+					rowHeight={TIMELINE_ROW_HEIGHT}
+					treeReference={treeReference}
+					onContextMenu={menu.onTreeContextMenu}
+					onOpen={open}
+				/>
+			</VirtualTreeMenu>
+			<HoverCard handle={hover} side='left'>
+				{(item) => item.tooltip((command) => commands.run(command, 'button'))}
+			</HoverCard>
+		</>
+	);
+}

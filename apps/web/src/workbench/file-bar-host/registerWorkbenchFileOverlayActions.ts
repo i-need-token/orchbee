@@ -320,13 +320,13 @@ export function registerWorkbenchFileOverlayActions({
 			: { id: tab.id, preview: tabs.previewId === tab.id, sticky: index < tabs.stickyCount };
 	};
 	/**
-	 * The file that a tab shows, as VS Code takes an editor's primary side: a diff's right side. A
-	 * multi-diff, or a version that only Git or the disk holds, names none.
+	 * The file that a tab shows, as VS Code takes an editor's primary side: a diff's right side. A list
+	 * of changes, or a version that only Git, Local History or the disk holds, names none.
 	 */
 	const shownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
 		const id = namedTab(input)?.id;
 		const tab = getState().tabs.tabs.find((candidate) => candidate.id === id);
-		if (tab === undefined || tab.input.kind === 'multi-diff') return null;
+		if (tab === undefined) return null;
 		const shown = tab.input.kind === 'change' ? tab.input.right : tab.input;
 		return shown.kind === 'file' ? shown.resource : null;
 	};

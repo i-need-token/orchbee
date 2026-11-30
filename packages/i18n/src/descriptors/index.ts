@@ -13,6 +13,7 @@ export { fileBarMessages } from './file-bar';
 export { fileExplorerMessages } from './file-explorer';
 export { fileOverlayMessages } from './file-overlay';
 export { fileSearchMessages } from './file-search';
+export { fileTimelineMessages } from './file-timeline';
 export { keyboardShortcutMessages } from './keyboard-shortcuts';
 export { markdownPreviewMessages } from './markdown-preview';
 export { projectedTerminalMessages } from './projected-terminal';

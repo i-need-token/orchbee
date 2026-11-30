@@ -5,7 +5,12 @@ import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } 
 
 import type { FileTabInput } from '../../../../../../../file-tab-inputs';
 import { fileTabName } from '../../../../../../../fileTabName';
-import { fileTabLabels, fileTabPath, splitFileTabPath } from '../../../../../../../model';
+import {
+	fileTabLabels,
+	fileTabPath,
+	isFileTabChangeList,
+	splitFileTabPath,
+} from '../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostHandContentFocus,
@@ -52,7 +57,7 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
 
 /** The icon a tab shows for what it is; null for its file's own. */
 function tabIcon(input: FileTabInput): 'diff-multiple' | 'preview' | null {
-	if (input.kind === 'multi-diff') return 'diff-multiple';
+	if (isFileTabChangeList(input)) return 'diff-multiple';
 	return input.kind === 'markdown-preview' ? 'preview' : null;
 }
 
@@ -158,7 +163,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 							<FileTab
 								active={tab.id === tabs.activeId}
 								deleted={tab.deleted}
-								description={input.kind === 'multi-diff' ? '' : (labels[index]?.description ?? '')}
+								description={isFileTabChangeList(input) ? '' : (labels[index]?.description ?? '')}
 								domId={fileTabDomId(idPrefix, index)}
 								fileName={fileName}
 								icon={tabIcon(input)}

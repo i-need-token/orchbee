@@ -6,10 +6,11 @@ import type {
 } from '@orchbee/actions';
 
 import type { FileResource } from '../file-session';
-import type {
-	FileChangeSide,
-	FileTabChangeInput,
-	FileTabMarkdownPreviewInput,
+import {
+	FILE_GIT_REF,
+	type FileChangeSide,
+	type FileTabChangeInput,
+	type FileTabMarkdownPreviewInput,
 } from './file-tab-inputs';
 
 /**
@@ -45,6 +46,14 @@ export const FILE_OVERLAY_COMMIT_MESSAGE_ACTION_IDS = {
 } as const;
 
 /**
+ * VS Code's Restore Contents on an entry of a file's local history that the overlay shows, which the
+ * Workbench registers while the window has local history.
+ */
+export const FILE_OVERLAY_LOCAL_HISTORY_ACTION_IDS = {
+	restore: 'file-overlay.local-history.restore',
+} as const;
+
+/**
  * VS Code's Quick Diff in a file's editor, whose changes exist while the overlay shows a file with a
  * version in Git; the Workbench binds VS Code's keys to them.
  */
@@ -74,6 +83,13 @@ export const FILE_OVERLAY_MARKDOWN_ACTION_IDS = {
 	togglePreview: 'markdown-preview.editor.toggle-preview',
 } as const;
 
+/** An entry of a file's local history, in the Workspace whose overlay shows it. */
+export interface FileOverlayLocalHistoryInput {
+	readonly entry: string;
+	readonly resource: FileResource;
+	readonly workspaceId: string;
+}
+
 /** A range of a text file by its 1-based lines and columns, as Monaco's. */
 export interface FileTextRange {
 	readonly endColumn: number;
@@ -83,9 +99,9 @@ export interface FileTextRange {
 }
 
 /**
- * A file, a Markdown file's preview, or a change Source Control opens, to show in the shown
- * Workspace's overlay, and how it opens. Callers name it through the catalog, which types the open
- * Action's input.
+ * A file, a Markdown file's preview, or a change Source Control or the Timeline opens, to show in the
+ * shown Workspace's overlay, and how it opens. Callers name it through the catalog, which types the
+ * open Action's input.
  */
 type FileOverlayOpenInput = {
 	/**
@@ -102,7 +118,7 @@ type FileOverlayOpenInput = {
 	readonly workspaceId: string;
 } & (
 	| {
-			/** A change's diff, or a group's changes, with the tab's title. */
+			/** A change's diff, or a group's or a commit's changes, with the tab's title. */
 			readonly change: FileTabChangeInput;
 			/**
 			 * Reveals this range's first line in the middle of the diff once it shows, as VS Code's
@@ -196,28 +212,37 @@ function isConflictSide(value: unknown): value is 'current' | 'incoming' {
 	return value === 'current' || value === 'incoming';
 }
 
+function isGitRef(value: unknown): value is string {
+	return typeof value === 'string' && FILE_GIT_REF.test(value);
+}
+
 function changeSide(input: unknown): FileChangeSide | null {
 	if (!isRecord(input)) return null;
 	const resource = fileResource(input['resource']);
-	const { kind, purpose, ref, repository, side } = input;
+	const { entry, kind, purpose, ref, repository, side } = input;
 	if (resource === null) return null;
-	if (kind === 'file' || kind === 'replace') return { kind, resource };
+	if (kind === 'empty' || kind === 'file' || kind === 'replace') return { kind, resource };
+	if (kind === 'history') return isName(entry) ? { entry, kind, resource } : null;
 	if (kind === 'conflicts') return isConflictSide(side) ? { kind, resource, side } : null;
 	if (kind === 'disk') {
 		return purpose === 'conflict' || purpose === 'saved' ? { kind, purpose, resource } : null;
 	}
-	return kind === 'git' && (ref === 'HEAD' || ref === 'index') && isName(repository)
+	return kind === 'git' && isGitRef(ref) && isName(repository)
 		? { kind, ref, repository, resource }
 		: null;
 }
 
 function change(input: unknown): FileTabChangeInput | null {
 	if (!isRecord(input) || !isName(input['title'])) return null;
-	const { group, kind, left, repository, reveal, title } = input;
-	if (kind === 'multi-diff') {
-		return (group === 'index' || group === 'merge' || group === 'workingTree') &&
-			isName(repository) &&
-			(reveal === null || isName(reveal))
+	const { commit, group, kind, left, parent, repository, reveal, title } = input;
+	if (kind === 'commit-diff' || kind === 'multi-diff') {
+		if (!isName(repository) || (reveal !== null && !isName(reveal))) return null;
+		if (kind === 'commit-diff') {
+			return isGitRef(commit) && (parent === null || isGitRef(parent))
+				? { commit, kind, parent, repository, reveal, title }
+				: null;
+		}
+		return group === 'index' || group === 'merge' || group === 'workingTree'
 			? { group, kind, repository, reveal, title }
 			: null;
 	}
@@ -263,6 +288,23 @@ function textRanges(input: unknown): readonly FileTextRange[] | null | undefined
 	}
 	return ranges;
 }
+
+const HISTORY_FAILURE = {
+	code: 'expected-file-overlay-local-history-input',
+	success: false,
+} as const;
+
+export const fileOverlayLocalHistoryInput: ActionInputValidation<FileOverlayLocalHistoryInput> = {
+	name: 'FileOverlayLocalHistoryInput',
+	parse: (input) => {
+		const resource = isRecord(input) ? fileResource(input['resource']) : null;
+		if (!isRecord(input) || resource === null) return HISTORY_FAILURE;
+		const { entry, workspaceId } = input;
+		return isName(entry) && isName(workspaceId)
+			? { data: { entry, resource, workspaceId }, success: true }
+			: HISTORY_FAILURE;
+	},
+};
 
 const FAILURE = { code: 'expected-file-overlay-open-input', success: false } as const;
 

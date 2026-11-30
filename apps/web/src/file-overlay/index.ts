@@ -1,11 +1,17 @@
 export {
 	FILE_OVERLAY_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
+	FILE_OVERLAY_LOCAL_HISTORY_ACTION_IDS,
 	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
 	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
+	fileOverlayLocalHistoryInput,
 	fileOverlayOpenInput,
 } from './file-overlay-actions';
-export type { FileOverlayActionCatalog, FileOverlayOpenFile } from './file-overlay-actions';
+export type {
+	FileOverlayActionCatalog,
+	FileOverlayLocalHistoryInput,
+	FileOverlayOpenFile,
+} from './file-overlay-actions';
 export {
 	fileChangesMoved,
 	fileTabFile,

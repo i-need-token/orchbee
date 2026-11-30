@@ -9,7 +9,8 @@ import type {
 } from '../../../../../../../../../../code-editor';
 import { codeEditorKeyChords } from '../../../../../../../../../../code-editor-keys';
 import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workbench-keyboard-scopes';
-import type { FileTabMultiDiff as MultiDiffTabInput } from '../../../../../../../../../file-tab-inputs';
+import type { FileTabChangeList } from '../../../../../../../../../file-tab-inputs';
+import { fileTabId } from '../../../../../../../../../model';
 import {
 	useFileOverlayHostChanges,
 	useFileOverlayHostContents,
@@ -26,17 +27,17 @@ const subscribeToNothing = (): (() => void) => () => undefined;
 
 interface FileTabMultiDiffProps {
 	readonly documents: CodeEditorOverlayDocuments;
-	readonly multiDiff: MultiDiffTabInput;
+	readonly multiDiff: FileTabChangeList;
 	readonly runtime: CodeEditorRuntime;
 	readonly tabId: string;
 }
 
 /**
- * A multi-diff tab, as VS Code's multi-diff editor follows a Source Control group: every change of
- * the group in one list, which follows the group as it changes, keeps its view under the tab, and
- * scrolls to the change an open names, once for that open. Its title adds VS Code's Collapse All
- * Diffs or Expand All Diffs, and each file's header VS Code's actions of the group and Open File. An
- * empty group says so, and a group whose rows are not read yet that it loads.
+ * A multi-diff tab, as VS Code's multi-diff editor follows a Source Control group or shows a commit:
+ * every change of the group or the commit in one list, which follows the group as it changes, keeps
+ * its view under the tab, and scrolls to the change an open names, once for that open. Its title adds
+ * VS Code's Collapse All Diffs or Expand All Diffs, and each file's header VS Code's actions of the
+ * group and Open File. An empty list says so, and one not read yet that it loads.
  */
 export function FileTabMultiDiff({
 	documents,
@@ -49,7 +50,10 @@ export function FileTabMultiDiff({
 	const contents = useFileOverlayHostContents();
 	const platform = useFileOverlayHostPlatform();
 	const rootReference = useRef<HTMLDivElement>(null);
-	const entries = useMultiDiffEntries(documents, changes, multiDiff);
+	// Another open of the same list may only name another change to reveal.
+	const [list, setList] = useState(multiDiff);
+	if (list !== multiDiff && fileTabId(list) !== fileTabId(multiDiff)) setList(multiDiff);
+	const entries = useMultiDiffEntries(documents, changes, list);
 	// The view moves from list to list, and a handle is its tab's alone.
 	const [held, setHeld] = useState<{
 		readonly handle: CodeEditorMultiDiffHandle;
@@ -59,7 +63,7 @@ export function FileTabMultiDiff({
 		setHeld(next === null ? null : { handle: next, tabId });
 	});
 	const handle = held?.tabId === tabId ? held.handle : null;
-	const actions = useMultiDiffActions(handle, multiDiff);
+	const actions = useMultiDiffActions(handle, list);
 	const focusable = useSyncExternalStore(
 		handle?.subscribe ?? subscribeToNothing,
 		() => handle?.focusable() === true,

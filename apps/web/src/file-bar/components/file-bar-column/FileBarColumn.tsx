@@ -4,7 +4,7 @@ import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { prefetchCodeEditor } from '../../../code-editor';
-import { FileExplorer, type FileExplorerFocus } from '../../../file-explorer';
+import type { FileExplorerFocus } from '../../../file-explorer';
 import { SearchView, type SearchViewFocus } from '../../../file-search';
 import {
 	SourceControl,
@@ -17,6 +17,7 @@ import {
 } from '../../../workbench-keyboard-scopes';
 import type { FileBarColumnProps } from '../../file-bar-contract';
 import type { FileBarViewId } from '../../file-bar-layout';
+import { FileBarExplorerView } from '../file-bar-explorer-view/FileBarExplorerView';
 import { FileBarRowMenu } from './components/file-bar-row-menu/FileBarRowMenu';
 import { FileBarViewSwitcher } from './components/file-bar-view-switcher/FileBarViewSwitcher';
 import { useFileBarRowMenu } from './hooks/useFileBarRowMenu';
@@ -42,9 +43,11 @@ export function FileBarColumn({
 	gitSessions,
 	leadingPlace,
 	localFileHost,
+	localHistory,
 	notifications,
 	onRowPointerDown,
 	onSelectView,
+	openExternal,
 	openFile,
 	platform,
 	questions,
@@ -59,6 +62,7 @@ export function FileBarColumn({
 	shortcutLabelForAction,
 	storage,
 	terminals,
+	timelineFollowing,
 	toggles,
 	viewFocusRequest,
 }: FileBarColumnProps): ReactNode {
@@ -148,14 +152,16 @@ export function FileBarColumn({
 			>
 				{explorerMounted ? (
 					<div className={styles['viewContent']} hidden={activeView !== 'explorer'}>
-						<FileExplorer
+						<FileBarExplorerView
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
 							activeFile={activeFile}
 							fileOperations={fileOperations}
 							findInFolders={findInFolders}
 							localFileHost={localFileHost}
+							localHistory={localHistory}
 							notifications={notifications}
+							openExternal={openExternal}
 							openFile={openFile}
 							platform={platform}
 							ref={explorerReference}
@@ -164,8 +170,10 @@ export function FileBarColumn({
 							session={session}
 							settings={settings}
 							shortcutLabelForAction={shortcutLabelForAction}
+							shown={activeView === 'explorer'}
 							storage={storage}
 							terminals={terminals}
+							timelineFollowing={timelineFollowing}
 						/>
 					</div>
 				) : null}

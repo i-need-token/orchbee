@@ -269,6 +269,15 @@ export interface FileOverlayChanges {
 	 * staged one's; null while the file has none to compare, as an untracked file has none.
 	 */
 	change(resource: FileResource): FileTabChange | null;
+	/**
+	 * A commit's changes from its parent, or from nothing without one, in Git's order; null until
+	 * they are read.
+	 */
+	commit(
+		repository: string,
+		commit: string,
+		parent: string | null,
+	): readonly FileOverlayChange[] | null;
 	/** Where the repository that holds the file lists it; null outside every listed repository. */
 	file(resource: FileResource): FileOverlayFileChanges | null;
 	/** A group's changes in VS Code's multi-diff order; null until its rows are read. */

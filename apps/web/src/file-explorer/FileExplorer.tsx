@@ -21,6 +21,7 @@ import type {
 	FileWorkspaceSession,
 } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
+import type { ViewSectionDisclosure } from '../view-section';
 import {
 	VirtualTree,
 	VirtualTreeMenu,
@@ -53,6 +54,7 @@ import type { ExplorerMenuTarget } from './model/explorer-menus';
 import { ExplorerQuestions } from './model/ExplorerQuestions';
 import type { ExplorerFileOperations } from './types/explorer-file-operations';
 import type { FileExplorerReportActionOutcome } from './types/explorer-menu';
+import type { ExplorerOpenTimeline } from './types/explorer-open-timeline';
 import type { ExplorerTerminals } from './types/explorer-terminals';
 import type { FileExplorerFocus } from './types/file-explorer-focus';
 import type { FileExplorerNotifications } from './types/file-explorer-notifications';
@@ -67,6 +69,8 @@ export interface FileExplorerProps {
 	readonly actionScope: ActionScope;
 	/** The file the overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
+	/** What collapses the Explorer to its header; null while it is the view's only section. */
+	readonly disclosure: ViewSectionDisclosure | null;
 	/**
 	 * What the Explorer's file operations share with the window: the Explorer clipboard, the
 	 * overlay's tabs, which follow what they move and delete, and each Workspace's undo stack.
@@ -86,6 +90,8 @@ export interface FileExplorerProps {
 	readonly notifications: FileExplorerNotifications;
 	/** Opens a file in the file overlay, where the tree opens its files. */
 	readonly openFile: FileOverlayOpenFile;
+	/** Shows and pins an item's timeline; null without one, which hides the command. */
+	readonly openTimeline: ExplorerOpenTimeline | null;
 	/** Which platform's keys the tree answers to. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** Receives what moves focus into the Explorer. */
@@ -149,11 +155,13 @@ export function FileExplorer({
 	actionRuntime,
 	actionScope,
 	activeFile,
+	disclosure,
 	fileOperations,
 	findInFolders,
 	localFileHost,
 	notifications,
 	openFile,
+	openTimeline,
 	platform,
 	ref,
 	reportActionOutcome,
@@ -212,6 +220,7 @@ export function FileExplorer({
 		findInFolders,
 		localFileHost,
 		openFile,
+		openTimeline,
 		parentScope: actionScope,
 		runtime: actionRuntime,
 		session,
@@ -294,7 +303,8 @@ export function FileExplorer({
 		state.kind === 'tree' ? state.rules : null,
 	);
 	const shown = useExplorerShown(rootReference);
-	useExplorerActiveFile(tree, activeFile, shown);
+	const collapsed = disclosure?.collapsed === true;
+	useExplorerActiveFile(tree, activeFile, shown && !collapsed);
 	// VS Code's Explorer brings its focused row to the middle when the view takes focus.
 	const revealFocus = useMemoizedFn(() => {
 		if (state.kind !== 'tree') return;
@@ -321,66 +331,65 @@ export function FileExplorer({
 		event.preventDefault();
 		returnToTerminal();
 	});
+	const root =
+		state.kind === 'opening' || state.kind === 'tree' || state.kind === 'unresolved' ? state : null;
+	const busy =
+		(root !== null && (progress || finding || operating)) || (state.kind === 'loading' && progress);
 	return (
 		<div
 			className={styles['root']}
 			data-slot='file-explorer'
+			data-view-section=''
 			onKeyDown={onKeyDown}
 			onPaste={onPaste}
 			ref={rootReference}
 			tabIndex={-1}
 		>
-			{state.kind === 'loading' && progress ? (
-				<ViewProgress label={intl.formatMessage(fileExplorerMessages.progress)} />
-			) : null}
-			{state.kind === 'none' ? (
-				<p className={styles['empty']}>{intl.formatMessage(fileExplorerMessages.noDirectory)}</p>
-			) : null}
-			{state.kind === 'opening' || state.kind === 'tree' || state.kind === 'unresolved' ? (
-				<>
-					<ExplorerHeader
-						canCollapse={canCollapse}
-						canCreate={state.kind === 'tree' && fileCommands?.editable === true}
-						canRefresh={!filtering}
-						name={state.name}
-						path={state.root}
-						onCollapse={commands.collapseFolders}
-						onNewFile={fileActions.newFile}
-						onNewFolder={fileActions.newFolder}
-						onRefresh={commands.refresh}
-					/>
-					<div className={styles['content']}>
-						{progress || finding || operating ? (
-							<ViewProgress label={intl.formatMessage(fileExplorerMessages.progress)} />
-						) : null}
-						{state.kind === 'tree' ? (
-							<VirtualTreeMenu menu={menu}>
-								<VirtualTree
-									alignIconWithTwistie={hasFileIcon}
-									dimmed={naming}
-									dragAndDrop={dragAndDrop}
-									find={findOptions}
-									keyboardNavigationLabel={navigationLabel}
-									keyboardScope={{ actionScope: commands.scope, widget: EXPLORER_WIDGET }}
-									label={intl.formatMessage(fileExplorerMessages.tree)}
-									model={state.model}
-									onContextMenu={menu.onTreeContextMenu}
-									onEscape={cancelCut}
-									onOpen={open}
-									paddingBottom={EXPLORER_ROW_HEIGHT}
-									platform={platform}
-									renderRow={renderRow}
-									rowHeight={EXPLORER_ROW_HEIGHT}
-									treeReference={treeReference}
-								/>
-							</VirtualTreeMenu>
-						) : null}
-						{state.kind === 'unresolved' ? (
-							<ExplorerUnresolvedRow error={state.error} name={state.name} />
-						) : null}
-					</div>
-				</>
-			) : null}
+			{root === null && disclosure === null ? null : (
+				<ExplorerHeader
+					canCollapse={canCollapse}
+					canCreate={state.kind === 'tree' && fileCommands?.editable === true}
+					canRefresh={root !== null && !filtering}
+					disclosure={disclosure}
+					name={root?.name ?? intl.formatMessage(fileExplorerMessages.folders)}
+					path={root?.root}
+					onCollapse={commands.collapseFolders}
+					onNewFile={fileActions.newFile}
+					onNewFolder={fileActions.newFolder}
+					onRefresh={commands.refresh}
+				/>
+			)}
+			<div className={styles['content']} hidden={collapsed}>
+				{busy ? <ViewProgress label={intl.formatMessage(fileExplorerMessages.progress)} /> : null}
+				{state.kind === 'none' ? (
+					<p className={styles['empty']}>{intl.formatMessage(fileExplorerMessages.noDirectory)}</p>
+				) : null}
+				{state.kind === 'tree' ? (
+					<VirtualTreeMenu menu={menu}>
+						<VirtualTree
+							alignIconWithTwistie={hasFileIcon}
+							dimmed={naming}
+							dragAndDrop={dragAndDrop}
+							find={findOptions}
+							keyboardNavigationLabel={navigationLabel}
+							keyboardScope={{ actionScope: commands.scope, widget: EXPLORER_WIDGET }}
+							label={intl.formatMessage(fileExplorerMessages.tree)}
+							model={state.model}
+							onContextMenu={menu.onTreeContextMenu}
+							onEscape={cancelCut}
+							onOpen={open}
+							paddingBottom={EXPLORER_ROW_HEIGHT}
+							platform={platform}
+							renderRow={renderRow}
+							rowHeight={EXPLORER_ROW_HEIGHT}
+							treeReference={treeReference}
+						/>
+					</VirtualTreeMenu>
+				) : null}
+				{state.kind === 'unresolved' ? (
+					<ExplorerUnresolvedRow error={state.error} name={state.name} />
+				) : null}
+			</div>
 			<ExplorerQuestionDialog finalFocus={questionFocus} questions={questions} />
 		</div>
 	);

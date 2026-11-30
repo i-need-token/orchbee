@@ -1,0 +1,117 @@
+import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	Button,
+	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+	type ProductIconName,
+} from '@orchbee/ui/components';
+import type { ReactNode } from 'react';
+
+import type { GitLogCommit } from '../../../file-session';
+import { formatTimelineTime, timelineTime } from '../../../file-timeline';
+import styles from './ScmCommitDetails.module.css';
+
+/** A command the details offer, which shows `text` beside its icon, or its icon alone. */
+export interface ScmCommitDetailsCommand {
+	readonly icon: ProductIconName | null;
+	readonly label: string;
+	readonly onRun: () => void;
+	readonly text: string | null;
+}
+
+interface ScmCommitDetailsProps {
+	readonly author: string;
+	readonly commands: readonly ScmCommitDetailsCommand[];
+	readonly message: string;
+	/** Writes to the author; null without an address or a way to open one. */
+	readonly onMail: (() => void) | null;
+	readonly statistics: GitLogCommit['statistics'];
+	readonly timestamp: number;
+}
+
+/**
+ * What VS Code's hover says of a commit: who made it and when, its whole message, how much it
+ * changed, and the commands on it.
+ */
+export function ScmCommitDetails({
+	author,
+	commands,
+	message,
+	onMail,
+	statistics,
+	timestamp,
+}: ScmCommitDetailsProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const date = intl.formatDate(timestamp, {
+		day: 'numeric',
+		hour: 'numeric',
+		minute: 'numeric',
+		month: 'long',
+		year: 'numeric',
+	});
+	const time = formatTimelineTime(intl, timelineTime(timestamp, Date.now()), 'full-ago');
+	return (
+		<div className={styles['root']}>
+			<p className={styles['head']}>
+				<ProductIcon name='account' />
+				{onMail === null ? (
+					<strong className={styles['author']}>{author}</strong>
+				) : (
+					<button className={styles['author']} type='button' onClick={onMail}>
+						{author}
+					</button>
+				)}
+				<ProductIcon name='history' />
+				<span>{intl.formatMessage(sourceControlMessages.timelineDate, { date, time })}</span>
+			</p>
+			<p className={styles['message']}>{message}</p>
+			{statistics === null ? null : (
+				<p className={styles['statistics']}>
+					<span>
+						{intl.formatMessage(sourceControlMessages.timelineFilesChanged, {
+							count: statistics.files,
+						})}
+					</span>
+					{statistics.insertions === 0 ? null : (
+						<span className={styles['insertions']}>
+							{intl.formatMessage(sourceControlMessages.timelineInsertions, {
+								count: statistics.insertions,
+							})}
+						</span>
+					)}
+					{statistics.deletions === 0 ? null : (
+						<span className={styles['deletions']}>
+							{intl.formatMessage(sourceControlMessages.timelineDeletions, {
+								count: statistics.deletions,
+							})}
+						</span>
+					)}
+				</p>
+			)}
+			{commands.length === 0 ? null : (
+				<div className={styles['commands']}>
+					{commands.map(({ icon, label, onRun, text }) => (
+						<Tooltip key={label}>
+							<TooltipTrigger
+								render={
+									<Button
+										aria-label={label}
+										size={text === null ? 'icon-xs' : 'xs'}
+										variant='ghost'
+										onClick={onRun}
+									/>
+								}
+							>
+								{icon === null ? null : <ProductIcon name={icon} />}
+								{text}
+							</TooltipTrigger>
+							<TooltipContent>{label}</TooltipContent>
+						</Tooltip>
+					))}
+				</div>
+			)}
+		</div>
+	);
+}

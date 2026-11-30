@@ -698,6 +698,82 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.actions.toggleQuickDiffFocus',
 		'Action that moves the keys between a file’s editor and the peek at a change in it.',
 	),
+	timelineCommitTitle: message(
+		'sourceControl.timeline.commitTitle',
+		'Title of the tab that lists a commit’s changes: its short hash and the first line of its message, as VS Code writes it.',
+	),
+	timelineCompareTitle: message(
+		'sourceControl.timeline.compareTitle',
+		'Title of a diff of two versions of a file from the timeline: each side’s own title, as VS Code writes it.',
+	),
+	timelineCompareWithSelected: message(
+		'sourceControl.timeline.compareWithSelected',
+		'Context menu command of a commit in a file’s timeline that opens a diff of the commit chosen with Select for Compare and this one, as VS Code names it.',
+	),
+	timelineCopyHash: message(
+		'sourceControl.timeline.copyHash',
+		'Context menu command and button that copies a commit’s whole hash, as VS Code names it.',
+	),
+	timelineCopyMessage: message(
+		'sourceControl.timeline.copyMessage',
+		'Context menu command that copies a commit’s whole message, as VS Code names it.',
+	),
+	timelineDate: message(
+		'sourceControl.timeline.date',
+		'When a commit was made, in its details: how long ago, then the date and time.',
+	),
+	timelineDeletions: message(
+		'sourceControl.timeline.deletions',
+		'How many lines a commit deleted, in its details, as VS Code writes it.',
+	),
+	timelineDescription: message(
+		'sourceControl.timeline.description',
+		'What the timeline of a Workspace with several repositories says beside a commit: its repository’s name and its author.',
+	),
+	timelineDiffTitle: message(
+		'sourceControl.timeline.diffTitle',
+		'Title of a diff of a file’s versions in two commits: the file’s name with each commit’s short hash, as VS Code writes it.',
+	),
+	timelineFilesChanged: message(
+		'sourceControl.timeline.filesChanged',
+		'How many files a commit changed, in its details, as VS Code writes it.',
+	),
+	timelineInsertions: message(
+		'sourceControl.timeline.insertions',
+		'How many lines a commit inserted, in its details, as VS Code writes it.',
+	),
+	timelineOpenChanges: message(
+		'sourceControl.timeline.openChanges',
+		'Context menu command of a commit in a file’s timeline that opens a diff of the file’s version before it and in it, as VS Code names it.',
+	),
+	timelineOpenCommit: message(
+		'sourceControl.timeline.openCommit',
+		'Context menu command and button that opens a list of everything a commit changed, as VS Code names it.',
+	),
+	timelineOpenOnGitHub: message(
+		'sourceControl.timeline.openOnGitHub',
+		'Context menu command that opens a commit’s page on GitHub in the browser, as VS Code names it.',
+	),
+	timelineSelectForCompare: message(
+		'sourceControl.timeline.selectForCompare',
+		'Context menu command that keeps a commit of a file’s timeline as the left side of the next Compare with Selected, as VS Code names it.',
+	),
+	timelineSource: message(
+		'sourceControl.timeline.source',
+		'Name of the timeline’s source of commits, in its filter menu, as VS Code names it.',
+	),
+	timelineVersionTitle: message(
+		'sourceControl.timeline.versionTitle',
+		'One side of a diff’s title: the file’s name with its commit’s short hash, as VS Code writes it.',
+	),
+	timelineWriteToAuthor: message(
+		'sourceControl.timeline.writeToAuthor',
+		'Title of the Action that writes mail to a commit’s author, which the author’s name in a commit’s details runs.',
+	),
+	timelineYou: message(
+		'sourceControl.timeline.you',
+		'Stands for the author of changes that are not committed yet, in their details, as VS Code writes it.',
+	),
 	tree: message('sourceControl.tree.label', 'Accessible name of the Changes tree.'),
 	unsafeRepositoriesPlaceholder: message(
 		'sourceControl.unsafeRepositories.placeholder',

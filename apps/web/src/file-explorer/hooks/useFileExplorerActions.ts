@@ -16,6 +16,7 @@ import type { DesktopLocalFileHost, FileWorkspaceSession } from '../../file-sess
 import { registerFileExplorerActions } from '../actions/registerFileExplorerActions';
 import type { ExplorerTree } from '../model/ExplorerTree';
 import type { ExplorerClipboard } from '../types/explorer-clipboard';
+import type { ExplorerOpenTimeline } from '../types/explorer-open-timeline';
 import type { ExplorerTerminals } from '../types/explorer-terminals';
 
 interface UseFileExplorerActionsOptions {
@@ -25,6 +26,8 @@ interface UseFileExplorerActionsOptions {
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Opens a file in the file overlay. */
 	readonly openFile: FileOverlayOpenFile;
+	/** Shows and pins an item's timeline; null hides the command. */
+	readonly openTimeline: ExplorerOpenTimeline | null;
 	/** The scope the Explorer's own scope nests in. */
 	readonly parentScope: ActionScope;
 	readonly runtime: ActionRuntime;
@@ -65,6 +68,7 @@ export function useFileExplorerActions({
 	findInFolders,
 	localFileHost,
 	openFile,
+	openTimeline,
 	parentScope,
 	runtime,
 	session,
@@ -85,6 +89,7 @@ export function useFileExplorerActions({
 			findInFolders,
 			localFileHost,
 			openFile,
+			openTimeline,
 			scope,
 			session,
 			terminals,
@@ -94,7 +99,17 @@ export function useFileExplorerActions({
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [findInFolders, localFileHost, openFile, scope, session, terminals, tree, typedRuntime]);
+	}, [
+		findInFolders,
+		localFileHost,
+		openFile,
+		openTimeline,
+		scope,
+		session,
+		terminals,
+		tree,
+		typedRuntime,
+	]);
 	return React.useMemo(() => {
 		// The handlers cannot fail, and an unavailable Action is a disabled button, so no outcome shows.
 		const press = (actionId: ActionCatalogId<FileExplorerActionCatalog>): void => {

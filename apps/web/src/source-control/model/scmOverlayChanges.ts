@@ -16,6 +16,7 @@ import {
 	type FilePathRules,
 	type FileResource,
 	type FileWorkspaceSession,
+	type GitCommitChange,
 } from '../../file-session';
 import type {
 	SourceControlGitSessions,
@@ -31,9 +32,12 @@ import type { ScmCurrentChange } from './scm-discard';
 import type { ScmGroupId, ScmResource } from './scm-resource';
 import { comparePaths } from './scm-tree';
 import { scmGitRun } from './scm-git-run';
+import { scmCommitChangeSides } from './scmCommitChangeSides';
+import { ScmCommitChanges } from './ScmCommitChanges';
+import { scmRepositoryOf } from './scmRepositoryOf';
 import { scmStaging } from './scmStaging';
 import { scmWorkspaceOf } from './scmWorkspaceOf';
-import type { ScmRepositoryState, ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
+import type { ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
 
 /** The groups VS Code's Git looks through for a file's change, in its order. */
 const FILE_GROUPS: readonly ScmGroupId[] = ['workingTree', 'index', 'merge'];
@@ -48,6 +52,12 @@ interface ScmOverlayPorts {
 	readonly gitSessions: SourceControlGitSessions;
 	readonly notifications: SourceControlNotifications;
 	readonly questions: SourceControlQuestions;
+}
+
+interface ListedCommit {
+	readonly changes: readonly GitCommitChange[];
+	readonly rules: FilePathRules;
+	readonly value: readonly FileOverlayChange[];
 }
 
 interface ListedGroup {
@@ -85,30 +95,13 @@ function findChange(
 	return null;
 }
 
-/** The innermost listed repository whose folder holds the file, as VS Code's Git finds a file's. */
-function repositoryOf(
-	{ repositories }: ScmWorkspaceState,
-	path: string,
-	rules: FilePathRules,
-): ScmRepositoryState | null {
-	let innermost: ScmRepositoryState | null = null;
-	for (const each of repositories) {
-		const { repository } = each.summary;
-		if (!isFilePathWithin(path, repository, rules)) continue;
-		if (innermost === null || isFilePathWithin(repository, innermost.summary.repository, rules)) {
-			innermost = each;
-		}
-	}
-	return innermost;
-}
-
 /** The versions VS Code's Git gives Quick Diff for a file, by where its repository lists it. */
 function quickDiffVersions(
 	state: ScmWorkspaceState,
 	{ key, path }: FileResource,
 	rules: FilePathRules,
 ): FileOverlayQuickDiffVersions | null {
-	const listed = repositoryOf(state, path, rules);
+	const listed = scmRepositoryOf(state, path, rules);
 	if (listed === null || listed.groups === null) return null;
 	const { index, merge, workingTree } = listed.groups;
 	const { repository } = listed.summary;
@@ -129,6 +122,8 @@ function quickDiffVersions(
  * came from stay the same, so a tab gets the same list until something in it changes.
  */
 class ScmOverlayChanges implements FileOverlayChanges {
+	readonly #commits: ScmCommitChanges;
+	readonly #commitLists = new Map<string, ListedCommit>();
 	readonly #compareNames: (one: string, other: string) => number;
 	#files: FileChanges | null = null;
 	readonly #groups = new Map<string, ListedGroup>();
@@ -147,6 +142,13 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	constructor(session: FileWorkspaceSession, intl: IntlShape, ports: ScmOverlayPorts) {
 		this.#compareNames = scmNameComparer(resolveOrchbeeLocale([intl.locale]));
 		this.#git = scmGitRun({ ...ports, intl, session });
+		this.#commits = new ScmCommitChanges({
+			git: session.git,
+			onFailed: (error) => {
+				this.#git.settle(error);
+			},
+			onRead: () => this.#notify(),
+		});
 		this.#gitSessions = ports.gitSessions;
 		this.#intl = intl;
 		this.#session = session;
@@ -173,10 +175,39 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		return change;
 	}
 
+	commit(
+		repository: string,
+		commit: string,
+		parent: string | null,
+	): readonly FileOverlayChange[] | null {
+		const rules = this.#rules;
+		const { repositories, summary } = this.#workspace.state;
+		// Git is asked once it has found the repository, as a tab from an earlier run waits for it.
+		if (rules === null || summary === null) return null;
+		if (!repositories.some((each) => each.summary.repository === repository)) return NO_CHANGES;
+		const changes = this.#commits.list(repository, commit, parent);
+		if (changes === null) return null;
+		const id = `${parent ?? ''}\0${commit}\0${repository}`;
+		const known = this.#commitLists.get(id);
+		if (known?.changes === changes && known.rules === rules) return known.value;
+		const { separator } = rules;
+		const value = changes.map((change): FileOverlayChange => {
+			const { path } = change;
+			return {
+				...scmCommitChangeSides(change, { commit, parent, repository }, rules),
+				description: scmRelativeFolder(path, repository, separator),
+				name: path.slice(path.lastIndexOf(separator) + 1),
+				resource: { key: filePathKey(path, rules), path },
+			};
+		});
+		this.#commitLists.set(id, { changes, rules, value });
+		return value;
+	}
+
 	file(resource: FileResource): FileOverlayFileChanges | null {
 		const rules = this.#rules;
 		if (rules === null) return null;
-		const groups = repositoryOf(this.#workspace.state, resource.path, rules)?.groups;
+		const groups = scmRepositoryOf(this.#workspace.state, resource.path, rules)?.groups;
 		if (groups === undefined || groups === null) return null;
 		const lists = (group: ScmGroupId): boolean =>
 			groups[group].some(({ path }) => filePathKey(path, rules) === resource.key);
@@ -251,7 +282,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		signal: AbortSignal,
 	): Promise<ActionResult<void>> {
 		const rules = this.#rules;
-		const listed = rules === null ? null : repositoryOf(this.#workspace.state, path, rules);
+		const listed = rules === null ? null : scmRepositoryOf(this.#workspace.state, path, rules);
 		if (listed === null) return UNCHANGED;
 		const { repository } = listed.summary;
 		const mutation = { bom, encoding, op: 'stage-content', path, repository, text } as const;
@@ -281,18 +312,17 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
 		if (this.#stop === null) {
-			const notify = (): void => {
-				for (const each of this.#listeners) each();
-			};
-			const unobserve = this.#workspace.observe(notify, { status: true });
+			const unobserve = this.#workspace.observe(() => this.#notify(), { status: true });
 			const unfollow = this.#session.subscribe((event) => {
 				if (event.kind !== 'snapshot' || event.rules === this.#rules) return;
 				this.#rules = event.rules;
-				notify();
+				this.#notify();
 			});
 			this.#stop = () => {
 				unobserve();
 				unfollow();
+				this.#commits.clear();
+				this.#commitLists.clear();
 			};
 		}
 		return () => {
@@ -301,6 +331,10 @@ class ScmOverlayChanges implements FileOverlayChanges {
 			this.#stop = null;
 		};
 	};
+
+	#notify(): void {
+		for (const each of this.#listeners) each();
+	}
 }
 
 /**

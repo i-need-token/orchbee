@@ -1,9 +1,11 @@
 import type {
 	FileChangeSide,
+	FileTabChangeList,
 	FileTabFileInput,
 	FileTabInput,
 	FileTabMarkdownPreviewInput,
 	FileTabRestorableInput,
+	FileTabRestorableSide,
 } from '../file-tab-inputs';
 
 /** How many closed tabs Reopen Closed Editor remembers, as VS Code's history does. */
@@ -175,10 +177,13 @@ function sideId(side: FileChangeSide | null): string {
 			return `${side.side}:${side.resource.key}`;
 		case 'disk':
 			return `${side.purpose}:${side.resource.key}`;
+		case 'empty':
 		case 'file':
-			return `file:${side.resource.key}`;
+			return `${side.kind}:${side.resource.key}`;
 		case 'git':
 			return `${side.ref}:${side.resource.key}`;
+		case 'history':
+			return `history:${side.entry}:${side.resource.key}`;
 		case 'replace':
 			return `replace:${side.resource.key}`;
 	}
@@ -191,6 +196,8 @@ export function fileTabId(input: FileTabInput): string {
 			return sideId(input);
 		case 'change':
 			return `change:${sideId(input.left)}|${sideId(input.right)}`;
+		case 'commit-diff':
+			return `commit-diff:${input.parent ?? ''}:${input.commit}:${input.repository}`;
 		case 'commit-message':
 			return `commit-message:${input.resource.key}`;
 		case 'markdown-preview':
@@ -214,11 +221,17 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 			return { kind: 'file', resource: input.resource };
 		case 'file':
 			return input;
+		case 'commit-diff':
 		case 'markdown-preview':
 		case 'multi-diff':
 		case 'untitled':
 			return null;
 	}
+}
+
+/** Whether a tab lists changes, which names no file. */
+export function isFileTabChangeList(input: FileTabInput): input is FileTabChangeList {
+	return input.kind === 'commit-diff' || input.kind === 'multi-diff';
 }
 
 /**
@@ -233,6 +246,7 @@ export function fileTabPath(input: FileTabInput): string {
 		case 'file':
 		case 'markdown-preview':
 			return input.resource.path;
+		case 'commit-diff':
 		case 'multi-diff':
 			return input.repository;
 		case 'untitled':
@@ -410,12 +424,12 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	const index = indexOfTab(draft, id);
 	const existing = draft.tabs[index];
 	if (existing !== undefined) {
-		// The tab takes the latest open's input: a change's title, the change a multi-diff reveals, or
-		// the file a Markdown preview shows.
+		// The tab takes the latest open's input: a change's title, the change a list reveals, or the file
+		// a Markdown preview shows.
 		if (
 			input.kind === 'change' ||
 			input.kind === 'markdown-preview' ||
-			input.kind === 'multi-diff'
+			isFileTabChangeList(input)
 		) {
 			draft.tabs[index] = { ...existing, input };
 		}
@@ -774,16 +788,14 @@ export interface FileTabsSnapshot {
 	readonly stickyCount: number;
 }
 
-function isRestorableSide(
-	side: FileChangeSide,
-): side is Extract<FileChangeSide, { kind: 'file' | 'git' }> {
-	return side.kind === 'file' || side.kind === 'git';
+function isRestorableSide(side: FileChangeSide): side is FileTabRestorableSide {
+	return side.kind !== 'conflicts' && side.kind !== 'disk' && side.kind !== 'replace';
 }
 
 /** What a later run restores a tab with; null for one it does not restore. */
 function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
-	// A multi-diff restores where its list is left, as VS Code's reveals nothing then.
-	if (input.kind === 'multi-diff') return { ...input, reveal: null };
+	// A list restores where it is left, as VS Code's multi-diff reveals nothing then.
+	if (isFileTabChangeList(input)) return { ...input, reveal: null };
 	if (input.kind === 'file' || input.kind === 'markdown-preview') return input;
 	// A new file's text is in memory alone, and a commit's message is its commit's.
 	if (input.kind === 'untitled' || input.kind === 'commit-message') return null;

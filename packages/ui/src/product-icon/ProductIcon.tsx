@@ -5,6 +5,7 @@ import { cn } from '#lib';
 import styles from './ProductIcon.module.css';
 
 export type ProductIconName =
+	| 'account'
 	| 'action'
 	| 'add'
 	| 'agent'
@@ -18,6 +19,7 @@ export type ProductIconName =
 	| 'chevron-down'
 	| 'chevron-right'
 	| 'check'
+	| 'circle-outline'
 	| 'clear-all'
 	| 'close'
 	| 'cloud-upload'
@@ -35,6 +37,7 @@ export type ProductIconName =
 	| 'file'
 	| 'file-code'
 	| 'files'
+	| 'filter'
 	| 'folder'
 	| 'folder-opened'
 	| 'git-branch'
@@ -43,6 +46,7 @@ export type ProductIconName =
 	| 'git-branch-staged-changes'
 	| 'git-commit'
 	| 'go-to-file'
+	| 'history'
 	| 'info'
 	| 'keyboard'
 	| 'layout'
@@ -56,6 +60,7 @@ export type ProductIconName =
 	| 'open-preview'
 	| 'panels'
 	| 'pin'
+	| 'pin-outline'
 	| 'pin-unsaved'
 	| 'preserve-case'
 	| 'preview'
@@ -101,6 +106,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 			aria-hidden='true'
 			className={cn(
 				styles['root'],
+				name === 'account' && styles['account'],
 				name === 'action' && styles['action'],
 				name === 'add' && styles['add'],
 				name === 'agent' && styles['agent'],
@@ -114,6 +120,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'chevron-down' && styles['chevronDown'],
 				name === 'chevron-right' && styles['chevronRight'],
 				name === 'check' && styles['check'],
+				name === 'circle-outline' && styles['circleOutline'],
 				name === 'clear-all' && styles['clearAll'],
 				name === 'close' && styles['close'],
 				name === 'cloud-upload' && styles['cloudUpload'],
@@ -131,6 +138,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'file' && styles['file'],
 				name === 'file-code' && styles['fileCode'],
 				name === 'files' && styles['files'],
+				name === 'filter' && styles['filter'],
 				name === 'folder' && styles['folder'],
 				name === 'folder-opened' && styles['folderOpened'],
 				name === 'git-branch' && styles['gitBranch'],
@@ -139,6 +147,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'git-branch-staged-changes' && styles['gitBranchStagedChanges'],
 				name === 'git-commit' && styles['gitCommit'],
 				name === 'go-to-file' && styles['goToFile'],
+				name === 'history' && styles['history'],
 				name === 'info' && styles['info'],
 				name === 'keyboard' && styles['keyboard'],
 				name === 'layout' && styles['layout'],
@@ -152,6 +161,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'open-preview' && styles['openPreview'],
 				name === 'panels' && styles['panels'],
 				name === 'pin' && styles['pin'],
+				name === 'pin-outline' && styles['pinOutline'],
 				name === 'pin-unsaved' && styles['pinUnsaved'],
 				name === 'preserve-case' && styles['preserveCase'],
 				name === 'preview' && styles['preview'],

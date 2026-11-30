@@ -1,0 +1,14 @@
+/* VS Code's input fills the row in place of the label, its focus border drawn inside it. */
+.input {
+	height: calc(var(--ob-ref-size-control-2xs) + var(--ob-ref-space-0-5));
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.input:focus-visible {
+	border-color: var(--ob-sys-color-border-focus);
+	box-shadow: none;
+}

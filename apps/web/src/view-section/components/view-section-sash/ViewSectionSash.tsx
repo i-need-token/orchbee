@@ -1,8 +1,8 @@
-import * as React from 'react';
+import { useRef, type PointerEvent, type ReactNode } from 'react';
 
-import styles from './ScmSash.module.css';
+import styles from './ViewSectionSash.module.css';
 
-interface ScmSashProps {
+interface ViewSectionSashProps {
 	/** The pointer moved this far down from where the drag began, in CSS pixels. */
 	readonly onDrag: (offset: number) => void;
 	readonly onDragEnd: () => void;
@@ -13,9 +13,13 @@ interface ScmSashProps {
  * VS Code's sash between two expanded panes: a thin band on their boundary that resizes them by
  * dragging. It answers the pointer only, as VS Code's sashes do.
  */
-export function ScmSash({ onDrag, onDragEnd, onDragStart }: ScmSashProps): React.ReactNode {
-	const origin = React.useRef<number | null>(null);
-	const end = (event: React.PointerEvent<HTMLDivElement>): void => {
+export function ViewSectionSash({
+	onDrag,
+	onDragEnd,
+	onDragStart,
+}: ViewSectionSashProps): ReactNode {
+	const origin = useRef<number | null>(null);
+	const end = (event: PointerEvent<HTMLDivElement>): void => {
 		if (origin.current === null) return;
 		origin.current = null;
 		if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -27,7 +31,7 @@ export function ScmSash({ onDrag, onDragEnd, onDragStart }: ScmSashProps): React
 		<div
 			aria-hidden='true'
 			className={styles['sash']}
-			data-slot='scm-sash'
+			data-slot='view-section-sash'
 			onPointerCancel={end}
 			onPointerDown={(event) => {
 				if (event.button !== 0) return;

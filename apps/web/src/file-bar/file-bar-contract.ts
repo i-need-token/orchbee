@@ -11,6 +11,7 @@ import type {
 	SearchViewsOptions,
 } from '../file-search';
 import type { FileRecordStorage, FileResource, FileWorkspaceSession } from '../file-session';
+import type { LocalHistoryCommands, TimelineFollowing } from '../file-timeline';
 import type {
 	scmOverlayChanges,
 	SourceControlGitSessions,
@@ -79,10 +80,14 @@ export interface FileBarColumnProps {
 	readonly leadingPlace: ReactElement | null;
 	/** This computer's file manager, where the Explorer reveals items; null where it cannot. */
 	readonly localFileHost: FileExplorerProps['localFileHost'];
+	/** The window's commands on local history entries, which the timeline offers. */
+	readonly localHistory: LocalHistoryCommands;
 	/** Where the views report what VS Code would notify. */
 	readonly notifications: FileExplorerProps['notifications'] & SourceControlNotifications;
 	/** Selecting a view's toggle: the active view takes focus, another one shows. */
 	readonly onSelectView: (view: FileBarViewId) => void;
+	/** Opens a page in the person's browser; absent where no external browser port is wired. */
+	readonly openExternal: ((target: string) => void) | undefined;
 	/**
 	 * A press on the toggles row, which a drag past the Tab Strip's threshold turns into moving the
 	 * File Bar to the other side of the terminal area; null while the File Bar cannot move that way.
@@ -127,6 +132,8 @@ export interface FileBarColumnProps {
 	readonly storage: FileRecordStorage | undefined;
 	/** Where the Explorer's terminal commands open Tabs and type paths. */
 	readonly terminals: FileBarTerminals;
+	/** What the overlay's active tab is of, whose timeline the Explorer's timeline shows. */
+	readonly timelineFollowing: TimelineFollowing;
 	/** The view toggles the row shows, in its order. */
 	readonly toggles: readonly FileBarViewId[];
 	/** Each increase moves focus into the active view; zero asks for nothing. */

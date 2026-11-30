@@ -8,13 +8,12 @@ import type { Ref } from 'react';
 
 import type { FileRecordStorage, FileWorkspaceSession } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
+import { ViewSectionHeader, ViewSectionSash } from '../view-section';
 import { VirtualTree, type VirtualTreeOpenEvent, type VirtualTreeRow } from '../virtual-tree';
 import type { ScmGitCommands } from './actions/scmGitActions';
 import { ScmChangesMenu } from './components/scm-changes-menu/ScmChangesMenu';
 import { ScmContextMenuContent } from './components/scm-context-menu-content/ScmContextMenuContent';
 import { ScmRepositoryRow } from './components/scm-repository-row/ScmRepositoryRow';
-import { ScmSash } from './components/scm-sash/ScmSash';
-import { ScmSectionHeader } from './components/scm-section-header/ScmSectionHeader';
 import { ScmWelcome } from './components/scm-welcome/ScmWelcome';
 import {
 	SCM_BUTTON_ROW_HEIGHT,
@@ -307,6 +306,8 @@ export function SourceControl({
 			</div>
 		);
 	}
+	const repositoriesTitle = intl.formatMessage(sourceControlMessages.repositories);
+	const changesTitle = intl.formatMessage(sourceControlMessages.changes);
 	const fitted = Math.min(state.repositories.length, SCM_VISIBLE_REPOSITORIES) * SCM_ROW_HEIGHT;
 	const repositoriesHeight = dragging ?? sections.repositoriesSize ?? fitted;
 	const bothExpanded = !sections.repositoriesCollapsed && !sections.changesCollapsed;
@@ -317,13 +318,13 @@ export function SourceControl({
 				className={styles['section']}
 				data-collapsed={sections.repositoriesCollapsed ? '' : undefined}
 				data-fill={sections.changesCollapsed ? '' : undefined}
-				data-slot='scm-section'
+				data-view-section=''
 				onFocus={focusTracking.onRepositoriesFocus}
 			>
-				<ScmSectionHeader
-					collapsed={sections.repositoriesCollapsed}
-					title={intl.formatMessage(sourceControlMessages.repositories)}
-					onToggle={toggleRepositories}
+				<ViewSectionHeader
+					disclosure={{ collapsed: sections.repositoriesCollapsed, onToggle: toggleRepositories }}
+					label={intl.formatMessage(sourceControlMessages.section, { name: repositoriesTitle })}
+					title={repositoriesTitle}
 				/>
 				{sections.repositoriesCollapsed ? null : (
 					<ContextMenu>
@@ -353,7 +354,7 @@ export function SourceControl({
 				)}
 			</section>
 			{bothExpanded ? (
-				<ScmSash
+				<ViewSectionSash
 					onDrag={(offset) => {
 						const available = (rootReference.current?.clientHeight ?? 0) - SECTIONS_CHROME;
 						drag.move(Math.max(SCM_ROW_HEIGHT, Math.min(dragOrigin.current + offset, available)));
@@ -369,16 +370,16 @@ export function SourceControl({
 				className={styles['section']}
 				data-collapsed={sections.changesCollapsed ? '' : undefined}
 				data-fill={sections.changesCollapsed ? undefined : ''}
-				data-slot='scm-section'
+				data-view-section=''
 				onFocus={focusTracking.onChangesFocus}
 			>
-				<ScmSectionHeader
-					collapsed={sections.changesCollapsed}
-					title={intl.formatMessage(sourceControlMessages.changes)}
-					onToggle={toggleChanges}
+				<ViewSectionHeader
+					disclosure={{ collapsed: sections.changesCollapsed, onToggle: toggleChanges }}
+					label={intl.formatMessage(sourceControlMessages.section, { name: changesTitle })}
+					title={changesTitle}
 				>
 					<ScmChangesMenu groups={titleMenu} />
-				</ScmSectionHeader>
+				</ViewSectionHeader>
 				{sections.changesCollapsed ? null : (
 					<ContextMenu>
 						<ContextMenuTrigger
