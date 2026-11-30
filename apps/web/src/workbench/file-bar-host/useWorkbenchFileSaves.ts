@@ -27,7 +27,16 @@ import {
 } from '../actions/workbench-action-ids';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
-import { WorkbenchFileSaves, type WorkbenchFileSaveTarget } from './WorkbenchFileSaves';
+import { fileSaveTargetOf, type WorkbenchFileSaveTarget } from './fileSaveTargetOf';
+import { WorkbenchFileSaves } from './WorkbenchFileSaves';
+
+/** What the saves give the overlay and the Workbench. */
+interface WorkbenchFileSavesView {
+	/** The saves and reverts the overlay's save question asks of the shown Workspace's tabs. */
+	readonly content: FileTabContentPort;
+	/** Saves any Workspace's files, saying on a card why one failed, as a quit's question asks. */
+	readonly saves: WorkbenchFileSaves;
+}
 
 interface UseWorkbenchFileSavesOptions {
 	readonly actionScope: ActionScope;
@@ -68,7 +77,7 @@ export function useWorkbenchFileSaves({
 	storage,
 	typedRuntime,
 	workspaceId,
-}: UseWorkbenchFileSavesOptions): FileTabContentPort {
+}: UseWorkbenchFileSavesOptions): WorkbenchFileSavesView {
 	const intl = useOrchbeeIntl();
 	/**
 	 * The file on disk beside its text in Orchbee, opened pinned with the keys, as VS Code opens the
@@ -121,15 +130,11 @@ export function useWorkbenchFileSaves({
 	);
 	React.useEffect(() => () => saves.dispose(), [saves]);
 
-	/** The file a tab saves: its own, or the right side of a diff, while a file tab holds its text. */
-	const targetOf = useMemoizedFn((tab: FileTab | undefined): WorkbenchFileSaveTarget | null => {
-		if (tab === undefined || contents === null || workspaceId === null) return null;
-		const { input } = tab;
-		const side = input.kind === 'change' ? input.right : input;
-		if (side.kind !== 'file') return null;
-		const document = contents.textDocument(`file:${side.resource.key}`);
-		return document?.writable === true ? { document, resource: side.resource, workspaceId } : null;
-	});
+	const targetOf = useMemoizedFn((tab: FileTab | undefined): WorkbenchFileSaveTarget | null =>
+		tab === undefined || contents === null || workspaceId === null
+			? null
+			: fileSaveTargetOf(contents, tab, workspaceId),
+	);
 	const save = useMemoizedFn(async (tabs: readonly FileTab[]): Promise<readonly string[]> => {
 		const failed: string[] = [];
 		await Promise.all(
@@ -359,8 +364,8 @@ export function useWorkbenchFileSaves({
 		workspaceId,
 	]);
 
-	return React.useMemo<FileTabContentPort>(
-		() => ({ closed: () => undefined, revert, save }),
-		[revert, save],
+	return React.useMemo<WorkbenchFileSavesView>(
+		() => ({ content: { closed: () => undefined, revert, save }, saves }),
+		[revert, save, saves],
 	);
 }

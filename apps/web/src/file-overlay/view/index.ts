@@ -13,4 +13,6 @@ export type {
 	FileOverlayShortcutLabels,
 	FileOverlayTitleActions,
 	FileOverlayTitleButton,
+	FileSaveDecision,
+	FileSaveQuestionProps,
 } from './file-overlay-contract';

@@ -1,22 +1,15 @@
 import { fileOverlayMessages, type MessageDescriptor } from '@orchbee/i18n';
 
 import type { CodeEditorSaveOptions } from '../../code-editor';
-import { splitFileTabPath, type FileTabTextDocument } from '../../file-overlay';
-import type { FileError, FileResource } from '../../file-session';
+import { splitFileTabPath } from '../../file-overlay';
+import type { FileError } from '../../file-session';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
+import type { WorkbenchFileSaveTarget } from './fileSaveTargetOf';
 import {
 	readSaveConflictHelpHidden,
 	writeSaveConflictHelpHidden,
 	type SaveConflictHelpStorage,
 } from './save-conflict-help-storage';
-
-/** A file to save or revert: the text document that holds its edits, and the file. */
-export interface WorkbenchFileSaveTarget {
-	readonly document: FileTabTextDocument;
-	readonly resource: FileResource;
-	/** The Workspace whose overlay shows the file. */
-	readonly workspaceId: string;
-}
 
 interface WorkbenchFileSavesOptions {
 	/** Opens the diff of the file's content on disk and its text, as VS Code's Compare does. */

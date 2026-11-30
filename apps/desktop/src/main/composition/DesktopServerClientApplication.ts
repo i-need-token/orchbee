@@ -37,7 +37,7 @@ import {
 	type DesktopWindowBackground,
 } from '../background-tray';
 import { isSameDesktopRendererOrigin } from '../desktop-renderer-protocol';
-import { DesktopFileHostBroker } from '../file-host';
+import { DesktopFileHostBroker, type DesktopQuitVeto } from '../file-host';
 import { detectInstalledShells } from '../installed-shells';
 import {
 	containListenerFault,
@@ -98,6 +98,11 @@ export interface DesktopServerClientApplicationOptions {
 	readonly recordEvent: DesktopDiagnosticRecorder;
 	readonly platform: NodeJS.Platform;
 	readonly preloadPath: string;
+	/**
+	 * Holds a close of the window that would end a document whose File Bar holds unsaved edits, and
+	 * hears the page's answer; absent for a window started hidden.
+	 */
+	readonly quitVeto: DesktopQuitVeto | undefined;
 	/** The window icon on Linux, whose X11 window managers show the window's own; null elsewhere. */
 	readonly windowIcon: string | null;
 	/** Where the first document opens when Update relaunched this window; null otherwise. */
@@ -358,6 +363,16 @@ export class DesktopServerClientApplication {
 		return this.#document?.backgroundStatus.requestSessionStop(stopId) ?? false;
 	}
 
+	/** Whether the current document's File Bar holds unsaved edits, which a quit asks about first. */
+	get unsavedEdits(): boolean {
+		return this.#document?.fileHost.unsaved ?? false;
+	}
+
+	/** Asks the current document's page whether a quit may go ahead; false without one. */
+	askToQuit(quitId: number): boolean {
+		return this.#document?.fileHost.askQuit(quitId) ?? false;
+	}
+
 	/** Opens the window, or brings the open one forward. */
 	openWindow(): Promise<void> {
 		if (this.hasWindow) {
@@ -441,24 +456,36 @@ export class DesktopServerClientApplication {
 		const endDocumentConnection = this.#serveDocuments(window);
 		options.machines?.setWindow(true);
 		followRendererCrashes(window, options.recordEvent, endDocumentConnection);
-		const background = options.background;
-		if (background !== undefined) {
-			window.on('show', () => background.windowShown());
-			window.on('close', (event) => {
+		const { background, quitVeto } = options;
+		if (background !== undefined) window.on('show', () => background.windowShown());
+		window.on('close', (event) => {
+			if (background !== undefined) {
 				// Whatever showed the window, the lifecycle decides its close from what is on screen.
 				if (window.isVisible()) background.windowShown();
-				if (!background.closeRequested()) return;
-				event.preventDefault();
-				hideWindow(window, options.platform);
-			});
-			// Logoff and shutdown are never delayed: the close that follows always proceeds.
-			window.on('query-session-end', () => background.sessionEnding());
-			window.on('session-end', () => background.sessionEnding());
-		}
+				if (background.closeRequested()) {
+					event.preventDefault();
+					quitVeto?.closeSettled();
+					hideWindow(window, options.platform);
+					return;
+				}
+			}
+			// A close that ends the document waits while its File Bar holds unsaved edits.
+			if (quitVeto?.holdClose() === true) event.preventDefault();
+		});
+		// Logoff and shutdown are never delayed: the close that follows always proceeds.
+		const sessionEnding = (): void => {
+			background?.sessionEnding();
+			quitVeto?.giveWay();
+		};
+		window.on('query-session-end', sessionEnding);
+		window.on('session-end', sessionEnding);
+		// A page that stops answering cannot answer a question about a quit either.
+		window.on('unresponsive', () => quitVeto?.documentLost());
 		window.once('closed', () => {
 			options.machines?.setWindow(false);
 			background?.windowClosed();
 			endDocumentConnection();
+			quitVeto?.closeSettled();
 			endPageFaults();
 			attachment?.dispose();
 			if (this.#windowStateAttachment === attachment) this.#windowStateAttachment = undefined;
@@ -678,6 +705,8 @@ export class DesktopServerClientApplication {
 			new DesktopProjectFolderAcquisitionRuntime(window),
 		);
 		const fileHost = new DesktopFileHostBroker(files.port1, {
+			ended: () => options.quitVeto?.documentLost(),
+			quitAnswered: (quitId, proceed) => options.quitVeto?.answered(quitId, proceed),
 			reveal: (path) => shell.showItemInFolder(path),
 		});
 		let backgroundStatusPort: DesktopBackgroundStatusPort | undefined;

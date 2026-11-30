@@ -1,7 +1,11 @@
 import type { ActionRuntime } from '@orchbee/actions';
 
 import type { FileBarFileOperations, FileBarOpenTexts, FileBarTerminals } from '../../file-bar';
-import type { FileOverlayEditorHost, FileTabContents } from '../../file-overlay';
+import type {
+	FileOverlayEditorHost,
+	FileSaveQuestionProps,
+	FileTabContents,
+} from '../../file-overlay';
 import type {
 	DesktopFileHostPort,
 	DesktopLocalFileHost,
@@ -85,6 +89,8 @@ export interface WorkbenchFileBarHostView {
 	readonly openTexts: FileBarOpenTexts;
 	readonly quickInput: WorkbenchQuickInputSessions;
 	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
+	/** What the save question a Desktop quit asks shows, through the overlay's `SaveQuestion`. */
+	readonly quitQuestion: FileSaveQuestionProps;
 	/** Drops of the File Bar's files on terminals. */
 	readonly terminalPathDrops: WorkbenchTerminalPathDrops;
 	/** The terminals' selected text, which Find in Files searches for from a focused one. */

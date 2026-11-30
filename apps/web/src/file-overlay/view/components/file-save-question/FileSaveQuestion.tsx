@@ -1,0 +1,101 @@
+import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	Kbd,
+} from '@orchbee/ui/components';
+import { useRef, type ReactNode } from 'react';
+
+import type { FileSaveQuestionProps } from '../../file-overlay-contract';
+import styles from './FileSaveQuestion.module.css';
+
+/** How many files the question about several files names, as VS Code's names at most. */
+const NAMED_FILES = 10;
+
+/**
+ * VS Code's save question about files with unsaved edits: one file asks about it by name, several
+ * list theirs. Save, or Save All, holds the focus so Enter saves, and Esc cancels. The question keeps
+ * its words while it fades out, as long as its files stay the same.
+ */
+export function FileSaveQuestion({
+	files,
+	finalFocus,
+	onDecide,
+	open,
+}: FileSaveQuestionProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const saveButton = useRef<HTMLButtonElement>(null);
+	const unnamed = files.length - NAMED_FILES;
+	return (
+		<AlertDialog
+			onOpenChange={(next) => {
+				if (!next) onDecide('cancel');
+			}}
+			open={open}
+		>
+			<AlertDialogContent
+				className={styles['content']}
+				finalFocus={finalFocus}
+				initialFocus={saveButton}
+			>
+				<AlertDialogHeader>
+					<AlertDialogTitle className={styles['title']}>
+						{intl.formatMessage(fileOverlayMessages.saveQuestion, {
+							count: files.length,
+							name: files[0]?.name ?? '',
+						})}
+					</AlertDialogTitle>
+					<AlertDialogDescription className={styles['description']}>
+						{files.length > 1 ? (
+							<span className={styles['files']}>
+								{files.slice(0, NAMED_FILES).map((file) => (
+									<span className={styles['file']} key={file.id}>
+										{file.name}
+									</span>
+								))}
+								{unnamed > 0 ? (
+									<span className={styles['file']}>
+										{intl.formatMessage(fileOverlayMessages.saveQuestionMoreFiles, {
+											count: unnamed,
+										})}
+									</span>
+								) : null}
+							</span>
+						) : null}
+						<span className={styles['consequence']}>
+							{intl.formatMessage(fileOverlayMessages.saveQuestionDetail)}
+						</span>
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter className={styles['footer']}>
+					<AlertDialogAction onClick={() => onDecide('discard')} variant='outline'>
+						{intl.formatMessage(fileOverlayMessages.saveQuestionDontSave)}
+					</AlertDialogAction>
+					<AlertDialogCancel>
+						{intl.formatMessage(fileOverlayMessages.saveQuestionCancel)}
+						<Kbd aria-hidden='true' className={styles['shortcut']}>
+							Esc
+						</Kbd>
+					</AlertDialogCancel>
+					{/* A close confirmation focuses its primary action, so Enter saves. */}
+					<AlertDialogAction onClick={() => onDecide('save')} ref={saveButton}>
+						{intl.formatMessage(
+							files.length > 1
+								? fileOverlayMessages.saveQuestionSaveAll
+								: fileOverlayMessages.saveQuestionSave,
+						)}
+						<Kbd aria-hidden='true' className={styles['shortcut']}>
+							Enter
+						</Kbd>
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
+	);
+}

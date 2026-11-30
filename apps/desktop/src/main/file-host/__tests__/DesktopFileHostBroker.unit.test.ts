@@ -7,7 +7,11 @@ const ABSOLUTE = process.platform === 'win32' ? 'C:\\work\\notes.txt' : '/work/n
 
 function createBroker() {
 	const port = new FakeMessagePort();
-	const runtime = { reveal: vi.fn<DesktopFileHostRuntime['reveal']>() };
+	const runtime = {
+		ended: vi.fn<DesktopFileHostRuntime['ended']>(),
+		quitAnswered: vi.fn<DesktopFileHostRuntime['quitAnswered']>(),
+		reveal: vi.fn<DesktopFileHostRuntime['reveal']>(),
+	};
 	const broker = new DesktopFileHostBroker(port.asMessagePortMain(), runtime);
 	broker.start();
 	return { broker, port, runtime };
@@ -33,7 +37,26 @@ describe('DesktopFileHostBroker', () => {
 			port.emit({ path: ABSOLUTE, type: 'desktop-file-host-reveal-requested' });
 			expect(runtime.reveal).not.toHaveBeenCalled();
 			expect(port.close).toHaveBeenCalledOnce();
+			expect(runtime.ended).toHaveBeenCalledOnce();
 		}
+	});
+
+	it('keeps whether the page holds unsaved edits and carries the quit question until the port ends', () => {
+		const { broker, port, runtime } = createBroker();
+		port.emit({ type: 'desktop-file-host-unsaved-changed', unsaved: true });
+		expect(broker.unsaved).toBe(true);
+		expect(broker.askQuit(1)).toBe(true);
+		port.emit({ proceed: false, quitId: 1, type: 'desktop-file-host-quit-answered' });
+		expect({ answers: runtime.quitAnswered.mock.calls, asked: port.messages }).toEqual({
+			answers: [[1, false]],
+			asked: [{ quitId: 1, type: 'desktop-file-host-quit-requested' }],
+		});
+		port.emitClose();
+		expect({ asked: broker.askQuit(2), ended: runtime.ended.mock.calls.length }).toEqual({
+			asked: false,
+			ended: 1,
+		});
+		expect(broker.unsaved).toBe(false);
 	});
 });
 
@@ -51,6 +74,10 @@ class FakeMessagePort {
 		for (const listener of this.#messageListeners) {
 			listener({ data, ports: [] } as unknown as MessageEvent);
 		}
+	}
+
+	emitClose(): void {
+		for (const listener of this.#closeListeners) listener();
 	}
 
 	off(event: string, listener: (...arguments_: never[]) => void): void {

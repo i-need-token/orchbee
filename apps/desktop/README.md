@@ -17,8 +17,10 @@ Setup or an update just placed one, and otherwise brings the window forward. On 
 application stays open without a window, and activating it opens one. A renderer that crashes is reloaded once,
 and the new document connects again; a second crash within a minute of the last stops reloading,
 and a native dialog, like VS Code's, offers Reopen or Close (Esc closes). Closing destroys the dead
-page, so the window opens afresh later. Closing the window or quitting asks nothing, because nothing ends
-with it: Main records the window's place and the Session's terminals keep running. From start until
+page, so the window opens afresh later. Closing the window or quitting ends no terminal: Main records
+the window's place and the Session's terminals keep running, so neither asks anything, unless the
+File Bar holds unsaved edits, which end with the window's page
+([Window lifecycle](docs/window-lifecycle.md#unsaved-edits-at-quit)). From start until
 quit, Desktop shows an icon in the Windows notification area, the macOS menu bar or the Linux panel,
 with or without a window, whose menu counts the running terminals. On Windows and Linux, closing the
 window while terminals run hides it, and Desktop keeps running until the window is reopened, Orchbee is quit from the

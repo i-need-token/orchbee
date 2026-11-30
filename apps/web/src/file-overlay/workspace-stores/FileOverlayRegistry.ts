@@ -10,6 +10,7 @@ import {
 	type FileOverlayEvent,
 	type FileOverlayState,
 	type FileOverlayTabsStorage,
+	type FileTab,
 } from '../model';
 import { FileTabOpenings } from './FileTabOpenings';
 
@@ -20,6 +21,13 @@ export interface FileOverlayStore {
 	/** What opens asked of the open tabs' content beyond their files. */
 	readonly openings: FileTabOpenings;
 	readonly state: Pick<StoreApi<FileOverlayState>, 'getInitialState' | 'getState' | 'subscribe'>;
+}
+
+/** A tab with unsaved edits, with the Workspace and the overlay that hold it. */
+interface FileOverlayUnsavedTab {
+	readonly store: FileOverlayStore;
+	readonly tab: FileTab;
+	readonly workspaceId: string;
 }
 
 /** What the terminal area shows behind a Workspace's overlay. */
@@ -63,6 +71,7 @@ export class FileOverlayRegistry {
 	private shown: FileOverlayTerminalView | null = null;
 	private readonly storage: FileOverlayTabsStorage | undefined;
 	private readonly stores = new Map<string, FileOverlayStore>();
+	private readonly tabListeners = new Set<() => void>();
 
 	public constructor(leftExpandOffered: boolean, storage?: FileOverlayTabsStorage) {
 		this.leftExpandOffered = leftExpandOffered;
@@ -76,11 +85,35 @@ export class FileOverlayRegistry {
 			store = createFileOverlayStore(restored ?? createFileOverlayState(this.leftExpandOffered));
 			store.state.subscribe((state, previous) => {
 				writeFileOverlayTabs(this.storage, workspaceId, state, previous);
+				if (state.tabs.tabs === previous.tabs.tabs) return;
+				for (const listener of this.tabListeners) listener();
 			});
 			this.stores.set(workspaceId, store);
 		}
 		return store;
 	}
+
+	/**
+	 * Every overlay's tabs with unsaved edits, Workspace by Workspace, including the overlay of a
+	 * Workspace that is gone but whose unsaved tabs keep it.
+	 */
+	public readonly unsavedTabs = (): readonly FileOverlayUnsavedTab[] => {
+		const unsaved: FileOverlayUnsavedTab[] = [];
+		for (const [workspaceId, store] of this.stores) {
+			for (const tab of store.state.getState().tabs.tabs) {
+				if (tab.unsaved) unsaved.push({ store, tab, workspaceId });
+			}
+		}
+		return unsaved;
+	};
+
+	/** Hears each change to any overlay's tabs; an overlay dropped held no unsaved tab. */
+	public readonly subscribeTabs = (listener: () => void): (() => void) => {
+		this.tabListeners.add(listener);
+		return () => {
+			this.tabListeners.delete(listener);
+		};
+	};
 
 	/** Delivers an event to a Workspace's overlay; one that was never asked for has nothing to change. */
 	public notify(workspaceId: string, event: FileOverlayEvent): readonly FileOverlayEffect[] {

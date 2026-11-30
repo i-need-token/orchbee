@@ -58,9 +58,11 @@ blank Tab bar maximize everywhere. Native traffic lights
 and compositor controls remain operating-system inputs to the same BrowserWindow state; they publish
 the normal Electron maximize, unmaximize, and full-screen events consumed by persistence.
 
-Focusing an existing minimized or hidden window first restores and shows it, then focuses it. The
-window has no close confirmation: closing it or quitting ends only this Client, never its Session,
-so the window's place is captured at close and flushed before the process exits. A window started
+Focusing an existing minimized or hidden window first restores and shows it, then focuses it.
+Closing the window or quitting ends only this Client, never its Session, so the window asks nothing
+before it closes unless the File Bar holds unsaved edits
+([Unsaved edits at quit](#unsaved-edits-at-quit)), and the window's place is captured at close and
+flushed before the process exits. A window started
 hidden for automation neither restores nor records its place.
 
 ## Running in the notification area
@@ -179,7 +181,8 @@ whether or not terminals run, and never quits by itself.
   menu is the system's, with the window list, Options, Hide, and Quit, which keeps the terminals
   running. Orchbee adds no Dock menu items, because they would repeat the menu-bar icon's menu.
 - The application menu ends with `Command+Q`, Quit Orchbee, which stays the native quit and asks
-  nothing, because nothing ends with it. Stop Session… comes just above it and is enabled as in the
+  nothing, because nothing ends with it, unless the File Bar holds unsaved edits
+  ([Unsaved edits at quit](#unsaved-edits-at-quit)). Stop Session… comes just above it and is enabled as in the
   icon's menu. The Window menu holds Open Orchbee while no window shows.
 - Clicking the Dock icon, starting Orchbee again, Open Orchbee, and a notification clicked while
   the window is hidden show and focus the window. Open Orchbee also makes Orchbee the active
@@ -190,6 +193,23 @@ whether or not terminals run, and never quits by itself.
   menu-bar icon. Only a notification macOS reports as shown is recorded, in the same
   `internal/state/desktop-tray.json`; one that is never delivered is shown at a later hide, and
   clicking it reopens the window.
+
+## Unsaved edits at quit
+
+A quit, and a close of the window that the background lifecycle does not turn into a hide, end the
+window's document and the edits its File Bar holds unsaved. While the page says over its file-host
+port that it holds some, `DesktopQuitVeto` holds that quit in `before-quit`, before the background
+lifecycle hears it, or that close in the window's `close`; it shows the window and asks the page,
+which shows VS Code's save question about every Workspace's unsaved files. The page's answer lets
+the quit or close go ahead, or cancels it and changes nothing else.
+
+- A second quit or close while the question waits joins it, and a quit joined to a close quits.
+- A page that ends, crashes or stops answering while it is asked lets a quit go ahead, since its
+  edits are gone with it, and drops a close, which asks again the next time.
+- Logoff and shutdown are never held, since the system ends the session whatever the answer:
+  Windows tells the window, and Linux and macOS tell `powerMonitor`. Nothing is asked from then
+  on. The development runtime's restart is never held either.
+- A window started hidden for automation asks nothing.
 
 ## State model and invariants
 

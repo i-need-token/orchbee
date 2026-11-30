@@ -38,7 +38,9 @@ export {
 } from './desktop-file-drop-contract';
 
 export {
+	DesktopFileHostMainMessageSchema,
 	DesktopFileHostRendererMessageSchema,
+	type DesktopFileHostMainMessage,
 	type DesktopFileHostRendererMessage,
 } from './desktop-file-host-contract';
 

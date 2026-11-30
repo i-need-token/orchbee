@@ -257,8 +257,24 @@ export interface FileOverlayHostProps {
 	readonly workspaceId: string;
 }
 
+/** How the person answers a save question: Save or Save All, Don't Save, or Cancel. */
+export type FileSaveDecision = 'cancel' | 'discard' | 'save';
+
+/** VS Code's save question about files with unsaved edits, as a close or a quit asks it. */
+export interface FileSaveQuestionProps {
+	/** The files the question names, each by its name; kept while it fades out. */
+	readonly files: readonly { readonly id: string; readonly name: string }[];
+	/** Gives the keys where they go as the question closes; by default back where they came from. */
+	readonly finalFocus?: (() => false) | undefined;
+	/** Hears the person's answer; Esc and a press outside cancel. */
+	readonly onDecide: (decision: FileSaveDecision) => void;
+	readonly open: boolean;
+}
+
 /** What the overlay's chunk gives the Workbench, which decides whose overlay shows. */
 export interface FileOverlayModule {
 	/** The shown Workspace's overlay, placed in the Workbench root over its layout. */
 	readonly FileOverlayHost: ComponentType<FileOverlayHostProps>;
+	/** The save question a Desktop quit asks about every Workspace's unsaved files. */
+	readonly FileSaveQuestion: ComponentType<FileSaveQuestionProps>;
 }

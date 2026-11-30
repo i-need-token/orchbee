@@ -13,6 +13,7 @@ import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTermi
 import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
+import { useWorkbenchQuitQuestion } from './useWorkbenchQuitQuestion';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
@@ -208,7 +209,7 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 		workspaceIds,
 	});
-	const tabContent = useWorkbenchFileSaves({
+	const { content: tabContent, saves: fileSaves } = useWorkbenchFileSaves({
 		actionScope: view.actionScope,
 		contents: fileTabContents.shown,
 		notifications,
@@ -216,6 +217,13 @@ export function useWorkbenchFileBarHost({
 		storage: layoutStorage,
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,
+	});
+	const quitQuestion = useWorkbenchQuitQuestion({
+		contentsOf,
+		quit: desktopFileHost?.quit,
+		saves: fileSaves,
+		subscribeTabs: fileOverlay.subscribeTabs,
+		unsavedTabs: fileOverlay.unsavedTabs,
 	});
 	const codeEditor = useWorkbenchCodeEditor({
 		actionRuntime,
@@ -246,6 +254,7 @@ export function useWorkbenchFileBarHost({
 		openTexts,
 		quickInput,
 		QuickInputSurface: WorkbenchQuickInputSurface,
+		quitQuestion,
 		terminalPathDrops,
 		terminals,
 		terminalSelections,

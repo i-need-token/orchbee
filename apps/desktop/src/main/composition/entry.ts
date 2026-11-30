@@ -15,7 +15,7 @@ import {
 	sessionSwitcherMessages,
 } from '@orchbee/i18n';
 import type { DesktopRelaunchPlace } from '@orchbee/desktop-client-protocol';
-import { app, dialog, net, protocol } from 'electron';
+import { app, dialog, net, powerMonitor, protocol } from 'electron';
 
 import { DesktopDevelopmentRestartRequestSchema } from '../../development';
 import { resolveDesktopCheckoutName, resolveDesktopSessionName } from '../../distribution';
@@ -33,6 +33,7 @@ import {
 	DesktopDiagnosticsRuntime,
 	type DesktopDiagnosticRecorder,
 } from '../diagnostics';
+import { DesktopQuitVeto } from '../file-host';
 import {
 	DESKTOP_RENDERER_URL,
 	installDesktopRendererScheme,
@@ -600,6 +601,8 @@ function installPlatformActions(application: DesktopServerClientApplication): ()
 
 let application: DesktopServerClientApplication | undefined;
 let background: DesktopBackgroundRuntime | undefined;
+/** Holds a quit while the window's File Bar holds unsaved edits; none for a window started hidden. */
+let quitVeto: DesktopQuitVeto | undefined;
 let removePlatformActions: (() => void) | undefined;
 let windowUpdate: DesktopWindowUpdate | undefined;
 /** The saved machines' process, started once Desktop runs. */
@@ -726,6 +729,19 @@ async function start(): Promise<void> {
 	windowSession =
 		automationEnvironment[SESSION_ENVIRONMENT_KEY] ?? resolveDesktopSessionName(distribution);
 	background = await createBackground();
+	if (!windowHidden) {
+		const veto = new DesktopQuitVeto({
+			ask: (quitId) => application?.askToQuit(quitId) ?? false,
+			closeWindow: () => application?.window?.close(),
+			quit: () => app.quit(),
+			showWindow: () => void application?.openWindow().catch(() => undefined),
+			unsaved: () => application?.unsavedEdits ?? false,
+		});
+		quitVeto = veto;
+		// Shutdown and logoff are never delayed, so nothing is asked from then on (Linux and macOS;
+		// Windows tells the window).
+		powerMonitor.on('shutdown', () => veto.giveWay());
+	}
 	// A first instance has no Setup launch to answer; it deletes a marker that Setup left unread.
 	if (process.platform === 'win32' && windowDesktopRoot !== null) {
 		await discardSetupLaunch(windowDesktopRoot);
@@ -778,6 +794,7 @@ async function start(): Promise<void> {
 		machines,
 		platform: process.platform,
 		preloadPath: path.join(__dirname, '..', 'preload', 'preload.cjs'),
+		quitVeto,
 		windowIcon: resolveLinuxWindowIcon(),
 		recordEvent,
 		relaunchPlace: readRelaunchPlace(process.argv),
@@ -835,6 +852,11 @@ if (app.requestSingleInstanceLock()) {
 }
 
 app.on('before-quit', (event) => {
+	// A quit that would drop the File Bar's unsaved edits first waits for the person's answer.
+	if (quitVeto?.holdQuit() === true) {
+		event.preventDefault();
+		return;
+	}
 	// From here a close is never turned into a hide, whatever started the quit.
 	background?.quitRequested();
 	if (windowStateSettled || application === undefined) return;
@@ -850,11 +872,13 @@ app.on('window-all-closed', () => {
 });
 
 // The development runtime restarts Main after a rebuild through an ordinary quit, which records the
-// window's place first and closes the window even while terminals run; the Session keeps running, as
-// it does after any quit.
+// window's place first and closes the window even while terminals run or edits are unsaved; the
+// Session keeps running, as it does after any quit.
 if (!packaged && process.send !== undefined) {
 	process.on('message', (message: unknown) => {
-		if (DesktopDevelopmentRestartRequestSchema.safeParse(message).success) app.quit();
+		if (!DesktopDevelopmentRestartRequestSchema.safeParse(message).success) return;
+		quitVeto?.giveWay();
+		app.quit();
 	});
 }
 

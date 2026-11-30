@@ -31,6 +31,8 @@ export type {
 	FileOverlayShortcutLabels,
 	FileOverlayTitleActions,
 	FileOverlayTitleButton,
+	FileSaveDecision,
+	FileSaveQuestionProps,
 } from './view';
 export {
 	dispatchFileOverlayEvent,

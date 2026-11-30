@@ -312,6 +312,8 @@ export function Workbench({
 	const FileBarGitSession = fileBarGitSession?.GitSession ?? null;
 	const fileOverlayHost = fileOverlay?.host ?? null;
 	const FileOverlayHost = fileOverlayHost?.content ?? null;
+	// The save question a Desktop quit asks about every Workspace's unsaved files.
+	const FileSaveQuestion = fileOverlay?.SaveQuestion ?? null;
 	// The column that touches the window's start holds the Sidebar button's place in its top row: the
 	// File Bar's toggles row while it docks on the left of the terminal area and the Sidebar does not.
 	const fileBarHoldsSidebarTogglePlace =
@@ -1090,6 +1092,13 @@ export function Workbench({
 			)}
 			{fileBarView === null ? null : (
 				<fileBarView.QuickInputSurface sessions={fileBarView.quickInput} />
+			)}
+			{fileBarView === null || FileSaveQuestion === null ? null : (
+				<FileSaveQuestion
+					files={fileBarView.quitQuestion.files}
+					onDecide={fileBarView.quitQuestion.onDecide}
+					open={fileBarView.quitQuestion.open}
+				/>
 			)}
 			{fileBarView === null || fileBarGitSession === null || FileBarGitSession === null ? null : (
 				<FileBarGitSession

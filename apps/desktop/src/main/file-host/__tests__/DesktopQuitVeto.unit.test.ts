@@ -1,0 +1,100 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { DesktopQuitVeto, type DesktopQuitVetoHost } from '../DesktopQuitVeto';
+
+/** A window whose document holds unsaved edits, or none, and whose page can always be asked. */
+function createVeto(unsaved = true) {
+	const host = {
+		ask: vi.fn<DesktopQuitVetoHost['ask']>(() => true),
+		closeWindow: vi.fn<DesktopQuitVetoHost['closeWindow']>(),
+		quit: vi.fn<DesktopQuitVetoHost['quit']>(),
+		showWindow: vi.fn<DesktopQuitVetoHost['showWindow']>(),
+		unsaved: vi.fn<DesktopQuitVetoHost['unsaved']>(() => unsaved),
+	};
+	return { host, veto: new DesktopQuitVeto(host) };
+}
+
+describe('DesktopQuitVeto', () => {
+	it('lets a quit and a close through unasked while nothing is unsaved', () => {
+		const { host, veto } = createVeto(false);
+		expect([veto.holdQuit(), veto.holdClose()]).toEqual([false, false]);
+		expect(host.ask).not.toHaveBeenCalled();
+	});
+
+	it('asks once for a quit that a second quit or a close joins, and quits once when let', () => {
+		const { host, veto } = createVeto();
+		expect([veto.holdQuit(), veto.holdQuit(), veto.holdClose()]).toEqual([true, true, true]);
+		expect({ asked: host.ask.mock.calls, shown: host.showWindow.mock.calls.length }).toEqual({
+			asked: [[1]],
+			shown: 1,
+		});
+		veto.answered(1, true);
+		// The quit that follows and the window's close as Desktop quits pass unasked.
+		expect([veto.holdQuit(), veto.holdClose()]).toEqual([false, false]);
+		expect({
+			closed: host.closeWindow.mock.calls.length,
+			quits: host.quit.mock.calls.length,
+		}).toEqual({ closed: 0, quits: 1 });
+	});
+
+	it('keeps running on Cancel, ignores a stale answer and asks again at the next quit', () => {
+		const { host, veto } = createVeto();
+		veto.holdQuit();
+		veto.answered(1, false);
+		veto.answered(1, true);
+		expect(host.quit).not.toHaveBeenCalled();
+		expect(veto.holdQuit()).toBe(true);
+		expect(host.ask.mock.calls).toEqual([[1], [2]]);
+	});
+
+	it('closes the window once for a close that was let, and quits when a quit joined it', () => {
+		const closing = createVeto();
+		closing.veto.holdClose();
+		closing.veto.answered(1, true);
+		expect(closing.host.closeWindow).toHaveBeenCalledOnce();
+		// That close passes once; a close after it asks again.
+		expect([closing.veto.holdClose(), closing.veto.holdClose()]).toEqual([false, true]);
+		// A let close that the background lifecycle turned into a hide passes no later close.
+		const hiding = createVeto();
+		hiding.veto.holdClose();
+		hiding.veto.answered(1, true);
+		hiding.veto.closeSettled();
+		expect(hiding.veto.holdClose()).toBe(true);
+		const quitting = createVeto();
+		quitting.veto.holdClose();
+		quitting.veto.holdQuit();
+		quitting.veto.answered(1, true);
+		expect({
+			closed: quitting.host.closeWindow.mock.calls.length,
+			quits: quitting.host.quit.mock.calls.length,
+		}).toEqual({ closed: 0, quits: 1 });
+	});
+
+	it('lets a quit go ahead when the window closes or the page is lost while it asks, and drops a close', () => {
+		const quitting = createVeto();
+		quitting.veto.holdQuit();
+		quitting.veto.documentLost();
+		quitting.veto.closeSettled();
+		expect(quitting.host.quit).toHaveBeenCalledOnce();
+		expect(quitting.veto.holdQuit()).toBe(false);
+		const closing = createVeto();
+		closing.veto.holdClose();
+		closing.veto.documentLost();
+		expect({
+			closed: closing.host.closeWindow.mock.calls.length,
+			quits: closing.host.quit.mock.calls.length,
+		}).toEqual({ closed: 0, quits: 0 });
+		expect(closing.veto.holdClose()).toBe(true);
+		expect(closing.host.ask.mock.calls).toEqual([[1], [2]]);
+	});
+
+	it('gives way to the end of the session, even while it asks', () => {
+		const { host, veto } = createVeto();
+		veto.holdQuit();
+		veto.giveWay();
+		veto.answered(1, false);
+		expect([veto.holdQuit(), veto.holdClose()]).toEqual([false, false]);
+		expect(host.ask).toHaveBeenCalledOnce();
+		expect(host.quit).not.toHaveBeenCalled();
+	});
+});

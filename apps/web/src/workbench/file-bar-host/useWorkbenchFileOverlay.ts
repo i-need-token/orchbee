@@ -165,6 +165,8 @@ export interface WorkbenchFileOverlayView {
 	readonly host: WorkbenchFileOverlayHost | null;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
+	/** VS Code's save question, which a Desktop quit asks; null until the overlay's chunk has loaded. */
+	readonly SaveQuestion: FileOverlayModule['FileSaveQuestion'] | null;
 	/**
 	 * What Find in Files seeds its search from in the shown overlay's text editor, as VS Code's seeds
 	 * from its active editor; null while the overlay is closed or shows no text editor.
@@ -172,6 +174,8 @@ export interface WorkbenchFileOverlayView {
 	readonly searchSeed: () => CodeEditorSearchSeed | null;
 	/** The Sidebar's panel, whose box left-expand covers. */
 	readonly sidebarReference: React.RefObject<HTMLDivElement | null>;
+	/** Hears each change to any Workspace's tabs. */
+	readonly subscribeTabs: FileOverlayRegistry['subscribeTabs'];
 	/** The terminal area, whose box the default tier covers. */
 	readonly terminalAreaReference: React.RefObject<HTMLDivElement | null>;
 	/**
@@ -184,6 +188,8 @@ export interface WorkbenchFileOverlayView {
 	 * tier it had before, so the File Bar it acts on shows.
 	 */
 	readonly uncoverFileBar: () => void;
+	/** Every Workspace's tabs with unsaved edits, whatever Workspace shows. */
+	readonly unsavedTabs: FileOverlayRegistry['unsavedTabs'];
 	/**
 	 * A Workspace's tabs, which follow the files the Explorer moves and deletes even once another
 	 * Workspace shows.
@@ -635,11 +641,14 @@ export function useWorkbenchFileOverlay({
 		activeFile,
 		host,
 		openFile,
+		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,
 		searchSeed,
 		sidebarReference,
+		subscribeTabs: registry.subscribeTabs,
 		terminalAreaReference,
 		typedRuntime,
 		uncoverFileBar,
+		unsavedTabs: registry.unsavedTabs,
 		workspaceTabs,
 	};
 }

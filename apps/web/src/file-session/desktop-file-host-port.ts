@@ -8,6 +8,20 @@ export interface DesktopLocalFileHost {
 	reveal(path: string): void;
 }
 
+/**
+ * Desktop's quit, and a close of its window that would end the document, which ask the File Bar
+ * first while it says it holds unsaved edits, as VS Code asks before it quits.
+ */
+export interface DesktopQuitGuard {
+	/**
+	 * Takes the question Desktop asks, which answers whether the quit may go ahead; returns what
+	 * withdraws it. Without one, a quit goes ahead.
+	 */
+	answer(ask: () => Promise<boolean>): () => void;
+	/** Says whether the File Bar holds unsaved edits now, which decides whether Desktop asks. */
+	setUnsaved(unsaved: boolean): void;
+}
+
 /** What only Desktop does for the File Bar, as VS Code's native host service does for its window. */
 export interface DesktopFileHostPort {
 	/**
@@ -15,4 +29,6 @@ export interface DesktopFileHostPort {
 	 * of another machine's Session, whose files are not on this computer.
 	 */
 	readonly local: DesktopLocalFileHost | null;
+	/** Desktop's quit, which asks about unsaved edits whichever machine's files they are. */
+	readonly quit: DesktopQuitGuard;
 }
