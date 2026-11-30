@@ -1,5 +1,7 @@
 import type { ProductIconName } from '@orchbee/ui/components';
 
+import { movedQuickPickItem, type WorkbenchQuickPickMove } from './movedQuickPickItem';
+
 /** The icon a pick's item shows before its label: VS Code's icon for a file. */
 interface WorkbenchQuickPickIcon {
 	readonly kind: 'file';
@@ -539,20 +541,23 @@ export class WorkbenchQuickInputSessions {
 		}
 	}
 
-	/**
-	 * Makes the next or the previous shown item of a pick active, going round; with none active, the
-	 * first one, as VS Code's list does.
-	 */
-	moveActive(sessionId: number, direction: 'next' | 'previous'): void {
+	/** Moves a pick's active item among its shown ones, and answers which is active now. */
+	moveActive(sessionId: number, move: WorkbenchQuickPickMove): string | null {
+		const active = this.#current(sessionId);
+		if (active?.kind !== 'pick') return null;
+		const { activeId, rows } = active.snapshot;
+		const moved = movedQuickPickItem(rows, activeId, move, active.quickNavigate.length > 0);
+		this.#activate(active, moved);
+		return moved;
+	}
+
+	/** Makes a shown item of a pick active. */
+	activate(sessionId: number, itemId: string): void {
 		const active = this.#current(sessionId);
 		if (active?.kind !== 'pick') return;
-		const items = active.snapshot.rows.flatMap((row) => (row.kind === 'item' ? [row.id] : []));
-		const index = active.snapshot.activeId === null ? -1 : items.indexOf(active.snapshot.activeId);
-		const step = direction === 'next' ? 1 : items.length - 1;
-		const activeId = items[index < 0 ? 0 : (index + step) % items.length] ?? null;
-		if (activeId === active.snapshot.activeId) return;
-		active.snapshot = Object.freeze({ ...active.snapshot, activeId });
-		this.#emit();
+		if (active.snapshot.rows.some((row) => row.kind === 'item' && row.id === itemId)) {
+			this.#activate(active, itemId);
+		}
 	}
 
 	/**
@@ -620,6 +625,12 @@ export class WorkbenchQuickInputSessions {
 		const id = this.#nextId;
 		this.#nextId += 1;
 		return id;
+	}
+
+	#activate(active: PickSession, activeId: string | null): void {
+		if (activeId === active.snapshot.activeId) return;
+		active.snapshot = Object.freeze({ ...active.snapshot, activeId });
+		this.#emit();
 	}
 
 	#end(active: ActiveSession, answer: string | null): void {

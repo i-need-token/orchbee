@@ -1,5 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import {
 	Button,
 	Dialog,
@@ -22,7 +23,9 @@ import type {
 	WorkbenchQuickInputSession,
 	WorkbenchQuickInputSessions,
 } from '../../model/WorkbenchQuickInputSessions';
+import { useQuickPickKeys } from './hooks/useQuickPickKeys';
 import { useWorkbenchQuickInputFocusReturn } from './hooks/useWorkbenchQuickInputFocusReturn';
+import { quickPickSectionLabel } from './utils/quickPickSectionLabel';
 import styles from './WorkbenchQuickInputSurface.module.css';
 
 type QuickPickRange = readonly [start: number, end: number];
@@ -31,6 +34,8 @@ type QuickPickRange = readonly [start: number, end: number];
 const QUICK_INPUT_SCOPE: WorkbenchKeyboardScope = { kind: 'quick-input' };
 
 interface WorkbenchQuickInputSurfaceProps {
+	/** Which platform's keys a pick's list answers to. */
+	readonly platform: KeyboardShortcutPlatform;
 	/** Gives the keys to what shows in front, once what held them before the quick input is gone. */
 	readonly returnFocus: () => void;
 	readonly sessions: WorkbenchQuickInputSessions;
@@ -38,6 +43,7 @@ interface WorkbenchQuickInputSurfaceProps {
 
 /** The current quick input session, placed like unified search; nothing while none is open. */
 export function WorkbenchQuickInputSurface({
+	platform,
 	returnFocus,
 	sessions,
 }: WorkbenchQuickInputSurfaceProps): React.ReactNode {
@@ -48,6 +54,7 @@ export function WorkbenchQuickInputSurface({
 	return session === null ? null : (
 		<QuickInputSession
 			key={session.id}
+			platform={platform}
 			session={session}
 			sessions={sessions}
 			surfaceReference={surfaceReference}
@@ -56,10 +63,12 @@ export function WorkbenchQuickInputSurface({
 }
 
 function QuickInputSession({
+	platform,
 	session,
 	sessions,
 	surfaceReference,
 }: {
+	readonly platform: KeyboardShortcutPlatform;
 	readonly session: WorkbenchQuickInputSession;
 	readonly sessions: WorkbenchQuickInputSessions;
 	readonly surfaceReference: React.RefObject<HTMLDivElement | null>;
@@ -89,14 +98,18 @@ function QuickInputSession({
 		if (selection !== null) field?.setSelectionRange(selection[0], selection[1]);
 	}, [field, selection]);
 	// The active item stays in sight as the list opens on it and as the keys move it, through a list
-	// longer than the view.
+	// longer than the view, with its section's label while it is the section's first.
 	React.useLayoutEffect(() => {
 		const active =
 			activeId === null || results === null
 				? null
 				: results.ownerDocument.getElementById(`${listId}-${activeId}`);
-		if (results !== null && active !== null) revealInScrollOwner(results, active);
+		if (results === null || active === null) return;
+		const sectionLabel = quickPickSectionLabel(active);
+		if (sectionLabel !== null) revealInScrollOwner(results, sectionLabel);
+		revealInScrollOwner(results, active);
 	}, [activeId, listId, results]);
+	const onListKey = useQuickPickKeys({ list: results, platform, session, sessions });
 
 	const onOpenChange = useMemoizedFn((open: boolean): void => {
 		if (!open && !session.ignoreFocusOut) sessions.cancel(session.id);
@@ -114,13 +127,8 @@ function QuickInputSession({
 				if (event.nativeEvent.isComposing) return;
 				sessions.accept(session.id);
 				break;
-			case 'ArrowDown':
-			case 'ArrowUp':
-				if (session.kind !== 'pick') return;
-				sessions.moveActive(session.id, event.key === 'ArrowDown' ? 'next' : 'previous');
-				break;
 			default:
-				return;
+				if (!onListKey(event)) return;
 		}
 		event.preventDefault();
 	});

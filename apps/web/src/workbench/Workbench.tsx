@@ -1095,6 +1095,7 @@ export function Workbench({
 			)}
 			{fileBarView === null ? null : (
 				<fileBarView.QuickInputSurface
+					platform={shortcutPlatform}
 					returnFocus={fileBarView.fileOverlay.focusFront}
 					sessions={fileBarView.quickInput}
 				/>
