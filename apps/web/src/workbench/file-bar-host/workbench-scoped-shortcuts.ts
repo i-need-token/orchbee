@@ -119,6 +119,17 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.tab.save',
 	},
+	// VS Code's Save As keys.
+	fileTabSaveAs: {
+		actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
+		defaults: {
+			apple: [chord('KeyS', ['mod', 'shift'])],
+			standard: [chord('KeyS', ['mod', 'shift'])],
+		},
+		name: { message: fileOverlayMessages.saveAs },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.save-as',
+	},
 	// VS Code's Save All keys: its Windows keys on the standard platform, which Linux shares.
 	fileTabSaveAll: {
 		actionId: WORKBENCH_ACTION_IDS.saveAllFileOverlayTabs,

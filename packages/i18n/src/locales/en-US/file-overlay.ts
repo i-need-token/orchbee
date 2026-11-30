@@ -42,6 +42,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.revertLocalChanges': 'Discard your changes and revert to file contents',
 	'fileOverlay.actions.save': 'Save',
 	'fileOverlay.actions.saveAll': 'Save All',
+	'fileOverlay.actions.saveAs': 'Save As...',
 	'fileOverlay.actions.saveWithoutFormatting': 'Save without Formatting',
 	'fileOverlay.actions.selectIndentation': 'Select Indentation',
 	'fileOverlay.actions.showEditor': 'Show Editor',

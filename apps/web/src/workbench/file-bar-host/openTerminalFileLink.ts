@@ -3,9 +3,9 @@ import type { ActionScope } from '@orchbee/actions';
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import {
 	filePathKey,
+	readFilePathRules,
 	type FilePathRules,
 	type FileSessionRegistry,
-	type FileWorkspaceSession,
 } from '../../file-session';
 import type {
 	WorkbenchTerminalFileOpenResult,
@@ -26,8 +26,6 @@ export interface TerminalFileLinkContext {
 
 const CANCELLED: WorkbenchTerminalFileOpenResult = { kind: 'cancelled' };
 const COMPLETED: WorkbenchTerminalFileOpenResult = { kind: 'completed' };
-/** How long a stated link waits for its session's path rules, which its root stream sends first. */
-const RULES_WAIT_MS = 10_000;
 
 function failed(code: string): WorkbenchTerminalFileOpenResult {
 	return { code, kind: 'failed', retryable: false };
@@ -39,38 +37,6 @@ function failed(code: string): WorkbenchTerminalFileOpenResult {
  */
 function machinePath(path: string, rules: FilePathRules): string {
 	return rules.separator === '/' ? path : path.replaceAll('/', rules.separator);
-}
-
-/** The session's path rules, from its root stream's snapshot; null once the signal or the wait ends. */
-function readRules(
-	session: FileWorkspaceSession,
-	signal: AbortSignal,
-): Promise<FilePathRules | null> {
-	return new Promise((resolve) => {
-		if (signal.aborted) {
-			resolve(null);
-			return;
-		}
-		let settled = false;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		let unsubscribe: (() => void) | undefined;
-		const settle = (rules: FilePathRules | null): void => {
-			if (settled) return;
-			settled = true;
-			clearTimeout(timer);
-			signal.removeEventListener('abort', abandon);
-			unsubscribe?.();
-			resolve(rules);
-		};
-		const abandon = (): void => settle(null);
-		timer = setTimeout(abandon, RULES_WAIT_MS);
-		signal.addEventListener('abort', abandon, { once: true });
-		const stop = session.subscribe((event) => {
-			if (event.kind === 'snapshot') settle(event.rules);
-		});
-		if (settled) stop();
-		else unsubscribe = stop;
-	});
 }
 
 /**
@@ -90,7 +56,7 @@ export async function openTerminalFileLink(
 ): Promise<WorkbenchTerminalFileOpenResult> {
 	const hold = sessions.hold(workspaceId);
 	try {
-		const rules = await readRules(hold.session, signal);
+		const rules = await readFilePathRules(hold.session, signal);
 		if (signal.aborted) return CANCELLED;
 		if (rules === null) return failed('timeout');
 		const stated = await hold.session.tree.stat([machinePath(target.path, rules)], signal);

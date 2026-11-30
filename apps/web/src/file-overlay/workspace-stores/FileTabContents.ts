@@ -140,6 +140,32 @@ export class FileTabContents {
 		this.follow();
 	}
 
+	/**
+	 * Shows the file a tab's text was saved as in the tab's place, pinned, as VS Code replaces the
+	 * editor after Save As. The backend admits that file as the Save As destination, and its text
+	 * document reads it in the encoding it was written in. A diff's tab, or a tab whose place the
+	 * file's own open tab would take, closes for that file's tab instead.
+	 */
+	public savedAs(tabId: string, resource: FileResource, encoding: string): void {
+		if (this.disposed) return;
+		const { openings, state } = this.store;
+		const { tabs } = state.getState().tabs;
+		const tab = tabs.find((each) => each.id === tabId);
+		if (tab === undefined) return;
+		const input = { kind: 'file', resource } as const;
+		const id = fileTabId(input);
+		const open = tabs.some((each) => each.id === id);
+		if (!open) openings.noteSavedAs(input, encoding);
+		if (tab.input.kind === 'file' && !open) {
+			this.store.dispatch({ moves: [{ id: tabId, input }], type: 'tabs-retargeted' });
+		} else {
+			// The saved tab holds no unsaved edits, so its close asks nothing of the content.
+			this.store.dispatch({ input, preview: false, type: 'file-opened' });
+			this.store.dispatch({ ids: [tabId], type: 'tabs-discarded' });
+		}
+		this.store.dispatch({ id, type: 'tab-kept' });
+	}
+
 	/** Open in Text Editor: the tab shows its file in the text editor while it stays open. */
 	public openAsText(tabId: string): void {
 		if (this.disposed || this.asText.has(tabId)) return;
@@ -206,8 +232,10 @@ export class FileTabContents {
 		const held = this.holds.get(tabId);
 		if (held !== undefined) return held;
 		const restored = this.restored.delete(tabId);
-		const granted = this.store.openings.takeGrant(tabId);
+		const { openings } = this.store;
+		const granted = openings.takeGrant(tabId);
 		const hold = documents.open(resource, {
+			encoding: openings.takeEncoding(tabId) ?? undefined,
 			source: restored ? 'restored' : (granted ?? 'tree'),
 			text: this.asText.has(tabId),
 		});

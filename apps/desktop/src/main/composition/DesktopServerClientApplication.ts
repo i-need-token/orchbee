@@ -25,6 +25,7 @@ import {
 	BrowserWindow,
 	MessageChannelMain,
 	app,
+	dialog,
 	screen,
 	shell,
 	type MessagePortMain,
@@ -708,6 +709,11 @@ export class DesktopServerClientApplication {
 			ended: () => options.quitVeto?.documentLost(),
 			quitAnswered: (quitId, proceed) => options.quitVeto?.answered(quitId, proceed),
 			reveal: (path) => shell.showItemInFolder(path),
+			// VS Code's Save As for a local file: the system's dialog, modal to the window.
+			saveAs: async (defaultPath) => {
+				const { canceled, filePath } = await dialog.showSaveDialog(window, { defaultPath });
+				return canceled || filePath === '' ? null : filePath;
+			},
 		});
 		let backgroundStatusPort: DesktopBackgroundStatusPort | undefined;
 		let windowUpdatePort: { close(): void } | undefined;

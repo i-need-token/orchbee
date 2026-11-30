@@ -120,7 +120,11 @@ function createHarness() {
 		focusOverlay: () => undefined,
 		getState: () => store.state.getState(),
 		// Desktop's file manager on Windows, whose name VS Code's titles below carry.
-		localFileHost: { reveal: (path) => revealed.push(path), system: 'windows' },
+		localFileHost: {
+			reveal: (path) => revealed.push(path),
+			saveAs: () => Promise.resolve(null),
+			system: 'windows',
+		},
 		openings: store.openings,
 		quickNavigateKeys: () => [],
 		scope,

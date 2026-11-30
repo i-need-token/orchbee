@@ -267,6 +267,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.saveAll',
 		'Action that saves every file with unsaved edits among the file overlay’s tabs.',
 	),
+	saveAs: message(
+		'fileOverlay.actions.saveAs',
+		'Action that saves the text of a file tab in the file overlay, the active tab unless a tab is named, as a file the person chooses, then shows that file in the tab, VS Code’s Save As. The ellipsis says it asks for the file first.',
+	),
 	saveConflictHelp: message(
 		'fileOverlay.saveError.conflictHelp',
 		'Card shown once the diff that resolves a save conflict opens, naming the diff’s title buttons that keep the text in Orchbee or the content on disk.',

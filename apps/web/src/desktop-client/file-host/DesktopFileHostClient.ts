@@ -15,9 +15,12 @@ import type { DesktopSystem } from '../session-unavailable';
 export class DesktopFileHostClient {
 	#ask: (() => Promise<boolean>) | null = null;
 	#disposed = false;
+	#lastSaveAsId = 0;
 	readonly #local: DesktopFileHostPort;
 	readonly #port: MessagePort;
 	readonly #remote: DesktopFileHostPort;
+	/** The Save As dialogs asked for and not yet answered, by number. */
+	readonly #savingAs = new Map<number, (path: string | null) => void>();
 	#unsaved = false;
 
 	constructor(port: MessagePort, system: DesktopSystem) {
@@ -38,6 +41,7 @@ export class DesktopFileHostClient {
 		this.#local = {
 			local: {
 				reveal: (path) => this.#post({ path, type: 'desktop-file-host-reveal-requested' }),
+				saveAs: (defaultPath) => this.#saveAs(defaultPath),
 				system,
 			},
 			quit,
@@ -56,18 +60,43 @@ export class DesktopFileHostClient {
 		if (this.#disposed) return;
 		this.#disposed = true;
 		this.#port.close();
+		for (const answer of this.#savingAs.values()) answer(null);
+		this.#savingAs.clear();
 	}
 
-	#post(message: DesktopFileHostRendererMessage): void {
-		// A path Main would refuse names no file of this computer, so nothing shows it.
+	#saveAs(defaultPath: string): Promise<string | null> {
+		if (this.#disposed) return Promise.resolve(null);
+		this.#lastSaveAsId += 1;
+		const saveAsId = this.#lastSaveAsId;
+		return new Promise((resolve) => {
+			// A path Main would refuse is sent nowhere, so no dialog shows.
+			if (this.#post({ defaultPath, saveAsId, type: 'desktop-file-host-save-as-requested' })) {
+				this.#savingAs.set(saveAsId, resolve);
+			} else {
+				resolve(null);
+			}
+		});
+	}
+
+	/** Sends a message Main accepts; a path Main would refuse names no file of this computer. */
+	#post(message: DesktopFileHostRendererMessage): boolean {
 		const parsed = DesktopFileHostRendererMessageSchema.safeParse(message);
-		if (!this.#disposed && parsed.success) this.#port.postMessage(parsed.data);
+		if (this.#disposed || !parsed.success) return false;
+		this.#port.postMessage(parsed.data);
+		return true;
 	}
 
 	#receive(data: unknown): void {
-		const message = DesktopFileHostMainMessageSchema.safeParse(data);
-		if (!message.success) return;
-		const { quitId } = message.data;
+		const parsed = DesktopFileHostMainMessageSchema.safeParse(data);
+		if (!parsed.success) return;
+		const message = parsed.data;
+		if (message.type === 'desktop-file-host-save-as-answered') {
+			const answer = this.#savingAs.get(message.saveAsId);
+			this.#savingAs.delete(message.saveAsId);
+			answer?.(message.path);
+			return;
+		}
+		const { quitId } = message;
 		const ask = this.#ask;
 		// Without a File Bar to ask, nothing here holds the quit; a question that fails keeps the edits.
 		const answer = ask === null ? Promise.resolve(true) : ask().catch(() => false);

@@ -12,11 +12,12 @@ export interface FileTabSelection {
 
 /**
  * What opens asked of their tabs beyond showing the file, kept with the Workspace's overlay until
- * the tabs' content takes it: the gesture that admits a file outside the root, taken as the tab
- * first holds its document, and where its text editor goes, taken once the editor shows the file.
- * The overlay holds each only while its tab is open.
+ * the tabs' content takes it: the gesture that admits a file outside the root, and the encoding a
+ * Save As wrote the file in, taken as the tab first holds its document, and where its text editor
+ * goes, taken once the editor shows the file. The overlay holds each only while its tab is open.
  */
 export class FileTabOpenings {
+	readonly #encodings = new Map<string, string>();
 	readonly #grants = new Map<string, FileGrantSource>();
 	readonly #listeners = new Set<() => void>();
 	readonly #selections = new Map<string, FileTabSelection>();
@@ -32,11 +33,28 @@ export class FileTabOpenings {
 		this.#notify();
 	}
 
+	/**
+	 * Notes that the tab opens the file a Save As wrote, which the backend admits as the Save As
+	 * destination and its text document reads in the encoding it was written in.
+	 */
+	noteSavedAs(input: FileTabInput, encoding: string): void {
+		const tabId = fileTabId(input);
+		this.#grants.set(tabId, 'save-as');
+		this.#encodings.set(tabId, encoding);
+	}
+
 	/** The gesture that admits the tab's file, once; null for the tree's. */
 	takeGrant(tabId: string): FileGrantSource | null {
 		const grant = this.#grants.get(tabId) ?? null;
 		this.#grants.delete(tabId);
 		return grant;
+	}
+
+	/** The encoding a Save As wrote the tab's file in, once; null when the backend detects one. */
+	takeEncoding(tabId: string): string | null {
+		const encoding = this.#encodings.get(tabId) ?? null;
+		this.#encodings.delete(tabId);
+		return encoding;
 	}
 
 	/** The range the tab's text editor is still to select; null for none. */
@@ -54,6 +72,9 @@ export class FileTabOpenings {
 	/** Drops what was asked of tabs no longer open. */
 	retain(tabIds: ReadonlySet<string>): void {
 		for (const tabId of this.#grants.keys()) if (!tabIds.has(tabId)) this.#grants.delete(tabId);
+		for (const tabId of this.#encodings.keys()) {
+			if (!tabIds.has(tabId)) this.#encodings.delete(tabId);
+		}
 		let dropped = false;
 		for (const tabId of this.#selections.keys()) {
 			if (tabIds.has(tabId)) continue;

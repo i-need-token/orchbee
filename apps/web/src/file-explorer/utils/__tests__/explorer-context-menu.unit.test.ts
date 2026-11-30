@@ -187,7 +187,11 @@ async function createHarness() {
 			},
 		},
 		findInFolders: () => undefined,
-		localFileHost: { reveal: (path) => revealed.push(path), system: 'windows' },
+		localFileHost: {
+			reveal: (path) => revealed.push(path),
+			saveAs: () => Promise.resolve(null),
+			system: 'windows',
+		},
 		openFile,
 		scope,
 		session,

@@ -76,6 +76,11 @@ interface CodeEditorFileDocumentsOptions<Model> {
 
 /** How a file opens. */
 interface CodeEditorFileOpenOptions {
+	/**
+	 * The encoding a Save As wrote it in, which a text document that opens with this hold first
+	 * reads it in, as VS Code's Save As gives the new file the encoding of the one saved.
+	 */
+	readonly encoding?: string | undefined;
 	/** The gesture that opened it, which the backend admits it by. */
 	readonly source: FileGrantSource;
 	/**
@@ -203,7 +208,7 @@ export class CodeEditorFileDocuments<
 		const kind =
 			options.text || imagePreviewMimeType(resource.path) === undefined ? 'text' : 'image';
 		const { entry: held, release } = this.take(`${kind}:${resource.key}`, () =>
-			this.create(kind, resource, options.source, true),
+			this.create(kind, resource, options.source, true, options.encoding),
 		);
 		const viewStateKey = resource.key;
 		return held.kind === 'text'
@@ -303,11 +308,13 @@ export class CodeEditorFileDocuments<
 		path: string,
 		read: CodeEditorTextDocumentOptions<Model>['read'],
 		saves?: Pick<CodeEditorTextDocumentOptions<Model>, 'exists' | 'write'>,
+		encoding?: string,
 	): CodeEditorTextDocument<Model> {
 		const { models } = this.options;
 		return new CodeEditorTextDocument<Model>({
 			createModel: (text) =>
 				models.create(text, path, this.rules?.os === 'windows' ? 'crlf' : 'lf'),
+			encoding,
 			exists: saves?.exists,
 			limit: this.lease?.session.remote === true ? REMOTE_LIMIT : LOCAL_LIMIT,
 			read,
@@ -346,6 +353,7 @@ export class CodeEditorFileDocuments<
 		resource: FileResource,
 		source: FileGrantSource,
 		editable: boolean,
+		savedEncoding?: string,
 	): DocumentEntry<Model> {
 		const lease = this.hold();
 		const file = this.openFile(lease.session, resource, source);
@@ -376,6 +384,7 @@ export class CodeEditorFileDocuments<
 							file.granted.then(() => content.write({ ...request, path }, signal)),
 					}
 				: undefined,
+			savedEncoding,
 		);
 		return { document, holders: 0, kind, resource };
 	}

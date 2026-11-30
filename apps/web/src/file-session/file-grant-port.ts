@@ -22,7 +22,14 @@ export interface FileGrantPort {
 	closeRepository(repository: string, signal: AbortSignal): Promise<FileResult<null>>;
 	/** Admits a parent repository's working tree after the person answered Yes or Always. */
 	consentRepository(repository: string, signal: AbortSignal): Promise<FileResult<null>>;
-	/** Admits one file as opened: it can then be read, stated and watched wherever it is. */
-	grant(path: string, source: FileGrantSource, signal: AbortSignal): Promise<FileResult<FileEntry>>;
+	/**
+	 * Admits one file as opened: it can then be read, stated and watched wherever it is. Answers its
+	 * entry, or null for a Save As destination that does not exist yet.
+	 */
+	grant(
+		path: string,
+		source: FileGrantSource,
+		signal: AbortSignal,
+	): Promise<FileResult<FileEntry | null>>;
 	ungrant(paths: readonly string[]): void;
 }

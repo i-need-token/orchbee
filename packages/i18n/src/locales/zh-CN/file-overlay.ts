@@ -43,6 +43,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.actions.revertLocalChanges': '放弃你的更改并还原为文件内容',
 	'fileOverlay.actions.save': '保存',
 	'fileOverlay.actions.saveAll': '全部保存',
+	'fileOverlay.actions.saveAs': '另存为...',
 	'fileOverlay.actions.saveWithoutFormatting': '保存但不更改格式',
 	'fileOverlay.actions.selectIndentation': '选择缩进',
 	'fileOverlay.actions.showEditor': '显示编辑器',

@@ -5,12 +5,13 @@ import { DesktopFileHostBroker, type DesktopFileHostRuntime } from '../DesktopFi
 
 const ABSOLUTE = process.platform === 'win32' ? 'C:\\work\\notes.txt' : '/work/notes.txt';
 
-function createBroker() {
+function createBroker(saveAs: DesktopFileHostRuntime['saveAs'] = () => Promise.resolve(null)) {
 	const port = new FakeMessagePort();
 	const runtime = {
 		ended: vi.fn<DesktopFileHostRuntime['ended']>(),
 		quitAnswered: vi.fn<DesktopFileHostRuntime['quitAnswered']>(),
 		reveal: vi.fn<DesktopFileHostRuntime['reveal']>(),
+		saveAs: vi.fn<DesktopFileHostRuntime['saveAs']>(saveAs),
 	};
 	const broker = new DesktopFileHostBroker(port.asMessagePortMain(), runtime);
 	broker.start();
@@ -39,6 +40,36 @@ describe('DesktopFileHostBroker', () => {
 			expect(port.close).toHaveBeenCalledOnce();
 			expect(runtime.ended).toHaveBeenCalledOnce();
 		}
+	});
+
+	it('shows one Save As dialog at a time and answers each request under its number', async () => {
+		let choose = (_path: string | null): void => undefined;
+		const { port, runtime } = createBroker(
+			() =>
+				new Promise((resolve) => {
+					choose = resolve;
+				}),
+		);
+		port.emit({ defaultPath: ABSOLUTE, saveAsId: 1, type: 'desktop-file-host-save-as-requested' });
+		port.emit({ defaultPath: ABSOLUTE, saveAsId: 2, type: 'desktop-file-host-save-as-requested' });
+		choose(ABSOLUTE);
+		await vi.waitFor(() => expect(port.messages).toHaveLength(2));
+		expect({ answers: port.messages, shown: runtime.saveAs.mock.calls }).toEqual({
+			answers: [
+				{ path: null, saveAsId: 2, type: 'desktop-file-host-save-as-answered' },
+				{ path: ABSOLUTE, saveAsId: 1, type: 'desktop-file-host-save-as-answered' },
+			],
+			shown: [[ABSOLUTE]],
+		});
+		port.emit({
+			defaultPath: 'notes.txt',
+			saveAsId: 3,
+			type: 'desktop-file-host-save-as-requested',
+		});
+		expect({
+			closed: port.close.mock.calls.length,
+			shown: runtime.saveAs.mock.calls.length,
+		}).toEqual({ closed: 1, shown: 1 });
 	});
 
 	it('keeps whether the page holds unsaved edits and carries the quit question until the port ends', () => {

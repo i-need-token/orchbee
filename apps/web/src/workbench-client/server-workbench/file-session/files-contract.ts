@@ -226,8 +226,12 @@ const fsStatResultSchema = z
 			.max(256),
 	})
 	.transform(({ items }) => items);
-/** The entry a grant admitted, or the item a creation or a rename left at its path. */
+/** The item a creation or a rename left at its path. */
 const entryResultSchema = z.strictObject({ entry: entrySchema }).transform(({ entry }) => entry);
+/** The entry a grant admitted; none for a Save As destination that does not exist yet. */
+const grantResultSchema = z
+	.strictObject({ entry: entrySchema.optional() })
+	.transform(({ entry }) => entry ?? null);
 const readResultSchema = z.strictObject({
 	binary: z.boolean(),
 	bom: z.boolean(),
@@ -710,7 +714,7 @@ export const FILES_OPERATIONS = {
 			]),
 			workspaceId: identitySchema,
 		}),
-		entryResultSchema,
+		grantResultSchema,
 	),
 	'fs.guess-encoding': requestOperation(
 		z.strictObject({

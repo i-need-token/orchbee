@@ -1,10 +1,11 @@
-import type {
-	FileContent,
-	FileContentVersion,
-	FileError,
-	FileResult,
-	FileWriteRequest,
-	FileWritten,
+import {
+	fileRequestId,
+	type FileContent,
+	type FileContentVersion,
+	type FileError,
+	type FileResult,
+	type FileWriteRequest,
+	type FileWritten,
 } from '../file-session';
 
 /** The ceiling Open Anyway reads up to, as VS Code's `Number.MAX_VALUE` does. */
@@ -73,6 +74,11 @@ export interface CodeEditorTextDocumentOptions<Model> {
 	/** Creates the model from the text a read decoded; the document disposes of it. */
 	readonly createModel: (content: CodeEditorTextContent) => Model;
 	/**
+	 * The encoding its reads decode content without a byte order mark in from the first one on, as
+	 * if Reopen with Encoding had chosen it; without it the backend detects one.
+	 */
+	readonly encoding?: string | undefined;
+	/**
 	 * Says whether the file is still there without reading it, null when it cannot tell. A document
 	 * with unsaved edits reads nothing as the file changes, so it asks this instead, as VS Code checks
 	 * that a dirty model's file is gone before it marks the model orphaned.
@@ -108,13 +114,6 @@ const FAILED: FileError = { code: 'failed' };
 const FAILED_STATE = { error: FAILED, kind: 'error' } as const;
 const SKIPPED: CodeEditorSaveOutcome = { kind: 'skipped' };
 
-/** A fresh request ID: 32 lowercase hex digits, not all zero. */
-function requestId(): string {
-	const bytes = crypto.getRandomValues(new Uint8Array(16));
-	bytes[0] = (bytes[0] ?? 0) | 1;
-	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 /**
  * One file's text for the editors that show it, loaded when created. Content the text editor
  * refuses, binary or larger than the Client's ceiling, waits for Open Anyway; a failed read waits
@@ -137,7 +136,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 	private controller: AbortController | null = null;
 	private disposed = false;
 	/** The encoding Reopen with Encoding chose, for content without a byte order mark. */
-	private encoding: string | undefined = undefined;
+	private encoding: string | undefined;
 	private forceText = false;
 	private limit: number;
 	private readonly listeners = new Set<() => void>();
@@ -157,6 +156,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 
 	public constructor(options: CodeEditorTextDocumentOptions<Model>) {
 		this.options = options;
+		this.encoding = options.encoding;
 		this.limit = options.limit;
 		this.writable = options.write !== undefined;
 		this.load();
@@ -487,7 +487,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 				bom: shown.content.bom,
 				encoding: shown.content.encoding,
 				precondition: options.overwrite === true || version === null ? 'none' : version,
-				requestId: requestId(),
+				requestId: fileRequestId(),
 				text: model.getValue(),
 				unlock: options.unlock,
 			},

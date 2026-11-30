@@ -19,6 +19,7 @@ import {
 	type FileTabContentPort,
 	type FileTabContents,
 } from '../../file-overlay';
+import type { DesktopLocalFileHost, FileSessionRegistry } from '../../file-session';
 import {
 	WORKBENCH_ACTION_IDS,
 	workbenchFileOverlayTabInput,
@@ -28,6 +29,7 @@ import {
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
 import { fileSaveTargetOf, type WorkbenchFileSaveTarget } from './fileSaveTargetOf';
+import { saveFileAs } from './saveFileAs';
 import { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 /** What the saves give the overlay and the Workbench. */
@@ -42,9 +44,13 @@ interface UseWorkbenchFileSavesOptions {
 	readonly actionScope: ActionScope;
 	/** The content behind the shown Workspace's tabs; null while no overlay shows them. */
 	readonly contents: FileTabContents | null;
+	/** Desktop's ways into this computer, whose Save As dialog chooses a file of a local Worker. */
+	readonly localFileHost: DesktopLocalFileHost | null;
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	/** Opens a file or a diff in the shown Workspace's overlay. */
 	readonly openFile: FileOverlayOpenFile;
+	/** The Client's file sessions, which write the file a Save As chose; null without a file backend. */
+	readonly sessions: FileSessionRegistry | null;
 	/** Where Don't Show Again on the save conflict's help stays. */
 	readonly storage: SaveConflictHelpStorage | undefined;
 	/** The overlay's, which its title buttons offer the conflict's Actions through. */
@@ -58,22 +64,27 @@ const ENABLED: ActionAvailability = { kind: 'enabled' };
 const HIDDEN: ActionAvailability = { kind: 'hidden' };
 const COMPLETED: ActionResult<void> = { kind: 'completed' };
 const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
+const CANCELLED: ActionResult<void> = { kind: 'cancelled' };
 /** The tab is gone, or the overlay that showed it is no longer shown. */
 const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
 
 /**
- * VS Code's Save, Save without Formatting, Save All, Revert File and Compare with Saved for the shown
- * Workspace's overlay, the two actions of the diff that resolves a save conflict, and the saves and
- * reverts the save question asks for.
+ * VS Code's Save, Save without Formatting, Save As, Save All, Revert File and Compare with Saved for
+ * the shown Workspace's overlay, the two actions of the diff that resolves a save conflict, and the
+ * saves and reverts the save question asks for.
  * Save takes the active tab, or the tab named, and writes even without unsaved edits, as VS Code's
- * does; a diff saves the file it shows on its right. Save All writes every tab with unsaved edits.
- * Nothing saves on its own: Desktop's VS Code leaves auto save off.
+ * does; a diff saves the file it shows on its right. Save As does the same with a file the person
+ * chooses, in Desktop's dialog for a file of this computer, starting at the file itself, as VS Code's
+ * does for a local file. Save All writes every tab with unsaved edits. Nothing saves on its own:
+ * Desktop's VS Code leaves auto save off.
  */
 export function useWorkbenchFileSaves({
 	actionScope,
 	contents,
+	localFileHost,
 	notifications,
 	openFile,
+	sessions,
 	storage,
 	typedRuntime,
 	workspaceId,
@@ -236,6 +247,37 @@ export function useWorkbenchFileSaves({
 				actionScope,
 				defineAction({
 					category: FILE_CATEGORY,
+					execution: tabExecution,
+					// Desktop's dialog chooses a file of this computer; no other machine's is chosen yet.
+					getAvailability: (_context, input) =>
+						localFileHost === null || sessions === null || targetOf(namedTab(input)) === null
+							? HIDDEN
+							: ENABLED,
+					handler: {
+						execute: async (context, input) => {
+							const tab = namedTab(input);
+							const source = targetOf(tab);
+							const ready = localFileHost !== null && sessions !== null;
+							if (tab === undefined || source === null || !ready) return SCOPE_CHANGED;
+							const path = await localFileHost.saveAs(source.resource.path);
+							if (path === null || context.signal.aborted) return CANCELLED;
+							context.markCommitted();
+							const request = { contents, path, source, tabId: tab.id };
+							return (await saveFileAs({ saves, sessions }, request, context.signal))
+								? COMPLETED
+								: UNCHANGED;
+						},
+					},
+					// VS Code parity: workbench.action.files.saveAs.
+					id: WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
+					input: workbenchFileOverlayTabInput,
+					title: fileOverlayMessages.saveAs,
+				}),
+			),
+			typedRuntime.register(
+				actionScope,
+				defineAction({
+					category: FILE_CATEGORY,
 					execution: {
 						concurrency: 'parallel',
 						concurrencyKey: () => `${workspaceId}:row`,
@@ -355,10 +397,12 @@ export function useWorkbenchFileSaves({
 	}, [
 		actionScope,
 		contents,
+		localFileHost,
 		openDiskDiff,
 		openFile,
 		save,
 		saves,
+		sessions,
 		targetOf,
 		typedRuntime,
 		workspaceId,

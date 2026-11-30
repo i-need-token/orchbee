@@ -6,6 +6,11 @@ export interface DesktopLocalFileHost {
 	readonly system: DesktopFileHostSystem;
 	/** Shows the file or folder at a path on this computer selected in the system's file manager. */
 	reveal(path: string): void;
+	/**
+	 * Shows the system's Save As dialog, starting at a path on this computer, and answers the path the
+	 * person chose, or null when they cancelled it or another dialog was open.
+	 */
+	saveAs(defaultPath: string): Promise<string | null>;
 }
 
 /**

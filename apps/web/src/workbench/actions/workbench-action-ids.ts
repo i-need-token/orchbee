@@ -127,6 +127,7 @@ export const WORKBENCH_ACTION_IDS = {
 	revertFileOverlayTab: 'file-overlay.tab.revert',
 	saveAllFileOverlayTabs: 'file-overlay.tab.save-all',
 	saveFileOverlayTab: 'file-overlay.tab.save',
+	saveFileOverlayTabAs: 'file-overlay.tab.save-as',
 	saveFileOverlayTabWithoutFormatting: 'file-overlay.tab.save-without-formatting',
 	selectFileOverlayTab: 'file-overlay.tab.select',
 	selectFileOverlayTabByPosition: 'file-overlay.tab.select-by-position',
@@ -449,6 +450,7 @@ export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.revertFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.saveAllFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.saveFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.saveFileOverlayTabAs]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.saveFileOverlayTabWithoutFormatting]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTabByPosition]: ActionSignature<WorkbenchTabPositionInput>;

@@ -212,8 +212,10 @@ export function useWorkbenchFileBarHost({
 	const { content: tabContent, saves: fileSaves } = useWorkbenchFileSaves({
 		actionScope: view.actionScope,
 		contents: fileTabContents.shown,
+		localFileHost,
 		notifications,
 		openFile: fileOverlay.openFile,
+		sessions,
 		storage: layoutStorage,
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,

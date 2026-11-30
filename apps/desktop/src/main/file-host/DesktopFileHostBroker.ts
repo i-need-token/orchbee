@@ -14,17 +14,24 @@ export interface DesktopFileHostRuntime {
 	readonly quitAnswered: (quitId: number, proceed: boolean) => void;
 	/** Shows a file or folder selected in a window of the system's file manager. */
 	readonly reveal: (path: string) => void;
+	/**
+	 * Shows the system's Save As dialog over the window, starting at `defaultPath`, and answers the
+	 * absolute path chosen, or null when the person cancelled it.
+	 */
+	readonly saveAs: (defaultPath: string) => Promise<string | null>;
 }
 
 /**
  * Main's end of one document's file-host port, which carries out what the File Bar asks of this
- * computer's file manager, keeps whether the File Bar holds unsaved edits, and carries the question
- * about a quit. Only a faulty page sends a message that does not parse or a path that is not
- * absolute, so either ends the port.
+ * computer's file manager, shows one Save As dialog at a time, keeps whether the File Bar holds
+ * unsaved edits, and carries the question about a quit. Only a faulty page sends a message that
+ * does not parse or a path that is not absolute, so either ends the port.
  */
 export class DesktopFileHostBroker {
 	#disposed = false;
 	readonly #port: MessagePortMain;
+	/** A Save As dialog shows, so another request is answered at once without one. */
+	#savingAs = false;
 	readonly #runtime: DesktopFileHostRuntime;
 	#started = false;
 	#unsaved = false;
@@ -86,8 +93,42 @@ export class DesktopFileHostBroker {
 			case 'desktop-file-host-quit-answered':
 				this.#runtime.quitAnswered(message.quitId, message.proceed);
 				break;
+			case 'desktop-file-host-save-as-requested':
+				if (!isAbsolute(message.defaultPath)) {
+					this.#retire(true);
+					return;
+				}
+				this.#saveAs(message.saveAsId, message.defaultPath);
+				break;
 		}
 	};
+
+	#saveAs(saveAsId: number, defaultPath: string): void {
+		const answer = (path: string | null): void => {
+			if (this.#disposed) return;
+			const message: DesktopFileHostMainMessage = {
+				path,
+				saveAsId,
+				type: 'desktop-file-host-save-as-answered',
+			};
+			this.#port.postMessage(message);
+		};
+		if (this.#savingAs) {
+			answer(null);
+			return;
+		}
+		this.#savingAs = true;
+		void this.#runtime
+			.saveAs(defaultPath)
+			.then(
+				(path) => (path !== null && isAbsolute(path) ? path : null),
+				() => null,
+			)
+			.then((path) => {
+				this.#savingAs = false;
+				answer(path);
+			});
+	}
 
 	#retire(closePort: boolean): void {
 		if (this.#disposed) return;

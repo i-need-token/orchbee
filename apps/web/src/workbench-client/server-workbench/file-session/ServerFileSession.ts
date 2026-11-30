@@ -261,7 +261,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		path: string,
 		source: FileGrantSource,
 		signal: AbortSignal,
-	): Promise<FileResult<FileEntry>> {
+	): Promise<FileResult<FileEntry | null>> {
 		if (this.#closed || signal.aborted) return Promise.resolve(CANCELLED);
 		const record: GrantRecord = { released: false, source, state: 'pending' };
 		let records = this.#granted.get(path);
@@ -303,7 +303,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		path: string,
 		record: GrantRecord,
 		signal?: AbortSignal,
-	): Promise<FileResult<FileEntry>> {
+	): Promise<FileResult<FileEntry | null>> {
 		const regrant = record.state === 'lost';
 		const restarts = this.#channel.restarts;
 		record.state = 'pending';

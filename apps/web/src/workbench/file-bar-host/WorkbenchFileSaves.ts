@@ -53,7 +53,8 @@ function saveFailure(code: FileError['code']): MessageDescriptor {
  * Saves and reverts files for the overlay's Actions and its save question, and says on a card why
  * one failed, one card per file, as VS Code's save error handler does. A file newer on disk offers
  * Compare and Overwrite; a read-only one offers Overwrite, which clears the attribute, and Revert;
- * any other failure offers Retry and Revert. VS Code's Save As waits for Orchbee's, and Orchbee
+ * any other failure offers Retry and Revert; a Save As that failed to write its file offers the
+ * Overwrite or Retry that writes it again. The cards do not offer VS Code's Save As yet, and Orchbee
  * never retries as an administrator. A file's card goes once the file is saved or reverted again,
  * or fails again; a cancelled save says nothing, as the document it saved went with its tab.
  * Compare opens the diff with VS Code's card about the diff's title buttons, which a save from that
@@ -88,6 +89,26 @@ export class WorkbenchFileSaves {
 		if (fromConflict && code === 'content-newer') this.showConflictHelp(target);
 		else if (code !== 'cancelled') this.saveFailed(target, code);
 		return false;
+	}
+
+	/**
+	 * Says on the saved file's card why its Save As failed to write the file at `path`, as VS Code's
+	 * save error handler says of the new file: a read-only file offers Overwrite, which clears the
+	 * attribute, and any other failure Retry, both of which write it again.
+	 */
+	public saveAsFailed(
+		target: WorkbenchFileSaveTarget,
+		path: string,
+		code: FileError['code'],
+		write: (unlock: boolean) => void,
+	): void {
+		this.withdraw(target);
+		if (code === 'cancelled') return;
+		const choice: SaveChoice =
+			code === 'read-only'
+				? [fileOverlayMessages.saveErrorOverwrite, () => write(true)]
+				: [fileOverlayMessages.saveErrorRetry, () => write(false)];
+		this.show(target, saveFailure(code), [choice], splitFileTabPath(path).name);
 	}
 
 	/** Withdraws the help of every conflict's diff, as VS Code does once one conflict is resolved. */
@@ -171,10 +192,12 @@ export class WorkbenchFileSaves {
 		this.show(target, saveFailure(code), choices);
 	}
 
+	/** Shows the file's card, which names the file, or the file its Save As wrote. */
 	private show(
 		target: WorkbenchFileSaveTarget,
 		message: MessageDescriptor,
 		choices: readonly SaveChoice[],
+		name = splitFileTabPath(target.resource.path).name,
 	): void {
 		const { format, formatLabel, notify } = this.options;
 		const key = cardKey(target);
@@ -182,7 +205,7 @@ export class WorkbenchFileSaves {
 		this.cards.set(key, card);
 		void notify({
 			buttons: choices.map(([label]) => formatLabel(label)),
-			message: format(message, { name: splitFileTabPath(target.resource.path).name }),
+			message: format(message, { name }),
 			severity: 'error',
 			signal: card.signal,
 		}).then((outcome) => {
