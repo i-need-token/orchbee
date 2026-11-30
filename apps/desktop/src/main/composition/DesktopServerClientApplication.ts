@@ -579,7 +579,7 @@ export class DesktopServerClientApplication {
 						answer = await start();
 						if (stale()) return;
 					}
-					const { negotiatedCapabilities, restore } = answer;
+					const { negotiatedCapabilities, restore, session } = answer;
 					const refusal = restore.kind === 'refused' ? restore.refusal : null;
 					if (!everConnected && options.exitsOnFirstStartAnswer(refusal)) return;
 					current = this.#connect(window, {
@@ -598,6 +598,7 @@ export class DesktopServerClientApplication {
 								negotiatedCapabilities.length === 0 ? null : [...negotiatedCapabilities],
 							quitAllAvailable: options.background !== undefined,
 							relaunchPlace: everConnected ? this.#takePlace() : options.relaunchPlace,
+							sessionName: session,
 							sessionRefusal: refusal,
 							terminalHostName: hostname(),
 							windowUpdatesOffered: options.windowUpdate.offersUpdates,

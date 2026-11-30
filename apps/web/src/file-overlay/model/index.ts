@@ -5,7 +5,6 @@ export {
 	readFileOverlayTabs,
 	writeFileOverlayTabs,
 } from './file-overlay-tabs-storage';
-export type { FileOverlayTabsStorage } from './file-overlay-tabs-storage';
 export { fileTabFile, fileTabId, fileTabPath, unsavedFileTabs } from './file-tabs';
 export { fileChangesMoved, fileTabMoves, fileTabsWithin } from './file-tab-moves';
 export type { FileTabMove } from './file-tab-moves';

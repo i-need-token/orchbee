@@ -505,6 +505,7 @@ async function run(
 						machine: LOCAL_MACHINE,
 						open: openFileSessions,
 						remote: false,
+						session: bootstrap.sessionName,
 					}
 				: undefined,
 		focusRecoveryStorage: storage.focusRecovery,
@@ -614,7 +615,13 @@ async function run(
 				fileSessions:
 					openFileSessions !== undefined &&
 					serverSessionServes(remote.capabilities, 'open-file-sessions')
-						? { capabilities: remote.capabilities, machine, open: openFileSessions, remote: true }
+						? {
+								capabilities: remote.capabilities,
+								machine,
+								open: openFileSessions,
+								remote: true,
+								session: bootstrap.sessionName,
+							}
 						: undefined,
 				// A publication this document cannot apply ends that connection, and the window returns home.
 				onPublicationFailure: () => remote.session.dispose(),

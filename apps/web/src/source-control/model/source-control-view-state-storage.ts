@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
 import {
+	FILE_RECORD_WORKSPACE_SHAPE,
+	fileRecordWorkspace,
+	isFileRecordOf,
+	type FileRecordStorage,
+} from '../../file-session';
+import {
 	DEFAULT_SCM_SECTIONS_STATE,
 	DEFAULT_SCM_VIEW_STATE,
 	SCM_VIEW_MODES,
@@ -24,9 +30,9 @@ const StoredViewStateSchema = z.strictObject({
 	workspaces: z
 		.array(
 			z.strictObject({
+				...FILE_RECORD_WORKSPACE_SHAPE,
 				mode: z.enum(SCM_VIEW_MODES),
 				sortKey: z.enum(SCM_VIEW_SORT_KEYS),
-				workspaceId: z.string().regex(/^[0-9a-f]{32}$/u),
 			}),
 		)
 		.max(MAXIMUM_STORED_WORKSPACES),
@@ -34,10 +40,7 @@ const StoredViewStateSchema = z.strictObject({
 
 type StoredViewState = z.output<typeof StoredViewStateSchema>;
 
-export type SourceControlViewStateStorage = Pick<Storage, 'getItem' | 'setItem'>;
-
-function readStored(storage: SourceControlViewStateStorage | undefined): StoredViewState | null {
-	if (storage === undefined) return null;
+function readStored(storage: FileRecordStorage): StoredViewState | null {
 	try {
 		const serializedValue = storage.getItem(SOURCE_CONTROL_VIEW_STATE_STORAGE_KEY);
 		if (serializedValue === null) return null;
@@ -48,7 +51,7 @@ function readStored(storage: SourceControlViewStateStorage | undefined): StoredV
 	}
 }
 
-function writeStored(storage: SourceControlViewStateStorage, value: StoredViewState): void {
+function writeStored(storage: FileRecordStorage, value: StoredViewState): void {
 	const result = StoredViewStateSchema.safeParse(value);
 	if (!result.success) return;
 	try {
@@ -60,10 +63,13 @@ function writeStored(storage: SourceControlViewStateStorage, value: StoredViewSt
 
 /** The view mode and sort a Workspace's Changes last committed, or VS Code's defaults. */
 export function readSourceControlViewState(
-	storage: SourceControlViewStateStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 ): ScmViewState {
-	const stored = readStored(storage)?.workspaces.find((entry) => entry.workspaceId === workspaceId);
+	if (storage === undefined) return DEFAULT_SCM_VIEW_STATE;
+	const stored = readStored(storage)?.workspaces.find((entry) =>
+		isFileRecordOf(storage, workspaceId, entry),
+	);
 	return stored === undefined
 		? DEFAULT_SCM_VIEW_STATE
 		: { mode: stored.mode, sortKey: stored.sortKey };
@@ -71,28 +77,34 @@ export function readSourceControlViewState(
 
 /** Keeps a Workspace's committed choice first, dropping the least recently changed past the bound. */
 export function writeSourceControlViewState(
-	storage: SourceControlViewStateStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 	state: ScmViewState,
 ): void {
 	if (storage === undefined) return;
 	const stored = readStored(storage);
-	const others = (stored?.workspaces ?? []).filter((entry) => entry.workspaceId !== workspaceId);
+	const others = (stored?.workspaces ?? []).filter(
+		(entry) => !isFileRecordOf(storage, workspaceId, entry),
+	);
 	writeStored(storage, {
 		sections: stored?.sections ?? DEFAULT_SCM_SECTIONS_STATE,
-		workspaces: [{ ...state, workspaceId }, ...others].slice(0, MAXIMUM_STORED_WORKSPACES),
+		workspaces: [{ ...fileRecordWorkspace(storage, workspaceId), ...state }, ...others].slice(
+			0,
+			MAXIMUM_STORED_WORKSPACES,
+		),
 	});
 }
 
 /** The sections' collapsed states and the Repositories height, which every Workspace shares. */
 export function readSourceControlSections(
-	storage: SourceControlViewStateStorage | undefined,
+	storage: FileRecordStorage | undefined,
 ): ScmSectionsState {
+	if (storage === undefined) return DEFAULT_SCM_SECTIONS_STATE;
 	return readStored(storage)?.sections ?? DEFAULT_SCM_SECTIONS_STATE;
 }
 
 export function writeSourceControlSections(
-	storage: SourceControlViewStateStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	sections: ScmSectionsState,
 ): void {
 	if (storage === undefined) return;

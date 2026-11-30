@@ -3,6 +3,12 @@ export type { FileResource } from './file-resource';
 export { filePathChild, filePathName, filePathParent, isFilePathWithin } from './file-paths';
 export { filePathBatches } from './filePathBatches';
 export { filePathKey } from './filePathKey';
+export {
+	FILE_RECORD_WORKSPACE_SHAPE,
+	fileRecordWorkspace,
+	isFileRecordOf,
+} from './file-record-storage';
+export type { FileRecordStorage, FileSessionScope } from './file-record-storage';
 export { fileRequestId } from './fileRequestId';
 export { readFilePathRules } from './readFilePathRules';
 export { readFileSnapshot } from './readFileSnapshot';

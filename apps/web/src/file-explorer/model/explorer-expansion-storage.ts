@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+import {
+	FILE_RECORD_WORKSPACE_SHAPE,
+	fileRecordWorkspace,
+	isFileRecordOf,
+	type FileRecordStorage,
+} from '../../file-session';
 import { EXPLORER_EXPANSION_LIMIT } from '../constants/explorer-expansion-limit';
 
 /**
@@ -22,9 +28,9 @@ const StoredExpansionSchema = z.strictObject({
 	workspaces: z
 		.array(
 			z.strictObject({
+				...FILE_RECORD_WORKSPACE_SHAPE,
 				/** Folder comparison keys, least recently expanded first. */
 				expanded: z.array(z.string().min(1).max(MAXIMUM_PATH_LENGTH)).max(EXPLORER_EXPANSION_LIMIT),
-				workspaceId: z.string().regex(/^[0-9a-f]{32}$/u),
 			}),
 		)
 		.max(MAXIMUM_STORED_WORKSPACES),
@@ -33,11 +39,9 @@ const StoredExpansionSchema = z.strictObject({
 type StoredExpansion = z.output<typeof StoredExpansionSchema>;
 type StoredWorkspace = StoredExpansion['workspaces'][number];
 
-export type ExplorerExpansionStorage = Pick<Storage, 'getItem' | 'setItem'>;
-
 const RECORD_FRAME_LENGTH = JSON.stringify({ workspaces: [] }).length;
 
-function readStored(storage: ExplorerExpansionStorage): StoredExpansion | null {
+function readStored(storage: FileRecordStorage): StoredExpansion | null {
 	try {
 		const serializedValue = storage.getItem(EXPLORER_EXPANSION_STORAGE_KEY);
 		if (serializedValue === null) return null;
@@ -52,12 +56,11 @@ function readStored(storage: ExplorerExpansionStorage): StoredExpansion | null {
 function fitted(workspace: StoredWorkspace): StoredWorkspace {
 	let { expanded } = workspace;
 	const lengthOf = (folders: readonly string[]): number =>
-		RECORD_FRAME_LENGTH +
-		JSON.stringify({ expanded: folders, workspaceId: workspace.workspaceId }).length;
+		RECORD_FRAME_LENGTH + JSON.stringify({ ...workspace, expanded: folders }).length;
 	while (expanded.length > 0 && lengthOf(expanded) > MAXIMUM_RECORD_LENGTH) {
 		expanded = expanded.slice(Math.ceil(expanded.length / 2));
 	}
-	return { expanded, workspaceId: workspace.workspaceId };
+	return { ...workspace, expanded };
 }
 
 /** The Workspaces that fit the record's length, most recently changed first. */
@@ -78,29 +81,31 @@ function withinLength(
 
 /** A Workspace's expanded folders as this device last saved them, least recently expanded first. */
 export function readExplorerExpansion(
-	storage: ExplorerExpansionStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 ): readonly string[] {
 	if (storage === undefined) return [];
-	const stored = readStored(storage)?.workspaces.find((entry) => entry.workspaceId === workspaceId);
+	const stored = readStored(storage)?.workspaces.find((entry) =>
+		isFileRecordOf(storage, workspaceId, entry),
+	);
 	return stored?.expanded ?? [];
 }
 
 /** Saves a Workspace's expanded folders as the most recently changed, within the record's bounds. */
 export function writeExplorerExpansion(
-	storage: ExplorerExpansionStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 	expanded: readonly string[],
 ): void {
 	if (storage === undefined) return;
 	const others = (readStored(storage)?.workspaces ?? []).filter(
-		(entry) => entry.workspaceId !== workspaceId,
+		(entry) => !isFileRecordOf(storage, workspaceId, entry),
 	);
 	const saved = {
+		...fileRecordWorkspace(storage, workspaceId),
 		expanded: expanded
 			.filter((folder) => folder.length > 0 && folder.length <= MAXIMUM_PATH_LENGTH)
 			.slice(-EXPLORER_EXPANSION_LIMIT),
-		workspaceId,
 	};
 	const result = StoredExpansionSchema.safeParse({ workspaces: withinLength(saved, others) });
 	if (!result.success) return;

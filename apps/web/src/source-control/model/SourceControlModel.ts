@@ -1,5 +1,6 @@
 import type {
 	FilePathRules,
+	FileRecordStorage,
 	FileRoot,
 	FileRootEvent,
 	FileWorkspaceSession,
@@ -24,7 +25,6 @@ import { scmWorkspaceOf } from './scmWorkspaceOf';
 import {
 	readSourceControlViewState,
 	writeSourceControlViewState,
-	type SourceControlViewStateStorage,
 } from './source-control-view-state-storage';
 
 type ChangesViewState = ReturnType<VirtualTreeModel<string, ScmTreeItem>['viewState']>;
@@ -92,7 +92,7 @@ interface SourceControlModelOptions {
 	readonly settings: UserSettingsControl | undefined;
 	/** A status's localized hover text, which Sort by Status compares. */
 	readonly statusText: (status: ScmResourceStatus) => string;
-	readonly storage: SourceControlViewStateStorage | undefined;
+	readonly storage: FileRecordStorage | undefined;
 }
 
 /** The repositories list's input; repository paths are never empty. */
@@ -144,7 +144,7 @@ export class SourceControlModel {
 	readonly #session: FileWorkspaceSession;
 	readonly #settings: UserSettingsControl | undefined;
 	readonly #source: ScmTreeSource;
-	readonly #storage: SourceControlViewStateStorage | undefined;
+	readonly #storage: FileRecordStorage | undefined;
 	readonly #templateReads = new Map<
 		string,
 		{ readonly abort: AbortController; readonly revision: number }

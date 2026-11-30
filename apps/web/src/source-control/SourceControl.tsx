@@ -6,7 +6,7 @@ import { ContextMenu, ContextMenuTrigger, ViewProgress } from '@orchbee/ui/compo
 import * as React from 'react';
 import type { Ref } from 'react';
 
-import type { FileWorkspaceSession } from '../file-session';
+import type { FileRecordStorage, FileWorkspaceSession } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
 import { VirtualTree, type VirtualTreeOpenEvent, type VirtualTreeRow } from '../virtual-tree';
 import type { ScmGitCommands } from './actions/scmGitActions';
@@ -42,7 +42,6 @@ import {
 } from './model/scm-repository-row';
 import type { ScmTreeItem } from './model/scm-tree';
 import type { SourceControlState } from './model/SourceControlModel';
-import type { SourceControlViewStateStorage } from './model/source-control-view-state-storage';
 import { scmWelcomeItems } from './model/scmWelcomeItems';
 import type { SourceControlFocus } from './types/source-control-focus';
 import type {
@@ -76,7 +75,7 @@ interface SourceControlProps {
 	/** The user's settings, the Git ones read and answered into; without them those keep defaults. */
 	readonly settings?: UserSettingsControl | undefined;
 	/** Where the view mode, sort and sections are saved between runs; without it they are not. */
-	readonly storage?: SourceControlViewStateStorage | undefined;
+	readonly storage?: FileRecordStorage | undefined;
 }
 
 /** The rows a section's header and the Changes list keep at least, so neither closes by a drag. */

@@ -231,6 +231,7 @@ export function createServerWorkbenchRuntime({
 					connection,
 					machine: fileSessions.machine,
 					remote: fileSessions.remote,
+					session: fileSessions.session,
 				});
 	// A relaunch's place takes the place of focus recovery.
 	const createInitialClientView = (): WorkbenchClientView | undefined => {

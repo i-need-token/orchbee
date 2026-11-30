@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { DesktopSessionNameSchema } from './desktop-session-switcher-contract';
 import { DesktopRelaunchPlaceSchema } from './desktop-window-update-contract';
 
 /** The page asks once it is listening, so a connection never reaches a document not yet ready for it. */
@@ -170,6 +171,11 @@ const DesktopServerConnectionBootstrapSchema = z.strictObject({
 	 * place the switch named; null for every other document.
 	 */
 	relaunchPlace: DesktopRelaunchPlaceSchema.nullable(),
+	/**
+	 * The Session this document connects to, as its `server start` named it, which what the window
+	 * keeps of that Session's Workspaces goes by; null when the answer named none or could not be read.
+	 */
+	sessionName: DesktopSessionNameSchema.nullable().catch(null),
 	/**
 	 * Why starting the Session was refused, or null when it was not or the reason is unknown. Its
 	 * connection then ends before anything is read, and only Main saw why. A refusal this window

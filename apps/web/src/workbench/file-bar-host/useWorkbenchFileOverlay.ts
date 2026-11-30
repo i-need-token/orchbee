@@ -42,7 +42,12 @@ import {
 } from '../../file-overlay';
 import { isInFileBarTogglesRow, type FileBarPosition } from '../../file-bar';
 import type { FileDrag } from '../../file-drag';
-import { filePathKey, type DesktopLocalFileHost, type FileResource } from '../../file-session';
+import {
+	filePathKey,
+	type DesktopLocalFileHost,
+	type FileRecordStorage,
+	type FileResource,
+} from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
 import type { WorkbenchWorkspace } from '../../project-workspace';
 import {
@@ -103,6 +108,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	/** The quick input, where the tab picker lists the tabs. */
 	readonly quickInputSessions: Pick<WorkbenchQuickInputSessions, 'navigate' | 'pick'>;
+	/** Where each Workspace's tabs persist, read as its overlay starts. */
+	readonly recordStorage: FileRecordStorage | undefined;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench root, which places the overlay. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
@@ -119,10 +126,7 @@ interface UseWorkbenchFileOverlayOptions {
 	 * terminal area, where left-expand would cover it, so left-expand is not offered.
 	 */
 	readonly fileBarPosition: FileBarPosition;
-	/**
-	 * Where picture-in-picture's position persists, read once as the Workbench starts, and each
-	 * Workspace's tabs, read as its overlay starts.
-	 */
+	/** Where picture-in-picture's position persists, read once as the Workbench starts. */
 	readonly storage: FileOverlayPipStorage | undefined;
 	/** Adds the shown overlay to the region cycle. */
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
@@ -279,6 +283,7 @@ export function useWorkbenchFileOverlay({
 	localFileHost,
 	notifications,
 	quickInputSessions,
+	recordStorage,
 	reportActionOutcome,
 	rootReference,
 	scopedShortcutBindings,
@@ -295,7 +300,7 @@ export function useWorkbenchFileOverlay({
 }: UseWorkbenchFileOverlayOptions): WorkbenchFileOverlayView {
 	const intl = useOrchbeeIntl();
 	const leftExpandOffered = sidebarDocked && fileBarPosition === 'right';
-	const [registry] = React.useState(() => new FileOverlayRegistry(leftExpandOffered, storage));
+	const [registry] = React.useState(() => new FileOverlayRegistry(leftExpandOffered, recordStorage));
 	// Every Workspace's picture-in-picture shows where a drag last left one.
 	const [pipPosition, setPipPosition] = React.useState<FileOverlayPipPosition | null>(() =>
 		readFileOverlayPipPosition(storage),

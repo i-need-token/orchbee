@@ -668,7 +668,7 @@ export function Workbench({
 						session={fileBarContent.session}
 						settings={userSettings}
 						shortcutLabelForAction={shortcutLabelForAction}
-						storage={layoutStorage}
+						storage={fileBarView.recordStorage}
 						terminals={fileBarView.terminals}
 						toggles={fileBarContent.toggles}
 						viewFocusRequest={fileBarContent.viewFocusRequest}

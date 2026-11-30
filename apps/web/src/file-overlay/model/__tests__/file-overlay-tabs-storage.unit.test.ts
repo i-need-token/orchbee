@@ -15,18 +15,19 @@ import {
 import { fileTabPath } from '../file-tabs';
 
 const KEY = 'orchbee:file-overlay:tabs:v1';
+const SCOPE = { machine: 'local', session: 'default' };
 
 function workspaceId(index: number): string {
 	return index.toString(16).padStart(32, '0');
 }
 
-function memoryStorage(initial: string | null = null) {
+function memoryStorage(initial: string | null = null, scope = SCOPE) {
 	let stored = initial;
 	const setItem = vi.fn<(key: string, value: string) => void>((key, value) => {
 		if (key === KEY) stored = value;
 	});
 	return {
-		storage: { getItem: (key: string) => (key === KEY ? stored : null), setItem },
+		storage: { getItem: (key: string) => (key === KEY ? stored : null), scope, setItem },
 		value: () => stored,
 	};
 }
@@ -59,6 +60,7 @@ function changed(
 
 /** A record another run could have left: one Workspace's overlay with two tabs. */
 const WELL_FORMED = {
+	...SCOPE,
 	activeIndex: 0,
 	mode: 'open',
 	previewIndex: null,
@@ -246,6 +248,32 @@ describe('file overlay tabs storage', () => {
 		expect(value()?.length).toBeLessThanOrEqual(500_000);
 	});
 
+	it('keeps the Workspaces that share an id in other Sessions and on other machines apart', () => {
+		const { storage, value } = memoryStorage();
+		const id = workspaceId(1);
+		const scopes = [
+			SCOPE,
+			{ ...SCOPE, session: 'work' },
+			{ ...SCOPE, machine: '0123456789abcdef0123456789abcdef' },
+		];
+		const storages = scopes.map((scope) => ({ ...storage, scope }));
+		storages.forEach((scoped, index) => changed(scoped, id, [opened(`/${index}.ts`)]));
+
+		expect(storages.map((scoped) => tabIds(readFileOverlayTabs(scoped, id, true)))).toEqual([
+			['file:/0.ts'],
+			['file:/1.ts'],
+			['file:/2.ts'],
+		]);
+
+		forgetFileOverlayTabs(storage, [id]);
+		expect(storages.map((scoped) => readFileOverlayTabs(scoped, id, true) === null)).toEqual([
+			true,
+			false,
+			false,
+		]);
+		expect(value()).not.toContain('/0.ts');
+	});
+
 	it('forgets the Workspaces it is told no longer exist', () => {
 		const { storage } = memoryStorage();
 		changed(storage, workspaceId(1), [opened('/w/A.ts')]);
@@ -263,6 +291,7 @@ describe('file overlay tabs storage', () => {
 		['an extra field', JSON.stringify({ extra: true, workspaces: [WELL_FORMED] })],
 		['an extra field in a Workspace', recordWith({ extra: true })],
 		['a Workspace id outside its shape', recordWith({ workspaceId: 'W1' })],
+		['a Workspace without its Session', recordWith({ session: undefined })],
 		['no tabs', recordWith({ tabs: [] })],
 		['an active tab past the row', recordWith({ activeIndex: 2 })],
 		['a preview among the sticky tabs', recordWith({ previewIndex: 0, stickyCount: 1 })],
@@ -315,6 +344,7 @@ describe('file overlay tabs storage', () => {
 			getItem: (): string | null => {
 				throw new Error('Storage is unavailable');
 			},
+			scope: SCOPE,
 			setItem: (): void => {
 				throw new Error('Storage is full');
 			},

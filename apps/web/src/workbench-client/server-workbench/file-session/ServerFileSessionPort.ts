@@ -1,4 +1,9 @@
-import type { FileCapability, FileSessionPort, FileWorkspaceSession } from '../../../file-session';
+import type {
+	FileCapability,
+	FileSessionPort,
+	FileSessionScope,
+	FileWorkspaceSession,
+} from '../../../file-session';
 import { ServerFileChannel } from './ServerFileChannel';
 import { ServerFileSession } from './ServerFileSession';
 import type { ServerFileConnection } from './server-file-exchange';
@@ -11,6 +16,8 @@ export interface ServerFileSessionOptions {
 	readonly machine: string;
 	/** A saved machine's Server, reached through the hub, which moves less data at once. */
 	readonly remote: boolean;
+	/** This computer's Session, by name; null while its start did not name it. */
+	readonly session: string | null;
 }
 
 const FILE_CAPABILITIES: readonly FileCapability[] = [
@@ -26,6 +33,7 @@ const FILE_CAPABILITIES: readonly FileCapability[] = [
  * same connection; disposing it closes the sessions it opened.
  */
 export class ServerFileSessionPort implements FileSessionPort {
+	readonly scope: FileSessionScope | null;
 	readonly #capabilities: ReadonlySet<FileCapability>;
 	readonly #channel: ServerFileChannel;
 	readonly #machine: string;
@@ -39,6 +47,10 @@ export class ServerFileSessionPort implements FileSessionPort {
 		this.#channel = ServerFileChannel.of(options.connection, options.remote);
 		this.#machine = options.machine;
 		this.#remote = options.remote;
+		this.scope =
+			options.session === null
+				? null
+				: { machine: options.machine, session: options.session.toLowerCase() };
 	}
 
 	open(workspaceId: string): FileWorkspaceSession {

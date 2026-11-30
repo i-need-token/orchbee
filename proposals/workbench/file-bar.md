@@ -87,7 +87,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Prompt-written choices                                | Global                                   | Settings ([settings](#settings))                                        |
 | Dismissals VS Code keeps outside its settings         | Global                                   | `orchbee:file-bar:dismissed-notices:v1`                                 |
 
-Each record follows [browser storage](../../docs/frontend/browser-storage.md): strict Zod; bounded to 50 Workspaces by least recent use, 200 tabs and 2,000 expanded paths per Workspace; local only; never file content; entries of Workspaces that no longer exist are dropped.
+Each record follows [browser storage](../../docs/frontend/browser-storage.md): strict Zod; bounded to 50 Workspaces by least recent use, 200 tabs and 2,000 expanded paths per Workspace; local only; never file content; entries of Workspaces that no longer exist are dropped. A Workspace's entry names its Session and machine, outside which its id is not unique.
 
 ## Overlay geometry
 

@@ -13,6 +13,7 @@ const BOOTSTRAP = {
 	negotiatedCapabilities: ['compatibility-window', 'update-check'],
 	quitAllAvailable: true,
 	relaunchPlace: null,
+	sessionName: 'default',
 	sessionRefusal: null,
 	terminalHostName: 'host',
 	windowUpdatesOffered: true,

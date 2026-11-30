@@ -171,6 +171,7 @@ function openGit() {
 		connection,
 		machine: 'local',
 		remote: false,
+		session: null,
 	});
 	const session = port.open(WORKSPACE);
 	return { connection, git: session.git, session };

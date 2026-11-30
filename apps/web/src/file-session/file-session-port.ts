@@ -2,6 +2,7 @@ import type { FileContentPort } from './file-content-port';
 import type { FileGrantPort } from './file-grant-port';
 import type { FileMutationPort } from './file-mutation-port';
 import type { FilePickerPort } from './file-picker-port';
+import type { FileSessionScope } from './file-record-storage';
 import type { FilePathRules } from './file-resource';
 import type { FileSearchPort } from './file-search-port';
 import type { FileTransferPort } from './file-transfer-port';
@@ -87,6 +88,11 @@ export interface FileWorkspaceSession {
 
 /** Where the Client's file sessions come from: one per Workspace, opened on first need. */
 export interface FileSessionPort {
+	/**
+	 * Whose Workspaces they are, which what this device keeps of one between runs goes by; null where
+	 * the Client cannot name the Session, and keeps nothing.
+	 */
+	readonly scope: FileSessionScope | null;
 	/** Opens a session; the backend starts nothing until its first request or subscription. */
 	open(workspaceId: string): FileWorkspaceSession;
 }

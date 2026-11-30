@@ -10,7 +10,7 @@ import type {
 	SearchViews,
 	SearchViewsOptions,
 } from '../file-search';
-import type { FileResource, FileWorkspaceSession } from '../file-session';
+import type { FileRecordStorage, FileResource, FileWorkspaceSession } from '../file-session';
 import type {
 	scmOverlayChanges,
 	SourceControlGitSessions,
@@ -20,7 +20,6 @@ import type {
 } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
 import type { FileBarViewId } from './file-bar-layout';
-import type { FileBarLayoutStorage } from './file-bar-layout-storage';
 
 /** One row of the toggles row's menu. */
 export type FileBarRowMenuEntry =
@@ -125,7 +124,7 @@ export interface FileBarColumnProps {
 	/** The keys that run an Action now, which the views' context menus show beside their commands. */
 	readonly shortcutLabelForAction: FileExplorerProps['shortcutLabelForAction'];
 	/** Device-local storage for what the views remember between runs; without it they remember nothing. */
-	readonly storage: FileBarLayoutStorage | undefined;
+	readonly storage: FileRecordStorage | undefined;
 	/** Where the Explorer's terminal commands open Tabs and type paths. */
 	readonly terminals: FileBarTerminals;
 	/** The view toggles the row shows, in its order. */

@@ -2,15 +2,11 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileExplorerMessages, resolveOrchbeeLocale, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { FileError, FileWorkspaceSession } from '../../file-session';
+import type { FileError, FileRecordStorage, FileWorkspaceSession } from '../../file-session';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { ExplorerTree, type ExplorerTreeState } from '../model/ExplorerTree';
 import { ExplorerViewMemory } from '../model/ExplorerViewMemory';
-import {
-	type ExplorerExpansionStorage,
-	readExplorerExpansion,
-	writeExplorerExpansion,
-} from '../model/explorer-expansion-storage';
+import { readExplorerExpansion, writeExplorerExpansion } from '../model/explorer-expansion-storage';
 import type { FileExplorerNotifications } from '../types/file-explorer-notifications';
 import { readFailureReason } from '../utils/readFailureReason';
 
@@ -29,7 +25,7 @@ interface ExplorerTreeOptions {
 	/** The user's settings; without them each keeps its default. */
 	readonly settings: UserSettingsControl | undefined;
 	/** Where each Workspace's expanded folders are saved between runs; without it they are not. */
-	readonly storage: ExplorerExpansionStorage | undefined;
+	readonly storage: FileRecordStorage | undefined;
 }
 
 interface ExplorerTreeView {

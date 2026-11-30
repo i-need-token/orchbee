@@ -181,6 +181,7 @@ describe('interpretServerStartAnswer', () => {
 		).toEqual({
 			negotiatedCapabilities: [],
 			restore: { kind: 'lost-or-unknown' },
+			session: null,
 			sessionVersion: null,
 		});
 	});

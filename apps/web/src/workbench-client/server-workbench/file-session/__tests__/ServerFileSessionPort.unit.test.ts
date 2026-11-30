@@ -190,6 +190,7 @@ function openSession(remote = false): {
 		connection,
 		machine: 'local',
 		remote,
+		session: null,
 	});
 	return { connection, session: port.open(WORKSPACE) };
 }

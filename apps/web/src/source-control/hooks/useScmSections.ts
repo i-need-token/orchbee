@@ -1,11 +1,11 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
+import type { FileRecordStorage } from '../../file-session';
 import type { ScmSectionsState } from '../model/scm-view-state';
 import {
 	readSourceControlSections,
 	writeSourceControlSections,
-	type SourceControlViewStateStorage,
 } from '../model/source-control-view-state-storage';
 
 interface ScmSections {
@@ -26,7 +26,7 @@ interface ScmSections {
  * The two sections' collapsed states and the Repositories height, which every Workspace shares and
  * the device remembers once the person changes them; a drag is saved when it ends.
  */
-export function useScmSections(storage: SourceControlViewStateStorage | undefined): ScmSections {
+export function useScmSections(storage: FileRecordStorage | undefined): ScmSections {
 	const [sections, setSections] = React.useState(() => readSourceControlSections(storage));
 	const [dragging, setDragging] = React.useState<number | null>(null);
 	const commit = useMemoizedFn((next: ScmSectionsState) => {

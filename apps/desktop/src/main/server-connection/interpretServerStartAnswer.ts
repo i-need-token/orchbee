@@ -1,5 +1,6 @@
 import {
 	DesktopBlockingProcessSchema,
+	DesktopSessionNameSchema,
 	DesktopSystemErrorKindSchema,
 	type DesktopSessionRefusal,
 } from '@orchbee/desktop-client-protocol';
@@ -13,14 +14,15 @@ const CapabilityNameSchema = z.string().regex(/^[a-z0-9-]{1,64}$/u);
 const ProductVersionSchema = z.string().regex(/^[!-~]{1,64}$/u);
 
 /**
- * `negotiatedCapabilities` names what both sides listed in the `client-server` handshake, and
- * `sessionVersion` the version the Session's Server named in it; a Client that predates either
- * answers none.
+ * `negotiatedCapabilities` names what both sides listed in the `client-server` handshake,
+ * `sessionVersion` the version the Session's Server named in it, and `scope` the Session; a Client
+ * that predates one answers none.
  */
 const ServerStartDocumentSchema = z.looseObject({
 	result: z.looseObject({
 		negotiatedCapabilities: z.array(CapabilityNameSchema).max(256).optional(),
 		restoreNotice: z.enum(['recovered', 'empty']).nullable(),
+		scope: DesktopSessionNameSchema.nullable().optional().catch(null),
 		sessionVersion: ProductVersionSchema.nullable().optional().catch(null),
 	}),
 });
@@ -78,19 +80,21 @@ type ServerRestoreState =
 	| { readonly kind: 'refused'; readonly refusal: DesktopSessionRefusal };
 
 /**
- * What one `server start` said: how the Session's restore went, and the capabilities its handshake
- * negotiated and the version its Server named, which only a successful start names; a refusal by
- * a Session too old names that version in the refusal instead.
+ * What one `server start` said: how the Session's restore went, and the Session's name, the
+ * capabilities its handshake negotiated and the version its Server named, which only a successful
+ * start names; a refusal by a Session too old names that version in the refusal instead.
  */
 export interface ServerStartAnswer {
 	readonly negotiatedCapabilities: readonly string[];
 	readonly restore: ServerRestoreState;
+	readonly session: string | null;
 	readonly sessionVersion: string | null;
 }
 
 const LOST_OR_UNKNOWN: ServerStartAnswer = {
 	negotiatedCapabilities: [],
 	restore: { kind: 'lost-or-unknown' },
+	session: null,
 	sessionVersion: null,
 };
 
@@ -116,17 +120,20 @@ export function interpretServerStartAnswer(
 		const {
 			negotiatedCapabilities = [],
 			restoreNotice,
+			scope = null,
 			sessionVersion = null,
 		} = answer.data.result;
 		return {
 			negotiatedCapabilities,
 			restore: restoreNotice === 'empty' ? { kind: 'lost-or-unknown' } : { kind: 'intact' },
+			session: scope,
 			sessionVersion,
 		};
 	}
 	return {
 		negotiatedCapabilities: [],
 		restore: interpretRefusal(document, platform),
+		session: null,
 		sessionVersion: null,
 	};
 }

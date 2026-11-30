@@ -14,7 +14,12 @@ import {
 } from 'react';
 
 import type { FileOverlayOpenFile } from '../file-overlay';
-import type { DesktopLocalFileHost, FileResource, FileWorkspaceSession } from '../file-session';
+import type {
+	DesktopLocalFileHost,
+	FileRecordStorage,
+	FileResource,
+	FileWorkspaceSession,
+} from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
 import {
 	VirtualTree,
@@ -44,7 +49,6 @@ import { useHasExpandedFolder } from './hooks/useHasExpandedFolder';
 import { ExplorerEdit } from './model/ExplorerEdit';
 import { ExplorerFileProgress } from './model/ExplorerFileProgress';
 import type { ExplorerItem } from './model/explorer-item';
-import type { ExplorerExpansionStorage } from './model/explorer-expansion-storage';
 import type { ExplorerMenuTarget } from './model/explorer-menus';
 import { ExplorerQuestions } from './model/ExplorerQuestions';
 import type { ExplorerFileOperations } from './types/explorer-file-operations';
@@ -100,7 +104,7 @@ export interface FileExplorerProps {
 	/** The keys that run an Action now, which the context menu shows beside its command. */
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** Where each Workspace's expanded folders are saved between runs; without it they are not. */
-	readonly storage?: ExplorerExpansionStorage | undefined;
+	readonly storage?: FileRecordStorage | undefined;
 	/** Where the context menu's terminal commands open Tabs and type paths. */
 	readonly terminals: ExplorerTerminals;
 }

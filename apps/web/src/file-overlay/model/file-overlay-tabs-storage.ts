@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
 import {
+	FILE_RECORD_WORKSPACE_SHAPE,
+	fileRecordWorkspace,
+	isFileRecordOf,
+	type FileRecordStorage,
+} from '../../file-session';
+import {
 	restoreFileOverlay,
 	snapshotFileOverlay,
 	type FileOverlaySnapshot,
@@ -75,6 +81,7 @@ const StoredTabSchema = z.discriminatedUnion('kind', [
 ]);
 
 const StoredWorkspaceSchema = z.strictObject({
+	...FILE_RECORD_WORKSPACE_SHAPE,
 	activeIndex: z
 		.number()
 		.int()
@@ -92,7 +99,6 @@ const StoredWorkspaceSchema = z.strictObject({
 	/** The row, left to right. */
 	tabs: z.array(StoredTabSchema).min(1).max(MAXIMUM_STORED_TABS),
 	tier: z.enum(['default', 'full', 'left-expand']),
-	workspaceId: z.string().regex(/^[0-9a-f]{32}$/u),
 });
 
 const StoredTabsSchema = z.strictObject({
@@ -102,12 +108,9 @@ const StoredTabsSchema = z.strictObject({
 type StoredTabs = z.output<typeof StoredTabsSchema>;
 type StoredWorkspace = z.output<typeof StoredWorkspaceSchema>;
 
-export type FileOverlayTabsStorage = Pick<Storage, 'getItem' | 'setItem'>;
-
 const RECORD_FRAME_LENGTH = JSON.stringify({ workspaces: [] }).length;
 
-function readStored(storage: FileOverlayTabsStorage | undefined): StoredTabs | null {
-	if (storage === undefined) return null;
+function readStored(storage: FileRecordStorage): StoredTabs | null {
 	try {
 		const serializedValue = storage.getItem(FILE_OVERLAY_TABS_STORAGE_KEY);
 		if (serializedValue === null) return null;
@@ -118,10 +121,7 @@ function readStored(storage: FileOverlayTabsStorage | undefined): StoredTabs | n
 	}
 }
 
-function writeStored(
-	storage: FileOverlayTabsStorage,
-	workspaces: readonly StoredWorkspace[],
-): void {
+function writeStored(storage: FileRecordStorage, workspaces: readonly StoredWorkspace[]): void {
 	const result = StoredTabsSchema.safeParse({ workspaces });
 	if (!result.success) return;
 	try {
@@ -146,10 +146,15 @@ function snapshotOf(stored: StoredWorkspace): FileOverlaySnapshot {
 }
 
 /** A Workspace's entry for its overlay, or null when the overlay is closed or the record cannot hold it. */
-function entryOf(workspaceId: string, state: FileOverlayState): StoredWorkspace | null {
+function entryOf(
+	storage: FileRecordStorage,
+	workspaceId: string,
+	state: FileOverlayState,
+): StoredWorkspace | null {
 	const snapshot = snapshotFileOverlay(state, MAXIMUM_STORED_TABS);
 	if (snapshot === null) return null;
 	const result = StoredWorkspaceSchema.safeParse({
+		...fileRecordWorkspace(storage, workspaceId),
 		activeIndex: snapshot.tabs.activeIndex,
 		mode: snapshot.kind,
 		previewIndex: snapshot.tabs.previewIndex,
@@ -157,7 +162,6 @@ function entryOf(workspaceId: string, state: FileOverlayState): StoredWorkspace 
 		stickyCount: snapshot.tabs.stickyCount,
 		tabs: snapshot.tabs.inputs,
 		tier: snapshot.tier,
-		workspaceId,
 	});
 	return result.success ? result.data : null;
 }
@@ -184,11 +188,14 @@ function withinLength(
  * not restores it; null, when there is none it can trust, starts it closed.
  */
 export function readFileOverlayTabs(
-	storage: FileOverlayTabsStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 	leftExpandOffered: boolean,
 ): FileOverlayState | null {
-	const stored = readStored(storage)?.workspaces.find((entry) => entry.workspaceId === workspaceId);
+	if (storage === undefined) return null;
+	const stored = readStored(storage)?.workspaces.find((entry) =>
+		isFileRecordOf(storage, workspaceId, entry),
+	);
 	return stored === undefined ? null : restoreFileOverlay(snapshotOf(stored), leftExpandOffered);
 }
 
@@ -198,28 +205,30 @@ export function readFileOverlayTabs(
  * leaves the record.
  */
 export function writeFileOverlayTabs(
-	storage: FileOverlayTabsStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 	state: FileOverlayState,
 	previous: FileOverlayState,
 ): void {
 	if (storage === undefined) return;
-	const entry = entryOf(workspaceId, state);
-	if (JSON.stringify(entry) === JSON.stringify(entryOf(workspaceId, previous))) return;
+	const entry = entryOf(storage, workspaceId, state);
+	if (JSON.stringify(entry) === JSON.stringify(entryOf(storage, workspaceId, previous))) return;
 	const others = (readStored(storage)?.workspaces ?? []).filter(
-		(other) => other.workspaceId !== workspaceId,
+		(other) => !isFileRecordOf(storage, workspaceId, other),
 	);
 	writeStored(storage, entry === null ? others : withinLength(entry, others));
 }
 
 /** Drops what the record keeps of Workspaces that no longer exist. */
 export function forgetFileOverlayTabs(
-	storage: FileOverlayTabsStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceIds: readonly string[],
 ): void {
 	if (storage === undefined || workspaceIds.length === 0) return;
 	const stored = readStored(storage);
 	if (stored === null) return;
-	const kept = stored.workspaces.filter((entry) => !workspaceIds.includes(entry.workspaceId));
+	const kept = stored.workspaces.filter(
+		(entry) => !workspaceIds.some((workspaceId) => isFileRecordOf(storage, workspaceId, entry)),
+	);
 	if (kept.length < stored.workspaces.length) writeStored(storage, kept);
 }

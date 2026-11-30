@@ -104,7 +104,12 @@ function runs(sessionVersion: string): ServerStartAnswer {
 }
 
 function started(negotiatedCapabilities: readonly string[]): ServerStartAnswer {
-	return { negotiatedCapabilities, restore: { kind: 'intact' }, sessionVersion: null };
+	return {
+		negotiatedCapabilities,
+		restore: { kind: 'intact' },
+		session: null,
+		sessionVersion: null,
+	};
 }
 
 function create(options: {

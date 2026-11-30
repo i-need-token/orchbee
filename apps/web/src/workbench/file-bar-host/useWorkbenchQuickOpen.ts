@@ -17,8 +17,7 @@ import * as React from 'react';
 
 import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
 import { FileQuickOpen } from '../../file-search';
-import type { FileSessionRegistry } from '../../file-session';
-import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
+import type { FileRecordStorage, FileSessionRegistry } from '../../file-session';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
@@ -35,11 +34,12 @@ interface UseWorkbenchQuickOpenOptions {
 		'openFile' | 'typedRuntime' | 'workspaceTabs'
 	>;
 	readonly quickInput: WorkbenchQuickInputSessions;
+	/** Where each Workspace's history of opened files persists. */
+	readonly recordStorage: FileRecordStorage | undefined;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[];
 	readonly sessions: FileSessionRegistry | null;
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
-	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly workspaceId: string | null;
 	readonly workspaceIds: ReadonlySet<string>;
 }
@@ -80,11 +80,11 @@ export function useWorkbenchQuickOpen({
 	actionScope,
 	fileOverlay,
 	quickInput,
+	recordStorage,
 	reportActionOutcome,
 	scopedShortcutBindings,
 	sessions,
 	shortcutPlatform,
-	storage,
 	workspaceId,
 	workspaceIds,
 }: UseWorkbenchQuickOpenOptions): void {
@@ -120,9 +120,9 @@ export function useWorkbenchQuickOpen({
 						picker: quickInput,
 						searchActions,
 						sessions,
-						storage,
+						storage: recordStorage,
 					}),
-		[canGoToLine, goToLine, quickInput, searchActions, sessions, storage],
+		[canGoToLine, goToLine, quickInput, recordStorage, searchActions, sessions],
 	);
 	React.useEffect(() => () => quickOpen?.dispose(), [quickOpen]);
 	React.useEffect(() => {

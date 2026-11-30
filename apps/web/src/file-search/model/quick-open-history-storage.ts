@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
 import {
+	FILE_RECORD_WORKSPACE_SHAPE,
+	fileRecordWorkspace,
+	isFileRecordOf,
+	type FileRecordStorage,
+} from '../../file-session';
+import {
 	QUICK_OPEN_HISTORY_LIMIT,
 	QUICK_OPEN_PUT_AWAY_LIMIT,
 	type QuickOpenHistory,
@@ -30,6 +36,7 @@ const StoredHistorySchema = z.strictObject({
 	workspaces: z
 		.array(
 			z.strictObject({
+				...FILE_RECORD_WORKSPACE_SHAPE,
 				entries: z
 					.array(z.strictObject({ key: StoredPathSchema, path: StoredPathSchema }))
 					.max(QUICK_OPEN_HISTORY_LIMIT),
@@ -42,7 +49,6 @@ const StoredHistorySchema = z.strictObject({
 					)
 					.max(QUICK_OPEN_PUT_AWAY_LIMIT),
 				scope: StoredPathSchema.nullable(),
-				workspaceId: z.string().regex(/^[0-9a-f]{32}$/u),
 			}),
 		)
 		.max(MAXIMUM_STORED_WORKSPACES),
@@ -51,11 +57,9 @@ const StoredHistorySchema = z.strictObject({
 type StoredHistory = z.output<typeof StoredHistorySchema>;
 type StoredWorkspace = StoredHistory['workspaces'][number];
 
-export type QuickOpenHistoryStorage = Pick<Storage, 'getItem' | 'setItem'>;
-
 const RECORD_FRAME_LENGTH = JSON.stringify({ workspaces: [] }).length;
 
-function readStored(storage: QuickOpenHistoryStorage): StoredHistory | null {
+function readStored(storage: FileRecordStorage): StoredHistory | null {
 	try {
 		const serializedValue = storage.getItem(QUICK_OPEN_HISTORY_STORAGE_KEY);
 		if (serializedValue === null) return null;
@@ -66,7 +70,7 @@ function readStored(storage: QuickOpenHistoryStorage): StoredHistory | null {
 	}
 }
 
-function writeStored(storage: QuickOpenHistoryStorage, workspaces: StoredWorkspace[]): void {
+function writeStored(storage: FileRecordStorage, workspaces: StoredWorkspace[]): void {
 	const result = StoredHistorySchema.safeParse({ workspaces });
 	if (!result.success) return;
 	try {
@@ -106,27 +110,30 @@ function withinLength(
 
 /** A Workspace's history as this device last saved it; null where it saved none. */
 export function readQuickOpenHistory(
-	storage: QuickOpenHistoryStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 ): QuickOpenHistory | null {
 	if (storage === undefined) return null;
-	const stored = readStored(storage)?.workspaces.find((entry) => entry.workspaceId === workspaceId);
+	const stored = readStored(storage)?.workspaces.find((entry) =>
+		isFileRecordOf(storage, workspaceId, entry),
+	);
 	if (stored === undefined) return null;
 	return { entries: stored.entries, putAway: stored.putAway, scope: stored.scope };
 }
 
 /** Saves a Workspace's history as the most recently changed, within the record's bounds. */
 export function writeQuickOpenHistory(
-	storage: QuickOpenHistoryStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 	history: QuickOpenHistory,
 ): void {
 	if (storage === undefined) return;
 	const others = (readStored(storage)?.workspaces ?? []).filter(
-		(entry) => entry.workspaceId !== workspaceId,
+		(entry) => !isFileRecordOf(storage, workspaceId, entry),
 	);
 	const kept = (path: string): boolean => path.length > 0 && path.length <= MAXIMUM_PATH_LENGTH;
 	const saved: StoredWorkspace = {
+		...fileRecordWorkspace(storage, workspaceId),
 		entries: history.entries
 			.filter(({ key, path }) => kept(key) && kept(path))
 			.slice(0, QUICK_OPEN_HISTORY_LIMIT)
@@ -139,19 +146,20 @@ export function writeQuickOpenHistory(
 			.filter(({ entries, root }) => entries.length > 0 && kept(root))
 			.slice(0, QUICK_OPEN_PUT_AWAY_LIMIT),
 		scope: history.scope !== null && kept(history.scope) ? history.scope : null,
-		workspaceId,
 	};
 	writeStored(storage, withinLength(saved, others));
 }
 
 /** Drops what the record keeps of Workspaces that no longer exist. */
 export function forgetQuickOpenHistory(
-	storage: QuickOpenHistoryStorage | undefined,
+	storage: FileRecordStorage | undefined,
 	workspaceIds: readonly string[],
 ): void {
 	if (storage === undefined || workspaceIds.length === 0) return;
 	const stored = readStored(storage);
 	if (stored === null) return;
-	const kept = stored.workspaces.filter((entry) => !workspaceIds.includes(entry.workspaceId));
+	const kept = stored.workspaces.filter(
+		(entry) => !workspaceIds.some((workspaceId) => isFileRecordOf(storage, workspaceId, entry)),
+	);
 	if (kept.length < stored.workspaces.length) writeStored(storage, kept);
 }

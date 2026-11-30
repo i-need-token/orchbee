@@ -11,6 +11,7 @@ import type { SearchViews } from '../../file-search';
 import type {
 	DesktopFileHostPort,
 	DesktopLocalFileHost,
+	FileRecordStorage,
 	FileSessionPort,
 } from '../../file-session';
 import type { SourceControlGitSessions } from '../../source-control';
@@ -101,6 +102,8 @@ export interface WorkbenchFileBarHostView {
 	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
 	/** What the save question a Desktop quit asks shows, through the overlay's `SaveQuestion`. */
 	readonly quitQuestion: FileSaveQuestionProps;
+	/** Where the File Bar's views keep what they remember of a Workspace; absent while nothing is kept. */
+	readonly recordStorage: FileRecordStorage | undefined;
 	/** A Workspace's replace previews, which follow its Search view's replacements. */
 	readonly replacePreviews: (workspaceId: string) => FileOverlayReplacePreviews;
 	/** The window's Search view; null until the File Bar's chunk loads. */

@@ -1,21 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
+import type { FileRecordStorage } from '../../../file-session';
 import { readExplorerExpansion, writeExplorerExpansion } from '../explorer-expansion-storage';
 
 const KEY = 'orchbee:file-explorer:expanded-folders:v1';
+const SCOPE = { machine: 'local', session: 'default' };
+const SCOPE_JSON = '"machine":"local","session":"default"';
 
 function workspaceId(index: number): string {
 	return index.toString(16).padStart(32, '0');
 }
 
 function memoryStorage(initial: string | null = null): {
-	readonly storage: Pick<Storage, 'getItem' | 'setItem'>;
+	readonly storage: FileRecordStorage;
 	readonly value: () => string | null;
 } {
 	let stored = initial;
 	return {
 		storage: {
 			getItem: (key) => (key === KEY ? stored : null),
+			scope: SCOPE,
 			setItem: (key, value) => {
 				if (key === KEY) stored = value;
 			},
@@ -34,7 +38,7 @@ describe('Explorer expansion storage', () => {
 		expect(readExplorerExpansion(storage, workspaceId(2))).toEqual(['/x']);
 		expect(readExplorerExpansion(storage, workspaceId(3))).toEqual([]);
 		expect(value()).toBe(
-			`{"workspaces":[{"expanded":["/x"],"workspaceId":"${workspaceId(2)}"},{"expanded":["/w/src","/w/docs"],"workspaceId":"${workspaceId(1)}"}]}`,
+			`{"workspaces":[{${SCOPE_JSON},"workspaceId":"${workspaceId(2)}","expanded":["/x"]},{${SCOPE_JSON},"workspaceId":"${workspaceId(1)}","expanded":["/w/src","/w/docs"]}]}`,
 		);
 	});
 
@@ -43,9 +47,10 @@ describe('Explorer expansion storage', () => {
 		for (const stored of [
 			'not-json',
 			'null',
-			`{"workspaces":[{"expanded":["/w"],"workspaceId":"${id}"}],"extra":true}`,
-			`{"workspaces":[{"expanded":[""],"workspaceId":"${id}"}]}`,
-			`{"workspaces":[{"expanded":["/w"],"workspaceId":"W1"}]}`,
+			`{"workspaces":[{${SCOPE_JSON},"expanded":["/w"],"workspaceId":"${id}"}],"extra":true}`,
+			`{"workspaces":[{${SCOPE_JSON},"expanded":[""],"workspaceId":"${id}"}]}`,
+			`{"workspaces":[{${SCOPE_JSON},"expanded":["/w"],"workspaceId":"W1"}]}`,
+			`{"workspaces":[{"expanded":["/w"],"workspaceId":"${id}"}]}`,
 		]) {
 			expect(readExplorerExpansion(memoryStorage(stored).storage, id)).toEqual([]);
 		}
@@ -53,6 +58,7 @@ describe('Explorer expansion storage', () => {
 			getItem: (): string | null => {
 				throw new Error('Storage is unavailable');
 			},
+			scope: SCOPE,
 			setItem: (): void => {
 				throw new Error('Quota exceeded');
 			},

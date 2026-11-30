@@ -24,6 +24,7 @@ const BOOTSTRAP = {
 	negotiatedCapabilities: ['update-check'],
 	quitAllAvailable: true,
 	relaunchPlace: null,
+	sessionName: 'default',
 	sessionRefusal: null,
 	terminalHostName: 'host',
 	windowUpdatesOffered: true,

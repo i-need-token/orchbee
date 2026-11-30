@@ -337,6 +337,7 @@ function openSession(connection: ServerFileConnection): FileWorkspaceSession {
 		connection,
 		machine: 'local',
 		remote: true,
+		session: null,
 	}).open(WORKSPACE);
 }
 

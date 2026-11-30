@@ -20,7 +20,6 @@ export {
 	readQuickOpenHistory,
 	writeQuickOpenHistory,
 } from './quick-open-history-storage';
-export type { QuickOpenHistoryStorage } from './quick-open-history-storage';
 export { resolveQuickOpenPath } from './resolveQuickOpenPath';
 export { compareSearchPaths } from './compareSearchPaths';
 export { describeFileFolder } from './describeFileFolder';

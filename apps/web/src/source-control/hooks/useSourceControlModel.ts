@@ -2,7 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { resolveOrchbeeLocale, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { FileWorkspaceSession } from '../../file-session';
+import type { FileRecordStorage, FileWorkspaceSession } from '../../file-session';
 import type { UserSettingsControl } from '../../user-settings';
 import { SCM_STATUS_MESSAGES } from '../constants/scm-status-messages';
 import type { ScmResourceStatus } from '../model/scm-resource';
@@ -11,7 +11,6 @@ import {
 	type ScmViewMemory,
 	type SourceControlState,
 } from '../model/SourceControlModel';
-import type { SourceControlViewStateStorage } from '../model/source-control-view-state-storage';
 import { scmNameComparer } from '../utils/scmNameComparer';
 
 /** Workspaces whose Source Control memory stays while the view shows, least recently shown going. */
@@ -25,7 +24,7 @@ interface SourceControlModelOptions {
 	/** The active Workspace's file session; null while there is none to show. */
 	readonly session: FileWorkspaceSession | null;
 	readonly settings: UserSettingsControl | undefined;
-	readonly storage: SourceControlViewStateStorage | undefined;
+	readonly storage: FileRecordStorage | undefined;
 }
 
 interface SourceControlModelView {

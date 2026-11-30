@@ -86,6 +86,7 @@ function memoryStorage(): QuickOpenOptions['storage'] {
 	const items = new Map<string, string>();
 	return {
 		getItem: (key) => items.get(key) ?? null,
+		scope: { machine: 'local', session: 'default' },
 		setItem: (key, value) => {
 			items.set(key, value);
 		},
@@ -106,6 +107,7 @@ function machine() {
 	const listed: string[] = [];
 	const stated: string[] = [];
 	const watched: FileSessionPort = {
+		scope: null,
 		open: (workspaceId) => {
 			const session = port.open(workspaceId);
 			return {

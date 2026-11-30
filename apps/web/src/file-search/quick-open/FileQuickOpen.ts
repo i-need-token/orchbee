@@ -1,6 +1,6 @@
 import { fileSearchMessages, type IntlShape } from '@orchbee/i18n';
 
-import type { FileResource, FileSessionRegistry } from '../../file-session';
+import type { FileRecordStorage, FileResource, FileSessionRegistry } from '../../file-session';
 import {
 	EMPTY_QUICK_OPEN_HISTORY,
 	forgetQuickOpenHistory,
@@ -9,7 +9,6 @@ import {
 	recordQuickOpenHistory,
 	writeQuickOpenHistory,
 	type QuickOpenHistory,
-	type QuickOpenHistoryStorage,
 	type QuickOpenRange,
 } from '../model';
 import { QuickOpenFileLists } from './QuickOpenFileLists';
@@ -53,7 +52,7 @@ interface FileQuickOpenOptions {
 	/** Opens Action search, which a typed `>` hands over to. */
 	readonly searchActions: () => void;
 	readonly sessions: FileSessionRegistry;
-	readonly storage: QuickOpenHistoryStorage | undefined;
+	readonly storage: FileRecordStorage | undefined;
 }
 
 /** What Quick Open keeps of one Workspace between its opens. */

@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
+import type { FileRecordStorage } from '../../file-session';
 import {
 	createFileOverlayState,
 	forgetFileOverlayTabs,
@@ -9,7 +10,6 @@ import {
 	type FileOverlayEffect,
 	type FileOverlayEvent,
 	type FileOverlayState,
-	type FileOverlayTabsStorage,
 	type FileTab,
 } from '../model';
 import { FileTabOpenings } from './FileTabOpenings';
@@ -69,11 +69,11 @@ export class FileOverlayRegistry {
 	private listed: ReadonlySet<string> = new Set();
 	private leftExpandOffered: boolean;
 	private shown: FileOverlayTerminalView | null = null;
-	private readonly storage: FileOverlayTabsStorage | undefined;
+	private readonly storage: FileRecordStorage | undefined;
 	private readonly stores = new Map<string, FileOverlayStore>();
 	private readonly tabListeners = new Set<() => void>();
 
-	public constructor(leftExpandOffered: boolean, storage?: FileOverlayTabsStorage) {
+	public constructor(leftExpandOffered: boolean, storage?: FileRecordStorage) {
 		this.leftExpandOffered = leftExpandOffered;
 		this.storage = storage;
 	}

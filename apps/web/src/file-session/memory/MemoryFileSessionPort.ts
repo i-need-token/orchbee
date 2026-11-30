@@ -124,6 +124,7 @@ function boundRescan(
 export class MemoryFileSessionPort implements FileSessionPort {
 	public readonly git: MemoryGit;
 	public readonly mutations: MemoryMutations;
+	public readonly scope = null;
 	private readonly transfers: MemoryTransfers;
 	private readonly admitted: MemoryGrant[] = [];
 	private readonly answering: MemoryAnswering;

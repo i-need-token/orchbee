@@ -4,7 +4,7 @@ import * as React from 'react';
 import type { FileBarTerminals } from '../../file-bar';
 import { fileTabFile, type FileTabContentPort } from '../../file-overlay';
 import type { FileSearchOpenText, TextSearchSeed } from '../../file-search';
-import { FileSessionRegistry } from '../../file-session';
+import { FileSessionRegistry, type FileRecordStorage } from '../../file-session';
 import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
 import { useWorkbenchNotificationQueue } from '../components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
 import { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
@@ -76,6 +76,16 @@ export function useWorkbenchFileBarHost({
 		[fileSessionPort],
 	);
 	const gitSessions = React.useMemo(() => new WorkbenchGitSessions(sessions), [sessions]);
+	// What the device keeps of a Workspace goes by the Session and the machine that hold it.
+	const recordStorage = React.useMemo<FileRecordStorage | undefined>(() => {
+		const scope = fileSessionPort?.scope ?? null;
+		if (layoutStorage === undefined || scope === null) return undefined;
+		return {
+			getItem: (key) => layoutStorage.getItem(key),
+			scope,
+			setItem: (key, value) => layoutStorage.setItem(key, value),
+		};
+	}, [fileSessionPort, layoutStorage]);
 	// The File Bar's row controls first take the full tier of the overlay below off the File Bar; the
 	// overlay needs the File Bar's side, so it is built after the File Bar.
 	const uncoverFileBarViews = useMemoizedFn(() => fileOverlay.uncoverFileBar());
@@ -160,6 +170,7 @@ export function useWorkbenchFileBarHost({
 		localFileHost,
 		notifications,
 		quickInputSessions: quickInput,
+		recordStorage,
 		reportActionOutcome: view.reportActionOutcome,
 		rootReference: view.shortcutScopeReference,
 		scopedShortcutBindings: fileBarShortcutBindings,
@@ -246,11 +257,11 @@ export function useWorkbenchFileBarHost({
 		actionScope: view.actionScope,
 		fileOverlay,
 		quickInput,
+		recordStorage,
 		reportActionOutcome: view.reportActionOutcome,
 		scopedShortcutBindings: fileBarShortcutBindings,
 		sessions,
 		shortcutPlatform,
-		storage: layoutStorage,
 		workspaceId,
 		workspaceIds,
 	});
@@ -331,6 +342,7 @@ export function useWorkbenchFileBarHost({
 		quickInput,
 		QuickInputSurface: WorkbenchQuickInputSurface,
 		quitQuestion,
+		recordStorage,
 		replacePreviews,
 		searchViews,
 		terminalPathDrops,

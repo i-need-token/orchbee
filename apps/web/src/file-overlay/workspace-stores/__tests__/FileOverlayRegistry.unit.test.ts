@@ -70,6 +70,7 @@ describe('FileOverlayRegistry', () => {
 		let stored: string | null = null;
 		const storage = {
 			getItem: () => stored,
+			scope: { machine: 'local', session: 'default' },
 			setItem: (_key: string, value: string) => {
 				stored = value;
 			},
