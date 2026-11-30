@@ -1015,6 +1015,8 @@ export const FILES_OPERATIONS = {
 	'git.stage': requestOperation(gitPathsRequestSchema('git.stage'), doneSchema),
 	'git.stage-content': requestOperation(
 		z.strictObject({
+			bom: flagSchema,
+			encoding: encodingSchema.optional(),
 			op: z.literal('git.stage-content'),
 			path: pathSchema,
 			repository: pathSchema,

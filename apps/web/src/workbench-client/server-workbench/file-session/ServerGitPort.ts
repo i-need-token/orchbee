@@ -471,6 +471,8 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		const transfer = this.#channel.nextTransfer();
 		const opening = this.#channel.request(
 			FILES_OPERATIONS['git.stage-content'].encode({
+				bom: mutation.bom,
+				encoding: mutation.encoding,
 				op: 'git.stage-content',
 				path: mutation.path,
 				repository: mutation.repository,

@@ -19,9 +19,10 @@ use std::{
 };
 
 use orchbee_files_protocol::{
-    CallClose, CallId, ConnectionId, ErrorCode, FilePath, FilesError, FilesRecord, FilesReply,
-    FilesRequest, FsList, FsRead, GrantClass, HistoryEntryId, LaneId, LinkRequest, ReadSource,
-    RecordPlace, RequestError, ScopeUpdate, WorkspaceId, decode_files_record, parse_request,
+    CallClose, CallId, ConnectionId, EncodingName, ErrorCode, FilePath, FilesError, FilesRecord,
+    FilesReply, FilesRequest, FsList, FsRead, GitStageContent, GrantClass, HistoryEntryId, LaneId,
+    LinkRequest, ReadSource, RecordPlace, RequestError, ScopeUpdate, WorkspaceId,
+    decode_files_record, parse_request,
 };
 use orchbee_local_runtime::DataRoot;
 
@@ -29,7 +30,7 @@ use crate::{
     blocking::Helpers,
     calls::{Call, Calls, DuplicateCall},
     edit,
-    fs::{Engine, MachineTrash, Unopened},
+    fs::{Engine, MachineTrash, Target, Unopened},
     git::{
         self,
         ports::{ShowRead, Trash},
@@ -443,7 +444,14 @@ impl Services {
                 self.files
                     .upload(call, transfer, size, move |call, content| {
                         if let Some(services) = services.upgrade() {
-                            services.git.stage_content(call, view, &request, content);
+                            services.detach(call, move |services, call| {
+                                match staged(content, &request) {
+                                    Ok(content) => {
+                                        services.git.stage_content(call, view, &request, content);
+                                    }
+                                    Err(refused) => call.reply(&FilesReply::Error(refused)),
+                                }
+                            });
                         }
                     });
             }
@@ -557,6 +565,17 @@ fn listed(view: &View, request: &FsList) -> Result<(NativePath, Option<NativePat
         Some(root) if !path.is_within(root) => Err(FilesError::new(ErrorCode::InvalidRequest)),
         _ => Ok((path, ignore_root)),
     }
+}
+
+/// `content`, the UTF-8 text a `git.stage-content` brought, in the encoding the index takes it in.
+fn staged(content: Vec<u8>, request: &GitStageContent) -> Result<Vec<u8>, FilesError> {
+    let text =
+        String::from_utf8(content).map_err(|_| FilesError::new(ErrorCode::InvalidRequest))?;
+    let encoding = request
+        .encoding
+        .as_ref()
+        .map_or("utf8", EncodingName::as_str);
+    Ok(Target::new(encoding, request.bom).encode(&text))
 }
 
 /// Runs `work` with `value` on a new thread, or hands `value` back when no thread can start.

@@ -902,8 +902,8 @@ pub struct GitPaths {
     pub paths: List<FilePath, 1, 256>,
 }
 
-/// `git.stage-content`; the index content follows as the transfer's Puts, the last flagged
-/// `commit`.
+/// `git.stage-content`; the index content follows as the transfer's Puts: `size` bytes of UTF-8
+/// text, the last flagged `commit`.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct GitStageContent {
@@ -917,8 +917,19 @@ pub struct GitStageContent {
     pub repository: FilePath,
     /// The file.
     pub path: FilePath,
-    /// The content's length in bytes.
+    /// The UTF-8 bytes the Puts carry.
     pub size: SafeInteger,
+    /// The encoding the index takes the text in; absent means UTF-8.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub encoding: Option<EncodingName>,
+    /// Start UTF-8 content with a byte order mark; UTF-16 always starts with one and other
+    /// encodings never do.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub bom: bool,
 }
 
 /// How `git.clean` removes untracked paths.

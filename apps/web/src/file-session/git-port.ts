@@ -119,6 +119,10 @@ export type GitMutation =
 			readonly repository: string;
 	  }
 	| {
+			/** Starts UTF-8 with a byte order mark, as a write's does. */
+			readonly bom: boolean;
+			/** The encoding the index takes the text in. */
+			readonly encoding: string;
 			readonly op: 'stage-content';
 			readonly path: string;
 			readonly repository: string;

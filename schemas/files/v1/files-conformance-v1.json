@@ -922,6 +922,20 @@
 				}
 			},
 			{
+				"name": "git-stage-content-encoded",
+				"json": {
+					"op": "git.stage-content",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"transfer": "8",
+					"repository": "/home/dev/project",
+					"path": "/home/dev/project/notes.txt",
+					"size": 12,
+					"encoding": "utf8",
+					"bom": true
+				}
+			},
+			{
 				"name": "git-clean-trash",
 				"json": {
 					"op": "git.clean",

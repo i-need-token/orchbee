@@ -48,6 +48,16 @@ impl Target {
         };
         Self { encoding, bom }
     }
+
+    /// The bytes of the whole `text`.
+    pub(crate) fn encode(self, text: &str) -> Vec<u8> {
+        let mut encoder = Encoder::new(self, text);
+        let (mut piece, mut bytes) = (Vec::new(), Vec::new());
+        while encoder.next(&mut piece) {
+            bytes.extend_from_slice(&piece);
+        }
+        bytes
+    }
 }
 
 /// An encoding of one text into pieces, each of at most [`PIECE`] bytes of input.
