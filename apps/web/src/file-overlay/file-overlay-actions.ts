@@ -92,6 +92,11 @@ type FileOverlayOpenInput = {
 	  }
 	| {
 			/**
+			 * Accepts this side of every merge conflict in the file's text, which stays unsaved, as VS
+			 * Code's Accept All Current and Accept All Incoming do from Source Control.
+			 */
+			readonly acceptConflicts?: 'current' | 'incoming' | undefined;
+			/**
 			 * Puts a cursor at each of these ranges in the tab's text editor once it shows the file,
 			 * the first one's the primary, and leaves the view where it is, as VS Code's Add Cursors at
 			 * Search Results does. They go ahead of `selection`.
@@ -140,12 +145,17 @@ function fileResource(input: unknown): FileResource | null {
 	return isName(key) && isName(path) ? { key, path } : null;
 }
 
+function isConflictSide(value: unknown): value is 'current' | 'incoming' {
+	return value === 'current' || value === 'incoming';
+}
+
 function changeSide(input: unknown): FileChangeSide | null {
 	if (!isRecord(input)) return null;
 	const resource = fileResource(input['resource']);
-	const { kind, purpose, ref, repository } = input;
+	const { kind, purpose, ref, repository, side } = input;
 	if (resource === null) return null;
 	if (kind === 'file' || kind === 'replace') return { kind, resource };
+	if (kind === 'conflicts') return isConflictSide(side) ? { kind, resource, side } : null;
 	if (kind === 'disk') {
 		return purpose === 'conflict' || purpose === 'saved' ? { kind, purpose, resource } : null;
 	}
@@ -221,11 +231,21 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		const selection = textRange(input['selection']);
 		if (selection === null) return FAILURE;
 		if (resource !== null) {
-			const { grant } = input;
+			const { acceptConflicts, grant } = input;
 			const cursors = textRanges(input['cursors']);
 			if (cursors === null || (grant !== undefined && grant !== 'quick-open')) return FAILURE;
+			if (acceptConflicts !== undefined && !isConflictSide(acceptConflicts)) return FAILURE;
 			return {
-				data: { cursors, focus, grant, preview, resource, selection, workspaceId },
+				data: {
+					acceptConflicts,
+					cursors,
+					focus,
+					grant,
+					preview,
+					resource,
+					selection,
+					workspaceId,
+				},
 				success: true,
 			};
 		}

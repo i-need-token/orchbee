@@ -1,0 +1,1213 @@
+{
+	"source": "https://github.com/microsoft/vscode/tree/ef5ca45a6e545e4767e0117905ee9d6120b86e11",
+	"reference": "MergeConflictParser from extensions/merge-conflict/src/mergeConflictParser.ts over a document of the text's lines, as the tracker scans one that contains both outer markers; accepted is what each accept puts in the conflict's place, as DocumentMergeConflict.applyEdit writes it, and compared the sides Compare Changes shows, as MergeConflictContentProvider makes them",
+	"runtime": "Node 22.23.3",
+	"encoding": "a range is [start line, start character, end line, end character], counted from 0; a region is its header, its content and the part of it that is decorated",
+	"cases": [
+		{
+			"text": "a\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic\nb\n",
+			"conflicts": [
+				{
+					"range": [1, 0, 6, 0],
+					"current": {
+						"header": [1, 0, 1, 12],
+						"content": [2, 0, 3, 0],
+						"decorator": [2, 0, 2, 4]
+					},
+					"ancestors": [],
+					"splitter": [3, 0, 3, 7],
+					"incoming": {
+						"header": [5, 0, 5, 13],
+						"content": [4, 0, 5, 0],
+						"decorator": [4, 0, 4, 6]
+					},
+					"accepted": { "current": "ours\n", "incoming": "theirs\n", "both": "ours\ntheirs\n" }
+				}
+			],
+			"compared": { "current": "a\nours\nb\n", "incoming": "a\ntheirs\nb\n" }
+		},
+		{
+			"text": "<<<<<<< HEAD\nours\n||||||| 1234567\nbase\n=======\ntheirs\n>>>>>>> topic\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 7, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 4]
+					},
+					"ancestors": [
+						{ "header": [2, 0, 2, 15], "content": [3, 0, 4, 0], "decorator": [3, 0, 3, 4] }
+					],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [6, 0, 6, 13],
+						"content": [5, 0, 6, 0],
+						"decorator": [5, 0, 5, 6]
+					},
+					"accepted": { "current": "ours\n", "incoming": "theirs\n", "both": "ours\ntheirs\n" }
+				}
+			],
+			"compared": { "current": "ours\n", "incoming": "theirs\n" }
+		},
+		{
+			"text": "<<<<<<< HEAD\nours\n||||||| base\none\n||||||| merged common ancestors\ntwo\n=======\ntheirs\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [0, 0, 8, 13],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 4]
+					},
+					"ancestors": [
+						{ "header": [2, 0, 2, 12], "content": [3, 0, 4, 0], "decorator": [3, 0, 3, 3] },
+						{ "header": [4, 0, 4, 31], "content": [5, 0, 6, 0], "decorator": [5, 0, 5, 3] }
+					],
+					"splitter": [6, 0, 6, 7],
+					"incoming": {
+						"header": [8, 0, 8, 13],
+						"content": [7, 0, 8, 0],
+						"decorator": [7, 0, 7, 6]
+					},
+					"accepted": { "current": "ours\n", "incoming": "theirs\n", "both": "ours\ntheirs\n" }
+				}
+			],
+			"compared": { "current": "ours\n", "incoming": "theirs\n" }
+		},
+		{
+			"text": "<<<<<<< HEAD\n=======\ntheirs\n>>>>>>> topic\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 4, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 1, 0],
+						"decorator": [1, 0, 1, 0]
+					},
+					"ancestors": [],
+					"splitter": [1, 0, 1, 7],
+					"incoming": {
+						"header": [3, 0, 3, 13],
+						"content": [2, 0, 3, 0],
+						"decorator": [2, 0, 2, 6]
+					},
+					"accepted": { "current": "", "incoming": "theirs\n", "both": "theirs\n" }
+				}
+			],
+			"compared": { "current": "", "incoming": "theirs\n" }
+		},
+		{
+			"text": "<<<<<<< HEAD\nours\n=======\n>>>>>>> topic\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 4, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 4]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [3, 0, 3, 13],
+						"content": [3, 0, 3, 0],
+						"decorator": [3, 0, 3, 0]
+					},
+					"accepted": { "current": "ours\n", "incoming": "", "both": "ours\n" }
+				}
+			],
+			"compared": { "current": "ours\n", "incoming": "" }
+		},
+		{
+			"text": "<<<<<<< HEAD\n=======\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [0, 0, 2, 13],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 1, 0],
+						"decorator": [1, 0, 1, 0]
+					},
+					"ancestors": [],
+					"splitter": [1, 0, 1, 7],
+					"incoming": {
+						"header": [2, 0, 2, 13],
+						"content": [2, 0, 2, 0],
+						"decorator": [2, 0, 2, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": { "current": "", "incoming": "" }
+		},
+		{
+			"text": "<<<<<<< HEAD\n\n=======\n\n>>>>>>> topic\nafter",
+			"conflicts": [
+				{
+					"range": [0, 0, 5, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 0]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [4, 0, 4, 13],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "\n\n" }
+				}
+			],
+			"compared": { "current": "\nafter", "incoming": "\nafter" }
+		},
+		{
+			"text": "<<<<<<< HEAD\n||||||| base\n=======\ntheirs\n>>>>>>> topic\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 5, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 1, 0],
+						"decorator": [1, 0, 1, 0]
+					},
+					"ancestors": [
+						{ "header": [1, 0, 1, 12], "content": [2, 0, 2, 0], "decorator": [2, 0, 2, 0] }
+					],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [4, 0, 4, 13],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 6]
+					},
+					"accepted": { "current": "", "incoming": "theirs\n", "both": "theirs\n" }
+				}
+			],
+			"compared": { "current": "", "incoming": "theirs\n" }
+		},
+		{
+			"text": "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [0, 0, 4, 13],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 4]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [4, 0, 4, 13],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 6]
+					},
+					"accepted": { "current": "ours\n", "incoming": "theirs\n", "both": "ours\ntheirs\n" }
+				}
+			],
+			"compared": { "current": "ours\n", "incoming": "theirs\n" }
+		},
+		{
+			"text": "<<<<<<<\nours\n=======\ntheirs\n>>>>>>>\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 5, 0],
+					"current": { "header": [0, 0, 0, 7], "content": [1, 0, 2, 0], "decorator": [1, 0, 1, 4] },
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [4, 0, 4, 7],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 6]
+					},
+					"accepted": { "current": "ours\n", "incoming": "theirs\n", "both": "ours\ntheirs\n" }
+				}
+			],
+			"compared": { "current": "ours\n", "incoming": "theirs\n" }
+		},
+		{
+			"text": "<<<<<<<HEAD\nours\n=======\ntheirs\n>>>>>>>topic\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 5, 0],
+					"current": {
+						"header": [0, 0, 0, 11],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 4]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [4, 0, 4, 12],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 6]
+					},
+					"accepted": { "current": "ours\n", "incoming": "theirs\n", "both": "ours\ntheirs\n" }
+				}
+			],
+			"compared": { "current": "ours\n", "incoming": "theirs\n" }
+		},
+		{ "text": "<<<<<<< HEAD\nours\n======= \ntheirs\n>>>>>>> topic\n", "conflicts": [] },
+		{
+			"text": "<<<<<<< HEAD\nours\n=======\none\n=======\ntwo\n>>>>>>> topic\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 7, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 4]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [6, 0, 6, 13],
+						"content": [3, 0, 6, 0],
+						"decorator": [3, 0, 5, 3]
+					},
+					"accepted": {
+						"current": "ours\n",
+						"incoming": "one\n=======\ntwo\n",
+						"both": "ours\none\n=======\ntwo\n"
+					}
+				}
+			],
+			"compared": { "current": "ours\n", "incoming": "one\n=======\ntwo\n" }
+		},
+		{
+			"text": "<<<<<<< HEAD\nours\n=======\none\n||||||| base\ntwo\n>>>>>>> topic\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 7, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 4]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [6, 0, 6, 13],
+						"content": [3, 0, 6, 0],
+						"decorator": [3, 0, 5, 3]
+					},
+					"accepted": {
+						"current": "ours\n",
+						"incoming": "one\n||||||| base\ntwo\n",
+						"both": "ours\none\n||||||| base\ntwo\n"
+					}
+				}
+			],
+			"compared": { "current": "ours\n", "incoming": "one\n||||||| base\ntwo\n" }
+		},
+		{ "text": "<<<<<<< HEAD\nours\ntheirs\n>>>>>>> topic\n", "conflicts": [] },
+		{
+			"text": "=======\n>>>>>>> topic\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic\n",
+			"conflicts": [
+				{
+					"range": [2, 0, 7, 0],
+					"current": {
+						"header": [2, 0, 2, 12],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 4]
+					},
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [6, 0, 6, 13],
+						"content": [5, 0, 6, 0],
+						"decorator": [5, 0, 5, 6]
+					},
+					"accepted": { "current": "ours\n", "incoming": "theirs\n", "both": "ours\ntheirs\n" }
+				}
+			],
+			"compared": {
+				"current": "=======\n>>>>>>> topic\nours\n",
+				"incoming": "=======\n>>>>>>> topic\ntheirs\n"
+			}
+		},
+		{
+			"text": "<<<<<<< one\na\n=======\nb\n>>>>>>> one\nbetween\n<<<<<<< two\nc\n=======\nd\n>>>>>>> two\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 5, 0],
+					"current": {
+						"header": [0, 0, 0, 11],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 1]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [4, 0, 4, 11],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 1]
+					},
+					"accepted": { "current": "a\n", "incoming": "b\n", "both": "a\nb\n" }
+				},
+				{
+					"range": [6, 0, 11, 0],
+					"current": {
+						"header": [6, 0, 6, 11],
+						"content": [7, 0, 8, 0],
+						"decorator": [7, 0, 7, 1]
+					},
+					"ancestors": [],
+					"splitter": [8, 0, 8, 7],
+					"incoming": {
+						"header": [10, 0, 10, 11],
+						"content": [9, 0, 10, 0],
+						"decorator": [9, 0, 9, 1]
+					},
+					"accepted": { "current": "c\n", "incoming": "d\n", "both": "c\nd\n" }
+				}
+			],
+			"compared": { "current": "a\nbetween\nc\n", "incoming": "b\nbetween\nd\n" }
+		},
+		{
+			"text": "<<<<<<< one\na\n=======\nb\n>>>>>>> one\n<<<<<<< two\n<<<<<<< three\n=======\nd\n>>>>>>> three\n<<<<<<< four\nx\n=======\ny\n>>>>>>> four",
+			"conflicts": [
+				{
+					"range": [0, 0, 5, 0],
+					"current": {
+						"header": [0, 0, 0, 11],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 1]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [4, 0, 4, 11],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 1]
+					},
+					"accepted": { "current": "a\n", "incoming": "b\n", "both": "a\nb\n" }
+				}
+			],
+			"compared": {
+				"current": "a\n<<<<<<< two\n<<<<<<< three\n=======\nd\n>>>>>>> three\n<<<<<<< four\nx\n=======\ny\n>>>>>>> four",
+				"incoming": "b\n<<<<<<< two\n<<<<<<< three\n=======\nd\n>>>>>>> three\n<<<<<<< four\nx\n=======\ny\n>>>>>>> four"
+			}
+		},
+		{ "text": "<<<<<<< unfinished\na\n=======\nb", "conflicts": [] },
+		{ "text": "  <<<<<<< HEAD\nours\n  =======\ntheirs\n  >>>>>>> topic\n", "conflicts": [] },
+		{
+			"text": "<<<<<<< HEAD\nours\n\n   \n=======\n\ntheirs\n>>>>>>> topic\n\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 8, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 4, 0],
+						"decorator": [1, 0, 3, 3]
+					},
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [7, 0, 7, 13],
+						"content": [5, 0, 7, 0],
+						"decorator": [5, 0, 6, 6]
+					},
+					"accepted": {
+						"current": "ours\n\n   \n",
+						"incoming": "\ntheirs\n",
+						"both": "ours\n\n   \n\ntheirs\n"
+					}
+				}
+			],
+			"compared": { "current": "ours\n\n   \n\n", "incoming": "\ntheirs\n\n" }
+		},
+		{ "text": "<<<<<<<<<< HEAD\nours\n==========\ntheirs\n>>>>>>>>>> topic\n", "conflicts": [] },
+		{ "text": "Text of <<<<<<< and >>>>>>> in prose\nonly\n", "conflicts": [] },
+		{ "text": "", "conflicts": [] },
+		{ "text": "no conflict\n", "conflicts": [] },
+		{
+			"text": "a\r\n<<<<<<< HEAD\r\nours\r\n||||||| base\r\nbase\r\n=======\r\ntheirs\r\n>>>>>>> topic\r\nb\r\n",
+			"conflicts": [
+				{
+					"range": [1, 0, 8, 0],
+					"current": {
+						"header": [1, 0, 1, 12],
+						"content": [2, 0, 3, 0],
+						"decorator": [2, 0, 2, 4]
+					},
+					"ancestors": [
+						{ "header": [3, 0, 3, 12], "content": [4, 0, 5, 0], "decorator": [4, 0, 4, 4] }
+					],
+					"splitter": [5, 0, 5, 7],
+					"incoming": {
+						"header": [7, 0, 7, 13],
+						"content": [6, 0, 7, 0],
+						"decorator": [6, 0, 6, 6]
+					},
+					"accepted": {
+						"current": "ours\r\n",
+						"incoming": "theirs\r\n",
+						"both": "ours\r\ntheirs\r\n"
+					}
+				}
+			],
+			"compared": { "current": "a\r\nours\r\nb\r\n", "incoming": "a\r\ntheirs\r\nb\r\n" }
+		},
+		{
+			"text": "<<<<<<< HEAD\r\n\r\n=======\r\n\r\n>>>>>>> topic\r\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 5, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 2, 0],
+						"decorator": [1, 0, 1, 0]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [4, 0, 4, 13],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "\r\n\r\n" }
+				}
+			],
+			"compared": { "current": "\r\n", "incoming": "\r\n" }
+		},
+		{
+			"text": "<<<<<<< one\r\na\r\na\r\na\r\n=======\r\nb\r\n>>>>>>> one\r\n<<<<<<< two\r\n=======\r\n\r\nd\r\n>>>>>>> two",
+			"conflicts": [
+				{
+					"range": [0, 0, 7, 0],
+					"current": {
+						"header": [0, 0, 0, 11],
+						"content": [1, 0, 4, 0],
+						"decorator": [1, 0, 3, 1]
+					},
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [6, 0, 6, 11],
+						"content": [5, 0, 6, 0],
+						"decorator": [5, 0, 5, 1]
+					},
+					"accepted": {
+						"current": "a\r\na\r\na\r\n",
+						"incoming": "b\r\n",
+						"both": "a\r\na\r\na\r\nb\r\n"
+					}
+				},
+				{
+					"range": [7, 0, 11, 11],
+					"current": {
+						"header": [7, 0, 7, 11],
+						"content": [8, 0, 8, 0],
+						"decorator": [8, 0, 8, 0]
+					},
+					"ancestors": [],
+					"splitter": [8, 0, 8, 7],
+					"incoming": {
+						"header": [11, 0, 11, 11],
+						"content": [9, 0, 11, 0],
+						"decorator": [9, 0, 10, 1]
+					},
+					"accepted": { "current": "", "incoming": "\r\nd\r\n", "both": "\r\nd\r\n" }
+				}
+			],
+			"compared": { "current": "a\r\na\r\na\r\n", "incoming": "b\r\n\r\nd\r\n" }
+		},
+		{
+			"text": "<<<<<<< HEAD\n>>>>>>>\n<<<<<<<\n>>>>>>>\n  \n=======\n  \ny\n<<<<<<<\n>>>>>>> topic\n<<<<<<< HEAD\n=======\n>>>>>>> topic\n=======\nx\n<<<<<<<\n<<<<<<< HEAD\n=======",
+			"conflicts": [
+				{
+					"range": [10, 0, 13, 0],
+					"current": {
+						"header": [10, 0, 10, 12],
+						"content": [11, 0, 11, 0],
+						"decorator": [11, 0, 11, 0]
+					},
+					"ancestors": [],
+					"splitter": [11, 0, 11, 7],
+					"incoming": {
+						"header": [12, 0, 12, 13],
+						"content": [12, 0, 12, 0],
+						"decorator": [12, 0, 12, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "<<<<<<< HEAD\n>>>>>>>\n<<<<<<<\n>>>>>>>\n  \n=======\n  \ny\n<<<<<<<\n>>>>>>> topic\n=======\nx\n<<<<<<<\n<<<<<<< HEAD\n=======",
+				"incoming": "<<<<<<< HEAD\n>>>>>>>\n<<<<<<<\n>>>>>>>\n  \n=======\n  \ny\n<<<<<<<\n>>>>>>> topic\n=======\nx\n<<<<<<<\n<<<<<<< HEAD\n======="
+			}
+		},
+		{
+			"text": "<<<<<<<\n||||||| base\n>>>>>>> topic\n<<<<<<< HEAD\n=======\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [3, 0, 5, 13],
+					"current": {
+						"header": [3, 0, 3, 12],
+						"content": [4, 0, 4, 0],
+						"decorator": [4, 0, 4, 0]
+					},
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [5, 0, 5, 13],
+						"content": [5, 0, 5, 0],
+						"decorator": [5, 0, 5, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "<<<<<<<\n||||||| base\n>>>>>>> topic\n",
+				"incoming": "<<<<<<<\n||||||| base\n>>>>>>> topic\n"
+			}
+		},
+		{
+			"text": "<<<<<<< HEAD\r\n=======\r\n>>>>>>>\r\n<<<<<<< HEAD\r\n\r\n  \r\n>>>>>>>\r\n=======\r\n||||||| base\r\n",
+			"conflicts": [
+				{
+					"range": [0, 0, 3, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 1, 0],
+						"decorator": [1, 0, 1, 0]
+					},
+					"ancestors": [],
+					"splitter": [1, 0, 1, 7],
+					"incoming": {
+						"header": [2, 0, 2, 7],
+						"content": [2, 0, 2, 0],
+						"decorator": [2, 0, 2, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "<<<<<<< HEAD\r\n\r\n  \r\n>>>>>>>\r\n=======\r\n||||||| base\r\n",
+				"incoming": "<<<<<<< HEAD\r\n\r\n  \r\n>>>>>>>\r\n=======\r\n||||||| base\r\n"
+			}
+		},
+		{
+			"text": ">>>>>>> topic\n||||||| base\n<<<<<<< HEAD\n  \n  \n=======\n>>>>>>>\n  \n>>>>>>> topic\n\n=======",
+			"conflicts": [
+				{
+					"range": [2, 0, 7, 0],
+					"current": {
+						"header": [2, 0, 2, 12],
+						"content": [3, 0, 5, 0],
+						"decorator": [3, 0, 4, 2]
+					},
+					"ancestors": [],
+					"splitter": [5, 0, 5, 7],
+					"incoming": {
+						"header": [6, 0, 6, 7],
+						"content": [6, 0, 6, 0],
+						"decorator": [6, 0, 6, 0]
+					},
+					"accepted": { "current": "  \n  \n", "incoming": "", "both": "  \n  \n" }
+				}
+			],
+			"compared": {
+				"current": ">>>>>>> topic\n||||||| base\n  \n  \n  \n>>>>>>> topic\n\n=======",
+				"incoming": ">>>>>>> topic\n||||||| base\n  \n>>>>>>> topic\n\n======="
+			}
+		},
+		{
+			"text": "=======\n<<<<<<< HEAD\n>>>>>>> topic\n<<<<<<< HEAD\n=======\n>>>>>>> topic\n<<<<<<<\n>>>>>>> topic\n=======\n>>>>>>>\n>>>>>>> topic\ny\n=======\n||||||| base",
+			"conflicts": [
+				{
+					"range": [3, 0, 6, 0],
+					"current": {
+						"header": [3, 0, 3, 12],
+						"content": [4, 0, 4, 0],
+						"decorator": [4, 0, 4, 0]
+					},
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [5, 0, 5, 13],
+						"content": [5, 0, 5, 0],
+						"decorator": [5, 0, 5, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "=======\n<<<<<<< HEAD\n>>>>>>> topic\n<<<<<<<\n>>>>>>> topic\n=======\n>>>>>>>\n>>>>>>> topic\ny\n=======\n||||||| base",
+				"incoming": "=======\n<<<<<<< HEAD\n>>>>>>> topic\n<<<<<<<\n>>>>>>> topic\n=======\n>>>>>>>\n>>>>>>> topic\ny\n=======\n||||||| base"
+			}
+		},
+		{ "text": ">>>>>>>\n>>>>>>> topic\n=======\n||||||| base\n<<<<<<<", "conflicts": [] },
+		{
+			"text": "||||||| base\n\n||||||| base\n<<<<<<< HEAD\n=======\n>>>>>>> topic\n<<<<<<< HEAD",
+			"conflicts": [
+				{
+					"range": [3, 0, 6, 0],
+					"current": {
+						"header": [3, 0, 3, 12],
+						"content": [4, 0, 4, 0],
+						"decorator": [4, 0, 4, 0]
+					},
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [5, 0, 5, 13],
+						"content": [5, 0, 5, 0],
+						"decorator": [5, 0, 5, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "||||||| base\n\n||||||| base\n<<<<<<< HEAD",
+				"incoming": "||||||| base\n\n||||||| base\n<<<<<<< HEAD"
+			}
+		},
+		{
+			"text": "<<<<<<< HEAD\n=======\n  \n||||||| base\n>>>>>>> topic\n=======\n<<<<<<< HEAD\n||||||| base\nx\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [0, 0, 5, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 1, 0],
+						"decorator": [1, 0, 1, 0]
+					},
+					"ancestors": [],
+					"splitter": [1, 0, 1, 7],
+					"incoming": {
+						"header": [4, 0, 4, 13],
+						"content": [2, 0, 4, 0],
+						"decorator": [2, 0, 3, 12]
+					},
+					"accepted": {
+						"current": "",
+						"incoming": "  \n||||||| base\n",
+						"both": "  \n||||||| base\n"
+					}
+				}
+			],
+			"compared": {
+				"current": "=======\n<<<<<<< HEAD\n||||||| base\nx\n>>>>>>> topic",
+				"incoming": "  \n||||||| base\n=======\n<<<<<<< HEAD\n||||||| base\nx\n>>>>>>> topic"
+			}
+		},
+		{
+			"text": ">>>>>>> topic\r\n>>>>>>> topic\r\n>>>>>>>\r\n=======\r\n||||||| base\r\nx\r\n<<<<<<< HEAD\r\n<<<<<<<\r\n||||||| base\r\n||||||| base\r\ny",
+			"conflicts": []
+		},
+		{
+			"text": "<<<<<<< HEAD\nx\n\n\n=======\n>>>>>>>\n=======\n<<<<<<< HEAD\n<<<<<<< HEAD\n  \n  \ny\n\n||||||| base\n  \n=======\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [0, 0, 6, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 4, 0],
+						"decorator": [1, 0, 3, 0]
+					},
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [5, 0, 5, 7],
+						"content": [5, 0, 5, 0],
+						"decorator": [5, 0, 5, 0]
+					},
+					"accepted": { "current": "x\n\n\n", "incoming": "", "both": "x\n\n\n" }
+				}
+			],
+			"compared": {
+				"current": "x\n\n\n=======\n<<<<<<< HEAD\n<<<<<<< HEAD\n  \n  \ny\n\n||||||| base\n  \n=======\n>>>>>>> topic",
+				"incoming": "=======\n<<<<<<< HEAD\n<<<<<<< HEAD\n  \n  \ny\n\n||||||| base\n  \n=======\n>>>>>>> topic"
+			}
+		},
+		{
+			"text": "\n  \n||||||| base\n=======\n<<<<<<< HEAD\n=======\n>>>>>>> topic\n=======",
+			"conflicts": [
+				{
+					"range": [4, 0, 7, 0],
+					"current": {
+						"header": [4, 0, 4, 12],
+						"content": [5, 0, 5, 0],
+						"decorator": [5, 0, 5, 0]
+					},
+					"ancestors": [],
+					"splitter": [5, 0, 5, 7],
+					"incoming": {
+						"header": [6, 0, 6, 13],
+						"content": [6, 0, 6, 0],
+						"decorator": [6, 0, 6, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "\n  \n||||||| base\n=======\n=======",
+				"incoming": "\n  \n||||||| base\n=======\n======="
+			}
+		},
+		{
+			"text": ">>>>>>>\r\ny\r\n<<<<<<< HEAD\r\n=======\r\n||||||| base\r\ny\r\n>>>>>>> topic\r\n=======\r\n>>>>>>> topic\r\n>>>>>>> topic\r\n<<<<<<< HEAD\r\n=======",
+			"conflicts": [
+				{
+					"range": [2, 0, 7, 0],
+					"current": {
+						"header": [2, 0, 2, 12],
+						"content": [3, 0, 3, 0],
+						"decorator": [3, 0, 3, 0]
+					},
+					"ancestors": [],
+					"splitter": [3, 0, 3, 7],
+					"incoming": {
+						"header": [6, 0, 6, 13],
+						"content": [4, 0, 6, 0],
+						"decorator": [4, 0, 5, 1]
+					},
+					"accepted": {
+						"current": "",
+						"incoming": "||||||| base\r\ny\r\n",
+						"both": "||||||| base\r\ny\r\n"
+					}
+				}
+			],
+			"compared": {
+				"current": ">>>>>>>\r\ny\r\n=======\r\n>>>>>>> topic\r\n>>>>>>> topic\r\n<<<<<<< HEAD\r\n=======",
+				"incoming": ">>>>>>>\r\ny\r\n||||||| base\r\ny\r\n=======\r\n>>>>>>> topic\r\n>>>>>>> topic\r\n<<<<<<< HEAD\r\n======="
+			}
+		},
+		{
+			"text": ">>>>>>> topic\n<<<<<<< HEAD\n=======\n\n\n>>>>>>> topic\n>>>>>>> topic\n=======\n>>>>>>> topic\n||||||| base\n<<<<<<< HEAD\n  \n<<<<<<< HEAD\n<<<<<<<",
+			"conflicts": [
+				{
+					"range": [1, 0, 6, 0],
+					"current": {
+						"header": [1, 0, 1, 12],
+						"content": [2, 0, 2, 0],
+						"decorator": [2, 0, 2, 0]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [5, 0, 5, 13],
+						"content": [3, 0, 5, 0],
+						"decorator": [3, 0, 4, 0]
+					},
+					"accepted": { "current": "", "incoming": "\n\n", "both": "\n\n" }
+				}
+			],
+			"compared": {
+				"current": ">>>>>>> topic\n>>>>>>> topic\n=======\n>>>>>>> topic\n||||||| base\n<<<<<<< HEAD\n  \n<<<<<<< HEAD\n<<<<<<<",
+				"incoming": ">>>>>>> topic\n\n\n>>>>>>> topic\n=======\n>>>>>>> topic\n||||||| base\n<<<<<<< HEAD\n  \n<<<<<<< HEAD\n<<<<<<<"
+			}
+		},
+		{
+			"text": "x\n>>>>>>>\n  \ny\n=======\n<<<<<<<\n||||||| base\n>>>>>>> topic\n<<<<<<< HEAD\ny\n=======\n>>>>>>>\n>>>>>>>\n>>>>>>> topic\n<<<<<<<\n>>>>>>> topic\n>>>>>>> topic\n\n<<<<<<< HEAD",
+			"conflicts": [
+				{
+					"range": [8, 0, 12, 0],
+					"current": {
+						"header": [8, 0, 8, 12],
+						"content": [9, 0, 10, 0],
+						"decorator": [9, 0, 9, 1]
+					},
+					"ancestors": [],
+					"splitter": [10, 0, 10, 7],
+					"incoming": {
+						"header": [11, 0, 11, 7],
+						"content": [11, 0, 11, 0],
+						"decorator": [11, 0, 11, 0]
+					},
+					"accepted": { "current": "y\n", "incoming": "", "both": "y\n" }
+				}
+			],
+			"compared": {
+				"current": "x\n>>>>>>>\n  \ny\n=======\n<<<<<<<\n||||||| base\n>>>>>>> topic\ny\n>>>>>>>\n>>>>>>> topic\n<<<<<<<\n>>>>>>> topic\n>>>>>>> topic\n\n<<<<<<< HEAD",
+				"incoming": "x\n>>>>>>>\n  \ny\n=======\n<<<<<<<\n||||||| base\n>>>>>>> topic\n>>>>>>>\n>>>>>>> topic\n<<<<<<<\n>>>>>>> topic\n>>>>>>> topic\n\n<<<<<<< HEAD"
+			}
+		},
+		{
+			"text": "<<<<<<< HEAD\n\n<<<<<<< HEAD\n>>>>>>> topic\n>>>>>>> topic\n>>>>>>> topic\nx\n<<<<<<<\n||||||| base\n=======\n||||||| base\n\n  ",
+			"conflicts": []
+		},
+		{
+			"text": "y\n<<<<<<< HEAD\n=======\n>>>>>>>\nx\n=======\ny\n<<<<<<<\n>>>>>>> topic\n=======\n||||||| base\n=======\n\n\n<<<<<<< HEAD",
+			"conflicts": [
+				{
+					"range": [1, 0, 4, 0],
+					"current": {
+						"header": [1, 0, 1, 12],
+						"content": [2, 0, 2, 0],
+						"decorator": [2, 0, 2, 0]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [3, 0, 3, 7],
+						"content": [3, 0, 3, 0],
+						"decorator": [3, 0, 3, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "y\nx\n=======\ny\n<<<<<<<\n>>>>>>> topic\n=======\n||||||| base\n=======\n\n\n<<<<<<< HEAD",
+				"incoming": "y\nx\n=======\ny\n<<<<<<<\n>>>>>>> topic\n=======\n||||||| base\n=======\n\n\n<<<<<<< HEAD"
+			}
+		},
+		{
+			"text": "<<<<<<<\n>>>>>>> topic\n>>>>>>> topic\ny\n\nx\ny\n||||||| base\n=======\n>>>>>>> topic\nx\n<<<<<<< HEAD\n=======\n>>>>>>>\n<<<<<<< HEAD\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [11, 0, 14, 0],
+					"current": {
+						"header": [11, 0, 11, 12],
+						"content": [12, 0, 12, 0],
+						"decorator": [12, 0, 12, 0]
+					},
+					"ancestors": [],
+					"splitter": [12, 0, 12, 7],
+					"incoming": {
+						"header": [13, 0, 13, 7],
+						"content": [13, 0, 13, 0],
+						"decorator": [13, 0, 13, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "<<<<<<<\n>>>>>>> topic\n>>>>>>> topic\ny\n\nx\ny\n||||||| base\n=======\n>>>>>>> topic\nx\n<<<<<<< HEAD\n>>>>>>> topic",
+				"incoming": "<<<<<<<\n>>>>>>> topic\n>>>>>>> topic\ny\n\nx\ny\n||||||| base\n=======\n>>>>>>> topic\nx\n<<<<<<< HEAD\n>>>>>>> topic"
+			}
+		},
+		{
+			"text": ">>>>>>> topic\n>>>>>>> topic\n<<<<<<< HEAD\n>>>>>>> topic\n>>>>>>> topic\n||||||| base",
+			"conflicts": []
+		},
+		{
+			"text": "<<<<<<< HEAD\r\nx\r\n>>>>>>>\r\n>>>>>>>\r\n<<<<<<< HEAD\r\n  \r\n  \r\n=======\r\nx\r\n>>>>>>>\r\n>>>>>>>\r\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [4, 0, 10, 0],
+					"current": {
+						"header": [4, 0, 4, 12],
+						"content": [5, 0, 7, 0],
+						"decorator": [5, 0, 6, 2]
+					},
+					"ancestors": [],
+					"splitter": [7, 0, 7, 7],
+					"incoming": {
+						"header": [9, 0, 9, 7],
+						"content": [8, 0, 9, 0],
+						"decorator": [8, 0, 8, 1]
+					},
+					"accepted": {
+						"current": "  \r\n  \r\n",
+						"incoming": "x\r\n",
+						"both": "  \r\n  \r\nx\r\n"
+					}
+				}
+			],
+			"compared": {
+				"current": "<<<<<<< HEAD\r\nx\r\n>>>>>>>\r\n>>>>>>>\r\n  \r\n  \r\n>>>>>>>\r\n>>>>>>> topic",
+				"incoming": "<<<<<<< HEAD\r\nx\r\n>>>>>>>\r\n>>>>>>>\r\nx\r\n>>>>>>>\r\n>>>>>>> topic"
+			}
+		},
+		{
+			"text": "||||||| base\nx\nx\nx\ny\ny\n>>>>>>>\n\n=======\n=======\n<<<<<<<\n=======\n=======\n\n=======\ny\n\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [10, 0, 17, 13],
+					"current": {
+						"header": [10, 0, 10, 7],
+						"content": [11, 0, 11, 0],
+						"decorator": [11, 0, 11, 0]
+					},
+					"ancestors": [],
+					"splitter": [11, 0, 11, 7],
+					"incoming": {
+						"header": [17, 0, 17, 13],
+						"content": [12, 0, 17, 0],
+						"decorator": [12, 0, 16, 0]
+					},
+					"accepted": {
+						"current": "",
+						"incoming": "=======\n\n=======\ny\n\n",
+						"both": "=======\n\n=======\ny\n\n"
+					}
+				}
+			],
+			"compared": {
+				"current": "||||||| base\nx\nx\nx\ny\ny\n>>>>>>>\n\n=======\n=======\n",
+				"incoming": "||||||| base\nx\nx\nx\ny\ny\n>>>>>>>\n\n=======\n=======\n=======\n\n=======\ny\n\n"
+			}
+		},
+		{ "text": "x\r\n=======\r\n<<<<<<<\r\n<<<<<<< HEAD\r\n>>>>>>>\r\nx", "conflicts": [] },
+		{
+			"text": "\n<<<<<<< HEAD\n>>>>>>> topic\n<<<<<<<\n>>>>>>> topic\n<<<<<<< HEAD\n=======\n<<<<<<< HEAD\n  \n>>>>>>> topic",
+			"conflicts": []
+		},
+		{
+			"text": "\nx\n>>>>>>> topic\n=======\n=======\n  \n>>>>>>> topic\ny\n>>>>>>> topic\n\n  \n>>>>>>> topic\n<<<<<<< HEAD\n=======\n>>>>>>> topic\ny\n||||||| base\nx",
+			"conflicts": [
+				{
+					"range": [12, 0, 15, 0],
+					"current": {
+						"header": [12, 0, 12, 12],
+						"content": [13, 0, 13, 0],
+						"decorator": [13, 0, 13, 0]
+					},
+					"ancestors": [],
+					"splitter": [13, 0, 13, 7],
+					"incoming": {
+						"header": [14, 0, 14, 13],
+						"content": [14, 0, 14, 0],
+						"decorator": [14, 0, 14, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "\nx\n>>>>>>> topic\n=======\n=======\n  \n>>>>>>> topic\ny\n>>>>>>> topic\n\n  \n>>>>>>> topic\ny\n||||||| base\nx",
+				"incoming": "\nx\n>>>>>>> topic\n=======\n=======\n  \n>>>>>>> topic\ny\n>>>>>>> topic\n\n  \n>>>>>>> topic\ny\n||||||| base\nx"
+			}
+		},
+		{
+			"text": ">>>>>>> topic\n  \n=======\n\n<<<<<<<\n<<<<<<< HEAD\n>>>>>>> topic\n  ",
+			"conflicts": []
+		},
+		{
+			"text": "<<<<<<<\n=======\n>>>>>>> topic\n=======\n=======\n  \n>>>>>>> topic\n  \n  \n<<<<<<< HEAD\n<<<<<<< HEAD",
+			"conflicts": [
+				{
+					"range": [0, 0, 3, 0],
+					"current": { "header": [0, 0, 0, 7], "content": [1, 0, 1, 0], "decorator": [1, 0, 1, 0] },
+					"ancestors": [],
+					"splitter": [1, 0, 1, 7],
+					"incoming": {
+						"header": [2, 0, 2, 13],
+						"content": [2, 0, 2, 0],
+						"decorator": [2, 0, 2, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "=======\n=======\n  \n>>>>>>> topic\n  \n  \n<<<<<<< HEAD\n<<<<<<< HEAD",
+				"incoming": "=======\n=======\n  \n>>>>>>> topic\n  \n  \n<<<<<<< HEAD\n<<<<<<< HEAD"
+			}
+		},
+		{
+			"text": "=======\r\n>>>>>>> topic\r\nx\r\n<<<<<<<\r\n=======\r\n=======\r\n||||||| base\r\n>>>>>>> topic\r\n\r\n=======\r\n<<<<<<< HEAD\r\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [3, 0, 8, 0],
+					"current": { "header": [3, 0, 3, 7], "content": [4, 0, 4, 0], "decorator": [4, 0, 4, 0] },
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [7, 0, 7, 13],
+						"content": [5, 0, 7, 0],
+						"decorator": [5, 0, 6, 12]
+					},
+					"accepted": {
+						"current": "",
+						"incoming": "=======\r\n||||||| base\r\n",
+						"both": "=======\r\n||||||| base\r\n"
+					}
+				}
+			],
+			"compared": {
+				"current": "=======\r\n>>>>>>> topic\r\nx\r\n\r\n=======\r\n<<<<<<< HEAD\r\n>>>>>>> topic",
+				"incoming": "=======\r\n>>>>>>> topic\r\nx\r\n=======\r\n||||||| base\r\n\r\n=======\r\n<<<<<<< HEAD\r\n>>>>>>> topic"
+			}
+		},
+		{
+			"text": "<<<<<<< HEAD\n>>>>>>> topic\n>>>>>>>\n>>>>>>> topic\n||||||| base\n<<<<<<< HEAD\ny",
+			"conflicts": []
+		},
+		{
+			"text": "||||||| base\n||||||| base\nx\n<<<<<<< HEAD\n<<<<<<< HEAD\n<<<<<<<\n\n<<<<<<< HEAD\n\n<<<<<<< HEAD\n>>>>>>> topic\n  ",
+			"conflicts": []
+		},
+		{
+			"text": ">>>>>>>\n||||||| base\n=======\n>>>>>>>\n\n>>>>>>>\n  \ny\n>>>>>>> topic\n=======\nx\nx\n<<<<<<< HEAD\ny\ny\ny\n=======\n",
+			"conflicts": []
+		},
+		{
+			"text": "=======\n<<<<<<< HEAD\n=======\n  \n\n>>>>>>>\n>>>>>>>\n\n>>>>>>>\n\n  ",
+			"conflicts": [
+				{
+					"range": [1, 0, 6, 0],
+					"current": {
+						"header": [1, 0, 1, 12],
+						"content": [2, 0, 2, 0],
+						"decorator": [2, 0, 2, 0]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [5, 0, 5, 7],
+						"content": [3, 0, 5, 0],
+						"decorator": [3, 0, 4, 0]
+					},
+					"accepted": { "current": "", "incoming": "  \n\n", "both": "  \n\n" }
+				}
+			],
+			"compared": {
+				"current": "=======\n>>>>>>>\n\n>>>>>>>\n\n  ",
+				"incoming": "=======\n  \n\n>>>>>>>\n\n>>>>>>>\n\n  "
+			}
+		},
+		{
+			"text": ">>>>>>> topic\n<<<<<<<\n  \n  \n=======\n>>>>>>> topic\n<<<<<<<\n  \ny\n>>>>>>>\n<<<<<<<\n\n>>>>>>> topic\n<<<<<<< HEAD\n",
+			"conflicts": [
+				{
+					"range": [1, 0, 6, 0],
+					"current": { "header": [1, 0, 1, 7], "content": [2, 0, 4, 0], "decorator": [2, 0, 3, 2] },
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [5, 0, 5, 13],
+						"content": [5, 0, 5, 0],
+						"decorator": [5, 0, 5, 0]
+					},
+					"accepted": { "current": "  \n  \n", "incoming": "", "both": "  \n  \n" }
+				}
+			],
+			"compared": {
+				"current": ">>>>>>> topic\n  \n  \n<<<<<<<\n  \ny\n>>>>>>>\n<<<<<<<\n\n>>>>>>> topic\n<<<<<<< HEAD\n",
+				"incoming": ">>>>>>> topic\n<<<<<<<\n  \ny\n>>>>>>>\n<<<<<<<\n\n>>>>>>> topic\n<<<<<<< HEAD\n"
+			}
+		},
+		{ "text": "\n<<<<<<<\n||||||| base\nx\n  ", "conflicts": [] },
+		{
+			"text": "<<<<<<< HEAD\n>>>>>>>\n<<<<<<< HEAD\n\n=======\ny\n>>>>>>> topic\n=======\n<<<<<<< HEAD\n=======",
+			"conflicts": [
+				{
+					"range": [2, 0, 7, 0],
+					"current": {
+						"header": [2, 0, 2, 12],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 0]
+					},
+					"ancestors": [],
+					"splitter": [4, 0, 4, 7],
+					"incoming": {
+						"header": [6, 0, 6, 13],
+						"content": [5, 0, 6, 0],
+						"decorator": [5, 0, 5, 1]
+					},
+					"accepted": { "current": "", "incoming": "y\n", "both": "\ny\n" }
+				}
+			],
+			"compared": {
+				"current": "<<<<<<< HEAD\n>>>>>>>\n\n=======\n<<<<<<< HEAD\n=======",
+				"incoming": "<<<<<<< HEAD\n>>>>>>>\ny\n=======\n<<<<<<< HEAD\n======="
+			}
+		},
+		{
+			"text": "  \n<<<<<<< HEAD\n  \n=======\n>>>>>>>\n>>>>>>>\n>>>>>>> topic\n=======\ny\n||||||| base\n\ny\ny\ny\n<<<<<<<\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [1, 0, 5, 0],
+					"current": {
+						"header": [1, 0, 1, 12],
+						"content": [2, 0, 3, 0],
+						"decorator": [2, 0, 2, 2]
+					},
+					"ancestors": [],
+					"splitter": [3, 0, 3, 7],
+					"incoming": {
+						"header": [4, 0, 4, 7],
+						"content": [4, 0, 4, 0],
+						"decorator": [4, 0, 4, 0]
+					},
+					"accepted": { "current": "  \n", "incoming": "", "both": "  \n" }
+				}
+			],
+			"compared": {
+				"current": "  \n  \n>>>>>>>\n>>>>>>> topic\n=======\ny\n||||||| base\n\ny\ny\ny\n<<<<<<<\n>>>>>>> topic",
+				"incoming": "  \n>>>>>>>\n>>>>>>> topic\n=======\ny\n||||||| base\n\ny\ny\ny\n<<<<<<<\n>>>>>>> topic"
+			}
+		},
+		{ "text": "y\n\n=======\n>>>>>>> topic", "conflicts": [] },
+		{
+			"text": "y\n<<<<<<< HEAD\n<<<<<<< HEAD\ny\n<<<<<<< HEAD\n\nx\n>>>>>>> topic\n<<<<<<< HEAD\n<<<<<<< HEAD\n<<<<<<< HEAD",
+			"conflicts": []
+		},
+		{
+			"text": "<<<<<<< HEAD\n=======\n  \n>>>>>>> topic\n\ny\ny\n<<<<<<<\n\n>>>>>>> topic\n=======\n<<<<<<< HEAD\n=======\n>>>>>>> topic\n<<<<<<< HEAD\n>>>>>>>\n>>>>>>> topic",
+			"conflicts": [
+				{
+					"range": [0, 0, 4, 0],
+					"current": {
+						"header": [0, 0, 0, 12],
+						"content": [1, 0, 1, 0],
+						"decorator": [1, 0, 1, 0]
+					},
+					"ancestors": [],
+					"splitter": [1, 0, 1, 7],
+					"incoming": {
+						"header": [3, 0, 3, 13],
+						"content": [2, 0, 3, 0],
+						"decorator": [2, 0, 2, 2]
+					},
+					"accepted": { "current": "", "incoming": "  \n", "both": "  \n" }
+				},
+				{
+					"range": [11, 0, 14, 0],
+					"current": {
+						"header": [11, 0, 11, 12],
+						"content": [12, 0, 12, 0],
+						"decorator": [12, 0, 12, 0]
+					},
+					"ancestors": [],
+					"splitter": [12, 0, 12, 7],
+					"incoming": {
+						"header": [13, 0, 13, 13],
+						"content": [13, 0, 13, 0],
+						"decorator": [13, 0, 13, 0]
+					},
+					"accepted": { "current": "", "incoming": "", "both": "" }
+				}
+			],
+			"compared": {
+				"current": "\ny\ny\n<<<<<<<\n\n>>>>>>> topic\n=======\n<<<<<<< HEAD\n>>>>>>>\n>>>>>>> topic",
+				"incoming": "  \n\ny\ny\n<<<<<<<\n\n>>>>>>> topic\n=======\n<<<<<<< HEAD\n>>>>>>>\n>>>>>>> topic"
+			}
+		},
+		{
+			"text": "  \r\n||||||| base\r\n>>>>>>>\r\nx\r\n||||||| base\r\n||||||| base\r\n<<<<<<< HEAD\r\n<<<<<<<\r\ny\r\n<<<<<<<\r\n<<<<<<< HEAD\r\n  \r\n<<<<<<< HEAD\r\n<<<<<<< HEAD\r\n>>>>>>> topic\r\nx\r\n<<<<<<<\r\n\r\ny",
+			"conflicts": []
+		},
+		{
+			"text": "y\r\n<<<<<<< HEAD\r\n=======\r\n  \r\n>>>>>>>\r\ny",
+			"conflicts": [
+				{
+					"range": [1, 0, 5, 0],
+					"current": {
+						"header": [1, 0, 1, 12],
+						"content": [2, 0, 2, 0],
+						"decorator": [2, 0, 2, 0]
+					},
+					"ancestors": [],
+					"splitter": [2, 0, 2, 7],
+					"incoming": {
+						"header": [4, 0, 4, 7],
+						"content": [3, 0, 4, 0],
+						"decorator": [3, 0, 3, 2]
+					},
+					"accepted": { "current": "", "incoming": "  \r\n", "both": "  \r\n" }
+				}
+			],
+			"compared": { "current": "y\r\ny", "incoming": "y\r\n  \r\ny" }
+		},
+		{
+			"text": "<<<<<<< HEAD\n=======\n<<<<<<<\n||||||| base\n||||||| base\nx\n=======\n<<<<<<< HEAD\n<<<<<<< HEAD\n>>>>>>> topic\n=======\n<<<<<<<",
+			"conflicts": []
+		}
+	]
+}

@@ -12,6 +12,7 @@ const COMMAND_ICONS: Partial<Record<ScmRowCommand, ProductIconName>> = {
 	'open-file': 'go-to-file',
 	stage: 'add',
 	'stage-all': 'add',
+	'stage-all-merge': 'add',
 	unstage: 'remove',
 	'unstage-all': 'remove',
 	'view-changes': 'diff-multiple',

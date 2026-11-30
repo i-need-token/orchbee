@@ -137,10 +137,9 @@ export function useMultiDiffActions(
 		): Promise<ActionResult<void>> | ActionResult<void> => {
 			const change = listed(path);
 			if (changes === null || change === null) return UNCHANGED;
+			if (group !== 'index') return changes.stage(change.resource, context);
 			context.markCommitted();
-			return group === 'index'
-				? changes.unstage(change.resource, context.signal)
-				: changes.stage(change.resource, context.signal);
+			return changes.unstage(change.resource, context.signal);
 		},
 	);
 	const command = FILE_COMMANDS[group];

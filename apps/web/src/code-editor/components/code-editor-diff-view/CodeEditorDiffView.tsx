@@ -27,6 +27,8 @@ interface CodeEditorDiffViewProps {
 	readonly reveal?: CodeEditorTextReveal | null | undefined;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
 	readonly runtime: DiffEditorRuntime;
+	/** Whether the right side selects `reveal`'s first range as well, as a text editor does. */
+	readonly selectsReveal?: boolean | undefined;
 	/** The key the diff's view state is kept under. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<editor.IDiffEditorViewState>;
@@ -45,6 +47,7 @@ export function CodeEditorDiffView({
 	original,
 	reveal = null,
 	runtime,
+	selectsReveal = false,
 	viewStateKey,
 	viewStates,
 }: CodeEditorDiffViewProps): ReactNode {
@@ -63,6 +66,7 @@ export function CodeEditorDiffView({
 		readOnly: !modified.writable,
 		reveal,
 		runtime,
+		selectsReveal,
 		viewStateKey,
 		viewStates,
 	});

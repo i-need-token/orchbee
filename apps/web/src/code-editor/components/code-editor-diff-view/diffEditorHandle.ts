@@ -40,6 +40,7 @@ export function diffEditorHandle(
 			focus: () => current.focus(),
 			goToLine: modified.goToLine,
 			hasTextFocus: () => modified.hasTextFocus() || original.hasTextFocus(),
+			mergeConflicts: null,
 			modified,
 			modifiedIsCurrent: () => current === modified,
 			quickDiff: null,

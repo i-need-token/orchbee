@@ -75,6 +75,94 @@ export const codeEditorMessages = defineMessages({
 		'Accessible name of an image preview; {name} is the file name.',
 	),
 	moveSelectionToNextFindMatch: command('codeEditor.commands.moveSelectionToNextFindMatch'),
+	mergeConflictAcceptAllBoth: message(
+		'codeEditor.mergeConflicts.acceptAllBoth',
+		'Action that keeps both sides of every merge conflict in the text editor’s file.',
+	),
+	mergeConflictAcceptAllCurrent: message(
+		'codeEditor.mergeConflicts.acceptAllCurrent',
+		'Action that keeps the current side of every merge conflict in a file.',
+	),
+	mergeConflictAcceptAllIncoming: message(
+		'codeEditor.mergeConflicts.acceptAllIncoming',
+		'Action that keeps the incoming side of every merge conflict in a file.',
+	),
+	mergeConflictAcceptBoth: message(
+		'codeEditor.mergeConflicts.acceptBoth',
+		'Action that keeps both sides of the merge conflict at the cursor.',
+	),
+	mergeConflictAcceptCurrent: message(
+		'codeEditor.mergeConflicts.acceptCurrent',
+		'Action that keeps the current side of the merge conflict at the cursor.',
+	),
+	mergeConflictAcceptIncoming: message(
+		'codeEditor.mergeConflicts.acceptIncoming',
+		'Action that keeps the incoming side of the merge conflict at the cursor.',
+	),
+	mergeConflictAcceptSelection: message(
+		'codeEditor.mergeConflicts.acceptSelection',
+		'Action that keeps the side of the merge conflict that the cursor is in.',
+	),
+	mergeConflictCategory: message(
+		'codeEditor.mergeConflicts.category',
+		'Category of the text editor’s merge conflict Actions in Action search.',
+	),
+	mergeConflictCompare: message(
+		'codeEditor.mergeConflicts.compare',
+		'Action that shows both sides of the merge conflict at the cursor in a diff.',
+	),
+	mergeConflictCompareTitle: message(
+		'codeEditor.mergeConflicts.compareTitle',
+		'Title of the tab that compares both sides of a file’s merge conflicts; name is the file’s name.',
+	),
+	mergeConflictCurrentNote: message(
+		'codeEditor.mergeConflicts.currentNote',
+		'Note after the first marker of a merge conflict in the text editor: the lines below are the current side.',
+	),
+	mergeConflictInAncestors: message(
+		'codeEditor.mergeConflicts.inAncestors',
+		'Says why Accept Selection did nothing: the cursor is in the part that shows the text both sides started from.',
+	),
+	mergeConflictIncomingNote: message(
+		'codeEditor.mergeConflicts.incomingNote',
+		'Note after the last marker of a merge conflict in the text editor: the lines above are the incoming side.',
+	),
+	mergeConflictInSplitter: message(
+		'codeEditor.mergeConflicts.inSplitter',
+		'Says why Accept Selection did nothing: the cursor is on the line between the two sides.',
+	),
+	mergeConflictLensAcceptBoth: message(
+		'codeEditor.mergeConflicts.lensAcceptBoth',
+		'Link above a merge conflict in the text editor that keeps both sides.',
+	),
+	mergeConflictLensAcceptCurrent: message(
+		'codeEditor.mergeConflicts.lensAcceptCurrent',
+		'Link above a merge conflict in the text editor that keeps the current side.',
+	),
+	mergeConflictLensAcceptIncoming: message(
+		'codeEditor.mergeConflicts.lensAcceptIncoming',
+		'Link above a merge conflict in the text editor that keeps the incoming side.',
+	),
+	mergeConflictLensCompare: message(
+		'codeEditor.mergeConflicts.lensCompare',
+		'Link above a merge conflict in the text editor that shows both sides in a diff.',
+	),
+	mergeConflictNext: message(
+		'codeEditor.mergeConflicts.next',
+		'Action and title button that move the cursor to the next merge conflict in the file.',
+	),
+	mergeConflictNoOther: message(
+		'codeEditor.mergeConflicts.noOther',
+		'Says why Next Conflict and Previous Conflict did nothing: the cursor is in the only one.',
+	),
+	mergeConflictOutside: message(
+		'codeEditor.mergeConflicts.outside',
+		'Says why a merge conflict Action did nothing: the cursor is in no conflict.',
+	),
+	mergeConflictPrevious: message(
+		'codeEditor.mergeConflicts.previous',
+		'Action and title button that move the cursor to the previous merge conflict in the file.',
+	),
 	notFound: message(
 		'codeEditor.placeholder.notFound',
 		'Shown in place of the editor when the file no longer exists.',

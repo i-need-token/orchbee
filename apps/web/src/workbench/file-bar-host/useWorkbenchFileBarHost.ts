@@ -108,6 +108,7 @@ export function useWorkbenchFileBarHost({
 		focusTerminal: view.returnToTerminal,
 		mobile: view.mobileLayout,
 		notifications,
+		questions,
 		reportActionOutcome: view.reportActionOutcome,
 		rootReference: view.shortcutScopeReference,
 		searchHasResults,

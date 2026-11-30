@@ -147,6 +147,42 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.commit.noChanges',
 		'Notice when a commit finds nothing to commit.',
 	),
+	conflictCancel: message(
+		'sourceControl.conflicts.cancel',
+		'Button that cancels the questions asked before files with merge conflicts are staged.',
+	),
+	conflictDeletedByThem: message(
+		'sourceControl.conflicts.deletedByThem',
+		'Question before staging a file that the merged branch deleted; name is the file’s name.',
+	),
+	conflictDeletedByUs: message(
+		'sourceControl.conflicts.deletedByUs',
+		'Question before staging a file that the current branch deleted; name is the file’s name.',
+	),
+	conflictDeleteFile: message(
+		'sourceControl.conflicts.deleteFile',
+		'Answer that deletes a file one branch deleted and the other changed.',
+	),
+	conflictKeepOurs: message(
+		'sourceControl.conflicts.keepOurs',
+		'Answer that keeps the current branch’s version of a file the merged branch deleted.',
+	),
+	conflictKeepTheirs: message(
+		'sourceControl.conflicts.keepTheirs',
+		'Answer that keeps the merged branch’s version of a file the current branch deleted.',
+	),
+	conflictStage: message(
+		'sourceControl.conflicts.stage',
+		'Question before staging files that still hold merge conflict markers; name is the only file’s name.',
+	),
+	conflictWhat: message(
+		'sourceControl.conflicts.what',
+		'Asks, below that one branch deleted a file and the other changed it, which to keep.',
+	),
+	conflictYes: message(
+		'sourceControl.conflicts.yes',
+		'Answer that stages files that still hold merge conflict markers.',
+	),
 	deletePermanently: message(
 		'sourceControl.actions.deletePermanently',
 		'Action and confirmation button that delete untracked files the trash could not take, as VS Code’s Delete Permanently.',
@@ -550,6 +586,10 @@ export const sourceControlMessages = defineMessages({
 	stageAll: message(
 		'sourceControl.actions.stageAll',
 		'Action and button on the Changes group that stage every change in it, as VS Code’s Stage All Changes.',
+	),
+	stageAllMerge: message(
+		'sourceControl.actions.stageAllMerge',
+		'Action that stages every file of a repository’s Merge Changes.',
 	),
 	stageChange: message(
 		'sourceControl.actions.stageChange',

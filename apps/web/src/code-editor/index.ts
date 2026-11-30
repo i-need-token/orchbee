@@ -19,6 +19,10 @@ export {
 	CodeEditorHeldViewStateSchema,
 	type CodeEditorHeldText,
 } from './code-editor-held-text';
+export type {
+	CodeEditorMergeConflictLens,
+	CodeEditorMergeConflicts,
+} from './code-editor-merge-conflicts';
 export type { CodeEditorQuickDiff, CodeEditorQuickDiffKind } from './code-editor-quick-diff';
 export type { CodeEditorRangeEdit, CodeEditorRangeEdits } from './code-editor-range-edits';
 export type { CodeEditorSaveOptions, CodeEditorSaveOutcome } from './CodeEditorTextDocument';

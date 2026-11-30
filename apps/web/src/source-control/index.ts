@@ -12,5 +12,6 @@ export type { SourceControlFocus } from './types/source-control-focus';
 export type {
 	SourceControlCommitMessages,
 	SourceControlNotifications,
+	SourceControlQuestions,
 	SourceControlQuickInput,
 } from './types/source-control-ports';

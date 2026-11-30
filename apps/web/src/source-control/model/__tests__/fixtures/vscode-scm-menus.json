@@ -1,5 +1,5 @@
 {
-	"source": "microsoft/vscode at ef5ca45a6e545e4767e0117905ee9d6120b86e11: extensions/git/package.json contributes.menus and command titles, and src/vs/workbench/contrib/scm/browser/scmViewPane.ts CollapseAllAction",
+	"source": "microsoft/vscode at ef5ca45a6e545e4767e0117905ee9d6120b86e11: extensions/git/package.json and extensions/merge-conflict/package.json contributes.menus and command titles, and src/vs/workbench/contrib/scm/browser/scmViewPane.ts CollapseAllAction",
 	"titles": {
 		"git.clean": "Discard Changes",
 		"git.cleanAll": "Discard All Changes",
@@ -30,7 +30,9 @@
 		"git.viewChanges": "Open Changes",
 		"git.viewStagedChanges": "Open Staged Changes",
 		"git.viewUntrackedChanges": "Open Untracked Changes",
-		"workbench.scm.action.collapseAll": "Collapse All"
+		"workbench.scm.action.collapseAll": "Collapse All",
+		"merge-conflict.accept.all-current": "Accept All Current",
+		"merge-conflict.accept.all-incoming": "Accept All Incoming"
 	},
 	"menus": {
 		"scm/resourceState/context": [
@@ -263,6 +265,16 @@
 				"command": "git.ignore",
 				"group": "1_modification@3",
 				"when": "scmProvider == git && scmResourceGroup == untracked"
+			},
+			{
+				"command": "merge-conflict.accept.all-current",
+				"when": "scmProvider == git && scmResourceGroup == merge",
+				"group": "1_modification"
+			},
+			{
+				"command": "merge-conflict.accept.all-incoming",
+				"when": "scmProvider == git && scmResourceGroup == merge",
+				"group": "1_modification"
 			}
 		],
 		"scm/resourceFolder/context": [

@@ -25,6 +25,13 @@ import type { CodeEditorMultiDiffViewState } from './components/code-editor-mult
 import { ImagePreviewDocument } from './ImagePreviewDocument';
 import type { ImageViewerViewState } from './ImageViewer';
 import { imagePreviewMimeType } from './imagePreviewMimeType';
+import {
+	acceptedMergeConflicts,
+	comparedMergeConflicts,
+	mergeConflicts,
+	mergeConflictText,
+	type MergeConflictSide,
+} from './merge-conflicts';
 
 const MEBIBYTE = 1024 * 1024;
 
@@ -411,6 +418,48 @@ export class CodeEditorFileDocuments<
 				source.release();
 			},
 		};
+	}
+
+	/**
+	 * Holds a read-only text document of its own with a side of each merge conflict of the file's text
+	 * in its place, as VS Code's Compare Changes shows either side, made again as the text changes.
+	 */
+	public openConflictSide(
+		resource: FileResource,
+		side: MergeConflictSide,
+	): CodeEditorTextHold<Model> {
+		return this.openDerived(resource, {
+			derive: (value) => {
+				const text = mergeConflictText(value);
+				return comparedMergeConflicts(text, mergeConflicts(text.lines), side);
+			},
+			subscribe: () => () => undefined,
+		});
+	}
+
+	/**
+	 * Accepts a side of every merge conflict in a document's text once it shows its text, as one step
+	 * of its undo stack that stays unsaved. A document that shows none, and text without conflicts,
+	 * stay as they are.
+	 */
+	public acceptConflicts(document: CodeEditorTextDocument<Model>, side: MergeConflictSide): void {
+		const accept = (): boolean => {
+			const state = document.getState();
+			if (state.kind === 'loading') return false;
+			if (state.kind !== 'text' || !document.writable) return true;
+			const { content, model } = state;
+			const text = mergeConflictText(model.getValue());
+			const conflicts = mergeConflicts(text.lines);
+			if (conflicts.length === 0) return true;
+			const accepted = acceptedMergeConflicts(text, conflicts, side);
+			const lineEnding = text.lineBreak === '\r\n' ? 'crlf' : 'lf';
+			this.options.models.update(model, { ...content, lineEnding, text: accepted });
+			return true;
+		};
+		if (accept()) return;
+		const stop = document.subscribe(() => {
+			if (accept()) stop();
+		});
 	}
 
 	/**

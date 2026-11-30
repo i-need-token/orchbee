@@ -56,6 +56,8 @@ interface DiffEditorOptions {
 	/** The first range's first line shows in the middle once the sides show, over their view state. */
 	readonly reveal: CodeEditorTextReveal | null;
 	readonly runtime: DiffEditorRuntime;
+	/** Whether the right side selects the range it reveals. */
+	readonly selectsReveal: boolean;
 	/** The key the shown diff's view state is kept under. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<editor.IDiffEditorViewState>;
@@ -81,6 +83,7 @@ export function useDiffEditor({
 	readOnly,
 	reveal,
 	runtime,
+	selectsReveal,
 	viewStateKey,
 	viewStates,
 }: DiffEditorOptions): void {
@@ -143,7 +146,10 @@ export function useDiffEditor({
 		const shown = instance.getModifiedEditor();
 		const apply = (): void => {
 			const [first] = reveal.ranges;
-			if (first !== undefined) instance.revealLineInCenter(first.startLineNumber);
+			if (first !== undefined) {
+				if (selectsReveal) shown.setSelection(first);
+				instance.revealLineInCenter(first.startLineNumber);
+			}
 			revealed(reveal.serial);
 		};
 		// The commit may have resized the box, as leaving picture-in-picture does, before the editor's
@@ -160,5 +166,5 @@ export function useDiffEditor({
 			apply();
 		});
 		return () => layout.dispose();
-	}, [modified, original, reveal, revealed, view]);
+	}, [modified, original, reveal, revealed, selectsReveal, view]);
 }

@@ -12,6 +12,22 @@ export interface SourceControlCommitMessages {
 	keep(session: FileWorkspaceSession): () => void;
 }
 
+/** The window's modal dialog, where Source Control asks what VS Code's Git asks in one. */
+export interface SourceControlQuestions {
+	/** The index of the answer chosen, or null for Cancel and for a question that could not show. */
+	ask(
+		question: {
+			/** The answers besides Cancel, the primary one first, which takes the keys. */
+			readonly answers: readonly string[];
+			readonly cancel: string;
+			/** What follows from the answer, below the message; empty for nothing. */
+			readonly detail: string;
+			readonly message: string;
+		},
+		signal: AbortSignal,
+	): Promise<number | null>;
+}
+
 /** A row of a quick pick: an item to choose, or a separator with an optional label. */
 export type SourceControlPickEntry<Value> =
 	| {

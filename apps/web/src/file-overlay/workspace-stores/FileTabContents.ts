@@ -108,7 +108,13 @@ export class FileTabContents {
 	public attach(create: (lease: FileTabSessionLease) => CodeEditorOverlayDocuments): void {
 		if (this.documents !== null || this.disposed) return;
 		this.documents = create(this.lease);
-		this.unfollow = this.store.state.subscribe(() => this.follow());
+		const unfollow = [
+			this.store.openings.subscribe(() => this.follow()),
+			this.store.state.subscribe(() => this.follow()),
+		];
+		this.unfollow = () => {
+			for (const stop of unfollow) stop();
+		};
 		this.follow();
 		this.notify();
 	}
@@ -302,10 +308,14 @@ export class FileTabContents {
 		for (const tabIds of [this.asText, this.edits, this.restored]) {
 			for (const tabId of tabIds.keys()) if (!open.has(tabId)) tabIds.delete(tabId);
 		}
-		// A tab with unsaved edits its document has yet to take holds it at once.
+		// A tab with unsaved edits its document has yet to take holds it at once, as does one whose
+		// conflicts its open resolves.
 		for (const tab of tabs.tabs) {
 			const moved = tab.input.kind === 'file' && this.carried.has(tab.input.resource.key);
-			if (moved || this.edits.has(tab.id)) this.hold(documents, tab);
+			const side = this.store.openings.takeConflicts(tab.id);
+			if (!moved && side === null && !this.edits.has(tab.id)) continue;
+			const hold = this.hold(documents, tab);
+			if (side !== null && hold?.kind === 'text') documents.acceptConflicts(hold.document, side);
 		}
 		const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
 		let shown: FileTabShown | null = null;

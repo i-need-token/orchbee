@@ -1,5 +1,6 @@
 import type {
 	ActionExecution,
+	ActionExecutionContext,
 	ActionInvocationSource,
 	ActionResult,
 	ActionRuntime,
@@ -252,8 +253,14 @@ export interface FileOverlayChanges {
 	 * listed repository and until its rows are read.
 	 */
 	quickDiff(resource: FileResource): FileOverlayQuickDiffVersions | null;
-	/** Stage Changes for one file, as VS Code's runs on the file of an editor. */
-	stage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>>;
+	/**
+	 * Stage Changes for one file, as VS Code's runs on the file of an editor. It marks its Action
+	 * committed itself, once the person has answered what it asks about a merge conflict.
+	 */
+	stage(
+		resource: FileResource,
+		context: Pick<ActionExecutionContext, 'markCommitted' | 'signal'>,
+	): Promise<ActionResult<void>>;
 	/** Takes `content` as the file's in the index, as staging or unstaging a selection does. */
 	stageText(
 		resource: FileResource,

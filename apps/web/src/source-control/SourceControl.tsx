@@ -48,6 +48,7 @@ import type { SourceControlFocus } from './types/source-control-focus';
 import type {
 	SourceControlCommitMessages,
 	SourceControlNotifications,
+	SourceControlQuestions,
 	SourceControlQuickInput,
 } from './types/source-control-ports';
 import { scmRemoteMenuCommands } from './utils/scmRemoteMenuCommands';
@@ -63,6 +64,8 @@ interface SourceControlProps {
 	readonly notifications: SourceControlNotifications;
 	/** Which platform's keys and clicks the trees answer to. */
 	readonly platform: KeyboardShortcutPlatform;
+	/** The window's modal dialog, where staging asks about merge conflicts. */
+	readonly questions: SourceControlQuestions;
 	/** Where VS Code's Git pickers ask, such as which parent repository to open. */
 	readonly quickInput: SourceControlQuickInput;
 	/** Receives what moves focus into Source Control. */
@@ -143,6 +146,7 @@ export function SourceControl({
 	commitMessages,
 	notifications,
 	platform,
+	questions,
 	quickInput,
 	ref,
 	session,
@@ -171,6 +175,7 @@ export function SourceControl({
 	const rowCommands = useScmRowActions({
 		model,
 		notifications,
+		questions,
 		runtime: actionRuntime,
 		scope,
 		session,

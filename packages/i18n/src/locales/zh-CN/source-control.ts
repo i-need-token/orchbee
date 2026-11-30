@@ -28,6 +28,7 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.actions.sortByStatus': '按状态对更改进行排序',
 	'sourceControl.actions.stage': '暂存更改',
 	'sourceControl.actions.stageAll': '暂存所有更改',
+	'sourceControl.actions.stageAllMerge': '暂存所有合并更改',
 	'sourceControl.actions.stageChange': '暂存更改',
 	'sourceControl.actions.stageSelectedRanges': '暂存所选范围',
 	'sourceControl.actions.sync': '同步',
@@ -71,6 +72,16 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.commit.messageAccept': '提交',
 	'sourceControl.commit.messageDiscard': '取消',
 	'sourceControl.commit.noChanges': '没有要提交的更改。',
+	'sourceControl.conflicts.cancel': '取消',
+	'sourceControl.conflicts.deletedByThem': '文件“{name}”已被对方删除，并由我方修改。',
+	'sourceControl.conflicts.deletedByUs': '文件“{name}”已被我方删除，并由对方修改。',
+	'sourceControl.conflicts.deleteFile': '删除文件',
+	'sourceControl.conflicts.keepOurs': '保留我方版本',
+	'sourceControl.conflicts.keepTheirs': '保留对方版本',
+	'sourceControl.conflicts.stage':
+		'{count, plural, =1 {确定要暂存含有合并冲突的 {name} 吗？} other {确定要暂存含有合并冲突的 {count} 个文件吗？}}',
+	'sourceControl.conflicts.what': '你希望怎么做？',
+	'sourceControl.conflicts.yes': '是',
 	'sourceControl.discard.mixed.description':
 		'{os, select, macos {{untracked, plural, =1 {你可以从废纸篓还原此文件。} other {你可以从废纸篓还原这些文件。}}} other {{untracked, plural, =1 {你可以从回收站还原此文件。} other {你可以从回收站还原这些文件。}}}}{tracked, plural, =1 {是否确实要放弃“{name}”中的更改？} other {是否确实要放弃 # 个文件中的全部更改？}}此操作不可撤销！如果继续操作，你当前的工作集将永久丢失。',
 	'sourceControl.discard.permanent.confirm':

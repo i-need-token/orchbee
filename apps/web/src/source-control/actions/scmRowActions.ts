@@ -15,7 +15,12 @@ import {
 	type ActionSignature,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
-import { sourceControlMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
+import {
+	codeEditorMessages,
+	sourceControlMessages,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import { z } from 'zod';
 
 import { FILE_OVERLAY_ACTION_IDS, type FileOverlayActionCatalog } from '../../file-overlay';
@@ -42,7 +47,11 @@ import {
 import type { ScmChangeTarget, ScmRowTarget } from '../model/scm-row-target';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import { pathsByRepository, scmGitRun } from '../model/scm-git-run';
-import type { SourceControlNotifications } from '../types/source-control-ports';
+import { scmStaging } from '../model/scmStaging';
+import type {
+	SourceControlNotifications,
+	SourceControlQuestions,
+} from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
 import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from './scm-action-categories';
 import { scmActionInput } from './scmActionInput';
@@ -61,6 +70,7 @@ const SCM_ROW_ACTION_IDS = {
 	openHeadFile: 'source-control.changes.open-head-file',
 	stage: 'source-control.changes.stage',
 	stageAll: 'source-control.group.stage-all',
+	stageAllMerge: 'source-control.group.stage-all-merge',
 	unstage: 'source-control.changes.unstage',
 	unstageAll: 'source-control.group.unstage-all',
 	viewChanges: 'source-control.group.view-changes',
@@ -90,6 +100,7 @@ interface ScmRowActionCatalog {
 	readonly [SCM_ROW_ACTION_IDS.openHeadFile]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stage]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stageAll]: ActionSignature<ScmGroupInput>;
+	readonly [SCM_ROW_ACTION_IDS.stageAllMerge]: ActionSignature<ScmGroupInput>;
 	readonly [SCM_ROW_ACTION_IDS.unstage]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.unstageAll]: ActionSignature<ScmGroupInput>;
 	readonly [SCM_ROW_ACTION_IDS.viewChanges]: ActionSignature<ScmGroupInput>;
@@ -109,6 +120,7 @@ const SCM_ROW_ACTION_TITLES = {
 	[SCM_ROW_ACTION_IDS.openHeadFile]: sourceControlMessages.openHeadFile,
 	[SCM_ROW_ACTION_IDS.stage]: sourceControlMessages.stage,
 	[SCM_ROW_ACTION_IDS.stageAll]: sourceControlMessages.stageAll,
+	[SCM_ROW_ACTION_IDS.stageAllMerge]: sourceControlMessages.stageAllMerge,
 	[SCM_ROW_ACTION_IDS.unstage]: sourceControlMessages.unstage,
 	[SCM_ROW_ACTION_IDS.unstageAll]: sourceControlMessages.unstageAll,
 	[SCM_ROW_ACTION_IDS.viewChanges]: sourceControlMessages.viewChanges,
@@ -175,6 +187,9 @@ const COMPLETED: ActionResult<void> = { kind: 'completed' };
 const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 /** The changes moved on between the question and its answer, so nothing ran. */
 const STALE: ActionResult<void> = { code: 'stale-target', kind: 'blocked' };
+
+/** The changes of Merge Changes whose files hold conflicts' markers. */
+const WITH_CONFLICTS: ReadonlySet<ScmResourceStatus> = new Set(['both-added', 'both-modified']);
 
 /** VS Code's `git.openFile` leaves these out: the working tree holds no file for them. */
 const WITHOUT_FILE: ReadonlySet<ScmResourceStatus> = new Set(['deleted', 'index-deleted']);
@@ -248,9 +263,22 @@ const GROUP_ACTIONS = {
 	'clean-all': SCM_ROW_ACTION_IDS.discardAll,
 	'collapse-all': SCM_ROW_ACTION_IDS.collapseAll,
 	'stage-all': SCM_ROW_ACTION_IDS.stageAll,
+	'stage-all-merge': SCM_ROW_ACTION_IDS.stageAllMerge,
 	'unstage-all': SCM_ROW_ACTION_IDS.unstageAll,
 	'view-changes': SCM_ROW_ACTION_IDS.viewChanges,
 	'view-staged-changes': SCM_ROW_ACTION_IDS.viewStagedChanges,
+} as const;
+
+/** VS Code's merge conflict commands on a row, which open its file with the side accepted. */
+const ACCEPT_COMMANDS = {
+	'accept-all-current': {
+		side: 'current',
+		title: codeEditorMessages.mergeConflictAcceptAllCurrent,
+	},
+	'accept-all-incoming': {
+		side: 'incoming',
+		title: codeEditorMessages.mergeConflictAcceptAllIncoming,
+	},
 } as const;
 
 const REPOSITORY_ACTIONS = {
@@ -259,8 +287,8 @@ const REPOSITORY_ACTIONS = {
 } as const;
 
 /**
- * The Source Control Action a row command runs. Open File and Open Changes run the file overlay's
- * open Action instead. Reveal in Explorer View waits for the Explorer to reveal a path, Reveal in
+ * The Source Control Action a row command runs. Open File, Open Changes and Accept All run the file
+ * overlay's open Action instead. Reveal in Explorer View waits for the Explorer to reveal a path, Reveal in
  * File Explorer for a desktop bridge, and Add to .gitignore for a backend write: until then they
  * have none, so they hide.
  */
@@ -273,6 +301,7 @@ function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 		case 'clean-all':
 		case 'collapse-all':
 		case 'stage-all':
+		case 'stage-all-merge':
 		case 'unstage-all':
 		case 'view-changes':
 		case 'view-staged-changes':
@@ -282,6 +311,8 @@ function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 			return REPOSITORY_ACTIONS[command];
 		case 'open-head-file':
 			return SCM_ROW_ACTION_IDS.openHeadFile;
+		case 'accept-all-current':
+		case 'accept-all-incoming':
 		case 'ignore':
 		case 'open-change':
 		case 'open-file':
@@ -342,12 +373,13 @@ function bindOpen(
 	};
 }
 
-/** Opens each path's file, as Open File does; a path named twice opens once. */
+/** Opens each path's file pinned, with the keys left in the view; a path named twice opens once. */
 function bindOpenFiles(
 	{ runtime, shown }: ScmFileOpening,
 	scope: ActionScope,
 	paths: (options: ScmRowActionsOptions) => readonly string[],
-	{ focus, preview }: ScmOpenOptions,
+	title: MessageDescriptor,
+	acceptConflicts?: 'current' | 'incoming',
 ): ScmBoundCommand | null {
 	const options = shown();
 	const rules = options?.model.state.rules ?? null;
@@ -356,9 +388,16 @@ function bindOpenFiles(
 	const inputs = new Map<string, OpenFileInput>();
 	for (const path of paths(options)) {
 		const key = filePathKey(path, rules);
-		if (!inputs.has(key)) inputs.set(key, { focus, preview, resource: { key, path }, workspaceId });
+		if (inputs.has(key)) continue;
+		inputs.set(key, {
+			acceptConflicts,
+			focus: false,
+			preview: false,
+			resource: { key, path },
+			workspaceId,
+		});
 	}
-	return bindOpen(runtime, scope, [...inputs.values()], sourceControlMessages.openFile);
+	return bindOpen(runtime, scope, [...inputs.values()], title);
 }
 
 /**
@@ -401,7 +440,24 @@ function bindRowCommand(
 		resolve: (source) => typed.resolveAction(id, input, { scope, source })?.availability ?? HIDDEN,
 		title: SCM_ROW_ACTION_TITLES[id],
 	});
+	/** The files of the target's changes that `listed` takes, as they stand now. */
+	const files =
+		(listed: (status: ScmResourceStatus) => boolean) =>
+		(options: ScmRowActionsOptions): readonly string[] =>
+			(target.kind === 'changes' ? target.changes : []).flatMap((change) => {
+				const resource = currentResource(options, change);
+				return resource !== null && listed(resource.status) ? [resource.path] : [];
+			});
 	switch (command) {
+		case 'accept-all-current':
+		case 'accept-all-incoming': {
+			// VS Code parity: merge-conflict.accept.all-current and all-incoming from a row leave the
+			// files unsaved, which a session without the edit capability cannot.
+			if (opening.shown()?.session.capabilities.has('files-edit') !== true) return null;
+			const { side, title } = ACCEPT_COMMANDS[command];
+			const conflicted = files((status) => WITH_CONFLICTS.has(status));
+			return bindOpenFiles(opening, scope, conflicted, title, side);
+		}
 		case 'clean':
 		case 'stage':
 		case 'unstage':
@@ -411,6 +467,7 @@ function bindRowCommand(
 		case 'clean-all':
 		case 'collapse-all':
 		case 'stage-all':
+		case 'stage-all-merge':
 		case 'unstage-all':
 		case 'view-changes':
 		case 'view-staged-changes':
@@ -424,20 +481,12 @@ function bindRowCommand(
 				: null;
 		case 'open-file':
 			// VS Code parity: git.openFile from a row keeps the keys in the view and pins each file.
-			return target.kind === 'changes'
-				? bindOpenFiles(
-						opening,
-						scope,
-						(options) =>
-							target.changes.flatMap((change) => {
-								const resource = currentResource(options, change);
-								return resource === null || WITHOUT_FILE.has(resource.status)
-									? []
-									: [resource.path];
-							}),
-						{ focus: false, preview: false },
-					)
-				: null;
+			return bindOpenFiles(
+				opening,
+				scope,
+				files((status) => !WITHOUT_FILE.has(status)),
+				sourceControlMessages.openFile,
+			);
 		case 'open-change': {
 			if (target.kind !== 'changes') return null;
 			// VS Code parity: git.openChange from a row opens the other selected changes, then the one
@@ -539,6 +588,7 @@ interface ScmRowActionsOptions {
 	readonly intl: IntlShape;
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
+	readonly questions: SourceControlQuestions;
 	readonly session: FileWorkspaceSession;
 }
 
@@ -554,6 +604,7 @@ function registerRowActions(
 	const questions = new WeakMap<object, string>();
 	const os = () => model.state.rules?.os ?? 'linux';
 	const separator = () => model.state.rules?.separator ?? '/';
+	const staging = scmStaging({ ...options, separator });
 	const displayed = () => model.state.repositories.map(({ summary }) => summary.repository);
 	const groupOf = (repository: string, group: ScmGroupId): readonly ScmResource[] =>
 		model.state.repositories.find(({ summary }) => summary.repository === repository)?.groups?.[
@@ -602,14 +653,21 @@ function registerRowActions(
 		}
 		return null;
 	};
-	const changePaths = async (
-		op: 'stage' | 'unstage',
+	const stage = async (
+		changes: readonly ScmCurrentChange[],
+		order: 'conflicts-first' | 'deletions-first',
+		context: ActionExecutionContext,
+	): Promise<ActionResult<void>> => {
+		if (changes.length === 0) return UNCHANGED;
+		return staging.stage(changes, order, context);
+	};
+	const unstage = async (
 		changes: readonly ScmCurrentChange[],
 		context: ActionExecutionContext,
 	): Promise<ActionResult<void>> => {
 		if (changes.length === 0) return UNCHANGED;
 		context.markCommitted();
-		return settle(await runPaths(op, changes, context.signal));
+		return settle(await runPaths('unstage', changes, context.signal));
 	};
 
 	/**
@@ -721,10 +779,13 @@ function registerRowActions(
 				category: SCM_GIT_CATEGORY,
 				execution: CHANGES_EXECUTION,
 				getAvailability: (_context, { changes }) =>
-					shownWhen(changes.some(({ group }) => group === 'workingTree')),
+					shownWhen(changes.some(({ group }) => group !== 'index')),
 				handler: {
-					execute: (context, { changes }) =>
-						changePaths('stage', currentChanges(changes, 'workingTree'), context),
+					execute: (context, { changes }) => {
+						const unstaged = currentChanges(changes, 'workingTree');
+						const merged = currentChanges(changes, 'merge');
+						return stage([...unstaged, ...merged], 'conflicts-first', context);
+					},
 				},
 				// VS Code parity: git.stage.
 				id: SCM_ROW_ACTION_IDS.stage,
@@ -740,8 +801,7 @@ function registerRowActions(
 				getAvailability: (_context, { changes }) =>
 					shownWhen(changes.some(({ group }) => group === 'index')),
 				handler: {
-					execute: (context, { changes }) =>
-						changePaths('unstage', currentChanges(changes, 'index'), context),
+					execute: (context, { changes }) => unstage(currentChanges(changes, 'index'), context),
 				},
 				// VS Code parity: git.unstage.
 				id: SCM_ROW_ACTION_IDS.unstage,
@@ -807,7 +867,7 @@ function registerRowActions(
 				getAvailability: (_context, { group }) => shownWhen(group === 'workingTree'),
 				handler: {
 					execute: (context, { repository }) =>
-						changePaths('stage', groupChanges(repository, 'workingTree'), context),
+						stage(groupChanges(repository, 'workingTree'), 'conflicts-first', context),
 				},
 				// VS Code parity: git.stageAll.
 				id: SCM_ROW_ACTION_IDS.stageAll,
@@ -820,10 +880,25 @@ function registerRowActions(
 			defineAction({
 				category: SCM_GIT_CATEGORY,
 				execution: GROUP_EXECUTION,
-				getAvailability: (_context, { group }) => shownWhen(group === 'index'),
+				getAvailability: (_context, { group }) => shownWhen(group === 'merge'),
 				handler: {
 					execute: (context, { repository }) =>
-						changePaths('unstage', groupChanges(repository, 'index'), context),
+						stage(groupChanges(repository, 'merge'), 'deletions-first', context),
+				},
+				// VS Code parity: git.stageAllMerge.
+				id: SCM_ROW_ACTION_IDS.stageAllMerge,
+				input: GROUP_INPUT,
+				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.stageAllMerge],
+			}),
+		),
+		typed.register(
+			scope,
+			defineAction({
+				category: SCM_GIT_CATEGORY,
+				execution: GROUP_EXECUTION,
+				getAvailability: (_context, { group }) => shownWhen(group === 'index'),
+				handler: {
+					execute: (context, { repository }) => unstage(groupChanges(repository, 'index'), context),
 				},
 				// VS Code parity: git.unstageAll.
 				id: SCM_ROW_ACTION_IDS.unstageAll,

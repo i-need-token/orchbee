@@ -166,8 +166,7 @@ export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 					return COMPLETED;
 				}
 				case 'stage':
-					context.markCommitted();
-					return changes.stage(editor.resource, context.signal);
+					return changes.stage(editor.resource, context);
 				case 'stageRanges':
 					if (ranges === null) return SCOPE_CHANGED;
 					return stageEdit(editor, await ranges.stage(), context);

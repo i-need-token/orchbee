@@ -5,6 +5,7 @@ import { fileTabId } from '../model';
 
 /** What an open asks of its tab beyond showing the file, by the open Action's names. */
 interface FileTabAsk {
+	readonly acceptConflicts?: 'current' | 'incoming' | undefined;
 	readonly cursors?: readonly FileTextRange[] | undefined;
 	readonly grant?: FileGrantSource | undefined;
 	readonly selection?: FileTextRange | undefined;
@@ -26,10 +27,12 @@ export interface FileTabSelection {
 /**
  * What opens asked of their tabs beyond showing the file, kept with the Workspace's overlay until
  * the tabs' content takes it: the gesture that admits a file outside the root, and the encoding a
- * Save As wrote the file in, taken as the tab first holds its document, and where its editor goes,
- * taken once the editor shows the file. The overlay holds each only while its tab is open.
+ * Save As wrote the file in, taken as the tab first holds its document, the side of its merge
+ * conflicts to accept, and where its editor goes, taken once the editor shows the file. The overlay
+ * holds each only while its tab is open.
  */
 export class FileTabOpenings {
+	readonly #conflicts = new Map<string, 'current' | 'incoming'>();
 	readonly #encodings = new Map<string, string>();
 	readonly #grants = new Map<string, FileGrantSource>();
 	readonly #listeners = new Set<() => void>();
@@ -37,18 +40,20 @@ export class FileTabOpenings {
 	#serial = 0;
 
 	/** Notes what an open asks of the tab it opens, before the open reaches the tabs. */
-	note(input: FileTabInput, { cursors, grant, selection }: FileTabAsk): void {
+	note(input: FileTabInput, { acceptConflicts, cursors, grant, selection }: FileTabAsk): void {
 		const tabId = fileTabId(input);
 		if (grant !== undefined) this.#grants.set(tabId, grant);
+		if (acceptConflicts !== undefined) this.#conflicts.set(tabId, acceptConflicts);
 		const ranges = cursors ?? (selection === undefined ? undefined : [selection]);
-		if (ranges === undefined) return;
-		this.#serial += 1;
-		this.#selections.set(tabId, {
-			center: cursors === undefined,
-			ranges,
-			serial: this.#serial,
-		});
-		this.#notify();
+		if (ranges !== undefined) {
+			this.#serial += 1;
+			this.#selections.set(tabId, {
+				center: cursors === undefined,
+				ranges,
+				serial: this.#serial,
+			});
+		}
+		if (acceptConflicts !== undefined || ranges !== undefined) this.#notify();
 	}
 
 	/**
@@ -66,6 +71,13 @@ export class FileTabOpenings {
 		const grant = this.#grants.get(tabId) ?? null;
 		this.#grants.delete(tabId);
 		return grant;
+	}
+
+	/** The side of its conflicts that the tab's text is to accept, once; null for none. */
+	takeConflicts(tabId: string): 'current' | 'incoming' | null {
+		const side = this.#conflicts.get(tabId) ?? null;
+		this.#conflicts.delete(tabId);
+		return side;
 	}
 
 	/** The encoding a Save As wrote the tab's file in, once; null when the backend detects one. */
@@ -89,9 +101,8 @@ export class FileTabOpenings {
 
 	/** Drops what was asked of tabs no longer open. */
 	retain(tabIds: ReadonlySet<string>): void {
-		for (const tabId of this.#grants.keys()) if (!tabIds.has(tabId)) this.#grants.delete(tabId);
-		for (const tabId of this.#encodings.keys()) {
-			if (!tabIds.has(tabId)) this.#encodings.delete(tabId);
+		for (const asked of [this.#conflicts, this.#encodings, this.#grants]) {
+			for (const tabId of asked.keys()) if (!tabIds.has(tabId)) asked.delete(tabId);
 		}
 		let dropped = false;
 		for (const tabId of this.#selections.keys()) {

@@ -161,6 +161,8 @@ interface FileTabsDraft {
 function sideId(side: FileChangeSide | null): string {
 	if (side === null) return '';
 	switch (side.kind) {
+		case 'conflicts':
+			return `${side.side}:${side.resource.key}`;
 		case 'disk':
 			return `${side.purpose}:${side.resource.key}`;
 		case 'file':

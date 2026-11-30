@@ -7,6 +7,8 @@ import type { ScmViewMode } from './scm-view-state';
  * `git.clean`, Discard Changes, and `collapse-all` the view's own Collapse All.
  */
 export type ScmRowCommand =
+	| 'accept-all-current'
+	| 'accept-all-incoming'
 	| 'clean'
 	| 'clean-all'
 	| 'close'
@@ -20,6 +22,7 @@ export type ScmRowCommand =
 	| 'reveal-in-os'
 	| 'stage'
 	| 'stage-all'
+	| 'stage-all-merge'
 	| 'unstage'
 	| 'unstage-all'
 	| 'view-changes'
@@ -39,8 +42,6 @@ export interface ScmRowMenus {
 	readonly inline: readonly ScmRowCommand[];
 }
 
-const NO_MENUS: ScmRowMenus = { context: [], inline: [] };
-
 function groupMenus(group: ScmGroupId, mode: ScmViewMode): ScmRowMenus {
 	const collapse: readonly (readonly ScmRowCommand[])[] = mode === 'tree' ? [['collapse-all']] : [];
 	if (group === 'index') {
@@ -55,7 +56,7 @@ function groupMenus(group: ScmGroupId, mode: ScmViewMode): ScmRowMenus {
 			inline: ['view-changes', 'clean-all', 'stage-all'],
 		};
 	}
-	return NO_MENUS;
+	return { context: [['stage-all-merge'], ...collapse], inline: ['stage-all-merge'] };
 }
 
 function folderMenus(group: ScmGroupId): ScmRowMenus {
@@ -63,7 +64,7 @@ function folderMenus(group: ScmGroupId): ScmRowMenus {
 	if (group === 'workingTree') {
 		return { context: [['clean', 'stage', 'ignore']], inline: ['clean', 'stage'] };
 	}
-	return NO_MENUS;
+	return { context: [['stage']], inline: ['stage'] };
 }
 
 function resourceMenus(group: ScmGroupId, local: boolean): ScmRowMenus {
@@ -80,15 +81,18 @@ function resourceMenus(group: ScmGroupId, local: boolean): ScmRowMenus {
 			inline: ['open-file', 'clean', 'stage'],
 		};
 	}
-	return NO_MENUS;
+	return {
+		context: [['open-file'], ['accept-all-current', 'accept-all-incoming', 'stage'], reveal],
+		inline: ['open-file', 'stage'],
+	};
 }
 
 /**
- * A row's menus as VS Code's Git extension contributes them with its default settings: a click opens
- * the diff, so a file's inline button opens the file, and untracked files mix into Changes. Groups
- * sort by VS Code's rule, `navigation` first and then by name, and commands inside one by order and
- * then by title. Merge Changes waits for its batch, so its rows offer nothing yet. Reveal in File
- * Explorer applies only to this computer's files, as VS Code's applies only outside a remote.
+ * A row's menus as VS Code's Git and merge conflict extensions contribute them with their default
+ * settings: a click opens the diff, so a file's inline button opens the file, and untracked files mix
+ * into Changes. Groups sort by VS Code's rule, `navigation` first and then by name, and commands
+ * inside one by order and then by title. Reveal in File Explorer applies only to this computer's
+ * files, as VS Code's applies only outside a remote.
  */
 export function scmRowMenus(target: ScmMenuTarget, local: boolean): ScmRowMenus {
 	switch (target.kind) {

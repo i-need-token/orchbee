@@ -26,6 +26,7 @@ export const enUSSourceControlMessages = {
 	'sourceControl.actions.sortByStatus': 'Sort Changes by Status',
 	'sourceControl.actions.stage': 'Stage Changes',
 	'sourceControl.actions.stageAll': 'Stage All Changes',
+	'sourceControl.actions.stageAllMerge': 'Stage All Merge Changes',
 	'sourceControl.actions.stageChange': 'Stage Change',
 	'sourceControl.actions.stageSelectedRanges': 'Stage Selected Ranges',
 	'sourceControl.actions.sync': 'Sync',
@@ -69,6 +70,16 @@ export const enUSSourceControlMessages = {
 	'sourceControl.commit.messageAccept': 'Commit',
 	'sourceControl.commit.messageDiscard': 'Cancel',
 	'sourceControl.commit.noChanges': 'There are no changes to commit.',
+	'sourceControl.conflicts.cancel': 'Cancel',
+	'sourceControl.conflicts.deletedByThem': 'File "{name}" was deleted by them and modified by us.',
+	'sourceControl.conflicts.deletedByUs': 'File "{name}" was deleted by us and modified by them.',
+	'sourceControl.conflicts.deleteFile': 'Delete File',
+	'sourceControl.conflicts.keepOurs': 'Keep Our Version',
+	'sourceControl.conflicts.keepTheirs': 'Keep Their Version',
+	'sourceControl.conflicts.stage':
+		'{count, plural, one {Are you sure you want to stage {name} with merge conflicts?} other {Are you sure you want to stage {count} files with merge conflicts?}}',
+	'sourceControl.conflicts.what': 'What would you like to do?',
+	'sourceControl.conflicts.yes': 'Yes',
 	'sourceControl.discard.mixed.description':
 		'{os, select, windows {{untracked, plural, =1 {You can restore this file from the Recycle Bin.} other {You can restore these files from the Recycle Bin.}}} other {{untracked, plural, =1 {You can restore this file from the Trash.} other {You can restore these files from the Trash.}}}} {tracked, plural, =1 {Are you sure you want to discard changes in “{name}”?} other {Are you sure you want to discard ALL changes in # files?}} This is IRREVERSIBLE! Your current working set will be FOREVER LOST if you proceed.',
 	'sourceControl.discard.permanent.confirm':

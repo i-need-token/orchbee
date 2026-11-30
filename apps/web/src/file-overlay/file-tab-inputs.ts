@@ -33,10 +33,21 @@ interface FileReplacePreview {
 }
 
 /**
- * One side of a change: the working tree's file, a version of it in Git, its content on disk, or
- * its text with the Search view's replacements.
+ * A file's text with one side of each of its merge conflicts in the conflict's place, as VS Code's
+ * Compare Changes shows both sides.
+ */
+interface FileConflictsSide {
+	readonly kind: 'conflicts';
+	readonly resource: FileResource;
+	readonly side: 'current' | 'incoming';
+}
+
+/**
+ * One side of a change: the working tree's file, a version of it in Git, its content on disk, its
+ * text with the Search view's replacements, or with a side of its merge conflicts.
  */
 export type FileChangeSide =
+	| FileConflictsSide
 	| FileDiskVersion
 	| FileGitVersion
 	| FileReplacePreview

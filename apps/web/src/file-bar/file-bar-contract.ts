@@ -15,6 +15,7 @@ import type {
 	scmOverlayChanges,
 	SourceControlCommitMessages,
 	SourceControlNotifications,
+	SourceControlQuestions,
 	SourceControlQuickInput,
 } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
@@ -95,7 +96,7 @@ export interface FileBarColumnProps {
 	/** Which platform's keys the views answer to, as VS Code's lists do on it. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** The window's modal dialog, where the views ask what VS Code asks in one. */
-	readonly questions: SearchViewQuestions;
+	readonly questions: SearchViewQuestions & SourceControlQuestions;
 	/**
 	 * The latest ask of a command outside the Search view, such as Find in Files, which the view takes
 	 * once; null before the first.

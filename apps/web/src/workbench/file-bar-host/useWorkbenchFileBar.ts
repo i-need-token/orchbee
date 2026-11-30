@@ -31,6 +31,7 @@ import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
+import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import { buildFileBarRowMenu, showFileBarViewActionId } from './file-bar-row-menu';
@@ -248,6 +249,8 @@ interface UseWorkbenchFileBarOptions {
 	readonly mobile: boolean;
 	/** The window's notification cards, where the overlay's Git commands tell a failure. */
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
+	/** The window's modal dialog, where the overlay's staging asks about merge conflicts. */
+	readonly questions: Pick<WorkbenchQuestions, 'ask'>;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench root, in which the File Bar opens over the terminal area. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
@@ -324,6 +327,7 @@ export function useWorkbenchFileBar({
 	focusTerminal,
 	mobile,
 	notifications,
+	questions,
 	reportActionOutcome,
 	rootReference,
 	searchHasResults,
@@ -875,8 +879,8 @@ export function useWorkbenchFileBar({
 		() =>
 			loaded === null || session === null
 				? null
-				: loaded.overlayChanges(session, intl, { notifications }),
-		[intl, loaded, notifications, session],
+				: loaded.overlayChanges(session, intl, { notifications, questions }),
+		[intl, loaded, notifications, questions, session],
 	);
 	const gitSession =
 		loaded === null ? null : { GitSession: loaded.FileBarGitSession, changes, session };

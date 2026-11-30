@@ -1,12 +1,18 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
+import type { CodeEditorMergeConflictLens } from '../../code-editor-merge-conflicts';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { GIT_COMMIT_LANGUAGE_ID } from '../../git-commit-language';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
 import { textEditorHandle } from '../../textEditorHandle';
+import {
+	MergeConflictsController,
+	type MergeConflictLabels,
+	type MergeConflictsRuntime,
+} from './MergeConflictsController';
 import type { QuickDiffMarkLabels } from './quick-diff-decorations';
 import { QuickDiffController, type QuickDiffRuntime } from './QuickDiffController';
 import type { QuickDiffVersions } from './QuickDiffModel';
@@ -33,11 +39,18 @@ const NO_RULERS: number[] = [];
 const NO_VERSIONS: QuickDiffVersions = { primary: null, secondary: null };
 
 /** What the hook needs of Monaco, from what `loadCodeEditor` resolves to. */
-export interface TextEditorRuntime extends QuickDiffRuntime {
-	readonly editor: Pick<typeof editor, 'create'> & QuickDiffRuntime['editor'];
+export interface TextEditorRuntime {
+	readonly editor: MergeConflictsRuntime['editor'] &
+		Pick<typeof editor, 'create'> &
+		QuickDiffRuntime['editor'];
+	readonly languages: MergeConflictsRuntime['languages'] & QuickDiffRuntime['languages'];
 }
 
 interface TextEditorOptions {
+	/** What the marks of merge conflicts and the lenses above them say. */
+	readonly conflictLabels: MergeConflictLabels;
+	/** The lenses above each conflict. */
+	readonly conflictLenses: readonly CodeEditorMergeConflictLens[];
 	readonly host: RefObject<HTMLDivElement | null>;
 	/** What Quick Diff's marks say on hover. */
 	readonly labels: QuickDiffMarkLabels;
@@ -47,6 +60,8 @@ interface TextEditorOptions {
 	readonly name: string;
 	/** Whether the shown document refuses edits, as a version in Git does. */
 	readonly readOnly: boolean;
+	/** Hears a press on a lens, by the line its conflict starts on. */
+	readonly onConflictLens: ((lens: CodeEditorMergeConflictLens, line: number) => void) | undefined;
 	/** Receives the editor's handle once it exists, and null as it goes. */
 	readonly onHandle: ((handle: CodeEditorTextHandle | null) => void) | undefined;
 	/** Hears that the editor took a reveal, by its serial. */
@@ -61,8 +76,9 @@ interface TextEditorOptions {
 	readonly viewStates: CodeEditorViewStates<editor.ICodeEditorViewState>;
 }
 
-/** The view's editor, with its Quick Diff. */
+/** The view's editor, with its merge conflicts and its Quick Diff. */
 interface CreatedTextEditor {
+	readonly conflicts: MergeConflictsController;
 	readonly instance: editor.IStandaloneCodeEditor;
 	readonly quickDiff: QuickDiffController;
 }
@@ -76,10 +92,13 @@ interface CreatedTextEditor {
  * view's owner where `offerEditorContextMenu` lets it.
  */
 export function useTextEditor({
+	conflictLabels,
+	conflictLenses,
 	host,
 	labels: { added, deleted, modified },
 	model,
 	name,
+	onConflictLens,
 	onHandle,
 	onRevealed,
 	readOnly,
@@ -93,26 +112,32 @@ export function useTextEditor({
 	const saveShownReference = useRef<() => void>(() => undefined);
 	const announce = useMemoizedFn((handle: CodeEditorTextHandle | null): void => onHandle?.(handle));
 	const revealed = useMemoizedFn((serial: number): void => onRevealed?.(serial));
+	const pressed = useMemoizedFn((lens: CodeEditorMergeConflictLens, line: number): void =>
+		onConflictLens?.(lens, line),
+	);
 
 	useLayoutEffect(() => {
 		const element = host.current;
 		if (element === null) return undefined;
 		const created = runtime.editor.create(element, TEXT_EDITOR_OPTIONS);
+		const conflicts = new MergeConflictsController(created, runtime, pressed);
 		const quickDiff = new QuickDiffController(created, runtime);
 		const contextMenu = offerEditorContextMenu(created, runtime.editor, (target) =>
 			quickDiff.peekEditorContains(target),
 		);
-		setView({ instance: created, quickDiff });
-		announce(quickDiffTextHandle(textEditorHandle(created, runtime), quickDiff));
+		setView({ conflicts, instance: created, quickDiff });
+		const outer = { ...textEditorHandle(created, runtime), mergeConflicts: conflicts };
+		announce(quickDiffTextHandle(outer, quickDiff));
 		return () => {
 			announce(null);
 			// The shown file's view state outlives the editor.
 			saveShownReference.current();
 			contextMenu.dispose();
+			conflicts.dispose();
 			quickDiff.dispose();
 			created.dispose();
 		};
-	}, [announce, host, runtime]);
+	}, [announce, host, pressed, runtime]);
 
 	useLayoutEffect(() => {
 		if (view === null || model === null) return undefined;
@@ -143,6 +168,10 @@ export function useTextEditor({
 			saveShown();
 		};
 	}, [model, view, viewStateKey, viewStates]);
+
+	useLayoutEffect(() => {
+		view?.conflicts.offer(conflictLabels, conflictLenses);
+	}, [conflictLabels, conflictLenses, view]);
 
 	// After the model's own effect, so Quick Diff compares the model the editor shows.
 	useLayoutEffect(() => {

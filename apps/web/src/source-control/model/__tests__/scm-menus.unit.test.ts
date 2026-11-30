@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { scmRowMenus, type ScmMenuTarget, type ScmRowCommand } from '../scm-menus';
+import { SCM_GROUP_IDS } from '../scm-resource';
 import fixture from './fixtures/vscode-scm-menus.json';
 
-// The fixture holds the pinned VS Code's Git row menus verbatim. Each test evaluates their `when`
-// clauses for one row with VS Code's default settings and sorts them by VS Code's menu rule, so a
-// command the model adds, drops or moves shows here.
+// The fixture holds the pinned VS Code's Git and merge conflict row menus verbatim. Each test
+// evaluates their `when` clauses for one row with VS Code's default settings and sorts them by VS
+// Code's menu rule, so a command the model adds, drops or moves shows here.
 
 const COMMANDS: Readonly<Record<string, ScmRowCommand>> = {
 	'git.clean': 'clean',
@@ -23,10 +24,13 @@ const COMMANDS: Readonly<Record<string, ScmRowCommand>> = {
 	'git.revealInExplorer': 'reveal-in-explorer',
 	'git.stage': 'stage',
 	'git.stageAll': 'stage-all',
+	'git.stageAllMerge': 'stage-all-merge',
 	'git.unstage': 'unstage',
 	'git.unstageAll': 'unstage-all',
 	'git.viewChanges': 'view-changes',
 	'git.viewStagedChanges': 'view-staged-changes',
+	'merge-conflict.accept.all-current': 'accept-all-current',
+	'merge-conflict.accept.all-incoming': 'accept-all-incoming',
 	'workbench.scm.action.collapseAll': 'collapse-all',
 };
 
@@ -110,7 +114,7 @@ const PLATFORMS = [
 ];
 
 describe('scmRowMenus', () => {
-	it.each(['index', 'workingTree'] as const)("matches VS Code's file menus in %s", (group) => {
+	it.each(SCM_GROUP_IDS)("matches VS Code's file menus in %s", (group) => {
 		for (const platform of PLATFORMS) {
 			for (const local of [true, false]) {
 				const target: ScmMenuTarget = { group, kind: 'resource' };
@@ -127,13 +131,13 @@ describe('scmRowMenus', () => {
 		}
 	});
 
-	it.each(['index', 'workingTree'] as const)("matches VS Code's folder menus in %s", (group) => {
+	it.each(SCM_GROUP_IDS)("matches VS Code's folder menus in %s", (group) => {
 		expect(scmRowMenus({ group, kind: 'folder' }, true)).toEqual(
 			vscodeMenus('scm/resourceFolder/context', { scmResourceGroup: group }),
 		);
 	});
 
-	it.each(['index', 'workingTree'] as const)("matches VS Code's group menus in %s", (group) => {
+	it.each(SCM_GROUP_IDS)("matches VS Code's group menus in %s", (group) => {
 		for (const mode of ['list', 'tree'] as const) {
 			expect(scmRowMenus({ group, kind: 'group', mode }, true)).toEqual(
 				vscodeMenus('scm/resourceGroup/context', { scmResourceGroup: group, scmViewMode: mode }),

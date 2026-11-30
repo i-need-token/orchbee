@@ -80,6 +80,10 @@ class FakeEditor {
 	public model: FakeModel | null = null;
 	private detach: { dispose(): void } | null = null;
 
+	public createDecorationsCollection(): object {
+		return { length: 0 };
+	}
+
 	public dispose(): void {
 		this.detach?.dispose();
 		this.disposed = true;
@@ -87,6 +91,14 @@ class FakeEditor {
 	}
 
 	public onContextMenu(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
+	public onDidChangeModel(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
+	public onDidChangeModelContent(): { dispose(): void } {
 		return { dispose: () => undefined };
 	}
 
@@ -151,6 +163,7 @@ describe('CodeEditorTextView', () => {
 					editors.push(created);
 					return created;
 				},
+				registerCommand: () => ({ dispose: () => undefined }),
 			},
 		} as unknown as ComponentProps<typeof CodeEditorTextView>['runtime'];
 		const viewStates = new CodeEditorViewStates<editor.ICodeEditorViewState>();

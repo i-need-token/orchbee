@@ -198,6 +198,7 @@ export function FileBarColumn({
 							commitMessages={commitMessages}
 							notifications={notifications}
 							platform={platform}
+							questions={questions}
 							quickInput={quickInput}
 							ref={sourceControlReference}
 							session={session}

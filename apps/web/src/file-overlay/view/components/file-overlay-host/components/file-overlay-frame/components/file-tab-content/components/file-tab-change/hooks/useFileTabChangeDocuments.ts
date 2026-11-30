@@ -17,8 +17,8 @@ const NO_CHANGES = (): (() => void) => () => undefined;
 
 /**
  * Holds a side's document: a version from Git, the file's content on disk apart from its shared
- * text, the file's text with the Search view's replacements, or the working tree's file as text
- * whatever its name.
+ * text, the file's text with the Search view's replacements or with a side of its merge conflicts,
+ * or the working tree's file as text whatever its name.
  */
 function holdSide(
 	documents: CodeEditorOverlayDocuments,
@@ -27,6 +27,7 @@ function holdSide(
 ): ChangeHold {
 	if (side.kind === 'git') return documents.openVersion(side);
 	if (side.kind === 'disk') return documents.openDisk(side.resource);
+	if (side.kind === 'conflicts') return documents.openConflictSide(side.resource, side.side);
 	if (side.kind === 'replace') {
 		const { key } = side.resource;
 		return documents.openDerived(side.resource, {

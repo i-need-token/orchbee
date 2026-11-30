@@ -1,3 +1,4 @@
+import type { CodeEditorMergeConflicts } from './code-editor-merge-conflicts';
 import type { CodeEditorQuickDiff } from './code-editor-quick-diff';
 
 /**
@@ -138,9 +139,9 @@ export type CodeEditorSearchSeed =
 /**
  * What a text view's owner may do with its editor while the editor exists: list and run the
  * editor's own actions, give it the keys, read and run what VS Code's status bar shows for it, show a
- * widget over it, and act on its Quick Diff. The editor's commands act on the peek's sides in its
- * place while they have the keys. It holds no Monaco object, so it crosses into code that never loads
- * Monaco.
+ * widget over it, and act on its Quick Diff and its text's conflicts. The editor's commands act on the
+ * peek's sides in its place while they have the keys. It holds no Monaco object, so it crosses into
+ * code that never loads Monaco.
  */
 export interface CodeEditorTextHandle {
 	/** Starts a change of the indentation of the model the editor shows; null while it shows none. */
@@ -160,6 +161,8 @@ export interface CodeEditorTextHandle {
 	hasTextFocus(): boolean;
 	/** Starts Go to Line on the model the editor shows; null while it shows none. */
 	goToLine(): CodeEditorGoToLine | null;
+	/** The conflicts in the editor's text; null for a diff's, which marks none. */
+	readonly mergeConflicts: CodeEditorMergeConflicts | null;
 	/** The editor's Quick Diff; null for a diff's, which shows its changes itself. */
 	readonly quickDiff: CodeEditorQuickDiff | null;
 	/**

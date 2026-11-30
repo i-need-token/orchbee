@@ -1,6 +1,7 @@
 import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
+import type { CodeEditorMergeConflictLens } from '../../code-editor-merge-conflicts';
 import type { CodeEditorQuickDiffKind } from '../../code-editor-quick-diff';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
@@ -12,9 +13,13 @@ import { useDocumentModel } from './useDocumentModel';
 import { useTextEditor, type TextEditorRuntime } from './useTextEditor';
 
 interface CodeEditorTextViewProps {
+	/** The lenses above each conflict in the file; pass the same array while they stay the same. */
+	readonly conflictLenses?: readonly CodeEditorMergeConflictLens[] | undefined;
 	readonly document: CodeEditorTextDocument<editor.ITextModel>;
 	/** The file's name: the editor's accessible name, and the name a refusal quotes. */
 	readonly name: string;
+	/** Hears a press on a lens, by the line its conflict starts on. */
+	readonly onConflictLens?: ((lens: CodeEditorMergeConflictLens, line: number) => void) | undefined;
 	/**
 	 * Receives the editor's handle once it exists, and null as it goes. The owner shows the editor's
 	 * menu on the `contextmenu` events the view lets through.
@@ -38,13 +43,17 @@ type CodeEditorTextVersions = Readonly<
 	Record<CodeEditorQuickDiffKind, CodeEditorTextDocument<editor.ITextModel> | null>
 >;
 
+const NO_LENSES: readonly CodeEditorMergeConflictLens[] = [];
+
 /**
  * A text tab's content: the file in the text editor, or the placeholder that says why it is not
  * there. The editor stays mounted behind a placeholder, so the next text document reuses it.
  */
 export function CodeEditorTextView({
+	conflictLenses = NO_LENSES,
 	document,
 	name,
+	onConflictLens,
 	onHandle,
 	onRevealed,
 	reveal = null,
@@ -59,7 +68,20 @@ export function CodeEditorTextView({
 	const model = state.kind === 'text' ? state.model : null;
 	const primary = useDocumentModel(versions?.primary ?? null);
 	const secondary = useDocumentModel(versions?.secondary ?? null);
+	const conflictLabels = useMemo(
+		() => ({
+			acceptBoth: intl.formatMessage(codeEditorMessages.mergeConflictLensAcceptBoth),
+			acceptCurrent: intl.formatMessage(codeEditorMessages.mergeConflictLensAcceptCurrent),
+			acceptIncoming: intl.formatMessage(codeEditorMessages.mergeConflictLensAcceptIncoming),
+			compare: intl.formatMessage(codeEditorMessages.mergeConflictLensCompare),
+			currentNote: intl.formatMessage(codeEditorMessages.mergeConflictCurrentNote),
+			incomingNote: intl.formatMessage(codeEditorMessages.mergeConflictIncomingNote),
+		}),
+		[intl],
+	);
 	useTextEditor({
+		conflictLabels,
+		conflictLenses,
 		host: hostReference,
 		labels: {
 			added: intl.formatMessage(codeEditorMessages.quickDiffAdded),
@@ -68,6 +90,7 @@ export function CodeEditorTextView({
 		},
 		model,
 		name,
+		onConflictLens,
 		onHandle,
 		onRevealed,
 		readOnly: !document.writable,

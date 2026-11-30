@@ -84,6 +84,20 @@ an inline diff editor of the whole file. It shows the text's own model, so an ed
 of the file, and while one of its sides has the keys the editor's commands act on that side. The
 view's owner fills its title bar from the state the handle gives it.
 
+## Merge conflicts
+
+A file tab's editor reads its text for the conflicts a merge left there, whether or not Git lists the
+file, and offers VS Code's four CodeLenses above each; a diff's sides show neither.
+`vscode-merge-conflicts.json` holds what the pinned VS Code's merge conflict extension makes of a set
+of texts, so a text it takes for a conflict is one here too. The CodeLens provider, the conflict
+Actions and the title's buttons exist only while the text holds a conflict.
+
+A lens keeps its place by a decoration, so a press on one drawn before the last edit acts where its
+conflict is then. Accepting takes one undo step and leaves the file unsaved, also from a row of
+Merge Changes, whose file opens for it. Compare Changes opens a diff of the file with each conflict
+replaced by one of its sides; both sides follow the file's unsaved text, where VS Code's keep what it
+held then.
+
 ## Keys, Actions and menu
 
 Monaco's public API neither lists its key bindings nor evaluates their conditions. The editor's

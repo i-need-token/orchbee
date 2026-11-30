@@ -11,7 +11,9 @@ import { useFileOverlayHostContents } from '../../../../../../contexts/file-over
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabGit } from '../file-tab-git/FileTabGit';
 import { FileTabCommitMessage } from './components/file-tab-commit-message/FileTabCommitMessage';
+import { FileTabMergeConflicts } from './components/file-tab-merge-conflicts/FileTabMergeConflicts';
 import { FileTabQuickDiff } from './components/file-tab-quick-diff/FileTabQuickDiff';
+import { useFileTabConflictLenses } from './hooks/useFileTabConflictLenses';
 import { useFileTabQuickDiffVersions } from './hooks/useFileTabQuickDiffVersions';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
@@ -57,12 +59,16 @@ export function FileTabTextEditor({
 	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
 	const versions = useFileTabQuickDiffVersions(documents, document, resource);
+	const { conflictLenses, onConflictLens } = useFileTabConflictLenses(document, resource);
+	const mergeConflicts = handle?.mergeConflicts ?? null;
 	const quickDiff = handle?.quickDiff ?? null;
 	return (
 		<FileTabEditorFrame document={document} handle={handle} tabId={tabId}>
 			<runtime.CodeEditorTextView
+				conflictLenses={conflictLenses}
 				document={document}
 				name={name}
+				onConflictLens={onConflictLens}
 				onHandle={setHandle}
 				onRevealed={onRevealed}
 				reveal={reveal}
@@ -74,6 +80,14 @@ export function FileTabTextEditor({
 			{commitMessage && handle !== null ? (
 				<FileTabCommitMessage document={document} handle={handle} tabId={tabId} />
 			) : null}
+			{mergeConflicts === null ? null : (
+				<FileTabMergeConflicts
+					mergeConflicts={mergeConflicts}
+					name={name}
+					resource={resource}
+					writable={document.writable}
+				/>
+			)}
 			{resource === null ? null : (
 				<FileTabGit quickDiff={quickDiff} resource={resource} tabId={tabId} />
 			)}

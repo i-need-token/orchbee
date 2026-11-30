@@ -1,0 +1,39 @@
+/* VS Code's merge conflict marks: each side's lines in its color, its marker's line in more of it,
+   with the marker's text in the editor's own color. */
+.current {
+	background: var(--ob-sys-color-status-success-surface);
+}
+
+.currentHeader {
+	background:
+		linear-gradient(var(--ob-sys-color-status-success-surface-hover) 0 0),
+		var(--ob-sys-color-status-success-surface);
+}
+
+.incoming {
+	background: var(--ob-sys-color-status-info-surface);
+}
+
+.incomingHeader {
+	background:
+		linear-gradient(var(--ob-sys-color-status-info-surface-hover) 0 0),
+		var(--ob-sys-color-status-info-surface);
+}
+
+.ancestor {
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.ancestorHeader {
+	background:
+		linear-gradient(var(--ob-sys-color-surface-hovered) 0 0), var(--ob-sys-color-surface-subtle);
+}
+
+/* Ahead of the color Monaco gives the text's token. */
+span.marker {
+	color: var(--ob-sys-color-text-primary);
+}
+
+span.note {
+	color: var(--ob-sys-color-text-secondary);
+}

@@ -103,7 +103,14 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 		),
 	};
 	const actions = scmRowActions(runtime, scope);
-	actions.register({ intl: createOrchbeeIntl('en-US'), model, notifications, session });
+	const questions = { ask: () => Promise.resolve(null) };
+	actions.register({
+		intl: createOrchbeeIntl('en-US'),
+		model,
+		notifications,
+		questions,
+		session,
+	});
 	const ran = (): readonly GitMutation[] => port.git.runs().map(({ mutation }) => mutation);
 	return { commands: actions.commands, notifications, port, ran, runtime, workbench };
 }

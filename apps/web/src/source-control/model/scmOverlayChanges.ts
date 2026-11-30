@@ -17,7 +17,10 @@ import {
 	type FileResource,
 	type FileWorkspaceSession,
 } from '../../file-session';
-import type { SourceControlNotifications } from '../types/source-control-ports';
+import type {
+	SourceControlNotifications,
+	SourceControlQuestions,
+} from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
 import { scmNameComparer } from '../utils/scmNameComparer';
 import { scmRelativeFolder } from '../utils/scmRelativeFolder';
@@ -26,6 +29,7 @@ import type { ScmCurrentChange } from './scm-discard';
 import type { ScmGroupId, ScmResource } from './scm-resource';
 import { comparePaths } from './scm-tree';
 import { scmGitRun } from './scm-git-run';
+import { scmStaging } from './scmStaging';
 import { scmWorkspaceOf } from './scmWorkspaceOf';
 import type { ScmRepositoryState, ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
 
@@ -37,9 +41,10 @@ const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 /** What a repository that is no longer listed has, as VS Code's multi-diff then lists nothing. */
 const NO_CHANGES: readonly FileOverlayChange[] = [];
 
-/** Where the overlay's Git commands tell what VS Code's Git tells. */
+/** Where the overlay's Git commands tell and ask what VS Code's Git does. */
 interface ScmOverlayPorts {
 	readonly notifications: SourceControlNotifications;
+	readonly questions: SourceControlQuestions;
 }
 
 interface ListedGroup {
@@ -131,14 +136,17 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	#quickDiff: FileQuickDiffVersions | null = null;
 	#rules: FilePathRules | null = null;
 	readonly #session: FileWorkspaceSession;
+	readonly #staging: ReturnType<typeof scmStaging>;
 	#stop: (() => void) | null = null;
 	readonly #workspace: ScmWorkspace;
 
 	constructor(session: FileWorkspaceSession, intl: IntlShape, ports: ScmOverlayPorts) {
 		this.#compareNames = scmNameComparer(resolveOrchbeeLocale([intl.locale]));
-		this.#git = scmGitRun({ intl, notifications: ports.notifications, session });
+		this.#git = scmGitRun({ ...ports, intl, session });
 		this.#intl = intl;
 		this.#session = session;
+		const separator = (): string => this.#rules?.separator ?? '/';
+		this.#staging = scmStaging({ ...ports, intl, separator, session });
 		this.#workspace = scmWorkspaceOf(session.git);
 	}
 
@@ -223,8 +231,13 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		return value;
 	}
 
-	stage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>> {
-		return this.#changeFile('stage', resource, ['workingTree', 'index'], signal);
+	async stage(
+		{ key }: FileResource,
+		context: Parameters<FileOverlayChanges['stage']>[1],
+	): Promise<ActionResult<void>> {
+		const change = this.#find(key, FILE_GROUPS);
+		if (change === null) return UNCHANGED;
+		return this.#staging.stage([change], 'conflicts-first', context);
 	}
 
 	async stageText(
@@ -244,20 +257,15 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		return this.#git.settle(result.kind === 'error' ? result.error : null);
 	}
 
-	unstage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>> {
-		return this.#changeFile('unstage', resource, ['index'], signal);
+	async unstage({ key }: FileResource, signal: AbortSignal): Promise<ActionResult<void>> {
+		const change = this.#find(key, ['index']);
+		if (change === null) return UNCHANGED;
+		return this.#git.settle(await this.#git.paths('unstage', [change], signal));
 	}
 
-	async #changeFile(
-		op: 'stage' | 'unstage',
-		{ key }: FileResource,
-		among: readonly ScmGroupId[],
-		signal: AbortSignal,
-	): Promise<ActionResult<void>> {
+	#find(key: string, among: readonly ScmGroupId[]): ScmCurrentChange | null {
 		const rules = this.#rules;
-		const change = rules === null ? null : findChange(this.#workspace.state, key, rules, among);
-		if (change === null) return UNCHANGED;
-		return this.#git.settle(await this.#git.paths(op, [change], signal));
+		return rules === null ? null : findChange(this.#workspace.state, key, rules, among);
 	}
 
 	readonly subscribe = (listener: () => void): (() => void) => {
