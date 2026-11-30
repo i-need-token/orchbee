@@ -267,6 +267,14 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.saveAll',
 		'Action that saves every file with unsaved edits among the file overlay’s tabs.',
 	),
+	saveConflictHelp: message(
+		'fileOverlay.saveError.conflictHelp',
+		'Card shown once the diff that resolves a save conflict opens, naming the diff’s title buttons that keep the text in Orchbee or the content on disk.',
+	),
+	saveConflictHelpDontShowAgain: message(
+		'fileOverlay.saveError.conflictHelpDontShowAgain',
+		'Button on the card that explains the save conflict diff, after which the card never shows again on this device.',
+	),
 	saveConflictTitle: message(
 		'fileOverlay.saveError.conflictTitle',
 		'Title of the diff tab that compares a file’s content on disk, on the left, with its text in Orchbee, on the right, after a save failed because the file on disk is newer. {name} is the file name.',

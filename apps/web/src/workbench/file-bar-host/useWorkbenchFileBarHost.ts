@@ -210,6 +210,7 @@ export function useWorkbenchFileBarHost({
 		contents: fileTabContents.shown,
 		notifications,
 		openFile: fileOverlay.openFile,
+		storage: layoutStorage,
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,
 	});

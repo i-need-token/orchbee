@@ -75,6 +75,9 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.revertError.failed': '无法还原“{name}”。',
 	'fileOverlay.saveError.busy': '无法保存“{name}”：文件正被其他程序使用。',
 	'fileOverlay.saveError.compare': '比较',
+	'fileOverlay.saveError.conflictHelp':
+		'使用编辑器工具栏中的操作来撤消你的更改，或用你的更改覆盖文件内容。',
+	'fileOverlay.saveError.conflictHelpDontShowAgain': '不再显示',
 	'fileOverlay.saveError.conflictTitle': '{name}（文件中）↔ {name}（Orchbee 中）- 解决保存冲突',
 	'fileOverlay.saveError.disconnected': '无法保存“{name}”：与所在机器的连接已断开。',
 	'fileOverlay.saveError.diskFull': '无法保存“{name}”：磁盘已满。',

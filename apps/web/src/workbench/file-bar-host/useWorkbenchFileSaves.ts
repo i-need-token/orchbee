@@ -26,6 +26,7 @@ import {
 	type WorkbenchFileOverlayTabInput,
 } from '../actions/workbench-action-ids';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
+import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
 import { WorkbenchFileSaves, type WorkbenchFileSaveTarget } from './WorkbenchFileSaves';
 
 interface UseWorkbenchFileSavesOptions {
@@ -35,6 +36,8 @@ interface UseWorkbenchFileSavesOptions {
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	/** Opens a file or a diff in the shown Workspace's overlay. */
 	readonly openFile: FileOverlayOpenFile;
+	/** Where Don't Show Again on the save conflict's help stays. */
+	readonly storage: SaveConflictHelpStorage | undefined;
 	/** The overlay's, which its title buttons offer the conflict's Actions through. */
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 	readonly workspaceId: string | null;
@@ -62,6 +65,7 @@ export function useWorkbenchFileSaves({
 	contents,
 	notifications,
 	openFile,
+	storage,
 	typedRuntime,
 	workspaceId,
 }: UseWorkbenchFileSavesOptions): FileTabContentPort {
@@ -113,7 +117,7 @@ export function useWorkbenchFileSaves({
 		notifications.notify(request),
 	);
 	const [saves] = React.useState(
-		() => new WorkbenchFileSaves({ compare, format, formatLabel, notify }),
+		() => new WorkbenchFileSaves({ compare, format, formatLabel, notify, storage }),
 	);
 	React.useEffect(() => () => saves.dispose(), [saves]);
 
@@ -163,11 +167,11 @@ export function useWorkbenchFileSaves({
 			return target === null ? null : { diff, target };
 		};
 		const invocation: ActionInvocation = { scope: actionScope, source: 'programmatic' };
-		/** Closes the diff once its conflict is resolved and shows the file, as VS Code does. */
+		/** Closes the diff once its conflict is resolved and shows the file with the keys, as VS Code does. */
 		const resolved = (diff: FileTab, target: WorkbenchFileSaveTarget): void => {
-			void typedRuntime.execute(
-				WORKBENCH_ACTION_IDS.selectFileOverlayTab,
-				{ tabId: `file:${target.resource.key}`, workspaceId },
+			saves.conflictResolved();
+			void openFile(
+				{ focus: true, preview: false, resource: target.resource, workspaceId },
 				invocation,
 			).completion;
 			void typedRuntime.execute(
@@ -204,7 +208,10 @@ export function useWorkbenchFileSaves({
 							if (target === null) return UNCHANGED;
 							context.markCommitted();
 							// A failure says so on its card.
-							return (await saves.save(target, { force: true })) ? COMPLETED : UNCHANGED;
+							const fromConflict = conflictOf(input) !== null;
+							return (await saves.save(target, { force: true }, fromConflict))
+								? COMPLETED
+								: UNCHANGED;
 						},
 					},
 					id,
@@ -340,7 +347,17 @@ export function useWorkbenchFileSaves({
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [actionScope, contents, openDiskDiff, save, saves, targetOf, typedRuntime, workspaceId]);
+	}, [
+		actionScope,
+		contents,
+		openDiskDiff,
+		openFile,
+		save,
+		saves,
+		targetOf,
+		typedRuntime,
+		workspaceId,
+	]);
 
 	return React.useMemo<FileTabContentPort>(
 		() => ({ closed: () => undefined, revert, save }),

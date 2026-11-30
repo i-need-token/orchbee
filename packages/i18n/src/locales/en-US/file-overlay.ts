@@ -74,6 +74,9 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.revertError.failed': 'Failed to revert “{name}”.',
 	'fileOverlay.saveError.busy': 'Failed to save “{name}”: The file is in use by another program.',
 	'fileOverlay.saveError.compare': 'Compare',
+	'fileOverlay.saveError.conflictHelp':
+		'Use the actions in the editor tool bar to either undo your changes or overwrite the content of the file with your changes.',
+	'fileOverlay.saveError.conflictHelpDontShowAgain': 'Don’t Show Again',
 	'fileOverlay.saveError.conflictTitle':
 		'{name} (in file) ↔ {name} (in Orchbee) - Resolve save conflict',
 	'fileOverlay.saveError.disconnected':
