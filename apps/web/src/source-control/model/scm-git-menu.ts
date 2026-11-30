@@ -75,6 +75,7 @@ const STASH: ScmGitSubmenu = {
 		['stash-apply-latest', 'stash-apply'],
 		['stash-pop-latest', 'stash-pop'],
 		['stash-drop', 'stash-drop-all'],
+		['stash-view'],
 	],
 	id: 'menu.stash',
 	title: sourceControlMessages.stashMenu,

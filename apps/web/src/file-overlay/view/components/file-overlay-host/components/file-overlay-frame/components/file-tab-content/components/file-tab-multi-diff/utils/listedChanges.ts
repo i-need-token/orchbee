@@ -9,7 +9,12 @@ export function listedChanges(
 	changes: FileOverlayChanges,
 	list: FileTabChangeList,
 ): readonly FileOverlayChange[] | null {
-	return list.kind === 'commit-diff'
-		? changes.commit(list.repository, list.commit, list.parent)
-		: changes.group(list.repository, list.group);
+	switch (list.kind) {
+		case 'commit-diff':
+			return changes.commit(list.repository, list.commit, list.parent);
+		case 'multi-diff':
+			return changes.group(list.repository, list.group);
+		case 'stash-diff':
+			return changes.stash(list);
+	}
 }

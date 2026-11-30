@@ -171,6 +171,10 @@
 	composes: codicon-git-commit from global;
 }
 
+.gitStashApply {
+	composes: codicon-git-stash-apply from global;
+}
+
 .goToFile {
 	composes: codicon-go-to-file from global;
 }

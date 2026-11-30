@@ -17,6 +17,7 @@ export type {
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
 	FileOverlayStagedText,
+	FileOverlayStashCommand,
 	FileOverlayTitleActions,
 	FileOverlayTitleButton,
 	FileSaveDecision,

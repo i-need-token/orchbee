@@ -96,7 +96,10 @@ const FILE_COMMANDS: Readonly<Record<FileTabMultiDiff['group'], MultiDiffFileCom
 	},
 };
 
-/** VS Code's title shows one of them, by its order 100 in the `navigation` group. */
+/** The place of Collapse All Diffs and Expand All Diffs in VS Code's `navigation` group. */
+const TITLE_ORDER = 100;
+
+/** VS Code's title shows one of them. */
 const TITLE_ITEMS: readonly FileTabTitleItem[] = [
 	{
 		actionId: MULTI_DIFF_ACTION_IDS.collapseAll,
@@ -214,7 +217,7 @@ export function useMultiDiffActions(
 			for (const registration of registrations) registration.dispose();
 		};
 	}, [actionRuntime, actionScope, handle]);
-	useFileTabTitleButtons(TITLE_ITEMS);
+	useFileTabTitleButtons(TITLE_ITEMS, TITLE_ORDER);
 	return useMemo((): readonly CodeEditorMultiDiffAction[] => {
 		const invocation = { scope: actionScope, source: 'button' } as const;
 		const openFile: CodeEditorMultiDiffAction = {

@@ -38,6 +38,7 @@ import { scmBranchCommands } from './scmBranchCommands';
 import { scmCheckoutCommands } from './scmCheckoutCommands';
 import { scmCommitCommands } from './scmCommitCommands';
 import type { ScmGitCommandRun } from './scm-git-command-run';
+import { openScmTab } from './openScmTab';
 import { ScmGitCommandContext, type ScmGitMemory } from './ScmGitCommandContext';
 import { scmRemoteCommands } from './scmRemoteCommands';
 import { scmRemoteListCommands } from './scmRemoteListCommands';
@@ -103,7 +104,8 @@ function scmGitActionId(kind: ScmGitCommandKind): ScmGitActionId {
 }
 
 function registerGitActions(
-	runtime: TypedActionRuntime<ScmGitActionCatalog>,
+	runtime: ActionRuntime,
+	typed: TypedActionRuntime<ScmGitActionCatalog>,
 	scope: ActionScope,
 	memory: ScmGitMemory,
 	options: ScmGitActionsOptions,
@@ -112,8 +114,15 @@ function registerGitActions(
 	const git = new ScmGitCommandContext({
 		...options,
 		memory,
+		openChange: (context, change) =>
+			openScmTab(runtime, scope, context, {
+				change,
+				focus: true,
+				preview: true,
+				workspaceId: session.workspaceId,
+			}),
 		runCommand: (repository, kind) => {
-			runtime.execute(scmGitActionId(kind), { repository }, { scope, source: 'button' });
+			typed.execute(scmGitActionId(kind), { repository }, { scope, source: 'button' });
 		},
 	});
 	const remotes = scmRemoteListCommands(git);
@@ -169,7 +178,7 @@ function registerGitActions(
 			input: ScmGitActionInput,
 		) => Promise<ActionResult<void>>,
 	): ActionDisposable =>
-		runtime.register(
+		typed.register(
 			scope,
 			defineAction({
 				category: SCM_GIT_CATEGORY,
@@ -240,6 +249,6 @@ export function scmGitActions(runtime: ActionRuntime, scope: ActionScope): ScmGi
 				typed.execute(scmGitActionId(command.kind), input(repository, command), { scope, source }),
 			title: (command) => SCM_GIT_COMMAND_TITLES[command.kind],
 		},
-		register: (options) => registerGitActions(typed, scope, memory, options),
+		register: (options) => registerGitActions(runtime, typed, scope, memory, options),
 	};
 }

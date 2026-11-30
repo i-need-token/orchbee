@@ -1,6 +1,7 @@
 import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
 import { sourceControlMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 
+import type { FileTabChangeInput } from '../../file-overlay';
 import {
 	filePathKey,
 	type FileError,
@@ -38,6 +39,11 @@ interface ScmGitCommandContextOptions {
 	readonly memory: ScmGitMemory;
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
+	/** Opens what a command shows as a preview tab, with the keys. */
+	readonly openChange: (
+		context: ActionExecutionContext,
+		change: FileTabChangeInput,
+	) => Promise<ActionResult<void>>;
 	readonly questions: SourceControlQuestions;
 	readonly quickInput: SourceControlQuickInput;
 	/** Runs another Git command of a repository, which a notice offered. */
@@ -97,6 +103,7 @@ export class ScmGitCommandContext {
 	readonly intl: IntlShape;
 	readonly memory: ScmGitMemory;
 	readonly model: SourceControlModel;
+	readonly openChange: ScmGitCommandContextOptions['openChange'];
 	readonly quickInput: SourceControlQuickInput;
 	readonly session: FileWorkspaceSession;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
@@ -111,6 +118,7 @@ export class ScmGitCommandContext {
 		this.intl = options.intl;
 		this.memory = options.memory;
 		this.model = options.model;
+		this.openChange = options.openChange;
 		this.quickInput = options.quickInput;
 		this.session = options.session;
 		this.unsavedFiles = options.unsavedFiles;

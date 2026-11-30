@@ -28,6 +28,7 @@ function followingOf(input: FileTab['input']): TimelineFollowing {
 			return { kind: 'file', resource: input.resource };
 		case 'commit-diff':
 		case 'multi-diff':
+		case 'stash-diff':
 			return { kind: 'keep' };
 		case 'markdown-preview':
 			return { kind: 'unsaved', name: splitFileTabPath(input.resource.path).name };

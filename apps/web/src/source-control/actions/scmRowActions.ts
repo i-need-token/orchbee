@@ -24,7 +24,7 @@ import {
 } from '@orchbee/i18n';
 import { z } from 'zod';
 
-import { FILE_OVERLAY_ACTION_IDS, type FileOverlayActionCatalog } from '../../file-overlay';
+import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
 import {
 	filePathKey,
 	type FileError,
@@ -58,11 +58,10 @@ import type {
 import { gitRequestId } from '../utils/gitRequestId';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
 import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from './scm-action-categories';
+import { openScmTab, type ScmOpenTabInput } from './openScmTab';
 import { scmActionInput } from './scmActionInput';
 
 const OPEN_FILE = FILE_OVERLAY_ACTION_IDS.openFile;
-
-type OpenFileInput = ActionInputFor<FileOverlayActionCatalog, typeof OPEN_FILE>;
 
 const SCM_ROW_ACTION_IDS = {
 	closeOtherRepositories: 'source-control.repository.close-others',
@@ -207,7 +206,7 @@ function multiDiffInput(
 	{ group, repository }: ScmGroupInput,
 	reveal: string | null,
 	{ focus, preview }: ScmOpenOptions,
-): OpenFileInput {
+): ScmOpenTabInput {
 	const title = intl.formatMessage(sourceControlMessages.multiDiffTitle, { group });
 	return {
 		change: { group, kind: 'multi-diff', repository, reveal, title },
@@ -215,11 +214,6 @@ function multiDiffInput(
 		preview,
 		workspaceId: session.workspaceId,
 	};
-}
-
-/** An open Action's result as the Action that ran it reports it: a refusal or failure, or done. */
-function openResult(result: ActionResult): ActionResult<void> {
-	return result.kind === 'completed' || result.kind === 'unchanged' ? COMPLETED : result;
 }
 
 function shownWhen(condition: boolean): ActionAvailability {
@@ -370,7 +364,7 @@ function currentResource(
 function bindOpen(
 	runtime: ActionRuntime,
 	scope: ActionScope,
-	inputs: readonly OpenFileInput[],
+	inputs: readonly ScmOpenTabInput[],
 	title: MessageDescriptor,
 ): ScmBoundCommand | null {
 	const [first, ...rest] = inputs;
@@ -399,7 +393,7 @@ function bindOpenFiles(
 	const rules = options?.model.state.rules ?? null;
 	if (options === null || rules === null) return null;
 	const { workspaceId } = options.session;
-	const inputs = new Map<string, OpenFileInput>();
+	const inputs = new Map<string, ScmOpenTabInput>();
 	for (const path of paths(options)) {
 		const key = filePathKey(path, rules);
 		if (inputs.has(key)) continue;
@@ -428,7 +422,7 @@ function bindOpenChanges(
 	const rules = options?.model.state.rules ?? null;
 	if (options === null || rules === null) return null;
 	const { intl, session } = options;
-	const inputs = changes.flatMap((change): OpenFileInput[] => {
+	const inputs = changes.flatMap((change): ScmOpenTabInput[] => {
 		const resource = currentResource(options, change);
 		const opening =
 			resource === null ? null : scmChangeOpening(resource, change.repository, rules, intl);
@@ -743,15 +737,10 @@ function registerRowActions(
 		});
 	};
 
-	/** Runs the overlay's open Action for this Action, reporting its refusal or failure as its own. */
-	const open = async (
+	const open = (
 		context: ActionExecutionContext,
-		input: OpenFileInput,
-	): Promise<ActionResult<void>> => {
-		context.markCommitted();
-		const execution = runtime.execute(OPEN_FILE, input, { scope, source: context.source });
-		return openResult(await execution.completion);
-	};
+		input: ScmOpenTabInput,
+	): Promise<ActionResult<void>> => openScmTab(runtime, scope, context, input);
 	const viewChanges = (
 		context: ActionExecutionContext,
 		input: ScmGroupInput,

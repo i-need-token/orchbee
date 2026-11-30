@@ -7,7 +7,9 @@ import type {
 	FileOverlayFileChanges,
 	FileOverlayQuickDiffVersions,
 	FileOverlayStagedText,
+	FileOverlayStashCommand,
 	FileTabChange,
+	FileTabStashDiff,
 } from '../../file-overlay';
 import {
 	filePathChild,
@@ -34,6 +36,7 @@ import { comparePaths } from './scm-tree';
 import { scmGitRun } from './scm-git-run';
 import { scmCommitChangeSides } from './scmCommitChangeSides';
 import { ScmCommitChanges } from './ScmCommitChanges';
+import { scmChangeStash } from './scmChangeStash';
 import { scmRepositoryOf } from './scmRepositoryOf';
 import { scmStaging } from './scmStaging';
 import { scmWorkspaceOf } from './scmWorkspaceOf';
@@ -63,6 +66,12 @@ interface ListedCommit {
 interface ListedGroup {
 	readonly resources: readonly ScmResource[];
 	readonly rules: FilePathRules;
+	readonly value: readonly FileOverlayChange[];
+}
+
+interface ListedStash {
+	readonly others: readonly FileOverlayChange[];
+	readonly tracked: readonly FileOverlayChange[];
 	readonly value: readonly FileOverlayChange[];
 }
 
@@ -133,8 +142,10 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	readonly #listeners = new Set<() => void>();
 	/** The last answer, which a file's tab asks for again each time it renders. */
 	#quickDiff: FileQuickDiffVersions | null = null;
+	readonly #questions: SourceControlQuestions;
 	#rules: FilePathRules | null = null;
 	readonly #session: FileWorkspaceSession;
+	readonly #stashes = new Map<string, ListedStash>();
 	readonly #staging: ReturnType<typeof scmStaging>;
 	#stop: (() => void) | null = null;
 	readonly #workspace: ScmWorkspace;
@@ -151,6 +162,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		});
 		this.#gitSessions = ports.gitSessions;
 		this.#intl = intl;
+		this.#questions = ports.questions;
 		this.#session = session;
 		const separator = (): string => this.#rules?.separator ?? '/';
 		this.#staging = scmStaging({ ...ports, intl, separator, session });
@@ -249,6 +261,21 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		return value;
 	}
 
+	changeStash(
+		command: FileOverlayStashCommand,
+		stash: FileTabStashDiff,
+		context: Parameters<FileOverlayChanges['changeStash']>[2],
+		close: () => void,
+	): Promise<ActionResult<void>> {
+		const options = {
+			git: this.#git,
+			intl: this.#intl,
+			questions: this.#questions,
+			session: this.#session,
+		};
+		return this.#kept(() => scmChangeStash(options, command, stash, context, close));
+	}
+
 	async isLink({ path }: FileResource, signal: AbortSignal): Promise<boolean> {
 		const stated = await this.#session.tree.stat([path], signal);
 		const [item] = stated.kind === 'ok' ? stated.value : [];
@@ -292,6 +319,24 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		});
 	}
 
+	stash({
+		commit,
+		parent,
+		repository,
+		untracked,
+	}: FileTabStashDiff): readonly FileOverlayChange[] | null {
+		const tracked = this.commit(repository, commit, parent);
+		const others = untracked === null ? NO_CHANGES : this.commit(repository, untracked, null);
+		if (tracked === null || others === null) return null;
+		if (others.length === 0) return tracked;
+		const id = `${commit}\0${repository}`;
+		const known = this.#stashes.get(id);
+		if (known?.others === others && known.tracked === tracked) return known.value;
+		const value = [...tracked, ...others];
+		this.#stashes.set(id, { others, tracked, value });
+		return value;
+	}
+
 	async unstage({ key }: FileResource, signal: AbortSignal): Promise<ActionResult<void>> {
 		const change = this.#find(key, ['index']);
 		if (change === null) return UNCHANGED;
@@ -323,6 +368,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 				unfollow();
 				this.#commits.clear();
 				this.#commitLists.clear();
+				this.#stashes.clear();
 			};
 		}
 		return () => {

@@ -11,6 +11,7 @@ export function fileTabName(input: FileTabInput, fileName: string, intl: IntlSha
 		case 'change':
 		case 'commit-diff':
 		case 'multi-diff':
+		case 'stash-diff':
 			return input.title;
 		case 'markdown-preview': {
 			const { lockedTitle, title } = markdownPreviewMessages;

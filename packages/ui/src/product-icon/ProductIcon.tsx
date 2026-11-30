@@ -47,6 +47,7 @@ export type ProductIconName =
 	| 'git-branch-conflicts'
 	| 'git-branch-staged-changes'
 	| 'git-commit'
+	| 'git-stash-apply'
 	| 'go-to-file'
 	| 'history'
 	| 'info'
@@ -151,6 +152,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'git-branch-conflicts' && styles['gitBranchConflicts'],
 				name === 'git-branch-staged-changes' && styles['gitBranchStagedChanges'],
 				name === 'git-commit' && styles['gitCommit'],
+				name === 'git-stash-apply' && styles['gitStashApply'],
 				name === 'go-to-file' && styles['goToFile'],
 				name === 'history' && styles['history'],
 				name === 'info' && styles['info'],

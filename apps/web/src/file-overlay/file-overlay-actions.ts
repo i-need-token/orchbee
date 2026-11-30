@@ -234,9 +234,14 @@ function changeSide(input: unknown): FileChangeSide | null {
 
 function change(input: unknown): FileTabChangeInput | null {
 	if (!isRecord(input) || !isName(input['title'])) return null;
-	const { commit, group, kind, left, parent, repository, reveal, title } = input;
-	if (kind === 'commit-diff' || kind === 'multi-diff') {
+	const { commit, group, kind, left, parent, repository, reveal, title, untracked } = input;
+	if (kind === 'commit-diff' || kind === 'multi-diff' || kind === 'stash-diff') {
 		if (!isName(repository) || (reveal !== null && !isName(reveal))) return null;
+		if (kind === 'stash-diff') {
+			return isGitRef(commit) && isGitRef(parent) && (untracked === null || isGitRef(untracked))
+				? { commit, kind, parent, repository, reveal: null, title, untracked }
+				: null;
+		}
 		if (kind === 'commit-diff') {
 			return isGitRef(commit) && (parent === null || isGitRef(parent))
 				? { commit, kind, parent, repository, reveal, title }

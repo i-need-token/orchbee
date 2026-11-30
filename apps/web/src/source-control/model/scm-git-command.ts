@@ -51,6 +51,7 @@ export const SCM_GIT_COMMAND_TITLES = {
 	'stash-pop': sourceControlMessages.stashPop,
 	'stash-pop-latest': sourceControlMessages.stashPopLatest,
 	'stash-staged': sourceControlMessages.stashStaged,
+	'stash-view': sourceControlMessages.stashView,
 	sync: sourceControlMessages.sync,
 	'undo-commit': sourceControlMessages.undoCommit,
 } as const satisfies Record<string, MessageDescriptor>;

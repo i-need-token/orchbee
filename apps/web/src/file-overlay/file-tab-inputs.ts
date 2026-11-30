@@ -110,8 +110,26 @@ interface FileTabCommitDiff {
 	readonly title: string;
 }
 
+/**
+ * A stash's changes in one list, as VS Code's Git shows a stash: from the commit it was made on to its
+ * files, the untracked ones it holds among them.
+ */
+export interface FileTabStashDiff {
+	/** The stash's whole hash, which names it however the list of stashes changes. */
+	readonly commit: string;
+	readonly kind: 'stash-diff';
+	/** The whole hash of the commit it was made on. */
+	readonly parent: string;
+	readonly repository: string;
+	/** A stash opens at its first change. */
+	readonly reveal: null;
+	readonly title: string;
+	/** The whole hash of the commit that holds its untracked files; null for none. */
+	readonly untracked: string | null;
+}
+
 /** What a tab that lists changes shows. */
-export type FileTabChangeList = FileTabCommitDiff | FileTabMultiDiff;
+export type FileTabChangeList = FileTabCommitDiff | FileTabMultiDiff | FileTabStashDiff;
 
 /**
  * What a tab opened from Source Control or the Timeline shows, with the title its opener gave it, as

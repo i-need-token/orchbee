@@ -1,7 +1,8 @@
 import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
 import { sourceControlMessages, type MessageDescriptor } from '@orchbee/i18n';
 
-import type { FileResult, GitStash } from '../../file-session';
+import type { GitStash } from '../../file-session';
+import { readGitStashes } from '../model/readGitStashes';
 import type { SourceControlPickEntry } from '../types/source-control-ports';
 import { scmRelativeTime } from '../utils/scmRelativeTime';
 import {
@@ -22,7 +23,8 @@ type ScmStashCommands = Readonly<
 		| 'stash-include-untracked'
 		| 'stash-pop'
 		| 'stash-pop-latest'
-		| 'stash-staged',
+		| 'stash-staged'
+		| 'stash-view',
 		ScmGitCommandRun
 	>
 >;
@@ -81,22 +83,6 @@ export function scmStashCommands(git: ScmGitCommandContext): ScmStashCommands {
 		return git.settle(result.error);
 	};
 
-	/** Every stash as it is now, the latest first. */
-	const readStashes = async (
-		repository: string,
-		signal: AbortSignal,
-	): Promise<FileResult<readonly GitStash[]>> => {
-		const stashes: GitStash[] = [];
-		let cursor: string | undefined;
-		for (;;) {
-			const page = await session.git.stashes({ cursor, repository }, signal);
-			if (page.kind === 'error') return page;
-			stashes.push(...page.value.stashes);
-			if (page.value.cursor === null) return { kind: 'ok', value: stashes };
-			cursor = page.value.cursor;
-		}
-	};
-
 	/** VS Code's `pickStash`: each stash by its number and description, with its age and branch. */
 	const pickStash = (
 		context: ActionExecutionContext,
@@ -107,7 +93,7 @@ export function scmStashCommands(git: ScmGitCommandContext): ScmStashCommands {
 			context,
 			{ placeholder: intl.formatMessage(placeholder) },
 			async (signal) => {
-				const read = await readStashes(repository, signal);
+				const read = await readGitStashes(session.git, repository, signal);
 				if (read.kind === 'error') return read;
 				const now = Date.now();
 				const entries = read.value.map((stash): SourceControlPickEntry<GitStash | null> => {
@@ -189,7 +175,7 @@ export function scmStashCommands(git: ScmGitCommandContext): ScmStashCommands {
 
 	/** `git.stashDropAll`: after VS Code's question, which counts them. */
 	const dropAll: ScmGitCommandRun = async (context, repository) => {
-		const read = await readStashes(repository, context.signal);
+		const read = await readGitStashes(session.git, repository, context.signal);
 		if (read.kind === 'error') return git.settle(read.error);
 		const count = read.value.length;
 		if (count === 0) return git.tell(sourceControlMessages.stashNoneLatest, 'info');
@@ -197,6 +183,24 @@ export function scmStashCommands(git: ScmGitCommandContext): ScmStashCommands {
 		const answer = await git.ask(context, question, [sourceControlMessages.stashDropYes]);
 		if (answer === null) return SCM_GIT_CANCELLED;
 		return git.completed(await git.run(context, { op: 'stash-clear', repository }, 'running'));
+	};
+
+	/** `git.stashView`: everything the stash holds, in one list. */
+	const view: ScmGitCommandRun = async (context, repository) => {
+		const picked = await pickStash(context, repository, sourceControlMessages.stashViewPick);
+		if (picked.kind === 'ended') return picked.result;
+		const { commit, description, index, parents } = picked.value;
+		const [parent, , untracked = null] = parents;
+		if (parent === undefined) return SCM_GIT_UNCHANGED;
+		return git.openChange(context, {
+			commit,
+			kind: 'stash-diff',
+			parent,
+			repository,
+			reveal: null,
+			title: intl.formatMessage(sourceControlMessages.stashViewTitle, { description, index }),
+			untracked,
+		});
 	};
 
 	return {
@@ -210,5 +214,6 @@ export function scmStashCommands(git: ScmGitCommandContext): ScmStashCommands {
 		'stash-pop': bringBackPicked('stash-pop', sourceControlMessages.stashPopPick),
 		'stash-pop-latest': bringBackLatest('stash-pop'),
 		'stash-staged': (context, repository) => createStash(context, repository, { staged: true }),
+		'stash-view': view,
 	};
 }

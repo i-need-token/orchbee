@@ -13,7 +13,7 @@ import type { ComponentType, Ref, RefObject } from 'react';
 import type { CodeEditorSearchSeed } from '../../code-editor';
 import type { FileResource } from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
-import type { FileChangeSide, FileTabChange } from '../file-tab-inputs';
+import type { FileChangeSide, FileTabChange, FileTabStashDiff } from '../file-tab-inputs';
 import type { FileOverlayEvent, FileOverlayPipPosition } from '../model';
 import type { FileOverlayStore, FileTabContents } from '../workspace-stores';
 
@@ -257,6 +257,9 @@ export interface FileOverlayStagedText {
 	readonly text: string;
 }
 
+/** What a shown stash's title offers. */
+export type FileOverlayStashCommand = 'apply' | 'drop';
+
 /**
  * Source Control's changes in the shown Workspace, as the overlay's tabs follow them and change
  * them: a multi-diff tab lists a group's, as VS Code's multi-diff follows an SCM group, and a file's
@@ -269,6 +272,17 @@ export interface FileOverlayChanges {
 	 * staged one's; null while the file has none to compare, as an untracked file has none.
 	 */
 	change(resource: FileResource): FileTabChange | null;
+	/**
+	 * Applies or drops a stash, as the buttons of VS Code's stash editor do, and calls `close` where
+	 * they close it: before its changes come back, and after it was dropped, which asks first. Nothing
+	 * happens to a stash that is gone. It marks its Action committed itself.
+	 */
+	changeStash(
+		command: FileOverlayStashCommand,
+		stash: FileTabStashDiff,
+		context: Pick<ActionExecutionContext, 'markCommitted' | 'signal'>,
+		close: () => void,
+	): Promise<ActionResult<void>>;
 	/**
 	 * A commit's changes from its parent, or from nothing without one, in Git's order; null until
 	 * they are read.
@@ -306,6 +320,11 @@ export interface FileOverlayChanges {
 		content: FileOverlayStagedText,
 		signal: AbortSignal,
 	): Promise<ActionResult<void>>;
+	/**
+	 * A stash's changes from the commit it was made on, then the untracked files it holds; null until
+	 * they are read.
+	 */
+	stash(stash: FileTabStashDiff): readonly FileOverlayChange[] | null;
 	/** Calls `listener` after any change; the returned function stops following. */
 	subscribe(listener: () => void): () => void;
 	/** Unstage Changes for one file, as VS Code's runs on the file of an editor. */

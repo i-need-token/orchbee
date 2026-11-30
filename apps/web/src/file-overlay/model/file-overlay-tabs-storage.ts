@@ -98,6 +98,15 @@ const StoredTabSchema = z.discriminatedUnion('kind', [
 		reveal: z.null(),
 		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
 	}),
+	z.strictObject({
+		commit: StoredGitRefSchema,
+		kind: z.literal('stash-diff'),
+		parent: StoredGitRefSchema,
+		repository: StoredPathSchema,
+		reveal: z.null(),
+		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
+		untracked: StoredGitRefSchema.nullable(),
+	}),
 ]);
 
 const StoredWorkspaceSchema = z.strictObject({

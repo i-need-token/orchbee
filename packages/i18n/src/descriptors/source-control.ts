@@ -884,6 +884,10 @@ export const sourceControlMessages = defineMessages({
 		'Answer that stashes without the unsaved changes.',
 	),
 	stashApply: message('sourceControl.actions.stashApply', 'Title of the Apply Stash Action.'),
+	stashApplyEditor: message(
+		'sourceControl.actions.stashApplyEditor',
+		'Title of the Apply Stash button of a shown stash.',
+	),
 	stashApplyLatest: message(
 		'sourceControl.actions.stashApplyLatest',
 		'Title of the Apply Latest Stash Action.',
@@ -900,6 +904,10 @@ export const sourceControlMessages = defineMessages({
 	stashDropAllQuestion: message(
 		'sourceControl.stash.dropAllQuestion',
 		'Question before dropping every stash.',
+	),
+	stashDropEditor: message(
+		'sourceControl.actions.stashDropEditor',
+		'Title of the Drop Stash button of a shown stash.',
 	),
 	stashDropPick: message('sourceControl.stash.dropPick', 'Placeholder of the Drop Stash picker.'),
 	stashDropQuestion: message(
@@ -958,6 +966,10 @@ export const sourceControlMessages = defineMessages({
 	),
 	stashView: message('sourceControl.actions.stashView', 'Title of the View Stash Action.'),
 	stashViewPick: message('sourceControl.stash.viewPick', 'Placeholder of the View Stash picker.'),
+	stashViewTitle: message(
+		'sourceControl.stash.viewTitle',
+		'Title of the tab that shows a stash’s changes.',
+	),
 	statusAddedByThem: message('sourceControl.status.addedByThem', 'Hover text of a Git status.'),
 	statusAddedByUs: message('sourceControl.status.addedByUs', 'Hover text of a Git status.'),
 	statusBothAdded: message('sourceControl.status.bothAdded', 'Hover text of a Git status.'),

@@ -204,6 +204,8 @@ export function fileTabId(input: FileTabInput): string {
 			return input.locked ? `markdown-preview:${input.resource.key}` : 'markdown-preview';
 		case 'multi-diff':
 			return `multi-diff:${input.group}:${input.repository}`;
+		case 'stash-diff':
+			return `stash-diff:${input.commit}:${input.repository}`;
 		case 'untitled':
 			return `untitled:${input.name}`;
 	}
@@ -224,6 +226,7 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 		case 'commit-diff':
 		case 'markdown-preview':
 		case 'multi-diff':
+		case 'stash-diff':
 		case 'untitled':
 			return null;
 	}
@@ -231,7 +234,18 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 
 /** Whether a tab lists changes, which names no file. */
 export function isFileTabChangeList(input: FileTabInput): input is FileTabChangeList {
-	return input.kind === 'commit-diff' || input.kind === 'multi-diff';
+	switch (input.kind) {
+		case 'commit-diff':
+		case 'multi-diff':
+		case 'stash-diff':
+			return true;
+		case 'change':
+		case 'commit-message':
+		case 'file':
+		case 'markdown-preview':
+		case 'untitled':
+			return false;
+	}
 }
 
 /**
@@ -248,6 +262,7 @@ export function fileTabPath(input: FileTabInput): string {
 			return input.resource.path;
 		case 'commit-diff':
 		case 'multi-diff':
+		case 'stash-diff':
 			return input.repository;
 		case 'untitled':
 			return input.name;

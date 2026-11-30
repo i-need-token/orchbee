@@ -23,7 +23,13 @@ export {
 	splitFileTabPath,
 	writeFileOverlayPipPosition,
 } from './model';
-export type { FileChangeSide, FileTabChange, FileTabCommitMessageInput } from './file-tab-inputs';
+export type {
+	FileChangeSide,
+	FileTabChange,
+	FileTabChangeInput,
+	FileTabCommitMessageInput,
+	FileTabStashDiff,
+} from './file-tab-inputs';
 export { fileTabName } from './fileTabName';
 export type {
 	FileOverlayEvent,
@@ -51,6 +57,7 @@ export type {
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
 	FileOverlayStagedText,
+	FileOverlayStashCommand,
 	FileOverlayTitleActions,
 	FileOverlayTitleButton,
 	FileSaveDecision,
