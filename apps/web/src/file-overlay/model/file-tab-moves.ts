@@ -5,8 +5,9 @@ import type { FileTab } from './file-tabs';
 /** The working tree's file a tab shows: its text, or the side of a change that is that file. */
 function workingTreeFile(input: FileTab['input']): FileTabFileInput | null {
 	if (input.kind === 'file') return input;
-	if (input.kind === 'change' && input.right.kind === 'file') return input.right;
-	return null;
+	if (input.kind !== 'change') return null;
+	if (input.right.kind === 'file') return input.right;
+	return input.left?.kind === 'file' ? input.left : null;
 }
 
 /** A file or folder moved or renamed from within Orchbee, by its path before and after. */
@@ -35,6 +36,25 @@ export function fileTabMoves(
 			resource: { key: filePathKey(moved, rules), path: moved },
 		};
 		return [{ id: tab.id, input }];
+	});
+}
+
+/**
+ * The changes whose working tree side moves took away, which close, as VS Code's diffs close once a
+ * side's file moved from within it. A rename that changes only case takes nothing away.
+ */
+export function fileChangesMoved(
+	tabs: readonly FileTab[],
+	moves: readonly FileTabMove[],
+	rules: FilePathRules,
+): readonly FileTab[] {
+	return tabs.filter((tab) => {
+		const file = tab.input.kind === 'change' ? workingTreeFile(tab.input) : null;
+		if (file === null) return false;
+		const { path } = file.resource;
+		return moves.some(
+			({ from, to }) => isFilePathWithin(path, from, rules) && !isFilePathWithin(path, to, rules),
+		);
 	});
 }
 

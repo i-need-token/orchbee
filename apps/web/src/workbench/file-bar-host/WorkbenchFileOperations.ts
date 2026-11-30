@@ -1,5 +1,6 @@
 import type { FileBarFileOperations } from '../../file-bar';
 import {
+	fileChangesMoved,
 	fileTabMoves,
 	fileTabPath,
 	fileTabsWithin,
@@ -59,8 +60,9 @@ function makeWay(
 
 /**
  * What the views' file operations share with the window: the window's Explorer clipboard, each
- * Workspace's overlay tabs, which follow the files moved and close for the files deleted, and each
- * Workspace's undo stack and replace previews, which live while the Workspace does.
+ * Workspace's overlay tabs, which follow the files moved, or close where they show a change of one,
+ * and close for the files deleted, and each Workspace's undo stack and replace previews, which live
+ * while the Workspace does.
  */
 export class WorkbenchFileOperations implements FileBarFileOperations {
 	readonly downloads: DesktopFileDownloads | null;
@@ -98,12 +100,16 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 			// The content follows the tabs and carries their unsaved edits; without it they hold none.
 			const contents = this.#options.contentsOf(workspaceId, tabs.store);
 			for (const move of moves) makeWay(tabs, contents, move, rules);
+			const changes = fileChangesMoved(tabs.store.state.getState().tabs.tabs, moves, rules);
 			if (contents !== null) {
 				contents.retarget(moves, rules);
-				return;
+			} else {
+				const retargeted = fileTabMoves(tabs.store.state.getState().tabs.tabs, moves, rules);
+				if (retargeted.length > 0) tabs.dispatch({ moves: retargeted, type: 'tabs-retargeted' });
 			}
-			const retargeted = fileTabMoves(tabs.store.state.getState().tabs.tabs, moves, rules);
-			if (retargeted.length > 0) tabs.dispatch({ moves: retargeted, type: 'tabs-retargeted' });
+			if (changes.length > 0) {
+				tabs.dispatch({ ids: changes.map((tab) => tab.id), type: 'tabs-discarded' });
+			}
 		},
 		unsaved: (workspaceId, paths, rules) => {
 			const { tabs } = this.#options.tabsOf(workspaceId).store.state.getState().tabs;
