@@ -1,35 +1,45 @@
-import type { ActionScope } from '@orchbee/actions';
+import type { ActionInvocation, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
 
 import type { FileOverlayOpenFile } from '../../../file-overlay';
-import type { FileWorkspaceSession } from '../../../file-session';
+import {
+	filePathName,
+	type FilePathRules,
+	type FileResource,
+	type FileWorkspaceSession,
+} from '../../../file-session';
 import type { VirtualTreeOpenEvent } from '../../../virtual-tree';
 import type { TextSearchReplacement } from '../../model';
 import type { TextSearchFileResult, TextSearchMatchRow } from '../../text-search';
 import type { SearchTreeItem } from '../types/search-tree-item';
 
 interface SearchOpen {
-	/** Opens a file or a match as a preview that leaves the keys in the results. */
+	/**
+	 * Opens the row a replace moved to as a preview that leaves the keys in the results, as VS Code
+	 * does after a row's Replace: a match in its replace preview, unless the active tab shows its file,
+	 * and a file at its last match.
+	 */
 	readonly open: (item: SearchTreeItem) => void;
 	/** Opens what the tree asks to open. */
 	readonly onOpen: (event: VirtualTreeOpenEvent<string, SearchTreeItem>) => void;
 }
 
-/**
- * Where VS Code's Search view selects a match it opens: the match, or, while the rows show what
- * replaces it, as much of its first line as the replacement's length from its start.
- */
-function selectionOf(match: TextSearchMatchRow, replacement: TextSearchReplacement | null) {
+interface SearchOpenOptions {
+	/** The file the overlay's active tab shows; null for none. */
+	readonly activeFile: FileResource | null;
+	readonly openFile: FileOverlayOpenFile;
+	/** What the rows show replaces each match; null while they show none. */
+	readonly replacement: TextSearchReplacement | null;
+	/** The Workspace's path rules, which name a file; null before the search told them. */
+	readonly rules: FilePathRules | null;
+	readonly scope: ActionScope;
+	readonly session: FileWorkspaceSession | null;
+}
+
+/** Where VS Code's text editor goes for a match: its range, by 1-based lines and columns. */
+function rangeOf(match: TextSearchMatchRow) {
 	const [startLine, startColumn, endLine, endColumn] = match.range;
-	if (replacement !== null) {
-		const replaced = replacement.textFor(match.matched, match.context);
-		return {
-			endColumn: startColumn + 1 + replaced.length,
-			endLineNumber: startLine + 1,
-			startColumn: startColumn + 1,
-			startLineNumber: startLine + 1,
-		};
-	}
 	return {
 		endColumn: endColumn + 1,
 		endLineNumber: endLine + 1,
@@ -39,19 +49,40 @@ function selectionOf(match: TextSearchMatchRow, replacement: TextSearchReplaceme
 }
 
 /**
- * Opens a match the tree asks to open in the file overlay with the match selected, as VS Code's
- * Search view opens it in the editor: a click or Space as a preview that leaves the keys in the
- * results, a double click, Enter or a middle click pinned with the keys, and Open to the Side pinned
- * with the keys, since the overlay has one group. A file or folder row's open only expands it, which
- * the tree has done. `replacement` is what the rows show replaces each match; null while they show
- * none.
+ * Where VS Code's Search view selects a match it opens: the match, or, while the rows show what
+ * replaces it, as much of its first line as the replacement's length from its start.
  */
-export function useSearchOpen(
-	openFile: FileOverlayOpenFile,
-	scope: ActionScope,
-	session: FileWorkspaceSession | null,
-	replacement: TextSearchReplacement | null,
-): SearchOpen {
+function selectionOf(match: TextSearchMatchRow, replacement: TextSearchReplacement | null) {
+	const range = rangeOf(match);
+	if (replacement === null) return range;
+	const replaced = replacement.textFor(match.matched, match.context);
+	return {
+		...range,
+		endColumn: range.startColumn + replaced.length,
+		endLineNumber: range.startLineNumber,
+	};
+}
+
+/**
+ * Opens a match the tree asks to open in the file overlay, as VS Code's Search view opens it: a
+ * click or Space as a preview that leaves the keys in the results, a double click, Enter or a middle
+ * click pinned with the keys, and Open to the Side pinned with the keys, since the overlay has one
+ * group. While the rows show what replaces each match, the match opens in its file's replace
+ * preview, a diff of the file with its text as the replacements would leave it, its line in the
+ * middle; otherwise the file opens with the match selected. A file or folder row's open only
+ * expands it, which the tree has done.
+ */
+export function useSearchOpen({
+	activeFile,
+	openFile,
+	replacement,
+	rules,
+	scope,
+	session,
+}: SearchOpenOptions): SearchOpen {
+	const intl = useOrchbeeIntl();
+	// The tree turned a click or a key into the open, so the view runs the Action itself.
+	const invocation: ActionInvocation = { scope, source: 'programmatic' };
 	const openAt = (
 		file: TextSearchFileResult,
 		match: TextSearchMatchRow | undefined,
@@ -67,24 +98,50 @@ export function useSearchOpen(
 				...(match === undefined ? {} : { selection: selectionOf(match, replacement) }),
 				workspaceId: session.workspaceId,
 			},
-			// The tree turned a click or a key into the open, so the view runs the Action itself.
-			{ scope, source: 'programmatic' },
+			invocation,
+		);
+	};
+	const openPreview = (
+		file: TextSearchFileResult,
+		match: TextSearchMatchRow,
+		focus: boolean,
+		preview: boolean,
+	): void => {
+		if (session === null) return;
+		const resource = { key: file.key, path: file.path };
+		const name = rules === null ? file.path : filePathName(file.path, rules);
+		openFile(
+			{
+				change: {
+					kind: 'change',
+					left: { kind: 'file', resource },
+					right: { kind: 'replace', resource },
+					title: intl.formatMessage(fileSearchMessages.viewReplacePreviewTitle, { name }),
+				},
+				focus,
+				preview,
+				selection: rangeOf(match),
+				workspaceId: session.workspaceId,
+			},
+			invocation,
 		);
 	};
 	const onOpen = useMemoizedFn((event: VirtualTreeOpenEvent<string, SearchTreeItem>) => {
 		const item = event.row.element;
 		if (item.kind !== 'match') return;
-		openAt(
-			item.file,
-			item.match,
-			event.sideBySide || !event.preserveFocus,
-			!event.sideBySide && !event.pinned,
-		);
+		const focus = event.sideBySide || !event.preserveFocus;
+		const preview = !event.sideBySide && !event.pinned;
+		if (replacement === null) openAt(item.file, item.match, focus, preview);
+		else openPreview(item.file, item.match, focus, preview);
 	});
-	// VS Code opens a file at its last match.
 	const open = useMemoizedFn((item: SearchTreeItem) => {
-		if (item.kind === 'match') openAt(item.file, item.match, false, true);
-		else if (item.kind === 'file') openAt(item.file, item.file.matches.at(-1), false, true);
+		if (item.kind === 'file') {
+			openAt(item.file, item.file.matches.at(-1), false, true);
+		} else if (item.kind === 'match') {
+			// VS Code's `hasToOpenFile`: the active editor's own file takes the match where it shows.
+			if (activeFile?.key === item.file.key) openAt(item.file, item.match, false, true);
+			else openPreview(item.file, item.match, false, true);
+		}
 	});
 	return { onOpen, open };
 }

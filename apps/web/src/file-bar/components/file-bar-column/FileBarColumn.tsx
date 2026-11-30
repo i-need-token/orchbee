@@ -173,6 +173,7 @@ export function FileBarColumn({
 						<SearchView
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
+							activeFile={activeFile}
 							fileOperations={fileOperations}
 							find={searchFind}
 							notifications={notifications}

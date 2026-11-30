@@ -19,6 +19,7 @@ import type {
 	FileOverlayChanges,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
+	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
 } from '../../../file-overlay-contract';
 import type { FileOverlayFocusRequest } from '../hooks/useFileOverlayFocusRequest';
@@ -33,6 +34,7 @@ interface FileOverlayHostValue {
 	readonly focusRequest: FileOverlayFocusRequest;
 	readonly focusTerminal: () => void;
 	readonly platform: KeyboardShortcutPlatform;
+	readonly replacePreviews: FileOverlayReplacePreviews | null;
 	readonly returnFocus: () => void;
 	readonly shortcutLabels: FileOverlayShortcutLabels;
 	readonly store: FileOverlayStore;
@@ -126,6 +128,7 @@ export function FileOverlayHostStoreProvider({
 	focusRequest,
 	focusTerminal,
 	platform,
+	replacePreviews,
 	returnFocus,
 	shortcutLabels,
 	store,
@@ -144,6 +147,7 @@ export function FileOverlayHostStoreProvider({
 			focusRequest,
 			focusTerminal,
 			platform,
+			replacePreviews,
 			returnFocus,
 			shortcutLabels,
 			store,
@@ -160,6 +164,7 @@ export function FileOverlayHostStoreProvider({
 			focusRequest,
 			focusTerminal,
 			platform,
+			replacePreviews,
 			returnFocus,
 			shortcutLabels,
 			store,
@@ -204,6 +209,11 @@ export function useFileOverlayHostContents(): FileTabContents | null {
 /** Source Control's changes in the shown Workspace; null until the File Bar's chunk serves them. */
 export function useFileOverlayHostChanges(): FileOverlayChanges | null {
 	return useFileOverlayHostValue().changes;
+}
+
+/** The Search view's replacements, which a replace preview shows; null without the File Bar's. */
+export function useFileOverlayHostReplacePreviews(): FileOverlayReplacePreviews | null {
+	return useFileOverlayHostValue().replacePreviews;
 }
 
 /** The shown Workspace, which the overlay's open Action names. */

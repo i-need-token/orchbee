@@ -1,5 +1,6 @@
 import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 
+import type { CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor } from '../../monaco-entry';
@@ -12,8 +13,12 @@ interface CodeEditorDiffViewProps {
 	readonly modified: CodeEditorTextDocument<editor.ITextModel>;
 	/** The file's name, which a refusal quotes. */
 	readonly name: string;
+	/** Hears that the diff took `reveal`, by its serial. */
+	readonly onRevealed?: ((serial: number) => void) | undefined;
 	/** The left side, such as the file at `HEAD` or in the index. */
 	readonly original: CodeEditorTextDocument<editor.ITextModel>;
+	/** A range whose first line shows in the middle once both sides show; null or absent for none. */
+	readonly reveal?: CodeEditorTextReveal | null | undefined;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
 	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
 	/** The key the diff's view state is kept under. */
@@ -29,7 +34,9 @@ interface CodeEditorDiffViewProps {
 export function CodeEditorDiffView({
 	modified,
 	name,
+	onRevealed,
 	original,
+	reveal = null,
 	runtime,
 	viewStateKey,
 	viewStates,
@@ -41,7 +48,15 @@ export function CodeEditorDiffView({
 		originalState.kind === 'text' && modifiedState.kind === 'text'
 			? { modified: modifiedState.model, original: originalState.model }
 			: null;
-	useDiffEditor({ host: hostReference, models, runtime, viewStateKey, viewStates });
+	useDiffEditor({
+		host: hostReference,
+		models,
+		onRevealed,
+		reveal,
+		runtime,
+		viewStateKey,
+		viewStates,
+	});
 	const refusing =
 		originalState.kind === 'loading' || originalState.kind === 'text'
 			? { document: modified, state: modifiedState }

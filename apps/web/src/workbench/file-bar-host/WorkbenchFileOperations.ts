@@ -9,6 +9,7 @@ import {
 import { filePathKey, type FileSessionHold, type FileSessionRegistry } from '../../file-session';
 import type { WorkbenchWorkspaceTabs } from './useWorkbenchFileOverlay';
 import { WorkbenchFileUndo } from './WorkbenchFileUndo';
+import { WorkbenchReplacePreviews } from './WorkbenchReplacePreviews';
 
 type Clipboard = FileBarFileOperations['clipboard'];
 type CopiedFiles = NonNullable<ReturnType<Clipboard['get']>>;
@@ -23,14 +24,15 @@ interface WorkbenchFileOperationsOptions {
 }
 
 /**
- * What the Explorer's file operations share with the window: the window's Explorer clipboard, each
+ * What the views' file operations share with the window: the window's Explorer clipboard, each
  * Workspace's overlay tabs, which follow the files moved and close for the files deleted, and each
- * Workspace's undo stack, which lives while the Workspace does.
+ * Workspace's undo stack and replace previews, which live while the Workspace does.
  */
 export class WorkbenchFileOperations implements FileBarFileOperations {
 	#copied: CopiedFiles | null = null;
 	readonly #listeners = new Set<() => void>();
 	readonly #options: WorkbenchFileOperationsOptions;
+	readonly #previews = new Map<string, WorkbenchReplacePreviews>();
 	readonly #stacks = new Map<string, WorkbenchFileUndo>();
 
 	readonly clipboard: Clipboard = {
@@ -87,6 +89,15 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 		return this.#options.sessions?.hold(workspaceId) ?? null;
 	}
 
+	previews(workspaceId: string): WorkbenchReplacePreviews {
+		let previews = this.#previews.get(workspaceId);
+		if (previews === undefined) {
+			previews = new WorkbenchReplacePreviews(() => this.#options.tabsOf(workspaceId));
+			this.#previews.set(workspaceId, previews);
+		}
+		return previews;
+	}
+
 	undo(workspaceId: string): WorkbenchFileUndo {
 		let stack = this.#stacks.get(workspaceId);
 		if (stack === undefined) {
@@ -96,18 +107,25 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 		return stack;
 	}
 
-	/** Forgets the undo stacks of Workspaces that are gone. */
+	/** Forgets the undo stacks and replace previews of Workspaces that are gone. */
 	retain(workspaceIds: ReadonlySet<string>): void {
 		for (const [workspaceId, stack] of this.#stacks) {
 			if (workspaceIds.has(workspaceId)) continue;
 			this.#stacks.delete(workspaceId);
 			stack.dispose();
 		}
+		for (const [workspaceId, previews] of this.#previews) {
+			if (workspaceIds.has(workspaceId)) continue;
+			this.#previews.delete(workspaceId);
+			previews.dispose();
+		}
 	}
 
 	dispose(): void {
 		for (const stack of this.#stacks.values()) stack.dispose();
 		this.#stacks.clear();
+		for (const previews of this.#previews.values()) previews.dispose();
+		this.#previews.clear();
 		this.#listeners.clear();
 		this.#copied = null;
 	}

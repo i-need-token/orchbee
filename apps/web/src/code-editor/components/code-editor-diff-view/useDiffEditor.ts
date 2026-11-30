@@ -1,5 +1,7 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
+import type { CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor } from '../../monaco-entry';
 
@@ -26,6 +28,10 @@ interface DiffEditorOptions {
 	readonly host: RefObject<HTMLDivElement | null>;
 	/** The sides to compare, or null while the view shows a placeholder instead. */
 	readonly models: DiffModels | null;
+	/** Hears that the editor took a reveal, by its serial. */
+	readonly onRevealed: ((serial: number) => void) | undefined;
+	/** A range whose first line to show in the middle once the sides show, over their view state. */
+	readonly reveal: CodeEditorTextReveal | null;
 	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
 	/** The key the shown diff's view state is kept under. */
 	readonly viewStateKey: string;
@@ -41,6 +47,8 @@ interface DiffEditorOptions {
 export function useDiffEditor({
 	host,
 	models,
+	onRevealed,
+	reveal,
 	runtime,
 	viewStateKey,
 	viewStates,
@@ -98,4 +106,31 @@ export function useDiffEditor({
 			if (held) saveShown();
 		};
 	}, [instance, modified, original, viewStateKey, viewStates]);
+
+	const revealed = useMemoizedFn((serial: number): void => onRevealed?.(serial));
+	// After the sides' own effect, so the line wins over the view state it restored.
+	useLayoutEffect(() => {
+		if (instance === null || original === null || modified === null || reveal === null) {
+			return undefined;
+		}
+		const shown = instance.getModifiedEditor();
+		const apply = (): void => {
+			instance.revealLineInCenter(reveal.range.startLineNumber);
+			revealed(reveal.serial);
+		};
+		// The commit may have resized the box, as leaving picture-in-picture does, before the editor's
+		// own observer measures it.
+		instance.layout();
+		if (shown.getLayoutInfo().height > 0) {
+			apply();
+			return undefined;
+		}
+		// An editor that just stopped hiding has no height to center in until its next layout.
+		const layout = shown.onDidLayoutChange((info) => {
+			if (info.height <= 0) return;
+			layout.dispose();
+			apply();
+		});
+		return () => layout.dispose();
+	}, [instance, modified, original, reveal, revealed]);
 }

@@ -1069,6 +1069,7 @@ export function Workbench({
 						platform={fileOverlayHost.platform}
 						ref={fileOverlayHost.reference}
 						regions={fileOverlayHost.regions}
+						replacePreviews={fileBarView.replacePreviews(fileOverlayHost.workspaceId)}
 						returnFocus={fileOverlayHost.returnFocus}
 						scrimDrop={fileOverlayHost.scrimDrop}
 						shortcutLabels={fileOverlayHost.shortcutLabels}

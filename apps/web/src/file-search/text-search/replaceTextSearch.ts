@@ -19,7 +19,9 @@ import {
 import { searchOpenTexts, type FileSearchOpenText } from './searchOpenTexts';
 import { eachFewAtOnce, writeRequestId, type TextSearchFiles } from './text-search-files';
 import {
+	compareTextSearchRows,
 	textSearchFileResult,
+	withoutCarriageReturns,
 	type TextSearchFileResult,
 	type TextSearchMatchRow,
 } from './text-search-results';
@@ -65,10 +67,6 @@ const REPLACEMENT_CHARACTER = '\uFFFD';
 const UNDECODABLE: FileError = { code: 'failed' };
 const READ_ONLY: FileError = { code: 'read-only' };
 
-function byPlace(one: TextSearchMatchRow, other: TextSearchMatchRow): number {
-	return one.range[0] - other.range[0] || one.range[1] - other.range[1];
-}
-
 /** An open tab's matches as its model holds them now, as VS Code's file match follows its model. */
 function currentRows(
 	text: FileSearchOpenText,
@@ -76,11 +74,6 @@ function currentRows(
 ): readonly TextSearchMatchRow[] {
 	const [file] = searchOpenTexts([text], request.query, () => true, request.rules).files;
 	return file === undefined ? [] : textSearchFileResult(file, request.rules).matches;
-}
-
-/** Text as a model's lines give it, which the disk's search gives with their carriage returns. */
-function withoutCarriageReturns(text: string): string {
-	return text.replaceAll('\r\n', '\n');
 }
 
 /** The current rows that are still the targets as the search found them; null once one is not. */
@@ -228,7 +221,7 @@ async function replaceOnDisk(
 	// Text without a line break takes the machine's, as a new text model does.
 	const machineLineEnding = request.rules.os === 'windows' ? 'crlf' : 'lf';
 	const lineEnding = content.lineEnding === 'none' ? machineLineEnding : content.lineEnding;
-	const rows = [...(target.rows ?? target.file.matches)].sort(byPlace);
+	const rows = [...(target.rows ?? target.file.matches)].sort(compareTextSearchRows);
 	const edits: TextSearchEdit[] = [];
 	const replacements: TextReplacement[] = [];
 	for (const row of rows) {

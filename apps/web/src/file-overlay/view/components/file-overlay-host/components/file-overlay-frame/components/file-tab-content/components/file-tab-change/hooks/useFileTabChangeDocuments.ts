@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'react';
 
 import type { CodeEditorOverlayDocuments } from '../../../../../../../../../../../code-editor';
 import type { FileChangeSide, FileTabChange } from '../../../../../../../../../../file-tab-inputs';
+import type { FileOverlayReplacePreviews } from '../../../../../../../../../file-overlay-contract';
 
 type ChangeHold = ReturnType<CodeEditorOverlayDocuments['openVersion']>;
 type ChangeDocument = ChangeHold['document'];
@@ -12,13 +13,27 @@ interface FileTabChangeDocuments {
 	readonly original: ChangeDocument | null;
 }
 
+const NO_CHANGES = (): (() => void) => () => undefined;
+
 /**
  * Holds a side's document: a version from Git, the file's content on disk apart from its shared
- * text, or the working tree's file as text whatever its name.
+ * text, the file's text with the Search view's replacements, or the working tree's file as text
+ * whatever its name.
  */
-function holdSide(documents: CodeEditorOverlayDocuments, side: FileChangeSide): ChangeHold {
+function holdSide(
+	documents: CodeEditorOverlayDocuments,
+	side: FileChangeSide,
+	previews: FileOverlayReplacePreviews | null,
+): ChangeHold {
 	if (side.kind === 'git') return documents.openVersion(side);
 	if (side.kind === 'disk') return documents.openDisk(side.resource);
+	if (side.kind === 'replace') {
+		const { key } = side.resource;
+		return documents.openDerived(side.resource, {
+			derive: (text) => previews?.replaced(key, text) ?? null,
+			subscribe: previews === null ? NO_CHANGES : (listener) => previews.subscribe(listener),
+		});
+	}
 	const hold = documents.open(side.resource, { source: 'diff', text: true });
 	if (hold.kind === 'text') return hold;
 	hold.release();
@@ -34,11 +49,12 @@ function holdSide(documents: CodeEditorOverlayDocuments, side: FileChangeSide): 
 export function useFileTabChangeDocuments(
 	documents: CodeEditorOverlayDocuments,
 	change: FileTabChange,
+	previews: FileOverlayReplacePreviews | null,
 ): FileTabChangeDocuments | null {
 	const [held, setHeld] = useState<FileTabChangeDocuments | null>(null);
 	useLayoutEffect(() => {
-		const right = holdSide(documents, change.right);
-		const left = change.left === null ? null : holdSide(documents, change.left);
+		const right = holdSide(documents, change.right, previews);
+		const left = change.left === null ? null : holdSide(documents, change.left, previews);
 		setHeld({ modified: right.document, original: left?.document ?? null });
 		return () => {
 			queueMicrotask(() => {
@@ -46,6 +62,6 @@ export function useFileTabChangeDocuments(
 				left?.release();
 			});
 		};
-	}, [change, documents]);
+	}, [change, documents, previews]);
 	return held;
 }

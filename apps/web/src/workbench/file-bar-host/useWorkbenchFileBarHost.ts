@@ -273,6 +273,7 @@ export function useWorkbenchFileBarHost({
 		fileBarSession: (fileBar.column ?? fileBar.overlay)?.session ?? null,
 		reportActionOutcome: view.reportActionOutcome,
 	});
+	const replacePreviews = useMemoizedFn((id: string) => fileOperations.previews(id));
 	return {
 		codeEditor,
 		fileBar,
@@ -289,6 +290,7 @@ export function useWorkbenchFileBarHost({
 		quickInput,
 		QuickInputSurface: WorkbenchQuickInputSurface,
 		quitQuestion,
+		replacePreviews,
 		terminalPathDrops,
 		terminals,
 		terminalSelections,

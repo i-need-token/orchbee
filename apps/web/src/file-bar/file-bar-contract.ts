@@ -7,6 +7,7 @@ import type { FileExplorerProps } from '../file-explorer';
 import type { FileOverlayChanges } from '../file-overlay';
 import type {
 	FileSearchOpenText,
+	SearchViewFileOperations,
 	SearchViewFindRequest,
 	SearchViewQuestions,
 } from '../file-search';
@@ -42,8 +43,11 @@ export type FileBarRowMenuEntry =
 /** The Workbench's terminals, where the Explorer's terminal commands act. */
 export type FileBarTerminals = FileExplorerProps['terminals'];
 
-/** What the Explorer's file operations share with the window: clipboard, tabs and undo. */
-export type FileBarFileOperations = FileExplorerProps['fileOperations'];
+/**
+ * What the views' file operations share with the window: the Explorer's clipboard, tabs and undo,
+ * and the replace previews Search's replacements reach.
+ */
+export type FileBarFileOperations = FileExplorerProps['fileOperations'] & SearchViewFileOperations;
 
 /**
  * The text a Workspace's open file tabs hold, unsaved edits included, which Search reads before the

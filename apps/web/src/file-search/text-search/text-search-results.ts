@@ -78,6 +78,16 @@ export function textSearchFileResult(
 	return { key: filePathKey(file.path, rules), matches: [...rows.values()], path: file.path };
 }
 
+/** Orders a file's rows by where they start in it. */
+export function compareTextSearchRows(one: TextSearchMatchRow, other: TextSearchMatchRow): number {
+	return one.range[0] - other.range[0] || one.range[1] - other.range[1];
+}
+
+/** Text as a model's lines give it, which the disk's search gives with their carriage returns. */
+export function withoutCarriageReturns(text: string): string {
+	return text.replaceAll('\r\n', '\n');
+}
+
 /** One file's results from two batches, in the order they came, each row once. */
 export function joinedTextSearchResults(
 	earlier: TextSearchFileResult,

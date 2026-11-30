@@ -144,6 +144,9 @@ export function useTextEditor({
 			instance.revealRangeInCenter(reveal.range);
 			revealed(reveal.serial);
 		};
+		// The commit may have resized the box, as leaving picture-in-picture does, before the editor's
+		// own observer measures it.
+		instance.layout();
 		if (instance.getLayoutInfo().height > 0) {
 			apply();
 			return undefined;

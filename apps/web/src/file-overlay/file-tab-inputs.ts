@@ -23,8 +23,24 @@ interface FileDiskVersion {
 	readonly resource: FileResource;
 }
 
-/** One side of a change: the working tree's file, a version of it in Git, or its content on disk. */
-export type FileChangeSide = FileDiskVersion | FileGitVersion | FileTabFileInput;
+/**
+ * A file's text with the replacements the Search view would make in it now, as VS Code's replace
+ * preview shows it beside the file.
+ */
+interface FileReplacePreview {
+	readonly kind: 'replace';
+	readonly resource: FileResource;
+}
+
+/**
+ * One side of a change: the working tree's file, a version of it in Git, its content on disk, or
+ * its text with the Search view's replacements.
+ */
+export type FileChangeSide =
+	| FileDiskVersion
+	| FileGitVersion
+	| FileReplacePreview
+	| FileTabFileInput;
 
 /**
  * A change as VS Code's Git opens it: the diff of `left` and `right`, or `right` alone where the

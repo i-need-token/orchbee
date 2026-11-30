@@ -28,6 +28,7 @@ export type {
 	FileOverlayMenuEntry,
 	FileOverlayModule,
 	FileOverlayRegionElements,
+	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
 	FileOverlayTitleActions,
 	FileOverlayTitleButton,

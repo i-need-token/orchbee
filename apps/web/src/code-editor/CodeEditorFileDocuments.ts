@@ -130,6 +130,25 @@ export interface CodeEditorTextHold<Model extends CodeEditorTextModel> {
 	release(): void;
 }
 
+/** Text a document makes from a file's text, made again whenever either may have changed. */
+interface CodeEditorDerivedText {
+	/** The document's text made from the file's; null keeps the text it shows, or shows the file's. */
+	readonly derive: (text: string) => string | null;
+	/** Calls `listener` whenever what `derive` makes may have changed; the returned call stops. */
+	readonly subscribe: (listener: () => void) => () => void;
+}
+
+/** A derived document's read while the file it is made from shows no text. */
+const UNDERIVED: FileResult<FileContent> = { error: { code: 'failed' }, kind: 'error' };
+/** What a derived document's text comes with: no file of its own, so no encoding or version. */
+const DERIVED = {
+	bom: false,
+	changed: false,
+	encoding: 'utf8',
+	kind: 'text',
+	version: { mtimeMs: 0, sha256: null, size: 0 },
+} as const;
+
 /** A version's document and the holds on it. */
 interface VersionEntry<Model extends CodeEditorTextModel> {
 	readonly document: CodeEditorTextDocument<Model>;
@@ -278,6 +297,99 @@ export class CodeEditorFileDocuments<
 				this.versions.delete(id);
 				held.document.dispose();
 				this.letGoWhenUnused();
+			},
+		};
+	}
+
+	/**
+	 * Holds a read-only text document of its own whose text `derived` makes from the file's text, as
+	 * VS Code's replace preview is made from the file's model: made again as the file's text changes
+	 * or `derived` tells of a change, and taken into the same model, so the editors keep their view.
+	 * It holds the file's text document while it lives, and releasing it disposes of it.
+	 */
+	public openDerived(
+		resource: FileResource,
+		derived: CodeEditorDerivedText,
+	): CodeEditorTextHold<Model> {
+		const source = this.open(resource, { source: 'diff', text: true });
+		if (source.kind !== 'text') {
+			source.release();
+			throw new Error('A file opened as text opened in the image preview.');
+		}
+		const file = source.document;
+		let shown: CodeEditorTextDocument<Model> | null = null;
+		const shownText = (): string | null => {
+			const state = shown?.getState();
+			return state?.kind === 'text' ? state.model.getValue() : null;
+		};
+		// The text a remake just made, which the read it starts takes rather than make it again.
+		let remade: string | null = null;
+		// Null while the file is still loading, which the read waits out.
+		const make = (): FileResult<FileContent> | null => {
+			const state = file.getState();
+			if (state.kind === 'loading') return null;
+			if (state.kind !== 'text') return UNDERIVED;
+			const text = state.model.getValue();
+			const { lineEnding } = state.content;
+			const made = remade ?? derived.derive(text) ?? shownText() ?? text;
+			return { kind: 'ok', value: { ...DERIVED, lineEnding, text: made } };
+		};
+		const document = this.textDocument(
+			resource.path,
+			(_options, signal) =>
+				new Promise((resolve) => {
+					const made = make();
+					if (made !== null) {
+						resolve(made);
+						return;
+					}
+					const stop = file.subscribe(() => {
+						const later = make();
+						if (later === null) return;
+						stop();
+						resolve(later);
+					});
+					signal.addEventListener('abort', stop, { once: true });
+				}),
+		);
+		shown = document;
+		const remake = (): void => {
+			const state = file.getState();
+			if (state.kind !== 'text') return;
+			const made = derived.derive(state.model.getValue());
+			if (made === null || made === shownText()) return;
+			// A reload starts its read at once, which takes the text.
+			remade = made;
+			document.reload();
+			remade = null;
+		};
+		// The file's model, whose edits make the text again; a new one replaces it as the file loads.
+		let watched: { readonly model: Model; readonly stop: () => void } | null = null;
+		const follow = (): void => {
+			const state = file.getState();
+			const model = state.kind === 'text' ? state.model : null;
+			if (watched?.model === model) return;
+			watched?.stop();
+			watched = null;
+			if (model === null) return;
+			const listener = model.onDidChangeContent(remake);
+			watched = { model, stop: () => listener.dispose() };
+			remake();
+		};
+		const unfollowFile = file.subscribe(follow);
+		follow();
+		const unfollowDerived = derived.subscribe(remake);
+		let released = false;
+		return {
+			document,
+			release: () => {
+				if (released) return;
+				released = true;
+				unfollowDerived();
+				unfollowFile();
+				watched?.stop();
+				document.dispose();
+				source.release();
 			},
 		};
 	}

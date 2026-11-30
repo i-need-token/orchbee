@@ -293,8 +293,13 @@ never shown holds no document, so its file is read from the disk. A replace edit
 text in its model, as one step of the model's own undo, and saves the tab through the overlay's
 save, as VS Code's bulk edit does; it writes any other file over the version it read, keeping the
 file's encoding, BOM and line breaks, and a file whose text no longer holds what the search found
-keeps it. What a Workspace's boxes held, the replace box's too, stays while the File Bar's column
-does, for the 50 Workspaces shown last.
+keeps it. While the replace box holds text, a match opens in its file's replace preview, a read-only
+diff of the file with its text as the replacements would leave it: the Search view provides what it
+would replace to the Workspace's `WorkbenchReplacePreviews`, which the overlay's previews follow as
+the file's text and the replace box change, and a preview closes once its file leaves the results,
+a new search starts or the results go, as VS Code's closes with its file match. What a Workspace's
+boxes held, the replace box's too, stays while the File Bar's column does, for the 50 Workspaces
+shown last.
 
 A window that offers the File Bar awaits both before it builds anything that lists, opens or shows
 a part of the File Bar, then hands the host's shortcut rows to the shortcut settings and the host to

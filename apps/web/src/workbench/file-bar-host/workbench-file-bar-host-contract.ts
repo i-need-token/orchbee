@@ -3,6 +3,7 @@ import type { ActionRuntime } from '@orchbee/actions';
 import type { FileBarFileOperations, FileBarOpenTexts, FileBarTerminals } from '../../file-bar';
 import type {
 	FileOverlayEditorHost,
+	FileOverlayReplacePreviews,
 	FileSaveQuestionProps,
 	FileTabContents,
 } from '../../file-overlay';
@@ -75,7 +76,7 @@ export interface WorkbenchFileBarHostOptions {
 export interface WorkbenchFileBarHostView {
 	readonly codeEditor: FileOverlayEditorHost;
 	readonly fileBar: WorkbenchFileBarView;
-	/** What the Explorer's file operations share with the window: clipboard, tabs and undo. */
+	/** What the views' file operations share with the window: clipboard, tabs, undo and previews. */
 	readonly fileOperations: FileBarFileOperations;
 	readonly fileOverlay: WorkbenchFileOverlayView;
 	/** The content behind the shown overlay's tabs; null while no view shows it. */
@@ -96,6 +97,8 @@ export interface WorkbenchFileBarHostView {
 	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
 	/** What the save question a Desktop quit asks shows, through the overlay's `SaveQuestion`. */
 	readonly quitQuestion: FileSaveQuestionProps;
+	/** A Workspace's replace previews, which follow its Search view's replacements. */
+	readonly replacePreviews: (workspaceId: string) => FileOverlayReplacePreviews;
 	/** Drops of the File Bar's files on terminals. */
 	readonly terminalPathDrops: WorkbenchTerminalPathDrops;
 	/** The terminals' selected text, which Find in Files searches for from a focused one. */

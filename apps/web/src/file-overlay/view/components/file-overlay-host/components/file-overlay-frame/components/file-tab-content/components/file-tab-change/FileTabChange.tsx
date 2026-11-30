@@ -1,5 +1,6 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages } from '@orchbee/i18n';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 import type {
 	CodeEditorOverlayDocuments,
@@ -11,7 +12,9 @@ import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../../file-overlay
 import type { FileTabChange as ChangeTabInput } from '../../../../../../../../../file-tab-inputs';
 import { splitFileTabPath } from '../../../../../../../../../model';
 import {
+	useFileOverlayHostContents,
 	useFileOverlayHostPlatform,
+	useFileOverlayHostReplacePreviews,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
@@ -20,6 +23,8 @@ import { useFileTabChangeDocuments } from './hooks/useFileTabChangeDocuments';
 import styles from './FileTabChange.module.css';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
+
+const subscribeToNothing = (): (() => void) => () => undefined;
 
 interface FileTabChangeProps {
 	readonly change: ChangeTabInput;
@@ -31,7 +36,9 @@ interface FileTabChangeProps {
 /**
  * A change's tab, as VS Code's Git opens it: its sides in the diff editor, or the one version a change
  * without a left side shows in the text editor, read-only, each keeping its view under the tab. Its
- * title adds VS Code's Open File, which opens the file the right side shows, pinned, with the keys.
+ * title adds VS Code's Open File, which opens the file the right side shows, pinned, with the keys,
+ * except on a replace preview, whose right side VS Code's Git does not name. A line an open asked
+ * for shows in the middle of the diff, as VS Code's replace preview reveals its match.
  */
 export function FileTabChange({
 	change,
@@ -42,19 +49,29 @@ export function FileTabChange({
 	const platform = useFileOverlayHostPlatform();
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const rootReference = useRef<HTMLDivElement>(null);
-	const held = useFileTabChangeDocuments(documents, change);
-	const { resource } = change.right;
+	const previews = useFileOverlayHostReplacePreviews();
+	const held = useFileTabChangeDocuments(documents, change, previews);
+	const openings = useFileOverlayHostContents()?.store.openings ?? null;
+	const reveal = useSyncExternalStore(
+		openings?.subscribe ?? subscribeToNothing,
+		() => openings?.selection(tabId) ?? null,
+	);
+	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
+	const { kind, resource } = change.right;
 	const items = useMemo(
-		(): readonly FileTabTitleItem[] => [
-			{
-				actionId: FILE_OVERLAY_ACTION_IDS.openFile,
-				icon: 'go-to-file',
-				id: 'git.openFile',
-				input: { focus: true, preview: false, resource, workspaceId },
-				label: fileOverlayMessages.openFile,
-			},
-		],
-		[resource, workspaceId],
+		(): readonly FileTabTitleItem[] =>
+			kind === 'replace'
+				? []
+				: [
+						{
+							actionId: FILE_OVERLAY_ACTION_IDS.openFile,
+							icon: 'go-to-file',
+							id: 'git.openFile',
+							input: { focus: true, preview: false, resource, workspaceId },
+							label: fileOverlayMessages.openFile,
+						},
+					],
+		[kind, resource, workspaceId],
 	);
 	useFileTabTitleButtons(items);
 	const diff = held !== null && held.original !== null;
@@ -83,7 +100,9 @@ export function FileTabChange({
 			<runtime.CodeEditorDiffView
 				modified={held.modified}
 				name={name}
+				onRevealed={onRevealed}
 				original={held.original}
+				reveal={reveal}
 				runtime={runtime}
 				viewStateKey={tabId}
 				viewStates={documents.diffViewStates}

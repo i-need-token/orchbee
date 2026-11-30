@@ -67,6 +67,7 @@ export const enUSFileSearchMessages = {
 	'fileSearch.view.replaceChanged':
 		'Some files changed after the search and were not replaced: {names}',
 	'fileSearch.view.replaceFailed': 'Could not replace in {names}.',
+	'fileSearch.view.replacePreviewTitle': '{name} ↔ {name} (Replace Preview)',
 	'fileSearch.view.replaceRow': '“{text}” at column {column} replace {match} with {replacement}',
 	'fileSearch.view.replaced':
 		'Replaced {occurrences, plural, one {# occurrence} other {# occurrences}} across {files, plural, one {# file} other {# files}}.',

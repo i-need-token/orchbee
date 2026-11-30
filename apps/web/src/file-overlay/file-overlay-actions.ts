@@ -48,6 +48,11 @@ type FileOverlayOpenInput = {
 	| {
 			/** A change's diff, or a group's changes, with the tab's title. */
 			readonly change: FileTabChangeInput;
+			/**
+			 * Reveals this range's first line in the middle of the diff once it shows, as VS Code's
+			 * replace preview reveals the match it opens at.
+			 */
+			readonly selection?: FileTextRange | undefined;
 	  }
 	| {
 			/**
@@ -98,7 +103,7 @@ function changeSide(input: unknown): FileChangeSide | null {
 	const resource = fileResource(input['resource']);
 	const { kind, purpose, ref, repository } = input;
 	if (resource === null) return null;
-	if (kind === 'file') return { kind, resource };
+	if (kind === 'file' || kind === 'replace') return { kind, resource };
 	if (kind === 'disk') {
 		return purpose === 'conflict' || purpose === 'saved' ? { kind, purpose, resource } : null;
 	}
@@ -158,10 +163,11 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 			return FAILURE;
 		}
 		const resource = fileResource(input['resource']);
+		const selection = textRange(input['selection']);
+		if (selection === null) return FAILURE;
 		if (resource !== null) {
 			const { grant } = input;
-			const selection = textRange(input['selection']);
-			if ((grant !== undefined && grant !== 'quick-open') || selection === null) return FAILURE;
+			if (grant !== undefined && grant !== 'quick-open') return FAILURE;
 			return {
 				data: { focus, grant, preview, resource, selection, workspaceId },
 				success: true,
@@ -170,6 +176,6 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		const opened = change(input['change']);
 		return opened === null
 			? FAILURE
-			: { data: { change: opened, focus, preview, workspaceId }, success: true };
+			: { data: { change: opened, focus, preview, selection, workspaceId }, success: true };
 	},
 };

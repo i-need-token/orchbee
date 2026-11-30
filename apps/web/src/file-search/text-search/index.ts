@@ -6,6 +6,7 @@ export type {
 	TextSearchTrigger,
 	TextSearchUndo,
 } from './FileTextSearch';
+export { replacedTextPreview } from './replacedTextPreview';
 export type { TextSearchReplaceTarget } from './replaceTextSearch';
 export type { FileSearchOpenText } from './searchOpenTexts';
 export type {

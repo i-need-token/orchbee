@@ -3,7 +3,10 @@ import type { FileTextRange } from '../file-overlay-actions';
 import type { FileTabInput } from '../file-tab-inputs';
 import { fileTabId } from '../model';
 
-/** A range for a tab's text editor to select and reveal once it shows the tab's file. */
+/**
+ * A range for a tab's editor to reveal once it shows the tab's file: a text editor selects it, and a
+ * diff shows its first line in the middle.
+ */
 export interface FileTabSelection {
 	readonly range: FileTextRange;
 	/** Tells one ask from the next, so the same range asked again reveals again. */
@@ -13,8 +16,8 @@ export interface FileTabSelection {
 /**
  * What opens asked of their tabs beyond showing the file, kept with the Workspace's overlay until
  * the tabs' content takes it: the gesture that admits a file outside the root, and the encoding a
- * Save As wrote the file in, taken as the tab first holds its document, and where its text editor
- * goes, taken once the editor shows the file. The overlay holds each only while its tab is open.
+ * Save As wrote the file in, taken as the tab first holds its document, and where its editor goes,
+ * taken once the editor shows the file. The overlay holds each only while its tab is open.
  */
 export class FileTabOpenings {
 	readonly #encodings = new Map<string, string>();
@@ -57,12 +60,12 @@ export class FileTabOpenings {
 		return encoding;
 	}
 
-	/** The range the tab's text editor is still to select; null for none. */
+	/** The range the tab's editor is still to reveal; null for none. */
 	selection(tabId: string): FileTabSelection | null {
 		return this.#selections.get(tabId) ?? null;
 	}
 
-	/** Hears that the tab's text editor took the selection with this serial. */
+	/** Hears that the tab's editor took the selection with this serial. */
 	revealed(tabId: string, serial: number): void {
 		if (this.#selections.get(tabId)?.serial !== serial) return;
 		this.#selections.delete(tabId);

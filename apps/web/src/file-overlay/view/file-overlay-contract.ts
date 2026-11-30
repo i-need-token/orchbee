@@ -206,6 +206,17 @@ export interface FileOverlayChanges {
 	subscribe(listener: () => void): () => void;
 }
 
+/**
+ * The Search view's replacements in the shown Workspace's files, which a replace preview shows
+ * beside the file, as VS Code's replace preview follows the search model.
+ */
+export interface FileOverlayReplacePreviews {
+	/** The file's text with the replacements the Search view would make in it now; null for none. */
+	replaced(key: string, text: string): string | null;
+	/** Calls `listener` after any change; the returned function stops following. */
+	subscribe(listener: () => void): () => void;
+}
+
 /** The keys bound to the overlay's Actions, each absent while nothing binds it. */
 export interface FileOverlayShortcutLabels {
 	readonly closeOverlay: string | undefined;
@@ -238,6 +249,8 @@ export interface FileOverlayHostProps {
 	/** Receives how the Workbench gives the keys to the overlay. */
 	readonly ref?: Ref<FileOverlayHandle> | undefined;
 	readonly regions: FileOverlayRegionElements;
+	/** The Search view's replacements, which replace previews show; null without the File Bar's. */
+	readonly replacePreviews: FileOverlayReplacePreviews | null;
 	/**
 	 * Gives the keys back as the overlay closes with them: to the control that last brought it up, if
 	 * that control still shows, else to the current terminal.

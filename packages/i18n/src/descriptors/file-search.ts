@@ -235,6 +235,10 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.view.replaceFailed',
 		'Error after a replace that could not write some files. names lists the files’ names, joined by commas.',
 	),
+	viewReplacePreviewTitle: message(
+		'fileSearch.view.replacePreviewTitle',
+		'Title of the tab that compares a file with its text as the Search view’s replacements would leave it, as VS Code words it. name is the file’s name.',
+	),
 	viewReplaceRow: message(
 		'fileSearch.view.replaceRow',
 		'Accessible name of a match in the Search view’s results while the replace box is open: the line text, the column it starts at, the text it matched and what replaces it, as VS Code words it.',

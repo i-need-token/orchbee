@@ -155,6 +155,8 @@ function sideId(side: FileChangeSide | null): string {
 			return `file:${side.resource.key}`;
 		case 'git':
 			return `${side.ref}:${side.resource.key}`;
+		case 'replace':
+			return `replace:${side.resource.key}`;
 	}
 }
 

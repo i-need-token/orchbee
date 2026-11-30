@@ -7,7 +7,7 @@ import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref
 
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
-import type { FileSessionHold, FileUndoStack, FileWorkspaceSession } from '../../file-session';
+import type { FileResource, FileWorkspaceSession } from '../../file-session';
 import { VirtualTree, type VirtualTreeRow, type VirtualTreeRowState } from '../../virtual-tree';
 import {
 	useWorkbenchKeyboardScope,
@@ -29,32 +29,31 @@ import { useSearchFind } from './hooks/useSearchFind';
 import { useSearchFocus } from './hooks/useSearchFocus';
 import { useSearchOpen } from './hooks/useSearchOpen';
 import { useSearchReplace } from './hooks/useSearchReplace';
+import { useSearchReplacePreviews } from './hooks/useSearchReplacePreviews';
 import { useSearchResultsTree } from './hooks/useSearchResultsTree';
 import { useSearchViewKeys } from './hooks/useSearchViewKeys';
 import { useTextSearch } from './hooks/useTextSearch';
 import type { SearchTreeItem } from './types/search-tree-item';
 import type { SearchViewFindRequest } from './types/search-view-find';
 import type { SearchViewFocus } from './types/search-view-focus';
-import type { SearchViewNotifications, SearchViewQuestions } from './types/search-view-ports';
+import type {
+	SearchViewFileOperations,
+	SearchViewNotifications,
+	SearchViewQuestions,
+} from './types/search-view-ports';
 import { searchReplaceState } from './utils/searchReplaceState';
 import styles from './SearchView.module.css';
 
 /** VS Code's 22px result rows, which also leave one row of room below the last. */
 const ROW_HEIGHT = 22;
 
-/** Where a Workspace's replaces keep their change for Undo. */
-interface SearchViewFileOperations {
-	/** Holds a Workspace's file session while an undo runs; null once the Workspace is gone. */
-	hold(workspaceId: string): FileSessionHold | null;
-	/** A Workspace's undo stack for its files, which the Explorer's changes share. */
-	undo(workspaceId: string): FileUndoStack;
-}
-
 export interface SearchViewProps {
 	/** Where the view's Actions register. */
 	readonly actionRuntime: ActionRuntime;
 	/** The scope the view's own scope nests in, where it runs the overlay's open Action. */
 	readonly actionScope: ActionScope;
+	/** The file the overlay's active tab shows, which a replace opens its next match in; null for none. */
+	readonly activeFile: FileResource | null;
 	readonly fileOperations: SearchViewFileOperations;
 	/** The latest Find in Files or Find in Folder ask, which the view takes once it can search. */
 	readonly find: SearchViewFindRequest | null;
@@ -121,6 +120,7 @@ function errorText(intl: IntlShape, state: TextSearchState | null): string | nul
 export function SearchView({
 	actionRuntime,
 	actionScope,
+	activeFile,
 	fileOperations,
 	find,
 	notifications,
@@ -154,12 +154,19 @@ export function SearchView({
 	const root = state?.root ?? null;
 	const hasResults = (state?.fileCount ?? 0) > 0;
 	const focus = useSearchFocus(ref, searchBoxReference, treeReference, hasResults);
-	const open = useSearchOpen(
+	const open = useSearchOpen({
+		activeFile,
 		openFile,
-		actionScope,
+		replacement: searchReplaceState(search, state).replacement,
+		rules,
+		scope: actionScope,
 		session,
-		searchReplaceState(search, state).replacement,
+	});
+	const previews = useMemo(
+		() => (session === null ? null : fileOperations.previews(session.workspaceId)),
+		[fileOperations, session],
 	);
+	useSearchReplacePreviews(search, previews);
 	const replacing = useSearchReplace({
 		actionRuntime,
 		actionScope,

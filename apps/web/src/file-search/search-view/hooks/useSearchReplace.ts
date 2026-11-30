@@ -179,7 +179,7 @@ interface SearchReplaceOptions {
 	readonly actionScope: ActionScope;
 	readonly model: VirtualTreeModel<string, SearchTreeItem> | null;
 	readonly notifications: SearchViewNotifications;
-	/** Opens a file or a match as a preview that leaves the keys in the results. */
+	/** Opens the row a replace moved to as a preview that leaves the keys in the results. */
 	readonly open: (item: SearchTreeItem) => void;
 	readonly questions: SearchViewQuestions;
 	readonly search: FileTextSearch | null;

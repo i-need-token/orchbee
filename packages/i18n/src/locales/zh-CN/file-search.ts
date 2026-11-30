@@ -62,6 +62,7 @@ export const zhCNFileSearchMessages = {
 		'是否将 {files} 个文件中的 {occurrences} 处匹配项替换为“{replacement}”？',
 	'fileSearch.view.replaceChanged': '部分文件在搜索后已更改，未替换：{names}',
 	'fileSearch.view.replaceFailed': '无法在 {names} 中替换。',
+	'fileSearch.view.replacePreviewTitle': '{name} ↔ {name}（替换预览）',
 	'fileSearch.view.replaceRow': '“{text}”在第 {column} 列将 {match} 替换为 {replacement}',
 	'fileSearch.view.replaced': '已替换 {files} 个文件中的 {occurrences} 处匹配项。',
 	'fileSearch.view.replacedWith':
