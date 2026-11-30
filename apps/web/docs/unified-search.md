@@ -131,9 +131,9 @@ to the engineering caller and never become raw product copy.
 
 Where the File Bar is offered, the Workbench holds one `WorkbenchQuickInputSessions` coordinator and
 renders its current session with the search surface's geometry. A feature requests a pick session
-(items, separators, descriptions, title, step and busy state, and the part of its field's text it
-selects; it settles with one item's value) or an input session (prompt, value, masking, a value
-check with severity, and surviving blur on request; it settles with the value).
+(items with buttons, separators, descriptions, title, step and busy state, and the part of its
+field's text it selects; it settles with one item's value) or an input session (prompt, value,
+masking, a value check with severity, and surviving blur on request; it settles with the value).
 
 - One session is current at a time. A new request cancels the current one before it opens, and
   every request settles exactly once, as accepted or cancelled; Escape, a blur the session does not
@@ -146,8 +146,8 @@ check with severity, and surviving blur on request; it settles with the value).
   win over wider bindings while it has focus; see
   [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
 
-Multiple selection, item and inline buttons, and an input session's value selection are not built
-yet.
+Multiple selection, buttons beside a session's title or field, and an input session's value
+selection are not built yet.
 
 ## Maintenance
 
