@@ -1,7 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
-import { useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
 import { fileTabLabels, fileTabPath } from '../../../../../../../model';
 import {
@@ -53,7 +53,8 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
  * hidden, so the row stays the height of the Tab bar; the wheel, a sideways swipe and the keys still
  * scroll it, and the active tab always scrolls into view. The keys move along the row and show each
  * tab they reach, and Enter or Space shows the focused one. Each tab has VS Code's tab menu, and a
- * drag along the row moves a tab while the others slide out of its way.
+ * drag along the row moves a tab while the others slide out of its way. The row's free end has VS
+ * Code's tab bar menu, and a double-click there opens a new text file.
  */
 export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -100,10 +101,20 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 		commands.selectTab(next.id, 'keyboard');
 		elements[nextIndex]?.focus({ preventScroll: true });
 	});
+	// VS Code's tab bar opens a new text file on a double-click on its free end, not on a tab.
+	const onDoubleClick = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
+		if (event.target === event.currentTarget) commands.newUntitledFile('pointer');
+	});
+	// The whole row takes the context menu, so its free end past the tabs has the tab bar's.
 	return (
-		<div className={styles['root']} data-slot='file-tab-row' ref={rowReference}>
-			<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
-				<ContextMenuTrigger
+		<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
+			<ContextMenuTrigger
+				className={styles['root']}
+				data-slot='file-tab-row'
+				ref={rowReference}
+				onDoubleClick={onDoubleClick}
+			>
+				<div
 					aria-label={intl.formatMessage(fileOverlayMessages.tabsLabel)}
 					className={styles['list']}
 					ref={listReference}
@@ -123,7 +134,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 								domId={fileTabDomId(idPrefix, index)}
 								fileName={input.kind === 'multi-diff' ? null : fileName}
 								key={tab.id}
-								name={input.kind === 'file' ? fileName : input.title}
+								name={input.kind === 'file' || input.kind === 'untitled' ? fileName : input.title}
 								panelId={panelId}
 								path={path}
 								preview={tab.id === tabs.previewId}
@@ -134,9 +145,9 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 							/>
 						);
 					})}
-				</ContextMenuTrigger>
-				<FileTabMenu entries={menu.entries} finalFocus={menu.finalFocus} onChoose={menu.choose} />
-			</ContextMenu>
-		</div>
+				</div>
+			</ContextMenuTrigger>
+			<FileTabMenu entries={menu.entries} finalFocus={menu.finalFocus} onChoose={menu.choose} />
+		</ContextMenu>
 	);
 }

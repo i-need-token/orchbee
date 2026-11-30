@@ -119,6 +119,7 @@ export const WORKBENCH_ACTION_IDS = {
 	moveFileOverlayTabToStart: 'file-overlay.tab.move-to-start',
 	navigateNextInFileTabPicker: 'file-overlay.tab-picker.navigate-next',
 	navigatePreviousInFileTabPicker: 'file-overlay.tab-picker.navigate-previous',
+	newUntitledFileOverlayTab: 'file-overlay.tab.new-untitled',
 	pinFileOverlayTab: 'file-overlay.tab.pin',
 	quickOpenLeastRecentFileOverlayTab: 'file-overlay.tab.quick-open-least-recent',
 	quickOpenPreviousFileOverlayTab: 'file-overlay.tab.quick-open-previous',
@@ -339,6 +340,9 @@ export interface WorkbenchFileOverlayTabMoveInput extends WorkbenchFileOverlayTa
 	readonly index: number;
 }
 
+/** Where a new file's tab opens: at the row's end, or right of the active tab without input. */
+export type WorkbenchNewUntitledFileInput = void | { readonly at: 'end' };
+
 /** The Workbench's Actions, with the file overlay's that it registers for the shown Workspace. */
 export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.setWorkspaceProject]: ActionSignature<WorkbenchWorkspaceProjectInput>;
@@ -446,6 +450,7 @@ export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.navigateNextInQuickOpen]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.navigatePreviousInQuickOpen]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.navigatePreviousInFileTabPicker]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab]: ActionSignature<WorkbenchNewUntitledFileInput>;
 	readonly [WORKBENCH_ACTION_IDS.pinFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.quickOpenLeastRecentFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.quickOpenPreviousFileOverlayTab]: ActionSignature<void>;
@@ -714,6 +719,16 @@ export const workbenchFileOverlayTabInput: ActionInputValidation<WorkbenchFileOv
 		return target === null
 			? { code: 'expected-workbench-file-overlay-tab-input', success: false }
 			: { data: target, success: true };
+	},
+};
+
+export const workbenchNewUntitledFileInput: ActionInputValidation<WorkbenchNewUntitledFileInput> = {
+	name: 'WorkbenchNewUntitledFileInput',
+	parse: (input) => {
+		if (input === undefined) return { data: undefined, success: true };
+		return isRecord(input) && input['at'] === 'end'
+			? { data: { at: 'end' }, success: true }
+			: { code: 'expected-workbench-new-untitled-file-input', success: false };
 	},
 };
 

@@ -120,6 +120,18 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.tab.save',
 	},
+	// VS Code's New Untitled Text File keys, which only the File Bar and the overlay take, so that a
+	// terminal keeps them.
+	fileTabNewUntitled: {
+		actionId: WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab,
+		defaults: {
+			apple: [chord('KeyN', ['mod'])],
+			standard: [chord('KeyN', ['mod'])],
+		},
+		name: { message: fileOverlayMessages.newUntitledFile },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.new-untitled',
+	},
 	// VS Code's Save As keys.
 	fileTabSaveAs: {
 		actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,

@@ -1,6 +1,7 @@
 import {
 	filePathKey,
 	isFilePathWithin,
+	readFilePathRules,
 	type FileChange,
 	type FileContent,
 	type FileGrantSource,
@@ -10,6 +11,7 @@ import {
 	type FileRootEvent,
 	type FileTreePort,
 	type FileWorkspaceSession,
+	type FileWritten,
 	type GitSummaryEvent,
 } from '../file-session';
 import {
@@ -48,6 +50,12 @@ const EMPTY: FileResult<FileContent> = {
 		text: '',
 		version: { mtimeMs: 0, sha256: null, size: 0 },
 	},
+};
+
+/** A new file has no file of its own to write; Save As writes one. */
+const UNTITLED_WRITE: FileResult<FileWritten> = {
+	error: { code: 'invalid-request' },
+	kind: 'error',
 };
 
 /** A hold on the Workspace's file session, which stays open while any hold does. */
@@ -209,6 +217,8 @@ export class CodeEditorFileDocuments<
 	private rules: FilePathRules | null = null;
 	/** Records were lost since the last snapshot, so the next one reads every file again. */
 	private stale = false;
+	/** New files' documents, which hold the session for its line ending. */
+	private readonly untitled = new Set<CodeEditorTextDocument<Model>>();
 	private unfollow: (() => void) | null = null;
 	private unfollowGit: (() => void) | null = null;
 	/** By the reference and the file's key. */
@@ -403,6 +413,37 @@ export class CodeEditorFileDocuments<
 		return { document, release: () => document.dispose() };
 	}
 
+	/**
+	 * A new file's text document, which no file holds until Save As writes one, as VS Code's untitled
+	 * text model: it starts empty, in the line ending of the Workspace's machine, and its text is
+	 * unsaved while it holds any. It writes nothing itself; releasing it disposes of it.
+	 */
+	public openUntitled(name: string): CodeEditorFileHold<Model, TextViewState> {
+		if (this.disposed) throw new Error('The file documents were disposed of.');
+		const { session } = this.hold();
+		// The model takes its line ending from the machine's rules, which the session's snapshot gives.
+		const document = this.textDocument(
+			name,
+			(_options, signal) => readFilePathRules(session, signal).then(() => EMPTY),
+			{ write: () => Promise.resolve(UNTITLED_WRITE) },
+		);
+		this.untitled.add(document);
+		let released = false;
+		return {
+			document,
+			kind: 'text',
+			release: () => {
+				if (released) return;
+				released = true;
+				this.untitled.delete(document);
+				document.dispose();
+				this.letGoWhenUnused();
+			},
+			viewStateKey: `untitled:${name}`,
+			viewStates: this.textViewStates,
+		};
+	}
+
 	/** Closes every document, gives back every grant and lets go of the session. */
 	public dispose(): void {
 		if (this.disposed) return;
@@ -413,6 +454,8 @@ export class CodeEditorFileDocuments<
 		const versions = [...this.versions.values()];
 		this.versions.clear();
 		for (const version of versions) version.document.dispose();
+		for (const document of this.untitled) document.dispose();
+		this.untitled.clear();
 		this.letGoWhenUnused();
 	}
 
@@ -547,7 +590,7 @@ export class CodeEditorFileDocuments<
 
 	/** Lets go of the session once no file and no version is open. */
 	private letGoWhenUnused(): void {
-		if (this.files.size === 0 && this.versions.size === 0) this.letGo();
+		if (this.files.size === 0 && this.versions.size === 0 && this.untitled.size === 0) this.letGo();
 	}
 
 	/** The session, held from the first open file on and followed for changes to the files. */

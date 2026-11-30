@@ -28,6 +28,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.actions.moveEditorToStart': '将编辑器移动到开头',
 	'fileOverlay.actions.navigateNextInQuickOpen': '在 Quick Open 中导航到下一个',
 	'fileOverlay.actions.navigatePreviousInQuickOpen': '在 Quick Open 中导航到上一个',
+	'fileOverlay.actions.newUntitledFile': '新建无标题文本文件',
 	'fileOverlay.actions.nextEditor': '打开下一个编辑器',
 	'fileOverlay.actions.openFile': '打开文件',
 	'fileOverlay.actions.pinEditor': '固定编辑器',
@@ -115,6 +116,8 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.tabs.menu.closeRight': '关闭右侧文件标签',
 	'fileOverlay.tabs.menu.closeSaved': '关闭已保存',
 	'fileOverlay.tabs.menu.keepOpen': '保持打开状态',
+	'fileOverlay.tabs.menu.newTextFile': '新建文本文件',
+	'fileOverlay.tabs.menu.openFile': '打开文件...',
 	'fileOverlay.tabs.menu.pin': '固定',
 	'fileOverlay.tabs.menu.showOpenedEditors': '显示打开的编辑器',
 	'fileOverlay.tabs.menu.unpin': '取消固定',
@@ -122,4 +125,5 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.tabs.pinnedName': '{name}，已固定',
 	'fileOverlay.tabs.previewName': '{name}，预览',
 	'fileOverlay.tabs.previewPath': '{path}（预览）',
+	'fileOverlay.tabs.untitledName': 'Untitled-{number}',
 } as const satisfies Readonly<Record<FileOverlayMessageId, string>>;

@@ -25,6 +25,7 @@ import {
 	workbenchFileOverlayTabInput,
 	workbenchFileOverlayTabMoveInput,
 	workbenchFileOverlayTabTargetInput,
+	workbenchNewUntitledFileInput,
 	workbenchTabPositionInput,
 	type WorkbenchActionCatalog,
 	type WorkbenchFileOverlayTabInput,
@@ -87,6 +88,8 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	readonly scope: ActionScope;
 	readonly tabPicker: FileTabPicker;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
+	/** The name of the new file numbered `number`, in the Client's locale, as VS Code's `Untitled-1`. */
+	readonly untitledName: (number: number) => string;
 	/** The Workspace whose overlay shows; a tab named in another one is not offered. */
 	readonly workspaceId: string;
 }
@@ -274,6 +277,7 @@ export function registerWorkbenchFileOverlayActions({
 	scope,
 	tabPicker,
 	typedRuntime,
+	untitledName,
 	workspaceId,
 }: RegisterWorkbenchFileOverlayActionsOptions): readonly ActionDisposable[] {
 	// Aborts once the Actions go, as when another Workspace shows, so a pick still open ends with them.
@@ -540,6 +544,39 @@ export function registerWorkbenchFileOverlayActions({
 				id: WORKBENCH_ACTION_IDS.reopenFileOverlayTab,
 				input: noActionInput,
 				title: fileOverlayMessages.reopenClosedEditor,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: FILE_CATEGORY,
+				execution: rowExecution,
+				getAvailability: () => ENABLED,
+				handler: {
+					execute: (context, place) => {
+						context.markCommitted();
+						// The lowest number no open tab's new file has, as VS Code numbers its untitled files.
+						const { tabs } = getState().tabs;
+						const taken = (name: string): boolean =>
+							tabs.some((tab) => tab.input.kind === 'untitled' && tab.input.name === name);
+						let number = 1;
+						while (taken(untitledName(number))) number += 1;
+						const input = { kind: 'untitled', name: untitledName(number) } as const;
+						const result = apply({ input, preview: false, type: 'file-opened' });
+						const row = getState().tabs;
+						if (place !== undefined && row.activeId !== null) {
+							dispatch({ id: row.activeId, index: row.tabs.length - 1, type: 'tab-moved' });
+						}
+						fileOpened();
+						// VS Code opens the new file's editor pinned, with the keys.
+						focusOverlay(true);
+						return result;
+					},
+				},
+				// VS Code parity: workbench.action.files.newUntitledFile.
+				id: WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab,
+				input: workbenchNewUntitledFileInput,
+				title: fileOverlayMessages.newUntitledFile,
 			}),
 		),
 		typedRuntime.register(

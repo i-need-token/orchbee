@@ -41,7 +41,7 @@ export function FileTabContent(): ReactNode {
 	if (load.kind !== 'ready' || contents === null) return null;
 	const { runtime } = load;
 	if (active === null || input === null) return null;
-	if (input.kind !== 'file') {
+	if (input.kind === 'change' || input.kind === 'multi-diff') {
 		if (documents === null) return null;
 		return input.kind === 'change' ? (
 			<FileTabChange change={input} documents={documents} runtime={runtime} tabId={active.id} />
@@ -59,7 +59,7 @@ export function FileTabContent(): ReactNode {
 	const { name } = splitFileTabPath(shown.path);
 	return (
 		<>
-			<FileTabOpenChanges resource={input.resource} />
+			{input.kind === 'file' ? <FileTabOpenChanges resource={input.resource} /> : null}
 			{hold.kind === 'image' ? (
 				<runtime.ImagePreview
 					document={hold.document}

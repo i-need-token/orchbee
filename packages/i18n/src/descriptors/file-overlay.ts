@@ -183,6 +183,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.navigatePreviousInQuickOpen',
 		'Action that, while the list of the file overlay’s tabs shows, highlights the tab before in the list, the last before the first; letting go of the keys that ran it shows that tab. VS Code calls such a list Quick Open.',
 	),
+	newUntitledFile: message(
+		'fileOverlay.actions.newUntitledFile',
+		'Action that opens a new, empty file in a tab of the file overlay, which has no file on disk until Save As writes one. VS Code calls such a file untitled.',
+	),
 	nextEditor: message(
 		'fileOverlay.actions.nextEditor',
 		'Action that shows the file of the tab after the active one in the file overlay’s tab row, the first after the last. VS Code calls a file open in a tab an editor.',
@@ -427,6 +431,14 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.tabs.menu.keepOpen',
 		'Item in a file tab’s context menu in the file overlay that keeps that tab in preview open, so the next file opened in preview does not replace it. It is greyed for a tab not in preview.',
 	),
+	tabMenuNewTextFile: message(
+		'fileOverlay.tabs.menu.newTextFile',
+		'Item in the context menu of the free end of the file overlay’s tab row that opens a new, empty file in a tab, which has no file on disk until Save As writes one.',
+	),
+	tabMenuOpenFile: message(
+		'fileOverlay.tabs.menu.openFile',
+		'Item in the context menu of the free end of the file overlay’s tab row that opens Go to File to pick a file of the Workspace to open.',
+	),
 	tabMenuPin: message(
 		'fileOverlay.tabs.menu.pin',
 		'Item in a file tab’s context menu in the file overlay that pins that tab to the start of the row.',
@@ -458,5 +470,9 @@ export const fileOverlayMessages = defineMessages({
 	unpinEditor: message(
 		'fileOverlay.actions.unpinEditor',
 		'Action that unpins a file tab pinned to the start of the file overlay’s tab row, the active one unless a tab is named. VS Code calls a file open in a tab an editor.',
+	),
+	untitledName: message(
+		'fileOverlay.tabs.untitledName',
+		'Name of a new file in the file overlay until Save As writes it, the lowest number its open tabs leave free; Save As suggests it as the file’s name. VS Code calls such a file untitled and names it Untitled-1 in every language.',
 	),
 });

@@ -85,6 +85,10 @@ export interface FileOverlayCommands {
 	readonly keepTab: (tabId: string, source: FileOverlayCommandSource) => void;
 	/** Moves one tab to a place in the row, counted from 0: the release of a drag along the row. */
 	readonly moveTab: (tabId: string, index: number, source: FileOverlayCommandSource) => void;
+	/** New Untitled Text File: a double-click on the row's free end, as VS Code's tab bar takes one. */
+	readonly newUntitledFile: (source: FileOverlayCommandSource) => void;
+	/** The menu of the row's free end as it opens: the items VS Code's tab bar menu shows. */
+	readonly rowMenu: () => readonly FileOverlayMenuEntry[];
 	/** Shows one tab: a press on it, or a key that moves along the row. */
 	readonly selectTab: (tabId: string, source: FileOverlayCommandSource) => void;
 	/** One tab's menu as it opens: the items VS Code's tab menu shows for that tab, in its groups. */

@@ -69,5 +69,14 @@ export interface FileTabMultiDiff {
  */
 export type FileTabChangeInput = FileTabChange | FileTabMultiDiff;
 
-/** What a tab shows: a file's text, or a change opened from Source Control. */
-export type FileTabInput = FileTabChangeInput | FileTabFileInput;
+/**
+ * A new file's text, which no file holds until Save As writes one, as VS Code's untitled editor; its
+ * name, `Untitled-1` and on, is the lowest number no other untitled tab of the Workspace has.
+ */
+interface FileTabUntitledInput {
+	readonly kind: 'untitled';
+	readonly name: string;
+}
+
+/** What a tab shows: a file's text, a new file's, or a change opened from Source Control. */
+export type FileTabInput = FileTabChangeInput | FileTabFileInput | FileTabUntitledInput;

@@ -26,6 +26,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.moveEditorToStart': 'Move Editor to Start',
 	'fileOverlay.actions.navigateNextInQuickOpen': 'Navigate Next in Quick Open',
 	'fileOverlay.actions.navigatePreviousInQuickOpen': 'Navigate Previous in Quick Open',
+	'fileOverlay.actions.newUntitledFile': 'New Untitled Text File',
 	'fileOverlay.actions.nextEditor': 'Open Next Editor',
 	'fileOverlay.actions.openFile': 'Open File',
 	'fileOverlay.actions.pinEditor': 'Pin Editor',
@@ -118,6 +119,8 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.tabs.menu.closeRight': 'Close to the Right',
 	'fileOverlay.tabs.menu.closeSaved': 'Close Saved',
 	'fileOverlay.tabs.menu.keepOpen': 'Keep Open',
+	'fileOverlay.tabs.menu.newTextFile': 'New Text File',
+	'fileOverlay.tabs.menu.openFile': 'Open File...',
 	'fileOverlay.tabs.menu.pin': 'Pin',
 	'fileOverlay.tabs.menu.showOpenedEditors': 'Show Opened Editors',
 	'fileOverlay.tabs.menu.unpin': 'Unpin',
@@ -125,6 +128,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.tabs.pinnedName': '{name}, pinned',
 	'fileOverlay.tabs.previewName': '{name}, preview',
 	'fileOverlay.tabs.previewPath': '{path} (preview)',
+	'fileOverlay.tabs.untitledName': 'Untitled-{number}',
 } as const;
 
 export type FileOverlayMessageId = keyof typeof enUSFileOverlayMessages;

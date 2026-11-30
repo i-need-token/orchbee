@@ -27,10 +27,10 @@ interface FileTabMenu {
 
 /**
  * The menu of the tab that a right-click, a long press or the context menu key reaches, as VS
- * Code's tab menu: it opens only on a tab, takes that tab's items as it opens, and acts on the tab
- * without showing it. VS Code focuses the active editor once its tab menu closes, so the active tab
- * takes the keys: before a chosen item runs, so that a tab the item closes hands them on as it
- * leaves, or as a dismissed menu returns them.
+ * Code's tab menu: it takes that tab's items as it opens, and acts on the tab without showing it.
+ * On the row's free end it is VS Code's menu of its tab bar. VS Code focuses the active editor once
+ * its tab menu closes, so the active tab takes the keys: before a chosen item runs, so that a tab the
+ * item closes hands them on as it leaves, or as a dismissed menu returns them.
  */
 export function useFileTabMenu(
 	rowReference: RefObject<HTMLElement | null>,
@@ -52,10 +52,8 @@ export function useFileTabMenu(
 			(element) => element === tabElement,
 		);
 		const tab = tabs[index];
-		// VS Code's menu for the row's free end has no item Orchbee offers yet: its New Text File
-		// waits for untitled files and its Open File... for Quick Open.
-		if (tab === undefined) return;
-		setMenu({ entries: commands.tabMenu(tab.id), open: true });
+		const entries = tab === undefined ? commands.rowMenu() : commands.tabMenu(tab.id);
+		if (entries.length > 0) setMenu({ entries, open: true });
 	});
 	const choose = useMemoizedFn((entry: FileOverlayMenuCommand) => {
 		const row = rowReference.current;

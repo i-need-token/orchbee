@@ -4,6 +4,7 @@ import {
 	fileRequestId,
 	readFilePathRules,
 	type FileError,
+	type FileResource,
 	type FileSessionRegistry,
 } from '../../file-session';
 import type { WorkbenchFileSaveTarget } from './fileSaveTargetOf';
@@ -15,6 +16,8 @@ export interface FileSaveAsContext {
 	readonly saves: WorkbenchFileSaves;
 	/** The Client's file sessions, which grant and write the new file. */
 	readonly sessions: FileSessionRegistry;
+	/** Gives the keys to the tab that shows the new file, as VS Code does as it replaces the editor. */
+	readonly showSaved: (workspaceId: string, resource: FileResource) => void;
 }
 
 /** One Save As, after the person chose where to save. */
@@ -25,8 +28,13 @@ export interface FileSaveAsRequest {
 	readonly path: string;
 	/** The file whose text is saved. */
 	readonly source: WorkbenchFileSaveTarget;
-	/** The tab that asked, the file's own or a diff of it. */
+	/** The tab that asked, the file's own or a diff of it, or a new file's. */
 	readonly tabId: string;
+	/**
+	 * Leaves the tab as it is, as a close's Save of a new file does: VS Code saves it and closes its
+	 * tab without the saved file taking its place.
+	 */
+	readonly closing?: boolean | undefined;
 	/** Clears a read-only file's attribute first, as Overwrite does on a read-only file. */
 	readonly unlock?: boolean | undefined;
 }
@@ -35,18 +43,18 @@ export interface FileSaveAsRequest {
  * VS Code's Save As once the person chose a file: the file itself saves in place, even without
  * unsaved edits; any other file, anywhere on the Workspace's machine, takes the text in the encoding,
  * byte order mark and line ending it was read with, replacing what is there, since the dialog that
- * chose it asked before replacing a file. The saved file then goes back to its contents on disk, and
- * the tab shows the new file in its place, as VS Code reverts the source and replaces its editor. A
- * failure says why on the saved file's card, whose button writes the new file again. Answers whether
- * the text was saved.
+ * chose it asked before replacing a file. The tab then shows the new file in its place, and the
+ * saved file goes back to its contents on disk where another tab shows it, or a new file to none
+ * before its tab closes, as VS Code replaces the editor and reverts the source. A failure says why on
+ * the saved file's card, whose button writes the new file again. Answers whether the text was saved.
  */
 export async function saveFileAs(
 	context: FileSaveAsContext,
 	request: FileSaveAsRequest,
 	signal: AbortSignal,
 ): Promise<boolean> {
-	const { saves, sessions } = context;
-	const { contents, path, source, tabId, unlock } = request;
+	const { saves, sessions, showSaved } = context;
+	const { closing, contents, path, source, tabId, unlock } = request;
 	const state = source.document.getState();
 	if (state.kind !== 'text') return false;
 	const { bom, encoding } = state.content;
@@ -83,9 +91,13 @@ export async function saveFileAs(
 				signal,
 			);
 			if (written.kind === 'error') return failed(written.error.code);
-			// A failed revert leaves the edits in the saved file's document, which the tab gives up.
+			// Before the revert, so that the new file shows where the text was left.
+			if (closing !== true) {
+				contents.savedAs(tabId, resource, encoding);
+				showSaved(source.workspaceId, resource);
+			}
+			// A failed revert leaves the edits in the saved file's document.
 			await source.document.revert();
-			contents.savedAs(tabId, resource, encoding);
 			return true;
 		} finally {
 			// The tab that shows the new file holds its own grant from here on.

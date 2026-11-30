@@ -22,6 +22,7 @@ import {
 import type {
 	DesktopLocalFileHost,
 	FileContentVersion,
+	FileResource,
 	FileResult,
 	FileSessionRegistry,
 } from '../../file-session';
@@ -36,7 +37,9 @@ import type { WorkbenchQuickInputSessions } from '../components/workbench-search
 import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
 import { fileSaveTargetOf, type WorkbenchFileSaveTarget } from './fileSaveTargetOf';
 import { pickSaveAsPath } from './pickSaveAsPath';
-import { saveFileAs } from './saveFileAs';
+import { saveFileAs, type FileSaveAsRequest } from './saveFileAs';
+import { serialAsks } from './serialAsks';
+import { untitledSavePath } from './untitledSavePath';
 import { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 /** What the saves give the overlay and the Workbench. */
@@ -86,6 +89,17 @@ const CANCELLED: ActionResult<void> = { kind: 'cancelled' };
 const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
 
 /**
+ * Shows the tab whose Save As asks where to save, as VS Code opens the editor before its dialog, and
+ * answers whether it is still open.
+ */
+function showTab({ store }: FileTabContents, tabId: string): boolean {
+	const { activeId, tabs } = store.state.getState().tabs;
+	if (!tabs.some((tab) => tab.id === tabId)) return false;
+	if (activeId !== tabId) store.dispatch({ id: tabId, type: 'tab-activated' });
+	return true;
+}
+
+/**
  * VS Code's Save, Save without Formatting, Save As, Save All, Revert File and Compare with Saved for
  * the shown Workspace's overlay, the two actions of the diff that resolves a save conflict, and the
  * saves and reverts the save question asks for.
@@ -95,6 +109,10 @@ const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocke
  * does for a local file, and in the picker of VS Code's simple dialog for any other machine's and on
  * the Web. Save All writes every tab with unsaved edits. Nothing saves on its own: Desktop's VS Code
  * leaves auto save off.
+ * A new file's tab has no file until Save As writes one, so its Save, a close's or a quit's among
+ * them, runs Save As, one at a time, starting at the name VS Code suggests; the saved file then takes
+ * the tab's place, except as a close saves it. Reverting a new file closes its tab, as VS Code does,
+ * and it has no saved file to compare with.
  */
 export function useWorkbenchFileSaves({
 	actionScope,
@@ -182,7 +200,13 @@ export function useWorkbenchFileSaves({
 		): Promise<FileResult<string | null>> => {
 			const hold = registry.hold(source.workspaceId);
 			try {
-				const { path } = source.resource;
+				let { path } = source.resource;
+				if (source.untitled !== undefined) {
+					const { tabs } = source.untitled.contents.store.state.getState();
+					const suggested = await untitledSavePath(hold.session, tabs, path, signal);
+					if (suggested.kind === 'error') return suggested;
+					path = suggested.value;
+				}
 				if (localFileHost !== null && !hold.session.remote) {
 					return { kind: 'ok', value: await localFileHost.saveAs(path) };
 				}
@@ -198,8 +222,58 @@ export function useWorkbenchFileSaves({
 			}
 		},
 	);
+	/** The tab that shows a file just saved as takes the keys, where the open overlay shows it. */
+	const showSaved = useMemoizedFn((savedIn: string, resource: FileResource) => {
+		if (savedIn !== workspaceId || contents === null) return;
+		if (contents.store.state.getState().mode.kind !== 'open') return;
+		void openFile(
+			{ focus: true, preview: false, resource, workspaceId },
+			{ scope: actionScope, source: 'programmatic' },
+		).completion;
+	});
+	/** The new files' Save As, which ask one after another, as VS Code asks each in turn. */
+	const [askUntitled] = React.useState(serialAsks);
+	/**
+	 * Saves a new file's text as the file the person chooses, as VS Code's Save of an untitled file
+	 * runs Save As; `closing` leaves the tab to its close. Answers whether it saved.
+	 */
+	const saveUntitled = useMemoizedFn(
+		(target: WorkbenchFileSaveTarget, closing: boolean): Promise<boolean> =>
+			askUntitled(async () => {
+				const { untitled } = target;
+				// Nothing is left to save of a tab that closed while another new file's Save As asked.
+				if (untitled === undefined || sessions === null) return false;
+				if (!showTab(untitled.contents, untitled.tabId)) return false;
+				const signal = new AbortController().signal;
+				const chosen = await chooseSaveAs(sessions, target, signal);
+				if (chosen.kind === 'error') {
+					// The card's Retry asks again, and the saved file then takes the tab's place.
+					saves.saveAsFailed(target, target.resource.path, chosen.error.code, () => {
+						void saveUntitled(target, false);
+					});
+					return false;
+				}
+				if (chosen.value === null) return false;
+				const request: FileSaveAsRequest = {
+					...untitled,
+					closing,
+					path: chosen.value,
+					source: target,
+				};
+				return saveFileAs({ saves, sessions, showSaved }, request, signal);
+			}),
+	);
 	const [saves] = React.useState(
-		() => new WorkbenchFileSaves({ compare, format, formatLabel, notify, saveAs, storage }),
+		() =>
+			new WorkbenchFileSaves({
+				compare,
+				format,
+				formatLabel,
+				notify,
+				saveAs,
+				saveUntitled: (target) => saveUntitled(target, false),
+				storage,
+			}),
 	);
 	React.useEffect(() => () => saves.dispose(), [saves]);
 
@@ -208,16 +282,25 @@ export function useWorkbenchFileSaves({
 			? null
 			: fileSaveTargetOf(contents, tab, workspaceId),
 	);
-	const save = useMemoizedFn(async (tabs: readonly FileTab[]): Promise<readonly string[]> => {
-		const failed: string[] = [];
-		await Promise.all(
-			tabs.map(async (tab) => {
-				const target = targetOf(tab);
-				if (target !== null && !(await saves.save(target, {}))) failed.push(tab.id);
-			}),
-		);
-		return failed;
-	});
+	/** Saves the tabs and answers those that failed; `closing` leaves new files' tabs to their close. */
+	const saveTabs = useMemoizedFn(
+		async (tabs: readonly FileTab[], closing: boolean): Promise<readonly string[]> => {
+			const failed: string[] = [];
+			await Promise.all(
+				tabs.map(async (tab) => {
+					const target = targetOf(tab);
+					if (target === null) return;
+					const saved =
+						target.untitled === undefined
+							? await saves.save(target, {})
+							: await saveUntitled(target, closing);
+					if (!saved) failed.push(tab.id);
+				}),
+			);
+			return failed;
+		},
+	);
+	const save = useMemoizedFn((tabs: readonly FileTab[]) => saveTabs(tabs, true));
 	const revert = useMemoizedFn((tabs: readonly FileTab[]) => {
 		for (const tab of tabs) {
 			const target = targetOf(tab);
@@ -243,6 +326,11 @@ export function useWorkbenchFileSaves({
 			if (diff === undefined || left?.kind !== 'disk' || left.purpose !== 'conflict') return null;
 			const target = targetOf(diff);
 			return target === null ? null : { diff, target };
+		};
+		/** The file a tab saves, which has a saved file to compare with unless it is a new file's. */
+		const savedFileOf = (input: WorkbenchFileOverlayTabInput): WorkbenchFileSaveTarget | null => {
+			const target = targetOf(namedTab(input));
+			return target?.untitled === undefined ? target : null;
 		};
 		const invocation: ActionInvocation = { scope: actionScope, source: 'programmatic' };
 		/** Closes the diff once its conflict is resolved and shows the file with the keys, as VS Code does. */
@@ -317,6 +405,7 @@ export function useWorkbenchFileSaves({
 							const tab = namedTab(input);
 							const source = targetOf(tab);
 							if (tab === undefined || source === null || sessions === null) return SCOPE_CHANGED;
+							showTab(contents, tab.id);
 							const chosen = await chooseSaveAs(sessions, source, context.signal);
 							if (chosen.kind === 'error') {
 								// The picker could not open; its card's Retry asks again.
@@ -333,7 +422,7 @@ export function useWorkbenchFileSaves({
 							if (path === null || context.signal.aborted) return CANCELLED;
 							context.markCommitted();
 							const request = { contents, path, source, tabId: tab.id };
-							return (await saveFileAs({ saves, sessions }, request, context.signal))
+							return (await saveFileAs({ saves, sessions, showSaved }, request, context.signal))
 								? COMPLETED
 								: UNCHANGED;
 						},
@@ -359,7 +448,7 @@ export function useWorkbenchFileSaves({
 							const unsaved = tabs().filter((tab) => tab.unsaved);
 							if (unsaved.length === 0) return UNCHANGED;
 							context.markCommitted();
-							const failed = await save(unsaved);
+							const failed = await saveTabs(unsaved, false);
 							return failed.length < unsaved.length ? COMPLETED : UNCHANGED;
 						},
 					},
@@ -378,10 +467,20 @@ export function useWorkbenchFileSaves({
 						targetOf(namedTab(input)) === null ? HIDDEN : ENABLED,
 					handler: {
 						execute: async (context, input) => {
-							const target = targetOf(namedTab(input));
-							if (target === null) return SCOPE_CHANGED;
+							const tab = namedTab(input);
+							const target = targetOf(tab);
+							if (tab === undefined || target === null) return SCOPE_CHANGED;
 							context.markCommitted();
-							return (await saves.revert(target)) ? COMPLETED : UNCHANGED;
+							if (!(await saves.revert(target))) return UNCHANGED;
+							// A new file has nothing to go back to, so VS Code closes its editor.
+							if (target.untitled !== undefined) {
+								void typedRuntime.execute(
+									WORKBENCH_ACTION_IDS.closeFileOverlayTab,
+									{ tabId: tab.id, workspaceId },
+									invocation,
+								).completion;
+							}
+							return COMPLETED;
 						},
 					},
 					// VS Code parity: workbench.action.files.revert.
@@ -395,11 +494,10 @@ export function useWorkbenchFileSaves({
 				defineAction({
 					category: FILE_CATEGORY,
 					execution: tabExecution,
-					getAvailability: (_context, input) =>
-						targetOf(namedTab(input)) === null ? HIDDEN : ENABLED,
+					getAvailability: (_context, input) => (savedFileOf(input) === null ? HIDDEN : ENABLED),
 					handler: {
 						execute: (context, input) => {
-							const target = targetOf(namedTab(input));
+							const target = savedFileOf(input);
 							if (target === null) return SCOPE_CHANGED;
 							context.markCommitted();
 							return openDiskDiff(target, 'saved', {
@@ -470,9 +568,10 @@ export function useWorkbenchFileSaves({
 		contents,
 		openDiskDiff,
 		openFile,
-		save,
+		saveTabs,
 		saves,
 		sessions,
+		showSaved,
 		targetOf,
 		typedRuntime,
 		workspaceId,

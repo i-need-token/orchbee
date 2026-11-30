@@ -54,7 +54,11 @@ import type { WorkbenchNotificationQueue } from '../components/workbench-notific
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchTerminalContext } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
-import { buildFileOverlayTitleActions, buildFileTabMenuEntries } from './file-overlay-menus';
+import {
+	buildFileOverlayTitleActions,
+	buildFileTabMenuEntries,
+	buildFileTabRowMenuEntries,
+} from './file-overlay-menus';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
@@ -383,6 +387,19 @@ export function useWorkbenchFileOverlay({
 			}),
 		);
 	});
+	const untitledName = useMemoizedFn((number: number) =>
+		intl.formatMessage(fileOverlayMessages.untitledName, { number }),
+	);
+	// VS Code's tab bar opens the new file it is asked for at its end, where it was double-clicked.
+	const invokeNewUntitledFile = useMemoizedFn((source: FileOverlayCommandSource) => {
+		const input = { at: 'end' } as const;
+		reportActionOutcome(source, () =>
+			typedRuntime.execute(WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab, input, {
+				scope: actionScope,
+				source,
+			}),
+		);
+	});
 	const invokeTabAction = useMemoizedFn(
 		(actionId: FileOverlayTabActionId, tabId: string, source: FileOverlayCommandSource) => {
 			if (workspaceId === null) return;
@@ -404,7 +421,7 @@ export function useWorkbenchFileOverlay({
 			);
 		},
 	);
-	const menuOptions = (tabId: string, shownWorkspaceId: string) => ({
+	const menuOptions = (tabId: string | null, shownWorkspaceId: string) => ({
 		formatMessage: (descriptor: MessageDescriptor, values: ActionMessageDescriptor['values']) =>
 			intl.formatMessage(descriptor, values),
 		report: (source: ActionInvocationSource, start: () => ActionExecution<unknown>) => {
@@ -418,6 +435,9 @@ export function useWorkbenchFileOverlay({
 	});
 	const tabMenu = useMemoizedFn((tabId: string): readonly FileOverlayMenuEntry[] =>
 		workspaceId === null ? [] : buildFileTabMenuEntries(menuOptions(tabId, workspaceId)),
+	);
+	const rowMenu = useMemoizedFn((): readonly FileOverlayMenuEntry[] =>
+		workspaceId === null ? [] : buildFileTabRowMenuEntries(menuOptions(null, workspaceId)),
 	);
 	const titleActions = useMemoizedFn(
 		(tabId: string): FileOverlayTitleActions =>
@@ -433,6 +453,8 @@ export function useWorkbenchFileOverlay({
 			keepTab: (tabId, source) =>
 				invokeTabAction(WORKBENCH_ACTION_IDS.keepFileOverlayTab, tabId, source),
 			moveTab,
+			newUntitledFile: invokeNewUntitledFile,
+			rowMenu,
 			selectTab: (tabId, source) =>
 				invokeTabAction(WORKBENCH_ACTION_IDS.selectFileOverlayTab, tabId, source),
 			tabMenu,
@@ -441,7 +463,16 @@ export function useWorkbenchFileOverlay({
 			unpinTab: (tabId, source) =>
 				invokeTabAction(WORKBENCH_ACTION_IDS.unpinFileOverlayTab, tabId, source),
 		}),
-		[invokeCloseOverlay, invokeTabAction, invokeToggleFull, moveTab, tabMenu, titleActions],
+		[
+			invokeCloseOverlay,
+			invokeNewUntitledFile,
+			invokeTabAction,
+			invokeToggleFull,
+			moveTab,
+			rowMenu,
+			tabMenu,
+			titleActions,
+		],
 	);
 	// How many tab picks wait on the quick input; while one does, its current session is the picker.
 	const tabPicks = React.useRef(0);
@@ -462,7 +493,7 @@ export function useWorkbenchFileOverlay({
 					id,
 					italic: id === tabs.previewId,
 					kind: 'item',
-					label: input.kind === 'file' ? name : input.title,
+					label: input.kind === 'file' || input.kind === 'untitled' ? name : input.title,
 					value: id,
 				} as const,
 			];
@@ -550,6 +581,7 @@ export function useWorkbenchFileOverlay({
 			scope: actionScope,
 			tabPicker,
 			typedRuntime,
+			untitledName,
 			workspaceId,
 		});
 		return () => {
@@ -565,6 +597,7 @@ export function useWorkbenchFileOverlay({
 		store,
 		tabPicker,
 		typedRuntime,
+		untitledName,
 		workspaceId,
 	]);
 	// A failed load says so on a card, and tries again from its button or the next time an overlay

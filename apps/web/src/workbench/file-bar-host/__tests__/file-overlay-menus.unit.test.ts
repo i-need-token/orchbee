@@ -134,6 +134,7 @@ function createHarness() {
 			showing: () => false,
 		},
 		typedRuntime,
+		untitledName: (number) => `Untitled-${String(number)}`,
 		workspaceId: WORKSPACE_ID,
 	});
 	const runs: Promise<unknown>[] = [];

@@ -27,9 +27,10 @@ export interface FileTabShown {
  * the row, closed or replaced as the preview, so switching back to it shows the document as it was.
  * Documents come from the code editor, which loads with the content area, so no tab holds one until
  * it is attached; from then on the tabs are followed whether the overlay shows or not. A change that
- * Source Control opened holds its documents from its content, only while it shows. Each tab shows
- * whether its text document holds unsaved edits, as VS Code's tab shows its dirty model, and whether
- * its file is gone from disk, as VS Code decorates an orphaned file's tab.
+ * Source Control opened holds its documents from its content, only while it shows. A new file's tab
+ * holds a document of its own, which goes with the tab. Each tab shows whether its text document
+ * holds unsaved edits, as VS Code's tab shows its dirty model, and whether its file is gone from
+ * disk, as VS Code decorates an orphaned file's tab.
  */
 export class FileTabContents {
 	/** Tabs that show their file in the text editor whatever its name, by Open in Text Editor. */
@@ -141,10 +142,11 @@ export class FileTabContents {
 	}
 
 	/**
-	 * Shows the file a tab's text was saved as in the tab's place, pinned, as VS Code replaces the
-	 * editor after Save As. The backend admits that file as the Save As destination, and its text
-	 * document reads it in the encoding it was written in. A diff's tab, or a tab whose place the
-	 * file's own open tab would take, closes for that file's tab instead.
+	 * Shows the file a tab's text was saved as in the tab's place, pinned and where the text was left,
+	 * as VS Code replaces the editor after Save As, a new file's tab among them. The backend admits
+	 * that file as the Save As destination, and its text document reads it in the encoding it was
+	 * written in. A diff's tab, or a tab whose place the file's own open tab would take, closes for
+	 * that file's tab instead.
 	 */
 	public savedAs(tabId: string, resource: FileResource, encoding: string): void {
 		if (this.disposed) return;
@@ -156,10 +158,14 @@ export class FileTabContents {
 		const id = fileTabId(input);
 		const open = tabs.some((each) => each.id === id);
 		if (!open) openings.noteSavedAs(input, encoding);
-		if (tab.input.kind === 'file' && !open) {
+		const held = this.holds.get(tabId);
+		if (held?.kind === 'text') held.viewStates.follow(resource.key, held.viewStateKey);
+		if ((tab.input.kind === 'file' || tab.input.kind === 'untitled') && !open) {
 			this.store.dispatch({ moves: [{ id: tabId, input }], type: 'tabs-retargeted' });
+			// The new file holds no unsaved edits, whether or not its tab shows yet.
+			this.store.dispatch({ id, type: 'unsaved-changed', unsaved: false });
 		} else {
-			// The saved tab holds no unsaved edits, so its close asks nothing of the content.
+			// What the saved tab's text was saved as holds its edits, so its close drops them.
 			this.store.dispatch({ input, preview: false, type: 'file-opened' });
 			this.store.dispatch({ ids: [tabId], type: 'tabs-discarded' });
 		}
@@ -217,6 +223,15 @@ export class FileTabContents {
 				this.shown?.hold === hold && this.shown.path === path
 					? this.shown
 					: { hold, path, tabId: active.id };
+		} else if (active?.input.kind === 'untitled') {
+			const { name } = active.input;
+			let hold = this.holds.get(active.id);
+			if (hold === undefined) {
+				hold = documents.openUntitled(name);
+				this.holds.set(active.id, hold);
+				if (hold.kind === 'text') this.watch(active.id, active.id, hold.document);
+			}
+			shown = this.shown?.hold === hold ? this.shown : { hold, path: name, tabId: active.id };
 		}
 		if (shown === this.shown) return;
 		this.shown = shown;

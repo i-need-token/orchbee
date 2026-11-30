@@ -40,6 +40,7 @@ function createHarness(paths: readonly string[]) {
 			showing: () => false,
 		},
 		typedRuntime: createTypedActionRuntime<WorkbenchActionCatalog>(runtime),
+		untitledName: (number) => `Untitled-${String(number)}`,
 		workspaceId: WORKSPACE_ID,
 	});
 	const invocation = { scope, source: 'keyboard' } as const;

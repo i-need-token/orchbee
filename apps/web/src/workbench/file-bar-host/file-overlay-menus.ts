@@ -32,6 +32,8 @@ type FileOverlayTabMenuActionId =
 type FileOverlayRowMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs
+	| typeof WORKBENCH_ACTION_IDS.goToFile
+	| typeof WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs;
 
 type FileOverlayMenuItem =
@@ -123,6 +125,28 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 ];
 
 /**
+ * VS Code's menu of the tab row's free end as Orchbee offers it, `MenuId.EditorTabsBarContext`,
+ * without the editor groups and windows Orchbee does not have.
+ */
+const FILE_TAB_ROW_MENU: readonly FileOverlayMenuGroup[] = [
+	{
+		id: '1_file',
+		items: [
+			{
+				actionId: WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab,
+				label: fileOverlayMessages.tabMenuNewTextFile,
+				target: 'row',
+			},
+			{
+				actionId: WORKBENCH_ACTION_IDS.goToFile,
+				label: fileOverlayMessages.tabMenuOpenFile,
+				target: 'row',
+			},
+		],
+	},
+];
+
+/**
  * VS Code's title actions as Orchbee offers them, `MenuId.EditorTitle`: its `navigation` group by
  * VS Code's order as buttons, and its other groups in VS Code's order as More Actions. A slice that
  * adds a kind of tab adds the items VS Code shows for that kind here, each Action hidden for the
@@ -188,8 +212,11 @@ interface FileOverlayMenuOptions {
 	/** The Workbench's own scope, where the overlay's Actions resolve. */
 	readonly scope: ActionScope;
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
-	/** The tab the menu is for: the tab right-clicked, or the active tab for the title actions. */
-	readonly tabId: string;
+	/**
+	 * The tab the menu is for: the tab right-clicked, or the active tab for the title actions; null
+	 * for the menu of the row's free end, which offers no tab's items.
+	 */
+	readonly tabId: string | null;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 	/** The Workspace whose overlay shows the tab. */
 	readonly workspaceId: string;
@@ -219,6 +246,7 @@ function commandOf(
 		readonly values: ActionMessageDescriptor['values'];
 	} | null = null;
 	if (item.target === 'tab') {
+		if (tabId === null) return null;
 		const input = { tabId, workspaceId };
 		const resolved = typedRuntime.resolveAction(item.actionId, input, invocation);
 		if (resolved !== null && resolved.availability.kind !== 'hidden') {
@@ -277,6 +305,13 @@ export function buildFileTabMenuEntries(
 	options: FileOverlayMenuOptions,
 ): readonly FileOverlayMenuEntry[] {
 	return menuEntries(FILE_TAB_MENU, 'context-menu', options);
+}
+
+/** The menu of the tab row's free end as it opens: each item VS Code's menu of its tab bar shows. */
+export function buildFileTabRowMenuEntries(
+	options: FileOverlayMenuOptions,
+): readonly FileOverlayMenuEntry[] {
+	return menuEntries(FILE_TAB_ROW_MENU, 'context-menu', options);
 }
 
 /** The title actions VS Code shows for the active tab. */

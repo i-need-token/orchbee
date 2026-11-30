@@ -100,9 +100,10 @@ export type FileTabsEvent =
 	/** The tab's file went missing from disk or came back. */
 	| { readonly deleted: boolean; readonly id: string; readonly type: 'deleted-changed' }
 	/**
-	 * Files moved or renamed from within Orchbee, as VS Code's editors follow such a move: each file tab
-	 * takes its file's new input in its place, staying active, a preview, sticky or unsaved as it was.
-	 * A tab whose new id another open tab has already stays as it was.
+	 * Files moved or renamed from within Orchbee, as VS Code's editors follow such a move, or a file a
+	 * tab's text was saved as: each file tab, or new file's, takes its file's new input in its place,
+	 * staying active, a preview, sticky or unsaved as it was. A tab whose new id another open tab has
+	 * already stays as it was.
 	 */
 	| {
 			readonly moves: readonly { readonly id: string; readonly input: FileTabFileInput }[];
@@ -169,6 +170,8 @@ export function fileTabId(input: FileTabInput): string {
 			return `change:${sideId(input.left)}|${sideId(input.right)}`;
 		case 'multi-diff':
 			return `multi-diff:${input.group}:${input.repository}`;
+		case 'untitled':
+			return `untitled:${input.name}`;
 	}
 }
 
@@ -178,6 +181,7 @@ export function fileTabId(input: FileTabInput): string {
  */
 export function fileTabPath(input: FileTabInput): string {
 	if (input.kind === 'multi-diff') return input.repository;
+	if (input.kind === 'untitled') return input.name;
 	return (input.kind === 'file' ? input : input.right).resource.path;
 }
 
@@ -352,7 +356,9 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	const existing = draft.tabs[index];
 	if (existing !== undefined) {
 		// A change's tab takes the latest open's input: its title, or the change a multi-diff reveals.
-		if (input.kind !== 'file') draft.tabs[index] = { ...existing, input };
+		if (input.kind === 'change' || input.kind === 'multi-diff') {
+			draft.tabs[index] = { ...existing, input };
+		}
 		if (pinned) pin(draft, id);
 		activate(draft, id);
 		if (options.index !== null) move(draft, id, options.index);
@@ -468,10 +474,14 @@ function retarget(
 	for (const moved of moves) {
 		const index = indexOfTab(draft, moved.id);
 		const tab = draft.tabs[index];
-		if (!opened.has(moved.id) || tab?.input.kind !== 'file') continue;
+		const kind = tab?.input.kind;
+		if (!opened.has(moved.id) || tab === undefined || (kind !== 'file' && kind !== 'untitled')) {
+			continue;
+		}
 		const id = fileTabId(moved.input);
-		const unchanged =
-			id === moved.id ? tab.input.resource.path === moved.input.resource.path : taken.has(id);
+		const samePath =
+			tab.input.kind === 'file' && tab.input.resource.path === moved.input.resource.path;
+		const unchanged = id === moved.id ? samePath : taken.has(id);
 		if (unchanged) continue;
 		taken.add(id);
 		forget(draft, id);

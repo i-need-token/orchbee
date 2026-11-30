@@ -12,8 +12,9 @@ import { fileTabPath } from '../file-tabs';
 
 type FileTabInput = Extract<
 	Extract<FileOverlayEvent, { readonly type: 'file-opened' }>['input'],
-	{ readonly kind: 'file' }
+	{ readonly kind: 'file' | 'untitled' }
 >;
+type FileTabFileInput = Extract<FileTabInput, { readonly kind: 'file' }>;
 type FileTabCloseTarget = Extract<FileOverlayEvent, { readonly type: 'close-requested' }>['target'];
 
 interface ReferenceTab {
@@ -35,10 +36,16 @@ interface ReferenceClosed {
 
 type Tier = 'default' | 'full' | 'left-expand';
 
+/** A tab's id: its file's key, or a new file's name, as the overlay names its tabs. */
+function referenceId(input: FileTabInput): string {
+	return input.kind === 'file' ? `file:${input.resource.key}` : `untitled:${input.name}`;
+}
+
 /**
  * An independent reading of VS Code's single editor group, its close commands and Reopen Closed
  * Editor, with the overlay's modes: each tab carries its own sticky and preview flags, the recent
- * order is a plain list and closed tabs a flat list of batch-numbered entries.
+ * order is a plain list and closed tabs a flat list of batch-numbered entries. A move takes a file's
+ * tab to its new path, and Save As a new file's tab to the file it wrote, where the tab stands.
  */
 class ReferenceOverlay {
 	private active: string | null = null;
@@ -144,8 +151,8 @@ class ReferenceOverlay {
 	): FileOverlayEffect[] {
 		switch (event.type) {
 			case 'file-opened':
-				// The generated events open files only.
-				if (event.input.kind === 'file') {
+				// The generated events open files and new files only.
+				if (event.input.kind === 'file' || event.input.kind === 'untitled') {
 					this.open(event.input, { index: null, pinned: !event.preview, sticky: false });
 				}
 				return [];
@@ -227,14 +234,12 @@ class ReferenceOverlay {
 				const opened = new Set(this.row.map((tab) => tab.id));
 				const taken = new Set(opened);
 				for (const move of event.moves) {
-					const id = `file:${move.input.resource.key}`;
+					const id = referenceId(move.input);
 					const tab = this.tab(move.id);
 					if (!opened.has(move.id) || tab === undefined) continue;
-					if (
-						id === move.id ? tab.input.resource.path === move.input.resource.path : taken.has(id)
-					) {
-						continue;
-					}
+					const samePath =
+						tab.input.kind === 'file' && tab.input.resource.path === move.input.resource.path;
+					if (id === move.id ? samePath : taken.has(id)) continue;
 					taken.add(id);
 					this.follow(tab, id, move.input);
 				}
@@ -308,7 +313,7 @@ class ReferenceOverlay {
 		input: FileTabInput,
 		options: { readonly index: number | null; readonly pinned: boolean; readonly sticky: boolean },
 	): void {
-		const id = `file:${input.resource.key}`;
+		const id = referenceId(input);
 		this.closed = this.closed.filter((entry) => entry.id !== id);
 		const sticky = options.sticky || (options.index !== null && this.stickyAt(options.index));
 		const pinned = options.pinned || sticky;
@@ -502,7 +507,7 @@ function brokenInvariants(
 		event.moves.some(
 			(move) =>
 				move.id === id &&
-				tabs.tabs.some((tab) => tab.id === `file:${move.input.resource.key}` && tab.unsaved),
+				tabs.tabs.some((tab) => tab.id === referenceId(move.input) && tab.unsaved),
 		);
 	const holds: Record<string, boolean> = {
 		'a waiting close takes open tabs':
@@ -534,10 +539,24 @@ function brokenInvariants(
 
 const PATHS = ['/w/a', '/w/b', '/w/c', '/w/d', '/w/e'] as const;
 
-const inputArbitrary = fc
+const UNTITLED = ['Untitled-1', 'Untitled-2'] as const;
+
+const fileInputArbitrary = fc
 	.constantFrom(...PATHS)
-	.map((path): FileTabInput => ({ kind: 'file', resource: { key: path, path } }));
-const idArbitrary = fc.constantFrom(...PATHS).map((path) => `file:${path}`);
+	.map((path): FileTabFileInput => ({ kind: 'file', resource: { key: path, path } }));
+const inputArbitrary: fc.Arbitrary<FileTabInput> = fc.oneof(
+	{ arbitrary: fileInputArbitrary, weight: 5 },
+	{
+		arbitrary: fc
+			.constantFrom(...UNTITLED)
+			.map((name): FileTabInput => ({ kind: 'untitled', name })),
+		weight: 2,
+	},
+);
+const idArbitrary = fc.constantFrom(
+	...PATHS.map((path) => `file:${path}`),
+	...UNTITLED.map((name) => `untitled:${name}`),
+);
 
 const targetArbitrary: fc.Arbitrary<FileTabCloseTarget> = fc.oneof(
 	fc.constantFrom<FileTabCloseTarget>(
@@ -615,7 +634,7 @@ const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 	{ arbitrary: fc.constant<FileOverlayEvent>({ type: 'reopen-requested' }), weight: 3 },
 	{
 		arbitrary: fc
-			.uniqueArray(fc.record({ id: idArbitrary, input: inputArbitrary }), {
+			.uniqueArray(fc.record({ id: idArbitrary, input: fileInputArbitrary }), {
 				maxLength: 2,
 				selector: (move) => move.id,
 			})

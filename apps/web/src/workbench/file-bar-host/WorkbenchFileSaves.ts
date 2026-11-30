@@ -20,6 +20,11 @@ interface WorkbenchFileSavesOptions {
 	readonly notify: WorkbenchNotificationQueue['notify'];
 	/** Saves the file's text as a file the person chooses, as VS Code's Save As does. */
 	readonly saveAs: (target: WorkbenchFileSaveTarget) => void;
+	/**
+	 * Saves a new file's text as the file the person chooses, as VS Code's Save of an untitled file
+	 * runs Save As, and answers whether it saved.
+	 */
+	readonly saveUntitled: (target: WorkbenchFileSaveTarget) => Promise<boolean>;
 	/** Where Don't Show Again on the save conflict's help stays; without it the help always shows. */
 	readonly storage: SaveConflictHelpStorage | undefined;
 }
@@ -76,14 +81,16 @@ export class WorkbenchFileSaves {
 	}
 
 	/**
-	 * Saves the file and answers whether it is saved; one with nothing to write is. `fromConflict`
-	 * says the save came from the diff that resolves the file's save conflict.
+	 * Saves the file and answers whether it is saved; one with nothing to write is, and a new file
+	 * asks where with Save As. `fromConflict` says the save came from the diff that resolves the
+	 * file's save conflict.
 	 */
 	public async save(
 		target: WorkbenchFileSaveTarget,
 		options: CodeEditorSaveOptions,
 		fromConflict = false,
 	): Promise<boolean> {
+		if (target.untitled !== undefined) return this.options.saveUntitled(target);
 		return (await this.write(target, options, fromConflict)).kind !== 'failed';
 	}
 

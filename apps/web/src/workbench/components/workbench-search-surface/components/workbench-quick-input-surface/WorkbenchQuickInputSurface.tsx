@@ -77,13 +77,14 @@ function QuickInputSession({
 	const busy = session.frame.busy === true;
 	const { validation } = session;
 	const selection = session.kind === 'pick' ? session.selection : null;
-	const inputReference = React.useRef<HTMLInputElement>(null);
+	// The field and the list mount in the dialog's portal a commit after the session, so they are
+	// held as state.
+	const [field, setField] = React.useState<HTMLInputElement | null>(null);
+	const [results, setResults] = React.useState<HTMLDivElement | null>(null);
 	// A part of the field's text the requester selects, as the pick opens or as it answers Enter.
 	React.useLayoutEffect(() => {
-		if (selection !== null) inputReference.current?.setSelectionRange(selection[0], selection[1]);
-	}, [selection]);
-	// The list mounts in the dialog's portal a commit after the session, so it is held as state.
-	const [results, setResults] = React.useState<HTMLDivElement | null>(null);
+		if (selection !== null) field?.setSelectionRange(selection[0], selection[1]);
+	}, [field, selection]);
 	// The active item stays in sight as the list opens on it and as the keys move it, through a list
 	// longer than the view.
 	React.useLayoutEffect(() => {
@@ -152,7 +153,7 @@ function QuickInputSession({
 							className={styles['input']}
 							placeholder={session.frame.placeholder}
 							readOnly={inputHidden}
-							ref={inputReference}
+							ref={setField}
 							role={session.kind === 'pick' ? 'combobox' : undefined}
 							spellCheck={false}
 							type={session.kind === 'input' && session.password ? 'password' : 'text'}

@@ -4,6 +4,7 @@ export { filePathChild, filePathName, filePathParent, isFilePathWithin } from '.
 export { filePathKey } from './filePathKey';
 export { fileRequestId } from './fileRequestId';
 export { readFilePathRules } from './readFilePathRules';
+export { readFileSnapshot } from './readFileSnapshot';
 export type {
 	FileCapability,
 	FileChange,
