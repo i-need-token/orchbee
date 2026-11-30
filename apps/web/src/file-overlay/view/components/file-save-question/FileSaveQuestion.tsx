@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	AlertDialog,
@@ -30,7 +31,21 @@ export function FileSaveQuestion({
 	open,
 }: FileSaveQuestionProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const content = useRef<HTMLDivElement>(null);
 	const saveButton = useRef<HTMLButtonElement>(null);
+	// Keys that moved on while the question faded out stay there, as with the picker a new file's Save
+	// opens.
+	const giveFocus = useMemoizedFn((): false => {
+		const question = content.current;
+		const keys = question?.ownerDocument.activeElement ?? null;
+		const movedOn =
+			question !== null &&
+			keys !== null &&
+			keys !== question.ownerDocument.body &&
+			!question.contains(keys);
+		if (!movedOn) finalFocus?.();
+		return false;
+	});
 	const unnamed = files.length - NAMED_FILES;
 	return (
 		<AlertDialog
@@ -41,8 +56,9 @@ export function FileSaveQuestion({
 		>
 			<AlertDialogContent
 				className={styles['content']}
-				finalFocus={finalFocus}
+				finalFocus={finalFocus === undefined ? undefined : giveFocus}
 				initialFocus={saveButton}
+				ref={content}
 			>
 				<AlertDialogHeader>
 					<AlertDialogTitle className={styles['title']}>

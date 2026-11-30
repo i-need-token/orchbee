@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import type { WorkbenchQuickInputSessions } from '../../../model/WorkbenchQuickInputSessions';
@@ -12,12 +13,15 @@ function focusedElement(): HTMLElement | null {
  * quick input does once it hides with the focus still inside: after Escape, or a pick whose requester
  * moves the focus nowhere else. A pick that puts something in front focuses it after this returns.
  * A session that replaces another keeps the element the first one found. The element is read as a
- * request opens, before the surface renders and takes the focus.
+ * request opens, before the surface renders and takes the focus. Once that element is gone, as a
+ * question's button is after its answer opened a picker, `returnFocus` gives the keys.
  */
 export function useWorkbenchQuickInputFocusReturn(
 	sessions: WorkbenchQuickInputSessions,
 	surfaceReference: React.RefObject<HTMLElement | null>,
+	returnFocus: () => void,
 ): void {
+	const giveFocus = useMemoizedFn(returnFocus);
 	React.useEffect(() => {
 		let open = sessions.getSnapshot() !== null;
 		let invoker: HTMLElement | null = null;
@@ -33,9 +37,10 @@ export function useWorkbenchQuickInputFocusReturn(
 			const target = invoker;
 			invoker = null;
 			// The surface is still in the document: it leaves once React renders the ended session.
-			if (surface === null || target === null || !target.isConnected) return;
-			if (surface.contains(surface.ownerDocument.activeElement))
-				target.focus({ preventScroll: true });
+			if (surface === null || target === null) return;
+			if (!surface.contains(surface.ownerDocument.activeElement)) return;
+			if (target.isConnected) target.focus({ preventScroll: true });
+			else giveFocus();
 		});
-	}, [sessions, surfaceReference]);
+	}, [giveFocus, sessions, surfaceReference]);
 }

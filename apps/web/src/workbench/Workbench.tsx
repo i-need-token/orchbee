@@ -1094,7 +1094,10 @@ export function Workbench({
 				/>
 			)}
 			{fileBarView === null ? null : (
-				<fileBarView.QuickInputSurface sessions={fileBarView.quickInput} />
+				<fileBarView.QuickInputSurface
+					returnFocus={fileBarView.fileOverlay.focusFront}
+					sessions={fileBarView.quickInput}
+				/>
 			)}
 			{fileBarView === null || FileSaveQuestion === null ? null : (
 				<FileSaveQuestion

@@ -13,7 +13,7 @@ function renderSurface(): WorkbenchQuickInputSessions {
 	const sessions = new WorkbenchQuickInputSessions();
 	render(
 		<OrchbeeI18nProvider locale='en-US'>
-			<WorkbenchQuickInputSurface sessions={sessions} />
+			<WorkbenchQuickInputSurface returnFocus={() => undefined} sessions={sessions} />
 		</OrchbeeI18nProvider>,
 	);
 	return sessions;

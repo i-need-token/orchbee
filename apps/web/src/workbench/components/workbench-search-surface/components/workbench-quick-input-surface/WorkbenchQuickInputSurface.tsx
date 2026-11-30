@@ -31,17 +31,20 @@ type QuickPickRange = readonly [start: number, end: number];
 const QUICK_INPUT_SCOPE: WorkbenchKeyboardScope = { kind: 'quick-input' };
 
 interface WorkbenchQuickInputSurfaceProps {
+	/** Gives the keys to what shows in front, once what held them before the quick input is gone. */
+	readonly returnFocus: () => void;
 	readonly sessions: WorkbenchQuickInputSessions;
 }
 
 /** The current quick input session, placed like unified search; nothing while none is open. */
 export function WorkbenchQuickInputSurface({
+	returnFocus,
 	sessions,
 }: WorkbenchQuickInputSurfaceProps): React.ReactNode {
 	const session = React.useSyncExternalStore(sessions.subscribe, sessions.getSnapshot);
 	// Each session's dialog in turn, which the keys leave once its session ends.
 	const surfaceReference = React.useRef<HTMLDivElement>(null);
-	useWorkbenchQuickInputFocusReturn(sessions, surfaceReference);
+	useWorkbenchQuickInputFocusReturn(sessions, surfaceReference, returnFocus);
 	return session === null ? null : (
 		<QuickInputSession
 			key={session.id}

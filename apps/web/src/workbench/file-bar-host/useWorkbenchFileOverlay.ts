@@ -165,6 +165,11 @@ export interface WorkbenchWorkspaceTabs {
 export interface WorkbenchFileOverlayView {
 	/** The file the shown overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
+	/**
+	 * Gives the keys to what shows in front, the open overlay's active tab or else the terminal, as VS
+	 * Code gives them to its editor area.
+	 */
+	readonly focusFront: () => void;
 	/** Present while the shown Workspace's overlay is not closed and its chunk has loaded. */
 	readonly host: WorkbenchFileOverlayHost | null;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
@@ -341,9 +346,20 @@ export function useWorkbenchFileOverlay({
 		readActiveFile,
 		readActiveFile,
 	);
+	// The row keeps the keys on its own tabs.
+	const contentKeys = useMemoizedFn((target: FileOverlayStore): (() => void) | null => {
+		if (target !== store || target.state.getState().mode.kind !== 'open') return null;
+		const held = document.activeElement;
+		if (resolveWorkbenchFocusRegionFromTarget(held) !== 'file-overlay') return null;
+		if (held?.closest('[data-slot="file-tab-row"]') !== null) return null;
+		return () => {
+			if (target.state.getState().mode.kind === 'open') focusOverlay(true);
+			else returnFocus();
+		};
+	});
 	const dispatch = useMemoizedFn((event: FileOverlayEvent) => {
 		if (store !== null) {
-			dispatchFileOverlayEvent(store, event, { content: tabContent, focusTerminal });
+			dispatchFileOverlayEvent(store, event, { content: tabContent, contentKeys, focusTerminal });
 		}
 	});
 	const uncoverFileBar = useMemoizedFn(() => dispatch({ type: 'file-bar-control-activated' }));
@@ -351,7 +367,11 @@ export function useWorkbenchFileOverlay({
 		const tabsStore = registry.store(id);
 		return {
 			dispatch: (event) => {
-				dispatchFileOverlayEvent(tabsStore, event, { content: tabContent, focusTerminal });
+				dispatchFileOverlayEvent(tabsStore, event, {
+					content: tabContent,
+					contentKeys,
+					focusTerminal,
+				});
 			},
 			store: tabsStore,
 		};
@@ -527,6 +547,10 @@ export function useWorkbenchFileOverlay({
 		focusWaiting.current = focus && overlay === null;
 		if (focus) overlay?.focus();
 	});
+	const focusFront = useMemoizedFn(() => {
+		if (store?.state.getState().mode.kind === 'open') focusOverlay(true);
+		else returnToTerminal();
+	});
 	const searchSeed = useMemoizedFn(() => overlayReference.current?.searchSeed() ?? null);
 	const attachOverlay = useMemoizedFn((overlay: FileOverlayHandle | null) => {
 		overlayReference.current = overlay;
@@ -672,6 +696,7 @@ export function useWorkbenchFileOverlay({
 				};
 	return {
 		activeFile,
+		focusFront,
 		host,
 		openFile,
 		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,

@@ -20,7 +20,7 @@ function savingAll(save: FileTabContentPort['save']) {
 		revert: vi.fn<(tabs: readonly FileTab[]) => void>(),
 		save: vi.fn<FileTabContentPort['save']>(save),
 	};
-	const ports = { content, focusTerminal: vi.fn<() => void>() };
+	const ports = { content, contentKeys: () => null, focusTerminal: vi.fn<() => void>() };
 	dispatchFileOverlayEvent(store, { target: { kind: 'all' }, type: 'close-requested' }, ports);
 	dispatchFileOverlayEvent(store, { decision: 'save', type: 'close-decided' }, ports);
 	const settled = (): Promise<void> =>

@@ -281,7 +281,10 @@ export type FileSaveDecision = 'cancel' | 'discard' | 'save';
 export interface FileSaveQuestionProps {
 	/** The files the question names, each by its name; kept while it fades out. */
 	readonly files: readonly { readonly id: string; readonly name: string }[];
-	/** Gives the keys where they go as the question closes; by default back where they came from. */
+	/**
+	 * Gives the keys where they go as the question closes, unless they moved on meanwhile; by default
+	 * back where they came from.
+	 */
 	readonly finalFocus?: (() => false) | undefined;
 	/** Hears the person's answer; Esc and a press outside cancel. */
 	readonly onDecide: (decision: FileSaveDecision) => void;
