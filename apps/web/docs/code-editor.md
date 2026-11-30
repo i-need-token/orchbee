@@ -33,10 +33,11 @@ out keep Monaco's defaults for the polarity.
 
 ## File languages
 
-A file opens in the language its name selects, by VS Code's association rule and never from its
-content. Monaco declares JSON only in its language service, which the editor leaves out, so
-`registerJsonLanguages` declares JSON, JSON with Comments and JSON Lines with a tokenizer of its
-own.
+A file opens in the language its name selects, by VS Code's association rule, or else the one its
+first line does; nothing further of its content decides. Monaco declares JSON only in its language
+service, which the editor leaves out, so `registerJsonLanguages` declares JSON, JSON with Comments
+and JSON Lines with a tokenizer of its own. `registerFirstLines` adds the first lines that VS Code's
+built-in languages declare and Monaco's do not.
 
 ## Documents and views
 

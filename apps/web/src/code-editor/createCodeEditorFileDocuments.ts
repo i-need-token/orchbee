@@ -64,7 +64,7 @@ export function createCodeEditorFileDocuments(
 			create: (content, path, lineBreak) => {
 				const model = monaco.editor.createModel(
 					content.text,
-					languageIdForPath(monaco.languages.getLanguages(), path),
+					languageIdForPath(monaco.languages.getLanguages(), path, content.text),
 				);
 				// Lines typed into text without a break end as the machine's do, before any edit counts.
 				if (content.lineEnding === 'none') {

@@ -69,7 +69,10 @@ export function changeLanguageMode(
 		if (!model.isDisposed()) runtime.editor.setModelLanguage(model, languageId);
 	};
 	return {
-		detect: (path) => set(languageIdForPath(runtime.languages.getLanguages(), path)),
+		detect: (path) => {
+			if (model.isDisposed()) return;
+			set(languageIdForPath(runtime.languages.getLanguages(), path, model.getLineContent(1)));
+		},
 		detectable: model.getValueLength() > 0,
 		languageId: model.getLanguageId(),
 		languages: namedLanguages(declared),
