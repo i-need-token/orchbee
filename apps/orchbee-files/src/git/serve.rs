@@ -207,6 +207,20 @@ impl Service {
         );
     }
 
+    /// `git.commit-template`.
+    pub(crate) fn commit_template(&self, call: Call, request: &RepositoryRequest) {
+        let Some((git, call)) = self.engine(call) else {
+            return;
+        };
+        let cancel = call.cancellation();
+        git.commit_template(
+            request.workspace_id,
+            request.repository.as_str().to_owned(),
+            cancel,
+            replying(call, records::commit_template),
+        );
+    }
+
     /// `git.output`.
     pub(crate) fn output(&self, call: Call, request: &GitOutput) {
         let Some((git, call)) = self.engine(call) else {

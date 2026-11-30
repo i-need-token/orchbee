@@ -1,3 +1,4 @@
+import type { GitCommitTemplate } from '../../file-session';
 import { SCM_COMMIT_INPUT_MIN_HEIGHT } from '../constants/scm-rows';
 import type { ScmPostCommit } from './scm-action-button';
 
@@ -15,10 +16,12 @@ export interface ScmCommitInputSelection {
 /** VS Code's SCM input history holds 100 messages. */
 const HISTORY_CAPACITY = 100;
 
+const NO_TEMPLATE: GitCommitTemplate = { message: '', template: '' };
+
 /**
- * One repository's commit input for the run, whether or not its row shows: the message, VS Code's
- * message history, the selections and height its editor last had, and the post-commit command the
- * action button remembers. The history is VS Code's `HistoryNavigator2`: unique messages, oldest
+ * One repository's commit input for the run, whether or not its row shows: the message, what it
+ * starts with, VS Code's message history, the selections and height its editor last had, and the
+ * post-commit command the action button remembers. The history is VS Code's `HistoryNavigator2`: unique messages, oldest
  * first, whose last entry is the draft and where the cursor rests until Up walks back.
  */
 export class ScmCommitInput {
@@ -30,7 +33,13 @@ export class ScmCommitInput {
 	readonly #history: string[] = [''];
 	#cursor = 0;
 	readonly #listeners = new Set<(change: ScmCommitInputChange) => void>();
+	#template = NO_TEMPLATE;
 	#value = '';
+
+	/** The text of the file `commit.template` names, as last read; empty for none. */
+	get commitTemplate(): string {
+		return this.#template.template;
+	}
 
 	get value(): string {
 		return this.#value;
@@ -49,12 +58,29 @@ export class ScmCommitInput {
 		this.#value = value;
 	}
 
-	/** A message set other than by typing, such as the empty one after a commit, which the history keeps. */
+	/** A message set other than by typing, such as a restored template, which the history keeps. */
 	set(value: string): void {
 		if (value === this.#value) return;
 		this.#replaceLast(this.#value);
 		this.#add(value);
 		this.#change(value, 'set');
+	}
+
+	/**
+	 * Takes what a message starts with as just read. An input that holds nothing, or what a message
+	 * started with before, follows it as typing would; a message the person wrote stays.
+	 */
+	follow(template: GitCommitTemplate): void {
+		const previous = this.#template.message;
+		this.#template = template;
+		if (template.message === previous) return;
+		if (this.#value === '' || this.#value === previous) this.#change(template.message, 'set');
+	}
+
+	/** After a commit took the message: starts the next one, keeping the taken one in the history. */
+	restart(template: GitCommitTemplate = NO_TEMPLATE): void {
+		this.#template = template;
+		this.set(template.message);
 	}
 
 	/** VS Code's Clear Input on Escape: empties the input as typing would, leaving the history alone. */

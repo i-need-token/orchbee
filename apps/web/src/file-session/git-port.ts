@@ -181,6 +181,14 @@ export type GitMutationOutput =
 	| { readonly kind: 'done' }
 	| { readonly kind: 'initialized'; readonly repository: string };
 
+/** What a commit's message starts with; a text is empty for none. */
+export interface GitCommitTemplate {
+	/** What an empty message takes: what Git left for a merge or a squash, or else the template. */
+	readonly message: string;
+	/** The text of the file `commit.template` names. */
+	readonly template: string;
+}
+
 /** What the backend knows of a request ID it was sent. */
 export type GitRequestOutcome =
 	| { readonly result: FileResult<GitMutationOutput>; readonly state: 'completed' }
@@ -215,6 +223,7 @@ export interface GitPort {
 		request: { readonly paths: readonly string[]; readonly repository: string },
 		signal: AbortSignal,
 	): Promise<FileResult<readonly string[]>>;
+	commitTemplate(repository: string, signal: AbortSignal): Promise<FileResult<GitCommitTemplate>>;
 	/**
 	 * Tells the backend whether the window has focus while it shows this Workspace: automatic status
 	 * refreshes after file changes wait for a focused Client.

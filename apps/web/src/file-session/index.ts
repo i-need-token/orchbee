@@ -58,6 +58,7 @@ export type {
 } from './file-transfer-port';
 export type { FileUndoElement, FileUndoOutcome, FileUndoStack, FileUndoStep } from './file-undo';
 export type {
+	GitCommitTemplate,
 	GitMutation,
 	GitMutationOutput,
 	GitPort,

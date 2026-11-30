@@ -1,5 +1,6 @@
 import type { FileError, FileResult } from '../file-error';
 import type {
+	GitCommitTemplate,
 	GitMutation,
 	GitMutationOutput,
 	GitPort,
@@ -112,6 +113,7 @@ export class MemoryGit {
 	private readonly answering: MemoryAnswering;
 	private readonly answered: MemoryGitAnswer[] = [];
 	private commits = 0;
+	private readonly commitTemplates = new Map<string, GitCommitTemplate>();
 	private handler: MemoryGitHandler;
 	private readonly focuses = new Map<string, boolean>();
 	private readonly ignored = new Map<string, ReadonlySet<string>>();
@@ -192,6 +194,10 @@ export class MemoryGit {
 		this.references.set(repository, { refs, remotes });
 	}
 
+	public setCommitTemplate(repository: string, template: GitCommitTemplate): void {
+		this.commitTemplates.set(repository, template);
+	}
+
 	public setUser(repository: string, user: MemoryGitUser): void {
 		this.users.set(repository, user);
 	}
@@ -266,6 +272,10 @@ export class MemoryGit {
 					this.closePrompt(workspaceId, promptId);
 					return ok(null);
 				}),
+			commitTemplate: (repository, signal) =>
+				this.answering.answer(session, signal, () =>
+					ok(this.commitTemplates.get(repository) ?? { message: '', template: '' }),
+				),
 			focus: (focused) => {
 				if (!session.closed) this.focuses.set(workspaceId, focused);
 			},

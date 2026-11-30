@@ -125,8 +125,8 @@ function remotesKey({ head, upstream }: GitRepositorySummary): string {
 /**
  * Source Control for one Workspace's session while its view shows: the root and its path rules,
  * the summary with each displayed repository's rows, each repository's remotes for its sync
- * control, the view mode and sort the Workspace remembers, and the Changes and Repositories trees,
- * which refresh in the task their data changes.
+ * control and what its commit input starts with, the view mode and sort the Workspace remembers,
+ * and the Changes and Repositories trees, which refresh in the task their data changes.
  */
 export class SourceControlModel {
 	readonly changes: VirtualTreeModel<string, ScmTreeItem>;
@@ -145,6 +145,10 @@ export class SourceControlModel {
 	readonly #settings: UserSettingsControl | undefined;
 	readonly #source: ScmTreeSource;
 	readonly #storage: SourceControlViewStateStorage | undefined;
+	readonly #templateReads = new Map<
+		string,
+		{ readonly abort: AbortController; readonly revision: number }
+	>();
 	readonly #workspace: ScmWorkspace;
 	#disposed = false;
 	/** Which repositories had an action button when the Changes tree last refreshed. */
@@ -306,6 +310,8 @@ export class SourceControlModel {
 		this.#unsubscribeSettings();
 		for (const { abort } of this.#remoteReads.values()) abort.abort();
 		this.#remoteReads.clear();
+		for (const { abort } of this.#templateReads.values()) abort.abort();
+		this.#templateReads.clear();
 		this.changes.dispose();
 		this.repositories.dispose();
 		this.#listeners.clear();
@@ -356,6 +362,7 @@ export class SourceControlModel {
 			({ summary }) => !closed.has(summary.repository),
 		);
 		this.#readRemotes(displayed);
+		this.#readTemplates(displayed);
 		this.#publish({ ...this.#state, closed: closed.size, repositories: displayed, workspace });
 		const repositories = displayed.map(({ summary }) => summary.repository);
 		const groups = displayed.map((repository) => repository.groups);
@@ -404,6 +411,28 @@ export class SourceControlModel {
 			if (displayed.has(repository)) continue;
 			read.abort.abort();
 			this.#remoteReads.delete(repository);
+		}
+	}
+
+	/** Reads what each repository's commit input starts with, at every status as VS Code does. */
+	#readTemplates(repositories: readonly ScmRepositoryState[]): void {
+		const displayed = new Set<string>();
+		for (const { summary } of repositories) {
+			const { repository, revision, warm } = summary;
+			displayed.add(repository);
+			if (!warm || this.#templateReads.get(repository)?.revision === revision) continue;
+			this.#templateReads.get(repository)?.abort.abort();
+			const abort = new AbortController();
+			this.#templateReads.set(repository, { abort, revision });
+			void this.#session.git.commitTemplate(repository, abort.signal).then((result) => {
+				if (abort.signal.aborted || result.kind === 'error') return;
+				this.input(repository).follow(result.value);
+			});
+		}
+		for (const [repository, read] of this.#templateReads) {
+			if (displayed.has(repository)) continue;
+			read.abort.abort();
+			this.#templateReads.delete(repository);
 		}
 	}
 

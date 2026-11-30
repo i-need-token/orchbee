@@ -291,6 +291,7 @@ impl Services {
             FilesRequest::GitCheckIgnore(request) => self.git.check_ignore(call, &request),
             FilesRequest::GitRefs(request) => self.git.refs(call, &request),
             FilesRequest::GitUserConfig(request) => self.git.user_config(call, &request),
+            FilesRequest::GitCommitTemplate(request) => self.git.commit_template(call, &request),
             FilesRequest::GitOutput(request) => self.git.output(call, &request),
             FilesRequest::GitStage(request) => self.git.stage(call, view, &request),
             FilesRequest::GitUnstage(request) => self.git.unstage(call, view, &request),

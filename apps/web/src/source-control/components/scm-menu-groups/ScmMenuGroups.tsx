@@ -1,0 +1,96 @@
+import {
+	ContextMenuGroup,
+	ContextMenuItem,
+	ContextMenuRadioGroup,
+	ContextMenuRadioItem,
+	ContextMenuSeparator,
+	ContextMenuSub,
+	ContextMenuSubContent,
+	ContextMenuSubTrigger,
+	DropdownMenuGroup,
+	DropdownMenuItem,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuSeparator,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
+} from '@orchbee/ui/components';
+import * as React from 'react';
+
+import type { SourceControlMenuGroup } from '../../types/source-control-menu';
+
+const PARTS = {
+	context: {
+		Group: ContextMenuGroup,
+		Item: ContextMenuItem,
+		RadioGroup: ContextMenuRadioGroup,
+		RadioItem: ContextMenuRadioItem,
+		Separator: ContextMenuSeparator,
+		Sub: ContextMenuSub,
+		SubContent: ContextMenuSubContent,
+		SubTrigger: ContextMenuSubTrigger,
+	},
+	dropdown: {
+		Group: DropdownMenuGroup,
+		Item: DropdownMenuItem,
+		RadioGroup: DropdownMenuRadioGroup,
+		RadioItem: DropdownMenuRadioItem,
+		Separator: DropdownMenuSeparator,
+		Sub: DropdownMenuSub,
+		SubContent: DropdownMenuSubContent,
+		SubTrigger: DropdownMenuSubTrigger,
+	},
+} as const;
+
+interface ScmMenuGroupsProps {
+	readonly groups: readonly SourceControlMenuGroup[];
+	/** The kind of menu that holds the rows. */
+	readonly menu: keyof typeof PARTS;
+}
+
+/**
+ * A Source Control menu's rows as VS Code draws them: text without icons, in groups with a separator
+ * between each two, a choice group's choice in force checked, and submenus of the same.
+ */
+export function ScmMenuGroups({ groups, menu }: ScmMenuGroupsProps): React.ReactNode {
+	const { Group, Item, RadioGroup, RadioItem, Separator, Sub, SubContent, SubTrigger } =
+		PARTS[menu];
+	return groups.map((group, index) => (
+		<React.Fragment key={group.rows[0]?.id ?? index}>
+			{index > 0 ? <Separator /> : null}
+			{group.kind === 'choice' ? (
+				<RadioGroup value={group.rows.find((row) => row.checked)?.id ?? null}>
+					{group.rows.map((row) => (
+						<RadioItem
+							key={row.id}
+							closeOnClick
+							disabled={row.disabled}
+							value={row.id}
+							onClick={row.onSelect}
+						>
+							{row.label}
+						</RadioItem>
+					))}
+				</RadioGroup>
+			) : (
+				<Group>
+					{group.rows.map((row) =>
+						'groups' in row ? (
+							<Sub key={row.id}>
+								<SubTrigger>{row.label}</SubTrigger>
+								<SubContent>
+									<ScmMenuGroups groups={row.groups} menu={menu} />
+								</SubContent>
+							</Sub>
+						) : (
+							<Item key={row.id} disabled={row.disabled} onClick={row.onSelect}>
+								{row.label}
+							</Item>
+						),
+					)}
+				</Group>
+			)}
+		</React.Fragment>
+	));
+}

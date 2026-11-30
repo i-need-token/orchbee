@@ -23,7 +23,7 @@ use super::{
     native_paths,
     output::{GitOutput, Page},
     ports::{Change, Members, Report, Scope, ShowRead, Trash, Watches},
-    reads::{self, RefsPage, UserConfig},
+    reads::{self, CommitTemplate, RefsPage, UserConfig},
     relay::{self, Answer, Ask, Relay, Token},
     remote::{self, Cloning, Fetch, Push},
     runner::{self, Limits},
@@ -516,6 +516,22 @@ impl Git {
             reply(reading.and_then(|reading| {
                 let limits = Limits::new("config", mutations::CONFIG_DEADLINE, cancel);
                 reads::user_config(&reading.found, &limits, &reading.output)
+            }));
+        });
+    }
+
+    /// `git.commit-template`.
+    pub(super) fn commit_template(
+        &self,
+        workspace: WorkspaceId,
+        repository: String,
+        cancel: Arc<AtomicBool>,
+        reply: Reply<CommitTemplate>,
+    ) {
+        self.read(workspace, repository, move |reading| {
+            reply(reading.and_then(|reading| {
+                let limits = Limits::new("config", mutations::CONFIG_DEADLINE, cancel);
+                reads::commit_template(&reading.found, &limits, &reading.output)
             }));
         });
     }

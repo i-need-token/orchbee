@@ -256,6 +256,9 @@ operations! {
     GitRefs(GitRefs) = "git.refs", Files, Request, TerminalCreate, false;
     /// The user name and email the repository's configuration sets.
     GitUserConfig(RepositoryRequest) = "git.user-config", Files, Request, TerminalCreate, false;
+    /// What an empty commit message starts with.
+    GitCommitTemplate(RepositoryRequest) = "git.commit-template", Files, Request, TerminalCreate,
+        false;
     /// The Workspace's Git Output from a cursor.
     GitOutput(GitOutput) = "git.output", Files, Request, TerminalCreate, false;
     /// Stages paths.

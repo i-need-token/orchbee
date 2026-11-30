@@ -1,27 +1,27 @@
 import { sourceControlMessages, type IntlShape } from '@orchbee/i18n';
 
 import type { GitRepositorySummary } from '../../file-session';
-import type { ScmGitCommand, ScmGitCommands } from '../actions/scmGitActions';
+import type { ScmGitCommandKind } from '../model/scm-git-command';
+import type { ScmGitCommands } from '../actions/scmGitActions';
+import { SCM_GIT_MENU } from '../model/scm-git-menu';
 import { scmCheckoutItem, scmRepositoryNames, scmSyncItem } from '../model/scm-repository-row';
 import type { SourceControlState } from '../model/SourceControlModel';
-import type { SourceControlMenuCommand } from '../types/source-control-menu';
+import type {
+	SourceControlMenuCommand,
+	SourceControlMenuGroup,
+} from '../types/source-control-menu';
 import type {
 	SourceControlPickEntry,
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
 import { scmSyncLabelText } from './scmSyncLabelText';
 
-/** Git's `1_header` group of VS Code's `scm/title` menu, as far as it runs here. */
-const REMOTE_COMMANDS: readonly ScmGitCommand[] = [
-	{ kind: 'pull' },
-	{ kind: 'push' },
-	{ kind: 'fetch' },
-];
-
-interface ScmRemoteMenuOptions {
+interface ScmGitMenuOptions {
 	readonly gitCommands: ScmGitCommands;
 	readonly intl: IntlShape;
 	readonly quickInput: SourceControlQuickInput;
+	/** The repositories the menu is for. */
+	readonly repositories: readonly GitRepositorySummary[];
 	readonly state: SourceControlState;
 }
 
@@ -31,7 +31,7 @@ interface ScmRemoteMenuOptions {
  */
 async function chooseRepository(
 	summaries: readonly GitRepositorySummary[],
-	{ intl, quickInput, state }: ScmRemoteMenuOptions,
+	{ intl, quickInput, state }: ScmGitMenuOptions,
 ): Promise<string | null> {
 	const [first, ...others] = summaries;
 	if (first === undefined) return null;
@@ -64,23 +64,20 @@ async function chooseRepository(
 }
 
 /**
- * The Changes title menu's Git commands, Pull, Push and Fetch. With one repository they act on it,
- * as VS Code's title menu does; among several each asks which of those it can run in, as VS Code's
- * command does from the Command Palette, and greys while it can run in none.
+ * Git's menu for these repositories. For one it acts on it, as VS Code's title menu does; for several
+ * each command asks which of those it can run in, as VS Code's does from the Command Palette, and
+ * greys while it can run in none.
  */
-export function scmRemoteMenuCommands(
-	options: ScmRemoteMenuOptions,
-): readonly SourceControlMenuCommand[] {
-	const { gitCommands, intl, state } = options;
-	if (state.repositories.length === 0) return [];
-	return REMOTE_COMMANDS.map((command) => {
-		const ready = state.repositories
-			.map(({ summary }) => summary)
-			.filter(({ repository }) => gitCommands.enabled(repository, command));
+export function scmGitMenuGroups(options: ScmGitMenuOptions): readonly SourceControlMenuGroup[] {
+	const { gitCommands, intl, repositories } = options;
+	if (repositories.length === 0) return [];
+	const menuCommand = (kind: ScmGitCommandKind): SourceControlMenuCommand => {
+		const command = { kind };
+		const ready = repositories.filter(({ repository }) => gitCommands.enabled(repository, command));
 		return {
 			checked: false,
 			disabled: ready.length === 0,
-			id: command.kind,
+			id: kind,
 			label: intl.formatMessage(gitCommands.title(command)),
 			onSelect: () => {
 				void chooseRepository(ready, options).then((repository) => {
@@ -88,5 +85,17 @@ export function scmRemoteMenuCommands(
 				});
 			},
 		};
-	});
+	};
+	return SCM_GIT_MENU.map((rows) => ({
+		kind: 'rows',
+		rows: rows.map((row) =>
+			typeof row === 'string'
+				? menuCommand(row)
+				: {
+						groups: row.groups.map((kinds) => ({ kind: 'rows', rows: kinds.map(menuCommand) })),
+						id: row.id,
+						label: intl.formatMessage(row.title),
+					},
+		),
+	}));
 }

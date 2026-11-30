@@ -1,12 +1,15 @@
 //! The reads answer as VS Code's Git extension reads: only a positive pattern ignores a path,
 //! references carry their upstream until it is gone and tags their peeled commit, remotes take
-//! their first URLs, and reference pages stay within their bounds. A show reads each version
+//! their first URLs, and reference pages stay within their bounds. A commit's message starts with
+//! what Git left for a merge or a squash, or else the template. A show reads each version
 //! through the repository's textconv filter, and a reference that moved reads its new content.
 
 use super::{
     super::{
         command,
-        reads::{RefUpstream, Remote, check_ignore, refs, user_config},
+        reads::{
+            CommitTemplate, RefUpstream, Remote, check_ignore, commit_template, refs, user_config,
+        },
         show::{self, Reference, Shows},
     },
     fixture::Fixture,
@@ -110,6 +113,55 @@ fn refs_carry_upstreams_until_gone_peeled_tags_and_first_remote_urls() {
 
     let identity = user_config(&repository, &fixture.limits(), &fixture.output).unwrap();
     assert_eq!(identity.name.as_deref(), Some("Orchbee Fixture"));
+}
+
+#[test]
+fn a_commit_message_starts_with_the_merge_message_the_squash_message_or_the_template() {
+    let fixture = Fixture::new();
+    fixture.repository("repo");
+    let repository = fixture.found("repo");
+    let read = || commit_template(&repository, &fixture.limits(), &fixture.output).unwrap();
+    assert_eq!(read(), CommitTemplate::default());
+
+    fixture.write(
+        "repo/.template",
+        "# Subject
+
+Type: 
+
+# Why
+Body
+",
+    );
+    fixture.git("repo", &["config", "commit.template", ".template"]);
+    let template = "Type: 
+Body"
+        .to_owned();
+    let expected = CommitTemplate {
+        message: template.clone(),
+        template: template.clone(),
+    };
+    assert_eq!(read(), expected);
+
+    fixture.write(
+        "repo/.git/SQUASH_MSG",
+        "Squashed commit
+",
+    );
+    assert_eq!(read().message, "Squashed commit");
+    fixture.write(
+        "repo/.git/MERGE_MSG",
+        "Merge branch 'topic'
+
+# Conflicts:
+#	file
+",
+    );
+    let expected = CommitTemplate {
+        message: "Merge branch 'topic'".to_owned(),
+        template,
+    };
+    assert_eq!(read(), expected);
 }
 
 #[test]

@@ -178,6 +178,15 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		);
 	}
 
+	commitTemplate(repository: string, signal: AbortSignal): ReturnType<GitPort['commitTemplate']> {
+		const operation = FILES_OPERATIONS['git.commit-template'];
+		return this.#read(
+			signal,
+			operation.encode({ op: 'git.commit-template', repository, workspaceId: this.#workspaceId }),
+			(record) => operation.decode(record),
+		);
+	}
+
 	output(cursor: string | null, signal: AbortSignal): ReturnType<GitPort['output']> {
 		const operation = FILES_OPERATIONS['git.output'];
 		return this.#read(

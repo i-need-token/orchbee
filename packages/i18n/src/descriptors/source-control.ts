@@ -135,6 +135,22 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.actions.collapseAll',
 		'Group menu Action that collapses every folder of the group in tree view.',
 	),
+	commitAll: message(
+		'sourceControl.actions.commitAll',
+		'Action that stages every change and commits, as VS Code’s Commit All.',
+	),
+	commitAllAmend: message(
+		'sourceControl.actions.commitAllAmend',
+		'Action that stages every change and amends the last commit.',
+	),
+	commitAllSigned: message(
+		'sourceControl.actions.commitAllSigned',
+		'Action that stages every change and commits with a Signed-off-by line.',
+	),
+	commitMenu: message(
+		'sourceControl.menu.commit',
+		'Submenu of More Actions with the commands that commit.',
+	),
 	commitMessageAccept: message(
 		'sourceControl.commit.messageAccept',
 		'Button over a commit message’s editor, and its Action, that commits with the message, as VS Code’s Commit.',
@@ -146,6 +162,22 @@ export const sourceControlMessages = defineMessages({
 	commitNoChanges: message(
 		'sourceControl.commit.noChanges',
 		'Notice when a commit finds nothing to commit.',
+	),
+	commitSigned: message(
+		'sourceControl.actions.commitSigned',
+		'Action that commits with a Signed-off-by line.',
+	),
+	commitStaged: message(
+		'sourceControl.actions.commitStaged',
+		'Action that commits the staged changes.',
+	),
+	commitStagedAmend: message(
+		'sourceControl.actions.commitStagedAmend',
+		'Action that amends the last commit with the staged changes.',
+	),
+	commitStagedSigned: message(
+		'sourceControl.actions.commitStagedSigned',
+		'Action that commits the staged changes with a Signed-off-by line.',
 	),
 	conflictCancel: message(
 		'sourceControl.conflicts.cancel',
@@ -514,6 +546,10 @@ export const sourceControlMessages = defineMessages({
 	repositoryTitle: message(
 		'sourceControl.repository.title',
 		'Hover text of a repository row. {path} is the repository’s whole path.',
+	),
+	restoreCommitTemplate: message(
+		'sourceControl.actions.restoreCommitTemplate',
+		'Action that fills the commit input with the text of Git’s commit.template file.',
 	),
 	restoreConfirm: message(
 		'sourceControl.discard.restore.confirm',

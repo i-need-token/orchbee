@@ -51,7 +51,8 @@ import type {
 	SourceControlQuestions,
 	SourceControlQuickInput,
 } from './types/source-control-ports';
-import { scmRemoteMenuCommands } from './utils/scmRemoteMenuCommands';
+import type { SourceControlMenuGroup } from './types/source-control-menu';
+import { scmGitMenuGroups } from './utils/scmGitMenuGroups';
 import styles from './SourceControl.module.css';
 
 interface SourceControlProps {
@@ -216,9 +217,20 @@ export function SourceControl({
 		rowCommands,
 		state,
 	});
-	const remoteMenu = useMemoizedFn(() =>
-		state === null ? [] : scmRemoteMenuCommands({ gitCommands, intl, quickInput, state }),
-	);
+	// VS Code's `...` of the Changes title: View & Sort, then Git's rows.
+	const titleMenu = useMemoizedFn((): readonly SourceControlMenuGroup[] => {
+		if (state === null) return [];
+		const viewAndSort = {
+			groups: commands.viewAndSort(),
+			id: 'view-and-sort',
+			label: intl.formatMessage(sourceControlMessages.viewAndSort),
+		};
+		const repositories = state.repositories.map(({ summary }) => summary);
+		return [
+			{ kind: 'rows', rows: [viewAndSort] },
+			...scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, state }),
+		];
+	});
 	// VS Code's `open` of a change runs the change's command with the tree's pinned and preserveFocus,
 	// which opens its diff, or the version or file it shows; a middle click opens its group's
 	// multi-diff instead. Of an SCM input or action button row it moves focus into its control,
@@ -366,7 +378,7 @@ export function SourceControl({
 					title={intl.formatMessage(sourceControlMessages.changes)}
 					onToggle={toggleChanges}
 				>
-					<ScmChangesMenu git={remoteMenu} viewAndSort={commands.viewAndSort} />
+					<ScmChangesMenu groups={titleMenu} />
 				</ScmSectionHeader>
 				{sections.changesCollapsed ? null : (
 					<ContextMenu>

@@ -1,6 +1,6 @@
 //! The reads Source Control asks for besides status: which paths Git ignores, the references and
-//! remotes a branch picker lists, and the user's identity, each as VS Code's Git extension reads
-//! it at ef5ca45.
+//! remotes a branch picker lists, the user's identity, and what a commit's message starts with,
+//! each as VS Code's Git extension reads it at ef5ca45.
 
 use super::{
     command::{self, Access},
@@ -12,7 +12,7 @@ use super::{
     runner::{self, Limits},
 };
 use orchbee_files_protocol::{ErrorCode, RefKind};
-use std::{collections::HashMap, sync::Mutex};
+use std::{collections::HashMap, fs, path::Path, sync::Mutex};
 
 /// The most references one page carries, and the most bytes the JSON of its references and
 /// remotes takes, inside a 128 KiB result.
@@ -26,6 +26,10 @@ const REMOTE_OVERHEAD: usize = 40;
 const TEXT_LIMIT: usize = 1024;
 /// The most remotes an answer lists.
 const REMOTE_LIMIT: usize = 256;
+/// The largest message file a commit's message starts with, and the most bytes the JSON of its text
+/// takes, so that two fit one result.
+const MESSAGE_FILE_BYTES: u64 = 256 * 1024;
+const MESSAGE_BYTES: usize = 48 * 1024;
 /// Git 2.16 added `%(upstream:remotename)` and `%(upstream:remoteref)`.
 const UPSTREAM_PARTS_VERSION: (u32, u32, u32) = (2, 16, 0);
 
@@ -347,4 +351,76 @@ pub(super) fn user_config(
         }
     }
     Ok(config)
+}
+
+/// What a commit's message starts with.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct CommitTemplate {
+    /// The message Git left for a merge or a squash, or else the template.
+    pub(super) message: String,
+    /// The text of the file `commit.template` names.
+    pub(super) template: String,
+}
+
+/// `git.commit-template`: `MERGE_MSG`, else `SQUASH_MSG`, else the template, each without its
+/// comments, and the template apart. A file that is missing, cannot be read or is past the bounds
+/// counts as none, as does a template Git cannot name.
+pub(super) fn commit_template(
+    found: &Found,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Result<CommitTemplate, GitError> {
+    let mut command = found.command(Access::Read, None);
+    command.args(["config", "-z", "--path", "--get", "commit.template"]);
+    let ran = runner::run(command, Vec::new(), limits, output)?;
+    let named = String::from_utf8_lossy(&ran.stdout);
+    let named = named.trim_end_matches('\0');
+    // Git reads a relative path from the top of the working tree.
+    let template = if ran.exited_with(0) && !named.is_empty() {
+        message_file(&Path::new(&found.toplevel).join(named))
+    } else {
+        String::new()
+    };
+    let message = ["MERGE_MSG", "SQUASH_MSG"]
+        .iter()
+        .map(|name| message_file(&found.git_dir.join(name)))
+        .find(|message| !message.is_empty())
+        .unwrap_or_else(|| template.clone());
+    Ok(CommitTemplate { message, template })
+}
+
+fn message_file(path: &Path) -> String {
+    let readable = fs::metadata(path)
+        .is_ok_and(|metadata| metadata.is_file() && metadata.len() <= MESSAGE_FILE_BYTES);
+    let content = readable.then(|| fs::read(path).ok()).flatten();
+    let text = content.map_or_else(String::new, |content| {
+        without_comments(&String::from_utf8_lossy(&content))
+    });
+    if text.contains('\0') || escaped_len(&text) > MESSAGE_BYTES {
+        String::new()
+    } else {
+        text
+    }
+}
+
+/// A message without its comment lines, the blank lines before each, or any space around it.
+fn without_comments(text: &str) -> String {
+    let mut kept = String::new();
+    let mut blank = String::new();
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        if line.trim_start().starts_with('#') {
+            blank.clear();
+            continue;
+        }
+        if line.trim().is_empty() {
+            blank.push_str(line);
+            blank.push('\n');
+            continue;
+        }
+        kept.push_str(&blank);
+        blank.clear();
+        kept.push_str(line);
+        kept.push('\n');
+    }
+    kept.trim().to_owned()
 }

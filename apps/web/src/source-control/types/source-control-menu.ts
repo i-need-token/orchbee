@@ -7,8 +7,17 @@ export interface SourceControlMenuCommand {
 	readonly onSelect: () => void;
 }
 
-/** The rows between two separators; a choice group's rows are its choices. */
-export interface SourceControlMenuGroup {
-	readonly choice: boolean;
-	readonly commands: readonly SourceControlMenuCommand[];
+/** A row that opens a menu of its own. */
+interface SourceControlSubmenu {
+	readonly groups: readonly SourceControlMenuGroup[];
+	readonly id: string;
+	readonly label: string;
 }
+
+/** The rows between two separators: the choices of one setting, or commands and submenus. */
+export type SourceControlMenuGroup =
+	| { readonly kind: 'choice'; readonly rows: readonly SourceControlMenuCommand[] }
+	| {
+			readonly kind: 'rows';
+			readonly rows: readonly (SourceControlMenuCommand | SourceControlSubmenu)[];
+	  };

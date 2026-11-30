@@ -22,6 +22,7 @@ const MAXIMUM_NAME_BYTES = 1024;
 const MAXIMUM_DETAIL_BYTES = 4096;
 const MAXIMUM_PROMPT_BYTES = 4096;
 const MAXIMUM_MESSAGE_BYTES = 16_384;
+const MAXIMUM_COMMIT_TEMPLATE_BYTES = 49_152;
 const MAXIMUM_OUTPUT_BYTES = 131_072;
 const MAXIMUM_U64 = 18_446_744_073_709_551_615n;
 /** A search glob's and a Quick Open query's bound. */
@@ -443,6 +444,10 @@ const gitUserConfigResultSchema = z
 		name: textSchema(MAXIMUM_NAME_BYTES, 0).optional(),
 	})
 	.transform(({ email, name }) => ({ email: email ?? null, name: name ?? null }));
+const gitCommitTemplateResultSchema = z.strictObject({
+	message: textSchema(MAXIMUM_COMMIT_TEMPLATE_BYTES, 0),
+	template: textSchema(MAXIMUM_COMMIT_TEMPLATE_BYTES, 0),
+});
 const gitOutputResultSchema = z.strictObject({
 	cursor: counterSchema,
 	dropped: countSchema,
@@ -955,6 +960,14 @@ export const FILES_OPERATIONS = {
 			z.strictObject({ ...commitFields, editor: z.literal(true) }),
 		]),
 		gitCommitResultSchema,
+	),
+	'git.commit-template': requestOperation(
+		z.strictObject({
+			op: z.literal('git.commit-template'),
+			repository: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		gitCommitTemplateResultSchema,
 	),
 	'git.discard': requestOperation(gitPathsRequestSchema('git.discard'), doneSchema),
 	'git.fetch': requestOperation(

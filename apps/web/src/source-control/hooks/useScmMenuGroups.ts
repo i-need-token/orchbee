@@ -67,14 +67,12 @@ export function useScmMenuGroups({
 						},
 					];
 				});
-				return rows.length === 0 ? [] : [{ choice: false, commands: rows }];
+				return rows.length === 0 ? [] : [{ kind: 'rows', rows }];
 			});
 		return {
 			changes: (row) => {
 				if (model === null) return [];
-				if (row === null) {
-					return commands.viewAndSort().map((group) => ({ choice: true, commands: group }));
-				}
+				if (row === null) return commands.viewAndSort();
 				const { repositories, view } = model.state;
 				const menuTarget = scmItemMenuTarget(row.element, view.mode, repositories.length);
 				const target = scmChangesRowTarget(row.element, model.changes.selection.has(row.key), () =>

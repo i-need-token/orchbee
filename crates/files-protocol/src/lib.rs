@@ -47,10 +47,10 @@ pub use reply::{
     ExportKind, FilesError, FilesReply, FsDeleteResult, FsEntryResult, FsExistsResult,
     FsExportEntriesResult, FsGrantResult, FsImportFileResult, FsImportResult, FsListResult,
     FsStatResult, FsTransferResult, FsWriteResult, GitCheckIgnoreResult, GitCommitResult,
-    GitInitResult, GitOutputResult, GitRef, GitRefsResult, GitRemote, GitStatusPageResult,
-    GitUserConfigResult, GuessEncodingResult, ImportOutcome, MutationReply, MutationState,
-    PathItem, PathItemsResult, PickerListResult, PickerOpenResult, ReadResult, RefKind,
-    RefUpstream, RequestOutcomeResult, StatItem, StatusCode, StatusEntry, TransferItem,
+    GitCommitTemplateResult, GitInitResult, GitOutputResult, GitRef, GitRefsResult, GitRemote,
+    GitStatusPageResult, GitUserConfigResult, GuessEncodingResult, ImportOutcome, MutationReply,
+    MutationState, PathItem, PathItemsResult, PickerListResult, PickerOpenResult, ReadResult,
+    RefKind, RefUpstream, RequestOutcomeResult, StatItem, StatusCode, StatusEntry, TransferItem,
     encode_reply, parse_reply,
 };
 pub use reply::{

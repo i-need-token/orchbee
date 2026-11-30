@@ -15,19 +15,19 @@ use super::{
     errors::GitError,
     history::{Change, ChangeKind, Commit, LogPage, Paged, Stash},
     output::Page,
-    reads::{RefsPage, UserConfig},
+    reads::{CommitTemplate, RefsPage, UserConfig},
     workspace::{PageEntry, RepositorySummary, StatusPage},
 };
 use crate::requests::Outcome;
 use orchbee_files_protocol::{
     BlameCommit, BlameRange, CommitName, Counter, ErrorCode, FilePath, FilesError, FilesNotice,
     FilesReply, GitBlameResult, GitChange, GitChangeKind, GitChangesResult, GitCheckIgnoreResult,
-    GitCommitResult, GitInitResult, GitLogCommit, GitLogResult, GitMergeBaseResult, GitName,
-    GitOutputResult, GitRef, GitRefsResult, GitRemote, GitStash, GitStashesResult, GitStatistics,
-    GitStatusPageResult, GitUserConfigResult, Head, InvalidValue, List, MAXIMUM_REPLY_BYTES,
-    MAXIMUM_SAFE_INTEGER, MutationState, PageCursor, PathItem, PathItemsResult, RefUpstream,
-    RelaySnapshot, RelayUpdate, RequestOutcomeResult, SafeInteger, ScmRepository, Signed,
-    StatusCode, StatusCounts, StatusEntry, Text, Upstream,
+    GitCommitResult, GitCommitTemplateResult, GitInitResult, GitLogCommit, GitLogResult,
+    GitMergeBaseResult, GitName, GitOutputResult, GitRef, GitRefsResult, GitRemote, GitStash,
+    GitStashesResult, GitStatistics, GitStatusPageResult, GitUserConfigResult, Head, InvalidValue,
+    List, MAXIMUM_REPLY_BYTES, MAXIMUM_SAFE_INTEGER, MutationState, PageCursor, PathItem,
+    PathItemsResult, RefUpstream, RelaySnapshot, RelayUpdate, RequestOutcomeResult, SafeInteger,
+    ScmRepository, Signed, StatusCode, StatusCounts, StatusEntry, Text, Upstream,
 };
 use serde::Serialize;
 use std::{collections::HashSet, io};
@@ -260,6 +260,16 @@ pub(super) fn user_config(config: Result<UserConfig, GitError>) -> FilesReply {
         Ok(FilesReply::GitUserConfig(GitUserConfigResult {
             name: config.name.and_then(|name| Text::new(name).ok()),
             email: config.email.and_then(|email| Text::new(email).ok()),
+        }))
+    })
+}
+
+/// `git.commit-template`.
+pub(super) fn commit_template(read: Result<CommitTemplate, GitError>) -> FilesReply {
+    answered(read, |read| {
+        Ok(FilesReply::GitCommitTemplate(GitCommitTemplateResult {
+            message: Text::new(read.message)?,
+            template: Text::new(read.template)?,
         }))
     })
 }

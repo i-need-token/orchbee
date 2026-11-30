@@ -571,6 +571,17 @@ pub struct GitUserConfigResult {
     pub email: Option<Text<0, 1024>>,
 }
 
+/// `git.commit-template`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GitCommitTemplateResult {
+    /// What an empty commit message starts with: the message Git left for a merge or a squash, or
+    /// else the template. Empty for none, and for one past the bound.
+    pub message: Text<0, 49_152>,
+    /// The text of the file `commit.template` names; empty for none, and for one past the bound.
+    pub template: Text<0, 49_152>,
+}
+
 /// `git.output`.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -764,6 +775,8 @@ pub enum FilesReply {
     GitRefs(GitRefsResult),
     /// `git.user-config`.
     GitUserConfig(GitUserConfigResult),
+    /// `git.commit-template`.
+    GitCommitTemplate(GitCommitTemplateResult),
     /// `git.output`.
     GitOutput(GitOutputResult),
     /// `git.clean`.
@@ -886,6 +899,7 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         Operation::GitCheckIgnore => FilesReply::GitCheckIgnore(read_object(json)?),
         Operation::GitRefs => FilesReply::GitRefs(read_object(json)?),
         Operation::GitUserConfig => FilesReply::GitUserConfig(read_object(json)?),
+        Operation::GitCommitTemplate => FilesReply::GitCommitTemplate(read_object(json)?),
         Operation::GitOutput => FilesReply::GitOutput(read_object(json)?),
         Operation::GitClean => FilesReply::GitClean(read_object(json)?),
         Operation::GitCommit => FilesReply::GitCommit(read_object(json)?),
@@ -933,6 +947,7 @@ pub fn encode_reply(reply: &FilesReply) -> Vec<u8> {
         FilesReply::GitCheckIgnore(result) => serde_json::to_vec(result),
         FilesReply::GitRefs(result) => serde_json::to_vec(result),
         FilesReply::GitUserConfig(result) => serde_json::to_vec(result),
+        FilesReply::GitCommitTemplate(result) => serde_json::to_vec(result),
         FilesReply::GitOutput(result) => serde_json::to_vec(result),
         FilesReply::GitClean(result) => serde_json::to_vec(result),
         FilesReply::GitCommit(result) => serde_json::to_vec(result),

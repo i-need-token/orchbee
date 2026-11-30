@@ -16,7 +16,10 @@ import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from '../actions/scm-action-categ
 import { scmRepositoryPickEntries } from '../model/scmRepositoryPickEntries';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import type { ScmViewMode, ScmViewSortKey } from '../model/scm-view-state';
-import type { SourceControlMenuCommand } from '../types/source-control-menu';
+import type {
+	SourceControlMenuCommand,
+	SourceControlMenuGroup,
+} from '../types/source-control-menu';
 import type {
 	SourceControlGitSessions,
 	SourceControlNotifications,
@@ -100,7 +103,7 @@ export interface SourceControlCommands {
 	readonly openParentRepositories: () => void;
 	readonly reopenClosedRepositories: () => void;
 	/** The submenu's two groups, View as List or Tree, then the three sorts, resolved now. */
-	readonly viewAndSort: () => readonly (readonly SourceControlMenuCommand[])[];
+	readonly viewAndSort: () => readonly SourceControlMenuGroup[];
 }
 
 const EXECUTION = {
@@ -357,8 +360,8 @@ export function useSourceControlActions({
 			reopenClosedRepositories: () =>
 				run(SOURCE_CONTROL_ACTION_IDS.reopenClosedRepositories, 'button'),
 			viewAndSort: () => [
-				VIEW_MODE_ACTIONS.map(({ id, title }) => menuCommand(id, title)),
-				SORT_ACTIONS.map(({ id, title }) => menuCommand(id, title)),
+				{ kind: 'choice', rows: VIEW_MODE_ACTIONS.map(({ id, title }) => menuCommand(id, title)) },
+				{ kind: 'choice', rows: SORT_ACTIONS.map(({ id, title }) => menuCommand(id, title)) },
 			],
 		};
 	}, [intl, scope, typedRuntime]);

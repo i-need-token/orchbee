@@ -667,6 +667,22 @@
 			"required": ["op", "workspaceId", "repository"],
 			"additionalProperties": false
 		},
+		"gitCommitTemplateRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.commit-template"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				}
+			},
+			"required": ["op", "workspaceId", "repository"],
+			"additionalProperties": false
+		},
 		"gitOutputRequest": {
 			"type": "object",
 			"properties": {
@@ -2639,6 +2655,9 @@
 					"$ref": "#/$defs/gitUserConfigRequest"
 				},
 				{
+					"$ref": "#/$defs/gitCommitTemplateRequest"
+				},
+				{
 					"$ref": "#/$defs/gitOutputRequest"
 				},
 				{
@@ -3112,6 +3131,25 @@
 				}
 			},
 			"required": [],
+			"additionalProperties": false
+		},
+		"gitCommitTemplateResult": {
+			"type": "object",
+			"properties": {
+				"message": {
+					"description": "What an empty commit message starts with: the message Git left for a merge or a squash, or else the template. Empty for none, and for one past the bound.",
+					"type": "string",
+					"maxLength": 49152,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"template": {
+					"description": "The text of the file commit.template names; empty for none, and for one past the bound.",
+					"type": "string",
+					"maxLength": 49152,
+					"pattern": "^[^\\u0000]*$"
+				}
+			},
+			"required": ["message", "template"],
 			"additionalProperties": false
 		},
 		"gitOutputResult": {

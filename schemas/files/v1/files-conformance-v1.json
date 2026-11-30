@@ -126,6 +126,13 @@
 			"result": "gitUserConfigResult"
 		},
 		{
+			"op": "git.commit-template",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitCommitTemplateResult"
+		},
+		{
 			"op": "git.output",
 			"stream": "request",
 			"grant": "terminal-create",
@@ -860,6 +867,14 @@
 				"name": "git-user-config",
 				"json": {
 					"op": "git.user-config",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project"
+				}
+			},
+			{
+				"name": "git-commit-template",
+				"json": {
+					"op": "git.commit-template",
 					"workspaceId": "0123456789abcdef0123456789abcdef",
 					"repository": "/home/dev/project"
 				}
@@ -3687,6 +3702,22 @@
 				"name": "git-user-config-unset",
 				"op": "git.user-config",
 				"json": {}
+			},
+			{
+				"name": "git-commit-template",
+				"op": "git.commit-template",
+				"json": {
+					"message": "Merge branch 'topic'",
+					"template": "Subject"
+				}
+			},
+			{
+				"name": "git-commit-template-none",
+				"op": "git.commit-template",
+				"json": {
+					"message": "",
+					"template": ""
+				}
 			},
 			{
 				"name": "git-output",

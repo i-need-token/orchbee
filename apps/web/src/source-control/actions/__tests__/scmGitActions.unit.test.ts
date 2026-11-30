@@ -204,10 +204,11 @@ describe('cancelling a Git command', () => {
 });
 
 describe('committing', () => {
-	it('commits the message, then pushes as asked, and forgets the post-commit command', async () => {
-		const { commands, model, ran } = await sourceControl();
+	it('commits the message, starts the next over, pushes as asked and forgets the command', async () => {
+		const { commands, model, port, ran } = await sourceControl();
 		const input = model.input(REPOSITORY);
 		input.type('feat: x');
+		port.git.setCommitTemplate(REPOSITORY, { message: 'Subject', template: 'Subject' });
 
 		const result = await commands.run(REPOSITORY, { kind: 'commit', post: 'push' }, 'button')
 			.completion;
@@ -233,7 +234,7 @@ describe('committing', () => {
 				tags: false,
 			},
 		]);
-		expect(input.value).toBe('');
+		expect(input.value).toBe('Subject');
 		expect(input.remembered).toBeUndefined();
 	});
 

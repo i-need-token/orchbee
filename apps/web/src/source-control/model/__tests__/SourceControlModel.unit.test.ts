@@ -202,3 +202,32 @@ describe('Source Control over a session another view follows', () => {
 		expect(reads).toEqual(['/w@1']);
 	});
 });
+
+describe('what a commit message starts with', () => {
+	it('fills an input the person left alone, and a message they wrote stays', async () => {
+		const port = new MemoryFileSessionPort({ answering: 'immediate' });
+		port.makeDirectory('/w');
+		port.setRoot(WORKSPACE, '/w');
+		const template = 'Subject';
+		const starts = (message: string, revision: number): void => {
+			port.git.setCommitTemplate('/w', { message, template });
+			port.git.setStatus('/w', revision, []);
+			port.git.setSummary(WORKSPACE, summary(repository('/w', revision)));
+		};
+		starts(template, 1);
+		const { model } = sourceControl(port);
+		const input = model.input('/w');
+		await vi.waitFor(() => expect(input.value).toBe(template));
+
+		starts('Merge branch ‘topic’', 2);
+		await vi.waitFor(() => expect(input.value).toBe('Merge branch ‘topic’'));
+		input.type('Mine');
+		starts(template, 3);
+		await vi.waitFor(() => expect(model.state.repositories[0]?.summary.revision).toBe(3));
+		await vi.waitFor(() => expect(input.commitTemplate).toBe(template));
+
+		expect(input.value).toBe('Mine');
+		input.restart({ message: template, template });
+		expect(input.value).toBe(template);
+	});
+});
