@@ -410,15 +410,17 @@ The TUI counterpart reserves prefix `e` for the File Bar.
 
 No VS Code setting exists beyond this table; everything else stays at a fresh VS Code's default.
 
-| Key                                                                                          | Values                      | Written by                                     |
-| -------------------------------------------------------------------------------------------- | --------------------------- | ---------------------------------------------- |
-| `appearance.file_bar.position`                                                               | `right`, `left`             | Move File Bar Left and Right; Settings         |
-| `git.open_repository_in_parent_folders`                                                      | `always`, `never`, `prompt` | Parent repository notification                 |
-| `git.enable_smart_commit`, `git.suggest_smart_commit`                                        | Boolean                     | Smart commit question                          |
-| `git.confirm_sync`, `git.confirm_force_push`                                                 | Boolean                     | Sync and force-push confirmations              |
-| `git.autofetch`                                                                              | Boolean                     | Autofetch question (batch 4)                   |
-| `git.ignore_limit_warning`, `git.ignore_missing_git_warning`                                 | Boolean                     | Too-many-changes and missing-Git notifications |
-| `explorer.confirm_delete`, `explorer.confirm_drag_and_drop`, `explorer.confirm_paste_native` | Boolean                     | "Do not ask me again" checkboxes               |
+| Key                                                                                          | Values                        | Written by                                     |
+| -------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------- |
+| `appearance.file_bar.position`                                                               | `right`, `left`               | Move File Bar Left and Right; Settings         |
+| `git.open_repository_in_parent_folders`                                                      | `always`, `never`, `prompt`   | Parent repository notification                 |
+| `git.enable_smart_commit`, `git.suggest_smart_commit`                                        | Boolean                       | Smart commit question                          |
+| `git.confirm_sync`, `git.confirm_force_push`                                                 | Boolean                       | Sync and force-push confirmations              |
+| `git.autofetch`                                                                              | Boolean                       | Autofetch question (batch 4)                   |
+| `git.ignore_limit_warning`, `git.ignore_missing_git_warning`                                 | Boolean                       | Too-many-changes and missing-Git notifications |
+| `explorer.confirm_delete`, `explorer.confirm_drag_and_drop`, `explorer.confirm_paste_native` | Boolean                       | "Do not ask me again" checkboxes               |
+| `explorer.enable_undo`                                                                       | Boolean                       | Settings                                       |
+| `explorer.confirm_undo`                                                                      | `verbose`, `default`, `light` | Settings                                       |
 
 - The keys live in the user settings registry, `crates/local-runtime/src/user_settings/registry.rs`, at user scope, and the GUI reads and writes them through `ServerUserSettingsClient`. A VS Code write that targets a workspace becomes a user-scope write. Settings lists them under a File Bar category, hidden while the File Bar is not offered. The backend reads none of them ([alignment point 11](#alignment-points)).
 - Remembered menu states (view as tree or list, sort order, Timeline filters) are layout memory in browser storage, not settings.

@@ -30,6 +30,16 @@
 	flex: 1;
 }
 
+/* Files that would open here light the whole frame up. */
+.root[data-drop-target]::after {
+	position: absolute;
+	inset: 0;
+	z-index: var(--ob-ref-layer-raised);
+	background: var(--ob-sys-color-surface-hovered);
+	content: '';
+	pointer-events: none;
+}
+
 /* Picture-in-picture: the same frame at its own box, with no row. */
 .root[data-pip] {
 	top: var(--ob-comp-file-overlay-pip-block-start);

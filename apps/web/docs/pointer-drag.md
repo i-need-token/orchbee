@@ -39,7 +39,9 @@ which arrive as the browser's own drag events. The API and its contracts are the
   list that scrolls or a folder that expands beneath a still pointer updates its feedback, as the
   browser repeats `dragover`.
 - **The label is a pill 10 px right of and below the pointer**, where VS Code places its drag
-  image's label, above every layer, as the system draws a drag image.
+  image's label, above every layer, as the system draws a drag image. While a drop where the pointer
+  is would copy, the label starts with a plus sign, as the cursor of every Orchbee drag stays
+  `grabbing`.
 
 ## Browser behavior it relies on
 

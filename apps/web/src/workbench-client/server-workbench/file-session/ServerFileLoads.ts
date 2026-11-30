@@ -1,4 +1,4 @@
-import { pathBatches } from './server-file-exchange';
+import { filePathBatches } from '../../../file-session';
 
 /** What the connection's Server holds of one folder of one Workspace. */
 interface FolderLoad {
@@ -115,7 +115,7 @@ export class ServerFileLoads {
 					folder.releasing === null
 				);
 			});
-			for (const batch of pathBatches(due)) this.#release(workspaceId, batch);
+			for (const batch of filePathBatches(due)) this.#release(workspaceId, batch);
 		}
 	}
 

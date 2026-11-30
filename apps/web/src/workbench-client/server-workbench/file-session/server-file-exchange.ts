@@ -12,13 +12,6 @@ export type ServerFileConnection = Pick<
 	'closeLane' | 'exchange' | 'onEnded' | 'openLane' | 'subscribe'
 >;
 
-/** The paths one request names at most, by the backend's bound. */
-const PATHS_PER_REQUEST = 256;
-/** Room for a request's paths in its 16 KiB record, after its other members. */
-const PATH_BYTES_PER_REQUEST = 16_384 - 512;
-
-const pathEncoder = new TextEncoder();
-
 export const CANCELLED: FileResult<never> = { error: { code: 'cancelled' }, kind: 'error' };
 
 export function fileFailure(code: FileError['code']): FileResult<never> {
@@ -60,32 +53,4 @@ export function untilAborted<Value>(
 			resolve(result);
 		});
 	});
-}
-
-/**
- * Splits paths into requests within the path count and record size a request may carry; most
- * requests take 256 paths, `git.check-ignore` 1,000.
- */
-export function pathBatches(
-	paths: readonly string[],
-	pathsPerRequest = PATHS_PER_REQUEST,
-): readonly (readonly string[])[] {
-	const batches: string[][] = [];
-	let batch: string[] = [];
-	let bytes = 0;
-	for (const path of paths) {
-		const pathBytes = pathEncoder.encode(JSON.stringify(path)).byteLength + 1;
-		if (
-			batch.length > 0 &&
-			(batch.length === pathsPerRequest || bytes + pathBytes > PATH_BYTES_PER_REQUEST)
-		) {
-			batches.push(batch);
-			batch = [];
-			bytes = 0;
-		}
-		batch.push(path);
-		bytes += pathBytes;
-	}
-	if (batch.length > 0) batches.push(batch);
-	return batches;
 }

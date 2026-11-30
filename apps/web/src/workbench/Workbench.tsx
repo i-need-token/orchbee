@@ -1064,6 +1064,7 @@ export function Workbench({
 						dispatch={fileOverlayHost.dispatch}
 						editor={fileBarView.codeEditor}
 						focusTerminal={fileOverlayHost.focusTerminal}
+						frameDrop={fileOverlayHost.frameDrop}
 						movePip={fileOverlayHost.movePip}
 						pipPosition={fileOverlayHost.pipPosition}
 						platform={fileOverlayHost.platform}

@@ -936,6 +936,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Explorer asks before it moves files and folders by drag and drop.",
     )
+    .page()
     .clients(DESKTOP)
     .unreferenced(),
     key(
@@ -946,6 +947,28 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Explorer asks before it pastes files copied outside Orchbee.",
     )
+    .clients(DESKTOP)
+    .unreferenced(),
+    key(
+        "explorer.enable_undo",
+        V::Boolean,
+        D::Boolean(true),
+        (C::FileBar, G::Explorer),
+        CLIENT,
+        "Explorer undoes and redoes its file and folder operations.",
+    )
+    .page()
+    .clients(DESKTOP)
+    .unreferenced(),
+    key(
+        "explorer.confirm_undo",
+        V::Choice(&["verbose", "default", "light"]),
+        D::Text("default"),
+        (C::FileBar, G::Explorer),
+        CLIENT,
+        "Explorer asks before it undoes an operation: every one, destructive ones, or only a creation.",
+    )
+    .page()
     .clients(DESKTOP)
     .unreferenced(),
     key(

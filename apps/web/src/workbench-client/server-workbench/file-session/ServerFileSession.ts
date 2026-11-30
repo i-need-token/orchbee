@@ -1,18 +1,19 @@
-import type {
-	FileCapability,
-	FileContentPort,
-	FileEntry,
-	FileGrantPort,
-	FileGrantSource,
-	FileListPage,
-	FileMutationPort,
-	FilePickerPort,
-	FileResult,
-	FileRootEvent,
-	FileSearchPort,
-	FileStatItem,
-	FileTreePort,
-	FileWorkspaceSession,
+import {
+	type FileCapability,
+	type FileContentPort,
+	type FileEntry,
+	type FileGrantPort,
+	type FileGrantSource,
+	type FileListPage,
+	type FileMutationPort,
+	type FilePickerPort,
+	type FileResult,
+	type FileRootEvent,
+	type FileSearchPort,
+	type FileStatItem,
+	type FileTreePort,
+	type FileWorkspaceSession,
+	filePathBatches,
 } from '../../../file-session';
 import { FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileChannel';
@@ -23,7 +24,7 @@ import { ServerFileSearch } from './ServerFileSearch';
 import { ServerGitPort } from './ServerGitPort';
 import { readServerFile } from './readServerFile';
 import { writeServerFile } from './writeServerFile';
-import { CANCELLED, fileFailure, pathBatches, untilAborted } from './server-file-exchange';
+import { CANCELLED, fileFailure, untilAborted } from './server-file-exchange';
 
 type FileListRequest = Parameters<FileTreePort['list']>[0];
 
@@ -238,7 +239,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		if (paths.length > PATHS_PER_STAT) return fileFailure('invalid-request');
 		// Long paths can outgrow one request's record, so they go in several at once.
 		const results = await Promise.all(
-			pathBatches(paths).map(async (batch) => {
+			filePathBatches(paths).map(async (batch) => {
 				const result = await this.#channel.request(
 					FILES_OPERATIONS['fs.stat'].encode({
 						op: 'fs.stat',
@@ -377,7 +378,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 
 	/** Gives grants back; this outlives the session, since the Server holds them until it hears. */
 	#sendUngrant(paths: readonly string[]): void {
-		for (const batch of pathBatches(paths)) {
+		for (const batch of filePathBatches(paths)) {
 			void this.#channel.request(
 				FILES_OPERATIONS['fs.ungrant'].encode({
 					op: 'fs.ungrant',

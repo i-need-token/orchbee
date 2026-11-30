@@ -122,24 +122,21 @@ export function registerExplorerFileActions({
 		register(
 			FILE_EXPLORER_ACTION_IDS.rename,
 			fileExplorerMessages.rename,
-			(context) =>
-				onRows(context, (shown) => enabledWhen(shown.editable && shown.focusedItem() !== null)),
+			(context) => onRows(context, (shown) => enabledWhen(shown.editable && shown.hasFocusedItem)),
 			(shown) => shown.rename(),
 		),
 		// VS Code parity: moveFileToTrash.
 		register(
 			FILE_EXPLORER_ACTION_IDS.trash,
 			fileExplorerMessages.delete,
-			(context) =>
-				onRows(context, (shown) => enabledWhen(shown.editable && shown.contextItems().length > 0)),
+			(context) => onRows(context, (shown) => enabledWhen(shown.editable && shown.hasItems)),
 			(shown) => shown.delete(false),
 		),
 		// VS Code parity: deleteFile.
 		register(
 			FILE_EXPLORER_ACTION_IDS.deletePermanently,
 			fileExplorerMessages.deletePermanently,
-			(context) =>
-				onRows(context, (shown) => enabledWhen(shown.editable && shown.contextItems().length > 0)),
+			(context) => onRows(context, (shown) => enabledWhen(shown.editable && shown.hasItems)),
 			(shown) => shown.delete(true),
 		),
 		// VS Code parity: filesExplorer.cut.
@@ -147,16 +144,14 @@ export function registerExplorerFileActions({
 			FILE_EXPLORER_ACTION_IDS.cut,
 			fileExplorerMessages.cut,
 			(context) =>
-				onRows(context, (shown) =>
-					shown.editable ? enabledWhen(shown.contextItems().length > 0) : HIDDEN,
-				),
+				onRows(context, (shown) => (shown.editable ? enabledWhen(shown.hasItems) : HIDDEN)),
 			(shown) => shown.copy(true),
 		),
 		// VS Code parity: filesExplorer.copy.
 		register(
 			FILE_EXPLORER_ACTION_IDS.copy,
 			fileExplorerMessages.copy,
-			(context) => onRows(context, (shown) => enabledWhen(shown.contextItems().length > 0)),
+			(context) => onRows(context, (shown) => enabledWhen(shown.hasItems)),
 			(shown) => shown.copy(false),
 		),
 		// VS Code parity: filesExplorer.paste.

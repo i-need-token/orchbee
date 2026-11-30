@@ -16,6 +16,9 @@ const DRAG_THRESHOLD = 10;
 /** How far right of and below the pointer the label sits, as VS Code places its drag image. */
 const LABEL_OFFSET = 10;
 
+/** On the label while a drop where the pointer is would copy. */
+const COPY_ATTRIBUTE = 'data-copy';
+
 /** The bit of `PointerEvent.buttons` for the primary button. */
 const PRIMARY_BUTTON = 1;
 
@@ -98,10 +101,15 @@ export function startPointerDrag(
 			accepted = null;
 			left.leave(active);
 		}
-		if (hit === null) return;
+		if (hit === null) {
+			label?.removeAttribute(COPY_ATTRIBUTE);
+			return;
+		}
 		target = hit.target;
 		const point = { clientX, clientY, element: hit.element };
-		accepted = hit.target.over(active, point) ? point : null;
+		const answer = hit.target.over(active, point);
+		accepted = answer === false ? null : point;
+		label?.toggleAttribute(COPY_ATTRIBUTE, answer === 'copy');
 	};
 	const tick = () => {
 		frame = view.requestAnimationFrame(tick);

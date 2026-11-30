@@ -41,6 +41,7 @@ import { useExplorerTree } from './hooks/useExplorerTree';
 import { useFileExplorerActions } from './hooks/useFileExplorerActions';
 import { useHasExpandedFolder } from './hooks/useHasExpandedFolder';
 import { ExplorerEdit } from './model/ExplorerEdit';
+import { ExplorerFileProgress } from './model/ExplorerFileProgress';
 import type { ExplorerItem } from './model/explorer-item';
 import type { ExplorerExpansionStorage } from './model/explorer-expansion-storage';
 import type { ExplorerMenuTarget } from './model/explorer-menus';
@@ -131,7 +132,8 @@ function hasFileIcon(row: VirtualTreeRow<string, ExplorerItem>): boolean {
  * with its title Actions, and the one sentence VS Code's welcome view becomes when there is no
  * directory. Its tree answers keys, clicks and type navigation as VS Code's Explorer does, opens
  * files in the file overlay and follows the overlay's active tab, its rows carry VS Code's Git
- * decorations from the status Source Control reads, and they drag as the File Bar's files and folders.
+ * decorations from the status Source Control reads, and they drag as the File Bar's files and folders,
+ * which its tree takes as VS Code's does: a drop moves them, and copies them with the copy key held.
  * Its context menu holds the commands of VS Code's that Orchbee offers, among them VS Code's file
  * operations, which name items in their rows, ask VS Code's questions in a dialog and undo through
  * the Workspace's stack. Escape returns the keys to the current terminal once VS Code's Escape has
@@ -161,6 +163,7 @@ export function FileExplorer({
 	const treeReference = useRef<HTMLDivElement>(null);
 	const [edit] = useState(() => new ExplorerEdit());
 	const [questions] = useState(() => new ExplorerQuestions());
+	const [running] = useState(() => new ExplorerFileProgress());
 	const { filtering, progress, state, tree } = useExplorerTree({
 		notifications,
 		session,
@@ -192,8 +195,11 @@ export function FileExplorer({
 			),
 		[clipboard, decorations, edit, find, machine],
 	);
+	const operating = useSyncExternalStore(
+		running.subscribe,
+		() => session !== null && running.shows(session.workspaceId),
+	);
 	const canCollapse = useHasExpandedFolder(state.kind === 'tree' ? state.model : null);
-	const dragAndDrop = useExplorerDrag(state.kind === 'tree' ? state.rules : null);
 	const commands = useFileExplorerActions({
 		findInFolders,
 		localFileHost,
@@ -208,16 +214,24 @@ export function FileExplorer({
 		const frame = treeReference.current;
 		if (canTakeFocus(frame)) frame.focus({ preventScroll: true });
 	});
-	const fileCommands = useExplorerFileCommands({
+	const files = useExplorerFileCommands({
 		edit,
 		focusTree,
 		notifications,
 		openFile,
 		operations: fileOperations,
+		progress: running,
 		questions,
 		scope: commands.scope,
 		settings,
 		tree,
+	});
+	const fileCommands = files?.commands ?? null;
+	const dragAndDrop = useExplorerDrag({
+		platform,
+		state,
+		transfers: fileCommands?.editable === true ? (files?.transfers ?? null) : null,
+		workspaceId: session?.workspaceId ?? '',
 	});
 	const fileActions = useExplorerFileActions({
 		commands: fileCommands,
@@ -309,7 +323,7 @@ export function FileExplorer({
 						onRefresh={commands.refresh}
 					/>
 					<div className={styles['content']}>
-						{progress || finding ? (
+						{progress || finding || operating ? (
 							<ViewProgress label={intl.formatMessage(fileExplorerMessages.progress)} />
 						) : null}
 						{state.kind === 'tree' ? (

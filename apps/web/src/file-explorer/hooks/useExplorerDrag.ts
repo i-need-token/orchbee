@@ -1,31 +1,89 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl } from '@orchbee/i18n';
-import { useMemo } from 'react';
+import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
+import { useMemo, useRef } from 'react';
 
-import { FILE_DRAG } from '../../file-drag';
-import type { FilePathRules } from '../../file-session';
-import type { VirtualTreeDragAndDrop } from '../../virtual-tree';
+import { FILE_DRAG, type FileDrag } from '../../file-drag';
+import type { PointerDrag } from '../../pointer-drag';
+import type { VirtualTreeDragAndDrop, VirtualTreeSegment } from '../../virtual-tree';
+import { canOpenExplorerItem } from '../model/canOpenExplorerItem';
 import type { ExplorerItem } from '../model/explorer-item';
+import { explorerDropReaction } from '../model/explorer-drop';
+import type { ExplorerFileTransfers } from '../model/ExplorerFileTransfers';
+import type { ExplorerTreeState } from '../model/ExplorerTree';
+
+interface ExplorerDragOptions {
+	/** Which platform's key makes a drop copy: Option on a Mac, Ctrl elsewhere. */
+	readonly platform: KeyboardShortcutPlatform;
+	readonly state: ExplorerTreeState;
+	/** What drops on the tree run; null where its files cannot change, which refuses them. */
+	readonly transfers: ExplorerFileTransfers | null;
+	readonly workspaceId: string;
+}
+
+/** The items the Explorer's last drag carries. */
+interface DraggedItems {
+	readonly drag: FileDrag;
+	readonly items: readonly ExplorerItem[];
+}
 
 /**
- * The Explorer's part in dragging its rows, while a tree with its machine's `rules` shows: a drag
+ * The Explorer's part in dragging its rows and dropping them on its tree, while one shows. A drag
  * carries the files and folders it holds, labelled as VS Code's Explorer labels one, with the entry's
- * name, or with how many entries it holds.
+ * name, or with how many entries it holds. The tree takes its own drags alone, as VS Code's does: a
+ * drop moves what they carry, and copies it with the platform's copy key held.
  */
-export function useExplorerDrag(
-	rules: FilePathRules | null,
-): VirtualTreeDragAndDrop<string, ExplorerItem> | undefined {
+export function useExplorerDrag({
+	platform,
+	state,
+	transfers,
+	workspaceId,
+}: ExplorerDragOptions): VirtualTreeDragAndDrop<string, ExplorerItem> | undefined {
 	const intl = useOrchbeeIntl();
+	const dragged = useRef<DraggedItems | null>(null);
+	const root = state.kind === 'tree' ? state.root : null;
+	const rules = state.kind === 'tree' ? state.rules : null;
+	const copies = useMemoizedFn((drag: PointerDrag): boolean =>
+		platform === 'apple' ? drag.modifiers.altKey : drag.modifiers.ctrlKey,
+	);
+	/** The items of this tree that a drag carries; null for a drag from anywhere else. */
+	const itemsOf = useMemoizedFn((drag: PointerDrag): readonly ExplorerItem[] | null => {
+		const own = dragged.current;
+		return own !== null && FILE_DRAG.read(drag) === own.drag ? own.items : null;
+	});
 	return useMemo<VirtualTreeDragAndDrop<string, ExplorerItem> | undefined>(() => {
-		if (rules === null) return undefined;
+		if (root === null || rules === null) return undefined;
+		const drag = (rows: readonly VirtualTreeSegment<string, ExplorerItem>[]) => {
+			const items = rows.map((row) => row.element);
+			const [first] = items;
+			const files: FileDrag = {
+				files: items.filter(canOpenExplorerItem).map((item) => item.path),
+				paths: items.map((item) => item.path),
+				rules,
+				workspaceId,
+			};
+			dragged.current = { drag: files, items };
+			const label =
+				items.length === 1 && first !== undefined ? first.name : intl.formatNumber(items.length);
+			return FILE_DRAG.carry(files, label);
+		};
+		if (transfers === null) return { drag };
 		return {
-			drag: (rows) => {
-				const [first] = rows;
-				const label =
-					rows.length === 1 && first !== undefined
-						? first.element.name
-						: intl.formatNumber(rows.length);
-				return FILE_DRAG.carry({ paths: rows.map((row) => row.element.path), rules }, label);
+			drag,
+			drop: (active, target) => {
+				const items = itemsOf(active);
+				if (items === null) return;
+				void transfers.drop(items, target?.element ?? null, copies(active));
+			},
+			over: (active, target) => {
+				const items = itemsOf(active);
+				if (items === null) return null;
+				return explorerDropReaction(items, target?.element ?? null, {
+					copies: copies(active),
+					root,
+					rules,
+				});
 			},
 		};
-	}, [intl, rules]);
+	}, [copies, intl, itemsOf, root, rules, transfers, workspaceId]);
 }

@@ -20,11 +20,13 @@ export interface ExplorerQuestion {
 	/** The names of the items it is about, at most ten and then how many more, when several. */
 	readonly names: readonly ExplorerQuestionName[];
 	readonly primary: string;
+	/** VS Code's second button, such as Replace beside Merge. */
+	readonly secondary?: string | undefined;
 }
 
 export interface ExplorerAnswer {
 	readonly checked: boolean;
-	readonly confirmed: boolean;
+	readonly choice: 'cancel' | 'primary' | 'secondary';
 }
 
 interface AskedQuestion {
@@ -32,17 +34,17 @@ interface AskedQuestion {
 	readonly resolve: (answer: ExplorerAnswer) => void;
 }
 
-const DECLINED: ExplorerAnswer = { checked: false, confirmed: false };
+const DECLINED: ExplorerAnswer = { checked: false, choice: 'cancel' };
 
 /**
  * The Explorer's questions, VS Code's dialog service confirmations, one at a time: a question asked
- * while another shows is declined, as no dialog stacks on another.
+ * while another shows waits for its answer, as no dialog stacks on another.
  */
 export class ExplorerQuestions {
-	#asked: AskedQuestion | null = null;
+	readonly #asked: AskedQuestion[] = [];
 	readonly #listeners = new Set<() => void>();
 
-	readonly getSnapshot = (): ExplorerQuestion | null => this.#asked?.question ?? null;
+	readonly getSnapshot = (): ExplorerQuestion | null => this.#asked[0]?.question ?? null;
 
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
@@ -51,8 +53,9 @@ export class ExplorerQuestions {
 		};
 	};
 
+	/** Asks once the questions asked before it are answered; declined once `signal` aborts. */
 	ask(question: ExplorerQuestion, signal: AbortSignal): Promise<ExplorerAnswer> {
-		if (this.#asked !== null || signal.aborted) return Promise.resolve(DECLINED);
+		if (signal.aborted) return Promise.resolve(DECLINED);
 		return new Promise((resolve) => {
 			const asked: AskedQuestion = {
 				question,
@@ -63,20 +66,22 @@ export class ExplorerQuestions {
 			};
 			const onAbort = (): void => this.#settle(asked, DECLINED);
 			signal.addEventListener('abort', onAbort, { once: true });
-			this.#asked = asked;
-			this.#notify();
+			this.#asked.push(asked);
+			if (this.#asked.length === 1) this.#notify();
 		});
 	}
 
+	/** Answers the question that shows. */
 	answer(answer: ExplorerAnswer): void {
-		const asked = this.#asked;
-		if (asked !== null) this.#settle(asked, answer);
+		const [asked] = this.#asked;
+		if (asked !== undefined) this.#settle(asked, answer);
 	}
 
 	#settle(asked: AskedQuestion, answer: ExplorerAnswer): void {
-		if (this.#asked !== asked) return;
-		this.#asked = null;
-		this.#notify();
+		const index = this.#asked.indexOf(asked);
+		if (index < 0) return;
+		this.#asked.splice(index, 1);
+		if (index === 0) this.#notify();
 		asked.resolve(answer);
 	}
 

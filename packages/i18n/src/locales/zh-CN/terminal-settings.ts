@@ -320,6 +320,14 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.confirmPasteNative.label': '粘贴外部文件前确认',
 	'terminal.settings.page.fileBar.confirmPasteNative.description':
 		'粘贴在 Orchbee 之外复制的文件和文件夹前先询问。',
+	'terminal.settings.page.fileBar.enableUndo.label': '撤销',
+	'terminal.settings.page.fileBar.enableUndo.description':
+		'在资源管理器中撤销和恢复文件与文件夹操作。',
+	'terminal.settings.page.fileBar.confirmUndo.label': '撤销前确认',
+	'terminal.settings.page.fileBar.confirmUndo.description': '资源管理器撤销哪些操作前先询问。',
+	'terminal.settings.page.fileBar.confirmUndo.verbose': '所有操作',
+	'terminal.settings.page.fileBar.confirmUndo.default': '新建和复制的文件',
+	'terminal.settings.page.fileBar.confirmUndo.light': '仅新建的文件',
 	'terminal.settings.page.fileBar.parentRepositories.label': '父文件夹中的仓库',
 	'terminal.settings.page.fileBar.parentRepositories.description':
 		'工作区目录的父文件夹中有 Git 仓库时，是否打开它。',

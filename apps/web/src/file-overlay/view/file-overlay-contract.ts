@@ -244,6 +244,8 @@ export interface FileOverlayHostProps {
 	readonly fileBarPosition: 'left' | 'right';
 	/** Gives the keys to the current terminal, as Esc in picture-in-picture does. */
 	readonly focusTerminal: () => void;
+	/** Takes files dropped on the overlay's frame, which open in it; null where nothing drops there. */
+	readonly frameDrop: PointerDropTarget | null;
 	/** The platform whose pointer and key conventions the overlay follows. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** Keeps where a drag left picture-in-picture, which every Workspace's overlay shares. */

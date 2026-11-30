@@ -9,9 +9,12 @@ import { registerExplorerFileActions } from '../../actions/registerExplorerFileA
 import { registerFileExplorerActions } from '../../actions/registerFileExplorerActions';
 import { ExplorerEdit } from '../../model/ExplorerEdit';
 import { ExplorerFileCommands } from '../../model/ExplorerFileCommands';
+import { ExplorerFileContext } from '../../model/ExplorerFileContext';
+import { ExplorerFileProgress } from '../../model/ExplorerFileProgress';
 import { EXPLORER_MENU_COMMANDS, type ExplorerMenuTarget } from '../../model/explorer-menus';
 import { ExplorerQuestions } from '../../model/ExplorerQuestions';
 import { ExplorerTree } from '../../model/ExplorerTree';
+import { ExplorerUndoElements } from '../../model/ExplorerUndoElements';
 import { ExplorerViewMemory } from '../../model/ExplorerViewMemory';
 import type { ExplorerFileOperations } from '../../types/explorer-file-operations';
 import type { ExplorerMenuGroup } from '../../types/explorer-menu';
@@ -214,19 +217,24 @@ async function createHarness() {
 		tabs: { deleted: () => undefined, moved: () => undefined, unsaved: () => [] },
 		undo: () => NO_UNDO,
 	};
-	const commands = new ExplorerFileCommands({
-		edit: new ExplorerEdit(),
-		focusTree: () => undefined,
+	const context = new ExplorerFileContext({
 		formatMessage: (descriptor) =>
 			typeof descriptor.defaultMessage === 'string' ? descriptor.defaultMessage : '',
 		notifications: { notify: () => Promise.resolve({ kind: 'dismissed' }) },
 		openFile,
 		operations,
+		progress: new ExplorerFileProgress(),
 		questions: new ExplorerQuestions(),
 		scope,
 		session,
 		settings: undefined,
 		tree,
+	});
+	const commands = new ExplorerFileCommands({
+		context,
+		edit: new ExplorerEdit(),
+		elements: new ExplorerUndoElements(context),
+		focusTree: () => undefined,
 	});
 	registerExplorerFileActions({ commands, scope, typedRuntime });
 	const runs: Promise<unknown>[] = [];

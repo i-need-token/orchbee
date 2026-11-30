@@ -20,6 +20,7 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.actions.revealInOS':
 		'{system, select, windows {Reveal in File Explorer} macos {Reveal in Finder} other {Open Containing Folder}}',
 	'fileExplorer.actions.undo': 'Undo',
+	'fileExplorer.copy.failed': 'Unable to copy “{name}” ({reason})',
 	'fileExplorer.create.failed': 'Unable to create “{name}” ({reason})',
 	'fileExplorer.create.retry': 'Retry',
 	'fileExplorer.decorations.containsEmphasizedItems': 'Contains emphasized items',
@@ -27,11 +28,7 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.decorations.unknownType': 'Unknown File Type',
 	'fileExplorer.delete.confirm': 'Delete',
 	'fileExplorer.delete.continue': 'Continue',
-	'fileExplorer.delete.doNotAskAgain': 'Do not ask me again',
 	'fileExplorer.delete.failed': 'Unable to delete “{name}” ({reason})',
-	'fileExplorer.delete.irreversible': 'This action is irreversible!',
-	'fileExplorer.delete.moreFiles':
-		'{count, plural, =1 {…1 additional file not shown} other {…# additional files not shown}}',
 	'fileExplorer.delete.moveToTrash':
 		'{os, select, windows {Move to Recycle Bin} other {Move to Trash}}',
 	'fileExplorer.delete.permanentlyQuestion':
@@ -59,6 +56,15 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.find.subset':
 		'The result set only contains a subset of all matches. Be more specific in your search to narrow down the results.',
 	'fileExplorer.folder.unreadable': 'Unable to read the folder {name} ({reason})',
+	'fileExplorer.merge.confirm': 'Merge',
+	'fileExplorer.merge.detail':
+		'Merging combines the contents of the folders and replaces files with the same name. This action is irreversible!',
+	'fileExplorer.merge.question':
+		'{count, plural, =1 {A folder with the name “{name}” already exists in the destination folder. Do you want to merge or replace it?} other {The following # files and/or folders already exist in the destination folder. Do you want to merge or replace them?}}',
+	'fileExplorer.move.confirm': 'Move',
+	'fileExplorer.move.failed': 'Unable to move “{name}” ({reason})',
+	'fileExplorer.move.question':
+		'{count, plural, =1 {Are you sure you want to move “{name}” into “{folder}”?} other {Are you sure you want to move the following # files into “{folder}”?}}',
 	'fileExplorer.mutationFailure.busy': 'it is in use by another program',
 	'fileExplorer.mutationFailure.diskFull': 'the disk is full',
 	'fileExplorer.mutationFailure.exists': 'a file or folder with that name already exists',
@@ -78,8 +84,16 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.nameInput.label': 'Type file name. Press Enter to confirm or Escape to cancel.',
 	'fileExplorer.paste.ancestor': 'File to paste is an ancestor of the destination folder',
 	'fileExplorer.paste.failed': 'Unable to paste “{name}” ({reason})',
+	'fileExplorer.progress.copying':
+		'{shape, select, folders {Copying {count} folders} files {Copying {count} files} other {Copying {count} files and folders}}',
 	'fileExplorer.progress.label': 'Loading folders',
+	'fileExplorer.progress.moving':
+		'{shape, select, folders {Moving {count} folders} files {Moving {count} files} other {Moving {count} files and folders}}',
 	'fileExplorer.question.cancel': 'Cancel',
+	'fileExplorer.question.doNotAskAgain': 'Do not ask me again',
+	'fileExplorer.question.irreversible': 'This action is irreversible!',
+	'fileExplorer.question.moreFiles':
+		'{count, plural, =1 {…1 additional file not shown} other {…# additional files not shown}}',
 	'fileExplorer.readFailure.disconnected': 'the machine is disconnected',
 	'fileExplorer.readFailure.failed': 'an unexpected error occurred',
 	'fileExplorer.readFailure.notDirectory': 'it is not a folder',
@@ -90,13 +104,20 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.readFailure.unsupportedLocation': 'this kind of location is not supported',
 	'fileExplorer.redo.failed': 'Unable to redo “{label}” ({reason})',
 	'fileExplorer.rename.failed': 'Unable to rename “{name}” ({reason})',
+	'fileExplorer.replace.confirm': 'Replace',
+	'fileExplorer.replace.question':
+		'{count, plural, =1 {A file or folder with the name “{name}” already exists in the destination folder. Do you want to replace it?} other {The following # files and/or folders already exist in the destination folder. Do you want to replace them?}}',
 	'fileExplorer.root.unresolved': 'Unable to resolve workspace folder ({reason})',
 	'fileExplorer.section.label': 'Explorer Section: {name}',
 	'fileExplorer.tree.label': 'Files Explorer',
+	'fileExplorer.undo.copy':
+		'{shape, select, one {Copy {name}} folders {Copy {count} folders} files {Copy {count} files} other {Copy {count} files and folders}}',
 	'fileExplorer.undo.create': 'Create {name}',
 	'fileExplorer.undo.delete': '{count, plural, =1 {Delete {name}} other {Delete # files}}',
 	'fileExplorer.undo.failed': 'Unable to undo “{label}” ({reason})',
 	'fileExplorer.undo.move': '{count, plural, =1 {Move {name}} other {Move # files}}',
+	'fileExplorer.undo.moveItems':
+		'{shape, select, one {Move {name}} folders {Move {count} folders} files {Move {count} files} other {Move {count} files and folders}}',
 	'fileExplorer.undo.no': 'No',
 	'fileExplorer.undo.paste': '{count, plural, =1 {Paste {name}} other {Paste # files}}',
 	'fileExplorer.undo.question': 'Would you like to undo “{label}”?',

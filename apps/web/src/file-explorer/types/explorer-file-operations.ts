@@ -26,6 +26,8 @@ export interface ExplorerFileClipboard {
 /** A file or folder the Explorer moved or renamed, by its path before and after. */
 export interface ExplorerMovedFile {
 	readonly from: string;
+	/** What it did to an item that stood where it went. */
+	readonly replaced?: 'merge' | 'replace' | undefined;
 	readonly to: string;
 }
 
@@ -39,7 +41,11 @@ interface ExplorerFileTabs {
 	 * reverts and closes the editors of the files deleted from within it.
 	 */
 	deleted(workspaceId: string, paths: readonly string[], rules: FilePathRules): void;
-	/** Moves the tabs of files at or below moved paths to their new paths, keeping unsaved edits. */
+	/**
+	 * Moves the tabs of files at or below moved paths to their new paths, keeping unsaved edits. The
+	 * tabs of what a move replaced drop theirs, as VS Code reverts them, and those whose place a moved
+	 * tab takes close.
+	 */
 	moved(workspaceId: string, moves: readonly ExplorerMovedFile[], rules: FilePathRules): void;
 	/** The files at or below these paths whose tabs hold unsaved edits. */
 	unsaved(workspaceId: string, paths: readonly string[], rules: FilePathRules): readonly string[];

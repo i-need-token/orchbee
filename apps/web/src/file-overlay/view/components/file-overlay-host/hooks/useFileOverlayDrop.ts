@@ -3,17 +3,17 @@ import * as React from 'react';
 import { registerPointerDropTarget, type PointerDropTarget } from '../../../../../pointer-drag';
 
 /**
- * Lets drags drop on the scrim through `target` while both exist, and says whether a drag over the
- * scrim would drop there now, which lights it up.
+ * Lets drags drop on a part of the overlay through `target` while both exist, and says whether a
+ * drag over it would drop there now, which lights it up.
  */
-export function useFileOverlayScrimDrop(
+export function useFileOverlayDrop(
 	target: PointerDropTarget | null,
-	scrim: HTMLElement | null,
+	element: HTMLElement | null,
 ): boolean {
 	const [dropTarget, setDropTarget] = React.useState(false);
 	React.useEffect(() => {
-		if (target === null || scrim === null) return undefined;
-		return registerPointerDropTarget(scrim, {
+		if (target === null || element === null) return undefined;
+		return registerPointerDropTarget(element, {
 			drop: (drag, point) => {
 				setDropTarget(false);
 				target.drop(drag, point);
@@ -24,10 +24,10 @@ export function useFileOverlayScrimDrop(
 			},
 			over: (drag, point) => {
 				const accepted = target.over(drag, point);
-				setDropTarget(accepted);
+				setDropTarget(accepted !== false);
 				return accepted;
 			},
 		});
-	}, [scrim, target]);
+	}, [element, target]);
 	return dropTarget;
 }

@@ -171,8 +171,16 @@ export class MemoryMutations {
 								filePathKey(filePathParent(node.path, rules) ?? '', rules) ===
 									filePathKey(request.targetDirectory, rules);
 							if (request.kind === 'move' && sameParent) return { error: null, path, source };
+							if (request.conflict === 'replace' || request.conflict === 'merge') {
+								// Replacing what holds the source would take the source with it.
+								if (isFilePathWithin(node.path, path, rules)) {
+									return { error: { code: 'invalid-request' }, path: null, source };
+								}
+								this.overwrite(node, path, request.kind, request.conflict === 'merge');
+								return { error: null, path, source };
+							}
 							while (this.files.node(path) !== null) {
-								if (request.conflict !== 'increment') {
+								if (request.conflict === 'fail') {
 									return { error: { code: 'exists' }, path: null, source };
 								}
 								name = incrementedName(name, node.kind === 'directory');
@@ -184,6 +192,22 @@ export class MemoryMutations {
 					);
 				}),
 		};
+	}
+
+	/** Puts an item where another may stand, whose place it takes; a merge keeps a folder's others. */
+	private overwrite(node: MemoryNode, to: string, kind: 'copy' | 'move', merge: boolean): void {
+		const { rules } = this.files;
+		const standing = this.files.node(to);
+		if (merge && node.kind === 'directory' && standing?.kind === 'directory') {
+			for (const child of this.files.children(node.path)) {
+				const target = filePathChild(to, filePathName(child.path, rules), rules);
+				this.overwrite(child, target, kind, true);
+			}
+			if (kind === 'move') this.publish(this.files.remove(node.path));
+			return;
+		}
+		if (standing !== null) this.publish(this.files.remove(to));
+		this.publish(this.files.transfer(node.path, to, kind));
 	}
 
 	private entryAt(path: string): FileResult<ReturnType<MemoryFileSystem['entry']>> {

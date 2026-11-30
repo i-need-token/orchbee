@@ -344,6 +344,15 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.confirmPasteNative.label': 'Confirm paste from outside',
 	'terminal.settings.page.fileBar.confirmPasteNative.description':
 		'Ask before pasting files and folders copied outside Orchbee.',
+	'terminal.settings.page.fileBar.enableUndo.label': 'Undo',
+	'terminal.settings.page.fileBar.enableUndo.description':
+		'Undo and redo file and folder operations in Explorer.',
+	'terminal.settings.page.fileBar.confirmUndo.label': 'Confirm undo',
+	'terminal.settings.page.fileBar.confirmUndo.description':
+		'Which operations Explorer asks about before it undoes them.',
+	'terminal.settings.page.fileBar.confirmUndo.verbose': 'Every operation',
+	'terminal.settings.page.fileBar.confirmUndo.default': 'New and copied files',
+	'terminal.settings.page.fileBar.confirmUndo.light': 'New files only',
 	'terminal.settings.page.fileBar.parentRepositories.label': 'Repositories in parent folders',
 	'terminal.settings.page.fileBar.parentRepositories.description':
 		'Whether to open a Git repository found in a folder above a Workspace’s directory.',

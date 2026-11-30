@@ -236,7 +236,9 @@ and a drop runs its `terminal.paths.insert` with the paths and the platform fami
 that holds them, so the shell reads them as it reads that machine's own dropped files; a refusal or
 failure shows on the floating status notice. The open overlay's scrim covers the terminal a press on
 it returns to and takes such drops for that terminal: it lights up the same way, and a drop shrinks
-the overlay to picture-in-picture before the paths are typed, so the terminal they go to shows.
+the overlay to picture-in-picture before the paths are typed, so the terminal they go to shows. The
+frame lights up under a drag that holds files and opens each in a pinned tab, the first active, as VS
+Code's editor area does; it has one group, so a drop never splits it.
 
 Where the File Bar is offered, the Workbench also holds a `WorkbenchNotificationQueue` and shows
 its cards above the floating status notice, at the toast layer and so above the overlay. A card has
@@ -252,8 +254,8 @@ list; a release window renders no card.
 The host also keeps what the Explorer's file operations share with the window, which the File Bar
 passes to the Explorer as its `fileOperations`: one Explorer clipboard for the window, which a cut
 or copy in any Workspace's Explorer fills and a paste on the same machine reads; each Workspace's
-overlay tabs, which follow the files those operations move and close for the files they delete; and
-each Workspace's undo stack, a `WorkbenchFileUndo` that lives while the Workspace does and goes with
+overlay tabs, which follow the files those operations move and close for the files they delete or
+replace; and each Workspace's undo stack, a `WorkbenchFileUndo` that lives while the Workspace does and goes with
 it. The stack holds the `file-session` module's `FileUndoElement`s, each named by the view that
 made it, whose own Undo and Redo take only its elements, while a text editor's Undo takes back the
 newest element of its file through `undoElement`, wholly or in part. An undo or a redo holds the

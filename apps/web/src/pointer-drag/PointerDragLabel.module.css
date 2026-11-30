@@ -17,3 +17,10 @@
 	white-space: nowrap;
 	pointer-events: none;
 }
+
+/* The sign a system's drag image has while the drop would copy. */
+.label[data-copy]::before {
+	content: '+';
+	margin-inline-end: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+}

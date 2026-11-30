@@ -20,9 +20,9 @@ import {
 	useFileOverlayHostFocusRequest,
 	useFileOverlayHostStore,
 } from './contexts/file-overlay-host-store';
+import { useFileOverlayDrop } from './hooks/useFileOverlayDrop';
 import { useFileOverlayFocusRequest } from './hooks/useFileOverlayFocusRequest';
 import { useFileOverlayRegions } from './hooks/useFileOverlayRegions';
-import { useFileOverlayScrimDrop } from './hooks/useFileOverlayScrimDrop';
 import styles from './FileOverlayHost.module.css';
 
 /**
@@ -38,6 +38,7 @@ export function FileOverlayHost({
 	editor,
 	fileBarPosition,
 	focusTerminal,
+	frameDrop,
 	movePip,
 	pipPosition,
 	platform,
@@ -73,6 +74,7 @@ export function FileOverlayHost({
 		>
 			<FileOverlayLayer
 				fileBarPosition={fileBarPosition}
+				frameDrop={frameDrop}
 				movePip={movePip}
 				pipPosition={pipPosition}
 				regions={regions}
@@ -86,6 +88,7 @@ export function FileOverlayHost({
 
 interface FileOverlayLayerProps {
 	readonly fileBarPosition: FileOverlayHostProps['fileBarPosition'];
+	readonly frameDrop: PointerDropTarget | null;
 	readonly movePip: (position: FileOverlayPipPosition) => void;
 	readonly pipPosition: FileOverlayPipPosition | null;
 	readonly regions: FileOverlayRegionElements;
@@ -96,13 +99,14 @@ interface FileOverlayLayerProps {
 /**
  * The overlay over the Workbench, outside its layout, so the terminal area keeps its size. While it
  * is open, the scrim dims the tier's cover below the 36px row and the frame sits inside it; the rest
- * of the window stays operable. Files dragged over the scrim drop on the terminal it covers. While
- * the window offers left-expand, the frame's left edge chooses between it and default. Shrunk, the
+ * of the window stays operable. Files dragged over the scrim drop on the terminal it covers, and over
+ * the frame they open. While the window offers left-expand, the frame's left edge chooses between it and default. Shrunk, the
  * same frame shows at picture-in-picture's box with everything around it operable, so its content
  * stays mounted.
  */
 function FileOverlayLayer({
 	fileBarPosition,
+	frameDrop,
 	movePip,
 	pipPosition,
 	regions,
@@ -122,7 +126,7 @@ function FileOverlayLayer({
 		if (focusRequest.count > 0 && !shown) focusRequest.take();
 	}, [focusRequest, shown]);
 	const [scrim, setScrim] = useState<HTMLDivElement | null>(null);
-	const dropTarget = useFileOverlayScrimDrop(scrimDrop, scrim);
+	const dropTarget = useFileOverlayDrop(scrimDrop, scrim);
 	// A press on the scrim shrinks the overlay to picture-in-picture and gives the terminal the keys.
 	// The scrim is gone before the press's mousedown, which would land on the Workbench root and blur
 	// the terminal again, so the press is cancelled.
@@ -169,7 +173,7 @@ function FileOverlayLayer({
 					ref={setScrim}
 				/>
 			) : null}
-			<FileOverlayFrame pip={pip} />
+			<FileOverlayFrame drop={frameDrop} pip={pip} />
 			{edgeTier === null ? null : <FileOverlayEdge regions={measured} tier={edgeTier} />}
 		</div>
 	);

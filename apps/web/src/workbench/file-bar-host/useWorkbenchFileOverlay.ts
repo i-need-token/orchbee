@@ -38,7 +38,8 @@ import {
 	type FileTabContentPort,
 } from '../../file-overlay';
 import { isInFileBarTogglesRow, type FileBarPosition } from '../../file-bar';
-import type { DesktopLocalFileHost, FileResource } from '../../file-session';
+import type { FileDrag } from '../../file-drag';
+import { filePathKey, type DesktopLocalFileHost, type FileResource } from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
 import type { WorkbenchWorkspace } from '../../project-workspace';
 import {
@@ -54,6 +55,7 @@ import type { WorkbenchNotificationQueue } from '../components/workbench-notific
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchTerminalContext } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
+import { fileOverlayFrameDrop } from './fileOverlayFrameDrop';
 import {
 	buildFileOverlayTitleActions,
 	buildFileTabMenuEntries,
@@ -142,6 +144,7 @@ interface WorkbenchFileOverlayHost {
 	readonly content: FileOverlayModule['FileOverlayHost'];
 	readonly dispatch: (event: FileOverlayEvent) => void;
 	readonly focusTerminal: () => void;
+	readonly frameDrop: PointerDropTarget | null;
 	readonly movePip: (position: FileOverlayPipPosition) => void;
 	readonly pipPosition: FileOverlayPipPosition | null;
 	readonly platform: WorkbenchShortcutPlatform;
@@ -390,6 +393,30 @@ export function useWorkbenchFileOverlay({
 	);
 	const openFile: FileOverlayOpenFile = useMemoizedFn((input, invocation) =>
 		typedRuntime.execute(FILE_OVERLAY_ACTION_IDS.openFile, input, invocation),
+	);
+	// VS Code's editor area opens what drops on it pinned, the first file active with the keys.
+	const openDropped = useMemoizedFn(({ files, rules, workspaceId: droppedIn }: FileDrag) => {
+		const [first] = files;
+		if (first === undefined) return;
+		const open = (path: string, focus: boolean): void => {
+			reportActionOutcome('pointer', () =>
+				openFile(
+					{
+						focus,
+						preview: false,
+						resource: { key: filePathKey(path, rules), path },
+						workspaceId: droppedIn,
+					},
+					{ scope: actionScope, source: 'pointer' },
+				),
+			);
+		};
+		if (files.length > 1) for (const path of files) open(path, false);
+		open(first, true);
+	});
+	const frameDrop = React.useMemo(
+		() => (workspaceId === null ? null : fileOverlayFrameDrop(workspaceId, openDropped)),
+		[openDropped, workspaceId],
 	);
 	const invokeCloseOverlay = useMemoizedFn(() => {
 		reportActionOutcome('button', () =>
@@ -683,6 +710,7 @@ export function useWorkbenchFileOverlay({
 					content: load.module.FileOverlayHost,
 					dispatch,
 					focusTerminal: returnToTerminal,
+					frameDrop,
 					movePip,
 					pipPosition,
 					platform: shortcutPlatform,

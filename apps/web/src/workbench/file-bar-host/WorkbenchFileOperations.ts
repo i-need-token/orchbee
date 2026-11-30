@@ -6,13 +6,19 @@ import {
 	type FileOverlayStore,
 	type FileTabContents,
 } from '../../file-overlay';
-import { filePathKey, type FileSessionHold, type FileSessionRegistry } from '../../file-session';
+import {
+	filePathKey,
+	type FilePathRules,
+	type FileSessionHold,
+	type FileSessionRegistry,
+} from '../../file-session';
 import type { WorkbenchWorkspaceTabs } from './useWorkbenchFileOverlay';
 import { WorkbenchFileUndo } from './WorkbenchFileUndo';
 import { WorkbenchReplacePreviews } from './WorkbenchReplacePreviews';
 
 type Clipboard = FileBarFileOperations['clipboard'];
 type CopiedFiles = NonNullable<ReturnType<Clipboard['get']>>;
+type MovedFile = Parameters<FileBarFileOperations['tabs']['moved']>[1][number];
 
 interface WorkbenchFileOperationsOptions {
 	/** The content behind a Workspace's tabs in its overlay `store`, once anything asked for it. */
@@ -21,6 +27,31 @@ interface WorkbenchFileOperationsOptions {
 	readonly sessions: FileSessionRegistry | null;
 	/** A Workspace's overlay tabs. */
 	readonly tabsOf: (workspaceId: string) => WorkbenchWorkspaceTabs;
+}
+
+/**
+ * Settles the tabs of what a move replaced: the ones whose place a moved tab takes close, and the
+ * others drop their unsaved edits. A merge keeps the edits of the files it left alone, which are not
+ * known from those it replaced.
+ */
+function makeWay(
+	tabs: WorkbenchWorkspaceTabs,
+	contents: FileTabContents | null,
+	move: MovedFile,
+	rules: FilePathRules,
+): void {
+	if (move.replaced === undefined) return;
+	const open = tabs.store.state.getState().tabs.tabs;
+	const moving = new Set(fileTabMoves(open, [move], rules).map(({ input }) => input.resource.key));
+	const closing: string[] = [];
+	for (const tab of fileTabsWithin(open, [move.to], rules)) {
+		if (tab.input.kind !== 'file') continue;
+		if (moving.has(tab.input.resource.key)) closing.push(tab.id);
+		else if (tab.unsaved && move.replaced === 'replace') {
+			void contents?.textDocument(tab.id)?.revert();
+		}
+	}
+	if (closing.length > 0) tabs.dispatch({ ids: closing, type: 'tabs-discarded' });
 }
 
 /**
@@ -62,6 +93,7 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 			const tabs = this.#options.tabsOf(workspaceId);
 			// The content follows the tabs and carries their unsaved edits; without it they hold none.
 			const contents = this.#options.contentsOf(workspaceId, tabs.store);
+			for (const move of moves) makeWay(tabs, contents, move, rules);
 			if (contents !== null) {
 				contents.retarget(moves, rules);
 				return;

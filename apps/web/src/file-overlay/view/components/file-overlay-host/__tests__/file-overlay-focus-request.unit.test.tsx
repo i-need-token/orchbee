@@ -92,7 +92,7 @@ function renderOverlay(paths: readonly string[]) {
 				textEditor={textEditor}
 				workspaceId='workspace'
 			>
-				<FileOverlayFrame pip={null} />
+				<FileOverlayFrame drop={null} pip={null} />
 			</FileOverlayHostStoreProvider>
 		);
 	}

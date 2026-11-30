@@ -20,6 +20,7 @@ type FileBarSwitchKey =
 	| 'explorer.confirm_delete'
 	| 'explorer.confirm_drag_and_drop'
 	| 'explorer.confirm_paste_native'
+	| 'explorer.enable_undo'
 	| 'git.autofetch'
 	| 'git.confirm_force_push'
 	| 'git.confirm_sync'
@@ -54,6 +55,12 @@ const EXPLORER_SWITCHES: readonly FileBarSwitch[] = [
 		key: 'explorer.confirm_paste_native',
 		label: terminalSettingsMessages.pageFileBarConfirmPasteNativeLabel,
 		settingId: 'file-bar.confirm-paste-native',
+	},
+	{
+		description: terminalSettingsMessages.pageFileBarEnableUndoDescription,
+		key: 'explorer.enable_undo',
+		label: terminalSettingsMessages.pageFileBarEnableUndoLabel,
+		settingId: 'file-bar.enable-undo',
 	},
 ];
 
@@ -120,6 +127,7 @@ export function FileBarSettings({ query, userSettings }: FileBarSettingsProps): 
 			</SettingsGroup>
 			<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageFileBarGroupExplorer)}>
 				{switchRows(EXPLORER_SWITCHES)}
+				<ConfirmUndoRow query={query} userSettings={userSettings} />
 			</SettingsGroup>
 			<SettingsGroup
 				label={intl.formatMessage(terminalSettingsMessages.pageFileBarGroupSourceControl)}
@@ -163,6 +171,48 @@ function PositionRow({ query, userSettings }: FileBarSettingsProps): React.React
 				value={position.value}
 				onValueChange={(value): void => {
 					position.set(value);
+				}}
+			/>
+		</SettingsRow>
+	);
+}
+
+/** Which of the Explorer's operations Undo asks about first, as VS Code's setting names them. */
+function ConfirmUndoRow({ query, userSettings }: FileBarSettingsProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const confirmUndo = useSetting(userSettings, 'explorer.confirm_undo');
+	if (!isSettingOnPage('explorer.confirm_undo')) return null;
+	const label = intl.formatMessage(terminalSettingsMessages.pageFileBarConfirmUndoLabel);
+	return (
+		<SettingsRow
+			description={intl.formatMessage(terminalSettingsMessages.pageFileBarConfirmUndoDescription)}
+			label={label}
+			modified={confirmUndo.modified}
+			query={query}
+			settingId='file-bar.confirm-undo'
+			status={<SettingFailure message={confirmUndo.failureMessage} />}
+			onRestore={confirmUndo.readOnly ? undefined : confirmUndo.restore}
+		>
+			<SettingsSelect
+				disabled={confirmUndo.readOnly}
+				label={label}
+				options={[
+					{
+						label: intl.formatMessage(terminalSettingsMessages.pageFileBarConfirmUndoVerbose),
+						value: 'verbose',
+					},
+					{
+						label: intl.formatMessage(terminalSettingsMessages.pageFileBarConfirmUndoDefault),
+						value: 'default',
+					},
+					{
+						label: intl.formatMessage(terminalSettingsMessages.pageFileBarConfirmUndoLight),
+						value: 'light',
+					},
+				]}
+				value={confirmUndo.value}
+				onValueChange={(value): void => {
+					confirmUndo.set(value);
 				}}
 			/>
 		</SettingsRow>

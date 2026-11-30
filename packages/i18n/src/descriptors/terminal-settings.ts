@@ -347,6 +347,17 @@ export const terminalSettingsMessages = defineMessages({
 	pageFileBarConfirmPasteNativeDescription: message(
 		'terminal.settings.page.fileBar.confirmPasteNative.description',
 	),
+	pageFileBarEnableUndoLabel: message('terminal.settings.page.fileBar.enableUndo.label'),
+	pageFileBarEnableUndoDescription: message(
+		'terminal.settings.page.fileBar.enableUndo.description',
+	),
+	pageFileBarConfirmUndoLabel: message('terminal.settings.page.fileBar.confirmUndo.label'),
+	pageFileBarConfirmUndoDescription: message(
+		'terminal.settings.page.fileBar.confirmUndo.description',
+	),
+	pageFileBarConfirmUndoVerbose: message('terminal.settings.page.fileBar.confirmUndo.verbose'),
+	pageFileBarConfirmUndoDefault: message('terminal.settings.page.fileBar.confirmUndo.default'),
+	pageFileBarConfirmUndoLight: message('terminal.settings.page.fileBar.confirmUndo.light'),
 	pageFileBarParentRepositoriesLabel: message(
 		'terminal.settings.page.fileBar.parentRepositories.label',
 	),

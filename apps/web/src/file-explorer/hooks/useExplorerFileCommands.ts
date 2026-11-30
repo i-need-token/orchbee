@@ -7,8 +7,12 @@ import type { FileOverlayOpenFile } from '../../file-overlay';
 import type { UserSettingsControl } from '../../user-settings';
 import type { ExplorerEdit } from '../model/ExplorerEdit';
 import { ExplorerFileCommands } from '../model/ExplorerFileCommands';
+import { ExplorerFileContext } from '../model/ExplorerFileContext';
+import type { ExplorerFileProgress } from '../model/ExplorerFileProgress';
+import { ExplorerFileTransfers } from '../model/ExplorerFileTransfers';
 import type { ExplorerQuestions } from '../model/ExplorerQuestions';
 import type { ExplorerTree } from '../model/ExplorerTree';
+import { ExplorerUndoElements } from '../model/ExplorerUndoElements';
 import type { ExplorerFileOperations } from '../types/explorer-file-operations';
 import type { FileExplorerNotifications } from '../types/file-explorer-notifications';
 
@@ -19,6 +23,7 @@ interface ExplorerFileCommandsOptions {
 	readonly notifications: FileExplorerNotifications;
 	readonly openFile: FileOverlayOpenFile;
 	readonly operations: ExplorerFileOperations;
+	readonly progress: ExplorerFileProgress;
 	readonly questions: ExplorerQuestions;
 	/** The Explorer's own scope. */
 	readonly scope: ActionScope;
@@ -27,10 +32,16 @@ interface ExplorerFileCommandsOptions {
 	readonly tree: ExplorerTree | null;
 }
 
+/** A tree's file operations, by its commands and by drops on it. */
+interface ExplorerTreeFiles {
+	readonly commands: ExplorerFileCommands;
+	readonly transfers: ExplorerFileTransfers;
+}
+
 /**
  * The file operations of the tree the Explorer shows, in the tree's own session. Another tree
- * builds others, and the ones it replaces call off their questions and requests; the changes they
- * made stay on the Workspace's stack to undo.
+ * builds others, and the ones it replaces call off their questions; what they run goes on, and the
+ * changes they make stay on the Workspace's stack to undo.
  */
 export function useExplorerFileCommands({
 	edit,
@@ -38,13 +49,14 @@ export function useExplorerFileCommands({
 	notifications,
 	openFile,
 	operations,
+	progress,
 	questions,
 	scope,
 	settings,
 	tree,
-}: ExplorerFileCommandsOptions): ExplorerFileCommands | null {
+}: ExplorerFileCommandsOptions): ExplorerTreeFiles | null {
 	const intl = useOrchbeeIntl();
-	const [commands, setCommands] = React.useState<ExplorerFileCommands | null>(null);
+	const [files, setFiles] = React.useState<ExplorerTreeFiles | null>(null);
 	// An edit runs across renders, so what changes with them reaches the operations without
 	// building others, which would call the edit off.
 	const formatMessage = useMemoizedFn(
@@ -57,24 +69,38 @@ export function useExplorerFileCommands({
 	const open = useMemoizedFn((...args: Parameters<FileOverlayOpenFile>) => openFile(...args));
 	React.useEffect(() => {
 		if (tree === null) return undefined;
-		const built = new ExplorerFileCommands({
-			edit,
-			focusTree,
+		const context = new ExplorerFileContext({
 			formatMessage,
 			notifications: { notify },
 			openFile: open,
 			operations,
+			progress,
 			questions,
 			scope,
 			session: tree.session,
 			settings,
 			tree,
 		});
-		setCommands(built);
+		const elements = new ExplorerUndoElements(context);
+		const commands = new ExplorerFileCommands({ context, edit, elements, focusTree });
+		setFiles({ commands, transfers: new ExplorerFileTransfers({ context, elements }) });
 		return () => {
-			setCommands(null);
-			built.dispose();
+			setFiles(null);
+			commands.dispose();
+			context.dispose();
 		};
-	}, [edit, focusTree, formatMessage, notify, open, operations, questions, scope, settings, tree]);
-	return commands;
+	}, [
+		edit,
+		focusTree,
+		formatMessage,
+		notify,
+		open,
+		operations,
+		progress,
+		questions,
+		scope,
+		settings,
+		tree,
+	]);
+	return files;
 }

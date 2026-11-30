@@ -1,14 +1,15 @@
-import type {
-	FileContent,
-	FileReadOptions,
-	FileResult,
-	GitMutation,
-	GitMutationOutput,
-	GitPort,
-	GitPromptAnswer,
-	GitRelayEvent,
-	GitRequestOutcome,
-	GitSummaryEvent,
+import {
+	type FileContent,
+	type FileReadOptions,
+	type FileResult,
+	type GitMutation,
+	type GitMutationOutput,
+	type GitPort,
+	type GitPromptAnswer,
+	type GitRelayEvent,
+	type GitRequestOutcome,
+	type GitSummaryEvent,
+	filePathBatches,
 } from '../../../file-session';
 import { FILES_OPERATIONS, type FilesReply } from './files-contract';
 import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileChannel';
@@ -16,7 +17,7 @@ import { ServerGitRelayStream } from './ServerGitRelayStream';
 import { ServerGitSummaryStream } from './ServerGitSummaryStream';
 import { readServerTransfer } from './readServerTransfer';
 import { onServerLane, putServerData } from './server-file-upload';
-import { CANCELLED, fileFailure, pathBatches, untilAborted } from './server-file-exchange';
+import { CANCELLED, fileFailure, untilAborted } from './server-file-exchange';
 
 type GitRun<Value> = Promise<FileResult<Value>>;
 type PathsMutation = Extract<
@@ -132,7 +133,7 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 	): GitRun<readonly string[]> {
 		return this.#run(signal, async (combined) => {
 			const results = await Promise.all(
-				pathBatches(request.paths, PATHS_PER_CHECK_IGNORE).map((paths) =>
+				filePathBatches(request.paths, { most: PATHS_PER_CHECK_IGNORE }).map((paths) =>
 					this.#channel.request(
 						FILES_OPERATIONS['git.check-ignore'].encode({
 							op: 'git.check-ignore',
@@ -445,7 +446,7 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		mutation: PathsMutation,
 		send: (requestId: string, paths: string[]) => GitRun<GitMutationOutput>,
 	): GitRun<GitMutationOutput> {
-		const batches = pathBatches(mutation.paths);
+		const batches = filePathBatches(mutation.paths);
 		if (batches.length === 0) return fileFailure('invalid-request');
 		const items: Extract<GitMutationOutput, { readonly kind: 'cleaned' }>['items'][number][] = [];
 		for (const [index, paths] of batches.entries()) {

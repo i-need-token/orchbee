@@ -789,7 +789,7 @@
 			"effect": "immediate",
 			"category": "file-bar",
 			"group": "explorer",
-			"page": false
+			"page": true
 		},
 		{
 			"path": "explorer.confirm_paste_native",
@@ -802,6 +802,31 @@
 			"category": "file-bar",
 			"group": "explorer",
 			"page": false
+		},
+		{
+			"path": "explorer.enable_undo",
+			"type": "boolean",
+			"default": true,
+			"scope": "client",
+			"owner": "session",
+			"clients": "desktop",
+			"effect": "immediate",
+			"category": "file-bar",
+			"group": "explorer",
+			"page": true
+		},
+		{
+			"path": "explorer.confirm_undo",
+			"type": "choice",
+			"choices": ["verbose", "default", "light"],
+			"default": "default",
+			"scope": "client",
+			"owner": "session",
+			"clients": "desktop",
+			"effect": "immediate",
+			"category": "file-bar",
+			"group": "explorer",
+			"page": true
 		},
 		{
 			"path": "git.open_repository_in_parent_folders",

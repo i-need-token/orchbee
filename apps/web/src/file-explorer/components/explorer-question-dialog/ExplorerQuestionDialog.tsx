@@ -13,7 +13,11 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import type { ExplorerQuestion, ExplorerQuestions } from '../../model/ExplorerQuestions';
+import type {
+	ExplorerAnswer,
+	ExplorerQuestion,
+	ExplorerQuestions,
+} from '../../model/ExplorerQuestions';
 import styles from './ExplorerQuestionDialog.module.css';
 
 interface ExplorerQuestionDialogProps {
@@ -27,8 +31,9 @@ interface ExplorerQuestionDialogProps {
 
 /**
  * The Explorer's questions in VS Code's confirmation dialog: the message, the names it is about
- * and what follows from the answer, VS Code's checkbox where it has one, Cancel and the primary
- * button. The button the question names takes the keys, so Enter answers it, and Esc cancels.
+ * and what follows from the answer, VS Code's checkbox where it has one, its second button where it
+ * has one, Cancel and the primary button. The button the question names takes the keys, so Enter
+ * answers it, and Esc cancels. A question that waited for another takes its place in the dialog.
  */
 export function ExplorerQuestionDialog({
 	finalFocus,
@@ -45,12 +50,24 @@ export function ExplorerQuestionDialog({
 	const primaryButton = React.useRef<HTMLButtonElement>(null);
 	const cancelButton = React.useRef<HTMLButtonElement>(null);
 	const giveFocus = useMemoizedFn(finalFocus);
+	// The dialog gives a question the keys as it opens; the one after it gets them here.
+	const last = React.useRef(asked);
+	React.useEffect(() => {
+		const follows = last.current !== null && last.current !== asked;
+		last.current = asked;
+		if (asked === null || !follows) return;
+		const button = asked.focus === 'primary' ? primaryButton.current : cancelButton.current;
+		button?.focus({ preventScroll: true });
+	}, [asked]);
 	if (shown === null) return null;
 	const primaryFocused = shown.focus === 'primary';
+	const answer = (choice: ExplorerAnswer['choice']): void => {
+		questions.answer({ checked, choice });
+	};
 	return (
 		<AlertDialog
 			onOpenChange={(open) => {
-				if (!open) questions.answer({ checked: false, confirmed: false });
+				if (!open) answer('cancel');
 			}}
 			open={asked !== null}
 		>
@@ -85,16 +102,18 @@ export function ExplorerQuestionDialog({
 					</label>
 				)}
 				<AlertDialogFooter className={styles['footer']}>
+					{shown.secondary === undefined ? null : (
+						<AlertDialogAction onClick={() => answer('secondary')} variant='outline'>
+							{shown.secondary}
+						</AlertDialogAction>
+					)}
 					<AlertDialogCancel ref={cancelButton}>
 						{shown.cancel}
 						<Kbd aria-hidden='true' className={styles['shortcut']}>
 							Esc
 						</Kbd>
 					</AlertDialogCancel>
-					<AlertDialogAction
-						onClick={() => questions.answer({ checked, confirmed: true })}
-						ref={primaryButton}
-					>
+					<AlertDialogAction onClick={() => answer('primary')} ref={primaryButton}>
 						{shown.primary}
 						{primaryFocused ? (
 							<Kbd aria-hidden='true' className={styles['shortcut']}>

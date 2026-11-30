@@ -11,6 +11,8 @@ export interface VirtualTreeDropReaction {
 	readonly bubble?: 'down' | 'up' | undefined;
 	/** Expands the row, while it is collapsed, once the pointer rests on it for 500 ms. */
 	readonly autoExpand?: boolean | undefined;
+	/** The drop would copy what the drag carries rather than move it, which the drag's label says. */
+	readonly copies?: boolean | undefined;
 }
 
 /**

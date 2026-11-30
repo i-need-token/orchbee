@@ -10,9 +10,10 @@ export { VirtualTreeModel } from './model/VirtualTreeModel';
 export type {
 	VirtualTreeFindMatchType,
 	VirtualTreeRow,
+	VirtualTreeSegment,
 	VirtualTreeSource,
 } from './model/virtual-tree-types';
-export type { VirtualTreeDragAndDrop } from './types/virtual-tree-drag';
+export type { VirtualTreeDragAndDrop, VirtualTreeDropReaction } from './types/virtual-tree-drag';
 export type {
 	VirtualTreeFindMode,
 	VirtualTreeFindProvider,

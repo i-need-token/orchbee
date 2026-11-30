@@ -167,7 +167,7 @@ export function useTreeDrag<K, T>(
 					resting = null;
 					model.expand(row.key).catch(() => undefined);
 				}
-				return true;
+				return reaction.copies === true ? 'copy' : true;
 			},
 		};
 		const unregister = registerPointerDropTarget(frame, target);

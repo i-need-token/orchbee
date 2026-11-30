@@ -1,11 +1,14 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 
+import type { PointerDropTarget } from '../../../../../../pointer-drag';
 import {
 	useWorkbenchKeyboardScope,
 	type WorkbenchKeyboardScope,
 } from '../../../../../../workbench-keyboard-scopes';
 import { useFileOverlayHostStore } from '../../contexts/file-overlay-host-store';
+import { useFileOverlayDrop } from '../../hooks/useFileOverlayDrop';
 import { FileOverlayInfoRow } from './components/file-overlay-info-row/FileOverlayInfoRow';
 import {
 	FileOverlayPip,
@@ -24,6 +27,8 @@ import styles from './FileOverlayFrame.module.css';
 const FILE_OVERLAY_KEYBOARD_SCOPE: WorkbenchKeyboardScope = { kind: 'file-overlay' };
 
 interface FileOverlayFrameProps {
+	/** Takes the files dropped on the frame. */
+	readonly drop: PointerDropTarget | null;
 	/** Where picture-in-picture shows while the overlay is shrunk to it; null while it is open. */
 	readonly pip: FileOverlayPipPlacement | null;
 }
@@ -35,11 +40,18 @@ interface FileOverlayFrameProps {
  * info row under the content shows what VS Code's status bar shows of the active text editor.
  * Picture-in-picture is the same frame at its own box, so the content stays mounted: both rows hide,
  * and the content shows beneath picture-in-picture's click shield, out of reach of the keys. Esc that
- * nothing inside took shrinks the open overlay.
+ * nothing inside took shrinks the open overlay. Files dragged over the frame light it up as they light
+ * up VS Code's editor area, and drop on it whole, since the overlay has one group.
  */
-export function FileOverlayFrame({ pip }: FileOverlayFrameProps): ReactNode {
+export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const rootReference = useRef<HTMLElement>(null);
+	const rootReference = useRef<HTMLElement | null>(null);
+	const [root, setRoot] = useState<HTMLElement | null>(null);
+	const attachRoot = useMemoizedFn((element: HTMLElement | null) => {
+		rootReference.current = element;
+		setRoot(element);
+	});
+	const dropTarget = useFileOverlayDrop(drop, root);
 	const contentReference = useRef<HTMLDivElement>(null);
 	const idPrefix = useId();
 	const panelId = `${idPrefix}-panel`;
@@ -53,9 +65,10 @@ export function FileOverlayFrame({ pip }: FileOverlayFrameProps): ReactNode {
 		<section
 			aria-label={intl.formatMessage(fileOverlayMessages.label)}
 			className={styles['root']}
+			data-drop-target={dropTarget || undefined}
 			data-pip={pip === null ? undefined : ''}
 			data-slot='file-overlay-frame'
-			ref={rootReference}
+			ref={attachRoot}
 			// A press where nothing takes focus keeps it in the open overlay rather than letting the
 			// covered terminal take it; picture-in-picture's controls take their own.
 			tabIndex={pip === null ? -1 : undefined}

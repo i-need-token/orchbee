@@ -28,8 +28,11 @@ export interface PointerDragPoint {
  * change. Exactly one of `leave` and `drop` ends each stay; either clears what `over` showed.
  */
 export interface PointerDropTarget {
-	/** Whether a drop at `point` would land; the target shows where it would. */
-	over(drag: PointerDrag, point: PointerDragPoint): boolean;
+	/**
+	 * Whether a drop at `point` would land, `copy` for one that would copy what the drag carries,
+	 * which its label says; the target shows where it would.
+	 */
+	over(drag: PointerDrag, point: PointerDragPoint): boolean | 'copy';
 	/** The drag left the target, was cancelled, or was released where `over` refused it. */
 	leave(drag: PointerDrag): void;
 	/** The drag was released at `point`, which `over` accepted. */

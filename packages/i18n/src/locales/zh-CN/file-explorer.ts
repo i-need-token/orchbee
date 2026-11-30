@@ -22,6 +22,7 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.actions.revealInOS':
 		'{system, select, windows {在文件资源管理器中显示} macos {在 Finder 中显示} other {打开所在的文件夹}}',
 	'fileExplorer.actions.undo': '撤销',
+	'fileExplorer.copy.failed': '无法复制“{name}”（{reason}）',
 	'fileExplorer.create.failed': '无法创建“{name}”（{reason}）',
 	'fileExplorer.create.retry': '重试',
 	'fileExplorer.decorations.containsEmphasizedItems': '包含强调项',
@@ -29,10 +30,7 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.decorations.unknownType': '未知文件类型',
 	'fileExplorer.delete.confirm': '删除',
 	'fileExplorer.delete.continue': '继续',
-	'fileExplorer.delete.doNotAskAgain': '不再询问',
 	'fileExplorer.delete.failed': '无法删除“{name}”（{reason}）',
-	'fileExplorer.delete.irreversible': '此操作不可逆！',
-	'fileExplorer.delete.moreFiles': '{count, plural, other {…# 个其他文件未显示}}',
 	'fileExplorer.delete.moveToTrash': '{os, select, macos {移动到废纸篓} other {移动到回收站}}',
 	'fileExplorer.delete.permanentlyQuestion':
 		'{shape, select, mixed {确定要永久删除以下 {count} 个文件或目录及其内容吗？} folders {确定要永久删除以下 {count} 个目录及其内容吗？} files {确定要永久删除以下 {count} 个文件吗？} folder {确定要永久删除“{name}”及其内容吗？} other {确定要永久删除“{name}”吗？}}',
@@ -57,6 +55,14 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.find.subset':
 		'结果集仅包含所有匹配项的子集。请使你的搜索更加具体，以缩小结果范围。',
 	'fileExplorer.folder.unreadable': '无法读取文件夹 {name}（{reason}）',
+	'fileExplorer.merge.confirm': '合并',
+	'fileExplorer.merge.detail': '合并会将文件夹的内容合在一起，并替换同名文件。此操作不可逆！',
+	'fileExplorer.merge.question':
+		'{count, plural, =1 {目标文件夹中已存在名为“{name}”的文件夹。是否要合并或替换它？} other {以下 # 个文件和/或文件夹已存在于目标文件夹中。是否要合并或替换它们？}}',
+	'fileExplorer.move.confirm': '移动',
+	'fileExplorer.move.failed': '无法移动“{name}”（{reason}）',
+	'fileExplorer.move.question':
+		'{count, plural, =1 {确定要将“{name}”移动到“{folder}”吗？} other {确定要将以下 # 个文件移动到“{folder}”吗？}}',
 	'fileExplorer.mutationFailure.busy': '它正被其他程序使用',
 	'fileExplorer.mutationFailure.diskFull': '磁盘已满',
 	'fileExplorer.mutationFailure.exists': '已有同名的文件或文件夹',
@@ -74,8 +80,15 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.nameInput.label': '键入文件名。按 Enter 确认，按 Esc 取消。',
 	'fileExplorer.paste.ancestor': '要粘贴的文件是目标文件夹的上级',
 	'fileExplorer.paste.failed': '无法粘贴“{name}”（{reason}）',
+	'fileExplorer.progress.copying':
+		'{shape, select, folders {正在复制 {count} 个文件夹} files {正在复制 {count} 个文件} other {正在复制 {count} 个文件和文件夹}}',
 	'fileExplorer.progress.label': '正在加载文件夹',
+	'fileExplorer.progress.moving':
+		'{shape, select, folders {正在移动 {count} 个文件夹} files {正在移动 {count} 个文件} other {正在移动 {count} 个文件和文件夹}}',
 	'fileExplorer.question.cancel': '取消',
+	'fileExplorer.question.doNotAskAgain': '不再询问',
+	'fileExplorer.question.irreversible': '此操作不可逆！',
+	'fileExplorer.question.moreFiles': '{count, plural, other {…# 个其他文件未显示}}',
 	'fileExplorer.readFailure.disconnected': '与这台机器的连接已断开',
 	'fileExplorer.readFailure.failed': '出现意外错误',
 	'fileExplorer.readFailure.notDirectory': '它不是文件夹',
@@ -86,13 +99,20 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.readFailure.unsupportedLocation': '不支持这类位置',
 	'fileExplorer.redo.failed': '无法重做“{label}”（{reason}）',
 	'fileExplorer.rename.failed': '无法重命名“{name}”（{reason}）',
+	'fileExplorer.replace.confirm': '替换',
+	'fileExplorer.replace.question':
+		'{count, plural, =1 {目标文件夹中已存在名为“{name}”的文件或文件夹。是否要替换它？} other {以下 # 个文件和/或文件夹已存在于目标文件夹中。是否要替换它们？}}',
 	'fileExplorer.root.unresolved': '无法解析工作区文件夹（{reason}）',
 	'fileExplorer.section.label': '资源管理器分区：{name}',
 	'fileExplorer.tree.label': '文件资源管理器',
+	'fileExplorer.undo.copy':
+		'{shape, select, one {复制 {name}} folders {复制 {count} 个文件夹} files {复制 {count} 个文件} other {复制 {count} 个文件和文件夹}}',
 	'fileExplorer.undo.create': '创建 {name}',
 	'fileExplorer.undo.delete': '{count, plural, =1 {删除 {name}} other {删除 # 个文件}}',
 	'fileExplorer.undo.failed': '无法撤销“{label}”（{reason}）',
 	'fileExplorer.undo.move': '{count, plural, =1 {移动 {name}} other {移动 # 个文件}}',
+	'fileExplorer.undo.moveItems':
+		'{shape, select, one {移动 {name}} folders {移动 {count} 个文件夹} files {移动 {count} 个文件} other {移动 {count} 个文件和文件夹}}',
 	'fileExplorer.undo.no': '否',
 	'fileExplorer.undo.paste': '{count, plural, =1 {粘贴 {name}} other {粘贴 # 个文件}}',
 	'fileExplorer.undo.question': '是否要撤销“{label}”？',
