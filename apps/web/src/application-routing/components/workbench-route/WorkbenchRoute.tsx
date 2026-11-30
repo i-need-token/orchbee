@@ -19,6 +19,7 @@ export function WorkbenchRoute(): ReactNode {
 		authority,
 		clientBuild,
 		clientUpdate,
+		desktopFileHost,
 		environmentMarker,
 		fileBarHost,
 		fileSessionPort,
@@ -54,6 +55,7 @@ export function WorkbenchRoute(): ReactNode {
 			authority={authority}
 			clientBuild={clientBuild}
 			clientUpdate={clientUpdate}
+			desktopFileHost={desktopFileHost}
 			environmentMarker={environmentMarker}
 			fileBarHost={fileBarHost}
 			fileSessionPort={fileSessionPort}

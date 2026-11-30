@@ -6,8 +6,9 @@
  *
  * The items stand in VS Code's menu order. An item Orchbee offers names its Action and keeps VS
  * Code's `when` over the context keys below; every other item names the reason it is left out or
- * the slice that adds it. Reveal in OS takes its Windows title, which sorts it as on a Mac; on Linux
- * VS Code names it Open Containing Folder, which sorts it before Open With.
+ * the slice that adds it. Reveal in OS shows only for a file on the local disk, as every item here
+ * is, in Desktop; it takes its Windows title, which sorts it as on a Mac; on Linux VS Code names it
+ * Open Containing Folder, which sorts it before Open With.
  *
  * MIT License
  *
@@ -124,7 +125,7 @@ export const VSCODE_EXPLORER_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'revealFileInOS',
 		group: 'navigation',
-		orchbee: { kind: 'pending', slice: 'E3' },
+		orchbee: { action: 'file-explorer.items.reveal-in-os', kind: 'offered' },
 		order: 20,
 		title: 'Reveal in File Explorer',
 	},

@@ -9,7 +9,7 @@ import {
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
-import { fileOverlayMessages, workbenchMessages } from '@orchbee/i18n';
+import { fileExplorerMessages, fileOverlayMessages, workbenchMessages } from '@orchbee/i18n';
 
 import {
 	FILE_OVERLAY_ACTION_IDS,
@@ -18,6 +18,7 @@ import {
 	type FileOverlayState,
 	type FileTabOpenings,
 } from '../../file-overlay';
+import type { DesktopLocalFileHost } from '../../file-session';
 import type { WorkbenchQuickNavigateKeys } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -74,6 +75,11 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	readonly focusOverlay: (focus: boolean) => void;
 	/** The shown Workspace's overlay now, read whenever an Action asks. */
 	readonly getState: () => FileOverlayState;
+	/**
+	 * This computer's file manager, which Reveal in File Explorer shows a tab's file in; null where
+	 * the Workbench's files are not on this computer, which offers no such Action.
+	 */
+	readonly localFileHost: DesktopLocalFileHost | null;
 	/** What opens ask of the shown overlay's tabs beyond their files. */
 	readonly openings: FileTabOpenings;
 	/** The modifier keys of each chord bound to an Action now, which quick navigate waits on. */
@@ -241,6 +247,7 @@ const VIEW_CATEGORY = {
 	id: 'view',
 	title: workbenchMessages.actionCategoryView,
 };
+const FILE_CATEGORY = { id: 'file', title: fileOverlayMessages.categoryFile };
 
 const ENABLED: ActionAvailability = { kind: 'enabled' };
 const DISABLED: ActionAvailability = { kind: 'disabled' };
@@ -261,6 +268,7 @@ export function registerWorkbenchFileOverlayActions({
 	fileOpened,
 	focusOverlay,
 	getState,
+	localFileHost,
 	openings,
 	quickNavigateKeys,
 	scope,
@@ -279,6 +287,17 @@ export function registerWorkbenchFileOverlayActions({
 		return tab === undefined
 			? null
 			: { id: tab.id, preview: tabs.previewId === tab.id, sticky: index < tabs.stickyCount };
+	};
+	/**
+	 * The file on this computer that a tab shows, as VS Code reveals an editor's primary side: a
+	 * diff's right side. A multi-diff, or a version that only Git or the disk holds, names none.
+	 */
+	const revealedPath = (input: WorkbenchFileOverlayTabInput): string | null => {
+		const id = namedTab(input)?.id;
+		const tab = getState().tabs.tabs.find((candidate) => candidate.id === id);
+		if (tab === undefined || tab.input.kind === 'multi-diff') return null;
+		const shown = tab.input.kind === 'change' ? tab.input.right : tab.input;
+		return shown.kind === 'file' ? shown.resource.path : null;
 	};
 	/** Applies the event and says whether it changed the overlay. */
 	const apply = (event: FileOverlayEvent): ActionResult<void> => {
@@ -772,5 +791,35 @@ export function registerWorkbenchFileOverlayActions({
 				title: fileOverlayMessages.pinEditor,
 			}),
 		),
+		...(localFileHost === null
+			? []
+			: [
+					typedRuntime.register(
+						scope,
+						defineAction({
+							category: FILE_CATEGORY,
+							execution: tabExecution,
+							getAvailability: (_context, input) =>
+								revealedPath(input) === null ? HIDDEN : ENABLED,
+							handler: {
+								execute: (context, input) => {
+									const path = revealedPath(input);
+									if (path === null) return SCOPE_CHANGED;
+									context.markCommitted();
+									localFileHost.reveal(path);
+									return { kind: 'completed' };
+								},
+							},
+							// VS Code parity: revealFileInOS, which its tab menu and Command Palette offer,
+							// and workbench.action.files.revealActiveFileInWindows, which its keys run.
+							id: WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
+							input: workbenchFileOverlayTabInput,
+							title: {
+								...fileExplorerMessages.revealInOS,
+								values: { system: localFileHost.system },
+							},
+						}),
+					),
+				]),
 	];
 }

@@ -1,4 +1,5 @@
 import { ActionRuntime, createTypedActionRuntime } from '@orchbee/actions';
+import { createOrchbeeIntl } from '@orchbee/i18n';
 import { describe, expect, it } from 'vitest';
 
 import type { FileExplorerActionCatalog } from '../../../file-explorer-actions';
@@ -172,6 +173,7 @@ async function createHarness() {
 	const scope = runtime.createScope('file-explorer');
 	const typedRuntime = createTypedActionRuntime<FileExplorerActionCatalog>(runtime);
 	const copied: string[] = [];
+	const revealed: string[] = [];
 	const tabs: Parameters<ExplorerTerminals['openTab']>[1][] = [];
 	const openFile: FileOverlayOpenFile = () => {
 		throw new Error('The menu opened a file.');
@@ -185,6 +187,7 @@ async function createHarness() {
 			},
 		},
 		findInFolders: () => undefined,
+		localFileHost: { reveal: (path) => revealed.push(path), system: 'windows' },
 		openFile,
 		scope,
 		session,
@@ -221,12 +224,12 @@ async function createHarness() {
 	});
 	registerExplorerFileActions({ commands, scope, typedRuntime });
 	const runs: Promise<unknown>[] = [];
+	const intl = createOrchbeeIntl('en-US');
 	const menu = (target: ExplorerMenuTarget, alternative = false) =>
 		buildExplorerMenu({
 			alternative,
 			// The English labels, which are VS Code's titles.
-			formatMessage: (descriptor) =>
-				typeof descriptor.defaultMessage === 'string' ? descriptor.defaultMessage : '',
+			formatMessage: (descriptor, values) => intl.formatMessage(descriptor, values),
 			report: (_source, start) => {
 				runs.push(start().completion);
 			},
@@ -237,7 +240,7 @@ async function createHarness() {
 		});
 	const { state } = tree;
 	if (state.kind !== 'tree') throw new Error(`The Explorer shows ${state.kind}.`);
-	return { copied, menu, model: state.model, runs, tabs };
+	return { copied, menu, model: state.model, revealed, runs, tabs };
 }
 
 describe('Explorer context menu', () => {
@@ -264,8 +267,8 @@ describe('Explorer context menu', () => {
 	});
 
 	// VS Code's Explorer commands act on its `getContext` rule.
-	it('copies the paths of what VS Code’s Explorer commands act on, one per line', async () => {
-		const { copied, menu, model, runs } = await createHarness();
+	it('copies the paths of what VS Code’s Explorer commands act on, one per line, and reveals each', async () => {
+		const { copied, menu, model, revealed, runs } = await createHarness();
 		await model.expand('/w/deep');
 		await settle();
 		const cases = [
@@ -287,14 +290,16 @@ describe('Explorer context menu', () => {
 			model.setSelection(selection);
 			model.setFocus(focus);
 			copied.length = 0;
+			revealed.length = 0;
 			for (const item of menu('folder').flat()) {
-				if (item.id === 'copy-path' || item.id === 'copy-relative-path') item.run();
+				if (['copy-path', 'copy-relative-path', 'reveal-in-os'].includes(item.id)) item.run();
 			}
 			await Promise.all(runs);
-			expect({ focus, selection, copied }).toEqual({
+			expect({ focus, selection, copied, revealed }).toEqual({
 				focus,
 				selection,
 				copied: [paths, relative],
+				revealed: paths.split('\n'),
 			});
 		}
 	});

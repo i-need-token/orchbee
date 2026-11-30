@@ -21,6 +21,7 @@ export type {
 export type { FilePathRules } from './file-resource';
 export type { FileError, FileResult } from './file-error';
 export type { FileGrantPort, FileGrantSource } from './file-grant-port';
+export type { DesktopFileHostPort, DesktopLocalFileHost } from './desktop-file-host-port';
 export type { FileDeleted, FileMutationPort, FileTransferItem } from './file-mutation-port';
 export type { FileEntry, FileListPage, FileStatItem, FileTreePort } from './file-tree-port';
 export type {

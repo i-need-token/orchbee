@@ -1,4 +1,4 @@
-import type { ActionScope, TypedActionRuntime } from '@orchbee/actions';
+import type { ActionMessageDescriptor, ActionScope, TypedActionRuntime } from '@orchbee/actions';
 import type { MessageDescriptor } from '@orchbee/i18n';
 
 import type { FileExplorerActionCatalog } from '../../file-explorer-actions';
@@ -16,7 +16,11 @@ import type {
 interface ExplorerMenuOptions {
 	/** Whether the menu shows VS Code's alternative commands, as a held modifier asks. */
 	readonly alternative: boolean;
-	readonly formatMessage: (descriptor: MessageDescriptor) => string;
+	/** Formats a title with the values its Action's title reads, such as the system it names. */
+	readonly formatMessage: (
+		descriptor: MessageDescriptor,
+		values: ActionMessageDescriptor['values'],
+	) => string;
 	readonly report: FileExplorerReportActionOutcome;
 	/** The Explorer's own scope, where its Actions resolve. */
 	readonly scope: ActionScope;
@@ -50,7 +54,7 @@ export function buildExplorerMenu({
 				{
 					disabled: resolved.availability.kind === 'disabled',
 					id: command,
-					label: formatMessage(title),
+					label: formatMessage(title, resolved.descriptor.title.values),
 					run: () =>
 						report(invocation.source, () => typedRuntime.execute(actionId, undefined, invocation)),
 					shortcut: shortcutLabelForAction(actionId),

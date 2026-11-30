@@ -1,4 +1,9 @@
-import { ActionRuntime, createTypedActionRuntime } from '@orchbee/actions';
+import {
+	ActionRuntime,
+	createTypedActionRuntime,
+	type ActionMessageDescriptor,
+} from '@orchbee/actions';
+import { createOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import { describe, expect, it } from 'vitest';
 
 import { FileOverlayRegistry, fileTabPath, type FileOverlayMenuEntry } from '../../../file-overlay';
@@ -53,8 +58,11 @@ function compareVSCodeMenuItems(first: VSCodeMenuItem, second: VSCodeMenuItem): 
 function holds(condition: VSCodeCondition | undefined, facts: TabFacts): boolean {
 	if (condition === undefined) return true;
 	if ('and' in condition) return condition.and.every((part) => holds(part, facts));
+	if ('or' in condition) return condition.or.some((part) => holds(part, facts));
 	if ('not' in condition) return !holds(condition.not, facts);
 	if ('notEquals' in condition) return facts.count !== condition.notEquals;
+	// Every tab shows a file on this computer's disk.
+	if ('equals' in condition) return condition.equals === 'file';
 	switch (condition.key) {
 		case 'activeEditorCannotClose':
 		case 'editorPartModal':
@@ -103,6 +111,7 @@ function createHarness() {
 	const runtime = new ActionRuntime();
 	const scope = runtime.createScope('workbench');
 	const typedRuntime = createTypedActionRuntime<WorkbenchActionCatalog>(runtime);
+	const revealed: string[] = [];
 	registerWorkbenchFileOverlayActions({
 		dispatch: (event) => {
 			store.dispatch(event);
@@ -110,6 +119,8 @@ function createHarness() {
 		fileOpened: () => false,
 		focusOverlay: () => undefined,
 		getState: () => store.state.getState(),
+		// Desktop's file manager on Windows, whose name VS Code's titles below carry.
+		localFileHost: { reveal: (path) => revealed.push(path), system: 'windows' },
 		openings: store.openings,
 		quickNavigateKeys: () => [],
 		scope,
@@ -122,10 +133,11 @@ function createHarness() {
 		workspaceId: WORKSPACE_ID,
 	});
 	const runs: Promise<unknown>[] = [];
+	const intl = createOrchbeeIntl('en-US');
 	const options = (tabId: string) => ({
 		// The English labels, which are VS Code's titles.
-		formatMessage: (descriptor: { readonly defaultMessage?: unknown }) =>
-			typeof descriptor.defaultMessage === 'string' ? descriptor.defaultMessage : '',
+		formatMessage: (descriptor: MessageDescriptor, values: ActionMessageDescriptor['values']) =>
+			intl.formatMessage(descriptor, values),
 		report: (_source: unknown, start: () => { readonly completion: Promise<unknown> }) => {
 			runs.push(start().completion);
 		},
@@ -137,6 +149,7 @@ function createHarness() {
 	});
 	return {
 		menu: (tabId: string) => buildFileTabMenuEntries(options(tabId)),
+		revealed,
 		runs,
 		store,
 		titleActions: (tabId: string) => buildFileOverlayTitleActions(options(tabId)),
@@ -238,7 +251,7 @@ describe('file overlay menus', () => {
 	});
 
 	it('acts on the tab right-clicked, not the active one', async () => {
-		const { menu, runs, store } = createHarness();
+		const { menu, revealed, runs, store } = createHarness();
 		for (const path of ['/a.ts', '/b.ts', '/c.ts']) {
 			store.dispatch({
 				input: { kind: 'file', resource: { key: path, path } },
@@ -247,13 +260,17 @@ describe('file overlay menus', () => {
 			});
 		}
 		const [first] = store.state.getState().tabs.tabs;
-		const closeOthers = menu(first?.id ?? '').find(
-			(entry) => entry.id === WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs,
-		);
-		if (closeOthers?.kind === 'command') closeOthers.run();
-		await Promise.all(runs);
-		expect(store.state.getState().tabs.tabs.map((tab) => fileTabPath(tab.input))).toEqual([
-			'/a.ts',
-		]);
+		for (const id of [
+			WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
+			WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs,
+		]) {
+			const entry = menu(first?.id ?? '').find((candidate) => candidate.id === id);
+			if (entry?.kind === 'command') entry.run();
+			await Promise.all(runs);
+		}
+		expect({
+			revealed,
+			tabs: store.state.getState().tabs.tabs.map((tab) => fileTabPath(tab.input)),
+		}).toEqual({ revealed: ['/a.ts'], tabs: ['/a.ts'] });
 	});
 });

@@ -2,7 +2,11 @@ import type { ActionRuntime } from '@orchbee/actions';
 
 import type { FileBarFileOperations, FileBarOpenTexts, FileBarTerminals } from '../../file-bar';
 import type { FileOverlayEditorHost, FileTabContents } from '../../file-overlay';
-import type { FileSessionPort } from '../../file-session';
+import type {
+	DesktopFileHostPort,
+	DesktopLocalFileHost,
+	FileSessionPort,
+} from '../../file-session';
 import type { UserSettingsControl } from '../../user-settings';
 import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
 import type { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
@@ -29,6 +33,8 @@ export interface WorkbenchFileBarHostOptions {
 	readonly actionRuntime: ActionRuntime;
 	/** The keys configured commands hold, which run those commands in place of the editor's. */
 	readonly configuredCommandHeldLabels: ReadonlySet<string>;
+	/** What only Desktop does for the File Bar; absent outside Desktop. */
+	readonly desktopFileHost: DesktopFileHostPort | undefined;
 	/** Where the File Bar's file sessions come from; without it the File Bar opens none. */
 	readonly fileSessionPort: FileSessionPort | undefined;
 	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
@@ -68,6 +74,8 @@ export interface WorkbenchFileBarHostView {
 	readonly fileOverlay: WorkbenchFileOverlayView;
 	/** The content behind the shown overlay's tabs; null while no view shows it. */
 	readonly fileTabContents: FileTabContents | null;
+	/** This computer's file manager, which reveals the Workbench's files; null where it cannot. */
+	readonly localFileHost: DesktopLocalFileHost | null;
 	/** The cards above the floating status notice. */
 	readonly NotificationCards: typeof WorkbenchNotificationCards;
 	readonly notifications: WorkbenchNotificationQueue;

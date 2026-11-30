@@ -1,10 +1,11 @@
 import type {
 	ActionExecution,
 	ActionInvocationSource,
+	ActionMessageDescriptor,
 	ActionScope,
 	TypedActionRuntime,
 } from '@orchbee/actions';
-import { fileOverlayMessages, type MessageDescriptor } from '@orchbee/i18n';
+import { fileExplorerMessages, fileOverlayMessages, type MessageDescriptor } from '@orchbee/i18n';
 import type { ProductIconName } from '@orchbee/ui/components';
 
 import type {
@@ -23,6 +24,7 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.pinFileOverlayTab
+	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS
 	| typeof WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges
 	| typeof WORKBENCH_ACTION_IDS.unpinFileOverlayTab;
 
@@ -85,6 +87,16 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 				actionId: WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs,
 				label: fileOverlayMessages.tabMenuCloseAll,
 				target: 'row',
+			},
+		],
+	},
+	{
+		id: '2_files',
+		items: [
+			{
+				actionId: WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
+				label: fileExplorerMessages.revealInOS,
+				target: 'tab',
 			},
 		],
 	},
@@ -166,7 +178,11 @@ const FILE_OVERLAY_TITLE_MENU: {
 };
 
 interface FileOverlayMenuOptions {
-	readonly formatMessage: (descriptor: MessageDescriptor) => string;
+	/** Formats a label with the values its Action's title reads, such as the system it names. */
+	readonly formatMessage: (
+		descriptor: MessageDescriptor,
+		values: ActionMessageDescriptor['values'],
+	) => string;
 	/** Runs an item's Action and says a refusal or failure that no surface showed. */
 	readonly report: (source: ActionInvocationSource, start: () => ActionExecution<unknown>) => void;
 	/** The Workbench's own scope, where the overlay's Actions resolve. */
@@ -197,7 +213,11 @@ function commandOf(
 	}: FileOverlayMenuOptions,
 ): FileOverlayMenuCommand | null {
 	const invocation = { scope, source };
-	let offer: { readonly disabled: boolean; readonly run: () => void } | null = null;
+	let offer: {
+		readonly disabled: boolean;
+		readonly run: () => void;
+		readonly values: ActionMessageDescriptor['values'];
+	} | null = null;
 	if (item.target === 'tab') {
 		const input = { tabId, workspaceId };
 		const resolved = typedRuntime.resolveAction(item.actionId, input, invocation);
@@ -205,6 +225,7 @@ function commandOf(
 			offer = {
 				disabled: resolved.availability.kind === 'disabled',
 				run: () => report(source, () => typedRuntime.execute(item.actionId, input, invocation)),
+				values: resolved.descriptor.title.values,
 			};
 		}
 	} else {
@@ -213,6 +234,7 @@ function commandOf(
 			offer = {
 				disabled: resolved.availability.kind === 'disabled',
 				run: () => report(source, () => typedRuntime.execute(item.actionId, undefined, invocation)),
+				values: resolved.descriptor.title.values,
 			};
 		}
 	}
@@ -222,7 +244,7 @@ function commandOf(
 				disabled: offer.disabled,
 				id: item.actionId,
 				kind: 'command',
-				label: formatMessage(item.label),
+				label: formatMessage(item.label, offer.values),
 				run: offer.run,
 				shortcut: shortcutLabelForAction(item.actionId),
 			};

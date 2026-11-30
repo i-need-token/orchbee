@@ -2,6 +2,7 @@ import {
 	createTypedActionRuntime,
 	type ActionExecution,
 	type ActionInvocationSource,
+	type ActionMessageDescriptor,
 	type ActionRuntime,
 	type ActionScope,
 	type TypedActionRuntime,
@@ -37,7 +38,7 @@ import {
 	type FileTabContentPort,
 } from '../../file-overlay';
 import { isInFileBarTogglesRow, type FileBarPosition } from '../../file-bar';
-import type { FileResource } from '../../file-session';
+import type { DesktopLocalFileHost, FileResource } from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
 import type { WorkbenchWorkspace } from '../../project-workspace';
 import {
@@ -87,6 +88,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly fileOpened: () => boolean;
 	/** Gives keyboard focus back to the current terminal. */
 	readonly focusTerminal: () => void;
+	/** This computer's file manager, which shows a tab's file; null where the files are not on it. */
+	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Where a failed load of the overlay's chunk is reported. */
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	/** The quick input, where the tab picker lists the tabs. */
@@ -248,6 +251,7 @@ export function useWorkbenchFileOverlay({
 	fileBarShown,
 	fileOpened,
 	focusTerminal,
+	localFileHost,
 	notifications,
 	quickInputSessions,
 	reportActionOutcome,
@@ -395,7 +399,8 @@ export function useWorkbenchFileOverlay({
 		},
 	);
 	const menuOptions = (tabId: string, shownWorkspaceId: string) => ({
-		formatMessage: (descriptor: MessageDescriptor) => intl.formatMessage(descriptor),
+		formatMessage: (descriptor: MessageDescriptor, values: ActionMessageDescriptor['values']) =>
+			intl.formatMessage(descriptor, values),
 		report: (source: ActionInvocationSource, start: () => ActionExecution<unknown>) => {
 			reportActionOutcome(source, start);
 		},
@@ -533,6 +538,7 @@ export function useWorkbenchFileOverlay({
 			fileOpened,
 			focusOverlay,
 			getState: () => store.state.getState(),
+			localFileHost,
 			openings: store.openings,
 			quickNavigateKeys,
 			scope: actionScope,
@@ -548,6 +554,7 @@ export function useWorkbenchFileOverlay({
 		dispatch,
 		fileOpened,
 		focusOverlay,
+		localFileHost,
 		quickNavigateKeys,
 		store,
 		tabPicker,

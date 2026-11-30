@@ -23,7 +23,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import * as React from 'react';
 import type { CSSProperties } from 'react';
 
-import type { FileSessionPort } from '../file-session';
+import type { DesktopFileHostPort, FileSessionPort } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
 import {
 	MAXIMUM_LEFT_PANEL_WIDTH,
@@ -127,6 +127,8 @@ interface WorkbenchProps {
 	 */
 	readonly configuredCommandKeys?: WorkbenchConfiguredCommandKeysView | undefined;
 	/** The build the sidebar marks beside Settings; a release has none. */
+	/** What only Desktop does for the File Bar; absent outside Desktop. */
+	readonly desktopFileHost?: DesktopFileHostPort | undefined;
 	readonly environmentMarker?: WorkbenchEnvironmentMarker | undefined;
 	/**
 	 * The File Bar, which a window that offers it loads before it shows the Workbench; without it the
@@ -188,6 +190,7 @@ export function Workbench({
 	authority,
 	clientUpdate,
 	configuredCommandKeys = NO_CONFIGURED_COMMAND_KEYS,
+	desktopFileHost,
 	environmentMarker,
 	fileBarHost,
 	fileSessionPort,
@@ -284,6 +287,7 @@ export function Workbench({
 	const fileBarView = useFileBarView({
 		actionRuntime,
 		configuredCommandHeldLabels: configuredCommandKeys.keys.heldLabels,
+		desktopFileHost,
 		fileSessionPort,
 		layoutStorage,
 		projectWorkspaceRuntime,
@@ -635,6 +639,7 @@ export function Workbench({
 						}
 						fileOperations={fileBarView.fileOperations}
 						findInFolders={fileBarContent.findInFolders}
+						localFileHost={fileBarView.localFileHost}
 						leadingPlace={
 							(
 								fileBarOverlay === null

@@ -75,6 +75,7 @@ import { DesktopMachinesClient } from '../machines';
 import { DesktopWindowUpdateClient } from '../window-update';
 import { DesktopWorkbench } from '../desktop-workbench';
 import { receiveDesktopFileDrops } from '../file-drop';
+import { DesktopFileHostClient } from '../file-host';
 import { DesktopProjectFolderAcquisitionClient } from '../project-folder-acquisition';
 import { SessionUnavailable, type DesktopSystem } from '../session-unavailable';
 import { DesktopSessionsClient } from '../sessions';
@@ -100,6 +101,7 @@ interface DesktopServerConnectionAnnouncement {
 	readonly backgroundStatusPort: MessagePort;
 	readonly bootstrap: DesktopServerConnectionBootstrap;
 	readonly connectionPort: MessagePort;
+	readonly fileHostPort: MessagePort;
 	readonly machinesPort: MessagePort;
 	readonly projectFolderPort: MessagePort;
 	readonly sessionsPort: MessagePort;
@@ -119,6 +121,7 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 			const windowUpdatePort = portFor('window-update');
 			const machinesPort = portFor('machines');
 			const sessionsPort = portFor('sessions');
+			const fileHostPort = portFor('file-host');
 			const message = DesktopServerConnectionWindowMessageSchema.safeParse(event.data);
 			if (
 				message.success &&
@@ -128,12 +131,14 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 				backgroundStatusPort !== undefined &&
 				windowUpdatePort !== undefined &&
 				machinesPort !== undefined &&
-				sessionsPort !== undefined
+				sessionsPort !== undefined &&
+				fileHostPort !== undefined
 			) {
 				resolve({
 					backgroundStatusPort,
 					bootstrap: message.data.bootstrap,
 					connectionPort,
+					fileHostPort,
 					machinesPort,
 					projectFolderPort,
 					sessionsPort,
@@ -264,6 +269,7 @@ async function run(
 		backgroundStatusPort,
 		bootstrap,
 		connectionPort,
+		fileHostPort,
 		machinesPort,
 		projectFolderPort,
 		sessionsPort,
@@ -275,6 +281,8 @@ async function run(
 	// no switcher shows.
 	const sessions = new DesktopSessionsClient(sessionsPort);
 	targetWindow.addEventListener('unload', () => sessions.dispose(), { once: true });
+	const fileHost = new DesktopFileHostClient(fileHostPort, system);
+	targetWindow.addEventListener('unload', () => fileHost.dispose(), { once: true });
 	let runtime: ServerWorkbenchRuntime | undefined;
 	// The relaunched window opens at the terminal this one displays, else at its Workspace.
 	const windowUpdate = new DesktopWindowUpdateClient(
@@ -623,6 +631,7 @@ async function run(
 					agentNameSource: shown.agentNameSource,
 					agentObservationSource: shown.agentObservationSource,
 					authority: shown.authority,
+					desktopFileHost: fileHost.portFor(local),
 					fileSessionPort: shown.fileSessionPort,
 					otherMachines,
 					projectFolderAcquisition: local ? projectFolderAcquisition : undefined,

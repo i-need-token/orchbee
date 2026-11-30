@@ -195,8 +195,8 @@ export const DesktopServerConnectionReplySchema = z.strictObject({
  * What the ports transferred with a reply carry, in this order: the document's Client connection
  * bytes, the native folder picker a new Project starts from, which only Main can open, the
  * summary of terminals and Agents the page reports for the notification-area or menu-bar icon, the
- * newer window version Main offers to switch to, the saved machines, and this computer's Sessions
- * for the Session switcher.
+ * newer window version Main offers to switch to, the saved machines, this computer's Sessions
+ * for the Session switcher, and what the File Bar asks of this computer's file manager.
  */
 export const DESKTOP_SERVER_CONNECTION_PORT_ROLES = [
 	'server-connection',
@@ -205,6 +205,7 @@ export const DESKTOP_SERVER_CONNECTION_PORT_ROLES = [
 	'window-update',
 	'machines',
 	'sessions',
+	'file-host',
 ] as const;
 
 export type DesktopServerConnectionPortRole = (typeof DESKTOP_SERVER_CONNECTION_PORT_ROLES)[number];

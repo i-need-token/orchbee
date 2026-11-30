@@ -12,7 +12,7 @@ import {
 	type FileExplorerActionCatalog,
 } from '../../file-explorer-actions';
 import type { FileOverlayOpenFile } from '../../file-overlay';
-import type { FileWorkspaceSession } from '../../file-session';
+import type { DesktopLocalFileHost, FileWorkspaceSession } from '../../file-session';
 import { registerFileExplorerActions } from '../actions/registerFileExplorerActions';
 import type { ExplorerTree } from '../model/ExplorerTree';
 import type { ExplorerClipboard } from '../types/explorer-clipboard';
@@ -21,6 +21,8 @@ import type { ExplorerTerminals } from '../types/explorer-terminals';
 interface UseFileExplorerActionsOptions {
 	/** Shows the Search view searching files to include: where Find in Folder searches. */
 	readonly findInFolders: (includes: string) => void;
+	/** This computer's file manager, where Reveal in File Explorer shows items; null hides it. */
+	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Opens a file in the file overlay. */
 	readonly openFile: FileOverlayOpenFile;
 	/** The scope the Explorer's own scope nests in. */
@@ -61,6 +63,7 @@ function windowClipboard(): ExplorerClipboard {
  */
 export function useFileExplorerActions({
 	findInFolders,
+	localFileHost,
 	openFile,
 	parentScope,
 	runtime,
@@ -80,6 +83,7 @@ export function useFileExplorerActions({
 		const registrations = registerFileExplorerActions({
 			clipboard: windowClipboard(),
 			findInFolders,
+			localFileHost,
 			openFile,
 			scope,
 			session,
@@ -90,7 +94,7 @@ export function useFileExplorerActions({
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [findInFolders, openFile, scope, session, terminals, tree, typedRuntime]);
+	}, [findInFolders, localFileHost, openFile, scope, session, terminals, tree, typedRuntime]);
 	return React.useMemo(() => {
 		// The handlers cannot fail, and an unavailable Action is a disabled button, so no outcome shows.
 		const press = (actionId: ActionCatalogId<FileExplorerActionCatalog>): void => {

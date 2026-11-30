@@ -37,6 +37,7 @@ import {
 	type DesktopWindowBackground,
 } from '../background-tray';
 import { isSameDesktopRendererOrigin } from '../desktop-renderer-protocol';
+import { DesktopFileHostBroker } from '../file-host';
 import { detectInstalledShells } from '../installed-shells';
 import {
 	containListenerFault,
@@ -239,11 +240,13 @@ function hideWindow(window: BrowserWindow, platform: NodeJS.Platform): void {
 /**
  * What Main holds for one document: its Client connection, the folder picker it may open, its
  * background-status port, its window-update port, its machines port, its remote Session
- * connections, which exist only while Desktop offers remote machines, and its sessions port.
+ * connections, which exist only while Desktop offers remote machines, its sessions port, and its
+ * file-host port.
  */
 interface DocumentConnection {
 	readonly backgroundStatus: DesktopBackgroundStatusPort;
 	readonly document: string;
+	readonly fileHost: DesktopFileHostBroker;
 	readonly folderAcquisition: DesktopProjectFolderAcquisitionBroker;
 	readonly machineSessions: DesktopMachineSessions | undefined;
 	readonly machines: DesktopMachinesAttachment;
@@ -497,6 +500,7 @@ export class DesktopServerClientApplication {
 			current?.machines.close();
 			current?.machineSessions?.close();
 			current?.sessions.close();
+			current?.fileHost.dispose();
 			if (this.#document === current) this.#document = undefined;
 			// A folder made for a Project the document never confirmed is reported to the person here.
 			current?.folderAcquisition.dispose();
@@ -661,6 +665,7 @@ export class DesktopServerClientApplication {
 		const windowUpdate = new MessageChannelMain();
 		const machines = new MessageChannelMain();
 		const sessions = new MessageChannelMain();
+		const files = new MessageChannelMain();
 		let lost = (): void => undefined;
 		const relay = new ServerConnectionRelay(
 			relayProcess,
@@ -672,6 +677,9 @@ export class DesktopServerClientApplication {
 			folders.port1,
 			new DesktopProjectFolderAcquisitionRuntime(window),
 		);
+		const fileHost = new DesktopFileHostBroker(files.port1, {
+			reveal: (path) => shell.showItemInFolder(path),
+		});
 		let backgroundStatusPort: DesktopBackgroundStatusPort | undefined;
 		let windowUpdatePort: { close(): void } | undefined;
 		let machinesAttachment: DesktopMachinesAttachment | undefined;
@@ -686,6 +694,7 @@ export class DesktopServerClientApplication {
 					});
 		try {
 			folderAcquisition.start();
+			fileHost.start();
 			backgroundStatusPort = serveDesktopBackgroundStatus(
 				backgroundStatus.port1,
 				containBackgroundSink(options.background, options.recordEvent),
@@ -706,6 +715,7 @@ export class DesktopServerClientApplication {
 			}
 			const pagePorts: Readonly<Record<DesktopServerConnectionPortRole, MessagePortMain>> = {
 				'background-status': backgroundStatus.port2,
+				'file-host': files.port2,
 				machines: machines.port2,
 				'project-folder-acquisition': folders.port2,
 				'server-connection': connection.port2,
@@ -725,11 +735,13 @@ export class DesktopServerClientApplication {
 			sessionsAttachment?.close();
 			machineSessions?.close();
 			folderAcquisition.dispose();
+			fileHost.dispose();
 			throw error;
 		}
 		const document: DocumentConnection = {
 			backgroundStatus: backgroundStatusPort,
 			document: reply.document,
+			fileHost,
 			folderAcquisition,
 			machineSessions,
 			machines: machinesAttachment,

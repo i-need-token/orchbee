@@ -38,6 +38,11 @@ export {
 } from './desktop-file-drop-contract';
 
 export {
+	DesktopFileHostRendererMessageSchema,
+	type DesktopFileHostRendererMessage,
+} from './desktop-file-host-contract';
+
+export {
 	DESKTOP_WINDOW_CAPTION_IPC_CHANNEL,
 	DESKTOP_WINDOW_CAPTION_WINDOW_MESSAGE,
 	DesktopWindowCaptionColorSchema,

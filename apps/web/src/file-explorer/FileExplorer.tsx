@@ -14,7 +14,7 @@ import {
 } from 'react';
 
 import type { FileOverlayOpenFile } from '../file-overlay';
-import type { FileResource, FileWorkspaceSession } from '../file-session';
+import type { DesktopLocalFileHost, FileResource, FileWorkspaceSession } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
 import { VirtualTree, type VirtualTreeRow, type VirtualTreeRowState } from '../virtual-tree';
 import { ExplorerContextMenu } from './components/explorer-context-menu/ExplorerContextMenu';
@@ -66,6 +66,11 @@ export interface FileExplorerProps {
 	 * Find in Folder fills it; empty, it searches every file.
 	 */
 	readonly findInFolders: (includes: string) => void;
+	/**
+	 * This computer's file manager, where Reveal in File Explorer shows items: only Desktop reaches
+	 * it, for a Workbench of this computer's Session. Null hides the command.
+	 */
+	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Where a folder that could not be listed is reported. */
 	readonly notifications: FileExplorerNotifications;
 	/** Opens a file in the file overlay, where the tree opens its files. */
@@ -134,6 +139,7 @@ export function FileExplorer({
 	activeFile,
 	fileOperations,
 	findInFolders,
+	localFileHost,
 	notifications,
 	openFile,
 	platform,
@@ -186,6 +192,7 @@ export function FileExplorer({
 	const dragAndDrop = useExplorerDrag(state.kind === 'tree' ? state.rules : null);
 	const commands = useFileExplorerActions({
 		findInFolders,
+		localFileHost,
 		openFile,
 		parentScope: actionScope,
 		runtime: actionRuntime,
@@ -222,7 +229,7 @@ export function FileExplorer({
 	const buildMenu = useMemoizedFn((target: ExplorerMenuTarget, alternative: boolean) =>
 		buildExplorerMenu({
 			alternative,
-			formatMessage: (descriptor) => intl.formatMessage(descriptor),
+			formatMessage: (descriptor, values) => intl.formatMessage(descriptor, values),
 			report: reportActionOutcome,
 			scope: commands.scope,
 			shortcutLabelForAction,

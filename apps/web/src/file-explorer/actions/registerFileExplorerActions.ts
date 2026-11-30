@@ -18,6 +18,7 @@ import type { FileOverlayOpenFile } from '../../file-overlay';
 import {
 	filePathKey,
 	filePathParent,
+	type DesktopLocalFileHost,
 	type FilePathRules,
 	type FileWorkspaceSession,
 } from '../../file-session';
@@ -42,6 +43,8 @@ interface FileExplorerActionsOptions {
 	readonly clipboard: ExplorerClipboard;
 	/** Shows the Search view searching files to include: where Find in Folder searches. */
 	readonly findInFolders: (includes: string) => void;
+	/** This computer's file manager, where Reveal in File Explorer shows items; null offers none. */
+	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Opens a file in the file overlay, where Open to the Side opens the files. */
 	readonly openFile: FileOverlayOpenFile;
 	/** The Explorer's own scope. */
@@ -136,11 +139,13 @@ function searchIncludes(
  * The Explorer's Actions: its title Actions, Refresh Explorer and Collapse Folders in Explorer, and
  * its rows' commands, which act on what VS Code's Explorer commands act on, the selected rows or the
  * focused one. The rows' commands stay out of Action search, as VS Code's command palette offers
- * them only for the active editor's file. Insert Path into Terminal is Orchbee's own.
+ * them only for the active editor's file. Reveal in File Explorer exists only with this computer's
+ * file manager. Insert Path into Terminal is Orchbee's own.
  */
 export function registerFileExplorerActions({
 	clipboard,
 	findInFolders,
+	localFileHost,
 	openFile,
 	scope,
 	session,
@@ -388,5 +393,36 @@ export function registerFileExplorerActions({
 				title: fileExplorerMessages.copyRelativePath,
 			}),
 		),
+		...(localFileHost === null
+			? []
+			: [
+					typedRuntime.register(
+						scope,
+						defineAction({
+							category: VIEW_CATEGORY,
+							execution,
+							getAvailability: rowAvailability,
+							handler: {
+								// Each item in row order, as VS Code reveals each resource it acts on.
+								execute: (context) => {
+									const shown = shownTree();
+									if (shown === null) return TREE_CHANGED;
+									const items = explorerContext(shown).filter(isNameable);
+									if (items.length === 0) return { kind: 'unchanged' };
+									context.markCommitted();
+									for (const item of items) localFileHost.reveal(item.path);
+									return { kind: 'completed' };
+								},
+							},
+							// VS Code parity: revealFileInOS.
+							id: FILE_EXPLORER_ACTION_IDS.revealInOS,
+							input: noActionInput,
+							title: {
+								...fileExplorerMessages.revealInOS,
+								values: { system: localFileHost.system },
+							},
+						}),
+					),
+				]),
 	];
 }

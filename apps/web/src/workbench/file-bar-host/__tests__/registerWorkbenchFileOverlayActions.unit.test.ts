@@ -30,6 +30,7 @@ function createHarness(paths: readonly string[]) {
 		fileOpened: () => false,
 		focusOverlay: () => undefined,
 		getState: () => store.state.getState(),
+		localFileHost: null,
 		openings: store.openings,
 		quickNavigateKeys: () => [],
 		scope,

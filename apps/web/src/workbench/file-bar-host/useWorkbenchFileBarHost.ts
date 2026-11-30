@@ -35,6 +35,7 @@ import { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections';
 export function useWorkbenchFileBarHost({
 	actionRuntime,
 	configuredCommandHeldLabels,
+	desktopFileHost,
 	fileSessionPort,
 	layoutStorage,
 	projectWorkspaceRuntime,
@@ -123,6 +124,7 @@ export function useWorkbenchFileBarHost({
 	);
 	const fileBarShortcutBindings =
 		scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform);
+	const localFileHost = desktopFileHost?.local ?? null;
 	const fileOverlay = useWorkbenchFileOverlay({
 		actionRuntime,
 		actionScope: view.actionScope,
@@ -132,6 +134,7 @@ export function useWorkbenchFileBarHost({
 		fileBarShown: fileBar.toggle.shown,
 		fileOpened: fileBar.fileOpened,
 		focusTerminal: view.returnToTerminal,
+		localFileHost,
 		notifications,
 		quickInputSessions: quickInput,
 		reportActionOutcome: view.reportActionOutcome,
@@ -236,6 +239,7 @@ export function useWorkbenchFileBarHost({
 		fileOperations,
 		fileOverlay,
 		fileTabContents: fileTabContents.shown,
+		localFileHost,
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
 		openTerminalFile,

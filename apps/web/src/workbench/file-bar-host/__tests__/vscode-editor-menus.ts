@@ -47,9 +47,11 @@ type VSCodeContextKey =
 
 export type VSCodeCondition =
 	| { readonly and: readonly VSCodeCondition[] }
+	| { readonly equals: string; readonly key: 'resourceScheme' }
 	| { readonly key: 'groupEditorsCount'; readonly notEquals: number }
 	| { readonly key: VSCodeContextKey }
-	| { readonly not: VSCodeCondition };
+	| { readonly not: VSCodeCondition }
+	| { readonly or: readonly VSCodeCondition[] };
 
 export interface VSCodeMenuItem {
 	readonly command: string;
@@ -238,9 +240,15 @@ export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'revealFileInOS',
 		group: '2_files',
-		orchbee: { kind: 'pending', slice: 'E3' },
+		orchbee: { action: 'file-overlay.tab.reveal-in-os', kind: 'offered' },
 		order: 0,
 		title: 'Reveal in File Explorer',
+		when: {
+			or: [
+				{ equals: 'file', key: 'resourceScheme' },
+				{ equals: 'vscodeUserData', key: 'resourceScheme' },
+			],
+		},
 	},
 	{
 		command: 'workbench.action.terminal.sizeToContentWidth',

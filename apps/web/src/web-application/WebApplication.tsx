@@ -22,7 +22,7 @@ import {
 	useWorkbenchConfiguredCommandKeys,
 } from '../workbench';
 import type { WorkbenchLayoutStorage } from '../workbench-layout-storage';
-import type { FileSessionPort } from '../file-session';
+import type { DesktopFileHostPort, FileSessionPort } from '../file-session';
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
@@ -84,6 +84,8 @@ export interface WebApplicationProps {
 	 * neither the Workbench nor Settings shows the File Bar.
 	 */
 	readonly fileBarHost?: WorkbenchFileBarHost | undefined;
+	/** What only Desktop does for the File Bar; absent outside Desktop. */
+	readonly desktopFileHost?: DesktopFileHostPort | undefined;
 	/** Where the File Bar's file sessions come from, which the Workbench follows. */
 	readonly fileSessionPort?: FileSessionPort | undefined;
 	readonly keyboardShortcutSettingsController: KeyboardShortcutSettingsController;
@@ -132,6 +134,7 @@ export const WebApplication = React.memo(function WebApplication({
 	authority,
 	clientBuild,
 	clientUpdate,
+	desktopFileHost,
 	environmentMarker,
 	fileBarHost,
 	fileSessionPort,
@@ -255,6 +258,7 @@ export const WebApplication = React.memo(function WebApplication({
 					authority={authority}
 					clientUpdate={clientUpdate}
 					configuredCommandKeys={configuredCommandKeys}
+					desktopFileHost={desktopFileHost}
 					environmentMarker={environmentMarker}
 					fileBarHost={fileBarHost}
 					fileSessionPort={fileSessionPort}

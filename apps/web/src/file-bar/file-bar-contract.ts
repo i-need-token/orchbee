@@ -69,6 +69,8 @@ export interface FileBarColumnProps {
 	 * Sidebar button, and of the traffic lights before it, that float over it. Null elsewhere.
 	 */
 	readonly leadingPlace: ReactElement | null;
+	/** This computer's file manager, where the Explorer reveals items; null where it cannot. */
+	readonly localFileHost: FileExplorerProps['localFileHost'];
 	/** Where the views report what VS Code would notify. */
 	readonly notifications: FileExplorerProps['notifications'] & SourceControlNotifications;
 	/** Selecting a view's toggle: the active view takes focus, another one shows. */

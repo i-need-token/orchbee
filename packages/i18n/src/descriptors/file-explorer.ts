@@ -211,6 +211,10 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.empty.noDirectory',
 		'Shown in place of the Explorer tree when the active Workspace has no directory to browse; worded as the Workbench says it in place of terminals.',
 	),
+	openContainingFolder: message(
+		'fileExplorer.actions.openContainingFolder',
+		'Name in keyboard shortcut settings of the commands that show a file or folder selected in this computer’s file manager, VS Code’s name for them on Linux, which says what they do on every system.',
+	),
 	openInTerminal: message(
 		'fileExplorer.actions.openInTerminal',
 		'Explorer context menu command that opens a new terminal tab in the selected folder, or in the folder of the selected file, as VS Code names it.',
@@ -290,6 +294,10 @@ export const fileExplorerMessages = defineMessages({
 	renameFailed: message(
 		'fileExplorer.rename.failed',
 		'Error notification when the Explorer could not rename an item; {name} is its old name and {reason} one of the failure reasons, in lowercase.',
+	),
+	revealInOS: message(
+		'fileExplorer.actions.revealInOS',
+		'Explorer context menu command, editor tab menu command and Action that show the file or folder selected in this computer’s file manager, named as VS Code names it for each system; {system} is windows, macos or linux.',
 	),
 	section: message(
 		'fileExplorer.section.label',

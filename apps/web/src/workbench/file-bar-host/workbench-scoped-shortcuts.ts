@@ -152,6 +152,17 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.tab.compare-with-saved',
 	},
+	// VS Code's Reveal Active File in File Explorer keys.
+	fileTabRevealInOS: {
+		actionId: WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyR', [])],
+			standard: [chord('KeyK', ['mod']), chord('KeyR', [])],
+		},
+		name: { message: fileExplorerMessages.openContainingFolder },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.reveal-in-os',
+	},
 	fileTabClose: {
 		actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTab,
 		defaults: {
@@ -499,6 +510,18 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: fileExplorerMessages.copyRelativePath },
 		scope: 'widget:explorer',
 		shortcutId: FILE_EXPLORER_ACTION_IDS.copyRelativePath,
+	},
+	// VS Code's Reveal in File Explorer keys: its Windows keys on the standard platform, as Copy
+	// Path's, where Linux takes Ctrl+Alt+R.
+	explorerRevealInOS: {
+		actionId: FILE_EXPLORER_ACTION_IDS.revealInOS,
+		defaults: {
+			apple: [chord('KeyR', ['alt', 'mod'])],
+			standard: [chord('KeyR', ['alt', 'shift'])],
+		},
+		name: { message: fileExplorerMessages.openContainingFolder },
+		scope: 'widget:explorer',
+		shortcutId: FILE_EXPLORER_ACTION_IDS.revealInOS,
 	},
 	// VS Code's file operation keys in its Explorer. Enter renames on a Mac, and opens there with
 	// Cmd+Down; without an item to rename it goes on to the tree.

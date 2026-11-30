@@ -40,6 +40,7 @@ export function FileBarColumn({
 	fileOperations,
 	findInFolders,
 	leadingPlace,
+	localFileHost,
 	notifications,
 	onRowPointerDown,
 	onSelectView,
@@ -151,6 +152,7 @@ export function FileBarColumn({
 							activeFile={activeFile}
 							fileOperations={fileOperations}
 							findInFolders={findInFolders}
+							localFileHost={localFileHost}
 							notifications={notifications}
 							openFile={openFile}
 							platform={platform}
