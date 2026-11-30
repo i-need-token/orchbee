@@ -10,6 +10,7 @@ export { useSourceControlNotices } from './hooks/useSourceControlNotices';
 export { useSourceControlPrompts } from './hooks/useSourceControlPrompts';
 export type { SourceControlFocus } from './types/source-control-focus';
 export type {
+	SourceControlCommitMessages,
 	SourceControlNotifications,
 	SourceControlQuickInput,
 } from './types/source-control-ports';

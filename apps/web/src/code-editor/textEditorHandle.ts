@@ -11,7 +11,10 @@ import { textEditorSearchSeed } from './textEditorSearchSeed';
 export interface TextEditorHandleRuntime {
 	readonly editor: Pick<
 		typeof editor,
-		'EndOfLineSequence' | 'OverviewRulerLane' | 'setModelLanguage'
+		| 'EndOfLineSequence'
+		| 'OverlayWidgetPositionPreference'
+		| 'OverviewRulerLane'
+		| 'setModelLanguage'
 	>;
 	readonly languages: Pick<typeof languages, 'getLanguages'>;
 }
@@ -32,6 +35,16 @@ export function textEditorHandle(
 		goToLine: () => startGoToLine(instance, runtime.editor),
 		run: (id) => instance.trigger('orchbee', id, null),
 		searchSeed: () => textEditorSearchSeed(instance),
+		showInCorner: (node) => {
+			const preference = runtime.editor.OverlayWidgetPositionPreference.BOTTOM_RIGHT_CORNER;
+			const widget: editor.IOverlayWidget = {
+				getDomNode: () => node,
+				getId: () => 'orchbee.corner',
+				getPosition: () => ({ preference }),
+			};
+			instance.addOverlayWidget(widget);
+			return () => instance.removeOverlayWidget(widget);
+		},
 		status,
 		subscribeStatus,
 		supportedActions: () =>

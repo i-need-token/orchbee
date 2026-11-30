@@ -1,3 +1,17 @@
+import type { FileWorkspaceSession } from '../../file-session';
+
+/**
+ * The window's commit message tabs, where Git's editor writes a commit's message, as VS Code's Git
+ * opens `COMMIT_EDITMSG`.
+ */
+export interface SourceControlCommitMessages {
+	/**
+	 * Keeps a session and the prompts of its Git until the returned call, whichever Workspace the
+	 * window shows: a commit waits while its message's tab is open.
+	 */
+	keep(session: FileWorkspaceSession): () => void;
+}
+
 /** A row of a quick pick: an item to choose, or a separator with an optional label. */
 export type SourceControlPickEntry<Value> =
 	| {

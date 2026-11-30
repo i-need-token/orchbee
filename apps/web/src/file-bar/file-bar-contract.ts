@@ -13,6 +13,7 @@ import type {
 import type { FileResource, FileWorkspaceSession } from '../file-session';
 import type {
 	scmOverlayChanges,
+	SourceControlCommitMessages,
 	SourceControlNotifications,
 	SourceControlQuickInput,
 } from '../source-control';
@@ -61,6 +62,8 @@ export interface FileBarColumnProps {
 	readonly activeFile: FileResource | null;
 	/** The view the column shows. */
 	readonly activeView: FileBarViewId;
+	/** The window's commit message tabs, where Source Control's commits are written. */
+	readonly commitMessages: SourceControlCommitMessages;
 	/** What the Explorer's file operations share with the window. */
 	readonly fileOperations: FileBarFileOperations;
 	/**

@@ -227,14 +227,15 @@ class ReferenceOverlay {
 					return [{ kind: 'save', tabs: unsaved }];
 				}
 				this.pending = null;
-				const closed = this.close(pending.ids);
-				return unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }, ...closed] : closed;
+				this.close(pending.ids);
+				return unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }] : [];
 			}
 			case 'close-saved': {
 				const pending = this.pending;
 				if (pending?.saving !== true) return [];
 				this.pending = null;
-				return this.close(pending.ids.filter((id) => !event.failedIds.includes(id)));
+				this.close(pending.ids.filter((id) => !event.failedIds.includes(id)));
+				return [];
 			}
 			case 'tabs-retargeted': {
 				const opened = new Set(this.row.map((tab) => tab.id));
@@ -261,8 +262,8 @@ class ReferenceOverlay {
 						input,
 						unsaved: isUnsaved,
 					}));
-				const closed = this.close(event.ids);
-				return unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }, ...closed] : closed;
+				this.close(event.ids);
+				return unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }] : [];
 			}
 		}
 	}
@@ -379,19 +380,13 @@ class ReferenceOverlay {
 		if (active || this.active === null) this.activate(id);
 	}
 
-	/** Closes the tabs, inactive ones first, and tells their content in closing order. */
-	private close(ids: readonly string[]): FileOverlayEffect[] {
+	/** Closes the tabs, inactive ones first. */
+	private close(ids: readonly string[]): void {
 		const unique = [...new Set(ids)].filter((id) => this.tab(id) !== undefined);
 		const ordered = [
 			...unique.filter((id) => id !== this.active),
 			...unique.filter((id) => id === this.active),
 		];
-		const closed: {
-			readonly deleted: boolean;
-			readonly id: string;
-			readonly input: FileTabInput;
-			readonly unsaved: boolean;
-		}[] = [];
 		this.batches += 1;
 		for (const id of ordered) {
 			const index = this.row.findIndex((tab) => tab.id === id);
@@ -402,9 +397,7 @@ class ReferenceOverlay {
 			if (this.active === id) this.active = this.recent[0] ?? null;
 			this.closed.push({ batch: this.batches, id, index, input: tab.input, sticky: tab.sticky });
 			if (this.closed.length > 20) this.closed.shift();
-			closed.push({ deleted: tab.deleted, id, input: tab.input, unsaved: tab.unsaved });
 		}
-		return closed.length === 0 ? [] : [{ kind: 'closed', tabs: closed }];
 	}
 
 	private requestClose(target: FileTabCloseTarget): FileOverlayEffect[] {
@@ -458,7 +451,10 @@ class ReferenceOverlay {
 		const present = [...new Set(ids)].filter((id) => this.tab(id) !== undefined);
 		if (present.length === 0) return [];
 		const firstUnsaved = present.find((id) => this.tab(id)?.unsaved === true);
-		if (firstUnsaved === undefined) return this.close(present);
+		if (firstUnsaved === undefined) {
+			this.close(present);
+			return [];
+		}
 		this.activate(firstUnsaved);
 		this.pending = { ids: present, saving: false };
 		return [];

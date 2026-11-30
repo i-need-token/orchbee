@@ -34,6 +34,7 @@ import {
 } from '../model/scm-repository-row';
 import type { ScmLocalActivity, SourceControlModel } from '../model/SourceControlModel';
 import type {
+	SourceControlCommitMessages,
 	SourceControlNotifications,
 	SourceControlPickEntry,
 	SourceControlQuickInput,
@@ -141,6 +142,7 @@ interface ScmGitMemory {
 
 /** What the Git Actions work with while the view shows a Workspace. */
 interface ScmGitActionsOptions {
+	readonly commitMessages: SourceControlCommitMessages;
 	readonly intl: IntlShape;
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
@@ -152,7 +154,7 @@ function registerGitActions(
 	typed: TypedActionRuntime<ScmGitActionCatalog>,
 	scope: ActionScope,
 	memory: ScmGitMemory,
-	{ intl, model, notifications, quickInput, session }: ScmGitActionsOptions,
+	{ commitMessages, intl, model, notifications, quickInput, session }: ScmGitActionsOptions,
 ): ActionDisposable {
 	const summaryOf = (repository: string): GitRepositorySummary | null =>
 		model.state.repositories.find(({ summary }) => summary.repository === repository)?.summary ??
@@ -463,10 +465,10 @@ function registerGitActions(
 	/**
 	 * VS Code's `commitWithAnyInput` with its default settings: with nothing staged, smart commit
 	 * stages every change, after its question unless `git.enable_smart_commit` is on; with nothing to
-	 * commit it says so; an empty input asks for the message, apart from an amend, which keeps the
-	 * last one, and a rebase, which keeps the commit's own. After the commit the input empties, and
-	 * the post-commit command runs: the one asked for, else the one the button remembers. A rebase
-	 * continues without one, as VS Code's `rebaseCommit` does.
+	 * commit it says so; an empty input leaves the message to Git's editor, a tab of the overlay,
+	 * which an amend starts with the last one, apart from a rebase, which keeps the commit's own.
+	 * After the commit the input empties, and the post-commit command runs: the one asked for, else
+	 * the one the button remembers. A rebase continues without one, as VS Code's `rebaseCommit` does.
 	 */
 	const commit = async (
 		context: ActionExecutionContext,
@@ -497,51 +499,43 @@ function registerGitActions(
 			return tell(sourceControlMessages.commitNoChanges, 'info');
 		}
 		const input = model.input(repository);
-		let text = input.value;
-		if (text === '' && !(amend && summary.head.commit !== null) && !rebasing) {
-			const branch = scmHeadShortName(summary);
-			const answer = await quickInput.input({
-				ignoreFocusOut: true,
-				placeholder:
-					branch === null
-						? intl.formatMessage(sourceControlMessages.commitMessagePlaceholderNoBranch)
-						: intl.formatMessage(sourceControlMessages.commitMessagePlaceholder, { branch }),
-				prompt: intl.formatMessage(sourceControlMessages.commitMessagePrompt),
-			});
-			if (answer.kind === 'cancelled' || answer.value === '' || context.signal.aborted) {
-				return CANCELLED;
-			}
-			text = answer.value;
-		}
+		const text = input.value;
+		const editor = text === '' && !rebasing;
 		// A press of the button or its menu chose the post-commit command, which it now remembers.
 		if (post !== undefined && !rebasing) model.remember(repository, post);
 		context.markCommitted();
 		const mutation = {
 			all,
 			amend,
-			message: { kind: 'text', text },
+			message: editor ? ({ kind: 'editor' } as const) : ({ kind: 'text', text } as const),
 			noVerify: false,
 			op: 'commit',
 			repository,
 			signoff: false,
 		} as const;
-		const result = await during(repository, 'committing', () =>
-			session.git.run(gitRequestId(), mutation, context.signal),
-		);
-		// A failed commit keeps the remembered command for the next press, as VS Code's does.
-		if (result.kind === 'error') return settle(result.error);
-		if (text !== '') input.set('');
-		if (rebasing) return COMPLETED;
-		const after = input.remembered ?? null;
+		// The message's tab stays open as long as the person likes, whichever Workspace shows then.
+		const release = editor ? commitMessages.keep(session) : null;
 		try {
-			if (after === null) return COMPLETED;
-			const outcome = await during(repository, 'postCommit', () =>
-				after === 'push' ? push(context, repository) : sync(context, repository),
+			const result = await during(repository, 'committing', () =>
+				session.git.run(gitRequestId(), mutation, context.signal),
 			);
-			// The commit stands whatever its push or sync answers, unless that fails.
-			return outcome.kind === 'failed' ? outcome : COMPLETED;
+			// A failed commit keeps the remembered command for the next press, as VS Code's does.
+			if (result.kind === 'error') return settle(result.error);
+			if (text !== '') input.set('');
+			if (rebasing) return COMPLETED;
+			const after = input.remembered ?? null;
+			try {
+				if (after === null) return COMPLETED;
+				const outcome = await during(repository, 'postCommit', () =>
+					after === 'push' ? push(context, repository) : sync(context, repository),
+				);
+				// The commit stands whatever its push or sync answers, unless that fails.
+				return outcome.kind === 'failed' ? outcome : COMPLETED;
+			} finally {
+				model.remember(repository, undefined);
+			}
 		} finally {
-			model.remember(repository, undefined);
+			release?.();
 		}
 	};
 

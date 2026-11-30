@@ -16,7 +16,9 @@ import {
 	dispatchFileOverlayEvent,
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
+	fileTabFile,
 	fileTabPath,
+	fileTabTitle,
 	loadFileOverlay,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
@@ -35,6 +37,7 @@ import {
 	type FileOverlayState,
 	type FileOverlayStore,
 	type FileOverlayTitleActions,
+	type FileTabCommitMessageInput,
 	type FileTabContentPort,
 } from '../../file-overlay';
 import { isInFileBarTogglesRow, type FileBarPosition } from '../../file-bar';
@@ -124,8 +127,8 @@ interface UseWorkbenchFileOverlayOptions {
 	/** Adds the shown overlay to the region cycle. */
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
 	/**
-	 * The content behind the tabs, which saves and reverts them for the save question and hears every
-	 * close; absent while no view shows their content, so no tab can have unsaved edits.
+	 * The content behind the tabs, which saves and reverts them for the save question; absent while no
+	 * view shows their content, so no tab can have unsaved edits.
 	 */
 	readonly tabContent?: FileTabContentPort | undefined;
 	/** The active Workspace's terminals, which the terminal area shows; null outside a Workspace. */
@@ -175,6 +178,11 @@ export interface WorkbenchFileOverlayView {
 	readonly focusFront: () => void;
 	/** Present while the shown Workspace's overlay is not closed and its chunk has loaded. */
 	readonly host: WorkbenchFileOverlayHost | null;
+	/**
+	 * Opens a commit's message in a Workspace's overlay, pinned and, in the shown one, with the keys, as
+	 * VS Code shows the message Git asks for.
+	 */
+	readonly openCommitMessage: (workspaceId: string, input: FileTabCommitMessageInput) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
 	/** VS Code's save question, which a Desktop quit asks; null until the overlay's chunk has loaded. */
@@ -236,7 +244,6 @@ function coversFocusRegion(
 
 /** Without a view of the tabs' content no tab gains unsaved edits, so no save is ever asked of it. */
 const NO_TAB_CONTENT: FileTabContentPort = {
-	closed: () => undefined,
 	revert: () => undefined,
 	save: (tabs) => Promise.resolve(tabs.map((tab) => tab.id)),
 };
@@ -339,8 +346,8 @@ export function useWorkbenchFileOverlay({
 						const { tabs } = store.state.getState();
 						const input = tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input;
 						// A diff names the working tree's file by its right side, as VS Code's modified side.
-						const side = input?.kind === 'change' ? input.right : input;
-						return side?.kind === 'file' ? side.resource : null;
+						const file = input === undefined ? null : fileTabFile(input);
+						return file?.resource ?? null;
 					},
 		[store],
 	);
@@ -552,7 +559,7 @@ export function useWorkbenchFileOverlay({
 					id,
 					italic: id === tabs.previewId,
 					kind: 'item',
-					label: input.kind === 'file' || input.kind === 'untitled' ? name : input.title,
+					label: fileTabTitle(input) ?? name,
 					value: id,
 				} as const,
 			];
@@ -585,6 +592,12 @@ export function useWorkbenchFileOverlay({
 		const overlay = overlayReference.current;
 		focusWaiting.current = focus && overlay === null;
 		if (focus) overlay?.focus();
+	});
+	const openCommitMessage = useMemoizedFn((id: string, input: FileTabCommitMessageInput) => {
+		workspaceTabs(id).dispatch({ input, preview: false, type: 'file-opened' });
+		if (id !== workspaceId) return;
+		fileOpened();
+		focusOverlay(true);
 	});
 	const focusFront = useMemoizedFn(() => {
 		if (store?.state.getState().mode.kind === 'open') focusOverlay(true);
@@ -745,6 +758,7 @@ export function useWorkbenchFileOverlay({
 		activeFile,
 		focusFront,
 		host,
+		openCommitMessage,
 		openFile,
 		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,
 		searchSeed,

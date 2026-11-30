@@ -32,6 +32,14 @@ export const FILE_OVERLAY_GIT_ACTION_IDS = {
 	unstageRanges: 'file-overlay.ranges.unstage',
 } as const;
 
+/**
+ * VS Code's Commit and Cancel on a commit message, which exist while the overlay shows the message.
+ */
+export const FILE_OVERLAY_COMMIT_MESSAGE_ACTION_IDS = {
+	accept: 'file-overlay.commit-message.accept',
+	discard: 'file-overlay.commit-message.discard',
+} as const;
+
 /** A range of a text file by its 1-based lines and columns, as Monaco's. */
 export interface FileTextRange {
 	readonly endColumn: number;

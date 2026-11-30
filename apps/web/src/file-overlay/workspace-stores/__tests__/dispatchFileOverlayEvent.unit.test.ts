@@ -16,7 +16,6 @@ function savingAll(save: FileTabContentPort['save']) {
 		store.dispatch({ id: `file:${path}`, type: 'unsaved-changed', unsaved: true });
 	}
 	const content = {
-		closed: vi.fn<(tabs: readonly FileTab[]) => void>(),
 		revert: vi.fn<(tabs: readonly FileTab[]) => void>(),
 		save: vi.fn<FileTabContentPort['save']>(save),
 	};
@@ -41,20 +40,16 @@ describe('running the file overlay effects', () => {
 		await settled();
 
 		expect(openIds()).toEqual(['file:/b']);
-		expect(content.closed.mock.calls.map(([tabs]) => tabs.map((tab) => tab.id))).toEqual([
-			['file:/a'],
-		]);
 		expect(content.revert).not.toHaveBeenCalled();
 	});
 
 	it('keeps every tab when the save itself fails, so the next close asks again', async () => {
-		const { content, openIds, ports, settled, store } = savingAll(() =>
+		const { openIds, ports, settled, store } = savingAll(() =>
 			Promise.reject(new Error('The disk is full')),
 		);
 		await settled();
 
 		expect(openIds()).toEqual(['file:/a', 'file:/b']);
-		expect(content.closed).not.toHaveBeenCalled();
 		dispatchFileOverlayEvent(store, { target: { kind: 'all' }, type: 'close-requested' }, ports);
 		expect(store.state.getState().tabs.pendingClose?.phase).toBe('deciding');
 	});

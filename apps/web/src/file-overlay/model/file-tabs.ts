@@ -135,11 +135,6 @@ export type FileTabsEvent =
 
 /** What closing tabs asks of their content; a save's outcome returns as a later event. */
 export type FileTabsEffect =
-	/**
-	 * These tabs closed, in closing order, once any save question about them settled. A preview that
-	 * a new preview replaces is not closed.
-	 */
-	| { readonly kind: 'closed'; readonly tabs: readonly FileTab[] }
 	/** Drop these tabs' edits, so content that another tab still shows matches the disk again. */
 	| { readonly kind: 'revert'; readonly tabs: readonly FileTab[] }
 	/** Save these tabs, then report `close-saved` with the ones that failed. */
@@ -184,6 +179,8 @@ export function fileTabId(input: FileTabInput): string {
 			return sideId(input);
 		case 'change':
 			return `change:${sideId(input.left)}|${sideId(input.right)}`;
+		case 'commit-message':
+			return `commit-message:${input.resource.key}`;
 		case 'multi-diff':
 			return `multi-diff:${input.group}:${input.repository}`;
 		case 'untitled':
@@ -192,12 +189,21 @@ export function fileTabId(input: FileTabInput): string {
 }
 
 /**
- * The working tree's file a tab shows in an editor that writes it: its own, or the right side of a
- * change, which VS Code's diff editor saves; null for anything else.
+ * The file a tab shows in an editor that writes it: its own, a commit message's, or the right side of
+ * a change, which VS Code's diff editor saves; null for anything else.
  */
 export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
-	if (input.kind === 'file') return input;
-	return input.kind === 'change' && input.right.kind === 'file' ? input.right : null;
+	switch (input.kind) {
+		case 'change':
+			return input.right.kind === 'file' ? input.right : null;
+		case 'commit-message':
+			return { kind: 'file', resource: input.resource };
+		case 'file':
+			return input;
+		case 'multi-diff':
+		case 'untitled':
+			return null;
+	}
 }
 
 /**
@@ -205,9 +211,22 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
  * right side's, as VS Code names a diff by its modified side, or a multi-diff's repository's.
  */
 export function fileTabPath(input: FileTabInput): string {
-	if (input.kind === 'multi-diff') return input.repository;
-	if (input.kind === 'untitled') return input.name;
-	return (input.kind === 'file' ? input : input.right).resource.path;
+	switch (input.kind) {
+		case 'change':
+			return input.right.resource.path;
+		case 'commit-message':
+		case 'file':
+			return input.resource.path;
+		case 'multi-diff':
+			return input.repository;
+		case 'untitled':
+			return input.name;
+	}
+}
+
+/** The title its opener gave a tab, or null where the tab is named after its file. */
+export function fileTabTitle(input: FileTabInput): string | null {
+	return input.kind === 'change' || input.kind === 'multi-diff' ? input.title : null;
 }
 
 function draftOf(tabs: FileTabs): FileTabsDraft {
@@ -416,18 +435,14 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 
 /**
  * Closes tabs in the order given, inactive ones first and the active one last, so the most recent
- * remaining tab becomes active. They form one batch for Reopen Closed Editor and one effect telling
- * their content that they closed.
+ * remaining tab becomes active. They form one batch for Reopen Closed Editor, without a commit's
+ * message, whose commit has read it by then.
  */
-function close(draft: FileTabsDraft, ids: readonly string[]): readonly FileTabsEffect[] {
+function close(draft: FileTabsDraft, ids: readonly string[]): void {
 	const batch: ClosedFileTab[] = [];
-	const closed: FileTab[] = [];
 	const take = (id: string): void => {
-		const tab = draft.tabs[indexOfTab(draft, id)];
 		const entry = remove(draft, id, true);
-		if (tab === undefined || entry === null) return;
-		batch.push(entry);
-		closed.push(tab);
+		if (entry !== null && entry.input.kind !== 'commit-message') batch.push(entry);
 	};
 	let closesActive = false;
 	for (const id of new Set(ids)) {
@@ -436,7 +451,6 @@ function close(draft: FileTabsDraft, ids: readonly string[]): readonly FileTabsE
 	}
 	if (closesActive && draft.activeId !== null) take(draft.activeId);
 	remember(draft, batch);
-	return closed.length === 0 ? NO_EFFECTS : [{ kind: 'closed', tabs: closed }];
 }
 
 /**
@@ -555,7 +569,10 @@ function requestClose(draft: FileTabsDraft, target: FileTabCloseTarget): readonl
 	if (ids.length === 0) return NO_EFFECTS;
 	const unsaved = unsavedFileTabs(draft.tabs, ids);
 	const first = ids.find((id) => unsaved.some((tab) => tab.id === id));
-	if (first === undefined) return close(draft, ids);
+	if (first === undefined) {
+		close(draft, ids);
+		return NO_EFFECTS;
+	}
 	activate(draft, first);
 	draft.pendingClose = { ids, phase: 'deciding' };
 	return NO_EFFECTS;
@@ -616,8 +633,8 @@ function decide(
 		return [{ kind: 'save', tabs: unsaved }];
 	}
 	draft.pendingClose = null;
-	const closed = close(draft, pending.ids);
-	return unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }, ...closed] : closed;
+	close(draft, pending.ids);
+	return unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }] : NO_EFFECTS;
 }
 
 /**
@@ -676,8 +693,8 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			if (draft.pendingClose !== null) break;
 			const ids = [...new Set(event.ids)].filter((id) => indexOfTab(draft, id) >= 0);
 			const unsaved = unsavedFileTabs(draft.tabs, ids);
-			const closed = close(draft, ids);
-			effects = unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }, ...closed] : closed;
+			close(draft, ids);
+			if (unsaved.length > 0) effects = [{ kind: 'revert', tabs: unsaved }];
 			break;
 		}
 		case 'close-requested':
@@ -693,7 +710,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			if (pending?.phase !== 'saving') break;
 			const failed = new Set(event.failedIds);
 			draft.pendingClose = null;
-			effects = close(
+			close(
 				draft,
 				pending.ids.filter((id) => !failed.has(id)),
 			);
@@ -726,8 +743,8 @@ function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
 	// A multi-diff restores where its list is left, as VS Code's reveals nothing then.
 	if (input.kind === 'multi-diff') return { ...input, reveal: null };
 	if (input.kind === 'file') return input;
-	// A new file's text is in memory alone.
-	if (input.kind === 'untitled') return null;
+	// A new file's text is in memory alone, and a commit's message is its commit's.
+	if (input.kind === 'untitled' || input.kind === 'commit-message') return null;
 	const { left, right } = input;
 	return (left === null || isRestorableSide(left)) && isRestorableSide(right)
 		? { ...input, left, right }

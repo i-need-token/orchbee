@@ -596,7 +596,7 @@ export function useWorkbenchFileSaves({
 		},
 	);
 	return React.useMemo<WorkbenchFileSavesView>(
-		() => ({ content: { closed: () => undefined, revert, save }, saveText, saves }),
+		() => ({ content: { revert, save }, saveText, saves }),
 		[revert, save, saveText, saves],
 	);
 }

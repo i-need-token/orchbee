@@ -17,9 +17,9 @@ import styles from './FileTabContent.module.css';
 
 /**
  * The active tab's content: its file in the text editor or the image preview, each keeping one
- * editor while it shows and moving it from file to file, or the change or group of changes Source
- * Control opened in it. Nothing shows while the code editor loads, and a chunk that failed to load
- * says so, as VS Code says an editor failed to open, with Try Again.
+ * editor while it shows and moving it from file to file, a commit's message among them, or the
+ * change or group of changes Source Control opened in it. Nothing shows while the code editor loads,
+ * and a chunk that failed to load says so, as VS Code says an editor failed to open, with Try Again.
  */
 export function FileTabContent(): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -71,6 +71,7 @@ export function FileTabContent(): ReactNode {
 				/>
 			) : (
 				<FileTabTextEditor
+					commitMessage={input.kind === 'commit-message'}
 					document={hold.document}
 					name={name}
 					runtime={runtime}

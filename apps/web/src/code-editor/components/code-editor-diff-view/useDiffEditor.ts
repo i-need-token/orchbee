@@ -36,6 +36,7 @@ export interface DiffEditorRuntime extends TextEditorHandleRuntime {
 		typeof editor,
 		| 'EndOfLineSequence'
 		| 'MouseTargetType'
+		| 'OverlayWidgetPositionPreference'
 		| 'OverviewRulerLane'
 		| 'createDiffEditor'
 		| 'setModelLanguage'

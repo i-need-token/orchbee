@@ -1,0 +1,19 @@
+/* VS Code's floating toolbar over an editor: its widget surface, rounded, with a thin border. */
+.root {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+}
+
+.cancel {
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.cancel:is(:hover, :focus-visible) {
+	color: var(--ob-sys-color-icon-hover);
+}

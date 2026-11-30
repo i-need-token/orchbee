@@ -3,12 +3,6 @@ import type { FileOverlayStore } from './FileOverlayRegistry';
 
 /** What closing tabs asks of the content behind them; whoever shows the content answers. */
 export interface FileTabContentPort {
-	/**
-	 * Hears the tabs a close took, in closing order, once any save question about them settled: the
-	 * content lets them go, and closing a commit message tab completes its commit, as closing VS Code's
-	 * commit editor does.
-	 */
-	readonly closed: (tabs: readonly FileTab[]) => void;
 	/** Drops these tabs' edits after Don't Save, so the content matches the disk again. */
 	readonly revert: (tabs: readonly FileTab[]) => void;
 	/**
@@ -48,9 +42,6 @@ export function dispatchFileOverlayEvent(
 	if (store.state.getState().tabs.activeId !== activeId) giveKeys?.();
 	for (const effect of effects) {
 		switch (effect.kind) {
-			case 'closed':
-				ports.content.closed(effect.tabs);
-				break;
 			case 'focus-terminal':
 				ports.focusTerminal();
 				break;

@@ -81,7 +81,6 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 		}
 	}
 	const content = {
-		closed: vi.fn<(tabs: readonly FileTab[]) => void>(),
 		revert: vi.fn<(tabs: readonly FileTab[]) => void>(),
 		save: vi.fn<FileTabContentPort['save']>(() => Promise.resolve([])),
 	};
@@ -179,7 +178,6 @@ describe('the file overlay save question', () => {
 
 		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 		expect(content.revert.mock.calls.map(([tabs]) => tabs.length)).toEqual([12]);
-		expect(content.closed.mock.calls.map(([tabs]) => tabs.length)).toEqual([12]);
 		expect(openIds()).toEqual([]);
 		expect(store.state.getState().mode.kind).toBe('closed');
 		await waitFor(() => expect(returnFocus).toHaveBeenCalledOnce());

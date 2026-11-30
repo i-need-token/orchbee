@@ -131,17 +131,13 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.actions.collapseAll',
 		'Group menu Action that collapses every folder of the group in tree view.',
 	),
-	commitMessagePlaceholder: message(
-		'sourceControl.commit.messagePlaceholder',
-		'Placeholder of the prompt for a commit message; branch is the current branch.',
+	commitMessageAccept: message(
+		'sourceControl.commit.messageAccept',
+		'Button over a commit message’s editor, and its Action, that commits with the message, as VS Code’s Commit.',
 	),
-	commitMessagePlaceholderNoBranch: message(
-		'sourceControl.commit.messagePlaceholderNoBranch',
-		'Placeholder of the prompt for a commit message without a branch.',
-	),
-	commitMessagePrompt: message(
-		'sourceControl.commit.messagePrompt',
-		'Prompt asking for a commit message when the input is empty.',
+	commitMessageDiscard: message(
+		'sourceControl.commit.messageDiscard',
+		'Button over a commit message’s editor, and its Action, that empties the message so that nothing is committed, as VS Code’s Cancel.',
 	),
 	commitNoChanges: message(
 		'sourceControl.commit.noChanges',

@@ -3,7 +3,7 @@ import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
-import { fileTabLabels, fileTabPath } from '../../../../../../../model';
+import { fileTabLabels, fileTabPath, fileTabTitle } from '../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostHandContentFocus,
@@ -145,7 +145,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 								domId={fileTabDomId(idPrefix, index)}
 								fileName={input.kind === 'multi-diff' ? null : fileName}
 								key={tab.id}
-								name={input.kind === 'file' || input.kind === 'untitled' ? fileName : input.title}
+								name={fileTabTitle(input) ?? fileName}
 								panelId={panelId}
 								path={path}
 								preview={tab.id === tabs.previewId}

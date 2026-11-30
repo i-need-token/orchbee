@@ -538,7 +538,8 @@ Status output is capped by entries and content by the Client's `limit`; other st
   host-key confirmation and editor.
 - A prompt goes to the Client that started the operation while it is connected, else to the most
   recently focused connected Client that views the Workspace and holds `lifecycle`; with none, and
-  for background operations, the helper gets an empty answer at once. Esc answers empty.
+  for background operations, the helper gets an empty answer at once, or fails for an editor, so Git
+  abandons the message. Esc answers empty.
 - An answer is written to the helper and dropped: never logged, persisted, cached or echoed into Git
   Output. Zeroization is not claimed.
 - The user's credential helpers run first, as git orders them.

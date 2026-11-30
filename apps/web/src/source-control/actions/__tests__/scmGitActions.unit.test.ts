@@ -138,7 +138,14 @@ async function sourceControl(options: SourceControlOptions = {}) {
 	};
 	const { asked, quickInput } = scriptedQuickInput(options.pick ?? (() => null));
 	const actions = scmGitActions(runtime, scope);
-	actions.register({ intl: createOrchbeeIntl('en-US'), model, notifications, quickInput, session });
+	actions.register({
+		commitMessages: { keep: () => () => undefined },
+		intl: createOrchbeeIntl('en-US'),
+		model,
+		notifications,
+		quickInput,
+		session,
+	});
 	const ran = (): readonly GitMutation[] => port.git.runs().map(({ mutation }) => mutation);
 	return { asked, commands: actions.commands, model, notifications, port, ran, settings };
 }

@@ -108,6 +108,9 @@ const TOKEN_COLORS: readonly (readonly [token: string, color: string])[] = [
 	['string.key', '--ob-sys-color-syntax-attribute'],
 	['variable', '--ob-sys-color-syntax-variable'],
 	['predefined', '--ob-sys-color-syntax-variable'],
+	['markup.changed', '--ob-sys-color-syntax-keyword'],
+	['markup.inserted', '--ob-sys-color-syntax-constant'],
+	['markup.deleted', '--ob-sys-color-syntax-string'],
 	['invalid', '--ob-sys-color-status-danger'],
 ];
 

@@ -135,8 +135,8 @@ export type CodeEditorSearchSeed =
 
 /**
  * What a text view's owner may do with its editor while the editor exists: list and run the
- * editor's own actions, give it the keys, and read and run what VS Code's status bar shows for it. It
- * holds no Monaco object, so it crosses into code that never loads Monaco.
+ * editor's own actions, give it the keys, read and run what VS Code's status bar shows for it, and
+ * show a widget over it. It holds no Monaco object, so it crosses into code that never loads Monaco.
  */
 export interface CodeEditorTextHandle {
 	/** Starts a change of the indentation of the model the editor shows; null while it shows none. */
@@ -168,6 +168,11 @@ export interface CodeEditorTextHandle {
 	 * the editor does not offer it now.
 	 */
 	run(id: string): void;
+	/**
+	 * Shows `node` at the editor's bottom right, clear of its scrollbars and minimap, while the editor
+	 * shows a model, until the function returned runs.
+	 */
+	showInCorner(node: HTMLElement): () => void;
 	/**
 	 * What VS Code's status bar shows of the model the editor shows; null while it shows none. The
 	 * same object returns until a part of it changes.

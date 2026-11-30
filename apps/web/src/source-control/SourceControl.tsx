@@ -46,6 +46,7 @@ import type { SourceControlViewStateStorage } from './model/source-control-view-
 import { scmWelcomeItems } from './model/scmWelcomeItems';
 import type { SourceControlFocus } from './types/source-control-focus';
 import type {
+	SourceControlCommitMessages,
 	SourceControlNotifications,
 	SourceControlQuickInput,
 } from './types/source-control-ports';
@@ -56,6 +57,8 @@ interface SourceControlProps {
 	readonly actionRuntime: ActionRuntime;
 	/** The scope Source Control's own Actions nest in while it shows. */
 	readonly actionScope: ActionScope;
+	/** Where the message of a commit without one in the input is written. */
+	readonly commitMessages: SourceControlCommitMessages;
 	/** Where Git failures and VS Code's other Git messages are told. */
 	readonly notifications: SourceControlNotifications;
 	/** Which platform's keys and clicks the trees answer to. */
@@ -137,6 +140,7 @@ function useRepositoryRenderer(
 export function SourceControl({
 	actionRuntime,
 	actionScope,
+	commitMessages,
 	notifications,
 	platform,
 	quickInput,
@@ -172,6 +176,7 @@ export function SourceControl({
 		session,
 	});
 	const gitCommands = useScmGitActions({
+		commitMessages,
 		model,
 		notifications,
 		quickInput,

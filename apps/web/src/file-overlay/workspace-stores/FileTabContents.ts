@@ -4,7 +4,7 @@ import type {
 	CodeEditorOverlayHold,
 } from '../../code-editor';
 import type { FilePathRules, FileResource, FileSessionRegistry } from '../../file-session';
-import type { FileTabMultiDiff } from '../file-tab-inputs';
+import type { FileTabInput, FileTabMultiDiff } from '../file-tab-inputs';
 import {
 	fileTabFile,
 	fileTabId,
@@ -34,6 +34,15 @@ export interface FileTabShown {
 }
 
 /**
+ * The tab whose unsaved edits outlive the overlay: a new file's, or the own tab of the file a tab
+ * writes; null for a commit's message, which its commit does not outlive.
+ */
+function heldInput(input: FileTabInput): FileTabEdits['input'] | null {
+	if (input.kind === 'untitled') return input;
+	return input.kind === 'commit-message' ? null : fileTabFile(input);
+}
+
+/**
  * The content behind one Workspace's file tabs. A tab holds its file's document from the first time
  * it is active, as VS Code resolves an editor's model when the editor first shows, until it leaves
  * the row, closed or replaced as the preview, so switching back to it shows the document as it was.
@@ -41,9 +50,10 @@ export interface FileTabShown {
  * it is attached; from then on the tabs are followed whether the overlay shows or not. A change that
  * Source Control opened holds its documents from its content, only while it shows, except that its
  * tab holds the working tree's file on its right, whose edits outlast the change's showing. A new
- * file's tab holds a document of its own, which goes with the tab. Each tab shows whether its text
- * document holds unsaved edits, as VS Code's tab shows its dirty model, and whether its file is gone
- * from disk, as VS Code decorates an orphaned file's tab.
+ * file's tab holds a document of its own, which goes with the tab, and a commit message's holds its
+ * file's, which Git names while the commit waits. Each tab shows whether its text document holds
+ * unsaved edits, as VS Code's tab shows its dirty model, and whether its file is gone from disk, as
+ * VS Code decorates an orphaned file's tab.
  */
 export class FileTabContents {
 	/** Tabs that show their file in the text editor whatever its name, by Open in Text Editor. */
@@ -209,7 +219,7 @@ export class FileTabContents {
 		const shown = tabs[index]?.input;
 		const hold = this.holds.get(tabId);
 		if (shown === undefined || hold?.kind !== 'text' || hold.document.wasLetGo) return null;
-		const input = shown.kind === 'untitled' ? shown : fileTabFile(shown);
+		const input = heldInput(shown);
 		if (input === null) return null;
 		// A change's edits are its file's, which the file's own tab holds or brings back beside it.
 		const own = input === shown;

@@ -639,6 +639,7 @@ export function Workbench({
 								? fileBarView.fileBar.position === 'right'
 								: fileBarOverlay.atWindowEnd
 						}
+						commitMessages={fileBarView.commitMessages}
 						fileOperations={fileBarView.fileOperations}
 						findInFolders={fileBarContent.findInFolders}
 						localFileHost={fileBarView.localFileHost}

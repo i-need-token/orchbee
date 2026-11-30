@@ -50,8 +50,9 @@ function oneLine(text: string): string {
  * questions here, and ssh reads an empty answer to those as yes. A question Git stops waiting for
  * closes unanswered, and so does every question still open when the presenter ends with its
  * Workspace, which the backend then routes to another window viewing the Workspace or answers
- * empty. An editor prompt is declined at once until a tab can edit the message, so Git abandons the
- * message rather than waiting for hours. An answer is sent and dropped, never kept.
+ * empty; where the window keeps the Workspace's prompts, as a commit's message does, the question
+ * shows again with the Workspace. A message's editor is a tab's, not asked here. An answer is sent
+ * and dropped, never kept.
  */
 export class ScmPromptPresenter {
 	#disposed = false;
@@ -85,12 +86,8 @@ export class ScmPromptPresenter {
 			this.#close(event.id);
 			return;
 		}
-		const { prompt } = event;
-		if (prompt.kind === 'editor') {
-			this.#answer(prompt.id, DECLINED);
-			return;
-		}
-		this.#queue.push(prompt);
+		if (event.prompt.kind === 'editor') return;
+		this.#queue.push(event.prompt);
 		this.#showNext();
 	}
 

@@ -13,6 +13,7 @@ import { WorkbenchQuickInputSurface } from '../components/workbench-search-surfa
 import { useWorkbenchQuickInputSessions } from '../components/workbench-search-surface/hooks/useWorkbenchQuickInputSessions';
 import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
 import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
+import { useWorkbenchCommitMessages } from './useWorkbenchCommitMessages';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchQuitQuestion } from './useWorkbenchQuitQuestion';
@@ -94,7 +95,7 @@ export function useWorkbenchFileBarHost({
 		tabContent.revert(tabs),
 	);
 	const lateTabContent = React.useMemo<FileTabContentPort>(
-		() => ({ closed: () => undefined, revert: revertTabs, save: saveTabs }),
+		() => ({ revert: revertTabs, save: saveTabs }),
 		[revertTabs, saveTabs],
 	);
 	// The overlay, which is built after the File Bar, shows editors that Source Control serves too.
@@ -168,6 +169,11 @@ export function useWorkbenchFileBarHost({
 		workspaces: view.projectWorkspaceState.workspaces,
 	});
 	if (editorsShown !== (fileOverlay.host !== null)) setEditorsShown(fileOverlay.host !== null);
+	const commitMessages = useWorkbenchCommitMessages({
+		fileOverlay,
+		session: fileBar.gitSession?.session ?? null,
+		sessions,
+	});
 	const openTerminalFile = useWorkbenchTerminalFileLinks({
 		actionScope: view.actionScope,
 		openFile: fileOverlay.openFile,
@@ -302,6 +308,7 @@ export function useWorkbenchFileBarHost({
 	const replacePreviews = useMemoizedFn((id: string) => fileOperations.previews(id));
 	return {
 		codeEditor,
+		commitMessages,
 		fileBar,
 		fileOperations,
 		fileOverlay,

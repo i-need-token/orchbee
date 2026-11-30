@@ -60,9 +60,8 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.checkout.syncing': '{head}，正在同步更改…',
 	'sourceControl.closedRepositories.placeholder': '选择要重新打开的仓库',
 	'sourceControl.closedRepositories.title': '重新打开已关闭的仓库',
-	'sourceControl.commit.messagePlaceholder': '消息(在“{branch}”上提交)',
-	'sourceControl.commit.messagePlaceholderNoBranch': '提交消息',
-	'sourceControl.commit.messagePrompt': '请提供提交消息',
+	'sourceControl.commit.messageAccept': '提交',
+	'sourceControl.commit.messageDiscard': '取消',
 	'sourceControl.commit.noChanges': '没有要提交的更改。',
 	'sourceControl.discard.mixed.description':
 		'{os, select, macos {{untracked, plural, =1 {你可以从废纸篓还原此文件。} other {你可以从废纸篓还原这些文件。}}} other {{untracked, plural, =1 {你可以从回收站还原此文件。} other {你可以从回收站还原这些文件。}}}}{tracked, plural, =1 {是否确实要放弃“{name}”中的更改？} other {是否确实要放弃 # 个文件中的全部更改？}}此操作不可撤销！如果继续操作，你当前的工作集将永久丢失。',

@@ -7,14 +7,16 @@ export type { FileOverlayActionCatalog, FileOverlayOpenFile } from './file-overl
 export {
 	fileChangesMoved,
 	fileTabFile,
+	fileTabId,
 	fileTabMoves,
 	fileTabPath,
+	fileTabTitle,
 	fileTabsWithin,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
 	writeFileOverlayPipPosition,
 } from './model';
-export type { FileChangeSide, FileTabChange } from './file-tab-inputs';
+export type { FileChangeSide, FileTabChange, FileTabCommitMessageInput } from './file-tab-inputs';
 export type {
 	FileOverlayEvent,
 	FileOverlayPipPosition,

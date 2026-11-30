@@ -213,8 +213,12 @@ that Workspace in the quick input; leaving the Workspace closes an open question
 Server routes it to another window viewing the Workspace or answers it empty. It also shows VS
 Code's parent repository question and its too-many-changes and missing-Git warnings for that
 Workspace on notification cards, each once in the window's run; leaving the Workspace withdraws one
-not yet answered, which shows again when the Workspace does. A window without the input opens no
-session. Desktop passes it where it offers the File Bar and the shown Session's handshake lists
+not yet answered, which shows again when the Workspace does. A commit without a message asks for one
+in VS Code's message editor: the file that Git's editor prompt names opens as a pinned tab of the
+Workspace's overlay, and Git waits until the tab leaves the row, however it closes. The tab is
+neither restored nor reopened. The commit keeps its session and that session's prompts until it
+ends, so its message outlasts a hidden overlay and a switch to another Workspace, and a question it
+asks meanwhile shows when the Workspace does. A window without the input opens no session. Desktop passes it where it offers the File Bar and the shown Session's handshake lists
 `files`: that Session's runtime opens sessions over its connection through the
 `ServerFileSessionPort` that `loadServerFileSessions()` loads, with the `files` contract, as a chunk
 of its own before the window starts, and closes them when it is disposed. A session's Source Control shares its connection: its summary

@@ -45,6 +45,7 @@ export function diffEditorHandle(
 			ranges: lineChangeRanges({ instance: modifiedEditor, settled }),
 			run: (id) => current.run(id),
 			searchSeed: () => (original.hasTextFocus() ? original : modified).searchSeed(),
+			showInCorner: modified.showInCorner,
 			status: modified.status,
 			subscribeStatus: modified.subscribeStatus,
 			supportedActions: () => current.supportedActions(),

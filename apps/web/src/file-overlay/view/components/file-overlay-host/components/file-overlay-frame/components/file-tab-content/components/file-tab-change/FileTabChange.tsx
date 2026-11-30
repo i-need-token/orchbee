@@ -116,6 +116,7 @@ export function FileTabChange({
 	if (original === null) {
 		return (
 			<FileTabTextEditor
+				commitMessage={false}
 				document={modified}
 				name={name}
 				runtime={runtime}

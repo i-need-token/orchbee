@@ -33,6 +33,10 @@ class FakeModel {
 		return '\n';
 	}
 
+	public getLanguageId(): string {
+		return 'plaintext';
+	}
+
 	public getValue(): string {
 		return '';
 	}
@@ -42,6 +46,10 @@ class FakeModel {
 	}
 
 	public onDidChangeContent(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
+	public onDidChangeLanguage(): { dispose(): void } {
 		return { dispose: () => undefined };
 	}
 

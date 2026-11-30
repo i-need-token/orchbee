@@ -13,6 +13,7 @@ import type {
 	DesktopLocalFileHost,
 	FileSessionPort,
 } from '../../file-session';
+import type { SourceControlCommitMessages } from '../../source-control';
 import type { UserSettingsControl } from '../../user-settings';
 import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
 import type { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
@@ -76,6 +77,8 @@ export interface WorkbenchFileBarHostOptions {
 /** What the Workbench shows of the File Bar and passes to its terminals, sidebar and overlay. */
 export interface WorkbenchFileBarHostView {
 	readonly codeEditor: FileOverlayEditorHost;
+	/** The window's commit message tabs. */
+	readonly commitMessages: SourceControlCommitMessages;
 	readonly fileBar: WorkbenchFileBarView;
 	/** What the views' file operations share with the window: clipboard, tabs, undo and previews. */
 	readonly fileOperations: FileBarFileOperations;

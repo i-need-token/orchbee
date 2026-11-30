@@ -7,11 +7,14 @@ import type {
 } from '../../../../../../../../../../code-editor';
 import { useFileOverlayHostContents } from '../../../../../../contexts/file-overlay-host-store';
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
+import { FileTabCommitMessage } from './components/file-tab-commit-message/FileTabCommitMessage';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 type TextViewProps = ComponentProps<CodeEditorRuntime['CodeEditorTextView']>;
 
 interface FileTabTextEditorProps {
+	/** Whether the tab shows a commit's message, which its editor commits or cancels. */
+	readonly commitMessage: boolean;
 	readonly document: TextViewProps['document'];
 	readonly name: string;
 	readonly runtime: CodeEditorRuntime;
@@ -27,6 +30,7 @@ function subscribeToNothing(): () => void {
 
 /** The active tab's text editor, which takes the range its open asked for. */
 export function FileTabTextEditor({
+	commitMessage,
 	document,
 	name,
 	runtime,
@@ -53,6 +57,9 @@ export function FileTabTextEditor({
 				viewStateKey={viewStateKey}
 				viewStates={viewStates}
 			/>
+			{commitMessage && handle !== null ? (
+				<FileTabCommitMessage document={document} handle={handle} tabId={tabId} />
+			) : null}
 		</FileTabEditorFrame>
 	);
 }

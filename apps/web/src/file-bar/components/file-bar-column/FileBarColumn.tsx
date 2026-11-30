@@ -37,6 +37,7 @@ export function FileBarColumn({
 	activeFile,
 	activeView,
 	atWindowEnd,
+	commitMessages,
 	fileOperations,
 	findInFolders,
 	leadingPlace,
@@ -194,6 +195,7 @@ export function FileBarColumn({
 						<SourceControl
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
+							commitMessages={commitMessages}
 							notifications={notifications}
 							platform={platform}
 							quickInput={quickInput}

@@ -58,9 +58,8 @@ export const enUSSourceControlMessages = {
 	'sourceControl.checkout.syncing': '{head}, Synchronizing Changes…',
 	'sourceControl.closedRepositories.placeholder': 'Pick a repository to reopen',
 	'sourceControl.closedRepositories.title': 'Reopen Closed Repositories',
-	'sourceControl.commit.messagePlaceholder': 'Message (commit on “{branch}”)',
-	'sourceControl.commit.messagePlaceholderNoBranch': 'Commit message',
-	'sourceControl.commit.messagePrompt': 'Please provide a commit message',
+	'sourceControl.commit.messageAccept': 'Commit',
+	'sourceControl.commit.messageDiscard': 'Cancel',
 	'sourceControl.commit.noChanges': 'There are no changes to commit.',
 	'sourceControl.discard.mixed.description':
 		'{os, select, windows {{untracked, plural, =1 {You can restore this file from the Recycle Bin.} other {You can restore these files from the Recycle Bin.}}} other {{untracked, plural, =1 {You can restore this file from the Trash.} other {You can restore these files from the Trash.}}}} {tracked, plural, =1 {Are you sure you want to discard changes in “{name}”?} other {Are you sure you want to discard ALL changes in # files?}} This is IRREVERSIBLE! Your current working set will be FOREVER LOST if you proceed.',

@@ -78,16 +78,32 @@ interface FileTabUntitledInput {
 	readonly name: string;
 }
 
-/** What a tab shows: a file's text, a new file's, or a change opened from Source Control. */
-export type FileTabInput = FileTabChangeInput | FileTabFileInput | FileTabUntitledInput;
+/**
+ * The file Git's editor writes a commit's message in, as VS Code's Git opens `COMMIT_EDITMSG`: the
+ * commit waits until its tab closes, and reads the file then.
+ */
+export interface FileTabCommitMessageInput {
+	readonly kind: 'commit-message';
+	readonly resource: FileResource;
+}
+
+/**
+ * What a tab shows: a file's text, a new file's, a commit's message, or a change opened from Source
+ * Control.
+ */
+export type FileTabInput =
+	| FileTabChangeInput
+	| FileTabCommitMessageInput
+	| FileTabFileInput
+	| FileTabUntitledInput;
 
 /** A side that names what it shows, so a later run shows it again. */
 type FileTabRestorableSide = FileGitVersion | FileTabFileInput;
 
 /**
  * What a tab that a later run restores shows: a file's text, a group's changes, or a change between a
- * file and its versions in Git. A new file's text is in memory alone, and the other changes show what
- * one run made, as a save conflict.
+ * file and its versions in Git. A new file's text is in memory alone, a commit's message is its
+ * commit's, and the other changes show what one run made, as a save conflict.
  */
 export type FileTabRestorableInput =
 	| (Omit<FileTabChange, 'left' | 'right'> & {

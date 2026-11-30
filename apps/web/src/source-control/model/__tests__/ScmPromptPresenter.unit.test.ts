@@ -188,7 +188,7 @@ describe('a Workspace switch', () => {
 });
 
 describe('a hidden window', () => {
-	it('keeps each prompt through the blur, declining the host key on Escape and the editor at once', async () => {
+	it('keeps each prompt through the blur, declining the host key on Escape and leaving the editor to its tab', async () => {
 		const { answers, port, present, quick } = windowOver('a');
 		present(0);
 		port.git.prompt('a', prompt('message', 'editor', '/w/.git/COMMIT_EDITMSG'));
@@ -227,7 +227,6 @@ describe('a hidden window', () => {
 
 		await vi.waitFor(() =>
 			expect(answers()).toEqual([
-				{ answer: { kind: 'cancelled' }, promptId: 'message', workspaceId: 'a' },
 				{ answer: { kind: 'cancelled' }, promptId: 'host', workspaceId: 'a' },
 				{ answer: { kind: 'value', value: 's3cret' }, promptId: 'pass', workspaceId: 'a' },
 			]),
