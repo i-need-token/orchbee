@@ -115,6 +115,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.actions.closeOtherRepositories',
 		'Action in a repository’s context menu that closes every other shown repository, as VS Code’s Close Other Repositories.',
 	),
+	closeQuickDiff: message(
+		'sourceControl.actions.closeQuickDiff',
+		'Action that closes the peek at a change in a file’s editor.',
+	),
 	closeRepository: message(
 		'sourceControl.actions.closeRepository',
 		'Action in a repository’s context menu that stops showing it until it is reopened, as VS Code’s Close Repository.',
@@ -233,6 +237,14 @@ export const sourceControlMessages = defineMessages({
 		'Git failed because the machine’s file service is not running.',
 	),
 	fetch: message('sourceControl.actions.fetch', 'Title of the Fetch Action.'),
+	goToNextChange: message(
+		'sourceControl.actions.goToNextChange',
+		'Action that moves the editor’s cursor to the next change of its file, as VS Code’s Go to Next Change.',
+	),
+	goToPreviousChange: message(
+		'sourceControl.actions.goToPreviousChange',
+		'Action that moves the editor’s cursor to the previous change of its file, as VS Code’s Go to Previous Change.',
+	),
 	groupIndex: message('sourceControl.group.index', 'Group of changes added to the Git index.'),
 	groupMerge: message('sourceControl.group.merge', 'Group of conflicted paths during a merge.'),
 	groupWorkingTree: message(
@@ -374,6 +386,26 @@ export const sourceControlMessages = defineMessages({
 	publish: message('sourceControl.actions.publish', 'Title of the Publish Branch Action.'),
 	pull: message('sourceControl.actions.pull', 'Title of the Pull Action.'),
 	push: message('sourceControl.actions.push', 'Title of the Push Action.'),
+	quickDiffBase: message(
+		'sourceControl.quickDiff.base',
+		'Name of the picker of the version that the peek at a change compares the file with, as VS Code’s Switch Quick Diff Base.',
+	),
+	quickDiffDetail: message(
+		'sourceControl.quickDiff.detail',
+		'Beside the file’s name in the peek at a change: which of the changes it shows.',
+	),
+	quickDiffDetailOf: message(
+		'sourceControl.quickDiff.detailOf',
+		'Beside the file’s name in the peek at a change: the version it is against, and which of the changes it shows. {label} is the version’s name.',
+	),
+	quickDiffIndex: message(
+		'sourceControl.quickDiff.index',
+		'The staged changes of a file, as VS Code’s Quick Diff names them.',
+	),
+	quickDiffWorkingTree: message(
+		'sourceControl.quickDiff.workingTree',
+		'The changes of a file that are not staged, as VS Code’s Quick Diff names them.',
+	),
 	rangesWithoutChanges: message(
 		'sourceControl.ranges.withoutChanges',
 		'Notice when Stage, Unstage or Revert Selected Ranges finds no change in the editor’s selections.',
@@ -459,6 +491,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.discard.restore.title',
 		'Question before restoring deleted tracked files from the index. {count} is how many files; {name} is the file’s name when there is one.',
 	),
+	revertChange: message(
+		'sourceControl.actions.revertChange',
+		'Action that undoes the change that the peek in a file’s editor shows, as VS Code’s Revert Change.',
+	),
 	revertSelectedRanges: message(
 		'sourceControl.actions.revertSelectedRanges',
 		'Action that undoes the changes the editor’s selections touch, as VS Code’s Revert Selected Ranges.',
@@ -466,6 +502,14 @@ export const sourceControlMessages = defineMessages({
 	section: message(
 		'sourceControl.section.label',
 		'Accessible name of a section header. {name} is the section title.',
+	),
+	showNextChange: message(
+		'sourceControl.actions.showNextChange',
+		'Action that shows the next change of the editor’s file in a peek, as VS Code’s Show Next Change.',
+	),
+	showPreviousChange: message(
+		'sourceControl.actions.showPreviousChange',
+		'Action that shows the previous change of the editor’s file in a peek, as VS Code’s Show Previous Change.',
 	),
 	smartCommitAlways: message(
 		'sourceControl.smartCommit.always',
@@ -506,6 +550,10 @@ export const sourceControlMessages = defineMessages({
 	stageAll: message(
 		'sourceControl.actions.stageAll',
 		'Action and button on the Changes group that stage every change in it, as VS Code’s Stage All Changes.',
+	),
+	stageChange: message(
+		'sourceControl.actions.stageChange',
+		'Action that stages the change that the peek in a file’s editor shows, as VS Code’s Stage Change.',
 	),
 	stageSelectedRanges: message(
 		'sourceControl.actions.stageSelectedRanges',
@@ -569,6 +617,10 @@ export const sourceControlMessages = defineMessages({
 	syncSyncing: message(
 		'sourceControl.sync.syncing',
 		'Hover text of the sync control while a fetch, pull, push or sync runs.',
+	),
+	toggleQuickDiffFocus: message(
+		'sourceControl.actions.toggleQuickDiffFocus',
+		'Action that moves the keys between a file’s editor and the peek at a change in it.',
 	),
 	tree: message('sourceControl.tree.label', 'Accessible name of the Changes tree.'),
 	unsafeRepositoriesPlaceholder: message(

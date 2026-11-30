@@ -118,7 +118,9 @@ export function FileTabChange({
 			<FileTabTextEditor
 				commitMessage={false}
 				document={modified}
+				documents={documents}
 				name={name}
+				resource={null}
 				runtime={runtime}
 				tabId={tabId}
 				viewStateKey={tabId}

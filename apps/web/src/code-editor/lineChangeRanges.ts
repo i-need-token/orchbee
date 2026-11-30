@@ -1,4 +1,4 @@
-import type { CodeEditorRangeEdits } from './code-editor-diff-handle';
+import type { CodeEditorRangeEdits } from './code-editor-range-edits';
 import {
 	revertSelectedRanges,
 	stageSelectedRanges,

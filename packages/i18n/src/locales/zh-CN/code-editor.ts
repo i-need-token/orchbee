@@ -44,4 +44,7 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.placeholder.retry': '重试',
 	'codeEditor.placeholder.tooLarge': '这个文件非常大，所以没有在文本编辑器中显示。',
 	'codeEditor.placeholder.unreadable': '文件“{name}”太大，没能读取。',
+	'codeEditor.quickDiff.added': '添加的行',
+	'codeEditor.quickDiff.deleted': '删除的行',
+	'codeEditor.quickDiff.modified': '更改的行',
 } as const satisfies Readonly<Record<CodeEditorMessageId, string>>;

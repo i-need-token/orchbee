@@ -11,7 +11,11 @@ import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
 
 import { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from '../../code-editor';
 import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
-import { FILE_OVERLAY_ACTION_IDS, FILE_OVERLAY_GIT_ACTION_IDS } from '../../file-overlay';
+import {
+	FILE_OVERLAY_ACTION_IDS,
+	FILE_OVERLAY_GIT_ACTION_IDS,
+	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
+} from '../../file-overlay';
 import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -637,6 +641,61 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: sourceControlMessages.revertSelectedRanges },
 		scope: 'code-editor',
 		shortcutId: FILE_OVERLAY_GIT_ACTION_IDS.revertRanges,
+	},
+	// VS Code's Quick Diff keys in a file's editor, which move among the file's changes.
+	codeEditorShowNextChange: {
+		actionId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.showNext,
+		defaults: {
+			apple: [chord('F3', ['alt'])],
+			standard: [chord('F3', ['alt'])],
+		},
+		editorTextFocus: true,
+		name: { message: sourceControlMessages.showNextChange },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.showNext,
+	},
+	codeEditorShowPreviousChange: {
+		actionId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.showPrevious,
+		defaults: {
+			apple: [chord('F3', ['alt', 'shift'])],
+			standard: [chord('F3', ['alt', 'shift'])],
+		},
+		editorTextFocus: true,
+		name: { message: sourceControlMessages.showPreviousChange },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.showPrevious,
+	},
+	codeEditorGoToNextChange: {
+		actionId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.goToNext,
+		defaults: {
+			apple: [chord('F5', ['alt'])],
+			standard: [chord('F5', ['alt'])],
+		},
+		editorTextFocus: true,
+		name: { message: sourceControlMessages.goToNextChange },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.goToNext,
+	},
+	codeEditorGoToPreviousChange: {
+		actionId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.goToPrevious,
+		defaults: {
+			apple: [chord('F5', ['alt', 'shift'])],
+			standard: [chord('F5', ['alt', 'shift'])],
+		},
+		editorTextFocus: true,
+		name: { message: sourceControlMessages.goToPreviousChange },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.goToPrevious,
+	},
+	codeEditorToggleQuickDiffFocus: {
+		actionId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.toggleFocus,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('F2', [])],
+			standard: [chord('KeyK', ['mod']), chord('F2', [])],
+		},
+		name: { message: sourceControlMessages.toggleQuickDiffFocus },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.toggleFocus,
 	},
 	// VS Code's Go to File keys: at window scope on a Mac; elsewhere inside the File Bar and the file
 	// overlay alone, as a terminal leaves Control with P and E to its shell, and Action search lists

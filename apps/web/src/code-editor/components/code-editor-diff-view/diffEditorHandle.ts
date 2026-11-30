@@ -42,6 +42,7 @@ export function diffEditorHandle(
 			hasTextFocus: () => modified.hasTextFocus() || original.hasTextFocus(),
 			modified,
 			modifiedIsCurrent: () => current === modified,
+			quickDiff: null,
 			ranges: lineChangeRanges({ instance: modifiedEditor, settled }),
 			run: (id) => current.run(id),
 			searchSeed: () => (original.hasTextFocus() ? original : modified).searchSeed(),

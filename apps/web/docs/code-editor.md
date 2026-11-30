@@ -63,8 +63,26 @@ is read again as its repository's status moves on; one whose read failed, as a r
 before Git has found its repository, is read again once Git lists the repository.
 
 Stage, Unstage and Revert Selected Ranges act on the line changes Monaco computed for the texts the
-diff shows, so each waits until those are the changes of the latest edit. Staged text goes to the
-index in the encoding the file's own text has.
+diff shows, or in a file's own editor for the file and the index's version, so each waits until
+those are the changes of the latest edit. Staged text goes to the index in the encoding the file's
+own text has.
+
+## Quick Diff
+
+A file tab's editor compares the file's text with its version in the index and, while Staged Changes
+lists the file, with `HEAD`'s, VS Code's primary and secondary Quick Diff. As VS Code's Git gives
+them, an untracked file, one Merge Changes lists and one in the `.git` folder have no version in the
+index, and a link has neither. The versions are read in the encoding the file's text has and follow
+the repository's status as a diff's sides do.
+
+Monaco's public API computes a diff only in a diff editor, so each of the two keeps one that never
+shows, made when a file first has such a version and moved between files with the text editor. Their
+changes are taken together once both are those of the text as it stands.
+
+Monaco keeps its own peek widget private, so the peek is an overlay widget over a view zone, around
+an inline diff editor of the whole file. It shows the text's own model, so an edit in it is an edit
+of the file, and while one of its sides has the keys the editor's commands act on that side. The
+view's owner fills its title bar from the state the handle gives it.
 
 ## Keys, Actions and menu
 

@@ -2,12 +2,17 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 
 import type {
+	CodeEditorOverlayDocuments,
 	CodeEditorTextHandle,
 	loadCodeEditor,
 } from '../../../../../../../../../../code-editor';
+import type { FileResource } from '../../../../../../../../../../file-session';
 import { useFileOverlayHostContents } from '../../../../../../contexts/file-overlay-host-store';
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
+import { FileTabGit } from '../file-tab-git/FileTabGit';
 import { FileTabCommitMessage } from './components/file-tab-commit-message/FileTabCommitMessage';
+import { FileTabQuickDiff } from './components/file-tab-quick-diff/FileTabQuickDiff';
+import { useFileTabQuickDiffVersions } from './hooks/useFileTabQuickDiffVersions';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 type TextViewProps = ComponentProps<CodeEditorRuntime['CodeEditorTextView']>;
@@ -16,7 +21,11 @@ interface FileTabTextEditorProps {
 	/** Whether the tab shows a commit's message, which its editor commits or cancels. */
 	readonly commitMessage: boolean;
 	readonly document: TextViewProps['document'];
+	/** The Workspace's documents, which the file's versions are held from; null until attached. */
+	readonly documents: CodeEditorOverlayDocuments | null;
 	readonly name: string;
+	/** The file that Git's commands and Quick Diff act on; null where the text is no file's own. */
+	readonly resource: FileResource | null;
 	readonly runtime: CodeEditorRuntime;
 	/** The tab the editor shows, whose open may have asked for a range to select. */
 	readonly tabId: string;
@@ -32,7 +41,9 @@ function subscribeToNothing(): () => void {
 export function FileTabTextEditor({
 	commitMessage,
 	document,
+	documents,
 	name,
+	resource,
 	runtime,
 	tabId,
 	viewStateKey,
@@ -45,6 +56,8 @@ export function FileTabTextEditor({
 	);
 	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
+	const versions = useFileTabQuickDiffVersions(documents, document, resource);
+	const quickDiff = handle?.quickDiff ?? null;
 	return (
 		<FileTabEditorFrame document={document} handle={handle} tabId={tabId}>
 			<runtime.CodeEditorTextView
@@ -54,12 +67,25 @@ export function FileTabTextEditor({
 				onRevealed={onRevealed}
 				reveal={reveal}
 				runtime={runtime}
+				versions={versions}
 				viewStateKey={viewStateKey}
 				viewStates={viewStates}
 			/>
 			{commitMessage && handle !== null ? (
 				<FileTabCommitMessage document={document} handle={handle} tabId={tabId} />
 			) : null}
+			{resource === null ? null : (
+				<FileTabGit quickDiff={quickDiff} resource={resource} tabId={tabId} />
+			)}
+			{resource === null || quickDiff === null ? null : (
+				<FileTabQuickDiff
+					document={document}
+					name={name}
+					quickDiff={quickDiff}
+					resource={resource}
+					tabId={tabId}
+				/>
+			)}
 		</FileTabEditorFrame>
 	);
 }

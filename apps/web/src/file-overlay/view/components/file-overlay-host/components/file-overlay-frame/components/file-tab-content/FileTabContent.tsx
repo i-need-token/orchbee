@@ -56,30 +56,34 @@ export function FileTabContent(): ReactNode {
 	if (shown === null) return null;
 	const { hold, tabId } = shown;
 	const { name } = splitFileTabPath(shown.path);
+	const resource = input.kind === 'file' ? input.resource : null;
+	if (hold.kind === 'text') {
+		return (
+			<FileTabTextEditor
+				commitMessage={input.kind === 'commit-message'}
+				document={hold.document}
+				documents={documents}
+				name={name}
+				resource={resource}
+				runtime={runtime}
+				tabId={tabId}
+				viewStateKey={hold.viewStateKey}
+				viewStates={hold.viewStates}
+			/>
+		);
+	}
 	return (
 		<>
-			{input.kind === 'file' ? <FileTabGit resource={input.resource} tabId={tabId} /> : null}
-			{hold.kind === 'image' ? (
-				<FileTabImage
-					document={hold.document}
-					name={name}
-					onOpenAsText={() => contents.openAsText(tabId)}
-					runtime={runtime}
-					tabId={tabId}
-					viewStateKey={hold.viewStateKey}
-					viewStates={hold.viewStates}
-				/>
-			) : (
-				<FileTabTextEditor
-					commitMessage={input.kind === 'commit-message'}
-					document={hold.document}
-					name={name}
-					runtime={runtime}
-					tabId={tabId}
-					viewStateKey={hold.viewStateKey}
-					viewStates={hold.viewStates}
-				/>
-			)}
+			{resource === null ? null : <FileTabGit quickDiff={null} resource={resource} tabId={tabId} />}
+			<FileTabImage
+				document={hold.document}
+				name={name}
+				onOpenAsText={() => contents.openAsText(tabId)}
+				runtime={runtime}
+				tabId={tabId}
+				viewStateKey={hold.viewStateKey}
+				viewStates={hold.viewStates}
+			/>
 		</>
 	);
 }

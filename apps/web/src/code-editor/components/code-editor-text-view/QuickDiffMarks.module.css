@@ -1,0 +1,124 @@
+/* VS Code's Quick Diff marks: a bar of three pixels in the gutter that widens to nine under the
+   pointer. A line decoration spans the whole lane beside the text by default; a mark takes only the
+   width of its bar, which leaves the lane's presses to the text. */
+.mark {
+	z-index: var(--ob-ref-layer-raised);
+	box-sizing: border-box;
+	max-width: calc(var(--ob-ref-border-width-default) * 3);
+	margin-left: calc(var(--ob-ref-border-width-default) * 5);
+}
+
+.mark::before {
+	position: absolute;
+	left: calc(var(--ob-ref-border-width-default) * -2);
+	width: 0;
+	height: 100%;
+	content: '';
+	transition-duration: var(--ob-sys-motion-duration-fast);
+	transition-property: height, left, width;
+	transition-timing-function: var(--ob-sys-motion-easing-standard);
+}
+
+.mark:hover::before {
+	left: calc(var(--ob-ref-border-width-default) * -6);
+	width: calc(var(--ob-ref-border-width-default) * 6);
+	height: 100%;
+}
+
+.added {
+	border-left: calc(var(--ob-ref-border-width-default) * 3) solid var(--ob-sys-color-status-success);
+}
+
+.added::before {
+	background: var(--ob-sys-color-status-success);
+}
+
+.added.secondary {
+	border-left-color: var(--ob-sys-color-status-success-border);
+}
+
+.added.secondary::before {
+	background: var(--ob-sys-color-status-success-border);
+}
+
+/* A hatch of the change's color over the gutter's, which the widened bar continues. */
+.modified,
+.modified::before {
+	background: linear-gradient(
+			-45deg,
+			var(--ob-sys-color-status-info) 25%,
+			transparent 25% 50%,
+			var(--ob-sys-color-status-info) 50% 75%,
+			transparent 75%
+		)
+		0 0 / calc(var(--ob-ref-border-width-default) * 3) calc(var(--ob-ref-border-width-default) * 3);
+}
+
+.modified.secondary,
+.modified.secondary::before {
+	background-image: linear-gradient(
+		45deg,
+		var(--ob-sys-color-status-info-border) 25%,
+		transparent 25% 50%,
+		var(--ob-sys-color-status-info-border) 50% 75%,
+		transparent 75%
+	);
+}
+
+/* The bar is no border here, so its widened part starts three pixels further left. */
+.modified::before {
+	transform: translateX(calc(var(--ob-ref-border-width-default) * 3));
+}
+
+/* Deleted lines leave a triangle between those around them, which the pointer turns into a bar. */
+.deleted::before {
+	bottom: 0;
+	height: 0;
+	margin-left: calc(var(--ob-ref-border-width-default) * 3);
+	background: var(--ob-sys-color-status-danger);
+}
+
+.deleted::after {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	bottom: calc(var(--ob-ref-border-width-default) * -4);
+	box-sizing: border-box;
+	width: calc(var(--ob-ref-border-width-default) * 4);
+	height: 0;
+	border-block: calc(var(--ob-ref-border-width-default) * 4) solid transparent;
+	border-left: calc(var(--ob-ref-border-width-default) * 4) solid var(--ob-sys-color-status-danger);
+	content: '';
+	pointer-events: none;
+	transition-duration: var(--ob-sys-motion-duration-fast);
+	transition-property: border-block-width, bottom, top;
+	transition-timing-function: var(--ob-sys-motion-easing-standard);
+}
+
+.deleted:hover::after {
+	bottom: 0;
+	border-block-width: 0;
+}
+
+.deleted.secondary::before {
+	background: var(--ob-sys-color-status-danger-border);
+}
+
+.deleted.secondary::after {
+	border-left-color: var(--ob-sys-color-status-danger-border);
+}
+
+/* Lines deleted before the first one leave their triangle above it. */
+.deleted.top::before {
+	top: 0;
+	bottom: auto;
+}
+
+.deleted.top::after {
+	top: calc(var(--ob-ref-border-width-default) * -4);
+	bottom: auto;
+}
+
+.deleted.top:hover::after {
+	top: 0;
+	bottom: auto;
+}

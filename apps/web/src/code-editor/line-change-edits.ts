@@ -175,7 +175,7 @@ function invert(change: CodeEditorLineChange): CodeEditorLineChange {
 	};
 }
 
-/** The original text with the blocks replaced by their modified lines, as VS Code's Git applies them. */
+/** The original text with the blocks replaced by their modified lines, as VS Code's Git has it. */
 function applyLineChanges(
 	original: TextLines,
 	modified: TextLines,
@@ -247,6 +247,11 @@ interface ChangedTexts {
 	readonly changes: readonly CodeEditorLineChange[];
 	readonly modified: string;
 	readonly original: string;
+}
+
+/** The original text with the changes, each as a whole, as VS Code's Stage Change applies one. */
+export function applyChanges({ changes, modified, original }: ChangedTexts): string {
+	return applyLineChanges(new TextLines(original), new TextLines(modified), changes);
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { CodeEditorQuickDiff } from './code-editor-quick-diff';
+
 /**
  * Ranges, by 1-based lines and columns, for a text editor to select once it shows its model, a cursor
  * at each with the first one's the primary. The first shows in the middle, as VS Code's `selection`
@@ -135,8 +137,10 @@ export type CodeEditorSearchSeed =
 
 /**
  * What a text view's owner may do with its editor while the editor exists: list and run the
- * editor's own actions, give it the keys, read and run what VS Code's status bar shows for it, and
- * show a widget over it. It holds no Monaco object, so it crosses into code that never loads Monaco.
+ * editor's own actions, give it the keys, read and run what VS Code's status bar shows for it, show a
+ * widget over it, and act on its Quick Diff. The editor's commands act on the peek's sides in its
+ * place while they have the keys. It holds no Monaco object, so it crosses into code that never loads
+ * Monaco.
  */
 export interface CodeEditorTextHandle {
 	/** Starts a change of the indentation of the model the editor shows; null while it shows none. */
@@ -156,6 +160,8 @@ export interface CodeEditorTextHandle {
 	hasTextFocus(): boolean;
 	/** Starts Go to Line on the model the editor shows; null while it shows none. */
 	goToLine(): CodeEditorGoToLine | null;
+	/** The editor's Quick Diff; null for a diff's, which shows its changes itself. */
+	readonly quickDiff: CodeEditorQuickDiff | null;
 	/**
 	 * What Find in Files searches for from this editor, by VS Code's rule: the find box's text and
 	 * options while the find box has the keys with its text selected, or the selection's text, its

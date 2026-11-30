@@ -5,10 +5,12 @@ import type {
 	FileOverlayChange,
 	FileOverlayChanges,
 	FileOverlayFileChanges,
+	FileOverlayQuickDiffVersions,
 	FileOverlayStagedText,
 	FileTabChange,
 } from '../../file-overlay';
 import {
+	filePathChild,
 	filePathKey,
 	isFilePathWithin,
 	type FilePathRules,
@@ -52,6 +54,13 @@ interface FileChanges {
 	readonly state: ScmWorkspaceState;
 }
 
+interface FileQuickDiffVersions {
+	readonly key: string;
+	readonly rules: FilePathRules;
+	readonly state: ScmWorkspaceState;
+	readonly value: FileOverlayQuickDiffVersions | null;
+}
+
 /** A file's first change in the groups, with the repository that lists it. */
 function findChange(
 	state: ScmWorkspaceState,
@@ -85,6 +94,27 @@ function repositoryOf(
 	return innermost;
 }
 
+/** The versions VS Code's Git gives Quick Diff for a file, by where its repository lists it. */
+function quickDiffVersions(
+	state: ScmWorkspaceState,
+	{ key, path }: FileResource,
+	rules: FilePathRules,
+): FileOverlayQuickDiffVersions | null {
+	const listed = repositoryOf(state, path, rules);
+	if (listed === null || listed.groups === null) return null;
+	const { index, merge, workingTree } = listed.groups;
+	const { repository } = listed.summary;
+	const isFile = (resource: ScmResource): boolean => filePathKey(resource.path, rules) === key;
+	const untracked = workingTree.some((each) => each.status === 'untracked' && isFile(each));
+	// What lies in the `.git` folder, such as a commit's message, has no version in the index.
+	const internal = isFilePathWithin(path, filePathChild(repository, '.git', rules), rules);
+	return {
+		head: index.some(isFile),
+		index: !internal && !untracked && !merge.some(isFile),
+		repository,
+	};
+}
+
 /**
  * The overlay's view of the session's one Source Control state. It reads the rows and follows the
  * Workspace's path rules while any tab follows it, and keeps each answer while the rows and rules it
@@ -97,6 +127,8 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	readonly #git: ReturnType<typeof scmGitRun>;
 	readonly #intl: IntlShape;
 	readonly #listeners = new Set<() => void>();
+	/** The last answer, which a file's tab asks for again each time it renders. */
+	#quickDiff: FileQuickDiffVersions | null = null;
 	#rules: FilePathRules | null = null;
 	readonly #session: FileWorkspaceSession;
 	#stop: (() => void) | null = null;
@@ -170,6 +202,24 @@ class ScmOverlayChanges implements FileOverlayChanges {
 				];
 			});
 		this.#groups.set(id, { resources, rules, value });
+		return value;
+	}
+
+	async isLink({ path }: FileResource, signal: AbortSignal): Promise<boolean> {
+		const stated = await this.#session.tree.stat([path], signal);
+		const [item] = stated.kind === 'ok' ? stated.value : [];
+		return item?.kind === 'entry' && item.entry.symlink;
+	}
+
+	quickDiff(resource: FileResource): FileOverlayQuickDiffVersions | null {
+		const rules = this.#rules;
+		if (rules === null) return null;
+		const { key } = resource;
+		const { state } = this.#workspace;
+		const known = this.#quickDiff;
+		if (known?.key === key && known.rules === rules && known.state === state) return known.value;
+		const value = quickDiffVersions(state, resource, rules);
+		this.#quickDiff = { key, rules, state, value };
 		return value;
 	}
 

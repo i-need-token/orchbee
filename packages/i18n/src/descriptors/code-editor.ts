@@ -91,6 +91,18 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.menu.paste',
 		'Item of the text editor’s context menu that pastes at the cursor.',
 	),
+	quickDiffAdded: message(
+		'codeEditor.quickDiff.added',
+		'Hover text of the mark in the text editor’s gutter beside lines that were added.',
+	),
+	quickDiffDeleted: message(
+		'codeEditor.quickDiff.deleted',
+		'Hover text of the mark in the text editor’s gutter where lines were removed.',
+	),
+	quickDiffModified: message(
+		'codeEditor.quickDiff.modified',
+		'Hover text of the mark in the text editor’s gutter beside lines that were changed.',
+	),
 	removeLineComment: command('codeEditor.commands.removeLineComment'),
 	removeManualFoldingRanges: command('codeEditor.commands.removeManualFoldingRanges'),
 	retry: message(

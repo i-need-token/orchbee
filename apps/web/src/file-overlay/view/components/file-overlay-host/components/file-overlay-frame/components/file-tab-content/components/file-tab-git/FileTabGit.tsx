@@ -1,6 +1,7 @@
 import { sourceControlMessages } from '@orchbee/i18n';
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 
+import type { CodeEditorQuickDiff } from '../../../../../../../../../../code-editor';
 import type { FileResource } from '../../../../../../../../../../file-session';
 import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../../file-overlay-actions';
 import {
@@ -15,6 +16,8 @@ const NO_ITEMS: readonly FileTabTitleItem[] = [];
 const subscribeToNothing = (): (() => void) => () => undefined;
 
 interface FileTabGitProps {
+	/** The editor's changes, whose ranges the commands act on; null in the image preview. */
+	readonly quickDiff: CodeEditorQuickDiff | null;
 	readonly resource: FileResource;
 	readonly tabId: string;
 }
@@ -23,9 +26,10 @@ interface FileTabGitProps {
  * VS Code's Git in a file tab's title while Source Control lists a change of its file: Open Changes,
  * which opens the change, the Changes group's before the staged one's, as a preview with the keys,
  * and Stage and Unstage Changes in More Actions. A file whose change opens as the file itself, as an
- * untracked one, offers no Open Changes. It draws nothing.
+ * untracked one, offers no Open Changes. The changes its editor's selections touch are staged and
+ * reverted by VS Code's commands for both. It draws nothing.
  */
-export function FileTabGit({ resource, tabId }: FileTabGitProps): ReactNode {
+export function FileTabGit({ quickDiff, resource, tabId }: FileTabGitProps): ReactNode {
 	const changes = useFileOverlayHostChanges();
 	const contents = useFileOverlayHostContents();
 	const workspaceId = useFileOverlayHostWorkspaceId();
@@ -59,7 +63,7 @@ export function FileTabGit({ resource, tabId }: FileTabGitProps): ReactNode {
 			const { bom, encoding } = state.content;
 			return { bom, encoding };
 		},
-		ranges: () => null,
+		ranges: () => quickDiff?.ranges() ?? null,
 		resource,
 		tabId,
 		version: 'workingTree',

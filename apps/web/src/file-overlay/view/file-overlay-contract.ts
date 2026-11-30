@@ -210,6 +210,15 @@ export interface FileOverlayFileChanges {
 	readonly unstaged: boolean;
 }
 
+/** The versions of a file that VS Code's Git gives its Quick Diff to compare the file's text with. */
+export interface FileOverlayQuickDiffVersions {
+	/** Whether it compares with `HEAD`'s, as for a file that Staged Changes lists. */
+	readonly head: boolean;
+	/** Whether it compares with the index's, as for a file Git tracks outside a merge. */
+	readonly index: boolean;
+	readonly repository: string;
+}
+
 /** Text the index takes as a file's content, in the encoding the file's own text has. */
 export interface FileOverlayStagedText {
 	readonly bom: boolean;
@@ -236,6 +245,13 @@ export interface FileOverlayChanges {
 		repository: string,
 		group: 'index' | 'merge' | 'workingTree',
 	): readonly FileOverlayChange[] | null;
+	/** Whether the file is a link, which VS Code's Git gives its Quick Diff no versions for. */
+	isLink(resource: FileResource, signal: AbortSignal): Promise<boolean>;
+	/**
+	 * The versions Quick Diff compares the file's text with, as the rows tell it; null outside every
+	 * listed repository and until its rows are read.
+	 */
+	quickDiff(resource: FileResource): FileOverlayQuickDiffVersions | null;
 	/** Stage Changes for one file, as VS Code's runs on the file of an editor. */
 	stage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>>;
 	/** Takes `content` as the file's in the index, as staging or unstaging a selection does. */

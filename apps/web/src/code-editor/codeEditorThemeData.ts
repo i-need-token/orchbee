@@ -17,8 +17,9 @@ type ColorUse = 'as-is' | 'on-canvas';
 
 /**
  * Monaco's colors by ID. The editor paints the canvas, as the terminal does; its widgets float on
- * the overlay surface; additions and removals take the success and danger roles. Every color left
- * out keeps Monaco's default for the polarity, such as find matches, which it draws translucent.
+ * the overlay surface; additions and removals take the success and danger roles, and changed lines,
+ * which Quick Diff marks on the scrollbar and the minimap, the info role. Every color left out keeps
+ * Monaco's default for the polarity, such as find matches, which it draws translucent.
  */
 const EDITOR_COLORS: readonly (readonly [id: string, token: string, use: ColorUse])[] = [
 	['editor.background', '--ob-sys-color-surface-canvas', 'as-is'],
@@ -77,6 +78,12 @@ const EDITOR_COLORS: readonly (readonly [id: string, token: string, use: ColorUs
 	['diffEditor.diagonalFill', '--ob-sys-color-border-subtle', 'as-is'],
 	['diffEditor.unchangedRegionBackground', '--ob-sys-color-surface-raised', 'as-is'],
 	['diffEditor.unchangedRegionForeground', '--ob-sys-color-text-secondary', 'as-is'],
+	['editorOverviewRuler.addedForeground', '--ob-sys-color-status-success-border-hover', 'as-is'],
+	['editorOverviewRuler.deletedForeground', '--ob-sys-color-status-danger-border-hover', 'as-is'],
+	['editorOverviewRuler.modifiedForeground', '--ob-sys-color-status-info-border-hover', 'as-is'],
+	['minimapGutter.addedBackground', '--ob-sys-color-status-success', 'as-is'],
+	['minimapGutter.deletedBackground', '--ob-sys-color-status-danger', 'as-is'],
+	['minimapGutter.modifiedBackground', '--ob-sys-color-status-info', 'as-is'],
 ];
 
 /**

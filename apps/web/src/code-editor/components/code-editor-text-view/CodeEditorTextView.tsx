@@ -1,11 +1,14 @@
+import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 
+import type { CodeEditorQuickDiffKind } from '../../code-editor-quick-diff';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor } from '../../monaco-entry';
 import { CodeEditorDocumentPlaceholder } from '../code-editor-document-placeholder/CodeEditorDocumentPlaceholder';
 import styles from './CodeEditorTextView.module.css';
+import { useDocumentModel } from './useDocumentModel';
 import { useTextEditor, type TextEditorRuntime } from './useTextEditor';
 
 interface CodeEditorTextViewProps {
@@ -23,10 +26,17 @@ interface CodeEditorTextViewProps {
 	readonly reveal?: CodeEditorTextReveal | null | undefined;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
 	readonly runtime: TextEditorRuntime;
+	/** The file's versions that Quick Diff compares its text with; null or absent for none. */
+	readonly versions?: CodeEditorTextVersions | null | undefined;
 	/** The key the file's view state is kept under. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<editor.ICodeEditorViewState>;
 }
+
+/** The documents of a file's versions, which need not have their text yet. */
+type CodeEditorTextVersions = Readonly<
+	Record<CodeEditorQuickDiffKind, CodeEditorTextDocument<editor.ITextModel> | null>
+>;
 
 /**
  * A text tab's content: the file in the text editor, or the placeholder that says why it is not
@@ -39,14 +49,23 @@ export function CodeEditorTextView({
 	onRevealed,
 	reveal = null,
 	runtime,
+	versions = null,
 	viewStateKey,
 	viewStates,
 }: CodeEditorTextViewProps): ReactNode {
+	const intl = useOrchbeeIntl();
 	const hostReference = useRef<HTMLDivElement>(null);
 	const state = useSyncExternalStore(document.subscribe, document.getState);
 	const model = state.kind === 'text' ? state.model : null;
+	const primary = useDocumentModel(versions?.primary ?? null);
+	const secondary = useDocumentModel(versions?.secondary ?? null);
 	useTextEditor({
 		host: hostReference,
+		labels: {
+			added: intl.formatMessage(codeEditorMessages.quickDiffAdded),
+			deleted: intl.formatMessage(codeEditorMessages.quickDiffDeleted),
+			modified: intl.formatMessage(codeEditorMessages.quickDiffModified),
+		},
 		model,
 		name,
 		onHandle,
@@ -54,6 +73,7 @@ export function CodeEditorTextView({
 		readOnly: !document.writable,
 		reveal,
 		runtime,
+		versions: { primary, secondary },
 		viewStateKey,
 		viewStates,
 	});

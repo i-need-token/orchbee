@@ -45,6 +45,9 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.placeholder.tooLarge':
 		'The file is not displayed in the text editor because it is very large.',
 	'codeEditor.placeholder.unreadable': 'Unable to read file “{name}” that is too large to open.',
+	'codeEditor.quickDiff.added': 'Added lines',
+	'codeEditor.quickDiff.deleted': 'Removed lines',
+	'codeEditor.quickDiff.modified': 'Changed lines',
 } as const;
 
 export type CodeEditorMessageId = keyof typeof enUSCodeEditorMessages;

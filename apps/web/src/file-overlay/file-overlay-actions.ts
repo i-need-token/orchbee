@@ -40,6 +40,21 @@ export const FILE_OVERLAY_COMMIT_MESSAGE_ACTION_IDS = {
 	discard: 'file-overlay.commit-message.discard',
 } as const;
 
+/**
+ * VS Code's Quick Diff in a file's editor, whose changes exist while the overlay shows a file with a
+ * version in Git; the Workbench binds VS Code's keys to them.
+ */
+export const FILE_OVERLAY_QUICK_DIFF_ACTION_IDS = {
+	close: 'file-overlay.quick-diff.close',
+	goToNext: 'file-overlay.quick-diff.go-to-next',
+	goToPrevious: 'file-overlay.quick-diff.go-to-previous',
+	revert: 'file-overlay.quick-diff.revert',
+	showNext: 'file-overlay.quick-diff.show-next',
+	showPrevious: 'file-overlay.quick-diff.show-previous',
+	stage: 'file-overlay.quick-diff.stage',
+	toggleFocus: 'file-overlay.quick-diff.toggle-focus',
+} as const;
+
 /** A range of a text file by its 1-based lines and columns, as Monaco's. */
 export interface FileTextRange {
 	readonly endColumn: number;

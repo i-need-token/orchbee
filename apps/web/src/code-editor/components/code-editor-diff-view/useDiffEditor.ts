@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { CodeEditorDiffHandle } from '../../code-editor-diff-handle';
 import type { CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
-import type { LineChangeDiff } from '../../lineChangeRanges';
+import { DiffEditorSides } from '../../DiffEditorSides';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
 import type { TextEditorHandleRuntime } from '../../textEditorHandle';
@@ -61,33 +61,17 @@ interface DiffEditorOptions {
 	readonly viewStates: CodeEditorViewStates<editor.IDiffEditorViewState>;
 }
 
-/** The sides an editor holds, with what ends its watch of them and tells it let go. */
-interface HeldDiff {
-	readonly release: () => void;
-	readonly released: Promise<void>;
-	readonly viewModel: editor.IDiffEditorViewModel;
-}
-
-/** What the editor compares, once its diff is computed for both texts as they stand. */
-async function settledDiff(
-	instance: editor.IStandaloneDiffEditor,
-	held: () => HeldDiff | null,
-): Promise<LineChangeDiff | null> {
-	const diff = held();
-	if (diff === null) return null;
-	// A view model disposed of meanwhile computes no diff to wait for.
-	await Promise.race([diff.viewModel.waitForDiff(), diff.released]);
-	if (held() !== diff) return null;
-	const changes = instance.getLineChanges();
-	return changes === null ? null : { ...diff.viewModel.model, changes };
+/** The view's editor, with the sides it holds. */
+interface CreatedDiffEditor {
+	readonly instance: editor.IStandaloneDiffEditor;
+	readonly sides: DiffEditorSides;
 }
 
 /**
  * One Monaco diff editor in `host` for as long as the view is mounted, moving between pairs of
- * models with `setModel` and keeping each pair's view state, as `useTextEditor` does for one model.
- * Monaco reports a side disposed of while it still compares it as a bug, so the editor watches the
- * sides it holds, even behind a placeholder, and lets go of both before either goes. A right click
- * in either side reaches the view's owner where `offerEditorContextMenu` lets it.
+ * models and keeping each pair's view state, as `useTextEditor` does for one model. The sides stay
+ * held behind a placeholder, until others or the editor's disposal replace them. A right click in
+ * either side reaches the view's owner where `offerEditorContextMenu` lets it.
  */
 export function useDiffEditor({
 	host,
@@ -100,29 +84,20 @@ export function useDiffEditor({
 	viewStateKey,
 	viewStates,
 }: DiffEditorOptions): void {
-	const [instance, setInstance] = useState<editor.IStandaloneDiffEditor | null>(null);
+	const [view, setView] = useState<CreatedDiffEditor | null>(null);
 	const saveShownReference = useRef<() => void>(() => undefined);
-	const heldReference = useRef<HeldDiff | null>(null);
 	const announce = useMemoizedFn((handle: CodeEditorDiffHandle | null): void => onHandle?.(handle));
-	/** Forgets the sides the editor held, which it no longer compares. */
-	const releaseHeld = useMemoizedFn((): void => {
-		const held = heldReference.current;
-		if (held === null) return;
-		heldReference.current = null;
-		held.release();
-	});
 
 	useLayoutEffect(() => {
 		const element = host.current;
 		if (element === null) return undefined;
 		const created = runtime.editor.createDiffEditor(element, DIFF_EDITOR_OPTIONS);
-		const { dispose, handle } = diffEditorHandle(created, runtime, () =>
-			settledDiff(created, () => heldReference.current),
-		);
+		const sides = new DiffEditorSides(created);
+		const { dispose, handle } = diffEditorHandle(created, runtime, () => sides.settled());
 		const contextMenus = [created.getOriginalEditor(), created.getModifiedEditor()].map((side) =>
 			offerEditorContextMenu(side, runtime.editor),
 		);
-		setInstance(created);
+		setView({ instance: created, sides });
 		announce(handle);
 		return () => {
 			announce(null);
@@ -131,65 +106,40 @@ export function useDiffEditor({
 			for (const contextMenu of contextMenus) contextMenu.dispose();
 			dispose();
 			created.dispose();
-			releaseHeld();
+			sides.release();
 		};
-	}, [announce, host, releaseHeld, runtime]);
+	}, [announce, host, runtime]);
 
 	const original = models?.original ?? null;
 	const modified = models?.modified ?? null;
 	useLayoutEffect(() => {
-		if (instance === null || original === null || modified === null) return undefined;
+		if (view === null || original === null || modified === null) return undefined;
+		const { instance, sides } = view;
 		const saveShown = (): void => {
 			const shown = instance.saveViewState();
 			if (shown !== null) viewStates.set(viewStateKey, shown);
 		};
-		// Added before Monaco's own listeners, these run first. The editor lets go before it stops
-		// watching, as Monaco's emitter still calls a listener removed during its delivery once that
-		// listener is the only one left, and Monaco's own would then report the side as a bug.
-		const viewModel = instance.createViewModel({ modified, original });
-		const showing = (): boolean => heldReference.current?.viewModel === viewModel;
-		const letGo = (): void => {
-			if (!showing()) return;
-			saveShown();
-			instance.setModel(null);
-			releaseHeld();
-		};
-		const watches = [original.onWillDispose(letGo), modified.onWillDispose(letGo)];
-		let tellReleased = (): void => undefined;
-		const released = new Promise<void>((resolve) => {
-			tellReleased = resolve;
-		});
-		instance.setModel(viewModel);
-		releaseHeld();
-		heldReference.current = {
-			release: () => {
-				for (const watch of watches) watch.dispose();
-				viewModel.dispose();
-				tellReleased();
-			},
-			released,
-			viewModel,
-		};
+		sides.show({ modified, original }, saveShown);
 		const saved = viewStates.get(viewStateKey);
 		if (saved !== undefined) instance.restoreViewState(saved);
 		saveShownReference.current = saveShown;
 		return () => {
 			saveShownReference.current = () => undefined;
-			// The sides stay held, and watched, until other sides or the editor's disposal replace them.
-			if (showing()) saveShown();
+			if (sides.shows({ modified, original })) saveShown();
 		};
-	}, [instance, modified, original, releaseHeld, viewStateKey, viewStates]);
+	}, [modified, original, view, viewStateKey, viewStates]);
 
 	useLayoutEffect(() => {
-		instance?.updateOptions({ originalEditable: false, readOnly });
-	}, [instance, readOnly]);
+		view?.instance.updateOptions({ originalEditable: false, readOnly });
+	}, [readOnly, view]);
 
 	const revealed = useMemoizedFn((serial: number): void => onRevealed?.(serial));
 	// After the sides' own effect, so the line wins over the view state it restored.
 	useLayoutEffect(() => {
-		if (instance === null || original === null || modified === null || reveal === null) {
+		if (view === null || original === null || modified === null || reveal === null) {
 			return undefined;
 		}
+		const { instance } = view;
 		const shown = instance.getModifiedEditor();
 		const apply = (): void => {
 			const [first] = reveal.ranges;
@@ -210,5 +160,5 @@ export function useDiffEditor({
 			apply();
 		});
 		return () => layout.dispose();
-	}, [instance, modified, original, reveal, revealed]);
+	}, [modified, original, reveal, revealed, view]);
 }

@@ -1,9 +1,5 @@
 export { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from './code-editor-actions';
-export type {
-	CodeEditorDiffHandle,
-	CodeEditorRangeEdit,
-	CodeEditorRangeEdits,
-} from './code-editor-diff-handle';
+export type { CodeEditorDiffHandle } from './code-editor-diff-handle';
 export type {
 	CodeEditorMultiDiffAction,
 	CodeEditorMultiDiffHandle,
@@ -23,6 +19,8 @@ export {
 	CodeEditorHeldViewStateSchema,
 	type CodeEditorHeldText,
 } from './code-editor-held-text';
+export type { CodeEditorQuickDiff, CodeEditorQuickDiffKind } from './code-editor-quick-diff';
+export type { CodeEditorRangeEdit, CodeEditorRangeEdits } from './code-editor-range-edits';
 export type { CodeEditorSaveOptions, CodeEditorSaveOutcome } from './CodeEditorTextDocument';
 export type {
 	CodeEditorOverlayDocuments,

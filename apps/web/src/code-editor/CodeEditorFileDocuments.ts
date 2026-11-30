@@ -125,6 +125,11 @@ export type CodeEditorFileHold<
 
 /** A file's version in Git, as VS Code's Git names a `git:` resource. */
 interface CodeEditorGitVersion {
+	/**
+	 * The encoding its content without a byte order mark is read in, as VS Code's Quick Diff reads a
+	 * version in its file's; found out when absent.
+	 */
+	readonly encoding?: string | undefined;
 	readonly ref: 'HEAD' | 'index';
 	/** The repository's toplevel path, which names it to Git. */
 	readonly repository: string;
@@ -221,7 +226,7 @@ export class CodeEditorFileDocuments<
 	private readonly untitled = new Set<CodeEditorTextDocument<Model>>();
 	private unfollow: (() => void) | null = null;
 	private unfollowGit: (() => void) | null = null;
-	/** By the reference and the file's key. */
+	/** By the reference, the encoding asked for and the file's key. */
 	private readonly versions = new Map<string, VersionEntry<Model>>();
 
 	public constructor(options: CodeEditorFileDocumentsOptions<Model>) {
@@ -278,16 +283,20 @@ export class CodeEditorFileDocuments<
 	 */
 	public openVersion(version: CodeEditorGitVersion): CodeEditorTextHold<Model> {
 		if (this.disposed) throw new Error('The file documents were disposed of.');
-		const { ref, repository, resource } = version;
-		const id = `${ref}:${resource.key}`;
+		const { encoding, ref, repository, resource } = version;
+		const id = `${ref}:${encoding ?? ''}:${resource.key}`;
 		let entry = this.versions.get(id);
 		if (entry === undefined) {
 			const { git } = this.hold().session;
 			this.unfollowGit ??= git.subscribe((event) => this.followGit(event));
 			const { path } = resource;
 			entry = {
-				document: this.textDocument(path, (options, signal) =>
-					git.show({ ...options, mode: 'text', path, ref, repository }, signal),
+				document: this.textDocument(
+					path,
+					(options, signal) =>
+						git.show({ ...options, mode: 'text', path, ref, repository }, signal),
+					undefined,
+					encoding,
 				),
 				holders: 0,
 				repository,

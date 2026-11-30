@@ -1,0 +1,56 @@
+/* VS Code's peek title, in the height the peek gives it: the name and what shows of the file, with the
+   buttons at the end. */
+.root {
+	display: flex;
+	height: 100%;
+	align-items: center;
+	padding-inline-end: var(--ob-ref-space-0-5);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+
+.base {
+	flex: none;
+	height: 100%;
+	margin-inline-start: var(--ob-ref-space-5);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.name {
+	flex: none;
+	max-width: 50%;
+	overflow: hidden;
+	margin-inline-start: var(--ob-ref-space-5);
+	text-overflow: ellipsis;
+}
+
+.base + .name {
+	margin-inline-start: var(--ob-ref-space-2);
+}
+
+.detail {
+	min-width: 0;
+	overflow: hidden;
+	margin-inline-start: var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+}
+
+.buttons {
+	display: flex;
+	flex: none;
+	height: 100%;
+	align-items: center;
+	margin-inline-start: auto;
+}
+
+/* As tall as the bar, which an editor's small font makes lower than a button. */
+.button {
+	height: 100%;
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.button:is(:hover, :focus-visible) {
+	color: var(--ob-sys-color-icon-hover);
+}

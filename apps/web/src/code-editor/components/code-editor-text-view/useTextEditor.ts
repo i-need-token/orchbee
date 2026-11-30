@@ -6,7 +6,11 @@ import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { GIT_COMMIT_LANGUAGE_ID } from '../../git-commit-language';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
-import { textEditorHandle, type TextEditorHandleRuntime } from '../../textEditorHandle';
+import { textEditorHandle } from '../../textEditorHandle';
+import type { QuickDiffMarkLabels } from './quick-diff-decorations';
+import { QuickDiffController, type QuickDiffRuntime } from './QuickDiffController';
+import type { QuickDiffVersions } from './QuickDiffModel';
+import { quickDiffTextHandle } from './quickDiffTextHandle';
 
 /**
  * The text editor over Monaco's defaults: read only until its document saves, without word-based
@@ -26,21 +30,17 @@ const TEXT_EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
 const COMMIT_MESSAGE_RULERS: number[] = [50, 72];
 const NO_RULERS: number[] = [];
 
+const NO_VERSIONS: QuickDiffVersions = { primary: null, secondary: null };
+
 /** What the hook needs of Monaco, from what `loadCodeEditor` resolves to. */
-export interface TextEditorRuntime extends TextEditorHandleRuntime {
-	readonly editor: Pick<
-		typeof editor,
-		| 'EndOfLineSequence'
-		| 'MouseTargetType'
-		| 'OverlayWidgetPositionPreference'
-		| 'OverviewRulerLane'
-		| 'create'
-		| 'setModelLanguage'
-	>;
+export interface TextEditorRuntime extends QuickDiffRuntime {
+	readonly editor: Pick<typeof editor, 'create'> & QuickDiffRuntime['editor'];
 }
 
 interface TextEditorOptions {
 	readonly host: RefObject<HTMLDivElement | null>;
+	/** What Quick Diff's marks say on hover. */
+	readonly labels: QuickDiffMarkLabels;
 	/** The model to show, or null while the view shows a placeholder instead. */
 	readonly model: editor.ITextModel | null;
 	/** The editor's accessible name. */
@@ -54,9 +54,17 @@ interface TextEditorOptions {
 	/** Ranges to select once the model shows, over the view state it restores. */
 	readonly reveal: CodeEditorTextReveal | null;
 	readonly runtime: TextEditorRuntime;
+	/** The versions of the model's text that Quick Diff compares it with. */
+	readonly versions: QuickDiffVersions;
 	/** The key the shown file's view state is kept under. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<editor.ICodeEditorViewState>;
+}
+
+/** The view's editor, with its Quick Diff. */
+interface CreatedTextEditor {
+	readonly instance: editor.IStandaloneCodeEditor;
+	readonly quickDiff: QuickDiffController;
 }
 
 /**
@@ -69,6 +77,7 @@ interface TextEditorOptions {
  */
 export function useTextEditor({
 	host,
+	labels: { added, deleted, modified },
 	model,
 	name,
 	onHandle,
@@ -76,10 +85,11 @@ export function useTextEditor({
 	readOnly,
 	reveal,
 	runtime,
+	versions: { primary, secondary },
 	viewStateKey,
 	viewStates,
 }: TextEditorOptions): void {
-	const [instance, setInstance] = useState<editor.IStandaloneCodeEditor | null>(null);
+	const [view, setView] = useState<CreatedTextEditor | null>(null);
 	const saveShownReference = useRef<() => void>(() => undefined);
 	const announce = useMemoizedFn((handle: CodeEditorTextHandle | null): void => onHandle?.(handle));
 	const revealed = useMemoizedFn((serial: number): void => onRevealed?.(serial));
@@ -88,20 +98,25 @@ export function useTextEditor({
 		const element = host.current;
 		if (element === null) return undefined;
 		const created = runtime.editor.create(element, TEXT_EDITOR_OPTIONS);
-		const contextMenu = offerEditorContextMenu(created, runtime.editor);
-		setInstance(created);
-		announce(textEditorHandle(created, runtime));
+		const quickDiff = new QuickDiffController(created, runtime);
+		const contextMenu = offerEditorContextMenu(created, runtime.editor, (target) =>
+			quickDiff.peekEditorContains(target),
+		);
+		setView({ instance: created, quickDiff });
+		announce(quickDiffTextHandle(textEditorHandle(created, runtime), quickDiff));
 		return () => {
 			announce(null);
 			// The shown file's view state outlives the editor.
 			saveShownReference.current();
 			contextMenu.dispose();
+			quickDiff.dispose();
 			created.dispose();
 		};
 	}, [announce, host, runtime]);
 
 	useLayoutEffect(() => {
-		if (instance === null || model === null) return undefined;
+		if (view === null || model === null) return undefined;
+		const { instance } = view;
 		const saveShown = (): void => {
 			// An editor without a model, as a disposed one is, has no view state to save.
 			const shown = instance.saveViewState();
@@ -127,11 +142,21 @@ export function useTextEditor({
 			language.dispose();
 			saveShown();
 		};
-	}, [instance, model, viewStateKey, viewStates]);
+	}, [model, view, viewStateKey, viewStates]);
+
+	// After the model's own effect, so Quick Diff compares the model the editor shows.
+	useLayoutEffect(() => {
+		view?.quickDiff.compare(model === null ? NO_VERSIONS : { primary, secondary });
+	}, [model, primary, secondary, view]);
+
+	useLayoutEffect(() => {
+		view?.quickDiff.relabel({ added, deleted, modified });
+	}, [added, deleted, modified, view]);
 
 	// After the model's own effect, so the ranges win over the view state it restored.
 	useLayoutEffect(() => {
-		if (instance === null || model === null || reveal === null) return undefined;
+		if (view === null || model === null || reveal === null) return undefined;
+		const { instance } = view;
 		const apply = (): void => {
 			instance.setSelections(
 				reveal.ranges.map((range) => ({
@@ -159,9 +184,9 @@ export function useTextEditor({
 			apply();
 		});
 		return () => layout.dispose();
-	}, [instance, model, reveal, revealed]);
+	}, [model, reveal, revealed, view]);
 
 	useLayoutEffect(() => {
-		instance?.updateOptions({ ariaLabel: name, readOnly });
-	}, [instance, name, readOnly]);
+		view?.instance.updateOptions({ ariaLabel: name, readOnly });
+	}, [name, readOnly, view]);
 }

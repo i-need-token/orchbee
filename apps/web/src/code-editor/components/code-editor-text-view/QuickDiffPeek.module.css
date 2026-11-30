@@ -1,0 +1,80 @@
+/* VS Code's peek: it lies over the space the editor leaves for it below a line, in a frame in the
+   color of what the change did. The arrow that points at the line has the space above the frame. */
+.peek {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	top: var(--ob-comp-code-editor-peek-block-start);
+	left: var(--ob-comp-code-editor-peek-inline-start);
+	width: var(--ob-comp-code-editor-peek-inline-size);
+	height: var(--ob-comp-code-editor-peek-block-size);
+}
+
+.frame {
+	position: absolute;
+	display: flex;
+	box-sizing: border-box;
+	inset-block: var(--ob-comp-code-editor-peek-arrow-size);
+	inset-inline: 0;
+	flex-direction: column;
+	overflow: hidden;
+	border-block: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-info);
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.title {
+	box-sizing: border-box;
+	flex: none;
+	height: var(--ob-comp-code-editor-peek-title-size);
+	background: var(--ob-sys-color-surface-raised);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.body {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-info);
+}
+
+.frame[data-change='added'],
+.frame[data-change='added'] .body {
+	border-color: var(--ob-sys-color-status-success);
+}
+
+.frame[data-change='deleted'],
+.frame[data-change='deleted'] .body {
+	border-color: var(--ob-sys-color-status-danger);
+}
+
+/* VS Code's 4px sash, on the frame's lower edge. */
+.sash {
+	position: absolute;
+	bottom: calc(var(--ob-comp-code-editor-peek-arrow-size) - var(--ob-ref-space-0-5));
+	inset-inline: 0;
+	height: var(--ob-ref-space-1);
+	cursor: ns-resize;
+	touch-action: none;
+}
+
+.sash:hover,
+.sash:active {
+	background: var(--ob-sys-color-border-focus);
+	transition: background-color var(--ob-sys-motion-duration-instant)
+		var(--ob-sys-motion-easing-standard) var(--ob-sys-motion-duration-slow);
+}
+
+/* The arrow below the line, which the editor draws over the line's own box. */
+.arrow {
+	bottom: calc(var(--ob-comp-code-editor-peek-arrow-size) * -1);
+	margin-left: calc(var(--ob-comp-code-editor-peek-arrow-size) * -1);
+	border: var(--ob-comp-code-editor-peek-arrow-size) solid transparent;
+	border-bottom-color: var(--ob-sys-color-status-info);
+}
+
+.arrow.added {
+	border-bottom-color: var(--ob-sys-color-status-success);
+}
+
+.arrow.deleted {
+	border-bottom-color: var(--ob-sys-color-status-danger);
+}

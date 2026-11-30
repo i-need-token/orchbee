@@ -1,6 +1,7 @@
 export {
 	FILE_OVERLAY_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
+	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
 	fileOverlayOpenInput,
 } from './file-overlay-actions';
 export type { FileOverlayActionCatalog, FileOverlayOpenFile } from './file-overlay-actions';
@@ -36,6 +37,7 @@ export type {
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 	FileOverlayModule,
+	FileOverlayQuickDiffVersions,
 	FileOverlayRegionElements,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,

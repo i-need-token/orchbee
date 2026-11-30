@@ -1000,6 +1000,14 @@
 	--ob-comp-code-editor-multi-diff-item-start: 0px;
 	--ob-comp-code-editor-multi-diff-scroll-width: 0px;
 	--ob-comp-code-editor-multi-diff-view-width: 0px;
+	/* The geometry of the code editor's peek at a change, which the editor lays out: the space below a
+	   line, the arrow that points at the line from its start, and the title bar. */
+	--ob-comp-code-editor-peek-arrow-size: 0px;
+	--ob-comp-code-editor-peek-block-size: 0px;
+	--ob-comp-code-editor-peek-block-start: 0px;
+	--ob-comp-code-editor-peek-inline-size: 0px;
+	--ob-comp-code-editor-peek-inline-start: 0px;
+	--ob-comp-code-editor-peek-title-size: 0px;
 	--ob-comp-settings-color-theme-swatch-inline-size: 3.5rem;
 	/* The part of the window the open file overlay's tier covers, measured in the Workbench root. */
 	--ob-comp-file-overlay-cover-inline-start: 0px;
