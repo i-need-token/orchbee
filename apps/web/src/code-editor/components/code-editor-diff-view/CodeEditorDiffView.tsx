@@ -1,18 +1,24 @@
 import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 
+import type { CodeEditorDiffHandle } from '../../code-editor-diff-handle';
 import type { CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor } from '../../monaco-entry';
 import { CodeEditorDocumentPlaceholder } from '../code-editor-document-placeholder/CodeEditorDocumentPlaceholder';
 import styles from './CodeEditorDiffView.module.css';
-import { useDiffEditor } from './useDiffEditor';
+import { useDiffEditor, type DiffEditorRuntime } from './useDiffEditor';
 
 interface CodeEditorDiffViewProps {
 	/** The right side, such as the working tree's file, which a text tab of that file shares. */
 	readonly modified: CodeEditorTextDocument<editor.ITextModel>;
 	/** The file's name, which a refusal quotes. */
 	readonly name: string;
+	/**
+	 * Receives the editor's handle once it exists, and null as it goes. The owner shows the editor's
+	 * menu on the `contextmenu` events the view lets through.
+	 */
+	readonly onHandle?: ((handle: CodeEditorDiffHandle | null) => void) | undefined;
 	/** Hears that the diff took `reveal`, by its serial. */
 	readonly onRevealed?: ((serial: number) => void) | undefined;
 	/** The left side, such as the file at `HEAD` or in the index. */
@@ -20,7 +26,7 @@ interface CodeEditorDiffViewProps {
 	/** The first range's first line shows in the middle once both sides show; null or absent for none. */
 	readonly reveal?: CodeEditorTextReveal | null | undefined;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
-	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
+	readonly runtime: DiffEditorRuntime;
 	/** The key the diff's view state is kept under. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<editor.IDiffEditorViewState>;
@@ -34,6 +40,7 @@ interface CodeEditorDiffViewProps {
 export function CodeEditorDiffView({
 	modified,
 	name,
+	onHandle,
 	onRevealed,
 	original,
 	reveal = null,
@@ -51,7 +58,9 @@ export function CodeEditorDiffView({
 	useDiffEditor({
 		host: hostReference,
 		models,
+		onHandle,
 		onRevealed,
+		readOnly: !modified.writable,
 		reveal,
 		runtime,
 		viewStateKey,

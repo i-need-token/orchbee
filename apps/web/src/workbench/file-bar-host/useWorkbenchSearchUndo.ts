@@ -9,7 +9,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { codeEditorMessages, fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { FileTabContents } from '../../file-overlay';
+import { fileTabFile, type FileTabContents } from '../../file-overlay';
 import { TextSearchReplaceUndo, type TextSearchUndoPrompt } from '../../file-search';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
@@ -93,10 +93,11 @@ export function useWorkbenchSearchUndo({
 		} | null => {
 			const { activeId, tabs } = contents.store.state.getState().tabs;
 			const tab = tabs.find((each) => each.id === activeId);
-			if (tab?.input.kind !== 'file') return null;
-			const state = contents.textDocument(tab.id)?.getState();
+			const file = tab === undefined ? null : fileTabFile(tab.input);
+			if (file === null) return null;
+			const { key } = file.resource;
+			const state = contents.fileDocument(key)?.getState();
 			if (state?.kind !== 'text') return null;
-			const { key } = tab.input.resource;
 			const element = stack.newest(key);
 			if (!(element instanceof TextSearchReplaceUndo)) return null;
 			return element.claims(key, state.model, state.unsaved) ? { element, key } : null;

@@ -5,20 +5,29 @@ import type { FileResource } from '../../../../../../../../../../file-session';
 import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../../file-overlay-actions';
 import {
 	useFileOverlayHostChanges,
+	useFileOverlayHostContents,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { useFileTabGitActions } from '../../hooks/useFileTabGitActions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
 
 const NO_ITEMS: readonly FileTabTitleItem[] = [];
 const subscribeToNothing = (): (() => void) => () => undefined;
 
+interface FileTabGitProps {
+	readonly resource: FileResource;
+	readonly tabId: string;
+}
+
 /**
- * VS Code's Open Changes in a file tab's title while Source Control lists a change of its file: it
- * opens the change, the Changes group's before the staged one's, as a preview with the keys. A file
- * whose change opens as the file itself, as an untracked one, offers nothing. It draws nothing.
+ * VS Code's Git in a file tab's title while Source Control lists a change of its file: Open Changes,
+ * which opens the change, the Changes group's before the staged one's, as a preview with the keys,
+ * and Stage and Unstage Changes in More Actions. A file whose change opens as the file itself, as an
+ * untracked one, offers no Open Changes. It draws nothing.
  */
-export function FileTabOpenChanges({ resource }: { readonly resource: FileResource }): ReactNode {
+export function FileTabGit({ resource, tabId }: FileTabGitProps): ReactNode {
 	const changes = useFileOverlayHostChanges();
+	const contents = useFileOverlayHostContents();
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const change = useSyncExternalStore(
 		changes?.subscribe ?? subscribeToNothing,
@@ -39,6 +48,21 @@ export function FileTabOpenChanges({ resource }: { readonly resource: FileResour
 					],
 		[change, workspaceId],
 	);
-	useFileTabTitleButtons(items);
+	// VS Code's navigation@2.
+	useFileTabTitleButtons(items, 2);
+	useFileTabGitActions({
+		current: () => true,
+		diff: false,
+		encoding: () => {
+			const state = contents?.fileDocument(resource.key)?.getState();
+			if (state?.kind !== 'text') return null;
+			const { bom, encoding } = state.content;
+			return { bom, encoding };
+		},
+		ranges: () => null,
+		resource,
+		tabId,
+		version: 'workingTree',
+	});
 	return null;
 }

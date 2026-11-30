@@ -1,5 +1,13 @@
 export { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from './code-editor-actions';
-export type { CodeEditorMultiDiffHandle } from './code-editor-multi-diff-handle';
+export type {
+	CodeEditorDiffHandle,
+	CodeEditorRangeEdit,
+	CodeEditorRangeEdits,
+} from './code-editor-diff-handle';
+export type {
+	CodeEditorMultiDiffAction,
+	CodeEditorMultiDiffHandle,
+} from './code-editor-multi-diff-handle';
 export type {
 	CodeEditorActionEntry,
 	CodeEditorGoToLineTarget,

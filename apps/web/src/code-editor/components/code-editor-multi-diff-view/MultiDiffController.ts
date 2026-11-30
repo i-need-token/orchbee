@@ -1,3 +1,4 @@
+import type { CodeEditorSelection } from '../../code-editor-multi-diff-handle';
 import { CodeEditorMultiDiffLayout } from '../../CodeEditorMultiDiffLayout';
 import { CodeEditorMultiDiffModels } from '../../CodeEditorMultiDiffModels';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
@@ -342,6 +343,31 @@ export class MultiDiffController {
 	/** The selections a file had when it last left its editor, for the next editor that shows it. */
 	selectionsOf(key: string): MultiDiffSelections | undefined {
 		return this.keptSelections.get(key);
+	}
+
+	/** The main selection a file has in the editor that shows it, else had in the one it last left. */
+	currentSelection(key: string): CodeEditorSelection | null {
+		const shown = [...this.slotEditors.values()].find((each) => each.key === key);
+		const main = (shown === undefined ? this.keptSelections.get(key) : shown.selections())?.[0];
+		if (main === undefined) return null;
+		const { positionColumn, positionLineNumber, selectionStartColumn, selectionStartLineNumber } =
+			main;
+		const forward =
+			selectionStartLineNumber < positionLineNumber ||
+			(selectionStartLineNumber === positionLineNumber && selectionStartColumn <= positionColumn);
+		return forward
+			? {
+					endColumn: positionColumn,
+					endLineNumber: positionLineNumber,
+					startColumn: selectionStartColumn,
+					startLineNumber: selectionStartLineNumber,
+				}
+			: {
+					endColumn: selectionStartColumn,
+					endLineNumber: selectionStartLineNumber,
+					startColumn: positionColumn,
+					startLineNumber: positionLineNumber,
+				};
 	}
 
 	/**

@@ -2,7 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import type { FileBarTerminals } from '../../file-bar';
-import type { FileTabContentPort } from '../../file-overlay';
+import { fileTabFile, type FileTabContentPort } from '../../file-overlay';
 import type { FileSearchOpenText, TextSearchSeed } from '../../file-search';
 import { FileSessionRegistry } from '../../file-session';
 import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
@@ -97,12 +97,16 @@ export function useWorkbenchFileBarHost({
 		() => ({ closed: () => undefined, revert: revertTabs, save: saveTabs }),
 		[revertTabs, saveTabs],
 	);
+	// The overlay, which is built after the File Bar, shows editors that Source Control serves too.
+	const [editorsShown, setEditorsShown] = React.useState(false);
 	const fileBar = useWorkbenchFileBar({
 		actionRuntime,
 		actionScope: view.actionScope,
 		closeSurfacesOverContent: view.closeSurfacesOverContent,
+		editorsShown,
 		focusTerminal: view.returnToTerminal,
 		mobile: view.mobileLayout,
+		notifications,
 		reportActionOutcome: view.reportActionOutcome,
 		rootReference: view.shortcutScopeReference,
 		searchHasResults,
@@ -163,6 +167,7 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 		workspaces: view.projectWorkspaceState.workspaces,
 	});
+	if (editorsShown !== (fileOverlay.host !== null)) setEditorsShown(fileOverlay.host !== null);
 	const openTerminalFile = useWorkbenchTerminalFileLinks({
 		actionScope: view.actionScope,
 		openFile: fileOverlay.openFile,
@@ -185,21 +190,23 @@ export function useWorkbenchFileBarHost({
 		() => new WorkbenchFileOperations({ contentsOf, downloads, sessions, tabsOf }),
 		[contentsOf, downloads, sessions, tabsOf],
 	);
-	// Search reads the text documents the Workspace's file tabs hold, in the row's order, as VS Code
-	// searches the models of its open editors; a tab never shown holds none, and its file is read
-	// from the disk. A replace edits the text of a tab whose file can be written, and saves it as
+	// Search reads the text documents the Workspace's tabs hold of its files, in the row's order, as
+	// VS Code searches the models of its open editors; a tab never shown holds none, and its file is
+	// read from the disk. A replace edits the text of a tab whose file can be written, and saves it as
 	// Save does.
 	const openTexts = useMemoizedFn((id: string): readonly FileSearchOpenText[] => {
 		const { store } = tabsOf(id);
 		const contents = contentsOf(id, store);
 		if (contents === null) return [];
 		const texts: FileSearchOpenText[] = [];
-		for (const tab of store.state.getState().tabs.tabs) {
-			if (tab.input.kind !== 'file') continue;
-			const document = contents.textDocument(tab.id);
+		const read = new Set<string>();
+		for (const { input } of store.state.getState().tabs.tabs) {
+			const resource = fileTabFile(input)?.resource;
+			if (resource === undefined || read.has(resource.key)) continue;
+			read.add(resource.key);
+			const document = contents.fileDocument(resource.key);
 			const state = document?.getState();
 			if (document === null || state?.kind !== 'text') continue;
-			const { resource } = tab.input;
 			const { model } = state;
 			const save = () => saveText({ document, resource, workspaceId: id });
 			texts.push({
@@ -278,9 +285,11 @@ export function useWorkbenchFileBarHost({
 		actionRuntime,
 		actionScope: view.actionScope,
 		heldLabels: configuredCommandHeldLabels,
+		notifications,
 		quickInput,
 		reportActionOutcome: view.reportActionOutcome,
 		shortcutBindings,
+		shortcutLabelForAction,
 		shortcutPlatform,
 	});
 	const workspaceMenu = useWorkbenchWorkspaceFileBarMenu({

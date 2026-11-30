@@ -82,6 +82,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.infoRow.utf8Bom': '带 BOM 的 UTF-8',
 	'fileOverlay.label': '文件浮窗',
 	'fileOverlay.loadFailed': '没能加载文件浮窗。',
+	'fileOverlay.multiDiff.loading': '正在加载...',
 	'fileOverlay.multiDiff.noChangedFiles': '没有已更改的文件',
 	'fileOverlay.pip.restore': '还原文件浮窗',
 	'fileOverlay.revertError.failed': '无法还原“{name}”。',

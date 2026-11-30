@@ -12,6 +12,7 @@ import {
 	formatWorkbenchShortcut,
 	type WorkbenchShortcutBindings,
 } from '../utils/workbench-shortcuts';
+import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 
 interface UseWorkbenchCodeEditorOptions {
@@ -19,10 +20,13 @@ interface UseWorkbenchCodeEditorOptions {
 	readonly actionScope: ActionScope;
 	/** The keys configured commands hold, which run those commands in place of the Workbench's. */
 	readonly heldLabels: ReadonlySet<string>;
+	/** The Workbench's notification cards, where the editors' commands say what VS Code's say. */
+	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	/** The window's quick input, where the overlay's info row asks. */
 	readonly quickInput: FileOverlayEditorHost['quickInput'];
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly shortcutBindings: WorkbenchShortcutBindings;
+	readonly shortcutLabelForAction: FileOverlayEditorHost['shortcutLabelForAction'];
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
 }
 
@@ -34,9 +38,11 @@ export function useWorkbenchCodeEditor({
 	actionRuntime,
 	actionScope,
 	heldLabels,
+	notifications,
 	quickInput,
 	reportActionOutcome,
 	shortcutBindings,
+	shortcutLabelForAction,
 	shortcutPlatform,
 }: UseWorkbenchCodeEditorOptions): FileOverlayEditorHost {
 	React.useEffect(() => {
@@ -53,6 +59,9 @@ export function useWorkbenchCodeEditor({
 			actionRuntime.execute(WORKBENCH_ACTION_IDS.openSearch, { filter: 'actions' }, invocation),
 		);
 	});
+	const inform = useMemoizedFn((message: string) => {
+		void notifications.notify({ message, severity: 'info' });
+	});
 	// VS Code's menu shows Command Palette's keys, which are Search actions' in Orchbee.
 	const shortcut = formatWorkbenchShortcut('actionsSearch', shortcutPlatform, shortcutBindings);
 	const searchActionsShortcut = heldLabels.has(shortcut) ? undefined : shortcut;
@@ -61,18 +70,22 @@ export function useWorkbenchCodeEditor({
 			actionRuntime,
 			actionScope,
 			inFocusRegion,
+			inform,
 			quickInput,
 			reportActionOutcome,
 			searchActions,
 			searchActionsShortcut,
+			shortcutLabelForAction,
 		}),
 		[
 			actionRuntime,
 			actionScope,
+			inform,
 			quickInput,
 			reportActionOutcome,
 			searchActions,
 			searchActionsShortcut,
+			shortcutLabelForAction,
 		],
 	);
 }

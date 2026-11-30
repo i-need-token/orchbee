@@ -30,6 +30,7 @@ import type { FileSessionRegistry, FileWorkspaceSession } from '../../file-sessi
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
+import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import { buildFileBarRowMenu, showFileBarViewActionId } from './file-bar-row-menu';
@@ -239,10 +240,14 @@ interface UseWorkbenchFileBarOptions {
 	 * the terminal area.
 	 */
 	readonly closeSurfacesOverContent: () => void;
+	/** Whether the file overlay shows files, whose editors follow Source Control as well. */
+	readonly editorsShown: boolean;
 	/** Gives keyboard focus back to the current terminal. */
 	readonly focusTerminal: () => void;
 	/** The mobile layout, where the File Bar never docks and fills the window as it opens. */
 	readonly mobile: boolean;
+	/** The window's notification cards, where the overlay's Git commands tell a failure. */
+	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench root, in which the File Bar opens over the terminal area. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
@@ -299,10 +304,11 @@ function sameLayout(left: FileBarLayout, right: FileBarLayout): boolean {
 /**
  * The File Bar's place in the Workbench: its column on the side of the terminal area the user's
  * settings name, its width, whether it shows, its active view and its button. It starts as this
- * device last left it, hidden at first, and the first show loads its views through the File Bar's
- * lazy entry. It holds the active Workspace's file session once it has shown that Workspace in this
- * run, hidden or not, so a session starts only for a Workspace whose files it showed, and the count
- * badge and Source Control's questions and notices follow it from then on.
+ * device last left it, hidden at first, and the first show, or the first file the overlay shows, loads
+ * its views through the File Bar's lazy entry. It holds the active Workspace's file session once the
+ * File Bar or the overlay has shown files of that Workspace in this run, hidden or not, so a session
+ * starts only for a Workspace whose files were shown, and the count badge, the overlay's editors and
+ * Source Control's questions and notices follow it from then on.
  *
  * It docks while the terminal area keeps 481px beside it at its narrowest, narrowing first as the
  * room does. With less room it steps aside, as the Sidebar does in a narrow window: its button opens
@@ -314,8 +320,10 @@ export function useWorkbenchFileBar({
 	actionRuntime,
 	actionScope,
 	closeSurfacesOverContent,
+	editorsShown,
 	focusTerminal,
 	mobile,
+	notifications,
 	reportActionOutcome,
 	rootReference,
 	searchHasResults,
@@ -800,12 +808,14 @@ export function useWorkbenchFileBar({
 		if (!shown) return undefined;
 		return supplyFocusRegion('file-bar', () => setViewFocusRequest((request) => request + 1));
 	}, [shown, supplyFocusRegion]);
-	// The Workspaces the File Bar has shown in this run, whose sessions it keeps for the count badge.
+	// The Workspaces whose files the File Bar or the overlay has shown in this run, whose sessions it
+	// keeps for the count badge and the editors.
 	const [shownWorkspaces, setShownWorkspaces] = React.useState<ReadonlySet<string>>(NO_WORKSPACES);
-	if (shown && workspaceId !== null && !shownWorkspaces.has(workspaceId)) {
+	const filesShown = shown || editorsShown;
+	if (filesShown && workspaceId !== null && !shownWorkspaces.has(workspaceId)) {
 		setShownWorkspaces(new Set([...shownWorkspaces, workspaceId]));
 	}
-	const holding = workspaceId !== null && (shown || shownWorkspaces.has(workspaceId));
+	const holding = workspaceId !== null && (filesShown || shownWorkspaces.has(workspaceId));
 	const [session, setSession] = React.useState<FileWorkspaceSession | null>(null);
 	React.useEffect(() => {
 		if (sessions === null || !holding || workspaceId === null) return undefined;
@@ -817,7 +827,7 @@ export function useWorkbenchFileBar({
 		};
 	}, [holding, sessions, workspaceId]);
 	React.useEffect(() => {
-		if (!shown || load.kind !== 'idle') return undefined;
+		if (!filesShown || load.kind !== 'idle') return undefined;
 		let current = true;
 		void loadFileBar().then(
 			(module) => {
@@ -830,7 +840,7 @@ export function useWorkbenchFileBar({
 		return () => {
 			current = false;
 		};
-	}, [shown, load.kind]);
+	}, [filesShown, load.kind]);
 	// Dropping the toggles row on the other side of the terminal area moves the File Bar there.
 	const moveByDrag = useMemoizedFn((target: FileBarPosition) => {
 		reportActionOutcome('pointer', () =>
@@ -862,8 +872,11 @@ export function useWorkbenchFileBar({
 	};
 	const loaded = load.kind === 'ready' ? load.module : null;
 	const changes = React.useMemo(
-		() => (loaded === null || session === null ? null : loaded.overlayChanges(session, intl)),
-		[intl, loaded, session],
+		() =>
+			loaded === null || session === null
+				? null
+				: loaded.overlayChanges(session, intl, { notifications }),
+		[intl, loaded, notifications, session],
 	);
 	const gitSession =
 		loaded === null ? null : { GitSession: loaded.FileBarGitSession, changes, session };

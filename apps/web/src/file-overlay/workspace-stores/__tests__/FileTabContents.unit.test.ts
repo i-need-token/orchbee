@@ -138,6 +138,31 @@ describe('FileTabContents', () => {
 		expect(contents.heldEdits('file:/w/a')).toBeNull();
 	});
 
+	it("keeps the edits only a change holds for its file's own tab", () => {
+		const { attach, contents, documents, store } = createContents();
+		attach();
+		const file = { kind: 'file', resource: { key: '/w/a', path: '/w/a' } } as const;
+		const left = { ...file, kind: 'git', ref: 'HEAD', repository: '/w' } as const;
+		const change = { kind: 'change', left, right: file, title: 'a (Working Tree)' } as const;
+		store.dispatch({ input: change, preview: false, type: 'file-opened' });
+		const document = documents.get('/w/a');
+		if (document === undefined) throw new Error('The tab holds no document.');
+		document.edits = heldText('edited');
+		const id = store.state.getState().tabs.activeId ?? '';
+		expect(contents.heldEdits(id)).toEqual({
+			active: false,
+			asText: true,
+			index: 1,
+			input: file,
+			sticky: false,
+			text: document.edits,
+			viewState: null,
+		});
+
+		store.dispatch({ input: file, preview: false, type: 'file-opened' });
+		expect(contents.heldEdits(id)).toBeNull();
+	});
+
 	it('keeps the edits and the place of a moved file that cannot be read where it went', () => {
 		const { attach, contents, documents, left, row, store } = createContents();
 		attach();

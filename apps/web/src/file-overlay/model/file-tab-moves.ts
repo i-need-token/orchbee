@@ -1,13 +1,12 @@
 import { filePathKey, isFilePathWithin, type FilePathRules } from '../../file-session';
 import type { FileTabFileInput } from '../file-tab-inputs';
-import type { FileTab } from './file-tabs';
+import { fileTabFile, type FileTab } from './file-tabs';
 
 /** The working tree's file a tab shows: its text, or the side of a change that is that file. */
 function workingTreeFile(input: FileTab['input']): FileTabFileInput | null {
-	if (input.kind === 'file') return input;
-	if (input.kind !== 'change') return null;
-	if (input.right.kind === 'file') return input.right;
-	return input.left?.kind === 'file' ? input.left : null;
+	const file = fileTabFile(input);
+	if (file !== null) return file;
+	return input.kind === 'change' && input.left?.kind === 'file' ? input.left : null;
 }
 
 /** A file or folder moved or renamed from within Orchbee, by its path before and after. */

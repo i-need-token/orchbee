@@ -20,6 +20,18 @@ export const FILE_OVERLAY_ACTION_IDS = {
 	openFile: 'file-overlay.file.open',
 } as const;
 
+/**
+ * VS Code's Git commands on the file of the overlay's editor, which exist while an editor they act
+ * on shows; the Workbench binds VS Code's keys to them.
+ */
+export const FILE_OVERLAY_GIT_ACTION_IDS = {
+	revertRanges: 'file-overlay.ranges.revert',
+	stage: 'file-overlay.file.stage',
+	stageRanges: 'file-overlay.ranges.stage',
+	unstage: 'file-overlay.file.unstage',
+	unstageRanges: 'file-overlay.ranges.unstage',
+} as const;
+
 /** A range of a text file by its 1-based lines and columns, as Monaco's. */
 export interface FileTextRange {
 	readonly endColumn: number;

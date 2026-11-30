@@ -1,26 +1,25 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages } from '@orchbee/i18n';
-import { useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type {
+	CodeEditorDiffHandle,
 	CodeEditorOverlayDocuments,
 	loadCodeEditor,
 } from '../../../../../../../../../../code-editor';
-import { codeEditorKeyChords } from '../../../../../../../../../../code-editor-keys';
-import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workbench-keyboard-scopes';
 import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../../file-overlay-actions';
 import type { FileTabChange as ChangeTabInput } from '../../../../../../../../../file-tab-inputs';
 import { splitFileTabPath } from '../../../../../../../../../model';
 import {
 	useFileOverlayHostContents,
-	useFileOverlayHostPlatform,
 	useFileOverlayHostReplacePreviews,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { useFileTabGitActions, type FileTabGitVersion } from '../../hooks/useFileTabGitActions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
+import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabTextEditor } from '../file-tab-text-editor/FileTabTextEditor';
 import { useFileTabChangeDocuments } from './hooks/useFileTabChangeDocuments';
-import styles from './FileTabChange.module.css';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 
@@ -33,12 +32,28 @@ interface FileTabChangeProps {
 	readonly tabId: string;
 }
 
+/** The version of the file on the right of a Git diff; null for any other change. */
+function diffVersionOf({ left, right }: ChangeTabInput): FileTabGitVersion | null {
+	if (left?.kind !== 'git') return null;
+	if (right.kind === 'file') return 'workingTree';
+	return right.kind === 'git' && right.ref === 'index' ? 'index' : null;
+}
+
+/**
+ * Whether the diff's sides are those VS Code's range commands act on: the index and the working
+ * tree's file, or `HEAD` and the index.
+ */
+function comparesRanges({ left }: ChangeTabInput, version: FileTabGitVersion): boolean {
+	return left?.kind === 'git' && left.ref === (version === 'index' ? 'HEAD' : 'index');
+}
+
 /**
  * A change's tab, as VS Code's Git opens it: its sides in the diff editor, or the one version a change
  * without a left side shows in the text editor, read-only, each keeping its view under the tab. Its
  * title adds VS Code's Open File, which opens the file the right side shows, pinned, with the keys,
- * except on a replace preview, whose right side VS Code's Git does not name. A line an open asked
- * for shows in the middle of the diff, as VS Code's replace preview reveals its match.
+ * except on a replace preview, whose right side VS Code's Git does not name. The right side of a Git
+ * diff has VS Code's commands that stage and revert what it shows. A line an open asked for shows in
+ * the middle of the diff, as VS Code's replace preview reveals its match.
  */
 export function FileTabChange({
 	change,
@@ -46,9 +61,7 @@ export function FileTabChange({
 	runtime,
 	tabId,
 }: FileTabChangeProps): ReactNode {
-	const platform = useFileOverlayHostPlatform();
 	const workspaceId = useFileOverlayHostWorkspaceId();
-	const rootReference = useRef<HTMLDivElement>(null);
 	const previews = useFileOverlayHostReplacePreviews();
 	const held = useFileTabChangeDocuments(documents, change, previews);
 	const openings = useFileOverlayHostContents()?.store.openings ?? null;
@@ -57,6 +70,7 @@ export function FileTabChange({
 		() => openings?.selection(tabId) ?? null,
 	);
 	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
+	const [handle, setHandle] = useState<CodeEditorDiffHandle | null>(null);
 	const { kind, resource } = change.right;
 	const items = useMemo(
 		(): readonly FileTabTitleItem[] =>
@@ -74,19 +88,35 @@ export function FileTabChange({
 		[kind, resource, workspaceId],
 	);
 	useFileTabTitleButtons(items);
-	const diff = held !== null && held.original !== null;
-	useWorkbenchKeyboardScope(
-		rootReference,
-		diff
-			? { kind: 'code-editor', yields: codeEditorKeyChords(platform, navigator.userAgent) }
-			: null,
+	const original = held?.original ?? null;
+	const modified = held?.modified ?? null;
+	const version = diffVersionOf(change);
+	const ranges = version === null || !comparesRanges(change, version) ? null : version;
+	const modifiedIsCurrent = (): boolean => handle?.modifiedIsCurrent() === true;
+	useFileTabGitActions(
+		version === null || modified === null
+			? null
+			: {
+					current: modifiedIsCurrent,
+					diff: true,
+					encoding: () => {
+						const state = modified.getState();
+						if (state.kind !== 'text') return null;
+						const { bom, encoding } = state.content;
+						return { bom, encoding };
+					},
+					ranges: () => (ranges === null ? null : (handle?.ranges ?? null)),
+					resource,
+					tabId,
+					version,
+				},
 	);
-	if (held === null) return null;
+	if (modified === null) return null;
 	const { name } = splitFileTabPath(resource.path);
-	if (held.original === null) {
+	if (original === null) {
 		return (
 			<FileTabTextEditor
-				document={held.modified}
+				document={modified}
 				name={name}
 				runtime={runtime}
 				tabId={tabId}
@@ -96,17 +126,25 @@ export function FileTabChange({
 		);
 	}
 	return (
-		<div className={styles['root']} ref={rootReference}>
+		<FileTabEditorFrame
+			diffVersion={() => (modifiedIsCurrent() ? ranges : null)}
+			document={modified}
+			handle={handle}
+			main={handle?.modified ?? null}
+			original={original}
+			tabId={tabId}
+		>
 			<runtime.CodeEditorDiffView
-				modified={held.modified}
+				modified={modified}
 				name={name}
+				onHandle={setHandle}
 				onRevealed={onRevealed}
-				original={held.original}
+				original={original}
 				reveal={reveal}
 				runtime={runtime}
 				viewStateKey={tabId}
 				viewStates={documents.diffViewStates}
 			/>
-		</div>
+		</FileTabEditorFrame>
 	);
 }

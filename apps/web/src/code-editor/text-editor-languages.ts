@@ -1,6 +1,6 @@
-import type { CodeEditorLanguage, CodeEditorLanguageMode } from '../../code-editor-text-handle';
-import { languageIdForPath } from '../../languageIdForPath';
-import type { editor, languages } from '../../monaco-entry';
+import type { CodeEditorLanguage, CodeEditorLanguageMode } from './code-editor-text-handle';
+import { languageIdForPath } from './languageIdForPath';
+import type { editor, languages } from './monaco-entry';
 
 type DeclaredLanguages = readonly languages.ILanguageExtensionPoint[];
 

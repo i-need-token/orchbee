@@ -1,25 +1,44 @@
+import type { ActionResult } from '@orchbee/actions';
 import { resolveOrchbeeLocale, type IntlShape } from '@orchbee/i18n';
 
-import type { FileOverlayChange, FileOverlayChanges, FileTabChange } from '../../file-overlay';
+import type {
+	FileOverlayChange,
+	FileOverlayChanges,
+	FileOverlayFileChanges,
+	FileOverlayStagedText,
+	FileTabChange,
+} from '../../file-overlay';
 import {
 	filePathKey,
+	isFilePathWithin,
 	type FilePathRules,
 	type FileResource,
 	type FileWorkspaceSession,
 } from '../../file-session';
+import type { SourceControlNotifications } from '../types/source-control-ports';
+import { gitRequestId } from '../utils/gitRequestId';
 import { scmNameComparer } from '../utils/scmNameComparer';
 import { scmRelativeFolder } from '../utils/scmRelativeFolder';
 import { scmChangeOpening, scmChangeSides } from './scm-change-sides';
+import type { ScmCurrentChange } from './scm-discard';
 import type { ScmGroupId, ScmResource } from './scm-resource';
 import { comparePaths } from './scm-tree';
+import { scmGitRun } from './scm-git-run';
 import { scmWorkspaceOf } from './scmWorkspaceOf';
-import type { ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
+import type { ScmRepositoryState, ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
 
-/** The groups VS Code's Open Changes looks through for a file's change, in its order. */
-const OPEN_CHANGES_GROUPS: readonly ScmGroupId[] = ['workingTree', 'index', 'merge'];
+/** The groups VS Code's Git looks through for a file's change, in its order. */
+const FILE_GROUPS: readonly ScmGroupId[] = ['workingTree', 'index', 'merge'];
+
+const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 
 /** What a repository that is no longer listed has, as VS Code's multi-diff then lists nothing. */
 const NO_CHANGES: readonly FileOverlayChange[] = [];
+
+/** Where the overlay's Git commands tell what VS Code's Git tells. */
+interface ScmOverlayPorts {
+	readonly notifications: SourceControlNotifications;
+}
 
 interface ListedGroup {
 	readonly resources: readonly ScmResource[];
@@ -33,19 +52,37 @@ interface FileChanges {
 	readonly state: ScmWorkspaceState;
 }
 
-/** A file's first change in VS Code's group order, with the repository that lists it. */
+/** A file's first change in the groups, with the repository that lists it. */
 function findChange(
 	state: ScmWorkspaceState,
 	key: string,
 	rules: FilePathRules,
-): { readonly repository: string; readonly resource: ScmResource } | null {
-	for (const group of OPEN_CHANGES_GROUPS) {
+	among: readonly ScmGroupId[],
+): ScmCurrentChange | null {
+	for (const group of among) {
 		for (const { groups, summary } of state.repositories) {
 			const resource = groups?.[group].find(({ path }) => filePathKey(path, rules) === key);
 			if (resource !== undefined) return { repository: summary.repository, resource };
 		}
 	}
 	return null;
+}
+
+/** The innermost listed repository whose folder holds the file, as VS Code's Git finds a file's. */
+function repositoryOf(
+	{ repositories }: ScmWorkspaceState,
+	path: string,
+	rules: FilePathRules,
+): ScmRepositoryState | null {
+	let innermost: ScmRepositoryState | null = null;
+	for (const each of repositories) {
+		const { repository } = each.summary;
+		if (!isFilePathWithin(path, repository, rules)) continue;
+		if (innermost === null || isFilePathWithin(repository, innermost.summary.repository, rules)) {
+			innermost = each;
+		}
+	}
+	return innermost;
 }
 
 /**
@@ -57,6 +94,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	readonly #compareNames: (one: string, other: string) => number;
 	#files: FileChanges | null = null;
 	readonly #groups = new Map<string, ListedGroup>();
+	readonly #git: ReturnType<typeof scmGitRun>;
 	readonly #intl: IntlShape;
 	readonly #listeners = new Set<() => void>();
 	#rules: FilePathRules | null = null;
@@ -64,8 +102,9 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	#stop: (() => void) | null = null;
 	readonly #workspace: ScmWorkspace;
 
-	constructor(session: FileWorkspaceSession, intl: IntlShape) {
+	constructor(session: FileWorkspaceSession, intl: IntlShape, ports: ScmOverlayPorts) {
 		this.#compareNames = scmNameComparer(resolveOrchbeeLocale([intl.locale]));
+		this.#git = scmGitRun({ intl, notifications: ports.notifications, session });
 		this.#intl = intl;
 		this.#session = session;
 		this.#workspace = scmWorkspaceOf(session.git);
@@ -81,12 +120,22 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		const { byKey } = this.#files;
 		const known = byKey.get(resource.key);
 		if (known !== undefined) return known;
-		const found = findChange(state, resource.key, rules);
+		const found = findChange(state, resource.key, rules, FILE_GROUPS);
 		const opening =
 			found === null ? null : scmChangeOpening(found.resource, found.repository, rules, this.#intl);
 		const change = opening !== null && 'change' in opening ? opening.change : null;
 		byKey.set(resource.key, change);
 		return change;
+	}
+
+	file(resource: FileResource): FileOverlayFileChanges | null {
+		const rules = this.#rules;
+		if (rules === null) return null;
+		const groups = repositoryOf(this.#workspace.state, resource.path, rules)?.groups;
+		if (groups === undefined || groups === null) return null;
+		const lists = (group: ScmGroupId): boolean =>
+			groups[group].some(({ path }) => filePathKey(path, rules) === resource.key);
+		return { merge: lists('merge'), staged: lists('index'), unstaged: lists('workingTree') };
 	}
 
 	group(repository: string, group: ScmGroupId): readonly FileOverlayChange[] | null {
@@ -116,12 +165,49 @@ class ScmOverlayChanges implements FileOverlayChanges {
 						modified,
 						name: path.slice(path.lastIndexOf(separator) + 1),
 						original,
-						path,
+						resource: { key: filePathKey(path, rules), path },
 					},
 				];
 			});
 		this.#groups.set(id, { resources, rules, value });
 		return value;
+	}
+
+	stage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>> {
+		return this.#changeFile('stage', resource, ['workingTree', 'index'], signal);
+	}
+
+	async stageText(
+		{ path }: FileResource,
+		{ bom, encoding, text }: FileOverlayStagedText,
+		signal: AbortSignal,
+	): Promise<ActionResult<void>> {
+		const rules = this.#rules;
+		const listed = rules === null ? null : repositoryOf(this.#workspace.state, path, rules);
+		if (listed === null) return UNCHANGED;
+		const { repository } = listed.summary;
+		const result = await this.#session.git.run(
+			gitRequestId(),
+			{ bom, encoding, op: 'stage-content', path, repository, text },
+			signal,
+		);
+		return this.#git.settle(result.kind === 'error' ? result.error : null);
+	}
+
+	unstage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>> {
+		return this.#changeFile('unstage', resource, ['index'], signal);
+	}
+
+	async #changeFile(
+		op: 'stage' | 'unstage',
+		{ key }: FileResource,
+		among: readonly ScmGroupId[],
+		signal: AbortSignal,
+	): Promise<ActionResult<void>> {
+		const rules = this.#rules;
+		const change = rules === null ? null : findChange(this.#workspace.state, key, rules, among);
+		if (change === null) return UNCHANGED;
+		return this.#git.settle(await this.#git.paths(op, [change], signal));
 	}
 
 	readonly subscribe = (listener: () => void): (() => void) => {
@@ -151,11 +237,13 @@ class ScmOverlayChanges implements FileOverlayChanges {
 
 /**
  * Source Control's changes in a session for the overlay's tabs, titled and ordered for `intl`'s
- * locale. Each call answers from the session's one Source Control state.
+ * locale, telling a failed change through `ports`. Each call answers from the session's one Source
+ * Control state.
  */
 export function scmOverlayChanges(
 	session: FileWorkspaceSession,
 	intl: IntlShape,
+	ports: ScmOverlayPorts,
 ): FileOverlayChanges {
-	return new ScmOverlayChanges(session, intl);
+	return new ScmOverlayChanges(session, intl, ports);
 }

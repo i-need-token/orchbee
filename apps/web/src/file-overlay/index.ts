@@ -1,7 +1,12 @@
-export { FILE_OVERLAY_ACTION_IDS, fileOverlayOpenInput } from './file-overlay-actions';
+export {
+	FILE_OVERLAY_ACTION_IDS,
+	FILE_OVERLAY_GIT_ACTION_IDS,
+	fileOverlayOpenInput,
+} from './file-overlay-actions';
 export type { FileOverlayActionCatalog, FileOverlayOpenFile } from './file-overlay-actions';
 export {
 	fileChangesMoved,
+	fileTabFile,
 	fileTabMoves,
 	fileTabPath,
 	fileTabsWithin,
@@ -24,6 +29,7 @@ export type {
 	FileOverlayCommandSource,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
+	FileOverlayFileChanges,
 	FileOverlayHandle,
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
@@ -31,6 +37,7 @@ export type {
 	FileOverlayRegionElements,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
+	FileOverlayStagedText,
 	FileOverlayTitleActions,
 	FileOverlayTitleButton,
 	FileSaveDecision,

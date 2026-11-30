@@ -41,8 +41,8 @@ import {
 } from '../model/scm-resource';
 import type { ScmChangeTarget, ScmRowTarget } from '../model/scm-row-target';
 import type { SourceControlModel } from '../model/SourceControlModel';
+import { pathsByRepository, scmGitRun } from '../model/scm-git-run';
 import type { SourceControlNotifications } from '../types/source-control-ports';
-import { gitFailureNotice } from '../utils/gitFailureNotice';
 import { gitRequestId } from '../utils/gitRequestId';
 import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from './scm-action-categories';
 import { scmActionInput } from './scmActionInput';
@@ -213,16 +213,6 @@ function planKey(plan: readonly ScmCurrentChange[]): string {
 }
 
 /** Each repository's paths among the changes, in their order. */
-function pathsByRepository(changes: readonly ScmCurrentChange[]): Map<string, string[]> {
-	const paths = new Map<string, string[]>();
-	for (const { repository, resource } of changes) {
-		const list = paths.get(repository);
-		if (list === undefined) paths.set(repository, [resource.path]);
-		else list.push(resource.path);
-	}
-	return paths;
-}
-
 /**
  * Adds the paths of a clean that the trash refused to `refused`, as changes the person can delete
  * permanently instead, and returns the first other failure. A path already gone counts as cleaned.
@@ -559,6 +549,7 @@ function registerRowActions(
 	options: ScmRowActionsOptions,
 ): ActionDisposable {
 	const { intl, model, notifications, session } = options;
+	const { paths: runPaths, settle } = scmGitRun(options);
 	/** What each open or answered question asked about, by its execution's input. */
 	const questions = new WeakMap<object, string>();
 	const os = () => model.state.rules?.os ?? 'linux';
@@ -593,24 +584,6 @@ function registerRowActions(
 	const groupChanges = (repository: string, group: ScmGroupId): ScmCurrentChange[] =>
 		groupOf(repository, group).map((resource) => ({ repository, resource }));
 
-	// Every Git call follows its Action's commit point, so a cancellation that stops one leaves what
-	// ran unknown: the Action fails rather than cancels, and nobody is told.
-	const settle = (error: FileError | null): ActionResult<void> => {
-		if (error === null) return COMPLETED;
-		if (error.code !== 'cancelled') void notifications.notify(gitFailureNotice(intl, error));
-		return { failure: { code: error.code }, kind: 'failed' };
-	};
-	const runPaths = async (
-		op: 'discard' | 'stage' | 'unstage',
-		changes: readonly ScmCurrentChange[],
-		signal: AbortSignal,
-	): Promise<FileError | null> => {
-		for (const [repository, paths] of pathsByRepository(changes)) {
-			const result = await session.git.run(gitRequestId(), { op, paths, repository }, signal);
-			if (result.kind === 'error') return result.error;
-		}
-		return null;
-	};
 	const clean = async (
 		mode: 'permanent' | 'trash',
 		changes: readonly ScmCurrentChange[],

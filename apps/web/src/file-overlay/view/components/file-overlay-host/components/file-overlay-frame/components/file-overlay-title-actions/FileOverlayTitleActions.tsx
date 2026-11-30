@@ -43,9 +43,13 @@ export function FileOverlayTitleActions(): ReactNode {
 	const tabs = useFileOverlayHostStore((state) => state.tabs);
 	const actions = tabs.activeId === null ? null : commands.titleActions(tabs.activeId);
 	const contentButtons = useFileOverlayFrameStore((state) => state.contentButtons);
+	const buttons = [
+		...contentButtons.flatMap((added) => added.buttons),
+		...(actions?.buttons ?? []),
+	];
 	return (
 		<div className={styles['root']} data-slot='file-overlay-title-actions'>
-			{[...contentButtons, ...(actions?.buttons ?? [])].map((button) => (
+			{buttons.map((button) => (
 				<TitleActionButton
 					disabled={button.disabled}
 					icon={button.icon}
@@ -119,6 +123,15 @@ interface MoreActionsMenu {
 
 const CLOSED: MoreActionsMenu = { entries: [], open: false };
 
+/** The items the active tab's content adds, whose VS Code group comes first, then the Workbench's. */
+function moreActionsEntries(
+	contentItems: readonly FileOverlayMenuCommand[],
+	items: readonly FileOverlayMenuEntry[],
+): readonly FileOverlayMenuEntry[] {
+	if (contentItems.length === 0) return items;
+	return [...contentItems, { id: 'content-separator', kind: 'separator' }, ...items];
+}
+
 /**
  * More Actions, VS Code's `…` at the end of the editor title. It takes the active tab's items as it
  * opens and keeps them while it closes. VS Code's menus give the keys back before a chosen item runs,
@@ -127,12 +140,15 @@ const CLOSED: MoreActionsMenu = { entries: [], open: false };
 function MoreActions({ tabId }: { readonly tabId: string }): ReactNode {
 	const intl = useOrchbeeIntl();
 	const commands = useFileOverlayHostCommands();
+	const contentMenu = useFileOverlayFrameStore((state) => state.contentMenu);
 	const triggerReference = useRef<HTMLButtonElement>(null);
 	const [menu, setMenu] = useState<MoreActionsMenu>(CLOSED);
 	const label = intl.formatMessage(fileOverlayMessages.moreActions);
 	const onOpenChange = useMemoizedFn((open: boolean) => {
-		if (open) setMenu({ entries: commands.titleActions(tabId).more, open: true });
-		else setMenu((current) => ({ ...current, open: false }));
+		if (open) {
+			const { more } = commands.titleActions(tabId);
+			setMenu({ entries: moreActionsEntries(contentMenu?.() ?? [], more), open: true });
+		} else setMenu((current) => ({ ...current, open: false }));
 	});
 	const choose = useMemoizedFn((entry: FileOverlayMenuCommand) => {
 		triggerReference.current?.focus({ preventScroll: true });

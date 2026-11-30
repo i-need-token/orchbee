@@ -1,6 +1,7 @@
 import type {
 	ActionExecution,
 	ActionInvocationSource,
+	ActionResult,
 	ActionRuntime,
 	ActionScope,
 } from '@orchbee/actions';
@@ -165,6 +166,8 @@ export interface FileOverlayEditorHost {
 	 * editor. Focus outside them, as in Action search or a menu, leaves the editor its commands.
 	 */
 	readonly inFocusRegion: (target: EventTarget) => boolean;
+	/** Shows what VS Code's editor commands say in an information message. */
+	readonly inform: (message: string) => void;
 	/** Where the info row's commands ask what VS Code's ask in its quick input. */
 	readonly quickInput: FileOverlayQuickInput;
 	/**
@@ -179,6 +182,8 @@ export interface FileOverlayEditorHost {
 	readonly searchActions: () => void;
 	/** The keys that open Action search on Actions, absent while a configured command holds them. */
 	readonly searchActionsShortcut: string | undefined;
+	/** The keys bound to an Action now, absent while nothing binds it. */
+	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 }
 
 /** One change a multi-diff tab lists, with the sides its diff compares, as VS Code's multi-diff does. */
@@ -191,14 +196,32 @@ export interface FileOverlayChange {
 	readonly name: string;
 	/** The side the change starts from; null for an addition. */
 	readonly original: FileChangeSide | null;
-	/** The path Source Control shows the change at, which keys it in the list and a reveal names. */
-	readonly path: string;
+	/** The file Source Control shows the change at, whose path keys it in the list and a reveal names. */
+	readonly resource: FileResource;
+}
+
+/** Where a repository lists a file, as VS Code's Git looks an editor's file up in its groups. */
+export interface FileOverlayFileChanges {
+	/** Whether Merge Changes lists it. */
+	readonly merge: boolean;
+	/** Whether Staged Changes lists it. */
+	readonly staged: boolean;
+	/** Whether Changes lists it, as it lists an untracked file. */
+	readonly unstaged: boolean;
+}
+
+/** Text the index takes as a file's content, in the encoding the file's own text has. */
+export interface FileOverlayStagedText {
+	readonly bom: boolean;
+	readonly encoding: string;
+	readonly text: string;
 }
 
 /**
- * Source Control's changes in the shown Workspace, as the overlay's tabs follow them: a multi-diff
- * tab lists a group's, as VS Code's multi-diff follows an SCM group, and a file's tab offers Open
- * Changes while its file has one. The rows are read while anything follows them.
+ * Source Control's changes in the shown Workspace, as the overlay's tabs follow them and change
+ * them: a multi-diff tab lists a group's, as VS Code's multi-diff follows an SCM group, and a file's
+ * tab offers Open Changes while its file has one. The rows are read while anything follows them.
+ * What changes the index says its failure in VS Code's words itself.
  */
 export interface FileOverlayChanges {
 	/**
@@ -206,13 +229,25 @@ export interface FileOverlayChanges {
 	 * staged one's; null while the file has none to compare, as an untracked file has none.
 	 */
 	change(resource: FileResource): FileTabChange | null;
+	/** Where the repository that holds the file lists it; null outside every listed repository. */
+	file(resource: FileResource): FileOverlayFileChanges | null;
 	/** A group's changes in VS Code's multi-diff order; null until its rows are read. */
 	group(
 		repository: string,
 		group: 'index' | 'merge' | 'workingTree',
 	): readonly FileOverlayChange[] | null;
+	/** Stage Changes for one file, as VS Code's runs on the file of an editor. */
+	stage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>>;
+	/** Takes `content` as the file's in the index, as staging or unstaging a selection does. */
+	stageText(
+		resource: FileResource,
+		content: FileOverlayStagedText,
+		signal: AbortSignal,
+	): Promise<ActionResult<void>>;
 	/** Calls `listener` after any change; the returned function stops following. */
 	subscribe(listener: () => void): () => void;
+	/** Unstage Changes for one file, as VS Code's runs on the file of an editor. */
+	unstage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>>;
 }
 
 /**

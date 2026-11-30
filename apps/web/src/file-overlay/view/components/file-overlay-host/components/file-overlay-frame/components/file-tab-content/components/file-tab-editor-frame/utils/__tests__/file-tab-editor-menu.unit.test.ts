@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { FILE_TAB_EDITOR_MENU_LABELS, fileTabEditorMenuGroups } from '../file-tab-editor-menu';
+import {
+	FILE_TAB_EDITOR_MENU_LABELS,
+	fileTabEditorMenuGroups,
+	type FileTabEditorMenuFacts,
+} from '../file-tab-editor-menu';
 import {
 	VSCODE_EDITOR_CONTEXT,
 	type VSCodeEditorCondition,
@@ -8,9 +12,7 @@ import {
 } from './vscode-editor-context-menu';
 
 /** What VS Code's menu knows of the editor it opens for. */
-interface EditorFacts {
-	readonly writable: boolean;
-}
+type EditorFacts = Pick<FileTabEditorMenuFacts, 'diffVersion' | 'writable'>;
 
 /** One item as the menu shows it: its command and English label. */
 interface ShownItem {
@@ -50,6 +52,15 @@ function holds(condition: VSCodeEditorCondition | undefined, facts: EditorFacts)
 			return false;
 		case 'editorTextFocus':
 			return true;
+		case 'isEmbeddedDiffEditor':
+			return false;
+		case 'isInDiffEditor':
+		case 'isInDiffRightEditor':
+			return facts.diffVersion !== null;
+		case 'resourceSchemeIsFile':
+			return facts.diffVersion !== 'index';
+		case 'resourceSchemeIsGit':
+			return facts.diffVersion === 'index';
 	}
 }
 
@@ -64,26 +75,32 @@ function expectedGroups(facts: EditorFacts): ShownItem[][] {
 	return [...groups.values()];
 }
 
-describe('the text editor’s menu', () => {
+const EDITORS: readonly EditorFacts[] = [
+	{ diffVersion: null, writable: true },
+	{ diffVersion: null, writable: false },
+	{ diffVersion: 'workingTree', writable: true },
+	{ diffVersion: 'index', writable: false },
+];
+
+describe('the editor’s menu', () => {
 	it('keeps the transcription in VS Code’s menu order', () => {
 		expect([...VSCODE_EDITOR_CONTEXT].sort(compareVSCodeMenuItems)).toEqual(VSCODE_EDITOR_CONTEXT);
 	});
 
-	it('shows VS Code’s editor context menu for an editor that takes edits and one that does not', () => {
-		for (const writable of [true, false]) {
-			const facts = { writable };
+	it('shows VS Code’s editor context menu for a file’s editor and each Git diff', () => {
+		for (const facts of EDITORS) {
 			// The editor offers Change All Occurrences as the menu item's own condition reads.
 			const changeAll = holds(
 				VSCODE_EDITOR_CONTEXT.find(({ command }) => command === 'editor.action.changeAll')?.when,
 				facts,
 			);
-			const shown = fileTabEditorMenuGroups({ changeAll, writable }).map((group) =>
+			const shown = fileTabEditorMenuGroups({ ...facts, changeAll }).map((group) =>
 				group.map((command) => ({
 					command,
 					label: FILE_TAB_EDITOR_MENU_LABELS[command].defaultMessage,
 				})),
 			);
-			expect({ shown, writable }).toEqual({ shown: expectedGroups(facts), writable });
+			expect({ facts, shown }).toEqual({ facts, shown: expectedGroups(facts) });
 		}
 	});
 });

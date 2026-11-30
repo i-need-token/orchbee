@@ -625,16 +625,19 @@ export class CodeEditorFileDocuments<
 
 	/**
 	 * Reads a repository's versions again as its status moves on, as a commit or staging changes
-	 * them; the revision the versions opened at is only noted.
+	 * them. The revision the versions opened at is only noted, except that a version read before Git
+	 * found its repository, as a restored tab's is, failed and is read again.
 	 */
 	private followGit(event: GitSummaryEvent): void {
 		if (event.kind !== 'summary') return;
 		for (const { repository, revision } of event.summary.repositories) {
 			const known = this.revisions.get(repository);
 			this.revisions.set(repository, revision);
-			if (known === undefined || known === revision) continue;
-			for (const entry of this.versions.values()) {
-				if (entry.repository === repository) entry.document.reload();
+			if (known === revision) continue;
+			for (const { document, repository: own } of this.versions.values()) {
+				if (own !== repository) continue;
+				if (known === undefined) retryFailedRead(document);
+				else document.reload();
 			}
 		}
 	}
@@ -688,4 +691,19 @@ async function fileExists(
 function reaches(change: FileChange, path: string, rules: FilePathRules): boolean {
 	if (!change.directory) return filePathKey(change.path, rules) === filePathKey(path, rules);
 	return change.type !== 'changed' && isFilePathWithin(path, change.path, rules);
+}
+
+/** Reads a document again whose read failed, or fails once the read still running ends. */
+function retryFailedRead<Model extends CodeEditorTextModel>(
+	document: CodeEditorTextDocument<Model>,
+): void {
+	if (document.getState().kind !== 'loading') {
+		document.retry();
+		return;
+	}
+	const stop = document.subscribe(() => {
+		if (document.getState().kind === 'loading') return;
+		stop();
+		document.retry();
+	});
 }

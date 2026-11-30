@@ -1,10 +1,8 @@
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
-import type { IntlShape } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import type { ComponentType, PointerEvent, ReactElement } from 'react';
 
 import type { FileExplorerProps } from '../file-explorer';
-import type { FileOverlayChanges } from '../file-overlay';
 import type {
 	SearchViewFileOperations,
 	SearchViewFindRequest,
@@ -13,7 +11,11 @@ import type {
 	SearchViewsOptions,
 } from '../file-search';
 import type { FileResource, FileWorkspaceSession } from '../file-session';
-import type { SourceControlNotifications, SourceControlQuickInput } from '../source-control';
+import type {
+	scmOverlayChanges,
+	SourceControlNotifications,
+	SourceControlQuickInput,
+} from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
 import type { FileBarViewId } from './file-bar-layout';
 import type { FileBarLayoutStorage } from './file-bar-layout-storage';
@@ -165,7 +167,7 @@ export interface FileBarModule {
 	readonly FileBarToggleBadge: ComponentType<FileBarToggleBadgeProps>;
 	/**
 	 * Source Control's changes in a session, titled and ordered for `intl`'s locale, which the
-	 * overlay's multi-diff and file tabs follow.
+	 * overlay's multi-diff and file tabs follow and change.
 	 */
-	readonly overlayChanges: (session: FileWorkspaceSession, intl: IntlShape) => FileOverlayChanges;
+	readonly overlayChanges: typeof scmOverlayChanges;
 }

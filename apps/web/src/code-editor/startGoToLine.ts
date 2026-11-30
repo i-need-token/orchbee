@@ -1,5 +1,5 @@
-import type { CodeEditorGoToLine, CodeEditorGoToLineTarget } from '../../code-editor-text-handle';
-import type { editor } from '../../monaco-entry';
+import type { CodeEditorGoToLine, CodeEditorGoToLineTarget } from './code-editor-text-handle';
+import type { editor } from './monaco-entry';
 import { columnFromVisibleColumn, visibleColumn } from './text-editor-columns';
 
 /** A place in a model, as Monaco names one. */

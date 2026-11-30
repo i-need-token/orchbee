@@ -68,7 +68,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 
 ### Toggles and visibility
 
-- The File Bar starts hidden, so a person who never shows it pays nothing: no session, no Git read, no prefetch. Showing it for a Workspace starts that Workspace's file session; a File Bar restored as visible counts as shown.
+- The File Bar starts hidden, so a person who never shows it or opens a file pays nothing: no session, no Git read, no prefetch. Showing it or a file in the overlay for a Workspace starts that Workspace's file session; a File Bar or overlay restored as visible counts as shown.
 - Three `28px` toggles, Explorer, Search and Source Control, start the toggles row after any leading reserve. They form a `tablist`; selecting one shows its view. Container behavior, view keys and the context menu (view checkboxes and the move items) follow VS Code's activity bar with File Bar wording.
 - Toggle File Bar (`workbench.file-bar.toggle`) has the proposed window-scope default `Cmd+Option+B` on Apple and `Ctrl+Alt+B` elsewhere; VS Code's `Cmd+B` and `Ctrl+B` toggle it while focus is inside the File Bar or the overlay ([keyboard](#keyboard)).
 - While the full tier covers the File Bar, activating any File Bar control in the row first restores the pre-full tier.

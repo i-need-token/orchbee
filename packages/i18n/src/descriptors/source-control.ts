@@ -378,6 +378,10 @@ export const sourceControlMessages = defineMessages({
 	publish: message('sourceControl.actions.publish', 'Title of the Publish Branch Action.'),
 	pull: message('sourceControl.actions.pull', 'Title of the Pull Action.'),
 	push: message('sourceControl.actions.push', 'Title of the Push Action.'),
+	rangesWithoutChanges: message(
+		'sourceControl.ranges.withoutChanges',
+		'Notice when Stage, Unstage or Revert Selected Ranges finds no change in the editor’s selections.',
+	),
 	remoteConfirmSync: message(
 		'sourceControl.remote.confirmSync',
 		'Question before a sync; remote and branch name the upstream.',
@@ -459,6 +463,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.discard.restore.title',
 		'Question before restoring deleted tracked files from the index. {count} is how many files; {name} is the file’s name when there is one.',
 	),
+	revertSelectedRanges: message(
+		'sourceControl.actions.revertSelectedRanges',
+		'Action that undoes the changes the editor’s selections touch, as VS Code’s Revert Selected Ranges.',
+	),
 	section: message(
 		'sourceControl.section.label',
 		'Accessible name of a section header. {name} is the section title.',
@@ -502,6 +510,10 @@ export const sourceControlMessages = defineMessages({
 	stageAll: message(
 		'sourceControl.actions.stageAll',
 		'Action and button on the Changes group that stage every change in it, as VS Code’s Stage All Changes.',
+	),
+	stageSelectedRanges: message(
+		'sourceControl.actions.stageSelectedRanges',
+		'Action that stages the changes the editor’s selections touch, as VS Code’s Stage Selected Ranges.',
 	),
 	statusAddedByThem: message('sourceControl.status.addedByThem', 'Hover text of a Git status.'),
 	statusAddedByUs: message('sourceControl.status.addedByUs', 'Hover text of a Git status.'),
@@ -578,6 +590,10 @@ export const sourceControlMessages = defineMessages({
 	unstageAll: message(
 		'sourceControl.actions.unstageAll',
 		'Action and button on the Staged Changes group that unstage every change in it, as VS Code’s Unstage All Changes.',
+	),
+	unstageSelectedRanges: message(
+		'sourceControl.actions.unstageSelectedRanges',
+		'Action that unstages the changes the diff’s selections touch, as VS Code’s Unstage Selected Ranges.',
 	),
 	viewAndSort: message(
 		'sourceControl.actions.viewAndSort',

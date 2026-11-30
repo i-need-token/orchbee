@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { FileTabInput } from '../../file-tab-inputs';
 import {
 	createFileOverlayState,
 	transitionFileOverlay,
@@ -64,8 +65,8 @@ const WELL_FORMED = {
 	restoreTier: 'default',
 	stickyCount: 0,
 	tabs: [
-		{ key: '/w/a.ts', path: '/w/A.ts' },
-		{ key: '/w/b.ts', path: '/w/B.ts' },
+		{ kind: 'file', resource: { key: '/w/a.ts', path: '/w/A.ts' } },
+		{ kind: 'file', resource: { key: '/w/b.ts', path: '/w/B.ts' } },
 	],
 	tier: 'full',
 	workspaceId: workspaceId(1),
@@ -122,6 +123,46 @@ describe('file overlay tabs storage', () => {
 		});
 		expect(tabIds(readFileOverlayTabs(storage, workspaceId(2), true))).toEqual(['file:/x/d.ts']);
 		expect(readFileOverlayTabs(storage, workspaceId(3), true)).toBeNull();
+	});
+
+	it('brings back the changes Source Control can show again and no others', () => {
+		const { storage } = memoryStorage();
+		const id = workspaceId(1);
+		const resource = { key: '/w/a.ts', path: '/w/A.ts' };
+		const file = { kind: 'file', resource } as const;
+		const index = { kind: 'git', ref: 'index', repository: '/w', resource } as const;
+		const inputs: readonly FileTabInput[] = [
+			{ kind: 'change', left: index, right: file, title: 'A.ts (Working Tree)' },
+			{ kind: 'change', left: null, right: index, title: 'A.ts (Index)' },
+			{
+				group: 'workingTree',
+				kind: 'multi-diff',
+				repository: '/w',
+				reveal: '/w/A.ts',
+				title: 'Git: Changes',
+			},
+			{
+				kind: 'change',
+				left: { kind: 'disk', purpose: 'conflict', resource },
+				right: file,
+				title: 'A.ts (in file) ↔ A.ts',
+			},
+			{ kind: 'change', left: file, right: { kind: 'replace', resource }, title: 'A.ts' },
+		];
+		changed(
+			storage,
+			id,
+			inputs.map((input) => ({ input, preview: false, type: 'file-opened' })),
+		);
+
+		const restored = readFileOverlayTabs(storage, id, true)?.tabs.tabs.map(({ input }) => input);
+
+		expect(restored).toEqual([
+			inputs[0],
+			inputs[1],
+			// Its list starts where it was left, at the top.
+			{ ...inputs[2], reveal: null },
+		]);
 	});
 
 	it('restores a left-expand tier at the default tier in a window that does not offer it', () => {
@@ -223,19 +264,36 @@ describe('file overlay tabs storage', () => {
 		['a preview among the sticky tabs', recordWith({ previewIndex: 0, stickyCount: 1 })],
 		['more sticky tabs than tabs', recordWith({ stickyCount: 3 })],
 		['a closed mode', recordWith({ mode: 'closed' })],
-		['an empty path', recordWith({ tabs: [{ key: '', path: '' }] })],
+		['an empty path', recordWith({ tabs: [{ kind: 'file', resource: { key: '', path: '' } }] })],
 		[
 			'one file twice',
 			recordWith({
 				tabs: [
-					{ key: '/w/a.ts', path: '/w/A.ts' },
-					{ key: '/w/a.ts', path: '/w/a.ts' },
+					{ kind: 'file', resource: { key: '/w/a.ts', path: '/w/A.ts' } },
+					{ kind: 'file', resource: { key: '/w/a.ts', path: '/w/a.ts' } },
 				],
 			}),
 		],
 		[
 			'a path past the longest the backend sends',
-			recordWith({ tabs: [{ key: 'a', path: 'a'.repeat(4097) }] }),
+			recordWith({ tabs: [{ kind: 'file', resource: { key: 'a', path: 'a'.repeat(4097) } }] }),
+		],
+		[
+			'a change of a kind it does not keep',
+			recordWith({
+				tabs: [
+					{
+						kind: 'change',
+						left: {
+							kind: 'disk',
+							purpose: 'saved',
+							resource: { key: '/w/a.ts', path: '/w/A.ts' },
+						},
+						right: { kind: 'file', resource: { key: '/w/a.ts', path: '/w/A.ts' } },
+						title: 'A.ts',
+					},
+				],
+			}),
 		],
 	])('starts the overlay closed from a record with %s', (_name, record) => {
 		expect(readFileOverlayTabs(memoryStorage(record).storage, workspaceId(1), true)).toBeNull();

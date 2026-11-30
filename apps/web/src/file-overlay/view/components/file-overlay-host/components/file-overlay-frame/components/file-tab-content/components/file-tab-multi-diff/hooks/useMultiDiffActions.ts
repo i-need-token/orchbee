@@ -1,9 +1,33 @@
-import { defineAction, noActionInput, type ActionAvailability } from '@orchbee/actions';
-import { fileOverlayMessages, workbenchMessages } from '@orchbee/i18n';
-import { useEffect } from 'react';
+import {
+	defineAction,
+	noActionInput,
+	type ActionAvailability,
+	type ActionExecutionContext,
+	type ActionInputValidation,
+	type ActionResult,
+} from '@orchbee/actions';
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import {
+	fileOverlayMessages,
+	sourceControlMessages,
+	useOrchbeeIntl,
+	workbenchMessages,
+} from '@orchbee/i18n';
+import type { ProductIconName } from '@orchbee/ui/components';
+import { useEffect, useMemo } from 'react';
 
-import type { CodeEditorMultiDiffHandle } from '../../../../../../../../../../../code-editor';
-import { useFileOverlayHostEditor } from '../../../../../../../contexts/file-overlay-host-store';
+import type {
+	CodeEditorMultiDiffAction,
+	CodeEditorMultiDiffHandle,
+} from '../../../../../../../../../../../code-editor';
+import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../../../file-overlay-actions';
+import type { FileTabMultiDiff } from '../../../../../../../../../../file-tab-inputs';
+import type { FileOverlayChange } from '../../../../../../../../../file-overlay-contract';
+import {
+	useFileOverlayHostChanges,
+	useFileOverlayHostEditor,
+	useFileOverlayHostWorkspaceId,
+} from '../../../../../../../contexts/file-overlay-host-store';
 import {
 	useFileTabTitleButtons,
 	type FileTabTitleItem,
@@ -12,7 +36,11 @@ import {
 const MULTI_DIFF_ACTION_IDS = {
 	collapseAll: 'file-overlay.multi-diff.collapse-all',
 	expandAll: 'file-overlay.multi-diff.expand-all',
+	stageFile: 'file-overlay.multi-diff.stage-file',
+	unstageFile: 'file-overlay.multi-diff.unstage-file',
 } as const;
+
+const GIT_CATEGORY = { id: 'git', title: sourceControlMessages.actionCategory };
 
 const VIEW_CATEGORY = {
 	id: 'view',
@@ -21,6 +49,48 @@ const VIEW_CATEGORY = {
 
 const ENABLED: ActionAvailability = { kind: 'enabled' };
 const HIDDEN: ActionAvailability = { kind: 'hidden' };
+const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
+
+/** A listed file, by its path in the list. */
+interface MultiDiffFileInput {
+	readonly path: string;
+}
+
+const FILE_INPUT: ActionInputValidation<MultiDiffFileInput> = {
+	name: 'MultiDiffFileInput',
+	parse: (input) => {
+		const path =
+			typeof input === 'object' && input !== null && 'path' in input ? input.path : undefined;
+		return typeof path === 'string'
+			? { data: { path }, success: true }
+			: { code: 'expected-multi-diff-file-input', success: false };
+	},
+};
+
+interface MultiDiffFileCommand {
+	readonly actionId: string;
+	readonly icon: ProductIconName;
+	/** VS Code's command. */
+	readonly id: string;
+	readonly label: typeof sourceControlMessages.stage;
+}
+
+/** The button VS Code's Git adds to a file of a multi-diff by the group it shows. */
+const FILE_COMMANDS: Readonly<Record<FileTabMultiDiff['group'], MultiDiffFileCommand | null>> = {
+	index: {
+		actionId: MULTI_DIFF_ACTION_IDS.unstageFile,
+		icon: 'remove',
+		id: 'git.unstageFile',
+		label: sourceControlMessages.unstage,
+	},
+	merge: null,
+	workingTree: {
+		actionId: MULTI_DIFF_ACTION_IDS.stageFile,
+		icon: 'add',
+		id: 'git.stageFile',
+		label: sourceControlMessages.stage,
+	},
+};
 
 /** VS Code's title shows one of them, by its order 100 in the `navigation` group. */
 const TITLE_ITEMS: readonly FileTabTitleItem[] = [
@@ -44,10 +114,58 @@ const TITLE_ITEMS: readonly FileTabTitleItem[] = [
  * VS Code's Collapse All Diffs and Expand All Diffs for the shown multi-diff, as Actions in the
  * Workbench's scope while it shows, as VS Code offers them while a multi-diff is the active editor,
  * and as its title button: Collapse All Diffs until every file is collapsed, then Expand All Diffs,
- * which a list without files shows, as all its files count as collapsed.
+ * which a list without files shows, as all its files count as collapsed. Returns the buttons of each
+ * file's header: the group's Stage or Unstage Changes of VS Code's Git, then Open File, which opens
+ * the file at the selection its diff has, as a preview with the keys.
  */
-export function useMultiDiffActions(handle: CodeEditorMultiDiffHandle | null): void {
-	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
+export function useMultiDiffActions(
+	handle: CodeEditorMultiDiffHandle | null,
+	{ group, repository }: FileTabMultiDiff,
+): readonly CodeEditorMultiDiffAction[] {
+	const intl = useOrchbeeIntl();
+	const changes = useFileOverlayHostChanges();
+	const workspaceId = useFileOverlayHostWorkspaceId();
+	const { actionRuntime, actionScope, reportActionOutcome } = useFileOverlayHostEditor();
+	const listed = useMemoizedFn((path: string): FileOverlayChange | null => {
+		const list = changes?.group(repository, group) ?? [];
+		return list.find((change) => change.resource.path === path) ?? null;
+	});
+	const stageFile = useMemoizedFn(
+		(
+			{ path }: MultiDiffFileInput,
+			context: ActionExecutionContext,
+		): Promise<ActionResult<void>> | ActionResult<void> => {
+			const change = listed(path);
+			if (changes === null || change === null) return UNCHANGED;
+			context.markCommitted();
+			return group === 'index'
+				? changes.unstage(change.resource, context.signal)
+				: changes.stage(change.resource, context.signal);
+		},
+	);
+	const command = FILE_COMMANDS[group];
+	useEffect(() => {
+		if (command === null) return undefined;
+		const registration = actionRuntime.register(
+			actionScope,
+			defineAction({
+				category: GIT_CATEGORY,
+				execution: {
+					// VS Code runs a repository's operations one after another.
+					concurrency: 'serialize',
+					concurrencyKey: () => 'git',
+					mode: 'foreground',
+				},
+				getAvailability: (_context, { path }) => (listed(path) === null ? HIDDEN : ENABLED),
+				handler: { execute: (context, input) => stageFile(input, context) },
+				// VS Code parity: git.stageFile and git.unstageFile.
+				id: command.actionId,
+				input: FILE_INPUT,
+				title: command.label,
+			}),
+		);
+		return () => registration.dispose();
+	}, [actionRuntime, actionScope, command, listed, stageFile]);
 	useEffect(() => {
 		if (handle === null) return undefined;
 		const register = (collapse: boolean) =>
@@ -92,4 +210,40 @@ export function useMultiDiffActions(handle: CodeEditorMultiDiffHandle | null): v
 		};
 	}, [actionRuntime, actionScope, handle]);
 	useFileTabTitleButtons(TITLE_ITEMS);
+	return useMemo((): readonly CodeEditorMultiDiffAction[] => {
+		const invocation = { scope: actionScope, source: 'button' } as const;
+		const openFile: CodeEditorMultiDiffAction = {
+			icon: 'go-to-file',
+			id: 'multiDiffEditor.goToFile',
+			label: intl.formatMessage(fileOverlayMessages.openFile),
+			run: (path, selection) => {
+				const resource = listed(path)?.resource;
+				if (resource === undefined) return;
+				const input = {
+					focus: true,
+					preview: true,
+					resource,
+					selection: selection ?? undefined,
+					workspaceId,
+				};
+				reportActionOutcome('button', () =>
+					actionRuntime.execute(FILE_OVERLAY_ACTION_IDS.openFile, input, invocation),
+				);
+			},
+		};
+		if (command === null) return [openFile];
+		const { actionId, icon, id, label } = command;
+		return [
+			{
+				icon,
+				id,
+				label: intl.formatMessage(label),
+				// A failure says so on its own card.
+				run: (path) => {
+					actionRuntime.execute(actionId, { path }, invocation);
+				},
+			},
+			openFile,
+		];
+	}, [actionRuntime, actionScope, command, intl, listed, reportActionOutcome, workspaceId]);
 }

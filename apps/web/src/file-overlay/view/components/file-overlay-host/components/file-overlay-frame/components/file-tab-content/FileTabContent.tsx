@@ -8,9 +8,9 @@ import {
 	useFileOverlayHostStore,
 } from '../../../../contexts/file-overlay-host-store';
 import { FileTabChange } from './components/file-tab-change/FileTabChange';
+import { FileTabGit } from './components/file-tab-git/FileTabGit';
 import { FileTabImage } from './components/file-tab-image/FileTabImage';
 import { FileTabMultiDiff } from './components/file-tab-multi-diff/FileTabMultiDiff';
-import { FileTabOpenChanges } from './components/file-tab-open-changes/FileTabOpenChanges';
 import { FileTabTextEditor } from './components/file-tab-text-editor/FileTabTextEditor';
 import { useFileTabDocuments } from './hooks/useFileTabDocuments';
 import styles from './FileTabContent.module.css';
@@ -58,7 +58,7 @@ export function FileTabContent(): ReactNode {
 	const { name } = splitFileTabPath(shown.path);
 	return (
 		<>
-			{input.kind === 'file' ? <FileTabOpenChanges resource={input.resource} /> : null}
+			{input.kind === 'file' ? <FileTabGit resource={input.resource} tabId={tabId} /> : null}
 			{hold.kind === 'image' ? (
 				<FileTabImage
 					document={hold.document}

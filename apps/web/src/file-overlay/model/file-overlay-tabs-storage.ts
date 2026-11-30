@@ -9,8 +9,8 @@ import {
 
 /**
  * Each Workspace's overlay, kept on this device so that its tabs come back in the next run with their
- * states and its tier. It holds file paths and tab states, never file content, within the bounds
- * below; losing it only starts the overlays closed.
+ * states and its tier. It holds file paths, the versions and groups of changes, their titles and tab
+ * states, never file content, within the bounds below; losing it only starts the overlays closed.
  */
 const FILE_OVERLAY_TABS_STORAGE_KEY = 'orchbee:file-overlay:tabs:v1';
 /** The Workspaces the record keeps, most recently changed first. */
@@ -21,11 +21,53 @@ const MAXIMUM_STORED_TABS = 200;
 const MAXIMUM_PATH_LENGTH = 4096;
 /** Lowercasing, which makes a comparison key where case is ignored, can lengthen a path. */
 const MAXIMUM_KEY_LENGTH = 2 * MAXIMUM_PATH_LENGTH;
+/** A change's title names its files, or a repository, with a few words. */
+const MAXIMUM_TITLE_LENGTH = MAXIMUM_PATH_LENGTH;
 /**
  * The serialized record's length at most, a small share of the storage every record of the origin
  * shares: past it the least recently changed Workspaces go.
  */
 const MAXIMUM_RECORD_LENGTH = 500_000;
+
+const StoredPathSchema = z.string().min(1).max(MAXIMUM_PATH_LENGTH);
+
+/** A file by its path and its comparison key. */
+const StoredResourceSchema = z.strictObject({
+	key: z.string().min(1).max(MAXIMUM_KEY_LENGTH),
+	path: StoredPathSchema,
+});
+
+const StoredFileSchema = z.strictObject({
+	kind: z.literal('file'),
+	resource: StoredResourceSchema,
+});
+
+const StoredSideSchema = z.discriminatedUnion('kind', [
+	StoredFileSchema,
+	z.strictObject({
+		kind: z.literal('git'),
+		ref: z.enum(['HEAD', 'index']),
+		repository: StoredPathSchema,
+		resource: StoredResourceSchema,
+	}),
+]);
+
+const StoredTabSchema = z.discriminatedUnion('kind', [
+	StoredFileSchema,
+	z.strictObject({
+		kind: z.literal('change'),
+		left: StoredSideSchema.nullable(),
+		right: StoredSideSchema,
+		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
+	}),
+	z.strictObject({
+		group: z.enum(['index', 'merge', 'workingTree']),
+		kind: z.literal('multi-diff'),
+		repository: StoredPathSchema,
+		reveal: z.null(),
+		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
+	}),
+]);
 
 const StoredWorkspaceSchema = z.strictObject({
 	activeIndex: z
@@ -42,16 +84,8 @@ const StoredWorkspaceSchema = z.strictObject({
 		.nullable(),
 	restoreTier: z.enum(['default', 'left-expand']),
 	stickyCount: z.number().int().min(0).max(MAXIMUM_STORED_TABS),
-	/** The row, left to right: each file by its path and its comparison key. */
-	tabs: z
-		.array(
-			z.strictObject({
-				key: z.string().min(1).max(MAXIMUM_KEY_LENGTH),
-				path: z.string().min(1).max(MAXIMUM_PATH_LENGTH),
-			}),
-		)
-		.min(1)
-		.max(MAXIMUM_STORED_TABS),
+	/** The row, left to right. */
+	tabs: z.array(StoredTabSchema).min(1).max(MAXIMUM_STORED_TABS),
 	tier: z.enum(['default', 'full', 'left-expand']),
 	workspaceId: z.string().regex(/^[0-9a-f]{32}$/u),
 });
@@ -98,10 +132,7 @@ function snapshotOf(stored: StoredWorkspace): FileOverlaySnapshot {
 		restoreTier: stored.restoreTier,
 		tabs: {
 			activeIndex: stored.activeIndex,
-			inputs: stored.tabs.map((tab) => ({
-				kind: 'file',
-				resource: { key: tab.key, path: tab.path },
-			})),
+			inputs: stored.tabs,
 			previewIndex: stored.previewIndex,
 			stickyCount: stored.stickyCount,
 		},
@@ -119,7 +150,7 @@ function entryOf(workspaceId: string, state: FileOverlayState): StoredWorkspace 
 		previewIndex: snapshot.tabs.previewIndex,
 		restoreTier: snapshot.restoreTier,
 		stickyCount: snapshot.tabs.stickyCount,
-		tabs: snapshot.tabs.inputs.map(({ resource }) => ({ key: resource.key, path: resource.path })),
+		tabs: snapshot.tabs.inputs,
 		tier: snapshot.tier,
 		workspaceId,
 	});

@@ -35,7 +35,8 @@ interface FileTabMultiDiffProps {
  * A multi-diff tab, as VS Code's multi-diff editor follows a Source Control group: every change of
  * the group in one list, which follows the group as it changes, keeps its view under the tab, and
  * scrolls to the change an open names, once for that open. Its title adds VS Code's Collapse All
- * Diffs or Expand All Diffs. An empty group says so; nothing shows until the group's rows are read.
+ * Diffs or Expand All Diffs, and each file's header VS Code's actions of the group and Open File. An
+ * empty group says so, and a group whose rows are not read yet that it loads.
  */
 export function FileTabMultiDiff({
 	documents,
@@ -58,7 +59,7 @@ export function FileTabMultiDiff({
 		setHeld(next === null ? null : { handle: next, tabId });
 	});
 	const handle = held?.tabId === tabId ? held.handle : null;
-	useMultiDiffActions(handle);
+	const actions = useMultiDiffActions(handle, multiDiff);
 	const focusable = useSyncExternalStore(
 		handle?.subscribe ?? subscribeToNothing,
 		() => handle?.focusable() === true,
@@ -81,6 +82,7 @@ export function FileTabMultiDiff({
 		<div className={styles['root']} ref={rootReference}>
 			{entries === null ? null : (
 				<runtime.CodeEditorMultiDiffView
+					actions={actions}
 					entries={entries}
 					onHandle={onHandle}
 					runtime={runtime}
@@ -88,8 +90,14 @@ export function FileTabMultiDiff({
 					viewStates={documents.multiDiffViewStates}
 				/>
 			)}
-			{entries?.length === 0 ? (
-				<p className={styles['empty']}>{intl.formatMessage(fileOverlayMessages.noChangedFiles)}</p>
+			{entries === null || entries.length === 0 ? (
+				<p className={styles['empty']}>
+					{intl.formatMessage(
+						entries === null
+							? fileOverlayMessages.multiDiffLoading
+							: fileOverlayMessages.noChangedFiles,
+					)}
+				</p>
 			) : null}
 		</div>
 	);

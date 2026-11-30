@@ -82,6 +82,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.infoRow.utf8Bom': 'UTF-8 with BOM',
 	'fileOverlay.label': 'File Overlay',
 	'fileOverlay.loadFailed': 'Couldn’t load the file overlay.',
+	'fileOverlay.multiDiff.loading': 'Loading...',
 	'fileOverlay.multiDiff.noChangedFiles': 'No Changed Files',
 	'fileOverlay.pip.restore': 'Restore File Overlay',
 	'fileOverlay.revertError.failed': 'Failed to revert “{name}”.',

@@ -1,4 +1,9 @@
-import type { FileTab, FileTabContents, FileTabTextDocument } from '../../file-overlay';
+import {
+	fileTabFile,
+	type FileTab,
+	type FileTabContents,
+	type FileTabTextDocument,
+} from '../../file-overlay';
 import type { FileResource } from '../../file-session';
 
 /** A file to save or revert: the text document that holds its edits, and the file. */
@@ -16,8 +21,8 @@ export interface WorkbenchFileSaveTarget {
 }
 
 /**
- * The file a tab saves: its own, or the file on the right of a diff, while a file tab of the
- * Workspace holds its text in a document that can write it; a new file's tab saves its own text.
+ * The file a tab saves: its own, or the file on the right of a diff, while a tab of the Workspace
+ * holds its text in a document that can write it; a new file's tab saves its own text.
  */
 export function fileSaveTargetOf(
 	contents: FileTabContents,
@@ -36,8 +41,8 @@ export function fileSaveTargetOf(
 					workspaceId,
 				};
 	}
-	const side = input.kind === 'change' ? input.right : input;
-	if (side.kind !== 'file') return null;
-	const document = contents.textDocument(`file:${side.resource.key}`);
-	return document?.writable === true ? { document, resource: side.resource, workspaceId } : null;
+	const file = fileTabFile(input);
+	if (file === null) return null;
+	const document = contents.fileDocument(file.resource.key);
+	return document?.writable === true ? { document, resource: file.resource, workspaceId } : null;
 }

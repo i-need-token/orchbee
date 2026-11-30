@@ -1,7 +1,12 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useState, type ReactNode } from 'react';
 
-import { fileTabPath, splitFileTabPath, type FileOverlayState } from '../../../../../model';
+import {
+	fileTabPath,
+	splitFileTabPath,
+	unsavedFileTabs,
+	type FileOverlayState,
+} from '../../../../../model';
 import type { FileSaveQuestionProps } from '../../../../file-overlay-contract';
 import { FileSaveQuestion } from '../../../file-save-question/FileSaveQuestion';
 import {
@@ -21,9 +26,10 @@ interface FileOverlaySaveQuestion {
 }
 
 function askedAbout(state: FileOverlayState, pendingClose: PendingClose): FileOverlaySaveQuestion {
-	const files = state.tabs.tabs
-		.filter((tab) => tab.unsaved && pendingClose.ids.includes(tab.id))
-		.map((tab) => ({ id: tab.id, name: splitFileTabPath(fileTabPath(tab.input)).name }));
+	const files = unsavedFileTabs(state.tabs.tabs, pendingClose.ids).map((tab) => ({
+		id: tab.id,
+		name: splitFileTabPath(fileTabPath(tab.input)).name,
+	}));
 	return { files, pendingClose };
 }
 

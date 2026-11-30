@@ -9,18 +9,27 @@ import {
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import type { FileOverlayTitleButton } from '../../../../../file-overlay-contract';
+import type {
+	FileOverlayMenuCommand,
+	FileOverlayTitleButton,
+} from '../../../../../file-overlay-contract';
+
+interface FileOverlayFrameButtons {
+	readonly buttons: readonly FileOverlayTitleButton[];
+	/** VS Code's order in the editor title's `navigation` group. */
+	readonly order: number;
+}
 
 interface FileOverlayFrameState {
 	/**
-	 * The title buttons the active tab's content adds for its kind of tab, in its order, as VS Code's
-	 * editors add theirs to the editor title, such as a multi-diff's Collapse All Diffs. They load
-	 * with the content, so the Workbench's title menu does not carry them.
+	 * The title buttons the active tab's content adds for its kind of tab, as VS Code's editors add
+	 * theirs to the editor title, such as a multi-diff's Collapse All Diffs, in VS Code's order. They
+	 * load with the content, so the Workbench's title menu does not carry them.
 	 */
-	readonly contentButtons: readonly FileOverlayTitleButton[];
+	readonly contentButtons: readonly FileOverlayFrameButtons[];
+	/** Reads the items the content adds to More Actions as it opens; null where it adds none. */
+	readonly contentMenu: (() => readonly FileOverlayMenuCommand[]) | null;
 }
-
-const NO_BUTTONS: readonly FileOverlayTitleButton[] = [];
 
 const FileOverlayFrameStoreContext = createContext<StoreApi<FileOverlayFrameState> | null>(null);
 
@@ -31,7 +40,7 @@ export function FileOverlayFrameStoreProvider({
 	readonly children: ReactNode;
 }): ReactNode {
 	const [store] = useState(() =>
-		createStore<FileOverlayFrameState>(() => ({ contentButtons: NO_BUTTONS })),
+		createStore<FileOverlayFrameState>(() => ({ contentButtons: [], contentMenu: null })),
 	);
 	return createElement(FileOverlayFrameStoreContext.Provider, { value: store }, children);
 }
@@ -49,13 +58,32 @@ export function useFileOverlayFrameStore<Selected>(
 	return useStore(useFileOverlayFrameStoreApi(), selector);
 }
 
-/** Shows `buttons` at the tab row's end while the calling content is mounted. */
+/** Shows `buttons` at the tab row's end, by `order`, while the calling content is mounted. */
 export function useFileOverlayFrameContentButtons(
 	buttons: readonly FileOverlayTitleButton[],
+	order: number,
 ): void {
 	const store = useFileOverlayFrameStoreApi();
 	useLayoutEffect(() => {
-		store.setState({ contentButtons: buttons });
-		return () => store.setState({ contentButtons: NO_BUTTONS });
-	}, [buttons, store]);
+		const added: FileOverlayFrameButtons = { buttons, order };
+		store.setState(({ contentButtons }) => ({
+			contentButtons: [...contentButtons, added].sort((one, other) => one.order - other.order),
+		}));
+		return () =>
+			store.setState(({ contentButtons }) => ({
+				contentButtons: contentButtons.filter((each) => each !== added),
+			}));
+	}, [buttons, order, store]);
+}
+
+/** Shows `menu`'s items first in More Actions while the calling content is mounted. */
+export function useFileOverlayFrameContentMenu(
+	menu: () => readonly FileOverlayMenuCommand[],
+): void {
+	const store = useFileOverlayFrameStoreApi();
+	useLayoutEffect(() => {
+		store.setState({ contentMenu: menu });
+		return () =>
+			store.setState(({ contentMenu }) => (contentMenu === menu ? { contentMenu: null } : {}));
+	}, [menu, store]);
 }

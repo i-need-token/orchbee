@@ -5,7 +5,14 @@ import type {
 } from '../../code-editor';
 import type { FilePathRules, FileResource, FileSessionRegistry } from '../../file-session';
 import type { FileTabMultiDiff } from '../file-tab-inputs';
-import { fileTabId, fileTabMoves, fileTabPath, type FileTab, type FileTabMove } from '../model';
+import {
+	fileTabFile,
+	fileTabId,
+	fileTabMoves,
+	fileTabPath,
+	type FileTab,
+	type FileTabMove,
+} from '../model';
 import type { FileOverlayStore } from './FileOverlayRegistry';
 import { FileTabEditsSchema, type FileTabEdits } from './file-tab-edits';
 
@@ -18,7 +25,7 @@ export type FileTabTextDocument = Extract<
 	{ readonly kind: 'text' }
 >['document'];
 
-/** What the content area shows: the active tab's file and the document it holds. */
+/** The active tab's file, its own or a change's right side, and the document the tab holds. */
 export interface FileTabShown {
 	readonly hold: CodeEditorOverlayHold;
 	/** The file's path, as the Workspace's file session names it. */
@@ -32,10 +39,11 @@ export interface FileTabShown {
  * the row, closed or replaced as the preview, so switching back to it shows the document as it was.
  * Documents come from the code editor, which loads with the content area, so no tab holds one until
  * it is attached; from then on the tabs are followed whether the overlay shows or not. A change that
- * Source Control opened holds its documents from its content, only while it shows. A new file's tab
- * holds a document of its own, which goes with the tab. Each tab shows whether its text document
- * holds unsaved edits, as VS Code's tab shows its dirty model, and whether its file is gone from
- * disk, as VS Code decorates an orphaned file's tab.
+ * Source Control opened holds its documents from its content, only while it shows, except that its
+ * tab holds the working tree's file on its right, whose edits outlast the change's showing. A new
+ * file's tab holds a document of its own, which goes with the tab. Each tab shows whether its text
+ * document holds unsaved edits, as VS Code's tab shows its dirty model, and whether its file is gone
+ * from disk, as VS Code decorates an orphaned file's tab.
  */
 export class FileTabContents {
 	/** Tabs that show their file in the text editor whatever its name, by Open in Text Editor. */
@@ -71,8 +79,8 @@ export class FileTabContents {
 	}
 
 	/**
-	 * What the content area shows now; null without tabs, until the documents are attached, and while
-	 * a change Source Control opened is active, whose content holds its documents itself.
+	 * What the active tab shows of a file it can write; null without tabs, until the documents are
+	 * attached, and while the active tab shows none, as a multi-diff or a version of a file.
 	 */
 	public readonly getShown = (): FileTabShown | null => this.shown;
 
@@ -109,6 +117,15 @@ export class FileTabContents {
 	public textDocument(tabId: string): FileTabTextDocument | null {
 		const hold = this.holds.get(tabId);
 		return hold?.kind === 'text' ? hold.document : null;
+	}
+
+	/** The text document that open tabs hold of a file, whichever tab it is; null while none holds it. */
+	public fileDocument(key: string): FileTabTextDocument | null {
+		for (const { id, input } of this.store.state.getState().tabs.tabs) {
+			const document = fileTabFile(input)?.resource.key === key ? this.textDocument(id) : null;
+			if (document !== null) return document;
+		}
+		return null;
 	}
 
 	/**
@@ -189,20 +206,24 @@ export class FileTabContents {
 		if (waiting !== undefined) return waiting;
 		const { activeId, stickyCount, tabs } = this.store.state.getState().tabs;
 		const index = tabs.findIndex((tab) => tab.id === tabId);
-		const input = tabs[index]?.input;
+		const shown = tabs[index]?.input;
 		const hold = this.holds.get(tabId);
-		if (input?.kind !== 'file' && input?.kind !== 'untitled') return null;
-		if (hold?.kind !== 'text' || hold.document.wasLetGo) return null;
+		if (shown === undefined || hold?.kind !== 'text' || hold.document.wasLetGo) return null;
+		const input = shown.kind === 'untitled' ? shown : fileTabFile(shown);
+		if (input === null) return null;
+		// A change's edits are its file's, which the file's own tab holds or brings back beside it.
+		const own = input === shown;
+		if (!own && tabs.some((tab) => tab.id === fileTabId(input))) return null;
 		// A moved file's new document has yet to take the edits it carries.
 		const carried = input.kind === 'file' ? this.carried.get(input.resource.key) : undefined;
 		const text = carried ?? hold.document.held();
 		if (text === null) return null;
 		return {
-			active: tabId === activeId,
-			asText: this.asText.has(tabId),
-			index,
+			active: own && tabId === activeId,
+			asText: !own || this.asText.has(tabId),
+			index: own ? index : index + 1,
 			input,
-			sticky: index < stickyCount,
+			sticky: own && index < stickyCount,
 			text,
 			viewState: hold.viewStates.current(hold.viewStateKey) ?? null,
 		};
@@ -283,7 +304,7 @@ export class FileTabContents {
 			// A rename that changes only case keeps the document under the new spelling.
 			const path = fileTabPath(active.input);
 			shown =
-				this.shown?.hold === hold && this.shown.path === path
+				this.shown?.hold === hold && this.shown.path === path && this.shown.tabId === active.id
 					? this.shown
 					: { hold, path, tabId: active.id };
 		}
@@ -293,19 +314,21 @@ export class FileTabContents {
 	}
 
 	/**
-	 * The document a file's or a new file's tab holds, opened the first time it is asked for with the
-	 * edits that came back with the tab; null for a change's.
+	 * The document a tab holds of its file or new file, opened the first time it is asked for with the
+	 * edits that came back with the tab; null for one that shows no file it can write.
 	 */
 	private hold(
 		documents: CodeEditorOverlayDocuments,
 		{ id, input }: FileTab,
 	): CodeEditorOverlayHold | null {
 		const held = this.holds.get(id);
+		const file = fileTabFile(input);
 		let hold: CodeEditorOverlayHold;
 		if (held !== undefined) hold = held;
-		else if (input.kind === 'file') hold = this.open(documents, id, input.resource);
 		else if (input.kind === 'untitled') hold = documents.openUntitled(input.name);
-		else return null;
+		else if (file === null) return null;
+		else if (input.kind === 'file') hold = this.open(documents, id, file.resource);
+		else hold = documents.open(file.resource, { source: 'diff', text: true });
 		this.holds.set(id, hold);
 		const edits = this.edits.get(id);
 		this.edits.delete(id);
@@ -314,9 +337,7 @@ export class FileTabContents {
 			if (edits.viewState !== null) hold.viewStates.set(hold.viewStateKey, edits.viewState);
 			hold.document.restore(edits.text);
 		}
-		if (held === undefined) {
-			this.watch(id, input.kind === 'file' ? input.resource.key : id, hold.document);
-		}
+		if (held === undefined) this.watch(id, file?.resource.key ?? id, hold.document);
 		return hold;
 	}
 

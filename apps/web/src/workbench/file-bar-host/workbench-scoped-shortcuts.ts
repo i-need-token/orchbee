@@ -5,12 +5,13 @@ import {
 	fileOverlayMessages,
 	fileSearchMessages,
 	keyboardShortcutMessages,
+	sourceControlMessages,
 } from '@orchbee/i18n';
 import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
 
 import { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from '../../code-editor';
 import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
-import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
+import { FILE_OVERLAY_ACTION_IDS, FILE_OVERLAY_GIT_ACTION_IDS } from '../../file-overlay';
 import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -601,6 +602,41 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: fileSearchMessages.undoShortcut },
 		scope: 'code-editor',
 		shortcutId: WORKBENCH_ACTION_IDS.undoSearchReplace,
+	},
+	// VS Code's Git keys for the changes the selections touch, in a diff's right side and, for a
+	// file's text, in its own editor.
+	codeEditorStageSelectedRanges: {
+		actionId: FILE_OVERLAY_GIT_ACTION_IDS.stageRanges,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyS', ['alt', 'mod'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyS', ['alt', 'mod'])],
+		},
+		editorTextFocus: true,
+		name: { message: sourceControlMessages.stageSelectedRanges },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_GIT_ACTION_IDS.stageRanges,
+	},
+	codeEditorUnstageSelectedRanges: {
+		actionId: FILE_OVERLAY_GIT_ACTION_IDS.unstageRanges,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyN', ['mod'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyN', ['mod'])],
+		},
+		editorTextFocus: true,
+		name: { message: sourceControlMessages.unstageSelectedRanges },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_GIT_ACTION_IDS.unstageRanges,
+	},
+	codeEditorRevertSelectedRanges: {
+		actionId: FILE_OVERLAY_GIT_ACTION_IDS.revertRanges,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyR', ['mod'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyR', ['mod'])],
+		},
+		editorTextFocus: true,
+		name: { message: sourceControlMessages.revertSelectedRanges },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_GIT_ACTION_IDS.revertRanges,
 	},
 	// VS Code's Go to File keys: at window scope on a Mac; elsewhere inside the File Bar and the file
 	// overlay alone, as a terminal leaves Control with P and E to its shell, and Action search lists

@@ -50,6 +50,7 @@ const NO_EDITOR: FileOverlayEditorHost = {
 	actionRuntime,
 	actionScope: actionRuntime.createScope('workbench'),
 	inFocusRegion: () => false,
+	inform: () => undefined,
 	quickInput: {
 		input: () => Promise.resolve({ kind: 'cancelled' }),
 		pick: () => Promise.resolve({ kind: 'cancelled' }),
@@ -57,6 +58,7 @@ const NO_EDITOR: FileOverlayEditorHost = {
 	reportActionOutcome: () => undefined,
 	searchActions: () => undefined,
 	searchActionsShortcut: undefined,
+	shortcutLabelForAction: () => undefined,
 };
 
 /** The overlay with a tab for each path, those in `unsaved` with unsaved edits, and its save question. */

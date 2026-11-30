@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import type { CodeEditorMultiDiffHandle } from '../../code-editor-multi-diff-handle';
+import type {
+	CodeEditorMultiDiffAction,
+	CodeEditorMultiDiffHandle,
+} from '../../code-editor-multi-diff-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor } from '../../monaco-entry';
 import styles from './CodeEditorMultiDiffView.module.css';
@@ -13,6 +16,8 @@ import {
 import { useMultiDiffScrolling } from './useMultiDiffScrolling';
 
 interface CodeEditorMultiDiffViewProps {
+	/** The buttons of every file's header. */
+	readonly actions: readonly CodeEditorMultiDiffAction[];
 	/** The files in display order. Pass the same array while the list stays the same. */
 	readonly entries: readonly MultiDiffEntry[];
 	/** Receives a handle as each list shows, and null as it goes. */
@@ -31,6 +36,7 @@ interface CodeEditorMultiDiffViewProps {
  * diff while it is listed. The list returns to where it was left under the same key.
  */
 export function CodeEditorMultiDiffView({
+	actions,
 	entries,
 	onHandle,
 	runtime,
@@ -81,7 +87,15 @@ export function CodeEditorMultiDiffView({
 	// A slot keeps its place, and its editor, as the files it shows change.
 	const items: ReactNode[] = [];
 	for (let slot = 0; slot < slots.length; slot += 1) {
-		items.push(<MultiDiffItem controller={controller} key={slot} runtime={runtime} slot={slot} />);
+		items.push(
+			<MultiDiffItem
+				actions={actions}
+				controller={controller}
+				key={slot}
+				runtime={runtime}
+				slot={slot}
+			/>,
+		);
 	}
 	return (
 		<div className={styles['root']} data-slot='code-editor-multi-diff-view' ref={rootReference}>

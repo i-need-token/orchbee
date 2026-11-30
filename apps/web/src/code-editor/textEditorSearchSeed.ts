@@ -1,5 +1,5 @@
-import type { CodeEditorSearchSeed } from '../../code-editor-text-handle';
-import type { editor } from '../../monaco-entry';
+import type { CodeEditorSearchSeed } from './code-editor-text-handle';
+import type { editor } from './monaco-entry';
 
 /** Monaco's find controller, as VS Code's Search reads it. */
 interface FindController extends editor.IEditorContribution {

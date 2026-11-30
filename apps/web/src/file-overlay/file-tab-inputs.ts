@@ -1,6 +1,6 @@
 import type { FileResource } from '../file-session';
 
-/** A file's text, the one kind of tab a later run restores. */
+/** A file's text. */
 export type FileTabFileInput = { readonly kind: 'file'; readonly resource: FileResource };
 
 /** A file's content in its repository's `HEAD` commit or index, as Git reads it. */
@@ -80,3 +80,19 @@ interface FileTabUntitledInput {
 
 /** What a tab shows: a file's text, a new file's, or a change opened from Source Control. */
 export type FileTabInput = FileTabChangeInput | FileTabFileInput | FileTabUntitledInput;
+
+/** A side that names what it shows, so a later run shows it again. */
+type FileTabRestorableSide = FileGitVersion | FileTabFileInput;
+
+/**
+ * What a tab that a later run restores shows: a file's text, a group's changes, or a change between a
+ * file and its versions in Git. A new file's text is in memory alone, and the other changes show what
+ * one run made, as a save conflict.
+ */
+export type FileTabRestorableInput =
+	| (Omit<FileTabChange, 'left' | 'right'> & {
+			readonly left: FileTabRestorableSide | null;
+			readonly right: FileTabRestorableSide;
+	  })
+	| FileTabFileInput
+	| FileTabMultiDiff;

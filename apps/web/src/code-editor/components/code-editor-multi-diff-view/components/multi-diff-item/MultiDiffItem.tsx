@@ -1,6 +1,13 @@
-import { ProductIcon } from '@orchbee/ui/components';
+import {
+	Button,
+	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@orchbee/ui/components';
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
+import type { CodeEditorMultiDiffAction } from '../../../../code-editor-multi-diff-handle';
 import type {
 	CodeEditorTextDocument,
 	CodeEditorTextDocumentState,
@@ -24,6 +31,7 @@ interface MultiDiffSide {
 }
 
 interface MultiDiffItemProps {
+	readonly actions: readonly CodeEditorMultiDiffAction[];
 	readonly controller: MultiDiffController;
 	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
 	readonly slot: number;
@@ -43,11 +51,17 @@ function refusingSide(
 }
 
 /**
- * One slot of the multi-diff's pool: the file it shows under a header that collapses it, with the
- * file's diff, or the placeholder of the side that does not read as text, left first. A slot that
- * shows no file stays mounted and hidden, keeping its editor for the next file.
+ * One slot of the multi-diff's pool: the file it shows under a header that collapses it and ends
+ * with the file's actions, with the file's diff, or the placeholder of the side that does not read as
+ * text, left first. A slot that shows no file stays mounted and hidden, keeping its editor for the
+ * next file.
  */
-export function MultiDiffItem({ controller, runtime, slot }: MultiDiffItemProps): ReactNode {
+export function MultiDiffItem({
+	actions,
+	controller,
+	runtime,
+	slot,
+}: MultiDiffItemProps): ReactNode {
 	const shown = useSyncExternalStore(controller.subscribe, () => controller.slot(slot));
 	const headerReference = useRef<HTMLButtonElement>(null);
 	const hostReference = useRef<HTMLDivElement>(null);
@@ -116,21 +130,47 @@ export function MultiDiffItem({ controller, runtime, slot }: MultiDiffItemProps)
 			}}
 		>
 			<div className={styles['frame']}>
-				<button
-					aria-expanded={!collapsed}
-					className={styles['header']}
-					onClick={() => {
-						if (fileKey !== null) controller.toggle(fileKey);
-					}}
-					ref={headerReference}
-					type='button'
-				>
-					<span className={styles['twistie']} data-open={collapsed ? undefined : ''}>
-						<ProductIcon name='chevron-right' size='disclosure' />
-					</span>
-					<span className={styles['name']}>{entry?.name}</span>
-					<span className={styles['description']}>{entry?.description}</span>
-				</button>
+				<div className={styles['header']}>
+					<button
+						aria-expanded={!collapsed}
+						className={styles['toggle']}
+						onClick={() => {
+							if (fileKey !== null) controller.toggle(fileKey);
+						}}
+						ref={headerReference}
+						type='button'
+					>
+						<span className={styles['twistie']} data-open={collapsed ? undefined : ''}>
+							<ProductIcon name='chevron-right' size='disclosure' />
+						</span>
+						<span className={styles['name']}>{entry?.name}</span>
+						<span className={styles['description']}>{entry?.description}</span>
+					</button>
+					<div className={styles['actions']}>
+						{actions.map(({ icon, id, label, run }) => (
+							<Tooltip key={id}>
+								<TooltipTrigger
+									render={
+										<Button
+											aria-label={label}
+											onClick={() => {
+												if (fileKey === null) return;
+												run(fileKey, controller.currentSelection(fileKey));
+											}}
+											size='icon-xs'
+											variant='ghost'
+										/>
+									}
+								>
+									<ProductIcon name={icon} />
+								</TooltipTrigger>
+								<TooltipContent align='end' side='bottom'>
+									{label}
+								</TooltipContent>
+							</Tooltip>
+						))}
+					</div>
+				</div>
 				<div className={styles['body']} hidden={collapsed}>
 					<div className={styles['editor']} hidden={sides === null} ref={hostReference} />
 					{placeholder && refusing !== null && entry !== null ? (

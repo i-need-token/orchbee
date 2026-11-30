@@ -1,5 +1,5 @@
-import type { CodeEditorTextHandle, CodeEditorTextStatus } from '../../code-editor-text-handle';
-import type { editor, languages } from '../../monaco-entry';
+import type { CodeEditorTextHandle, CodeEditorTextStatus } from './code-editor-text-handle';
+import type { editor, languages } from './monaco-entry';
 import { statusbarColumn } from './text-editor-columns';
 import { languageName } from './text-editor-languages';
 

@@ -207,6 +207,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.moveEditorToStart',
 		'Action that moves the active file tab to the start of the file overlay’s tab row. VS Code calls a file open in a tab an editor.',
 	),
+	multiDiffLoading: message(
+		'fileOverlay.multiDiff.loading',
+		'Shown in a multi-diff tab until the group’s changes are read.',
+	),
 	navigateNextInQuickOpen: message(
 		'fileOverlay.actions.navigateNextInQuickOpen',
 		'Action that, while the list of the file overlay’s tabs shows, highlights the next tab in the list, the first after the last; letting go of the keys that ran it shows that tab. VS Code calls such a list Quick Open.',

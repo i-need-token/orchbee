@@ -45,6 +45,7 @@ const NO_EDITOR: FileOverlayEditorHost = {
 	actionRuntime,
 	actionScope: actionRuntime.createScope('workbench'),
 	inFocusRegion: () => false,
+	inform: () => undefined,
 	quickInput: {
 		input: () => Promise.resolve({ kind: 'cancelled' }),
 		pick: () => Promise.resolve({ kind: 'cancelled' }),
@@ -52,6 +53,7 @@ const NO_EDITOR: FileOverlayEditorHost = {
 	reportActionOutcome: () => undefined,
 	searchActions: () => undefined,
 	searchActionsShortcut: undefined,
+	shortcutLabelForAction: () => undefined,
 };
 
 /** The overlay's frame with a tab for each path, and the handle the Workbench asks for the keys by. */

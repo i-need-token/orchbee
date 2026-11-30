@@ -1,4 +1,9 @@
-import type { FileChangeSide, FileTabFileInput, FileTabInput } from '../file-tab-inputs';
+import type {
+	FileChangeSide,
+	FileTabFileInput,
+	FileTabInput,
+	FileTabRestorableInput,
+} from '../file-tab-inputs';
 
 /** How many closed tabs Reopen Closed Editor remembers, as VS Code's history does. */
 const MAXIMUM_CLOSED_TABS = 20;
@@ -184,6 +189,15 @@ export function fileTabId(input: FileTabInput): string {
 		case 'untitled':
 			return `untitled:${input.name}`;
 	}
+}
+
+/**
+ * The working tree's file a tab shows in an editor that writes it: its own, or the right side of a
+ * change, which VS Code's diff editor saves; null for anything else.
+ */
+export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
+	if (input.kind === 'file') return input;
+	return input.kind === 'change' && input.right.kind === 'file' ? input.right : null;
 }
 
 /**
@@ -508,8 +522,26 @@ function retarget(
 	}
 }
 
-function unsavedTabs(draft: FileTabsDraft, ids: readonly string[]): readonly FileTab[] {
-	return draft.tabs.filter((tab) => tab.unsaved && ids.includes(tab.id));
+/**
+ * The tabs a close of `ids` asks about, as VS Code's group asks for its editors: each with unsaved
+ * edits, except a change whose file has its own tab open, which asks when it closes, and one more
+ * change of a file already asked about.
+ */
+export function unsavedFileTabs(
+	tabs: readonly FileTab[],
+	ids: readonly string[],
+): readonly FileTab[] {
+	const openIds = new Set(tabs.map((tab) => tab.id));
+	const asked = new Set<string>();
+	return tabs.filter((tab) => {
+		if (!tab.unsaved || !ids.includes(tab.id)) return false;
+		const file = tab.input.kind === 'change' ? fileTabFile(tab.input) : null;
+		if (file === null) return true;
+		const id = fileTabId(file);
+		if (openIds.has(id) || asked.has(id)) return false;
+		asked.add(id);
+		return true;
+	});
 }
 
 /**
@@ -521,7 +553,7 @@ function unsavedTabs(draft: FileTabsDraft, ids: readonly string[]): readonly Fil
 function requestClose(draft: FileTabsDraft, target: FileTabCloseTarget): readonly FileTabsEffect[] {
 	const ids = [...new Set(chooseClosing(draft, target))].filter((id) => indexOfTab(draft, id) >= 0);
 	if (ids.length === 0) return NO_EFFECTS;
-	const unsaved = unsavedTabs(draft, ids);
+	const unsaved = unsavedFileTabs(draft.tabs, ids);
 	const first = ids.find((id) => unsaved.some((tab) => tab.id === id));
 	if (first === undefined) return close(draft, ids);
 	activate(draft, first);
@@ -574,7 +606,7 @@ function decide(
 	pending: PendingFileTabClose,
 	decision: 'cancel' | 'discard' | 'save',
 ): readonly FileTabsEffect[] {
-	const unsaved = unsavedTabs(draft, pending.ids);
+	const unsaved = unsavedFileTabs(draft.tabs, pending.ids);
 	if (decision === 'cancel') {
 		draft.pendingClose = null;
 		return NO_EFFECTS;
@@ -643,7 +675,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			// A close waiting on the save question keeps its tabs; their files show as deleted.
 			if (draft.pendingClose !== null) break;
 			const ids = [...new Set(event.ids)].filter((id) => indexOfTab(draft, id) >= 0);
-			const unsaved = unsavedTabs(draft, ids);
+			const unsaved = unsavedFileTabs(draft.tabs, ids);
 			const closed = close(draft, ids);
 			effects = unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }, ...closed] : closed;
 			break;
@@ -672,28 +704,51 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 }
 
 /**
- * What a Workspace's tabs keep from one run to the next: the row of file tabs with its active,
- * preview and sticky tabs. The recent order, unsaved edits, Reopen Closed Editor and the tabs of
- * changes, which show Source Control as it stood in this run, stay in memory.
+ * What a Workspace's tabs keep from one run to the next: the row of restorable tabs with its active,
+ * preview and sticky tabs. The recent order, unsaved edits and Reopen Closed Editor stay in memory.
  */
 export interface FileTabsSnapshot {
 	readonly activeIndex: number;
 	/** The row, left to right. */
-	readonly inputs: readonly FileTabFileInput[];
+	readonly inputs: readonly FileTabRestorableInput[];
 	readonly previewIndex: number | null;
 	readonly stickyCount: number;
 }
 
+function isRestorableSide(
+	side: FileChangeSide,
+): side is Extract<FileChangeSide, { kind: 'file' | 'git' }> {
+	return side.kind === 'file' || side.kind === 'git';
+}
+
+/** What a later run restores a tab with; null for one it does not restore. */
+function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
+	// A multi-diff restores where its list is left, as VS Code's reveals nothing then.
+	if (input.kind === 'multi-diff') return { ...input, reveal: null };
+	if (input.kind === 'file') return input;
+	// A new file's text is in memory alone.
+	if (input.kind === 'untitled') return null;
+	const { left, right } = input;
+	return (left === null || isRestorableSide(left)) && isRestorableSide(right)
+		? { ...input, left, right }
+		: null;
+}
+
 /**
- * The `limit` most recently active file tabs as a later run restores them, in row order, the most
- * recent of them active; null without file tabs.
+ * The `limit` most recently active restorable tabs as a later run restores them, in row order, the
+ * most recent of them active; null without any.
  */
 export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapshot | null {
-	const files = new Set(tabs.tabs.filter((tab) => tab.input.kind === 'file').map((tab) => tab.id));
-	const kept = new Set(tabs.recent.filter((id) => files.has(id)).slice(0, limit));
-	const row = tabs.tabs.flatMap((tab) =>
-		tab.input.kind === 'file' && kept.has(tab.id) ? [{ id: tab.id, input: tab.input }] : [],
-	);
+	const inputs = new Map<string, FileTabRestorableInput>();
+	for (const { id, input } of tabs.tabs) {
+		const restorable = restorableInput(input);
+		if (restorable !== null) inputs.set(id, restorable);
+	}
+	const kept = new Set(tabs.recent.filter((id) => inputs.has(id)).slice(0, limit));
+	const row = tabs.tabs.flatMap(({ id }) => {
+		const input = kept.has(id) ? inputs.get(id) : undefined;
+		return input === undefined ? [] : [{ id, input }];
+	});
 	const activeId = tabs.recent.find((id) => kept.has(id));
 	const activeIndex = row.findIndex((tab) => tab.id === activeId);
 	if (activeIndex < 0) return null;

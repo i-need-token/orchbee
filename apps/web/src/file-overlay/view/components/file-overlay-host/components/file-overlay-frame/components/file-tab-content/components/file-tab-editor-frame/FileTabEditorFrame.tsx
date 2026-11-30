@@ -1,0 +1,112 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
+import { useRef, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+
+import type {
+	CodeEditorTextHandle,
+	loadCodeEditor,
+} from '../../../../../../../../../../code-editor';
+import { codeEditorKeyChords } from '../../../../../../../../../../code-editor-keys';
+import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workbench-keyboard-scopes';
+import {
+	useFileOverlayHostEditor,
+	useFileOverlayHostOfferContentFocus,
+	useFileOverlayHostPlatform,
+	useFileOverlayHostPublishTextEditor,
+} from '../../../../../../contexts/file-overlay-host-store';
+import type { FileTabGitVersion } from '../../hooks/useFileTabGitActions';
+import { FileTabEditorMenu } from './components/file-tab-editor-menu/FileTabEditorMenu';
+import { useFileTabEditorActions } from './hooks/useFileTabEditorActions';
+import { useFileTabEditorMenu } from './hooks/useFileTabEditorMenu';
+import styles from './FileTabEditorFrame.module.css';
+
+type TextViewProps = ComponentProps<
+	Awaited<ReturnType<typeof loadCodeEditor>>['CodeEditorTextView']
+>;
+
+interface FileTabEditorFrameProps {
+	/** The editor's view, which fills the frame. */
+	readonly children: ReactNode;
+	/**
+	 * The version on the right of a Git diff whose ranges VS Code's menu acts on, while that side is
+	 * the current one; absent outside such a diff.
+	 */
+	readonly diffVersion?: (() => FileTabGitVersion | null) | undefined;
+	/** The text the editor shows, in a diff its right side's. */
+	readonly document: TextViewProps['document'];
+	readonly handle: CodeEditorTextHandle | null;
+	/**
+	 * The editor the info row shows and changes and the keys its tab opened with go to, a diff's right
+	 * side; by default the handle's own.
+	 */
+	readonly main?: CodeEditorTextHandle | null | undefined;
+	/** The text on the left of a diff; absent outside one. */
+	readonly original?: TextViewProps['document'] | undefined;
+	/** The tab the editor shows. */
+	readonly tabId: string;
+}
+
+const subscribeToNothing = (): (() => void) => () => undefined;
+
+/**
+ * What VS Code gives an editor around its text, for the active tab's text editor or diff editor: the
+ * keys Monaco binds, which no wider scope takes while focus is in the editor, the editor's commands
+ * as Actions that its `Mod+K` keys and Action search run, and VS Code's editor menu in place of
+ * Monaco's. An ask for the keys reaches the editor once it shows, or the placeholder that says why it
+ * does not.
+ */
+export function FileTabEditorFrame({
+	children,
+	diffVersion,
+	document,
+	handle,
+	main = handle,
+	original,
+	tabId,
+}: FileTabEditorFrameProps): ReactNode {
+	const platform = useFileOverlayHostPlatform();
+	const host = useFileOverlayHostEditor();
+	const rootReference = useRef<HTMLDivElement>(null);
+	const kinds = [
+		useSyncExternalStore(document.subscribe, () => document.getState().kind),
+		useSyncExternalStore(
+			original?.subscribe ?? subscribeToNothing,
+			() => original?.getState().kind ?? 'text',
+		),
+	];
+	// The view then shows a placeholder that says why it shows no editor.
+	const refused = kinds.some((kind) => kind !== 'loading' && kind !== 'text');
+	const loading = !refused && kinds.includes('loading');
+	useFileOverlayHostPublishTextEditor(main);
+	const takeKeys = useMemoizedFn(() => {
+		if (refused) rootReference.current?.focus({ preventScroll: true });
+		else main?.focus();
+	});
+	useFileOverlayHostOfferContentFocus(tabId, handle === null || loading ? null : takeKeys);
+	const actionScope = useFileTabEditorActions(handle, host);
+	const hasTextFocus = useMemoizedFn(() => handle?.hasTextFocus() === true);
+	useWorkbenchKeyboardScope(rootReference, {
+		actionScope,
+		hasTextFocus,
+		kind: 'code-editor',
+		yields: codeEditorKeyChords(platform, navigator.userAgent),
+	});
+	const menu = useFileTabEditorMenu(handle, host, platform, diffVersion);
+	return (
+		<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
+			<ContextMenuTrigger
+				className={styles['root']}
+				ref={rootReference}
+				// The placeholder takes the keys as a whole, as VS Code's does.
+				tabIndex={refused ? -1 : undefined}
+			>
+				{children}
+			</ContextMenuTrigger>
+			<FileTabEditorMenu
+				entries={menu.entries}
+				finalFocus={menu.finalFocus}
+				onChoose={menu.choose}
+			/>
+		</ContextMenu>
+	);
+}

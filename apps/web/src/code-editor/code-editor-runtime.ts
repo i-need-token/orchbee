@@ -28,4 +28,3 @@ export { CodeEditorTextView } from './components/code-editor-text-view/CodeEdito
 export { ImagePreview } from './components/image-preview/ImagePreview';
 export { imagePreviewMimeType } from './imagePreviewMimeType';
 export { languageIdForPath } from './languageIdForPath';
-export { unstageSelectedRanges } from './unstageSelectedRanges';

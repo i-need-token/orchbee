@@ -93,7 +93,7 @@ class MultiDiffEntries {
 			holds.set(id, hold);
 			return hold.document;
 		};
-		const entries = list.map(({ description, modified, name, original, path }) => {
+		const entries = list.map(({ description, modified, name, original, resource: { path } }) => {
 			const entry = {
 				description,
 				key: path,

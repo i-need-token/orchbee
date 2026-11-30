@@ -28,7 +28,15 @@
  */
 
 /** The context keys the offered items read, by VS Code's names, about the editor the menu is for. */
-type VSCodeEditorContextKey = 'editorReadonly' | 'editorSimpleInput' | 'editorTextFocus';
+type VSCodeEditorContextKey =
+	| 'editorReadonly'
+	| 'editorSimpleInput'
+	| 'editorTextFocus'
+	| 'isEmbeddedDiffEditor'
+	| 'isInDiffEditor'
+	| 'isInDiffRightEditor'
+	| 'resourceSchemeIsFile'
+	| 'resourceSchemeIsGit';
 
 export type VSCodeEditorCondition =
 	| { readonly and: readonly VSCodeEditorCondition[] }
@@ -48,6 +56,18 @@ export interface VSCodeEditorMenuItem {
 }
 
 const WRITABLE: VSCodeEditorCondition = { not: { key: 'editorReadonly' } };
+
+/** The right side of a diff editor of its own, which shows a file or one of Git's versions of it. */
+const diffRightSide = (
+	scheme: 'resourceSchemeIsFile' | 'resourceSchemeIsGit',
+): VSCodeEditorCondition => ({
+	and: [
+		{ key: 'isInDiffEditor' },
+		{ key: 'isInDiffRightEditor' },
+		{ not: { key: 'isEmbeddedDiffEditor' } },
+		{ key: scheme },
+	],
+});
 
 export const VSCODE_EDITOR_CONTEXT: readonly VSCodeEditorMenuItem[] = [
 	{
@@ -292,23 +312,26 @@ export const VSCODE_EDITOR_CONTEXT: readonly VSCodeEditorMenuItem[] = [
 	{
 		command: 'git.stageSelectedRanges',
 		group: '2_git',
-		orchbee: { kind: 'excluded', reason: 'Diff editors, which the overlay’s text editor is not' },
+		orchbee: { kind: 'offered' },
 		order: 1,
 		title: 'Stage Selected Ranges',
+		when: diffRightSide('resourceSchemeIsFile'),
 	},
 	{
 		command: 'git.unstageSelectedRanges',
 		group: '2_git',
-		orchbee: { kind: 'excluded', reason: 'Diff editors, which the overlay’s text editor is not' },
+		orchbee: { kind: 'offered' },
 		order: 2,
 		title: 'Unstage Selected Ranges',
+		when: diffRightSide('resourceSchemeIsGit'),
 	},
 	{
 		command: 'git.revertSelectedRanges',
 		group: '2_git',
-		orchbee: { kind: 'excluded', reason: 'Diff editors, which the overlay’s text editor is not' },
+		orchbee: { kind: 'offered' },
 		order: 3,
 		title: 'Revert Selected Ranges',
+		when: diffRightSide('resourceSchemeIsFile'),
 	},
 	{
 		command: 'submenu:NotebookCellTitle',

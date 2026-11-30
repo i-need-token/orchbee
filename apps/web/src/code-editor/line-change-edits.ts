@@ -2,16 +2,18 @@
  * A changed block as Monaco's diff editor reports it from `getLineChanges()`: 1-based lines, and an
  * end of 0 for the side the block is empty on, whose start is then the line before it.
  */
-interface CodeEditorLineChange {
+export interface CodeEditorLineChange {
 	readonly modifiedEndLineNumber: number;
 	readonly modifiedStartLineNumber: number;
 	readonly originalEndLineNumber: number;
 	readonly originalStartLineNumber: number;
 }
 
-/** The lines a selection spans, 1-based as Monaco numbers them. */
-interface LineSelection {
+/** What a selection spans, 1-based as Monaco numbers lines and columns. */
+interface TextSelection {
+	readonly endColumn: number;
 	readonly endLineNumber: number;
+	readonly startColumn: number;
 	readonly startLineNumber: number;
 }
 
@@ -80,7 +82,7 @@ class TextLines {
 }
 
 /** The whole lines each selection touches, sorted, with touching selections joined. */
-function toLineRanges(selections: readonly LineSelection[], document: TextLines): Range[] {
+function toLineRanges(selections: readonly TextSelection[], document: TextLines): Range[] {
 	const lineRanges = selections
 		.map((selection) =>
 			rangeOf(
@@ -223,27 +225,77 @@ function applyLineChanges(
 	return result.join('');
 }
 
-/**
- * VS Code Git's Unstage Selected Ranges on a staged diff: the text the index takes when the staged
- * changes the selections touch return to `HEAD`, or `null` when they touch none. `changes` are the
- * diff editor's, `HEAD` against the index.
- */
-export function unstageSelectedRanges(request: {
-	readonly changes: readonly CodeEditorLineChange[];
-	readonly head: string;
-	readonly index: string;
-	readonly selections: readonly LineSelection[];
-}): string | null {
-	const index = new TextLines(request.index);
-	const selectedLines = toLineRanges(request.selections, index);
-	const selected = request.changes
+/** The parts of the changes that the selections touch, as VS Code's Git takes them. */
+function touched(
+	changes: readonly CodeEditorLineChange[],
+	modified: TextLines,
+	selections: readonly TextSelection[],
+): readonly CodeEditorLineChange[] {
+	const selectedLines = toLineRanges(selections, modified);
+	return changes
 		.map((change) =>
 			selectedLines.reduce<CodeEditorLineChange | null>(
-				(found, lineRange) => found ?? intersectChange(index, change, lineRange),
+				(found, lineRange) => found ?? intersectChange(modified, change, lineRange),
 				null,
 			),
 		)
 		.filter((change) => change !== null);
+}
+
+/** A diff's texts with the changes between them, in order. */
+interface ChangedTexts {
+	readonly changes: readonly CodeEditorLineChange[];
+	readonly modified: string;
+	readonly original: string;
+}
+
+/**
+ * VS Code Git's Stage Selected Ranges: the text the original side takes once it has the changes the
+ * selections of the modified side touch, or `null` when they touch none.
+ */
+export function stageSelectedRanges(
+	{ changes, modified, original }: ChangedTexts,
+	selections: readonly TextSelection[],
+): string | null {
+	const modifiedLines = new TextLines(modified);
+	const selected = touched(changes, modifiedLines, selections);
 	if (selected.length === 0) return null;
-	return applyLineChanges(index, new TextLines(request.head), selected.map(invert));
+	return applyLineChanges(new TextLines(original), modifiedLines, selected);
+}
+
+/**
+ * VS Code Git's Unstage Selected Ranges on a staged diff: the text the modified side takes once the
+ * changes its selections touch are the original's again, or `null` when they touch none.
+ */
+export function unstageSelectedRanges(
+	{ changes, modified, original }: ChangedTexts,
+	selections: readonly TextSelection[],
+): string | null {
+	const modifiedLines = new TextLines(modified);
+	const selected = touched(changes, modifiedLines, selections);
+	if (selected.length === 0) return null;
+	return applyLineChanges(modifiedLines, new TextLines(original), selected.map(invert));
+}
+
+/**
+ * VS Code Git's Revert Selected Ranges: the text the modified side takes once every change one of
+ * its selections meets is undone as a whole, or `null` when they meet none.
+ */
+export function revertSelectedRanges(
+	{ changes, modified, original }: ChangedTexts,
+	selections: readonly TextSelection[],
+): string | null {
+	const modifiedLines = new TextLines(modified);
+	const selected = selections.map(({ endColumn, endLineNumber, startColumn, startLineNumber }) =>
+		rangeOf(
+			{ character: startColumn - 1, line: startLineNumber - 1 },
+			{ character: endColumn - 1, line: endLineNumber - 1 },
+		),
+	);
+	const kept = changes.filter((change) => {
+		const range = modifiedRange(modifiedLines, change);
+		return selected.every((selection) => intersection(selection, range) === undefined);
+	});
+	if (kept.length === changes.length) return null;
+	return applyLineChanges(new TextLines(original), modifiedLines, kept);
 }

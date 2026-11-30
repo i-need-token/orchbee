@@ -1,15 +1,11 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
-import { changeIndentation } from '../../changeIndentation';
-import { changeLineEnding } from '../../changeLineEnding';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
-import type { editor, languages } from '../../monaco-entry';
-import { startGoToLine } from './startGoToLine';
-import { changeLanguageMode } from './text-editor-languages';
-import { followTextEditorStatus } from './followTextEditorStatus';
-import { textEditorSearchSeed } from './textEditorSearchSeed';
+import type { editor } from '../../monaco-entry';
+import { offerEditorContextMenu } from '../../offerEditorContextMenu';
+import { textEditorHandle, type TextEditorHandleRuntime } from '../../textEditorHandle';
 
 /**
  * The text editor over Monaco's defaults: read only until its document saves, without word-based
@@ -26,12 +22,11 @@ const TEXT_EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
 };
 
 /** What the hook needs of Monaco, from what `loadCodeEditor` resolves to. */
-export interface TextEditorRuntime {
+export interface TextEditorRuntime extends TextEditorHandleRuntime {
 	readonly editor: Pick<
 		typeof editor,
 		'EndOfLineSequence' | 'MouseTargetType' | 'OverviewRulerLane' | 'create' | 'setModelLanguage'
 	>;
-	readonly languages: Pick<typeof languages, 'getLanguages'>;
 }
 
 interface TextEditorOptions {
@@ -58,12 +53,8 @@ interface TextEditorOptions {
  * One Monaco editor in `host` for as long as the view is mounted. It moves between models with
  * `setModel`, saving the outgoing file's view state and restoring the incoming one's, and keeps no
  * model of its own: models belong to their documents, which outlive it. Layout effects attach the
- * incoming model in the frame that shows its tab.
- *
- * A right click reaches the view's owner, as a `contextmenu` event, only where VS Code shows its
- * editor menu: on the text, or from the keys. The editor takes the keys first and the cursor moves
- * to the click unless it lands in a selection. A field in a widget such as Find keeps the native
- * menu, and nothing shows elsewhere, as on the scrollbar or in the gutter.
+ * incoming model in the frame that shows its tab. A right click reaches the view's owner where
+ * `offerEditorContextMenu` lets it.
  */
 export function useTextEditor({
 	host,
@@ -86,29 +77,9 @@ export function useTextEditor({
 		const element = host.current;
 		if (element === null) return undefined;
 		const created = runtime.editor.create(element, TEXT_EDITOR_OPTIONS);
-		const { MouseTargetType } = runtime.editor;
-		const contextMenu = created.onContextMenu(({ event, target }) => {
-			if (target.type === MouseTargetType.OVERLAY_WIDGET) {
-				event.stopPropagation();
-				return;
-			}
-			if (
-				target.type !== MouseTargetType.CONTENT_TEXT &&
-				target.type !== MouseTargetType.CONTENT_EMPTY &&
-				target.type !== MouseTargetType.TEXTAREA
-			) {
-				event.preventDefault();
-				event.stopPropagation();
-				return;
-			}
-			created.focus();
-			const selection = created.getSelection();
-			if (target.position !== null && selection?.containsPosition(target.position) === false) {
-				created.setPosition(target.position);
-			}
-		});
+		const contextMenu = offerEditorContextMenu(created, runtime.editor);
 		setInstance(created);
-		announce(textHandle(created, runtime));
+		announce(textEditorHandle(created, runtime));
 		return () => {
 			announce(null);
 			// The shown file's view state outlives the editor.
@@ -175,29 +146,4 @@ export function useTextEditor({
 	useLayoutEffect(() => {
 		instance?.updateOptions({ ariaLabel: name, readOnly });
 	}, [instance, name, readOnly]);
-}
-
-/** The editor as its view's owner may use it. */
-function textHandle(
-	instance: editor.IStandaloneCodeEditor,
-	runtime: TextEditorRuntime,
-): CodeEditorTextHandle {
-	const { status, subscribeStatus } = followTextEditorStatus(instance, runtime.languages);
-	return {
-		changeIndentation: () => changeIndentation(instance),
-		changeLanguageMode: () => changeLanguageMode(instance, runtime),
-		changeLineEnding: (lineEnding) => changeLineEnding(instance, runtime.editor, lineEnding),
-		contains: (node) => instance.getContainerDomNode().contains(node),
-		focus: () => instance.focus(),
-		hasTextFocus: () => instance.hasTextFocus(),
-		goToLine: () => startGoToLine(instance, runtime.editor),
-		run: (id) => instance.trigger('orchbee', id, null),
-		searchSeed: () => textEditorSearchSeed(instance),
-		status,
-		subscribeStatus,
-		supportedActions: () =>
-			instance.getSupportedActions().map(({ alias, id, label }) => ({ alias, id, label })),
-		supports: (id) => instance.getAction(id)?.isSupported() === true,
-		writable: () => instance.getRawOptions().readOnly !== true,
-	};
 }

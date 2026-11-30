@@ -201,11 +201,13 @@ the drag runs, a layer over the Workbench catches it, so the terminals and the f
 take no part. In Desktop the row's empty space is the window's drag region and moves the window, so
 the drag starts from the row's toggles.
 
-Once the File Bar has shown the active Workspace in this run, the Workbench holds that Workspace's
-file session from its `fileSessionPort` input through a `FileSessionRegistry`, which opens a
-Workspace's session on its first hold and closes it on the last release; the hold stays while the
-File Bar hides, for its button's count badge. Switching Workspaces moves the hold, and a withheld
-File Bar holds none, so no session exists for a Workspace whose files the File Bar has not shown.
+Once the File Bar or the file overlay has shown files of the active Workspace in this run, the
+Workbench holds that Workspace's file session from its `fileSessionPort` input through a
+`FileSessionRegistry`, which opens a Workspace's session on its first hold and closes it on the last
+release; the hold stays while both hide, for the File Bar button's count badge. Source Control's
+code, which the File Bar's chunk holds, loads with it, since the overlay's editors offer its
+commands. Switching Workspaces moves the hold, and a withheld File Bar holds none, so no session
+exists for a Workspace whose files were not shown.
 While it holds a session, the File Bar asks Git's credential, passphrase and host-key questions for
 that Workspace in the quick input; leaving the Workspace closes an open question unanswered, and the
 Server routes it to another window viewing the Workspace or answers it empty. It also shows VS

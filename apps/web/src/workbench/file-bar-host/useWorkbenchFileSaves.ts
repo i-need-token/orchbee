@@ -13,6 +13,7 @@ import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import {
+	fileTabFile,
 	splitFileTabPath,
 	type FileOverlayOpenFile,
 	type FileTab,
@@ -173,14 +174,13 @@ export function useWorkbenchFileSaves({
 	const notify = useMemoizedFn((request: Parameters<WorkbenchNotificationQueue['notify']>[0]) =>
 		notifications.notify(request),
 	);
-	/** A card's Save As, of the tab that shows the file, as VS Code's runs on the file's editor. */
+	/** A card's Save As, of a tab that shows the file, as VS Code's runs on the file's editor. */
 	const saveAs = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
 		if (contents === null || target.workspaceId !== workspaceId) return;
-		const tab = contents.store.state
+		const shows = contents.store.state
 			.getState()
-			.tabs.tabs.find(
-				(each) => each.input.kind === 'file' && each.input.resource.key === target.resource.key,
-			);
+			.tabs.tabs.filter((each) => fileTabFile(each.input)?.resource.key === target.resource.key);
+		const tab = shows.find((each) => each.input.kind === 'file') ?? shows[0];
 		if (tab === undefined) return;
 		void typedRuntime.execute(
 			WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
@@ -285,16 +285,21 @@ export function useWorkbenchFileSaves({
 	/** Saves the tabs and answers those that failed; `closing` leaves new files' tabs to their close. */
 	const saveTabs = useMemoizedFn(
 		async (tabs: readonly FileTab[], closing: boolean): Promise<readonly string[]> => {
+			// A file's own tab and the diffs of it save the one text they share once.
+			const saving = new Map<WorkbenchFileSaveTarget['document'], Promise<boolean>>();
 			const failed: string[] = [];
 			await Promise.all(
 				tabs.map(async (tab) => {
 					const target = targetOf(tab);
 					if (target === null) return;
+					const { document } = target;
 					const saved =
-						target.untitled === undefined
-							? await saves.save(target, {})
-							: await saveUntitled(target, closing);
-					if (!saved) failed.push(tab.id);
+						saving.get(document) ??
+						(target.untitled === undefined
+							? saves.save(target, {})
+							: saveUntitled(target, closing));
+					saving.set(document, saved);
+					if (!(await saved)) failed.push(tab.id);
 				}),
 			);
 			return failed;

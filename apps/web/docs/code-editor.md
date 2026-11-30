@@ -53,6 +53,16 @@ A tab's owner may dispose of a document before the view unmounts, so a view save
 when its model is about to be disposed of. The diff editor treats a side disposed of while it still
 compares it as a bug, so the diff view lets go of both sides first.
 
+The right side of a diff that shows the working tree's file is that file's own document, so it takes
+edits, and the change's tab shows, saves, reverts and asks about the file's unsaved text as the
+file's tab does. Every other side is read only, as is every side of the multi-diff. A version in Git
+is read again as its repository's status moves on; one whose read failed, as a restored tab's does
+before Git has found its repository, is read again once Git lists the repository.
+
+Stage, Unstage and Revert Selected Ranges act on the line changes Monaco computed for the texts the
+diff shows, so each waits until those are the changes of the latest edit. Staged text goes to the
+index in the encoding the file's own text has.
+
 ## Keys, Actions and menu
 
 Monaco's public API neither lists its key bindings nor evaluates their conditions. The editor's
@@ -113,13 +123,13 @@ scrolled view would show a pinned file's editor a frame behind. Hovers and other
 overflow an editor render in one layer over the view, outside every file's frame.
 
 The tab's owner draws Collapse All Diffs and Expand All Diffs from a handle the view gives it; both
-keep the file at the top of the view at the top. The owner also names the key the view state is kept
-under. The view state places the view by the file at its top, so a tab returns to the same file
-after files are added above it, and keeps each file's collapse, selections and measured height.
-VS Code keeps those heights in a view model that outlives the view; here the view state carries
-them, so a returning tab measures no file above the view again. A sideways offset waits until a file
-in sight is wide enough to reach it, and scrolling first gives it up, as VS Code gives up a scroll
-restore that the person overtakes.
+keep the file at the top of the view at the top. It also gives the buttons of each file's header and
+names the key the view state is kept under. The view state places the view by the file at its top, so
+a tab returns to the same file after files are added above it, and keeps each file's collapse,
+selections and measured height. VS Code keeps those heights in a view model that outlives the view;
+here the view state carries them, so a returning tab measures no file above the view again. A
+sideways offset waits until a file in sight is wide enough to reach it, and scrolling first gives it
+up, as VS Code gives up a scroll restore that the person overtakes.
 
 ## Image preview
 

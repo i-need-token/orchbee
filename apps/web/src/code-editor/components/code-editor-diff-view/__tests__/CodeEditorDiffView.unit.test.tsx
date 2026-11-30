@@ -83,6 +83,17 @@ interface FakePair {
 	readonly original: FakeModel;
 }
 
+interface FakeViewModel {
+	readonly dispose: () => void;
+	readonly model: FakePair;
+}
+
+/** One side's editor, of which only its listeners matter here. */
+const SIDE_EDITOR = {
+	onContextMenu: () => ({ dispose: () => undefined }),
+	onDidFocusEditorWidget: () => ({ dispose: () => undefined }),
+};
+
 /** Monaco's diff editor reduced to what a view state is, the line scrolled to, and its bug report. */
 class FakeDiffEditor {
 	/** How often a side was disposed of while the editor still compared it. */
@@ -92,9 +103,25 @@ class FakeDiffEditor {
 	public model: FakePair | null = null;
 	private watches: { dispose(): void }[] = [];
 
+	public createViewModel(model: FakePair): FakeViewModel {
+		return { dispose: () => undefined, model };
+	}
+
 	public dispose(): void {
 		this.setModel(null);
 		this.disposed = true;
+	}
+
+	public getModifiedEditor(): typeof SIDE_EDITOR {
+		return SIDE_EDITOR;
+	}
+
+	public getOriginalEditor(): typeof SIDE_EDITOR {
+		return SIDE_EDITOR;
+	}
+
+	public onDidChangeModel(): { dispose(): void } {
+		return { dispose: () => undefined };
 	}
 
 	public restoreViewState(state: { readonly line: number }): void {
@@ -105,8 +132,9 @@ class FakeDiffEditor {
 		return this.model === null ? null : { line: this.line };
 	}
 
-	public setModel(pair: FakePair | null): void {
+	public setModel(viewModel: FakeViewModel | null): void {
 		for (const watch of this.watches) watch.dispose();
+		const pair = viewModel?.model ?? null;
 		this.model = pair;
 		this.line = 1;
 		// Monaco reports a side disposed of before the editor's model was reset as a bug.
@@ -119,6 +147,8 @@ class FakeDiffEditor {
 						}),
 					);
 	}
+
+	public updateOptions(): void {}
 }
 
 function textDocument(answers: boolean): CodeEditorTextDocument<FakeModel> {
@@ -160,7 +190,9 @@ describe('CodeEditorDiffView', () => {
 					editors.push(created);
 					return created;
 				},
+				MouseTargetType: {},
 			},
+			languages: { getLanguages: () => [] },
 		} as unknown as ComponentProps<typeof CodeEditorDiffView>['runtime'];
 		const viewStates = new CodeEditorViewStates<editor.IDiffEditorViewState>();
 		const head = textDocument(true);
