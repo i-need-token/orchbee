@@ -18,8 +18,9 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/* The edits that hold a reload back are in the File Overlay, which must not cover the reason. */
-.root[data-held-back] {
+/* Above the File Overlay, which would cover it, and whose edits hold the reload back. */
+.root[data-held-back],
+:global(:root:has([data-slot='file-overlay'])) .root {
 	z-index: var(--ob-ref-layer-toast);
 }
 
