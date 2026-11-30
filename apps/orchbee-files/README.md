@@ -24,8 +24,8 @@ The service names this executable as `GIT_ASKPASS`, `SSH_ASKPASS` and, with `--g
 `GIT_EDITOR`, together with `ORCHBEE_FILES_RELAY` and `ORCHBEE_FILES_RELAY_TOKEN`, only on the
 commands of an operation that may prompt. Started with both variables and without
 `--local-endpoint`, it is the relay helper: it asks that service's relay, prints the answer or waits
-until the message file is done, and exits 0, or 1 when the prompt was cancelled. It reads no data
-root and writes no log.
+until the message file is done, and exits 0, or 1 when the prompt was cancelled or no window could
+take the message file. It reads no data root and writes no log.
 
 Every end cancels the open calls first and gives their operations three seconds to end their
 children, so a Git or ripgrep process tree does not outlive the call that started it. A killed

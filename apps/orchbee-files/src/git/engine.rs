@@ -1974,10 +1974,11 @@ impl Actor {
             })
     }
 
-    /// A helper's prompt: answered at once for a background operation or when no Client can take
-    /// it, else routed. An editor prompt whose file lies outside its repository's Git directories
-    /// fails its helper: the file is in scope while the prompt is open, and Git leaves every file
-    /// it hands its editor there, so a command that holds the token cannot bring in another.
+    /// A helper's prompt: ended at once, as one nobody answers, for a background operation or when
+    /// no Client can take it, else routed. An editor prompt whose file lies outside its repository's
+    /// Git directories fails its helper: the file is in scope while the prompt is open, and Git
+    /// leaves every file it hands its editor there, so a command that holds the token cannot bring in
+    /// another.
     fn ask(&mut self, now: Instant, ask: Ask) {
         let Some(operation) = self.tokens.get(&ask.token) else {
             let _ = ask.answer.send(Answer::Cancelled);
@@ -2008,7 +2009,7 @@ impl Actor {
             .filter(|connection| self.routed(workspace, *connection) < PROMPTS_PER_CONNECTION);
         let id = relay::random::<16>().ok().and_then(PromptId::from_bytes);
         let (Some(connection), Some(id)) = (route, id) else {
-            let _ = ask.answer.send(Answer::Empty);
+            let _ = ask.answer.send(unanswered(ask.kind));
             return;
         };
         operation.prompts.fetch_add(1, Ordering::AcqRel);
@@ -2088,13 +2089,13 @@ impl Actor {
         }
     }
 
-    /// Moves each prompt whose Client stopped subscribing to the next Client that can take it;
-    /// with none, its helper gets an empty answer.
+    /// Moves each prompt whose Client stopped subscribing to the next Client that can take it; with
+    /// none, it ends as one nobody answered.
     fn reroute(&mut self) {
         let mut kept = Vec::new();
         for mut open in std::mem::take(&mut self.prompts) {
             let Some(space) = self.spaces.get_mut(&open.workspace) else {
-                let _ = open.answer.send(Answer::Empty);
+                let _ = open.answer.send(unanswered(open.prompt.kind));
                 continue;
             };
             let subscribed = space
@@ -2129,7 +2130,7 @@ impl Actor {
                     if let Some(operation) = self.tokens.get(&open.token) {
                         operation.prompts.fetch_sub(1, Ordering::AcqRel);
                     }
-                    let _ = open.answer.send(Answer::Empty);
+                    let _ = open.answer.send(unanswered(open.prompt.kind));
                 }
             }
         }
