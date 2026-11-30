@@ -199,6 +199,8 @@ export class SourceControlModel {
 		this.#unsubscribeRoot = options.session.subscribe((event) => this.#onRoot(event));
 		this.#unsubscribeSettings =
 			options.settings?.subscribe(() => this.#onSettings()) ?? (() => undefined);
+		// What another view already read changes nothing the observer is told of.
+		this.#onWorkspace();
 	}
 
 	/** The repository's commit input, which lasts for the run. */

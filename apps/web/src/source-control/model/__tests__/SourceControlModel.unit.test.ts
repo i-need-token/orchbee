@@ -80,7 +80,11 @@ function sourceControl(port: MemoryFileSessionPort) {
 			},
 		},
 	};
-	const model = new SourceControlModel({
+	return { model: modelOf(session), reads, session };
+}
+
+function modelOf(session: FileWorkspaceSession): SourceControlModel {
+	return new SourceControlModel({
 		compareNames: (one, other) => one.localeCompare(other),
 		memory: { changes: null, closed: new Set(), inputs: new Map() },
 		session,
@@ -88,7 +92,6 @@ function sourceControl(port: MemoryFileSessionPort) {
 		statusText: (status) => status,
 		storage: undefined,
 	});
-	return { model, reads };
 }
 
 /**
@@ -176,5 +179,26 @@ describe('Source Control when the backend drops the summaries between two it sen
 			]);
 		});
 		expect(reads).toEqual(['/w@2', '/w@5']);
+	});
+});
+
+describe('Source Control over a session another view follows', () => {
+	it('shows what is already read, which no later summary repeats', async () => {
+		const port = new MemoryFileSessionPort({ answering: 'manual' });
+		port.makeDirectory('/w');
+		port.setRoot(WORKSPACE, '/w');
+		port.git.setStatus('/w', 1, [entry('/w/one.ts', '.', 'M')]);
+		port.git.setSummary(WORKSPACE, summary(repository('/w', 1)));
+		const { model, reads, session } = sourceControl(port);
+		const rows = ['input', 'button', 'group workingTree', 'modified /w/one.ts'];
+		await vi.waitFor(() => {
+			port.flush();
+			expect(shownRows(model)).toEqual(rows);
+		});
+
+		const later = modelOf(session);
+
+		await vi.waitFor(() => expect(shownRows(later)).toEqual(rows));
+		expect(reads).toEqual(['/w@1']);
 	});
 });
