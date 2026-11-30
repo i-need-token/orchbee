@@ -345,6 +345,7 @@ function createWindowUpdate(): DesktopWindowUpdate {
 			PACKAGED_COHORT_DIRECTORY,
 		);
 	return new DesktopWindowUpdate({
+		askToLeave,
 		desktopRoot,
 		fallbackFrom: readFallbackFromVersion(process.argv),
 		onJoinable: async (version, place) => {
@@ -391,6 +392,7 @@ function createWindowUpdate(): DesktopWindowUpdate {
 				sessionArguments(),
 				resolveClientEnvironment(),
 			),
+		stay,
 		// A window started hidden has no background runtime and stops nothing.
 		stopSession: () => background?.stopSession() ?? Promise.resolve(false),
 		watchPointer: watchWindowPointer,
@@ -446,6 +448,7 @@ async function createBackground(): Promise<DesktopBackgroundRuntime | undefined>
 	const intl = createOrchbeeIntl(resolveOrchbeeLocale(app.getPreferredSystemLanguages()));
 	return new DesktopBackgroundRuntime({
 		applicationName,
+		askToLeave,
 		closeWindow: () => application?.window?.close(),
 		createSurface: (actions) =>
 			new DesktopBackgroundTray({
@@ -478,7 +481,21 @@ async function createBackground(): Promise<DesktopBackgroundRuntime | undefined>
 			await application?.openWindow().catch(() => undefined);
 			return application?.window;
 		},
+		stay,
 	});
+}
+
+/**
+ * Asks the page about unsaved edits before something that ends in a quit or a close starts; a window
+ * started hidden asks nothing.
+ */
+function askToLeave(): Promise<boolean> {
+	return quitVeto?.askToLeave() ?? Promise.resolve(true);
+}
+
+/** Desktop stays after a leave that `askToLeave` let go, so the next one asks again. */
+function stay(): void {
+	quitVeto?.stay();
 }
 
 async function resolveRendererUrl(): Promise<URL> {
@@ -855,6 +872,7 @@ app.on('before-quit', (event) => {
 	// A quit that would drop the File Bar's unsaved edits first waits for the person's answer.
 	if (quitVeto?.holdQuit() === true) {
 		event.preventDefault();
+		background?.quitHeld();
 		return;
 	}
 	// From here a close is never turned into a hide, whatever started the quit.

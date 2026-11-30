@@ -487,6 +487,7 @@ export class DesktopServerClientApplication {
 			background?.windowClosed();
 			endDocumentConnection();
 			quitVeto?.closeSettled();
+			quitVeto?.stay();
 			endPageFaults();
 			attachment?.dispose();
 			if (this.#windowStateAttachment === attachment) this.#windowStateAttachment = undefined;

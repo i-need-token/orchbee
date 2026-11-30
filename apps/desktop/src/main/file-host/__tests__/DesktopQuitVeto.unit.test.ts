@@ -88,6 +88,42 @@ describe('DesktopQuitVeto', () => {
 		expect(closing.host.ask.mock.calls).toEqual([[1], [2]]);
 	});
 
+	it('asks once before what Main does that ends in a quit, whose quit then passes until Desktop stays', async () => {
+		const { host, veto } = createVeto();
+		const leave = veto.askToLeave();
+		veto.answered(1, true);
+		expect(await leave).toBe(true);
+		// Nothing quits by itself: what asked goes on, and its quit or close passes unasked.
+		expect([veto.holdQuit(), veto.holdClose(), host.quit.mock.calls.length]).toEqual([
+			false,
+			false,
+			0,
+		]);
+		// It failed, so Desktop stays with its unsaved edits, and the next quit asks about them.
+		veto.stay();
+		expect([veto.holdQuit(), host.ask.mock.calls]).toEqual([true, [[1], [2]]]);
+	});
+
+	it('asks again at the quit about edits made after a leave saved them all', async () => {
+		const { host, veto } = createVeto();
+		const leave = veto.askToLeave();
+		host.unsaved.mockReturnValue(false);
+		veto.answered(1, true);
+		expect(await leave).toBe(true);
+		host.unsaved.mockReturnValue(true);
+		expect(veto.holdQuit()).toBe(true);
+	});
+
+	it('drops a leave the person cancels, and one whose page ends before it answers', async () => {
+		const { host, veto } = createVeto();
+		const cancelled = veto.askToLeave();
+		veto.answered(1, false);
+		const lost = veto.askToLeave();
+		veto.documentLost();
+		expect([await cancelled, await lost, host.quit.mock.calls.length]).toEqual([false, false, 0]);
+		expect(veto.holdQuit()).toBe(true);
+	});
+
 	it('gives way to the end of the session, even while it asks', () => {
 		const { host, veto } = createVeto();
 		veto.holdQuit();

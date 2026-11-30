@@ -49,6 +49,10 @@ function fakePort() {
 			focused = true;
 			for (const listener of focusListeners) listener();
 		},
+		confirmHostReplacement: () =>
+			receive?.({
+				data: { confirmed: true, type: 'desktop-window-update-host-replacement-answer' },
+			}),
 		placeReply: (requestId: string, place: DesktopRelaunchPlace | null) =>
 			receive?.({ data: { place, requestId, type: 'desktop-window-update-place' } }),
 		port,
@@ -68,11 +72,14 @@ function requestIdOf(sent: readonly DesktopWindowUpdateMainMessage[]): string {
 	return request.requestId;
 }
 
-/** What the new version's Client does where a Session restart is not run: macOS's answer. */
+/** A window without unsaved edits, which leaves unasked. */
+const NOTHING_UNSAVED = { askToLeave: () => Promise.resolve(true), stay: () => undefined };
+
 function stopNothing(): Promise<boolean> {
 	return Promise.resolve(false);
 }
 
+/** What the new version's Client does where a Session restart is not run: macOS's answer. */
 function restartAsBefore(
 	_root: string,
 	_version: string,
@@ -102,6 +109,7 @@ function started(negotiatedCapabilities: readonly string[]): ServerStartAnswer {
 
 function create(options: {
 	readonly active: string | null;
+	readonly askToLeave?: () => Promise<boolean>;
 	readonly readSessionMoves?: () => Promise<SessionMoves | undefined>;
 	readonly restartForVersion?: (
 		root: string,
@@ -110,6 +118,7 @@ function create(options: {
 	) => Promise<UpdateRestart>;
 	readonly restartSession?: (request: UpdateRestartRequest) => Promise<UpdateRestart>;
 	readonly startVersionClient?: (root: string, version: string) => Promise<ServerStartAnswer>;
+	readonly stopSession?: () => Promise<boolean>;
 }) {
 	let active = options.active;
 	let changed: (() => void) | undefined;
@@ -119,7 +128,10 @@ function create(options: {
 	const startVersionClient = vi.fn<(root: string, version: string) => Promise<ServerStartAnswer>>(
 		options.startVersionClient ?? (() => Promise.resolve(started([]))),
 	);
+	const stay = vi.fn<() => void>();
 	const update = new DesktopWindowUpdate({
+	...NOTHING_UNSAVED,
+		askToLeave: options.askToLeave ?? (() => Promise.resolve(true)),
 		desktopRoot: ROOT,
 		fallbackFrom: null,
 		onJoinable,
@@ -129,7 +141,8 @@ function create(options: {
 		recordEvent: () => undefined,
 		restartForVersion: options.restartForVersion ?? restartAsBefore,
 		restartSession: options.restartSession ?? restartNothing,
-		stopSession: stopNothing,
+		stay,
+		stopSession: options.stopSession ?? stopNothing,
 		startVersionClient,
 		watchPointer: (_root, onChange) => {
 			changed = onChange;
@@ -144,6 +157,7 @@ function create(options: {
 		},
 		onJoinable,
 		startVersionClient,
+		stay,
 		update,
 	};
 }
@@ -216,6 +230,75 @@ describe('DesktopWindowUpdate', () => {
 		expect(onJoinable).toHaveBeenCalledWith('0.3.0', PLACE);
 	});
 
+	it('asks about unsaved edits before it prepares anything, and a cancel says and starts nothing', async () => {
+		const { onJoinable, startVersionClient, update } = create({
+			active: '0.3.0',
+			askToLeave: () => Promise.resolve(false),
+			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
+		});
+		await settle();
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		const offered = [...document.sent];
+		document.request('0.3.0', PLACE);
+		await settle();
+		expect(await update.switchIfOffered(() => PLACE)).toBe(false);
+		expect(startVersionClient).not.toHaveBeenCalled();
+		expect(onJoinable).not.toHaveBeenCalled();
+		expect(document.sent).toEqual(offered);
+	});
+
+	it('starts no launcher once edits made while it prepared hold the switch', async () => {
+		const answers = [true, false];
+		const { onJoinable, stay, update } = create({
+			active: '0.3.0',
+			askToLeave: () => Promise.resolve(answers.shift() ?? false),
+			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
+		});
+		await settle();
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		const offered = [...document.sent];
+		document.request('0.3.0', PLACE);
+		await settle();
+		expect(onJoinable).not.toHaveBeenCalled();
+		expect(document.sent).toEqual(offered);
+		// The window stays, so its next leave asks about the edits the person let go before.
+		expect(stay).toHaveBeenCalledOnce();
+	});
+
+	it('stops the Session for a new Terminal Host only once unsaved edits let it', async () => {
+		let leaves = true;
+		const stopSession = vi.fn<() => Promise<boolean>>(() => Promise.resolve(false));
+		const { stay, update } = create({
+			active: '0.3.0',
+			askToLeave: () => Promise.resolve(leaves),
+			restartForVersion: () => Promise.resolve('host-required'),
+			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
+			stopSession,
+		});
+		await settle();
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		const replace = async (): Promise<void> => {
+			leaves = true;
+			document.request('0.3.0');
+			await settle();
+		};
+		await replace();
+		leaves = false;
+		document.confirmHostReplacement();
+		await settle();
+		expect(stopSession).not.toHaveBeenCalled();
+		await replace();
+		stay.mockClear();
+		document.confirmHostReplacement();
+		await settle();
+		// A stop that failed keeps the window, so its next leave asks again.
+		expect([stopSession.mock.calls.length, stay.mock.calls.length]).toEqual([1, 1]);
+		expect(document.sent.at(-1)).toEqual({ type: 'desktop-window-update-waiting' });
+	});
+
 	it('ignores a request for anything but the current offer, and one made while a check runs', async () => {
 		let finish: ((answer: ServerStartAnswer) => void) | undefined;
 		const { startVersionClient, update } = create({
@@ -231,6 +314,7 @@ describe('DesktopWindowUpdate', () => {
 		document.request('0.2.5');
 		document.request('0.3.0');
 		document.request('0.3.0');
+		await settle();
 		expect(startVersionClient).toHaveBeenCalledOnce();
 		finish?.(started([]));
 		await settle();
@@ -244,6 +328,7 @@ describe('DesktopWindowUpdate', () => {
 		let changed: (() => void) | undefined;
 		let watchable = false;
 		const update = new DesktopWindowUpdate({
+			...NOTHING_UNSAVED,
 			desktopRoot: ROOT,
 			fallbackFrom: null,
 			onJoinable: () => Promise.resolve(),
@@ -280,6 +365,7 @@ describe('DesktopWindowUpdate', () => {
 			Promise.resolve('0.3.0'),
 		);
 		const update = new DesktopWindowUpdate({
+			...NOTHING_UNSAVED,
 			desktopRoot: null,
 			fallbackFrom: null,
 			onJoinable: () => Promise.resolve(),
@@ -309,6 +395,7 @@ describe('DesktopWindowUpdate', () => {
 			() => Promise.reject(new Error('spawn-enoent')),
 		]) {
 			const update = new DesktopWindowUpdate({
+				...NOTHING_UNSAVED,
 				desktopRoot: ROOT,
 				fallbackFrom: null,
 				onJoinable,
@@ -335,6 +422,7 @@ describe('DesktopWindowUpdate', () => {
 	it('refreshes the pointer from disk when a document reports an update check settled', async () => {
 		let active: string | null = '0.2.0';
 		const update = new DesktopWindowUpdate({
+			...NOTHING_UNSAVED,
 			desktopRoot: ROOT,
 			fallbackFrom: null,
 			onJoinable: () => Promise.resolve(),
@@ -372,6 +460,7 @@ describe('DesktopWindowUpdate', () => {
 			(version: string, place: DesktopRelaunchPlace | null) => Promise<boolean>
 		>(() => Promise.resolve(launcherStarts));
 		const update = new DesktopWindowUpdate({
+			...NOTHING_UNSAVED,
 			desktopRoot: ROOT,
 			fallbackFrom: '0.2.5',
 			onJoinable,

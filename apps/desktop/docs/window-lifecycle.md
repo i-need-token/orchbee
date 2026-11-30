@@ -60,9 +60,8 @@ the normal Electron maximize, unmaximize, and full-screen events consumed by per
 
 Focusing an existing minimized or hidden window first restores and shows it, then focuses it.
 Closing the window or quitting ends only this Client, never its Session, so the window asks nothing
-before it closes unless the File Bar holds unsaved edits
-([Unsaved edits at quit](#unsaved-edits-at-quit)), and the window's place is captured at close and
-flushed before the process exits. A window started
+before it closes unless the File Bar holds unsaved edits ([Unsaved edits](#unsaved-edits)), and the
+window's place is captured at close and flushed before the process exits. A window started
 hidden for automation neither restores nor records its place.
 
 ## Running in the notification area
@@ -81,12 +80,12 @@ reports none.
 
 `desktop-background-lifecycle.ts` holds the model: the window as `absent`, `shown`, or `hidden`; the
 application as running, `quitting`, or `session-ending`; Quit All as `idle`, `confirming`,
-`stopping`, or `failed` with its reason; the latest summary; whether the one-time notice has been
-shown; and the platform's release, what ends a hidden window that nothing is left to reopen for
-(`quit` on Windows and Linux, `close-window` on macOS). `transitionDesktopBackground` applies close, show,
-closed, summary, quit, session-end, notice, and Quit All events and returns `hide-window`,
-`close-window`, `quit`, `show-notice`, `record-notice`, `confirm-quit-all`, `stop-session`, and
-`report-quit-all-failure` commands; `projectDesktopTray` derives the icon and
+`asking`, `stopping`, or `failed` with its reason; the latest summary; whether the one-time notice
+has been shown; and the platform's release, what ends a hidden window that nothing is left to reopen
+for (`quit` on Windows and Linux, `close-window` on macOS). `transitionDesktopBackground` applies
+close, show, closed, summary, quit, held-quit, session-end, notice, and Quit All events and returns
+`hide-window`, `close-window`, `quit`, `show-notice`, `record-notice`, `confirm-quit-all`,
+`ask-to-leave`, `stop-session`, `report-quit-all-failure`, and `stay` commands; `projectDesktopTray` derives the icon and
 `projectDesktopBackgroundMenu` its menu, which the macOS application menu's background items follow.
 `DesktopBackgroundRuntime` runs the model for every platform behind one surface port,
 `desktop-background-surface.ts`, which `DesktopBackgroundTray` implements as the notification-area
@@ -133,7 +132,8 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   has started ([Window Update](../README.md#window-update)).
 - Stop Session… asks every time, in a native dialog that needs no window, with Cancel focused and on
   Esc; its body counts the terminals that stop and the Agents working in them. Cancel changes
-  nothing. Only a confirmation stops the Session: Main chooses a stop identity and asks the page
+  nothing. Only a confirmation stops the Session, once unsaved edits let it
+  ([Unsaved edits](#unsaved-edits)): Main chooses a stop identity and asks the page
   over the background-status port. The page first asks the hub to stop the Session of every saved
   machine it reads online, as Settings › Machines' Stop its terminals does, and waits up to three
   seconds for the hub to take each stop, which the hub then carries out on its own, unproven by
@@ -182,7 +182,7 @@ whether or not terminals run, and never quits by itself.
   running. Orchbee adds no Dock menu items, because they would repeat the menu-bar icon's menu.
 - The application menu ends with `Command+Q`, Quit Orchbee, which stays the native quit and asks
   nothing, because nothing ends with it, unless the File Bar holds unsaved edits
-  ([Unsaved edits at quit](#unsaved-edits-at-quit)). Stop Session… comes just above it and is enabled as in the
+  ([Unsaved edits](#unsaved-edits)). Stop Session… comes just above it and is enabled as in the
   icon's menu. The Window menu holds Open Orchbee while no window shows.
 - Clicking the Dock icon, starting Orchbee again, Open Orchbee, and a notification clicked while
   the window is hidden show and focus the window. Open Orchbee also makes Orchbee the active
@@ -194,7 +194,7 @@ whether or not terminals run, and never quits by itself.
   `internal/state/desktop-tray.json`; one that is never delivered is shown at a later hide, and
   clicking it reopens the window.
 
-## Unsaved edits at quit
+## Unsaved edits
 
 A quit, and a close of the window that the background lifecycle does not turn into a hide, end the
 window's document and the edits its File Bar holds unsaved. While the page says over its file-host
@@ -203,13 +203,21 @@ lifecycle hears it, or that close in the window's `close`; it shows the window a
 which shows VS Code's save question about every Workspace's unsaved files. The page's answer lets
 the quit or close go ahead, or cancels it and changes nothing else.
 
-- A second quit or close while the question waits joins it, and a quit joined to a close quits.
+- What Main does that ends in a quit, a close or a stopped Session asks the same question before it
+  starts, because nothing can be saved once the Session has stopped: Stop Session… after its
+  confirmation, a terminal Host's replacement before its stop, and a switch to another window version
+  before it starts that version's Client and again before it starts the launcher, which waits for
+  this window to end. Cancelling it stops and starts nothing, and is not reported as a failure.
+  Edits the person let go unsaved are not asked about again by the quit or close that follows, unless
+  Desktop stays after all, as when the stop fails.
+- A second quit, close or leave while the question waits joins it, and a quit joined to a close
+  quits.
 - A page that ends, crashes or stops answering while it is asked lets a quit go ahead, since its
-  edits are gone with it, and drops a close, which asks again the next time.
+  edits are gone with it, and drops a close or a leave, which asks again the next time.
 - Logoff and shutdown are never held, since the system ends the session whatever the answer:
   Windows tells the window, and Linux and macOS tell `powerMonitor`. Nothing is asked from then
   on. The development runtime's restart is never held either.
-- A window started hidden for automation asks nothing.
+- A window started hidden for automation asks nothing that Main would ask.
 
 ## State model and invariants
 

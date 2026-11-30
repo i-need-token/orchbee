@@ -48,6 +48,8 @@ export interface DesktopWindowBackground extends DesktopBackgroundStatusSink {
 export interface DesktopBackgroundRuntimeOptions {
 	/** The application name, such as `Orchbee Test`, which titles Quit All's dialogs. */
 	readonly applicationName: string;
+	/** Asks the page about unsaved edits before the Session stops; settles whether it may. */
+	readonly askToLeave: () => Promise<boolean>;
 	/** Closes the hidden window, where the platform's release keeps Desktop running without one. */
 	readonly closeWindow: () => void;
 	/** Creates the platform's surface, which reports the person's requests through `actions`. */
@@ -67,6 +69,8 @@ export interface DesktopBackgroundRuntimeOptions {
 	readonly requestSessionStop: (stopId: string) => boolean;
 	/** Opens or shows the window and settles with it once it shows, for a report over it. */
 	readonly showWindow: () => Promise<BrowserWindow | undefined>;
+	/** Desktop stays after `askToLeave` let it go, so a later quit asks about unsaved edits again. */
+	readonly stay: () => void;
 }
 
 /**
@@ -109,7 +113,12 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 		this.#dispatch({ kind: 'quit-all-requested' });
 	}
 
-	/** Every quit passes here first, the development runtime's restart included. */
+	/** Unsaved edits hold a quit until the person answers. */
+	quitHeld(): void {
+		this.#dispatch({ kind: 'quit-held' });
+	}
+
+	/** Every quit that goes ahead passes here first, the development runtime's restart included. */
 	quitRequested(): void {
 		this.#dispatch({ kind: 'quit-requested' });
 	}
@@ -162,6 +171,13 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 		const { applicationName, intl } = this.#options;
 		for (const command of commands) {
 			switch (command.kind) {
+				case 'ask-to-leave':
+					void this.#options
+						.askToLeave()
+						.then((proceed) =>
+							this.#dispatch({ kind: proceed ? 'quit-all-let' : 'quit-all-cancelled' }),
+						);
+					break;
 				case 'confirm-quit-all':
 					void confirmDesktopQuitAll(
 						intl,
@@ -200,6 +216,9 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 				}
 				case 'show-notice':
 					this.#surface.showNotice(state.summary.runningTerminals);
+					break;
+				case 'stay':
+					this.#options.stay();
 					break;
 				case 'stop-session':
 					void this.#sessionStop

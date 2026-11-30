@@ -20,7 +20,7 @@ and a native dialog, like VS Code's, offers Reopen or Close (Esc closes). Closin
 page, so the window opens afresh later. Closing the window or quitting ends no terminal: Main records
 the window's place and the Session's terminals keep running, so neither asks anything, unless the
 File Bar holds unsaved edits, which end with the window's page
-([Window lifecycle](docs/window-lifecycle.md#unsaved-edits-at-quit)). From start until
+([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)). From start until
 quit, Desktop shows an icon in the Windows notification area, the macOS menu bar or the Linux panel,
 with or without a window, whose menu counts the running terminals. On Windows and Linux, closing the
 window while terminals run hides it, and Desktop keeps running until the window is reopened, Orchbee is quit from the
@@ -147,7 +147,9 @@ unless that is the version a `--fallback-from=<version>` start came back from. A
 build, a flat layout, and a build's output folder never offer it. `src/main/window-update/` watches the pointer's folder, because the pointer is replaced by a rename,
 reads at most 16 KiB of it, and pushes the offer, or none, to every document's window-update port
 (and re-reads it directly from disk when an update check settles or a second launch starts). A
-press first runs the new version's bundled Client with this window's Session arguments,
+press, or Setup's launch below, first asks about unsaved edits
+([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)), and cancelling that leaves the update
+offered. It then runs the new version's bundled Client with this window's Session arguments,
 `server start --format json`; the switch goes ahead only when the start succeeds and its
 `negotiatedCapabilities` include `compatibility-window`. Otherwise a press shows that the update
 applies when no terminal runs, and the diagnostic log records why. A second launch only brings the

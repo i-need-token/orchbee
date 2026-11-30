@@ -49,6 +49,11 @@ export interface DesktopWindowUpdateFocus {
 }
 
 export interface DesktopWindowUpdateOptions {
+	/**
+	 * Asks the page about unsaved edits, which another version's window is not given and a stopped
+	 * Session cannot save; settles whether this window may leave for a switch or a stop.
+	 */
+	readonly askToLeave: () => Promise<boolean>;
 	/** `desktop\` when the window runs from one of its version folders; null keeps the offer empty. */
 	readonly desktopRoot: string | null;
 	/** The version a fallback start came back from, which the window never offers while it runs. */
@@ -88,6 +93,8 @@ export interface DesktopWindowUpdateOptions {
 	readonly restartSession: (request: UpdateRestartRequest) => Promise<UpdateRestart>;
 	/** Runs `server start --format json` through the bundled Client of window version `version`. */
 	readonly startVersionClient: (desktopRoot: string, version: string) => Promise<ServerStartAnswer>;
+	/** This window stays after `askToLeave` let it leave, so its next leave asks again. */
+	readonly stay: () => void;
 	/**
 	 * Stops the Session through the window's page, as Quit All does, and settles true once the stop
 	 * has ended; a confirmed Host replacement runs it before the switch.
@@ -280,8 +287,8 @@ export class DesktopWindowUpdate {
 
 	/**
 	 * Refreshes the pointer from disk and, when it offers a newer version whose Client joins this
-	 * Session, switches to that version. Answers whether the launcher started; when false, the caller
-	 * keeps and focuses this window.
+	 * Session, switches to that version, once the page let unsaved edits go. Answers whether the
+	 * launcher started; when false, the caller keeps and focuses this window.
 	 */
 	async switchIfOffered(
 		resolvePlace?: () => Promise<DesktopRelaunchPlace | null> | DesktopRelaunchPlace | null,
@@ -292,17 +299,19 @@ export class DesktopWindowUpdate {
 		const version = this.#offer;
 		if (version === null || this.#disposed || this.#checking) return false;
 		this.#checking = true;
+		let left = false;
 		try {
+			if (!(await this.#leaves())) return false;
 			const answer = await this.#options.startVersionClient(root, version).catch(() => null);
 			if (this.#disposed) return false;
 			if ((await this.#prepare(root, version, answer)) !== 'ready') return false;
 			const place =
 				resolvePlace === undefined ? null : await Promise.resolve(resolvePlace()).catch(() => null);
 			if (this.#disposed) return false;
-			const started = await this.#options.onJoinable(version, place).catch(() => false);
-			return started !== false;
+			left = (await this.#switch(version, place)) === 'started';
+			return left;
 		} finally {
-			this.#checking = false;
+			this.#settleRequest(left);
 		}
 	}
 
@@ -629,7 +638,10 @@ export class DesktopWindowUpdate {
 		const root = this.#options.desktopRoot;
 		if (root === null) return;
 		this.#checking = true;
+		let left = false;
 		try {
+			// Asked before anything is prepared: a cancelled update restarts nothing and starts nothing.
+			if (!(await this.#leaves())) return;
 			const answer = await this.#options.startVersionClient(root, version).catch(() => null);
 			if (this.#disposed) return;
 			const prepared = await this.#prepare(root, version, answer);
@@ -643,10 +655,7 @@ export class DesktopWindowUpdate {
 			}
 			// With no document left to ask, the terminals that could not move stay where they run.
 			if (prepared === 'ready' || typeof prepared === 'object') {
-				const started = await this.#options.onJoinable(version, place).catch(() => false);
-				if (started === false && served.open) {
-					served.port.postMessage({ type: 'desktop-window-update-failed' });
-				}
+				left = await this.#switchFor(served, version, place);
 				return;
 			}
 			if (prepared === 'host-required' && served.open) {
@@ -659,7 +668,7 @@ export class DesktopWindowUpdate {
 			}
 			if (served.open) served.port.postMessage({ type: 'desktop-window-update-waiting' });
 		} finally {
-			this.#checking = false;
+			this.#settleRequest(left);
 		}
 	}
 
@@ -668,7 +677,7 @@ export class DesktopWindowUpdate {
 	 * the current offer, it stops the Session and then switches, so the newer version starts it again
 	 * with every terminal restarted. Declined once the Session runs the newer version, it switches and
 	 * the terminals that could not move stay on their Host; declined before, or once the stop fails,
-	 * the update waits.
+	 * the update waits. Unsaved edits that hold the switch or the stop leave it offered.
 	 */
 	async #replaceHost(served: ServedPort, confirmed: boolean): Promise<void> {
 		const replacing = this.#replacing;
@@ -680,12 +689,13 @@ export class DesktopWindowUpdate {
 			return;
 		}
 		if (!confirmed && replacing.restarted) {
-			this.#options.recordEvent('info', 'window-update-terminals-kept');
-			const started = await this.#options
-				.onJoinable(replacing.version, replacing.place)
-				.catch(() => false);
-			if (started === false && served.open) {
-				served.port.postMessage({ type: 'desktop-window-update-failed' });
+			this.#checking = true;
+			let switched = false;
+			try {
+				this.#options.recordEvent('info', 'window-update-terminals-kept');
+				switched = await this.#switchFor(served, replacing.version, replacing.place);
+			} finally {
+				this.#settleRequest(switched);
 			}
 			return;
 		}
@@ -694,7 +704,9 @@ export class DesktopWindowUpdate {
 			return;
 		}
 		this.#checking = true;
+		let left = false;
 		try {
+			if (!(await this.#leaves())) return;
 			const stopped = await this.#options.stopSession().catch(() => false);
 			if (this.#disposed) return;
 			if (!stopped) {
@@ -703,14 +715,9 @@ export class DesktopWindowUpdate {
 				return;
 			}
 			this.#options.recordEvent('info', 'window-update-host-replaced');
-			const started = await this.#options
-				.onJoinable(replacing.version, replacing.place)
-				.catch(() => false);
-			if (started === false && served.open) {
-				served.port.postMessage({ type: 'desktop-window-update-failed' });
-			}
+			left = await this.#switchFor(served, replacing.version, replacing.place);
 		} finally {
-			this.#checking = false;
+			this.#settleRequest(left);
 		}
 	}
 
@@ -746,10 +753,12 @@ export class DesktopWindowUpdate {
 	/**
 	 * The person confirmed that every terminal restarts for this window's version: the Session stops,
 	 * as Quit All stops it, and the document loads again, which starts it with this window's Client.
+	 * Unsaved edits that hold the stop leave the move offered.
 	 */
 	async #replaceHostForSession(served: ServedPort): Promise<void> {
 		this.#checking = true;
 		try {
+			if (!(await this.#leaves())) return;
 			const stopped = await this.#options.stopSession().catch(() => false);
 			if (this.#disposed) return;
 			if (!stopped) {
@@ -761,8 +770,45 @@ export class DesktopWindowUpdate {
 			this.#setSession(null);
 			if (served.open) served.port.postMessage({ type: 'desktop-window-update-reload' });
 		} finally {
-			this.#checking = false;
+			this.#settleRequest(false);
 		}
+	}
+
+	/** Whether the page lets this window leave; never once this owner is disposed. */
+	async #leaves(): Promise<boolean> {
+		return (await this.#options.askToLeave()) && !this.#disposed;
+	}
+
+	/**
+	 * Switches to window `version`, unless edits made since the request hold it: the launcher it starts
+	 * waits for this window to end, so none may be left waiting on a question.
+	 */
+	async #switch(
+		version: string,
+		place: DesktopRelaunchPlace | null,
+	): Promise<'failed' | 'held' | 'started'> {
+		if (!(await this.#leaves())) return 'held';
+		const started = await this.#options.onJoinable(version, place).catch(() => false);
+		return started === false ? 'failed' : 'started';
+	}
+
+	/** Switches for the document that asked, which hears a launch that failed; whether one started. */
+	async #switchFor(
+		served: ServedPort,
+		version: string,
+		place: DesktopRelaunchPlace | null,
+	): Promise<boolean> {
+		const outcome = await this.#switch(version, place);
+		if (outcome === 'failed' && served.open) {
+			served.port.postMessage({ type: 'desktop-window-update-failed' });
+		}
+		return outcome === 'started';
+	}
+
+	/** Ends a request that asked to leave; one this window did not leave for asks again the next time. */
+	#settleRequest(left: boolean): void {
+		this.#checking = false;
+		if (!left) this.#options.stay();
 	}
 }
 
