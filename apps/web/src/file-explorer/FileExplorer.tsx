@@ -2,7 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { ContextMenu, ContextMenuTrigger, ViewProgress } from '@orchbee/ui/components';
+import { ViewProgress } from '@orchbee/ui/components';
 import {
 	useMemo,
 	useRef,
@@ -16,8 +16,12 @@ import {
 import type { FileOverlayOpenFile } from '../file-overlay';
 import type { DesktopLocalFileHost, FileResource, FileWorkspaceSession } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
-import { VirtualTree, type VirtualTreeRow, type VirtualTreeRowState } from '../virtual-tree';
-import { ExplorerContextMenu } from './components/explorer-context-menu/ExplorerContextMenu';
+import {
+	VirtualTree,
+	VirtualTreeMenu,
+	type VirtualTreeRow,
+	type VirtualTreeRowState,
+} from '../virtual-tree';
 import { ExplorerHeader } from './components/explorer-header/ExplorerHeader';
 import { ExplorerQuestionDialog } from './components/explorer-question-dialog/ExplorerQuestionDialog';
 import { ExplorerRow } from './components/explorer-row/ExplorerRow';
@@ -309,37 +313,25 @@ export function FileExplorer({
 							<ViewProgress label={intl.formatMessage(fileExplorerMessages.progress)} />
 						) : null}
 						{state.kind === 'tree' ? (
-							<ContextMenu>
-								<ContextMenuTrigger
-									className={styles['menuTrigger']}
-									onContextMenu={menu.onTriggerContextMenu}
-								>
-									<VirtualTree
-										alignIconWithTwistie={hasFileIcon}
-										dragAndDrop={dragAndDrop}
-										find={findOptions}
-										keyboardNavigationLabel={navigationLabel}
-										keyboardScope={{ actionScope: commands.scope, widget: EXPLORER_WIDGET }}
-										label={intl.formatMessage(fileExplorerMessages.tree)}
-										model={state.model}
-										onContextMenu={menu.onTreeContextMenu}
-										onEscape={cancelCut}
-										onOpen={open}
-										paddingBottom={EXPLORER_ROW_HEIGHT}
-										platform={platform}
-										renderRow={renderRow}
-										rowHeight={EXPLORER_ROW_HEIGHT}
-										treeReference={treeReference}
-									/>
-								</ContextMenuTrigger>
-								{menu.groups.length === 0 ? null : (
-									<ExplorerContextMenu
-										finalFocus={menu.finalFocus}
-										groups={menu.groups}
-										onChoose={menu.choose}
-									/>
-								)}
-							</ContextMenu>
+							<VirtualTreeMenu menu={menu}>
+								<VirtualTree
+									alignIconWithTwistie={hasFileIcon}
+									dragAndDrop={dragAndDrop}
+									find={findOptions}
+									keyboardNavigationLabel={navigationLabel}
+									keyboardScope={{ actionScope: commands.scope, widget: EXPLORER_WIDGET }}
+									label={intl.formatMessage(fileExplorerMessages.tree)}
+									model={state.model}
+									onContextMenu={menu.onTreeContextMenu}
+									onEscape={cancelCut}
+									onOpen={open}
+									paddingBottom={EXPLORER_ROW_HEIGHT}
+									platform={platform}
+									renderRow={renderRow}
+									rowHeight={EXPLORER_ROW_HEIGHT}
+									treeReference={treeReference}
+								/>
+							</VirtualTreeMenu>
 						) : null}
 						{state.kind === 'unresolved' ? (
 							<ExplorerUnresolvedRow error={state.error} name={state.name} />

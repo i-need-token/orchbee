@@ -1,8 +1,11 @@
 export { VirtualTree } from './VirtualTree';
 export type { VirtualTreeProps } from './VirtualTree';
 export { VirtualTreeLabel } from './components/virtual-tree-label/VirtualTreeLabel';
+export { VirtualTreeMenu } from './components/virtual-tree-menu/VirtualTreeMenu';
 export { VirtualTreeRowAction } from './components/virtual-tree-row-action/VirtualTreeRowAction';
 export { VirtualTreeSegments } from './components/virtual-tree-segments/VirtualTreeSegments';
+export { useVirtualTreeMenu } from './hooks/useVirtualTreeMenu';
+export type { VirtualTreeMenuState } from './hooks/useVirtualTreeMenu';
 export { VirtualTreeModel } from './model/VirtualTreeModel';
 export type {
 	VirtualTreeFindMatchType,
@@ -15,6 +18,7 @@ export type {
 	VirtualTreeFindProvider,
 	VirtualTreeFindResult,
 } from './types/virtual-tree-find';
+export type { VirtualTreeMenuGroup, VirtualTreeMenuItem } from './types/virtual-tree-menu';
 export type { VirtualTreeRowState } from './types/virtual-tree-row-renderer';
 export type {
 	VirtualTreeContextMenuEvent,

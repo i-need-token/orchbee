@@ -1,3 +1,8 @@
+/* The trigger passes its container's definite size on to the tree it wraps. */
+.trigger {
+	block-size: 100%;
+}
+
 /* The menu opens over the file overlay, whose layer a menu at the primitive's default layer would
    show beneath. */
 .layer {

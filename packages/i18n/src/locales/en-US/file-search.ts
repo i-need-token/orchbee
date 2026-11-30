@@ -1,9 +1,12 @@
 export const enUSFileSearchMessages = {
+	'fileSearch.actions.addCursors': 'Add Cursors at Search Results',
+	'fileSearch.actions.copyPath': 'Copy Path',
 	'fileSearch.actions.findInFiles': 'Find in Files',
 	'fileSearch.actions.focusNextResult': 'Focus Next Search Result',
 	'fileSearch.actions.focusPreviousResult': 'Focus Previous Search Result',
 	'fileSearch.actions.goToFile': 'Go to File…',
 	'fileSearch.actions.replaceInFiles': 'Replace in Files',
+	'fileSearch.actions.restrictToFolder': 'Restrict Search to Folder',
 	'fileSearch.quickOpen.fileResults': 'file results',
 	'fileSearch.quickOpen.fileResultsTruncated': 'file results (some files were not searched)',
 	'fileSearch.quickOpen.goToLineWithoutEditor': 'Open a text editor first to go to a line.',

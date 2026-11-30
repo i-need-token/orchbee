@@ -30,7 +30,7 @@ interface DiffEditorOptions {
 	readonly models: DiffModels | null;
 	/** Hears that the editor took a reveal, by its serial. */
 	readonly onRevealed: ((serial: number) => void) | undefined;
-	/** A range whose first line to show in the middle once the sides show, over their view state. */
+	/** The first range's first line shows in the middle once the sides show, over their view state. */
 	readonly reveal: CodeEditorTextReveal | null;
 	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
 	/** The key the shown diff's view state is kept under. */
@@ -115,7 +115,8 @@ export function useDiffEditor({
 		}
 		const shown = instance.getModifiedEditor();
 		const apply = (): void => {
-			instance.revealLineInCenter(reveal.range.startLineNumber);
+			const [first] = reveal.ranges;
+			if (first !== undefined) instance.revealLineInCenter(first.startLineNumber);
 			revealed(reveal.serial);
 		};
 		// The commit may have resized the box, as leaving picture-in-picture does, before the editor's

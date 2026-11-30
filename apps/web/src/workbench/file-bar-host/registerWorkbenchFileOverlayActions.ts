@@ -371,8 +371,7 @@ export function registerWorkbenchFileOverlayActions({
 								? input.change
 								: ({ kind: 'file', resource: input.resource } as const);
 						// The tab's content takes these as it holds the file and shows it.
-						const grant = 'change' in input ? null : (input.grant ?? null);
-						openings.note(opened, grant, input.selection ?? null);
+						openings.note(opened, 'change' in input ? { selection: input.selection } : input);
 						const result = apply({ input: opened, preview: input.preview, type: 'file-opened' });
 						const keysLeftFileBar = fileOpened();
 						focusOverlay(input.focus || keysLeftFileBar);

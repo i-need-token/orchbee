@@ -4,7 +4,6 @@ export type {
 	TextSearchReplaceOutcome,
 	TextSearchState,
 	TextSearchTrigger,
-	TextSearchUndo,
 } from './FileTextSearch';
 export { replacedTextPreview } from './replacedTextPreview';
 export type { TextSearchReplaceTarget } from './replaceTextSearch';

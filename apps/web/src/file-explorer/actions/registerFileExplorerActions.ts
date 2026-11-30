@@ -15,6 +15,7 @@ import {
 	type FileExplorerActionCatalog,
 } from '../../file-explorer-actions';
 import type { FileOverlayOpenFile } from '../../file-overlay';
+import { searchFolderIncludes } from '../../file-search';
 import {
 	filePathKey,
 	filePathParent,
@@ -109,30 +110,11 @@ function focusedItem(shown: ShownTree): ExplorerItem | null {
 	);
 }
 
-/** VS Code's `escapeGlobPattern`: a glob that matches the path's own characters. */
-function escapeGlob(path: string): string {
-	return path.replaceAll(/[?*[\]]/gu, '[$&]');
-}
-
-/**
- * Files to include for VS Code's Find in Folder in a folder opened on its own: a glob from the root
- * for each folder and each file's folder, once, `./` and forward slashes on every machine. The root
- * itself and a path outside it give none.
- */
-function searchIncludes(
-	items: readonly ExplorerItem[],
-	root: string,
-	rules: FilePathRules,
-): string {
-	const prefix = root.endsWith(rules.separator) ? root : `${root}${rules.separator}`;
-	const includes = new Set<string>();
-	for (const item of items) {
-		const folder = item.directory ? item.path : filePathParent(item.path, rules);
-		if (folder === null || !folder.startsWith(prefix)) continue;
-		const relative = folder.slice(prefix.length).split(rules.separator).join('/');
-		if (relative !== '') includes.add(escapeGlob(`./${relative}`));
-	}
-	return [...includes].join(', ');
+/** The folders VS Code's Find in Folder searches: each folder, and each file's. */
+function searchedFolders(items: readonly ExplorerItem[], rules: FilePathRules): readonly string[] {
+	return items
+		.map((item) => (item.directory ? item.path : filePathParent(item.path, rules)))
+		.filter((folder) => folder !== null);
 }
 
 /**
@@ -326,7 +308,8 @@ export function registerFileExplorerActions({
 						const shown = shownTree();
 						if (shown === null) return TREE_CHANGED;
 						context.markCommitted();
-						findInFolders(searchIncludes(explorerContext(shown), shown.root, shown.rules));
+						const folders = searchedFolders(explorerContext(shown), shown.rules);
+						findInFolders(searchFolderIncludes(folders, shown.root, shown.rules));
 						return { kind: 'completed' };
 					},
 				},

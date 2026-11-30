@@ -25,6 +25,8 @@ interface SearchOpen {
 	readonly open: (item: SearchTreeItem) => void;
 	/** Opens what the tree asks to open. */
 	readonly onOpen: (event: VirtualTreeOpenEvent<string, SearchTreeItem>) => void;
+	/** Opens a file pinned, with the keys and a cursor at each of its matches. */
+	readonly openWithCursors: (file: TextSearchFileResult) => void;
 }
 
 interface SearchOpenOptions {
@@ -147,5 +149,18 @@ export function useSearchOpen({
 			else openPreview(item.file, item.match, false, true);
 		}
 	});
-	return { onOpen, open, openMatch };
+	const openWithCursors = useMemoizedFn((file: TextSearchFileResult) => {
+		if (session === null) return;
+		openFile(
+			{
+				cursors: file.matches.map(rangeOf),
+				focus: true,
+				preview: false,
+				resource: { key: file.key, path: file.path },
+				workspaceId: session.workspaceId,
+			},
+			invocation,
+		);
+	});
+	return { onOpen, open, openMatch, openWithCursors };
 }

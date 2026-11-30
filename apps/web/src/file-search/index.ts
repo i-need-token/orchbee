@@ -1,4 +1,4 @@
-export { FILE_SEARCH_DEFAULT_EXCLUDES } from './model';
+export { FILE_SEARCH_DEFAULT_EXCLUDES, searchFolderIncludes } from './model';
 export type { TextSearchSeed } from './model';
 export { FileQuickOpen } from './quick-open';
 export { SearchView, SearchViews } from './search-view';

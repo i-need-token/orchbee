@@ -3,13 +3,23 @@ import type { FileTextRange } from '../file-overlay-actions';
 import type { FileTabInput } from '../file-tab-inputs';
 import { fileTabId } from '../model';
 
+/** What an open asks of its tab beyond showing the file, by the open Action's names. */
+interface FileTabAsk {
+	readonly cursors?: readonly FileTextRange[] | undefined;
+	readonly grant?: FileGrantSource | undefined;
+	readonly selection?: FileTextRange | undefined;
+}
+
 /**
- * A range for a tab's editor to reveal once it shows the tab's file: a text editor selects it, and a
- * diff shows its first line in the middle.
+ * Ranges for a tab's editor to go to once it shows the tab's file: a text editor selects them, and a
+ * diff shows the first one's first line in the middle.
  */
 export interface FileTabSelection {
-	readonly range: FileTextRange;
-	/** Tells one ask from the next, so the same range asked again reveals again. */
+	/** Whether the first range shows in the middle; otherwise the view stays where it is. */
+	readonly center: boolean;
+	/** At least one; the first is the primary. */
+	readonly ranges: readonly FileTextRange[];
+	/** Tells one ask from the next, so the same ranges asked again are gone to again. */
 	readonly serial: number;
 }
 
@@ -27,12 +37,17 @@ export class FileTabOpenings {
 	#serial = 0;
 
 	/** Notes what an open asks of the tab it opens, before the open reaches the tabs. */
-	note(input: FileTabInput, grant: FileGrantSource | null, range: FileTextRange | null): void {
+	note(input: FileTabInput, { cursors, grant, selection }: FileTabAsk): void {
 		const tabId = fileTabId(input);
-		if (grant !== null) this.#grants.set(tabId, grant);
-		if (range === null) return;
+		if (grant !== undefined) this.#grants.set(tabId, grant);
+		const ranges = cursors ?? (selection === undefined ? undefined : [selection]);
+		if (ranges === undefined) return;
 		this.#serial += 1;
-		this.#selections.set(tabId, { range, serial: this.#serial });
+		this.#selections.set(tabId, {
+			center: cursors === undefined,
+			ranges,
+			serial: this.#serial,
+		});
 		this.#notify();
 	}
 
@@ -60,7 +75,7 @@ export class FileTabOpenings {
 		return encoding;
 	}
 
-	/** The range the tab's editor is still to reveal; null for none. */
+	/** Where the tab's editor is still to go; null for nowhere. */
 	selection(tabId: string): FileTabSelection | null {
 		return this.#selections.get(tabId) ?? null;
 	}

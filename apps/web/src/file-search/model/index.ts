@@ -24,6 +24,7 @@ export type { QuickOpenHistoryStorage } from './quick-open-history-storage';
 export { resolveQuickOpenPath } from './resolveQuickOpenPath';
 export { compareSearchPaths } from './compareSearchPaths';
 export { describeFileFolder } from './describeFileFolder';
+export { searchFolderIncludes } from './searchFolderIncludes';
 export { previewTextMatch, textSearchRowPreview } from './text-search-preview';
 export type { TextSearchRowPreview } from './text-search-preview';
 export { planTextSearch, searchRegexError } from './text-search-query';

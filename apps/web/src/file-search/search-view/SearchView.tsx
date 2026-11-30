@@ -8,7 +8,12 @@ import { useMemo, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'r
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
 import type { FileResource, FileWorkspaceSession } from '../../file-session';
-import { VirtualTree, type VirtualTreeRow, type VirtualTreeRowState } from '../../virtual-tree';
+import {
+	VirtualTree,
+	VirtualTreeMenu,
+	type VirtualTreeRow,
+	type VirtualTreeRowState,
+} from '../../virtual-tree';
 import {
 	useWorkbenchKeyboardScope,
 	type WorkbenchKeyboardScope,
@@ -19,11 +24,15 @@ import { SearchHeader } from './components/search-header/SearchHeader';
 import { SearchInputs } from './components/search-inputs/SearchInputs';
 import { SearchMessages } from './components/search-messages/SearchMessages';
 import { SearchResultRow } from './components/search-result-row/SearchResultRow';
+import { useSearchActions } from './hooks/useSearchActions';
 import { useSearchFind } from './hooks/useSearchFind';
 import { useSearchFocus } from './hooks/useSearchFocus';
+import { useSearchInFolders } from './hooks/useSearchInFolders';
+import { useSearchMenu, type SearchReportActionOutcome } from './hooks/useSearchMenu';
 import { useSearchOpen } from './hooks/useSearchOpen';
 import { useSearchReplace } from './hooks/useSearchReplace';
 import { useSearchResultsTree } from './hooks/useSearchResultsTree';
+import { useSearchRowActions } from './hooks/useSearchRowActions';
 import { useSearchViewKeys } from './hooks/useSearchViewKeys';
 import { useSearchViewModel } from './hooks/useSearchViewModel';
 import type { SearchViews } from './model/SearchViews';
@@ -56,6 +65,8 @@ export interface SearchViewProps {
 	readonly questions: SearchViewQuestions;
 	/** Receives what moves focus into the view. */
 	readonly ref?: Ref<SearchViewFocus> | undefined;
+	/** Runs an Action chosen from the results' menu and says its refusal or failure. */
+	readonly reportActionOutcome: SearchReportActionOutcome;
 	/** Gives the keys back to the current terminal, as Escape does once the view has nothing to stop. */
 	readonly returnToTerminal: () => void;
 	/** The active Workspace's file session; null while there is none to search. */
@@ -117,6 +128,7 @@ export function SearchView({
 	platform,
 	questions,
 	ref,
+	reportActionOutcome,
 	returnToTerminal,
 	session,
 	shortcutLabelForAction,
@@ -144,9 +156,9 @@ export function SearchView({
 		scope: actionScope,
 		session,
 	});
+	const actions = useSearchActions(actionRuntime, actionScope);
 	const replacing = useSearchReplace({
-		actionRuntime,
-		actionScope,
+		actions,
 		model: resultsTree.model,
 		notifications,
 		open: open.open,
@@ -157,13 +169,13 @@ export function SearchView({
 	});
 	// The view's keys resolve in its own scope, where its Actions register.
 	const keyboardScope = useMemo(
-		(): WorkbenchKeyboardScope => ({ actionScope: replacing.scope, kind: 'file-bar' }),
-		[replacing.scope],
+		(): WorkbenchKeyboardScope => ({ actionScope: actions.scope, kind: 'file-bar' }),
+		[actions.scope],
 	);
 	useWorkbenchKeyboardScope(rootReference, keyboardScope);
 	const treeKeyboardScope = useMemo(
-		() => ({ actionScope: replacing.scope, widget: 'search' }),
-		[replacing.scope],
+		() => ({ actionScope: actions.scope, widget: 'search' }),
+		[actions.scope],
 	);
 	const setDetailsShown = useMemoizedFn((next: boolean) => model?.showDetails(next));
 	const keys = useSearchViewKeys({
@@ -181,6 +193,21 @@ export function SearchView({
 		treeReference,
 	});
 	const showDetails = useMemoizedFn(() => setDetailsShown(true));
+	const searchInFolders = useSearchInFolders({ search, searchBoxReference, showDetails });
+	useSearchRowActions({
+		actions,
+		model: resultsTree.model,
+		openWithCursors: open.openWithCursors,
+		rules,
+		searchInFolders,
+		state,
+	});
+	const menu = useSearchMenu({
+		actions,
+		report: reportActionOutcome,
+		shortcutLabelForAction,
+		treeReference,
+	});
 	const openMatch = useMemoizedFn((direction: 'next' | 'previous') => {
 		const match = model?.tree.selectMatch(direction) ?? null;
 		if (match !== null) open.openMatch(match);
@@ -191,8 +218,8 @@ export function SearchView({
 		replaceBoxReference,
 		search,
 		searchBoxReference,
+		searchInFolders,
 		session,
-		showDetails,
 	});
 	const rowLabels = useMemo(
 		() => ({
@@ -366,18 +393,21 @@ export function SearchView({
 				)}
 				<div className={styles['results']} onFocus={focus.onResultsFocus}>
 					{resultsTree.model === null ? null : (
-						<VirtualTree
-							keyboardScope={treeKeyboardScope}
-							label={treeLabel}
-							model={resultsTree.model}
-							onEscape={onTreeEscape}
-							onOpen={open.onOpen}
-							paddingBottom={ROW_HEIGHT}
-							platform={platform}
-							renderRow={renderRow}
-							rowHeight={ROW_HEIGHT}
-							treeReference={treeReference}
-						/>
+						<VirtualTreeMenu menu={menu}>
+							<VirtualTree
+								keyboardScope={treeKeyboardScope}
+								label={treeLabel}
+								model={resultsTree.model}
+								onContextMenu={menu.onTreeContextMenu}
+								onEscape={onTreeEscape}
+								onOpen={open.onOpen}
+								paddingBottom={ROW_HEIGHT}
+								platform={platform}
+								renderRow={renderRow}
+								rowHeight={ROW_HEIGHT}
+								treeReference={treeReference}
+							/>
+						</VirtualTreeMenu>
 					)}
 				</div>
 			</div>

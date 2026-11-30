@@ -19,7 +19,7 @@ interface CodeEditorTextViewProps {
 	readonly onHandle?: ((handle: CodeEditorTextHandle | null) => void) | undefined;
 	/** Hears that the editor took `reveal`, by its serial. */
 	readonly onRevealed?: ((serial: number) => void) | undefined;
-	/** A range to select and reveal in the middle once the file shows; null or absent for none. */
+	/** Ranges to select once the file shows; null or absent for none. */
 	readonly reveal?: CodeEditorTextReveal | null | undefined;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
 	readonly runtime: TextEditorRuntime;

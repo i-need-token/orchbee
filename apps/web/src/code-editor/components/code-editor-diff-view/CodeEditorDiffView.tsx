@@ -17,7 +17,7 @@ interface CodeEditorDiffViewProps {
 	readonly onRevealed?: ((serial: number) => void) | undefined;
 	/** The left side, such as the file at `HEAD` or in the index. */
 	readonly original: CodeEditorTextDocument<editor.ITextModel>;
-	/** A range whose first line shows in the middle once both sides show; null or absent for none. */
+	/** The first range's first line shows in the middle once both sides show; null or absent for none. */
 	readonly reveal?: CodeEditorTextReveal | null | undefined;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
 	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };

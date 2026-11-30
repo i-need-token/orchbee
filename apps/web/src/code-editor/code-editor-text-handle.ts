@@ -1,14 +1,18 @@
 /**
- * A range, by 1-based lines and columns, for a text editor to select and reveal in its middle once
- * it shows its model, as VS Code's `selection` editor option.
+ * Ranges, by 1-based lines and columns, for a text editor to select once it shows its model, a cursor
+ * at each with the first one's the primary. The first shows in the middle, as VS Code's `selection`
+ * editor option has it, or the view stays where it is, as VS Code's `setSelections` leaves it.
  */
 export interface CodeEditorTextReveal {
-	readonly range: {
+	/** Whether the first range shows in the middle. */
+	readonly center: boolean;
+	/** At least one. */
+	readonly ranges: readonly {
 		readonly endColumn: number;
 		readonly endLineNumber: number;
 		readonly startColumn: number;
 		readonly startLineNumber: number;
-	};
+	}[];
 	/** Tells one ask from the next, which the editor reports back once it took it. */
 	readonly serial: number;
 }

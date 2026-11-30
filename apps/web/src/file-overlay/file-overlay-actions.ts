@@ -56,6 +56,12 @@ type FileOverlayOpenInput = {
 	  }
 	| {
 			/**
+			 * Puts a cursor at each of these ranges in the tab's text editor once it shows the file,
+			 * the first one's the primary, and leaves the view where it is, as VS Code's Add Cursors at
+			 * Search Results does. They go ahead of `selection`.
+			 */
+			readonly cursors?: readonly FileTextRange[] | undefined;
+			/**
 			 * Admits a file outside the Workspace's root as one Quick Open picked, from its history or
 			 * as a typed path; without it, the file must be inside the root or already open.
 			 */
@@ -152,6 +158,19 @@ function textRange(input: unknown): FileTextRange | null | undefined {
 	return ordered ? { endColumn, endLineNumber, startColumn, startLineNumber } : null;
 }
 
+/** Ranges for cursors, at least one; undefined for none, null for any malformed. */
+function textRanges(input: unknown): readonly FileTextRange[] | null | undefined {
+	if (input === undefined) return undefined;
+	if (!Array.isArray(input) || input.length === 0) return null;
+	const ranges: FileTextRange[] = [];
+	for (const each of input) {
+		const range = textRange(each);
+		if (range === null || range === undefined) return null;
+		ranges.push(range);
+	}
+	return ranges;
+}
+
 const FAILURE = { code: 'expected-file-overlay-open-input', success: false } as const;
 
 export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> = {
@@ -167,9 +186,10 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		if (selection === null) return FAILURE;
 		if (resource !== null) {
 			const { grant } = input;
-			if (grant !== undefined && grant !== 'quick-open') return FAILURE;
+			const cursors = textRanges(input['cursors']);
+			if (cursors === null || (grant !== undefined && grant !== 'quick-open')) return FAILURE;
 			return {
-				data: { focus, grant, preview, resource, selection, workspaceId },
+				data: { cursors, focus, grant, preview, resource, selection, workspaceId },
 				success: true,
 			};
 		}

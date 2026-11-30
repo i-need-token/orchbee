@@ -7,6 +7,14 @@ const message = createMessageDescriptorFactory(enUSFileSearchMessages);
 
 /** Searching the active Workspace's files: Quick Open and the File Bar's Search view. */
 export const fileSearchMessages = defineMessages({
+	addCursors: message(
+		'fileSearch.actions.addCursors',
+		'Action that opens the file of the focused row of the Search view’s results with a cursor at each of the file’s matches, as VS Code names it.',
+	),
+	copyPath: message(
+		'fileSearch.actions.copyPath',
+		'Action in the context menu of a file or a folder in the Search view’s results that copies its full path, as VS Code names it.',
+	),
 	fileResults: message(
 		'fileSearch.quickOpen.fileResults',
 		'Separator label in Quick Open above the files the search of the Workspace found, lowercase as VS Code writes it.',
@@ -58,6 +66,10 @@ export const fileSearchMessages = defineMessages({
 	replaceInFiles: message(
 		'fileSearch.actions.replaceInFiles',
 		'Action that shows the Search view with its replace box open and its search box focused, filled from the selected text, to replace text in the Workspace’s files, as VS Code names it.',
+	),
+	restrictToFolder: message(
+		'fileSearch.actions.restrictToFolder',
+		'Action in the context menu of a folder in the Search view’s results that searches in that folder alone, as VS Code names it.',
 	),
 	searchFailed: message(
 		'fileSearch.quickOpen.searchFailed',

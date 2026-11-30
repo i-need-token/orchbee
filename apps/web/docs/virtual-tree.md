@@ -127,7 +127,9 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   Code, so a view that opens only files ignores the others.
 - `keyboardNavigationLabel` turns on type navigation, where typing moves focus to the next row whose
   label starts with the typed word, and the find below. Without it, typing does nothing.
-- The view owns the context menu and wraps the tree in a `ContextMenu` trigger. A right click,
+- The view owns the context menu: it wraps the tree in `VirtualTreeMenu` with what
+  `useVirtualTreeMenu` returns, which builds a menu for each request and gives the keys back to the
+  tree before a chosen command runs, or in a `ContextMenu` trigger of its own. A right click,
   Shift+F10 or the context menu key focuses the row and calls `onContextMenu` with it and the item
   the menu is for, or with `null` on the empty space, before the same `contextmenu` event reaches
   the trigger; from a key it opens at the focused row's bottom-left corner, or below the focused

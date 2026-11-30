@@ -533,6 +533,38 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'widget:search',
 		shortcutId: 'file-search.folder.replace-all.enter-key',
 	},
+	// VS Code's keys for a row of the results: Copy Path's Windows key on the standard platform, as in
+	// the Explorer, and Add Cursors at Search Results with the key Monaco gives Select All Occurrences.
+	searchCopyPath: {
+		actionId: FILE_SEARCH_ACTION_IDS.copyPath,
+		defaults: {
+			apple: [chord('KeyC', ['alt', 'mod'])],
+			standard: [chord('KeyC', ['alt', 'shift'])],
+		},
+		name: { message: fileSearchMessages.copyPath },
+		scope: 'widget:search',
+		shortcutId: FILE_SEARCH_ACTION_IDS.copyPath,
+	},
+	searchRestrictToFolder: {
+		actionId: FILE_SEARCH_ACTION_IDS.restrictToFolder,
+		defaults: {
+			apple: [chord('KeyF', ['alt', 'shift'])],
+			standard: [chord('KeyF', ['alt', 'shift'])],
+		},
+		name: { message: fileSearchMessages.restrictToFolder },
+		scope: 'widget:search',
+		shortcutId: FILE_SEARCH_ACTION_IDS.restrictToFolder,
+	},
+	searchAddCursors: {
+		actionId: FILE_SEARCH_ACTION_IDS.addCursors,
+		defaults: {
+			apple: [chord('KeyL', ['mod', 'shift'])],
+			standard: [chord('KeyL', ['mod', 'shift'])],
+		},
+		name: { message: fileSearchMessages.addCursors },
+		scope: 'widget:search',
+		shortcutId: FILE_SEARCH_ACTION_IDS.addCursors,
+	},
 	// The text editor's Undo while a replace made from the Search view is the newest change of its
 	// file: VS Code's undo service then asks before it takes the replace back across files. Otherwise
 	// the key goes on to Monaco's own Undo.

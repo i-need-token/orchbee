@@ -44,7 +44,7 @@ interface TextEditorOptions {
 	readonly onHandle: ((handle: CodeEditorTextHandle | null) => void) | undefined;
 	/** Hears that the editor took a reveal, by its serial. */
 	readonly onRevealed: ((serial: number) => void) | undefined;
-	/** A range to select and reveal once the model shows, over the view state it restores. */
+	/** Ranges to select once the model shows, over the view state it restores. */
 	readonly reveal: CodeEditorTextReveal | null;
 	readonly runtime: TextEditorRuntime;
 	/** The key the shown file's view state is kept under. */
@@ -136,12 +136,20 @@ export function useTextEditor({
 		};
 	}, [instance, model, viewStateKey, viewStates]);
 
-	// After the model's own effect, so the range wins over the view state it restored.
+	// After the model's own effect, so the ranges win over the view state it restored.
 	useLayoutEffect(() => {
 		if (instance === null || model === null || reveal === null) return undefined;
 		const apply = (): void => {
-			instance.setSelection(reveal.range);
-			instance.revealRangeInCenter(reveal.range);
+			instance.setSelections(
+				reveal.ranges.map((range) => ({
+					positionColumn: range.endColumn,
+					positionLineNumber: range.endLineNumber,
+					selectionStartColumn: range.startColumn,
+					selectionStartLineNumber: range.startLineNumber,
+				})),
+			);
+			const [first] = reveal.ranges;
+			if (reveal.center && first !== undefined) instance.revealRangeInCenter(first);
 			revealed(reveal.serial);
 		};
 		// The commit may have resized the box, as leaving picture-in-picture does, before the editor's

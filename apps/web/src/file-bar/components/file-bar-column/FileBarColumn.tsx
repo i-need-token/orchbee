@@ -180,6 +180,7 @@ export function FileBarColumn({
 							platform={platform}
 							questions={questions}
 							ref={searchReference}
+							reportActionOutcome={reportActionOutcome}
 							returnToTerminal={returnToTerminal}
 							session={session}
 							shortcutLabelForAction={shortcutLabelForAction}

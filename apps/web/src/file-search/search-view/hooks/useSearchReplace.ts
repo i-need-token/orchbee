@@ -1,22 +1,14 @@
 import {
-	createTypedActionRuntime,
 	defineAction,
 	noActionInput,
 	type ActionAvailability,
-	type ActionInputValidation,
 	type ActionResult,
-	type ActionRuntime,
-	type ActionScope,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileSearchMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
-import {
-	FILE_SEARCH_ACTION_IDS,
-	type FileSearchActionCatalog,
-	type FileSearchRowInput,
-} from '../../../file-search-actions';
+import { FILE_SEARCH_ACTION_IDS, type FileSearchRowInput } from '../../../file-search-actions';
 import type { VirtualTreeModel } from '../../../virtual-tree';
 import type { TextSearchReplacement } from '../../model';
 import type {
@@ -28,8 +20,12 @@ import type {
 } from '../../text-search';
 import type { SearchTreeItem } from '../types/search-tree-item';
 import type { SearchViewNotifications, SearchViewQuestions } from '../types/search-view-ports';
+import { searchCommandRow } from '../utils/searchCommandRow';
 import { searchReplaceState } from '../utils/searchReplaceState';
+import { searchRowInput } from '../utils/search-row-input';
 import { searchTreeKey } from '../utils/searchTreeKey';
+import { searchTreeOrder, type SearchOrderedRow } from '../utils/searchTreeOrder';
+import type { SearchActions } from './useSearchActions';
 
 const CATEGORY = { id: 'search', title: workbenchMessages.actionCategorySearch };
 const ENABLED: ActionAvailability = { kind: 'enabled' };
@@ -42,22 +38,6 @@ const EXECUTION = {
 	mode: 'foreground',
 } as const;
 
-const rowInput: ActionInputValidation<FileSearchRowInput> = {
-	name: 'file-search-row',
-	parse: (input) => {
-		if (input === undefined) return { data: undefined, success: true };
-		if (
-			typeof input === 'object' &&
-			input !== null &&
-			'row' in input &&
-			typeof input.row === 'string'
-		) {
-			return { data: { row: input.row }, success: true };
-		}
-		return { code: 'expected-row', success: false };
-	},
-};
-
 type RowKind = Exclude<SearchTreeItem['kind'], 'input'>;
 
 /** The command each kind of row replaces with, VS Code's Replace or Replace All. */
@@ -66,34 +46,6 @@ const ROW_ACTIONS = {
 	group: FILE_SEARCH_ACTION_IDS.replaceAllInFolder,
 	match: FILE_SEARCH_ACTION_IDS.replace,
 } as const satisfies Record<RowKind, string>;
-
-/** One row of the results in the tree's order, and the rows above it that hold it. */
-interface OrderedRow {
-	readonly item: Exclude<SearchTreeItem, { readonly kind: 'input' }>;
-	readonly key: string;
-	readonly within: readonly string[];
-}
-
-/** The results' rows in the tree's order, collapsed ones' too: folders only for more than one. */
-function* treeOrder(groups: readonly TextSearchGroup[]): Generator<OrderedRow> {
-	const grouped = groups.length !== 1;
-	for (const group of groups) {
-		const groupItem = { group, kind: 'group' } as const;
-		const groupKey = searchTreeKey(groupItem);
-		if (grouped) yield { item: groupItem, key: groupKey, within: [] };
-		const outer = grouped ? [groupKey] : [];
-		for (const file of group.files) {
-			const fileItem = { file, kind: 'file' } as const;
-			const fileKey = searchTreeKey(fileItem);
-			yield { item: fileItem, key: fileKey, within: outer };
-			const inner = [...outer, fileKey];
-			for (const match of file.matches) {
-				const matchItem = { file, kind: 'match', match } as const;
-				yield { item: matchItem, key: searchTreeKey(matchItem), within: inner };
-			}
-		}
-	}
-}
 
 /**
  * Where the focus goes once a replace removed its rows: a folder or a file by its key, or a match by
@@ -108,9 +60,9 @@ type NextFocus =
  * replace leaves, past collapsed rows too.
  */
 function nextFocus(
-	rows: readonly OrderedRow[],
-	from: OrderedRow,
-	covered: (row: OrderedRow) => boolean,
+	rows: readonly SearchOrderedRow[],
+	from: SearchOrderedRow,
+	covered: (row: SearchOrderedRow) => boolean,
 ): NextFocus | null {
 	const kept = new Map<string, number>();
 	let passed = false;
@@ -139,10 +91,10 @@ function focusAfter(
 	groups: readonly TextSearchGroup[],
 	next: NextFocus | null,
 	kind: RowKind,
-): OrderedRow | null {
-	let last: OrderedRow | null = null;
+): SearchOrderedRow | null {
+	let last: SearchOrderedRow | null = null;
 	let fileIndex = 0;
-	for (const row of treeOrder(groups)) {
+	for (const row of searchTreeOrder(groups)) {
 		const { item } = row;
 		if (item.kind === 'file') fileIndex = 0;
 		if (next?.kind === 'row' && row.key === next.key) return row;
@@ -156,7 +108,7 @@ function focusAfter(
 }
 
 /** What replacing the rows of `keys` replaces: a file whole that it or its folder names. */
-function replaceTargets(rows: readonly OrderedRow[], keys: ReadonlySet<string>) {
+function replaceTargets(rows: readonly SearchOrderedRow[], keys: ReadonlySet<string>) {
 	const targets: TextSearchReplaceTarget[] = [];
 	for (const row of rows) {
 		const { item } = row;
@@ -174,9 +126,7 @@ function replaceTargets(rows: readonly OrderedRow[], keys: ReadonlySet<string>) 
 }
 
 interface SearchReplaceOptions {
-	readonly actionRuntime: ActionRuntime;
-	/** The scope the view's own scope nests in. */
-	readonly actionScope: ActionScope;
+	readonly actions: SearchActions;
 	readonly model: VirtualTreeModel<string, SearchTreeItem> | null;
 	readonly notifications: SearchViewNotifications;
 	/** Opens the row a replace moved to as a preview that leaves the keys in the results. */
@@ -198,8 +148,6 @@ interface SearchReplace {
 	readonly replaceAllEnabled: boolean;
 	/** A row's inline button, which replaces in the row with `key` or in the selection holding it. */
 	readonly replaceRow: (key: string, kind: RowKind) => void;
-	/** The view's own Action scope, where its results' keys resolve. */
-	readonly scope: ActionScope;
 }
 
 /**
@@ -210,8 +158,7 @@ interface SearchReplace {
  * changed since the search, or could not be written, are named in a notification.
  */
 export function useSearchReplace({
-	actionRuntime,
-	actionScope,
+	actions,
 	model,
 	notifications,
 	open,
@@ -221,14 +168,7 @@ export function useSearchReplace({
 	treeReference,
 }: SearchReplaceOptions): SearchReplace {
 	const intl = useOrchbeeIntl();
-	const scope = React.useMemo(
-		() => actionRuntime.createScope('file-search', actionScope),
-		[actionRuntime, actionScope],
-	);
-	const typedRuntime = React.useMemo(
-		() => createTypedActionRuntime<FileSearchActionCatalog>(actionRuntime),
-		[actionRuntime],
-	);
+	const { runtime, scope } = actions;
 	const { active, replacement } = searchReplaceState(search, state);
 	const replaceAllEnabled = active && state?.replacing === false;
 	const current = useMemoizedFn(() => ({ active, model, search, state }));
@@ -289,13 +229,13 @@ export function useSearchReplace({
 			}
 			const { model: tree, search: replacer, state: before } = now;
 			const key = input === undefined ? tree.focus : input.row;
-			const rows = [...treeOrder(before.groups)];
+			const rows = [...searchTreeOrder(before.groups)];
 			const row = rows.find((each) => each.key === key);
 			if (row === undefined) return GONE;
 			// VS Code's `getElementsToOperateOn`: the selection when it holds this row and more.
 			const { selection } = tree;
 			const keys = new Set(selection.size > 1 && selection.has(row.key) ? selection : [row.key]);
-			const covered = (each: OrderedRow): boolean =>
+			const covered = (each: SearchOrderedRow): boolean =>
 				keys.has(each.key) || each.within.some((within) => keys.has(within));
 			const focused = rows.find((each) => each.key === tree.focus);
 			const from = focused !== undefined && covered(focused) ? focused : row;
@@ -330,14 +270,12 @@ export function useSearchReplace({
 			(kind: RowKind) =>
 			(_context: unknown, input: FileSearchRowInput): ActionAvailability => {
 				const now = current();
-				if (!now.active || now.model === null) return HIDDEN;
-				const key = input === undefined ? now.model.focus : input.row;
-				const index = key === null ? -1 : now.model.indexOf(key);
-				if (index < 0 || now.model.rowAt(index).element.kind !== kind) return HIDDEN;
+				if (!now.active) return HIDDEN;
+				if (searchCommandRow(now.model, input)?.element.kind !== kind) return HIDDEN;
 				return now.state?.replacing === true ? DISABLED : ENABLED;
 			};
 		const rowAction = (kind: RowKind) =>
-			typedRuntime.register(
+			runtime.register(
 				scope,
 				defineAction({
 					category: CATEGORY,
@@ -348,13 +286,13 @@ export function useSearchReplace({
 						execute: (context, input) => replaceRowNow(input, () => context.markCommitted()),
 					},
 					id: ROW_ACTIONS[kind],
-					input: rowInput,
+					input: searchRowInput,
 					title:
 						kind === 'match' ? fileSearchMessages.viewReplace : fileSearchMessages.viewReplaceAll,
 				}),
 			);
 		const registrations = [
-			typedRuntime.register(
+			runtime.register(
 				scope,
 				defineAction({
 					category: CATEGORY,
@@ -380,15 +318,15 @@ export function useSearchReplace({
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [current, replaceAllNow, replaceRowNow, scope, typedRuntime]);
+	}, [current, replaceAllNow, replaceRowNow, scope, runtime]);
 	const replaceAll = useMemoizedFn(() => {
-		typedRuntime.execute(FILE_SEARCH_ACTION_IDS.replaceAll, undefined, {
+		runtime.execute(FILE_SEARCH_ACTION_IDS.replaceAll, undefined, {
 			scope,
 			source: 'button',
 		});
 	});
 	const replaceRow = useMemoizedFn((key: string, kind: RowKind) => {
-		typedRuntime.execute(ROW_ACTIONS[kind], { row: key }, { scope, source: 'button' });
+		runtime.execute(ROW_ACTIONS[kind], { row: key }, { scope, source: 'button' });
 	});
-	return { active, replaceAll, replaceAllEnabled, replacement, replaceRow, scope };
+	return { active, replaceAll, replaceAllEnabled, replacement, replaceRow };
 }

@@ -1,5 +1,6 @@
 import type { ActionExecution, ActionInvocationSource } from '@orchbee/actions';
 
+import type { VirtualTreeMenuItem } from '../../virtual-tree';
 import type { ExplorerMenuCommand } from '../model/explorer-menus';
 
 /**
@@ -12,13 +13,8 @@ export type FileExplorerReportActionOutcome = (
 ) => void;
 
 /** One row of the Explorer's context menu, which runs its command's Action. */
-export interface ExplorerMenuItem {
-	readonly disabled: boolean;
+export interface ExplorerMenuItem extends VirtualTreeMenuItem {
 	readonly id: ExplorerMenuCommand;
-	readonly label: string;
-	readonly run: () => void;
-	/** The keys that run the command's Action now, which VS Code's menu shows beside a command. */
-	readonly shortcut: string | undefined;
 }
 
 /** The rows between two separators. */

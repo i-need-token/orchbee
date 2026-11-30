@@ -1,11 +1,14 @@
 import type { FileSearchMessageId } from '../en-US';
 
 export const zhCNFileSearchMessages = {
+	'fileSearch.actions.addCursors': '在搜索结果处添加光标',
+	'fileSearch.actions.copyPath': '复制路径',
 	'fileSearch.actions.findInFiles': '在文件中查找',
 	'fileSearch.actions.focusNextResult': '聚焦下一个搜索结果',
 	'fileSearch.actions.focusPreviousResult': '聚焦上一个搜索结果',
 	'fileSearch.actions.goToFile': '转到文件…',
 	'fileSearch.actions.replaceInFiles': '在文件中替换',
+	'fileSearch.actions.restrictToFolder': '将搜索限制到文件夹',
 	'fileSearch.quickOpen.fileResults': '文件结果',
 	'fileSearch.quickOpen.fileResultsTruncated': '文件结果（部分文件未搜索）',
 	'fileSearch.quickOpen.goToLineWithoutEditor': '请先打开文本编辑器，再转到行。',
