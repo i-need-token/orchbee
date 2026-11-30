@@ -94,7 +94,10 @@ import type {
 	WorkbenchTerminalContext,
 } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus-target';
-import { hasWorkbenchExclusiveFocusSurface } from '../utils/workbench-focus-dom';
+import {
+	hasWorkbenchExclusiveFocusSurface,
+	resolveWorkbenchFocusRegionFromTarget,
+} from '../utils/workbench-focus-dom';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type {
 	WorkbenchAgentStartInput,
@@ -591,8 +594,11 @@ export function useWorkbench({
 				: (document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-search"]') ??
 					document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-toggle"]'));
 		searchReturnFocus.current = null;
-		// A Search action can open a dialog in the same commit that closes Search.
-		if (!hasWorkbenchExclusiveFocusSurface(document)) {
+		// A Search action can open a dialog, or a file that takes the keys, in the same commit that
+		// closes Search.
+		const fileOpened =
+			resolveWorkbenchFocusRegionFromTarget(document.activeElement) === 'file-overlay';
+		if (!fileOpened && !hasWorkbenchExclusiveFocusSurface(document)) {
 			returnFocus?.focus({ preventScroll: true });
 		}
 	}, [searchState.kind]);
