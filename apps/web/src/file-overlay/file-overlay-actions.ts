@@ -11,10 +11,11 @@ import type { FileChangeSide, FileTabChangeInput } from './file-tab-inputs';
 /**
  * The overlay's Actions that other features run: the views, terminal links and pickers open files
  * through them, never through the overlay's state. The Workbench registers them for the shown
- * Workspace's overlay while the window offers the File Bar; Go to Line, which Quick Open's `:` hands
- * over to, exists while the overlay shows a text editor.
+ * Workspace's overlay while the window offers the File Bar; Change Language Mode, and Go to Line,
+ * which Quick Open's `:` hands over to, exist while the overlay shows a text editor.
  */
 export const FILE_OVERLAY_ACTION_IDS = {
+	changeLanguageMode: 'code-editor.language-mode.change',
 	goToLine: 'code-editor.position.go-to',
 	openFile: 'file-overlay.file.open',
 } as const;

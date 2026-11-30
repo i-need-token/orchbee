@@ -77,8 +77,8 @@ each key or press reaches the Workbench. A key thus runs a command only where th
 then, as a VS Code key binding's condition includes its action's precondition, and Action search
 lists the same Actions while the editor has or last had the keys, as VS Code's command palette lists
 the focused editor's actions. The composition leaves out Monaco's command palette and Go to Line, so
-Monaco binds neither F1 nor `Ctrl+G`; F1 opens Action search inside the File Bar and the overlay
-instead.
+Monaco binds neither F1 nor `Ctrl+G`. Inside the File Bar and the overlay F1 opens Action search
+instead, and `Ctrl+G` runs the overlay's Go to Line, which asks in the window's quick input.
 
 Monaco keeps one font zoom for every editor on the page, so Increase, Decrease and Reset Editor Font
 Size are Workbench Actions that exist once, and Monaco's own zoom actions stay out of Action search.

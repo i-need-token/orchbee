@@ -7,7 +7,7 @@ import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../file-overlay-ac
 export const FILE_OVERLAY_INFO_ROW_ACTION_IDS = {
 	changeEncoding: 'code-editor.encoding.change',
 	changeEndOfLine: 'code-editor.end-of-line.change',
-	changeLanguageMode: 'code-editor.language-mode.change',
+	changeLanguageMode: FILE_OVERLAY_ACTION_IDS.changeLanguageMode,
 	goToLine: FILE_OVERLAY_ACTION_IDS.goToLine,
 	selectIndentation: 'code-editor.indentation.change',
 } as const;

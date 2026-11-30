@@ -10,6 +10,7 @@ import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
 
 import { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from '../../code-editor';
 import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
+import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
 import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -85,6 +86,28 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: codeEditorMessages.fontZoomOut },
 		scope: 'file-bar',
 		shortcutId: 'code-editor.font-zoom-out',
+	},
+	// VS Code's Go to Line/Column keys, which hold the Control key on a Mac as well, and its Change
+	// Language Mode keys, inside the File Bar or the file overlay as the editor keys that follow.
+	codeEditorGoToLine: {
+		actionId: FILE_OVERLAY_ACTION_IDS.goToLine,
+		defaults: {
+			apple: [chord('KeyG', ['control'])],
+			standard: [chord('KeyG', ['mod'])],
+		},
+		name: { message: fileOverlayMessages.goToLine },
+		scope: 'file-bar',
+		shortcutId: FILE_OVERLAY_ACTION_IDS.goToLine,
+	},
+	codeEditorChangeLanguageMode: {
+		actionId: FILE_OVERLAY_ACTION_IDS.changeLanguageMode,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyM', [])],
+			standard: [chord('KeyK', ['mod']), chord('KeyM', [])],
+		},
+		name: { message: fileOverlayMessages.changeLanguageMode },
+		scope: 'file-bar',
+		shortcutId: FILE_OVERLAY_ACTION_IDS.changeLanguageMode,
 	},
 	// VS Code's editor keys follow, inside the File Bar or the file overlay, as VS Code's work with
 	// focus in its side bar. Toggle Maximize Editor Group:
