@@ -658,6 +658,23 @@ const importItemSchema = z.discriminatedUnion('type', [
 	}),
 ]);
 const importItemsSchema = z.array(importItemSchema).min(1).max(1000);
+const exportEntryMembers = {
+	index: safeIntegerSchema,
+	path: relativePathSchema,
+	type: z.enum(['directory', 'file']),
+};
+const exportEntrySchema = z.union([
+	z
+		.strictObject({ ...exportEntryMembers, mtimeMs: z.int(), size: safeIntegerSchema })
+		.transform(({ path, type }) => ({ path, skipped: false, type })),
+	z
+		.strictObject({ ...exportEntryMembers, skipped: z.literal(true) })
+		.transform(({ path, type }) => ({ path, skipped: true, type })),
+]);
+const fsExportEntriesResultSchema = z.strictObject({
+	cursor: pageCursorSchema.optional(),
+	entries: z.array(exportEntrySchema).max(2000),
+});
 const repositoryRequestSchema = <Op extends 'repository.close' | 'repository.consent'>(op: Op) =>
 	z.strictObject({ op: z.literal(op), repository: pathSchema, workspaceId: identitySchema });
 
@@ -739,6 +756,24 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		fsDeleteResultSchema,
+	),
+	'fs.export-begin': requestOperation(
+		z.strictObject({
+			export: sessionSchema,
+			op: z.literal('fs.export-begin'),
+			paths: pathsSchema,
+			workspaceId: identitySchema,
+		}),
+		emptyResultSchema,
+	),
+	'fs.export-entries': requestOperation(
+		z.strictObject({
+			cursor: pageCursorSchema.optional(),
+			export: sessionSchema,
+			op: z.literal('fs.export-entries'),
+			workspaceId: identitySchema,
+		}),
+		fsExportEntriesResultSchema,
 	),
 	'fs.grant': requestOperation(
 		z.strictObject({

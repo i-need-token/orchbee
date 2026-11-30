@@ -8,6 +8,7 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.actions.cut': '剪切',
 	'fileExplorer.actions.delete': '删除',
 	'fileExplorer.actions.deletePermanently': '永久删除',
+	'fileExplorer.actions.download': '下载…',
 	'fileExplorer.actions.findInFolder': '在文件夹中查找…',
 	'fileExplorer.actions.insertPaths': '将路径插入终端',
 	'fileExplorer.actions.newFile': '新建文件…',
@@ -51,6 +52,11 @@ export const zhCNFileExplorerMessages = {
 		'{shape, select, several {你正在删除有未保存更改的文件。是否继续？} folder {{count, plural, other {你正在删除文件夹 {name}，其中 # 个文件有未保存的更改。是否继续？}}} other {你正在删除有未保存更改的 {name}。是否继续？}}',
 	'fileExplorer.delete.unsavedDetail': '如果不保存，你的更改将丢失。',
 	'fileExplorer.empty.noDirectory': '尚未配置目录。',
+	'fileExplorer.download.confirm': '下载',
+	'fileExplorer.download.failed': '无法下载“{name}”（{reason}）',
+	'fileExplorer.download.leftOut':
+		'{count, plural, =1 {“{folder}”中的“{name}”未能下载。} other {“{folder}”中有 # 项未能下载，其中包括“{name}”。}}',
+	'fileExplorer.download.title': '选择下载位置',
 	'fileExplorer.find.folderMatches': '{count, plural, other {目录包含 # 个匹配项}}',
 	'fileExplorer.find.subset':
 		'结果集仅包含所有匹配项的子集。请使你的搜索更加具体，以缩小结果范围。',
@@ -93,6 +99,7 @@ export const zhCNFileExplorerMessages = {
 		'{count, plural, =1 {确定要粘贴“{name}”吗？} other {确定要粘贴以下 # 个项目吗？}}',
 	'fileExplorer.progress.copying':
 		'{shape, select, folders {正在复制 {count} 个文件夹} files {正在复制 {count} 个文件} other {正在复制 {count} 个文件和文件夹}}',
+	'fileExplorer.progress.downloading': '正在下载 {name}',
 	'fileExplorer.progress.importing':
 		'{count, plural, =1 {正在复制 {name}} other {正在复制 # 个项目}}',
 	'fileExplorer.progress.label': '正在加载文件夹',

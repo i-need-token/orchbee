@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { hostname } from 'node:os';
+import { dirname, join } from 'node:path';
 
 import {
 	DESKTOP_MACHINE_SESSION_IPC_CHANNEL,
@@ -38,7 +39,12 @@ import {
 	type DesktopWindowBackground,
 } from '../background-tray';
 import { isSameDesktopRendererOrigin } from '../desktop-renderer-protocol';
-import { DesktopFileHostBroker, type DesktopQuitVeto } from '../file-host';
+import {
+	admitsFileName,
+	DesktopFileHostBroker,
+	type DesktopFileHostRuntime,
+	type DesktopQuitVeto,
+} from '../file-host';
 import { detectInstalledShells } from '../installed-shells';
 import {
 	containListenerFault,
@@ -311,6 +317,8 @@ function isSupersededLoad(error: unknown): boolean {
 export class DesktopServerClientApplication {
 	/** The current document's connection, which Quit All's Session stop goes through. */
 	#document: DocumentConnection | undefined;
+	/** Where the last download of this run went. */
+	#downloadFolder: string | null = null;
 	/**
 	 * The unsaved edits the window's last document left, until the next one of the same Session takes
 	 * them or the window closes; they stay in memory, as Main neither reads nor writes them.
@@ -692,6 +700,23 @@ export class DesktopServerClientApplication {
 		}
 	}
 
+	/** VS Code's dialog for a download: it starts where the last one went, else where downloads go. */
+	async #chooseDownload(
+		window: BrowserWindow,
+		{ button, name, title }: Parameters<DesktopFileHostRuntime['chooseDownload']>[0],
+	): Promise<string | null> {
+		const folder = this.#downloadFolder ?? app.getPath('downloads');
+		const { canceled, filePath } = await dialog.showSaveDialog(window, {
+			buttonLabel: button,
+			defaultPath: admitsFileName(name) ? join(folder, name) : folder,
+			properties: ['createDirectory', 'showOverwriteConfirmation'],
+			title,
+		});
+		if (canceled || filePath === '') return null;
+		this.#downloadFolder = dirname(filePath);
+		return filePath;
+	}
+
 	/** Connects one document; what a failure had already started is ended before it rethrows. */
 	#connect(window: BrowserWindow, reply: DesktopServerConnectionReply): DocumentConnection {
 		const options = this.#options;
@@ -721,6 +746,7 @@ export class DesktopServerClientApplication {
 			new DesktopProjectFolderAcquisitionRuntime(window),
 		);
 		const fileHost = new DesktopFileHostBroker(files.port1, {
+			chooseDownload: (request) => this.#chooseDownload(window, request),
 			editsLeft: (edits) => {
 				this.#editsLeft = edits === null ? null : { edits, session };
 			},

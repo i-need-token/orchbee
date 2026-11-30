@@ -12,6 +12,7 @@ export const FILE_EXPLORER_ACTION_IDS = {
 	copyRelativePath: 'file-explorer.relative-path.copy',
 	cut: 'file-explorer.items.cut',
 	deletePermanently: 'file-explorer.items.delete',
+	download: 'file-explorer.items.download',
 	findInFolder: 'file-explorer.folder.find',
 	insertPaths: 'file-explorer.paths.insert',
 	newFile: 'file-explorer.file.new',
@@ -35,6 +36,7 @@ export interface FileExplorerActionCatalog {
 	readonly [FILE_EXPLORER_ACTION_IDS.copyRelativePath]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.cut]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.deletePermanently]: ActionSignature<void>;
+	readonly [FILE_EXPLORER_ACTION_IDS.download]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.findInFolder]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.insertPaths]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.newFile]: ActionSignature<void>;

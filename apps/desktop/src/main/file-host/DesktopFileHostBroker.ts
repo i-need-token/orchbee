@@ -3,11 +3,30 @@ import { isAbsolute } from 'node:path';
 import {
 	DesktopFileHostRendererMessageSchema,
 	type DesktopFileHostMainMessage,
+	type DesktopFileHostRendererMessage,
 } from '@orchbee/desktop-client-protocol';
 import type { MessageEvent, MessagePortMain } from 'electron';
 
+import { DesktopFileDownload } from './DesktopFileDownload';
+
+type DownloadRequest = Extract<
+	DesktopFileHostRendererMessage,
+	{ readonly type: 'desktop-file-host-download-requested' }
+>;
+type DownloadStep = Extract<
+	DesktopFileHostRendererMessage,
+	{ readonly type: 'desktop-file-host-download-step' }
+>;
+
 /** What Main does on this computer for the File Bar of one document. */
 export interface DesktopFileHostRuntime {
+	/**
+	 * Shows the system's save dialog over the window for a download, starting at its name, and answers
+	 * the absolute path chosen, or null when the person cancelled it.
+	 */
+	readonly chooseDownload: (
+		request: Pick<DownloadRequest, 'button' | 'name' | 'title'>,
+	) => Promise<string | null>;
 	/** Keeps the unsaved edits the page leaves to the window's next document; null without any. */
 	readonly editsLeft: (edits: string | null) => void;
 	/** Hears that the page took the edits it was returned, which it leaves again as it ends. */
@@ -27,19 +46,22 @@ export interface DesktopFileHostRuntime {
 
 /**
  * Main's end of one document's file-host port, which carries out what the File Bar asks of this
- * computer's file manager, shows one Save As dialog at a time, keeps whether the File Bar holds
- * unsaved edits, and carries the questions about a quit and about a reload, the edits a document
- * leaves as it ends and the ones the document before it left. Only a faulty page sends a message
- * that does not parse or a path that is not absolute, so either ends the port.
+ * computer's file manager, shows one save dialog at a time, writes the downloads the person chose a
+ * place for, which the port's end calls off, keeps whether the File Bar holds unsaved edits, and
+ * carries the questions about a quit and about a reload, the edits a document leaves as it ends and
+ * the ones the document before it left. Only a faulty page sends a message that does not parse or a
+ * path that is not absolute, so either ends the port.
  */
 export class DesktopFileHostBroker {
+	/** A save dialog shows, so another request is answered at once without one. */
+	#choosing = false;
 	#disposed = false;
+	/** The downloads that neither finished nor were called off, by number. */
+	readonly #downloads = new Map<number, DesktopFileDownload>();
 	#lastReloadId = 0;
 	readonly #port: MessagePortMain;
 	/** The questions about a reload the page has yet to answer, by number. */
 	readonly #reloads = new Map<number, (proceed: boolean) => void>();
-	/** A Save As dialog shows, so another request is answered at once without one. */
-	#savingAs = false;
 	readonly #runtime: DesktopFileHostRuntime;
 	#started = false;
 	#unsaved = false;
@@ -131,6 +153,16 @@ export class DesktopFileHostBroker {
 			case 'desktop-file-host-edits-taken':
 				this.#runtime.editsTaken();
 				break;
+			case 'desktop-file-host-download-requested':
+				this.#chooseDownload(message);
+				break;
+			case 'desktop-file-host-download-step':
+				this.#downloadStep(message);
+				break;
+			case 'desktop-file-host-download-cancelled':
+				void this.#downloads.get(message.downloadId)?.cancel();
+				this.#downloads.delete(message.downloadId);
+				break;
 		}
 	};
 
@@ -142,22 +174,52 @@ export class DesktopFileHostBroker {
 	}
 
 	#saveAs(saveAsId: number, defaultPath: string): void {
-		const answer = (path: string | null): void => {
-			this.#post({ path, saveAsId, type: 'desktop-file-host-save-as-answered' });
-		};
-		if (this.#savingAs) {
+		this.#choose(
+			() => this.#runtime.saveAs(defaultPath),
+			(path) => {
+				this.#post({ path, saveAsId, type: 'desktop-file-host-save-as-answered' });
+			},
+		);
+	}
+
+	#chooseDownload({ button, downloadId, name, title }: DownloadRequest): void {
+		this.#choose(
+			() => this.#runtime.chooseDownload({ button, name, title }),
+			(path) => {
+				if (this.#disposed) return;
+				if (path !== null) this.#downloads.set(downloadId, new DesktopFileDownload(path));
+				this.#post({
+					chosen: path !== null,
+					downloadId,
+					type: 'desktop-file-host-download-answered',
+				});
+			},
+		);
+	}
+
+	#downloadStep({ downloadId, step, stepId }: DownloadStep): void {
+		const taken =
+			this.#downloads.get(downloadId)?.step(step) ?? Promise.resolve('cancelled' as const);
+		void taken.then((failure) => {
+			if (step.kind === 'finish' && failure === null) this.#downloads.delete(downloadId);
+			this.#post({ failure, stepId, type: 'desktop-file-host-download-stepped' });
+		});
+	}
+
+	/** Shows a save dialog, unless one shows, and answers the absolute path it chose, or null. */
+	#choose(show: () => Promise<string | null>, answer: (path: string | null) => void): void {
+		if (this.#choosing) {
 			answer(null);
 			return;
 		}
-		this.#savingAs = true;
-		void this.#runtime
-			.saveAs(defaultPath)
+		this.#choosing = true;
+		void show()
 			.then(
 				(path) => (path !== null && isAbsolute(path) ? path : null),
 				() => null,
 			)
 			.then((path) => {
-				this.#savingAs = false;
+				this.#choosing = false;
 				answer(path);
 			});
 	}
@@ -165,6 +227,8 @@ export class DesktopFileHostBroker {
 	#retire(closePort: boolean): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
+		for (const download of this.#downloads.values()) void download.cancel();
+		this.#downloads.clear();
 		this.#port.off('message', this.#handleMessage);
 		this.#port.off('close', this.#handleClose);
 		if (closePort) this.#port.close();

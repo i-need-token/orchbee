@@ -8,6 +8,7 @@ import {
 } from '../../../file-session';
 import { admitsFilesImportItem, FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
+import { exportServerFiles } from './exportServerFiles';
 import { onServerLane, putServerBlob } from './server-file-upload';
 import { CANCELLED, fileFailure } from './server-file-exchange';
 
@@ -69,7 +70,8 @@ function folderOf(path: string): string | null {
 /**
  * A Workspace's transfers over its Server connection. An import declares its items in order, as many
  * to a request as its record holds, and brings the declared files several at a time, each on a lane
- * of its own whose close drops what had not arrived whole.
+ * of its own whose close drops what had not arrived whole. An export lists all it holds first, then
+ * reads its files several at a time.
  */
 export class ServerFileTransfers implements FileTransferPort {
 	readonly #channel: ServerFileChannel;
@@ -80,6 +82,20 @@ export class ServerFileTransfers implements FileTransferPort {
 		this.#channel = channel;
 		this.#run = run;
 		this.#workspaceId = workspaceId;
+	}
+
+	export(
+		request: Parameters<FileTransferPort['export']>[0],
+		signal: AbortSignal,
+	): Promise<FileResult<null>> {
+		return this.#run(signal, (combined) =>
+			exportServerFiles({
+				channel: this.#channel,
+				request,
+				signal: combined,
+				workspaceId: this.#workspaceId,
+			}),
+		);
 	}
 
 	import(request: ImportRequest, signal: AbortSignal): Promise<FileResult<null>> {

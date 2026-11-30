@@ -3,6 +3,8 @@ import { createOrchbeeIntl } from '@orchbee/i18n';
 
 import { FILE_OVERLAY_ACTION_IDS, type FileOverlayActionCatalog } from '../../../file-overlay';
 import {
+	type DesktopFileDownloads,
+	filePathKey,
 	filePathName,
 	type FileUndoElement,
 	type FileUndoStack,
@@ -15,6 +17,7 @@ import type {
 import type { FileExplorerNotifications } from '../../types/file-explorer-notifications';
 import type { ExplorerItem } from '../explorer-item';
 import { ExplorerFileContext } from '../ExplorerFileContext';
+import { ExplorerFileDownloads } from '../ExplorerFileDownloads';
 import { ExplorerFileImports } from '../ExplorerFileImports';
 import { ExplorerFileProgress } from '../ExplorerFileProgress';
 import { ExplorerFileTransfers } from '../ExplorerFileTransfers';
@@ -40,6 +43,8 @@ interface ExplorerFiles {
 	/** Waits for a request while the machine answers all that waits. */
 	readonly answered: <Value>(request: Promise<Value>) => Promise<Value>;
 	readonly cards: readonly ShownCard[];
+	/** Downloads the selection to where `downloads` puts each item. */
+	readonly download: (downloads: DesktopFileDownloads) => Promise<void>;
 	/** The undo stack, oldest first. */
 	readonly elements: readonly FileUndoElement[];
 	/** Answers every request that waits until nothing more comes of it. */
@@ -52,8 +57,8 @@ interface ExplorerFiles {
 	readonly port: MemoryFileSessionPort;
 	/** The content of each of these paths; null for one where nothing stands. */
 	readonly read: (...paths: readonly string[]) => Promise<readonly (string | null)[]>;
-	/** Makes the row of a path the one Paste acts on. */
-	readonly select: (path: string) => Promise<void>;
+	/** Makes the rows of these paths the ones commands act on, with the focus on the last. */
+	readonly select: (...paths: readonly string[]) => Promise<void>;
 	readonly transfers: ExplorerFileTransfers;
 }
 
@@ -130,6 +135,7 @@ export async function createExplorerFiles(files: readonly string[]): Promise<Exp
 	};
 	const operations: ExplorerFileOperations = {
 		clipboard: { get: () => null, set: () => undefined, subscribe: () => () => undefined },
+		downloads: null,
 		hold: () => ({ release: () => undefined, session }),
 		tabs: {
 			deleted: () => undefined,
@@ -174,6 +180,7 @@ export async function createExplorerFiles(files: readonly string[]): Promise<Exp
 		},
 		answered,
 		cards,
+		download: (downloads) => answered(new ExplorerFileDownloads({ context, downloads }).download()),
 		elements,
 		flush,
 		imports: new ExplorerFileImports({ context, elements: undoElements }),
@@ -192,7 +199,13 @@ export async function createExplorerFiles(files: readonly string[]): Promise<Exp
 					return result.value.kind === 'text' ? result.value.text : '';
 				}),
 			),
-		select: (path) => answered(tree.select(path)),
+		select: async (...paths) => {
+			for (const path of paths) await answered(tree.select(path));
+			const { state } = tree;
+			if (state.kind === 'tree') {
+				state.model.setSelection(paths.map((path) => filePathKey(path, RULES)));
+			}
+		},
 		transfers: new ExplorerFileTransfers({ context, elements: undoElements }),
 	};
 }

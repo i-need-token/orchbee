@@ -41,6 +41,8 @@ export {
 	DESKTOP_HELD_EDITS_MAXIMUM_LENGTH,
 	DesktopFileHostMainMessageSchema,
 	DesktopFileHostRendererMessageSchema,
+	type DesktopDownloadFailure,
+	type DesktopDownloadStep,
 	type DesktopFileHostMainMessage,
 	type DesktopFileHostRendererMessage,
 } from './desktop-file-host-contract';

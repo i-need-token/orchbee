@@ -29,6 +29,11 @@ export function memoryContentSize(content: MemoryContent): number {
 	return encoder.encode(content.content).byteLength + (content.bom ? UTF8_BOM_BYTES : 0);
 }
 
+/** Content's bytes as they are stored, without a BOM. */
+export function memoryContentBytes({ content }: MemoryContent): Uint8Array {
+	return typeof content === 'string' ? encoder.encode(content) : content;
+}
+
 export function memoryVersion(content: MemoryContent): MemoryVersion {
 	return { mtimeMs: content.mtimeMs, size: memoryContentSize(content) };
 }
@@ -38,8 +43,7 @@ export function memoryVersion(content: MemoryContent): MemoryVersion {
  * precondition needs, from eight FNV-1a hashes of its bytes and its BOM.
  */
 export function memoryDigest(content: MemoryContent): string {
-	const stored = content.content;
-	const bytes = typeof stored === 'string' ? encoder.encode(stored) : stored;
+	const bytes = memoryContentBytes(content);
 	let digest = '';
 	for (let seed = 0; seed < 8; seed += 1) {
 		let hash = Math.imul((0x81_1c_9d_c5 ^ seed) >>> 0, 0x01_00_01_93) >>> 0;
@@ -85,7 +89,7 @@ export function readMemoryContent(
 	const changed = version.mtimeMs !== issued.mtimeMs || version.size !== issued.size;
 	const stored = content.content;
 	if (options.mode === 'bytes') {
-		const bytes = typeof stored === 'string' ? encoder.encode(stored) : stored;
+		const bytes = memoryContentBytes(content);
 		return { kind: 'ok', value: { bytes, changed, kind: 'bytes', version } };
 	}
 	if (

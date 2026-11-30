@@ -7,10 +7,13 @@ import {
 } from '../../file-explorer-actions';
 import { registerExplorerFileActions } from '../actions/registerExplorerFileActions';
 import type { ExplorerFileCommands } from '../model/ExplorerFileCommands';
+import type { ExplorerFileDownloads } from '../model/ExplorerFileDownloads';
 
 interface UseExplorerFileActionsOptions {
 	/** The file operations of the tree the Actions act on; null while there is none. */
 	readonly commands: ExplorerFileCommands | null;
+	/** The tree's downloads; null where there are none. */
+	readonly downloads: ExplorerFileDownloads | null;
 	/** The Explorer's own scope. */
 	readonly scope: ActionScope;
 	readonly typedRuntime: TypedActionRuntime<FileExplorerActionCatalog>;
@@ -26,15 +29,16 @@ interface ExplorerFileActionPresses {
 /** The Explorer's file operations as Actions in its own scope, registered while it shows. */
 export function useExplorerFileActions({
 	commands,
+	downloads,
 	scope,
 	typedRuntime,
 }: UseExplorerFileActionsOptions): ExplorerFileActionPresses {
 	React.useEffect(() => {
-		const registrations = registerExplorerFileActions({ commands, scope, typedRuntime });
+		const registrations = registerExplorerFileActions({ commands, downloads, scope, typedRuntime });
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [commands, scope, typedRuntime]);
+	}, [commands, downloads, scope, typedRuntime]);
 	return React.useMemo(() => {
 		// The handlers cannot fail, and an unavailable Action is a disabled button or a key that does
 		// nothing, so no outcome shows.

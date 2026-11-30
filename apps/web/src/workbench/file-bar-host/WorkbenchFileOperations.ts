@@ -8,6 +8,7 @@ import {
 } from '../../file-overlay';
 import {
 	filePathKey,
+	type DesktopFileDownloads,
 	type FilePathRules,
 	type FileSessionHold,
 	type FileSessionRegistry,
@@ -23,6 +24,8 @@ type MovedFile = Parameters<FileBarFileOperations['tabs']['moved']>[1][number];
 interface WorkbenchFileOperationsOptions {
 	/** The content behind a Workspace's tabs in its overlay `store`, once anything asked for it. */
 	readonly contentsOf: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
+	/** Downloads to this computer; null where the files are on it, or no Desktop reaches it. */
+	readonly downloads: DesktopFileDownloads | null;
 	/** The Client's file sessions, which an undo holds while it runs; null without a file backend. */
 	readonly sessions: FileSessionRegistry | null;
 	/** A Workspace's overlay tabs. */
@@ -60,6 +63,7 @@ function makeWay(
  * Workspace's undo stack and replace previews, which live while the Workspace does.
  */
 export class WorkbenchFileOperations implements FileBarFileOperations {
+	readonly downloads: DesktopFileDownloads | null;
 	#copied: CopiedFiles | null = null;
 	readonly #listeners = new Set<() => void>();
 	readonly #options: WorkbenchFileOperationsOptions;
@@ -114,6 +118,7 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 	};
 
 	constructor(options: WorkbenchFileOperationsOptions) {
+		this.downloads = options.downloads;
 		this.#options = options;
 	}
 

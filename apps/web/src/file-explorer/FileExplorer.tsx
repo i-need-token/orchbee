@@ -247,6 +247,7 @@ export function FileExplorer({
 	});
 	const fileActions = useExplorerFileActions({
 		commands: fileCommands,
+		downloads: files?.downloads ?? null,
 		scope: commands.scope,
 		typedRuntime: commands.actions,
 	});

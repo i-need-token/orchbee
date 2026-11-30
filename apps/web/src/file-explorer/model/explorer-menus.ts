@@ -6,7 +6,8 @@ import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
  * A command of the Explorer's context menu, named after the VS Code command it stands for:
  * `new-file` is `explorer.newFile`, `new-folder` is `explorer.newFolder`, `open-to-side` is
  * `explorer.openToSide`, `open-in-terminal` is `openInIntegratedTerminal`, `cut`, `copy` and `paste`
- * are `filesExplorer.cut`, `filesExplorer.copy` and `filesExplorer.paste`, `copy-path` is
+ * are `filesExplorer.cut`, `filesExplorer.copy` and `filesExplorer.paste`, `download` is
+ * `explorer.download`, `copy-path` is
  * `copyFilePath`, `copy-relative-path` is `copyRelativeFilePath`, `find-in-folder` is
  * `filesExplorer.findInFolder`, `rename` is `renameFile`, `delete`
  * is `moveFileToTrash`, `delete-permanently` is `deleteFile` and `reveal-in-os` is
@@ -19,6 +20,7 @@ export type ExplorerMenuCommand =
 	| 'cut'
 	| 'delete'
 	| 'delete-permanently'
+	| 'download'
 	| 'find-in-folder'
 	| 'insert-paths'
 	| 'new-file'
@@ -52,6 +54,7 @@ export const EXPLORER_MENU_COMMANDS = {
 		actionId: FILE_EXPLORER_ACTION_IDS.deletePermanently,
 		title: fileExplorerMessages.deletePermanently,
 	},
+	download: { actionId: FILE_EXPLORER_ACTION_IDS.download, title: fileExplorerMessages.download },
 	'find-in-folder': {
 		actionId: FILE_EXPLORER_ACTION_IDS.findInFolder,
 		title: fileExplorerMessages.findInFolder,
@@ -88,8 +91,8 @@ export const EXPLORER_MENU_COMMANDS = {
  * offers at its default settings: New File and New Folder for a folder or the root, Open to the Side
  * for a file, Reveal in File Explorer in Desktop, and Open in Integrated Terminal; Find in Folder for
  * a folder or the root; Cut and Copy
- * for an item and Paste for a folder or the root; Copy Path and Copy Relative Path; then Rename and
- * Delete for an item. VS Code sorts the
+ * for an item and Paste for a folder or the root; Download in a Desktop window of another machine;
+ * Copy Path and Copy Relative Path; then Rename and Delete for an item. VS Code sorts the
  * groups by its menu rule, `navigation` first and then by name. Insert Path into Terminal follows
  * VS Code's terminal commands in their group. With `alternative`, Alt held as the menu opens, or
  * Shift off a Mac, Delete gives its place to Delete Permanently, VS Code's alternative command.
@@ -111,7 +114,7 @@ export function explorerMenu(
 	const copyPath: readonly ExplorerMenuCommand[] = ['copy-path', 'copy-relative-path'];
 	const search: readonly (readonly ExplorerMenuCommand[])[] =
 		target === 'file' ? [] : [['find-in-folder']];
-	const groups = [navigation, ...search, cutCopyPaste[target], copyPath];
+	const groups = [navigation, ...search, cutCopyPaste[target], ['download'] as const, copyPath];
 	if (target === 'root') return groups;
 	return [...groups, ['rename', alternative ? 'delete-permanently' : 'delete']];
 }

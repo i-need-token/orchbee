@@ -1,10 +1,16 @@
 import type { FileError, FileResult } from '../file-error';
-import { filePathChild, filePathName } from '../file-paths';
+import { filePathChild, filePathName, filePathParent } from '../file-paths';
 import type { FileChange } from '../file-session-port';
-import type { FileImportItem, FileImportOutcome, FileTransferPort } from '../file-transfer-port';
+import type {
+	FileExportTarget,
+	FileImportItem,
+	FileImportOutcome,
+	FileTransferPort,
+} from '../file-transfer-port';
 import { incrementedName } from './incrementedName';
 import type { MemoryAnswering } from './MemoryAnswering';
-import type { MemoryFileSystem } from './MemoryFileSystem';
+import { memoryContentBytes } from './memory-content';
+import type { MemoryFileSystem, MemoryNode } from './MemoryFileSystem';
 import type { MemorySessionState } from './memory-session-state';
 
 interface MemoryTransfersOptions {
@@ -23,8 +29,9 @@ function failure<Value>(code: FileError['code']): FileResult<Value> {
 }
 
 /**
- * The in-memory machine's imports, under the backend's rules: items in their order, an item in a
- * folder that failed failing as it did, and each item's conflict rule at what stands there.
+ * The in-memory machine's imports and exports, under the backend's rules: an import takes items in
+ * their order, an item in a folder that failed failing as it did, and each item's conflict rule at
+ * what stands there; an export reads each file as it is once its turn comes.
  */
 export class MemoryTransfers {
 	private readonly answering: MemoryAnswering;
@@ -43,6 +50,33 @@ export class MemoryTransfers {
 
 	public createPort(session: MemorySessionState): FileTransferPort {
 		return {
+			export: async ({ leftOut, path, target }, signal) => {
+				const listed = await this.answering.answer(session, signal, () => {
+					if (!this.editable) return failure<readonly MemoryNode[]>('invalid-request');
+					if (!this.browsable(session, path))
+						return failure<readonly MemoryNode[]>('outside-scope');
+					const nodes = this.files.within(path);
+					return nodes.length === 0
+						? failure<readonly MemoryNode[]>('not-found')
+						: { kind: 'ok', value: nodes };
+				});
+				if (listed.kind === 'error') return listed;
+				const failed = new Set<string>();
+				for (const { kind, path: each } of listed.value) {
+					const names = this.namesBelow(path, each);
+					if (names.some((_name, index) => failed.has(names.slice(0, index).join('/')))) continue;
+					const error =
+						kind === 'directory'
+							? await target.folder(names)
+							: await this.hand(session, each, names, target, signal);
+					if (error === null) continue;
+					const ends = error.code === 'cancelled' || error.code === 'remote-disconnected';
+					if (ends || names.length === 0) return { error, kind: 'error' };
+					if (kind === 'directory') failed.add(names.join('/'));
+					leftOut(names.at(-1) ?? '', error);
+				}
+				return { kind: 'ok', value: null };
+			},
 			import: async ({ items, settled, targetDirectory }, signal) => {
 				/** Where each declared folder stands below the target, or why it does not. */
 				const folders: Folders = new Map();
@@ -69,6 +103,39 @@ export class MemoryTransfers {
 				return { kind: 'ok', value: null };
 			},
 		};
+	}
+
+	/** Reads one file into an export's target; null once the target holds it, or why it does not. */
+	private async hand(
+		session: MemorySessionState,
+		path: string,
+		names: readonly string[],
+		target: FileExportTarget,
+		signal: AbortSignal,
+	): Promise<FileError | null> {
+		const content = await this.answering.answer(session, signal, (): FileResult<Uint8Array> => {
+			const node = this.files.node(path);
+			return node?.kind === 'file'
+				? { kind: 'ok', value: memoryContentBytes(node) }
+				: failure('not-found');
+		});
+		if (content.kind === 'error') return content.error;
+		const file = await target.file(names);
+		if (file.kind === 'error') return file.error;
+		const error = await file.value.write(content.value);
+		if (error === null) return file.value.close();
+		file.value.drop();
+		return error;
+	}
+
+	/** The names of a path below the item it lies in. */
+	private namesBelow(item: string, path: string): readonly string[] {
+		const names: string[] = [];
+		const top = this.files.node(item)?.path ?? item;
+		for (let each = path; each !== top; each = filePathParent(each, this.files.rules) ?? top) {
+			names.unshift(filePathName(each, this.files.rules));
+		}
+		return names;
 	}
 
 	/** Puts one item in its place by its conflict rule, and answers its path below the target. */

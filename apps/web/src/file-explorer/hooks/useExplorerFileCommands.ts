@@ -8,6 +8,7 @@ import type { UserSettingsControl } from '../../user-settings';
 import type { ExplorerEdit } from '../model/ExplorerEdit';
 import { ExplorerFileCommands } from '../model/ExplorerFileCommands';
 import { ExplorerFileContext } from '../model/ExplorerFileContext';
+import { ExplorerFileDownloads } from '../model/ExplorerFileDownloads';
 import { ExplorerFileImports } from '../model/ExplorerFileImports';
 import type { ExplorerFileProgress } from '../model/ExplorerFileProgress';
 import { ExplorerFileTransfers } from '../model/ExplorerFileTransfers';
@@ -38,6 +39,8 @@ interface ExplorerFileCommandsOptions {
 /** A tree's file operations, by its commands and by drops on it. */
 interface ExplorerTreeFiles {
 	readonly commands: ExplorerFileCommands;
+	/** Null where there is nothing to download to. */
+	readonly downloads: ExplorerFileDownloads | null;
 	readonly imports: ExplorerFileImports;
 	readonly transfers: ExplorerFileTransfers;
 }
@@ -94,8 +97,10 @@ export function useExplorerFileCommands({
 			focusTree,
 			markClipboard,
 		});
+		const { downloads } = operations;
 		setFiles({
 			commands,
+			downloads: downloads === null ? null : new ExplorerFileDownloads({ context, downloads }),
 			imports: new ExplorerFileImports({ context, elements }),
 			transfers: new ExplorerFileTransfers({ context, elements }),
 		});

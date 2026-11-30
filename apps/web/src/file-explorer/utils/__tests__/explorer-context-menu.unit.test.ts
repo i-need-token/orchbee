@@ -214,6 +214,7 @@ async function createHarness() {
 	});
 	const operations: ExplorerFileOperations = {
 		clipboard: { get: () => null, set: () => undefined, subscribe: () => () => undefined },
+		downloads: null,
 		hold: () => null,
 		tabs: { deleted: () => undefined, moved: () => undefined, unsaved: () => [] },
 		undo: () => NO_UNDO,
@@ -238,7 +239,7 @@ async function createHarness() {
 		focusTree: () => undefined,
 		markClipboard: () => null,
 	});
-	registerExplorerFileActions({ commands, scope, typedRuntime });
+	registerExplorerFileActions({ commands, downloads: null, scope, typedRuntime });
 	const runs: Promise<unknown>[] = [];
 	const intl = createOrchbeeIntl('en-US');
 	const menu = (target: ExplorerMenuTarget, alternative = false) =>

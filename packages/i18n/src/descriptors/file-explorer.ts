@@ -111,6 +111,26 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.delete.unsavedDetail',
 		'Detail in the Explorer’s question when items it deletes have tabs with unsaved changes, as VS Code words it.',
 	),
+	download: message(
+		'fileExplorer.actions.download',
+		'Explorer context menu command, in a Desktop window of another machine, that copies the selected files and folders to this computer, as VS Code names it.',
+	),
+	downloadConfirm: message(
+		'fileExplorer.download.confirm',
+		'Button of the system’s save dialog that asks where to download an item of the Explorer, as VS Code words it.',
+	),
+	downloadFailed: message(
+		'fileExplorer.download.failed',
+		'Error notification when the Explorer could not download an item; {name} is the item’s name and {reason} one of the failure reasons, in lowercase.',
+	),
+	downloadLeftOut: message(
+		'fileExplorer.download.leftOut',
+		'Error notification after the Explorer downloaded a folder without some of the items in it; {folder} is the folder’s name, {count} how many items and {name} the first one’s name.',
+	),
+	downloadTitle: message(
+		'fileExplorer.download.title',
+		'Title of the system’s save dialog that asks where to download an item of the Explorer, as VS Code words it.',
+	),
 	findFolderMatches: message(
 		'fileExplorer.find.folderMatches',
 		'Accessible name and tooltip of the count after a collapsed Explorer folder while the Explorer’s find highlights, as VS Code words it; {count} is how many of the items it found lie below the folder.',
@@ -290,6 +310,10 @@ export const fileExplorerMessages = defineMessages({
 	progressCopying: message(
 		'fileExplorer.progress.copying',
 		'Notification with a Cancel button while the Explorer copies several items that take a while, as VS Code words it; {shape} is folders, files or mixed, and {count} how many.',
+	),
+	progressDownloading: message(
+		'fileExplorer.progress.downloading',
+		'Notification with a Cancel button while the Explorer downloads an item and it takes a while, as VS Code words it; {name} is the item’s name.',
 	),
 	progressImporting: message(
 		'fileExplorer.progress.importing',

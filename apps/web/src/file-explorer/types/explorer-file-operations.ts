@@ -1,4 +1,9 @@
-import type { FilePathRules, FileSessionHold, FileUndoStack } from '../../file-session';
+import type {
+	DesktopFileDownloads,
+	FilePathRules,
+	FileSessionHold,
+	FileUndoStack,
+} from '../../file-session';
 
 /** Files and folders a person cut or copied in an Explorer, which a paste in any Explorer reads. */
 export interface ExplorerCopiedFiles {
@@ -59,6 +64,8 @@ interface ExplorerFileTabs {
 /** What the Explorer's file operations share with the rest of the window. */
 export interface ExplorerFileOperations {
 	readonly clipboard: ExplorerFileClipboard;
+	/** Downloads to this computer; null where the files are on it, or no Desktop reaches it. */
+	readonly downloads: DesktopFileDownloads | null;
 	/**
 	 * Holds a Workspace's file session, as an undo or a redo does while it runs: the session the
 	 * change was made in may have closed since, and the Workspace's next one carries the requests.

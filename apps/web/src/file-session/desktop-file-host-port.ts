@@ -1,3 +1,6 @@
+import type { FileError } from './file-error';
+import type { FileExportTarget } from './file-transfer-port';
+
 /** The system whose file manager Desktop opens, which names VS Code's Reveal in OS command. */
 type DesktopFileHostSystem = 'linux' | 'macos' | 'windows';
 
@@ -58,8 +61,34 @@ export interface DesktopQuitGuard {
 	setUnsaved(unsaved: boolean): void;
 }
 
+/** An item of another machine on its way to the place on this computer the person chose for it. */
+export interface DesktopFileDownload extends FileExportTarget {
+	/** Ends a download that did not finish, and removes what it wrote. */
+	cancel(): void;
+	/** Puts an item that arrived whole in its place; null once it is there, or why it is not. */
+	finish(): Promise<FileError | null>;
+}
+
+/** Saves files and folders of another machine to this computer, as VS Code's Download... does. */
+export interface DesktopFileDownloads {
+	/**
+	 * Shows the system's save dialog for an item, starting at its name in the folder of the last
+	 * download; null when the person cancelled it or another dialog was open.
+	 */
+	choose(dialog: {
+		readonly button: string;
+		readonly name: string;
+		readonly title: string;
+	}): Promise<DesktopFileDownload | null>;
+}
+
 /** What only Desktop does for the File Bar, as VS Code's native host service does for its window. */
 export interface DesktopFileHostPort {
+	/**
+	 * Downloads to this computer, for a Workbench of another machine's Session; null in a Workbench of
+	 * this computer's Session, whose files are already on it.
+	 */
+	readonly downloads: DesktopFileDownloads | null;
 	/**
 	 * This computer's file manager, for a Workbench of this computer's Session; null in a Workbench
 	 * of another machine's Session, whose files are not on this computer.

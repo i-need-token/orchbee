@@ -449,7 +449,7 @@ No VS Code setting exists beyond this table; everything else stays at a fresh VS
 | `GitPort`             | Repository discovery; status and decoration stream; `show` at a reference; stage, unstage, discard, commit, fetch, pull, push, sync, publish, later operations; Git Output stream; prompt relay for credentials, host keys and the editor | 1; more in 4 |
 | `LocalHistoryPort`    | Entries, recorded only for saves made in the overlay; content; restore                                                                                                                                                                    | 4            |
 | `TransferPort`        | Download, upload, import of OS drops                                                                                                                                                                                                      | 2            |
-| `DesktopFileHostPort` | Native Save As dialog, Reveal in OS, where pasted and dropped files are on this computer, quit veto                                                                                                                                       | 1–2          |
+| `DesktopFileHostPort` | Native Save As dialog, downloads to this computer, Reveal in OS, where pasted and dropped files are on this computer, quit veto                                                                                                           | 1–2          |
 
 ### Alignment points
 

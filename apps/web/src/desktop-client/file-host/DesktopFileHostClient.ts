@@ -14,6 +14,7 @@ import type {
 	DesktopQuitGuard,
 } from '../../file-session';
 import type { DesktopSystem } from '../session-unavailable';
+import { DesktopFileDownloadClient } from './DesktopFileDownloadClient';
 
 /** What one document leaves the next, as `encodeEdits` writes it. */
 const HeldEditsSchema = z.array(
@@ -32,9 +33,10 @@ interface MachineHeldEdit extends DesktopHeldEdit {
 /**
  * The page's end of the file-host port, where the File Bar asks Desktop for what only it does: a
  * Workbench of this computer's Session reaches this computer's file manager through it, and one of
- * another machine's Session does not. Either answers Desktop's question about a quit through it, and
- * leaves its unsaved edits to the File Bar that shows its Workspaces next. The page asks the same
- * question before it leaves the Session it shows, and before a reload that cannot keep the edits.
+ * another machine's Session downloads to this computer. Either answers Desktop's question about a
+ * quit through it, and leaves its unsaved edits to the File Bar that shows its Workspaces next. The
+ * page asks the same question before it leaves the Session it shows, and before a reload that cannot
+ * keep the edits.
  */
 export class DesktopFileHostClient {
 	/** Edits hold a reload back, which the disconnected status says; its functions keep their identity. */
@@ -49,6 +51,7 @@ export class DesktopFileHostClient {
 	/** How many questions about unsaved edits show. */
 	#asking = 0;
 	#disposed = false;
+	readonly #downloads = new DesktopFileDownloadClient((message) => this.#post(message));
 	/** Edits that wait for a File Bar of their Workspace. */
 	#edits: MachineHeldEdit[] = [];
 	readonly #editsListeners = new Set<() => void>();
@@ -102,6 +105,7 @@ export class DesktopFileHostClient {
 	/** What a Workbench of this computer's Session, null, or of a saved machine's, may ask for. */
 	portFor(machine: string | null): DesktopFileHostPort {
 		return {
+			downloads: machine === null ? null : this.#downloads,
 			edits: this.#editsOf(machine),
 			local: machine === null ? this.#local : null,
 			quit: this.#quit,
@@ -142,6 +146,7 @@ export class DesktopFileHostClient {
 		this.#port.close();
 		for (const answer of this.#savingAs.values()) answer(null);
 		this.#savingAs.clear();
+		this.#downloads.dispose();
 	}
 
 	/** The unsaved edits of one machine's Session, which no other machine's File Bar ever shows. */
@@ -241,6 +246,12 @@ export class DesktopFileHostClient {
 			case 'desktop-file-host-edits-returned':
 				this.#keep(decodeEdits(message.edits));
 				this.#post({ type: 'desktop-file-host-edits-taken' });
+				break;
+			case 'desktop-file-host-download-answered':
+				this.#downloads.answered(message.downloadId, message.chosen);
+				break;
+			case 'desktop-file-host-download-stepped':
+				this.#downloads.stepped(message.stepId, message.failure);
 				break;
 		}
 	}

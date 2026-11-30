@@ -24,16 +24,61 @@ export const DESKTOP_HELD_EDITS_MAXIMUM_LENGTH = 16 * 1024 * 1024;
 
 /** A page's unsaved edits, which only the page encodes and decodes. */
 const DesktopHeldEditsSchema = z.string().min(1).max(DESKTOP_HELD_EDITS_MAXIMUM_LENGTH);
+/** The page's number for one download, for one of its steps or for one of the files it writes. */
+const DesktopDownloadIdSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+
+/** A line of text a system dialog shows. */
+const DesktopDialogTextSchema = z.string().min(1).max(4096);
+
+/** Where a step acts, by the names below the item; none for the item itself. */
+const DesktopDownloadNamesSchema = z.array(z.string().max(4096)).max(4096);
+
+/**
+ * One step of a download, which Main takes in order: a folder is made, a file is opened, takes its
+ * content and ends, or goes when its content does not come whole, and the item is put in its place once
+ * all of it arrived.
+ */
+const DesktopDownloadStepSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('folder'), names: DesktopDownloadNamesSchema }),
+	z.strictObject({
+		file: DesktopDownloadIdSchema,
+		kind: z.literal('file'),
+		names: DesktopDownloadNamesSchema,
+	}),
+	z.strictObject({
+		data: z.custom<Uint8Array>((value) => value instanceof Uint8Array),
+		file: DesktopDownloadIdSchema,
+		kind: z.literal('data'),
+	}),
+	z.strictObject({ file: DesktopDownloadIdSchema, kind: z.literal('end') }),
+	z.strictObject({ file: DesktopDownloadIdSchema, kind: z.literal('drop') }),
+	z.strictObject({ kind: z.literal('finish') }),
+]);
+
+/** Why this computer did not take a step of a download, named as the files backend names failures. */
+const DesktopDownloadFailureSchema = z.enum([
+	'busy',
+	'cancelled',
+	'disk-full',
+	'exists',
+	'failed',
+	'invalid-name',
+	'not-found',
+	'permission-denied',
+	'read-only',
+]);
 
 /**
  * What the page sends Main over the file-host port for the File Bar: for files of a Worker on this
  * computer, to show a file or folder selected in the system's file manager, as VS Code's Reveal in
  * File Explorer does, or to ask for a file to save as in the system's Save As dialog, starting at a
- * path, as VS Code's Save As does for a local file; whether it holds unsaved edits, each time that
- * changes; its answers to a question about a quit and to one about a reload; the unsaved edits it
- * leaves to the window's next document as it ends, null without any, which Main keeps in memory
- * alone while the window lives, as VS Code's hot exit keeps them over a reload; and that it took the
- * ones Main handed back. Each later request joins this union under its own `type`.
+ * path, as VS Code's Save As does for a local file; for files of a Worker elsewhere, to ask where to
+ * download one, in the system's save dialog, then each step of the download, or its end before it
+ * finished; whether it holds unsaved edits, each time that changes; its answers to a question about a
+ * quit and to one about a reload; the unsaved edits it leaves to the window's next document as it
+ * ends, null without any, which Main keeps in memory alone while the window lives, as VS Code's hot
+ * exit keeps them over a reload; and that it took the ones Main handed back. Each later request joins
+ * this union under its own `type`.
  */
 export const DesktopFileHostRendererMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -64,6 +109,23 @@ export const DesktopFileHostRendererMessageSchema = z.discriminatedUnion('type',
 		type: z.literal('desktop-file-host-edits-left'),
 	}),
 	z.strictObject({ type: z.literal('desktop-file-host-edits-taken') }),
+	z.strictObject({
+		button: DesktopDialogTextSchema,
+		downloadId: DesktopDownloadIdSchema,
+		name: DesktopDialogTextSchema,
+		title: DesktopDialogTextSchema,
+		type: z.literal('desktop-file-host-download-requested'),
+	}),
+	z.strictObject({
+		downloadId: DesktopDownloadIdSchema,
+		step: DesktopDownloadStepSchema,
+		stepId: DesktopDownloadIdSchema,
+		type: z.literal('desktop-file-host-download-step'),
+	}),
+	z.strictObject({
+		downloadId: DesktopDownloadIdSchema,
+		type: z.literal('desktop-file-host-download-cancelled'),
+	}),
 ]);
 
 /**
@@ -71,7 +133,8 @@ export const DesktopFileHostRendererMessageSchema = z.discriminatedUnion('type',
  * document, which waits while the page holds unsaved edits, as VS Code asks before it quits, and
  * which the page answers once, saying whether it may go ahead; a reload Main is about to do by
  * itself, which the page answers the same way; the path a Save As dialog chose, null when the person
- * cancelled it or another dialog was open; and, as the document connects, the unsaved edits the
+ * cancelled it or another dialog was open; whether the person chose where a download goes, which Main
+ * alone knows; how each step of one ended; and, as the document connects, the unsaved edits the
  * window's last document left.
  */
 export const DesktopFileHostMainMessageSchema = z.discriminatedUnion('type', [
@@ -92,7 +155,19 @@ export const DesktopFileHostMainMessageSchema = z.discriminatedUnion('type', [
 		edits: DesktopHeldEditsSchema,
 		type: z.literal('desktop-file-host-edits-returned'),
 	}),
+	z.strictObject({
+		chosen: z.boolean(),
+		downloadId: DesktopDownloadIdSchema,
+		type: z.literal('desktop-file-host-download-answered'),
+	}),
+	z.strictObject({
+		failure: DesktopDownloadFailureSchema.nullable(),
+		stepId: DesktopDownloadIdSchema,
+		type: z.literal('desktop-file-host-download-stepped'),
+	}),
 ]);
 
+export type DesktopDownloadFailure = z.infer<typeof DesktopDownloadFailureSchema>;
+export type DesktopDownloadStep = z.infer<typeof DesktopDownloadStepSchema>;
 export type DesktopFileHostMainMessage = z.infer<typeof DesktopFileHostMainMessageSchema>;
 export type DesktopFileHostRendererMessage = z.infer<typeof DesktopFileHostRendererMessageSchema>;

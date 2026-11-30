@@ -1,6 +1,7 @@
-import type { FileContent, FileError, FileReadOptions, FileResult } from '../../../file-session';
-import type { FilesChunk, FilesChunkEnd } from '../../server-connection';
-import { FILES_OPERATIONS, FILES_READ_CHUNK } from './files-contract';
+import type { FileContent, FileReadOptions, FileResult } from '../../../file-session';
+import type { FilesChunkEnd } from '../../server-connection';
+import { FILES_OPERATIONS } from './files-contract';
+import { fetchServerChunk, type ServerChunkAnswer } from './fetchServerChunk';
 import type { ServerFileChannel } from './ServerFileChannel';
 import { CANCELLED, fileFailure, unansweredError, untilAborted } from './server-file-exchange';
 
@@ -12,10 +13,6 @@ interface ReadFacts {
 	readonly mtimeMs: number;
 	readonly size: number;
 }
-
-type ChunkAnswer =
-	| { readonly chunk: FilesChunk; readonly kind: 'chunk' }
-	| { readonly error: FileError; readonly kind: 'error' };
 
 /** A text read's UTF-8 is at most three bytes for each byte of the file. */
 const TEXT_GROWTH = 3;
@@ -72,7 +69,7 @@ interface ChunkedReadOptions {
  * chunk but the last fills its length, so offsets are known before the chunks arrive.
  */
 class ChunkedRead {
-	readonly #answers = new Map<number, ChunkAnswer>();
+	readonly #answers = new Map<number, ServerChunkAnswer>();
 	/** The offset up to which chunks are asked for before the end is known. */
 	#ceiling = 0;
 	#consumed = 0;
@@ -121,37 +118,11 @@ class ChunkedRead {
 		const offset = this.#next;
 		this.#next += this.#options.channel.chunkLength;
 		this.#inFlight += 1;
-		void this.#fetch(offset).then((answer) => {
+		void fetchServerChunk(this.#options, offset).then((answer) => {
 			this.#inFlight -= 1;
 			this.#answers.set(offset, answer);
 			this.#pump();
 		});
-	}
-
-	async #fetch(offset: number): Promise<ChunkAnswer> {
-		const { channel, laneId, signal, transfer, workspaceId } = this.#options;
-		const request = FILES_READ_CHUNK.encode({
-			length: channel.chunkLength,
-			offset: offset.toString(),
-			op: 'fs.read-chunk',
-			transfer: transfer.toString(),
-			workspaceId,
-		});
-		if (request === null) return { error: { code: 'invalid-request' }, kind: 'error' };
-		const release = await channel.budget.enter('chunk', signal);
-		if (release === null) return { error: { code: 'cancelled' }, kind: 'error' };
-		try {
-			const answer = FILES_READ_CHUNK.decode(
-				await channel.connection.exchange(request, { laneId }),
-			);
-			if (answer === null) return { error: { code: 'failed' }, kind: 'error' };
-			channel.answered(answer.kind === 'error' ? answer.error : null);
-			return answer;
-		} catch (error) {
-			return { error: unansweredError(error), kind: 'error' };
-		} finally {
-			release();
-		}
 	}
 
 	#pump(): void {
@@ -166,7 +137,7 @@ class ChunkedRead {
 			this.#end(facts);
 			return;
 		}
-		const { channel, request, transfer } = this.#options;
+		const { channel, request } = this.#options;
 		if (request.mode === 'text' && facts.value.binary && request.forceText !== true) {
 			this.#end({ kind: 'ok', value: { kind: 'binary', version: version(facts.value) } });
 			return;
@@ -180,7 +151,7 @@ class ChunkedRead {
 				return;
 			}
 			const { chunk } = answer;
-			if (chunk.transfer !== transfer || chunk.offset !== BigInt(this.#consumed)) {
+			if (chunk.offset !== BigInt(this.#consumed)) {
 				this.#end(fileFailure('failed'));
 				return;
 			}

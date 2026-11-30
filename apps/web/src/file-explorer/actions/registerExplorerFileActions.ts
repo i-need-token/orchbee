@@ -16,6 +16,7 @@ import {
 	type FileExplorerActionCatalog,
 } from '../../file-explorer-actions';
 import type { ExplorerFileCommands } from '../model/ExplorerFileCommands';
+import type { ExplorerFileDownloads } from '../model/ExplorerFileDownloads';
 
 /** Where Action search lists an Action. */
 interface ActionCategory {
@@ -34,6 +35,8 @@ const TREE_CHANGED: ActionResult<void> = { code: 'explorer-tree-changed', kind: 
 interface ExplorerFileActionsOptions {
 	/** The file operations of the tree the Actions act on; null while there is none. */
 	readonly commands: ExplorerFileCommands | null;
+	/** The tree's downloads; null where there are none, which hides the command. */
+	readonly downloads: ExplorerFileDownloads | null;
 	/** The Explorer's own scope. */
 	readonly scope: ActionScope;
 	/** The adapter the Actions register through, which alone runs them. */
@@ -46,14 +49,15 @@ function enabledWhen(condition: boolean): ActionAvailability {
 
 /**
  * The Explorer's file operations as Actions: New File and New Folder, which Action search offers
- * as VS Code's command palette does, and the rows' Rename, Delete, Delete Permanently, Cut, Copy and
- * Paste with the Explorer's Undo and Redo, which it does not. Each is offered where VS Code's
- * Explorer offers its command and greyed where VS Code's precondition fails; a session that may not
- * change files greys the ones that change them and hides Cut, as VS Code hides it for a read-only
- * folder.
+ * as VS Code's command palette does, and the rows' Rename, Delete, Delete Permanently, Cut, Copy,
+ * Paste and Download with the Explorer's Undo and Redo, which it does not. Each is offered where VS
+ * Code's Explorer offers its command and greyed where VS Code's precondition fails; a session that may
+ * not change files greys the ones that change them, hides Cut, as VS Code hides it for a read-only
+ * folder, and hides Download, which the backend refuses such a session.
  */
 export function registerExplorerFileActions({
 	commands,
+	downloads,
 	scope,
 	typedRuntime,
 }: ExplorerFileActionsOptions): readonly ActionDisposable[] {
@@ -160,6 +164,14 @@ export function registerExplorerFileActions({
 			fileExplorerMessages.paste,
 			(context) => onRows(context, (shown) => enabledWhen(shown.editable && shown.canPaste)),
 			(shown) => shown.paste(),
+		),
+		// VS Code parity: explorer.download.
+		register(
+			FILE_EXPLORER_ACTION_IDS.download,
+			fileExplorerMessages.download,
+			(context) =>
+				onRows(context, (shown) => (downloads !== null && shown.editable ? ENABLED : HIDDEN)),
+			() => downloads?.download(),
 		),
 		// VS Code parity: the Explorer's implementation of undo and redo.
 		register(

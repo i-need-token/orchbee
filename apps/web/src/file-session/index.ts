@@ -26,6 +26,8 @@ export type { FilePathRules } from './file-resource';
 export type { FileError, FileResult } from './file-error';
 export type { FileGrantPort, FileGrantSource } from './file-grant-port';
 export type {
+	DesktopFileDownload,
+	DesktopFileDownloads,
 	DesktopFileHostPort,
 	DesktopHeldEdit,
 	DesktopHeldEdits,
@@ -47,7 +49,12 @@ export type {
 	FileTextSearchEnd,
 	FileTextSpan,
 } from './file-search-port';
-export type { FileImportItem, FileImportOutcome, FileTransferPort } from './file-transfer-port';
+export type {
+	FileExportFile,
+	FileImportItem,
+	FileImportOutcome,
+	FileTransferPort,
+} from './file-transfer-port';
 export type { FileUndoElement, FileUndoOutcome, FileUndoStack, FileUndoStep } from './file-undo';
 export type {
 	GitMutation,

@@ -6,6 +6,7 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.actions.cut': 'Cut',
 	'fileExplorer.actions.delete': 'Delete',
 	'fileExplorer.actions.deletePermanently': 'Delete Permanently',
+	'fileExplorer.actions.download': 'Download…',
 	'fileExplorer.actions.findInFolder': 'Find in Folder…',
 	'fileExplorer.actions.insertPaths': 'Insert Path into Terminal',
 	'fileExplorer.actions.newFile': 'New File…',
@@ -51,6 +52,11 @@ export const enUSFileExplorerMessages = {
 		'{shape, select, several {You are deleting files with unsaved changes. Do you want to continue?} folder {{count, plural, =1 {You are deleting a folder {name} with unsaved changes in 1 file. Do you want to continue?} other {You are deleting a folder {name} with unsaved changes in # files. Do you want to continue?}}} other {You are deleting {name} with unsaved changes. Do you want to continue?}}',
 	'fileExplorer.delete.unsavedDetail': 'Your changes will be lost if you don’t save them.',
 	'fileExplorer.empty.noDirectory': 'No directory configured.',
+	'fileExplorer.download.confirm': 'Download',
+	'fileExplorer.download.failed': 'Unable to download “{name}” ({reason})',
+	'fileExplorer.download.leftOut':
+		'{count, plural, =1 {“{name}” in “{folder}” was not downloaded.} other {# items in “{folder}” were not downloaded, among them “{name}”.}}',
+	'fileExplorer.download.title': 'Choose Where to Download',
 	'fileExplorer.find.folderMatches':
 		'{count, plural, =1 {Directory contains 1 match} other {Directory contains # matches}}',
 	'fileExplorer.find.subset':
@@ -97,6 +103,7 @@ export const enUSFileExplorerMessages = {
 		'{count, plural, =1 {Are you sure you want to paste “{name}”?} other {Are you sure you want to paste the following # items?}}',
 	'fileExplorer.progress.copying':
 		'{shape, select, folders {Copying {count} folders} files {Copying {count} files} other {Copying {count} files and folders}}',
+	'fileExplorer.progress.downloading': 'Downloading {name}',
 	'fileExplorer.progress.importing':
 		'{count, plural, =1 {Copying {name}} other {Copying # resources}}',
 	'fileExplorer.progress.label': 'Loading folders',

@@ -8,6 +8,7 @@ const ABSOLUTE = process.platform === 'win32' ? 'C:\\work\\notes.txt' : '/work/n
 function createBroker(saveAs: DesktopFileHostRuntime['saveAs'] = () => Promise.resolve(null)) {
 	const port = new FakeMessagePort();
 	const runtime = {
+		chooseDownload: vi.fn<DesktopFileHostRuntime['chooseDownload']>(() => Promise.resolve(null)),
 		editsLeft: vi.fn<DesktopFileHostRuntime['editsLeft']>(),
 		editsTaken: vi.fn<DesktopFileHostRuntime['editsTaken']>(),
 		ended: vi.fn<DesktopFileHostRuntime['ended']>(),
