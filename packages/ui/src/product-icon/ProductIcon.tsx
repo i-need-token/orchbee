@@ -55,10 +55,13 @@ export type ProductIconName =
 	| 'panels'
 	| 'pin'
 	| 'pin-unsaved'
+	| 'preserve-case'
 	| 'question'
 	| 'refresh'
 	| 'regex'
 	| 'remove'
+	| 'replace'
+	| 'replace-all'
 	| 'repo'
 	| 'restore'
 	| 'search'
@@ -145,10 +148,13 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'panels' && styles['panels'],
 				name === 'pin' && styles['pin'],
 				name === 'pin-unsaved' && styles['pinUnsaved'],
+				name === 'preserve-case' && styles['preserveCase'],
 				name === 'question' && styles['question'],
 				name === 'refresh' && styles['refresh'],
 				name === 'regex' && styles['regex'],
 				name === 'remove' && styles['remove'],
+				name === 'replace' && styles['replace'],
+				name === 'replace-all' && styles['replaceAll'],
 				name === 'repo' && styles['repo'],
 				name === 'restore' && styles['restore'],
 				name === 'search' && styles['search'],

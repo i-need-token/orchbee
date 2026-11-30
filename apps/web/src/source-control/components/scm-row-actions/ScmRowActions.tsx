@@ -1,12 +1,7 @@
-import {
-	ProductIcon,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-	type ProductIconName,
-} from '@orchbee/ui/components';
+import type { ProductIconName } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
+import { VirtualTreeRowAction } from '../../../virtual-tree';
 import type { ScmRowCommand } from '../../model/scm-menus';
 import styles from './ScmRowActions.module.css';
 
@@ -34,12 +29,7 @@ interface ScmRowActionsProps {
 	readonly onRun: (command: ScmRowCommand) => void;
 }
 
-/**
- * A row's inline buttons, VS Code's `inline` menu group, left to right. The row decides when they
- * show; Tab moves from the tree to the first of the focused row's. A click leaves focus where it was,
- * as VS Code's action items do, so a question the button asks gives it back there even when the
- * button's row is gone by then.
- */
+/** A row's inline buttons, VS Code's `inline` menu group, left to right. */
 export function ScmRowActions({ actions, onRun }: ScmRowActionsProps): ReactNode {
 	return (
 		<span className={styles['root']}>
@@ -47,23 +37,12 @@ export function ScmRowActions({ actions, onRun }: ScmRowActionsProps): ReactNode
 				const icon = COMMAND_ICONS[command];
 				if (icon === undefined) return null;
 				return (
-					<Tooltip key={command}>
-						<TooltipTrigger
-							render={
-								<button
-									aria-label={label}
-									className={styles['action']}
-									tabIndex={0}
-									type='button'
-									onClick={() => onRun(command)}
-									onMouseDown={(event) => event.preventDefault()}
-								/>
-							}
-						>
-							<ProductIcon name={icon} size='section-action' />
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>{label}</TooltipContent>
-					</Tooltip>
+					<VirtualTreeRowAction
+						icon={icon}
+						key={command}
+						label={label}
+						onRun={() => onRun(command)}
+					/>
 				);
 			})}
 		</span>

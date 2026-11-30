@@ -5,7 +5,11 @@ import type { ComponentType, PointerEvent, ReactElement } from 'react';
 
 import type { FileExplorerProps } from '../file-explorer';
 import type { FileOverlayChanges } from '../file-overlay';
-import type { FileSearchOpenText, SearchViewFindRequest } from '../file-search';
+import type {
+	FileSearchOpenText,
+	SearchViewFindRequest,
+	SearchViewQuestions,
+} from '../file-search';
 import type { FileResource, FileWorkspaceSession } from '../file-session';
 import type { SourceControlNotifications, SourceControlQuickInput } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
@@ -88,6 +92,8 @@ export interface FileBarColumnProps {
 	readonly openTexts: FileBarOpenTexts;
 	/** Which platform's keys the views answer to, as VS Code's lists do on it. */
 	readonly platform: KeyboardShortcutPlatform;
+	/** The window's modal dialog, where the views ask what VS Code asks in one. */
+	readonly questions: SearchViewQuestions;
 	/**
 	 * The latest Find in Files or Find in Folder ask for the Search view, which takes it once; null
 	 * before the first.

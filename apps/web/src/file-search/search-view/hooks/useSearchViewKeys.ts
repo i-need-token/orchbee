@@ -10,18 +10,19 @@ import { flushSync } from 'react-dom';
 
 import type { VirtualTreeModel } from '../../../virtual-tree';
 import type { TextSearchInput } from '../../model';
-import type { FileTextSearch } from '../../text-search';
+import type { FileTextSearch, TextSearchReplaceBox } from '../../text-search';
 import type { SearchTreeItem } from '../types/search-tree-item';
 
 type SearchViewKey =
 	| 'caseSensitive'
 	| 'nextInput'
+	| 'preserveCase'
 	| 'previousInput'
 	| 'regex'
 	| 'toggleDetails'
 	| 'wholeWord';
 
-type SearchToggle = 'caseSensitive' | 'regex' | 'wholeWord';
+type SearchToggle = 'caseSensitive' | 'preserveCase' | 'regex' | 'wholeWord';
 
 const chordOn = (
 	code: string,
@@ -43,6 +44,10 @@ const SEARCH_VIEW_KEYS: Readonly<
 		standard: { code: 'KeyC', modifiers: ['alt'] },
 	},
 	nextInput: chordOn('ArrowDown', ['mod']),
+	preserveCase: {
+		apple: { code: 'KeyP', modifiers: ['alt', 'mod'] },
+		standard: { code: 'KeyP', modifiers: ['alt'] },
+	},
 	previousInput: chordOn('ArrowUp', ['mod']),
 	regex: {
 		apple: { code: 'KeyR', modifiers: ['alt', 'mod'] },
@@ -58,6 +63,7 @@ const KEYS: readonly SearchViewKey[] = [
 	'caseSensitive',
 	'wholeWord',
 	'regex',
+	'preserveCase',
 	'nextInput',
 	'previousInput',
 	'toggleDetails',
@@ -70,6 +76,8 @@ interface SearchViewKeysOptions {
 	readonly input: TextSearchInput;
 	readonly model: VirtualTreeModel<string, SearchTreeItem> | null;
 	readonly platform: KeyboardShortcutPlatform;
+	readonly replace: TextSearchReplaceBox;
+	readonly replaceBoxReference: React.RefObject<HTMLInputElement | null>;
 	readonly search: FileTextSearch | null;
 	readonly searchBoxReference: React.RefObject<HTMLInputElement | null>;
 	readonly setDetailsShown: (shown: boolean) => void;
@@ -93,7 +101,8 @@ function focusBox(box: HTMLInputElement | null): void {
 /**
  * The keys VS Code's Search view answers while it has focus. Match Case, Match Whole Word and Use
  * Regular Expression toggle and search at once, except that on a Mac Match Case leaves its key to a
- * focused file or folder row. Mod+Down moves from the search box to files to include while the
+ * focused file or folder row, and Preserve Case toggles where the view replaces. Mod+Down moves from
+ * the search box to the replace box while it shows, from either to files to include while the
  * details show, else to the results, from files to include to files to exclude and from there to the
  * results, which select a row if none is; Mod+Up moves back, from the results only on their first
  * row. Mod+Shift+J toggles the details.
@@ -105,11 +114,18 @@ export function useSearchViewKeys({
 	input,
 	model,
 	platform,
+	replace,
+	replaceBoxReference,
 	search,
 	searchBoxReference,
 	setDetailsShown,
 	treeReference,
 }: SearchViewKeysOptions): SearchViewKeys {
+	const replaceShown = search?.replaces === true && replace.shown;
+	/** VS Code's `focus(true, true)`: the replace box while it shows, else the search box. */
+	const focusSearchOrReplace = (): void => {
+		focusBox(replaceShown ? replaceBoxReference.current : searchBoxReference.current);
+	};
 	const showDetails = (): void => {
 		// The boxes are hidden until the details show, and a hidden box takes no focus.
 		flushSync(() => setDetailsShown(true));
@@ -144,10 +160,14 @@ export function useSearchViewKeys({
 		const index = model.indexOf(model.focus);
 		return index < 0 ? null : model.rowAt(index).element;
 	};
-	const toggle = (option: SearchToggle): boolean => {
+	const toggle = (option: Exclude<SearchToggle, 'preserveCase'>): boolean => {
 		if (search === null) return false;
 		search.update({ ...input, [option]: !input[option] }, 'now');
 		return true;
+	};
+	const leaveSearchOrReplace = (): void => {
+		if (detailsShown) focusBox(includesBoxReference.current);
+		else selectTree();
 	};
 	const run = (key: SearchViewKey, target: EventTarget | null): boolean => {
 		const inTree = target instanceof Node && treeReference.current?.contains(target) === true;
@@ -160,13 +180,21 @@ export function useSearchViewKeys({
 			case 'regex':
 			case 'wholeWord':
 				return toggle(key);
+			case 'preserveCase':
+				if (search?.replaces !== true) return false;
+				search.setReplace({ ...replace, preserveCase: !replace.preserveCase });
+				return true;
 			case 'toggleDetails':
 				toggleDetails();
 				return true;
 			case 'nextInput':
 				if (target === searchBoxReference.current) {
-					if (detailsShown) focusBox(includesBoxReference.current);
-					else selectTree();
+					if (replaceShown) focusBox(replaceBoxReference.current);
+					else leaveSearchOrReplace();
+					return true;
+				}
+				if (target === replaceBoxReference.current) {
+					leaveSearchOrReplace();
 					return true;
 				}
 				if (target === includesBoxReference.current) {
@@ -175,8 +203,12 @@ export function useSearchViewKeys({
 				}
 				return target === excludesBoxReference.current && selectTree();
 			case 'previousInput': {
-				if (target === includesBoxReference.current) {
+				if (target === replaceBoxReference.current) {
 					focusBox(searchBoxReference.current);
+					return true;
+				}
+				if (target === includesBoxReference.current) {
+					focusSearchOrReplace();
 					return true;
 				}
 				if (target === excludesBoxReference.current) {
@@ -185,7 +217,8 @@ export function useSearchViewKeys({
 				}
 				const first = model === null || model.rowCount === 0 ? null : model.rowAt(0).key;
 				if (!inTree || first === null || model?.focus !== first) return false;
-				focusBox(detailsShown ? excludesBoxReference.current : searchBoxReference.current);
+				if (detailsShown) focusBox(excludesBoxReference.current);
+				else focusSearchOrReplace();
 				return true;
 			}
 		}
@@ -208,6 +241,7 @@ export function useSearchViewKeys({
 	return {
 		labels: {
 			caseSensitive: label('caseSensitive'),
+			preserveCase: label('preserveCase'),
 			regex: label('regex'),
 			wholeWord: label('wholeWord'),
 		},

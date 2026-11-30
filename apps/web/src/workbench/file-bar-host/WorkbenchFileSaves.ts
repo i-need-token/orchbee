@@ -1,6 +1,6 @@
 import { fileOverlayMessages, type MessageDescriptor } from '@orchbee/i18n';
 
-import type { CodeEditorSaveOptions } from '../../code-editor';
+import type { CodeEditorSaveOptions, CodeEditorSaveOutcome } from '../../code-editor';
 import { splitFileTabPath } from '../../file-overlay';
 import type { FileError } from '../../file-session';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
@@ -82,13 +82,22 @@ export class WorkbenchFileSaves {
 		options: CodeEditorSaveOptions,
 		fromConflict = false,
 	): Promise<boolean> {
+		return (await this.write(target, options, fromConflict)).kind !== 'failed';
+	}
+
+	/** Saves the file as `save` does, and answers how the save ended. */
+	public async write(
+		target: WorkbenchFileSaveTarget,
+		options: CodeEditorSaveOptions,
+		fromConflict = false,
+	): Promise<CodeEditorSaveOutcome> {
 		this.withdraw(target);
 		const outcome = await target.document.save(options);
-		if (outcome.kind !== 'failed') return true;
+		if (outcome.kind !== 'failed') return outcome;
 		const { code } = outcome.error;
 		if (fromConflict && code === 'content-newer') this.showConflictHelp(target);
 		else if (code !== 'cancelled') this.saveFailed(target, code);
-		return false;
+		return outcome;
 	}
 
 	/**

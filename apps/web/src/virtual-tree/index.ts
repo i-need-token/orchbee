@@ -1,6 +1,7 @@
 export { VirtualTree } from './VirtualTree';
 export type { VirtualTreeProps } from './VirtualTree';
 export { VirtualTreeLabel } from './components/virtual-tree-label/VirtualTreeLabel';
+export { VirtualTreeRowAction } from './components/virtual-tree-row-action/VirtualTreeRowAction';
 export { VirtualTreeSegments } from './components/virtual-tree-segments/VirtualTreeSegments';
 export { VirtualTreeModel } from './model/VirtualTreeModel';
 export type {

@@ -7,6 +7,8 @@ import type { FileSearchOpenText, TextSearchSeed } from '../../file-search';
 import { FileSessionRegistry } from '../../file-session';
 import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
 import { useWorkbenchNotificationQueue } from '../components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
+import { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
+import { WorkbenchQuestionDialog } from '../components/workbench-question-dialog/WorkbenchQuestionDialog';
 import { WorkbenchQuickInputSurface } from '../components/workbench-search-surface/components/workbench-quick-input-surface/WorkbenchQuickInputSurface';
 import { useWorkbenchQuickInputSessions } from '../components/workbench-search-surface/hooks/useWorkbenchQuickInputSessions';
 import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
@@ -17,6 +19,7 @@ import { useWorkbenchQuitQuestion } from './useWorkbenchQuitQuestion';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
+import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
@@ -50,6 +53,7 @@ export function useWorkbenchFileBarHost({
 }: WorkbenchFileBarHostOptions): WorkbenchFileBarHostView {
 	const quickInput = useWorkbenchQuickInputSessions();
 	const notifications = useWorkbenchNotificationQueue();
+	const [questions] = React.useState(() => new WorkbenchQuestions());
 	const terminalPathDrops = React.useMemo(
 		() => new WorkbenchTerminalPathDrops(actionRuntime, view.reportActionOutcome),
 		[actionRuntime, view.reportActionOutcome],
@@ -175,7 +179,8 @@ export function useWorkbenchFileBarHost({
 	);
 	// Search reads the text documents the Workspace's file tabs hold, in the row's order, as VS Code
 	// searches the models of its open editors; a tab never shown holds none, and its file is read
-	// from the disk.
+	// from the disk. A replace edits the text of a tab whose file can be written, and saves it as
+	// Save does.
 	const openTexts = useMemoizedFn((id: string): readonly FileSearchOpenText[] => {
 		const { store } = tabsOf(id);
 		const contents = contentsOf(id, store);
@@ -183,8 +188,19 @@ export function useWorkbenchFileBarHost({
 		const texts: FileSearchOpenText[] = [];
 		for (const tab of store.state.getState().tabs.tabs) {
 			if (tab.input.kind !== 'file') continue;
-			const state = contents.textDocument(tab.id)?.getState();
-			if (state?.kind === 'text') texts.push({ model: state.model, resource: tab.input.resource });
+			const document = contents.textDocument(tab.id);
+			const state = document?.getState();
+			if (document === null || state?.kind !== 'text') continue;
+			const { resource } = tab.input;
+			const { model } = state;
+			const save = () => saveText({ document, resource, workspaceId: id });
+			texts.push({
+				document: document.writable
+					? { encoding: state.content.encoding, model, save, unsaved: state.unsaved }
+					: null,
+				model,
+				resource,
+			});
 		}
 		return texts;
 	});
@@ -209,7 +225,11 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 		workspaceIds,
 	});
-	const { content: tabContent, saves: fileSaves } = useWorkbenchFileSaves({
+	const {
+		content: tabContent,
+		saveText,
+		saves: fileSaves,
+	} = useWorkbenchFileSaves({
 		actionScope: view.actionScope,
 		contents: fileTabContents.shown,
 		localFileHost,
@@ -226,6 +246,15 @@ export function useWorkbenchFileBarHost({
 		saves: fileSaves,
 		subscribeTabs: fileOverlay.subscribeTabs,
 		unsavedTabs: fileOverlay.unsavedTabs,
+	});
+	useWorkbenchSearchUndo({
+		actionScope: view.actionScope,
+		contents: fileTabContents.shown,
+		fileOperations,
+		notifications,
+		questions,
+		typedRuntime: fileOverlay.typedRuntime,
+		workspaceId,
 	});
 	const codeEditor = useWorkbenchCodeEditor({
 		actionRuntime,
@@ -254,6 +283,8 @@ export function useWorkbenchFileBarHost({
 		notifications,
 		openTerminalFile,
 		openTexts,
+		QuestionDialog: WorkbenchQuestionDialog,
+		questions,
 		quickInput,
 		QuickInputSurface: WorkbenchQuickInputSurface,
 		quitQuestion,

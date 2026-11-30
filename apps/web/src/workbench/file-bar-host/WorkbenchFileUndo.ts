@@ -3,6 +3,7 @@ import type {
 	FileUndoElement,
 	FileUndoOutcome,
 	FileUndoStack,
+	FileUndoStep,
 } from '../../file-session';
 
 /** How many changes a Workspace keeps to undo; the oldest go first past it. */
@@ -13,10 +14,12 @@ const DECLINED: FileUndoOutcome = { kind: 'declined' };
 /**
  * One Workspace's undo stack for its files, as VS Code's undo service keeps a workspace element on
  * the stack of each resource it touched. Undo takes the source's newest change, asking first where
- * the change asks for it, and Redo the oldest change the source undid. Pushing a change drops the
- * undone changes that touched any of its resources, and a failed undo or redo drops every change
- * that touched any of the failed one's, as VS Code drops those resources' stacks. One undo or redo
- * runs at a time; another asked meanwhile does nothing.
+ * the change asks for it, and Redo the oldest change the source undid; a file's editor takes back
+ * the newest change that touched the file, wholly or in part, as VS Code's editor takes the top of
+ * that file's stack. Pushing a change drops the undone changes that touched any of its resources,
+ * and a failed undo or redo drops every change that touched any of the failed one's, as VS Code
+ * drops those resources' stacks. One undo or redo runs at a time; another asked meanwhile does
+ * nothing.
  */
 export class WorkbenchFileUndo implements FileUndoStack {
 	readonly #aborted = new AbortController();
@@ -33,6 +36,14 @@ export class WorkbenchFileUndo implements FileUndoStack {
 
 	canUndo(source: string): boolean {
 		return !this.#busy && this.#past.some((element) => element.source === source);
+	}
+
+	newest(resource: string): FileUndoElement | null {
+		for (let index = this.#past.length - 1; index >= 0; index -= 1) {
+			const element = this.#past[index];
+			if (element?.resources.includes(resource) === true) return element;
+		}
+		return null;
 	}
 
 	push(element: FileUndoElement): void {
@@ -79,6 +90,32 @@ export class WorkbenchFileUndo implements FileUndoStack {
 			() => {
 				this.#past = this.#past.filter((each) => each !== element);
 				this.#future.unshift(element);
+			},
+		);
+	}
+
+	async undoElement(
+		element: FileUndoElement,
+		step: (signal: AbortSignal) => Promise<FileUndoStep>,
+	): Promise<FileUndoOutcome> {
+		if (this.#busy || !this.#past.includes(element)) return NONE;
+		let whole = false;
+		return this.#run(
+			element,
+			async () => {
+				const result = await step(this.#aborted.signal);
+				if (result === 'part' || result === 'whole') {
+					whole = result === 'whole';
+					return null;
+				}
+				return result;
+			},
+			() => {
+				// What is left of an element taken back in part stays where it was; one left with
+				// nothing is gone, and one taken back whole waits to be made again.
+				if (!whole && element.resources.length > 0) return;
+				this.#past = this.#past.filter((each) => each !== element);
+				if (whole) this.#future.unshift(element);
 			},
 		);
 	}

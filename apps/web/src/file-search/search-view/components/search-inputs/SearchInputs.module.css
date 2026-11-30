@@ -8,13 +8,87 @@
 		var(--ob-ref-space-5);
 }
 
+/* The search box and the replace box, with VS Code's 16px Toggle Replace in the room before them,
+   2px from the view's edge. */
+.widget {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1-5);
+}
+
+.toggleReplace {
+	position: absolute;
+	inset-block: var(--ob-ref-space-0);
+	inset-inline-start: calc(-1 * (var(--ob-ref-space-4) + var(--ob-ref-space-0-5)));
+	display: inline-flex;
+	width: var(--ob-ref-space-4);
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-icon-secondary);
+	cursor: default;
+}
+
+.toggleReplace:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
+}
+
+.toggleReplace:focus-visible,
+.replaceAll:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+/* VS Code's replace box, with Replace All after it. */
+.replaceRow {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+}
+
+.replaceRow .field {
+	flex: 1;
+}
+
+.replaceAll {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-icon-primary);
+	cursor: default;
+}
+
+.replaceAll:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.replaceAll[aria-disabled='true'] {
+	background: none;
+	color: var(--ob-sys-color-icon-disabled);
+}
+
 /* The toggles sit inside a box's end, as in VS Code's find input. */
 .field {
 	position: relative;
 	min-width: var(--ob-ref-space-0);
 }
 
-.field .searchBox {
+.field .searchBox,
+.field .replaceBox {
 	min-width: var(--ob-ref-space-0);
 	height: var(--ob-ref-size-control-sm);
 	padding-inline-end: calc(
@@ -23,11 +97,16 @@
 	font: var(--ob-sys-typography-label-md);
 }
 
+.field .replaceBox {
+	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-2));
+}
+
 .field .excludesBox {
 	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-2));
 }
 
 .field .searchBox:focus-visible,
+.field .replaceBox:focus-visible,
 .details .patternBox:focus-visible,
 .field .excludesBox:focus-visible {
 	box-shadow: none;

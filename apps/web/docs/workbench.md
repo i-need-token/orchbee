@@ -255,10 +255,14 @@ or copy in any Workspace's Explorer fills and a paste on the same machine reads;
 overlay tabs, which follow the files those operations move and close for the files they delete; and
 each Workspace's undo stack, a `WorkbenchFileUndo` that lives while the Workspace does and goes with
 it. The stack holds the `file-session` module's `FileUndoElement`s, each named by the view that
-made it, whose own Undo and Redo take only its elements. An undo or a redo holds the Workspace's
-file session while it runs, since the session the change was made in may have closed with the
-Workspace's switch. Search's Replace All is to push one element for every file it changed, under
-its own source, whose steps check each file before they touch it.
+made it, whose own Undo and Redo take only its elements, while a text editor's Undo takes back the
+newest element of its file through `undoElement`, wholly or in part. An undo or a redo holds the
+Workspace's file session while it runs, since the session the change was made in may have closed
+with the Workspace's switch. Each replace from the Search view pushes one element, under the
+`search` source, for every file it changed; its steps check each file by its SHA-256, or an open
+tab's model by its version, before they touch it. As VS Code's undo service does, the editor's Undo
+of such an element asks whether to take it back in every file, and once another of its files has
+changed, takes it back in the editor's file alone and says which files changed.
 
 #### File Bar host
 
@@ -285,8 +289,12 @@ trees. A path typed past the root is stated alone and never listed, and it opens
 Search reads the open tabs' text before the files on disk, as VS Code searches its open editors
 first: the host's `openTexts` hands it the text document of each of the Workspace's file tabs that
 holds one, unsaved edits included, and the Server's results for those files are dropped. A tab
-never shown holds no document, so its file is read from the disk. What a Workspace's boxes held
-stays while the File Bar's column does, for the 50 Workspaces shown last.
+never shown holds no document, so its file is read from the disk. A replace edits a writable tab's
+text in its model, as one step of the model's own undo, and saves the tab through the overlay's
+save, as VS Code's bulk edit does; it writes any other file over the version it read, keeping the
+file's encoding, BOM and line breaks, and a file whose text no longer holds what the search found
+keeps it. What a Workspace's boxes held, the replace box's too, stays while the File Bar's column
+does, for the 50 Workspaces shown last.
 
 A window that offers the File Bar awaits both before it builds anything that lists, opens or shows
 a part of the File Bar, then hands the host's shortcut rows to the shortcut settings and the host to

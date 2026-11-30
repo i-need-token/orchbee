@@ -656,6 +656,7 @@ export function Workbench({
 						onSelectView={fileBarContent.onSelectView}
 						openFile={fileBarView.fileOverlay.openFile}
 						openTexts={fileBarView.openTexts}
+						questions={fileBarView.questions}
 						platform={shortcutPlatform}
 						quickInput={fileBarView.quickInput}
 						reportActionOutcome={view.reportActionOutcome}
@@ -803,6 +804,7 @@ export function Workbench({
 			) : (
 				<div className={styles['noticeColumn']}>
 					<fileBarView.NotificationCards queue={fileBarView.notifications} />
+					<fileBarView.QuestionDialog questions={fileBarView.questions} />
 					{statusNotice}
 				</div>
 			)}

@@ -243,7 +243,7 @@ describe('CodeEditorTextDocument saves', () => {
 		const overwritten = document.save({ overwrite: true });
 		expect(writes[1]?.request.precondition).toBe('none');
 		writes[1]?.resolve(WRITTEN);
-		expect(await overwritten).toEqual({ kind: 'saved' });
+		expect(await overwritten).toEqual({ kind: 'saved', version: WRITTEN.value.version });
 		expect(unsaved()).toBe(false);
 	});
 

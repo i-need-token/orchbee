@@ -1,4 +1,4 @@
-import type { ActionScope } from '@orchbee/actions';
+import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileSearchMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
@@ -6,10 +6,21 @@ import { ViewProgress } from '@orchbee/ui/components';
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import type { FileOverlayOpenFile } from '../../file-overlay';
-import type { FileWorkspaceSession } from '../../file-session';
+import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
+import type { FileSessionHold, FileUndoStack, FileWorkspaceSession } from '../../file-session';
 import { VirtualTree, type VirtualTreeRow, type VirtualTreeRowState } from '../../virtual-tree';
+import {
+	useWorkbenchKeyboardScope,
+	type WorkbenchKeyboardScope,
+} from '../../workbench-keyboard-scopes';
 import type { TextSearchInput } from '../model';
-import type { FileSearchOpenText, TextSearchState, TextSearchTrigger } from '../text-search';
+import type {
+	FileSearchOpenText,
+	TextSearchReplaceBox,
+	TextSearchState,
+	TextSearchTrigger,
+	TextSearchUndo,
+} from '../text-search';
 import { SearchHeader } from './components/search-header/SearchHeader';
 import { SearchInputs } from './components/search-inputs/SearchInputs';
 import { SearchMessages } from './components/search-messages/SearchMessages';
@@ -17,36 +28,61 @@ import { SearchResultRow } from './components/search-result-row/SearchResultRow'
 import { useSearchFind } from './hooks/useSearchFind';
 import { useSearchFocus } from './hooks/useSearchFocus';
 import { useSearchOpen } from './hooks/useSearchOpen';
+import { useSearchReplace } from './hooks/useSearchReplace';
 import { useSearchResultsTree } from './hooks/useSearchResultsTree';
 import { useSearchViewKeys } from './hooks/useSearchViewKeys';
 import { useTextSearch } from './hooks/useTextSearch';
 import type { SearchTreeItem } from './types/search-tree-item';
 import type { SearchViewFindRequest } from './types/search-view-find';
 import type { SearchViewFocus } from './types/search-view-focus';
+import type { SearchViewNotifications, SearchViewQuestions } from './types/search-view-ports';
+import { searchReplaceState } from './utils/searchReplaceState';
 import styles from './SearchView.module.css';
 
 /** VS Code's 22px result rows, which also leave one row of room below the last. */
 const ROW_HEIGHT = 22;
 
+/** Where a Workspace's replaces keep their change for Undo. */
+interface SearchViewFileOperations {
+	/** Holds a Workspace's file session while an undo runs; null once the Workspace is gone. */
+	hold(workspaceId: string): FileSessionHold | null;
+	/** A Workspace's undo stack for its files, which the Explorer's changes share. */
+	undo(workspaceId: string): FileUndoStack;
+}
+
 export interface SearchViewProps {
-	/** The scope the view runs the overlay's open Action in. */
+	/** Where the view's Actions register. */
+	readonly actionRuntime: ActionRuntime;
+	/** The scope the view's own scope nests in, where it runs the overlay's open Action. */
 	readonly actionScope: ActionScope;
+	readonly fileOperations: SearchViewFileOperations;
 	/** The latest Find in Files or Find in Folder ask, which the view takes once it can search. */
 	readonly find: SearchViewFindRequest | null;
+	/** Where a replace reports the files it could not replace in. */
+	readonly notifications: SearchViewNotifications;
 	/** Opens a match in the file overlay. */
 	readonly openFile: FileOverlayOpenFile;
 	/** The text a Workspace's open tabs hold, unsaved edits included, which each search reads first. */
 	readonly openTexts: (workspaceId: string) => readonly FileSearchOpenText[];
 	/** Which platform's keys the results answer to. */
 	readonly platform: KeyboardShortcutPlatform;
+	/** Where Replace All asks before it replaces. */
+	readonly questions: SearchViewQuestions;
 	/** Receives what moves focus into the view. */
 	readonly ref?: Ref<SearchViewFocus> | undefined;
 	/** Gives the keys back to the current terminal, as Escape does once the view has nothing to stop. */
 	readonly returnToTerminal: () => void;
 	/** The active Workspace's file session; null while there is none to search. */
 	readonly session: FileWorkspaceSession | null;
+	/** The keys bound to an Action, which its button's tooltip shows; undefined for none. */
+	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** Whether the File Bar shows the view, which a search that follows the root waits for. */
 	readonly shown: boolean;
+}
+
+/** A row's inline button's name: VS Code's command title with its key. */
+function withKey(label: string, key: string | undefined): string {
+	return key === undefined ? label : `${label} (${key})`;
 }
 
 /** VS Code's message under the search box: why its text could not be searched. */
@@ -71,38 +107,81 @@ function errorText(intl: IntlShape, state: TextSearchState | null): string | nul
 }
 
 /**
- * The File Bar's Search view, VS Code's without Replace: its title Actions, the search box with
- * Match Case, Match Whole Word and Use Regular Expression, files to include and exclude behind
- * Toggle Search Details, the messages that count the results or say why there are none, and the
+ * The File Bar's Search view, VS Code's: its title Actions, Toggle Replace where the files can be
+ * written, the search box with Match Case, Match Whole Word and Use Regular Expression, the replace
+ * box with Preserve Case and Replace All, files to include and exclude behind Toggle Search Details,
+ * the messages that count the results, say why there are none or what Replace All replaced, and the
  * results, which stream in as the search finds them, the open tabs' text first, and open a match in
- * the file overlay at its place. Escape stops a running search, and once nothing runs gives the keys
- * back to the current terminal. VS Code's keys move between the boxes and the results and toggle the
- * options and the details, and Find in Files and Find in Folder fill the boxes as they show the view.
+ * the file overlay at its place. While the replace box shows over results, the rows show what
+ * replaces each match and offer Replace or Replace All. Escape stops a running search, and once
+ * nothing runs gives the keys back to the current terminal. VS Code's keys move between the boxes
+ * and the results, toggle the options and the details, and replace from the results, and Find in
+ * Files, Replace in Files and Find in Folder fill the boxes as they show the view.
  */
 export function SearchView({
+	actionRuntime,
 	actionScope,
+	fileOperations,
 	find,
+	notifications,
 	openFile,
 	openTexts,
 	platform,
+	questions,
 	ref,
 	returnToTerminal,
 	session,
+	shortcutLabelForAction,
 	shown,
 }: SearchViewProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const rootReference = useRef<HTMLDivElement>(null);
 	const searchBoxReference = useRef<HTMLInputElement>(null);
+	const replaceBoxReference = useRef<HTMLInputElement>(null);
 	const includesBoxReference = useRef<HTMLInputElement>(null);
 	const excludesBoxReference = useRef<HTMLInputElement>(null);
 	const treeReference = useRef<HTMLDivElement>(null);
 	const [detailsShown, setDetailsShown] = useState(false);
-	const { input, search, state } = useTextSearch({ openTexts, session, shown });
+	const undo = useMemoizedFn(
+		(workspaceId: string): TextSearchUndo => ({
+			hold: () => fileOperations.hold(workspaceId),
+			stack: fileOperations.undo(workspaceId),
+		}),
+	);
+	const { input, replace, search, state } = useTextSearch({ openTexts, session, shown, undo });
 	const resultsTree = useSearchResultsTree(state);
 	const rules = search?.rules ?? null;
 	const root = state?.root ?? null;
 	const hasResults = (state?.fileCount ?? 0) > 0;
 	const focus = useSearchFocus(ref, searchBoxReference, treeReference, hasResults);
-	const open = useSearchOpen(openFile, actionScope, session);
+	const open = useSearchOpen(
+		openFile,
+		actionScope,
+		session,
+		searchReplaceState(search, state).replacement,
+	);
+	const replacing = useSearchReplace({
+		actionRuntime,
+		actionScope,
+		model: resultsTree.model,
+		notifications,
+		open: open.open,
+		questions,
+		search,
+		showGroups: resultsTree.showGroups,
+		state,
+		treeReference,
+	});
+	// The view's keys resolve in its own scope, where its Actions register.
+	const keyboardScope = useMemo(
+		(): WorkbenchKeyboardScope => ({ actionScope: replacing.scope, kind: 'file-bar' }),
+		[replacing.scope],
+	);
+	useWorkbenchKeyboardScope(rootReference, keyboardScope);
+	const treeKeyboardScope = useMemo(
+		() => ({ actionScope: replacing.scope, widget: 'search' }),
+		[replacing.scope],
+	);
 	const keys = useSearchViewKeys({
 		detailsShown,
 		excludesBoxReference,
@@ -110,27 +189,65 @@ export function SearchView({
 		input,
 		model: resultsTree.model,
 		platform,
+		replace,
+		replaceBoxReference,
 		search,
 		searchBoxReference,
 		setDetailsShown,
 		treeReference,
 	});
 	const showDetails = useMemoizedFn(() => setDetailsShown(true));
-	useSearchFind({ find, search, searchBoxReference, session, showDetails });
+	useSearchFind({ find, replaceBoxReference, search, searchBoxReference, session, showDetails });
+	const rowLabels = useMemo(
+		() => ({
+			file: withKey(
+				intl.formatMessage(fileSearchMessages.viewReplaceAll),
+				shortcutLabelForAction(FILE_SEARCH_ACTION_IDS.replaceAllInFile),
+			),
+			group: withKey(
+				intl.formatMessage(fileSearchMessages.viewReplaceAll),
+				shortcutLabelForAction(FILE_SEARCH_ACTION_IDS.replaceAllInFolder),
+			),
+			match: withKey(
+				intl.formatMessage(fileSearchMessages.viewReplace),
+				shortcutLabelForAction(FILE_SEARCH_ACTION_IDS.replace),
+			),
+		}),
+		[intl, shortcutLabelForAction],
+	);
+	const { active: replaceActive, replacement, replaceRow } = replacing;
 	const renderRow = useMemo(
 		() =>
-			(row: VirtualTreeRow<string, SearchTreeItem>, _rowState: VirtualTreeRowState): ReactNode => {
+			(row: VirtualTreeRow<string, SearchTreeItem>, rowState: VirtualTreeRowState): ReactNode => {
 				const item = row.element;
 				if (item.kind === 'input' || rules === null) return null;
-				return <SearchResultRow item={item} root={root} rules={rules} />;
+				const { kind } = item;
+				return (
+					<SearchResultRow
+						focused={rowState.focused}
+						item={item}
+						replace={
+							replaceActive
+								? { label: rowLabels[kind], run: () => replaceRow(row.key, kind) }
+								: null
+						}
+						replacement={replacement}
+						root={root}
+						rules={rules}
+						selected={rowState.selected}
+					/>
+				);
 			},
-		[root, rules],
+		[replaceActive, replaceRow, replacement, root, rowLabels, rules],
 	);
 	const focusSearchBox = useMemoizedFn(() => {
 		searchBoxReference.current?.focus({ preventScroll: true });
 	});
 	const change = useMemoizedFn((next: TextSearchInput, trigger: TextSearchTrigger) => {
 		search?.update(next, trigger);
+	});
+	const changeReplace = useMemoizedFn((next: TextSearchReplaceBox) => {
+		search?.setReplace(next);
 	});
 	const searchNow = useMemoizedFn(() => {
 		search?.refresh();
@@ -197,6 +314,7 @@ export function SearchView({
 			data-slot='file-search'
 			onKeyDown={onKeyDown}
 			onKeyDownCapture={keys.onKeyDownCapture}
+			ref={rootReference}
 			tabIndex={-1}
 		>
 			<SearchHeader
@@ -215,7 +333,7 @@ export function SearchView({
 				slow={state?.slow === true}
 			/>
 			<div className={styles['body']}>
-				{state?.progress === true ? (
+				{state?.progress === true || state?.replacing === true ? (
 					<ViewProgress label={intl.formatMessage(fileSearchMessages.viewProgress)} />
 				) : null}
 				<div className={styles['widgets']} onFocus={focus.onInputsFocus}>
@@ -225,11 +343,20 @@ export function SearchView({
 						excludesBoxReference={excludesBoxReference}
 						includesBoxReference={includesBoxReference}
 						input={input}
-						keyLabels={keys.labels}
+						keyLabels={{
+							...keys.labels,
+							replaceAll: shortcutLabelForAction(FILE_SEARCH_ACTION_IDS.replaceAll),
+						}}
 						onChange={change}
 						onDetailsToggle={() => setDetailsShown((was) => !was)}
 						onEscape={onInputsEscape}
+						onReplaceAll={replacing.replaceAll}
+						onReplaceChange={changeReplace}
 						onSubmit={searchNow}
+						replace={replace}
+						replaceAllEnabled={replacing.replaceAllEnabled}
+						replaceBoxReference={replaceBoxReference}
+						replaces={search?.replaces === true}
 						searchBoxReference={searchBoxReference}
 					/>
 				</div>
@@ -244,10 +371,11 @@ export function SearchView({
 				<div className={styles['results']} onFocus={focus.onResultsFocus}>
 					{resultsTree.model === null ? null : (
 						<VirtualTree
+							keyboardScope={treeKeyboardScope}
 							label={treeLabel}
 							model={resultsTree.model}
 							onEscape={onTreeEscape}
-							onOpen={open}
+							onOpen={open.onOpen}
 							paddingBottom={ROW_HEIGHT}
 							platform={platform}
 							renderRow={renderRow}

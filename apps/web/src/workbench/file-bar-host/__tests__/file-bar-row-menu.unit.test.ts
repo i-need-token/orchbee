@@ -92,6 +92,7 @@ function createHarness(position: FileBarPosition) {
 		isVisible: true,
 		move,
 		position,
+		replaceInFiles: () => undefined,
 		scope,
 		showView: () => undefined,
 		toggle,

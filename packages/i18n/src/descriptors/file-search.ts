@@ -47,9 +47,41 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.quickOpen.removeFromHistory',
 		'Accessible name and tooltip of the button on a recently opened file in Quick Open that removes it from the list, as VS Code words it.',
 	),
+	replaceInFiles: message(
+		'fileSearch.actions.replaceInFiles',
+		'Action that shows the Search view with its replace box open and its search box focused, filled from the selected text, to replace text in the Workspace’s files, as VS Code names it.',
+	),
 	searchFailed: message(
 		'fileSearch.quickOpen.searchFailed',
 		'Shown in Quick Open when the search of the Workspace’s files failed, as when its machine cannot be reached, and nothing else matches what was typed.',
+	),
+	undoAllFiles: message(
+		'fileSearch.undo.allFiles',
+		'Button of the question before an editor’s Undo takes back a replace made in several files: undo it in every one of them. count is how many, always more than one.',
+	),
+	undoChanged: message(
+		'fileSearch.undo.changed',
+		'Warning when a replace made in several files can be undone only in the current file, because others changed since. label is the replace’s name; names lists the full paths of the files that changed, joined by commas, as VS Code words it.',
+	),
+	undoFailed: message(
+		'fileSearch.undo.failed',
+		'Error when undoing a replace made from the Search view failed. label is the replace’s name.',
+	),
+	undoLabel: message(
+		'fileSearch.undo.label',
+		'Name of a replace made from the Search view on the undo stack, which the undo question quotes, as VS Code names a bulk edit.',
+	),
+	undoQuestion: message(
+		'fileSearch.undo.question',
+		'Question before an editor’s Undo takes back a replace made in several files, as VS Code words it. label is the replace’s name.',
+	),
+	undoShortcut: message(
+		'fileSearch.undo.shortcut',
+		'Name in the keyboard shortcut settings of the editor’s Undo, which asks first before it takes back a replace made in several files.',
+	),
+	undoThisFile: message(
+		'fileSearch.undo.thisFile',
+		'Button of the question before an editor’s Undo takes back a replace made in several files: undo it in the current file alone, as VS Code words it.',
 	),
 	viewCancel: message(
 		'fileSearch.view.cancel',
@@ -151,9 +183,17 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.view.otherFilesRow',
 		"Accessible name of the Other files row in the Search view's results: how many matches lie in open files outside the folders searched.",
 	),
+	viewPreserveCase: message(
+		'fileSearch.view.preserveCase',
+		'Toggle inside the Search view’s replace box that makes each replacement take the case of the text it replaces, as VS Code names it.',
+	),
 	viewProgress: message(
 		'fileSearch.view.progress',
 		'Accessible name of the progress bar the Search view shows while a search runs.',
+	),
+	viewQuestionCancel: message(
+		'fileSearch.view.questionCancel',
+		'Cancel button of the Search view’s questions, which answers none of them.',
 	),
 	viewRefresh: message(
 		'fileSearch.view.refresh',
@@ -166,6 +206,46 @@ export const fileSearchMessages = defineMessages({
 	viewRegexParseErrorDetail: message(
 		'fileSearch.view.regexParseErrorDetail',
 		"Shown under the Search view's search box when the search could not read its regular expression, followed by the search tool's own explanation, which is not translated.",
+	),
+	viewReplace: message(
+		'fileSearch.view.replace',
+		'Placeholder and accessible name of the Search view’s replace box, its button that replaces a match, and the confirmation of Replace All, as VS Code words them.',
+	),
+	viewReplaceAll: message(
+		'fileSearch.view.replaceAll',
+		'Button beside the Search view’s replace box, and on a file or folder of the results, that replaces every match there, as VS Code names it.',
+	),
+	viewReplaceAllDisabled: message(
+		'fileSearch.view.replaceAllDisabled',
+		'Name of the Replace All button while there are no results to replace, as VS Code words it.',
+	),
+	viewReplaceAllQuestion: message(
+		'fileSearch.view.replaceAllQuestion',
+		'Confirmation before Replace All with an empty replace box, which deletes each match, as VS Code words it. occurrences and files are counts.',
+	),
+	viewReplaceAllQuestionWith: message(
+		'fileSearch.view.replaceAllQuestionWith',
+		'Confirmation before Replace All, as VS Code words it. occurrences and files are counts; replacement is the replace box’s text.',
+	),
+	viewReplaceChanged: message(
+		'fileSearch.view.replaceChanged',
+		'Warning after a replace that left out files which changed after the search, so their matches no longer stood where it found them. names lists the files’ names, joined by commas.',
+	),
+	viewReplaceFailed: message(
+		'fileSearch.view.replaceFailed',
+		'Error after a replace that could not write some files. names lists the files’ names, joined by commas.',
+	),
+	viewReplaceRow: message(
+		'fileSearch.view.replaceRow',
+		'Accessible name of a match in the Search view’s results while the replace box is open: the line text, the column it starts at, the text it matched and what replaces it, as VS Code words it.',
+	),
+	viewReplaced: message(
+		'fileSearch.view.replaced',
+		'Message after Replace All with an empty replace box, as VS Code words it. occurrences and files are counts.',
+	),
+	viewReplacedWith: message(
+		'fileSearch.view.replacedWith',
+		'Message after Replace All, as VS Code words it. occurrences and files are counts; replacement is the replace box’s text.',
 	),
 	viewResultCount: message(
 		'fileSearch.view.resultCount',
@@ -202,6 +282,10 @@ export const fileSearchMessages = defineMessages({
 	viewToggleDetails: message(
 		'fileSearch.view.toggleDetails',
 		'Button of the Search view that shows or hides its boxes for the files to include and exclude, as VS Code names it.',
+	),
+	viewToggleReplace: message(
+		'fileSearch.view.toggleReplace',
+		'Button before the Search view’s search box that opens or closes the replace box, as VS Code names it.',
 	),
 	viewTreeLabel: message(
 		'fileSearch.view.treeLabel',

@@ -7,6 +7,7 @@ import type { SearchViewFindRequest } from '../types/search-view-find';
 
 interface SearchFindOptions {
 	readonly find: SearchViewFindRequest | null;
+	readonly replaceBoxReference: React.RefObject<HTMLInputElement | null>;
 	readonly search: FileTextSearch | null;
 	readonly searchBoxReference: React.RefObject<HTMLInputElement | null>;
 	readonly session: FileWorkspaceSession | null;
@@ -27,35 +28,52 @@ function sameInput(one: TextSearchInput, other: TextSearchInput): boolean {
 }
 
 /**
- * Takes the latest Find in Files or Find in Folder ask as soon as the view can search, as VS Code's
- * Search view takes them. Find in Files fills the search box from its seed, which searches as typing
- * would, and focuses the box with its text selected. Find in Folder with folders shows files to
+ * Takes the latest Find in Files, Replace in Files or Find in Folder ask as soon as the view can
+ * search, as VS Code's Search view takes them. Find in Files fills the search box from its seed,
+ * which searches as typing would, hides the replace box and focuses the search box with its text
+ * selected; Replace in Files shows the replace box, which takes the keys with its text selected when
+ * the seed filled the search box, where the view replaces. Find in Folder with folders shows files to
  * include and fills it with them, and focuses the search box; without any, it empties files to
  * include and selects the search box's text. Without a session there is nothing to fill, and the
  * search box just takes the keys.
  */
 export function useSearchFind({
 	find,
+	replaceBoxReference,
 	search,
 	searchBoxReference,
 	session,
 	showDetails,
 }: SearchFindOptions): void {
+	// The replace box an ask shows renders after the ask, which then gives it the keys.
+	const replaceBoxPending = React.useRef(false);
 	React.useLayoutEffect(() => {
 		// The search over a new session is built after its first render, which the ask waits for.
 		if (find === null || (search === null && session !== null)) return;
 		const ask = find.take();
 		if (ask === null) return;
+		replaceBoxPending.current = false;
 		const box = searchBoxReference.current;
 		let select = true;
 		if (search !== null) {
-			const { input } = search.state;
+			const { input, replace } = search.state;
 			if (ask.kind === 'files') {
 				const next = ask.seed === null ? input : seedTextSearchInput(input, ask.seed);
 				if (!sameInput(next, input)) search.update(next, 'pattern-typed');
 				// The box would show the new text only as the view renders again, and that would
 				// drop the selection made below, so it takes the text now.
 				if (box !== null) box.value = next.pattern;
+				if (replace.shown !== ask.replace) search.setReplace({ ...replace, shown: ask.replace });
+				if (ask.replace && ask.seed !== null && search.replaces) {
+					const replaceBox = replaceBoxReference.current;
+					if (replaceBox === null) {
+						replaceBoxPending.current = true;
+						return;
+					}
+					replaceBox.focus({ preventScroll: true });
+					replaceBox.select();
+					return;
+				}
 			} else {
 				if (ask.includes !== '') {
 					showDetails();
@@ -68,5 +86,12 @@ export function useSearchFind({
 		}
 		box?.focus({ preventScroll: true });
 		if (select) box?.select();
-	}, [find, search, searchBoxReference, session, showDetails]);
+	}, [find, replaceBoxReference, search, searchBoxReference, session, showDetails]);
+	React.useLayoutEffect(() => {
+		const replaceBox = replaceBoxReference.current;
+		if (!replaceBoxPending.current || replaceBox === null) return;
+		replaceBoxPending.current = false;
+		replaceBox.focus({ preventScroll: true });
+		replaceBox.select();
+	});
 }

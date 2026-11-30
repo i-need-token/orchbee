@@ -203,6 +203,10 @@
 	composes: codicon-pinned-dirty from global;
 }
 
+.preserveCase {
+	composes: codicon-preserve-case from global;
+}
+
 .question {
 	composes: codicon-question from global;
 }
@@ -217,6 +221,14 @@
 
 .remove {
 	composes: codicon-remove from global;
+}
+
+.replace {
+	composes: codicon-replace from global;
+}
+
+.replaceAll {
+	composes: codicon-replace-all from global;
 }
 
 .repo {

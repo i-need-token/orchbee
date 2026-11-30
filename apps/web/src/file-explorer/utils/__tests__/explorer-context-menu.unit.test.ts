@@ -148,10 +148,12 @@ async function settle(): Promise<void> {
 const NO_UNDO: FileUndoStack = {
 	canRedo: () => false,
 	canUndo: () => false,
+	newest: () => null,
 	push: () => undefined,
 	redo: () => Promise.resolve({ kind: 'none' }),
 	subscribe: () => () => undefined,
 	undo: () => Promise.resolve({ kind: 'none' }),
+	undoElement: () => Promise.resolve({ kind: 'none' }),
 };
 
 /** An Explorer over a Workspace directory with its Actions, its menus, and what they copy. */

@@ -19,7 +19,12 @@ import {
 	type FileTabContentPort,
 	type FileTabContents,
 } from '../../file-overlay';
-import type { DesktopLocalFileHost, FileSessionRegistry } from '../../file-session';
+import type {
+	DesktopLocalFileHost,
+	FileContentVersion,
+	FileResult,
+	FileSessionRegistry,
+} from '../../file-session';
 import {
 	WORKBENCH_ACTION_IDS,
 	workbenchFileOverlayTabInput,
@@ -36,6 +41,13 @@ import { WorkbenchFileSaves } from './WorkbenchFileSaves';
 interface WorkbenchFileSavesView {
 	/** The saves and reverts the overlay's save question asks of the shown Workspace's tabs. */
 	readonly content: FileTabContentPort;
+	/**
+	 * Saves a file tab's text as Save does, a failure shown as its card, and answers the version it
+	 * wrote; null where nothing was written.
+	 */
+	readonly saveText: (
+		target: WorkbenchFileSaveTarget,
+	) => Promise<FileResult<FileContentVersion | null>>;
 	/** Saves any Workspace's files, saying on a card why one failed, as a quit's question asks. */
 	readonly saves: WorkbenchFileSaves;
 }
@@ -58,6 +70,7 @@ interface UseWorkbenchFileSavesOptions {
 	readonly workspaceId: string | null;
 }
 
+/** The overlay's saves and reverts, and the save a replace in a tab's text makes. */
 // VS Code's File category, as its File: Save names it.
 const FILE_CATEGORY = { id: 'file', title: fileOverlayMessages.categoryFile };
 const ENABLED: ActionAvailability = { kind: 'enabled' };
@@ -408,8 +421,21 @@ export function useWorkbenchFileSaves({
 		workspaceId,
 	]);
 
+	const saveText = useMemoizedFn(
+		async (target: WorkbenchFileSaveTarget): Promise<FileResult<FileContentVersion | null>> => {
+			const outcome = await saves.write(target, {});
+			switch (outcome.kind) {
+				case 'failed':
+					return { error: outcome.error, kind: 'error' };
+				case 'saved':
+					return { kind: 'ok', value: outcome.version };
+				case 'skipped':
+					return { kind: 'ok', value: null };
+			}
+		},
+	);
 	return React.useMemo<WorkbenchFileSavesView>(
-		() => ({ content: { closed: () => undefined, revert, save }, saves }),
-		[revert, save, saves],
+		() => ({ content: { closed: () => undefined, revert, save }, saveText, saves }),
+		[revert, save, saveText, saves],
 	);
 }

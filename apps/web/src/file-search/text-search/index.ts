@@ -1,9 +1,17 @@
 export { FileTextSearch } from './FileTextSearch';
 export type {
+	TextSearchReplaceBox,
+	TextSearchReplaceOutcome,
+	TextSearchState,
+	TextSearchTrigger,
+	TextSearchUndo,
+} from './FileTextSearch';
+export type { TextSearchReplaceTarget } from './replaceTextSearch';
+export type { FileSearchOpenText } from './searchOpenTexts';
+export type {
 	TextSearchFileResult,
 	TextSearchGroup,
 	TextSearchMatchRow,
-	TextSearchState,
-	TextSearchTrigger,
-} from './FileTextSearch';
-export type { FileSearchOpenText } from './searchOpenTexts';
+} from './text-search-results';
+export { TextSearchReplaceUndo } from './TextSearchReplaceUndo';
+export type { TextSearchUndoPrompt } from './TextSearchReplaceUndo';

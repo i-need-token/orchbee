@@ -4,26 +4,13 @@ import * as React from 'react';
 import { VirtualTreeModel } from '../../../virtual-tree';
 import type { TextSearchGroup, TextSearchState } from '../../text-search';
 import type { SearchTreeItem } from '../types/search-tree-item';
+import { searchTreeKey } from '../utils/searchTreeKey';
 
 const INPUT: SearchTreeItem = { kind: 'input' };
 const NO_GROUPS: readonly TextSearchGroup[] = [];
 
 function subscribeToNothing(): () => void {
 	return () => undefined;
-}
-
-/** Unique across the tree: a match's key extends its file's, and no path holds a line break. */
-function keyOf(item: SearchTreeItem): string {
-	switch (item.kind) {
-		case 'input':
-			return 'input';
-		case 'group':
-			return item.group.folder === null ? 'other' : `folder:${item.group.folder}`;
-		case 'file':
-			return `file:${item.file.key}`;
-		case 'match':
-			return `match:${item.file.key}\n${item.match.key}`;
-	}
 }
 
 /**
@@ -71,6 +58,11 @@ interface SearchResultsTree {
 	readonly expandAll: () => void;
 	/** The tree over the results; null before the first search. */
 	readonly model: VirtualTreeModel<string, SearchTreeItem> | null;
+	/**
+	 * Brings the rows to the results at once, ahead of the render that would, and settles once they
+	 * show them, as a replace needs before it moves the focus.
+	 */
+	readonly showGroups: (groups: readonly TextSearchGroup[]) => Promise<void>;
 }
 
 /**
@@ -93,7 +85,7 @@ export function useSearchResultsTree(state: TextSearchState | null): SearchResul
 			source: {
 				children: (item) => childrenOf(item, groupsReference.current),
 				hasChildren: (item) => item.kind !== 'match',
-				key: keyOf,
+				key: searchTreeKey,
 			},
 		});
 		setModel(built);
@@ -131,5 +123,9 @@ export function useSearchResultsTree(state: TextSearchState | null): SearchResul
 		}
 		for (const key of tops) void model.expand(key, { recursive: true });
 	});
-	return { canCollapse, collapseAll, expandAll, model };
+	const showGroups = useMemoizedFn(async (next: readonly TextSearchGroup[]) => {
+		groupsReference.current = next;
+		await model?.refresh(null, { recursive: true });
+	});
+	return { canCollapse, collapseAll, expandAll, model, showGroups };
 }

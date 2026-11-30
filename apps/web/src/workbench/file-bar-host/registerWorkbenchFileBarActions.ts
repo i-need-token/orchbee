@@ -25,6 +25,12 @@ interface RegisterWorkbenchFileBarActionsOptions {
 	readonly move: ((position: FileBarPosition) => Promise<ActionResult<void>>) | undefined;
 	/** The side the File Bar takes now, which decides the move each Action offers. */
 	readonly position: FileBarPosition;
+	/**
+	 * Shows the Search view with its replace box open, where its Workspace's files can be written, and
+	 * its search box filled from the selected text; the replace box takes the keys once there was
+	 * text to fill, else the search box.
+	 */
+	readonly replaceInFiles: () => void;
 	readonly scope: ActionScope;
 	/** Shows a view and focuses it, or returns focus to the terminal from that view when focused. */
 	readonly showView: (view: FileBarViewId) => void;
@@ -50,6 +56,7 @@ export function registerWorkbenchFileBarActions({
 	isVisible,
 	move,
 	position,
+	replaceInFiles,
 	scope,
 	showView,
 	toggle,
@@ -195,6 +202,25 @@ export function registerWorkbenchFileBarActions({
 				id: WORKBENCH_ACTION_IDS.findInFiles,
 				input: noActionInput,
 				title: fileSearchMessages.findInFiles,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: SEARCH_CATEGORY,
+				execution,
+				getAvailability: () => ({ kind: 'enabled' }),
+				handler: {
+					execute: (context) => {
+						context.markCommitted();
+						replaceInFiles();
+						return { kind: 'completed' };
+					},
+				},
+				// VS Code parity: workbench.action.replaceInFiles.
+				id: WORKBENCH_ACTION_IDS.replaceInFiles,
+				input: noActionInput,
+				title: fileSearchMessages.replaceInFiles,
 			}),
 		),
 	];

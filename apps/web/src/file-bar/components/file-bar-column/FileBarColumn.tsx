@@ -47,6 +47,7 @@ export function FileBarColumn({
 	openFile,
 	openTexts,
 	platform,
+	questions,
 	quickInput,
 	reportActionOutcome,
 	returnToTerminal,
@@ -170,14 +171,19 @@ export function FileBarColumn({
 				{searchMounted ? (
 					<div className={styles['viewContent']} hidden={activeView !== 'search'}>
 						<SearchView
+							actionRuntime={actionRuntime}
 							actionScope={actionScope}
+							fileOperations={fileOperations}
 							find={searchFind}
+							notifications={notifications}
 							openFile={openFile}
 							openTexts={openTexts}
 							platform={platform}
+							questions={questions}
 							ref={searchReference}
 							returnToTerminal={returnToTerminal}
 							session={session}
+							shortcutLabelForAction={shortcutLabelForAction}
 							shown={activeView === 'search'}
 						/>
 					</div>

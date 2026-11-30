@@ -1,7 +1,9 @@
 import {
 	filePathKey,
+	type FileContentVersion,
 	type FilePathRules,
 	type FileResource,
+	type FileResult,
 	type FileTextFile,
 	type FileTextMatch,
 	type FileTextQuery,
@@ -34,8 +36,52 @@ interface FileSearchTextModel {
 	getLineContent(lineNumber: number): string;
 }
 
+/** One edit of a text model: the range it replaces and the text that takes its place. */
+interface FileSearchTextEdit {
+	readonly range: FileSearchTextRange;
+	readonly text: string | null;
+}
+
+/**
+ * What a replace edits a model with, which Monaco's `ITextModel` offers: edits it pushes as one
+ * step of the model's own undo, which its Undo and Redo take back and make again.
+ */
+export interface FileSearchEditableModel extends FileSearchTextModel {
+	canUndo(): boolean;
+	/** Returns to an earlier value as undo or redo returns to that edit. */
+	getAlternativeVersionId(): number;
+	/** The model's line ending, which text it takes in gets. */
+	getEOL(): string;
+	getOffsetAt(position: { readonly column: number; readonly lineNumber: number }): number;
+	getValueInRange(range: FileSearchTextRange): string;
+	pushEditOperations(
+		beforeCursorState: null,
+		editOperations: FileSearchTextEdit[],
+		cursorStateComputer: () => null,
+	): unknown;
+	pushStackElement(): void;
+	redo(): Promise<void> | void;
+	undo(): Promise<void> | void;
+}
+
+/** The document an open tab saves its file with, which a replace saves its edits through. */
+export interface FileSearchOpenDocument {
+	/** The encoding the document read the file in and saves it in. */
+	readonly encoding: string;
+	readonly model: FileSearchEditableModel;
+	/** The model holds edits the file does not. */
+	readonly unsaved: boolean;
+	/**
+	 * Saves the model over the file as the tab's Save does: the version written, null when there was
+	 * nothing to write, or why it could not.
+	 */
+	save(): Promise<FileResult<FileContentVersion | null>>;
+}
+
 /** A text file open in the overlay, whose model holds its text with the edits not saved yet. */
 export interface FileSearchOpenText {
+	/** What saves the tab's file; null for a tab that cannot save it, as a read-only one. */
+	readonly document: FileSearchOpenDocument | null;
 	readonly model: FileSearchTextModel;
 	readonly resource: FileResource;
 }

@@ -66,7 +66,8 @@ export interface CodeEditorSaveOptions {
 /** How a save ended; a failed one keeps the edits unsaved. */
 export type CodeEditorSaveOutcome =
 	| { readonly error: FileError; readonly kind: 'failed' }
-	| { readonly kind: 'saved' }
+	/** The file now holds the text the save wrote, as `version` names it. */
+	| { readonly kind: 'saved'; readonly version: FileContentVersion }
 	/** Nothing to write: no unsaved edits, no text shown, or a read-only document. */
 	| { readonly kind: 'skipped' };
 
@@ -502,7 +503,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 			this.markSaved(model.getVersionId() === edit ? model.getAlternativeVersionId() : alternative);
 			this.markDeleted(false);
 		}
-		return { kind: 'saved' };
+		return { kind: 'saved', version: result.value.version };
 	}
 
 	private update(state: CodeEditorTextDocumentState<Model>): void {

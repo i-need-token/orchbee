@@ -15,6 +15,8 @@ import type { UserSettingsControl } from '../../user-settings';
 import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
 import type { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
+import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
+import type { WorkbenchQuestionDialog } from '../components/workbench-question-dialog/WorkbenchQuestionDialog';
 import type { WorkbenchQuickInputSurface } from '../components/workbench-search-surface/components/workbench-quick-input-surface/WorkbenchQuickInputSurface';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
@@ -87,6 +89,9 @@ export interface WorkbenchFileBarHostView {
 	readonly openTerminalFile: WorkbenchTerminalFileOpener | undefined;
 	/** The text each Workspace's open file tabs hold, which Search reads before the disk. */
 	readonly openTexts: FileBarOpenTexts;
+	/** The modal dialog of the window's questions, such as Search's before Replace All and Undo. */
+	readonly QuestionDialog: typeof WorkbenchQuestionDialog;
+	readonly questions: WorkbenchQuestions;
 	readonly quickInput: WorkbenchQuickInputSessions;
 	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
 	/** What the save question a Desktop quit asks shows, through the overlay's `SaveQuestion`. */

@@ -520,13 +520,15 @@ export function useWorkbenchFileBar({
 		commit({ ...current, activeView: 'search', visible: true });
 	});
 	// VS Code's seed comes from outside its Search view: from inside, the boxes stay as they are.
-	const findInFiles = useMemoizedFn(() => {
+	const findOrReplaceInFiles = (replace: boolean): void => {
 		const inSearch =
 			shown &&
 			layoutReference.current.activeView === 'search' &&
 			containsFocus(elementReference.current);
-		find({ kind: 'files', seed: inSearch ? null : searchSeed() });
-	});
+		find({ kind: 'files', replace, seed: inSearch ? null : searchSeed() });
+	};
+	const findInFiles = useMemoizedFn(() => findOrReplaceInFiles(false));
+	const replaceInFiles = useMemoizedFn(() => findOrReplaceInFiles(true));
 	const findInFolders = useMemoizedFn((includes: string) => find({ includes, kind: 'folders' }));
 	// Over the terminal area every tier of the file overlay lies over the File Bar's views, which
 	// shrink it as they take the keys, so only a docked File Bar's row controls take the full tier off.
@@ -674,13 +676,24 @@ export function useWorkbenchFileBar({
 			isVisible: shown,
 			move,
 			position,
+			replaceInFiles,
 			scope: actionScope,
 			showView,
 			toggle,
 			typedRuntime,
 		});
 		return () => registration.dispose();
-	}, [actionScope, findInFiles, move, position, shown, showView, toggle, typedRuntime]);
+	}, [
+		actionScope,
+		findInFiles,
+		move,
+		position,
+		replaceInFiles,
+		shown,
+		showView,
+		toggle,
+		typedRuntime,
+	]);
 	// The room the File Bar shares with the terminal area decides whether it docks. As the room
 	// narrows, the terminal area's minimum takes from the docked File Bar, whose pixel width the panel
 	// group then keeps as the room widens again, so the File Bar widens back itself, a frame later,

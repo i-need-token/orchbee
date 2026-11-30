@@ -42,7 +42,7 @@ export type {
 	FileTextSearchEnd,
 	FileTextSpan,
 } from './file-search-port';
-export type { FileUndoElement, FileUndoOutcome, FileUndoStack } from './file-undo';
+export type { FileUndoElement, FileUndoOutcome, FileUndoStack, FileUndoStep } from './file-undo';
 export type {
 	GitMutation,
 	GitMutationOutput,

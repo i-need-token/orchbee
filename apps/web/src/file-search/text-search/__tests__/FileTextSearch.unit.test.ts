@@ -4,11 +4,14 @@ import {
 	filePathKey,
 	MemoryFileSessionPort,
 	type FilePathRules,
+	type FileUndoElement,
+	type FileUndoStack,
 	type FileWorkspaceSession,
 } from '../../../file-session';
 import type { TextSearchInput } from '../../model';
-import { FileTextSearch, type TextSearchState } from '../FileTextSearch';
+import { FileTextSearch, type TextSearchState, type TextSearchUndo } from '../FileTextSearch';
 import type { FileSearchOpenText } from '../searchOpenTexts';
+import { TextSearchReplaceUndo, type TextSearchUndoPrompt } from '../TextSearchReplaceUndo';
 
 const WORKSPACE = '0123456789abcdef0123456789abcdef';
 const RULES: FilePathRules = { caseSensitive: true, os: 'linux', separator: '/' };
@@ -50,7 +53,11 @@ function textModel(text: string): FileSearchOpenText['model'] {
 }
 
 function openText(path: string, text: string): FileSearchOpenText {
-	return { model: textModel(text), resource: { key: filePathKey(path, RULES), path } };
+	return {
+		document: null,
+		model: textModel(text),
+		resource: { key: filePathKey(path, RULES), path },
+	};
 }
 
 /** The files each group shows, each with where its rows start: `line:column`. */
@@ -65,10 +72,16 @@ function shown(state: TextSearchState): Record<string, string[]> {
 	return files;
 }
 
-function machine(options: { answering?: 'immediate' | 'manual'; search?: boolean } = {}) {
+function machine(
+	options: { answering?: 'immediate' | 'manual'; edit?: boolean; search?: boolean } = {},
+) {
 	const port = new MemoryFileSessionPort({
 		answering: options.answering ?? 'immediate',
-		capabilities: options.search === false ? ['files'] : ['files', 'files-search'],
+		capabilities: [
+			'files',
+			...(options.search === false ? [] : ['files-search' as const]),
+			...(options.edit === true ? ['files-edit' as const] : []),
+		],
 	});
 	port.writeFile('/repo/a.ts', 'alpha\nbeta');
 	port.writeFile('/repo/lib/b.ts', 'beta alpha');
@@ -80,8 +93,52 @@ function machine(options: { answering?: 'immediate' | 'manual'; search?: boolean
 function textSearch(
 	session: FileWorkspaceSession,
 	openTexts: readonly FileSearchOpenText[] = [],
+	undo: TextSearchUndo | null = null,
 ): FileTextSearch {
-	return new FileTextSearch({ input: INPUT, openTexts: () => openTexts, session, shown: true });
+	return new FileTextSearch({
+		input: INPUT,
+		openTexts: () => openTexts,
+		replace: { pattern: '', preserveCase: false, shown: false },
+		session,
+		shown: true,
+		undo,
+	});
+}
+
+/** A Workspace's undo stack that only keeps what a replace pushes. */
+function undoStack(session: FileWorkspaceSession) {
+	const elements: FileUndoElement[] = [];
+	const unused = (): never => {
+		throw new Error('The test takes changes back from the element itself');
+	};
+	const stack: FileUndoStack = {
+		canRedo: () => false,
+		canUndo: () => elements.length > 0,
+		newest: () => elements.at(-1) ?? null,
+		push: (element) => {
+			elements.push(element);
+		},
+		redo: unused,
+		subscribe: () => () => undefined,
+		undo: unused,
+		undoElement: unused,
+	};
+	return { elements, undo: { hold: () => ({ release: () => undefined, session }), stack } };
+}
+
+/** A file's text as the disk holds it. */
+async function textOf(
+	port: MemoryFileSessionPort,
+	session: FileWorkspaceSession,
+	path: string,
+): Promise<string | null> {
+	const reading = session.content.read(
+		{ limit: 1024 * 1024, mode: 'text', path },
+		new AbortController().signal,
+	);
+	port.flush();
+	const read = await reading;
+	return read.kind === 'ok' && read.value.kind === 'text' ? read.value.text : null;
 }
 
 /** Lets the root stream and the immediate answers arrive. */
@@ -221,5 +278,67 @@ describe('FileTextSearch', () => {
 			phase: 'failed',
 		});
 		refused.dispose();
+	});
+	it('keeps a file that changed while Replace All read it and replaces in the rest', async () => {
+		const { port, session } = machine({ answering: 'manual', edit: true });
+		const { elements, undo } = undoStack(session);
+		const search = textSearch(session, [], undo);
+		search.update({ ...INPUT, pattern: 'alpha' }, 'now');
+		await settle();
+		while (port.flush() > 0) await settle(150);
+		search.setReplace({ pattern: 'omega', preserveCase: false, shown: true });
+		const replacing = search.replace('all', 'Workspace Edit');
+		await settle();
+		// Both files are read, and a.ts changes on the disk before their writes answer.
+		expect(port.flush()).toBe(2);
+		await settle();
+		port.writeFile('/repo/a.ts', 'alpha\nbeta\ngamma');
+		while (port.flush() > 0) await settle();
+		expect(await replacing).toMatchObject({
+			changed: ['/repo/a.ts'],
+			failed: [],
+			files: 1,
+			occurrences: 1,
+		});
+		expect(await textOf(port, session, '/repo/a.ts')).toBe('alpha\nbeta\ngamma');
+		expect(await textOf(port, session, '/repo/lib/b.ts')).toBe('beta omega');
+		// Only the file replaced in can be taken back, and the one that changed keeps its result.
+		expect(elements.map(({ resources }) => resources)).toEqual([
+			[filePathKey('/repo/lib/b.ts', RULES)],
+		]);
+		expect(shown(search.state)).toEqual({ '/repo/a.ts': ['0:0'] });
+		search.dispose();
+	});
+
+	it('takes Replace All back in the editor file alone once another of its files changed', async () => {
+		const { port, session } = machine({ edit: true });
+		const { elements, undo } = undoStack(session);
+		const search = textSearch(session, [], undo);
+		search.update({ ...INPUT, pattern: 'alpha' }, 'now');
+		await settle(1000);
+		search.setReplace({ pattern: 'omega', preserveCase: false, shown: true });
+		await search.replace('all', 'Workspace Edit');
+		port.writeFile('/repo/lib/b.ts', 'beta omega, edited');
+		const [element] = elements;
+		if (!(element instanceof TextSearchReplaceUndo))
+			throw new Error('Replace All pushed no change');
+		const prompt = {
+			ask: vi.fn<TextSearchUndoPrompt['ask']>(() => Promise.resolve('all')),
+			changed: vi.fn<TextSearchUndoPrompt['changed']>(),
+		};
+		const step = await element.undoInEditor(
+			filePathKey('/repo/a.ts', RULES),
+			() => true,
+			prompt,
+			new AbortController().signal,
+		);
+		// VS Code's undo service says which file changed and takes the change back in this one only.
+		expect(step).toBe('part');
+		expect(prompt.ask).not.toHaveBeenCalled();
+		expect(prompt.changed).toHaveBeenCalledWith(['/repo/lib/b.ts']);
+		expect(await textOf(port, session, '/repo/a.ts')).toBe('alpha\nbeta');
+		expect(await textOf(port, session, '/repo/lib/b.ts')).toBe('beta omega, edited');
+		expect(element.resources).toEqual([filePathKey('/repo/lib/b.ts', RULES)]);
+		search.dispose();
 	});
 });

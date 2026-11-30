@@ -1,6 +1,7 @@
 export const enUSFileSearchMessages = {
 	'fileSearch.actions.findInFiles': 'Find in Files',
 	'fileSearch.actions.goToFile': 'Go to File…',
+	'fileSearch.actions.replaceInFiles': 'Replace in Files',
 	'fileSearch.quickOpen.fileResults': 'file results',
 	'fileSearch.quickOpen.fileResultsTruncated': 'file results (some files were not searched)',
 	'fileSearch.quickOpen.goToLineWithoutEditor': 'Open a text editor first to go to a line.',
@@ -10,6 +11,14 @@ export const enUSFileSearchMessages = {
 	'fileSearch.quickOpen.recentlyOpened': 'recently opened',
 	'fileSearch.quickOpen.removeFromHistory': 'Remove from Recently Opened',
 	'fileSearch.quickOpen.searchFailed': 'The files could not be searched',
+	'fileSearch.undo.allFiles': 'Undo in {count} Files',
+	'fileSearch.undo.changed':
+		'Could not undo “{label}” across all files because changes were made to {names}',
+	'fileSearch.undo.failed': 'Could not undo “{label}”.',
+	'fileSearch.undo.label': 'Workspace Edit',
+	'fileSearch.undo.question': 'Would you like to undo “{label}” across all files?',
+	'fileSearch.undo.shortcut': 'Undo',
+	'fileSearch.undo.thisFile': 'Undo this File',
 	'fileSearch.view.cancel': 'Cancel Search',
 	'fileSearch.view.cancelled':
 		'Search was canceled before any results could be found - <again>Search again</again>',
@@ -42,10 +51,27 @@ export const enUSFileSearchMessages = {
 		'{count, plural, one {# matched line was} other {# matched lines were}} too long to show and left out.',
 	'fileSearch.view.otherFiles': 'Other files',
 	'fileSearch.view.otherFilesRow': '{count} matches outside the searched folders, Search result',
+	'fileSearch.view.preserveCase': 'Preserve Case',
 	'fileSearch.view.progress': 'Searching',
+	'fileSearch.view.questionCancel': 'Cancel',
 	'fileSearch.view.refresh': 'Refresh',
 	'fileSearch.view.regexParseError': 'Regex parse error',
 	'fileSearch.view.regexParseErrorDetail': 'Regex parse error: {detail}',
+	'fileSearch.view.replace': 'Replace',
+	'fileSearch.view.replaceAll': 'Replace All',
+	'fileSearch.view.replaceAllDisabled': 'Replace All (Submit Search to Enable)',
+	'fileSearch.view.replaceAllQuestion':
+		'Replace {occurrences, plural, one {# occurrence} other {# occurrences}} across {files, plural, one {# file} other {# files}}?',
+	'fileSearch.view.replaceAllQuestionWith':
+		'Replace {occurrences, plural, one {# occurrence} other {# occurrences}} across {files, plural, one {# file} other {# files}} with “{replacement}”?',
+	'fileSearch.view.replaceChanged':
+		'Some files changed after the search and were not replaced: {names}',
+	'fileSearch.view.replaceFailed': 'Could not replace in {names}.',
+	'fileSearch.view.replaceRow': '“{text}” at column {column} replace {match} with {replacement}',
+	'fileSearch.view.replaced':
+		'Replaced {occurrences, plural, one {# occurrence} other {# occurrences}} across {files, plural, one {# file} other {# files}}.',
+	'fileSearch.view.replacedWith':
+		'Replaced {occurrences, plural, one {# occurrence} other {# occurrences}} across {files, plural, one {# file} other {# files}} with “{replacement}”.',
 	'fileSearch.view.resultCount':
 		'{results, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}',
 	'fileSearch.view.resultCountExcludesDisabled':
@@ -59,6 +85,7 @@ export const enUSFileSearchMessages = {
 		'Symbolic links in “{folder}” were not followed because they form too many loops, so results may be incomplete. Exclude the folders that contain the loops to avoid this.',
 	'fileSearch.view.title': 'Search',
 	'fileSearch.view.toggleDetails': 'Toggle Search Details',
+	'fileSearch.view.toggleReplace': 'Toggle Replace',
 	'fileSearch.view.treeLabel': '{count} - Search: {pattern}',
 	'fileSearch.view.useExcludeSettings': 'Use Exclude Settings and Ignore Files',
 	'fileSearch.view.useRegex': 'Use Regular Expression',

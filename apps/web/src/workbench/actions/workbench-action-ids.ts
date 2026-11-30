@@ -137,6 +137,8 @@ export const WORKBENCH_ACTION_IDS = {
 	showRecentFileOverlayTabs: 'file-overlay.tab.show-recent',
 	unpinFileOverlayTab: 'file-overlay.tab.unpin',
 	findInFiles: 'file-search.find-in-files',
+	replaceInFiles: 'file-search.replace-in-files',
+	undoSearchReplace: 'file-search.replace.undo',
 	goToFile: 'file-search.quick-open.show',
 	navigateNextInQuickOpen: 'file-search.quick-open.navigate-next',
 	navigatePreviousInQuickOpen: 'file-search.quick-open.navigate-previous',
@@ -437,6 +439,8 @@ export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTabToEnd]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTabToStart]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.findInFiles]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.replaceInFiles]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.undoSearchReplace]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.goToFile]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.navigateNextInFileTabPicker]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.navigateNextInQuickOpen]: ActionSignature<void>;

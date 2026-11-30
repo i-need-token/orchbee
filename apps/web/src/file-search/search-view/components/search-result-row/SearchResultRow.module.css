@@ -69,6 +69,39 @@
 	color: var(--ob-sys-color-text-link);
 }
 
+/* VS Code's replace preview: the match struck through on the diff's removed color, then what
+   replaces it on the inserted color. */
+.replaced {
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-danger-surface-hover);
+	background: var(--ob-sys-color-status-danger-surface-hover);
+	text-decoration: var(--ob-sys-text-decoration-deleted);
+}
+
+.replacement {
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-success-surface-hover);
+	background: var(--ob-sys-color-status-success-surface-hover);
+}
+
+/* The row's button sits at its end, 12px in, and shows while the row is hovered, focused or
+   selected; it then takes the place of the count, as in VS Code's narrow Search view. */
+.actions {
+	display: flex;
+	flex: none;
+	margin-inline: auto var(--ob-ref-space-3);
+}
+
+.count + .actions {
+	margin-inline-start: var(--ob-ref-space-0);
+}
+
+.root:not(:hover, [data-focused], [data-selected]) .actions {
+	display: none;
+}
+
+.root[data-actions]:is(:hover, [data-focused]) .count {
+	display: none;
+}
+
 .spoken {
 	position: absolute;
 	width: var(--ob-ref-border-width-default);

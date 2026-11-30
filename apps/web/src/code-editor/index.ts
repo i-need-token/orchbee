@@ -9,7 +9,7 @@ export type {
 	CodeEditorTextStatus,
 } from './code-editor-text-handle';
 export { codeEditorFontZoom } from './code-editor-font-zoom';
-export type { CodeEditorSaveOptions } from './CodeEditorTextDocument';
+export type { CodeEditorSaveOptions, CodeEditorSaveOutcome } from './CodeEditorTextDocument';
 export type {
 	CodeEditorOverlayDocuments,
 	CodeEditorOverlayHold,

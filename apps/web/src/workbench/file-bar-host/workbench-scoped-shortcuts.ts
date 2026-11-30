@@ -10,6 +10,7 @@ import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
 
 import { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from '../../code-editor';
 import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
+import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchTabPositionInput,
@@ -418,6 +419,105 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'shell',
 		shortcutId: 'file-search.find-in-files.outside-terminals',
 		yieldsToTerminal: true,
+	},
+	// VS Code's Replace in Files keys, which reach a terminal as Find in Files' do.
+	replaceInFiles: {
+		actionId: WORKBENCH_ACTION_IDS.replaceInFiles,
+		defaults: { apple: [chord('KeyH', ['mod', 'shift'])] },
+		name: { message: fileSearchMessages.replaceInFiles },
+		scope: 'shell',
+		shortcutId: 'file-search.replace-in-files',
+	},
+	replaceInFilesOutsideTerminals: {
+		actionId: WORKBENCH_ACTION_IDS.replaceInFiles,
+		defaults: { standard: [chord('KeyH', ['mod', 'shift'])] },
+		name: { message: fileSearchMessages.replaceInFiles },
+		scope: 'shell',
+		shortcutId: 'file-search.replace-in-files.outside-terminals',
+		yieldsToTerminal: true,
+	},
+	// VS Code's Replace All while its Search view has focus with the replace box open, ahead of the
+	// window's New Terminal in Current Directory there.
+	searchReplaceAll: {
+		actionId: FILE_SEARCH_ACTION_IDS.replaceAll,
+		defaults: {
+			apple: [chord('Enter', ['alt', 'mod'])],
+			standard: [chord('Enter', ['alt', 'mod'])],
+		},
+		name: { message: fileSearchMessages.viewReplaceAll },
+		scope: 'file-bar',
+		shortcutId: FILE_SEARCH_ACTION_IDS.replaceAll,
+	},
+	// The results' replace keys while a row has focus: Replace for a match, Replace All for a file or
+	// a folder, the latter also with VS Code's second key, ahead of the window's Maximize Panel. The
+	// focused row offers one of the three, so each names the next as never offered with it.
+	searchReplace: {
+		actionId: FILE_SEARCH_ACTION_IDS.replace,
+		defaults: {
+			apple: [chord('Digit1', ['mod', 'shift'])],
+			standard: [chord('Digit1', ['mod', 'shift'])],
+		},
+		exclusiveWith: FILE_SEARCH_ACTION_IDS.replaceAllInFile,
+		name: { message: fileSearchMessages.viewReplace },
+		scope: 'widget:search',
+		shortcutId: FILE_SEARCH_ACTION_IDS.replace,
+	},
+	searchReplaceAllInFile: {
+		actionId: FILE_SEARCH_ACTION_IDS.replaceAllInFile,
+		defaults: {
+			apple: [chord('Digit1', ['mod', 'shift'])],
+			standard: [chord('Digit1', ['mod', 'shift'])],
+		},
+		exclusiveWith: FILE_SEARCH_ACTION_IDS.replaceAllInFolder,
+		name: { message: fileSearchMessages.viewReplaceAll },
+		scope: 'widget:search',
+		shortcutId: FILE_SEARCH_ACTION_IDS.replaceAllInFile,
+	},
+	searchReplaceAllInFileEnterKey: {
+		actionId: FILE_SEARCH_ACTION_IDS.replaceAllInFile,
+		defaults: {
+			apple: [chord('Enter', ['mod', 'shift'])],
+			standard: [chord('Enter', ['mod', 'shift'])],
+		},
+		exclusiveWith: 'file-search.folder.replace-all.enter-key',
+		name: { message: fileSearchMessages.viewReplaceAll },
+		scope: 'widget:search',
+		shortcutId: 'file-search.file.replace-all.enter-key',
+	},
+	searchReplaceAllInFolder: {
+		actionId: FILE_SEARCH_ACTION_IDS.replaceAllInFolder,
+		defaults: {
+			apple: [chord('Digit1', ['mod', 'shift'])],
+			standard: [chord('Digit1', ['mod', 'shift'])],
+		},
+		exclusiveWith: FILE_SEARCH_ACTION_IDS.replace,
+		name: { message: fileSearchMessages.viewReplaceAll },
+		scope: 'widget:search',
+		shortcutId: FILE_SEARCH_ACTION_IDS.replaceAllInFolder,
+	},
+	searchReplaceAllInFolderEnterKey: {
+		actionId: FILE_SEARCH_ACTION_IDS.replaceAllInFolder,
+		defaults: {
+			apple: [chord('Enter', ['mod', 'shift'])],
+			standard: [chord('Enter', ['mod', 'shift'])],
+		},
+		name: { message: fileSearchMessages.viewReplaceAll },
+		scope: 'widget:search',
+		shortcutId: 'file-search.folder.replace-all.enter-key',
+	},
+	// The text editor's Undo while a replace made from the Search view is the newest change of its
+	// file: VS Code's undo service then asks before it takes the replace back across files. Otherwise
+	// the key goes on to Monaco's own Undo.
+	codeEditorUndoSearchReplace: {
+		actionId: WORKBENCH_ACTION_IDS.undoSearchReplace,
+		defaults: {
+			apple: [chord('KeyZ', ['mod'])],
+			standard: [chord('KeyZ', ['mod'])],
+		},
+		editorTextFocus: true,
+		name: { message: fileSearchMessages.undoShortcut },
+		scope: 'code-editor',
+		shortcutId: WORKBENCH_ACTION_IDS.undoSearchReplace,
 	},
 	// VS Code's Go to File keys: at window scope on a Mac; elsewhere inside the File Bar and the file
 	// overlay alone, as a terminal leaves Control with P and E to its shell, and Action search lists

@@ -27,6 +27,15 @@ export { describeFileFolder } from './describeFileFolder';
 export { previewTextMatch, textSearchRowPreview } from './text-search-preview';
 export type { TextSearchRowPreview } from './text-search-preview';
 export { planTextSearch, searchRegexError } from './text-search-query';
+export {
+	applyTextEdits,
+	TextSearchReplacement,
+	textLineStarts,
+	textOffsetPosition,
+	textSpanOffsets,
+	withLineEnding,
+} from './text-search-replace';
+export type { TextSearchEdit } from './text-search-replace';
 export type { TextSearchInput } from './text-search-query';
 export { seedTextSearchInput } from './seedTextSearchInput';
 export type { TextSearchSeed } from './seedTextSearchInput';

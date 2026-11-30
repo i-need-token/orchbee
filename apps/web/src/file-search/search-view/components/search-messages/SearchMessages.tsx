@@ -52,7 +52,8 @@ function noResultsMessage(searched: TextSearchInput): MessageDescriptor {
  * VS Code's messages between the search widgets and the results: how many results the search found
  * while it finds any, and whether it disregarded the exclude settings and ignore files, or, once it
  * ends without any, that it found none or was cancelled, with the link that searches again. A search
- * that ends adds its warnings, and screen readers hear how it ended, as VS Code announces it.
+ * that ends adds its warnings, and screen readers hear how it ended, as VS Code announces it. After
+ * Replace All, what it replaced shows alone until the next search.
  */
 export function SearchMessages({
 	onEnableExcludes,
@@ -61,11 +62,25 @@ export function SearchMessages({
 	state,
 }: SearchMessagesProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { fileCount, phase, resultCount, searched } = state;
+	const { fileCount, phase, replaced, resultCount, searched } = state;
 	const plain = (chunks: readonly ReactNode[]): ReactNode => chunks;
 	let head: ReactNode = null;
 	let announcement: ReactNode = null;
-	if (fileCount > 0) {
+	if (replaced !== null) {
+		// What Replace All replaced takes the place of every other message, as VS Code's does.
+		const values = {
+			files: replaced.files,
+			occurrences: replaced.occurrences,
+			replacement: replaced.pattern,
+		};
+		head = intl.formatMessage(
+			replaced.pattern === ''
+				? fileSearchMessages.viewReplaced
+				: fileSearchMessages.viewReplacedWith,
+			values,
+		);
+		announcement = head;
+	} else if (fileCount > 0) {
 		const count = intl.formatMessage(fileSearchMessages.viewResultCount, {
 			files: fileCount,
 			results: resultCount,
@@ -109,7 +124,7 @@ export function SearchMessages({
 		announcement = intl.formatMessage(message, { ...values, again: plain });
 	}
 	const warnings: string[] = [];
-	if (phase === 'complete') {
+	if (phase === 'complete' && replaced === null) {
 		if (state.limitHit) warnings.push(intl.formatMessage(fileSearchMessages.viewLimitHit));
 		if (state.omittedLongLines > 0) {
 			warnings.push(

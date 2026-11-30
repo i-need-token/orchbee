@@ -6,43 +6,63 @@ import {
 	type FileRoot,
 	type FileResult,
 	type FileRootEvent,
+	type FileSessionHold,
 	type FileTextFile,
+	type FileTextQuery,
 	type FileTextSearchEnd,
-	type FileTextSpan,
+	type FileUndoStack,
 	type FileWorkspaceSession,
 } from '../../file-session';
 import {
 	compareSearchPaths,
 	planTextSearch,
 	searchRegexError,
-	textSearchRowPreview,
+	TextSearchReplacement,
 	type TextSearchInput,
-	type TextSearchRowPreview,
 } from '../model';
+import { replaceTextSearch, type TextSearchReplaceTarget } from './replaceTextSearch';
 import { searchOpenTexts, type FileSearchOpenText } from './searchOpenTexts';
+import { textSearchFiles } from './text-search-files';
+import {
+	joinedTextSearchResults,
+	textSearchFileResult,
+	type TextSearchFileResult,
+	type TextSearchGroup,
+	type TextSearchMatchRow,
+} from './text-search-results';
+import { TextSearchReplaceUndo, type TextSearchFileChange } from './TextSearchReplaceUndo';
 
-/** One result row: a range a file matched, and the text its row shows. */
-export interface TextSearchMatchRow {
-	/** Unique within its file. */
-	readonly key: string;
-	/** The whole line the row shows part of, which its accessible name quotes. */
-	readonly line: string;
-	readonly preview: TextSearchRowPreview;
-	/** Where the match lies in the file: 0-based lines and UTF-16 columns, the end exclusive. */
-	readonly range: FileTextSpan;
+/** The replace box, VS Code's replace input with Preserve Case, and whether Toggle Replace shows it. */
+export interface TextSearchReplaceBox {
+	readonly pattern: string;
+	readonly preserveCase: boolean;
+	readonly shown: boolean;
 }
 
-export interface TextSearchFileResult {
-	readonly key: string;
-	readonly matches: readonly TextSearchMatchRow[];
-	readonly path: string;
+/** What a Replace All replaced, which the view says in place of its messages. */
+interface TextSearchReplaced {
+	readonly files: number;
+	readonly occurrences: number;
+	/** The replace box's text the replace used, which the message quotes. */
+	readonly pattern: string;
 }
 
-/** The files found in one place: a folder the search searched, or open files outside them. */
-export interface TextSearchGroup {
-	readonly files: readonly TextSearchFileResult[];
-	/** The folder searched; null for VS Code's Other files, the open files outside every folder. */
-	readonly folder: string | null;
+/** How a replace ended. */
+export interface TextSearchReplaceOutcome {
+	/** The files that changed since the search, which kept what they hold and their results. */
+	readonly changed: readonly string[];
+	/** The files that could not be replaced in, with why, which keep their results. */
+	readonly failed: readonly { readonly error: FileError; readonly path: string }[];
+	/** How many files were replaced in. */
+	readonly files: number;
+	readonly occurrences: number;
+}
+
+/** Where a replace keeps its change for Undo: the Workspace's stack, and what holds its session. */
+export interface TextSearchUndo {
+	/** Holds the Workspace's file session, which an undo may need after this search went. */
+	readonly hold: () => FileSessionHold | null;
+	readonly stack: FileUndoStack;
 }
 
 /** How a change of the Search view's boxes asks to search, as VS Code's view triggers its query. */
@@ -77,6 +97,16 @@ export interface TextSearchState {
 	readonly phase: TextSearchPhase;
 	/** Whether the progress bar shows: at once for a search asked at once, after 300 ms for one typed. */
 	readonly progress: boolean;
+	readonly replace: TextSearchReplaceBox;
+	/** What the last Replace All replaced, until the next search or Clear; null otherwise. */
+	readonly replaced: TextSearchReplaced | null;
+	/**
+	 * What replaces each match, read from the replace box for the search whose results show; null
+	 * while the box is hidden or no search's results show.
+	 */
+	readonly replacement: TextSearchReplacement | null;
+	/** A replace runs, beside which no other starts. */
+	readonly replacing: boolean;
 	readonly resultCount: number;
 	/** The root the last search searched, which the results' paths are told relative to. */
 	readonly root: string | null;
@@ -93,11 +123,15 @@ export interface TextSearchState {
 export interface FileTextSearchOptions {
 	/** The boxes as the view opens with them. */
 	readonly input: TextSearchInput;
-	/** The open tabs' text of the session's Workspace, read as each search starts. */
+	/** The open tabs' text of the session's Workspace, read as each search and replace starts. */
 	readonly openTexts: () => readonly FileSearchOpenText[];
+	/** The replace box as the view opens with it. */
+	readonly replace: TextSearchReplaceBox;
 	readonly session: FileWorkspaceSession;
 	/** Whether the view shows as the search starts. */
 	readonly shown: boolean;
+	/** Where a replace keeps its change; without it nothing replaces. */
+	readonly undo: TextSearchUndo | null;
 }
 
 /** One search, from its start to its end. */
@@ -110,6 +144,7 @@ interface TextSearchRun {
 	readonly openKeys: ReadonlySet<string>;
 	/** Files the backend found while the stream delay holds them back. */
 	readonly queue: FileTextFile[];
+	readonly query: FileTextQuery;
 	readonly rules: FilePathRules;
 	readonly timers: ReturnType<typeof setTimeout>[];
 	/** Results arrived since the view last showed them. */
@@ -175,49 +210,31 @@ function rootPath(root: FileRoot | null): string | null {
 	return root === null || root.state === 'none' ? null : root.path;
 }
 
-/** A file's results as its rows show them, one row for each range, each range once. */
-function resultOf(file: FileTextFile, rules: FilePathRules): TextSearchFileResult {
-	const rows = new Map<string, TextSearchMatchRow>();
-	for (const match of file.matches) {
-		const lines = match.preview.split('\n');
-		for (const range of match.ranges) {
-			const key = range.source.join(':');
-			if (rows.has(key)) continue;
-			rows.set(key, {
-				key,
-				line: lines[range.preview[0]] ?? '',
-				preview: textSearchRowPreview(lines, range),
-				range: range.source,
-			});
-		}
-	}
-	return { key: filePathKey(file.path, rules), matches: [...rows.values()], path: file.path };
-}
-
-/** One file's results from two batches, in the order they came, each row once. */
-function joined(earlier: TextSearchFileResult, later: TextSearchFileResult): TextSearchFileResult {
-	const keys = new Set(earlier.matches.map((row) => row.key));
-	return {
-		...earlier,
-		matches: [...earlier.matches, ...later.matches.filter((row) => !keys.has(row.key))],
-	};
-}
-
 /**
  * The File Bar's text search of one Workspace, VS Code's Search view model: each search reads the
  * boxes, searches the open tabs' text in memory first, unsaved edits included, and streams the
  * backend's results for the other files, dropping those for files the tabs answered for. It
  * searches as VS Code's view triggers it, keeps the previous results until the next search adds its
  * first, shows what arrived every 80 ms, and searches again when the root moves, at once while the
- * view shows and once it shows otherwise.
+ * view shows and once it shows otherwise. It replaces as VS Code's Replace and Replace All do, and
+ * keeps each replace's change on the Workspace's undo stack.
  */
 export class FileTextSearch {
 	readonly #listeners = new Set<() => void>();
 	readonly #openTexts: () => readonly FileSearchOpenText[];
 	readonly #session: FileWorkspaceSession;
+	readonly #undo: TextSearchUndo | null;
 	readonly #unsubscribe: () => void;
 	#asked: ReturnType<typeof setTimeout> | null = null;
 	#disposed = false;
+	/** The replacement last read, kept while the box and the query it was read for stay. */
+	#read: {
+		readonly box: TextSearchReplaceBox;
+		readonly query: FileTextQuery;
+		readonly replacement: TextSearchReplacement | null;
+	} | null = null;
+	/** Ends the running replace's requests as the search goes. */
+	#replacing: AbortController | null = null;
 	#rerunWhenShown = false;
 	#root: FileRoot | null = null;
 	#rootSettling: ReturnType<typeof setTimeout> | null = null;
@@ -225,6 +242,8 @@ export class FileTextSearch {
 	#run: TextSearchRun | null = null;
 	/** The root the last search searched; undefined before the first. */
 	#searchedRoot: string | null | undefined = undefined;
+	/** The query whose results show, which the replace box is read for; null for none. */
+	#shownQuery: FileTextQuery | null = null;
 	#shown: boolean;
 	#state: TextSearchState;
 	/** A search asked before the root came, and whether it was typed. */
@@ -234,6 +253,7 @@ export class FileTextSearch {
 		this.#openTexts = options.openTexts;
 		this.#session = options.session;
 		this.#shown = options.shown;
+		this.#undo = options.session.capabilities.has('files-edit') ? options.undo : null;
 		this.#state = {
 			...NO_RESULTS,
 			error: null,
@@ -243,6 +263,10 @@ export class FileTextSearch {
 			omittedLongLines: 0,
 			phase: 'idle',
 			progress: false,
+			replace: options.replace,
+			replaced: null,
+			replacement: null,
+			replacing: false,
 			root: null,
 			searched: null,
 			serial: 0,
@@ -263,6 +287,11 @@ export class FileTextSearch {
 		return this.#rules;
 	}
 
+	/** Whether the search replaces, which writing the Workspace's files allows. */
+	get replaces(): boolean {
+		return this.#undo !== null;
+	}
+
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
 		return () => {
@@ -280,6 +309,110 @@ export class FileTextSearch {
 	/** Searches again with the boxes as they are, as Refresh and Search again do. */
 	refresh(): void {
 		if (!this.#disposed) this.#ask('now');
+	}
+
+	/** The replace box changed, which changes what the results show they would become. */
+	setReplace(replace: TextSearchReplaceBox): void {
+		if (!this.#disposed) this.#publish({ ...this.#state, replace });
+	}
+
+	/**
+	 * Replaces the matches of `targets`, or with `all` of every result, as VS Code's Replace and
+	 * Replace All do: each file whose text still holds what the search found there, which a running
+	 * search stops for, an open tab's in its model, which it then saves, and another file's on the
+	 * disk. The change goes on the Workspace's undo stack as one element called `label`. What was
+	 * replaced leaves the results, and a file replaced in part keeps the rows left, where the
+	 * replacements moved them; a Replace All says what it replaced. Answers null when nothing could
+	 * start: the box hidden, no results, another replace running, or no files to write.
+	 */
+	async replace(
+		targets: readonly TextSearchReplaceTarget[] | 'all',
+		label: string,
+	): Promise<TextSearchReplaceOutcome | null> {
+		const state = this.#state;
+		const { replacement } = state;
+		const { pattern } = state.replace;
+		const query = this.#shownQuery;
+		const rules = this.#rules;
+		const undo = this.#undo;
+		if (
+			this.#disposed ||
+			state.replacing ||
+			replacement === null ||
+			query === null ||
+			rules === null ||
+			undo === null
+		) {
+			return null;
+		}
+		const chosen =
+			targets === 'all'
+				? state.groups.flatMap(({ files }) => files.map((file) => ({ file, rows: null })))
+				: targets;
+		if (chosen.length === 0) return null;
+		const run = this.#run;
+		if (run !== null) this.#end(run, { kind: 'cancelled' });
+		const controller = new AbortController();
+		this.#replacing = controller;
+		const { serial } = this.#state;
+		this.#publish({ ...this.#state, replacing: true });
+		const results = await replaceTextSearch({
+			files: textSearchFiles(this.#session.content, this.#session.remote),
+			openTexts: this.#openTexts(),
+			query,
+			replacement,
+			rules,
+			signal: controller.signal,
+			targets: chosen,
+		});
+		if (this.#replacing === controller) this.#replacing = null;
+		const changes: TextSearchFileChange[] = [];
+		const changed: string[] = [];
+		const failed: { readonly error: FileError; readonly path: string }[] = [];
+		const kept = new Map<string, readonly TextSearchMatchRow[]>();
+		let occurrences = 0;
+		for (const result of results) {
+			if (result.kind === 'changed') changed.push(result.path);
+			else if (result.kind === 'failed') failed.push({ error: result.error, path: result.path });
+			else {
+				changes.push(result.change);
+				kept.set(result.change.key, result.rows);
+				occurrences += result.occurrences;
+			}
+		}
+		// The files changed whether or not the view still shows, so their change is kept either way.
+		if (changes.length > 0) {
+			undo.stack.push(
+				new TextSearchReplaceUndo({
+					changes,
+					hold: undo.hold,
+					label,
+					openTexts: this.#openTexts,
+					rules,
+				}),
+			);
+		}
+		const outcome: TextSearchReplaceOutcome = {
+			changed,
+			failed,
+			files: changes.length,
+			occurrences,
+		};
+		if (this.#disposed) return outcome;
+		// A search that started meanwhile shows results the replace never read.
+		const current = this.#state;
+		const same = current.serial === serial;
+		this.#publish({
+			...current,
+			...(same ? this.#kept(kept) : {}),
+			// What an earlier Replace All replaced is no longer what the results show.
+			replaced:
+				same && targets === 'all' && changes.length > 0
+					? { files: changes.length, occurrences, pattern }
+					: null,
+			replacing: false,
+		});
+		return outcome;
 	}
 
 	/**
@@ -314,13 +447,14 @@ export class FileTextSearch {
 		this.#search(false);
 	}
 
-	/** Stops searching and following the root. */
+	/** Stops searching, replacing and following the root. */
 	dispose(): void {
 		this.#disposed = true;
 		this.#unsubscribe();
 		this.#cancelAsked();
 		if (this.#rootSettling !== null) clearTimeout(this.#rootSettling);
 		this.#stop();
+		this.#replacing?.abort();
 		this.#listeners.clear();
 	}
 
@@ -410,6 +544,7 @@ export class FileTextSearch {
 			limitHit: open.limitHit,
 			openKeys: open.keys,
 			past: true,
+			query,
 			queue: [],
 			rules,
 			streaming: false,
@@ -425,6 +560,7 @@ export class FileTextSearch {
 			omittedLongLines: 0,
 			phase: 'searching',
 			progress: !typed,
+			replaced: null,
 			root,
 			searched: input,
 			serial: this.#state.serial + 1,
@@ -482,8 +618,9 @@ export class FileTextSearch {
 		if (files.length === 0) return;
 		run.past = false;
 		run.changed = true;
+		this.#shownQuery = run.query;
 		for (const found of files) {
-			const file = resultOf(found, run.rules);
+			const file = textSearchFileResult(found, run.rules);
 			if (file.matches.length === 0) continue;
 			const group = run.folders.findIndex(
 				(folder) => file.path === folder || isFilePathWithin(file.path, folder, run.rules),
@@ -491,7 +628,7 @@ export class FileTextSearch {
 			// A file's matches can come in more than one batch, which join as VS Code's results do.
 			const earlier = run.files.get(file.key)?.file;
 			run.files.set(file.key, {
-				file: earlier === undefined ? file : joined(earlier, file),
+				file: earlier === undefined ? file : joinedTextSearchResults(earlier, file),
 				group,
 			});
 		}
@@ -528,6 +665,7 @@ export class FileTextSearch {
 		this.#stop();
 		// What the stream delay held back joins, and puts away the previous results if nothing did.
 		this.#add(run, run.queue.splice(0));
+		this.#shownQuery = run.query;
 		const results = run.past ? { ...NO_RESULTS } : this.#results(run);
 		const base = { ...this.#state, ...results, progress: false, slow: false };
 		if (ended.kind === 'cancelled') {
@@ -561,6 +699,7 @@ export class FileTextSearch {
 	#clearResults(input: TextSearchInput): void {
 		this.#cancelAsked();
 		this.#stop();
+		this.#shownQuery = null;
 		this.#publish({
 			...this.#state,
 			...NO_RESULTS,
@@ -571,10 +710,55 @@ export class FileTextSearch {
 			omittedLongLines: 0,
 			phase: 'idle',
 			progress: false,
+			replaced: null,
 			searched: null,
 			slow: false,
 			symlinkLoops: [],
 		});
+	}
+
+	/** The results with the rows a replace left of each file it replaced in; none drops the file. */
+	#kept(
+		kept: ReadonlyMap<string, readonly TextSearchMatchRow[]>,
+	): Pick<TextSearchState, 'fileCount' | 'groups' | 'resultCount'> {
+		const groups: TextSearchGroup[] = [];
+		let fileCount = 0;
+		let resultCount = 0;
+		for (const group of this.#state.groups) {
+			const files = group.files.flatMap((file) => {
+				const rows = kept.get(file.key);
+				if (rows === undefined) return [file];
+				return rows.length === 0 ? [] : [{ ...file, matches: rows }];
+			});
+			if (files.length === 0) continue;
+			groups.push({ ...group, files });
+			fileCount += files.length;
+			for (const file of files) resultCount += file.matches.length;
+		}
+		return { fileCount, groups, resultCount };
+	}
+
+	/** The replacement for the box and the query of the results shown, read again as either changes. */
+	#replacement(box: TextSearchReplaceBox): TextSearchReplacement | null {
+		const query = this.#shownQuery;
+		if (!box.shown || query === null || this.#undo === null) return null;
+		const read = this.#read;
+		if (
+			read !== null &&
+			read.query === query &&
+			read.box.pattern === box.pattern &&
+			read.box.preserveCase === box.preserveCase
+		) {
+			return read.replacement;
+		}
+		let replacement: TextSearchReplacement | null = null;
+		try {
+			replacement = new TextSearchReplacement(query, box);
+		} catch {
+			// A pattern JavaScript cannot read replaces nothing.
+		}
+		this.#read = { box, query, replacement };
+		return replacement;
 	}
 
 	/** Stops the running search, which leaves its results as they show. */
@@ -588,7 +772,7 @@ export class FileTextSearch {
 
 	#publish(state: TextSearchState): void {
 		if (this.#disposed) return;
-		this.#state = state;
+		this.#state = { ...state, replacement: this.#replacement(state.replace) };
 		for (const listener of this.#listeners) listener();
 	}
 }
