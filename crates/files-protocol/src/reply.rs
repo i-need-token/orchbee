@@ -20,8 +20,8 @@ pub use history::{
     HistoryEntry, HistoryListResult, HistorySource,
 };
 pub use search::{
-    FoundFile, SearchContextLine, SearchFile, SearchFindFilesResult, SearchMatch, SearchNextResult,
-    SearchRange, SearchSpan,
+    FoundFile, SearchContextLine, SearchFile, SearchFindFilesResult, SearchFindNamesResult,
+    SearchMatch, SearchNextResult, SearchRange, SearchSpan,
 };
 
 use crate::{
@@ -797,6 +797,8 @@ pub enum FilesReply {
     SearchNext(SearchNextResult),
     /// `search.find-files`.
     SearchFindFiles(SearchFindFilesResult),
+    /// `search.find-names`.
+    SearchFindNames(SearchFindNamesResult),
     /// `git.log`.
     GitLog(GitLogResult),
     /// `git.blame`.
@@ -901,6 +903,7 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         Operation::PickerList => FilesReply::PickerList(read_object(json)?),
         Operation::SearchNext => FilesReply::SearchNext(read_object(json)?),
         Operation::SearchFindFiles => FilesReply::SearchFindFiles(read_object(json)?),
+        Operation::SearchFindNames => FilesReply::SearchFindNames(read_object(json)?),
         Operation::GitLog => FilesReply::GitLog(read_object(json)?),
         Operation::GitBlame => FilesReply::GitBlame(read_object(json)?),
         Operation::GitChanges => FilesReply::GitChanges(read_object(json)?),
@@ -945,6 +948,7 @@ pub fn encode_reply(reply: &FilesReply) -> Vec<u8> {
         FilesReply::PickerList(result) => serde_json::to_vec(result),
         FilesReply::SearchNext(result) => serde_json::to_vec(result),
         FilesReply::SearchFindFiles(result) => serde_json::to_vec(result),
+        FilesReply::SearchFindNames(result) => serde_json::to_vec(result),
         FilesReply::GitLog(result) => serde_json::to_vec(result),
         FilesReply::GitBlame(result) => serde_json::to_vec(result),
         FilesReply::GitChanges(result) => serde_json::to_vec(result),

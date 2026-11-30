@@ -575,8 +575,9 @@ const answerFields = {
 	workspaceId: identitySchema,
 };
 
+const searchGlobSchema = textSchema(MAXIMUM_GLOB_BYTES, 1);
 /** The globs a search or a file list takes, each relative to every folder searched. */
-const searchGlobsSchema = z.array(textSchema(MAXIMUM_GLOB_BYTES, 1)).max(256).optional();
+const searchGlobsSchema = z.array(searchGlobSchema).max(256).optional();
 /** A text search's or a file list's identity, chosen by the Client and unique in the connection. */
 const searchIdentitySchema = transferSchema;
 const matchRangesSchema = z.array(z.tuple([safeIntegerSchema, safeIntegerSchema]));
@@ -596,6 +597,11 @@ const foundFileSchema = z
 const findFilesResultSchema = z.strictObject({
 	limitHit: z.boolean(),
 	results: z.array(foundFileSchema).max(512),
+	truncated: z.boolean(),
+});
+const findNamesResultSchema = z.strictObject({
+	limitHit: z.boolean(),
+	paths: z.array(pathSchema).max(512),
 	truncated: z.boolean(),
 });
 /** A text search's pattern bound, which the binding counts in UTF-8 bytes. */
@@ -1111,6 +1117,24 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		findFilesResultSchema,
+	),
+	'search.find-names': requestOperation(
+		z.strictObject({
+			cache: searchIdentitySchema,
+			excludes: searchGlobsSchema,
+			folders: z.array(pathSchema).min(1).max(64),
+			followSymlinks: z.boolean(),
+			glob: searchGlobSchema,
+			includes: searchGlobsSchema,
+			maxResults: z.int().min(1).max(512),
+			op: z.literal('search.find-names'),
+			skip: safeIntegerSchema.optional(),
+			type: z.enum(['directory', 'file']),
+			useIgnoreFiles: z.boolean(),
+			useParentIgnoreFiles: z.boolean(),
+			workspaceId: identitySchema,
+		}),
+		findNamesResultSchema,
 	),
 	'search.next': requestOperation(
 		z.strictObject({

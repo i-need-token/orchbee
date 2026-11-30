@@ -23,8 +23,8 @@ pub use history::{
 };
 use orchbee_connection_handshake::{FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH};
 pub use search::{
-    SearchCloseCache, SearchFindFiles, SearchFolder, SearchGlob, SearchPreview, SearchRequest,
-    SearchText,
+    SearchCloseCache, SearchFindFiles, SearchFindNames, SearchFolder, SearchGlob, SearchNameKind,
+    SearchPreview, SearchRequest, SearchText,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -407,7 +407,11 @@ operations! {
     /// The best files of a Quick Open file list for a query, the list made first when not held.
     SearchFindFiles(SearchFindFiles) = "search.find-files", FilesSearch, Request, TerminalCreate,
         false;
-    /// Drops a Quick Open file list.
+    /// The files or directories of a file list whose names match a glob, the list made first when
+    /// not held.
+    SearchFindNames(SearchFindNames) = "search.find-names", FilesSearch, Request, TerminalCreate,
+        false;
+    /// Drops a file list.
     SearchCloseCache(SearchCloseCache) = "search.close-cache", FilesSearch, Request, TerminalCreate,
         true;
 }

@@ -10,7 +10,7 @@ import type {
 	FileSessionPort,
 	FileWorkspaceSession,
 } from '../file-session-port';
-import type { FileFindResult, FileTextSearchEnd } from '../file-search-port';
+import type { FileFindResult, FileNamesResult, FileTextSearchEnd } from '../file-search-port';
 import type { FileListPage, FileStatItem } from '../file-tree-port';
 import { MemoryAnswering } from './MemoryAnswering';
 import { MemoryFileSystem, type MemoryFileOptions, type MemoryNode } from './MemoryFileSystem';
@@ -419,6 +419,12 @@ export class MemoryFileSessionPort implements FileSessionPort {
 								if (!this.capabilities.has('files-search')) return failure('invalid-request');
 								return ok(this.find(query.folders, text, maximum));
 							}),
+						named: (type, glob, maximum, signal) =>
+							this.answering.answer(session, signal, () => {
+								if (closed) return failure('cancelled');
+								if (!this.capabilities.has('files-search')) return failure('invalid-request');
+								return ok(this.named(query.folders, type, glob, maximum));
+							}),
 					};
 				},
 				statTyped: (path, signal) =>
@@ -643,6 +649,33 @@ export class MemoryFileSessionPort implements FileSessionPort {
 		return {
 			limitHit: found.length > maximum,
 			results: wanted === '' ? [] : found.slice(0, maximum),
+			truncated: false,
+		};
+	}
+
+	/**
+	 * The files, or the directories above files, below `folders` whose names `glob` matches without
+	 * case: its stars match anything and its other characters themselves.
+	 */
+	private named(
+		folders: readonly string[],
+		type: 'directory' | 'file',
+		glob: string,
+		maximum: number,
+	): FileNamesResult {
+		const literal = glob.replaceAll(/[$()+.?[\\\]^{|}]/gu, '\\$&');
+		const expression = new RegExp(`^${literal.replaceAll('*', '.*')}$`, 'iu');
+		const paths: string[] = [];
+		for (const folder of folders) {
+			for (const node of this.files.within(folder)) {
+				if (node.kind !== type || !expression.test(this.files.entry(node).name)) continue;
+				const below = node.kind === 'file' ? [node] : [...this.files.within(node.path)];
+				if (below.some((each) => each.kind === 'file')) paths.push(node.path);
+			}
+		}
+		return {
+			limitHit: paths.length > maximum,
+			paths: paths.slice(0, maximum),
 			truncated: false,
 		};
 	}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	type FileFindResult,
+	type FileNamesResult,
 	type FileResult,
 	type FileSearchPort,
 	MemoryFileSessionPort,
@@ -25,35 +25,15 @@ const FILES: readonly string[] = [
 	'src/lib/util.ts',
 ];
 
-/** A glob of the backend's file lists as a regular expression over a relative path, with case. */
+/** A glob of the stars and names these patterns make as a regular expression over one name. */
 function globExpression(glob: string): RegExp {
-	let source = '';
-	for (let index = 0; index < glob.length; index += 1) {
-		const character = glob.charAt(index);
-		if (glob.startsWith('**/', index)) {
-			source += '(?:.*/)?';
-			index += 2;
-		} else if (glob.startsWith('/**', index) && index + 3 === glob.length) {
-			source += '/.*';
-			index += 2;
-		} else if (character === '*') {
-			source += '[^/]*';
-		} else if (character === '?') {
-			source += '[^/]';
-		} else if (character === '[') {
-			const end = glob.indexOf(']', index + 2);
-			source += `[${glob.slice(index + 1, end).replaceAll('\\', '\\\\')}]`;
-			index = end;
-		} else {
-			source += character.replace(/[$()+.\\^{|}]/u, '\\$&');
-		}
-	}
-	return new RegExp(`^${source}$`, 'u');
+	const source = glob.replaceAll(/[$()+.?[\\\]^{|}]/gu, '\\$&').replaceAll('*', '.*');
+	return new RegExp(`^${source}$`, 'iu');
 }
 
 /**
- * File lists over `files`, which hold the files their includes match and their excludes leave, by
- * any folder above them too, as rg lists them; `hold` makes each find wait until it is dropped.
+ * File lists over `files`, which hold the files their excludes leave, by any folder above them too, as
+ * rg lists them; `hold` makes each look for names wait until it is dropped.
  */
 function searchOver(
 	files: readonly string[],
@@ -64,35 +44,35 @@ function searchOver(
 		list: (query) => {
 			open += 1;
 			let closed = false;
-			const includes = query.includes.map(globExpression);
-			const excludes = query.excludes.map(globExpression);
-			const listed = files.filter((file) => {
-				const segments = file.split('/');
-				const excluded = segments.some((_, end) =>
-					excludes.some((exclude) => exclude.test(segments.slice(0, end + 1).join('/'))),
-				);
-				return !excluded && includes.some((include) => include.test(file));
-			});
+			const excludes = query.excludes.map((exclude) =>
+				globExpression(exclude.slice(exclude.lastIndexOf('/') + 1)),
+			);
+			const listed = files
+				.map((file) => file.split('/'))
+				.filter((names) => !names.some((name) => excludes.some((exclude) => exclude.test(name))));
 			return {
 				close: () => {
 					if (!closed) open -= 1;
 					closed = true;
 				},
-				find: (_pattern, maximum, signal): Promise<FileResult<FileFindResult>> => {
-					const answer: FileResult<FileFindResult> = {
-						kind: 'ok',
-						value: {
-							limitHit: listed.length > maximum,
-							results: listed.slice(0, maximum).map((file) => ({
-								descriptionMatches: [],
-								labelMatches: [],
-								path: `/w/${file}`,
-								score: 0,
-							})),
+				find: () => Promise.reject(new Error('Explorer find scores no files.')),
+				named: (type, glob, maximum, signal): Promise<FileResult<FileNamesResult>> => {
+					const expression = globExpression(glob);
+					const paths = listed.flatMap((names) =>
+						names
+							.map((_, index) => names.slice(0, index + 1))
+							.filter((path) => (path.length === names.length) === (type === 'file')),
+					);
+					const named = paths.filter((path) => expression.test(path.at(-1) ?? ''));
+					const unique = [...new Set(named.map((path) => `/w/${path.join('/')}`))];
+					if (!hold) {
+						const value = {
+							limitHit: unique.length > maximum,
+							paths: unique.slice(0, maximum),
 							truncated: false,
-						},
-					};
-					if (!hold) return Promise.resolve(answer);
+						};
+						return Promise.resolve({ kind: 'ok', value });
+					}
 					return new Promise((resolve) => {
 						signal.addEventListener('abort', () => {
 							resolve({ error: { code: 'cancelled' }, kind: 'error' });
@@ -180,7 +160,7 @@ describe('ExplorerFind', () => {
 		tree.dispose();
 	});
 
-	it('says that its matches are a subset once a file list reached its limit', async () => {
+	it('says that its matches are a subset once more than 512 files match', async () => {
 		const many = Array.from({ length: 513 }, (_, index) => `many/file-${index}.txt`);
 		const { search } = searchOver(many);
 		const { find, tree } = await explorer(search);
@@ -217,12 +197,14 @@ describe('ExplorerFind', () => {
 		const before = shown().map((row) => row.key);
 		listed.length = 0;
 
-		await find.find('button', options('filter'), new AbortController().signal);
+		const found = find.find('button', options('filter'), new AbortController().signal);
+		// The tree filters from the start, which holds Refresh Explorer back.
+		expect(tree.filtering).toBe(true);
+		await found;
 		await settle();
 
 		// The folders never listed hold what the find found in them without being listed.
 		expect(listed).toEqual([]);
-		expect(tree.filtering).toBe(true);
 		expect(
 			shown()
 				.filter((row) => find.isVisible(row))
@@ -236,10 +218,11 @@ describe('ExplorerFind', () => {
 			'/w/src/app/Button.tsx',
 		]);
 
-		await find.endSession();
+		const ended = find.endSession();
+		expect(tree.filtering).toBe(false);
+		await ended;
 		await settle();
 
-		expect(tree.filtering).toBe(false);
 		expect(shown().map((row) => row.key)).toEqual(before);
 		// A folder that held only what the find found lists its own children again.
 		await model?.expand('/w/src/app');

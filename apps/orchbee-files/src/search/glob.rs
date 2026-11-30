@@ -552,6 +552,7 @@ enum State {
 }
 
 enum Test {
+    /// This unit; under `i`, one with this canonical form.
     Unit(u16),
     Class(Class),
     NotSeparator,
@@ -563,6 +564,13 @@ impl Automaton {
     fn new(node: &Node, ignore_case: bool) -> Self {
         let mut states = vec![State::Accept];
         let start = compile(node, 0, &mut states);
+        if ignore_case {
+            for state in &mut states {
+                if let State::Consume(Test::Unit(unit), _) = state {
+                    *unit = js::canonicalize(*unit);
+                }
+            }
+        }
         Self {
             states,
             start,
@@ -572,27 +580,41 @@ impl Automaton {
 
     fn matches(&self, path: &[u16]) -> bool {
         let mut seen = vec![usize::MAX; self.states.len()];
-        let mut current = Vec::new();
-        self.close(self.start, 0, &mut seen, &mut current);
+        let (mut current, mut next, mut pending) = (Vec::new(), Vec::new(), Vec::new());
+        self.close(self.start, 0, &mut seen, &mut pending, &mut current);
         for (position, unit) in path.iter().enumerate() {
-            let mut next = Vec::new();
+            let canonical = if self.ignore_case {
+                js::canonicalize(*unit)
+            } else {
+                *unit
+            };
+            next.clear();
             for state in &current {
                 if let State::Consume(test, to) = &self.states[*state]
-                    && self.passes(test, *unit)
+                    && self.passes(test, *unit, canonical)
                 {
-                    self.close(*to, position + 1, &mut seen, &mut next);
+                    self.close(*to, position + 1, &mut seen, &mut pending, &mut next);
                 }
             }
             if next.is_empty() {
                 return false;
             }
-            current = next;
+            std::mem::swap(&mut current, &mut next);
         }
         current.contains(&0)
     }
 
-    fn close(&self, state: usize, step: usize, seen: &mut [usize], into: &mut Vec<usize>) {
-        let mut pending = vec![state];
+    /// Adds the states `state` leads to without consuming, each once for a `step`; `pending` is
+    /// scratch space.
+    fn close(
+        &self,
+        state: usize,
+        step: usize,
+        seen: &mut [usize],
+        pending: &mut Vec<usize>,
+        into: &mut Vec<usize>,
+    ) {
+        pending.push(state);
         while let Some(state) = pending.pop() {
             if seen[state] == step {
                 continue;
@@ -608,12 +630,9 @@ impl Automaton {
         }
     }
 
-    fn passes(&self, test: &Test, unit: u16) -> bool {
+    fn passes(&self, test: &Test, unit: u16, canonical: u16) -> bool {
         match test {
-            Test::Unit(expected) => {
-                *expected == unit
-                    || (self.ignore_case && js::canonicalize(*expected) == js::canonicalize(unit))
-            }
+            Test::Unit(expected) => *expected == canonical,
             Test::Class(class) => class.contains(unit, self.ignore_case),
             Test::NotSeparator => unit != SLASH && unit != BACKSLASH,
             Test::Separator => unit == SLASH || unit == BACKSLASH,

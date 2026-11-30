@@ -11,7 +11,7 @@
 
 use std::cmp::Ordering;
 
-use orchbee_files_protocol::{FilePath, FoundFile, MAXIMUM_REPLY_BYTES, SafeInteger};
+use orchbee_files_protocol::{FoundFile, MAXIMUM_REPLY_BYTES, SafeInteger};
 
 use super::{
     array_sort,
@@ -170,16 +170,8 @@ fn first_after<T>(items: &[T], better: impl Fn(&T) -> bool) -> usize {
 
 /// The file on the wire; none for a path the wire cannot carry.
 fn found(file: &File<'_>, score: &ItemScore) -> Option<FoundFile> {
-    let folder = file.folder.path.as_str();
-    let mut path = String::with_capacity(folder.len() + 1 + file.path.len());
-    path.push_str(folder);
-    let separator = if cfg!(windows) { '\\' } else { '/' };
-    if !path.ends_with(separator) {
-        path.push(separator);
-    }
-    path.push_str(&js::text(file.path));
     Some(FoundFile {
-        path: FilePath::new(path).ok()?,
+        path: file.folder.below(file.path)?,
         score: SafeInteger::new(u64::try_from(score.score).unwrap_or(0)).unwrap_or_default(),
         label_matches: spans(&score.label),
         description_matches: spans(&score.description),
@@ -195,6 +187,6 @@ fn spans(spans: &[Span]) -> Vec<[SafeInteger; 2]> {
 }
 
 /// The length of `value` as the reply encodes it.
-fn json_length(value: &impl serde::Serialize) -> usize {
+pub(super) fn json_length(value: &impl serde::Serialize) -> usize {
     serde_json::to_vec(value).map_or(usize::MAX / 4, |json| json.len())
 }

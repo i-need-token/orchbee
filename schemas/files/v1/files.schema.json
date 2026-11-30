@@ -1761,6 +1761,73 @@
 			],
 			"additionalProperties": false
 		},
+		"searchFindNamesRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "search.find-names"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"cache": {
+					"$ref": "#/$defs/cache"
+				},
+				"type": {
+					"description": "Files whose path below their folder matches the glob at any depth, or directories above listed files whose own name matches it.",
+					"enum": ["file", "directory"]
+				},
+				"glob": {
+					"description": "The glob of one name, matched without case.",
+					"$ref": "#/$defs/searchGlob"
+				},
+				"folders": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/path"
+					},
+					"minItems": 1,
+					"maxItems": 64
+				},
+				"includes": {
+					"$ref": "#/$defs/searchGlobs"
+				},
+				"excludes": {
+					"$ref": "#/$defs/searchGlobs"
+				},
+				"useIgnoreFiles": {
+					"type": "boolean"
+				},
+				"useParentIgnoreFiles": {
+					"type": "boolean"
+				},
+				"followSymlinks": {
+					"type": "boolean"
+				},
+				"skip": {
+					"description": "The matches an earlier page returned, which this one leaves out.",
+					"$ref": "#/$defs/safeInteger"
+				},
+				"maxResults": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 512
+				}
+			},
+			"required": [
+				"op",
+				"workspaceId",
+				"cache",
+				"type",
+				"glob",
+				"folders",
+				"useIgnoreFiles",
+				"useParentIgnoreFiles",
+				"followSymlinks",
+				"maxResults"
+			],
+			"additionalProperties": false
+		},
 		"searchCloseCacheRequest": {
 			"type": "object",
 			"properties": {
@@ -2652,6 +2719,9 @@
 				},
 				{
 					"$ref": "#/$defs/searchFindFilesRequest"
+				},
+				{
+					"$ref": "#/$defs/searchFindNamesRequest"
 				},
 				{
 					"$ref": "#/$defs/searchCloseCacheRequest"
@@ -3577,6 +3647,29 @@
 				}
 			},
 			"required": ["results", "truncated", "limitHit"],
+			"additionalProperties": false
+		},
+		"searchFindNamesResult": {
+			"type": "object",
+			"properties": {
+				"paths": {
+					"description": "The files or directories that match, in the list's order.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/path"
+					},
+					"maxItems": 512
+				},
+				"truncated": {
+					"description": "The file list stopped at its bound, so some names are missing from it.",
+					"type": "boolean"
+				},
+				"limitHit": {
+					"description": "More match than `maxResults`, or than one result carries, which a later page returns.",
+					"type": "boolean"
+				}
+			},
+			"required": ["paths", "truncated", "limitHit"],
 			"additionalProperties": false
 		},
 		"timeMs": {

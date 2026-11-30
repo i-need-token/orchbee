@@ -1,8 +1,9 @@
 import { FILE_SEARCH_DEFAULT_EXCLUDES } from '../../file-search';
 import {
-	type FileFindResult,
 	type FileListQuery,
+	type FileNamesResult,
 	type FilePathRules,
+	type FileResult,
 	type FileSearchPort,
 	filePathKey,
 	filePathName,
@@ -18,12 +19,9 @@ import type {
 	VirtualTreeRow,
 } from '../../virtual-tree';
 import type { ExplorerItem } from './explorer-item';
-import { explorerFindSegmentGlob, matchesExplorerFindSegment } from './explorer-find-pattern';
+import { explorerFindGlob } from './explorerFindGlob';
 
-/**
- * The files VS Code's Explorer find asks its file search for at most. Here the files below matching
- * folders count toward it too, since one list holds both.
- */
+/** The files VS Code's Explorer find asks its file search for at most; it bounds no folders. */
 const MAXIMUM_FILES = 512;
 /** How long a find runs before the Explorer's progress bar shows, as VS Code's waits. */
 const PROGRESS_DELAY_MILLISECONDS = 750;
@@ -41,9 +39,11 @@ export interface ExplorerFound {
 
 /** The tree a filtering find shows its items in. */
 export interface ExplorerFindTree {
-	/** Shows the items found in `model`'s tree while it still shows. */
+	/** Begins a filtering find in `model`'s tree while it still shows, unless one runs. */
+	startFound(model: VirtualTreeModel<string, ExplorerItem>): void;
+	/** Shows the items found in `model`'s tree while it still shows and the find has not ended. */
 	showFound(model: VirtualTreeModel<string, ExplorerItem>, found: ExplorerFound): Promise<void>;
-	/** Takes the items found away again and restores the view from before the first `showFound`. */
+	/** Ends the find: takes the items found away again and restores the view from before it. */
 	endFound(model: VirtualTreeModel<string, ExplorerItem>): Promise<void>;
 }
 
@@ -105,19 +105,19 @@ function placeholder(path: string, name: string, directory: boolean): ExplorerIt
  * VS Code's Explorer find provider over one root's tree: it finds files and folders in the whole
  * root, loaded or not, with the backend's file lists, as VS Code's finds them with its file search.
  * A pattern is a glob of one name in either case, `*a*b*` while matching fuzzily and `*ab*` while
- * matching contiguously. VS Code searches twice, for the files whose names match and for the files
- * below folders whose names match, which find those folders; here one list holds both, so one rg
- * walks the root and the Workspace's other list, Quick Open's, stays. It holds at most 512 files,
- * those whose names match first, as the pattern orders them. Like VS Code's, the list leaves out the
- * default `files.exclude` and `search.exclude` and reads no ignore files, since the Explorer shows
- * what those ignore. It serves one pattern and closes once it answers or the pattern goes, which
- * stops its rg. The progress bar shows once a find runs 750 ms, and a find that reached the limit
- * says that its matches are a subset.
+ * matching contiguously. VS Code searches twice, for at most 512 files whose names match and for the
+ * files below folders whose names match, which find those folders; here one list answers both, so
+ * one rg walks the root and the Workspace's other list, Quick Open's, stays. Like VS Code's, the
+ * list leaves out the default `files.exclude` and `search.exclude` and reads no ignore files, since
+ * the Explorer shows what those ignore. It serves one pattern and closes once it answers or the
+ * pattern goes, which stops its rg. The progress bar shows once a find runs 750 ms, and a find that
+ * reached the limit says that its matches are a subset.
  *
  * Highlighting, a folder with matches below it counts them in a badge, and keys that move focus land
- * on matches and on collapsed folders that hold some. Filtering, only the matches and the folders
- * above them show: the tree adds placeholders for those in folders never listed and expands the
- * folders, and the view from before the filtering comes back once it ends.
+ * on matches and on collapsed folders that hold some. Filtering, which begins as the find starts to
+ * look, only the matches and the folders above them show: the tree adds placeholders for those in
+ * folders never listed and expands the folders, and the view from before the filtering comes back
+ * once it ends.
  */
 export class ExplorerFind implements VirtualTreeFindProvider<string, ExplorerItem> {
 	readonly #listeners = new Set<() => void>();
@@ -169,8 +169,14 @@ export class ExplorerFind implements VirtualTreeFindProvider<string, ExplorerIte
 	): Promise<VirtualTreeFindResult<string, ExplorerItem> | undefined> {
 		this.#setBusy(true);
 		try {
-			// Highlighting first ends a filtering find, whose placeholders go, as VS Code's does.
-			if (options.mode === 'highlight') await this.#tree.endFound(this.#model);
+			// As VS Code's, highlighting first ends a filtering find, whose placeholders go, and filtering
+			// first takes the highlights away.
+			if (options.mode === 'highlight') {
+				await this.#tree.endFound(this.#model);
+			} else {
+				if (this.#shown.kind === 'highlight') this.#show(NONE);
+				this.#tree.startFound(this.#model);
+			}
 			const found = await this.#find(pattern, options.matchType, signal);
 			if (found === null || signal.aborted || this.#disposed) return undefined;
 			const matchCount = found.files.size + found.directories.size;
@@ -227,42 +233,34 @@ export class ExplorerFind implements VirtualTreeFindProvider<string, ExplorerIte
 		matchType: VirtualTreeFindMatchType,
 		signal: AbortSignal,
 	): Promise<Found | null> {
-		const glob = explorerFindSegmentGlob(pattern, matchType);
-		const list = this.#search.list(this.#query([`**/${glob}`, `**/${glob}/**`]));
-		let result: FileFindResult;
+		const glob = explorerFindGlob(pattern, matchType);
+		const list = this.#search.list(this.#query());
+		let named: readonly [FileResult<FileNamesResult>, FileResult<FileNamesResult>];
 		try {
-			const found = await list.find(pattern, MAXIMUM_FILES, signal);
-			if (found.kind === 'error') return null;
-			result = found.value;
+			named = await Promise.all([
+				list.named('file', glob, MAXIMUM_FILES, signal),
+				list.named('directory', glob, Number.POSITIVE_INFINITY, signal),
+			]);
 		} finally {
-			// A list serves one pattern; closing it stops its rg, which a dropped query leaves running.
+			// A list serves one pattern; closing it stops its rg, which a dropped look leaves running.
 			list.close();
 		}
-		const rules = this.#rules;
-		const files = new Map<string, string>();
-		const directories = new Map<string, string>();
-		const walked = new Set<string>();
-		for (const { path } of result.results) {
-			if (!this.#below(path)) continue;
-			if (matchesExplorerFindSegment(filePathName(path, rules), pattern, matchType)) {
-				files.set(filePathKey(path, rules), path);
-			}
-			for (
-				let folder = filePathParent(path, rules);
-				folder !== null;
-				folder = filePathParent(folder, rules)
-			) {
-				const key = filePathKey(folder, rules);
-				// The folders above a walked one were walked with it.
-				if (key === this.#rootKey || walked.has(key)) break;
-				walked.add(key);
-				if (matchesExplorerFindSegment(filePathName(folder, rules), pattern, matchType)) {
-					directories.set(key, folder);
-				}
-			}
-		}
-		// Unlike VS Code's folder search, the list stops at the limit, and may then lack folders.
-		return { directories, files, limited: result.limitHit || result.truncated };
+		const [files, directories] = named;
+		if (files.kind === 'error' || directories.kind === 'error') return null;
+		return {
+			directories: this.#keyed(directories.value.paths),
+			files: this.#keyed(files.value.paths),
+			limited: [files.value, directories.value].some((found) => found.limitHit || found.truncated),
+		};
+	}
+
+	/** The paths below the root by their keys. */
+	#keyed(paths: readonly string[]): ReadonlyMap<string, string> {
+		return new Map(
+			paths
+				.filter((path) => this.#below(path))
+				.map((path) => [filePathKey(path, this.#rules), path]),
+		);
 	}
 
 	/** The highlighted matches, and how many lie below each folder above them. */
@@ -322,12 +320,12 @@ export class ExplorerFind implements VirtualTreeFindProvider<string, ExplorerIte
 		return marked;
 	}
 
-	#query(includes: readonly string[]): FileListQuery {
+	#query(): FileListQuery {
 		return {
 			excludes: FILE_SEARCH_DEFAULT_EXCLUDES,
 			folders: [this.#root],
 			followSymlinks: true,
-			includes,
+			includes: [],
 			// VS Code's `explorer.excludeGitIgnore` is off, so its Explorer find reads no ignore files.
 			useIgnoreFiles: false,
 			useParentIgnoreFiles: false,

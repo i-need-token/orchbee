@@ -163,6 +163,7 @@ const REQUIRED_FLAGS: ReadonlyMap<string, readonly string[]> = new Map([
 	['git.push', ['setUpstream', 'tags']],
 	['git.sync', ['rebase']],
 	['search.find-files', ['followSymlinks', 'useIgnoreFiles', 'useParentIgnoreFiles']],
+	['search.find-names', ['followSymlinks', 'useIgnoreFiles', 'useParentIgnoreFiles']],
 	[
 		'search.text',
 		[

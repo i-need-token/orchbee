@@ -41,6 +41,7 @@ export type {
 	FileFindResult,
 	FileList,
 	FileListQuery,
+	FileNamesResult,
 	FileSearchPort,
 	FileTextFile,
 	FileTextMatch,

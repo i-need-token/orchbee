@@ -54,8 +54,8 @@ pub use reply::{
     encode_reply, parse_reply,
 };
 pub use reply::{
-    FoundFile, SearchContextLine, SearchFile, SearchFindFilesResult, SearchMatch, SearchNextResult,
-    SearchRange, SearchSpan,
+    FoundFile, SearchContextLine, SearchFile, SearchFindFilesResult, SearchFindNamesResult,
+    SearchMatch, SearchNextResult, SearchRange, SearchSpan,
 };
 pub use request::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
@@ -77,8 +77,8 @@ pub use request::{
     parse_request,
 };
 pub use request::{
-    FsStat, SearchCloseCache, SearchFindFiles, SearchFolder, SearchGlob, SearchPreview,
-    SearchRequest, SearchText, StatSource,
+    FsStat, SearchCloseCache, SearchFindFiles, SearchFindNames, SearchFolder, SearchGlob,
+    SearchNameKind, SearchPreview, SearchRequest, SearchText, StatSource,
 };
 pub use value::{
     CommitName, Counter, EncodingName, FileName, FilePath, GitName, Integer, InvalidValue, List,

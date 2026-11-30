@@ -2,6 +2,7 @@ import type {
 	FileFindResult,
 	FileList,
 	FileListQuery,
+	FileNamesResult,
 	FileResult,
 	FileSearchPort,
 	FileStatItem,
@@ -19,6 +20,8 @@ import { onServerLane } from './server-file-upload';
  * is what cancels it.
  */
 const FIND_DEADLINE_MILLISECONDS = 10 * 60 * 1000;
+/** The most names one page of them holds. */
+const MAXIMUM_PAGE_NAMES = 512;
 
 type SessionRun = <Value>(
 	signal: AbortSignal,
@@ -31,8 +34,8 @@ function globs(patterns: readonly string[]): string[] | undefined {
 }
 
 /**
- * Quick Open's file lists and typed paths, and the Search view's text searches, over a Server
- * connection. Each list is a `cache` of the connection, made by its first query; each query holds a
+ * Quick Open's and Explorer find's file lists, typed paths, and the Search view's text searches, over
+ * a Server connection. Each list is a `cache` of the connection, made by its first query; each holds a
  * lane of its own, whose closing stops it when the caller gives it up, while the list goes on being
  * made for the next. A text search holds one lane from its start to its last batch, which it takes
  * one at a time; closing the lane ends the search on the Server.
@@ -54,6 +57,18 @@ export class ServerFileSearch implements FileSearchPort {
 		const cache = String(channel.nextSearch());
 		let closed = false;
 		const operation = FILES_OPERATIONS['search.find-files'];
+		const names = FILES_OPERATIONS['search.find-names'];
+		/** What the list holds, as every request that may make it names it. */
+		const listed = {
+			cache,
+			excludes: globs(query.excludes),
+			folders: [...query.folders],
+			followSymlinks: query.followSymlinks,
+			includes: globs(query.includes),
+			useIgnoreFiles: query.useIgnoreFiles,
+			useParentIgnoreFiles: query.useParentIgnoreFiles,
+			workspaceId,
+		};
 		return {
 			close: () => {
 				if (closed) return;
@@ -67,17 +82,10 @@ export class ServerFileSearch implements FileSearchPort {
 			find: (text, maximum, signal) => {
 				if (closed) return Promise.resolve(CANCELLED);
 				const record = operation.encode({
-					cache,
-					excludes: globs(query.excludes),
-					folders: [...query.folders],
-					followSymlinks: query.followSymlinks,
-					includes: globs(query.includes),
+					...listed,
 					maxResults: maximum,
 					op: 'search.find-files',
 					query: text,
-					useIgnoreFiles: query.useIgnoreFiles,
-					useParentIgnoreFiles: query.useParentIgnoreFiles,
-					workspaceId,
 				});
 				if (record === null) return Promise.resolve(fileFailure('invalid-request'));
 				return this.#run<FileFindResult>(signal, (combined) =>
@@ -87,6 +95,36 @@ export class ServerFileSearch implements FileSearchPort {
 							timeoutMilliseconds: FIND_DEADLINE_MILLISECONDS,
 						}),
 					),
+				);
+			},
+			named: (type, glob, maximum, signal) => {
+				if (closed) return Promise.resolve(CANCELLED);
+				return this.#run<FileNamesResult>(signal, (combined) =>
+					onServerLane(channel, combined, async (laneId): Promise<FileResult<FileNamesResult>> => {
+						const paths: string[] = [];
+						for (;;) {
+							const record = names.encode({
+								...listed,
+								glob,
+								maxResults: Math.min(maximum - paths.length, MAXIMUM_PAGE_NAMES),
+								op: 'search.find-names',
+								skip: paths.length === 0 ? undefined : paths.length,
+								type,
+							});
+							if (record === null) return fileFailure('invalid-request');
+							const page = await channel.request(record, (answer) => names.decode(answer), {
+								laneId,
+								timeoutMilliseconds: FIND_DEADLINE_MILLISECONDS,
+							});
+							if (combined.aborted) return CANCELLED;
+							if (page.kind === 'error') return page;
+							const { limitHit, paths: found, truncated } = page.value;
+							paths.push(...found);
+							if (!limitHit || found.length === 0 || paths.length >= maximum) {
+								return { kind: 'ok', value: { limitHit, paths, truncated } };
+							}
+						}
+					}),
 				);
 			},
 		};

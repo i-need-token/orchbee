@@ -30,6 +30,13 @@
 			"result": "searchFindFilesResult"
 		},
 		{
+			"op": "search.find-names",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "searchFindNamesResult"
+		},
+		{
 			"op": "search.close-cache",
 			"stream": "request",
 			"grant": "terminal-create",
@@ -162,6 +169,38 @@
 					"useParentIgnoreFiles": false,
 					"followSymlinks": true,
 					"maxResults": 1
+				}
+			},
+			{
+				"name": "search-find-names-files",
+				"json": {
+					"op": "search.find-names",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"cache": "1",
+					"type": "file",
+					"glob": "*m*a*i*n*",
+					"folders": ["/home/dev/project"],
+					"useIgnoreFiles": false,
+					"useParentIgnoreFiles": false,
+					"followSymlinks": true,
+					"maxResults": 512,
+					"excludes": ["**/node_modules"]
+				}
+			},
+			{
+				"name": "search-find-names-later-directories",
+				"json": {
+					"op": "search.find-names",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"cache": "1",
+					"type": "directory",
+					"glob": "*src*",
+					"folders": ["/home/dev/project"],
+					"useIgnoreFiles": false,
+					"useParentIgnoreFiles": false,
+					"followSymlinks": true,
+					"skip": 512,
+					"maxResults": 512
 				}
 			},
 			{
@@ -1088,6 +1127,51 @@
 				}
 			},
 			{
+				"name": "search-find-names-unknown-type",
+				"json": {
+					"op": "search.find-names",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"cache": "1",
+					"type": "symlink",
+					"glob": "*main*",
+					"folders": ["/home/dev/project"],
+					"useIgnoreFiles": false,
+					"useParentIgnoreFiles": false,
+					"followSymlinks": true,
+					"maxResults": 512
+				}
+			},
+			{
+				"name": "search-find-names-empty-glob",
+				"json": {
+					"op": "search.find-names",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"cache": "1",
+					"type": "file",
+					"glob": "",
+					"folders": ["/home/dev/project"],
+					"useIgnoreFiles": false,
+					"useParentIgnoreFiles": false,
+					"followSymlinks": true,
+					"maxResults": 512
+				}
+			},
+			{
+				"name": "search-find-names-too-many-results",
+				"json": {
+					"op": "search.find-names",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"cache": "1",
+					"type": "directory",
+					"glob": "*main*",
+					"folders": ["/home/dev/project"],
+					"useIgnoreFiles": false,
+					"useParentIgnoreFiles": false,
+					"followSymlinks": true,
+					"maxResults": 513
+				}
+			},
+			{
 				"name": "search-close-cache-missing-cache",
 				"json": {
 					"op": "search.close-cache",
@@ -1316,6 +1400,15 @@
 				}
 			},
 			{
+				"name": "search-find-names-result",
+				"op": "search.find-names",
+				"json": {
+					"paths": ["/home/dev/project/src/main.rs", "/home/dev/project/src/main/mod.rs"],
+					"truncated": false,
+					"limitHit": true
+				}
+			},
+			{
 				"name": "search-close-cache-done",
 				"op": "search.close-cache",
 				"json": {}
@@ -1467,6 +1560,14 @@
 					],
 					"truncated": false,
 					"limitHit": false
+				}
+			},
+			{
+				"name": "search-find-names-missing-limit",
+				"op": "search.find-names",
+				"json": {
+					"paths": [],
+					"truncated": false
 				}
 			},
 			{

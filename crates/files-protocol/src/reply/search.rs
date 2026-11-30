@@ -1,6 +1,6 @@
-//! The results `files-search` adds: a text search's batches and the files a Quick Open query
-//! scores best. Lines and columns count from 0, columns in UTF-16 code units, and every range's
-//! end is exclusive.
+//! The results `files-search` adds: a text search's batches, the files a Quick Open query scores
+//! best, and the names Explorer find matches. Lines and columns count from 0, columns in UTF-16
+//! code units, and every range's end is exclusive.
 
 use serde::{Deserialize, Serialize};
 
@@ -97,5 +97,17 @@ pub struct SearchFindFilesResult {
     /// The file list stopped at its bound, so some files are missing from it.
     pub truncated: bool,
     /// More files matched than `maxResults`, or than one result carries.
+    pub limit_hit: bool,
+}
+
+/// `search.find-names`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SearchFindNamesResult {
+    /// The files or directories that match, in the list's order.
+    pub paths: List<FilePath, 0, 512>,
+    /// The file list stopped at its bound, so some names are missing from it.
+    pub truncated: bool,
+    /// More match than `maxResults`, or than one result carries, which a later page returns.
     pub limit_hit: bool,
 }

@@ -213,6 +213,7 @@ the canonical toplevel path.
 | `search.text`        | `search`, `pattern`, `regex`, `caseSensitive`, `wholeWord`, `multiline`, `folders` `[{path, includes?}]`, `includes?`, `excludes?`, `useIgnoreFiles`, `useParentIgnoreFiles`, `followSymlinks`, `encoding?`, `maxResults` ≤ 20,000, `preview` `{matchLines, charsPerLine}`, `context?` | —                                                                                                                                                 |
 | `search.next`        | `search`                                                                                                                                                                                                                                                                               | `files` `[{path, matches? [{ranges, preview}], context? [{line, text}]}]`, `done`, `limitHit`, `omittedLongLines`, `symlinkLoops?`, within 250 ms |
 | `search.find-files`  | `cache`, `query`, `folders`, `includes?`, `excludes?`, `useIgnoreFiles`, `useParentIgnoreFiles`, `followSymlinks`, `maxResults` ≤ 512                                                                                                                                                  | `results` `[{path, score, labelMatches?, descriptionMatches?}]`, `truncated`, `limitHit`                                                          |
+| `search.find-names`  | `cache`, `type` (`file` or `directory`), `glob`, `folders`, `includes?`, `excludes?`, `useIgnoreFiles`, `useParentIgnoreFiles`, `followSymlinks`, `skip?`, `maxResults` ≤ 512                                                                                                          | `paths`, `truncated`, `limitHit`                                                                                                                  |
 | `search.close-cache` | `cache`                                                                                                                                                                                                                                                                                | —                                                                                                                                                 |
 
 `files-history`, batch ④: `history.list` (`path` → entries `{id, source, label?, timestamp, size}`),
@@ -446,7 +447,9 @@ a 30 s deadline (`timeout`). With 8 abandoned helpers outstanding, new filesyste
   when it is a file, as VS Code's Quick Open does. Selecting that result, or a history entry
   outside the root, is `fs.grant {source: quick-open}` with `terminal-link`'s power: each is an
   explicit user act, as a terminal link is.
-- Explorer find uses `search.find-files` with its 512-file cap.
+- Explorer find looks in a list of its own with `search.find-names`, whose glob, matched without
+  case, names one file or directory: it takes the first 512 files in the list's order, as VS Code's
+  512-file search does, and every directory above a listed file, 512 a page.
 - No `ignore` or `grep-*` crate: rg owns traversal and matching.
 
 ## Git

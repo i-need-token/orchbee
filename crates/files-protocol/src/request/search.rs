@@ -1,12 +1,13 @@
 //! The requests `files-search` adds: a text search and the batches of its results, and the file
-//! lists that Quick Open and Explorer find score. Patterns and globs are the user's or settings'
-//! text, which `orchbee-files` passes to rg and its glob checks as VS Code does.
+//! lists that Quick Open scores and whose names Explorer find matches. Patterns and globs are the
+//! user's or settings' text, which `orchbee-files` passes to rg and its glob checks as VS Code
+//! does.
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
     identity::{CacheId, SearchId, WorkspaceId},
-    value::{EncodingName, FilePath, Integer, List, Text, some},
+    value::{EncodingName, FilePath, Integer, List, SafeInteger, Text, some},
 };
 
 /// A glob a search includes or excludes; an exclude starting with `!` is an exception, whose
@@ -123,6 +124,54 @@ pub struct SearchFindFiles {
     /// List through symbolic links.
     pub follow_symlinks: bool,
     /// The most files to return.
+    pub max_results: Integer<1, 512>,
+}
+
+/// Which names `search.find-names` finds.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SearchNameKind {
+    /// Files whose path below their folder matches the glob at any depth.
+    File,
+    /// Directories above listed files whose own name matches the glob.
+    Directory,
+}
+
+/// `search.find-names`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SearchFindNames {
+    /// The Workspace.
+    pub workspace_id: WorkspaceId,
+    /// The file list to look through, named as `search.find-files` names one.
+    pub cache: CacheId,
+    /// What to find.
+    #[serde(rename = "type")]
+    pub kind: SearchNameKind,
+    /// The glob of one name, matched without case.
+    pub glob: SearchGlob,
+    /// The folders whose files the list holds.
+    pub folders: List<FilePath, 1, 64>,
+    /// Globs relative to each folder that its files must match; none means every file.
+    #[serde(default, skip_serializing_if = "is_empty")]
+    pub includes: List<SearchGlob, 0, 256>,
+    /// Globs relative to each folder whose files are left out, and exceptions.
+    #[serde(default, skip_serializing_if = "is_empty")]
+    pub excludes: List<SearchGlob, 0, 256>,
+    /// Honor `.gitignore`, `.ignore` and `.rgignore` files.
+    pub use_ignore_files: bool,
+    /// Also honor those files in the folders above each folder.
+    pub use_parent_ignore_files: bool,
+    /// List through symbolic links.
+    pub follow_symlinks: bool,
+    /// The matches an earlier page returned, which this one leaves out; absent means none.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub skip: Option<SafeInteger>,
+    /// The most names to return.
     pub max_results: Integer<1, 512>,
 }
 

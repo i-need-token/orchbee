@@ -1,7 +1,9 @@
-//! One Quick Open file list: every listed file's path relative to its folder, as the UTF-16 code
+//! One file list: every listed file's path relative to its folder, as the UTF-16 code
 //! units VS Code's scorer reads, in the order the listing reported them. A list holds at most
 //! 500,000 paths or 128 MiB; a listing that reaches either bound stops and marks the list
 //! truncated.
+
+use orchbee_files_protocol::FilePath;
 
 use super::{js, paths};
 use crate::scope::path::NativePath;
@@ -16,6 +18,21 @@ const MAXIMUM_BYTES: usize = 128 * 1024 * 1024;
 pub(super) struct Folder {
     pub(super) path: NativePath,
     pub(super) name: Vec<u16>,
+}
+
+impl Folder {
+    /// The path of `relative` in the folder on the wire; none for a path the wire cannot carry.
+    pub(super) fn below(&self, relative: &[u16]) -> Option<FilePath> {
+        let folder = self.path.as_str();
+        let mut path = String::with_capacity(folder.len() + 1 + relative.len());
+        path.push_str(folder);
+        let separator = if cfg!(windows) { '\\' } else { '/' };
+        if !path.ends_with(separator) {
+            path.push(separator);
+        }
+        path.push_str(&js::text(relative));
+        FilePath::new(path).ok()
+    }
 }
 
 pub(super) struct FileList {

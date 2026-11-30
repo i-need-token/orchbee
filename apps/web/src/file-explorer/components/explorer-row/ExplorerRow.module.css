@@ -19,17 +19,17 @@
 	white-space: nowrap;
 }
 
-/* VS Code's count badge for the find's matches below a collapsed folder, after its name, in the
-   tree's find colors, which here are its informational ones. */
+/* VS Code's count badge for the find's matches below a collapsed folder, after its name: a row's
+   count in the color the trees highlight what a find matched. */
 .matches {
-	flex: none;
 	box-sizing: border-box;
-	min-width: var(--ob-ref-size-icon-md);
+	min-width: var(--ob-ref-size-control-2xs);
+	flex: none;
 	padding-inline: var(--ob-ref-space-1);
 	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-status-info-surface);
-	color: var(--ob-sys-color-status-info-text);
-	font: var(--ob-sys-typography-label-xs);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
 	text-align: center;
 }
 

@@ -7,6 +7,7 @@ mod array_sort;
 mod batches;
 mod file_lists;
 mod globs;
+mod names;
 mod output;
 mod quick_open;
 mod script;

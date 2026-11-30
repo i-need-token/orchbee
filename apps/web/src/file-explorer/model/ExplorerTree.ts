@@ -72,10 +72,12 @@ interface RootTree {
 	readonly rules: FilePathRules;
 	readonly source: ExplorerTreeSource;
 	/**
-	 * The view from before a filtering find showed its items, which comes back when it ends; null
-	 * while none shows.
+	 * The view from before a filtering find began, which comes back when it ends; null while none
+	 * runs and none's end restores it.
 	 */
 	filtered: ExplorerTreeViewState | null;
+	/** A filtering find began and has not ended. */
+	finding: boolean;
 	/** Stops following the model, once the tree shows. */
 	unsubscribe: (() => void) | null;
 }
@@ -243,9 +245,9 @@ export class ExplorerTree implements ExplorerFindTree {
 		return this.#progress;
 	}
 
-	/** Whether the shown tree shows a filtering find's items, which Refresh Explorer waits for. */
+	/** Whether a filtering find runs in the shown tree, which Refresh Explorer waits for. */
 	get filtering(): boolean {
-		return (this.#current?.filtered ?? null) !== null;
+		return this.#current?.finding === true;
 	}
 
 	/** The file session the tree shows. */
@@ -263,8 +265,8 @@ export class ExplorerTree implements ExplorerFindTree {
 
 	/**
 	 * Lists every loaded folder again, as Refresh Explorer does; a root's first listing runs anyway.
-	 * While a filtering find shows its items, it does nothing, as VS Code's Explorer then refreshes
-	 * nothing.
+	 * While a filtering find runs or its end restores the view, it does nothing, as VS Code's Explorer
+	 * then refreshes nothing.
 	 */
 	refresh(): void {
 		const current = this.#current;
@@ -274,23 +276,32 @@ export class ExplorerTree implements ExplorerFindTree {
 	}
 
 	/**
+	 * Begins a filtering find in `model`'s tree while it shows, as VS Code's Explorer find begins its
+	 * session when it starts to look. The view from before the first such find returns with
+	 * `endFound`; meanwhile the expanded folders are neither saved nor remembered.
+	 */
+	startFound(model: VirtualTreeModel<string, ExplorerItem>): void {
+		const tree = this.#current;
+		if (tree === null || tree.model !== model || tree.finding) return;
+		// A find that ends restores its view before it drops it, so a new one keeps that view.
+		tree.filtered ??= model.viewState();
+		tree.finding = true;
+		this.#notify();
+	}
+
+	/**
 	 * Shows what a filtering find found in `model`'s tree while it shows, as VS Code's Explorer find
 	 * adds placeholders and lists its tree again with every folder expanded: each folder holds the
 	 * items found in it besides its own, one the tree never read holds only those, and the folders
-	 * above them expand. The view from before the first such find returns with `endFound`; meanwhile
-	 * the expanded folders are neither saved nor remembered.
+	 * above them expand.
 	 */
 	async showFound(
 		model: VirtualTreeModel<string, ExplorerItem>,
 		found: ExplorerFound,
 	): Promise<void> {
 		const tree = this.#current;
-		if (tree === null || tree.model !== model) return;
-		const started = tree.filtered === null;
-		// A find that ends restores its view before it stops filtering, so a new one keeps that view.
-		tree.filtered ??= model.viewState();
+		if (tree === null || tree.model !== model || !tree.finding) return;
 		tree.source.found = found.children;
-		if (started) this.#notify();
 		// Collapsed folders forget their children, so they read them with the items found on expanding.
 		await model.refresh(null, { recursive: true }).catch(() => undefined);
 		if (this.#current !== tree || tree.source.found !== found.children) return;
@@ -301,26 +312,26 @@ export class ExplorerTree implements ExplorerFindTree {
 	}
 
 	/**
-	 * Takes a filtering find's items out of `model`'s tree and restores the view from before it
-	 * showed them, as VS Code's Explorer restores its tree's view state when filtering ends.
+	 * Ends a filtering find in `model`'s tree: takes its items out and restores the view from before
+	 * it, as VS Code's Explorer find stops filtering and then restores its tree's view state.
 	 */
 	async endFound(model: VirtualTreeModel<string, ExplorerItem>): Promise<void> {
 		const tree = this.#current;
 		const saved = tree?.filtered ?? null;
-		if (tree === null || tree.model !== model || saved === null || tree.source.found === null) {
-			return;
-		}
+		if (tree === null || tree.model !== model || saved === null || !tree.finding) return;
+		tree.finding = false;
 		tree.source.found = null;
+		this.#notify();
 		const kept = new Set(saved.expanded);
 		for (const key of model.viewState().expanded) {
 			if (!kept.has(key)) model.collapse(key);
 		}
 		// The placeholders go as the folders list again, collapsed ones once they expand.
 		await model.refresh(null, { recursive: true }).catch(() => undefined);
-		// A filtering find that showed meanwhile keeps the view from before the first.
-		if (this.#current !== tree || tree.source.found !== null) return;
+		// A filtering find that began meanwhile keeps the view from before the first.
+		if (this.#current !== tree || tree.finding) return;
 		await model.restoreViewState(saved).catch(() => undefined);
-		if (this.#current !== tree || tree.source.found !== null) return;
+		if (this.#current !== tree || tree.finding) return;
 		// The view is the person's again, which the expanded folders saved before the find match.
 		tree.filtered = null;
 		this.#notify();
@@ -640,6 +651,7 @@ export class ExplorerTree implements ExplorerFindTree {
 		);
 		const tree: RootTree = {
 			filtered: null,
+			finding: false,
 			key,
 			model,
 			previousRoot: restore.previousRoot,

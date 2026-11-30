@@ -24,6 +24,15 @@ export interface FileFindResult {
 	readonly truncated: boolean;
 }
 
+/** What one look for names in a file list found. */
+export interface FileNamesResult {
+	/** More match than the look's maximum. */
+	readonly limitHit: boolean;
+	readonly paths: readonly string[];
+	/** The list stopped at its bound, so some names are missing from it. */
+	readonly truncated: boolean;
+}
+
 /** Which files a list holds: those VS Code's file search walks under its folders. */
 export interface FileListQuery {
 	readonly excludes: readonly string[];
@@ -37,13 +46,24 @@ export interface FileListQuery {
 
 /**
  * One file list on the Workspace's machine, as VS Code's search keeps one per Quick Open cache key:
- * its first query lists the files and every later one is answered from that list.
+ * its first use lists the files and every later one is answered from that list.
  */
 export interface FileList {
 	/** Drops the list; a query still waiting for it settles `cancelled`. */
 	close(): void;
 	/** The best `maximum` files for `query`; an empty query only makes the list. */
 	find(query: string, maximum: number, signal: AbortSignal): Promise<FileResult<FileFindResult>>;
+	/**
+	 * At most `maximum` of the listed files whose path below their folder ends in what `glob` matches,
+	 * or of the directories above listed files whose own name it matches; `glob` is VS Code's, of one
+	 * name, without case.
+	 */
+	named(
+		type: 'directory' | 'file',
+		glob: string,
+		maximum: number,
+		signal: AbortSignal,
+	): Promise<FileResult<FileNamesResult>>;
 }
 
 /**

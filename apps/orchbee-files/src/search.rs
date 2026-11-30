@@ -5,9 +5,9 @@
 //! `search.next` takes them in batches, one call at a time, so the Client's pace bounds what waits
 //! on the link. A new search from a connection in a Workspace cancels the one before it, and a
 //! search ends with its last batch, its lane, its connection, its Workspace's scope change or the
-//! drain. `search.find-files` scores a Quick Open file list, made by the first query that names
-//! it. Every rg this process runs takes one of 4 slots, and a cancelled run stops rg's process
-//! tree before it gives its slot back.
+//! drain. `search.find-files` scores a file list for Quick Open and `search.find-names` matches its
+//! names for Explorer find; the first query that names a list makes it. Every rg this process runs
+//! takes one of 4 slots, and a cancelled run stops rg's process tree before it gives its slot back.
 
 mod args;
 mod array_sort;
@@ -18,6 +18,7 @@ mod js;
 mod json;
 mod listing;
 mod lists;
+mod names;
 mod paths;
 mod pattern;
 mod preview;
@@ -41,7 +42,8 @@ use std::{
 
 use orchbee_files_protocol::{
     CallClose, ConnectionId, ErrorCode, FilesError, FilesReply, LaneId, List, SearchCloseCache,
-    SearchFindFiles, SearchFindFilesResult, SearchId, SearchRequest, SearchText, WorkspaceId,
+    SearchFindFiles, SearchFindFilesResult, SearchFindNames, SearchFindNamesResult, SearchId,
+    SearchRequest, SearchText, WorkspaceId,
 };
 
 use self::{
@@ -238,6 +240,50 @@ impl Service {
             limit_hit: found.limit_hit,
         };
         answer(call, &FilesReply::SearchFindFiles(result));
+    }
+
+    /// `search.find-names`, on a thread of its own, in `folders`, which the call's scope admitted:
+    /// one page of the names of the list `request.cache` names, once the list is made.
+    pub(crate) fn find_names(
+        &self,
+        call: Call,
+        folders: Vec<NativePath>,
+        request: &SearchFindNames,
+    ) {
+        let key = Key {
+            connection: call.connection(),
+            workspace: request.workspace_id,
+            cache: request.cache,
+        };
+        let listing = listing::Request {
+            folders,
+            includes: globs(&request.includes),
+            excludes: globs(&request.excludes),
+            use_ignore_files: request.use_ignore_files,
+            use_parent_ignore_files: request.use_parent_ignore_files,
+            follow_symlinks: request.follow_symlinks,
+        };
+        let list = match self.lists.get(key, &listing, || call.cancelled()) {
+            Ok(list) => list,
+            Err(error) => return answer(call, &FilesReply::Error(error)),
+        };
+        let query = names::Query {
+            kind: request.kind,
+            glob: request.glob.as_str(),
+            skip: request
+                .skip
+                .map_or(0, |skip| usize::try_from(skip.get()).unwrap_or(usize::MAX)),
+            maximum: usize::try_from(request.max_results.get()).unwrap_or(usize::MAX),
+        };
+        let Some(found) = names::find(&list, &query, || call.cancelled()) else {
+            return drop(call);
+        };
+        let result = SearchFindNamesResult {
+            paths: List::new(found.paths).expect("a page holds at most its maximum"),
+            truncated: list.truncated(),
+            limit_hit: found.limit_hit,
+        };
+        answer(call, &FilesReply::SearchFindNames(result));
     }
 
     /// `search.close-cache`: drops the list, made or not.
