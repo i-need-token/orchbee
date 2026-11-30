@@ -1,13 +1,14 @@
 //! The remote operations against a local bare repository: publishing sets the upstream, a plain
-//! push and pull follow it, a sync rebases and pushes what stays ahead, and a sync without an
-//! upstream asks for publishing instead.
+//! push and pull follow it while another branch is pulled as named, a sync rebases and pushes what
+//! stays ahead, and a sync without an upstream asks for publishing instead. A remote's tags are
+//! listed once each.
 
 use super::{
     super::{
         command,
         errors::GitErrorCode,
         mutations::Context,
-        remote::{Fetch, FetchRemotes, Push, fetch, pull, push, sync},
+        remote::{Fetch, FetchRemotes, Push, RemoteTag, Upstream, fetch, pull, push, sync, tags},
         runner::Limits,
     },
     fixture::Fixture,
@@ -92,7 +93,32 @@ fn publishing_pushing_pulling_and_syncing_follow_the_upstream() {
         head(&fixture, "one", "origin/main"),
         head(&fixture, "two", "HEAD")
     );
-    pull(&one, false, version, &context).unwrap();
+    pull(&one, false, None, version, &context).unwrap();
+    assert_eq!(head(&fixture, "one", "HEAD"), head(&fixture, "two", "HEAD"));
+
+    fixture.git("two", &["push", "-q", "origin", "HEAD:refs/heads/topic"]);
+    fixture.git("two", &["tag", "-a", "-m", "release", "v1"]);
+    fixture.git("two", &["tag", "v2"]);
+    fixture.git("two", &["push", "-q", "--tags", "origin"]);
+    let listed = tags(&one, "origin", &context).unwrap();
+    let tag = |name: &str, commit: String| RemoteTag {
+        name: name.to_owned(),
+        commit,
+    };
+    assert_eq!(
+        listed,
+        [
+            tag("v1", head(&fixture, "two", "refs/tags/v1")),
+            tag("v2", head(&fixture, "two", "HEAD")),
+        ]
+    );
+    let topic = Upstream {
+        remote: "origin".to_owned(),
+        name: "topic".to_owned(),
+    };
+    commit(&fixture, "two", "topical");
+    fixture.git("two", &["push", "-q", "origin", "HEAD:refs/heads/topic"]);
+    pull(&one, false, Some(&topic), version, &context).unwrap();
     assert_eq!(head(&fixture, "one", "HEAD"), head(&fixture, "two", "HEAD"));
 
     commit(&fixture, "one", "local");
@@ -112,8 +138,15 @@ fn publishing_pushing_pulling_and_syncing_follow_the_upstream() {
         remote: Some("--upload-pack=x".to_owned()),
         ..plain
     };
-    assert_eq!(
-        push(&one, &named, version, &context).unwrap_err().code,
-        ErrorCode::InvalidRequest
-    );
+    let option = Upstream {
+        remote: "--upload-pack=x".to_owned(),
+        name: "main".to_owned(),
+    };
+    for refused in [
+        push(&one, &named, version, &context),
+        pull(&one, false, Some(&option), version, &context),
+        tags(&one, "--upload-pack=x", &context).map(drop),
+    ] {
+        assert_eq!(refused.unwrap_err().code, ErrorCode::InvalidRequest);
+    }
 }

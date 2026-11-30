@@ -1,14 +1,15 @@
 //! The `files-history` Git operations as the dispatch reaches them: a log page's continuation
 //! starts the next page where it stopped, with times in milliseconds; a blame describes each
 //! commit it names once, however many ranges name it; a branching write answers under its
-//! identity; and a clone fills a new folder of the chosen one, named after its URL.
+//! identity; the pages of a remote's tags repeat one listing; and a clone fills a new folder of the
+//! chosen one, named after its URL.
 
 use super::{super::fixture::Fixture, Harness, connection};
 use crate::scope::path::NativePath;
 use orchbee_files_protocol::{
-    Empty, FilePath, FilesReply, GitBlame, GitBranchCreate, GitClone, GitLog, GitName, LogLimit,
-    MutationReply, MutationState, Operation, RequestId, RequestOutcome, SessionId, WorkspaceId,
-    WorkspaceScope,
+    Empty, FilePath, FilesReply, GitBlame, GitBranchCreate, GitClone, GitLog, GitName,
+    GitRemoteTags, LogLimit, MutationReply, MutationState, Operation, RequestId, RequestOutcome,
+    SessionId, WorkspaceId, WorkspaceScope,
 };
 use std::fs;
 
@@ -146,6 +147,64 @@ fn history_pages_continue_where_they_stopped_and_a_branching_write_answers() {
         outcome.state,
         MutationState::Completed(MutationReply::Empty(Empty {}))
     );
+}
+
+#[test]
+fn the_pages_of_a_remote_s_tags_repeat_one_listing() {
+    let fixture = Fixture::new();
+    fixture.repository("repo");
+    fixture.git("repo", &["commit", "-q", "--allow-empty", "-m", "first"]);
+    let head = fixture.commit_of("repo", "HEAD");
+    fixture.git("", &["clone", "-q", "--bare", "repo", "remote.git"]);
+    let packed = (0..2500)
+        .map(|index| format!("{head} refs/tags/t{index:05}\n"))
+        .collect::<String>();
+    fs::write(fixture.path("remote.git/packed-refs"), packed).unwrap();
+    let remote = fixture.path("remote.git");
+    fixture.git("repo", &["remote", "add", "origin", &remote]);
+
+    let harness = Harness::new();
+    let workspace = WorkspaceId::from_bytes([5; 16]).unwrap();
+    harness.state(workspace, WorkspaceScope::Root(fixture.path("repo")));
+    harness.service().subscribe(harness.open(1), workspace);
+    let repository = harness.summary(1, |summary| {
+        let shown = summary.repositories.as_slice().first()?;
+        Some(shown.repository.clone())
+    });
+    let (mut cursor, mut read) = (None, Vec::new());
+    for id in 2..=3 {
+        let request = GitRemoteTags {
+            workspace_id: workspace,
+            request_id: RequestId::from_bytes([8; 16]).unwrap(),
+            repository: repository.clone(),
+            remote: GitName::new("origin").unwrap(),
+            cursor,
+        };
+        let view = harness
+            .scopes
+            .view(workspace, connection(), Operation::GitRemoteTags)
+            .unwrap();
+        harness
+            .service()
+            .remote_tags(harness.open(id), view, &request);
+        let FilesReply::GitRemoteTags(page) = harness.reply(id, Operation::GitRemoteTags) else {
+            panic!("expected a page of the remote's tags");
+        };
+        read.extend(
+            page.tags
+                .as_slice()
+                .iter()
+                .map(|tag| tag.name.as_str().to_owned()),
+        );
+        cursor = page.cursor;
+        // The second page asks the remote nothing.
+        fs::remove_file(fixture.path("remote.git/packed-refs")).unwrap_or_default();
+    }
+    assert_eq!(cursor, None, "the second page ends the list");
+    let expected = (0..2500)
+        .map(|index| format!("t{index:05}"))
+        .collect::<Vec<_>>();
+    assert_eq!(read, expected);
 }
 
 #[test]

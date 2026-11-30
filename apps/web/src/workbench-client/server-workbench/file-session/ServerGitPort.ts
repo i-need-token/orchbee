@@ -7,6 +7,7 @@ import {
 	type GitPort,
 	type GitPromptAnswer,
 	type GitRelayEvent,
+	type GitRemoteTag,
 	type GitRequestOutcome,
 	type GitSummaryEvent,
 	filePathBatches,
@@ -16,6 +17,7 @@ import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileC
 import { ServerGitRelayStream } from './ServerGitRelayStream';
 import { ServerGitSummaryStream } from './ServerGitSummaryStream';
 import { readServerTransfer } from './readServerTransfer';
+import { serverGitHistoryChange } from './serverGitHistoryChange';
 import { onServerLane, putServerData } from './server-file-upload';
 import { CANCELLED, fileFailure, untilAborted } from './server-file-exchange';
 
@@ -164,6 +166,23 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		);
 	}
 
+	stashes(
+		request: Parameters<GitPort['stashes']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['stashes']> {
+		const operation = FILES_OPERATIONS['git.stashes'];
+		return this.#read(
+			signal,
+			operation.encode({
+				cursor: request.cursor,
+				op: 'git.stashes',
+				repository: request.repository,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
 	checkIgnore(
 		request: { readonly paths: readonly string[]; readonly repository: string },
 		signal: AbortSignal,
@@ -198,10 +217,52 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 			signal,
 			operation.encode({
 				cursor: request.cursor,
+				details: request.details,
 				op: 'git.refs',
 				repository: request.repository,
 				workspaceId: this.#workspaceId,
 			}),
+			(record) => operation.decode(record),
+		);
+	}
+
+	remoteTags(
+		request: Parameters<GitPort['remoteTags']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['remoteTags']> {
+		const operation = FILES_OPERATIONS['git.remote-tags'];
+		// The remote may take its time and ask for credentials, so it has a lane of its own.
+		return this.#run(signal, (combined) =>
+			onServerLane(this.#channel, combined, async (laneId) => {
+				const tags: GitRemoteTag[] = [];
+				let cursor: string | undefined;
+				for (;;) {
+					const page = await this.#channel.request(
+						operation.encode({
+							cursor,
+							op: 'git.remote-tags',
+							remote: request.remote,
+							repository: request.repository,
+							requestId: request.requestId,
+							workspaceId: this.#workspaceId,
+						}),
+						(record) => operation.decode(record),
+						{ laneId, signal: combined, timeoutMilliseconds: MUTATION_DEADLINE_MILLISECONDS },
+					);
+					if (page.kind === 'error') return page;
+					tags.push(...page.value.tags);
+					if (page.value.cursor === null) return { kind: 'ok', value: tags };
+					cursor = page.value.cursor;
+				}
+			}),
+		);
+	}
+
+	refresh(repository: string, signal: AbortSignal): ReturnType<GitPort['refresh']> {
+		const operation = FILES_OPERATIONS['git.refresh'];
+		return this.#read(
+			signal,
+			operation.encode({ op: 'git.refresh', repository, workspaceId: this.#workspaceId }),
 			(record) => operation.decode(record),
 		);
 	}
@@ -440,9 +501,10 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 			}
 			case 'pull': {
 				const operation = FILES_OPERATIONS['git.pull'];
-				const request = { rebase: mutation.rebase, repository: mutation.repository, requestId };
-				return send(operation.encode({ ...request, op: 'git.pull', workspaceId }), (record) =>
-					operation.decode(record),
+				const { from, rebase, repository } = mutation;
+				return send(
+					operation.encode({ from, op: 'git.pull', rebase, repository, requestId, workspaceId }),
+					(record) => operation.decode(record),
 				);
 			}
 			case 'sync': {
@@ -482,6 +544,10 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 					operation.encode({ op: 'git.mark-safe', path: mutation.path, requestId, workspaceId }),
 					(record) => operation.decode(record),
 				);
+			}
+			default: {
+				const { decode, record } = serverGitHistoryChange(mutation, { requestId, workspaceId });
+				return send(record, decode);
 			}
 		}
 	}

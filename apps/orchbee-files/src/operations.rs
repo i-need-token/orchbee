@@ -304,6 +304,7 @@ impl Services {
             FilesRequest::GitPush(request) => self.git.push(call, view, &request),
             FilesRequest::GitInit(request) => self.git.init(call, view, &request),
             FilesRequest::GitMarkSafe(request) => self.git.mark_safe(call, view, &request),
+            FilesRequest::GitRefresh(request) => self.git.refresh(call, &request),
             FilesRequest::RepositoryConsent(request) => self.git.consent(call, &request),
             FilesRequest::RepositoryClose(request) => self.git.close(call, &request),
             FilesRequest::RelaySubscribe(request) => {
@@ -461,6 +462,7 @@ impl Services {
             FilesRequest::GitChanges(request) => self.git.changes(call, &request),
             FilesRequest::GitMergeBase(request) => self.git.merge_base(call, &request),
             FilesRequest::GitStashes(request) => self.git.stashes(call, &request),
+            FilesRequest::GitRemoteTags(request) => self.git.remote_tags(call, view, &request),
             FilesRequest::GitCheckout(request) => self.git.checkout(call, view, &request),
             FilesRequest::GitBranchCreate(request) => self.git.branch_create(call, view, &request),
             FilesRequest::GitBranchDelete(request) => self.git.branch_delete(call, view, &request),

@@ -644,6 +644,10 @@
 				"repository": {
 					"$ref": "#/$defs/path"
 				},
+				"details": {
+					"description": "List the references of the newest commits first, each with its commit's facts and a branch with how far it is from its upstream. Absent lists them by name.",
+					"type": "boolean"
+				},
 				"cursor": {
 					"$ref": "#/$defs/pageCursor"
 				}
@@ -960,7 +964,43 @@
 			"type": "object",
 			"properties": {
 				"op": {
-					"enum": ["git.pull", "git.sync"]
+					"const": "git.pull"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"from": {
+					"description": "What it pulls. Absent pulls the current branch's upstream.",
+					"type": "object",
+					"properties": {
+						"remote": {
+							"$ref": "#/$defs/gitName"
+						},
+						"branch": {
+							"$ref": "#/$defs/gitName"
+						}
+					},
+					"required": ["remote", "branch"],
+					"additionalProperties": false
+				},
+				"rebase": {
+					"type": "boolean"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "rebase"],
+			"additionalProperties": false
+		},
+		"gitSyncRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.sync"
 				},
 				"workspaceId": {
 					"$ref": "#/$defs/workspaceId"
@@ -1035,7 +1075,7 @@
 			"type": "object",
 			"properties": {
 				"op": {
-					"enum": ["repository.consent", "repository.close"]
+					"enum": ["git.refresh", "repository.consent", "repository.close"]
 				},
 				"workspaceId": {
 					"$ref": "#/$defs/workspaceId"
@@ -2060,6 +2100,32 @@
 			"required": ["op", "workspaceId", "repository"],
 			"additionalProperties": false
 		},
+		"gitRemoteTagsRequest": {
+			"description": "The later pages of a list repeat the first one's request identity.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.remote-tags"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"remote": {
+					"$ref": "#/$defs/gitName"
+				},
+				"cursor": {
+					"$ref": "#/$defs/pageCursor"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "remote"],
+			"additionalProperties": false
+		},
 		"repositoryMutationRequest": {
 			"type": "object",
 			"properties": {
@@ -2717,6 +2783,9 @@
 					"$ref": "#/$defs/gitPullRequest"
 				},
 				{
+					"$ref": "#/$defs/gitSyncRequest"
+				},
+				{
 					"$ref": "#/$defs/gitPushRequest"
 				},
 				{
@@ -2814,6 +2883,9 @@
 				},
 				{
 					"$ref": "#/$defs/gitStashesRequest"
+				},
+				{
+					"$ref": "#/$defs/gitRemoteTagsRequest"
 				},
 				{
 					"$ref": "#/$defs/repositoryMutationRequest"
@@ -3107,6 +3179,42 @@
 						}
 					},
 					"required": ["remote", "name"],
+					"additionalProperties": false
+				},
+				"details": {
+					"description": "The commit's facts, when the request asked.",
+					"type": "object",
+					"properties": {
+						"authorName": {
+							"type": "string",
+							"maxLength": 1024,
+							"pattern": "^[^\\u0000]*$"
+						},
+						"commitTimeMs": {
+							"$ref": "#/$defs/timeMs"
+						},
+						"subject": {
+							"description": "The first line of its message.",
+							"type": "string",
+							"maxLength": 1024,
+							"pattern": "^[^\\u0000]*$"
+						}
+					},
+					"required": ["authorName", "commitTimeMs", "subject"],
+					"additionalProperties": false
+				},
+				"tracking": {
+					"description": "A local branch's distance from its upstream in commits, when the request asked.",
+					"type": "object",
+					"properties": {
+						"ahead": {
+							"$ref": "#/$defs/safeInteger"
+						},
+						"behind": {
+							"$ref": "#/$defs/safeInteger"
+						}
+					},
+					"required": ["ahead", "behind"],
 					"additionalProperties": false
 				}
 			},
@@ -4083,6 +4191,42 @@
 				}
 			},
 			"required": ["stashes"],
+			"additionalProperties": false
+		},
+		"gitRemoteTag": {
+			"type": "object",
+			"properties": {
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"commit": {
+					"description": "The object the remote's reference names.",
+					"$ref": "#/$defs/commit"
+				}
+			},
+			"required": ["name", "commit"],
+			"additionalProperties": false
+		},
+		"gitRemoteTagsResult": {
+			"type": "object",
+			"properties": {
+				"tags": {
+					"description": "In the remote's order.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/gitRemoteTag"
+					},
+					"minItems": 0,
+					"maxItems": 2000
+				},
+				"cursor": {
+					"$ref": "#/$defs/pageCursor"
+				}
+			},
+			"required": ["tags"],
 			"additionalProperties": false
 		},
 		"historyEntry": {

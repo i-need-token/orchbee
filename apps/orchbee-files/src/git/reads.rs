@@ -6,6 +6,7 @@ use super::{
     command::{self, Access},
     discovery::Found,
     errors::{Classifier, GitError, GitErrorCode},
+    history::{NAME_LIMIT, cut},
     json::escaped_len,
     native_paths,
     output::GitOutput,
@@ -20,6 +21,9 @@ const PAGE_REFS: usize = 2000;
 const PAGE_BYTES: usize = 120 * 1024;
 /// What a reference's JSON takes beside its names, with an upstream and a separator.
 const REF_OVERHEAD: usize = 80;
+/// What a reference's details and tracking add to its JSON beside the author and the subject.
+const DETAILS_OVERHEAD: usize = 96;
+const TRACKING_OVERHEAD: usize = 80;
 /// What a remote's JSON takes beside its name and URLs, with a separator.
 const REMOTE_OVERHEAD: usize = 40;
 /// The longest reference name, remote name or identity value an answer carries.
@@ -105,6 +109,22 @@ pub(super) struct RefUpstream {
     pub(super) name: String,
 }
 
+/// The commit a reference names.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct RefDetails {
+    pub(super) author_name: String,
+    /// Seconds since the Unix epoch.
+    pub(super) commit_time: i64,
+    pub(super) subject: String,
+}
+
+/// How far a local branch is from its upstream, in commits.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) struct RefTracking {
+    pub(super) ahead: u64,
+    pub(super) behind: u64,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Ref {
     /// The branch, `remote/branch` or tag name.
@@ -114,6 +134,8 @@ pub(super) struct Ref {
     pub(super) commit: String,
     /// A local branch's upstream, unless it tracks nothing or its upstream is gone.
     pub(super) upstream: Option<RefUpstream>,
+    pub(super) details: Option<RefDetails>,
+    pub(super) tracking: Option<RefTracking>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -132,12 +154,14 @@ pub(super) struct RefsPage {
     pub(super) cursor: Option<u64>,
 }
 
-/// `git.refs`: one page of the local branches, remote branches and tags in reference order, from
-/// `cursor`, and on the first page the remotes. Each page lists afresh, so references that change
+/// `git.refs`: one page of the local branches, remote branches and tags in reference order, or
+/// with their `details` and the newest commits' first as VS Code's pickers list them, from
+/// `cursor`; and on the first page the remotes. Each page lists afresh, so references that change
 /// between pages may repeat or be missed.
 pub(super) fn refs(
     found: &Found,
     version: (u32, u32, u32),
+    details: bool,
     cursor: Option<u64>,
     limits: &Limits,
     output: &Mutex<GitOutput>,
@@ -147,15 +171,17 @@ pub(super) fn refs(
     format.push_str("%00%(upstream:track)");
     if version >= UPSTREAM_PARTS_VERSION {
         format.push_str("%00%(upstream:remotename)%00%(upstream:remoteref)");
+    } else {
+        format.push_str("%00%00");
     }
     let mut command = found.command(Access::Read, None);
-    command.args([
-        "for-each-ref",
-        &format,
-        "refs/heads",
-        "refs/remotes",
-        "refs/tags",
-    ]);
+    command.arg("for-each-ref");
+    if details {
+        format.push_str("%00%(authorname)%00%(*authorname)%00%(committerdate:unix)");
+        format.push_str("%00%(*committerdate:unix)%00%(subject)%00%(*subject)");
+        command.arg("--sort=-committerdate");
+    }
+    command.args([&format, "refs/heads", "refs/remotes", "refs/tags"]);
     let ran = runner::run(command, Vec::new(), limits, output)?.checked(Classifier::General)?;
     let text = String::from_utf8_lossy(&ran.stdout);
     let all = text.lines().filter_map(parse_ref).collect::<Vec<_>>();
@@ -183,6 +209,10 @@ pub(super) fn refs(
             + listed.commit.len()
             + listed.upstream.as_ref().map_or(0, |upstream| {
                 escaped_len(&upstream.remote) + escaped_len(&upstream.name)
+            })
+            + listed.tracking.map_or(0, |_| TRACKING_OVERHEAD)
+            + listed.details.as_ref().map_or(0, |details| {
+                DETAILS_OVERHEAD + escaped_len(&details.author_name) + escaped_len(&details.subject)
             });
         if page.refs.len() == PAGE_REFS || (!page.refs.is_empty() && bytes + size > PAGE_BYTES) {
             break;
@@ -207,6 +237,7 @@ fn parse_ref(line: &str) -> Option<Ref> {
     let track = fields.next().unwrap_or_default();
     let remote_name = fields.next().unwrap_or_default();
     let remote_ref = fields.next().unwrap_or_default();
+    let facts = fields.collect::<Vec<_>>();
     if !command::is_object_name(object) {
         return None;
     }
@@ -242,12 +273,44 @@ fn parse_ref(line: &str) -> Option<Ref> {
     };
     let fits = |text: &str| !text.is_empty() && text.len() <= TEXT_LIMIT;
     let upstream = upstream.filter(|upstream| fits(&upstream.remote) && fits(&upstream.name));
+    let details = parse_details(&facts, kind == RefKind::Tag && commit == peeled);
+    let tracking = upstream
+        .as_ref()
+        .and(details.as_ref())
+        .map(|_| parse_tracking(track));
     fits(name).then(|| Ref {
         name: name.to_owned(),
         kind,
         commit: commit.to_owned(),
         upstream,
+        details,
+        tracking,
     })
+}
+
+/// The facts of the commit a reference names, from its own fields or from its tag's `peeled`
+/// commit's; none when the listing asked for no facts.
+fn parse_details(facts: &[&str], peeled: bool) -> Option<RefDetails> {
+    let own = usize::from(peeled);
+    let field = |index: usize| facts.get(index + own).copied().unwrap_or_default();
+    (!facts.is_empty()).then(|| RefDetails {
+        author_name: cut(field(0), NAME_LIMIT).0,
+        commit_time: field(2).parse().unwrap_or_default(),
+        subject: cut(field(4), NAME_LIMIT).0,
+    })
+}
+
+/// `%(upstream:track)`, such as `[ahead 1, behind 2]`; empty when the two are the same.
+fn parse_tracking(track: &str) -> RefTracking {
+    let mut tracking = RefTracking::default();
+    for part in track.trim_matches(['[', ']']).split(", ") {
+        match part.split_once(' ') {
+            Some(("ahead", count)) => tracking.ahead = count.parse().unwrap_or_default(),
+            Some(("behind", count)) => tracking.behind = count.parse().unwrap_or_default(),
+            _ => {}
+        }
+    }
+    tracking
 }
 
 /// The repository's remotes as its configuration names them, in order of first appearance:

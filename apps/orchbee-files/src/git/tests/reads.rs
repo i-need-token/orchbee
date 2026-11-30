@@ -1,6 +1,7 @@
 //! The reads answer as VS Code's Git extension reads: only a positive pattern ignores a path,
 //! references carry their upstream until it is gone and tags their peeled commit, remotes take
-//! their first URLs, and reference pages stay within their bounds. A commit's message starts with
+//! their first URLs, references with details list the newest commits first, and reference pages
+//! stay within their bounds. A commit's message starts with
 //! what Git left for a merge or a squash, or else the template. A show reads each version
 //! through the repository's textconv filter, and a reference that moved reads its new content.
 
@@ -8,7 +9,8 @@ use super::{
     super::{
         command,
         reads::{
-            CommitTemplate, RefUpstream, Remote, check_ignore, commit_template, refs, user_config,
+            CommitTemplate, RefDetails, RefTracking, RefUpstream, Remote, check_ignore,
+            commit_template, refs, user_config,
         },
         show::{self, Reference, Shows},
     },
@@ -77,6 +79,7 @@ fn refs_carry_upstreams_until_gone_peeled_tags_and_first_remote_urls() {
     let page = refs(
         &repository,
         version(&fixture),
+        false,
         None,
         &fixture.limits(),
         &fixture.output,
@@ -113,6 +116,72 @@ fn refs_carry_upstreams_until_gone_peeled_tags_and_first_remote_urls() {
 
     let identity = user_config(&repository, &fixture.limits(), &fixture.output).unwrap();
     assert_eq!(identity.name.as_deref(), Some("Orchbee Fixture"));
+}
+
+#[test]
+fn detailed_refs_list_the_newest_commit_first_with_its_facts_and_a_branch_with_its_distance() {
+    let fixture = Fixture::new();
+    fixture.repository("repo");
+    let repository = fixture.found("repo");
+    fs::create_dir(fixture.path("remote.git")).unwrap();
+    fixture.git("remote.git", &["init", "-q", "--bare"]);
+    let commit = |minutes: i64| {
+        let message = format!("commit {minutes}");
+        fixture.git_at(
+            "repo",
+            &["commit", "-q", "--allow-empty", "-m", &message],
+            minutes,
+        );
+    };
+    commit(0);
+    let remote = fixture.path("remote.git");
+    fixture.git("repo", &["remote", "add", "origin", &remote]);
+    fixture.git("repo", &["push", "-q", "-u", "origin", "main"]);
+    fixture.git("repo", &["tag", "-a", "-m", "release", "v1"]);
+    fixture.git("repo", &["branch", "topic", "main"]);
+    fixture.git("repo", &["checkout", "-q", "topic"]);
+    commit(1);
+    commit(2);
+    fixture.git("repo", &["branch", "-q", "-u", "origin/main"]);
+
+    let page = refs(
+        &repository,
+        version(&fixture),
+        true,
+        None,
+        &fixture.limits(),
+        &fixture.output,
+    )
+    .unwrap();
+    let details = |minutes: i64| RefDetails {
+        author_name: "Orchbee Fixture".to_owned(),
+        commit_time: 1_700_000_000 + minutes * 60,
+        subject: format!("commit {minutes}"),
+    };
+    let (even, ahead) = (
+        RefTracking::default(),
+        RefTracking {
+            ahead: 2,
+            behind: 0,
+        },
+    );
+    assert_eq!(page.refs[0].name, "topic");
+    let mut listed = page
+        .refs
+        .into_iter()
+        .map(|listed| (listed.name, listed.details, listed.tracking))
+        .collect::<Vec<_>>();
+    listed.sort_by(|one, other| one.0.cmp(&other.0));
+    assert_eq!(
+        listed,
+        [
+            ("main".to_owned(), Some(details(0)), Some(even)),
+            ("origin/main".to_owned(), Some(details(0)), None),
+            ("topic".to_owned(), Some(details(2)), Some(ahead)),
+            // An annotated tag's facts are its commit's.
+            ("v1".to_owned(), Some(details(0)), None),
+        ]
+    );
 }
 
 #[test]
@@ -194,6 +263,7 @@ fn reference_pages_cover_every_reference_once_within_their_bounds() {
         let page = refs(
             &repository,
             version,
+            false,
             cursor,
             &fixture.limits(),
             &fixture.output,

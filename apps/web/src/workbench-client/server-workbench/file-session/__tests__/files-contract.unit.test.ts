@@ -44,21 +44,29 @@ const editCorpus = z
 	})
 	.parse(await readSchemaFile('files-edit-conformance-v1.json'));
 const historyCorpus = z
-	.looseObject({ replies: documents, requests: documents })
+	.looseObject({
+		operations: z.array(z.looseObject({ op: z.string() })),
+		replies: documents,
+		requests: documents,
+	})
 	.parse(await readSchemaFile('files-history-conformance-v1.json'));
 const searchCorpus = z
 	.looseObject({ replies: documents, requests: documents })
 	.parse(await readSchemaFile('files-search-conformance-v1.json'));
 /**
- * The edit capability's documents for its own operations. Its documents for the operations of other
- * capabilities, such as a Save As grant or an export read, belong to slices this binding has yet
- * to take up.
+ * A capability's documents for its own operations. Its documents for the operations of other
+ * capabilities, such as a Save As grant, an export read or a history read, belong to slices this
+ * binding has yet to take up.
  */
-const editOperations = new Set(editCorpus.operations.map(({ op }) => op));
-const editDocument = (document: z.output<typeof documentCase>): boolean =>
-	editOperations.has(
-		document.op ?? z.looseObject({ op: z.string() }).safeParse(document.json).data?.op ?? '',
-	);
+const ownDocument = ({ operations }: typeof editCorpus) => {
+	const own = new Set(operations.map(({ op }) => op));
+	return (document: z.output<typeof documentCase>): boolean =>
+		own.has(
+			document.op ?? z.looseObject({ op: z.string() }).safeParse(document.json).data?.op ?? '',
+		);
+};
+const editDocument = ownDocument(editCorpus);
+const historyDocument = ownDocument(historyCorpus);
 /** Every capability's documents, which the binding admits or refuses for the operations it binds. */
 const corpus = {
 	notices: filesCorpus.notices,
@@ -66,13 +74,13 @@ const corpus = {
 		invalid: [
 			...filesCorpus.replies.invalid,
 			...editCorpus.replies.invalid.filter(editDocument),
-			...historyCorpus.replies.invalid,
+			...historyCorpus.replies.invalid.filter(historyDocument),
 			...searchCorpus.replies.invalid,
 		],
 		valid: [
 			...filesCorpus.replies.valid,
 			...editCorpus.replies.valid.filter(editDocument),
-			...historyCorpus.replies.valid,
+			...historyCorpus.replies.valid.filter(historyDocument),
 			...searchCorpus.replies.valid,
 		],
 	},
@@ -80,13 +88,13 @@ const corpus = {
 		invalid: [
 			...filesCorpus.requests.invalid,
 			...editCorpus.requests.invalid.filter(editDocument),
-			...historyCorpus.requests.invalid,
+			...historyCorpus.requests.invalid.filter(historyDocument),
 			...searchCorpus.requests.invalid,
 		],
 		valid: [
 			...filesCorpus.requests.valid,
 			...editCorpus.requests.valid.filter(editDocument),
-			...historyCorpus.requests.valid,
+			...historyCorpus.requests.valid.filter(historyDocument),
 			...searchCorpus.requests.valid,
 		],
 	},

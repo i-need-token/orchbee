@@ -224,6 +224,13 @@
 			"result": "emptyResult"
 		},
 		{
+			"op": "git.refresh",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
 			"op": "repository.consent",
 			"stream": "request",
 			"grant": "terminal-create",
@@ -864,6 +871,15 @@
 				}
 			},
 			{
+				"name": "git-refs-detailed",
+				"json": {
+					"op": "git.refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"details": true
+				}
+			},
+			{
 				"name": "git-user-config",
 				"json": {
 					"op": "git.user-config",
@@ -1061,6 +1077,20 @@
 				}
 			},
 			{
+				"name": "git-pull-from",
+				"json": {
+					"op": "git.pull",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"from": {
+						"remote": "origin",
+						"branch": "feature/parser"
+					},
+					"rebase": true
+				}
+			},
+			{
 				"name": "git-sync-rebase",
 				"json": {
 					"op": "git.sync",
@@ -1112,6 +1142,14 @@
 					"workspaceId": "0123456789abcdef0123456789abcdef",
 					"requestId": "fedcba9876543210fedcba9876543210",
 					"path": "C:\\Users\\dev\\project"
+				}
+			},
+			{
+				"name": "git-refresh",
+				"json": {
+					"op": "git.refresh",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project"
 				}
 			},
 			{
@@ -2885,6 +2923,33 @@
 				}
 			},
 			{
+				"name": "pull-from-without-branch",
+				"json": {
+					"op": "git.pull",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"from": {
+						"remote": "origin"
+					},
+					"rebase": false
+				}
+			},
+			{
+				"name": "sync-from",
+				"json": {
+					"op": "git.sync",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"from": {
+						"remote": "origin",
+						"branch": "main"
+					},
+					"rebase": false
+				}
+			},
+			{
 				"name": "push-force-unknown",
 				"json": {
 					"op": "git.push",
@@ -3683,6 +3748,43 @@
 				}
 			},
 			{
+				"name": "git-refs-detailed",
+				"op": "git.refs",
+				"json": {
+					"refs": [
+						{
+							"name": "main",
+							"type": "head",
+							"commit": "0123456789abcdef0123456789abcdef01234567",
+							"upstream": {
+								"remote": "origin",
+								"name": "main"
+							},
+							"details": {
+								"authorName": "Dev",
+								"commitTimeMs": 1732700000000,
+								"subject": "Fix the parser"
+							},
+							"tracking": {
+								"ahead": 2,
+								"behind": 0
+							}
+						},
+						{
+							"name": "v1.0.0",
+							"type": "tag",
+							"commit": "0123456789abcdef0123456789abcdef01234567",
+							"details": {
+								"authorName": "",
+								"commitTimeMs": 0,
+								"subject": ""
+							}
+						}
+					],
+					"remotes": []
+				}
+			},
+			{
 				"name": "git-refs-later-page",
 				"op": "git.refs",
 				"json": {
@@ -4124,6 +4226,41 @@
 							"name": "main",
 							"type": "branch",
 							"commit": "0123456789abcdef0123456789abcdef01234567"
+						}
+					],
+					"remotes": []
+				}
+			},
+			{
+				"name": "ref-tracking-without-behind",
+				"op": "git.refs",
+				"json": {
+					"refs": [
+						{
+							"name": "main",
+							"type": "head",
+							"commit": "0123456789abcdef0123456789abcdef01234567",
+							"tracking": {
+								"ahead": 2
+							}
+						}
+					],
+					"remotes": []
+				}
+			},
+			{
+				"name": "ref-details-without-subject",
+				"op": "git.refs",
+				"json": {
+					"refs": [
+						{
+							"name": "main",
+							"type": "head",
+							"commit": "0123456789abcdef0123456789abcdef01234567",
+							"details": {
+								"authorName": "Dev",
+								"commitTimeMs": 1732700000000
+							}
 						}
 					],
 					"remotes": []

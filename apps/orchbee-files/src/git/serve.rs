@@ -25,8 +25,8 @@ use orchbee_files_protocol::{
     CallClose, ClientFocus, CommitMessage, ConnectionId, Counter, ErrorCode, FetchRemotes,
     FilePath, FilesError, FilesNotice, FilesReply, GitCheckIgnore, GitClean, GitCommit, GitFetch,
     GitOutput, GitPath, GitPaths, GitPull, GitPush, GitRefs, GitShow, GitStageContent,
-    GitStatusPage, MAXIMUM_REPLY_BYTES, PromptAnswer, RelayAnswer, RepositoryRequest, RequestId,
-    RequestOutcome, ScopeUpdate, ShowRef, WorkspaceId, encode_notice, encode_reply,
+    GitStatusPage, GitSync, MAXIMUM_REPLY_BYTES, PromptAnswer, RelayAnswer, RepositoryRequest,
+    RequestId, RequestOutcome, ScopeUpdate, ShowRef, WorkspaceId, encode_notice, encode_reply,
 };
 use orchbee_local_runtime::DataRoot;
 use std::sync::Arc;
@@ -160,6 +160,7 @@ impl Service {
         git.refs(
             request.workspace_id,
             request.repository.as_str().to_owned(),
+            request.details,
             request.cursor.map(records::page_index),
             cancel,
             replying(call, records::refs),
@@ -230,6 +231,18 @@ impl Service {
             request.workspace_id,
             request.cursor.map(Counter::get),
             replying(call, records::output),
+        );
+    }
+
+    /// `git.refresh`.
+    pub(crate) fn refresh(&self, call: Call, request: &RepositoryRequest) {
+        let Some((git, call)) = self.engine(call) else {
+            return;
+        };
+        git.refresh(
+            request.workspace_id,
+            request.repository.as_str().to_owned(),
+            replying(call, records::empty),
         );
     }
 
@@ -385,6 +398,10 @@ impl Service {
     pub(crate) fn pull(&self, call: Call, view: View, request: &GitPull) {
         let mutation = Mutation::Pull {
             rebase: request.rebase,
+            from: request.from.as_ref().map(|from| remote::Upstream {
+                remote: from.remote.as_str().to_owned(),
+                name: from.branch.as_str().to_owned(),
+            }),
         };
         self.mutate(
             call,
@@ -397,7 +414,7 @@ impl Service {
     }
 
     /// `git.sync`.
-    pub(crate) fn sync(&self, call: Call, view: View, request: &GitPull) {
+    pub(crate) fn sync(&self, call: Call, view: View, request: &GitSync) {
         let mutation = Mutation::Sync {
             rebase: request.rebase,
         };

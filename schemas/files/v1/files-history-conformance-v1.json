@@ -44,6 +44,13 @@
 			"result": "gitStashesResult"
 		},
 		{
+			"op": "git.remote-tags",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "gitRemoteTagsResult"
+		},
+		{
 			"op": "git.checkout",
 			"stream": "request",
 			"grant": "lifecycle",
@@ -334,6 +341,27 @@
 					"op": "git.stashes",
 					"workspaceId": "0123456789abcdef0123456789abcdef",
 					"repository": "/home/dev/project",
+					"cursor": "000102030405060708090a0b0c0d0e0f"
+				}
+			},
+			{
+				"name": "git-remote-tags",
+				"json": {
+					"op": "git.remote-tags",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin"
+				}
+			},
+			{
+				"name": "git-remote-tags-continued",
+				"json": {
+					"op": "git.remote-tags",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
 					"cursor": "000102030405060708090a0b0c0d0e0f"
 				}
 			},
@@ -878,6 +906,15 @@
 					"workspaceId": "0123456789abcdef0123456789abcdef",
 					"repository": "/home/dev/project",
 					"cursor": "next"
+				}
+			},
+			{
+				"name": "git-remote-tags-without-request-id",
+				"json": {
+					"op": "git.remote-tags",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"remote": "origin"
 				}
 			},
 			{
@@ -1519,6 +1556,19 @@
 				}
 			},
 			{
+				"name": "git-remote-tags",
+				"op": "git.remote-tags",
+				"json": {
+					"tags": [
+						{
+							"name": "v1.0.0",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+						}
+					],
+					"cursor": "000102030405060708090a0b0c0d0e0f"
+				}
+			},
+			{
 				"name": "git-checkout",
 				"op": "git.checkout",
 				"json": {}
@@ -1835,6 +1885,17 @@
 							"wip": true,
 							"authorTimeMs": 1732700000000,
 							"commitTimeMs": 1732700000000
+						}
+					]
+				}
+			},
+			{
+				"name": "git-remote-tags-without-commit",
+				"op": "git.remote-tags",
+				"json": {
+					"tags": [
+						{
+							"name": "v1.0.0"
 						}
 					]
 				}

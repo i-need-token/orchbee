@@ -25,7 +25,7 @@ use super::{
     ports::{Change, Members, Report, Scope, ShowRead, Trash, Watches},
     reads::{self, CommitTemplate, RefsPage, UserConfig},
     relay::{self, Answer, Ask, Relay, Token},
-    remote::{self, Cloning, Fetch, Push},
+    remote::{self, Cloning, Fetch, Push, RemoteTag, Upstream},
     runner::{self, Limits},
     show::{self, Reference, Shows},
     status::{self, Snapshot},
@@ -113,12 +113,26 @@ pub(super) enum Mutation {
     Stage(Vec<String>),
     Unstage(Vec<String>),
     Discard(Vec<String>),
-    StageContent { path: String, content: Vec<u8> },
-    Clean { paths: Vec<String>, mode: CleanMode },
+    StageContent {
+        path: String,
+        content: Vec<u8>,
+    },
+    Clean {
+        paths: Vec<String>,
+        mode: CleanMode,
+    },
     Commit(Commit),
-    Fetch { fetch: Fetch, background: bool },
-    Pull { rebase: bool },
-    Sync { rebase: bool },
+    Fetch {
+        fetch: Fetch,
+        background: bool,
+    },
+    Pull {
+        rebase: bool,
+        from: Option<Upstream>,
+    },
+    Sync {
+        rebase: bool,
+    },
     Push(Push),
     Branching(Branching),
 }
@@ -200,6 +214,8 @@ pub(super) enum Done {
     Committed(String),
     /// The new repository's canonical toplevel.
     Initialized(String),
+    /// The tags a remote has, which the pages of one list share.
+    RemoteTags(Arc<[RemoteTag]>),
 }
 
 /// The call a mutation arrived on.
@@ -364,6 +380,7 @@ impl Git {
         &self,
         workspace: WorkspaceId,
         repository: String,
+        details: bool,
         cursor: Option<u64>,
         cancel: Arc<AtomicBool>,
         reply: Reply<RefsPage>,
@@ -374,6 +391,7 @@ impl Git {
                 reads::refs(
                     &reading.found,
                     reading.version,
+                    details,
                     cursor,
                     &limits,
                     &reading.output,
@@ -573,6 +591,15 @@ impl Git {
         });
     }
 
+    /// `git.refresh`: answered as its status starts.
+    pub(super) fn refresh(&self, workspace: WorkspaceId, repository: String, reply: Reply<()>) {
+        self.send(Message::Refresh {
+            workspace,
+            repository,
+            reply,
+        });
+    }
+
     /// `repository.consent`.
     pub(super) fn consent(&self, workspace: WorkspaceId, repository: String, reply: Reply<()>) {
         self.send(Message::Consent {
@@ -623,6 +650,23 @@ impl Git {
     /// `git.mark-safe` of a repository the summary lists as unsafe.
     pub(super) fn mark_safe(&self, call: Call, path: String, reply: Reply<Done>) {
         self.path_work(call, path, Work::MarkSafe, reply);
+    }
+
+    /// `git.remote-tags`: the tags a remote of `repository` has, under an identity as a write's, so
+    /// that its prompts reach the caller and its later pages repeat what it listed.
+    pub(super) fn remote_tags(
+        &self,
+        call: Call,
+        repository: String,
+        remote: String,
+        reply: Reply<Done>,
+    ) {
+        self.send(Message::Mutate {
+            call,
+            repository,
+            work: Work::RemoteTags(remote),
+            reply,
+        });
     }
 
     /// `git.clone` into a folder the picker granted, which no Workspace needs to contain.
@@ -762,6 +806,11 @@ enum Message {
         cursor: Option<u64>,
         reply: Reply<Page>,
     },
+    Refresh {
+        workspace: WorkspaceId,
+        repository: String,
+        reply: Reply<()>,
+    },
     Consent {
         workspace: WorkspaceId,
         repository: String,
@@ -816,6 +865,8 @@ enum Work {
     Init(String),
     MarkSafe(String),
     Clone(Cloning),
+    /// Lists the tags of this remote.
+    RemoteTags(String),
 }
 
 /// One caller of a job, which a joined fetch shares with others.
@@ -825,10 +876,10 @@ struct Caller {
     reply: Reply<Done>,
 }
 
-/// A queued or running write, or a running initialization, trust or clone.
+/// A queued or running write, or a running initialization, trust, clone or listing of tags.
 struct Job {
     id: u64,
-    /// The repository a mutation writes to; none for a folder's job.
+    /// The repository it runs in; none for a folder's job.
     found: Option<Found>,
     connection: ConnectionId,
     work: Option<Work>,
@@ -868,10 +919,10 @@ struct RelaySubscriber {
 /// One operation whose helpers may prompt, by its token.
 struct Operation {
     workspace: WorkspaceId,
-    /// The repository its prompts name: a write's toplevel, or the folder a clone fills.
+    /// The repository its prompts name: its toplevel, or the folder a clone fills.
     repository: String,
-    /// A write's repository, whose Git directories hold every file its editor prompts may name;
-    /// a clone starts no editor.
+    /// The repository, whose Git directories hold every file a write's editor prompts may name; a
+    /// clone starts no editor.
     found: Option<Found>,
     connection: ConnectionId,
     background: bool,
@@ -1138,6 +1189,24 @@ impl Actor {
                     .ok_or(GitError::new(ErrorCode::NotFound))
                     .map(|space| lock(&space.output).read(cursor)),
             ),
+            Message::Refresh {
+                workspace,
+                repository,
+                reply,
+            } => {
+                let displayed = live(&mut self.spaces, workspace)
+                    .is_some_and(|space| space.workspace.displays(&repository));
+                if displayed {
+                    self.with_space(now, workspace, |space, now| {
+                        space.workspace.refresh(now, Some(&repository))
+                    });
+                }
+                reply(if displayed {
+                    Ok(())
+                } else {
+                    Err(GitError::new(ErrorCode::NotFound))
+                });
+            }
             Message::Consent {
                 workspace,
                 repository,
@@ -1488,7 +1557,9 @@ impl Actor {
             reply,
         };
         let refused = match &work {
-            Work::Mutation(_) => (!space.workspace.displays(target)).then_some(ErrorCode::NotFound),
+            Work::Mutation(_) | Work::RemoteTags(_) => {
+                (!space.workspace.displays(target)).then_some(ErrorCode::NotFound)
+            }
             Work::Init(path) => (!space
                 .workspace
                 .root()
@@ -1504,14 +1575,19 @@ impl Actor {
             finish(space, caller, Err(GitError::new(code)), now);
             return;
         }
+        let found = space
+            .workspace
+            .repository(target)
+            .map(|shown| shown.found.clone());
         let mutation = match work {
             Work::Mutation(mutation) => mutation,
-            folder => {
+            // Listing a remote's tags changes nothing, so it waits for no write.
+            beside => {
                 let job = Job {
                     id,
-                    found: None,
+                    found: found.filter(|_| matches!(beside, Work::RemoteTags(_))),
                     connection: call.connection,
-                    work: Some(folder),
+                    work: Some(beside),
                     fetch: None,
                     callers: vec![caller],
                     cancel: call.cancel,
@@ -1524,11 +1600,7 @@ impl Actor {
                 return;
             }
         };
-        let Some(found) = space
-            .workspace
-            .repository(target)
-            .map(|shown| shown.found.clone())
-        else {
+        let Some(found) = found else {
             finish(space, caller, Err(GitError::new(ErrorCode::NotFound)), now);
             return;
         };
@@ -1565,7 +1637,7 @@ impl Actor {
         self.start(call.workspace, Some(&repository), id);
     }
 
-    /// Starts job `id`: a folder's job, or the first write of `repository` unless one runs.
+    /// Starts job `id`: one beside the writes, or the first write of `repository` unless one runs.
     fn start(&mut self, workspace: WorkspaceId, repository: Option<&str>, id: u64) {
         let prompts = self
             .spaces
@@ -1573,7 +1645,7 @@ impl Actor {
             .and_then(|space| waiting(&mut space.queues, &mut space.loose, repository, id))
             .is_some_and(|job| match &job.work {
                 Some(Work::Mutation(mutation)) => mutation.prompts(),
-                Some(Work::Clone(_)) => true,
+                Some(Work::Clone(_) | Work::RemoteTags(_)) => true,
                 _ => false,
             });
         let relay = if prompts { self.relay() } else { None };
@@ -1618,31 +1690,38 @@ impl Actor {
                 mutations::mark_safe(&path, &context).map(|()| Done::Empty)
             }),
             Work::Clone(cloning) => {
-                let prompts = Arc::new(AtomicUsize::new(0));
-                let operation = Operation {
+                let remote = Remote {
                     workspace,
-                    repository: cloning.target.clone(),
-                    found: None,
-                    connection: job.connection,
-                    background: false,
-                    prompts: Arc::clone(&prompts),
-                    cancel: Arc::clone(&cancel),
-                };
-                let relayed = relayed(&mut self.tokens, relay, job, operation);
-                let limits = Limits {
                     kind: "clone",
-                    deadline: remote::DEADLINE,
-                    idle: Some(remote::IDLE),
+                    repository: cloning.target.clone(),
+                    relay,
                     cancel,
-                    prompts: relayed.as_ref().map(|_| prompts),
+                    output,
                 };
-                Box::new(move || {
-                    let context = Context {
-                        limits: &limits,
-                        output: &output,
-                        relay: relayed.as_ref(),
-                    };
-                    remote::clone(&cloning, &context).map(Done::Initialized)
+                remote.run(&mut self.tokens, job, move |context| {
+                    remote::clone(&cloning, context).map(Done::Initialized)
+                })
+            }
+            Work::RemoteTags(name) => {
+                let Some(found) = job.found.clone() else {
+                    // The repository closed as its remote was asked for.
+                    let _ = self.sender.send(Message::JobEnded {
+                        workspace,
+                        job: id,
+                        ended: Err(GitError::new(ErrorCode::NotFound)),
+                    });
+                    return;
+                };
+                let remote = Remote {
+                    workspace,
+                    kind: "remote-tags",
+                    repository: found.toplevel.clone(),
+                    relay,
+                    cancel,
+                    output,
+                };
+                remote.run(&mut self.tokens, job, move |context| {
+                    remote::tags(&found, &name, context).map(|tags| Done::RemoteTags(tags.into()))
                 })
             }
             Work::Mutation(mutation) => {
@@ -1752,7 +1831,7 @@ impl Actor {
             (job, Some(repository))
         };
         // A new repository, or one now trusted, appears at the next discovery.
-        if repository.is_none() && ended.is_ok() {
+        if job.found.is_none() && ended.is_ok() {
             space.workspace.rediscover(now);
         }
         for caller in job.callers {
@@ -2255,8 +2334,8 @@ impl Mutation {
             Self::Fetch { fetch, .. } => {
                 remote::fetch(found, &fetch, context).map(|()| Done::Empty)
             }
-            Self::Pull { rebase } => {
-                remote::pull(found, rebase, version, context).map(|()| Done::Empty)
+            Self::Pull { rebase, from } => {
+                remote::pull(found, rebase, from.as_ref(), version, context).map(|()| Done::Empty)
             }
             Self::Sync { rebase } => {
                 remote::sync(found, rebase, version, context).map(|()| Done::Empty)
@@ -2283,8 +2362,8 @@ fn submodule(found: &Found, snapshot: Option<&Snapshot>, path: &str) -> bool {
     })
 }
 
-/// Job `id` of `queues` and `loose` when it waits to start: a folder's job, or the first write of
-/// `repository`.
+/// Job `id` of `queues` and `loose` when it waits to start: one beside the writes, or the first
+/// write of `repository`.
 fn waiting<'a>(
     queues: &'a mut HashMap<String, VecDeque<Job>>,
     loose: &'a mut HashMap<u64, Job>,
@@ -2296,6 +2375,55 @@ fn waiting<'a>(
         None => loose.get_mut(&id)?,
     };
     (!job.started).then_some(job)
+}
+
+/// A job that reaches a remote beside the writes of its repository.
+struct Remote {
+    workspace: WorkspaceId,
+    kind: &'static str,
+    /// The repository its prompts name.
+    repository: String,
+    relay: Option<(OsString, OsString)>,
+    cancel: Arc<AtomicBool>,
+    output: Arc<Mutex<GitOutput>>,
+}
+
+impl Remote {
+    /// What `job` runs: `work` with prompts that reach the job's connection, which the idle
+    /// watchdog waits for.
+    fn run(
+        self,
+        tokens: &mut HashMap<Token, Operation>,
+        job: &mut Job,
+        work: impl FnOnce(&Context<'_>) -> Ended + Send + 'static,
+    ) -> Box<dyn FnOnce() -> Ended + Send> {
+        let prompts = Arc::new(AtomicUsize::new(0));
+        let operation = Operation {
+            workspace: self.workspace,
+            repository: self.repository,
+            found: job.found.clone(),
+            connection: job.connection,
+            background: false,
+            prompts: Arc::clone(&prompts),
+            cancel: Arc::clone(&self.cancel),
+        };
+        let relayed = relayed(tokens, self.relay, job, operation);
+        let limits = Limits {
+            kind: self.kind,
+            deadline: remote::DEADLINE,
+            idle: Some(remote::IDLE),
+            cancel: self.cancel,
+            prompts: relayed.as_ref().map(|_| prompts),
+        };
+        let output = self.output;
+        Box::new(move || {
+            work(&Context {
+                limits: &limits,
+                output: &output,
+                relay: relayed.as_ref(),
+            })
+        })
+    }
 }
 
 /// Registers `operation`, the operation of `job`, whose helpers may prompt, under a token of its

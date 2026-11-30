@@ -16,6 +16,7 @@ use super::{
     history::{Change, ChangeKind, Commit, LogPage, Paged, Stash},
     output::Page,
     reads::{CommitTemplate, RefsPage, UserConfig},
+    remote::RemoteTag,
     workspace::{PageEntry, RepositorySummary, StatusPage},
 };
 use crate::requests::Outcome;
@@ -23,11 +24,12 @@ use orchbee_files_protocol::{
     BlameCommit, BlameRange, CommitName, Counter, ErrorCode, FilePath, FilesError, FilesNotice,
     FilesReply, GitBlameResult, GitChange, GitChangeKind, GitChangesResult, GitCheckIgnoreResult,
     GitCommitResult, GitCommitTemplateResult, GitInitResult, GitLogCommit, GitLogResult,
-    GitMergeBaseResult, GitName, GitOutputResult, GitRef, GitRefsResult, GitRemote, GitStash,
-    GitStashesResult, GitStatistics, GitStatusPageResult, GitUserConfigResult, Head, InvalidValue,
-    List, MAXIMUM_REPLY_BYTES, MAXIMUM_SAFE_INTEGER, MutationState, PageCursor, PathItem,
-    PathItemsResult, RefUpstream, RelaySnapshot, RelayUpdate, RequestOutcomeResult, SafeInteger,
-    ScmRepository, Signed, StatusCode, StatusCounts, StatusEntry, Text, Upstream,
+    GitMergeBaseResult, GitName, GitOutputResult, GitRef, GitRefsResult, GitRemote, GitRemoteTag,
+    GitRemoteTagsResult, GitStash, GitStashesResult, GitStatistics, GitStatusPageResult,
+    GitUserConfigResult, Head, InvalidValue, List, MAXIMUM_REPLY_BYTES, MAXIMUM_SAFE_INTEGER,
+    MutationState, PageCursor, PathItem, PathItemsResult, RefDetails, RefTracking, RefUpstream,
+    RelaySnapshot, RelayUpdate, RequestOutcomeResult, SafeInteger, ScmRepository, Signed,
+    StatusCode, StatusCounts, StatusEntry, Text, Upstream,
 };
 use serde::Serialize;
 use std::{collections::HashSet, io};
@@ -44,6 +46,7 @@ const LOG_PAGE: usize = 1000;
 const BLAME_PAGE: usize = 10_000;
 const CHANGES_PAGE: usize = 2000;
 const STASHES_PAGE: usize = 1000;
+const TAGS_PAGE: usize = 2000;
 
 /// `scm.subscribe`'s Snapshot and Updates.
 pub(super) fn summary(summary: &ScmSummary) -> Option<FilesNotice> {
@@ -231,6 +234,17 @@ pub(super) fn refs(page: Result<RefsPage, GitError>) -> FilesReply {
                             remote: GitName::new(upstream.remote).ok()?,
                             name: GitName::new(upstream.name).ok()?,
                         })
+                    }),
+                    details: reference.details.and_then(|details| {
+                        Some(RefDetails {
+                            author_name: Text::new(details.author_name).ok()?,
+                            commit_time_ms: milliseconds(details.commit_time),
+                            subject: Text::new(details.subject).ok()?,
+                        })
+                    }),
+                    tracking: reference.tracking.map(|tracking| RefTracking {
+                        ahead: safe(tracking.ahead),
+                        behind: safe(tracking.behind),
                     }),
                 })
             })
@@ -457,6 +471,29 @@ fn stash(stash: Stash) -> Option<GitStash> {
     })
 }
 
+/// `git.remote-tags`: the page of the listed tags that starts at index `start`.
+pub(super) fn remote_tags(ended: Ended, start: u64) -> FilesReply {
+    answered(ended, |done| {
+        let Done::RemoteTags(tags) = done else {
+            return Err(InvalidValue);
+        };
+        let skipped = usize::try_from(start).unwrap_or(usize::MAX);
+        let tags = tags.iter().skip(skipped).collect();
+        let (tags, cursor) = paged(start, tags, false, TAGS_PAGE, remote_tag);
+        Ok(FilesReply::GitRemoteTags(GitRemoteTagsResult {
+            tags: List::new(tags)?,
+            cursor,
+        }))
+    })
+}
+
+fn remote_tag(tag: &RemoteTag) -> Option<GitRemoteTag> {
+    Some(GitRemoteTag {
+        name: Text::new(tag.name.clone()).ok()?,
+        commit: CommitName::new(tag.commit.clone()).ok()?,
+    })
+}
+
 /// One page of `values`, which start at index `start` of the whole listing: the records `record`
 /// makes of them, in order, while their JSON fits one Result record and they number at most
 /// `most`. A value the protocol cannot carry, or one too large for any page, is left out. The
@@ -582,6 +619,8 @@ fn mutation(ended: Ended) -> orchbee_files_protocol::MutationReply {
             |_| failed(),
             |repository| MutationReply::GitInit(GitInitResult { repository }),
         ),
+        // It changed nothing; the list itself answers only its own pages.
+        Done::RemoteTags(_) => MutationReply::Empty(orchbee_files_protocol::Empty {}),
     }
 }
 

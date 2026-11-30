@@ -87,9 +87,23 @@ interface GitStatusPage {
 /** A branch, remote branch or tag, by VS Code's `RefType`. */
 export interface GitRef {
 	readonly commit: string;
+	/** The commit's details, when they were asked for. */
+	readonly details: {
+		readonly authorName: string;
+		readonly commitTimeMs: number;
+		readonly subject: string;
+	} | null;
 	readonly name: string;
+	/** How far a branch is from its upstream, when details were asked for and it has one. */
+	readonly tracking: { readonly ahead: number; readonly behind: number } | null;
 	readonly type: 'head' | 'remote-head' | 'tag';
 	readonly upstream: string | null;
+}
+
+/** A tag a remote holds, with the object it names. */
+export interface GitRemoteTag {
+	readonly commit: string;
+	readonly name: string;
 }
 
 export interface GitRemote {
@@ -145,6 +159,23 @@ interface GitChangesPage {
 	readonly cursor: string | null;
 }
 
+/** A stash, which its index names only while the list stays as it is. */
+export interface GitStash {
+	/** The branch it was made on; empty when its message names none. */
+	readonly branch: string;
+	readonly commit: string;
+	readonly commitTimeMs: number;
+	readonly description: string;
+	readonly index: number;
+	/** The commit it was made on, its index's, and its untracked files' when it holds any. */
+	readonly parents: readonly string[];
+}
+
+interface GitStashesPage {
+	readonly cursor: string | null;
+	readonly stashes: readonly GitStash[];
+}
+
 /** New Git Output text since a cursor; `dropped` counts text the bounded log lost meanwhile. */
 interface GitOutputPage {
 	readonly cursor: string;
@@ -152,7 +183,10 @@ interface GitOutputPage {
 	readonly text: string;
 }
 
-/** A Git change, which runs at most once per request ID. */
+/**
+ * A Git change, which runs at most once per request ID. The changes of commits, branches, stashes,
+ * tags and remotes, from `checkout` on, need `files-history`.
+ */
 export type GitMutation =
 	| {
 			readonly op: 'discard' | 'stage' | 'unstage';
@@ -199,7 +233,14 @@ export type GitMutation =
 				| { readonly kind: 'named'; readonly name: string };
 			readonly repository: string;
 	  }
-	| { readonly op: 'pull' | 'sync'; readonly rebase: boolean; readonly repository: string }
+	| {
+			/** The branch pulled; absent, the upstream. */
+			readonly from?: { readonly branch: string; readonly remote: string } | undefined;
+			readonly op: 'pull';
+			readonly rebase: boolean;
+			readonly repository: string;
+	  }
+	| { readonly op: 'sync'; readonly rebase: boolean; readonly repository: string }
 	| {
 			readonly branch: string | null;
 			readonly force: 'force' | 'lease' | 'none';
@@ -210,7 +251,98 @@ export type GitMutation =
 			readonly setUpstream: boolean;
 			readonly tags: boolean;
 	  }
-	| { readonly op: 'init' | 'mark-safe'; readonly path: string };
+	| { readonly op: 'init' | 'mark-safe'; readonly path: string }
+	| {
+			/** Leaves HEAD at the commit, on no branch. */
+			readonly detached: boolean;
+			readonly op: 'checkout';
+			readonly repository: string;
+			readonly revision: string;
+			/** Creates the branch that tracks the remote one named. */
+			readonly track: boolean;
+	  }
+	| {
+			readonly checkout: boolean;
+			readonly name: string;
+			readonly op: 'branch-create';
+			readonly repository: string;
+			/** What it starts at; absent, HEAD. */
+			readonly start?: string | undefined;
+	  }
+	| {
+			/** Deletes it though its commits are on no other branch. */
+			readonly force: boolean;
+			readonly name: string;
+			readonly op: 'branch-delete';
+			readonly repository: string;
+	  }
+	| {
+			readonly name: string;
+			/** Renames the current branch, or deletes the tag or the remote. */
+			readonly op: 'branch-rename' | 'remote-remove' | 'tag-delete';
+			readonly repository: string;
+	  }
+	| {
+			readonly name: string;
+			readonly op: 'branch-delete-remote' | 'tag-delete-remote';
+			readonly remote: string;
+			readonly repository: string;
+	  }
+	| {
+			readonly op: 'cherry-pick' | 'merge' | 'rebase';
+			readonly repository: string;
+			readonly revision: string;
+	  }
+	| {
+			readonly op: 'abort';
+			readonly operation: 'cherry-pick' | 'merge' | 'rebase';
+			readonly repository: string;
+	  }
+	| {
+			/** The commit HEAD must still be at. */
+			readonly commit: string;
+			readonly op: 'undo-commit';
+			readonly repository: string;
+	  }
+	| {
+			readonly message?: string | undefined;
+			readonly op: 'stash-push';
+			readonly repository: string;
+			/** Only what the index holds. */
+			readonly staged: boolean;
+			readonly untracked: boolean;
+	  }
+	| {
+			/** The commit the index must still name. */
+			readonly commit: string;
+			readonly index: number;
+			readonly op: 'stash-apply' | 'stash-pop';
+			readonly repository: string;
+			/** Restores the index as it was too. */
+			readonly staged: boolean;
+	  }
+	| {
+			readonly commit: string;
+			readonly index: number;
+			readonly op: 'stash-drop';
+			readonly repository: string;
+	  }
+	| { readonly op: 'stash-clear'; readonly repository: string }
+	| {
+			/** Annotates the tag; absent, the tag is lightweight. */
+			readonly message?: string | undefined;
+			readonly name: string;
+			readonly op: 'tag-create';
+			readonly repository: string;
+			/** What it names; absent, HEAD. */
+			readonly target?: string | undefined;
+	  }
+	| {
+			readonly name: string;
+			readonly op: 'remote-add';
+			readonly repository: string;
+			readonly url: string;
+	  };
 
 /** What a Git change returned. */
 export type GitMutationOutput =
@@ -300,10 +432,26 @@ export interface GitPort {
 	/** Answers whether a change sent with this ID ran, so an uncertain one is never repeated. */
 	outcome(requestId: string, signal: AbortSignal): Promise<FileResult<GitRequestOutcome>>;
 	output(cursor: string | null, signal: AbortSignal): Promise<FileResult<GitOutputPage>>;
+	/** Has a repository's status read again now, as VS Code's Refresh does. */
+	refresh(repository: string, signal: AbortSignal): Promise<FileResult<null>>;
+	/** A repository's references and remotes; with details, the newest commits' references first. */
 	refs(
-		request: { readonly cursor?: string | undefined; readonly repository: string },
+		request: {
+			readonly cursor?: string | undefined;
+			readonly details?: boolean | undefined;
+			readonly repository: string;
+		},
 		signal: AbortSignal,
 	): Promise<FileResult<GitRefsPage>>;
+	/** Asks a remote for its tags; only with `files-history`. */
+	remoteTags(
+		request: {
+			readonly remote: string;
+			readonly repository: string;
+			readonly requestId: string;
+		},
+		signal: AbortSignal,
+	): Promise<FileResult<readonly GitRemoteTag[]>>;
 	/** Runs a change once: a repeated request ID returns the recorded outcome without running. */
 	run(
 		requestId: string,
@@ -319,6 +467,11 @@ export interface GitPort {
 		},
 		signal: AbortSignal,
 	): Promise<FileResult<FileContent>>;
+	/** A repository's stashes, the newest first; only with `files-history`. */
+	stashes(
+		request: { readonly cursor?: string | undefined; readonly repository: string },
+		signal: AbortSignal,
+	): Promise<FileResult<GitStashesPage>>;
 	statusPage(
 		request: {
 			readonly cursor?: string | undefined;

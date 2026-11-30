@@ -16,8 +16,9 @@ pub use edit::{
 };
 pub use history::{
     BlameCommit, BlameRange, GitBlameResult, GitChange, GitChangeKind, GitChangesResult,
-    GitLogCommit, GitLogResult, GitMergeBaseResult, GitStash, GitStashesResult, GitStatistics,
-    HistoryEntry, HistoryFilesResult, HistoryListResult, HistoryLocateResult, HistorySource,
+    GitLogCommit, GitLogResult, GitMergeBaseResult, GitRemoteTag, GitRemoteTagsResult, GitStash,
+    GitStashesResult, GitStatistics, HistoryEntry, HistoryFilesResult, HistoryListResult,
+    HistoryLocateResult, HistorySource,
 };
 pub use search::{
     FoundFile, SearchContextLine, SearchFile, SearchFindFilesResult, SearchFindNamesResult,
@@ -492,6 +493,28 @@ pub struct RefUpstream {
     pub name: GitName,
 }
 
+/// The commit a reference names, as its listing with details reports it.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct RefDetails {
+    /// The author's name, at most 1 KiB.
+    pub author_name: Text<0, 1024>,
+    /// When it was committed.
+    pub commit_time_ms: Signed,
+    /// The first line of its message, at most 1 KiB.
+    pub subject: Text<0, 1024>,
+}
+
+/// How far a local branch is from its upstream, in commits.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct RefTracking {
+    /// The commits the upstream lacks.
+    pub ahead: SafeInteger,
+    /// The commits the branch lacks.
+    pub behind: SafeInteger,
+}
+
 /// One reference.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -510,6 +533,20 @@ pub struct GitRef {
         skip_serializing_if = "Option::is_none"
     )]
     pub upstream: Option<RefUpstream>,
+    /// The commit's facts, when the request asked.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub details: Option<RefDetails>,
+    /// A local branch's distance from its upstream, when the request asked.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tracking: Option<RefTracking>,
 }
 
 /// One remote.
@@ -825,6 +862,8 @@ pub enum FilesReply {
     GitMergeBase(GitMergeBaseResult),
     /// `git.stashes`.
     GitStashes(GitStashesResult),
+    /// `git.remote-tags`.
+    GitRemoteTags(GitRemoteTagsResult),
     /// `history.list`.
     HistoryList(HistoryListResult),
     /// `history.files`.
@@ -860,6 +899,7 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         | Operation::GitSync
         | Operation::GitPush
         | Operation::GitMarkSafe
+        | Operation::GitRefresh
         | Operation::RepositoryConsent
         | Operation::RepositoryClose
         | Operation::RelayAnswer
@@ -930,6 +970,7 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         Operation::GitChanges => FilesReply::GitChanges(read_object(json)?),
         Operation::GitMergeBase => FilesReply::GitMergeBase(read_object(json)?),
         Operation::GitStashes => FilesReply::GitStashes(read_object(json)?),
+        Operation::GitRemoteTags => FilesReply::GitRemoteTags(read_object(json)?),
         Operation::HistoryList => FilesReply::HistoryList(read_object(json)?),
         Operation::HistoryFiles => FilesReply::HistoryFiles(read_object(json)?),
         Operation::HistoryLocate => FilesReply::HistoryLocate(read_object(json)?),
@@ -978,6 +1019,7 @@ pub fn encode_reply(reply: &FilesReply) -> Vec<u8> {
         FilesReply::GitChanges(result) => serde_json::to_vec(result),
         FilesReply::GitMergeBase(result) => serde_json::to_vec(result),
         FilesReply::GitStashes(result) => serde_json::to_vec(result),
+        FilesReply::GitRemoteTags(result) => serde_json::to_vec(result),
         FilesReply::HistoryList(result) => serde_json::to_vec(result),
         FilesReply::HistoryFiles(result) => serde_json::to_vec(result),
         FilesReply::HistoryLocate(result) => serde_json::to_vec(result),

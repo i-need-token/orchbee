@@ -233,6 +233,31 @@ pub struct GitStashesResult {
     pub cursor: Option<PageCursor>,
 }
 
+/// One tag of a `git.remote-tags` page.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GitRemoteTag {
+    /// The tag's name.
+    pub name: Text<1, 1024>,
+    /// The object the remote's reference names.
+    pub commit: CommitName,
+}
+
+/// `git.remote-tags`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GitRemoteTagsResult {
+    /// The page's tags, in the remote's order.
+    pub tags: List<GitRemoteTag, 0, 2000>,
+    /// The next page's continuation; absent on the last page.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cursor: Option<PageCursor>,
+}
+
 /// How a Local History entry came to be.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]

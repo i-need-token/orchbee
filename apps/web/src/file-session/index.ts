@@ -74,6 +74,7 @@ export type {
 	GitPromptAnswer,
 	GitRelayEvent,
 	GitRemote,
+	GitRemoteTag,
 	GitRepositorySummary,
 	GitStatusEntry,
 	GitRequestOutcome,

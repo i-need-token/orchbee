@@ -9,7 +9,10 @@ import type {
 	GitRef,
 	GitRelayEvent,
 	GitRemote,
+	GitLogCommit,
+	GitRemoteTag,
 	GitRequestOutcome,
+	GitStash,
 	GitStatusEntry,
 	GitSummary,
 	GitSummaryEvent,
@@ -88,6 +91,10 @@ function showKey(repository: string, ref: string, path: string): string {
 	return `${repository}\u0000${ref}\u0000${path}`;
 }
 
+function remoteKey(repository: string, remote: string): string {
+	return `${repository}\u0000${remote}`;
+}
+
 /** Follows a running change for a repeated request, which its own signal can still cancel. */
 function followRun<Value>(
 	promise: Promise<FileResult<Value>>,
@@ -114,6 +121,7 @@ export class MemoryGit {
 	private readonly answered: MemoryGitAnswer[] = [];
 	private commits = 0;
 	private readonly commitTemplates = new Map<string, GitCommitTemplate>();
+	private readonly commitLogs = new Map<string, readonly GitLogCommit[]>();
 	private handler: MemoryGitHandler;
 	private readonly focuses = new Map<string, boolean>();
 	private readonly ignored = new Map<string, ReadonlySet<string>>();
@@ -127,8 +135,10 @@ export class MemoryGit {
 		string,
 		{ readonly refs: readonly GitRef[]; readonly remotes: readonly GitRemote[] }
 	>();
+	private readonly remoteTagLists = new Map<string, readonly GitRemoteTag[]>();
 	private readonly sessionsOf: (workspaceId: string) => readonly MemorySessionState[];
 	private readonly shows = new Map<string, MemoryContent>();
+	private readonly stashLists = new Map<string, readonly GitStash[]>();
 	private readonly statusCursors = new Map<string, MemoryStatusCursor>();
 	private readonly statuses = new Map<string, MemoryGitStatus>();
 	private readonly summaries = new Map<string, GitSummary>();
@@ -192,6 +202,19 @@ export class MemoryGit {
 
 	public setRefs(repository: string, refs: readonly GitRef[], remotes: readonly GitRemote[]): void {
 		this.references.set(repository, { refs, remotes });
+	}
+
+	/** Sets the commits HEAD reaches, the newest first. */
+	public setLog(repository: string, commits: readonly GitLogCommit[]): void {
+		this.commitLogs.set(repository, commits);
+	}
+
+	public setRemoteTags(repository: string, remote: string, tags: readonly GitRemoteTag[]): void {
+		this.remoteTagLists.set(remoteKey(repository, remote), tags);
+	}
+
+	public setStashes(repository: string, stashes: readonly GitStash[]): void {
+		this.stashLists.set(repository, stashes);
 	}
 
 	public setCommitTemplate(repository: string, template: GitCommitTemplate): void {
@@ -279,11 +302,14 @@ export class MemoryGit {
 			focus: (focused) => {
 				if (!session.closed) this.focuses.set(workspaceId, focused);
 			},
-			// No repository here holds commits.
+			// No repository here holds commits' contents.
 			changes: (_request, signal) =>
 				this.answering.answer(session, signal, () => ok({ changes: [], cursor: null })),
-			log: (_request, signal) =>
-				this.answering.answer(session, signal, () => ok({ commits: [], cursor: null })),
+			log: (request, signal) =>
+				this.answering.answer(session, signal, () => {
+					const commits = this.commitLogs.get(request.repository) ?? [];
+					return ok({ commits: commits.slice(0, request.limit), cursor: null });
+				}),
 			checkIgnore: (request, signal) =>
 				this.answering.answer(session, signal, () => {
 					const ignored = this.ignored.get(request.repository);
@@ -305,6 +331,8 @@ export class MemoryGit {
 					}
 					return ok({ cursor: String(text.length), dropped: 0, text: text.slice(offset) });
 				}),
+			// The status here is what a test last set, so there is nothing to read again.
+			refresh: (_repository, signal) => this.answering.answer(session, signal, () => ok(null)),
 			refs: (request, signal) =>
 				this.answering.answer(session, signal, () => {
 					if (request.cursor !== undefined) return failure('invalid-request');
@@ -315,6 +343,10 @@ export class MemoryGit {
 						remotes: references?.remotes ?? [],
 					});
 				}),
+			remoteTags: ({ remote, repository }, signal) =>
+				this.answering.answer(session, signal, () =>
+					ok(this.remoteTagLists.get(remoteKey(repository, remote)) ?? []),
+				),
 			run: (requestId, mutation, signal) => this.run(session, requestId, mutation, signal),
 			show: (request, signal) => {
 				const key = showKey(request.repository, request.ref, request.path);
@@ -325,6 +357,10 @@ export class MemoryGit {
 					return readMemoryContent(content, request, memoryVersion(issued ?? content));
 				});
 			},
+			stashes: (request, signal) =>
+				this.answering.answer(session, signal, () =>
+					ok({ cursor: null, stashes: this.stashLists.get(request.repository) ?? [] }),
+				),
 			statusPage: (request, signal) =>
 				this.answering.answer(session, signal, () => this.statusPage(session, request)),
 			subscribe: (listener) =>

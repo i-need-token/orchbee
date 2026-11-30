@@ -411,12 +411,24 @@ const gitRefsResultSchema = z
 				z
 					.strictObject({
 						commit: commitSchema,
+						details: z
+							.strictObject({
+								authorName: textSchema(MAXIMUM_NAME_BYTES, 0),
+								commitTimeMs: z.int(),
+								subject: textSchema(MAXIMUM_NAME_BYTES, 0),
+							})
+							.optional(),
 						name: textSchema(MAXIMUM_NAME_BYTES, 1),
+						tracking: z
+							.strictObject({ ahead: safeIntegerSchema, behind: safeIntegerSchema })
+							.optional(),
 						type: z.enum(['head', 'remote-head', 'tag']),
 						upstream: z.strictObject({ name: gitNameSchema, remote: gitNameSchema }).optional(),
 					})
-					.transform(({ upstream, ...ref }) => ({
+					.transform(({ details, tracking, upstream, ...ref }) => ({
 						...ref,
+						details: details ?? null,
+						tracking: tracking ?? null,
 						upstream: upstream === undefined ? null : `${upstream.remote}/${upstream.name}`,
 					})),
 			)
@@ -438,6 +450,14 @@ const gitRefsResultSchema = z
 			.max(256),
 	})
 	.transform(({ cursor, refs, remotes }) => ({ cursor: cursor ?? null, refs, remotes }));
+const gitRemoteTagsResultSchema = z
+	.strictObject({
+		cursor: pageCursorSchema.optional(),
+		tags: z
+			.array(z.strictObject({ commit: commitSchema, name: textSchema(MAXIMUM_NAME_BYTES, 1) }))
+			.max(2000),
+	})
+	.transform(({ cursor, tags }) => ({ cursor: cursor ?? null, tags }));
 /** A commit message's bound, past which the backend cuts it. */
 const MAXIMUM_LOG_MESSAGE_BYTES = 65_536;
 const logPatternSchema = textSchema(MAXIMUM_NAME_BYTES, 1);
@@ -512,6 +532,35 @@ const historyFilesResultSchema = z.strictObject({
 const historyLocateResultSchema = z
 	.strictObject({ path: pathSchema })
 	.transform(({ path }) => path);
+const gitStashesResultSchema = z
+	.strictObject({
+		cursor: pageCursorSchema.optional(),
+		stashes: z
+			.array(
+				z
+					.strictObject({
+						authorTimeMs: z.int(),
+						branch: textSchema(MAXIMUM_NAME_BYTES, 0),
+						commit: commitSchema,
+						commitTimeMs: z.int(),
+						description: textSchema(MAXIMUM_LOG_MESSAGE_BYTES, 0),
+						index: safeIntegerSchema,
+						parents: z.array(commitSchema).max(256),
+						wip: z.boolean().optional(),
+					})
+					.transform(({ branch, commit, commitTimeMs, description, index, parents, wip }) => ({
+						branch,
+						commit,
+						commitTimeMs,
+						// VS Code's description of a stash that Git described itself.
+						description: wip === true ? `WIP (${description})` : description,
+						index,
+						parents,
+					})),
+			)
+			.max(1000),
+	})
+	.transform(({ cursor, stashes }) => ({ cursor: cursor ?? null, stashes }));
 const gitUserConfigResultSchema = z
 	.strictObject({
 		email: textSchema(MAXIMUM_NAME_BYTES, 0).optional(),
@@ -615,12 +664,47 @@ const gitPathsRequestSchema = <Op extends 'git.discard' | 'git.stage' | 'git.uns
 		requestId: identitySchema,
 		workspaceId: identitySchema,
 	});
-const gitPullRequestSchema = <Op extends 'git.pull' | 'git.sync'>(op: Op) =>
+const gitNamedRequestSchema = <
+	Op extends 'git.branch-rename' | 'git.remote-remove' | 'git.tag-delete',
+>(
+	op: Op,
+) =>
 	z.strictObject({
+		name: gitNameSchema,
 		op: z.literal(op),
-		rebase: z.boolean(),
 		repository: pathSchema,
 		requestId: identitySchema,
+		workspaceId: identitySchema,
+	});
+const gitRemoteRefRequestSchema = <Op extends 'git.branch-delete-remote' | 'git.tag-delete-remote'>(
+	op: Op,
+) =>
+	z.strictObject({
+		name: gitNameSchema,
+		op: z.literal(op),
+		remote: gitNameSchema,
+		repository: pathSchema,
+		requestId: identitySchema,
+		workspaceId: identitySchema,
+	});
+const gitRevisionRequestSchema = <Op extends 'git.cherry-pick' | 'git.merge' | 'git.rebase'>(
+	op: Op,
+) =>
+	z.strictObject({
+		op: z.literal(op),
+		repository: pathSchema,
+		requestId: identitySchema,
+		revision: gitNameSchema,
+		workspaceId: identitySchema,
+	});
+const gitStashApplyRequestSchema = <Op extends 'git.stash-apply' | 'git.stash-pop'>(op: Op) =>
+	z.strictObject({
+		commit: commitSchema,
+		index: safeIntegerSchema,
+		op: z.literal(op),
+		repository: pathSchema,
+		requestId: identitySchema,
+		staged: flagSchema,
 		workspaceId: identitySchema,
 	});
 const gitPathRequestSchema = <Op extends 'git.init' | 'git.mark-safe'>(op: Op) =>
@@ -768,8 +852,11 @@ const fsExportEntriesResultSchema = z.strictObject({
 	cursor: pageCursorSchema.optional(),
 	entries: z.array(exportEntrySchema).max(2000),
 });
-const repositoryRequestSchema = <Op extends 'repository.close' | 'repository.consent'>(op: Op) =>
-	z.strictObject({ op: z.literal(op), repository: pathSchema, workspaceId: identitySchema });
+const repositoryRequestSchema = <
+	Op extends 'git.refresh' | 'repository.close' | 'repository.consent',
+>(
+	op: Op,
+) => z.strictObject({ op: z.literal(op), repository: pathSchema, workspaceId: identitySchema });
 
 const utf8Encoder = new TextEncoder();
 
@@ -1019,6 +1106,44 @@ export const FILES_OPERATIONS = {
 		}),
 		gitChangesResultSchema,
 	),
+	'git.abort': requestOperation(
+		z.strictObject({
+			op: z.literal('git.abort'),
+			operation: z.enum(['cherry-pick', 'merge', 'rebase']),
+			repository: pathSchema,
+			requestId: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.branch-create': requestOperation(
+		z.strictObject({
+			checkout: flagSchema,
+			name: gitNameSchema,
+			op: z.literal('git.branch-create'),
+			repository: pathSchema,
+			requestId: identitySchema,
+			start: gitNameSchema.optional(),
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.branch-delete': requestOperation(
+		z.strictObject({
+			force: flagSchema,
+			name: gitNameSchema,
+			op: z.literal('git.branch-delete'),
+			repository: pathSchema,
+			requestId: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.branch-delete-remote': requestOperation(
+		gitRemoteRefRequestSchema('git.branch-delete-remote'),
+		doneSchema,
+	),
+	'git.branch-rename': requestOperation(gitNamedRequestSchema('git.branch-rename'), doneSchema),
 	'git.check-ignore': requestOperation(
 		z.strictObject({
 			op: z.literal('git.check-ignore'),
@@ -1028,6 +1153,19 @@ export const FILES_OPERATIONS = {
 		}),
 		z.strictObject({ ignored: z.array(pathSchema).max(1000) }).transform(({ ignored }) => ignored),
 	),
+	'git.checkout': requestOperation(
+		z.strictObject({
+			detached: flagSchema,
+			op: z.literal('git.checkout'),
+			repository: pathSchema,
+			requestId: identitySchema,
+			revision: gitNameSchema,
+			track: flagSchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.cherry-pick': requestOperation(gitRevisionRequestSchema('git.cherry-pick'), doneSchema),
 	'git.clean': requestOperation(
 		z.strictObject({
 			mode: z.enum(['permanent', 'trash']),
@@ -1085,6 +1223,7 @@ export const FILES_OPERATIONS = {
 		gitLogResultSchema,
 	),
 	'git.mark-safe': requestOperation(gitPathRequestSchema('git.mark-safe'), doneSchema),
+	'git.merge': requestOperation(gitRevisionRequestSchema('git.merge'), doneSchema),
 	'git.output': requestOperation(
 		z.strictObject({
 			cursor: counterSchema.optional(),
@@ -1093,7 +1232,17 @@ export const FILES_OPERATIONS = {
 		}),
 		gitOutputResultSchema,
 	),
-	'git.pull': requestOperation(gitPullRequestSchema('git.pull'), doneSchema),
+	'git.pull': requestOperation(
+		z.strictObject({
+			from: z.strictObject({ branch: gitNameSchema, remote: gitNameSchema }).optional(),
+			op: z.literal('git.pull'),
+			rebase: z.boolean(),
+			repository: pathSchema,
+			requestId: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
 	'git.push': requestOperation(
 		z.strictObject({
 			branch: gitNameSchema.optional(),
@@ -1108,14 +1257,40 @@ export const FILES_OPERATIONS = {
 		}),
 		doneSchema,
 	),
+	'git.rebase': requestOperation(gitRevisionRequestSchema('git.rebase'), doneSchema),
+	'git.refresh': requestOperation(repositoryRequestSchema('git.refresh'), emptyResultSchema),
 	'git.refs': requestOperation(
 		z.strictObject({
 			cursor: pageCursorSchema.optional(),
+			details: flagSchema,
 			op: z.literal('git.refs'),
 			repository: pathSchema,
 			workspaceId: identitySchema,
 		}),
 		gitRefsResultSchema,
+	),
+	'git.remote-add': requestOperation(
+		z.strictObject({
+			name: gitNameSchema,
+			op: z.literal('git.remote-add'),
+			repository: pathSchema,
+			requestId: identitySchema,
+			url: gitNameSchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.remote-remove': requestOperation(gitNamedRequestSchema('git.remote-remove'), doneSchema),
+	'git.remote-tags': requestOperation(
+		z.strictObject({
+			cursor: pageCursorSchema.optional(),
+			op: z.literal('git.remote-tags'),
+			remote: gitNameSchema,
+			repository: pathSchema,
+			requestId: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		gitRemoteTagsResultSchema,
 	),
 	'git.show': requestOperation(
 		z.strictObject({
@@ -1146,6 +1321,49 @@ export const FILES_OPERATIONS = {
 		}),
 		doneSchema,
 	),
+	'git.stash-apply': requestOperation(gitStashApplyRequestSchema('git.stash-apply'), doneSchema),
+	'git.stash-clear': requestOperation(
+		z.strictObject({
+			op: z.literal('git.stash-clear'),
+			repository: pathSchema,
+			requestId: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.stash-drop': requestOperation(
+		z.strictObject({
+			commit: commitSchema,
+			index: safeIntegerSchema,
+			op: z.literal('git.stash-drop'),
+			repository: pathSchema,
+			requestId: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.stash-pop': requestOperation(gitStashApplyRequestSchema('git.stash-pop'), doneSchema),
+	'git.stash-push': requestOperation(
+		z.strictObject({
+			message: textSchema(MAXIMUM_MESSAGE_BYTES, 1).optional(),
+			op: z.literal('git.stash-push'),
+			repository: pathSchema,
+			requestId: identitySchema,
+			staged: flagSchema,
+			untracked: flagSchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.stashes': requestOperation(
+		z.strictObject({
+			cursor: pageCursorSchema.optional(),
+			op: z.literal('git.stashes'),
+			repository: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		gitStashesResultSchema,
+	),
 	'git.status-page': requestOperation(
 		z.strictObject({
 			cursor: pageCursorSchema.optional(),
@@ -1156,7 +1374,43 @@ export const FILES_OPERATIONS = {
 		}),
 		gitStatusPageResultSchema,
 	),
-	'git.sync': requestOperation(gitPullRequestSchema('git.sync'), doneSchema),
+	'git.sync': requestOperation(
+		z.strictObject({
+			op: z.literal('git.sync'),
+			rebase: z.boolean(),
+			repository: pathSchema,
+			requestId: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.tag-create': requestOperation(
+		z.strictObject({
+			message: textSchema(MAXIMUM_MESSAGE_BYTES, 1).optional(),
+			name: gitNameSchema,
+			op: z.literal('git.tag-create'),
+			repository: pathSchema,
+			requestId: identitySchema,
+			target: gitNameSchema.optional(),
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.tag-delete': requestOperation(gitNamedRequestSchema('git.tag-delete'), doneSchema),
+	'git.tag-delete-remote': requestOperation(
+		gitRemoteRefRequestSchema('git.tag-delete-remote'),
+		doneSchema,
+	),
+	'git.undo-commit': requestOperation(
+		z.strictObject({
+			commit: commitSchema,
+			op: z.literal('git.undo-commit'),
+			repository: pathSchema,
+			requestId: identitySchema,
+			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
 	'git.unstage': requestOperation(gitPathsRequestSchema('git.unstage'), doneSchema),
 	'git.user-config': requestOperation(
 		z.strictObject({

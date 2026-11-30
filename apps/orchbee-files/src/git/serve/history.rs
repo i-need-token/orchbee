@@ -1,7 +1,8 @@
 //! The `files-history` side of the Git dispatch: the history reads, whose continuations name the
-//! index the next page starts at; the writes that move branches, HEAD and the stash, each a
-//! [`Mutation::Branching`] under its request identity as the other writes are; and a clone, whose
-//! folder is named here, in the folder the picker granted.
+//! index the next page starts at; a remote's tags, whose pages repeat one request identity; the
+//! writes that move branches, HEAD and the stash, each a [`Mutation::Branching`] under its request
+//! identity as the other writes are; and a clone, whose folder is named here, in the folder the
+//! picker granted.
 
 use super::{
     super::{
@@ -12,7 +13,7 @@ use super::{
         records,
         remote::Cloning,
     },
-    Service, caller, replying,
+    Service, caller, finish, replying,
 };
 use crate::{
     calls::Call,
@@ -21,8 +22,8 @@ use crate::{
 use orchbee_files_protocol::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
     GitChanges, GitCheckout, GitClone, GitLog, GitMergeBase, GitName, GitNamed, GitRemoteAdd,
-    GitRemoteRef, GitRevision, GitStashApply, GitStashDrop, GitStashPush, GitStashes, GitTagCreate,
-    GitUndoCommit, MAXIMUM_PATH_BYTES, RepositoryMutation,
+    GitRemoteRef, GitRemoteTags, GitRevision, GitStashApply, GitStashDrop, GitStashPush,
+    GitStashes, GitTagCreate, GitUndoCommit, MAXIMUM_PATH_BYTES, RepositoryMutation,
 };
 use std::{borrow::Cow, fs, path::MAIN_SEPARATOR};
 
@@ -137,6 +138,21 @@ impl Service {
             request.cursor.map_or(0, records::page_index),
             cancel,
             replying(call, records::stashes),
+        );
+    }
+
+    /// `git.remote-tags`.
+    pub(crate) fn remote_tags(&self, call: Call, view: View, request: &GitRemoteTags) {
+        let Some((git, call)) = self.engine(call) else {
+            return;
+        };
+        let caller = caller(&call, view, request.workspace_id, request.request_id);
+        let start = request.cursor.map_or(0, records::page_index);
+        git.remote_tags(
+            caller,
+            request.repository.as_str().to_owned(),
+            name(&request.remote),
+            Box::new(move |ended| finish(call, &records::remote_tags(ended, start))),
         );
     }
 

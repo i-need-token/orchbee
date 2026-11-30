@@ -167,6 +167,28 @@ pub struct GitStashes {
     pub cursor: Option<PageCursor>,
 }
 
+/// `git.remote-tags`: one page of the tags a remote has, which Git asks the remote for once: the
+/// later pages of a list repeat the first one's identity, as a repeated mutation does.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GitRemoteTags {
+    /// The Workspace.
+    pub workspace_id: WorkspaceId,
+    /// The list's identity.
+    pub request_id: RequestId,
+    /// The repository.
+    pub repository: FilePath,
+    /// The remote.
+    pub remote: GitName,
+    /// The previous page's continuation; absent for the first page.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cursor: Option<PageCursor>,
+}
+
 /// A mutation of a repository that names nothing else: `git.stash-clear`.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]

@@ -17,9 +17,10 @@ pub use edit::{
 pub use history::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
     GitChanges, GitCheckout, GitClone, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,
-    GitRemoteRef, GitRevision, GitStashApply, GitStashDrop, GitStashPush, GitStashes, GitTagCreate,
-    GitUndoCommit, HistoryDelete, HistoryFiles, HistoryLabel, HistoryLocate, HistoryRename,
-    HistoryRestore, HistoryTarget, LogLimit, LogPattern, RepositoryMutation,
+    GitRemoteRef, GitRemoteTags, GitRevision, GitStashApply, GitStashDrop, GitStashPush,
+    GitStashes, GitTagCreate, GitUndoCommit, HistoryDelete, HistoryFiles, HistoryLabel,
+    HistoryLocate, HistoryRename, HistoryRestore, HistoryTarget, LogLimit, LogPattern,
+    RepositoryMutation,
 };
 use orchbee_connection_handshake::{FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH};
 pub use search::{
@@ -278,13 +279,15 @@ operations! {
     /// Pulls.
     GitPull(GitPull) = "git.pull", Files, Request, Lifecycle, false;
     /// Pulls, then pushes.
-    GitSync(GitPull) = "git.sync", Files, Request, Lifecycle, false;
+    GitSync(GitSync) = "git.sync", Files, Request, Lifecycle, false;
     /// Pushes.
     GitPush(GitPush) = "git.push", Files, Request, Lifecycle, false;
     /// Creates a repository.
     GitInit(GitPath) = "git.init", Files, Request, Lifecycle, false;
     /// Adds a repository to the user's `safe.directory`.
     GitMarkSafe(GitPath) = "git.mark-safe", Files, Request, Lifecycle, false;
+    /// Reads a displayed repository's status again now.
+    GitRefresh(RepositoryRequest) = "git.refresh", Files, Request, TerminalCreate, false;
     /// Admits a repository above the root or an opened file after the user's consent.
     RepositoryConsent(RepositoryRequest) = "repository.consent", Files, Request, TerminalCreate,
         false;
@@ -345,6 +348,8 @@ operations! {
     GitMergeBase(GitMergeBase) = "git.merge-base", FilesHistory, Request, TerminalCreate, false;
     /// One page of the stash list.
     GitStashes(GitStashes) = "git.stashes", FilesHistory, Request, TerminalCreate, false;
+    /// One page of the tags a remote has.
+    GitRemoteTags(GitRemoteTags) = "git.remote-tags", FilesHistory, Request, Lifecycle, false;
     /// Checks out a branch, a remote branch to track, or a commit.
     GitCheckout(GitCheckout) = "git.checkout", FilesHistory, Request, Lifecycle, false;
     /// Creates a branch.
@@ -871,6 +876,10 @@ pub struct GitRefs {
     pub workspace_id: WorkspaceId,
     /// The repository.
     pub repository: FilePath,
+    /// List the references of the newest commits first, each with its commit's facts and a branch
+    /// with how far it is from its upstream; absent lists them by name.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub details: bool,
     /// The previous page's continuation; absent for the first page.
     #[serde(
         default,
@@ -1157,10 +1166,41 @@ impl From<GitFetch> for WireGitFetch {
     }
 }
 
-/// `git.pull` and `git.sync`.
+/// The remote branch a pull takes.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct PullSource {
+    /// The remote.
+    pub remote: GitName,
+    /// The branch on the remote.
+    pub branch: GitName,
+}
+
+/// `git.pull`.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct GitPull {
+    /// The Workspace.
+    pub workspace_id: WorkspaceId,
+    /// The mutation's identity.
+    pub request_id: RequestId,
+    /// The repository.
+    pub repository: FilePath,
+    /// What it pulls; absent pulls the current branch's upstream.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub from: Option<PullSource>,
+    /// Rebase instead of merging.
+    pub rebase: bool,
+}
+
+/// `git.sync`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GitSync {
     /// The Workspace.
     pub workspace_id: WorkspaceId,
     /// The mutation's identity.

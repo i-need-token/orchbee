@@ -1,7 +1,8 @@
 //! The operations that reach a remote, each as VS Code's Git extension runs it at ef5ca45 with
 //! its default settings, since this process reads none: fetch, pull and sync take tags along, a
 //! lease push also requires the remote branch to be included where Git can check it, a sync
-//! pushes only what the pull left ahead, and a clone fills a new folder outside any repository.
+//! pushes only what the pull left ahead, a remote's tags are listed as it has them, and a clone
+//! fills a new folder outside any repository.
 //! Git reports progress, so the watchdog that fails a silent command sees a slow transfer move.
 
 use super::{
@@ -24,6 +25,8 @@ pub(super) const IDLE: Duration = Duration::from_secs(5 * 60);
 const IF_INCLUDES_VERSION: (u32, u32, u32) = (2, 30, 0);
 /// Git 2.16 added `%(upstream:remotename)` and `%(upstream:remoteref)`.
 const UPSTREAM_PARTS_VERSION: (u32, u32, u32) = (2, 16, 0);
+/// The most tags of a remote one list holds, which its request's identity keeps for its pages.
+const REMOTE_TAGS: usize = 10_000;
 /// The failures VS Code retries for a fetch, a pull and a sync.
 const REMOTE_RETRIES: [GitErrorCode; 3] = [
     GitErrorCode::RepositoryIsLocked,
@@ -57,6 +60,21 @@ pub(super) struct Cloning {
     pub(super) recursive: bool,
 }
 
+/// The branch of a remote.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct Upstream {
+    pub(super) remote: String,
+    pub(super) name: String,
+}
+
+/// A tag a remote has.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct RemoteTag {
+    pub(super) name: String,
+    /// The object the remote's reference names.
+    pub(super) commit: String,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Push {
     pub(super) remote: Option<String>,
@@ -82,6 +100,29 @@ pub(super) fn fetch(found: &Found, fetch: &Fetch, context: &Context<'_>) -> Resu
         run(found, &arguments, context)?.checked(Classifier::Fetch)
     })
     .map(drop)
+}
+
+/// `git.remote-tags`: the tags a remote has, in its order, without the entries that only peel an
+/// annotated one.
+pub(super) fn tags(
+    found: &Found,
+    remote: &str,
+    context: &Context<'_>,
+) -> Result<Vec<RemoteTag>, GitError> {
+    let ran =
+        run(found, &["ls-remote", "--tags", name(remote)?], context)?.checked(Classifier::Fetch)?;
+    Ok(String::from_utf8_lossy(&ran.stdout)
+        .lines()
+        .filter_map(|line| {
+            let (commit, reference) = line.split_once('\t')?;
+            let name = reference.strip_prefix("refs/tags/")?;
+            (command::is_object_name(commit) && !name.ends_with("^{}")).then(|| RemoteTag {
+                name: name.to_owned(),
+                commit: commit.to_owned(),
+            })
+        })
+        .take(REMOTE_TAGS)
+        .collect())
 }
 
 /// `git.clone` in the chosen folder, with the URL after `--`, so no URL reads as an option; its
@@ -111,13 +152,20 @@ pub(super) fn clone(cloning: &Cloning, context: &Context<'_>) -> Result<String, 
         .map_err(|_| GitError::new(ErrorCode::Failed))
 }
 
-/// `git.pull`: from the current branch's upstream when it has one, else as Git decides.
+/// `git.pull`: from the branch named, else from the current branch's upstream when it has one, else
+/// as Git decides.
 pub(super) fn pull(
     found: &Found,
     rebase: bool,
+    from: Option<&Upstream>,
     version: (u32, u32, u32),
     context: &Context<'_>,
 ) -> Result<(), GitError> {
+    if let Some(from) = from {
+        name(&from.remote)?;
+        name(&from.name)?;
+        return pull_from(found, rebase, Some(from), context);
+    }
     let upstream = head(found, version, context)?.and_then(|head| head.upstream);
     pull_from(found, rebase, upstream.as_ref(), context)
 }
@@ -247,21 +295,14 @@ fn push_with(
     .map(drop)
 }
 
-/// The branch a local branch tracks, as VS Code's `getBranch` reads it.
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct Upstream {
-    remote: String,
-    name: String,
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Head {
     branch: String,
     upstream: Option<Upstream>,
 }
 
-/// The current branch and its upstream, unless HEAD is detached; an upstream that is gone counts
-/// as none.
+/// The current branch and the one it tracks, as VS Code's `getBranch` reads it, unless HEAD is
+/// detached; an upstream that is gone counts as none.
 fn head(
     found: &Found,
     version: (u32, u32, u32),

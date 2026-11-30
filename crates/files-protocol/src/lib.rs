@@ -39,8 +39,9 @@ pub use record::{
 };
 pub use reply::{
     BlameCommit, BlameRange, GitBlameResult, GitChange, GitChangeKind, GitChangesResult,
-    GitLogCommit, GitLogResult, GitMergeBaseResult, GitStash, GitStashesResult, GitStatistics,
-    HistoryEntry, HistoryFilesResult, HistoryListResult, HistoryLocateResult, HistorySource,
+    GitLogCommit, GitLogResult, GitMergeBaseResult, GitRemoteTag, GitRemoteTagsResult, GitStash,
+    GitStashesResult, GitStatistics, HistoryEntry, HistoryFilesResult, HistoryListResult,
+    HistoryLocateResult, HistorySource,
 };
 pub use reply::{
     Descendant, Empty, Entry, EntryKind, ErrorCode, ErrorReply, ExportEntry, ExportFacts,
@@ -50,8 +51,8 @@ pub use reply::{
     GitCommitTemplateResult, GitInitResult, GitOutputResult, GitRef, GitRefsResult, GitRemote,
     GitStatusPageResult, GitUserConfigResult, GuessEncodingResult, ImportOutcome, MutationReply,
     MutationState, PathItem, PathItemsResult, PickerListResult, PickerOpenResult, ReadResult,
-    RefKind, RefUpstream, RequestOutcomeResult, StatItem, StatusCode, StatusEntry, TransferItem,
-    encode_reply, parse_reply,
+    RefDetails, RefKind, RefTracking, RefUpstream, RequestOutcomeResult, StatItem, StatusCode,
+    StatusEntry, TransferItem, encode_reply, parse_reply,
 };
 pub use reply::{
     FoundFile, SearchContextLine, SearchFile, SearchFindFilesResult, SearchFindNamesResult,
@@ -60,9 +61,10 @@ pub use reply::{
 pub use request::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
     GitChanges, GitCheckout, GitClone, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,
-    GitRemoteRef, GitRevision, GitStashApply, GitStashDrop, GitStashPush, GitStashes, GitTagCreate,
-    GitUndoCommit, HistoryDelete, HistoryFiles, HistoryLabel, HistoryLocate, HistoryRename,
-    HistoryRestore, HistoryTarget, LogLimit, LogPattern, RepositoryMutation,
+    GitRemoteRef, GitRemoteTags, GitRevision, GitStashApply, GitStashDrop, GitStashPush,
+    GitStashes, GitTagCreate, GitUndoCommit, HistoryDelete, HistoryFiles, HistoryLabel,
+    HistoryLocate, HistoryRename, HistoryRestore, HistoryTarget, LogLimit, LogPattern,
+    RepositoryMutation,
 };
 pub use request::{
     ChunkLength, CleanMode, ClientFocus, CommitAll, CommitMessage, Conflict, CreateKind,
@@ -70,11 +72,11 @@ pub use request::{
     FsExists, FsExportBegin, FsExportEntries, FsGrant, FsImportBegin, FsImportEnd, FsImportFile,
     FsImportItems, FsList, FsRead, FsReadChunk, FsRename, FsRestore, FsTransfer, FsWrite,
     GitCheckIgnore, GitClean, GitCommit, GitFetch, GitOutput, GitPath, GitPaths, GitPull, GitPush,
-    GitRefs, GitShow, GitStageContent, GitStatusPage, GrantSource, ImportItem, ImportKind,
+    GitRefs, GitShow, GitStageContent, GitStatusPage, GitSync, GrantSource, ImportItem, ImportKind,
     Operation, OperationStream, PathRequest, PathsRequest, PickerList, PickerRequest, PromptAnswer,
-    PushForce, ReadMode, ReadSource, RelayAnswer, RepositoryRequest, RequestError, RequestOutcome,
-    ShowRef, TransferRequest, WorkspaceRequest, WriteHistory, WritePrecondition, encode_request,
-    parse_request,
+    PullSource, PushForce, ReadMode, ReadSource, RelayAnswer, RepositoryRequest, RequestError,
+    RequestOutcome, ShowRef, TransferRequest, WorkspaceRequest, WriteHistory, WritePrecondition,
+    encode_request, parse_request,
 };
 pub use request::{
     FsStat, SearchCloseCache, SearchFindFiles, SearchFindNames, SearchFolder, SearchGlob,
