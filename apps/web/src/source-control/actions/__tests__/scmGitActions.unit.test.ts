@@ -1,154 +1,6 @@
-import { ActionRuntime } from '@orchbee/actions';
-import { createOrchbeeIntl } from '@orchbee/i18n';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-	MemoryFileSessionPort,
-	type GitMutation,
-	type GitRemote,
-	type GitRepositorySummary,
-	type GitStatusEntry,
-	type GitSummary,
-} from '../../../file-session';
-import type { UserSettingsControl, UserSettingsResult } from '../../../user-settings';
-import { SourceControlModel } from '../../model/SourceControlModel';
-import type {
-	SourceControlNotifications,
-	SourceControlPickEntry,
-	SourceControlQuickInput,
-} from '../../types/source-control-ports';
-import { scmGitActions } from '../scmGitActions';
-
-const WORKSPACE = 'workspace-1';
-const REPOSITORY = '/w';
-const ORIGIN: GitRemote = {
-	fetchUrl: 'https://example.invalid/w.git',
-	name: 'origin',
-	pushUrl: 'https://example.invalid/w.git',
-};
-
-const STAGED: GitStatusEntry = {
-	original: null,
-	path: `${REPOSITORY}/staged.ts`,
-	submodule: false,
-	x: 'M',
-	y: '.',
-};
-
-function summary(repository: Partial<GitRepositorySummary>): GitSummary {
-	return {
-		candidates: [],
-		git: { state: 'ok', version: '2.47.1' },
-		repositories: [
-			{
-				busy: null,
-				counts: { index: 1, merge: 0, untracked: 0, workingTree: 0 },
-				head: { branch: 'main', commit: 'a'.repeat(40), detached: false, unborn: false },
-				kind: 'root',
-				operation: 'none',
-				repository: REPOSITORY,
-				revision: 1,
-				stale: false,
-				truncated: false,
-				upstream: { ahead: 1, behind: 1, name: 'origin/main' },
-				warm: true,
-				...repository,
-			},
-		],
-		repositoriesTruncated: false,
-		unsafe: [],
-	};
-}
-
-/** How a test answers a pick: the id of the row to accept, null to dismiss it, or hold it open. */
-type PickAnswer = string | null | 'hold';
-
-interface PickRequest<Value> {
-	readonly entries: readonly SourceControlPickEntry<Value>[];
-	readonly placeholder?: string | undefined;
-	readonly signal?: AbortSignal | undefined;
-	readonly title?: string | undefined;
-}
-
-/** A quick input that answers each pick as `answer` says, recording what each asked. */
-function scriptedQuickInput(answer: (asked: number) => PickAnswer) {
-	const asked: string[] = [];
-	const quickInput: SourceControlQuickInput = {
-		input: () => Promise.resolve({ kind: 'cancelled' }),
-		pick<Value>({ entries, placeholder, signal, title }: PickRequest<Value>) {
-			asked.push(title ?? placeholder ?? '');
-			const chosen = answer(asked.length);
-			if (chosen === 'hold') {
-				return new Promise((resolve) => {
-					signal?.addEventListener('abort', () => resolve({ kind: 'cancelled' }), { once: true });
-				});
-			}
-			const entry = entries.find((each) => each.kind === 'item' && each.id === chosen);
-			return Promise.resolve(
-				entry?.kind === 'item' ? { kind: 'accepted', value: entry.value } : { kind: 'cancelled' },
-			);
-		},
-	};
-	return { asked, quickInput };
-}
-
-interface SourceControlOptions {
-	readonly answering?: 'immediate' | 'manual';
-	readonly pick?: (asked: number) => PickAnswer;
-	readonly repository?: Partial<GitRepositorySummary>;
-}
-
-/** Source Control over one repository with a staged file and `origin`, its picks scripted. */
-async function sourceControl(options: SourceControlOptions = {}) {
-	const port = new MemoryFileSessionPort({ answering: options.answering ?? 'immediate' });
-	port.makeDirectory(REPOSITORY);
-	port.setRoot(WORKSPACE, REPOSITORY);
-	port.git.setStatus(REPOSITORY, 1, [STAGED]);
-	port.git.setSummary(WORKSPACE, summary(options.repository ?? {}));
-	port.git.setRefs(REPOSITORY, [], [ORIGIN]);
-	const session = port.open(WORKSPACE);
-	// Settings that never arrive keep the Git ones at their defaults; a test reads what was answered.
-	const unavailable = (): Promise<UserSettingsResult> => Promise.resolve({ kind: 'unavailable' });
-	const settings = {
-		edit: unavailable,
-		getSnapshot: () => ({ available: false, failure: null, pending: false, snapshot: null }),
-		refresh: unavailable,
-		restore: unavailable,
-		set: vi.fn<UserSettingsControl['set']>(unavailable),
-		subscribe: () => () => undefined,
-	} satisfies UserSettingsControl;
-	const model = new SourceControlModel({
-		compareNames: (one, other) => one.localeCompare(other),
-		memory: { changes: null, closed: new Set(), inputs: new Map() },
-		session,
-		settings,
-		statusText: (status) => status,
-		storage: undefined,
-	});
-	await vi.waitFor(() => {
-		port.flush();
-		expect(model.state.remotes.get(REPOSITORY)).toEqual([ORIGIN]);
-	});
-	const runtime = new ActionRuntime();
-	const scope = runtime.createScope('source-control');
-	const notifications = {
-		notify: vi.fn<SourceControlNotifications['notify']>(() =>
-			Promise.resolve({ kind: 'dismissed' }),
-		),
-	};
-	const { asked, quickInput } = scriptedQuickInput(options.pick ?? (() => null));
-	const actions = scmGitActions(runtime, scope);
-	actions.register({
-		gitSessions: { each: () => () => undefined, keep: () => () => undefined },
-		intl: createOrchbeeIntl('en-US'),
-		model,
-		notifications,
-		quickInput,
-		session,
-	});
-	const ran = (): readonly GitMutation[] => port.git.runs().map(({ mutation }) => mutation);
-	return { asked, commands: actions.commands, model, notifications, port, ran, settings };
-}
+import { REPOSITORY, sourceControl } from './scm-git-fixture';
 
 describe('Git commands that overlap', () => {
 	it('turns away a second sync and a pull while a sync runs, which reaches Git once', async () => {
@@ -272,6 +124,54 @@ describe('committing', () => {
 		expect(yes).toEqual({ kind: 'completed' });
 		expect(asked).toHaveLength(2);
 		expect(ran()).toMatchObject([{ all: 'all', op: 'commit' }]);
+	});
+
+	it('asks about unsaved staged files, and stages what it saved of them before it commits', async () => {
+		const staged = `${REPOSITORY}/staged.ts`;
+		const { commands, model, questions, ran, unsavedFiles } = await sourceControl({
+			ask: 0,
+			unsaved: [staged, `${REPOSITORY}/other.ts`],
+		});
+		model.input(REPOSITORY).type('feat: x');
+
+		const saved = await commands.run(REPOSITORY, { kind: 'commit' }, 'keyboard').completion;
+
+		expect(saved).toEqual({ kind: 'completed' });
+		expect(questions.ask.mock.calls[0]?.[0].message).toContain('staged.ts');
+		expect(unsavedFiles.save.mock.calls[0]?.[1]).toEqual([staged]);
+		expect(ran()).toMatchObject([
+			{ op: 'stage', paths: [staged] },
+			{ all: 'none', op: 'commit' },
+		]);
+	});
+
+	it('commits every change, unasked, once it saved files while nothing was staged', async () => {
+		const { asked, commands, model, ran } = await sourceControl({
+			ask: 0,
+			repository: { counts: { index: 0, merge: 0, untracked: 0, workingTree: 0 } },
+			status: [],
+			unsaved: [`${REPOSITORY}/file.ts`],
+		});
+		model.input(REPOSITORY).type('feat: x');
+
+		const saved = await commands.run(REPOSITORY, { kind: 'commit' }, 'keyboard').completion;
+
+		expect(saved).toEqual({ kind: 'completed' });
+		expect(asked).toEqual([]);
+		expect(ran()).toMatchObject([{ all: 'all', op: 'commit' }]);
+	});
+
+	it('commits nothing when its question about unsaved files is cancelled', async () => {
+		const { commands, model, ran, unsavedFiles } = await sourceControl({
+			unsaved: [`${REPOSITORY}/staged.ts`],
+		});
+		model.input(REPOSITORY).type('feat: x');
+
+		const cancelled = await commands.run(REPOSITORY, { kind: 'commit' }, 'keyboard').completion;
+
+		expect(cancelled).toEqual({ kind: 'cancelled' });
+		expect(unsavedFiles.save).not.toHaveBeenCalled();
+		expect(ran()).toEqual([]);
 	});
 });
 

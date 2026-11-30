@@ -17,6 +17,8 @@ import type { SourceControlCommands } from './useSourceControlActions';
 
 interface UseScmMenuGroupsOptions {
 	readonly commands: SourceControlCommands;
+	/** Git's menu for one repository, which its row offers before the commands of the row itself. */
+	readonly gitMenu: (repository: string) => readonly SourceControlMenuGroup[];
 	readonly model: SourceControlModel | null;
 	readonly rowCommands: ScmRowCommands;
 }
@@ -42,6 +44,7 @@ const REVEALS_LOCAL_FILES = false;
  */
 export function useScmMenuGroups({
 	commands,
+	gitMenu,
 	model,
 	rowCommands,
 }: UseScmMenuGroupsOptions): ScmMenuGroups {
@@ -78,7 +81,11 @@ export function useScmMenuGroups({
 				const target = scmChangesRowTarget(row.element, model.changes.selection.has(row.key), () =>
 					selectedTreeElements(model.changes),
 				);
-				return menuTarget === null || target === null ? [] : rowGroups(menuTarget, target);
+				if (menuTarget === null || target === null) return [];
+				const rows = rowGroups(menuTarget, target);
+				return row.element.kind === 'repository'
+					? [...gitMenu(row.element.repository), ...rows]
+					: rows;
 			},
 			repositories: (row) => {
 				if (model === null || row === null) return [];
@@ -87,11 +94,12 @@ export function useScmMenuGroups({
 					model.repositories.selection.has(row.key),
 					() => selectedTreeElements(model.repositories),
 				);
-				return rowGroups(
-					{ kind: 'repository', repositories: model.state.repositories.length },
-					target,
-				);
+				const menuTarget = {
+					kind: 'repository',
+					repositories: model.state.repositories.length,
+				} as const;
+				return [...gitMenu(row.element), ...rowGroups(menuTarget, target)];
 			},
 		};
-	}, [commands, intl, model, rowCommands]);
+	}, [commands, gitMenu, intl, model, rowCommands]);
 }

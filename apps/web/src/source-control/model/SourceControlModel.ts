@@ -55,15 +55,25 @@ export type ScmWrittenSetting =
 
 /** What this window runs in a repository, which its action button and row show. */
 export interface ScmLocalActivity {
+	/** What a checkout that runs names, such as a branch; null while none runs. */
+	readonly checkingOut: string | null;
 	/** The commit itself runs. */
 	readonly committing: boolean;
 	/** The push or sync a commit asked for runs after it. */
 	readonly postCommit: boolean;
+	/** Another change runs, which only the view's progress shows. */
+	readonly running: boolean;
 	/** A sync, push, pull or publish runs. */
 	readonly syncing: boolean;
 }
 
-const IDLE: ScmLocalActivity = { committing: false, postCommit: false, syncing: false };
+const IDLE: ScmLocalActivity = {
+	checkingOut: null,
+	committing: false,
+	postCommit: false,
+	running: false,
+	syncing: false,
+};
 
 /** Everything the Source Control view draws from, apart from its two trees. */
 export interface SourceControlState {
@@ -230,8 +240,12 @@ export class SourceControlModel {
 	setActivity(repository: string, change: Partial<ScmLocalActivity>): void {
 		const activity = new Map(this.#state.activity);
 		const next = { ...(activity.get(repository) ?? IDLE), ...change };
-		if (next.committing || next.postCommit || next.syncing) activity.set(repository, next);
-		else activity.delete(repository);
+		const { checkingOut, committing, postCommit, running, syncing } = next;
+		if (checkingOut !== null || committing || postCommit || running || syncing) {
+			activity.set(repository, next);
+		} else {
+			activity.delete(repository);
+		}
 		this.#publish({ ...this.#state, activity });
 	}
 

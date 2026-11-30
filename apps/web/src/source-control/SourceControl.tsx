@@ -8,7 +8,7 @@ import type { Ref } from 'react';
 
 import type { FileRecordStorage, FileWorkspaceSession } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
-import { ViewSectionHeader, ViewSectionSash } from '../view-section';
+import { ViewSectionHeader, ViewSectionSash, ViewSectionTool } from '../view-section';
 import { VirtualTree, type VirtualTreeOpenEvent, type VirtualTreeRow } from '../virtual-tree';
 import type { ScmGitCommands } from './actions/scmGitActions';
 import { ScmChangesMenu } from './components/scm-changes-menu/ScmChangesMenu';
@@ -32,6 +32,7 @@ import { useScmTreeMenu } from './hooks/useScmTreeMenu';
 import { useSourceControlActions } from './hooks/useSourceControlActions';
 import { useSourceControlFocus } from './hooks/useSourceControlFocus';
 import { useSourceControlModel } from './hooks/useSourceControlModel';
+import type { ScmGitCommand } from './model/scm-git-command';
 import { scmActivity } from './model/scmActivity';
 import {
 	scmCheckoutItem,
@@ -48,6 +49,8 @@ import type {
 	SourceControlNotifications,
 	SourceControlQuestions,
 	SourceControlQuickInput,
+	SourceControlTerminals,
+	SourceControlUnsavedFiles,
 } from './types/source-control-ports';
 import type { SourceControlMenuGroup } from './types/source-control-menu';
 import { scmGitMenuGroups } from './utils/scmGitMenuGroups';
@@ -75,7 +78,15 @@ interface SourceControlProps {
 	readonly settings?: UserSettingsControl | undefined;
 	/** Where the view mode, sort and sections are saved between runs; without it they are not. */
 	readonly storage?: FileRecordStorage | undefined;
+	/** Where a repository's Open in Integrated Terminal opens a Tab. */
+	readonly terminals: SourceControlTerminals;
+	/** The files whose text is not on disk, which a stash and a commit ask about. */
+	readonly unsavedFiles: SourceControlUnsavedFiles;
 }
+
+/** What the Changes title's buttons run while one repository shows, as VS Code's. */
+const COMMIT: ScmGitCommand = { kind: 'commit' };
+const REFRESH: ScmGitCommand = { kind: 'refresh' };
 
 /** The rows a section's header and the Changes list keep at least, so neither closes by a drag. */
 const SECTIONS_CHROME = 3 * SCM_ROW_HEIGHT;
@@ -101,6 +112,8 @@ function changeRowHeight({ element }: VirtualTreeRow<string, ScmTreeItem>): numb
 function useRepositoryRenderer(
 	state: SourceControlState | null,
 	gitCommands: ScmGitCommands,
+	/** Whether the machine checks out, so that the row's branch can be pressed. */
+	checksOut: boolean,
 ): (repository: string) => React.ReactNode {
 	return React.useMemo(() => {
 		const repositories = state?.repositories ?? [];
@@ -115,22 +128,30 @@ function useRepositoryRenderer(
 			)?.summary;
 			if (summary === undefined || state === null) return null;
 			const name = names.get(repository);
-			const { committing, syncing } = scmActivity(summary.busy, state.activity.get(repository));
+			const { checkingOut, committing, syncing } = scmActivity(
+				summary.busy,
+				state.activity.get(repository),
+			);
 			let activity: ScmRepositoryActivity = 'none';
-			if (committing) activity = 'commit';
+			if (checkingOut !== null) activity = 'checkout';
+			else if (committing) activity = 'commit';
 			else if (syncing) activity = 'sync';
+			const onCheckout = (): void => {
+				gitCommands.run(repository, { kind: 'checkout' }, 'button');
+			};
 			return (
 				<ScmRepositoryRow
-					checkout={scmCheckoutItem(summary, activity)}
+					checkout={scmCheckoutItem(summary, activity, checkingOut)}
 					description={name?.description ?? null}
 					name={name?.name ?? repository}
 					path={repository}
 					sync={scmSyncItem(summary, state.remotes.get(repository) ?? [], activity)}
+					onCheckout={checksOut ? onCheckout : null}
 					onSync={(action) => gitCommands.run(repository, { kind: action }, 'button')}
 				/>
 			);
 		};
-	}, [gitCommands, state]);
+	}, [checksOut, gitCommands, state]);
 }
 
 /**
@@ -151,6 +172,8 @@ export function SourceControl({
 	session,
 	settings,
 	storage,
+	terminals,
+	unsavedFiles,
 }: SourceControlProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const rootReference = React.useRef<HTMLDivElement>(null);
@@ -180,21 +203,36 @@ export function SourceControl({
 		runtime: actionRuntime,
 		scope,
 		session,
+		terminals,
 	});
 	const gitCommands = useScmGitActions({
 		gitSessions,
 		model,
 		notifications,
+		questions,
 		quickInput,
+		rowCommands,
 		runtime: actionRuntime,
 		scope,
 		session,
+		unsavedFiles,
 	});
-	const menus = useScmMenuGroups({ commands, model, rowCommands });
+	const gitMenu = useMemoizedFn((repository: string): readonly SourceControlMenuGroup[] => {
+		if (state === null) return [];
+		const repositories = state.repositories.flatMap(({ summary }) =>
+			summary.repository === repository ? [summary] : [],
+		);
+		return scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, rowCommands, state });
+	});
+	const menus = useScmMenuGroups({ commands, gitMenu, model, rowCommands });
 	const repositoriesMenu = useScmTreeMenu();
 	const changesMenu = useScmTreeMenu();
 	const { drag, dragging, sections, toggleChanges, toggleRepositories } = useScmSections(storage);
-	const renderRepository = useRepositoryRenderer(state, gitCommands);
+	const renderRepository = useRepositoryRenderer(
+		state,
+		gitCommands,
+		session?.capabilities.has('files-history') === true,
+	);
 	const controls = useScmControlRenderer({
 		actionScope: scope,
 		gitCommands,
@@ -226,7 +264,7 @@ export function SourceControl({
 		const repositories = state.repositories.map(({ summary }) => summary);
 		return [
 			{ kind: 'rows', rows: [viewAndSort] },
-			...scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, state }),
+			...scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, rowCommands, state }),
 		];
 	});
 	// VS Code's `open` of a change runs the change's command with the tree's pinned and preserveFocus,
@@ -311,6 +349,8 @@ export function SourceControl({
 	const fitted = Math.min(state.repositories.length, SCM_VISIBLE_REPOSITORIES) * SCM_ROW_HEIGHT;
 	const repositoriesHeight = dragging ?? sections.repositoriesSize ?? fitted;
 	const bothExpanded = !sections.repositoriesCollapsed && !sections.changesCollapsed;
+	const [onlyRepository] = state.repositories.length === 1 ? state.repositories : [];
+	const singleRepository = onlyRepository?.summary.repository ?? null;
 	return (
 		<div className={styles['root']} data-slot='source-control' ref={rootReference} tabIndex={-1}>
 			{busy ? <ViewProgress label={intl.formatMessage(sourceControlMessages.progress)} /> : null}
@@ -325,7 +365,15 @@ export function SourceControl({
 					disclosure={{ collapsed: sections.repositoriesCollapsed, onToggle: toggleRepositories }}
 					label={intl.formatMessage(sourceControlMessages.section, { name: repositoriesTitle })}
 					title={repositoriesTitle}
-				/>
+				>
+					{state.closed === 0 ? null : (
+						<ViewSectionTool
+							icon='repo'
+							label={intl.formatMessage(sourceControlMessages.closedRepositoriesTitle)}
+							onPress={commands.reopenClosedRepositories}
+						/>
+					)}
+				</ViewSectionHeader>
 				{sections.repositoriesCollapsed ? null : (
 					<ContextMenu>
 						<ContextMenuTrigger
@@ -378,6 +426,21 @@ export function SourceControl({
 					label={intl.formatMessage(sourceControlMessages.section, { name: changesTitle })}
 					title={changesTitle}
 				>
+					{singleRepository === null ? null : (
+						<>
+							<ViewSectionTool
+								disabled={gitCommands.availability(singleRepository, COMMIT) !== 'enabled'}
+								icon='check'
+								label={intl.formatMessage(gitCommands.title(COMMIT))}
+								onPress={() => gitCommands.run(singleRepository, COMMIT, 'button')}
+							/>
+							<ViewSectionTool
+								icon='refresh'
+								label={intl.formatMessage(gitCommands.title(REFRESH))}
+								onPress={() => gitCommands.run(singleRepository, REFRESH, 'button')}
+							/>
+						</>
+					)}
 					<ScmChangesMenu groups={titleMenu} />
 				</ViewSectionHeader>
 				{sections.changesCollapsed ? null : (

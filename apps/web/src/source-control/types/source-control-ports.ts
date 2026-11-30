@@ -1,4 +1,7 @@
-import type { FileWorkspaceSession } from '../../file-session';
+import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
+import type { ProductIconName } from '@orchbee/ui/components';
+
+import type { FilePathRules, FileWorkspaceSession } from '../../file-session';
 
 /** The sessions whose Git asks this window: the one it shows, and each one an operation keeps. */
 export interface SourceControlGitSessions {
@@ -35,6 +38,7 @@ export interface SourceControlQuestions {
 export type SourceControlPickEntry<Value> =
 	| {
 			readonly description?: string | undefined;
+			readonly icon?: { readonly kind: 'product'; readonly name: ProductIconName } | undefined;
 			readonly id: string;
 			readonly kind: 'item';
 			readonly label: string;
@@ -46,17 +50,40 @@ type SourceControlQuickInputOutcome<Value> =
 	| { readonly kind: 'accepted'; readonly value: Value }
 	| { readonly kind: 'cancelled' };
 
+/** What a quick pick asks. */
+export interface SourceControlPickRequest<Value> {
+	readonly entries: readonly SourceControlPickEntry<Value>[];
+	/** Keeps the pick open when focus leaves it; Escape still cancels. */
+	readonly ignoreFocusOut?: boolean | undefined;
+	/** Finds the items once the pick shows, which is busy until they come. */
+	readonly load?:
+		| ((signal: AbortSignal) => Promise<readonly SourceControlPickEntry<Value>[]>)
+		| undefined;
+	readonly placeholder?: string | undefined;
+	/** Finds the rows for each text typed, in place of the filter; first for the text it starts with. */
+	readonly provide?:
+		| ((
+				text: string,
+				show: (update: {
+					/** Shown while more rows for the same text are still coming. */
+					readonly busy?: boolean | undefined;
+					readonly entries: readonly SourceControlPickEntry<Value>[];
+					/** Whether the active row stays active; without it, a text's later rows keep it. */
+					readonly keepActive?: boolean | undefined;
+				}) => void,
+				signal: AbortSignal,
+		  ) => void)
+		| undefined;
+	/** Ends the pick as cancelled once it aborts, as when what it asks about goes away. */
+	readonly signal?: AbortSignal | undefined;
+	readonly title?: string | undefined;
+}
+
 /** The window's shared quick input, where Source Control asks what VS Code's Git asks there. */
 export interface SourceControlQuickInput {
-	pick<Value>(request: {
-		readonly entries: readonly SourceControlPickEntry<Value>[];
-		/** Keeps the pick open when focus leaves it; Escape still cancels. */
-		readonly ignoreFocusOut?: boolean | undefined;
-		readonly placeholder?: string | undefined;
-		/** Ends the pick as cancelled once it aborts, as when what it asks about goes away. */
-		readonly signal?: AbortSignal | undefined;
-		readonly title?: string | undefined;
-	}): Promise<SourceControlQuickInputOutcome<Value>>;
+	pick<Value>(
+		request: SourceControlPickRequest<Value>,
+	): Promise<SourceControlQuickInputOutcome<Value>>;
 	/**
 	 * One line of text, such as a commit message VS Code asks for when the input is empty, or a
 	 * credential Git asks for.
@@ -71,7 +98,36 @@ export interface SourceControlQuickInput {
 		/** Ends the field as cancelled once it aborts, as when Git stops waiting for the answer. */
 		readonly signal?: AbortSignal | undefined;
 		readonly title?: string | undefined;
+		/** Checks each text; an answer of `error` severity keeps Enter from accepting it. */
+		readonly validate?:
+			| ((
+					value: string,
+					signal: AbortSignal,
+			  ) => Promise<{
+					readonly message: string;
+					readonly severity: 'error' | 'info' | 'warning';
+			  } | null>)
+			| undefined;
+		/** The text it starts with. */
+		readonly value?: string | undefined;
 	}): Promise<SourceControlQuickInputOutcome<string>>;
+}
+
+/** The text of a Workspace's files that is not on disk, which a stash leaves out. */
+export interface SourceControlUnsavedFiles {
+	/** The files below this folder with unsaved text, new files without one apart. */
+	list(workspaceId: string, folder: string, rules: FilePathRules): readonly string[];
+	/** Saves these files; one that cannot be saved tells so and keeps its text. */
+	save(workspaceId: string, paths: readonly string[], rules: FilePathRules): Promise<void>;
+}
+
+/** The Workbench's terminals, where a repository's Open in Integrated Terminal opens a Tab. */
+export interface SourceControlTerminals {
+	/** Opens a Tab at the directory as New Tab opens one, which selects it and gives it the keys. */
+	openTab(
+		context: ActionExecutionContext,
+		tab: { readonly cwd: string; readonly workspaceId: string },
+	): Promise<ActionResult<void>>;
 }
 
 /** The Workbench's notification cards, where Source Control tells what VS Code's Git tells there. */

@@ -681,6 +681,7 @@ export function Workbench({
 						terminals={fileBarView.terminals}
 						timelineFollowing={fileBarView.timelineFollowing}
 						toggles={fileBarContent.toggles}
+						unsavedFiles={fileBarView.unsavedFiles}
 						viewFocusRequest={fileBarContent.viewFocusRequest}
 					/>
 				)}

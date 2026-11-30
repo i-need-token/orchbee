@@ -18,6 +18,7 @@ export type ScmRowCommand =
 	| 'open-change'
 	| 'open-file'
 	| 'open-head-file'
+	| 'open-in-terminal'
 	| 'reveal-in-explorer'
 	| 'reveal-in-os'
 	| 'stage'
@@ -98,7 +99,10 @@ export function scmRowMenus(target: ScmMenuTarget, local: boolean): ScmRowMenus 
 	switch (target.kind) {
 		case 'repository':
 			return {
-				context: [target.repositories > 1 ? ['close', 'close-others'] : ['close']],
+				context: [
+					target.repositories > 1 ? ['close', 'close-others'] : ['close'],
+					['open-in-terminal'],
+				],
 				inline: [],
 			};
 		case 'group':

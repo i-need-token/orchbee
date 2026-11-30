@@ -12,6 +12,14 @@ import {
 } from './scm-git-command-run';
 import type { ScmGitCommandContext } from './ScmGitCommandContext';
 
+/** The question about the files whose unsaved text a commit leaves out. */
+const UNSAVED = {
+	anyway: sourceControlMessages.commitUnsavedAnyway,
+	detail: sourceControlMessages.commitUnsavedDetail,
+	message: sourceControlMessages.commitUnsaved,
+	saveAll: sourceControlMessages.commitSaveAll,
+} as const;
+
 /** How a commit command commits; `all` stages every change first. */
 interface ScmCommitOptions {
 	readonly all?: boolean | undefined;
@@ -84,7 +92,8 @@ export function scmCommitCommands(
 	};
 
 	/**
-	 * VS Code's `commitWithAnyInput` with its default settings: with nothing staged, smart commit
+	 * VS Code's `commitWithAnyInput` with its default settings: it asks about files with unsaved
+	 * text, and stages again what it saved of the staged ones; with nothing staged, smart commit
 	 * stages every change, after its question unless `git.enable_smart_commit` is on; with nothing to
 	 * commit it says so; an empty input leaves the message to Git's editor, a tab of the overlay,
 	 * which an amend starts with the last one, apart from a rebase, which keeps the commit's own.
@@ -107,7 +116,12 @@ export function scmCommitCommands(
 		const noUnstaged = counts.workingTree + counts.untracked === 0;
 		// A merge or rebase continues as it is when its only unstaged changes are untracked files.
 		const continuesUnstaged = (merging || rebasing) && counts.workingTree === 0;
-		let smartCommit = settings.enableSmartCommit;
+		const unsaved = await git.settleUnsaved(context, repository, UNSAVED);
+		if (unsaved.kind === 'stopped') return SCM_GIT_CANCELLED;
+		const saved = unsaved.kind === 'saved' ? unsaved.paths : [];
+		// With nothing staged, VS Code stages every change once it saved the files.
+		const savedAll = noStaged && saved.length > 0;
+		let smartCommit = settings.enableSmartCommit || savedAll;
 		if (!noUnstaged && noStaged && !smartCommit && !all && !amend && !continuesUnstaged) {
 			if (!settings.suggestSmartCommit) return SCM_GIT_UNCHANGED;
 			const staged = await askSmartCommit(context.signal);
@@ -115,7 +129,7 @@ export function scmCommitCommands(
 			smartCommit = staged;
 		}
 		const stageAll = all || (smartCommit && noStaged);
-		const nothing = (noStaged && noUnstaged) || (!stageAll && noStaged);
+		const nothing = (noStaged && noUnstaged && !savedAll) || (!stageAll && noStaged);
 		if (nothing && !amend && !merging && !rebasing) {
 			return git.tell(sourceControlMessages.commitNoChanges, 'info');
 		}
@@ -135,6 +149,11 @@ export function scmCommitCommands(
 			signoff,
 		} as const;
 		const result = await git.during(repository, 'committing', async () => {
+			if (!noStaged && saved.length > 0) {
+				const staging = { op: 'stage', paths: saved, repository } as const;
+				const staged = await session.git.run(gitRequestId(), staging, context.signal);
+				if (staged.kind === 'error') return staged;
+			}
 			const ran = await session.git.run(gitRequestId(), mutation, context.signal);
 			if (ran.kind === 'ok' && text !== '') await restartInput(repository, context.signal);
 			return ran;

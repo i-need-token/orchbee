@@ -6,10 +6,11 @@ type ScmCheckoutIcon =
 	| 'git-branch-changes'
 	| 'git-branch-conflicts'
 	| 'git-branch-staged-changes'
-	| 'git-commit';
+	| 'git-commit'
+	| 'loading';
 
-/** A change this window runs in the repository that VS Code's checkout and sync items name. */
-export type ScmRepositoryActivity = 'commit' | 'none' | 'sync';
+/** A change that runs in the repository, which VS Code's checkout and sync items name. */
+export type ScmRepositoryActivity = 'checkout' | 'commit' | 'none' | 'sync';
 
 /** VS Code's checkout item: the branch or commit, with its marks and icon. */
 export interface ScmCheckoutItem {
@@ -23,7 +24,9 @@ export interface ScmCheckoutItem {
 
 /** What the sync item's tooltip says. */
 export type ScmSyncTooltip =
-	| { readonly kind: 'committing' | 'none' | 'publish' | 'synchronize' | 'syncing' }
+	| {
+			readonly kind: 'checking-out' | 'committing' | 'none' | 'publish' | 'synchronize' | 'syncing';
+	  }
 	| { readonly behind: number; readonly kind: 'pull'; readonly upstream: string }
 	| { readonly ahead: number; readonly kind: 'push'; readonly upstream: string }
 	| {
@@ -43,10 +46,15 @@ export interface ScmSyncItem {
 	readonly tooltip: ScmSyncTooltip;
 }
 
+/** While a checkout runs, the item shows what it checks out in place of the branch. */
 export function scmCheckoutItem(
 	summary: GitRepositorySummary,
 	activity: ScmRepositoryActivity,
+	checkingOut: string | null = null,
 ): ScmCheckoutItem {
+	if (checkingOut !== null) {
+		return { activity: 'checkout', icon: 'loading', label: checkingOut, rebasing: false };
+	}
 	const { counts, head, operation } = summary;
 	const conflicted = operation === 'merge' || operation === 'rebase';
 	const changed = counts.workingTree + counts.untracked > 0;
@@ -117,6 +125,7 @@ export function scmSyncItem(
 	} else {
 		item = { action: 'sync', icon: 'sync', ...scmUpstreamItem(upstream, remotes) };
 	}
+	if (activity === 'checkout') return { ...item, action: null, tooltip: { kind: 'checking-out' } };
 	if (activity === 'commit') return { ...item, action: null, tooltip: { kind: 'committing' } };
 	if (activity === 'sync') {
 		return { ...item, action: null, icon: 'syncing', tooltip: { kind: 'syncing' } };

@@ -1,12 +1,14 @@
+import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
 import { sourceControlMessages } from '@orchbee/i18n';
 
-import type { GitMutation } from '../../file-session';
+import type { GitMutation, GitRemote } from '../../file-session';
 import {
 	scmHeadShortName,
 	scmRemoteReadOnly,
 	scmUpstreamRemote,
 } from '../model/scm-repository-row';
 import type { SourceControlPickEntry } from '../types/source-control-ports';
+import { SCM_NO_REFS_SKIPPED, scmRefEntries } from '../utils/scm-ref-entries';
 import {
 	SCM_GIT_CANCELLED,
 	SCM_GIT_COMPLETED,
@@ -14,27 +16,106 @@ import {
 	type ScmGitCommandRun,
 } from './scm-git-command-run';
 import type { ScmGitCommandContext } from './ScmGitCommandContext';
+import type { scmRemoteListCommands } from './scmRemoteListCommands';
 
 /** Which remotes a fetch reaches. */
 type ScmFetchRemote = Extract<GitMutation, { readonly op: 'fetch' }>['remote'];
 
+type ScmPush = Extract<GitMutation, { readonly op: 'push' }>;
+
 type ScmRemoteCommands = Readonly<
-	Record<'fetch' | 'publish' | 'pull' | 'push' | 'sync', ScmGitCommandRun>
+	Record<
+		| 'fetch'
+		| 'fetch-all'
+		| 'fetch-prune'
+		| 'publish'
+		| 'pull'
+		| 'pull-from'
+		| 'pull-rebase'
+		| 'push'
+		| 'push-tags'
+		| 'push-to'
+		| 'sync',
+		ScmGitCommandRun
+	>
 >;
 
+/** A remote to push to, or what the command reports without one. */
+type ScmPushRemote =
+	| { readonly kind: 'ended'; readonly result: ActionResult<void> }
+	| { readonly kind: 'remote'; readonly name: string };
+
 /** VS Code's commands that reach a repository's remotes. */
-export function scmRemoteCommands(git: ScmGitCommandContext): ScmRemoteCommands {
+export function scmRemoteCommands(
+	git: ScmGitCommandContext,
+	addRemote: ReturnType<typeof scmRemoteListCommands>['addRemote'],
+): ScmRemoteCommands {
 	const { intl, memory, model, quickInput } = git;
+
+	const pushOf = (
+		repository: string,
+		change: Partial<Pick<ScmPush, 'branch' | 'remote' | 'setUpstream' | 'tags'>>,
+	): ScmPush => ({
+		branch: null,
+		force: 'none',
+		op: 'push',
+		remote: null,
+		repository,
+		setUpstream: false,
+		tags: false,
+		...change,
+	});
+
+	/** VS Code's warning that there is no remote to push to, whose button adds one. */
+	const tellNoPushRemote = (repository: string): ActionResult<void> =>
+		git.offer(repository, sourceControlMessages.remotePushNoRemotes, {
+			button: sourceControlMessages.remoteAddButton,
+			kind: 'add-remote',
+		});
+
+	/** VS Code's pick of where a branch goes, which can add a remote for it. */
+	const pickPushRemote = async (
+		context: ActionExecutionContext,
+		repository: string,
+		branch: string,
+		remotes: readonly GitRemote[],
+	): Promise<ScmPushRemote> => {
+		const entries = remotes.map(
+			({ name, pushUrl }): SourceControlPickEntry<string | null> => ({
+				description: pushUrl ?? undefined,
+				id: name,
+				kind: 'item',
+				label: name,
+				value: name,
+			}),
+		);
+		entries.push({
+			icon: { kind: 'product', name: 'add' },
+			id: '',
+			kind: 'item',
+			label: intl.formatMessage(sourceControlMessages.remoteAddNew),
+			value: null,
+		});
+		const outcome = await quickInput.pick({
+			entries,
+			placeholder: intl.formatMessage(sourceControlMessages.remotePublishPick, { branch }),
+			signal: context.signal,
+		});
+		if (outcome.kind === 'cancelled') return { kind: 'ended', result: SCM_GIT_CANCELLED };
+		if (outcome.value !== null) return { kind: 'remote', name: outcome.value };
+		const added = await addRemote(context, repository);
+		return added.kind === 'ended' ? added : { kind: 'remote', name: added.name };
+	};
 
 	/**
 	 * `git.publish`: the branch to its only remote, or to the one picked, tracking it from then on.
 	 * After a push that found no upstream, dismissing the pick leaves things as the push left them.
 	 */
 	const publish = async (
-		context: Parameters<ScmGitCommandRun>[0],
+		context: ActionExecutionContext,
 		repository: string,
 		afterPush = false,
-	): ReturnType<ScmGitCommandRun> => {
+	): Promise<ActionResult<void>> => {
 		const branch = git.summaryOf(repository)?.head.branch ?? null;
 		if (branch === null) return git.tell(sourceControlMessages.remotePushDetached, 'warning');
 		const remotes = await git.readRemotes(repository, context.signal);
@@ -44,31 +125,13 @@ export function scmRemoteCommands(git: ScmGitCommandContext): ScmRemoteCommands 
 			return git.tell(sourceControlMessages.remotePublishNoRemotes, 'warning');
 		let remote = only.name;
 		if (others.length > 0) {
-			const outcome = await quickInput.pick({
-				entries: remotes.value.map(
-					({ name, pushUrl }): SourceControlPickEntry<string> => ({
-						description: pushUrl ?? undefined,
-						id: name,
-						kind: 'item',
-						label: name,
-						value: name,
-					}),
-				),
-				placeholder: intl.formatMessage(sourceControlMessages.remotePublishPick, { branch }),
-				signal: context.signal,
-			});
-			if (outcome.kind === 'cancelled') return afterPush ? SCM_GIT_UNCHANGED : SCM_GIT_CANCELLED;
-			remote = outcome.value;
+			const picked = await pickPushRemote(context, repository, branch, remotes.value);
+			if (picked.kind === 'ended') {
+				return afterPush && picked.result.kind === 'cancelled' ? SCM_GIT_UNCHANGED : picked.result;
+			}
+			remote = picked.name;
 		}
-		const mutation = {
-			branch,
-			force: 'none',
-			op: 'push',
-			remote,
-			repository,
-			setUpstream: true,
-			tags: false,
-		} as const;
+		const mutation = pushOf(repository, { branch, remote, setUpstream: true });
 		return git.completed(await git.run(context, mutation, 'syncing'));
 	};
 
@@ -79,21 +142,10 @@ export function scmRemoteCommands(git: ScmGitCommandContext): ScmRemoteCommands 
 	const push: ScmGitCommandRun = async (context, repository) => {
 		const remotes = await git.readRemotes(repository, context.signal);
 		if (remotes.kind === 'error') return git.settle(remotes.error);
-		if (remotes.value.length === 0) {
-			return git.tell(sourceControlMessages.remotePushNoRemotes, 'warning');
-		}
+		if (remotes.value.length === 0) return tellNoPushRemote(repository);
 		const branch = git.summaryOf(repository)?.head.branch ?? null;
 		if (branch === null) return git.tell(sourceControlMessages.remotePushDetached, 'warning');
-		const mutation = {
-			branch: null,
-			force: 'none',
-			op: 'push',
-			remote: null,
-			repository,
-			setUpstream: false,
-			tags: false,
-		} as const;
-		const result = await git.run(context, mutation, 'syncing');
+		const result = await git.run(context, pushOf(repository, {}), 'syncing');
 		if (result.kind === 'ok') return SCM_GIT_COMPLETED;
 		if (result.error.gitErrorCode !== 'no-upstream-branch') return git.settle(result.error);
 		if (memory.confirmBranchPublish) {
@@ -107,6 +159,28 @@ export function scmRemoteCommands(git: ScmGitCommandContext): ScmRemoteCommands 
 			if (answer === 'again') memory.confirmBranchPublish = false;
 		}
 		return publish(context, repository, true);
+	};
+
+	/** `git.pushTo`: the branch to the remote picked, which it does not track because of it. */
+	const pushTo: ScmGitCommandRun = async (context, repository) => {
+		const remotes = await git.readRemotes(repository, context.signal);
+		if (remotes.kind === 'error') return git.settle(remotes.error);
+		if (remotes.value.length === 0) return tellNoPushRemote(repository);
+		const branch = git.summaryOf(repository)?.head.branch ?? null;
+		if (branch === null) return git.tell(sourceControlMessages.remotePushDetached, 'warning');
+		const pushable = remotes.value.filter(({ pushUrl }) => pushUrl !== null);
+		const picked = await pickPushRemote(context, repository, branch, pushable);
+		if (picked.kind === 'ended') return picked.result;
+		const mutation = pushOf(repository, { branch, remote: picked.name });
+		return git.completed(await git.run(context, mutation, 'syncing'));
+	};
+
+	/** `git.pushTags`: every tag, to where Git pushes without being told. */
+	const pushTags: ScmGitCommandRun = async (context, repository) => {
+		const remotes = await git.readRemotes(repository, context.signal);
+		if (remotes.kind === 'error') return git.settle(remotes.error);
+		if (remotes.value.length === 0) return tellNoPushRemote(repository);
+		return git.completed(await git.run(context, pushOf(repository, { tags: true }), 'syncing'));
 	};
 
 	/**
@@ -138,66 +212,129 @@ export function scmRemoteCommands(git: ScmGitCommandContext): ScmRemoteCommands 
 		return git.completed(await git.run(context, mutation, 'syncing'));
 	};
 
-	/** `git.pull`: from the branch's upstream, or as Git decides without one. */
-	const pull: ScmGitCommandRun = async (context, repository) => {
-		const remotes = await git.readRemotes(repository, context.signal);
-		if (remotes.kind === 'error') return git.settle(remotes.error);
-		if (remotes.value.length === 0) {
-			return git.tell(sourceControlMessages.remotePullNoRemotes, 'warning');
-		}
-		const mutation = { op: 'pull', rebase: false, repository } as const;
-		return git.completed(await git.run(context, mutation, 'syncing'));
-	};
+	/** `git.pull` and `git.pullRebase`: from the branch's upstream, or as Git decides without one. */
+	const pull =
+		(rebase: boolean): ScmGitCommandRun =>
+		async (context, repository) => {
+			const remotes = await git.readRemotes(repository, context.signal);
+			if (remotes.kind === 'error') return git.settle(remotes.error);
+			if (remotes.value.length === 0) {
+				return git.tell(sourceControlMessages.remotePullNoRemotes, 'warning');
+			}
+			const mutation = { op: 'pull', rebase, repository } as const;
+			return git.completed(await git.run(context, mutation, 'syncing'));
+		};
 
-	/** `git.fetch`: the only remote, else the one picked, the upstream's first, or all of them. */
-	const fetch: ScmGitCommandRun = async (context, repository) => {
+	/** `git.pullFrom`: a branch of the only remote, or of the one picked. */
+	const pullFrom: ScmGitCommandRun = async (context, repository) => {
 		const remotes = await git.readRemotes(repository, context.signal);
 		if (remotes.kind === 'error') return git.settle(remotes.error);
-		if (remotes.value.length === 0) {
-			return git.tell(sourceControlMessages.remoteFetchNoRemotes, 'warning');
-		}
-		let remote: ScmFetchRemote = { kind: 'default' };
-		if (remotes.value.length > 1) {
-			const fetchable = remotes.value.filter(({ fetchUrl }) => fetchUrl !== null);
-			const upstream = git.summaryOf(repository)?.upstream?.name ?? null;
-			const first = upstream === null ? null : scmUpstreamRemote(upstream, fetchable);
-			const ordered =
-				first === null ? fetchable : [first, ...fetchable.filter((each) => each !== first)];
-			const entries: SourceControlPickEntry<ScmFetchRemote>[] = ordered.map(
-				({ fetchUrl, name }) => ({
-					description: fetchUrl ?? undefined,
-					id: name,
-					kind: 'item',
-					label: name,
-					value: { kind: 'named', name },
-				}),
-			);
-			entries.push(
-				{ kind: 'separator' },
-				{
-					id: '',
-					kind: 'item',
-					label: intl.formatMessage(sourceControlMessages.remoteFetchAll),
-					value: { kind: 'all' },
-				},
+		const [only, ...others] = remotes.value;
+		if (only === undefined) return git.tell(sourceControlMessages.remotePullNoRemotes, 'warning');
+		let remote = only.name;
+		if (others.length > 0) {
+			const entries = remotes.value.flatMap(
+				({ fetchUrl, name }): readonly SourceControlPickEntry<string>[] =>
+					fetchUrl === null
+						? []
+						: [{ description: fetchUrl, id: name, kind: 'item', label: name, value: name }],
 			);
 			const outcome = await quickInput.pick({
 				entries,
-				placeholder: intl.formatMessage(sourceControlMessages.remoteFetchPick),
+				placeholder: intl.formatMessage(sourceControlMessages.remotePullFromRemote),
 				signal: context.signal,
 			});
 			if (outcome.kind === 'cancelled') return SCM_GIT_CANCELLED;
 			remote = outcome.value;
 		}
-		const mutation = { background: false, op: 'fetch', prune: false, remote, repository } as const;
-		return git.completed(await git.run(context, mutation));
+		const prefix = `${remote}/`;
+		const picked = await git.pickLoaded<string>(
+			context,
+			{ placeholder: intl.formatMessage(sourceControlMessages.remotePullFromBranch) },
+			async (signal) => {
+				const read = await git.readRefs(repository, signal);
+				if (read.kind === 'error') return read;
+				const refs = read.value.refs.filter(({ name }) => name.startsWith(prefix));
+				return {
+					kind: 'ok',
+					value: scmRefEntries<string | null>(
+						{ intl, kinds: ['remote-head'], refs, skipped: SCM_NO_REFS_SKIPPED },
+						({ name }) => name.slice(prefix.length),
+					),
+				};
+			},
+		);
+		if (picked.kind === 'ended') return picked.result;
+		const from = { branch: picked.value, remote };
+		const mutation = { from, op: 'pull', rebase: false, repository } as const;
+		return git.completed(await git.run(context, mutation, 'syncing'));
 	};
+
+	/** Fetches from the remotes that `choose` picks; null when its question is dismissed. */
+	const fetching =
+		(
+			prune: boolean,
+			choose: (
+				context: ActionExecutionContext,
+				repository: string,
+				remotes: readonly GitRemote[],
+			) => Promise<ScmFetchRemote | null>,
+		): ScmGitCommandRun =>
+		async (context, repository) => {
+			const remotes = await git.readRemotes(repository, context.signal);
+			if (remotes.kind === 'error') return git.settle(remotes.error);
+			if (remotes.value.length === 0) {
+				return git.tell(sourceControlMessages.remoteFetchNoRemotes, 'warning');
+			}
+			const remote = await choose(context, repository, remotes.value);
+			if (remote === null) return SCM_GIT_CANCELLED;
+			const mutation = { background: false, op: 'fetch', prune, remote, repository } as const;
+			return git.completed(await git.run(context, mutation));
+		};
+
+	/** `git.fetch`: the only remote, else the one picked, the upstream's first, or all of them. */
+	const fetch = fetching(false, async ({ signal }, repository, remotes) => {
+		if (remotes.length === 1) return { kind: 'default' };
+		const fetchable = remotes.filter(({ fetchUrl }) => fetchUrl !== null);
+		const upstream = git.summaryOf(repository)?.upstream?.name ?? null;
+		const first = upstream === null ? null : scmUpstreamRemote(upstream, fetchable);
+		const ordered =
+			first === null ? fetchable : [first, ...fetchable.filter((each) => each !== first)];
+		const entries: SourceControlPickEntry<ScmFetchRemote>[] = ordered.map(({ fetchUrl, name }) => ({
+			description: fetchUrl ?? undefined,
+			id: name,
+			kind: 'item',
+			label: name,
+			value: { kind: 'named', name },
+		}));
+		entries.push(
+			{ kind: 'separator' },
+			{
+				id: '',
+				kind: 'item',
+				label: intl.formatMessage(sourceControlMessages.remoteFetchAll),
+				value: { kind: 'all' },
+			},
+		);
+		const outcome = await quickInput.pick({
+			entries,
+			placeholder: intl.formatMessage(sourceControlMessages.remoteFetchPick),
+			signal,
+		});
+		return outcome.kind === 'cancelled' ? null : outcome.value;
+	});
 
 	return {
 		fetch,
+		'fetch-all': fetching(false, async () => ({ kind: 'all' })),
+		'fetch-prune': fetching(true, async () => ({ kind: 'default' })),
 		publish: (context, repository) => publish(context, repository),
-		pull,
+		pull: pull(false),
+		'pull-from': pullFrom,
+		'pull-rebase': pull(true),
 		push,
+		'push-tags': pushTags,
+		'push-to': pushTo,
 		sync,
 	};
 }

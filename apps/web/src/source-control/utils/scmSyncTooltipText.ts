@@ -5,6 +5,8 @@ import type { ScmSyncTooltip } from '../model/scm-repository-row';
 /** VS Code's sync tooltip in words: what a sync would pull and push, or what runs; null for none. */
 export function scmSyncTooltipText(intl: IntlShape, tooltip: ScmSyncTooltip): string | null {
 	switch (tooltip.kind) {
+		case 'checking-out':
+			return intl.formatMessage(sourceControlMessages.syncCheckingOut);
 		case 'committing':
 			return intl.formatMessage(sourceControlMessages.syncCommitting);
 		case 'none':

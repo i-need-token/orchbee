@@ -21,22 +21,28 @@ import type { SourceControlModel } from '../model/SourceControlModel';
 import type {
 	SourceControlGitSessions,
 	SourceControlNotifications,
+	SourceControlQuestions,
 	SourceControlQuickInput,
+	SourceControlUnsavedFiles,
 } from '../types/source-control-ports';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
 import {
 	SCM_GIT_COMMAND_TITLES,
+	SCM_GIT_HISTORY_COMMANDS,
 	type ScmGitCommand,
 	type ScmGitCommandKind,
 } from '../model/scm-git-command';
 import { SCM_GIT_CATEGORY } from './scm-action-categories';
 import { scmActionInput } from './scmActionInput';
+import { scmBranchCommands } from './scmBranchCommands';
+import { scmCheckoutCommands } from './scmCheckoutCommands';
 import { scmCommitCommands } from './scmCommitCommands';
 import type { ScmGitCommandRun } from './scm-git-command-run';
 import { ScmGitCommandContext, type ScmGitMemory } from './ScmGitCommandContext';
 import { scmRemoteCommands } from './scmRemoteCommands';
-
-type ScmGitActionId = `source-control.${ScmGitCommandKind}`;
+import { scmRemoteListCommands } from './scmRemoteListCommands';
+import { scmStashCommands } from './scmStashCommands';
+import { scmTagCommands } from './scmTagCommands';
 
 interface ScmGitActionInput {
 	/** What runs after a commit; absent, what the action button remembers, as for Accept Input. */
@@ -44,7 +50,12 @@ interface ScmGitActionInput {
 	readonly repository: string;
 }
 
-type ScmGitActionCatalog = { readonly [Id in ScmGitActionId]: ActionSignature<ScmGitActionInput> };
+type ScmGitActionId = `source-control.${string}`;
+
+/** Every Git command takes the same input, so one signature stands for all of them. */
+interface ScmGitActionCatalog {
+	readonly [id: ScmGitActionId]: ActionSignature<ScmGitActionInput>;
+}
 
 const GIT_INPUT = scmActionInput<ScmGitActionInput>(
 	'ScmGitActionInput',
@@ -69,41 +80,81 @@ const HIDDEN: ActionAvailability = { kind: 'hidden' };
 
 /** What the Git Actions work with while the view shows a Workspace. */
 interface ScmGitActionsOptions {
+	/** Discards a repository's changes after VS Code's question; false when they stay. */
+	readonly discardAll: (repository: string) => Promise<boolean>;
 	readonly gitSessions: SourceControlGitSessions;
 	readonly intl: IntlShape;
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
+	readonly questions: SourceControlQuestions;
 	readonly quickInput: SourceControlQuickInput;
 	readonly session: FileWorkspaceSession;
+	readonly unsavedFiles: SourceControlUnsavedFiles;
+}
+
+/** Whether this Git can stash only what is staged, as VS Code checks before it offers it. */
+function gitStashesStaged(version: string | null): boolean {
+	const [major = 0, minor = 0] = (version ?? '').split('.').map(Number);
+	return major > 2 || (major === 2 && minor >= 35);
+}
+
+function scmGitActionId(kind: ScmGitCommandKind): ScmGitActionId {
+	return `source-control.${kind}`;
 }
 
 function registerGitActions(
-	typed: TypedActionRuntime<ScmGitActionCatalog>,
+	runtime: TypedActionRuntime<ScmGitActionCatalog>,
 	scope: ActionScope,
 	memory: ScmGitMemory,
-	{ gitSessions, intl, model, notifications, quickInput, session }: ScmGitActionsOptions,
+	options: ScmGitActionsOptions,
 ): ActionDisposable {
+	const { gitSessions, model, session } = options;
 	const git = new ScmGitCommandContext({
-		intl,
+		...options,
 		memory,
-		model,
-		notifications,
-		quickInput,
-		session,
+		runCommand: (repository, kind) => {
+			runtime.execute(scmGitActionId(kind), { repository }, { scope, source: 'button' });
+		},
 	});
-	const remote = scmRemoteCommands(git);
+	const remotes = scmRemoteListCommands(git);
+	const remote = scmRemoteCommands(git, remotes.addRemote);
+	const stashes = scmStashCommands(git);
+	const checkouts = scmCheckoutCommands(git, {
+		popLatest: stashes['stash-pop-latest'],
+		stashAll: stashes['stash-include-untracked'],
+	});
 	const { commit, ...committing } = scmCommitCommands(git, remote);
+	const refresh: ScmGitCommandRun = async (context, repository) =>
+		git.completed(await session.git.refresh(repository, context.signal));
 	const runs: Readonly<Record<Exclude<ScmGitCommandKind, 'commit'>, ScmGitCommandRun>> = {
+		...checkouts,
 		...committing,
 		...remote,
+		...remotes.runs,
+		...scmBranchCommands(git),
+		refresh,
+		...scmTagCommands(git),
+		...stashes,
 	};
-	// VS Code's `operationInProgress` disables its Git commands while a commit, pull, push or sync
-	// runs; here that holds per repository, for one from any window and for this window's own.
+	// VS Code's `operationInProgress` disables its Git commands while a commit, checkout, pull, push
+	// or sync runs; here that holds per repository, for one from any window and for this window's own.
 	const availability = (kind: ScmGitCommandKind, repository: string): ActionAvailability => {
 		const summary = git.summaryOf(repository);
 		if (summary === null) return HIDDEN;
-		const running = scmActivity(summary.busy, model.state.activity.get(repository));
-		if (running.committing || running.postCommit || running.syncing) return DISABLED;
+		if (kind === 'refresh') return ENABLED;
+		if (SCM_GIT_HISTORY_COMMANDS.has(kind) && !session.capabilities.has('files-history')) {
+			return HIDDEN;
+		}
+		const { version } = model.state.workspace.summary?.git ?? { version: null };
+		if (kind === 'stash-staged' && !gitStashesStaged(version)) return HIDDEN;
+		const {
+			checkingOut,
+			committing: commits,
+			postCommit,
+			syncing,
+		} = scmActivity(summary.busy, model.state.activity.get(repository));
+		if (checkingOut !== null || commits || postCommit || syncing) return DISABLED;
+		if (kind === 'rebase-abort' && summary.operation !== 'rebase') return DISABLED;
 		const template = model.input(repository).commitTemplate;
 		return kind === 'restore-commit-template' && template === '' ? DISABLED : ENABLED;
 	};
@@ -118,7 +169,7 @@ function registerGitActions(
 			input: ScmGitActionInput,
 		) => Promise<ActionResult<void>>,
 	): ActionDisposable =>
-		typed.register(
+		runtime.register(
 			scope,
 			defineAction({
 				category: SCM_GIT_CATEGORY,
@@ -126,7 +177,7 @@ function registerGitActions(
 				getAvailability: (_context, { repository }) => availability(kind, repository),
 				handler: { execute: (context, input) => kept(() => run(context, input)) },
 				// VS Code parity: the `git` command of the same name.
-				id: `source-control.${kind}`,
+				id: scmGitActionId(kind),
 				input: GIT_INPUT,
 				title: SCM_GIT_COMMAND_TITLES[kind],
 			}),
@@ -149,7 +200,7 @@ function registerGitActions(
 /** What the view's controls run in a repository: the commit input, its button and the menus. */
 export interface ScmGitCommands {
 	/** Whether the command can run in the repository now, which its menu row shows. */
-	enabled(repository: string, command: ScmGitCommand): boolean;
+	availability(repository: string, command: ScmGitCommand): 'disabled' | 'enabled' | 'hidden';
 	/** A command's title, the label of its menu row. */
 	title(command: ScmGitCommand): MessageDescriptor;
 	run(repository: string, command: ScmGitCommand, source: ActionInvocationSource): ActionExecution;
@@ -163,27 +214,30 @@ interface ScmGitActions {
 
 /**
  * VS Code's Git commands of a repository: its commits with smart commit and the post-commit
- * command, Restore Commit Template, Push, which offers to publish a branch without upstream,
- * Publish Branch, Sync with its question, Pull and Fetch. A second press of a command in a
- * repository is turned away while the first runs.
+ * command; its branches, tags, stashes and remotes; and what reaches a remote, such as Push, which
+ * offers to publish a branch without upstream, and Sync with its question. A second press of a
+ * command in a repository is turned away while the first runs.
  */
 export function scmGitActions(runtime: ActionRuntime, scope: ActionScope): ScmGitActions {
 	const typed = createTypedActionRuntime<ScmGitActionCatalog>(runtime);
 	const memory: ScmGitMemory = { confirmBranchPublish: true };
-	const input = (repository: string, command: ScmGitCommand): ScmGitActionInput =>
-		command.kind === 'commit' ? { post: command.post, repository } : { repository };
+	const input = (repository: string, { post }: ScmGitCommand): ScmGitActionInput => ({
+		post,
+		repository,
+	});
 	return {
 		commands: {
-			enabled: (repository, command) =>
-				typed.resolveAction(`source-control.${command.kind}`, input(repository, command), {
-					scope,
-					source: 'menu',
-				})?.availability.kind === 'enabled',
+			availability: (repository, command) => {
+				const resolved = typed.resolveAction(
+					scmGitActionId(command.kind),
+					input(repository, command),
+					{ scope, source: 'menu' },
+				);
+				const kind = resolved?.availability.kind ?? 'hidden';
+				return kind === 'enabled' || kind === 'hidden' ? kind : 'disabled';
+			},
 			run: (repository, command, source) =>
-				typed.execute(`source-control.${command.kind}`, input(repository, command), {
-					scope,
-					source,
-				}),
+				typed.execute(scmGitActionId(command.kind), input(repository, command), { scope, source }),
 			title: (command) => SCM_GIT_COMMAND_TITLES[command.kind],
 		},
 		register: (options) => registerGitActions(typed, scope, memory, options),

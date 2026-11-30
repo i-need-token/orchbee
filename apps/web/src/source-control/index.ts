@@ -15,4 +15,5 @@ export type {
 	SourceControlNotifications,
 	SourceControlQuestions,
 	SourceControlQuickInput,
+	SourceControlUnsavedFiles,
 } from './types/source-control-ports';

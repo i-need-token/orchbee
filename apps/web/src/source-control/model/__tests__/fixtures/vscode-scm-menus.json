@@ -1,5 +1,5 @@
 {
-	"source": "microsoft/vscode at ef5ca45a6e545e4767e0117905ee9d6120b86e11: extensions/git/package.json and extensions/merge-conflict/package.json contributes.menus and command titles, and src/vs/workbench/contrib/scm/browser/scmViewPane.ts CollapseAllAction",
+	"source": "microsoft/vscode at ef5ca45a6e545e4767e0117905ee9d6120b86e11: extensions/git/package.json and extensions/merge-conflict/package.json contributes.menus and command titles, and src/vs/workbench/contrib/scm/browser/scmViewPane.ts CollapseAllAction and scm.contribution.ts scm.openInIntegratedTerminal where its setting offers it",
 	"titles": {
 		"git.clean": "Discard Changes",
 		"git.cleanAll": "Discard All Changes",
@@ -32,7 +32,8 @@
 		"git.viewUntrackedChanges": "Open Untracked Changes",
 		"workbench.scm.action.collapseAll": "Collapse All",
 		"merge-conflict.accept.all-current": "Accept All Current",
-		"merge-conflict.accept.all-incoming": "Accept All Incoming"
+		"merge-conflict.accept.all-incoming": "Accept All Incoming",
+		"scm.openInIntegratedTerminal": "Open in Integrated Terminal"
 	},
 	"menus": {
 		"scm/resourceState/context": [
@@ -476,6 +477,11 @@
 				"command": "git.deleteWorktree2",
 				"group": "2_worktree@1",
 				"when": "scmProvider == git && scmProviderContext == worktree"
+			},
+			{
+				"command": "scm.openInIntegratedTerminal",
+				"group": "99_terminal",
+				"when": ""
 			}
 		]
 	}

@@ -71,6 +71,10 @@
 	composes: codicon-close from global;
 }
 
+.cloud {
+	composes: codicon-cloud from global;
+}
+
 .cloudUpload {
 	composes: codicon-cloud-upload from global;
 }
@@ -93,6 +97,10 @@
 
 .copy {
 	composes: codicon-copy from global;
+}
+
+.debugDisconnect {
+	composes: codicon-debug-disconnect from global;
 }
 
 .diffMultiple {
@@ -333,6 +341,10 @@
 
 .tabs {
 	composes: codicon-window from global;
+}
+
+.tag {
+	composes: codicon-tag from global;
 }
 
 .terminal {

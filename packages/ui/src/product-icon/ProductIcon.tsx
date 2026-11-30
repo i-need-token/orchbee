@@ -22,12 +22,14 @@ export type ProductIconName =
 	| 'circle-outline'
 	| 'clear-all'
 	| 'close'
+	| 'cloud'
 	| 'cloud-upload'
 	| 'collapse-all'
 	| 'color'
 	| 'compare-changes'
 	| 'contains-emphasized'
 	| 'copy'
+	| 'debug-disconnect'
 	| 'diff-multiple'
 	| 'discard'
 	| 'edit'
@@ -88,6 +90,7 @@ export type ProductIconName =
 	| 'stop'
 	| 'sync'
 	| 'tabs'
+	| 'tag'
 	| 'terminal'
 	| 'trash'
 	| 'ungroup'
@@ -123,12 +126,14 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'circle-outline' && styles['circleOutline'],
 				name === 'clear-all' && styles['clearAll'],
 				name === 'close' && styles['close'],
+				name === 'cloud' && styles['cloud'],
 				name === 'cloud-upload' && styles['cloudUpload'],
 				name === 'collapse-all' && styles['collapseAll'],
 				name === 'color' && styles['color'],
 				name === 'compare-changes' && styles['compareChanges'],
 				name === 'contains-emphasized' && styles['containsEmphasized'],
 				name === 'copy' && styles['copy'],
+				name === 'debug-disconnect' && styles['debugDisconnect'],
 				name === 'diff-multiple' && styles['diffMultiple'],
 				name === 'discard' && styles['discard'],
 				name === 'edit' && styles['edit'],
@@ -189,6 +194,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'stop' && styles['stop'],
 				name === 'sync' && styles['sync'],
 				name === 'tabs' && styles['tabs'],
+				name === 'tag' && styles['tag'],
 				name === 'terminal' && styles['terminal'],
 				name === 'trash' && styles['trash'],
 				name === 'ungroup' && styles['ungroup'],

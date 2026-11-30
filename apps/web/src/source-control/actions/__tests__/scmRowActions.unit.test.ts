@@ -111,6 +111,7 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 		notifications,
 		questions,
 		session,
+		terminals: { openTab: () => Promise.resolve({ kind: 'completed' }) },
 	});
 	const ran = (): readonly GitMutation[] => port.git.runs().map(({ mutation }) => mutation);
 	return { commands: actions.commands, notifications, port, ran, runtime, workbench };

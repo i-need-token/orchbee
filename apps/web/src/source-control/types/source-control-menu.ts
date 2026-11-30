@@ -14,10 +14,9 @@ interface SourceControlSubmenu {
 	readonly label: string;
 }
 
+export type SourceControlMenuRow = SourceControlMenuCommand | SourceControlSubmenu;
+
 /** The rows between two separators: the choices of one setting, or commands and submenus. */
 export type SourceControlMenuGroup =
 	| { readonly kind: 'choice'; readonly rows: readonly SourceControlMenuCommand[] }
-	| {
-			readonly kind: 'rows';
-			readonly rows: readonly (SourceControlMenuCommand | SourceControlSubmenu)[];
-	  };
+	| { readonly kind: 'rows'; readonly rows: readonly SourceControlMenuRow[] };

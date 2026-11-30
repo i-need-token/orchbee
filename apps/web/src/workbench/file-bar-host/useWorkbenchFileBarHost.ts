@@ -27,6 +27,7 @@ import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
 import { useWorkbenchTimelineFollowing } from './useWorkbenchTimelineFollowing';
+import { useWorkbenchUnsavedFiles } from './useWorkbenchUnsavedFiles';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import type {
@@ -298,6 +299,12 @@ export function useWorkbenchFileBarHost({
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,
 	});
+	const unsavedFiles = useWorkbenchUnsavedFiles({
+		fileOperations,
+		save: tabContent.save,
+		tabsOf,
+		workspaceId,
+	});
 	const { leaveWorkspaces, question: saveQuestion } = useWorkbenchSaveQuestion({
 		contentsOf,
 		quit: desktopFileHost?.quit,
@@ -368,6 +375,7 @@ export function useWorkbenchFileBarHost({
 		terminals,
 		terminalSelections,
 		timelineFollowing,
+		unsavedFiles,
 		workspaceMenu,
 	};
 }

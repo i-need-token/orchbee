@@ -18,23 +18,27 @@ interface ScmRepositoryRowProps {
 	/** Disambiguates repositories that share a name. */
 	readonly description: string | null;
 	readonly name: string;
+	/** Runs the checkout item's action, Checkout to; null where the machine offers none. */
+	readonly onCheckout: (() => void) | null;
 	/** Runs the sync item's action: Sync Changes, or Publish Branch for a branch without upstream. */
 	readonly onSync: ((action: 'publish' | 'sync') => void) | null;
 	readonly path: string;
 	readonly sync: ScmSyncItem | null;
 }
 
-function checkoutTooltip(intl: IntlShape, checkout: ScmCheckoutItem): string {
+function checkoutTooltip(intl: IntlShape, checkout: ScmCheckoutItem, offered: boolean): string {
 	const head = checkout.rebasing
 		? intl.formatMessage(sourceControlMessages.checkoutRebasing, { head: checkout.label })
 		: checkout.label;
 	switch (checkout.activity) {
+		case 'checkout':
+			return intl.formatMessage(sourceControlMessages.checkoutRunning, { head });
 		case 'commit':
 			return intl.formatMessage(sourceControlMessages.checkoutCommitting, { head });
 		case 'sync':
 			return intl.formatMessage(sourceControlMessages.checkoutSyncing, { head });
 		case 'none':
-			return head;
+			return offered ? intl.formatMessage(sourceControlMessages.checkoutTooltip, { head }) : head;
 	}
 }
 
@@ -96,6 +100,7 @@ export function ScmRepositoryRow({
 	checkout,
 	description,
 	name,
+	onCheckout,
 	onSync,
 	path,
 	sync,
@@ -116,9 +121,9 @@ export function ScmRepositoryRow({
 				<ScmRepositoryItem
 					icon={checkout.icon}
 					label={checkout.label}
-					spinning={false}
-					tooltip={checkoutTooltip(intl, checkout)}
-					onPress={null}
+					spinning={checkout.icon === 'loading'}
+					tooltip={checkoutTooltip(intl, checkout, onCheckout !== null)}
+					onPress={checkout.activity === 'none' ? onCheckout : null}
 				/>
 				{sync === null ? null : (
 					<ScmRepositoryItem

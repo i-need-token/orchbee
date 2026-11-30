@@ -1,14 +1,16 @@
-import { sourceControlMessages, type IntlShape } from '@orchbee/i18n';
+import { sourceControlMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 
 import type { GitRepositorySummary } from '../../file-session';
-import type { ScmGitCommandKind } from '../model/scm-git-command';
 import type { ScmGitCommands } from '../actions/scmGitActions';
-import { SCM_GIT_MENU } from '../model/scm-git-menu';
+import type { ScmRowCommands } from '../actions/scmRowActions';
+import type { ScmGitCommandKind } from '../model/scm-git-command';
+import { SCM_GIT_MENU, type ScmGitMenuGroupCommand } from '../model/scm-git-menu';
 import { scmCheckoutItem, scmRepositoryNames, scmSyncItem } from '../model/scm-repository-row';
 import type { SourceControlState } from '../model/SourceControlModel';
 import type {
 	SourceControlMenuCommand,
 	SourceControlMenuGroup,
+	SourceControlMenuRow,
 } from '../types/source-control-menu';
 import type {
 	SourceControlPickEntry,
@@ -22,6 +24,7 @@ interface ScmGitMenuOptions {
 	readonly quickInput: SourceControlQuickInput;
 	/** The repositories the menu is for. */
 	readonly repositories: readonly GitRepositorySummary[];
+	readonly rowCommands: ScmRowCommands;
 	readonly state: SourceControlState;
 }
 
@@ -66,36 +69,74 @@ async function chooseRepository(
 /**
  * Git's menu for these repositories. For one it acts on it, as VS Code's title menu does; for several
  * each command asks which of those it can run in, as VS Code's does from the Command Palette, and
- * greys while it can run in none.
+ * greys while it can run in none. A command that hides everywhere has no row.
  */
 export function scmGitMenuGroups(options: ScmGitMenuOptions): readonly SourceControlMenuGroup[] {
-	const { gitCommands, intl, repositories } = options;
-	if (repositories.length === 0) return [];
-	const menuCommand = (kind: ScmGitCommandKind): SourceControlMenuCommand => {
+	const { gitCommands, intl, repositories, rowCommands } = options;
+	const menuRow = (
+		id: string,
+		label: MessageDescriptor,
+		ready: readonly GitRepositorySummary[],
+		run: (repository: string) => void,
+	): SourceControlMenuCommand => ({
+		checked: false,
+		disabled: ready.length === 0,
+		id,
+		label: intl.formatMessage(label),
+		onSelect: () => {
+			void chooseRepository(ready, options).then((repository) => {
+				if (repository !== null) run(repository);
+			});
+		},
+	});
+	const gitRow = (kind: ScmGitCommandKind): readonly SourceControlMenuCommand[] => {
 		const command = { kind };
-		const ready = repositories.filter(({ repository }) => gitCommands.enabled(repository, command));
-		return {
-			checked: false,
-			disabled: ready.length === 0,
-			id: kind,
-			label: intl.formatMessage(gitCommands.title(command)),
-			onSelect: () => {
-				void chooseRepository(ready, options).then((repository) => {
-					if (repository !== null) gitCommands.run(repository, command, 'menu');
-				});
-			},
-		};
+		const offered = repositories.map((summary) => ({
+			availability: gitCommands.availability(summary.repository, command),
+			summary,
+		}));
+		if (offered.every(({ availability }) => availability === 'hidden')) return [];
+		const ready = offered.flatMap(({ availability, summary }) =>
+			availability === 'enabled' ? [summary] : [],
+		);
+		return [
+			menuRow(kind, gitCommands.title(command), ready, (repository) => {
+				gitCommands.run(repository, command, 'menu');
+			}),
+		];
 	};
-	return SCM_GIT_MENU.map((rows) => ({
-		kind: 'rows',
-		rows: rows.map((row) =>
-			typeof row === 'string'
-				? menuCommand(row)
-				: {
-						groups: row.groups.map((kinds) => ({ kind: 'rows', rows: kinds.map(menuCommand) })),
-						id: row.id,
-						label: intl.formatMessage(row.title),
-					},
+	const groupRow = ({
+		command,
+		group,
+	}: ScmGitMenuGroupCommand): readonly SourceControlMenuCommand[] => {
+		const title = rowCommands.title(command);
+		if (title === null) return [];
+		const target = (repository: string) => ({ group, kind: 'group', repository }) as const;
+		const ready = repositories.filter(
+			({ repository }) =>
+				rowCommands.resolve(command, target(repository), 'menu')?.disabled === false,
+		);
+		return [
+			menuRow(command, title, ready, (repository) => {
+				rowCommands.run(command, target(repository), 'menu');
+			}),
+		];
+	};
+	const commandRow = (row: ScmGitCommandKind | ScmGitMenuGroupCommand) =>
+		typeof row === 'string' ? gitRow(row) : groupRow(row);
+	/** The groups that have rows, which a separator divides. */
+	const shown = (
+		groups: readonly (readonly SourceControlMenuRow[])[],
+	): readonly SourceControlMenuGroup[] =>
+		groups.flatMap((rows) => (rows.length === 0 ? [] : [{ kind: 'rows', rows }]));
+	return shown(
+		SCM_GIT_MENU.map((rows) =>
+			rows.flatMap((row): readonly SourceControlMenuRow[] => {
+				if (typeof row === 'string' || 'command' in row) return commandRow(row);
+				const groups = shown(row.groups.map((commands) => commands.flatMap(commandRow)));
+				if (groups.length === 0) return [];
+				return [{ groups, id: row.id, label: intl.formatMessage(row.title) }];
+			}),
 		),
-	}));
+	);
 }

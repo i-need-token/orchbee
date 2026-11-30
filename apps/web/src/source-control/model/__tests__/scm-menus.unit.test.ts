@@ -31,6 +31,7 @@ const COMMANDS: Readonly<Record<string, ScmRowCommand>> = {
 	'git.viewStagedChanges': 'view-staged-changes',
 	'merge-conflict.accept.all-current': 'accept-all-current',
 	'merge-conflict.accept.all-incoming': 'accept-all-incoming',
+	'scm.openInIntegratedTerminal': 'open-in-terminal',
 	'workbench.scm.action.collapseAll': 'collapse-all',
 };
 

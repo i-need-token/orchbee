@@ -1,23 +1,29 @@
 import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
 import { sourceControlMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 
-import type {
-	FileError,
-	FileResult,
-	FileWorkspaceSession,
-	GitMutation,
-	GitRemote,
-	GitRepositorySummary,
+import {
+	filePathKey,
+	type FileError,
+	type FileResult,
+	type FileWorkspaceSession,
+	type GitMutation,
+	type GitRef,
+	type GitRemote,
+	type GitRepositorySummary,
 } from '../../file-session';
+import type { ScmGitCommandKind } from '../model/scm-git-command';
 import type { ScmLocalActivity, SourceControlModel } from '../model/SourceControlModel';
 import type {
 	SourceControlNotifications,
 	SourceControlPickEntry,
+	SourceControlPickRequest,
+	SourceControlQuestions,
 	SourceControlQuickInput,
+	SourceControlUnsavedFiles,
 } from '../types/source-control-ports';
 import { gitFailureNotice } from '../utils/gitFailureNotice';
 import { gitRequestId } from '../utils/gitRequestId';
-import { SCM_GIT_COMPLETED, SCM_GIT_UNCHANGED } from './scm-git-command-run';
+import { SCM_GIT_CANCELLED, SCM_GIT_COMPLETED, SCM_GIT_UNCHANGED } from './scm-git-command-run';
 
 /** What lasts while the view does, whichever Workspace it shows, as VS Code's global state lasts. */
 export interface ScmGitMemory {
@@ -26,46 +32,91 @@ export interface ScmGitMemory {
 }
 
 interface ScmGitCommandContextOptions {
+	/** Discards a repository's changes after VS Code's question; false when they stay. */
+	readonly discardAll: (repository: string) => Promise<boolean>;
 	readonly intl: IntlShape;
 	readonly memory: ScmGitMemory;
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
+	readonly questions: SourceControlQuestions;
 	readonly quickInput: SourceControlQuickInput;
+	/** Runs another Git command of a repository, which a notice offered. */
+	readonly runCommand: (repository: string, kind: ScmGitCommandKind) => void;
 	readonly session: FileWorkspaceSession;
+	readonly unsavedFiles: SourceControlUnsavedFiles;
 }
 
-function activityChange(kind: keyof ScmLocalActivity, value: boolean): Partial<ScmLocalActivity> {
+/** An activity this window may run several times at once in a repository. */
+type ScmCountedActivity = Exclude<keyof ScmLocalActivity, 'checkingOut'>;
+
+function activityChange(kind: ScmCountedActivity, value: boolean): Partial<ScmLocalActivity> {
 	switch (kind) {
 		case 'committing':
 			return { committing: value };
 		case 'postCommit':
 			return { postCommit: value };
+		case 'running':
+			return { running: value };
 		case 'syncing':
 			return { syncing: value };
 	}
 }
+
+/** The words of VS Code's question about files whose unsaved text a command leaves out. */
+interface ScmUnsavedWording {
+	/** The answer that leaves the unsaved text out. */
+	readonly anyway: MessageDescriptor;
+	readonly detail: MessageDescriptor;
+	readonly message: MessageDescriptor;
+	/** The answer that saves the files first, the primary one. */
+	readonly saveAll: MessageDescriptor;
+}
+
+/** How the question about unsaved files ended; `kept` when nothing was saved, or had to be. */
+type ScmUnsavedOutcome =
+	| { readonly kind: 'kept' | 'stopped' }
+	| { readonly kind: 'saved'; readonly paths: readonly string[] };
+
+/** Every reference of a repository, with its details, and its remotes. */
+interface ScmRefs {
+	readonly refs: readonly GitRef[];
+	readonly remotes: readonly GitRemote[];
+}
+
+/** What a pick ended with: the item picked, or what the command reports without one. */
+type ScmPicked<Value> =
+	| { readonly kind: 'ended'; readonly result: ActionResult<void> }
+	| { readonly kind: 'picked'; readonly value: Value };
 
 /**
  * What the Git commands share while the view shows a Workspace: the repositories' state, the changes
  * they run with what each shows meanwhile, and how they ask and tell.
  */
 export class ScmGitCommandContext {
+	readonly discardAll: (repository: string) => Promise<boolean>;
 	readonly intl: IntlShape;
 	readonly memory: ScmGitMemory;
 	readonly model: SourceControlModel;
 	readonly quickInput: SourceControlQuickInput;
 	readonly session: FileWorkspaceSession;
+	readonly unsavedFiles: SourceControlUnsavedFiles;
 	readonly #notifications: SourceControlNotifications;
+	readonly #questions: SourceControlQuestions;
+	readonly #runCommand: (repository: string, kind: ScmGitCommandKind) => void;
 	/** How many of each activity this window runs in each repository, which its controls show. */
-	readonly #running = new Map<string, Record<keyof ScmLocalActivity, number>>();
+	readonly #running = new Map<string, Record<ScmCountedActivity, number>>();
 
 	constructor(options: ScmGitCommandContextOptions) {
+		this.discardAll = options.discardAll;
 		this.intl = options.intl;
 		this.memory = options.memory;
 		this.model = options.model;
 		this.quickInput = options.quickInput;
 		this.session = options.session;
+		this.unsavedFiles = options.unsavedFiles;
 		this.#notifications = options.notifications;
+		this.#questions = options.questions;
+		this.#runCommand = options.runCommand;
 	}
 
 	summaryOf(repository: string): GitRepositorySummary | null {
@@ -77,13 +128,31 @@ export class ScmGitCommandContext {
 
 	tell(
 		message: MessageDescriptor,
-		severity: 'info' | 'warning',
+		severity: 'error' | 'info' | 'warning',
 		values?: Record<string, string>,
 	): ActionResult<void> {
 		void this.#notifications.notify({
 			message: this.intl.formatMessage(message, values),
 			severity,
 		});
+		return SCM_GIT_UNCHANGED;
+	}
+
+	/** Warns, with a button that runs another command of the repository. */
+	offer(
+		repository: string,
+		message: MessageDescriptor,
+		{ button, kind }: { readonly button: MessageDescriptor; readonly kind: ScmGitCommandKind },
+	): ActionResult<void> {
+		void this.#notifications
+			.notify({
+				buttons: [this.intl.formatMessage(button)],
+				message: this.intl.formatMessage(message),
+				severity: 'warning',
+			})
+			.then((answer) => {
+				if (answer.kind === 'chosen') this.#runCommand(repository, kind);
+			});
 		return SCM_GIT_UNCHANGED;
 	}
 
@@ -106,12 +175,12 @@ export class ScmGitCommandContext {
 	/** Shows an activity in the repository while `run` lasts. */
 	async during<Result>(
 		repository: string,
-		kind: keyof ScmLocalActivity,
+		kind: ScmCountedActivity,
 		run: () => Promise<Result>,
 	): Promise<Result> {
 		let counts = this.#running.get(repository);
 		if (counts === undefined) {
-			counts = { committing: 0, postCommit: 0, syncing: 0 };
+			counts = { committing: 0, postCommit: 0, running: 0, syncing: 0 };
 			this.#running.set(repository, counts);
 		}
 		counts[kind] += 1;
@@ -124,11 +193,25 @@ export class ScmGitCommandContext {
 		}
 	}
 
+	/** Shows in the repository that it checks out what the label names while `run` lasts. */
+	async checkingOut<Result>(
+		repository: string,
+		label: string,
+		run: () => Promise<Result>,
+	): Promise<Result> {
+		this.model.setActivity(repository, { checkingOut: label });
+		try {
+			return await run();
+		} finally {
+			this.model.setActivity(repository, { checkingOut: null });
+		}
+	}
+
 	/** Runs a change, which shows the activity given in its repository meanwhile. */
 	async run(
 		context: ActionExecutionContext,
 		mutation: Extract<GitMutation, { readonly repository: string }>,
-		activity: 'syncing' | null = null,
+		activity: 'running' | 'syncing' | null = null,
 	): Promise<FileResult<unknown>> {
 		context.markCommitted();
 		const run = () => this.session.git.run(gitRequestId(), mutation, context.signal);
@@ -142,6 +225,137 @@ export class ScmGitCommandContext {
 	): Promise<FileResult<readonly GitRemote[]>> {
 		const result = await this.session.git.refs({ repository }, signal);
 		return result.kind === 'ok' ? { kind: 'ok', value: result.value.remotes } : result;
+	}
+
+	/** Every reference as it is now, the newest commits' first, with the remotes. */
+	async readRefs(repository: string, signal: AbortSignal): Promise<FileResult<ScmRefs>> {
+		const refs: GitRef[] = [];
+		const remotes: GitRemote[] = [];
+		let cursor: string | undefined;
+		for (;;) {
+			const page = await this.session.git.refs({ cursor, details: true, repository }, signal);
+			if (page.kind === 'error') return page;
+			refs.push(...page.value.refs);
+			// The first page names every remote.
+			if (cursor === undefined) remotes.push(...page.value.remotes);
+			if (page.value.cursor === null) return { kind: 'ok', value: { refs, remotes } };
+			cursor = page.value.cursor;
+		}
+	}
+
+	/**
+	 * Asks with a pick whose items Git finds while it shows, as VS Code's busy quick picks do. A null
+	 * value is an item that only says something, and a failure to find them ends the pick, told.
+	 */
+	async pickLoaded<Value>(
+		context: ActionExecutionContext,
+		request: Pick<SourceControlPickRequest<Value | null>, 'placeholder'>,
+		load: (
+			signal: AbortSignal,
+		) => Promise<FileResult<readonly SourceControlPickEntry<Value | null>[]>>,
+	): Promise<ScmPicked<Value>> {
+		return this.pickUntilFailed<Value>(context, (signal, fail) =>
+			this.quickInput.pick<Value | null>({
+				...request,
+				entries: [],
+				load: async (loading) => {
+					const found = await load(loading);
+					if (found.kind === 'ok') return found.value;
+					fail(found.error);
+					return [];
+				},
+				signal,
+			}),
+		);
+	}
+
+	/** Runs a pick that ends, told, once `fail` says that what it needs could not be read. */
+	async pickUntilFailed<Value>(
+		context: ActionExecutionContext,
+		pick: (
+			signal: AbortSignal,
+			fail: (error: FileError) => void,
+		) => ReturnType<typeof this.quickInput.pick<Value | null>>,
+	): Promise<ScmPicked<Value>> {
+		const ending = new AbortController();
+		const failure: { error: FileError | null } = { error: null };
+		const outcome = await pick(AbortSignal.any([context.signal, ending.signal]), (error) => {
+			failure.error = error;
+			ending.abort();
+		});
+		if (outcome.kind === 'accepted' && outcome.value !== null) {
+			return { kind: 'picked', value: outcome.value };
+		}
+		const { error } = failure;
+		return { kind: 'ended', result: error === null ? SCM_GIT_CANCELLED : this.settle(error) };
+	}
+
+	/** A pick's item that only says something, as that there is nothing to pick. */
+	sayingEntry(
+		message: MessageDescriptor,
+		values?: Record<string, string>,
+	): SourceControlPickEntry<null> {
+		return {
+			icon: { kind: 'product', name: 'info' },
+			id: '',
+			kind: 'item',
+			label: this.intl.formatMessage(message, values),
+			value: null,
+		};
+	}
+
+	/** VS Code's modal question; the index of the answer, or null for Cancel. */
+	ask(
+		context: ActionExecutionContext,
+		message: string,
+		answers: readonly MessageDescriptor[],
+		detail = '',
+	): Promise<number | null> {
+		return this.#questions.ask(
+			{
+				answers: answers.map((answer) => this.intl.formatMessage(answer)),
+				cancel: this.intl.formatMessage(sourceControlMessages.questionCancel),
+				detail,
+				message,
+			},
+			context.signal,
+		);
+	}
+
+	/**
+	 * VS Code's question about a repository's files with unsaved text, which the command would leave
+	 * out; with something staged, only about the staged files.
+	 */
+	async settleUnsaved(
+		context: ActionExecutionContext,
+		repository: string,
+		{ anyway, detail, message, saveAll }: ScmUnsavedWording,
+	): Promise<ScmUnsavedOutcome> {
+		const { repositories, rules } = this.model.state;
+		if (rules === null) return { kind: 'kept' };
+		const { workspaceId } = this.session;
+		const unsaved = this.unsavedFiles.list(workspaceId, repository, rules);
+		const state = repositories.find(({ summary }) => summary.repository === repository);
+		const staged = state?.groups?.index ?? [];
+		const keys = new Set(staged.map(({ path }) => filePathKey(path, rules)));
+		const paths =
+			staged.length === 0 ? unsaved : unsaved.filter((path) => keys.has(filePathKey(path, rules)));
+		const [first] = paths;
+		if (first === undefined) return { kind: 'kept' };
+		const values = {
+			count: paths.length,
+			name: first.slice(first.lastIndexOf(rules.separator) + 1),
+		};
+		const answer = await this.ask(
+			context,
+			this.intl.formatMessage(message, values),
+			[saveAll, anyway],
+			this.intl.formatMessage(detail, values),
+		);
+		if (answer === null) return { kind: 'stopped' };
+		if (answer !== 0) return { kind: 'kept' };
+		await this.unsavedFiles.save(workspaceId, paths, rules);
+		return { kind: 'saved', paths };
 	}
 
 	/**

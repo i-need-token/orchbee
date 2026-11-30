@@ -17,6 +17,7 @@ import {
 } from '@orchbee/actions';
 import {
 	codeEditorMessages,
+	fileExplorerMessages,
 	sourceControlMessages,
 	type IntlShape,
 	type MessageDescriptor,
@@ -52,6 +53,7 @@ import type {
 	SourceControlGitSessions,
 	SourceControlNotifications,
 	SourceControlQuestions,
+	SourceControlTerminals,
 } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
@@ -70,6 +72,7 @@ const SCM_ROW_ACTION_IDS = {
 	discard: 'source-control.changes.discard',
 	discardAll: 'source-control.group.discard-all',
 	openHeadFile: 'source-control.changes.open-head-file',
+	openInTerminal: 'source-control.repository.open-in-terminal',
 	stage: 'source-control.changes.stage',
 	stageAll: 'source-control.group.stage-all',
 	stageAllMerge: 'source-control.group.stage-all-merge',
@@ -100,6 +103,7 @@ interface ScmRowActionCatalog {
 	readonly [SCM_ROW_ACTION_IDS.discard]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.discardAll]: ActionSignature<ScmGroupInput>;
 	readonly [SCM_ROW_ACTION_IDS.openHeadFile]: ActionSignature<ScmChangesInput>;
+	readonly [SCM_ROW_ACTION_IDS.openInTerminal]: ActionSignature<ScmRepositoriesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stage]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stageAll]: ActionSignature<ScmGroupInput>;
 	readonly [SCM_ROW_ACTION_IDS.stageAllMerge]: ActionSignature<ScmGroupInput>;
@@ -120,6 +124,7 @@ const SCM_ROW_ACTION_TITLES = {
 	[SCM_ROW_ACTION_IDS.discard]: sourceControlMessages.discard,
 	[SCM_ROW_ACTION_IDS.discardAll]: sourceControlMessages.discardAll,
 	[SCM_ROW_ACTION_IDS.openHeadFile]: sourceControlMessages.openHeadFile,
+	[SCM_ROW_ACTION_IDS.openInTerminal]: fileExplorerMessages.openInTerminal,
 	[SCM_ROW_ACTION_IDS.stage]: sourceControlMessages.stage,
 	[SCM_ROW_ACTION_IDS.stageAll]: sourceControlMessages.stageAll,
 	[SCM_ROW_ACTION_IDS.stageAllMerge]: sourceControlMessages.stageAllMerge,
@@ -291,6 +296,7 @@ const ACCEPT_COMMANDS = {
 const REPOSITORY_ACTIONS = {
 	close: SCM_ROW_ACTION_IDS.closeRepository,
 	'close-others': SCM_ROW_ACTION_IDS.closeOtherRepositories,
+	'open-in-terminal': SCM_ROW_ACTION_IDS.openInTerminal,
 } as const;
 
 /**
@@ -315,6 +321,7 @@ function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 			return GROUP_ACTIONS[command];
 		case 'close':
 		case 'close-others':
+		case 'open-in-terminal':
 			return REPOSITORY_ACTIONS[command];
 		case 'open-head-file':
 			return SCM_ROW_ACTION_IDS.openHeadFile;
@@ -483,6 +490,7 @@ function bindRowCommand(
 				: null;
 		case 'close':
 		case 'close-others':
+		case 'open-in-terminal':
 			return target.kind === 'repositories' && target.repositories.length > 0
 				? bound(REPOSITORY_ACTIONS[command], { repositories: target.repositories })
 				: null;
@@ -598,6 +606,7 @@ interface ScmRowActionsOptions {
 	readonly notifications: SourceControlNotifications;
 	readonly questions: SourceControlQuestions;
 	readonly session: FileWorkspaceSession;
+	readonly terminals: SourceControlTerminals;
 }
 
 function registerRowActions(
@@ -606,7 +615,7 @@ function registerRowActions(
 	scope: ActionScope,
 	options: ScmRowActionsOptions,
 ): ActionDisposable {
-	const { gitSessions, intl, model, notifications, session } = options;
+	const { gitSessions, intl, model, notifications, session, terminals } = options;
 	const { paths: runPaths, settle } = scmGitRun(options);
 	let registered = true;
 	/** What each open or answered question asked about, by its execution's input. */
@@ -1047,6 +1056,39 @@ function registerRowActions(
 				id: SCM_ROW_ACTION_IDS.closeOtherRepositories,
 				input: REPOSITORIES_INPUT,
 				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.closeOtherRepositories],
+			}),
+		),
+		typed.register(
+			scope,
+			defineAction({
+				category: SCM_GIT_CATEGORY,
+				// One run opens all its Tabs before the next one starts.
+				execution: {
+					concurrency: 'serialize',
+					concurrencyKey: () => 'source-control-terminal-tabs',
+					mode: 'foreground',
+				},
+				getAvailability: (_context, { repositories }) =>
+					shownWhen(repositories.some((repository) => displayed().includes(repository))),
+				handler: {
+					// Each Tab is selected with the keys as New Tab selects one, so the last one keeps them.
+					execute: async (context, { repositories }) => {
+						const shown = displayed();
+						const opening = repositories.filter((repository) => shown.includes(repository));
+						if (opening.length === 0) return UNCHANGED;
+						context.markCommitted();
+						for (const cwd of opening) {
+							const tab = { cwd, workspaceId: session.workspaceId };
+							const result = await terminals.openTab(context, tab);
+							if (result.kind !== 'completed' && result.kind !== 'unchanged') return result;
+						}
+						return COMPLETED;
+					},
+				},
+				// VS Code parity: scm.openInIntegratedTerminal.
+				id: SCM_ROW_ACTION_IDS.openInTerminal,
+				input: REPOSITORIES_INPUT,
+				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.openInTerminal],
 			}),
 		),
 	];

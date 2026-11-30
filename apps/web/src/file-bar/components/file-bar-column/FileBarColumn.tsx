@@ -64,6 +64,7 @@ export function FileBarColumn({
 	terminals,
 	timelineFollowing,
 	toggles,
+	unsavedFiles,
 	viewFocusRequest,
 }: FileBarColumnProps): ReactNode {
 	const rootReference = useRef<HTMLDivElement>(null);
@@ -212,6 +213,8 @@ export function FileBarColumn({
 							session={session}
 							settings={settings}
 							storage={storage}
+							terminals={terminals}
+							unsavedFiles={unsavedFiles}
 						/>
 					</div>
 				) : null}

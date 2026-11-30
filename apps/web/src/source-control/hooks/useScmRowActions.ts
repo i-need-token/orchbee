@@ -9,6 +9,7 @@ import type {
 	SourceControlGitSessions,
 	SourceControlNotifications,
 	SourceControlQuestions,
+	SourceControlTerminals,
 } from '../types/source-control-ports';
 
 interface UseScmRowActionsOptions {
@@ -20,6 +21,7 @@ interface UseScmRowActionsOptions {
 	/** Source Control's own scope, which the row Actions register in. */
 	readonly scope: ActionScope;
 	readonly session: FileWorkspaceSession | null;
+	readonly terminals: SourceControlTerminals;
 }
 
 /** Registers the rows' Actions while the view shows a Workspace, and returns what the rows run. */
@@ -31,6 +33,7 @@ export function useScmRowActions({
 	runtime,
 	scope,
 	session,
+	terminals,
 }: UseScmRowActionsOptions): ScmRowCommands {
 	const intl = useOrchbeeIntl();
 	const actions = React.useMemo(() => scmRowActions(runtime, scope), [runtime, scope]);
@@ -43,8 +46,9 @@ export function useScmRowActions({
 			notifications,
 			questions,
 			session,
+			terminals,
 		});
 		return () => registration.dispose();
-	}, [actions, gitSessions, intl, model, notifications, questions, session]);
+	}, [actions, gitSessions, intl, model, notifications, questions, session, terminals]);
 	return actions.commands;
 }

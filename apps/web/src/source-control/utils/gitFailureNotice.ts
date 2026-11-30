@@ -43,6 +43,10 @@ export function gitFailureNotice(intl: IntlShape, error: FileError): GitFailureN
 				? notice(sourceControlMessages.errorAuthenticationFailedPlain)
 				: notice(sourceControlMessages.errorAuthenticationFailed, 'error', { remote });
 		}
+		case 'cherry-pick-conflict':
+			return notice(sourceControlMessages.errorCherryPickConflict, 'warning');
+		case 'cherry-pick-empty':
+			return notice(sourceControlMessages.errorCherryPickEmpty, 'info');
 		case 'conflict':
 			return notice(sourceControlMessages.errorConflict, 'warning');
 		case 'dirty-work-tree':
@@ -54,6 +58,8 @@ export function gitFailureNotice(intl: IntlShape, error: FileError): GitFailureN
 			return notice(sourceControlMessages.errorNoUserConfigured);
 		case 'push-rejected':
 			return notice(sourceControlMessages.errorPushRejected);
+		case 'stash-conflict':
+			return notice(sourceControlMessages.errorStashConflict, 'warning');
 		default:
 			break;
 	}

@@ -18,6 +18,7 @@ import type {
 	SourceControlNotifications,
 	SourceControlQuestions,
 	SourceControlQuickInput,
+	SourceControlUnsavedFiles,
 } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
 import type { FileBarViewId } from './file-bar-layout';
@@ -45,7 +46,7 @@ export type FileBarRowMenuEntry =
 	  }
 	| { readonly id: string; readonly kind: 'separator' };
 
-/** The Workbench's terminals, where the Explorer's terminal commands act. */
+/** The Workbench's terminals, where the views' terminal commands act. */
 export type FileBarTerminals = FileExplorerProps['terminals'];
 
 /**
@@ -130,12 +131,14 @@ export interface FileBarColumnProps {
 	readonly shortcutLabelForAction: FileExplorerProps['shortcutLabelForAction'];
 	/** Device-local storage for what the views remember between runs; without it they remember nothing. */
 	readonly storage: FileRecordStorage | undefined;
-	/** Where the Explorer's terminal commands open Tabs and type paths. */
+	/** Where the views' terminal commands open Tabs and type paths. */
 	readonly terminals: FileBarTerminals;
 	/** What the overlay's active tab is of, whose timeline the Explorer's timeline shows. */
 	readonly timelineFollowing: TimelineFollowing;
 	/** The view toggles the row shows, in its order. */
 	readonly toggles: readonly FileBarViewId[];
+	/** The files whose text is not on disk, which Source Control asks about before it stashes or commits. */
+	readonly unsavedFiles: SourceControlUnsavedFiles;
 	/** Each increase moves focus into the active view; zero asks for nothing. */
 	readonly viewFocusRequest: number;
 }

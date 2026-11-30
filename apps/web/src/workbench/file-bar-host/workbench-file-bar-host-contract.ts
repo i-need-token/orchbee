@@ -15,7 +15,7 @@ import type {
 	FileSessionPort,
 } from '../../file-session';
 import type { LocalHistoryCommands, TimelineFollowing } from '../../file-timeline';
-import type { SourceControlGitSessions } from '../../source-control';
+import type { SourceControlGitSessions, SourceControlUnsavedFiles } from '../../source-control';
 import type { UserSettingsControl } from '../../user-settings';
 import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
 import type { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
@@ -125,6 +125,8 @@ export interface WorkbenchFileBarHostView {
 	readonly terminals: FileBarTerminals;
 	/** What the shown overlay's active tab is of, whose timeline the Explorer's timeline shows. */
 	readonly timelineFollowing: TimelineFollowing;
+	/** The files whose text is not on disk, which Source Control asks about. */
+	readonly unsavedFiles: SourceControlUnsavedFiles;
 	/** The sidebar's Workspace menu items that show the File Bar's views. */
 	readonly workspaceMenu: WorkspaceFileBarMenu;
 }
