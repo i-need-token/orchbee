@@ -175,6 +175,8 @@ export interface WorkbenchWorkspaceTabs {
 export interface WorkbenchFileOverlayView {
 	/** The file the shown overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
+	/** Whether the open overlay lies over an element, which then cannot take the keys without it shrinking. */
+	readonly covers: (element: HTMLElement) => boolean;
 	/**
 	 * Gives the keys to what shows in front, the open overlay's active tab or else the terminal, as VS
 	 * Code gives them to its editor area.
@@ -613,6 +615,12 @@ export function useWorkbenchFileOverlay({
 		if (store?.state.getState().mode.kind === 'open') focusOverlay(true);
 		else returnToTerminal();
 	});
+	const covers = useMemoizedFn((target: EventTarget | null): boolean => {
+		const mode = store?.state.getState().mode;
+		if (mode?.kind !== 'open' || isInFileBarTogglesRow(target)) return false;
+		const region = resolveWorkbenchFocusRegionFromTarget(target);
+		return region !== null && coversFocusRegion(mode.tier, region, sidebarDocked, fileBarDocked);
+	});
 	const searchSeed = useMemoizedFn(() => overlayReference.current?.searchSeed() ?? null);
 	const attachOverlay = useMemoizedFn((overlay: FileOverlayHandle | null) => {
 		overlayReference.current = overlay;
@@ -644,16 +652,11 @@ export function useWorkbenchFileOverlay({
 		const root = rootReference.current;
 		if (store === null || root === null) return undefined;
 		const onFocusIn = (event: FocusEvent): void => {
-			const { mode } = store.state.getState();
-			if (mode.kind !== 'open' || isInFileBarTogglesRow(event.target)) return;
-			const region = resolveWorkbenchFocusRegionFromTarget(event.target);
-			if (region !== null && coversFocusRegion(mode.tier, region, sidebarDocked, fileBarDocked)) {
-				dispatch({ type: 'terminal-replaced' });
-			}
+			if (covers(event.target)) dispatch({ type: 'terminal-replaced' });
 		};
 		root.addEventListener('focusin', onFocusIn);
 		return () => root.removeEventListener('focusin', onFocusIn);
-	}, [dispatch, fileBarDocked, rootReference, sidebarDocked, store]);
+	}, [covers, dispatch, rootReference, store]);
 	React.useEffect(() => {
 		if (store === null || workspaceId === null) return undefined;
 		const registrations = registerWorkbenchFileOverlayActions({
@@ -766,6 +769,7 @@ export function useWorkbenchFileOverlay({
 				};
 	return {
 		activeFile,
+		covers,
 		focusFront,
 		host,
 		openCommitMessage,

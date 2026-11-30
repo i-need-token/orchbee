@@ -14,13 +14,16 @@ function focusedElement(): HTMLElement | null {
  * moves the focus nowhere else. A pick that puts something in front focuses it after this returns.
  * A session that replaces another keeps the element the first one found. The element is read as a
  * request opens, before the surface renders and takes the focus. Once that element is gone, as a
- * question's button is after its answer opened a picker, `returnFocus` gives the keys.
+ * question's button is after its answer opened a picker, or `isCovered` says that what shows in front
+ * lies over it, as a file opened in the background does, `returnFocus` gives the keys.
  */
 export function useWorkbenchQuickInputFocusReturn(
 	sessions: WorkbenchQuickInputSessions,
 	surfaceReference: React.RefObject<HTMLElement | null>,
+	isCovered: (element: HTMLElement) => boolean,
 	returnFocus: () => void,
 ): void {
+	const covered = useMemoizedFn(isCovered);
 	const giveFocus = useMemoizedFn(returnFocus);
 	React.useEffect(() => {
 		let open = sessions.getSnapshot() !== null;
@@ -39,8 +42,8 @@ export function useWorkbenchQuickInputFocusReturn(
 			// The surface is still in the document: it leaves once React renders the ended session.
 			if (surface === null || target === null) return;
 			if (!surface.contains(surface.ownerDocument.activeElement)) return;
-			if (target.isConnected) target.focus({ preventScroll: true });
+			if (target.isConnected && !covered(target)) target.focus({ preventScroll: true });
 			else giveFocus();
 		});
-	}, [giveFocus, sessions, surfaceReference]);
+	}, [covered, giveFocus, sessions, surfaceReference]);
 }

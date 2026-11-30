@@ -2,12 +2,10 @@ import type { ProductIconName } from '@orchbee/ui/components';
 
 import { movedQuickPickItem, type WorkbenchQuickPickMove } from './movedQuickPickItem';
 
-/** The icon a pick's item shows before its label: VS Code's icon for a file. */
-interface WorkbenchQuickPickIcon {
-	readonly kind: 'file';
-	readonly name: string;
-	readonly path: string;
-}
+/** The icon a pick's item shows before its label: VS Code's icon for a file, or one of its own. */
+type WorkbenchQuickPickIcon =
+	| { readonly kind: 'file'; readonly name: string; readonly path: string }
+	| { readonly kind: 'product'; readonly name: ProductIconName };
 
 /** A span of an item's label or description that matched, `[start, end)` in UTF-16 units. */
 type WorkbenchQuickPickRange = readonly [start: number, end: number];
@@ -124,6 +122,13 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 	readonly hideInput?: boolean | undefined;
 	/** Keeps the session open when focus leaves it, as a host key question does; Escape still ends it. */
 	readonly ignoreFocusOut?: boolean | undefined;
+	/**
+	 * Finds the items once the pick shows, which is busy until they come; they then show in place of
+	 * `entries`, filtered by what was typed meanwhile. The signal aborts as the session ends.
+	 */
+	readonly load?:
+		| ((signal: AbortSignal) => Promise<readonly WorkbenchQuickPickEntry<Value>[]>)
+		| undefined;
 	/** Filters on the items' descriptions as well as their labels. */
 	readonly matchOnDescription?: boolean | undefined;
 	/**
@@ -138,6 +143,12 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 				signal: AbortSignal,
 		  ) => Promise<WorkbenchQuickPickAcceptance<Value>>)
 		| undefined;
+	/**
+	 * VS Code's accept in the background, on Right with the cursor at the end of the field's text or a
+	 * middle click on an item: hands over the item's value, and the pick stays open with the keys.
+	 * Without it a pick takes neither.
+	 */
+	readonly onAcceptInBackground?: ((value: Value) => void) | undefined;
 	/** A press of an item's button, with the item's value; the pick stays open. */
 	readonly onButton?: ((value: Value, buttonId: string) => void) | undefined;
 	/**
@@ -257,11 +268,15 @@ type ActiveSession =
 			accepting: AbortController | null;
 			/** Asks the requester's answer to Enter on an item, or on none; null without one. */
 			answer: ((itemId: string | null) => void) | null;
+			/** Hands an item to a requester that takes one in the background; null for any other. */
+			readonly background: ((itemId: string) => void) | null;
 			/** Every row the requester gave, before the filter. */
-			readonly entries: readonly WorkbenchQuickPickRow[];
+			entries: readonly WorkbenchQuickPickRow[];
 			/** What the request shows around the rows. */
 			readonly frame: WorkbenchQuickInputFrame;
 			readonly kind: 'pick';
+			/** The items the requester is still finding; null once they came, or without any to find. */
+			loading: AbortController | null;
 			readonly matchOnDescription: boolean;
 			/** Runs a press of an item's button. */
 			readonly press: (itemId: string, buttonId: string) => void;
@@ -289,7 +304,11 @@ const CANCELLED = Object.freeze({ kind: 'cancelled' as const });
 function pickFrame(active: PickSession): WorkbenchQuickInputFrame {
 	const { frame } = active;
 	return {
-		busy: active.providerBusy || active.accepting !== null || frame.busy === true,
+		busy:
+			active.providerBusy ||
+			active.accepting !== null ||
+			active.loading !== null ||
+			frame.busy === true,
 		placeholder: frame.placeholder,
 		step: frame.step,
 		title: frame.title,
@@ -336,7 +355,7 @@ export class WorkbenchQuickInputSessions {
 			const entries = Object.freeze(request.entries.map(pickRow));
 			const filter = request.value ?? '';
 			const matchOnDescription = request.matchOnDescription === true;
-			const { onAccept, provide } = request;
+			const { load, onAccept, onAcceptInBackground, provide } = request;
 			const rows =
 				provide === undefined && filter !== ''
 					? shownRows(entries, filter, matchOnDescription)
@@ -344,9 +363,17 @@ export class WorkbenchQuickInputSessions {
 			const active: PickSession = {
 				accepting: null,
 				answer: null,
+				background:
+					onAcceptInBackground === undefined
+						? null
+						: (itemId) => {
+								const entry = entryOf(itemId);
+								if (entry?.kind === 'item') onAcceptInBackground(entry.value);
+							},
 				entries,
 				frame: request,
 				kind: 'pick',
+				loading: load === undefined ? null : new AbortController(),
 				matchOnDescription,
 				press: (itemId, buttonId) => {
 					const entry = entryOf(itemId);
@@ -363,7 +390,7 @@ export class WorkbenchQuickInputSessions {
 					activeId: activeItemId(rows, filter === '' ? activation : 'first', null),
 					empty: undefined,
 					filter,
-					frame: request,
+					frame: load === undefined ? request : { ...request, busy: true },
 					id,
 					ignoreFocusOut: request.ignoreFocusOut === true,
 					inputHidden: request.hideInput === true,
@@ -452,6 +479,24 @@ export class WorkbenchQuickInputSessions {
 			if (active.provider !== null) {
 				active.provider.provide(filter, active.provider.controller.signal, true);
 			}
+			if (load !== undefined && active.loading !== null) {
+				const loaded = (found: readonly WorkbenchQuickPickEntry<Value>[]): void => {
+					if (this.#active !== active) return;
+					active.loading = null;
+					shown = found;
+					active.entries = Object.freeze(found.map(pickRow));
+					const text = active.snapshot.filter;
+					const kept = shownRows(active.entries, text, matchOnDescription);
+					active.snapshot = Object.freeze({
+						...active.snapshot,
+						activeId: activeItemId(kept, text === '' ? activation : 'first', null),
+						frame: pickFrame(active),
+						rows: kept,
+					});
+					this.#emit();
+				};
+				void load(active.loading.signal).then(loaded, () => loaded([]));
+			}
 		});
 	}
 
@@ -512,6 +557,20 @@ export class WorkbenchQuickInputSessions {
 		const { validating, validation, value } = active.snapshot;
 		if (validating || validation?.severity === 'error') return false;
 		this.#end(active, value);
+		return true;
+	}
+
+	/**
+	 * Hands a pick's item, the active one unless named, to a requester that takes one in the
+	 * background, and keeps the pick open. Answers whether the pick took it.
+	 */
+	acceptInBackground(sessionId: number, itemId?: string): boolean {
+		const active = this.#current(sessionId);
+		if (active?.kind !== 'pick' || active.background === null) return false;
+		const chosen = itemId ?? active.snapshot.activeId;
+		const listed = active.snapshot.rows.some((row) => row.kind === 'item' && row.id === chosen);
+		if (chosen === null || !listed) return false;
+		active.background(chosen);
 		return true;
 	}
 
@@ -645,6 +704,7 @@ export class WorkbenchQuickInputSessions {
 			active.controller?.abort();
 		} else {
 			active.provider?.controller.abort();
+			active.loading?.abort();
 			active.accepting?.abort();
 			active.accepting = null;
 		}

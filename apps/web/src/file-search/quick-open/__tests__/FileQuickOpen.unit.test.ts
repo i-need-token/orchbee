@@ -107,6 +107,7 @@ function machine() {
 	const listed: string[] = [];
 	const stated: string[] = [];
 	const watched: FileSessionPort = {
+		capabilities: port.capabilities,
 		scope: null,
 		open: (workspaceId) => {
 			const session = port.open(workspaceId);
@@ -145,6 +146,10 @@ function quickOpen(
 	});
 }
 
+function ignoreBackground(): void {
+	// These tests open nothing in the background.
+}
+
 function resource(path: string) {
 	return { key: filePathKey(path, RULES), path };
 }
@@ -170,7 +175,7 @@ describe('FileQuickOpen', () => {
 		files.record(WORKSPACE, resource('/outside/notes.txt'));
 		files.record(WORKSPACE, resource('/repo/src/alpha.ts'));
 
-		const fromHistory = files.show(WORKSPACE, intl);
+		const fromHistory = files.show(WORKSPACE, intl, ignoreBackground);
 		await settle();
 		expect(shown(picker)).toEqual(['- recently opened', 'alpha.ts', 'notes.txt']);
 		expect(port.openWorkspaces()).toEqual([WORKSPACE]);
@@ -197,7 +202,7 @@ describe('FileQuickOpen', () => {
 		});
 		expect(port.openWorkspaces()).toEqual([]);
 
-		const found = files.show(WORKSPACE, intl);
+		const found = files.show(WORKSPACE, intl, ignoreBackground);
 		picker.type('alphabet:12:3');
 		await settle();
 		picker.choose('alphabet.ts');
@@ -212,7 +217,7 @@ describe('FileQuickOpen', () => {
 	it('states a path typed past the root alone and lists nothing but the root', async () => {
 		const { listed, sessions, stated } = machine();
 		const picker = new Picker();
-		const shownFile = quickOpen(sessions, picker).show(WORKSPACE, intl);
+		const shownFile = quickOpen(sessions, picker).show(WORKSPACE, intl, ignoreBackground);
 		await settle();
 
 		picker.type('/outside/notes.txt');
@@ -240,12 +245,12 @@ describe('FileQuickOpen', () => {
 			searchActions,
 		});
 
-		const actions = files.show(WORKSPACE, intl);
+		const actions = files.show(WORKSPACE, intl, ignoreBackground);
 		picker.type('>');
 		await expect(actions).resolves.toBeNull();
 		expect(searchActions).toHaveBeenCalledOnce();
 
-		const line = files.show(WORKSPACE, intl);
+		const line = files.show(WORKSPACE, intl, ignoreBackground);
 		await settle();
 		picker.type(':12');
 		await settle();
@@ -270,7 +275,7 @@ describe('FileQuickOpen', () => {
 		first.record(WORKSPACE, resource('/outside/notes.txt'));
 		first.record(WORKSPACE, resource('/repo/src/alpha.ts'));
 
-		const removing = first.show(WORKSPACE, intl);
+		const removing = first.show(WORKSPACE, intl, ignoreBackground);
 		await settle();
 		picker.press('notes.txt', 'remove');
 		expect(shown(picker)).toEqual(['- recently opened', 'alpha.ts']);
@@ -281,14 +286,14 @@ describe('FileQuickOpen', () => {
 		await removing;
 
 		const next = quickOpen(sessions, picker, { storage });
-		void next.show(WORKSPACE, intl);
+		void next.show(WORKSPACE, intl, ignoreBackground);
 		await settle();
 		expect(shown(picker)).toEqual(['- recently opened', 'alpha.ts']);
 		picker.type('>');
 		await settle();
 
 		first.retain(new Set());
-		void quickOpen(sessions, picker, { storage }).show(WORKSPACE, intl);
+		void quickOpen(sessions, picker, { storage }).show(WORKSPACE, intl, ignoreBackground);
 		await settle();
 		expect(shown(picker)).toEqual([]);
 	});
@@ -299,7 +304,7 @@ describe('FileQuickOpen', () => {
 		const picker = new Picker();
 		const files = quickOpen(sessions, picker);
 		files.record(WORKSPACE, resource('/repo/src/alpha.ts'));
-		void files.show(WORKSPACE, intl);
+		void files.show(WORKSPACE, intl, ignoreBackground);
 		picker.type('alpha');
 		await settle();
 		expect(shown(picker)).toEqual([

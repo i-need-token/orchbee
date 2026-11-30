@@ -16,7 +16,7 @@ import { QuickOpenRun, type QuickOpenTexts } from './QuickOpenRun';
 import type { QuickOpenEntry, QuickOpenUpdate, QuickOpenValue } from './quick-open-picks';
 
 /** The file a person chose in Quick Open, and where in it to go. */
-interface FileQuickOpenChoice {
+export interface FileQuickOpenChoice {
 	/**
 	 * It came from the history or was typed, so it may lie past the root and opens through the
 	 * backend's Quick Open grant.
@@ -31,6 +31,7 @@ interface FileQuickOpenChoice {
 interface FileQuickOpenPicker {
 	pick(request: {
 		readonly entries: readonly QuickOpenEntry[];
+		readonly onAcceptInBackground: (value: QuickOpenValue) => void;
 		readonly onButton: (value: QuickOpenValue, buttonId: string) => void;
 		readonly placeholder: string;
 		readonly provide: (
@@ -84,11 +85,13 @@ export class FileQuickOpen {
 
 	/**
 	 * Shows Quick Open for a Workspace and answers the file chosen, or null once it closes without
-	 * one or the signal aborts.
+	 * one or the signal aborts. A file chosen in the background goes to `openInBackground`, and Quick
+	 * Open stays.
 	 */
 	async show(
 		workspaceId: string,
 		intl: IntlShape,
+		openInBackground: (choice: FileQuickOpenChoice) => void,
 		signal?: AbortSignal,
 	): Promise<FileQuickOpenChoice | null> {
 		if (signal?.aborted === true) return null;
@@ -115,28 +118,34 @@ export class FileQuickOpen {
 				lists: record.lists,
 			},
 		});
+		const choiceOf = ({ resource, source }: QuickOpenValue): FileQuickOpenChoice => ({
+			granted: source !== 'file',
+			range: run.range,
+			resource,
+			workspaceId,
+		});
 		this.#showing += 1;
 		try {
 			const outcome = await picker.pick({
 				entries: [],
+				onAcceptInBackground: (value) => openInBackground(choiceOf(value)),
 				onButton: run.press,
 				placeholder: intl.formatMessage(fileSearchMessages.placeholder),
 				provide: run.provide,
 				signal: ended.signal,
 			});
-			if (outcome.kind !== 'accepted') return null;
-			return {
-				granted: outcome.value.source !== 'file',
-				range: run.range,
-				resource: outcome.value.resource,
-				workspaceId,
-			};
+			return outcome.kind === 'accepted' ? choiceOf(outcome.value) : null;
 		} finally {
 			this.#showing -= 1;
 			signal?.removeEventListener('abort', end);
 			run.dispose();
 			hold.release();
 		}
+	}
+
+	/** The files of a Workspace's history, the most recently opened first. */
+	recent(workspaceId: string): readonly FileResource[] {
+		return this.#record(workspaceId).history.entries;
 	}
 
 	/** A file the Workspace's overlay showed, which becomes its history's most recent. */

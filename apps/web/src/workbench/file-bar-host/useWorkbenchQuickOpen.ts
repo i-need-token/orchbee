@@ -16,8 +16,8 @@ import {
 import * as React from 'react';
 
 import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
-import { FileQuickOpen } from '../../file-search';
-import type { FileRecordStorage, FileSessionRegistry } from '../../file-session';
+import { FileQuickOpen, type FileQuickOpenChoice } from '../../file-search';
+import type { FileRecordStorage, FileResource, FileSessionRegistry } from '../../file-session';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
@@ -25,6 +25,11 @@ import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-plat
 import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import { workbenchQuickNavigateKeys } from './workbenchQuickNavigateKeys';
+
+interface WorkbenchQuickOpen {
+	/** The files a Workspace's overlay showed, the most recent first. */
+	readonly recentFiles: (workspaceId: string) => readonly FileResource[];
+}
 
 interface UseWorkbenchQuickOpenOptions {
 	readonly actionRuntime: ActionRuntime;
@@ -48,6 +53,8 @@ const NAVIGATION_CATEGORY = {
 	id: 'navigation',
 	title: workbenchMessages.actionCategoryNavigation,
 };
+
+const NO_FILES: readonly FileResource[] = [];
 
 const ENABLED: ActionAvailability = { kind: 'enabled' };
 const HIDDEN: ActionAvailability = { kind: 'hidden' };
@@ -87,7 +94,7 @@ export function useWorkbenchQuickOpen({
 	shortcutPlatform,
 	workspaceId,
 	workspaceIds,
-}: UseWorkbenchQuickOpenOptions): void {
+}: UseWorkbenchQuickOpenOptions): WorkbenchQuickOpen {
 	const intl = useOrchbeeIntl();
 	const { openFile, typedRuntime, workspaceTabs } = fileOverlay;
 	// A typed `>` opens Action search, whose list the keys then type into.
@@ -141,6 +148,23 @@ export function useWorkbenchQuickOpen({
 		recordActive();
 		return state.subscribe(recordActive);
 	}, [quickOpen, workspaceId, workspaceTabs]);
+	// VS Code's Quick Open opens a pinned editor, and focuses it unless it opened in the background.
+	const openChoice = useMemoizedFn((choice: FileQuickOpenChoice, focus: boolean) =>
+		openFile(
+			{
+				focus,
+				grant: choice.granted ? 'quick-open' : undefined,
+				preview: false,
+				resource: choice.resource,
+				selection: choice.range ?? undefined,
+				workspaceId: choice.workspaceId,
+			},
+			{ scope: actionScope, source: 'programmatic' },
+		),
+	);
+	const openInBackground = useMemoizedFn((choice: FileQuickOpenChoice) => {
+		reportActionOutcome('programmatic', () => openChoice(choice, false));
+	});
 	const quickNavigateKeys = useMemoizedFn((actionId: string) =>
 		workbenchQuickNavigateKeys(scopedShortcutBindings, actionId, shortcutPlatform),
 	);
@@ -164,22 +188,12 @@ export function useWorkbenchQuickOpen({
 							const choice = await quickOpen.show(
 								workspaceId,
 								intl,
+								openInBackground,
 								AbortSignal.any([context.signal, registered.signal]),
 							);
 							if (choice === null) return { kind: 'cancelled' };
 							context.markCommitted();
-							// VS Code's Quick Open opens a pinned editor and focuses it.
-							return openFile(
-								{
-									focus: true,
-									grant: choice.granted ? 'quick-open' : undefined,
-									preview: false,
-									resource: choice.resource,
-									selection: choice.range ?? undefined,
-									workspaceId: choice.workspaceId,
-								},
-								{ scope: actionScope, source: 'programmatic' },
-							).completion;
+							return openChoice(choice, true).completion;
 						},
 					},
 					// VS Code parity: workbench.action.quickOpen.
@@ -221,11 +235,14 @@ export function useWorkbenchQuickOpen({
 	}, [
 		actionScope,
 		intl,
-		openFile,
+		openChoice,
+		openInBackground,
 		quickInput,
 		quickNavigateKeys,
 		quickOpen,
 		typedRuntime,
 		workspaceId,
 	]);
+	const recentFiles = useMemoizedFn((id: string) => quickOpen?.recent(id) ?? NO_FILES);
+	return { recentFiles };
 }

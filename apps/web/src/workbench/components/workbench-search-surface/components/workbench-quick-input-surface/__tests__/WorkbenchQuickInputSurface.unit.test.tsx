@@ -14,6 +14,7 @@ function renderSurface(): WorkbenchQuickInputSessions {
 	render(
 		<OrchbeeI18nProvider locale='en-US'>
 			<WorkbenchQuickInputSurface
+				isCovered={() => false}
 				platform='standard'
 				returnFocus={() => undefined}
 				sessions={sessions}

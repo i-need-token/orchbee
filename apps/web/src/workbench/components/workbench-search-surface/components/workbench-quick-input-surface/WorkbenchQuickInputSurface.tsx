@@ -30,10 +30,19 @@ import styles from './WorkbenchQuickInputSurface.module.css';
 
 type QuickPickRange = readonly [start: number, end: number];
 
+type QuickPickIcon = NonNullable<
+	Extract<
+		Extract<WorkbenchQuickInputSession, { readonly kind: 'pick' }>['rows'][number],
+		{ readonly kind: 'item' }
+	>['icon']
+>;
+
 /** An open picker is the narrowest keyboard scope, so its own bindings win while it has focus. */
 const QUICK_INPUT_SCOPE: WorkbenchKeyboardScope = { kind: 'quick-input' };
 
 interface WorkbenchQuickInputSurfaceProps {
+	/** Whether what shows in front covers an element, which cannot take the keys back then. */
+	readonly isCovered: (element: HTMLElement) => boolean;
 	/** Which platform's keys a pick's list answers to. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** Gives the keys to what shows in front, once what held them before the quick input is gone. */
@@ -43,6 +52,7 @@ interface WorkbenchQuickInputSurfaceProps {
 
 /** The current quick input session, placed like unified search; nothing while none is open. */
 export function WorkbenchQuickInputSurface({
+	isCovered,
 	platform,
 	returnFocus,
 	sessions,
@@ -50,7 +60,7 @@ export function WorkbenchQuickInputSurface({
 	const session = React.useSyncExternalStore(sessions.subscribe, sessions.getSnapshot);
 	// Each session's dialog in turn, which the keys leave once its session ends.
 	const surfaceReference = React.useRef<HTMLDivElement>(null);
-	useWorkbenchQuickInputFocusReturn(sessions, surfaceReference, returnFocus);
+	useWorkbenchQuickInputFocusReturn(sessions, surfaceReference, isCovered, returnFocus);
 	return session === null ? null : (
 		<QuickInputSession
 			key={session.id}
@@ -60,6 +70,13 @@ export function WorkbenchQuickInputSurface({
 			surfaceReference={surfaceReference}
 		/>
 	);
+}
+
+/** Right with the cursor at the end of a pick's text, which VS Code's accept in the background is. */
+function acceptsInBackground(event: React.KeyboardEvent<HTMLInputElement>): boolean {
+	if (event.key !== 'ArrowRight' || event.shiftKey || event.nativeEvent.isComposing) return false;
+	const { selectionEnd, selectionStart, value } = event.currentTarget;
+	return selectionStart === value.length && selectionEnd === value.length;
 }
 
 function QuickInputSession({
@@ -126,6 +143,9 @@ function QuickInputSession({
 			case 'Enter':
 				if (event.nativeEvent.isComposing) return;
 				sessions.accept(session.id);
+				break;
+			case 'ArrowRight':
+				if (!acceptsInBackground(event) || !sessions.acceptInBackground(session.id)) return;
 				break;
 			default:
 				if (!onListKey(event)) return;
@@ -200,7 +220,7 @@ function QuickInputSession({
 							ref={setResults}
 							role='listbox'
 						>
-							{!hasChoices ? (
+							{!hasChoices && !busy ? (
 								<div className={styles['empty']}>{empty}</div>
 							) : (
 								shown.map((row, index) =>
@@ -220,13 +240,14 @@ function QuickInputSession({
 											id={`${listId}-${row.id}`}
 											key={row.id}
 											role='option'
+											onAuxClick={(event) => {
+												if (event.button === 1) sessions.acceptInBackground(session.id, row.id);
+											}}
 											onClick={() => sessions.accept(session.id, row.id)}
 											onPointerDown={(event) => event.preventDefault()}
 										>
 											<span className={styles['rowIcon']}>
-												{row.icon === undefined ? null : (
-													<FileIcon name={row.icon.name} path={row.icon.path} />
-												)}
+												<RowIcon icon={row.icon} />
 											</span>
 											<span
 												className={styles['rowContent']}
@@ -265,6 +286,15 @@ function QuickInputSession({
 				</div>
 			</DialogContent>
 		</Dialog>
+	);
+}
+
+function RowIcon({ icon }: { readonly icon: QuickPickIcon | undefined }): React.ReactNode {
+	if (icon === undefined) return null;
+	return icon.kind === 'file' ? (
+		<FileIcon name={icon.name} path={icon.path} />
+	) : (
+		<ProductIcon name={icon.name} />
 	);
 }
 
