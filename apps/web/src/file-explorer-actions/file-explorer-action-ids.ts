@@ -18,6 +18,7 @@ export const FILE_EXPLORER_ACTION_IDS = {
 	newFile: 'file-explorer.file.new',
 	newFolder: 'file-explorer.folder.new',
 	openInTerminal: 'file-explorer.terminal.open',
+	openPreview: 'file-explorer.file.open-preview',
 	openToSide: 'file-explorer.file.open-to-side',
 	paste: 'file-explorer.items.paste',
 	redo: 'file-explorer.operation.redo',
@@ -42,6 +43,7 @@ export interface FileExplorerActionCatalog {
 	readonly [FILE_EXPLORER_ACTION_IDS.newFile]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.newFolder]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.openInTerminal]: ActionSignature<void>;
+	readonly [FILE_EXPLORER_ACTION_IDS.openPreview]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.openToSide]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.paste]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.redo]: ActionSignature<void>;

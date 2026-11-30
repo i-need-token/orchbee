@@ -30,17 +30,26 @@ import {
 const WORKSPACE = 'workspace';
 
 /** What VS Code's menu knows of the item it is for and of the Explorer's clipboard. */
-type MenuContext = Readonly<Record<VSCodeContextKey, boolean>>;
+type MenuContext = Readonly<Record<VSCodeContextKey, boolean>> & {
+	readonly resourceLangId: 'markdown' | 'plaintext';
+};
+
+/** A menu's target, and the row a right click asks for it with. */
+interface MenuRequest {
+	readonly clicked: string | null;
+	readonly target: ExplorerMenuTarget;
+}
 
 /**
  * The row a right click asks for each menu with, which takes the focus as it does; the empty space
  * below the rows stands for the root and leaves no row focused.
  */
-const CLICKED: Readonly<Record<ExplorerMenuTarget, string | null>> = {
-	file: '/w/a.txt',
-	folder: '/w/docs',
-	root: null,
-};
+const REQUESTS: readonly MenuRequest[] = [
+	{ clicked: '/w/a.txt', target: 'file' },
+	{ clicked: '/w/b.md', target: 'file' },
+	{ clicked: '/w/docs', target: 'folder' },
+	{ clicked: null, target: 'root' },
+];
 
 /**
  * The items Orchbee adds to VS Code's menu, where they stand among VS Code's: in an existing group
@@ -86,7 +95,7 @@ function compareVSCodeMenuItems(first: VSCodeMenuItem, second: VSCodeMenuItem): 
  * is a resource of the file system that can be written and moved to the trash, as on a local disk,
  * and nothing is cut or copied.
  */
-function contextOf(target: ExplorerMenuTarget): MenuContext {
+function contextOf({ clicked, target }: MenuRequest): MenuContext {
 	return {
 		explorerResourceIsFolder: target !== 'file',
 		explorerResourceIsRoot: target === 'root',
@@ -94,6 +103,7 @@ function contextOf(target: ExplorerMenuTarget): MenuContext {
 		explorerResourceReadonly: false,
 		fileCopied: false,
 		isFileSystemResource: true,
+		resourceLangId: clicked?.endsWith('.md') === true ? 'markdown' : 'plaintext',
 		resourceSet: true,
 	};
 }
@@ -102,6 +112,7 @@ function holds(condition: VSCodeCondition | undefined, context: MenuContext): bo
 	if (condition === undefined) return true;
 	if ('and' in condition) return condition.and.every((part) => holds(part, context));
 	if ('not' in condition) return !holds(condition.not, context);
+	if ('equals' in condition) return context[condition.key] === condition.equals;
 	return context[condition.key];
 }
 
@@ -110,8 +121,8 @@ function holds(condition: VSCodeCondition | undefined, context: MenuContext): bo
  * group, each in its alternative's place when `alternative` asks for it. Orchbee's English titles end
  * in an ellipsis where VS Code's end in three dots.
  */
-function expectedGroups(target: ExplorerMenuTarget, alternative: boolean): ShownItem[][] {
-	const context = contextOf(target);
+function expectedGroups(request: MenuRequest, alternative: boolean): ShownItem[][] {
+	const context = contextOf(request);
 	const groups = new Map<string, ShownItem[]>();
 	for (const item of [...VSCODE_EXPLORER_CONTEXT, ...ORCHBEE_ADDITIONS].sort(
 		compareVSCodeMenuItems,
@@ -163,6 +174,7 @@ const NO_UNDO: FileUndoStack = {
 async function createHarness() {
 	const port = new MemoryFileSessionPort({ capabilities: ['files', 'files-edit'] });
 	port.writeFile('/w/a.txt', 'a');
+	port.writeFile('/w/b.md', 'b');
 	port.writeFile('/w/deep/a/b/c.txt', 'c');
 	port.writeFile('/w/docs/d.md', 'd');
 	port.setRoot(WORKSPACE, '/w');
@@ -270,14 +282,14 @@ describe('Explorer context menu', () => {
 	it('shows VS Code’s menu for a file, a folder and the root: its items, groups and titles', async () => {
 		const { menu, model } = await createHarness();
 		for (const alternative of [false, true]) {
-			for (const target of ['file', 'folder', 'root'] as const) {
-				const clicked = CLICKED[target];
+			for (const request of REQUESTS) {
+				const { clicked, target } = request;
 				model.setSelection(clicked === null ? [] : [clicked]);
 				model.setFocus(clicked);
-				expect({ alternative, target, groups: shownGroups(menu(target, alternative)) }).toEqual({
+				expect({ alternative, request, groups: shownGroups(menu(target, alternative)) }).toEqual({
 					alternative,
-					target,
-					groups: expectedGroups(target, alternative),
+					request,
+					groups: expectedGroups(request, alternative),
 				});
 			}
 		}

@@ -8,7 +8,7 @@ import {
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
-import { fileExplorerMessages, workbenchMessages } from '@orchbee/i18n';
+import { fileExplorerMessages, markdownPreviewMessages, workbenchMessages } from '@orchbee/i18n';
 
 import {
 	FILE_EXPLORER_ACTION_IDS,
@@ -23,6 +23,7 @@ import {
 	type FilePathRules,
 	type FileWorkspaceSession,
 } from '../../file-session';
+import { isMarkdownPath } from '../../markdown-preview';
 import { canOpenExplorerItem } from '../model/canOpenExplorerItem';
 import type { ExplorerItem } from '../model/explorer-item';
 import { explorerContext } from '../model/explorerContext';
@@ -46,7 +47,7 @@ interface FileExplorerActionsOptions {
 	readonly findInFolders: (includes: string) => void;
 	/** This computer's file manager, where Reveal in File Explorer shows items; null offers none. */
 	readonly localFileHost: DesktopLocalFileHost | null;
-	/** Opens a file in the file overlay, where Open to the Side opens the files. */
+	/** Opens a file in the file overlay, where Open to the Side opens the files and Open Preview one. */
 	readonly openFile: FileOverlayOpenFile;
 	/** The Explorer's own scope. */
 	readonly scope: ActionScope;
@@ -108,6 +109,11 @@ function focusedItem(shown: ShownTree): ExplorerItem | null {
 	return (
 		shown.model.rowAt(index).segments.find((segment) => segment.key === focus)?.element ?? null
 	);
+}
+
+/** Whether the item is a file whose Markdown preview the overlay can open. */
+function isMarkdownItem(item: ExplorerItem): boolean {
+	return canOpenExplorerItem(item) && isMarkdownPath(item.path);
 }
 
 /** The folders VS Code's Find in Folder searches: each folder, and each file's. */
@@ -252,6 +258,44 @@ export function registerFileExplorerActions({
 				id: FILE_EXPLORER_ACTION_IDS.openToSide,
 				input: noActionInput,
 				title: fileExplorerMessages.openToSide,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: VIEW_CATEGORY,
+				execution,
+				// VS Code offers it while the focused row is a Markdown file's.
+				getAvailability: (context) => {
+					const shown = shownTree();
+					if (shown === null || rowAvailability(context).kind === 'hidden') return HIDDEN;
+					const focused = focusedItem(shown);
+					return focused !== null && isMarkdownItem(focused) ? ENABLED : HIDDEN;
+				},
+				handler: {
+					execute: (context) => {
+						const shown = shownTree();
+						if (shown === null || session === null) return TREE_CHANGED;
+						// VS Code previews each selected file in its one preview, which stays on the last.
+						const file = explorerContext(shown).filter(isMarkdownItem).at(-1);
+						if (file === undefined) return { kind: 'unchanged' };
+						context.markCommitted();
+						const resource = { key: filePathKey(file.path, shown.rules), path: file.path };
+						return openFile(
+							{
+								focus: true,
+								markdownPreview: { kind: 'markdown-preview', locked: false, resource },
+								preview: false,
+								workspaceId: session.workspaceId,
+							},
+							{ scope, source: 'programmatic' },
+						).completion;
+					},
+				},
+				// VS Code parity: markdown.showPreview.
+				id: FILE_EXPLORER_ACTION_IDS.openPreview,
+				input: noActionInput,
+				title: markdownPreviewMessages.openPreview,
 			}),
 		),
 		typedRuntime.register(
