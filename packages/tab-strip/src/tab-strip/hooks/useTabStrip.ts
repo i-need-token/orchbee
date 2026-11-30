@@ -78,7 +78,7 @@ import { useTabStripActions } from './useTabStripActions';
 import { DEFAULT_TAB_STRIP_MESSAGES } from '../constants/default-tab-strip-messages';
 import type { TabStripMessages, TabStripMoveDirection } from '../types/tab-strip-messages';
 import type { TabStripViewModel } from '../types/tab-strip-view-model';
-import type { TabStripOptions } from '../types/tab-strip-options';
+import type { TabStripCloseCallback, TabStripOptions } from '../types/tab-strip-options';
 import {
 	TAB_SIZE,
 	TAB_BOUNDS_ANIMATION_DURATION_MS,
@@ -297,13 +297,26 @@ export function useTabStrip(
 	dragRef.current = drag;
 	onDraggingChangeRef.current = onDraggingChange;
 	currentModelRef.current = model;
+	const closeHostedTabs = useMemoizedFn<
+		void,
+		Parameters<TabStripCloseCallback>,
+		ReturnType<TabStripCloseCallback>
+	>((context, request) => {
+		const tabId = request.tabIds[0];
+		const source = request.closeSource;
+		const markLeft =
+			horizontal && request.tabIds.length === 1 && tabId !== undefined && source !== 'non-ui'
+				? () => enterTabClosingMode(tabId, source)
+				: undefined;
+		return requireDefined(onCloseTabs)(context, { ...request, markLeft });
+	});
 	const actions = useTabStripActions({
 		actionRuntime,
 		messages,
 		model,
 		onNewTab,
 		getTabCreationAvailability,
-		onCloseTabs,
+		onCloseTabs: onCloseTabs === undefined ? undefined : closeHostedTabs,
 		onSelectTab,
 		onTabsChange,
 		parentActionScope,
@@ -671,38 +684,8 @@ export function useTabStrip(
 		const closingTitles = beforeClose.tabs
 			.filter((tab) => ids.includes(tab.id))
 			.map((tab) => tab.title || messages.newTabTitle);
-		if (horizontal && source !== 'non-ui' && ids.length === 1 && horizontalLayout) {
-			const removedId = requireDefined(ids[0]);
-			const removedModelIndex = beforeClose.tabs.findIndex((tab) => tab.id === removedId);
-			const removedTab = beforeClose.tabs[removedModelIndex];
-			const removedVisualIndex = items.findIndex(
-				(item) => item.type === 'tab' && item.tab.id === removedId,
-			);
-			const removedBounds = horizontalLayout.bounds[removedVisualIndex];
-			const remainingTabs = beforeClose.tabs.filter((tab) => tab.id !== removedId);
-			const nextActive = remainingTabs[Math.min(removedModelIndex, remainingTabs.length - 1)];
-			const nextVisualIndex = nextActive
-				? items.findIndex((item) => item.type === 'tab' && item.tab.id === nextActive.id)
-				: -1;
-			const nextActiveBounds = horizontalLayout.bounds[nextVisualIndex];
-			const trailing = horizontalLayout.bounds.at(-1);
-			if (removedTab && removedBounds && trailing) {
-				const width = calculateTabClosingModeWidth({
-					currentOverride: tabClosingMode?.width ?? null,
-					containerWidth: layoutWidth,
-					modelCountAfterRemoval: remainingTabs.length,
-					removedModelIndex,
-					removedWidth: removedBounds.width,
-					removedWasActive: beforeClose.activeTabId === removedId,
-					removedWasPinned: removedTab.pinned,
-					layoutDomain: horizontalLayout.domain,
-					trailingIdealRight: trailing.x + trailing.width,
-					tabOverlap: DEFAULT_TAB_STYLE_METRICS.tabOverlap,
-					...(nextActiveBounds === undefined ? {} : { nextActiveWidth: nextActiveBounds.width }),
-					...(nextActive === undefined ? {} : { nextActivePinned: nextActive.pinned }),
-				});
-				setTabClosingMode(width === null ? null : { width, source });
-			}
+		if (source !== 'non-ui' && ids.length === 1) {
+			enterTabClosingMode(requireDefined(ids[0]), source);
 		}
 		model.closeTabs(ids);
 		if (ids.length === 1) {
@@ -732,30 +715,27 @@ export function useTabStrip(
 		return () => window.clearTimeout(timer);
 	}, [tabClosingMode?.source, tabClosingMode?.width]);
 
+	const mouseInClosingModeBounds = useMemoizedFn((point: Readonly<{ x: number; y: number }>) => {
+		const element = stripRef.current;
+		if (!element) return false;
+		const bounds = getTabClosingModeWatchBounds(
+			element.getBoundingClientRect(),
+			getComputedStyle(element).direction === 'rtl',
+		);
+		return tabClosingModeContainsPoint(bounds, point);
+	});
 	// An open menu keeps closing mode, so the Tabs it was opened over hold still beneath it.
 	const menuOpen = menu !== null;
 	useEffect(() => {
 		if (tabClosingMode?.source !== 'mouse' || menuOpen) return;
 		const handlePointerMove = (event: PointerEvent) => {
-			const element = stripRef.current;
-			if (!element) return;
-			const rect = element.getBoundingClientRect();
-			const watchBounds = getTabClosingModeWatchBounds(
-				{
-					x: rect.left,
-					y: rect.top,
-					width: rect.width,
-					height: rect.height,
-				},
-				getComputedStyle(element).direction === 'rtl',
-			);
-			if (!tabClosingModeContainsPoint(watchBounds, { x: event.clientX, y: event.clientY })) {
+			if (!mouseInClosingModeBounds({ x: event.clientX, y: event.clientY })) {
 				setTabClosingMode(null);
 			}
 		};
 		window.addEventListener('pointermove', handlePointerMove);
 		return () => window.removeEventListener('pointermove', handlePointerMove);
-	}, [menuOpen, stripRef, tabClosingMode?.source]);
+	}, [menuOpen, mouseInClosingModeBounds, tabClosingMode?.source]);
 
 	useEffect(() => {
 		if (!menu && !drag?.started) return;
@@ -831,6 +811,44 @@ export function useTabStrip(
 	const horizontalLayout = horizontalLayoutProjection?.layout ?? null;
 	const horizontalActivationGeometryKey =
 		horizontalLayoutProjection?.activationIndependentGeometryKey ?? null;
+
+	const enterTabClosingMode = useMemoizedFn(
+		(removedId: string, source: Exclude<TabCloseSource, 'non-ui'>): void => {
+			if (!horizontalLayout) return;
+			// A server may accept the close after the mouse has left the strip.
+			const point = lastMousePositionRef.current;
+			if (source === 'mouse' && point !== null && !mouseInClosingModeBounds(point)) return;
+			const removedModelIndex = snapshot.tabs.findIndex((tab) => tab.id === removedId);
+			const removedTab = snapshot.tabs[removedModelIndex];
+			const removedVisualIndex = items.findIndex(
+				(item) => item.type === 'tab' && item.tab.id === removedId,
+			);
+			const removedBounds = horizontalLayout.bounds[removedVisualIndex];
+			const trailing = horizontalLayout.bounds.at(-1);
+			if (!removedTab || !removedBounds || !trailing) return;
+			const nextActive =
+				snapshot.tabs[removedModelIndex + 1] ?? snapshot.tabs[removedModelIndex - 1];
+			const nextVisualIndex = nextActive
+				? items.findIndex((item) => item.type === 'tab' && item.tab.id === nextActive.id)
+				: -1;
+			const nextActiveBounds = horizontalLayout.bounds[nextVisualIndex];
+			const width = calculateTabClosingModeWidth({
+				currentOverride: tabClosingMode?.width ?? null,
+				containerWidth: layoutWidth,
+				modelCountAfterRemoval: snapshot.tabs.length - 1,
+				removedModelIndex,
+				removedWidth: removedBounds.width,
+				removedWasActive: snapshot.activeTabId === removedId,
+				removedWasPinned: removedTab.pinned,
+				layoutDomain: horizontalLayout.domain,
+				trailingIdealRight: trailing.x + trailing.width,
+				tabOverlap: DEFAULT_TAB_STYLE_METRICS.tabOverlap,
+				...(nextActiveBounds === undefined ? {} : { nextActiveWidth: nextActiveBounds.width }),
+				...(nextActive === undefined ? {} : { nextActivePinned: nextActive.pinned }),
+			});
+			setTabClosingMode(width === null ? null : { width, source });
+		},
+	);
 
 	useEffect(() => {
 		const runtime = horizontalAnimationRuntimeRef.current;

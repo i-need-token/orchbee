@@ -184,6 +184,36 @@ test('keeps Close at the trailing edge until it must share the status slot', asy
 	await expect(status).toBeHidden();
 });
 
+for (const width of [1280, 820]) {
+	test(`continues closing the first hosted tab at the same pointer position at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto('/?hostedClose');
+		const first = tabs(page).first();
+		const close = first.locator('[data-tab-close-target]');
+		await first.locator('[data-tab-hit-target]').hover({ position: { x: 4, y: 4 } });
+		await expect(close).toBeVisible();
+		const initial = await close.boundingBox();
+		if (!initial) throw new Error('Expected a close target for the first tab.');
+		const point = { x: initial.x + initial.width / 2, y: initial.y + initial.height / 2 };
+		for (let sequence = 2; sequence <= 4; sequence += 1) {
+			await page.mouse.click(point.x, point.y);
+			await expect(first).toHaveAttribute('data-tab-id', `hosted-${sequence}`);
+			await expect(first).toHaveAttribute('data-active', 'true');
+			await expect(close).toBeVisible();
+			await expect
+				.poll(async () => Math.abs(((await close.boundingBox())?.x ?? 0) - initial.x))
+				.toBeLessThanOrEqual(1);
+		}
+
+		await page.mouse.move(point.x, point.y + 160);
+		await expect(page.getByRole('tablist', { name: 'Tabs' })).not.toHaveAttribute(
+			'data-tab-closing-mode',
+		);
+	});
+}
+
 test('hides shared separators at the declutter count', async ({ page }) => {
 	await addTabs(page, 11);
 	expect(

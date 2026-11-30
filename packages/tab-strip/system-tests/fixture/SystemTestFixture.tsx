@@ -150,21 +150,29 @@ const tooltipStatus = new Map<string, TabStatusAdornment>([
 	],
 ]);
 
+const hostedTabs: TabData[] = Array.from({ length: 18 }, (_, index) => ({
+	group: null,
+	id: `hosted-${index + 1}`,
+	pinned: false,
+	title: `Terminal ${index + 1}`,
+}));
+
 export function SystemTestFixture(): ReactNode {
-	const model = useMemo(
-		() =>
-			new TabModel({
-				tabs: new URLSearchParams(window.location.search).has('alerts')
-					? initialTabs.map((tab, index) => ({
-							...tab,
-							alertState: alertGalleryStates[index] ?? 'none',
-						}))
-					: initialTabs,
-				groups: initialGroups,
-				activeTabId: 'tabs-source',
-			}),
-		[],
-	);
+	const fixtureParams = new URLSearchParams(window.location.search);
+	const hostedClose = fixtureParams.has('hostedClose');
+	const [model, setModel] = useState(() => {
+		if (hostedClose) return new TabModel({ tabs: hostedTabs, activeTabId: 'hosted-1' });
+		return new TabModel({
+			tabs: fixtureParams.has('alerts')
+				? initialTabs.map((tab, index) => ({
+						...tab,
+						alertState: alertGalleryStates[index] ?? 'none',
+					}))
+				: initialTabs,
+			groups: initialGroups,
+			activeTabId: 'tabs-source',
+		});
+	});
 	const snapshot = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
 	const [orientation, setOrientation] = useState(TabStripOrientation.Horizontal);
 	const thumbnailSources = useMemo(
@@ -172,7 +180,7 @@ export function SystemTestFixture(): ReactNode {
 		[],
 	);
 	const activeTab = snapshot.tabs.find((tab) => tab.id === snapshot.activeTabId);
-	const tabTooltips = new URLSearchParams(window.location.search).has('tabTooltips');
+	const tabTooltips = fixtureParams.has('tabTooltips');
 
 	return (
 		<div className='fixture-shell'>
@@ -201,6 +209,22 @@ export function SystemTestFixture(): ReactNode {
 				<TabStrip
 					model={model}
 					orientation={orientation}
+					onCloseTabs={
+						hostedClose
+							? async (context, request) => {
+									await Promise.resolve();
+									context.markCommitted();
+									setModel((previous) => {
+										const { activeTabId, tabs } = previous.getSnapshot();
+										const next = new TabModel({ activeTabId, tabs });
+										next.closeTabs(request.tabIds);
+										return next;
+									});
+									request.markLeft?.();
+									return { kind: 'completed' };
+								}
+							: undefined
+					}
 					// A product host asks for the name; the fixture leaves every group it names unnamed.
 					onNameGroup={(request) => request.commit('')}
 					getHoverCardThumbnailSource={(tab) => thumbnailSources.get(tab.id) ?? null}

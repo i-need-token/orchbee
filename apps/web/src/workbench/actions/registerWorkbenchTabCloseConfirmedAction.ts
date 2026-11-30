@@ -111,13 +111,10 @@ export function registerWorkbenchTabCloseConfirmedAction({
 				execute: async (context, input) => {
 					const tabs = shownTabs(input);
 					if (tabs === null) return { code: 'scope-changed', kind: 'blocked' };
-					return closeReturningToTerminal(
-						authority,
-						context,
-						closureFor(tabs),
-						beginTerminalHandover(),
+					return closeReturningToTerminal(authority, context, closureFor(tabs), {
 						focusAfterTabClose,
-					);
+						handover: beginTerminalHandover(),
+					});
 				},
 			},
 			id: WORKBENCH_ACTION_IDS.closeTabConfirmed,

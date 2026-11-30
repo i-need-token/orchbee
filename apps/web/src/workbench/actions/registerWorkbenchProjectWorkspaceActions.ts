@@ -158,7 +158,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 		context: ActionExecutionContext,
 		closure: WorkbenchAuthorityClosure,
 	): Promise<ActionResult<void>> =>
-		closeReturningToTerminal(authority, context, closure, beginTerminalHandover?.());
+		closeReturningToTerminal(authority, context, closure, { handover: beginTerminalHandover?.() });
 	const workspaceCloseConfirmation = (input: WorkbenchWorkspaceInput) => ({
 		cancelLabel: workbenchMessages.panelCancel,
 		confirmLabel: workbenchMessages.panelClose,

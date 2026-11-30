@@ -738,18 +738,16 @@ export function useWorkbench({
 	const closeSharedTabs = async (
 		context: Parameters<TabStripCloseCallback>[0],
 		decider: WorkbenchAuthority,
-		tabIds: readonly string[],
+		request: Parameters<TabStripCloseCallback>[1],
 	): Promise<ActionResult<void>> => {
 		const activeContext = projectWorkspaceRuntime.getActiveTerminalContext();
 		if (activeContext === null) return ACTIVE_TAB_UNAVAILABLE;
-		const closure = sharedTabsClosure(activeContext, tabIds);
-		const result = await closeReturningToTerminal(
-			decider,
-			context,
-			closure,
-			focusRouting.beginTerminalHandover(),
-			actions.focusAfterTabClose,
-		);
+		const closure = sharedTabsClosure(activeContext, request.tabIds);
+		const result = await closeReturningToTerminal(decider, context, closure, {
+			focusAfterTabClose: actions.focusAfterTabClose,
+			handover: focusRouting.beginTerminalHandover(),
+			markLeft: request.markLeft,
+		});
 		if (result.kind !== 'blocked' || result.code !== 'confirmation-required') return result;
 		// The question is its own Action, because this one has already asked the authority.
 		actions.invoke(
@@ -766,7 +764,7 @@ export function useWorkbench({
 	>((context, request) =>
 		context.signal.aborted
 			? { kind: 'cancelled' }
-			: closeSharedTabs(context, authorityNotice.authority, request.tabIds),
+			: closeSharedTabs(context, authorityNotice.authority, request),
 	);
 	const actions = useWorkbenchActions({
 		agentObservationSource,

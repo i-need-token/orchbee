@@ -34,6 +34,8 @@ export type TabStripTabCreationIntent =
 
 interface TabStripCloseRequest {
 	readonly closeSource: TabCloseSource;
+	/** Tell the strip when the accepted close takes its Tab out of view. */
+	readonly markLeft?: (() => void) | undefined;
 	readonly tabIds: readonly string[];
 }
 

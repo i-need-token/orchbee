@@ -674,6 +674,53 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		await waitFor(() => expect(document.activeElement).toBe(terminalInput(1)));
 	});
 
+	it('hands the keyboard to the next Tab after closing the first from the strip', async () => {
+		const before = navigationSnapshot(
+			1,
+			[ORCHBEE],
+			[{ label: 'Primary', sequence: 1, tabs: [snapshotTab(1), snapshotTab(2), snapshotTab(3)] }],
+		);
+		const after = navigationSnapshot(
+			2,
+			[ORCHBEE],
+			[{ label: 'Primary', sequence: 1, tabs: [snapshotTab(2), snapshotTab(3)] }],
+		);
+		const projectWorkspaceRuntime = createSnapshotRuntime(before);
+		const close = vi.fn<WorkbenchAuthority['close']>(async (context) => {
+			context.markCommitted();
+			publishSnapshot(projectWorkspaceRuntime, before, [fixtureTabId(1)]);
+			context.markLeft?.();
+			await Promise.resolve();
+			publishSnapshot(projectWorkspaceRuntime, after);
+			return { kind: 'completed' };
+		});
+		renderWorkbench({
+			authority: { ...inertWorkbenchAuthority(), close },
+			projectWorkspaceRuntime,
+			terminalSurface: FocusTestTerminalSurface,
+		});
+
+		const model = activeTerminalContext(projectWorkspaceRuntime).tabModel;
+		act(() => {
+			model.selectTab(fixtureTabId(3));
+			model.selectTab(fixtureTabId(1));
+		});
+		await waitFor(() => expect(document.activeElement).toBe(terminalInput(1)));
+		const first = screen.getByRole('tab', { name: /^Tab 1\b/u });
+		fireEvent.mouseEnter(first);
+		fireEvent.click(within(first).getByRole('button', { name: /^Close\b/u }), { detail: 1 });
+
+		await waitFor(() => expect(document.activeElement).toBe(terminalInput(2)));
+		expect(activeTerminalContext(projectWorkspaceRuntime).tabModel.getSnapshot().activeTabId).toBe(
+			fixtureTabId(2),
+		);
+		expect(close).toHaveBeenCalledWith(expect.anything(), {
+			tabIds: [fixtureTabId(1)],
+			terminalContextId: fixtureContextId(1),
+			type: 'tabs-close-if-idle',
+		});
+	});
+
 	it('steps the sidebar aside in a narrow window and closes its overlay on Esc, a click outside, or a chosen row', async () => {
 		vi.stubGlobal('matchMedia', (query: string) => ({
 			addEventListener: () => {},

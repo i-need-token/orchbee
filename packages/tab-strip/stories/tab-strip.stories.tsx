@@ -1,4 +1,5 @@
 import { TabModel, TabStrip, TabStripOrientation } from '@orchbee/tab-strip';
+import { useState } from 'react';
 import type { Meta, StoryObj } from 'storybook-react-rsbuild';
 
 const model = new TabModel({
@@ -125,4 +126,25 @@ export const CompactControls: Story = {
 			</div>
 		),
 	],
+	render: function CompactControlsStory(args) {
+		const [currentModel, setModel] = useState(args.model);
+		return (
+			<TabStrip
+				ariaLabel={args.ariaLabel ?? 'Terminal tabs'}
+				model={currentModel}
+				orientation={args.orientation ?? TabStripOrientation.Horizontal}
+				showNewTabButton={args.showNewTabButton ?? true}
+				statusAdornments={args.statusAdornments}
+				onCloseTabs={(context, request) => {
+					const { activeTabId, groups, tabs } = currentModel.getSnapshot();
+					const next = new TabModel({ activeTabId, groups, tabs });
+					if (!next.closeTabs(request.tabIds)) return { kind: 'unchanged' };
+					context.markCommitted();
+					setModel(next);
+					request.markLeft?.();
+					return { kind: 'completed' };
+				}}
+			/>
+		);
+	},
 };
