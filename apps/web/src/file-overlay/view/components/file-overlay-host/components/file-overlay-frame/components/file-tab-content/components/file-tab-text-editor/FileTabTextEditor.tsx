@@ -11,6 +11,7 @@ import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workben
 import {
 	useFileOverlayHostContents,
 	useFileOverlayHostEditor,
+	useFileOverlayHostOfferContentFocus,
 	useFileOverlayHostPlatform,
 	useFileOverlayHostPublishTextEditor,
 } from '../../../../../../contexts/file-overlay-host-store';
@@ -39,7 +40,8 @@ function subscribeToNothing(): () => void {
 /**
  * The active tab's text editor with what VS Code gives an editor around it: the keys Monaco binds,
  * which no wider scope takes while focus is in the editor, the editor's commands as Actions that its
- * `Mod+K` keys and Action search run, and VS Code's editor menu in place of Monaco's.
+ * `Mod+K` keys and Action search run, and VS Code's editor menu in place of Monaco's. An ask for the
+ * keys reaches the text once the file shows, or the placeholder that says why it does not.
  */
 export function FileTabTextEditor({
 	document,
@@ -60,6 +62,16 @@ export function FileTabTextEditor({
 	const rootReference = useRef<HTMLDivElement>(null);
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
 	useFileOverlayHostPublishTextEditor(handle);
+	const kind = useSyncExternalStore(document.subscribe, () => document.getState().kind);
+	const placeholderShown = kind !== 'loading' && kind !== 'text';
+	const takeKeys = useMemoizedFn(() => {
+		if (placeholderShown) rootReference.current?.focus({ preventScroll: true });
+		else handle?.focus();
+	});
+	useFileOverlayHostOfferContentFocus(
+		tabId,
+		handle === null || kind === 'loading' ? null : takeKeys,
+	);
 	const actionScope = useFileTabEditorActions(handle, host);
 	const hasTextFocus = useMemoizedFn(() => handle?.hasTextFocus() === true);
 	useWorkbenchKeyboardScope(rootReference, {
@@ -71,7 +83,12 @@ export function FileTabTextEditor({
 	const menu = useFileTabEditorMenu(handle, host, platform);
 	return (
 		<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
-			<ContextMenuTrigger className={styles['root']} ref={rootReference}>
+			<ContextMenuTrigger
+				className={styles['root']}
+				ref={rootReference}
+				// The placeholder takes the keys as a whole, as VS Code's does.
+				tabIndex={placeholderShown ? -1 : undefined}
+			>
 				<runtime.CodeEditorTextView
 					document={document}
 					name={name}

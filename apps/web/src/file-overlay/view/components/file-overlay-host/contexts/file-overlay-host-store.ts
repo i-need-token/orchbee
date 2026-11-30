@@ -4,7 +4,9 @@ import {
 	createElement,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
+	useState,
 	useSyncExternalStore,
 	type ReactNode,
 } from 'react';
@@ -25,6 +27,7 @@ interface FileOverlayHostValue {
 	readonly changes: FileOverlayChanges | null;
 	readonly commands: FileOverlayCommands;
 	readonly contents: FileTabContents | null;
+	readonly contentFocus: FileTabContentFocus;
 	readonly dispatch: (event: FileOverlayEvent) => void;
 	readonly editor: FileOverlayEditorHost;
 	readonly focusRequest: FileOverlayFocusRequest;
@@ -66,9 +69,46 @@ export function createFileOverlayTextEditorSlot(): FileOverlayTextEditorSlot {
 	};
 }
 
+/**
+ * How an ask for the keys reaches the active tab's content, as VS Code focuses the editor it opens:
+ * the tab holds the keys until its content can take them, and keeps them if the person moved them
+ * on meanwhile.
+ */
+interface FileTabContentFocus {
+	/** The row gave `holder`, the tab `tabId` names, the keys that its content takes. */
+	readonly hand: (tabId: string, holder: HTMLElement) => void;
+	/** The content shown for `tabId` takes the keys by `take`, until the returned call withdraws it. */
+	readonly offer: (tabId: string, take: () => void) => () => void;
+}
+
+function createFileTabContentFocus(): FileTabContentFocus {
+	let handed: { readonly holder: HTMLElement; readonly tabId: string } | null = null;
+	let offered: { readonly take: () => void; readonly tabId: string } | null = null;
+	const settle = (): void => {
+		if (handed === null || offered === null || handed.tabId !== offered.tabId) return;
+		const { holder } = handed;
+		handed = null;
+		if (holder.ownerDocument.activeElement === holder) offered.take();
+	};
+	return {
+		hand: (tabId, holder) => {
+			handed = { holder, tabId };
+			settle();
+		},
+		offer: (tabId, take) => {
+			const offer = { take, tabId };
+			offered = offer;
+			settle();
+			return () => {
+				if (offered === offer) offered = null;
+			};
+		},
+	};
+}
+
 const FileOverlayHostContext = createContext<FileOverlayHostValue | null>(null);
 
-interface FileOverlayHostStoreProviderProps extends FileOverlayHostValue {
+interface FileOverlayHostStoreProviderProps extends Omit<FileOverlayHostValue, 'contentFocus'> {
 	readonly children: ReactNode;
 }
 
@@ -92,10 +132,12 @@ export function FileOverlayHostStoreProvider({
 	textEditor,
 	workspaceId,
 }: FileOverlayHostStoreProviderProps): ReactNode {
+	const [contentFocus] = useState(createFileTabContentFocus);
 	const value = useMemo(
 		() => ({
 			changes,
 			commands,
+			contentFocus,
 			contents,
 			dispatch,
 			editor,
@@ -111,6 +153,7 @@ export function FileOverlayHostStoreProvider({
 		[
 			changes,
 			commands,
+			contentFocus,
 			contents,
 			dispatch,
 			editor,
@@ -181,6 +224,26 @@ export function useFileOverlayHostCommands(): FileOverlayCommands {
 /** The Workbench's asks to give the active tab the keys. */
 export function useFileOverlayHostFocusRequest(): FileOverlayFocusRequest {
 	return useFileOverlayHostValue().focusRequest;
+}
+
+/** Hands the keys an ask gave the active tab on to its content once that can take them. */
+export function useFileOverlayHostHandContentFocus(): FileTabContentFocus['hand'] {
+	return useFileOverlayHostValue().contentFocus.hand;
+}
+
+/**
+ * Lets the content shown for `tabId` take the keys an ask handed it, by `take`; null while it
+ * cannot, as while its file loads.
+ */
+export function useFileOverlayHostOfferContentFocus(
+	tabId: string,
+	take: (() => void) | null,
+): void {
+	const { contentFocus } = useFileOverlayHostValue();
+	useLayoutEffect(
+		() => (take === null ? undefined : contentFocus.offer(tabId, take)),
+		[contentFocus, tabId, take],
+	);
 }
 
 /** Gives the keys to the current terminal. */

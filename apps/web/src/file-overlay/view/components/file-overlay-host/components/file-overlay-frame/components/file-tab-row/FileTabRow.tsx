@@ -77,7 +77,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 		tabs: tabs.tabs,
 	});
 	const handOffFocus = useFileTabFocusHandoff(rowReference, tabs.activeId);
-	useFileTabFocusRequest(rowReference, shown);
+	useFileTabFocusRequest(rowReference, shown, tabs.activeId);
 	const menu = useFileTabMenu(rowReference, listReference, tabs.tabs);
 	const onKeyDown = useMemoizedFn((event: KeyboardEvent<HTMLDivElement>) => {
 		const list = listReference.current;

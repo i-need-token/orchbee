@@ -4,3 +4,7 @@
 	min-height: 0;
 	min-width: 0;
 }
+
+.root:focus {
+	outline: none;
+}
