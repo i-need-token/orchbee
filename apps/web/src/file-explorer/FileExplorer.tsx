@@ -94,7 +94,7 @@ export interface FileExplorerProps {
 	readonly session: FileWorkspaceSession | null;
 	/**
 	 * The user's settings, where Do not ask me again turns the trash's confirmation off; without them
-	 * it stays on.
+	 * each keeps its default.
 	 */
 	readonly settings: UserSettingsControl | undefined;
 	/** The keys that run an Action now, which the context menu shows beside its command. */
@@ -169,6 +169,7 @@ export function FileExplorer({
 	const { filtering, progress, state, tree } = useExplorerTree({
 		notifications,
 		session,
+		settings,
 		storage,
 	});
 	const find = useExplorerFind(tree, state, session);

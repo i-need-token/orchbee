@@ -20,8 +20,8 @@ use std::{
 
 use orchbee_files_protocol::{
     CallClose, CallId, ConnectionId, ErrorCode, FilePath, FilesError, FilesRecord, FilesReply,
-    FilesRequest, FsRead, GrantClass, HistoryEntryId, LaneId, LinkRequest, ReadSource, RecordPlace,
-    RequestError, ScopeUpdate, WorkspaceId, decode_files_record, parse_request,
+    FilesRequest, FsList, FsRead, GrantClass, HistoryEntryId, LaneId, LinkRequest, ReadSource,
+    RecordPlace, RequestError, ScopeUpdate, WorkspaceId, decode_files_record, parse_request,
 };
 use orchbee_local_runtime::DataRoot;
 
@@ -245,8 +245,8 @@ impl Services {
                 self.files.interest_changed(Some(request.workspace_id));
             }
             FilesRequest::FsRelease(request) => self.files.release(call, &request),
-            FilesRequest::FsList(request) => match view.read(&request.path) {
-                Ok(path) => self.files.list(call, path, &request),
+            FilesRequest::FsList(request) => match listed(&view, &request) {
+                Ok((path, ignore_root)) => self.files.list(call, path, ignore_root, &request),
                 Err(refused) => call.reply(&FilesReply::Error(refused)),
             },
             FilesRequest::FsStat(request) => {
@@ -544,6 +544,18 @@ impl Services {
         if let Err(call) = on_thread(call, move |call| work(&services, call)) {
             call.close(CallClose::Capacity);
         }
+    }
+}
+
+/// Admits what `fs.list` names: the directory, and the one its ignore files start at, which is the
+/// directory or above it.
+fn listed(view: &View, request: &FsList) -> Result<(NativePath, Option<NativePath>), FilesError> {
+    let path = view.read(&request.path)?;
+    let ignore_root = request.ignore_root.as_ref();
+    let ignore_root = ignore_root.map(|root| view.read(root)).transpose()?;
+    match &ignore_root {
+        Some(root) if !path.is_within(root) => Err(FilesError::new(ErrorCode::InvalidRequest)),
+        _ => Ok((path, ignore_root)),
     }
 }
 

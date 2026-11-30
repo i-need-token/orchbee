@@ -21,6 +21,7 @@ use orchbee_files_protocol::{
 use super::{
     background,
     guessing::guess_file,
+    ignored,
     listing::{CursorId, Listings},
     transfers::{Opening, ReadFacts, ReadRequest, Streaming, Transfers, Unopened},
     watch::{Timing, Watching},
@@ -69,8 +70,15 @@ impl Engine {
     /// `fs.list` of `path`, which scope admitted for `request`. The folder loads before it is
     /// read, and so does each folder of a single-child chain, so a change after a read reaches the
     /// Client; a failed listing unloads what it loaded, and a chain folder it entered but left out
-    /// unloads.
-    pub(crate) fn list(&self, call: Call, path: NativePath, request: &FsList) {
+    /// unloads. With `ignore_root`, which is `path` or above it, the page marks what the ignore
+    /// files from there ignore.
+    pub(crate) fn list(
+        &self,
+        call: Call,
+        path: NativePath,
+        ignore_root: Option<NativePath>,
+        request: &FsList,
+    ) {
         let listings = Arc::clone(&self.listings);
         let connection = call.connection();
         let cancelled = call.cancellation();
@@ -93,15 +101,25 @@ impl Engine {
             &self.helpers,
             Operation::FsList,
             move || {
-                let budget = wire::page_budget();
-                let path = path.as_path();
+                let budget = wire::page_budget(ignore_root.is_some());
                 let mut enter = entering
                     .as_deref()
                     .map(|chain| move |below: &Path| chain.enter(below));
                 let enter = enter
                     .as_mut()
                     .map(|enter| enter as &mut dyn FnMut(&Path) -> bool);
-                listings.page(connection, path, cursor, enter, &budget, &cancelled)
+                let mut page = listings.page(
+                    connection,
+                    path.as_path(),
+                    cursor,
+                    enter,
+                    &budget,
+                    &cancelled,
+                )?;
+                if let Some(root) = &ignore_root {
+                    ignored::mark(&mut page, root, &path);
+                }
+                Ok(page)
             },
             move |outcome| {
                 let page = outcome.and_then(|page| page);
@@ -128,7 +146,7 @@ impl Engine {
             &self.helpers,
             Operation::PickerList,
             move || {
-                let budget = wire::page_budget();
+                let budget = wire::page_budget(false);
                 listings.page(
                     connection,
                     path.as_path(),

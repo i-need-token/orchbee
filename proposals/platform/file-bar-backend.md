@@ -148,7 +148,7 @@ Every request names `workspaceId`. Paths are absolute in the machine's native fo
 | Op                                        | Request                                                                                                                  | Result                                                                                                                                                                                                                                             |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fs.subscribe` (Events)                   | —                                                                                                                        | Snapshot: root `{path, state}` (`present`, `missing`, `none`), `os`, `separator`, `caseSensitive`. Updates: `changes` `[{type, path, directory}]` (`added`, `changed`, `deleted`), `rescan` paths, `root`, `watch` (`full`, `degraded`, `stopped`) |
-| `fs.list`                                 | `path`, `cursor?`, `singleChild?`                                                                                        | `entries`, `cursor?`, `descendants?` `[{path, entries}]`; loads `path` for watch delivery                                                                                                                                                          |
+| `fs.list`                                 | `path`, `cursor?`, `singleChild?`, `ignoreRoot?`                                                                         | `entries`, `cursor?`, `descendants?` `[{path, entries}]`; loads `path` for watch delivery                                                                                                                                                          |
 | `fs.release`                              | `paths`                                                                                                                  | Unloads them                                                                                                                                                                                                                                       |
 | `fs.stat`                                 | `paths`; with `source: quick-open`, one path, which may lie outside every member                                         | `items` `[{path, entry or error}]`                                                                                                                                                                                                                 |
 | `fs.grant`                                | `path`, `source`: `tree`, `terminal-link`, `restored`, `os-open`, `save-as`, `diff`, `quick-open`                        | `entry`                                                                                                                                                                                                                                            |
@@ -284,6 +284,11 @@ It is not a generic file service:
   connection, 30 s idle); a directory that changes between pages may repeat or miss entries, which
   the watch then reports.
 - `singleChild` adds the chain of single-child directories below `path`, up to 64 levels.
+- `ignoreRoot`, which is `path` or a directory above it, marks `ignored` the entries that the
+  `.gitignore` files from there down to each listed directory ignore. They are read as VS Code's
+  Explorer reads them for `explorer.excludeGitIgnore`, each listing anew: the innermost file that
+  says anything of an entry decides, a line holding `!` includes whatever its place, a directory's
+  own entries are not ignored with it, and a `.gitignore` is never ignored.
 
 ### Reads
 

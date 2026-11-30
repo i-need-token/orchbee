@@ -70,6 +70,7 @@ export function explorerItem(named: string): ExplorerItem {
 	return {
 		directory,
 		entry: {
+			ignored: false,
 			mtimeMs: 0,
 			name,
 			readonly: false,

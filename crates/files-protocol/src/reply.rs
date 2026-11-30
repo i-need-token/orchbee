@@ -249,6 +249,9 @@ pub struct Entry {
     /// on.
     #[serde(default, skip_serializing_if = "is_false")]
     pub unrepresentable: bool,
+    /// A listing's ignore files ignore the entry.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ignored: bool,
 }
 
 /// One directory of a single-child chain below a listed directory.

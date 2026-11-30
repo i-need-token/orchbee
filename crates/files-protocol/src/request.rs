@@ -565,6 +565,14 @@ pub struct FsList {
     /// Also list the chain of single-child directories below the directory, up to 64 levels.
     #[serde(default, skip_serializing_if = "is_false")]
     pub single_child: bool,
+    /// The directory or one above it: mark the entries ignored by the `.gitignore` files from there
+    /// down to each listed directory.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ignore_root: Option<FilePath>,
 }
 
 /// The gesture that opened a file, which `fs.grant` records.

@@ -639,6 +639,15 @@
 				}
 			},
 			{
+				"name": "fs-list-ignore-root",
+				"json": {
+					"op": "fs.list",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"path": "/home/dev/project/src",
+					"ignoreRoot": "/home/dev/project"
+				}
+			},
+			{
 				"name": "fs-release",
 				"json": {
 					"op": "fs.release",
@@ -3422,7 +3431,17 @@
 							"size": 9007199254740991,
 							"mtimeMs": -9007199254740991,
 							"readonly": false,
-							"unrepresentable": false
+							"unrepresentable": false,
+							"ignored": false
+						},
+						{
+							"name": "dist",
+							"type": "directory",
+							"symlink": false,
+							"size": 0,
+							"mtimeMs": 1732700000000,
+							"readonly": false,
+							"ignored": true
 						}
 					]
 				}

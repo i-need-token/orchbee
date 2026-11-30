@@ -34,11 +34,16 @@ impl ReadFacts {
     }
 }
 
-/// The budget that keeps a listing result's JSON within a result record.
-pub(crate) fn page_budget() -> PageBudget<'static> {
+/// The budget that keeps a listing result's JSON within a result record; with `marks`, whichever
+/// entries are marked as ignored after the page is read.
+pub(crate) fn page_budget(marks: bool) -> PageBudget<'static> {
     PageBudget {
         bytes: MAXIMUM_REPLY_BYTES - RESULT_OVERHEAD,
-        entry: &entry_bytes,
+        entry: if marks {
+            &marked_entry_bytes
+        } else {
+            &entry_bytes
+        },
         descendant: &descendant_bytes,
     }
 }
@@ -46,6 +51,11 @@ pub(crate) fn page_budget() -> PageBudget<'static> {
 /// An entry's JSON and the comma before it.
 fn entry_bytes(entry: &Entry) -> usize {
     serde_json::to_vec(entry).map_or(0, |json| json.len() + 1)
+}
+
+/// [`entry_bytes`] of the entry once it is marked as ignored.
+fn marked_entry_bytes(entry: &Entry) -> usize {
+    entry_bytes(entry) + r#","ignored":true"#.len()
 }
 
 /// A descendant's JSON without its entries, and the comma before it; `None` for a path a record

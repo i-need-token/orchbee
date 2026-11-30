@@ -208,6 +208,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		const { path } = request;
 		const record = FILES_OPERATIONS['fs.list'].encode({
 			cursor: request.cursor,
+			ignoreRoot: request.ignoreRoot,
 			op: 'fs.list',
 			path,
 			singleChild: request.singleChild,

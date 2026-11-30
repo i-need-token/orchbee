@@ -830,6 +830,18 @@ export const SETTING_KEY_TABLE = {
 			page: true,
 		},
 		{
+			path: 'explorer.exclude_git_ignore',
+			type: 'boolean',
+			default: false,
+			scope: 'client',
+			owner: 'session',
+			clients: 'desktop',
+			effect: 'immediate',
+			category: 'file-bar',
+			group: 'explorer',
+			page: true,
+		},
+		{
 			path: 'explorer.enable_undo',
 			type: 'boolean',
 			default: true,

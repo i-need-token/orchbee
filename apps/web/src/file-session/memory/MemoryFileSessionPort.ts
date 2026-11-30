@@ -587,7 +587,8 @@ export class MemoryFileSessionPort implements FileSessionPort {
 		session.loaded.add(filePathKey(request.path, rules));
 		const children = this.files.children(request.path);
 		const end = offset + this.pageSize;
-		const entries = children.slice(offset, end).map((child) => this.files.entry(child));
+		const { ignoreRoot } = request;
+		const entries = children.slice(offset, end).map((child) => this.files.entry(child, ignoreRoot));
 		let cursor: string | null = null;
 		if (end < children.length) {
 			cursor = `list-${this.nextCursor}`;
@@ -596,7 +597,7 @@ export class MemoryFileSessionPort implements FileSessionPort {
 		}
 		const descendants =
 			request.singleChild === true && offset === 0
-				? this.singleChildChain(session, request.path, children)
+				? this.singleChildChain(session, request, children)
 				: [];
 		return ok({ cursor, descendants, entries });
 	}
@@ -604,7 +605,7 @@ export class MemoryFileSessionPort implements FileSessionPort {
 	/** Lists, and so loads, each folder of the single-child chain below a folder. */
 	private singleChildChain(
 		session: MemorySessionState,
-		path: string,
+		{ ignoreRoot, path }: Parameters<FileWorkspaceSession['tree']['list']>[0],
 		children: readonly MemoryNode[],
 	): FileListing[] {
 		const rules = this.files.rules;
@@ -617,7 +618,8 @@ export class MemoryFileSessionPort implements FileSessionPort {
 			folder = filePathChild(folder, this.files.entry(only).name, rules);
 			current = this.files.children(folder);
 			session.loaded.add(filePathKey(folder, rules));
-			chain.push({ entries: current.map((child) => this.files.entry(child)), path: folder });
+			const entries = current.map((child) => this.files.entry(child, ignoreRoot));
+			chain.push({ entries, path: folder });
 		}
 		return chain;
 	}

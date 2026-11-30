@@ -130,6 +130,7 @@ fn list_request(path: &Path, cursor: Option<PageCursor>) -> FsList {
         path: wire(path),
         cursor,
         single_child: false,
+        ignore_root: None,
     }
 }
 
@@ -152,26 +153,69 @@ fn a_listing_page_fits_a_result_record() {
         )
         .unwrap();
     }
+    // Marks make every entry but the ignore file itself longer.
+    fs::write(scratch.path().join(".gitignore"), "*").unwrap();
     let link = Link::new();
-    let mut cursor = None;
-    let mut listed_entries = 0;
-    let mut pages = 0;
-    loop {
-        pages += 1;
-        let request = list_request(scratch.path(), cursor);
-        link.engine
-            .list(link.call(pages), native(scratch.path()), &request);
-        let page = listed(link.reply(pages, Operation::FsList));
-        let json = encode_reply(&FilesReply::FsList(page.clone()));
-        assert!(json.len() <= MAXIMUM_REPLY_BYTES, "{} bytes", json.len());
-        listed_entries += page.entries.as_slice().len();
-        cursor = page.cursor;
-        if cursor.is_none() {
-            break;
+    let mut calls = 0;
+    for ignore_root in [None, Some(native(scratch.path()))] {
+        let mut cursor = None;
+        let mut listed_entries = 0;
+        let first = calls;
+        loop {
+            calls += 1;
+            let request = list_request(scratch.path(), cursor);
+            let path = native(scratch.path());
+            link.engine
+                .list(link.call(calls), path, ignore_root.clone(), &request);
+            let page = listed(link.reply(calls, Operation::FsList));
+            let json = encode_reply(&FilesReply::FsList(page.clone()));
+            assert!(json.len() <= MAXIMUM_REPLY_BYTES, "{} bytes", json.len());
+            listed_entries += page.entries.as_slice().len();
+            cursor = page.cursor;
+            if cursor.is_none() {
+                break;
+            }
         }
+        assert_eq!(listed_entries, 1_501);
+        assert!(calls > first + 1);
     }
-    assert_eq!(listed_entries, 1_500);
-    assert!(pages > 1);
+}
+
+#[test]
+fn a_listing_marks_what_the_ignore_files_from_its_root_down_ignore() {
+    let scratch = Scratch::new("engine-ignored");
+    let root = scratch.path().join("root");
+    let inner = root.join("only").join("inner");
+    fs::create_dir_all(inner.join("built")).unwrap();
+    for name in ["a.txt", "a.log", "keep.log"] {
+        File::create(inner.join(name)).unwrap();
+    }
+    fs::write(scratch.path().join(".gitignore"), "*.txt").unwrap();
+    fs::write(root.join(".gitignore"), ".*\n*.log\nbuilt/").unwrap();
+    fs::write(inner.join(".gitignore"), "!keep.log").unwrap();
+    let link = Link::new();
+    let only = root.join("only");
+    let request = FsList {
+        single_child: true,
+        ..list_request(&only, None)
+    };
+    link.engine
+        .list(link.call(1), native(&only), Some(native(&root)), &request);
+    let page = listed(link.reply(1, Operation::FsList));
+    let descendants = page.descendants.unwrap();
+    let ignored = |entries: &[Entry]| {
+        let ignored = entries.iter().filter(|entry| entry.ignored);
+        let mut names: Vec<String> = ignored
+            .map(|entry| entry.name.as_str().to_owned())
+            .collect();
+        names.sort();
+        names
+    };
+    assert!(ignored(page.entries.as_slice()).is_empty());
+    let [inner] = descendants.as_slice() else {
+        panic!("expected the one folder below");
+    };
+    assert_eq!(ignored(inner.entries.as_slice()), ["a.log", "built"]);
 }
 
 #[test]
@@ -277,6 +321,7 @@ fn a_call_cancelled_before_its_answer_closes_as_cancelled() {
     link.engine.list(
         call,
         native(scratch.path()),
+        None,
         &list_request(scratch.path(), None),
     );
     assert_eq!(link.closed(1), CallClose::Cancelled);

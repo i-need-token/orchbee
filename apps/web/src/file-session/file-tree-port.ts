@@ -5,6 +5,8 @@ type FileEntryType = 'directory' | 'file' | 'unknown';
 
 /** One entry, as listing and stat report it. */
 export interface FileEntry {
+	/** In a listing with `ignoreRoot`, its `.gitignore` files ignore the entry. */
+	readonly ignored: boolean;
 	readonly mtimeMs: number;
 	readonly name: string;
 	readonly readonly: boolean;
@@ -19,6 +21,11 @@ export interface FileEntry {
 interface FileListRequest {
 	/** The page to continue from; absent for the first one. */
 	readonly cursor?: string | undefined;
+	/**
+	 * `path` or a folder above it: the entries that the `.gitignore` files from there down to each
+	 * listed folder ignore are marked, as VS Code's `explorer.excludeGitIgnore` reads those files.
+	 */
+	readonly ignoreRoot?: string | undefined;
 	readonly path: string;
 	/** Also list the chain of single-child folders below `path`, up to 64 levels. */
 	readonly singleChild?: boolean | undefined;

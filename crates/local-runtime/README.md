@@ -1567,6 +1567,7 @@ every key's purpose, allowed values and default.
 | `explorer.confirm_delete`, `confirm_drag_and_drop`, `confirm_paste_native`                  | `true`                           | File Bar / Explorer (Desktop)        |
 | `explorer.auto_open_dropped_file`, `enable_undo`                                            | `true`                           | File Bar / Explorer (Desktop)        |
 | `explorer.confirm_undo`                                                                     | `"default"`                      | File Bar / Explorer (Desktop)        |
+| `explorer.exclude_git_ignore`                                                               | `false`                          | File Bar / Explorer (Desktop)        |
 | `git.open_repository_in_parent_folders`                                                     | `"prompt"`                       | file only (Desktop)                  |
 | `git.enable_smart_commit`, `suggest_smart_commit`                                           | `false`, `true`                  | file only (Desktop)                  |
 | `git.confirm_sync`, `confirm_force_push`                                                    | `true`                           | file only (Desktop)                  |

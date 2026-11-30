@@ -962,6 +962,17 @@ pub const SETTING_KEYS: &[SettingKey] = &[
     .clients(DESKTOP)
     .unreferenced(),
     key(
+        "explorer.exclude_git_ignore",
+        V::Boolean,
+        D::Boolean(false),
+        (C::FileBar, G::Explorer),
+        CLIENT,
+        "Explorer hides what the .gitignore files it shows ignore.",
+    )
+    .page()
+    .clients(DESKTOP)
+    .unreferenced(),
+    key(
         "explorer.enable_undo",
         V::Boolean,
         D::Boolean(true),

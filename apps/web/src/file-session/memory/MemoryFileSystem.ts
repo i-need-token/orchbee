@@ -3,7 +3,7 @@ import { filePathKey } from '../filePathKey';
 import type { FileChange } from '../file-session-port';
 import type { FileEntry } from '../file-tree-port';
 import { memoryContentSize, type MemoryContent } from './memory-content';
-import { filePathName, filePathParent, isFilePathWithin } from '../file-paths';
+import { filePathChild, filePathName, filePathParent, isFilePathWithin } from '../file-paths';
 
 /** How a test writes a file. */
 export interface MemoryFileOptions {
@@ -61,8 +61,13 @@ export class MemoryFileSystem {
 		return children;
 	}
 
-	public entry(node: MemoryNode): FileEntry {
+	/**
+	 * A node's entry, ignored while a `.gitignore` from `ignoreRoot` down to its folder names it on
+	 * a line of its own.
+	 */
+	public entry(node: MemoryNode, ignoreRoot?: string): FileEntry {
 		return {
+			ignored: ignoreRoot !== undefined && this.ignores(ignoreRoot, node.path),
 			mtimeMs: node.mtimeMs,
 			name: filePathName(node.path, this.rules),
 			readonly: node.kind === 'file' && node.readonly,
@@ -71,6 +76,18 @@ export class MemoryFileSystem {
 			type: node.kind,
 			unrepresentable: false,
 		};
+	}
+
+	private ignores(root: string, path: string): boolean {
+		const name = filePathName(path, this.rules);
+		let folder = filePathParent(path, this.rules);
+		while (folder !== null && isFilePathWithin(folder, root, this.rules)) {
+			const file = this.node(filePathChild(folder, '.gitignore', this.rules));
+			const content = file?.kind === 'file' ? file.content : null;
+			if (typeof content === 'string' && content.split('\n').includes(name)) return true;
+			folder = filePathParent(folder, this.rules);
+		}
+		return false;
 	}
 
 	/** Creates the folder and its missing ancestors, and returns what changed. */

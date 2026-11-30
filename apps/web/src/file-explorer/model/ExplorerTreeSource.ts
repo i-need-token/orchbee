@@ -12,6 +12,8 @@ import type { ExplorerListing, ExplorerListings } from './ExplorerListings';
 interface ExplorerTreeSourceOptions {
 	/** The path of the file the overlay's active tab shows, read whenever a folder's children are. */
 	readonly activeFile: () => string | null;
+	/** Where the ignore files that hide entries start, read whenever a folder's children are. */
+	readonly ignoreRoot: () => string | null;
 	readonly listings: ExplorerListings;
 	/** Hears a folder below the root that is gone, so its parent lists again and drops it. */
 	readonly onGone: (folder: ExplorerItem) => void;
@@ -34,16 +36,16 @@ export interface ExplorerNewItem {
  * One root's tree as the virtual tree reads it, keyed by each path's comparison key so a root moved
  * to another spelling of a folder still finds its rows, and with VS Code's compact folders, whose
  * folders list in one request. A folder whose listing is kept draws at once; one the Server stopped
- * keeping draws too, and waits to be listed again, as does one that went out of date while this
- * tree first listed its folder.
+ * keeping draws too, and waits to be listed again, as does one whose ignore files started elsewhere
+ * and one that went out of date while this tree first listed its folder.
  *
  * A folder below the root that cannot be listed shows empty, as in VS Code, which reports why. One
  * that is gone usually has its deletion on the way, so it only has its parent list again; the parent
  * that still lists it after that makes the next failure a report, and never a second listing.
  *
- * What `files.exclude` hides shows only on the way to the file the overlay's active tab shows, as VS
- * Code's Explorer shows the files open in its visible editors and the folders that hold them. Below
- * a folder that shows that way, everything else stays hidden too.
+ * What `files.exclude` and ignore files hide shows only on the way to the file the overlay's active
+ * tab shows, as VS Code's Explorer shows the files open in its visible editors and the folders that
+ * hold them. Below a folder that shows that way, everything else stays hidden too.
  *
  * While a filtering find shows, each folder also holds what the find found in it, as VS Code's
  * Explorer find adds placeholders to its model, and a folder the tree never read holds only that.
@@ -65,10 +67,11 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 		signal: AbortSignal,
 	): readonly ExplorerItem[] | Promise<readonly ExplorerItem[]> => {
 		const key = this.key(item);
+		const ignoreRoot = this.#ignoreRoot();
 		const kept = this.#listings.peek(key);
 		if (kept !== null) {
 			this.#read.add(key);
-			if (!kept.held) this.#outdated.add(key);
+			if (!kept.held || kept.ignoreRoot !== ignoreRoot) this.#outdated.add(key);
 			return this.#withNew(key, this.#withFound(key, this.#shown(item, kept.listing)));
 		}
 		const read = this.#read.has(key);
@@ -78,7 +81,8 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 			return this.#withNew(key, this.#withFound(key, NO_ITEMS));
 		}
 		// The root's only child does not join it, so only a folder below the root lists its chain.
-		return this.#listings.list(item.path, signal, item.entry !== null).then(
+		const request = { folder: item.path, ignoreRoot, singleChild: item.entry !== null };
+		return this.#listings.list(request, signal).then(
 			({ chain, listing }) => {
 				this.#read.add(key);
 				for (const folder of chain) this.#read.add(folder);
@@ -110,6 +114,7 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 	readonly #gone = new Set<string>();
 	/** While a filtering find shows, what it found, by the key of the folder that holds each. */
 	#found: ReadonlyMap<string, readonly ExplorerItem[]> | null = null;
+	readonly #ignoreRoot: () => string | null;
 	readonly #listings: ExplorerListings;
 	#new: ExplorerNewItem | null = null;
 	readonly #onGone: (folder: ExplorerItem) => void;
@@ -122,12 +127,14 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 	readonly #rules: FilePathRules;
 	/**
 	 * Folders read from listings that may lack changes, not yet listed again: one the Server no longer
-	 * keeps, or one that went out of date while the tree first listed its folder.
+	 * keeps, one whose ignore files started elsewhere, or one that went out of date while the tree
+	 * first listed its folder.
 	 */
 	readonly #outdated = new Set<string>();
 
 	constructor(options: ExplorerTreeSourceOptions) {
 		this.#activeFile = options.activeFile;
+		this.#ignoreRoot = options.ignoreRoot;
 		this.#listings = options.listings;
 		this.#onGone = options.onGone;
 		this.#onUnreadable = options.onUnreadable;
@@ -187,7 +194,8 @@ export class ExplorerTreeSource implements VirtualTreeSource<string, ExplorerIte
 	#withFound(key: string, items: readonly ExplorerItem[]): readonly ExplorerItem[] {
 		const found = this.#found?.get(key);
 		if (found === undefined) return items;
-		const listed = new Set(items.map(this.key));
+		// The search reads ignore files by Git's rules, so it may find what the listing hides.
+		const listed = new Set([...items, ...this.#listings.excluded(key)].map(this.key));
 		const missing = found.filter((item) => !listed.has(this.key(item)));
 		return missing.length === 0 ? items : [...items, ...missing].sort(this.#listings.compare);
 	}

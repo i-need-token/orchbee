@@ -563,6 +563,53 @@ describe('ExplorerTree', () => {
 		tree.dispose();
 	});
 
+	it('hides what the ignore files from its root down ignore while asked to', async () => {
+		vi.useFakeTimers();
+		const port = machine();
+		port.writeFile('/w/.gitignore', 'docs');
+		port.writeFile('/w/src/.gitignore', 'b.ts');
+		const tree = new ExplorerTree({
+			excludesGitIgnore: true,
+			locale: 'en-US',
+			memory: new ExplorerViewMemory(null),
+			reportUnreadable: unexpectedReport,
+			session: port.open(WORKSPACE),
+		});
+		await settle();
+		await modelOf(tree).expand('/w/src');
+		const shown = ['/w/src', '/w/src/lib', '/w/src/.gitignore', '/w/.gitignore', '/w/a.txt'];
+		expect(rows(tree.state)).toEqual(shown);
+
+		tree.setActiveFile('/w/docs/d.md');
+		await settle();
+		await modelOf(tree).expand('/w/docs');
+		expect(rows(tree.state)).toEqual(['/w/docs', '/w/docs/d.md', ...shown]);
+		tree.setActiveFile(null);
+		await settle();
+		expect(rows(tree.state)).toEqual(shown);
+
+		port.writeFile('/w/.gitignore', 'lib');
+		await vi.advanceTimersByTimeAsync(500);
+		await settle();
+		expect(rows(tree.state)).toEqual([
+			'/w/docs',
+			'/w/src',
+			'/w/src/.gitignore',
+			'/w/.gitignore',
+			'/w/a.txt',
+		]);
+
+		// Another root's ignore files start there.
+		port.setRoot(WORKSPACE, '/w/src');
+		await settle();
+		expect(rows(tree.state)).toEqual(['/w/src/lib', '/w/src/.gitignore']);
+
+		tree.setExcludesGitIgnore(false);
+		await settle();
+		expect(rows(tree.state)).toEqual(['/w/src/lib', '/w/src/.gitignore', '/w/src/b.ts']);
+		tree.dispose();
+	});
+
 	it('reveals a file once a tree shows, but none below a folder autoRevealExclude names', async () => {
 		const port = machine();
 		port.writeFile('/w/node_modules/m/index.js', 'm');

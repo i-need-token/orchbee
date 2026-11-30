@@ -61,6 +61,7 @@ pub(crate) fn describe(
         mtime_ms: milliseconds(facts.modified()),
         readonly: readonly(&facts.permissions()),
         unrepresentable,
+        ignored: false,
     })
 }
 

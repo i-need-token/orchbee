@@ -8,12 +8,14 @@
 //! drain. `search.find-files` scores a file list for Quick Open and `search.find-names` matches its
 //! names for Explorer find; the first query that names a list makes it. Every rg this process runs
 //! takes one of 4 slots, and a cancelled run stops rg's process tree before it gives its slot back.
+//! Listings read ignore files with the globs searches match.
 
 mod args;
 mod array_sort;
 mod file_list;
 mod fuzzy;
 mod glob;
+mod ignore_file;
 mod js;
 mod json;
 mod listing;
@@ -46,6 +48,7 @@ use orchbee_files_protocol::{
     SearchRequest, SearchText, WorkspaceId,
 };
 
+pub(crate) use self::ignore_file::IgnoreFile;
 use self::{
     lists::{Key, Lists},
     preview::PreviewOptions,

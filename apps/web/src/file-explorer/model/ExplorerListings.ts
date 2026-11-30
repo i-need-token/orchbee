@@ -18,12 +18,24 @@ import { isExcludedByDefault } from './isExcludedByDefault';
 export interface ExplorerListing {
 	/** The children by name, which a later listing reuses for entries that did not change. */
 	readonly byName: ReadonlyMap<string, ExplorerItem>;
-	/** The children `files.exclude` hides by their names, which show only on the way to a file. */
+	/**
+	 * The children `files.exclude` hides by their names and those the listing's ignore files ignore,
+	 * which show only on the way to a file.
+	 */
 	readonly excluded: readonly ExplorerItem[];
 	/** The path the folder was listed by, which releases it. */
 	readonly folder: string;
 	/** The children it shows, as the Explorer sorts them. */
 	readonly items: readonly ExplorerItem[];
+}
+
+/** How a folder lists. */
+interface ExplorerListRequest {
+	readonly folder: string;
+	/** Where the ignore files start whose ignored entries hide; null hides none. */
+	readonly ignoreRoot: string | null;
+	/** Each folder below it that is its parent's only child lists too. */
+	readonly singleChild: boolean;
 }
 
 /** A folder's listing and the folders below it that listed with it. */
@@ -47,6 +59,7 @@ interface KeptListing extends ExplorerListing {
 	 * have missed changes, so it shows only until the folder has listed again.
 	 */
 	held: boolean;
+	readonly ignoreRoot: string | null;
 }
 
 /** A listing running now, which hears the changes it may have read its folders before. */
@@ -76,6 +89,7 @@ const KEPT_ITEMS = 50_000;
 function sameEntry(entry: FileEntry | null, other: FileEntry): boolean {
 	return (
 		entry !== null &&
+		entry.ignored === other.ignored &&
 		entry.mtimeMs === other.mtimeMs &&
 		entry.readonly === other.readonly &&
 		entry.size === other.size &&
@@ -87,11 +101,12 @@ function sameEntry(entry: FileEntry | null, other: FileEntry): boolean {
 
 /**
  * One file session's folder listings, by folder key, kept across root moves so a folder shown again
- * draws at once. Each listing gathers every page of its folder, sets apart what `files.exclude`
- * hides and sorts the rest as VS Code's Explorer does; an entry that did not change keeps its item,
- * so its row draws nothing again, and a later page's entry replaces an earlier one of the same name,
- * since a folder that changes between pages may repeat entries. A folder may list with its
- * single-child chain, as VS Code's Explorer resolves a folder with its single-child descendants.
+ * draws at once. Each listing gathers every page of its folder, sets apart what `files.exclude` and
+ * the ignore files it asks for hide and sorts the rest as VS Code's Explorer does; an entry that did
+ * not change keeps its item, so its row draws nothing again, and a later page's entry replaces an
+ * earlier one of the same name, since a folder that changes between pages may repeat entries. A
+ * folder may list with its single-child chain, as VS Code's Explorer resolves a folder with its
+ * single-child descendants.
  */
 export class ExplorerListings {
 	/** The Explorer's order, which a listing's shown children keep. */
@@ -112,18 +127,30 @@ export class ExplorerListings {
 		this.#tree = options.tree;
 	}
 
-	/** A kept listing nothing is known to have changed, and whether the Server still keeps it. */
-	peek(key: string): { readonly held: boolean; readonly listing: ExplorerListing } | null {
+	/**
+	 * A kept listing nothing is known to have changed, whether the Server still keeps it, and where
+	 * its ignore files start.
+	 */
+	peek(key: string): {
+		readonly held: boolean;
+		readonly ignoreRoot: string | null;
+		readonly listing: ExplorerListing;
+	} | null {
 		const listing = this.#kept.get(key);
 		if (listing === undefined || listing.dirty) return null;
 		this.#kept.delete(key);
 		this.#kept.set(key, listing);
-		return { held: listing.held, listing };
+		return { held: listing.held, ignoreRoot: listing.ignoreRoot, listing };
+	}
+
+	/** The children a kept listing of a folder hides. */
+	excluded(key: string): readonly ExplorerItem[] {
+		return this.#kept.get(key)?.excluded ?? [];
 	}
 
 	/**
 	 * Whether a folder's listing is kept and, given a name, whether that listing has the entry, which
-	 * `files.exclude` may hide.
+	 * may be hidden.
 	 */
 	lists(key: string, name?: string): boolean {
 		const listing = this.#kept.get(key);
@@ -150,16 +177,16 @@ export class ExplorerListings {
 	 * With `singleChild`, each folder below it that is its parent's only child lists with it, so the
 	 * compact row they make draws from one request.
 	 */
-	async list(folder: string, signal: AbortSignal, singleChild: boolean): Promise<ExplorerListed> {
+	async list(request: ExplorerListRequest, signal: AbortSignal): Promise<ExplorerListed> {
 		const run: RunningListing = {
 			changed: false,
 			changedBelow: false,
-			key: filePathKey(folder, this.#rules),
+			key: filePathKey(request.folder, this.#rules),
 		};
 		this.#runs.add(run);
 		if (this.#runs.size === 1) this.#onBusy(true);
 		try {
-			return await this.#list(folder, run, signal, singleChild);
+			return await this.#list(request, run, signal);
 		} finally {
 			this.#runs.delete(run);
 			if (this.#runs.size === 0) this.#onBusy(false);
@@ -167,10 +194,9 @@ export class ExplorerListings {
 	}
 
 	async #list(
-		folder: string,
+		{ folder, ignoreRoot, singleChild }: ExplorerListRequest,
 		run: RunningListing,
 		signal: AbortSignal,
-		singleChild: boolean,
 	): Promise<ExplorerListed> {
 		const { key } = run;
 		const invalidations = this.#invalidations.get(key) ?? 0;
@@ -178,7 +204,10 @@ export class ExplorerListings {
 		let chain: ListedChain = [];
 		let cursor: string | undefined;
 		do {
-			const page = await this.#tree.list({ cursor, path: folder, singleChild }, signal);
+			const page = await this.#tree.list(
+				{ cursor, ignoreRoot: ignoreRoot ?? undefined, path: folder, singleChild },
+				signal,
+			);
 			if (page.kind === 'error') {
 				if (page.error.code === 'cancelled') {
 					throw new DOMException('Listing cancelled.', 'AbortError');
@@ -191,14 +220,20 @@ export class ExplorerListings {
 			cursor = page.value.cursor ?? undefined;
 		} while (cursor !== undefined);
 		const changed = run.changed || (this.#invalidations.get(key) ?? 0) !== invalidations;
-		const listing = this.#keep(folder, key, entries.values(), changed);
+		const listing = this.#keep(folder, key, entries.values(), ignoreRoot, changed);
 		const kept = this.#keepChain(listing, chain, run.changedBelow);
 		this.#evict();
 		return { chain: kept, listing };
 	}
 
 	/** Keeps a folder's listing, with the items of the entries that did not change since the last. */
-	#keep(folder: string, key: string, entries: Iterable<FileEntry>, dirty: boolean): KeptListing {
+	#keep(
+		folder: string,
+		key: string,
+		entries: Iterable<FileEntry>,
+		ignoreRoot: string | null,
+		dirty: boolean,
+	): KeptListing {
 		const previous = this.#kept.get(key);
 		const byName = new Map<string, ExplorerItem>();
 		for (const entry of entries) {
@@ -210,7 +245,7 @@ export class ExplorerListings {
 					: {
 							directory: entry.type === 'directory',
 							entry,
-							excluded: isExcludedByDefault(entry.name),
+							excluded: entry.ignored || isExcludedByDefault(entry.name),
 							name: entry.name,
 							path: filePathChild(folder, entry.name, this.#rules),
 						},
@@ -225,6 +260,7 @@ export class ExplorerListings {
 			excluded,
 			folder,
 			held: true,
+			ignoreRoot,
 			items: items.sort(this.compare),
 		};
 		this.#kept.delete(key);
@@ -247,7 +283,7 @@ export class ExplorerListings {
 				this.#giveBack(chain.slice(index));
 				break;
 			}
-			parent = this.#keep(descendant.path, key, descendant.entries, dirty);
+			parent = this.#keep(descendant.path, key, descendant.entries, parent.ignoreRoot, dirty);
 			keys.push(key);
 		}
 		return keys;

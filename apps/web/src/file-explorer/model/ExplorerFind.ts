@@ -39,6 +39,8 @@ export interface ExplorerFound {
 
 /** The tree a filtering find shows its items in. */
 export interface ExplorerFindTree {
+	/** Whether the tree hides what `.gitignore` files ignore. */
+	readonly excludesGitIgnore: boolean;
 	/** Begins a filtering find in `model`'s tree while it still shows, unless one runs. */
 	startFound(model: VirtualTreeModel<string, ExplorerItem>): void;
 	/** Shows the items found in `model`'s tree while it still shows and the find has not ended. */
@@ -87,6 +89,7 @@ function placeholder(path: string, name: string, directory: boolean): ExplorerIt
 	return {
 		directory,
 		entry: {
+			ignored: false,
 			mtimeMs: 0,
 			name,
 			readonly: false,
@@ -108,10 +111,10 @@ function placeholder(path: string, name: string, directory: boolean): ExplorerIt
  * matching contiguously. VS Code searches twice, for at most 512 files whose names match and for the
  * files below folders whose names match, which find those folders; here one list answers both, so
  * one rg walks the root and the Workspace's other list, Quick Open's, stays. Like VS Code's, the
- * list leaves out the default `files.exclude` and `search.exclude` and reads no ignore files, since
- * the Explorer shows what those ignore. It serves one pattern and closes once it answers or the
- * pattern goes, which stops its rg. The progress bar shows once a find runs 750 ms, and a find that
- * reached the limit says that its matches are a subset.
+ * list leaves out the default `files.exclude` and `search.exclude`, and reads ignore files only
+ * while the Explorer hides what `.gitignore` files ignore. It serves one pattern and closes once it
+ * answers or the pattern goes, which stops its rg. The progress bar shows once a find runs 750 ms,
+ * and a find that reached the limit says that its matches are a subset.
  *
  * Highlighting, a folder with matches below it counts them in a badge, and keys that move focus land
  * on matches and on collapsed folders that hold some. Filtering, which begins as the find starts to
@@ -326,8 +329,7 @@ export class ExplorerFind implements VirtualTreeFindProvider<string, ExplorerIte
 			folders: [this.#root],
 			followSymlinks: true,
 			includes: [],
-			// VS Code's `explorer.excludeGitIgnore` is off, so its Explorer find reads no ignore files.
-			useIgnoreFiles: false,
+			useIgnoreFiles: this.#tree.excludesGitIgnore,
 			useParentIgnoreFiles: false,
 		};
 	}

@@ -347,6 +347,9 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.autoOpenDroppedFile.label': 'Open dropped files',
 	'terminal.settings.page.fileBar.autoOpenDroppedFile.description':
 		'Open a file dropped on Explorer from outside Orchbee.',
+	'terminal.settings.page.fileBar.excludeGitIgnore.label': 'Hide ignored files',
+	'terminal.settings.page.fileBar.excludeGitIgnore.description':
+		'Hide files and folders in Explorer that .gitignore files ignore.',
 	'terminal.settings.page.fileBar.enableUndo.label': 'Undo',
 	'terminal.settings.page.fileBar.enableUndo.description':
 		'Undo and redo file and folder operations in Explorer.',

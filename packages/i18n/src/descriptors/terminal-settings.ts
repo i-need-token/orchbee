@@ -353,6 +353,12 @@ export const terminalSettingsMessages = defineMessages({
 	pageFileBarAutoOpenDroppedFileDescription: message(
 		'terminal.settings.page.fileBar.autoOpenDroppedFile.description',
 	),
+	pageFileBarExcludeGitIgnoreLabel: message(
+		'terminal.settings.page.fileBar.excludeGitIgnore.label',
+	),
+	pageFileBarExcludeGitIgnoreDescription: message(
+		'terminal.settings.page.fileBar.excludeGitIgnore.description',
+	),
 	pageFileBarEnableUndoLabel: message('terminal.settings.page.fileBar.enableUndo.label'),
 	pageFileBarEnableUndoDescription: message(
 		'terminal.settings.page.fileBar.enableUndo.description',

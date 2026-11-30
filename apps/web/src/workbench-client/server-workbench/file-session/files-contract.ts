@@ -189,6 +189,7 @@ const emptyResultSchema = z.strictObject({}).transform(() => null);
 
 const entrySchema = z
 	.strictObject({
+		ignored: z.boolean().optional(),
 		mtimeMs: z.int(),
 		name: textSchema(MAXIMUM_NAME_BYTES, 0),
 		readonly: z.boolean(),
@@ -197,7 +198,11 @@ const entrySchema = z
 		type: z.enum(['directory', 'file', 'unknown']),
 		unrepresentable: z.boolean().optional(),
 	})
-	.transform((entry) => ({ ...entry, unrepresentable: entry.unrepresentable === true }));
+	.transform((entry) => ({
+		...entry,
+		ignored: entry.ignored === true,
+		unrepresentable: entry.unrepresentable === true,
+	}));
 const entriesSchema = z.array(entrySchema).max(2000);
 
 const fsListResultSchema = z
@@ -848,6 +853,7 @@ export const FILES_OPERATIONS = {
 	'fs.list': requestOperation(
 		z.strictObject({
 			cursor: pageCursorSchema.optional(),
+			ignoreRoot: pathSchema.optional(),
 			op: z.literal('fs.list'),
 			path: pathSchema,
 			singleChild: flagSchema,

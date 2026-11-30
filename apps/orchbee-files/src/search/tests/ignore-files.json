@@ -1,0 +1,333 @@
+{
+	"notes": "Generated outside the repository with the IgnoreFile of VS Code ef5ca45 (src/vs/workbench/services/search/common/ignoreFile.ts), bundled from source, whose answers are the same with the path module of Linux and of Windows. Outer is the file of the folder the paths are relative to, inner that of its folder sub; each bit is one of paths, in order: whether it is ignored as a file and as a directory.",
+	"paths": [
+		"a.log",
+		"A.LOG",
+		"b.txt",
+		"src",
+		"src/a.js",
+		"src/keep.js",
+		"src/deep/a.js",
+		"src/deep/a.log",
+		"node_modules",
+		"node_modules/x",
+		"sub/node_modules",
+		"dist",
+		"sub/dist",
+		"sub/dist/a.txt",
+		"build",
+		"sub/build",
+		"docs",
+		"docs/a.md",
+		"docs/keep.md",
+		"docs/in/a.md",
+		"foo/bar",
+		"foo/x/bar",
+		"foo/x/y/bar",
+		"cache",
+		"sub/cache",
+		"sub/cache/a",
+		"a.ts",
+		"sub",
+		"sub/a.ts",
+		"sub/keep.log",
+		"sub/other.log",
+		"sub/local",
+		"sub/local2",
+		"sub/only",
+		"sub/in/only",
+		"sub/in/keep.log",
+		"out",
+		"out/keep",
+		"out/keep/a",
+		"out/x",
+		"important.txt",
+		"sub/important.txt",
+		"x.md",
+		"xy.md",
+		"b.ts",
+		"d.ts",
+		"a b.txt",
+		"win.txt",
+		"foobar",
+		"foo!bar",
+		"sub/inner",
+		"sub/inner/a",
+		".env",
+		".env.local",
+		"app.min.js",
+		"Temp",
+		"temp",
+		"sub/Temp",
+		"sub/.hidden",
+		"lib/{a}.txt"
+	],
+	"cases": [
+		{
+			"outer": "node_modules\n*.log\n# dist\n\n dist/ \n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "100000011010000000000000000001100001000000000000000000000000",
+			"directories": "100000011011100000000000000001100001000000000000000000000000"
+		},
+		{
+			"outer": "/build\n/src/*.js\n!src/keep.js\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000010000000001000000000000000000000000000000000000000000000",
+			"directories": "000010000000001000000000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "docs/**\n!docs/keep.md\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000000000000000011010000000000000000000000000000000000000000",
+			"directories": "000000000000000011010000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "**/cache\nfoo/**/bar\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000000000000000000001111100000000000000000000000000000000000",
+			"directories": "000000000000000000001111100000000000000000000000000000000000"
+		},
+		{
+			"outer": "*\n!*.ts\n!sub/\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "111111111111111111111111110101111111111111110011111111111111",
+			"directories": "111111111111111111111111110101111111111111110011111111111111"
+		},
+		{
+			"outer": "*.LOG\nTemp\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "010000000000000000000000000000000000000000000000000000010100",
+			"directories": "010000000000000000000000000000000000000000000000000000010100"
+		},
+		{
+			"outer": "!important.txt\nimportant.txt\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000000000000000000000000000000000000000000000000000000000000",
+			"directories": "000000000000000000000000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "out/\n!out/keep/\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000000000000000000000000000000000000000000000000000000000000",
+			"directories": "000000000000000000000000000000000000100000000000000000000000"
+		},
+		{
+			"outer": "{a,b}.txt\n[abc].ts\n?.md\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "001000000000010001010000001010000000000000101000000000000000",
+			"directories": "001000000000010001010000001010000000000000101000000000000000"
+		},
+		{
+			"outer": "a b.txt\r\nwin.txt\r\nsub/inner/\r\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000000000000000000000000000000000000000000000011000000000000",
+			"directories": "000000000000000000000000000000000000000000000011001000000000"
+		},
+		{
+			"outer": "foo!bar\n*.txt\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "001000000000010000000000000000000000000011000011000000000001",
+			"directories": "001000000000010000000000000000000000000011000011000000000001"
+		},
+		{
+			"outer": "/\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000000000000000000000000000000000000000000000000000000000000",
+			"directories": "000000000000000000000000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "!\n*.md\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000000000000000000000000000000000000000000000000000000000000",
+			"directories": "000000000000000000000000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "**\n!sub\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "111111111111111111111111111011111111111111111111111111111111",
+			"directories": "111111111111111111111111111011111111111111111111111111111111"
+		},
+		{
+			"outer": ".env*\n*.min.*\nsub/**/a*\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000000000000010000000000010010000000000000000000000111100000",
+			"directories": "000000000000010000000000010010000000000000000000000111100000"
+		},
+		{
+			"outer": "/sub/cache/\nlib/{*}.txt\n",
+			"inner": null,
+			"ignoreCase": false,
+			"files": "000000000000000000000000000000000000000000000000000000000001",
+			"directories": "000000000000000000000000100000000000000000000000000000000001"
+		},
+		{
+			"outer": "*.log\nlocal2\n/only\n",
+			"inner": "!keep.log\nlocal\n/only\n",
+			"ignoreCase": false,
+			"files": "100000010000000000000000000000111100000000000000000000000000",
+			"directories": "100000010000000000000000000000111100000000000000000000000000"
+		},
+		{
+			"outer": "sub/*\n",
+			"inner": "!in/\n!*.ts\n",
+			"ignoreCase": false,
+			"files": "000000000010100100000000100001111100000001000000001000000110",
+			"directories": "000000000010100100000000100001111100000001000000001000000110"
+		},
+		{
+			"outer": "Temp/\n",
+			"inner": "!temp\n*.log\n",
+			"ignoreCase": false,
+			"files": "000000000000000000000000000001100001000000000000000000000000",
+			"directories": "000000000000000000000000000001100001000000000000000000010100"
+		},
+		{
+			"outer": "node_modules\n*.log\n# dist\n\n dist/ \n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "110000011010000000000000000001100001000000000000000000000000",
+			"directories": "110000011011100000000000000001100001000000000000000000000000"
+		},
+		{
+			"outer": "/build\n/src/*.js\n!src/keep.js\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000010000000001000000000000000000000000000000000000000000000",
+			"directories": "000010000000001000000000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "docs/**\n!docs/keep.md\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000000000000000011010000000000000000000000000000000000000000",
+			"directories": "000000000000000011010000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "**/cache\nfoo/**/bar\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000000000000000000001111100000000000000000000000000000000000",
+			"directories": "000000000000000000001111100000000000000000000000000000000000"
+		},
+		{
+			"outer": "*\n!*.ts\n!sub/\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "111111111111111111111111110101111111111111110011111111111111",
+			"directories": "111111111111111111111111110101111111111111110011111111111111"
+		},
+		{
+			"outer": "*.LOG\nTemp\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "110000010000000000000000000001100001000000000000000000011100",
+			"directories": "110000010000000000000000000001100001000000000000000000011100"
+		},
+		{
+			"outer": "!important.txt\nimportant.txt\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000000000000000000000000000000000000000000000000000000000000",
+			"directories": "000000000000000000000000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "out/\n!out/keep/\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000000000000000000000000000000000000000000000000000000000000",
+			"directories": "000000000000000000000000000000000000100000000000000000000000"
+		},
+		{
+			"outer": "{a,b}.txt\n[abc].ts\n?.md\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "001000000000010001010000001010000000000000101000000000000000",
+			"directories": "001000000000010001010000001010000000000000101000000000000000"
+		},
+		{
+			"outer": "a b.txt\r\nwin.txt\r\nsub/inner/\r\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000000000000000000000000000000000000000000000011000000000000",
+			"directories": "000000000000000000000000000000000000000000000011001000000000"
+		},
+		{
+			"outer": "foo!bar\n*.txt\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "001000000000010000000000000000000000000011000011000000000001",
+			"directories": "001000000000010000000000000000000000000011000011000000000001"
+		},
+		{
+			"outer": "/\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000000000000000000000000000000000000000000000000000000000000",
+			"directories": "000000000000000000000000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "!\n*.md\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000000000000000000000000000000000000000000000000000000000000",
+			"directories": "000000000000000000000000000000000000000000000000000000000000"
+		},
+		{
+			"outer": "**\n!sub\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "111111111111111111111111111011111111111111111111111111111111",
+			"directories": "111111111111111111111111111011111111111111111111111111111111"
+		},
+		{
+			"outer": ".env*\n*.min.*\nsub/**/a*\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000000000000010000000000010010000000000000000000000111100000",
+			"directories": "000000000000010000000000010010000000000000000000000111100000"
+		},
+		{
+			"outer": "/sub/cache/\nlib/{*}.txt\n",
+			"inner": null,
+			"ignoreCase": true,
+			"files": "000000000000000000000000000000000000000000000000000000000001",
+			"directories": "000000000000000000000000100000000000000000000000000000000001"
+		},
+		{
+			"outer": "*.log\nlocal2\n/only\n",
+			"inner": "!keep.log\nlocal\n/only\n",
+			"ignoreCase": true,
+			"files": "110000010000000000000000000000111100000000000000000000000000",
+			"directories": "110000010000000000000000000000111100000000000000000000000000"
+		},
+		{
+			"outer": "sub/*\n",
+			"inner": "!in/\n!*.ts\n",
+			"ignoreCase": true,
+			"files": "000000000010100100000000100001111100000001000000001000000110",
+			"directories": "000000000010100100000000100001111100000001000000001000000110"
+		},
+		{
+			"outer": "Temp/\n",
+			"inner": "!temp\n*.log\n",
+			"ignoreCase": true,
+			"files": "000000000000000000000000000001100001000000000000000000000000",
+			"directories": "000000000000000000000000000001100001000000000000000000011000"
+		}
+	]
+}

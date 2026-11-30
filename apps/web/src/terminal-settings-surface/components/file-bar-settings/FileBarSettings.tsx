@@ -15,13 +15,14 @@ interface FileBarSettingsProps {
 	readonly userSettings: UserSettingsControl;
 }
 
-/** The File Bar's on and off keys: what its views confirm, suggest, fetch and warn about. */
+/** The File Bar's on and off keys: what its views hide, confirm, suggest, fetch and warn about. */
 type FileBarSwitchKey =
 	| 'explorer.auto_open_dropped_file'
 	| 'explorer.confirm_delete'
 	| 'explorer.confirm_drag_and_drop'
 	| 'explorer.confirm_paste_native'
 	| 'explorer.enable_undo'
+	| 'explorer.exclude_git_ignore'
 	| 'git.autofetch'
 	| 'git.confirm_force_push'
 	| 'git.confirm_sync'
@@ -62,6 +63,12 @@ const EXPLORER_SWITCHES: readonly FileBarSwitch[] = [
 		key: 'explorer.auto_open_dropped_file',
 		label: terminalSettingsMessages.pageFileBarAutoOpenDroppedFileLabel,
 		settingId: 'file-bar.auto-open-dropped-file',
+	},
+	{
+		description: terminalSettingsMessages.pageFileBarExcludeGitIgnoreDescription,
+		key: 'explorer.exclude_git_ignore',
+		label: terminalSettingsMessages.pageFileBarExcludeGitIgnoreLabel,
+		settingId: 'file-bar.exclude-git-ignore',
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarEnableUndoDescription,

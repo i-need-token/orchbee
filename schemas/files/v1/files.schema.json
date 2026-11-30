@@ -202,6 +202,10 @@
 				"unrepresentable": {
 					"description": "The name is not valid UTF-8; `name` is a lossy spelling and the entry cannot be operated on. Absent means false.",
 					"type": "boolean"
+				},
+				"ignored": {
+					"description": "In a listing with `ignoreRoot`, its ignore files ignore the entry. Absent means false.",
+					"type": "boolean"
 				}
 			},
 			"required": ["name", "type", "symlink", "size", "mtimeMs", "readonly"],
@@ -343,6 +347,10 @@
 				"singleChild": {
 					"description": "Also list the chain of single-child directories below `path`. Absent means false.",
 					"type": "boolean"
+				},
+				"ignoreRoot": {
+					"description": "`path` or a directory above it: mark the entries ignored by the `.gitignore` files from there down to each listed directory.",
+					"$ref": "#/$defs/path"
 				}
 			},
 			"required": ["op", "workspaceId", "path"],

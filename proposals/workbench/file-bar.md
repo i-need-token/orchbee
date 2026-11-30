@@ -422,6 +422,7 @@ No VS Code setting exists beyond this table; everything else stays at a fresh VS
 | `explorer.confirm_delete`, `explorer.confirm_drag_and_drop`, `explorer.confirm_paste_native` | Boolean                       | "Do not ask me again" checkboxes               |
 | `explorer.auto_open_dropped_file`, `explorer.enable_undo`                                    | Boolean                       | Settings                                       |
 | `explorer.confirm_undo`                                                                      | `verbose`, `default`, `light` | Settings                                       |
+| `explorer.exclude_git_ignore`                                                                | Boolean                       | Settings                                       |
 
 - The keys live in the user settings registry, `crates/local-runtime/src/user_settings/registry.rs`, at user scope, and the GUI reads and writes them through `ServerUserSettingsClient`. A VS Code write that targets a workspace becomes a user-scope write. Settings lists them under a File Bar category, hidden while the File Bar is not offered. The backend reads none of them ([alignment point 11](#alignment-points)).
 - Remembered menu states (view as tree or list, sort order, Timeline filters) are layout memory in browser storage, not settings.

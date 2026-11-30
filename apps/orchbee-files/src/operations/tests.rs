@@ -511,6 +511,7 @@ fn a_listed_folder_reports_the_files_created_in_it() {
         path: root.clone(),
         cursor: None,
         single_child: false,
+        ignore_root: None,
     };
     link.request(2, &FilesRequest::FsList(list));
     assert!(matches!(
@@ -544,6 +545,40 @@ fn a_listed_folder_reports_the_files_created_in_it() {
         }) {
             break;
         }
+    }
+}
+
+#[test]
+fn a_listing_reads_ignore_files_only_in_scope_and_from_its_folder_up() {
+    let fixture = Fixture::new();
+    let inner = format!("root{}inner", std::path::MAIN_SEPARATOR);
+    fs::create_dir(fixture.0.join(&inner)).unwrap();
+    let link = Link::new();
+    link.scope(WorkspaceScope::Root(fixture.path("root")));
+    let above = FilePath::new(fixture.0.to_str().unwrap().to_owned()).unwrap();
+    for (id, path, ignore_root, refused) in [
+        (1, inner.as_str(), fixture.file("root"), None),
+        (
+            2,
+            "root",
+            fixture.file(&inner),
+            Some(ErrorCode::InvalidRequest),
+        ),
+        (3, "root", above, Some(ErrorCode::OutsideScope)),
+    ] {
+        let list = FilesRequest::FsList(FsList {
+            workspace_id: workspace(),
+            path: fixture.file(path),
+            cursor: None,
+            single_child: false,
+            ignore_root: Some(ignore_root),
+        });
+        link.request(id, &list);
+        let code = match link.reply(id, Operation::FsList) {
+            FilesReply::FsList(_) => None,
+            reply => Some(error(reply)),
+        };
+        assert_eq!(code, refused, "request {id}");
     }
 }
 
@@ -1096,6 +1131,7 @@ fn an_import_publishes_whole_files_and_a_cut_one_leaves_nothing_behind() {
         path: fixture.file(&format!("root{}photos", std::path::MAIN_SEPARATOR)),
         cursor: None,
         single_child: false,
+        ignore_root: None,
     });
     link.request(13, &list);
     let FilesReply::FsList(page) = link.reply(13, Operation::FsList) else {

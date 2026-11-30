@@ -51,6 +51,8 @@ export type ExplorerTreeState =
 	  };
 
 interface ExplorerTreeOptions {
+	/** Whether to hide what `.gitignore` files ignore; without it they hide nothing. */
+	readonly excludesGitIgnore?: boolean | undefined;
 	readonly locale: OrchbeeLocale;
 	/** What the Workspace's Explorer keeps across root moves and file sessions. */
 	readonly memory: ExplorerViewMemory;
@@ -98,6 +100,7 @@ const RESOLVED: Promise<void> = Promise.resolve();
  * depth: the active file is not revealed at or below a folder of these names.
  */
 const AUTO_REVEAL_EXCLUDED: ReadonlySet<string> = new Set(['bower_components', 'node_modules']);
+const GIT_IGNORE_NAME = '.gitignore';
 /** What the row for a new item's name is named in its path, which no entry's name can hold. */
 const NEW_ITEM_NAME = '\u0000';
 
@@ -162,12 +165,14 @@ function isBelow(root: string, path: string, rules: FilePathRules): boolean {
 }
 
 /**
- * The entries `files.exclude` hides by name on the way from a root to a path below it, with the
- * folder that lists each, outermost first.
+ * The entries hidden on the way from a root to a path below it, with the folder that lists each,
+ * outermost first: by name where `files.exclude` hides them, and as `listings` keep them where
+ * ignore files do.
  */
 function excludedOnWay(
 	root: string,
 	path: string,
+	listings: ExplorerListings,
 	rules: FilePathRules,
 ): readonly { readonly entry: string; readonly folder: string }[] {
 	if (!isBelow(root, path, rules)) return [];
@@ -175,7 +180,11 @@ function excludedOnWay(
 	const entries = [...folders, path];
 	return [root, ...folders].flatMap((folder, index) => {
 		const entry = entries[index];
-		return entry !== undefined && isExcludedByDefault(filePathName(entry, rules))
+		if (entry === undefined) return [];
+		const key = filePathKey(entry, rules);
+		const hidden = listings.excluded(filePathKey(folder, rules));
+		return isExcludedByDefault(filePathName(entry, rules)) ||
+			hidden.some((item) => filePathKey(item.path, rules) === key)
 			? [{ entry, folder }]
 			: [];
 	});
@@ -192,7 +201,8 @@ function excludedOnWay(
  * records were lost every loaded folder lists again.
  *
  * It follows the file the overlay's active tab shows, as VS Code's Explorer follows the active
- * editor: what `files.exclude` hides shows on the way to that file, and the file can be revealed.
+ * editor: what `files.exclude` and `.gitignore` files hide shows on the way to that file, and the
+ * file can be revealed.
  */
 export class ExplorerTree implements ExplorerFindTree {
 	/** The file the overlay's active tab shows; null without tabs. */
@@ -203,6 +213,7 @@ export class ExplorerTree implements ExplorerFindTree {
 	#disposed = false;
 	/** Loaded folders that changes touched, listed again when the delay ends. */
 	readonly #due = new Set<string>();
+	#excludesGitIgnore: boolean;
 	/** The shown tree whose expanded folders changed, saved once its operation's events are through. */
 	#expansionChanged: RootTree | null = null;
 	readonly #listeners = new Set<() => void>();
@@ -229,6 +240,7 @@ export class ExplorerTree implements ExplorerFindTree {
 	readonly #unsubscribe: () => void;
 
 	constructor(options: ExplorerTreeOptions) {
+		this.#excludesGitIgnore = options.excludesGitIgnore ?? false;
 		this.#locale = options.locale;
 		this.#memory = options.memory;
 		this.#reportUnreadable = options.reportUnreadable;
@@ -243,6 +255,24 @@ export class ExplorerTree implements ExplorerFindTree {
 	/** Whether a listing has run long enough for the progress bar to show. */
 	get progress(): boolean {
 		return this.#progress;
+	}
+
+	/** Whether it hides what `.gitignore` files ignore, VS Code's `explorer.excludeGitIgnore`. */
+	get excludesGitIgnore(): boolean {
+		return this.#excludesGitIgnore;
+	}
+
+	/** Follows the setting: every loaded folder lists again, a filtering find's once it ends. */
+	setExcludesGitIgnore(excludes: boolean): void {
+		if (this.#excludesGitIgnore === excludes) return;
+		this.#excludesGitIgnore = excludes;
+		const listings = this.#listings;
+		if (this.#disposed || listings === null) return;
+		for (const tree of [this.#current, this.#pending]) {
+			if (tree !== null) listings.invalidateWithin(tree.root);
+		}
+		const current = this.#current;
+		if (current !== null && current.filtered === null) this.#reload(current);
 	}
 
 	/** Whether a filtering find runs in the shown tree, which Refresh Explorer waits for. */
@@ -338,10 +368,11 @@ export class ExplorerTree implements ExplorerFindTree {
 	}
 
 	/**
-	 * Follows the file the overlay's active tab shows. What `files.exclude` hides shows on the way to
-	 * it, as VS Code's Explorer shows the files open in its visible editors and the folders holding
-	 * them, so the outermost folder where that changes draws its children again. Listings follow such
-	 * entries only on that way, so a folder holding one the way newly passes through lists again.
+	 * Follows the file the overlay's active tab shows. What is hidden shows on the way to it, as VS
+	 * Code's Explorer shows the files open in its visible editors and the folders holding them, so
+	 * the outermost folder where that changes draws its children again. Listings follow what
+	 * `files.exclude` hides only on that way, so a folder holding such an entry the way newly passes
+	 * through lists again.
 	 */
 	setActiveFile(path: string | null): void {
 		const previous = this.#activeFile;
@@ -354,7 +385,7 @@ export class ExplorerTree implements ExplorerFindTree {
 		const refreshes: Promise<void>[] = [];
 		for (const tree of [this.#current, this.#pending]) {
 			if (tree === null) continue;
-			const way = path === null ? [] : excludedOnWay(tree.root, path, rules);
+			const way = path === null ? [] : excludedOnWay(tree.root, path, listings, rules);
 			for (const { entry, folder } of way) {
 				if (previous === null || !isFilePathWithin(previous, entry, rules)) {
 					listings.invalidate(filePathKey(folder, rules));
@@ -362,7 +393,8 @@ export class ExplorerTree implements ExplorerFindTree {
 			}
 			const folders = new Set<string>();
 			for (const each of [previous, path]) {
-				const outer = each === null ? undefined : excludedOnWay(tree.root, each, rules)[0];
+				const outer =
+					each === null ? undefined : excludedOnWay(tree.root, each, listings, rules)[0];
 				if (outer !== undefined) folders.add(filePathKey(outer.folder, rules));
 			}
 			for (const folder of outermost([...folders], rules)) {
@@ -401,6 +433,7 @@ export class ExplorerTree implements ExplorerFindTree {
 		const item: ExplorerItem = {
 			directory,
 			entry: {
+				ignored: false,
 				mtimeMs: 0,
 				name: '',
 				readonly: false,
@@ -622,6 +655,7 @@ export class ExplorerTree implements ExplorerFindTree {
 		const key = filePathKey(root, rules);
 		const source = new ExplorerTreeSource({
 			activeFile: () => this.#activeFile,
+			ignoreRoot: () => (this.#excludesGitIgnore ? root : null),
 			listings,
 			onGone: (folder) => {
 				// Its deletion is usually on the way; the parent listing again drops it either way.
@@ -784,14 +818,16 @@ export class ExplorerTree implements ExplorerFindTree {
 	}
 
 	#note(listings: ExplorerListings, rules: FilePathRules, change: FileChange): void {
-		if (change.type === 'changed') return;
 		const parent = filePathParent(change.path, rules);
 		if (parent === null) return;
+		const name = filePathName(change.path, rules);
+		// What it ignores below its folder may differ, even where no entry came or went.
+		if (this.#excludesGitIgnore && name === GIT_IGNORE_NAME) this.#rescan(listings, parent);
+		if (change.type === 'changed') return;
 		const key = filePathKey(parent, rules);
 		// A listing on its way may have read the folder before the change, whatever it shows now.
 		listings.noteChange(key);
 		if (!listings.lists(key)) return;
-		const name = filePathName(change.path, rules);
 		// What `files.exclude` hides by name shows only on the way to the active file, and the folder
 		// that holds it lists again once that way comes to pass through it.
 		if (isExcludedByDefault(name) && !this.#onActiveWay(change.path, rules)) return;
@@ -814,10 +850,10 @@ export class ExplorerTree implements ExplorerFindTree {
 	}
 
 	/**
-	 * The root stream dropped changes at or below `folder`, so every folder loaded there lists again,
-	 * as the backend expects of a rescan, and so does each folder listing when it came: the backend
-	 * sends the rescan where the first dropped change would have gone, ahead of later replies, so such
-	 * a listing may predate the changes.
+	 * Every folder loaded at or below `folder` lists again, since the root stream dropped changes
+	 * there or its `.gitignore` changed, and so does each folder listing when that came, which may
+	 * predate the change: the backend sends a rescan, after which it expects this, where the first
+	 * dropped change would have gone, ahead of later replies.
 	 */
 	#rescan(listings: ExplorerListings, folder: string): void {
 		for (const key of listings.invalidateWithin(folder)) this.#schedule(key);
@@ -889,7 +925,7 @@ export class ExplorerTree implements ExplorerFindTree {
 		if ([...folders, path].some((each) => AUTO_REVEAL_EXCLUDED.has(filePathName(each, rules)))) {
 			return;
 		}
-		// What `files.exclude` hides on the way shows once the tree has drawn it for this file.
+		// What is hidden on the way shows once the tree has drawn it for this file.
 		await this.#activeRefresh;
 		for (const folder of folders) {
 			if (signal.aborted || this.#current !== tree) return;
