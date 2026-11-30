@@ -47,12 +47,39 @@ interface WorkbenchQuickPickUpdate<Value> {
 	/** What the list says while it holds no item, in place of the default. */
 	readonly empty?: string | undefined;
 	readonly entries: readonly WorkbenchQuickPickEntry<Value>[];
+	/** The item active as these rows show, by its identity, or none with null; it overrides `keepActive`. */
+	readonly activeId?: string | null | undefined;
 	/**
 	 * Whether the active item stays while it still shows. Without it, the text's first rows make
 	 * their first item active and later ones keep the active item.
 	 */
 	readonly keepActive?: boolean | undefined;
+	/** The part of the field's text to select, as with `text`. */
+	readonly selection?: WorkbenchQuickPickSelection | undefined;
+	/**
+	 * New text for the field, as VS Code's file dialog completes a name; the requester, which chose
+	 * it, is not asked for its rows.
+	 */
+	readonly text?: string | undefined;
+	/** A message under the field about the text, or null for none. */
+	readonly validation?: WorkbenchQuickInputValidation | null | undefined;
 }
+
+/** A part of the field's text, `[start, end)` in UTF-16 units, selected as VS Code's `valueSelection`. */
+type WorkbenchQuickPickSelection = readonly [start: number, end: number];
+
+/**
+ * A requester's answer to Enter in its pick: settle it with a value, or keep it open, with new text in
+ * the field, a part of the text selected, and a message under the field until the text next changes.
+ */
+export type WorkbenchQuickPickAcceptance<Value> =
+	| { readonly kind: 'accepted'; readonly value: Value }
+	| {
+			readonly kind: 'kept';
+			readonly selection?: WorkbenchQuickPickSelection | undefined;
+			readonly text?: string | undefined;
+			readonly validation?: WorkbenchQuickInputValidation | null | undefined;
+	  };
 
 /** Which item a pick makes active first: by its place, or the item with an identity. */
 type WorkbenchQuickPickActivation = 'first' | 'last' | 'second' | { readonly id: string };
@@ -97,6 +124,18 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 	readonly ignoreFocusOut?: boolean | undefined;
 	/** Filters on the items' descriptions as well as their labels. */
 	readonly matchOnDescription?: boolean | undefined;
+	/**
+	 * Takes Enter, and a click on an item, in place of accepting the item, as VS Code's quick pick
+	 * hands its accept to the requester: with the item's value, or null while none is active, and the
+	 * field's text. The pick shows that it is busy until the answer, and takes no other Enter meanwhile.
+	 */
+	readonly onAccept?:
+		| ((
+				active: Value | null,
+				text: string,
+				signal: AbortSignal,
+		  ) => Promise<WorkbenchQuickPickAcceptance<Value>>)
+		| undefined;
 	/** A press of an item's button, with the item's value; the pick stays open. */
 	readonly onButton?: ((value: Value, buttonId: string) => void) | undefined;
 	/**
@@ -120,6 +159,10 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 	readonly quickNavigate?: readonly WorkbenchQuickNavigateKeys[] | undefined;
 	/** Ends the session as cancelled once it aborts, as when the requester no longer needs a pick. */
 	readonly signal?: AbortSignal | undefined;
+	/** The text the field starts with, which the first rows are found or filtered for. */
+	readonly value?: string | undefined;
+	/** The part of that text selected as the pick opens. */
+	readonly valueSelection?: WorkbenchQuickPickSelection | undefined;
 }
 
 interface WorkbenchQuickInputValidation {
@@ -178,6 +221,10 @@ export type WorkbenchQuickInputSession =
 			readonly kind: 'pick';
 			/** The rows the filter keeps. */
 			readonly rows: readonly WorkbenchQuickPickRow[];
+			/** The part of the field's text to select, each time a new one is given. */
+			readonly selection: WorkbenchQuickPickSelection | null;
+			/** The message under the field that the requester's answer to Enter gave. */
+			readonly validation: WorkbenchQuickInputValidation | null;
 	  }
 	| {
 			readonly frame: WorkbenchQuickInputFrame;
@@ -204,13 +251,21 @@ interface PickProvider {
 
 type ActiveSession =
 	| {
+			/** The requester's answer to Enter that is still to come. */
+			accepting: AbortController | null;
+			/** Asks the requester's answer to Enter on an item, or on none; null without one. */
+			answer: ((itemId: string | null) => void) | null;
 			/** Every row the requester gave, before the filter. */
 			readonly entries: readonly WorkbenchQuickPickRow[];
+			/** What the request shows around the rows. */
+			readonly frame: WorkbenchQuickInputFrame;
 			readonly kind: 'pick';
 			readonly matchOnDescription: boolean;
 			/** Runs a press of an item's button. */
 			readonly press: (itemId: string, buttonId: string) => void;
 			provider: PickProvider | null;
+			/** The requester's latest rows say more are coming. */
+			providerBusy: boolean;
 			/** The chords whose modifier keys accept once let go, until one is. */
 			quickNavigate: readonly WorkbenchQuickNavigateKeys[];
 			readonly settle: (itemId: string | null) => void;
@@ -224,7 +279,20 @@ type ActiveSession =
 			readonly validate: WorkbenchQuickInputRequest['validate'];
 	  };
 
+type PickSession = Extract<ActiveSession, { readonly kind: 'pick' }>;
+
 const CANCELLED = Object.freeze({ kind: 'cancelled' as const });
+
+/** What a pick shows around its rows: busy while rows are coming or an answer to Enter is. */
+function pickFrame(active: PickSession): WorkbenchQuickInputFrame {
+	const { frame } = active;
+	return {
+		busy: active.providerBusy || active.accepting !== null || frame.busy === true,
+		placeholder: frame.placeholder,
+		step: frame.step,
+		title: frame.title,
+	};
+}
 
 /**
  * The quick input's request-driven sessions. One session is current at a time: a new request
@@ -254,64 +322,120 @@ export class WorkbenchQuickInputSessions {
 			const id = this.#replace();
 			const onAbort = (): void => this.cancel(id);
 			signal?.addEventListener('abort', onAbort, { once: true });
+			const finish = (outcome: WorkbenchQuickInputOutcome<Value>): void => {
+				signal?.removeEventListener('abort', onAbort);
+				resolve(outcome);
+			};
 			// The entries shown now, whose values an accept or a button press reads.
 			let shown = request.entries;
 			const entryOf = (itemId: string | null) =>
 				shown.find((candidate) => candidate.kind === 'item' && candidate.id === itemId);
 			const activation = request.activation ?? 'first';
 			const entries = Object.freeze(request.entries.map(pickRow));
-			const active: Extract<ActiveSession, { readonly kind: 'pick' }> = {
+			const filter = request.value ?? '';
+			const matchOnDescription = request.matchOnDescription === true;
+			const { onAccept, provide } = request;
+			const rows =
+				provide === undefined && filter !== ''
+					? shownRows(entries, filter, matchOnDescription)
+					: entries;
+			const active: PickSession = {
+				accepting: null,
+				answer: null,
 				entries,
+				frame: request,
 				kind: 'pick',
-				matchOnDescription: request.matchOnDescription === true,
+				matchOnDescription,
 				press: (itemId, buttonId) => {
 					const entry = entryOf(itemId);
 					if (entry?.kind === 'item') request.onButton?.(entry.value, buttonId);
 				},
 				provider: null,
+				providerBusy: false,
 				quickNavigate: request.quickNavigate ?? [],
 				settle: (itemId) => {
-					signal?.removeEventListener('abort', onAbort);
 					const entry = entryOf(itemId);
-					resolve(entry?.kind === 'item' ? { kind: 'accepted', value: entry.value } : CANCELLED);
+					finish(entry?.kind === 'item' ? { kind: 'accepted', value: entry.value } : CANCELLED);
 				},
 				snapshot: Object.freeze({
-					activeId: activeItemId(entries, activation, null),
+					activeId: activeItemId(rows, filter === '' ? activation : 'first', null),
 					empty: undefined,
-					filter: '',
+					filter,
 					frame: request,
 					id,
 					ignoreFocusOut: request.ignoreFocusOut === true,
 					inputHidden: request.hideInput === true,
 					kind: 'pick',
-					rows: entries,
+					rows,
+					selection: request.valueSelection ?? null,
+					validation: null,
 				}),
 			};
-			const { provide } = request;
+			if (onAccept !== undefined) {
+				active.answer = (itemId) => {
+					if (active.accepting !== null) return;
+					const accepting = new AbortController();
+					active.accepting = accepting;
+					const entry = entryOf(itemId);
+					const text = active.snapshot.filter;
+					this.#showPickFrame(active);
+					const answered = (answer: WorkbenchQuickPickAcceptance<Value> | null): void => {
+						if (this.#active !== active || active.accepting !== accepting) return;
+						active.accepting = null;
+						if (answer?.kind === 'accepted') {
+							this.#teardown(active);
+							finish({ kind: 'accepted', value: answer.value });
+							this.#emit();
+							return;
+						}
+						active.snapshot = Object.freeze({
+							...active.snapshot,
+							...(answer?.selection === undefined ? {} : { selection: answer.selection }),
+							validation: answer?.validation ?? null,
+						});
+						if (answer?.text === undefined || answer.text === active.snapshot.filter) {
+							this.#showPickFrame(active);
+							return;
+						}
+						this.#showPickFrame(active, false);
+						this.#filterPick(active, answer.text, active.snapshot.validation);
+					};
+					void onAccept(entry?.kind === 'item' ? entry.value : null, text, accepting.signal).then(
+						answered,
+						() => answered(null),
+					);
+				};
+			}
 			if (provide !== undefined) {
 				active.provider = {
 					controller: new AbortController(),
-					provide: (filter, providing, first) => {
+					provide: (text, providing, first) => {
 						let fresh = true;
 						provide(
-							filter,
+							text,
 							(update) => {
 								if (providing.aborted || this.#active !== active) return;
 								shown = update.entries;
-								const rows = Object.freeze(update.entries.map(pickRow));
+								const updated = Object.freeze(update.entries.map(pickRow));
 								const keep = update.keepActive ?? !fresh;
 								const kept = keep ? active.snapshot.activeId : null;
+								const named = update.activeId;
+								let activeId: string | null = null;
+								if (named === undefined) {
+									activeId = activeItemId(updated, first && !keep ? activation : 'first', kept);
+								} else if (named !== null) {
+									activeId = activeItemId(updated, { id: named }, null);
+								}
+								active.providerBusy = update.busy === true;
 								active.snapshot = Object.freeze({
 									...active.snapshot,
-									activeId: activeItemId(rows, first && !keep ? activation : 'first', kept),
+									activeId,
 									empty: update.empty,
-									frame: {
-										busy: update.busy === true || request.busy === true,
-										placeholder: request.placeholder,
-										step: request.step,
-										title: request.title,
-									},
-									rows,
+									frame: pickFrame(active),
+									rows: updated,
+									...(update.text === undefined ? {} : { filter: update.text }),
+									...(update.selection === undefined ? {} : { selection: update.selection }),
+									...(update.validation === undefined ? {} : { validation: update.validation }),
 								});
 								fresh = false;
 								this.#emit();
@@ -324,7 +448,7 @@ export class WorkbenchQuickInputSessions {
 			this.#active = active;
 			this.#emit();
 			if (active.provider !== null) {
-				active.provider.provide('', active.provider.controller.signal, true);
+				active.provider.provide(filter, active.provider.controller.signal, true);
 			}
 		});
 	}
@@ -375,6 +499,10 @@ export class WorkbenchQuickInputSessions {
 		if (active.kind === 'pick') {
 			const chosen = itemId ?? active.snapshot.activeId;
 			const listed = active.snapshot.rows.some((row) => row.kind === 'item' && row.id === chosen);
+			if (active.answer !== null) {
+				active.answer(listed ? chosen : null);
+				return true;
+			}
 			if (chosen === null || !listed) return false;
 			this.#end(active, chosen);
 			return true;
@@ -392,24 +520,13 @@ export class WorkbenchQuickInputSessions {
 	changeFilter(sessionId: number, filter: string): void {
 		const active = this.#current(sessionId);
 		if (active?.kind !== 'pick' || active.snapshot.filter === filter) return;
-		const { provider } = active;
-		if (provider !== null) {
-			provider.controller.abort();
-			provider.controller = new AbortController();
-			active.snapshot = Object.freeze({ ...active.snapshot, filter });
-			this.#emit();
-			provider.provide(filter, provider.controller.signal, false);
-			return;
+		// Typing on gives up the answer to an Enter still to come, and the message the last one left.
+		if (active.accepting !== null) {
+			active.accepting.abort();
+			active.accepting = null;
+			this.#showPickFrame(active, false);
 		}
-		const rows = shownRows(active.entries, filter, active.matchOnDescription);
-		const first = rows.find((row) => row.kind === 'item');
-		active.snapshot = Object.freeze({
-			...active.snapshot,
-			activeId: first?.kind === 'item' ? first.id : null,
-			filter,
-			rows,
-		});
-		this.#emit();
+		this.#filterPick(active, filter, null);
 	}
 
 	/** A press of a shown item's button, which its requester runs; the pick stays open. */
@@ -506,10 +623,56 @@ export class WorkbenchQuickInputSessions {
 	}
 
 	#end(active: ActiveSession, answer: string | null): void {
-		if (active.kind === 'input') active.controller?.abort();
-		else active.provider?.controller.abort();
-		this.#active = null;
+		this.#teardown(active);
 		active.settle(answer);
+		this.#emit();
+	}
+
+	/** Stops what the session still waits for; it is no longer current. */
+	#teardown(active: ActiveSession): void {
+		if (active.kind === 'input') {
+			active.controller?.abort();
+		} else {
+			active.provider?.controller.abort();
+			active.accepting?.abort();
+			active.accepting = null;
+		}
+		this.#active = null;
+	}
+
+	#showPickFrame(active: PickSession, emit = true): void {
+		active.snapshot = Object.freeze({ ...active.snapshot, frame: pickFrame(active) });
+		if (emit) this.#emit();
+	}
+
+	/**
+	 * Gives a pick's field new text, with a message under it: a requester that finds the rows is
+	 * asked for this text's, which replace the rows shown once they come; otherwise the filter keeps
+	 * the rows that match and the first one becomes active.
+	 */
+	#filterPick(
+		active: PickSession,
+		filter: string,
+		validation: WorkbenchQuickInputValidation | null,
+	): void {
+		const { provider } = active;
+		if (provider !== null) {
+			provider.controller.abort();
+			provider.controller = new AbortController();
+			active.snapshot = Object.freeze({ ...active.snapshot, filter, validation });
+			this.#emit();
+			provider.provide(filter, provider.controller.signal, false);
+			return;
+		}
+		const rows = shownRows(active.entries, filter, active.matchOnDescription);
+		const first = rows.find((row) => row.kind === 'item');
+		active.snapshot = Object.freeze({
+			...active.snapshot,
+			activeId: first?.kind === 'item' ? first.id : null,
+			filter,
+			rows,
+			validation,
+		});
 		this.#emit();
 	}
 

@@ -55,6 +55,7 @@ export class ServerFileChannel {
 	#lost = false;
 	#restarts = 0;
 	#search = 0n;
+	#session = 0n;
 	#transfer = 0n;
 
 	private constructor(connection: ServerFileConnection, remote: boolean) {
@@ -98,6 +99,12 @@ export class ServerFileChannel {
 	/** How many restarts the service's answers have reported. */
 	get restarts(): number {
 		return this.#restarts;
+	}
+
+	/** An import, export or picker session ID no other session of the connection uses. */
+	nextSession(): bigint {
+		this.#session += 1n;
+		return this.#session;
 	}
 
 	/** A transfer ID no other transfer of the connection uses. */

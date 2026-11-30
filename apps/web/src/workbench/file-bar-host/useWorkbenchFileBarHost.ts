@@ -235,6 +235,7 @@ export function useWorkbenchFileBarHost({
 		localFileHost,
 		notifications,
 		openFile: fileOverlay.openFile,
+		quickInput,
 		sessions,
 		storage: layoutStorage,
 		typedRuntime: fileOverlay.typedRuntime,

@@ -29,6 +29,7 @@ export type {
 	DesktopQuitGuard,
 } from './desktop-file-host-port';
 export type { FileDeleted, FileMutationPort, FileTransferItem } from './file-mutation-port';
+export type { FilePicker, FilePickerPort } from './file-picker-port';
 export type { FileEntry, FileListPage, FileStatItem, FileTreePort } from './file-tree-port';
 export type {
 	FileFindResult,

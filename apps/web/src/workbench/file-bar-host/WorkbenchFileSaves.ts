@@ -18,6 +18,8 @@ interface WorkbenchFileSavesOptions {
 	readonly format: (descriptor: MessageDescriptor, values: { readonly name: string }) => string;
 	readonly formatLabel: (descriptor: MessageDescriptor) => string;
 	readonly notify: WorkbenchNotificationQueue['notify'];
+	/** Saves the file's text as a file the person chooses, as VS Code's Save As does. */
+	readonly saveAs: (target: WorkbenchFileSaveTarget) => void;
 	/** Where Don't Show Again on the save conflict's help stays; without it the help always shows. */
 	readonly storage: SaveConflictHelpStorage | undefined;
 }
@@ -52,11 +54,11 @@ function saveFailure(code: FileError['code']): MessageDescriptor {
 /**
  * Saves and reverts files for the overlay's Actions and its save question, and says on a card why
  * one failed, one card per file, as VS Code's save error handler does. A file newer on disk offers
- * Compare and Overwrite; a read-only one offers Overwrite, which clears the attribute, and Revert;
- * any other failure offers Retry and Revert; a Save As that failed to write its file offers the
- * Overwrite or Retry that writes it again. The cards do not offer VS Code's Save As yet, and Orchbee
- * never retries as an administrator. A file's card goes once the file is saved or reverted again,
- * or fails again; a cancelled save says nothing, as the document it saved went with its tab.
+ * Compare and Overwrite; a read-only one offers Overwrite, which clears the attribute, Save As and
+ * Revert; any other failure offers Retry, Save As and Revert; a Save As that failed to write its file
+ * offers the Overwrite or Retry that writes it again. Orchbee never retries as an administrator. A
+ * file's card goes once the file is saved or reverted again, or fails again; a cancelled save says
+ * nothing, as the document it saved went with its tab.
  * Compare opens the diff with VS Code's card about the diff's title buttons, which a save from that
  * diff that meets the newer file again shows in place of the error, until Don't Show Again.
  */
@@ -103,7 +105,8 @@ export class WorkbenchFileSaves {
 	/**
 	 * Says on the saved file's card why its Save As failed to write the file at `path`, as VS Code's
 	 * save error handler says of the new file: a read-only file offers Overwrite, which clears the
-	 * attribute, and any other failure Retry, both of which write it again.
+	 * attribute, and any other failure Retry, both of which write it again. A picker that could not
+	 * open names the saved file itself, and its Retry asks again.
 	 */
 	public saveAsFailed(
 		target: WorkbenchFileSaveTarget,
@@ -175,6 +178,10 @@ export class WorkbenchFileSaves {
 			fileOverlayMessages.saveErrorRevert,
 			() => void this.revert(target),
 		];
+		const saveAs: SaveChoice = [
+			fileOverlayMessages.saveErrorSaveAs,
+			() => this.options.saveAs(target),
+		];
 		let choices: readonly SaveChoice[];
 		if (code === 'content-newer') {
 			choices = [
@@ -190,11 +197,13 @@ export class WorkbenchFileSaves {
 					fileOverlayMessages.saveErrorOverwrite,
 					() => void this.save(target, { force: true, unlock: true }),
 				],
+				saveAs,
 				revert,
 			];
 		} else {
 			choices = [
 				[fileOverlayMessages.saveErrorRetry, () => void this.save(target, { force: true })],
+				saveAs,
 				revert,
 			];
 		}

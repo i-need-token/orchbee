@@ -438,6 +438,34 @@ export class MemoryFileSessionPort implements FileSessionPort {
 				},
 			},
 			subscribe: (listener) => this.subscribe(session, listener),
+			// A picker starts at the machine's root, which is its home too, and lists a folder in one page.
+			pickers: {
+				open: (signal) =>
+					this.answering.answer(session, signal, () => {
+						if (!this.capabilities.has('files-edit')) return failure('invalid-request');
+						const root = rules.os === 'windows' ? 'C:\\' : '/';
+						let closed = false;
+						return ok({
+							close: () => {
+								closed = true;
+							},
+							home: root,
+							list: (path: string, _cursor: string | null, listing: AbortSignal) =>
+								this.answering.answer(session, listing, () => {
+									if (closed) return failure('cancelled');
+									const node = this.files.node(path);
+									if (node === null) return failure('not-found');
+									if (node.kind !== 'directory') return failure('not-directory');
+									const children = this.files.children(path);
+									return ok({
+										cursor: null,
+										entries: children.map((child) => this.files.entry(child)),
+									});
+								}),
+							roots: [root],
+						});
+					}),
+			},
 			tree: {
 				list: (request, signal) =>
 					this.answering.answer(session, signal, () => this.list(session, request)),

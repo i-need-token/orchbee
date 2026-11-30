@@ -271,6 +271,34 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.saveAs',
 		'Action that saves the text of a file tab in the file overlay, the active tab unless a tab is named, as a file the person chooses, then shows that file in the tab, VS Code’s Save As. The ellipsis says it asks for the file first.',
 	),
+	saveAsFolderExists: message(
+		'fileOverlay.saveAs.folderExists',
+		'Message under the path field of Save As’s picker after Enter on a path that names an existing folder, VS Code’s simple file dialog message.',
+	),
+	saveAsInvalidName: message(
+		'fileOverlay.saveAs.invalidName',
+		'Message under the path field of Save As’s picker after Enter on a path whose file name the machine does not allow.',
+	),
+	saveAsInvalidPath: message(
+		'fileOverlay.saveAs.invalidPath',
+		'Message under the path field of Save As’s picker after Enter on text that is not an absolute path.',
+	),
+	saveAsOverwrite: message(
+		'fileOverlay.saveAs.overwrite',
+		'Question under the path field of Save As’s picker before the file it names is replaced; Enter replaces it and Escape goes back. `name` is the file’s name.',
+	),
+	saveAsPathMissing: message(
+		'fileOverlay.saveAs.pathMissing',
+		'Message under the path field of Save As’s picker after Enter on a file whose folder does not exist.',
+	),
+	saveAsPathNotFound: message(
+		'fileOverlay.saveAs.pathNotFound',
+		'Message under the path field of Save As’s picker while the folder typed before a trailing separator does not exist; `~` at the start of the field stands for the home directory.',
+	),
+	saveAsTitle: message(
+		'fileOverlay.saveAs.title',
+		'Accessible name of Save As’s picker, which chooses where on the Workspace’s machine to save a file.',
+	),
 	saveConflictHelp: message(
 		'fileOverlay.saveError.conflictHelp',
 		'Card shown once the diff that resolves a save conflict opens, naming the diff’s title buttons that keep the text in Orchbee or the content on disk.',
@@ -326,6 +354,10 @@ export const fileOverlayMessages = defineMessages({
 	saveErrorRevert: message(
 		'fileOverlay.saveError.revert',
 		'Button on the error card of a failed save that drops the file’s unsaved edits and shows its content on disk again.',
+	),
+	saveErrorSaveAs: message(
+		'fileOverlay.saveError.saveAs',
+		'Button on the error card of a failed save that saves the file’s text as another file the person chooses, VS Code’s Save As. The ellipsis says it asks for the file first.',
 	),
 	saveQuestion: message(
 		'fileOverlay.saveQuestion.title',

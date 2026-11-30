@@ -1,6 +1,7 @@
 import type { FileContentPort } from './file-content-port';
 import type { FileGrantPort } from './file-grant-port';
 import type { FileMutationPort } from './file-mutation-port';
+import type { FilePickerPort } from './file-picker-port';
 import type { FilePathRules } from './file-resource';
 import type { FileSearchPort } from './file-search-port';
 import type { FileTreePort } from './file-tree-port';
@@ -64,6 +65,8 @@ export interface FileWorkspaceSession {
 	/** The machine that holds the Workspace's Directory, as the Server names it. */
 	readonly machine: string;
 	readonly mutations: FileMutationPort;
+	/** Save As's pickers, which browse the whole machine; only with `files-edit`. */
+	readonly pickers: FilePickerPort;
 	/**
 	 * That machine is another computer, a saved machine the hub reaches, as a VS Code remote window
 	 * is; such a file asks before it opens past a smaller size.

@@ -141,6 +141,8 @@ const tokenSchema = z
 	.max(64)
 	.regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
 const transferSchema = u64TextSchema(/^[1-9][0-9]{0,19}$/);
+/** An import, export or picker session the Client chose, unique in the connection. */
+const sessionSchema = transferSchema;
 const counterSchema = u64TextSchema(/^(?:0|[1-9][0-9]{0,19})$/);
 /** An optional flag, which an encoder omits when false. */
 const flagSchema = z
@@ -917,6 +919,34 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		gitUserConfigResultSchema,
+	),
+	'picker.close': requestOperation(
+		z.strictObject({
+			op: z.literal('picker.close'),
+			picker: sessionSchema,
+			workspaceId: identitySchema,
+		}),
+		emptyResultSchema,
+	),
+	'picker.list': requestOperation(
+		z.strictObject({
+			cursor: pageCursorSchema.optional(),
+			op: z.literal('picker.list'),
+			path: pathSchema,
+			picker: sessionSchema,
+			workspaceId: identitySchema,
+		}),
+		z
+			.strictObject({ cursor: pageCursorSchema.optional(), entries: entriesSchema })
+			.transform(({ cursor, entries }) => ({ cursor: cursor ?? null, entries })),
+	),
+	'picker.open': requestOperation(
+		z.strictObject({
+			op: z.literal('picker.open'),
+			picker: sessionSchema,
+			workspaceId: identitySchema,
+		}),
+		z.strictObject({ home: pathSchema, roots: z.array(pathSchema).min(1).max(26) }),
 	),
 	'relay.answer': requestOperation(
 		z.union([

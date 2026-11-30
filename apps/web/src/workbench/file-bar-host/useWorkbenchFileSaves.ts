@@ -32,8 +32,10 @@ import {
 	type WorkbenchFileOverlayTabInput,
 } from '../actions/workbench-action-ids';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
+import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
 import { fileSaveTargetOf, type WorkbenchFileSaveTarget } from './fileSaveTargetOf';
+import { pickSaveAsPath } from './pickSaveAsPath';
 import { saveFileAs } from './saveFileAs';
 import { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
@@ -61,6 +63,8 @@ interface UseWorkbenchFileSavesOptions {
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	/** Opens a file or a diff in the shown Workspace's overlay. */
 	readonly openFile: FileOverlayOpenFile;
+	/** Where Save As's picker asks for a file of any machine but this computer. */
+	readonly quickInput: WorkbenchQuickInputSessions;
 	/** The Client's file sessions, which write the file a Save As chose; null without a file backend. */
 	readonly sessions: FileSessionRegistry | null;
 	/** Where Don't Show Again on the save conflict's help stays. */
@@ -87,9 +91,10 @@ const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocke
  * saves and reverts the save question asks for.
  * Save takes the active tab, or the tab named, and writes even without unsaved edits, as VS Code's
  * does; a diff saves the file it shows on its right. Save As does the same with a file the person
- * chooses, in Desktop's dialog for a file of this computer, starting at the file itself, as VS Code's
- * does for a local file. Save All writes every tab with unsaved edits. Nothing saves on its own:
- * Desktop's VS Code leaves auto save off.
+ * chooses, starting at the file itself: in Desktop's dialog for a file of this computer, as VS Code
+ * does for a local file, and in the picker of VS Code's simple dialog for any other machine's and on
+ * the Web. Save All writes every tab with unsaved edits. Nothing saves on its own: Desktop's VS Code
+ * leaves auto save off.
  */
 export function useWorkbenchFileSaves({
 	actionScope,
@@ -97,6 +102,7 @@ export function useWorkbenchFileSaves({
 	localFileHost,
 	notifications,
 	openFile,
+	quickInput,
 	sessions,
 	storage,
 	typedRuntime,
@@ -149,8 +155,51 @@ export function useWorkbenchFileSaves({
 	const notify = useMemoizedFn((request: Parameters<WorkbenchNotificationQueue['notify']>[0]) =>
 		notifications.notify(request),
 	);
+	/** A card's Save As, of the tab that shows the file, as VS Code's runs on the file's editor. */
+	const saveAs = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
+		if (contents === null || target.workspaceId !== workspaceId) return;
+		const tab = contents.store.state
+			.getState()
+			.tabs.tabs.find(
+				(each) => each.input.kind === 'file' && each.input.resource.key === target.resource.key,
+			);
+		if (tab === undefined) return;
+		void typedRuntime.execute(
+			WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
+			{ tabId: tab.id, workspaceId },
+			{ scope: actionScope, source: 'button' },
+		).completion;
+	});
+	/**
+	 * Where to save as: Desktop's dialog for a file of this computer, as VS Code's for a local file,
+	 * and the picker of its simple dialog for any other machine's and on the Web.
+	 */
+	const chooseSaveAs = useMemoizedFn(
+		async (
+			registry: FileSessionRegistry,
+			source: WorkbenchFileSaveTarget,
+			signal: AbortSignal,
+		): Promise<FileResult<string | null>> => {
+			const hold = registry.hold(source.workspaceId);
+			try {
+				const { path } = source.resource;
+				if (localFileHost !== null && !hold.session.remote) {
+					return { kind: 'ok', value: await localFileHost.saveAs(path) };
+				}
+				return await pickSaveAsPath(
+					quickInput,
+					hold.session,
+					path,
+					{ format, formatLabel },
+					signal,
+				);
+			} finally {
+				hold.release();
+			}
+		},
+	);
 	const [saves] = React.useState(
-		() => new WorkbenchFileSaves({ compare, format, formatLabel, notify, storage }),
+		() => new WorkbenchFileSaves({ compare, format, formatLabel, notify, saveAs, storage }),
 	);
 	React.useEffect(() => () => saves.dispose(), [saves]);
 
@@ -261,18 +310,26 @@ export function useWorkbenchFileSaves({
 				defineAction({
 					category: FILE_CATEGORY,
 					execution: tabExecution,
-					// Desktop's dialog chooses a file of this computer; no other machine's is chosen yet.
 					getAvailability: (_context, input) =>
-						localFileHost === null || sessions === null || targetOf(namedTab(input)) === null
-							? HIDDEN
-							: ENABLED,
+						sessions === null || targetOf(namedTab(input)) === null ? HIDDEN : ENABLED,
 					handler: {
 						execute: async (context, input) => {
 							const tab = namedTab(input);
 							const source = targetOf(tab);
-							const ready = localFileHost !== null && sessions !== null;
-							if (tab === undefined || source === null || !ready) return SCOPE_CHANGED;
-							const path = await localFileHost.saveAs(source.resource.path);
+							if (tab === undefined || source === null || sessions === null) return SCOPE_CHANGED;
+							const chosen = await chooseSaveAs(sessions, source, context.signal);
+							if (chosen.kind === 'error') {
+								// The picker could not open; its card's Retry asks again.
+								saves.saveAsFailed(source, source.resource.path, chosen.error.code, () => {
+									void typedRuntime.execute(
+										WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
+										{ tabId: tab.id, workspaceId },
+										invocation,
+									).completion;
+								});
+								return UNCHANGED;
+							}
+							const path = chosen.value;
 							if (path === null || context.signal.aborted) return CANCELLED;
 							context.markCommitted();
 							const request = { contents, path, source, tabId: tab.id };
@@ -409,8 +466,8 @@ export function useWorkbenchFileSaves({
 		};
 	}, [
 		actionScope,
+		chooseSaveAs,
 		contents,
-		localFileHost,
 		openDiskDiff,
 		openFile,
 		save,
