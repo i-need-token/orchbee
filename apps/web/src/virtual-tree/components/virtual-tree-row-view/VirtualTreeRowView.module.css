@@ -83,3 +83,9 @@
 	align-items: center;
 	overflow: hidden;
 }
+
+/* While a row holds an input, VS Code fades every twistie and the content of every other row. */
+[data-dimmed] .twistie,
+[data-dimmed] .content:not(:has(input)) {
+	opacity: var(--ob-sys-opacity-disabled);
+}

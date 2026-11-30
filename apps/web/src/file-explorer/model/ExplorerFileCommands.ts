@@ -192,11 +192,11 @@ export class ExplorerFileCommands {
 	 * VS Code's Delete and Delete Permanently on what its commands act on, the root left out: the
 	 * questions about unsaved edits and read-only items, then the confirmation, which
 	 * `explorer.confirm_delete` turns off for the trash alone, and when the trash fails, whether to
-	 * delete for good instead.
+	 * delete for good instead. Every item is read-only to a session that may not change files.
 	 */
 	async delete(permanent: boolean): Promise<void> {
 		const shown = this.#context.shown();
-		if (shown === null || !this.editable || this.#edit.key !== null) return;
+		if (shown === null || this.#edit.key !== null) return;
 		const items = distinctParents(this.#context.contextItems(), shown.rules);
 		if (items.length === 0) return;
 		await this.#delete(items, shown.rules, permanent ? 'permanent' : 'trash', false, false);
@@ -469,7 +469,9 @@ export class ExplorerFileCommands {
 			if (answer.choice !== 'primary') return;
 			confirmed = true;
 		}
-		const readOnly = confirmed ? [] : items.filter((item) => item.entry?.readonly === true);
+		const readOnly = confirmed
+			? []
+			: items.filter((item) => !this.editable || item.entry?.readonly === true);
 		const [firstReadOnly] = readOnly;
 		if (firstReadOnly !== undefined) {
 			const answer = await this.#context.ask({

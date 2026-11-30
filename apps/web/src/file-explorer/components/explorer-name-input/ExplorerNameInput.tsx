@@ -75,31 +75,26 @@ export function ExplorerNameInput({ edit }: ExplorerNameInputProps): React.React
 	}, [edit, shown]);
 	const message = view?.message ?? null;
 	const messageShown = message !== null;
-	// The message stays below the input as the tree scrolls and the window or the File Bar resizes.
+	// The message stays below the input in every frame: the tree scrolls and moves its rows without
+	// an event the input could hear, and the window, the File Bar and what is above it resize.
 	React.useLayoutEffect(() => {
 		const input = inputReference.current;
-		if (!messageShown || input === null) return undefined;
-		const document = input.ownerDocument;
+		const window = input?.ownerDocument.defaultView ?? null;
+		if (!messageShown || input === null || window === null) return undefined;
 		const measure = (): void => {
 			const box = input.getBoundingClientRect();
 			const next: MessageAnchor = {
 				blockStart: box.bottom,
-				body: document.body,
+				body: input.ownerDocument.body,
 				inlineSize: box.width,
 				inlineStart: box.left,
 			};
 			setAnchor((current) => (sameAnchor(current, next) ? current : next));
+			frame = window.requestAnimationFrame(measure);
 		};
+		let frame = 0;
 		measure();
-		const resizes = new ResizeObserver(measure);
-		resizes.observe(input);
-		document.addEventListener('scroll', measure, { capture: true, passive: true });
-		document.defaultView?.addEventListener('resize', measure);
-		return () => {
-			resizes.disconnect();
-			document.removeEventListener('scroll', measure, { capture: true });
-			document.defaultView?.removeEventListener('resize', measure);
-		};
+		return () => window.cancelAnimationFrame(frame);
 	}, [messageShown]);
 	if (view === null) return null;
 	const tone = messageTone(message);

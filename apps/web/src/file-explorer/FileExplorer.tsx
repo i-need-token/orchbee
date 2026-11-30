@@ -177,6 +177,7 @@ export function FileExplorer({
 		find === null ? subscribeToNothing : find.subscribe,
 		() => find?.progress === true,
 	);
+	const naming = useSyncExternalStore(edit.subscribe, () => edit.key !== null);
 	const decorations = useExplorerGitDecorations(session);
 	const { clipboard } = fileOperations;
 	const machine = session?.machine ?? '';
@@ -351,6 +352,7 @@ export function FileExplorer({
 							<VirtualTreeMenu menu={menu}>
 								<VirtualTree
 									alignIconWithTwistie={hasFileIcon}
+									dimmed={naming}
 									dragAndDrop={dragAndDrop}
 									find={findOptions}
 									keyboardNavigationLabel={navigationLabel}

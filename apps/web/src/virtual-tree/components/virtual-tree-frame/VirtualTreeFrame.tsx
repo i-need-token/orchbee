@@ -10,6 +10,8 @@ interface VirtualTreeFrameProps<K, T> {
 	readonly viewport: TreeViewport<K, T>;
 	readonly treeId: string;
 	readonly label: string;
+	/** Whether the rows recede but for the content of one that holds an input. */
+	readonly dimmed: boolean;
 	/** The content and sticky layers; they draw themselves, so a new active row redraws this alone. */
 	readonly children: React.ReactNode;
 }
@@ -21,6 +23,7 @@ interface VirtualTreeFrameProps<K, T> {
  */
 export function VirtualTreeFrame<K, T>({
 	children,
+	dimmed,
 	label,
 	ref,
 	scrollbarReference,
@@ -44,6 +47,7 @@ export function VirtualTreeFrame<K, T>({
 			aria-label={label}
 			aria-multiselectable
 			className={styles['frame']}
+			data-dimmed={dimmed ? '' : undefined}
 			data-drop-target={dropOnTree ? '' : undefined}
 			ref={ref}
 			role='tree'

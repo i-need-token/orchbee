@@ -52,8 +52,9 @@ function enabledWhen(condition: boolean): ActionAvailability {
  * as VS Code's command palette does, and the rows' Rename, Delete, Delete Permanently, Cut, Copy,
  * Paste and Download with the Explorer's Undo and Redo, which it does not. Each is offered where VS
  * Code's Explorer offers its command and greyed where VS Code's precondition fails; a session that may
- * not change files greys the ones that change them, hides Cut, as VS Code hides it for a read-only
- * folder, and hides Download, which the backend refuses such a session.
+ * not change files greys the ones that change them but the deletions, which ask about read-only items
+ * and then fail, hides Cut, as VS Code hides it for a read-only folder, and hides Download, which the
+ * backend refuses such a session.
  */
 export function registerExplorerFileActions({
 	commands,
@@ -133,14 +134,14 @@ export function registerExplorerFileActions({
 		register(
 			FILE_EXPLORER_ACTION_IDS.trash,
 			fileExplorerMessages.delete,
-			(context) => onRows(context, (shown) => enabledWhen(shown.editable && shown.hasItems)),
+			(context) => onRows(context, (shown) => enabledWhen(shown.hasItems)),
 			(shown) => shown.delete(false),
 		),
 		// VS Code parity: deleteFile.
 		register(
 			FILE_EXPLORER_ACTION_IDS.deletePermanently,
 			fileExplorerMessages.deletePermanently,
-			(context) => onRows(context, (shown) => enabledWhen(shown.editable && shown.hasItems)),
+			(context) => onRows(context, (shown) => enabledWhen(shown.hasItems)),
 			(shown) => shown.delete(true),
 		),
 		// VS Code parity: filesExplorer.cut.

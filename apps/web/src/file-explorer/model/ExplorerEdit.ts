@@ -9,8 +9,8 @@ export interface ExplorerEditRequest {
 	/** The key of the row whose name the input takes the place of. */
 	readonly key: string;
 	/**
-	 * Hears the name once the edit ends: whether to apply it, and whether the keys stay with the
-	 * Explorer, as they do unless focus left for somewhere else.
+	 * Hears the name once the edit ends: whether to apply it, and whether the keys go back to the
+	 * tree, as they do unless focus left the Explorer or is in a field of its own.
 	 */
 	readonly onFinish: (value: string, apply: boolean, keepsKeys: boolean) => void;
 	/** VS Code's message for a name; an error keeps it from applying. */
@@ -220,7 +220,12 @@ export class ExplorerEdit {
 		const { input } = edit;
 		const active = input?.ownerDocument.activeElement ?? null;
 		const keepsKeys =
-			input === null || active === null || active === input || active === input.ownerDocument.body;
+			input === null ||
+			active === null ||
+			active === input ||
+			active === input.ownerDocument.body ||
+			// A press of one of the Explorer's title Actions, which ends the edit as it takes the keys.
+			(active.closest('[data-slot="file-explorer"]') !== null && !active.matches('input'));
 		this.#notify();
 		edit.request.onFinish(edit.view.value, apply, keepsKeys);
 	}

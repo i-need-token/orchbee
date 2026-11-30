@@ -106,6 +106,11 @@ export interface VirtualTreeProps<K, T> {
 	 * controller; without a part, the tree neither drags nor takes drops.
 	 */
 	readonly dragAndDrop?: VirtualTreeDragAndDrop<K, T> | undefined;
+	/**
+	 * Whether the rows recede while one holds an input, whose own content stays as it is, as VS Code's
+	 * Explorer draws its rows while a name is typed.
+	 */
+	readonly dimmed?: boolean | undefined;
 	/** Holds the tree's focusable element, for a view that moves focus to the tree. */
 	readonly treeReference?: React.RefObject<HTMLDivElement | null> | undefined;
 }
@@ -120,6 +125,7 @@ export interface VirtualTreeProps<K, T> {
  */
 export function VirtualTree<K, T>({
 	alignIconWithTwistie,
+	dimmed = false,
 	dragAndDrop,
 	find: findOptions,
 	isControlRow,
@@ -215,6 +221,7 @@ export function VirtualTree<K, T>({
 		<div className={styles['root']} data-slot='virtual-tree'>
 			{find === null ? null : <VirtualTreeFind find={find} platform={platform} />}
 			<VirtualTreeFrame
+				dimmed={dimmed}
 				label={label}
 				ref={frameReference}
 				scrollbarReference={scrollbarReference}
