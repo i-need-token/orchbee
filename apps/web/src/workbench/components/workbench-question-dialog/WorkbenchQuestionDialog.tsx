@@ -22,7 +22,8 @@ interface WorkbenchQuestionDialogProps {
 /**
  * The window's questions in VS Code's modal dialog: the message and what follows from the answer,
  * then Cancel, the other answers in their order and the primary one, which takes the keys, so Enter
- * answers it and Esc cancels. The keys go back where they were once it closes.
+ * answers it and Esc cancels. The keys go back where they were once it closes, unless what the answer
+ * opened took them while the dialog faded out.
  */
 export function WorkbenchQuestionDialog({
 	questions,
@@ -31,8 +32,17 @@ export function WorkbenchQuestionDialog({
 	// The question keeps its words while it fades out after the person answered it.
 	const [shown, setShown] = React.useState<WorkbenchQuestion | null>(asked);
 	if (asked !== null && asked !== shown) setShown(asked);
+	const content = React.useRef<HTMLDivElement>(null);
 	const primaryButton = React.useRef<HTMLButtonElement>(null);
-	const finalFocus = useMemoizedFn((): HTMLElement | true => questions.returnFocus() ?? true);
+	const finalFocus = useMemoizedFn((): HTMLElement | boolean => {
+		const { activeElement, body } = document;
+		const taken =
+			content.current !== null &&
+			activeElement !== null &&
+			activeElement !== body &&
+			!content.current.contains(activeElement);
+		return taken ? false : (questions.returnFocus() ?? true);
+	});
 	if (shown === null) return null;
 	const [primary, ...others] = shown.answers;
 	return (
@@ -46,6 +56,7 @@ export function WorkbenchQuestionDialog({
 				className={styles['content']}
 				finalFocus={finalFocus}
 				initialFocus={primaryButton}
+				ref={content}
 			>
 				<AlertDialogHeader>
 					<AlertDialogTitle className={styles['title']}>{shown.message}</AlertDialogTitle>
