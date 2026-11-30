@@ -83,9 +83,12 @@ test('uses product icons and system compact-control presentation', async ({ page
 	await newTabButton.hover();
 	await expectStyleToMatchToken(newTabTarget, 'color', '--ob-sys-color-icon-hover');
 	await expectStyleToMatchToken(newTabTarget, 'background-color', '--ob-sys-color-surface-hovered');
+	const closeBackground = await closeTarget.evaluate(
+		(target) => getComputedStyle(target).backgroundColor,
+	);
 	await closeButton.hover();
 	await expectStyleToMatchToken(closeTarget, 'color', '--ob-sys-color-icon-hover');
-	await expectStyleToMatchToken(closeTarget, 'background-color', '--ob-sys-color-surface-hovered');
+	await expect(closeTarget).not.toHaveCSS('background-color', closeBackground);
 });
 
 test('renders one shared separator between adjacent inactive tabs', async ({ page }) => {
@@ -113,24 +116,76 @@ test('keeps an active group underline out of the adjacent collection', async ({ 
 	expect(underlineBox.x + underlineBox.width).toBeLessThanOrEqual(adjacentGroupBox.x);
 });
 
-test('compact active controls and separators cross their boundaries deterministically', async ({
-	page,
-}) => {
-	await addTabs(page, 10);
+test('keeps Close at the trailing edge until it must share the status slot', async ({ page }) => {
+	const active = page.locator('[data-tab-id="tabs-source"]');
+	const status = active.locator('[data-tab-status-mark]');
+	const unread = active.locator('[data-tab-unread]');
+	const title = active.locator('[data-tab-title]');
+	const close = active.locator('[data-tab-close-target]');
+	const hitTarget = active.locator('[data-tab-hit-target]');
+	const statusToClose = async () => {
+		const [statusBox, closeBox] = await Promise.all([status.boundingBox(), close.boundingBox()]);
+		return statusBox && closeBox ? closeBox.x - (statusBox.x + statusBox.width) : 0;
+	};
 
-	const active = activeTab(page);
+	await expect(title).toBeVisible();
+	await expect.poll(statusToClose).toBeGreaterThan(0);
+	const [wideStatus, wideTitle, wideClose] = await Promise.all([
+		status.boundingBox(),
+		title.boundingBox(),
+		close.boundingBox(),
+	]);
+	if (!wideStatus || !wideTitle || !wideClose) throw new Error('Expected bounds for the wide tab.');
+	expect(wideStatus.x + wideStatus.width).toBeLessThan(wideTitle.x);
+	expect(wideTitle.x + wideTitle.width).toBeLessThan(wideClose.x);
+
+	await addTabs(page, 5);
+	await hitTarget.click({ position: { x: 4, y: 4 } });
+	await page.getByRole('button', { name: 'Horizontal' }).focus();
+	await page.mouse.move(30, 250);
+	await expect(active).toHaveAttribute('data-active', 'true');
 	await expect(active).not.toHaveAttribute('data-hovered', 'true');
-	await expect(active.getByRole('button', { name: 'Close' })).toHaveCount(1);
-	await expect(active.locator('[data-tab-icon]')).toHaveCount(1);
+	await expect(status).toBeVisible();
+	await expect(close).toBeVisible();
+	await expect.poll(statusToClose).toBeGreaterThan(0);
 
-	const iconBox = await active.locator('[data-tab-icon]').boundingBox();
-	const closeBox = await active.getByRole('button', { name: 'Close' }).boundingBox();
-	expect(iconBox).not.toBeNull();
-	expect(closeBox).not.toBeNull();
-	if (!iconBox || !closeBox) throw new Error('Expected active tab controls to have bounds.');
-	expect(closeBox.x).toBeLessThanOrEqual(iconBox.x + iconBox.width + 2);
+	await hitTarget.hover({ position: { x: 4, y: 4 } });
+	await expect.poll(statusToClose).toBeGreaterThan(0);
 
-	await addTabs(page, 1);
+	await page.mouse.move(30, 250);
+	await page.setViewportSize({ width: 920, height: 800 });
+	await expect(close).toBeHidden();
+	await expect(status).toBeVisible();
+	const [statusBeforeHover, unreadBeforeHover] = await Promise.all([
+		status.boundingBox(),
+		unread.boundingBox(),
+	]);
+
+	await hitTarget.hover({ position: { x: 4, y: 4 } });
+	await expect(close).toBeVisible();
+	await expect(status).toBeHidden();
+	const [closeOnHover, unreadOnHover] = await Promise.all([
+		close.boundingBox(),
+		unread.boundingBox(),
+	]);
+	if (!statusBeforeHover || !unreadBeforeHover || !closeOnHover || !unreadOnHover) {
+		throw new Error('Expected bounds for the compact tab controls.');
+	}
+	expect(closeOnHover.x + closeOnHover.width / 2).toBeCloseTo(
+		statusBeforeHover.x + statusBeforeHover.width / 2,
+	);
+	expect(unreadOnHover.x).toBeCloseTo(unreadBeforeHover.x);
+
+	await page.mouse.move(30, 250);
+	await expect(close).toBeHidden();
+	await expect(status).toBeVisible();
+	await active.focus();
+	await expect(close).toBeVisible();
+	await expect(status).toBeHidden();
+});
+
+test('hides shared separators at the declutter count', async ({ page }) => {
+	await addTabs(page, 11);
 	expect(
 		await page
 			.locator('[data-tab-separator]')
@@ -157,6 +212,4 @@ test('compact active controls and separators cross their boundaries deterministi
 				),
 			),
 	).toBe(true);
-	await expect(activeTab(page).getByRole('button', { name: 'Close' })).toHaveCount(1);
-	await expect(activeTab(page).locator('[data-tab-icon]')).toHaveCount(0);
 });

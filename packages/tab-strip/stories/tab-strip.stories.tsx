@@ -114,5 +114,15 @@ export const CompactControls: Story = {
 		orientation: TabStripOrientation.Horizontal,
 		ariaLabel: 'Terminal tabs',
 		showNewTabButton: true,
+		statusAdornments: new Map([
+			['terminal-two', { kind: 'active', mark: '⬢', icon: null, accessibleLabel: 'Working' }],
+		]),
 	},
+	decorators: [
+		(Story) => (
+			<div style={{ maxWidth: '224px' }}>
+				<Story />
+			</div>
+		),
+	],
 };

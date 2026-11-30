@@ -171,7 +171,6 @@ export function calculateHorizontalTabChildVisibility(
 
 /** A title narrower than this is little more than its 12 px fade, so a narrow Tab leaves it out. */
 const HORIZONTAL_TAB_MINIMUM_TITLE_WIDTH = 24;
-const TAB_FAVICON_TITLE_GAP = 8;
 /** The unread dot's cell: the 6 px dot and 4 px on each side. */
 const TAB_UNREAD_DESIGN_WIDTH = 14;
 /** What the stylesheet keeps clear at the content's end for a close button over it. */
@@ -190,17 +189,14 @@ interface NarrowHorizontalTabInput {
 }
 
 export interface HorizontalTabChildVisibility extends TabChildVisibility {
-	/** The close button takes the icon's place, which it hides, instead of the far end. */
+	/** Close is visible in the icon's slot. */
 	closeOverIcon: boolean;
 }
 
 /**
- * Orchbee's narrow horizontal Tab, after Chrome's rules. A Tab whose title has no room to read
- * drops it and centers its icon, with the unread dot beside it. Its close button stops holding a
- * place of its own: the current Tab's waits for the pointer or focus and then takes the icon's
- * place, so nothing moves while it shows; any other Tab's is left out, since a button where its
- * icon was would close a Tab that was only being chosen. A touch has no hover to call the button
- * up, so a touch Tab keeps Chrome's close button.
+ * The title uses the space left by the controls. When those controls cannot fit side by side,
+ * a current Tab with a pointer shows its icon at rest and Close in the same slot on hover or
+ * focus. Touch keeps the close control available.
  */
 export function narrowHorizontalTabChildVisibility(
 	visibility: Readonly<TabChildVisibility>,
@@ -210,33 +206,29 @@ export function narrowHorizontalTabChildVisibility(
 	// Chrome lays out nothing below its minimum width, and leaves pinned Tabs and media alerts alone.
 	const laidOut = visibility.showTitle || visibility.centerSingleControl;
 	if (input.pinned || !laidOut || visibility.showAlert || !input.hasIcon) return kept;
-	const fixed =
-		TAB_FAVICON_DESIGN_WIDTH +
-		TAB_FAVICON_TITLE_GAP +
-		TAB_AFTER_TITLE_PADDING +
-		(input.hasUnread ? TAB_UNREAD_DESIGN_WIDTH : 0);
+	const iconWidth = TAB_FAVICON_DESIGN_WIDTH + (input.hasUnread ? TAB_UNREAD_DESIGN_WIDTH : 0);
 	const closeReserve = input.touchUi ? TAB_CLOSE_TOUCH_RESERVE : TAB_CLOSE_RESERVE;
-	const chromeRoom = input.contentsWidth - fixed - (visibility.showClose ? closeReserve : 0);
-	if (visibility.showTitle && chromeRoom >= HORIZONTAL_TAB_MINIMUM_TITLE_WIDTH) return kept;
-	if (input.touchUi) {
-		return {
-			...visibility,
-			showFavicon: true,
-			showTitle: false,
-			centerSingleControl: true,
-			closeOverIcon: false,
-		};
-	}
-	const moved = input.active && visibility.showClose;
-	const showTitle =
-		visibility.showTitle && input.contentsWidth - fixed >= HORIZONTAL_TAB_MINIMUM_TITLE_WIDTH;
+	const closeNeedsIconSlot =
+		input.active &&
+		!input.touchUi &&
+		visibility.showClose &&
+		input.contentsWidth < iconWidth + closeReserve;
+	const showTrailingClose = visibility.showClose && !closeNeedsIconSlot;
+	const closeOverIcon = closeNeedsIconSlot && input.interacted;
+	const titleWidth =
+		input.contentsWidth -
+		iconWidth -
+		(showTrailingClose ? closeReserve : 0) -
+		TAB_PRE_TITLE_PADDING -
+		TAB_AFTER_TITLE_PADDING;
+	const showTitle = visibility.showTitle && titleWidth >= HORIZONTAL_TAB_MINIMUM_TITLE_WIDTH;
 	return {
+		...visibility,
 		showFavicon: true,
-		showAlert: false,
-		showClose: moved && input.interacted,
+		showClose: showTrailingClose || closeOverIcon,
 		showTitle,
-		centerSingleControl: !showTitle,
-		closeOverIcon: moved && input.interacted,
+		centerSingleControl: !showTitle && (!showTrailingClose || input.touchUi === true),
+		closeOverIcon,
 	};
 }
 

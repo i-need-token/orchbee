@@ -1,5 +1,11 @@
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { TabModel, TabStripOrientation, TabStrip, type TabData } from '../../src';
+import {
+	TabModel,
+	TabStripOrientation,
+	TabStrip,
+	type TabData,
+	type TabStatusAdornment,
+} from '../../src';
 import { ThumbnailCaptureReadiness } from '../../src/tab-strip/components/tab-strip-view/components/hover-card/model/tab-hover-card-controller';
 import type {
 	HoverCardThumbnailSource,
@@ -129,6 +135,21 @@ const alertGalleryStates: readonly TabAlertState[] = [
 	'usb-connected',
 ];
 
+const agentStatus = new Map<string, TabStatusAdornment>([
+	[
+		'tabs-source',
+		{ kind: 'active', mark: '⬢', icon: null, accessibleLabel: 'Working', unreadLabel: 'Unread' },
+	],
+]);
+
+const tooltipStatus = new Map<string, TabStatusAdornment>([
+	...agentStatus,
+	[
+		'calendar',
+		{ kind: 'idle', icon: null, accessibleLabel: 'Unread', unreadLabel: 'Unread output' },
+	],
+]);
+
 export function SystemTestFixture(): ReactNode {
 	const model = useMemo(
 		() =>
@@ -152,23 +173,6 @@ export function SystemTestFixture(): ReactNode {
 	);
 	const activeTab = snapshot.tabs.find((tab) => tab.id === snapshot.activeTabId);
 	const tabTooltips = new URLSearchParams(window.location.search).has('tabTooltips');
-	const statusAdornments = useMemo(
-		() =>
-			tabTooltips
-				? new Map([
-						[
-							'calendar',
-							{
-								kind: 'idle' as const,
-								icon: null,
-								accessibleLabel: 'Unread',
-								unreadLabel: 'Unread output',
-							},
-						],
-					])
-				: undefined,
-		[tabTooltips],
-	);
 
 	return (
 		<div className='fixture-shell'>
@@ -200,7 +204,7 @@ export function SystemTestFixture(): ReactNode {
 					// A product host asks for the name; the fixture leaves every group it names unnamed.
 					onNameGroup={(request) => request.commit('')}
 					getHoverCardThumbnailSource={(tab) => thumbnailSources.get(tab.id) ?? null}
-					statusAdornments={statusAdornments}
+					statusAdornments={tabTooltips ? tooltipStatus : agentStatus}
 					showGroupHoverCards={!tabTooltips}
 					showTabHoverCards={!tabTooltips}
 				/>
