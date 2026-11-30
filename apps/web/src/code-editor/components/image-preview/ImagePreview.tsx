@@ -68,6 +68,14 @@ export function ImagePreview({
 	const refused = message !== null;
 	const settled = refused || outcome === 'decoded';
 	useLayoutEffect(() => {
+		const root = rootReference.current;
+		const viewer = viewerReference.current;
+		const focused = root?.ownerDocument.activeElement ?? null;
+		// The keys stay with the file as its content turns into an image or out of one.
+		if (refused && focused === viewer) root?.focus({ preventScroll: true });
+		else if (!refused && focused === root) viewer?.focus({ preventScroll: true });
+	}, [refused]);
+	useLayoutEffect(() => {
 		const shown = refused ? rootReference.current : viewerReference.current;
 		if (onHandle === undefined || !settled || shown === null) return undefined;
 		onHandle({ focus: () => shown.focus({ preventScroll: true }) });
@@ -77,15 +85,16 @@ export function ImagePreview({
 	return (
 		<div
 			className={styles['root']}
+			data-refused={refused ? '' : undefined}
 			data-slot='image-preview'
 			ref={rootReference}
-			// The message takes the keys as a whole, as VS Code's does.
-			tabIndex={refused ? -1 : undefined}
+			// The message takes the keys as a whole, as VS Code's does, and keeps them until the image has
+			// them.
+			tabIndex={-1}
 		>
 			<div
 				aria-label={intl.formatMessage(codeEditorMessages.imagePreview, { name })}
 				className={styles['viewer']}
-				hidden={refused}
 				ref={viewerReference}
 				role='img'
 				tabIndex={0}

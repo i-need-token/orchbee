@@ -47,9 +47,10 @@ interface MultiDiffItemEditorOptions {
 /**
  * The slot's diff editor, created when the slot first shows a diff and kept while the view is
  * mounted, as the pool's share. It shows each file's diff from the controller's view models,
- * measures the diff once it is computed, so a file counts its estimated height until then, and
- * scrolls as the controller says while the list scrolls through the file. It tells the controller
- * how far the diff overflows sideways, and hands a file's selections back as the file leaves it.
+ * measures the diff once it is computed, so a file counts its estimated height until then, goes to
+ * the first change of the list's first file, and scrolls as the controller says while the list
+ * scrolls through the file. It tells the controller how far the diff overflows sideways, and hands a
+ * file's selections back as the file leaves it.
  */
 export function useMultiDiffItemEditor({
 	controller,
@@ -139,6 +140,7 @@ export function useMultiDiffItemEditor({
 			if (!current) return;
 			computed = true;
 			measure();
+			if (controller.takeFirstChange(fileKey)) instance.revealFirstDiff();
 		});
 		const kept = controller.selectionsOf(fileKey);
 		if (kept !== undefined) shownEditor.setSelections(kept);

@@ -24,6 +24,8 @@ export interface FileTabGesture {
 interface FileTabPressOptions {
 	/** The tab list, whose children are the row's tabs in its order. */
 	readonly list: HTMLElement;
+	/** Called as the pointer lets go of the tab it dragged, before any move, or the drag is cancelled. */
+	readonly onDragEnd: () => void;
 	/** Called once the gesture is over and every tab stands in its slot. */
 	readonly onEnd: () => void;
 	/** Asks to move the tab at `from` to `to`, which the release of a drag does. */
@@ -52,6 +54,7 @@ function swallowEvent(event: Event): void {
  */
 export function followFileTabPress({
 	list,
+	onDragEnd,
 	onEnd,
 	onRelease,
 	press,
@@ -183,6 +186,7 @@ export function followFileTabPress({
 		}
 		if (phase !== 'dragging') return;
 		stopFollowing();
+		onDragEnd();
 		for (const tab of tabs) setOffset(tab, 0);
 		land();
 		swallowReleaseClick();
@@ -250,6 +254,7 @@ export function followFileTabPress({
 		show();
 		stopFollowing();
 		swallowClick();
+		onDragEnd();
 		if (index === held) {
 			land();
 			return;

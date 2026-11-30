@@ -15,7 +15,7 @@ import {
 	TooltipTrigger,
 	type ProductIconName,
 } from '@orchbee/ui/components';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 import type {
 	FileOverlayMenuCommand,
@@ -47,18 +47,24 @@ export function FileOverlayTitleActions(): ReactNode {
 		...contentButtons.flatMap((added) => added.buttons),
 		...(actions?.buttons ?? []),
 	];
+	// A button that takes another's place, as Expand All Diffs takes Collapse All Diffs', is the same
+	// element, so it keeps the keys, as VS Code's toolbar gives them back to the same place.
+	const places: ReactNode[] = [];
+	for (const [place, button] of buttons.entries()) {
+		places.push(
+			<TitleActionButton
+				disabled={button.disabled}
+				icon={button.icon}
+				key={place}
+				label={button.label}
+				shortcut={button.shortcut}
+				onPress={button.run}
+			/>,
+		);
+	}
 	return (
 		<div className={styles['root']} data-slot='file-overlay-title-actions'>
-			{buttons.map((button) => (
-				<TitleActionButton
-					disabled={button.disabled}
-					icon={button.icon}
-					key={button.id}
-					label={button.label}
-					shortcut={button.shortcut}
-					onPress={button.run}
-				/>
-			))}
+			{places}
 			{actions === null || actions.more.length === 0 || tabs.activeId === null ? null : (
 				<MoreActions tabId={tabs.activeId} />
 			)}
@@ -82,6 +88,13 @@ interface TitleActionButtonProps {
 	readonly onPress: () => void;
 }
 
+/** A press leaves the keys inside the overlay where they are, as VS Code's title actions do. */
+function keepOverlayKeys(event: MouseEvent<HTMLElement>): void {
+	const { currentTarget } = event;
+	const frame = currentTarget.closest('[data-slot="file-overlay-frame"]');
+	if (frame?.contains(currentTarget.ownerDocument.activeElement) === true) event.preventDefault();
+}
+
 /** A title action's icon button, whose tooltip names it with the keys that run it. */
 function TitleActionButton({
 	disabled,
@@ -103,6 +116,7 @@ function TitleActionButton({
 						size='icon-sm'
 						variant='ghost'
 						onClick={onPress}
+						onMouseDown={keepOverlayKeys}
 					/>
 				}
 			>

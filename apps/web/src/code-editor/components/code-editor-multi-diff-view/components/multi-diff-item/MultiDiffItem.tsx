@@ -64,6 +64,7 @@ export function MultiDiffItem({
 }: MultiDiffItemProps): ReactNode {
 	const shown = useSyncExternalStore(controller.subscribe, () => controller.slot(slot));
 	const headerReference = useRef<HTMLButtonElement>(null);
+	const bodyReference = useRef<HTMLDivElement>(null);
 	const hostReference = useRef<HTMLDivElement>(null);
 	const entry = shown?.entry ?? null;
 	const collapsed = shown?.collapsed ?? false;
@@ -91,6 +92,19 @@ export function MultiDiffItem({
 	);
 	const placeholder = sides === null && refusing !== null && refusing.state.kind !== 'text';
 	const fileKey = entry?.key ?? null;
+	// Ahead of the editor's own Effects, whose cleanup takes the collapsing diff out with the keys in it.
+	useLayoutEffect(() => {
+		const body = bodyReference.current;
+		const header = headerReference.current;
+		return () => {
+			const next = controller.slot(slot);
+			if (next?.entry.key !== fileKey || next.collapsed !== true) return;
+			// The keys in a diff that collapses, as Collapse All Diffs does, stay with its file.
+			if (body?.contains(body.ownerDocument.activeElement) === true) {
+				header?.focus({ preventScroll: true });
+			}
+		};
+	}, [collapsed, controller, fileKey, slot]);
 	useMultiDiffItemEditor({
 		controller,
 		editorHeight: (shown?.frameHeight ?? 0) - MULTI_DIFF_HEADER_HEIGHT - MULTI_DIFF_BOTTOM_PADDING,
@@ -171,7 +185,7 @@ export function MultiDiffItem({
 						))}
 					</div>
 				</div>
-				<div className={styles['body']} hidden={collapsed}>
+				<div className={styles['body']} hidden={collapsed} ref={bodyReference}>
 					<div className={styles['editor']} hidden={sides === null} ref={hostReference} />
 					{placeholder && refusing !== null && entry !== null ? (
 						<CodeEditorDocumentPlaceholder

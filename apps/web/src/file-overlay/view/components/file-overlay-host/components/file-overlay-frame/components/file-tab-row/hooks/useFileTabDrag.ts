@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { followFileTabPress, type FileTabGesture } from '../utils/followFileTabPress';
 
 interface FileTabDragOptions {
+	/** Gives a tab's content the keys that the tab holds, as a click on the tab does. */
+	readonly handContentFocus: (tabId: string, tab: HTMLElement) => void;
 	/** The tab list, whose children are the row's tabs in its order. */
 	readonly listReference: RefObject<HTMLElement | null>;
 	/** Moves a tab to a place in the row, counted from 0, as the release of a drag asks. */
@@ -19,10 +21,12 @@ interface FileTabDragOptions {
 
 /**
  * Lets the pointer reorder the row's tabs by dragging one along it, with the squeeze motion of the
- * direct reorder vocabulary; the release runs the move. A touch scrolls the row instead, and a press
- * on a tab's button or a Control-press on a Mac never drags.
+ * direct reorder vocabulary; the release runs the move. The press showed the tab, and once the drag
+ * ends its content has the keys, as after a click. A touch scrolls the row instead, and a press on a
+ * tab's button or a Control-press on a Mac never drags.
  */
 export function useFileTabDrag({
+	handContentFocus,
 	listReference,
 	moveTab,
 	order,
@@ -31,9 +35,9 @@ export function useFileTabDrag({
 	tabs,
 }: FileTabDragOptions): void {
 	const gesture = useRef<FileTabGesture | null>(null);
-	const latest = useRef({ moveTab, platform, tabs });
+	const latest = useRef({ handContentFocus, moveTab, platform, tabs });
 	useLayoutEffect(() => {
-		latest.current = { moveTab, platform, tabs };
+		latest.current = { handContentFocus, moveTab, platform, tabs };
 	});
 	useLayoutEffect(() => {
 		gesture.current?.rowChanged();
@@ -56,9 +60,14 @@ export function useFileTabDrag({
 				if (!gesture.current.settling()) return;
 				gesture.current.dispose();
 			}
+			const place = [...list.querySelectorAll(':scope > [role="tab"]')].indexOf(pressed);
+			const pressedId = latest.current.tabs[place]?.id;
 			let started: FileTabGesture | null = null;
 			started = followFileTabPress({
 				list,
+				onDragEnd: () => {
+					if (pressedId !== undefined) latest.current.handContentFocus(pressedId, pressed);
+				},
 				onEnd: () => {
 					if (gesture.current === started) gesture.current = null;
 				},

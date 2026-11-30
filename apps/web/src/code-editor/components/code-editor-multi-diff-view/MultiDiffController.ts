@@ -99,6 +99,8 @@ export class MultiDiffController {
 	private readonly keptSelections = new Map<string, MultiDiffSelections>();
 	/** The file last revealed or focused, VS Code's active item. */
 	private activeKey: string | null = null;
+	/** Whether a list shown from the start has yet to place the cursor in its first file. */
+	private firstChangePending = false;
 	private readonly slotKeys: (string | null)[] = [];
 	private slotsValue: readonly (MultiDiffSlot | null)[] = [];
 	private viewWidth = 0;
@@ -177,6 +179,18 @@ export class MultiDiffController {
 	/** Records that a file's diff took the keys. */
 	focused(key: string): void {
 		this.activeKey = key;
+		this.firstChangePending = false;
+	}
+
+	/**
+	 * Whether a file whose diff is computed goes to its first change, which the first file does once
+	 * as a list shows from the start, as VS Code's multi-diff selects the first change once it loads.
+	 */
+	takeFirstChange(key: string): boolean {
+		if (!this.firstChangePending || this.entries[0]?.key !== key) return false;
+		this.firstChangePending = false;
+		this.activeKey = key;
+		return true;
 	}
 
 	clampScrollTop(offset: number): number {
@@ -236,8 +250,11 @@ export class MultiDiffController {
 
 	/** Follows the list's offset after the person scrolled it. */
 	scrollTo(offset: number): void {
-		// The list's own echo of an offset the controller chose leaves a restored offset waiting.
-		if (Math.abs(offset - this.layout.scrollTop) >= 1) this.pendingScrollLeft = null;
+		// The list's own echo of an offset the controller chose leaves what still waits to show waiting.
+		if (Math.abs(offset - this.layout.scrollTop) >= 1) {
+			this.pendingScrollLeft = null;
+			this.firstChangePending = false;
+		}
 		this.layout.scrollTo(offset);
 		this.update();
 	}
@@ -274,6 +291,7 @@ export class MultiDiffController {
 		const index = this.indexes.get(key);
 		if (index === undefined) return;
 		this.activeKey = key;
+		this.firstChangePending = false;
 		this.placeAnchor(index, 0);
 		this.scrollPending = true;
 		this.update();
@@ -335,8 +353,13 @@ export class MultiDiffController {
 
 	/** Lends the controller the header of a slot whose file shows no diff, or takes it back with null. */
 	setSlotHeader(slot: number, header: MultiDiffFocusTarget | null): void {
-		if (header === null) this.slotHeaders.delete(slot);
-		else this.slotHeaders.set(slot, header);
+		if (header === null) {
+			this.slotHeaders.delete(slot);
+		} else {
+			this.slotHeaders.set(slot, header);
+			// A first file without a diff has no change to go to.
+			if (header.key === this.entries[0]?.key) this.firstChangePending = false;
+		}
 		this.notify();
 	}
 
@@ -440,6 +463,7 @@ export class MultiDiffController {
 	 */
 	restore(state: CodeEditorMultiDiffViewState | undefined): void {
 		this.activeKey = state?.activeKey ?? null;
+		this.firstChangePending = state === undefined;
 		this.collapsedKeys.clear();
 		this.keptSelections.clear();
 		for (const [key, file] of state?.files ?? []) {

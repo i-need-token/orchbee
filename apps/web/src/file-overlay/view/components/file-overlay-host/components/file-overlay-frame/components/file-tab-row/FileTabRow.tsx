@@ -89,6 +89,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 	useFileTabRowWheel(rowReference);
 	useFileTabReveal(rowReference, listReference, tabs.activeId, order);
 	useFileTabDrag({
+		handContentFocus,
 		listReference,
 		moveTab: (tabId, index) => commands.moveTab(tabId, index, 'pointer'),
 		order,

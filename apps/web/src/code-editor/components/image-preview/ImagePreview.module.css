@@ -18,7 +18,8 @@
 	user-select: none;
 }
 
-.viewer[hidden] {
+/* A `hidden` attribute would drop the keys the viewer has before they move to the message. */
+.root[data-refused] > .viewer {
 	display: none;
 }
 
