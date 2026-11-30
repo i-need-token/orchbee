@@ -46,7 +46,12 @@ function makeWay(
 ): void {
 	if (move.replaced === undefined) return;
 	const open = tabs.store.state.getState().tabs.tabs;
-	const moving = new Set(fileTabMoves(open, [move], rules).map(({ input }) => input.resource.key));
+	const moved = fileTabMoves(open, [move], rules).map(({ input }) => input);
+	// The unsaved edits of a change go to its file's own tab.
+	for (const { file, tab } of fileChangesMoved(open, [move], rules)) {
+		if (tab.unsaved) moved.push(file);
+	}
+	const moving = new Set(moved.map(({ resource }) => resource.key));
 	const closing: string[] = [];
 	for (const tab of fileTabsWithin(open, [move.to], rules)) {
 		if (tab.input.kind !== 'file') continue;
@@ -108,7 +113,7 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 				if (retargeted.length > 0) tabs.dispatch({ moves: retargeted, type: 'tabs-retargeted' });
 			}
 			if (changes.length > 0) {
-				tabs.dispatch({ ids: changes.map((tab) => tab.id), type: 'tabs-discarded' });
+				tabs.dispatch({ ids: changes.map(({ tab }) => tab.id), type: 'tabs-discarded' });
 			}
 		},
 		unsaved: (workspaceId, paths, rules) => {

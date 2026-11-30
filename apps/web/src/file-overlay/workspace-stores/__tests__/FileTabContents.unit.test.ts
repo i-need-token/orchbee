@@ -62,6 +62,14 @@ class FakeDocument {
 	}
 }
 
+const FILE = { kind: 'file', resource: { key: '/w/a', path: '/w/a' } } as const;
+const CHANGE = {
+	kind: 'change',
+	left: { ...FILE, kind: 'git', ref: 'HEAD', repository: '/w' },
+	right: FILE,
+	title: 'a (Working Tree)',
+} as const;
+
 /** One overlay's content, whose documents the test attaches as the code editor loads. */
 function createContents() {
 	const documents = new Map<string, FakeDocument>();
@@ -141,10 +149,7 @@ describe('FileTabContents', () => {
 	it("keeps the edits only a change holds for its file's own tab", () => {
 		const { attach, contents, documents, store } = createContents();
 		attach();
-		const file = { kind: 'file', resource: { key: '/w/a', path: '/w/a' } } as const;
-		const left = { ...file, kind: 'git', ref: 'HEAD', repository: '/w' } as const;
-		const change = { kind: 'change', left, right: file, title: 'a (Working Tree)' } as const;
-		store.dispatch({ input: change, preview: false, type: 'file-opened' });
+		store.dispatch({ input: CHANGE, preview: false, type: 'file-opened' });
 		const document = documents.get('/w/a');
 		if (document === undefined) throw new Error('The tab holds no document.');
 		document.edits = heldText('edited');
@@ -153,24 +158,35 @@ describe('FileTabContents', () => {
 			active: false,
 			asText: true,
 			index: 1,
-			input: file,
+			input: FILE,
 			sticky: false,
 			text: document.edits,
 			viewState: null,
 		});
 
-		store.dispatch({ input: file, preview: false, type: 'file-opened' });
+		store.dispatch({ input: FILE, preview: false, type: 'file-opened' });
 		expect(contents.heldEdits(id)).toBeNull();
+	});
+
+	it("brings the edits only a change holds to its moved file's own tab", () => {
+		const { attach, contents, documents, row, store } = createContents();
+		attach();
+		store.dispatch({ input: CHANGE, preview: false, type: 'file-opened' });
+		const before = documents.get('/w/a');
+		if (before === undefined) throw new Error('The tab holds no document.');
+		before.edits = heldText('edited');
+		before.settle({ deleted: false, kind: 'text', unsaved: true });
+
+		contents.retarget([{ from: '/w/a', to: '/w/b' }], RULES);
+		expect(row().at(1)).toEqual({ id: 'file:/w/b', unsaved: true });
+		documents.get('/w/b')?.settle({ kind: 'error' });
+		expect(documents.get('/w/b')?.restored).toEqual([before.edits]);
 	});
 
 	it('keeps the edits and the place of a moved file that cannot be read where it went', () => {
 		const { attach, contents, documents, left, row, store } = createContents();
 		attach();
-		store.dispatch({
-			input: { kind: 'file', resource: { key: '/w/a', path: '/w/a' } },
-			preview: false,
-			type: 'file-opened',
-		});
+		store.dispatch({ input: FILE, preview: false, type: 'file-opened' });
 		const before = documents.get('/w/a');
 		if (before === undefined) throw new Error('The tab holds no document.');
 		before.edits = heldText('edited');

@@ -6,6 +6,7 @@ import type {
 import type { FilePathRules, FileResource, FileSessionRegistry } from '../../file-session';
 import type { FileTabInput, FileTabMultiDiff } from '../file-tab-inputs';
 import {
+	fileChangesMoved,
 	fileTabFile,
 	fileTabId,
 	fileTabMoves,
@@ -148,12 +149,15 @@ export class FileTabContents {
 	 * Moves the tabs of files moved or renamed from within Orchbee to their new paths, as VS Code's
 	 * editors follow such a move, where each text was left and with its unsaved edits: the moved tab's
 	 * new document takes the old one's text as an edit once it loads, and the old document goes with
-	 * the old tab.
+	 * the old tab. Edits that only a moved file's change holds go to the file's own tab, which opens
+	 * beside the change, as VS Code opens an editor for a file that holds unsaved edits.
 	 */
 	public retarget(moves: readonly FileTabMove[], rules: FilePathRules): void {
 		if (this.disposed) return;
-		const retargeted = fileTabMoves(this.store.state.getState().tabs.tabs, moves, rules);
-		if (retargeted.length === 0) return;
+		const { tabs } = this.store.state.getState().tabs;
+		const retargeted = fileTabMoves(tabs, moves, rules);
+		const changes = fileChangesMoved(tabs, moves, rules);
+		if (retargeted.length === 0 && changes.length === 0) return;
 		// A rename that changes only case keeps the tab, whose document stays with it.
 		const moved = retargeted.filter(({ id, input }) => fileTabId(input) !== id);
 		const texts = new Map<string, CodeEditorHeldText>();
@@ -178,6 +182,22 @@ export class FileTabContents {
 			if (this.asText.has(id)) this.asText.add(movedId);
 			const left = this.holds.get(id);
 			if (left?.kind === 'text') left.viewStates.follow(input.resource.key, left.viewStateKey);
+		}
+		for (const { file, tab } of changes) {
+			const id = fileTabId(file);
+			const text = this.textDocument(tab.id)?.held() ?? null;
+			const row = this.store.state.getState().tabs.tabs;
+			if (text === null || row.some((each) => each.id === id)) continue;
+			this.carried.set(file.resource.key, text);
+			this.asText.add(id);
+			const index = row.findIndex((each) => each.id === tab.id) + 1;
+			this.store.dispatch({
+				active: false,
+				index,
+				input: file,
+				sticky: false,
+				type: 'tab-restored',
+			});
 		}
 		this.follow();
 	}
