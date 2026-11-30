@@ -37,6 +37,7 @@ import type {
 } from './types/workbench-sidebar-types';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../types/workbench-agent-overview';
 import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-start';
+import type { WorkbenchLeaveWorkspaces } from '../../types/workbench-leave-workspaces';
 import type { WorkbenchWorkspaceLocationSource } from '../../types/workbench-workspace-location';
 import type { WorkbenchOtherMachines } from '../../types/workbench-other-machines';
 import styles from './WorkbenchSidebar.module.css';
@@ -72,6 +73,8 @@ interface WorkbenchSidebarProps {
 	readonly renameAgentPanel: (input: WorkbenchPanelTargetInput) => void;
 	readonly focusRequest: number;
 	readonly label: string;
+	/** Asks about what closing Workspaces would lose, before one moves to another machine. */
+	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
 	readonly newWorkspaceLabel: string;
 	readonly newWorkspaceShortcutId: string;
 	readonly newWorkspaceShortcutLabel: string | undefined;
@@ -140,6 +143,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	renameAgentPanel,
 	focusRequest,
 	label,
+	leaveWorkspaces,
 	newWorkspaceLabel,
 	newWorkspaceShortcutId,
 	newWorkspaceShortcutLabel,
@@ -218,6 +222,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 		shownState.projects,
 		shownState.workspaces.some((workspace) => workspace.projectId === null),
 		onManageMachines,
+		leaveWorkspaces,
 	);
 	const groupExpanded = (project: WorkbenchProject | null, foreign: boolean): boolean => {
 		if (project === null) return projectWorkspaceState.recentsExpanded;

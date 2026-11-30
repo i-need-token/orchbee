@@ -239,6 +239,11 @@ export function Workbench({
 		terminalActionShortcutLabels,
 	});
 	const hostReplacementFocusRef = React.useRef<HTMLButtonElement | null>(null);
+	// Only the File Bar, which is built from the view below, holds what closing a Workspace loses.
+	const leaveWorkspaces = useMemoizedFn(
+		(workspaceIds: readonly string[]): Promise<boolean> =>
+			fileBarView?.leaveWorkspaces(workspaceIds) ?? Promise.resolve(true),
+	);
 	const view = useWorkbench({
 		actionRuntime,
 		agentObservationSource,
@@ -248,6 +253,7 @@ export function Workbench({
 		configuredCommandKeys: configuredCommandKeys.keys,
 		hostActionScope,
 		isShortcutScopeActive,
+		leaveWorkspaces,
 		navigation,
 		onSettings,
 		onShortcuts,
@@ -313,7 +319,7 @@ export function Workbench({
 	const FileBarGitSession = fileBarGitSession?.GitSession ?? null;
 	const fileOverlayHost = fileOverlay?.host ?? null;
 	const FileOverlayHost = fileOverlayHost?.content ?? null;
-	// The save question a Desktop quit asks about every Workspace's unsaved files.
+	// The save question asked before a quit or a Workspace's close.
 	const FileSaveQuestion = fileOverlay?.SaveQuestion ?? null;
 	// The column that touches the window's start holds the Sidebar button's place in its top row: the
 	// File Bar's toggles row while it docks on the left of the terminal area and the Sidebar does not.
@@ -392,6 +398,7 @@ export function Workbench({
 				closeAgentPanel={view.closeAgentPanel}
 				renameAgentPanel={view.renameAgentPanel}
 				label={view.sidebarLabel}
+				leaveWorkspaces={leaveWorkspaces}
 				onSearch={view.search}
 				onSettings={view.settings}
 				onShortcuts={view.shortcuts}
@@ -1105,9 +1112,9 @@ export function Workbench({
 			)}
 			{fileBarView === null || FileSaveQuestion === null ? null : (
 				<FileSaveQuestion
-					files={fileBarView.quitQuestion.files}
-					onDecide={fileBarView.quitQuestion.onDecide}
-					open={fileBarView.quitQuestion.open}
+					files={fileBarView.saveQuestion.files}
+					onDecide={fileBarView.saveQuestion.onDecide}
+					open={fileBarView.saveQuestion.open}
 				/>
 			)}
 			{fileBarView === null || fileBarGitSession === null || FileBarGitSession === null ? null : (

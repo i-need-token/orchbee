@@ -211,7 +211,9 @@ the quit or close go ahead, or cancels it and changes nothing else.
   Edits the person let go unsaved are not asked about again by the quit or close that follows, unless
   Desktop stays after all, as when the stop fails.
 - The page asks it itself before it shows another Session, stops or deletes the one the window
-  shows, or shows another machine's Session.
+  shows, shows another machine's Session, or removes or stops the machine the window shows. Before it
+  closes Workspaces, removes their worktrees or moves one to another machine, it asks about their
+  files alone.
 - A second quit, close or leave while the question waits joins it, and a quit joined to a close
   quits.
 - A page that ends, crashes or stops answering while it is asked lets a quit go ahead, since its

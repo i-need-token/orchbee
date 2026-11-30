@@ -189,7 +189,10 @@ export interface WorkbenchFileOverlayView {
 	readonly openCommitMessage: (workspaceId: string, input: FileTabCommitMessageInput) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
-	/** VS Code's save question, which a Desktop quit asks; null until the overlay's chunk has loaded. */
+	/**
+	 * VS Code's save question, which a quit and a Workspace's close ask; null until the overlay's chunk
+	 * has loaded.
+	 */
 	readonly SaveQuestion: FileOverlayModule['FileSaveQuestion'] | null;
 	/**
 	 * What Find in Files seeds its search from in the shown overlay's text editor, as VS Code's seeds
@@ -300,7 +303,9 @@ export function useWorkbenchFileOverlay({
 }: UseWorkbenchFileOverlayOptions): WorkbenchFileOverlayView {
 	const intl = useOrchbeeIntl();
 	const leftExpandOffered = sidebarDocked && fileBarPosition === 'right';
-	const [registry] = React.useState(() => new FileOverlayRegistry(leftExpandOffered, recordStorage));
+	const [registry] = React.useState(
+		() => new FileOverlayRegistry(leftExpandOffered, recordStorage),
+	);
 	// Every Workspace's picture-in-picture shows where a drag last left one.
 	const [pipPosition, setPipPosition] = React.useState<FileOverlayPipPosition | null>(() =>
 		readFileOverlayPipPosition(storage),

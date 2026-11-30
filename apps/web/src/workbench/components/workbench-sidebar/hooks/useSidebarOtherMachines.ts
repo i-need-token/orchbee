@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import type { WorkbenchProject } from '../../../../project-workspace';
 import type { WorkbenchActionMenuCommand } from '../../../types/workbench-action-menu';
+import type { WorkbenchLeaveWorkspaces } from '../../../types/workbench-leave-workspaces';
 import type {
 	WorkbenchMachineChangeRow,
 	WorkbenchMachineMark,
@@ -53,6 +54,7 @@ export function useSidebarOtherMachines(
 	projects: readonly WorkbenchProject[],
 	hasUngrouped: boolean,
 	onManageMachines: (() => void) | undefined,
+	leaveWorkspaces: WorkbenchLeaveWorkspaces | undefined,
 ): SidebarOtherMachinesView {
 	const read = otherMachines?.getSnapshot ?? NO_SNAPSHOT;
 	const others = React.useSyncExternalStore(
@@ -103,6 +105,15 @@ export function useSidebarOtherMachines(
 	// The list's order as it opened, so a row never moves under the pointer.
 	const listOrder = React.useRef<readonly string[]>([]);
 	const change = others.change;
+	// The Workspace leaves its file tabs behind.
+	const move = async (
+		machines: WorkbenchOtherMachines,
+		workspace: { readonly id: string; readonly name: string },
+		machine: string,
+	): Promise<void> => {
+		if (leaveWorkspaces !== undefined && !(await leaveWorkspaces([workspace.id]))) return;
+		machines.move(workspace.id, workspace.name, machine);
+	};
 	const machineMenu: WorkspaceMachineMenu | undefined =
 		otherMachines === undefined || change === null
 			? undefined
@@ -124,7 +135,7 @@ export function useSidebarOtherMachines(
 							kind: 'command',
 							label: row.name,
 							onSelect: () => {
-								if (!row.current) otherMachines.move(workspace.id, workspace.name, row.machine);
+								if (!row.current) void move(otherMachines, workspace, row.machine);
 							},
 							shortcut: row.trailing,
 						});

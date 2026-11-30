@@ -10,6 +10,7 @@ import { workbenchMessages } from '@orchbee/i18n';
 
 import { workbenchWorktreeFailureDescriptor } from '../model/workbench-worktree-failure';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type {
 	WorkbenchWorktreeFormAnswer,
 	WorkbenchWorktreeFormRequest,
@@ -33,6 +34,8 @@ import {
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchWorktreeActionsOptions {
+	/** Asks about what closing these Workspaces would lose, and answers whether to close them. */
+	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	/** Asks for the new Worktree's branch and base before anything is created. */
 	readonly requestWorktreeForm: WorkbenchWorktreeFormRequest;
@@ -72,6 +75,7 @@ function openingResult(outcome: WorkbenchWorktreeOutcome): ActionResult<Workbenc
  * removal that stops reports its cause, and Remove Worktree… then asks again and continues it.
  */
 export function registerWorkbenchWorktreeActions({
+	leaveWorkspaces,
 	projectWorkspaceRuntime,
 	requestWorktreeForm,
 	scope,
@@ -262,14 +266,19 @@ export function registerWorkbenchWorktreeActions({
 				execution: workspaceExecution,
 				getAvailability: (_context, input) => workspaceAvailability(input),
 				handler: {
-					execute: async (context, input) =>
-						removalResult(
+					execute: async (context, input) => {
+						// The removal closes its Workspace.
+						const left =
+							leaveWorkspaces === undefined || (await leaveWorkspaces([input.workspaceId]));
+						if (!left) return { kind: 'cancelled' };
+						return removalResult(
 							await send(context, {
 								kind: 'remove',
 								path: input.path,
 								workspaceId: input.workspaceId,
 							}),
-						),
+						);
+					},
 				},
 				id: WORKBENCH_ACTION_IDS.removeWorktree,
 				input: workbenchWorktreeRemovalInput,

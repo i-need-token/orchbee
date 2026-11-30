@@ -21,6 +21,7 @@ import type {
 } from '../types/workbench-authority';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchNavigationPort } from '../types/workbench-host-actions';
+import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
 import { resolveFocusedPanel } from '../utils/resolveFocusedPanel';
 import { closeReturningToTerminal } from './closeReturningToTerminal';
@@ -46,6 +47,8 @@ interface RegisterWorkbenchProjectWorkspaceActionsOptions {
 	/** Decides the shared Workbench structure. */
 	readonly authority: WorkbenchAuthority;
 	readonly beginTerminalHandover?: WorkbenchFocusRouting['beginTerminalHandover'] | undefined;
+	/** Asks about what closing these Workspaces would lose, and answers whether to close them. */
+	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
@@ -80,6 +83,7 @@ const WORKSPACE_MISSING = {
 const DESTINATION_MISSING = {
 	kind: 'disabled',
 } as const;
+const CANCELLED = { kind: 'cancelled' } as const;
 
 function withoutReceipt(result: ActionResult<WorkbenchProjectCreationReceipt>): ActionResult<void> {
 	return result.kind === 'completed' || result.kind === 'unchanged'
@@ -90,6 +94,7 @@ function withoutReceipt(result: ActionResult<WorkbenchProjectCreationReceipt>): 
 export function registerWorkbenchProjectWorkspaceActions({
 	authority,
 	beginTerminalHandover,
+	leaveWorkspaces,
 	navigation,
 	projectWorkspaceRuntime,
 	scope,
@@ -159,6 +164,10 @@ export function registerWorkbenchProjectWorkspaceActions({
 		closure: WorkbenchAuthorityClosure,
 	): Promise<ActionResult<void>> =>
 		closeReturningToTerminal(authority, context, closure, { handover: beginTerminalHandover?.() });
+	// Asked before the close begins, so the question's own keys do not count against the keyboard's
+	// return to the terminal.
+	const mayLeave = async (workspaceIds: readonly string[]): Promise<boolean> =>
+		leaveWorkspaces === undefined || (await leaveWorkspaces(workspaceIds));
 	const workspaceCloseConfirmation = (input: WorkbenchWorkspaceInput) => ({
 		cancelLabel: workbenchMessages.panelCancel,
 		confirmLabel: workbenchMessages.panelClose,
@@ -436,6 +445,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 				// A Workspace that runs nothing closes without asking, and only the authority can tell.
 				handler: {
 					execute: async (context, input) => {
+						if (!(await mayLeave([input.workspaceId]))) return CANCELLED;
 						const result = await closeAndReturnToTerminal(context, {
 							type: 'workspace-close-if-idle',
 							workspaceId: input.workspaceId,
@@ -639,11 +649,16 @@ export function registerWorkbenchProjectWorkspaceActions({
 						),
 				}),
 				handler: {
-					execute: (context, input) =>
-						closeAndReturnToTerminal(context, {
+					execute: async (context, input) => {
+						const members = projectWorkspaceRuntime
+							.getSnapshot()
+							.workspaces.filter((workspace) => workspace.projectId === input.projectId);
+						if (!(await mayLeave(members.map(({ id }) => id)))) return CANCELLED;
+						return closeAndReturnToTerminal(context, {
 							projectId: input.projectId,
 							type: 'project-workspaces-close',
-						}),
+						});
+					},
 				},
 			}),
 		),

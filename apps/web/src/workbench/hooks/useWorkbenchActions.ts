@@ -69,6 +69,7 @@ import type { WorkbenchConfiguredCommandKeys } from '../model/workbench-configur
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchConfiguredCommand } from '../types/workbench-configured-commands';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
+import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchSearchFilter } from '../types/workbench-search';
 import { WORKBENCH_SHORTCUTS, type WorkbenchShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from './useWorkbenchAuthorityNotice';
@@ -88,6 +89,8 @@ interface UseWorkbenchActionsOptions {
 	/** The host's scope, which the Workbench's own scope is created under; none for a standalone one. */
 	readonly hostActionScope?: ActionScope | undefined;
 	readonly isSidebarVisible: boolean;
+	/** Asks about what closing Workspaces would lose; keep it stable across renders. */
+	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	readonly onNewTerminal: WorkbenchTerminalCreateCallback | undefined;
 	readonly getNewTerminalAvailability?:
@@ -143,6 +146,7 @@ export function useWorkbenchActions({
 	formatCloseWarning,
 	hostActionScope,
 	isSidebarVisible,
+	leaveWorkspaces,
 	navigation,
 	onNewTerminal,
 	getNewTerminalAvailability,
@@ -302,6 +306,7 @@ export function useWorkbenchActions({
 			...registerWorkbenchProjectWorkspaceActions({
 				authority,
 				beginTerminalHandover: focusRouting.beginTerminalHandover,
+				leaveWorkspaces,
 				navigation,
 				projectWorkspaceRuntime,
 				scope,
@@ -322,6 +327,7 @@ export function useWorkbenchActions({
 			...(authority.worktrees === undefined
 				? []
 				: registerWorkbenchWorktreeActions({
+						leaveWorkspaces,
 						projectWorkspaceRuntime,
 						requestWorktreeForm,
 						scope,
@@ -523,6 +529,7 @@ export function useWorkbenchActions({
 		focusRouting,
 		formatCloseWarning,
 		isSidebarVisible,
+		leaveWorkspaces,
 		navigation,
 		getNewTerminalAvailability,
 		onNewTerminal,

@@ -71,7 +71,7 @@ import {
 	type ServerWorkbenchRuntime,
 } from '../../workbench-client';
 import { bindDesktopBackgroundStatus, DesktopBackgroundStatusClient } from '../background-status';
-import { DesktopMachinesClient } from '../machines';
+import { DesktopMachinesClient, machinesAskingToLeave } from '../machines';
 import { DesktopWindowUpdateClient } from '../window-update';
 import { DesktopWorkbench } from '../desktop-workbench';
 import { receiveDesktopFileDrops } from '../file-drop';
@@ -547,7 +547,10 @@ async function run(
 		keyboardShortcutSettingsController,
 		layoutStorage: storage.preferences,
 		macosTerminalInputSettingsController,
-		machines,
+		machines: machinesAskingToLeave(machines, {
+			askToLeave: () => fileHost.askToLeave(),
+			shown: () => surfaces?.shown() ?? null,
+		}),
 		openExternal: (target: string) => {
 			openExternalBrowserUrl(targetWindow, target);
 		},

@@ -26,6 +26,7 @@ import type { WorkbenchQuickInputSessions } from '../components/workbench-search
 import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
 import type { WorkbenchView } from '../hooks/useWorkbench';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchTerminalFileOpener } from '../types/workbench-terminal-surface';
 import type {
@@ -88,6 +89,8 @@ export interface WorkbenchFileBarHostView {
 	readonly fileTabContents: FileTabContents | null;
 	/** The sessions whose Git asks this window, which Git operations keep while they run. */
 	readonly gitSessions: SourceControlGitSessions;
+	/** Asks about the Workspaces' unsaved files before they close. */
+	readonly leaveWorkspaces: WorkbenchLeaveWorkspaces;
 	/** This computer's file manager, which reveals the Workbench's files; null where it cannot. */
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** The cards above the floating status notice. */
@@ -100,12 +103,15 @@ export interface WorkbenchFileBarHostView {
 	readonly questions: WorkbenchQuestions;
 	readonly quickInput: WorkbenchQuickInputSessions;
 	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
-	/** What the save question a Desktop quit asks shows, through the overlay's `SaveQuestion`. */
-	readonly quitQuestion: FileSaveQuestionProps;
 	/** Where the File Bar's views keep what they remember of a Workspace; absent while nothing is kept. */
 	readonly recordStorage: FileRecordStorage | undefined;
 	/** A Workspace's replace previews, which follow its Search view's replacements. */
 	readonly replacePreviews: (workspaceId: string) => FileOverlayReplacePreviews;
+	/**
+	 * What the save question asked before a quit or a Workspace's close shows, through the overlay's
+	 * `SaveQuestion`.
+	 */
+	readonly saveQuestion: FileSaveQuestionProps;
 	/** The window's Search view; null until the File Bar's chunk loads. */
 	readonly searchViews: SearchViews | null;
 	/** Drops of the File Bar's files on terminals. */

@@ -16,12 +16,12 @@ import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
 import { useWorkbenchCommitMessages } from './useWorkbenchCommitMessages';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
-import { useWorkbenchQuitQuestion } from './useWorkbenchQuitQuestion';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
 import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
+import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
@@ -281,7 +281,7 @@ export function useWorkbenchFileBarHost({
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,
 	});
-	const quitQuestion = useWorkbenchQuitQuestion({
+	const { leaveWorkspaces, question: saveQuestion } = useWorkbenchSaveQuestion({
 		contentsOf,
 		quit: desktopFileHost?.quit,
 		saves: fileSaves,
@@ -333,6 +333,7 @@ export function useWorkbenchFileBarHost({
 		fileOverlay,
 		fileTabContents: fileTabContents.shown,
 		gitSessions,
+		leaveWorkspaces,
 		localFileHost,
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
@@ -341,9 +342,9 @@ export function useWorkbenchFileBarHost({
 		questions,
 		quickInput,
 		QuickInputSurface: WorkbenchQuickInputSurface,
-		quitQuestion,
 		recordStorage,
 		replacePreviews,
+		saveQuestion,
 		searchViews,
 		terminalPathDrops,
 		terminals,
