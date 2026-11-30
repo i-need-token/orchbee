@@ -176,7 +176,7 @@ export class FileTabContents {
 	public openAsText(tabId: string): void {
 		if (this.disposed || this.asText.has(tabId)) return;
 		this.asText.add(tabId);
-		this.release(tabId);
+		this.takeHold(tabId)?.release();
 		this.follow();
 	}
 
@@ -202,8 +202,13 @@ export class FileTabContents {
 		if (documents === null || this.retargeting) return;
 		const { tabs } = this.store.state.getState();
 		const open = new Set(tabs.tabs.map((tab) => tab.id));
-		// A Map visits on past the entry its loop deletes.
-		for (const tabId of this.holds.keys()) if (!open.has(tabId)) this.release(tabId);
+		// A Map visits on past the entry its loop deletes. The content shows the next tab first, as an
+		// editor whose text goes while it has the keys drops them on the page.
+		for (const tabId of this.holds.keys()) {
+			if (open.has(tabId)) continue;
+			const left = this.takeHold(tabId);
+			setTimeout(() => left?.release(), 0);
+		}
 		for (const tabIds of [this.asText, this.restored]) {
 			for (const tabId of tabIds) if (!open.has(tabId)) tabIds.delete(tabId);
 		}
@@ -259,11 +264,13 @@ export class FileTabContents {
 		return hold;
 	}
 
-	private release(tabId: string): void {
+	/** Takes a tab's document from it, for the caller to let go of; undefined while it holds none. */
+	private takeHold(tabId: string): CodeEditorOverlayHold | undefined {
 		this.unwatch.get(tabId)?.();
 		this.unwatch.delete(tabId);
-		this.holds.get(tabId)?.release();
+		const hold = this.holds.get(tabId);
 		this.holds.delete(tabId);
+		return hold;
 	}
 
 	/**
