@@ -113,8 +113,9 @@ export class FileTabContents {
 
 	/**
 	 * Moves the tabs of files moved or renamed from within Orchbee to their new paths, as VS Code's
-	 * editors follow such a move, keeping each one's unsaved edits: the moved tab's new document takes
-	 * the old one's text as an edit once it loads, and the old document goes with the old tab.
+	 * editors follow such a move, where each text was left and with its unsaved edits: the moved tab's
+	 * new document takes the old one's text as an edit once it loads, and the old document goes with
+	 * the old tab.
 	 */
 	public retarget(moves: readonly FileTabMove[], rules: FilePathRules): void {
 		if (this.disposed) return;
@@ -142,6 +143,8 @@ export class FileTabContents {
 			const text = texts.get(input.resource.key);
 			if (text !== undefined) this.carried.set(input.resource.key, text);
 			if (this.asText.has(id)) this.asText.add(movedId);
+			const left = this.holds.get(id);
+			if (left?.kind === 'text') left.viewStates.follow(input.resource.key, left.viewStateKey);
 		}
 		this.follow();
 	}

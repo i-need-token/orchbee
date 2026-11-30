@@ -68,6 +68,7 @@ function createContents() {
 	const left = new Map<string, unknown>();
 	const viewStates = {
 		current: (key: string) => left.get(key),
+		follow: (key: string, other: string) => left.set(key, left.get(other)),
 		set: (key: string, state: unknown) => left.set(key, state),
 	};
 	const open = (key: string) => {
@@ -137,8 +138,8 @@ describe('FileTabContents', () => {
 		expect(contents.heldEdits('file:/w/a')).toBeNull();
 	});
 
-	it('keeps the edits of a moved file that cannot be read where it went', () => {
-		const { attach, contents, documents, row, store } = createContents();
+	it('keeps the edits and the place of a moved file that cannot be read where it went', () => {
+		const { attach, contents, documents, left, row, store } = createContents();
 		attach();
 		store.dispatch({
 			input: { kind: 'file', resource: { key: '/w/a', path: '/w/a' } },
@@ -149,9 +150,13 @@ describe('FileTabContents', () => {
 		if (before === undefined) throw new Error('The tab holds no document.');
 		before.edits = heldText('edited');
 		before.settle({ deleted: false, kind: 'text', unsaved: true });
+		left.set('/w/a', VIEW_STATE);
 
 		contents.retarget([{ from: '/w/a', to: '/w/b' }], RULES);
-		expect(contents.heldEdits('file:/w/b')?.text).toEqual(before.edits);
+		expect(contents.heldEdits('file:/w/b')).toMatchObject({
+			text: before.edits,
+			viewState: VIEW_STATE,
+		});
 		documents.get('/w/b')?.settle({ kind: 'error' });
 		expect(documents.get('/w/b')?.restored).toEqual([before.edits]);
 		expect(row()).toEqual([{ id: 'file:/w/b', unsaved: true }]);
