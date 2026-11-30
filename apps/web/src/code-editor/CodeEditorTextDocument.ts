@@ -13,6 +13,8 @@ import type { CodeEditorHeldText } from './code-editor-held-text';
 const LIFTED_LIMIT = Number.MAX_SAFE_INTEGER;
 /** No alternative version of a model's, so nothing undo returns to counts as saved. */
 const UNSAVED_ALTERNATIVE = -1;
+/** What a read finds by itself: UTF-8, which it decodes by default, and UTF-16 by its byte order mark. */
+const FOUND_ENCODINGS: ReadonlySet<string> = new Set(['utf16be', 'utf16le', 'utf8']);
 
 /** What a text read decoded, which the model holds and the info row describes. */
 export interface CodeEditorTextContent {
@@ -93,6 +95,13 @@ export interface CodeEditorTextDocumentOptions<Model> {
 	 * that a dirty model's file is gone before it marks the model orphaned.
 	 */
 	readonly exists?: ((signal: AbortSignal) => Promise<boolean | null>) | undefined;
+	/**
+	 * The encoding the file's content suggests, as `FileContentPort.guessEncoding` answers with the
+	 * document's path; without it nothing is guessed.
+	 */
+	readonly guessEncoding?:
+		| ((signal: AbortSignal) => Promise<FileResult<string | null>>)
+		| undefined;
 	/** The Client's ceiling in bytes before VS Code's large-file confirmation. */
 	readonly limit: number;
 	/** Reads the file as text, as `FileContentPort.read` does with the document's path. */
@@ -104,6 +113,11 @@ export interface CodeEditorTextDocumentOptions<Model> {
 		},
 		signal: AbortSignal,
 	) => Promise<FileResult<FileContent>>;
+	/**
+	 * Whether no file holds the text yet, as none holds a new file's until Save As writes one: it is
+	 * never read again, and the encoding chosen for it waits for that file.
+	 */
+	readonly untitled?: boolean | undefined;
 	/** Takes the text a reload decoded into the model the document shows. */
 	readonly updateModel: (model: Model, content: CodeEditorTextContent) => void;
 	/**
@@ -138,13 +152,18 @@ const SKIPPED: CodeEditorSaveOutcome = { kind: 'skipped' };
  * disk keeps its text, marked deleted until the file is found again or a save writes it.
  */
 export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
+	/** Whether no file holds the text until Save As writes one. */
+	public readonly untitled: boolean;
 	/** Whether the document saves, which every editor that shows it follows. */
 	public readonly writable: boolean;
 	/** The model's edit a disk update is applying, which marks nothing unsaved. */
 	private applying = false;
 	private controller: AbortController | null = null;
 	private disposed = false;
-	/** The encoding Reopen with Encoding chose, for content without a byte order mark. */
+	/**
+	 * The encoding Reopen with Encoding chose, or Save with Encoding wrote, for content without a byte
+	 * order mark.
+	 */
 	private encoding: string | undefined;
 	private forceText = false;
 	/** The model's alternative version whose edits the person chose not to save. */
@@ -169,6 +188,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		this.options = options;
 		this.encoding = options.encoding;
 		this.limit = options.limit;
+		this.untitled = options.untitled === true;
 		this.writable = options.write !== undefined;
 		this.load();
 	}
@@ -228,15 +248,23 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		this.read();
 	}
 
+	/** The encoding the file's content suggests, which VS Code's encoding picks list first. */
+	public async guessEncoding(signal: AbortSignal): Promise<string | null> {
+		const { guessEncoding } = this.options;
+		if (guessEncoding === undefined) return null;
+		const result = await guessEncoding(signal).catch(() => null);
+		return result?.kind === 'ok' ? result.value : null;
+	}
+
 	/**
 	 * VS Code's Reopen with Encoding: reads the file again, decoding content without a byte order
 	 * mark as `encoding`, as every later read does. Shown text takes the new text into its model, as a
-	 * reload does. Unsaved edits refuse it unless `discard` drops them, as VS Code asks first; false
-	 * when refused.
+	 * reload does. Unsaved edits refuse it unless `discard` drops them, as VS Code asks first, and a
+	 * new file's text has nothing to read again; false when refused.
 	 */
 	public reopenWithEncoding(encoding: string, discard = false): boolean {
 		const shown = this.state;
-		if (this.disposed) return false;
+		if (this.disposed || this.untitled) return false;
 		if (shown.kind === 'text' && shown.unsaved) {
 			if (!discard) return false;
 			this.markSaved(shown.model.getAlternativeVersionId());
@@ -247,9 +275,27 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 	}
 
 	/**
-	 * Saves the shown text over the file in the encoding, byte order mark and line ending it was
-	 * read with, unless the document is read only or shows no text. Without `force` a document
-	 * without unsaved edits writes nothing, as VS Code's Save All skips it.
+	 * VS Code's Save with Encoding up to its save: the text takes `encoding`, with a byte order mark
+	 * where `bom` says, and no longer matches the file, so the next save writes it even without edits,
+	 * and what reads the file later decodes it so. Until a save does, a revert takes the file's own
+	 * encoding again. A new file's text only takes the encoding, as VS Code's untitled file does.
+	 */
+	public changeEncoding(encoding: string, bom: boolean): void {
+		const shown = this.state;
+		if (!this.writable || this.disposed || shown.kind !== 'text') return;
+		const content = { ...shown.content, bom, encoding };
+		if (this.untitled) {
+			this.update({ ...shown, content });
+			return;
+		}
+		this.savedAlternative = UNSAVED_ALTERNATIVE;
+		this.update({ ...shown, content, unsaved: true });
+	}
+
+	/**
+	 * Saves the shown text over the file in the encoding and byte order mark it was read with or took
+	 * since, and the line ending of its model, unless the document is read only or shows no text.
+	 * Without `force` a document without unsaved edits writes nothing, as VS Code's Save All skips it.
 	 */
 	public save(options: CodeEditorSaveOptions = {}): Promise<CodeEditorSaveOutcome> {
 		if (!this.writable || this.disposed || this.state.kind !== 'text') {
@@ -545,12 +591,13 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		// A file read without a digest has no version to name; only Overwrite writes over it.
 		if (version === null && options.overwrite !== true) return { error: FAILED, kind: 'failed' };
 		const { model } = shown;
+		const { bom, encoding } = shown.content;
 		const edit = model.getVersionId();
 		const alternative = model.getAlternativeVersionId();
 		const result = await write(
 			{
-				bom: shown.content.bom,
-				encoding: shown.content.encoding,
+				bom,
+				encoding,
 				precondition: options.overwrite === true || version === null ? 'none' : version,
 				requestId: fileRequestId(),
 				text: model.getValue(),
@@ -561,10 +608,17 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		if (this.disposed) return SKIPPED;
 		if (result.kind === 'error') return { error: result.error, kind: 'failed' };
 		this.version = result.value.version;
+		if (this.encoding !== undefined || !FOUND_ENCODINGS.has(encoding)) this.encoding = encoding;
 		// The file now holds the text as it was when the save began, whatever was edited since, and a
 		// file that was gone is back.
 		if (this.state.kind === 'text' && this.state.model === model) {
-			this.markSaved(model.getVersionId() === edit ? model.getAlternativeVersionId() : alternative);
+			const { content } = this.state;
+			// An encoding chosen since is still to be written.
+			if (content.bom === bom && content.encoding === encoding) {
+				this.markSaved(
+					model.getVersionId() === edit ? model.getAlternativeVersionId() : alternative,
+				);
+			}
 			this.markDeleted(false);
 		}
 		return { kind: 'saved', version: result.value.version };

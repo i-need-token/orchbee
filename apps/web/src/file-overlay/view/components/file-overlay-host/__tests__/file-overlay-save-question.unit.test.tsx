@@ -37,6 +37,7 @@ const NO_COMMANDS: FileOverlayCommands = {
 	moveTab: () => undefined,
 	newUntitledFile: () => undefined,
 	rowMenu: () => [],
+	saveTab: () => Promise.resolve(false),
 	selectTab: () => undefined,
 	tabMenu: () => [],
 	titleActions: () => ({ buttons: [], more: [] }),

@@ -3,6 +3,7 @@ export type { CodeEditorMultiDiffHandle } from './code-editor-multi-diff-handle'
 export type {
 	CodeEditorActionEntry,
 	CodeEditorGoToLineTarget,
+	CodeEditorIndentation,
 	CodeEditorLanguageMode,
 	CodeEditorSearchSeed,
 	CodeEditorTextHandle,

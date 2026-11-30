@@ -101,15 +101,27 @@ export const fileOverlayMessages = defineMessages({
 	),
 	infoRowEncodingPlaceholder: message(
 		'fileOverlay.infoRow.encodingPlaceholder',
-		'Placeholder of the encoding pick.',
+		'Placeholder of the pick of the encoding to reopen a file in, or to save one in.',
+	),
+	infoRowEndOfLinePlaceholder: message(
+		'fileOverlay.infoRow.endOfLinePlaceholder',
+		'Placeholder of the pick of a file’s line ending, LF or CRLF.',
 	),
 	infoRowGoToLinePrompt: message(
 		'fileOverlay.infoRow.goToLinePrompt',
 		'Go to Line prompt for the value typed: a colon after the line starts a column, a leading colon a character position.',
 	),
+	infoRowGuessedEncoding: message(
+		'fileOverlay.infoRow.guessedEncoding',
+		'Description of the encoding the pick lists first because the file’s content suggests it.',
+	),
 	infoRowIndentation: message(
 		'fileOverlay.infoRow.indentation',
 		'Info row indentation: spaces per indent, and the tab width.',
+	),
+	infoRowIndentationGroup: message(
+		'fileOverlay.infoRow.indentationGroup',
+		'Separator label in the indentation pick, lowercase as in VS Code: above the items that change how the file indents, and above those that change its text.',
 	),
 	infoRowLanguageDescription: message(
 		'fileOverlay.infoRow.languageDescription',
@@ -130,6 +142,26 @@ export const fileOverlayMessages = defineMessages({
 	infoRowReadOnly: message(
 		'fileOverlay.infoRow.readOnly',
 		'Pick item shown while the file is read-only.',
+	),
+	infoRowReopenWithEncoding: message(
+		'fileOverlay.infoRow.reopenWithEncoding',
+		'Item of the pick that asks what to do with another encoding: reads the file again in it.',
+	),
+	infoRowSaveWithEncoding: message(
+		'fileOverlay.infoRow.saveWithEncoding',
+		'Item of the pick that asks what to do with another encoding: saves the file in it.',
+	),
+	infoRowSelectAction: message(
+		'fileOverlay.infoRow.selectAction',
+		'Placeholder of the picks that ask what to do with a file’s encoding or indentation.',
+	),
+	infoRowTabSizeDescription: message(
+		'fileOverlay.infoRow.tabSizeDescription',
+		'Description of a tab size in the tab size pick: the default, the file’s current one, or both, which VS Code calls configured.',
+	),
+	infoRowTabSizePlaceholder: message(
+		'fileOverlay.infoRow.tabSizePlaceholder',
+		'Placeholder of the pick of the tab size for the file.',
 	),
 	infoRowUtf8Bom: message(
 		'fileOverlay.infoRow.utf8Bom',

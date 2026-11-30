@@ -317,6 +317,15 @@ export class MemoryFileSessionPort implements FileSessionPort {
 			capabilities: this.capabilities,
 			close: () => this.close(session),
 			content: {
+				// Only a byte order mark suggests an encoding here.
+				guessEncoding: (path, signal) =>
+					this.answering.answer(session, signal, () => {
+						if (!this.readable(session, path)) return failure('outside-scope');
+						const node = this.files.node(path);
+						if (node === null) return failure('not-found');
+						if (node.kind === 'directory') return failure('is-directory');
+						return { kind: 'ok', value: node.bom ? (node.encoding ?? 'utf8') : null };
+					}),
 				read: (request, signal) => {
 					const issued = this.files.node(request.path);
 					return this.answering.answer(session, signal, () => {

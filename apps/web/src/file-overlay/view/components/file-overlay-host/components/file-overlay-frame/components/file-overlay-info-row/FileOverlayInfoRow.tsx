@@ -3,6 +3,7 @@ import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/com
 import { useSyncExternalStore, type ReactNode } from 'react';
 
 import {
+	useFileOverlayHostCommands,
 	useFileOverlayHostContents,
 	useFileOverlayHostEditor,
 	useFileOverlayHostTextEditor,
@@ -10,8 +11,8 @@ import {
 import {
 	useFileOverlayInfoRowActions,
 	type FileOverlayInfoRowActions,
-	type FileOverlayInfoRowDocument,
 } from './hooks/useFileOverlayInfoRowActions';
+import type { FileOverlayInfoRowDocument } from './utils/changeEncoding';
 import {
 	FILE_OVERLAY_INFO_ROW_TITLES,
 	type FileOverlayInfoRowCommand,
@@ -36,6 +37,7 @@ interface FileOverlayInfoRowProps {
 export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const host = useFileOverlayHostEditor();
+	const commands = useFileOverlayHostCommands();
 	const contents = useFileOverlayHostContents();
 	const handle = useFileOverlayHostTextEditor();
 	const active = useSyncExternalStore(
@@ -52,13 +54,21 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 		handle?.status ?? NOTHING,
 	);
 	const document: FileOverlayInfoRowDocument | null =
-		textDocument === null || state?.kind !== 'text'
+		active === null || textDocument === null || state?.kind !== 'text'
 			? null
 			: {
 					bom: state.content.bom,
 					encoding: state.content.encoding,
+					guessEncoding: (signal) => textDocument.guessEncoding(signal),
 					reopenWithEncoding: (encoding) => textDocument.reopenWithEncoding(encoding, true),
+					saveWithEncoding: async (encoding, bom) => {
+						textDocument.changeEncoding(encoding, bom);
+						// VS Code only notes it for a new file, which Save As then writes.
+						if (!textDocument.untitled) await commands.saveTab(active.tabId);
+					},
 					unsaved: state.unsaved,
+					untitled: textDocument.untitled,
+					writable: textDocument.writable,
 				};
 	const actions = useFileOverlayInfoRowActions(host, {
 		document,

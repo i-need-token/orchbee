@@ -22,7 +22,8 @@ import type {
 	CodeEditorTextStatus,
 } from '../../../../../../../../../code-editor';
 import type { FileOverlayEditorHost } from '../../../../../../../file-overlay-contract';
-import { FILE_OVERLAY_ENCODINGS } from '../utils/file-overlay-encodings';
+import { changeEncoding, type FileOverlayInfoRowDocument } from '../utils/changeEncoding';
+import { changeIndentation } from '../utils/changeIndentation';
 import {
 	FILE_OVERLAY_INFO_ROW_ACTION_IDS,
 	FILE_OVERLAY_INFO_ROW_TITLES,
@@ -47,16 +48,6 @@ const COMPLETED: ActionResult<void> = { kind: 'completed' };
 const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
 const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 
-/** The active file's text as the overlay holds it: the encoding it was read in, and reading it again. */
-export interface FileOverlayInfoRowDocument {
-	readonly bom: boolean;
-	readonly encoding: string;
-	/** Whether the text holds unsaved edits, which reopening drops. */
-	readonly unsaved: boolean;
-	/** Reads the file again in `encoding`, dropping any unsaved edits. */
-	reopenWithEncoding(encoding: string): void;
-}
-
 /** The active file as the info row shows it, which its Actions act on. */
 interface FileOverlayInfoRowTarget {
 	/** The active file's text while it shows. */
@@ -77,17 +68,15 @@ function availabilityOf(
 ): ActionAvailability {
 	if (!shown || handle === null || status === null) return HIDDEN;
 	switch (command) {
+		case 'changeEndOfLine':
 		case 'changeLanguageMode':
 		case 'goToLine':
 			return ENABLED;
 		case 'changeEncoding':
-			// Reopen with Encoding; Save with Encoding comes with saving in another encoding.
 			return document === null ? HIDDEN : ENABLED;
-		case 'changeEndOfLine':
-			return handle.writable() ? HIDDEN : ENABLED;
 		case 'selectIndentation':
 			// VS Code runs it from the status bar only, never from the Command Palette.
-			return source === 'command-surface' || handle.writable() ? HIDDEN : ENABLED;
+			return source === 'command-surface' ? HIDDEN : ENABLED;
 	}
 }
 
@@ -133,8 +122,8 @@ function languageEntries(intl: IntlShape, mode: CodeEditorLanguageMode) {
 /**
  * The info row's Actions in the Workbench's scope while the row is mounted, which Action search lists
  * as VS Code's Command Palette lists them, and the press of an item, which runs its Action. Each asks
- * in the window's quick input what VS Code's asks. The editor takes no edits yet, so the line ending,
- * the indentation and the encoding take VS Code's read-only branches, and are hidden once it does.
+ * in the window's quick input what VS Code's asks; a file that takes no edits answers, as VS Code's
+ * does, that it is read-only where its line ending or indentation would change.
  */
 export function useFileOverlayInfoRowActions(
 	host: FileOverlayEditorHost,
@@ -158,6 +147,18 @@ export function useFileOverlayInfoRowActions(
 			const { document, handle, path } = target;
 			if (handle === null) return SCOPE_CHANGED;
 			const title = intl.formatMessage(FILE_OVERLAY_INFO_ROW_TITLES[command]);
+			if (
+				!handle.writable() &&
+				(command === 'changeEndOfLine' || command === 'selectIndentation')
+			) {
+				const readOnly = intl.formatMessage(fileOverlayMessages.infoRowReadOnly);
+				await quickInput.pick({
+					entries: [{ id: 'read-only', kind: 'item', label: readOnly, value: null }],
+					signal: context.signal,
+					title,
+				});
+				return UNCHANGED;
+			}
 			switch (command) {
 				case 'goToLine': {
 					const goToLine = handle.goToLine();
@@ -179,61 +180,31 @@ export function useFileOverlayInfoRowActions(
 					goToLine.accept(outcome.value);
 					return COMPLETED;
 				}
-				case 'changeEndOfLine':
-				case 'selectIndentation': {
-					const readOnly = intl.formatMessage(fileOverlayMessages.infoRowReadOnly);
-					await quickInput.pick({
-						entries: [{ id: 'read-only', kind: 'item', label: readOnly, value: null }],
-						signal: context.signal,
-						title,
-					});
-					return UNCHANGED;
-				}
-				case 'changeEncoding': {
-					if (document === null) return SCOPE_CHANGED;
-					const outcome = await quickInput.pick({
-						activation: { id: document.encoding },
-						entries: Array.from(FILE_OVERLAY_ENCODINGS, ([id, label]) => ({
-							description: id,
-							id,
-							kind: 'item' as const,
-							label,
-							value: id,
-						})),
-						placeholder: intl.formatMessage(fileOverlayMessages.infoRowEncodingPlaceholder),
+				case 'changeEndOfLine': {
+					const current = handle.status()?.lineEnding;
+					const outcome = await quickInput.pick<'crlf' | 'lf'>({
+						activation: current === undefined ? undefined : { id: current },
+						entries: [
+							{ id: 'lf', kind: 'item', label: 'LF', value: 'lf' },
+							{ id: 'crlf', kind: 'item', label: 'CRLF', value: 'crlf' },
+						],
+						placeholder: intl.formatMessage(fileOverlayMessages.infoRowEndOfLinePlaceholder),
 						signal: context.signal,
 						title,
 					});
 					if (outcome.kind === 'cancelled') return CANCELLED;
-					if (outcome.value === document.encoding) {
-						handle.focus();
-						return UNCHANGED;
-					}
-					// VS Code asks before reopening drops unsaved edits.
-					if (document.unsaved) {
-						const confirmed = await quickInput.pick({
-							entries: [
-								{
-									description: intl.formatMessage(
-										fileOverlayMessages.infoRowDiscardAndReopenDetail,
-									),
-									id: 'discard',
-									kind: 'item' as const,
-									label: intl.formatMessage(fileOverlayMessages.infoRowDiscardAndReopen),
-									value: true,
-								},
-							],
-							placeholder: intl.formatMessage(fileOverlayMessages.infoRowDiscardAndReopenQuestion),
-							signal: context.signal,
-							title,
-						});
-						if (confirmed.kind === 'cancelled') return CANCELLED;
-					}
 					handle.focus();
+					if (outcome.value === current) return UNCHANGED;
 					context.markCommitted();
-					document.reopenWithEncoding(outcome.value);
+					handle.changeLineEnding(outcome.value);
 					return COMPLETED;
 				}
+				case 'selectIndentation':
+					return changeIndentation({ context, handle, intl, quickInput, title });
+				case 'changeEncoding':
+					return document === null
+						? SCOPE_CHANGED
+						: changeEncoding({ context, document, handle, intl, quickInput, title });
 				case 'changeLanguageMode': {
 					const mode = handle.changeLanguageMode();
 					if (mode === null || path === null) return SCOPE_CHANGED;
@@ -279,12 +250,11 @@ export function useFileOverlayInfoRowActions(
 	}, [actionScope, availability, execute, typedRuntime]);
 	// Action search reads availability again once what it depends on changes.
 	const { document, handle, shown, status } = target;
-	const writable = handle?.writable() ?? false;
 	const offered = handle !== null && status !== null;
 	const readable = document !== null;
 	useEffect(() => {
 		actionRuntime.notifyChanged();
-	}, [actionRuntime, offered, readable, shown, writable]);
+	}, [actionRuntime, offered, readable, shown]);
 	const run = useMemoizedFn((command: FileOverlayInfoRowCommand) => {
 		reportActionOutcome('button', () =>
 			typedRuntime.execute(FILE_OVERLAY_INFO_ROW_ACTION_IDS[command], undefined, {

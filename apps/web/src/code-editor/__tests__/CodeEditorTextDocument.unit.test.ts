@@ -191,6 +191,7 @@ function diskText(text: string): FileResult<FileContent> {
 
 /** A document that saves, over a read and a write whose answers the test gives. */
 async function writable(exists?: (signal: AbortSignal) => Promise<boolean | null>) {
+	const readEncodings: (string | undefined)[] = [];
 	const reads: ((result: FileResult<FileContent>) => void)[] = [];
 	const writes: {
 		readonly request: Omit<FileWriteRequest, 'path'>;
@@ -204,7 +205,10 @@ async function writable(exists?: (signal: AbortSignal) => Promise<boolean | null
 		},
 		exists,
 		limit: 10,
-		read: () => new Promise((resolve) => reads.push(resolve)),
+		read: ({ encoding }) => {
+			readEncodings.push(encoding);
+			return new Promise((resolve) => reads.push(resolve));
+		},
 		updateModel: (shown, content) => shown.edit(content.text),
 		write: (request) => new Promise((resolve) => writes.push({ request, resolve })),
 	});
@@ -215,7 +219,7 @@ async function writable(exists?: (signal: AbortSignal) => Promise<boolean | null
 		const state = document.getState();
 		return state.kind === 'text' && state.unsaved;
 	};
-	return { document, model: model as FakeModel, reads, unsaved, writes };
+	return { document, model: model as FakeModel, readEncodings, reads, unsaved, writes };
 }
 
 describe('CodeEditorTextDocument saves', () => {
@@ -303,6 +307,68 @@ describe('CodeEditorTextDocument saves', () => {
 		writes[0]?.resolve(WRITTEN);
 		await saved;
 		expect(unsaved()).toBe(true);
+	});
+
+	it('saves in another encoding without edits, and reads the file in it from then on', async () => {
+		const { document, readEncodings, unsaved, writes } = await writable();
+		document.changeEncoding('shiftjis', false);
+		expect(unsaved()).toBe(true);
+		const saved = document.save();
+		document.changeEncoding('utf16le', true);
+		const savedAgain = document.save();
+		expect(writes[0]?.request).toMatchObject({ bom: false, encoding: 'shiftjis', text: 'hello' });
+		writes[0]?.resolve(WRITTEN);
+		await saved;
+		expect(unsaved()).toBe(true);
+		expect(writes[1]?.request).toMatchObject({ bom: true, encoding: 'utf16le', text: 'hello' });
+		writes[1]?.resolve(WRITTEN);
+		await savedAgain;
+		expect(unsaved()).toBe(false);
+
+		document.reload();
+		expect(readEncodings).toEqual([undefined, 'utf16le']);
+	});
+
+	it('reverts to the encoding the file has when a save in another one fails', async () => {
+		const { document, readEncodings, reads, unsaved, writes } = await writable();
+		document.changeEncoding('shiftjis', false);
+		const refused = document.save();
+		writes[0]?.resolve({ error: { code: 'content-newer' }, kind: 'error' });
+		await refused;
+		expect(unsaved()).toBe(true);
+
+		const reverted = document.revert();
+		reads.shift()?.(diskText('hello'));
+		await reverted;
+		expect(unsaved()).toBe(false);
+		expect(readEncodings).toEqual([undefined, undefined]);
+	});
+
+	it('keeps the text of a new file whose encoding changes', async () => {
+		const write = vi.fn<() => Promise<FileResult<FileWritten>>>(() => Promise.resolve(WRITTEN));
+		const read = vi.fn<() => Promise<FileResult<FileContent>>>(() => Promise.resolve(diskText('')));
+		const document = new CodeEditorTextDocument<FakeModel>({
+			createModel: (content) => new FakeModel(content),
+			limit: 10,
+			read,
+			untitled: true,
+			updateModel: (shown, content) => shown.edit(content.text),
+			write,
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		const shown = document.getState();
+		if (shown.kind !== 'text') throw new Error('The new file shows no text.');
+		shown.model.edit('typed');
+
+		document.changeEncoding('utf16le', true);
+		expect(document.reopenWithEncoding('shiftjis', true)).toBe(false);
+		expect(document.getState()).toMatchObject({
+			content: { bom: true, encoding: 'utf16le' },
+			unsaved: true,
+		});
+		expect(shown.model.text).toBe('typed');
+		expect(read).toHaveBeenCalledOnce();
 	});
 });
 

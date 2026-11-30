@@ -468,6 +468,16 @@ export function useWorkbenchFileOverlay({
 			);
 		},
 	);
+	// A failed save says so on its own card.
+	const saveTab = useMemoizedFn(async (tabId: string): Promise<boolean> => {
+		if (workspaceId === null) return false;
+		const { completion } = typedRuntime.execute(
+			WORKBENCH_ACTION_IDS.saveFileOverlayTab,
+			{ tabId, workspaceId },
+			{ scope: actionScope, source: 'programmatic' },
+		);
+		return (await completion).kind === 'completed';
+	});
 	const menuOptions = (tabId: string | null, shownWorkspaceId: string) => ({
 		formatMessage: (descriptor: MessageDescriptor, values: ActionMessageDescriptor['values']) =>
 			intl.formatMessage(descriptor, values),
@@ -502,6 +512,7 @@ export function useWorkbenchFileOverlay({
 			moveTab,
 			newUntitledFile: invokeNewUntitledFile,
 			rowMenu,
+			saveTab,
 			selectTab: (tabId, source) =>
 				invokeTabAction(WORKBENCH_ACTION_IDS.selectFileOverlayTab, tabId, source),
 			tabMenu,
@@ -517,6 +528,7 @@ export function useWorkbenchFileOverlay({
 			invokeToggleFull,
 			moveTab,
 			rowMenu,
+			saveTab,
 			tabMenu,
 			titleActions,
 		],

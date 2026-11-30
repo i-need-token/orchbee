@@ -86,6 +86,11 @@ export interface FileWritten {
 
 /** Reading and saving a Workspace's files. */
 export interface FileContentPort {
+	/**
+	 * The encoding a file's content suggests, as VS Code guesses one for its encoding picks; null where
+	 * it suggests none, as plain ASCII does.
+	 */
+	guessEncoding(path: string, signal: AbortSignal): Promise<FileResult<string | null>>;
 	read(
 		request: FileReadOptions & { readonly path: string },
 		signal: AbortSignal,

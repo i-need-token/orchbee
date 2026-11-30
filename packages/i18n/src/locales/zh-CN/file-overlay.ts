@@ -57,11 +57,15 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.infoRow.discardAndReopenDetail': '这将放弃所有未保存的更改。',
 	'fileOverlay.infoRow.discardAndReopenQuestion':
 		'是否要还原活动文本编辑器并使用其他编码重新打开？',
-	'fileOverlay.infoRow.encodingPlaceholder': '选择文件编码以重新打开文件',
+	'fileOverlay.infoRow.encodingPlaceholder':
+		'{action, select, save {选择用于保存的文件编码} other {选择文件编码以重新打开文件}}',
+	'fileOverlay.infoRow.endOfLinePlaceholder': '选择行尾序列',
 	'fileOverlay.infoRow.goToLinePrompt':
 		'{kind, select, line {按 Enter 转到第 {line} 行，或键入冒号 : 添加列号。} column {按 Enter 转到第 {line} 行，或键入列号（从 1 到 {columns}）。} position {按 Enter 转到第 {line} 行第 {column} 列。} offset {键入要转到的字符位置（从 1 到 {characters}）。} other {键入要转到的行号（从 1 到 {lines}）。}}',
+	'fileOverlay.infoRow.guessedEncoding': '通过内容猜测',
 	'fileOverlay.infoRow.indentation':
 		'{kind, select, spacesAndTabs {空格：{indent}（制表符长度：{tab}）} tabs {制表符长度：{tab}} other {空格：{indent}}}',
+	'fileOverlay.infoRow.indentationGroup': '{group, select, view {更改视图} other {转换文件}}',
 	'fileOverlay.infoRow.languageDescription':
 		'{configured, select, true {（{id}）- 已配置的语言} other {（{id}）}}',
 	'fileOverlay.infoRow.languagePlaceholder': '选择语言模式',
@@ -69,6 +73,12 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {行 {line}，列 {column}（已选择 {characters}）} selections {{selections} 个选择} selectionsRange {{selections} 个选择（已选择 {characters} 个字符）} other {行 {line}，列 {column}}}',
 	'fileOverlay.infoRow.readOnly': '活动代码编辑器为只读模式。',
+	'fileOverlay.infoRow.reopenWithEncoding': '通过编码重新打开',
+	'fileOverlay.infoRow.saveWithEncoding': '通过编码保存',
+	'fileOverlay.infoRow.selectAction': '选择操作',
+	'fileOverlay.infoRow.tabSizeDescription':
+		'{kind, select, configured {已配置的制表符长度} default {默认制表符长度} other {当前制表符长度}}',
+	'fileOverlay.infoRow.tabSizePlaceholder': '选择当前文件的制表符长度',
 	'fileOverlay.infoRow.utf8Bom': '带 BOM 的 UTF-8',
 	'fileOverlay.label': '文件浮窗',
 	'fileOverlay.loadFailed': '没能加载文件浮窗。',

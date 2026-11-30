@@ -89,6 +89,11 @@ export interface FileOverlayCommands {
 	readonly newUntitledFile: (source: FileOverlayCommandSource) => void;
 	/** The menu of the row's free end as it opens: the items VS Code's tab bar menu shows. */
 	readonly rowMenu: () => readonly FileOverlayMenuEntry[];
+	/**
+	 * Save for one tab, which saves the file a command of its editor changed; resolves with whether it
+	 * saved.
+	 */
+	readonly saveTab: (tabId: string) => Promise<boolean>;
 	/** Shows one tab: a press on it, or a key that moves along the row. */
 	readonly selectTab: (tabId: string, source: FileOverlayCommandSource) => void;
 	/** One tab's menu as it opens: the items VS Code's tab menu shows for that tab, in its groups. */

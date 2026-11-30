@@ -1,6 +1,8 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
+import { changeIndentation } from '../../changeIndentation';
+import { changeLineEnding } from '../../changeLineEnding';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor, languages } from '../../monaco-entry';
@@ -27,7 +29,7 @@ const TEXT_EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
 export interface TextEditorRuntime {
 	readonly editor: Pick<
 		typeof editor,
-		'MouseTargetType' | 'OverviewRulerLane' | 'create' | 'setModelLanguage'
+		'EndOfLineSequence' | 'MouseTargetType' | 'OverviewRulerLane' | 'create' | 'setModelLanguage'
 	>;
 	readonly languages: Pick<typeof languages, 'getLanguages'>;
 }
@@ -182,7 +184,9 @@ function textHandle(
 ): CodeEditorTextHandle {
 	const { status, subscribeStatus } = followTextEditorStatus(instance, runtime.languages);
 	return {
+		changeIndentation: () => changeIndentation(instance),
 		changeLanguageMode: () => changeLanguageMode(instance, runtime),
+		changeLineEnding: (lineEnding) => changeLineEnding(instance, runtime.editor, lineEnding),
 		contains: (node) => instance.getContainerDomNode().contains(node),
 		focus: () => instance.focus(),
 		hasTextFocus: () => instance.hasTextFocus(),

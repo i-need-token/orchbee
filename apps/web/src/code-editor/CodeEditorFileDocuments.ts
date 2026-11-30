@@ -340,7 +340,7 @@ export class CodeEditorFileDocuments<
 			if (state.kind === 'loading') return null;
 			if (state.kind !== 'text') return UNDERIVED;
 			const text = state.model.getValue();
-			const { lineEnding } = state.content;
+			const lineEnding = state.model.getEOL() === '\r\n' ? 'crlf' : 'lf';
 			const made = remade ?? derived.derive(text) ?? shownText() ?? text;
 			return { kind: 'ok', value: { ...DERIVED, lineEnding, text: made } };
 		};
@@ -425,7 +425,7 @@ export class CodeEditorFileDocuments<
 		const document = this.textDocument(
 			name,
 			(_options, signal) => readFilePathRules(session, signal).then(() => EMPTY),
-			{ write: () => Promise.resolve(UNTITLED_WRITE) },
+			{ untitled: true, write: () => Promise.resolve(UNTITLED_WRITE) },
 		);
 		this.untitled.add(document);
 		let released = false;
@@ -462,7 +462,10 @@ export class CodeEditorFileDocuments<
 	private textDocument(
 		path: string,
 		read: CodeEditorTextDocumentOptions<Model>['read'],
-		saves?: Pick<CodeEditorTextDocumentOptions<Model>, 'exists' | 'write'>,
+		own?: Pick<
+			CodeEditorTextDocumentOptions<Model>,
+			'exists' | 'guessEncoding' | 'untitled' | 'write'
+		>,
 		encoding?: string,
 	): CodeEditorTextDocument<Model> {
 		const { models } = this.options;
@@ -470,11 +473,13 @@ export class CodeEditorFileDocuments<
 			createModel: (text, lineBreak) =>
 				models.create(text, path, lineBreak ?? (this.rules?.os === 'windows' ? 'crlf' : 'lf')),
 			encoding,
-			exists: saves?.exists,
+			exists: own?.exists,
+			guessEncoding: own?.guessEncoding,
 			limit: this.lease?.session.remote === true ? REMOTE_LIMIT : LOCAL_LIMIT,
 			read,
+			untitled: own?.untitled,
 			updateModel: (model, text) => models.update(model, text),
-			write: saves?.write,
+			write: own?.write,
 		});
 	}
 
@@ -532,13 +537,17 @@ export class CodeEditorFileDocuments<
 				file.granted.then(() =>
 					content.read({ encoding, forceText, limit, mode: 'text', path }, signal),
 				),
-			writable
-				? {
-						exists: (signal) => file.granted.then(() => fileExists(tree, path, signal)),
-						write: (request, signal) =>
-							file.granted.then(() => content.write({ ...request, path }, signal)),
-					}
-				: undefined,
+			{
+				guessEncoding: (signal) => file.granted.then(() => content.guessEncoding(path, signal)),
+				...(writable
+					? {
+							exists: (signal: AbortSignal) =>
+								file.granted.then(() => fileExists(tree, path, signal)),
+							write: (request, signal) =>
+								file.granted.then(() => content.write({ ...request, path }, signal)),
+						}
+					: {}),
+			},
 			savedEncoding,
 		);
 		return { document, holders: 0, kind, resource };

@@ -105,6 +105,21 @@ export interface CodeEditorLanguageMode {
 }
 
 /**
+ * The indentation of the model an editor shows, which VS Code's commands that ask for a tab size
+ * change; its other indentation commands are the editor's own actions.
+ */
+export interface CodeEditorIndentation {
+	/** VS Code's `editor.tabSize`, which text has unless its own lines suggest another. */
+	readonly configuredTabSize: number;
+	/** How wide the model shows a tab now. */
+	readonly tabSize: number;
+	/** Change Tab Display Size: shows each tab `size` columns wide. */
+	displayTabs(size: number): void;
+	/** Indent Using Spaces, or Using Tabs: each indent from now on is `size` columns of them. */
+	indentUsing(kind: 'spaces' | 'tabs', size: number): void;
+}
+
+/**
  * What VS Code's Find in Files seeds its search from in an editor: the find box's text with its
  * options while the find box has the keys and its text is selected, else the selected text.
  */
@@ -124,8 +139,15 @@ export type CodeEditorSearchSeed =
  * holds no Monaco object, so it crosses into code that never loads Monaco.
  */
 export interface CodeEditorTextHandle {
+	/** Starts a change of the indentation of the model the editor shows; null while it shows none. */
+	changeIndentation(): CodeEditorIndentation | null;
 	/** Starts Change Language Mode on the model the editor shows; null while it shows none. */
 	changeLanguageMode(): CodeEditorLanguageMode | null;
+	/**
+	 * Ends every line of the model the editor shows in `lineEnding`, as one step of the undo stack;
+	 * an editor that takes no edits changes nothing.
+	 */
+	changeLineEnding(lineEnding: 'crlf' | 'lf'): void;
 	/** Whether `node` lies in the editor, its widgets included. */
 	contains(node: Node): boolean;
 	/** Gives the editor the keys. */

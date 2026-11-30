@@ -56,11 +56,16 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.infoRow.discardAndReopenDetail': 'This will discard any unsaved changes.',
 	'fileOverlay.infoRow.discardAndReopenQuestion':
 		'Do you want to revert the active text editor and reopen with a different encoding?',
-	'fileOverlay.infoRow.encodingPlaceholder': 'Select File Encoding to Reopen File',
+	'fileOverlay.infoRow.encodingPlaceholder':
+		'{action, select, save {Select File Encoding to Save with} other {Select File Encoding to Reopen File}}',
+	'fileOverlay.infoRow.endOfLinePlaceholder': 'Select End of Line Sequence',
 	'fileOverlay.infoRow.goToLinePrompt':
 		'{kind, select, line {Press Enter to go to line {line} or enter colon : to add a column number.} column {Press Enter to go to line {line} or enter a column number (from 1 to {columns}).} position {Press Enter to go to line {line} at column {column}.} offset {Type a character position to go to (from 1 to {characters}).} other {Type a line number to go to (from 1 to {lines}).}}',
+	'fileOverlay.infoRow.guessedEncoding': 'Guessed from content',
 	'fileOverlay.infoRow.indentation':
 		'{kind, select, spacesAndTabs {Spaces: {indent} (Tab Size: {tab})} tabs {Tab Size: {tab}} other {Spaces: {indent}}}',
+	'fileOverlay.infoRow.indentationGroup':
+		'{group, select, view {change view} other {convert file}}',
 	'fileOverlay.infoRow.languageDescription':
 		'{configured, select, true {({id}) - Configured Language} other {({id})}}',
 	'fileOverlay.infoRow.languagePlaceholder': 'Select Language Mode',
@@ -68,6 +73,12 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {Ln {line}, Col {column} ({characters} selected)} selections {{selections} selections} selectionsRange {{selections} selections ({characters} characters selected)} other {Ln {line}, Col {column}}}',
 	'fileOverlay.infoRow.readOnly': 'The active code editor is read-only.',
+	'fileOverlay.infoRow.reopenWithEncoding': 'Reopen with Encoding',
+	'fileOverlay.infoRow.saveWithEncoding': 'Save with Encoding',
+	'fileOverlay.infoRow.selectAction': 'Select Action',
+	'fileOverlay.infoRow.tabSizeDescription':
+		'{kind, select, configured {Configured Tab Size} default {Default Tab Size} other {Current Tab Size}}',
+	'fileOverlay.infoRow.tabSizePlaceholder': 'Select Tab Size for Current File',
 	'fileOverlay.infoRow.utf8Bom': 'UTF-8 with BOM',
 	'fileOverlay.label': 'File Overlay',
 	'fileOverlay.loadFailed': 'Couldn’t load the file overlay.',

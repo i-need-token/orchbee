@@ -101,6 +101,18 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.#onClosed = options.onClosed;
 		this.#root = new ServerFileRootStream(options.channel, options.workspaceId);
 		this.content = {
+			guessEncoding: (path, signal) =>
+				this.#run(signal, (combined) =>
+					this.#channel.request(
+						FILES_OPERATIONS['fs.guess-encoding'].encode({
+							op: 'fs.guess-encoding',
+							path,
+							workspaceId: this.workspaceId,
+						}),
+						(answer) => FILES_OPERATIONS['fs.guess-encoding'].decode(answer),
+						{ signal: combined },
+					),
+				),
 			read: (request, signal) =>
 				this.#run(signal, (combined) =>
 					readServerFile(this.#channel, this.workspaceId, request, combined),

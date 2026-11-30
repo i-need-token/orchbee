@@ -4,7 +4,7 @@ import {
 	type ActionDisposable,
 	type ActionScope,
 } from '@orchbee/actions';
-import { codeEditorMessages } from '@orchbee/i18n';
+import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useEffect, useMemo } from 'react';
 
 import {
@@ -13,6 +13,7 @@ import {
 	type CodeEditorTextHandle,
 } from '../../../../../../../../../../../code-editor';
 import type { FileOverlayEditorHost } from '../../../../../../../../../file-overlay-contract';
+import { asksTabSize, changeTabSize } from '../../../../../utils/tab-size-commands';
 
 /** Monaco's own font size actions, which the Workbench's page-wide ones stand in for. */
 const LEFT_OUT: ReadonlySet<string> = new Set([
@@ -35,13 +36,15 @@ const CATEGORY = {
  * They follow what the editor offers while it has the keys, read again as it takes them and before
  * each key or press reaches the Workbench, so a key runs an action only where the editor offers it
  * then, as VS Code's do. Focus in Action search or a menu keeps them as they read last; focus in
- * another of the Workbench's regions takes them away until the editor has the keys again.
+ * another of the Workbench's regions takes them away until the editor has the keys again. Those that
+ * ask for a tab size ask in the window's quick input, where Monaco would open its own.
  */
 export function useFileTabEditorActions(
 	handle: CodeEditorTextHandle | null,
 	host: FileOverlayEditorHost,
 ): ActionScope {
-	const { actionRuntime, actionScope, inFocusRegion } = host;
+	const intl = useOrchbeeIntl();
+	const { actionRuntime, actionScope, inFocusRegion, quickInput } = host;
 	const scope = useMemo(
 		() => actionRuntime.createScope('code-editor', actionScope),
 		[actionRuntime, actionScope],
@@ -67,6 +70,9 @@ export function useFileTabEditorActions(
 					getAvailability: () => (current ? { kind: 'enabled' } : { kind: 'hidden' }),
 					handler: {
 						execute: (context) => {
+							if (asksTabSize(id)) {
+								return changeTabSize({ context, handle, id, intl, quickInput, title: label });
+							}
 							context.markCommitted();
 							if (!hasKeys()) handle.focus();
 							handle.run(id);
@@ -119,6 +125,6 @@ export function useFileTabEditorActions(
 			document.removeEventListener('focusin', onFocusIn, true);
 			for (const registration of registrations.values()) registration.dispose();
 		};
-	}, [actionRuntime, handle, inFocusRegion, scope]);
+	}, [actionRuntime, handle, inFocusRegion, intl, quickInput, scope]);
 	return scope;
 }
