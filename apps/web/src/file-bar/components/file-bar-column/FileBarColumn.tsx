@@ -37,9 +37,9 @@ export function FileBarColumn({
 	activeFile,
 	activeView,
 	atWindowEnd,
-	commitMessages,
 	fileOperations,
 	findInFolders,
+	gitSessions,
 	leadingPlace,
 	localFileHost,
 	notifications,
@@ -195,7 +195,7 @@ export function FileBarColumn({
 						<SourceControl
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
-							commitMessages={commitMessages}
+							gitSessions={gitSessions}
 							notifications={notifications}
 							platform={platform}
 							questions={questions}

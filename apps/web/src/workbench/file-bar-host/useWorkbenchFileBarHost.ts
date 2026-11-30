@@ -32,6 +32,7 @@ import type {
 	WorkbenchFileBarHostView,
 } from './workbench-file-bar-host-contract';
 import { defaultWorkbenchScopedShortcutBindings } from './workbench-scoped-shortcuts';
+import { WorkbenchGitSessions } from './WorkbenchGitSessions';
 import { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
 import { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections';
 
@@ -74,6 +75,7 @@ export function useWorkbenchFileBarHost({
 		() => (fileSessionPort === undefined ? null : new FileSessionRegistry(fileSessionPort)),
 		[fileSessionPort],
 	);
+	const gitSessions = React.useMemo(() => new WorkbenchGitSessions(sessions), [sessions]);
 	// The File Bar's row controls first take the full tier of the overlay below off the File Bar; the
 	// overlay needs the File Bar's side, so it is built after the File Bar.
 	const uncoverFileBarViews = useMemoizedFn(() => fileOverlay.uncoverFileBar());
@@ -108,6 +110,7 @@ export function useWorkbenchFileBarHost({
 		closeSurfacesOverContent: view.closeSurfacesOverContent,
 		editorsShown,
 		focusTerminal: view.returnToTerminal,
+		gitSessions,
 		mobile: view.mobileLayout,
 		notifications,
 		questions,
@@ -172,11 +175,12 @@ export function useWorkbenchFileBarHost({
 		workspaces: view.projectWorkspaceState.workspaces,
 	});
 	if (editorsShown !== (fileOverlay.host !== null)) setEditorsShown(fileOverlay.host !== null);
-	const commitMessages = useWorkbenchCommitMessages({
-		fileOverlay,
-		session: fileBar.gitSession?.session ?? null,
-		sessions,
-	});
+	useWorkbenchCommitMessages({ fileOverlay, gitSessions });
+	const gitSession = fileBar.gitSession?.session ?? null;
+	React.useEffect(
+		() => (gitSession === null ? undefined : gitSessions.show(gitSession)),
+		[gitSession, gitSessions],
+	);
 	const openTerminalFile = useWorkbenchTerminalFileLinks({
 		actionScope: view.actionScope,
 		openFile: fileOverlay.openFile,
@@ -313,11 +317,11 @@ export function useWorkbenchFileBarHost({
 	const replacePreviews = useMemoizedFn((id: string) => fileOperations.previews(id));
 	return {
 		codeEditor,
-		commitMessages,
 		fileBar,
 		fileOperations,
 		fileOverlay,
 		fileTabContents: fileTabContents.shown,
+		gitSessions,
 		localFileHost,
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,

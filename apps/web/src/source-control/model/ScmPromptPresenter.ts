@@ -11,14 +11,18 @@ const DECLINED: GitPromptAnswer = { kind: 'cancelled' };
 /** What VS Code's askpass answers when its field is dismissed. */
 const EMPTY: GitPromptAnswer = { kind: 'value', value: '' };
 
-/** The quick input showing one prompt, which its closing or the presenter's end aborts. */
-interface ShownPrompt {
-	readonly abort: AbortController;
+/** A question of one session's Git. */
+interface AskedPrompt {
+	readonly git: GitPort;
 	readonly prompt: GitPrompt;
 }
 
+/** The quick input showing one prompt, which its closing or its session's end aborts. */
+interface ShownPrompt extends AskedPrompt {
+	readonly abort: AbortController;
+}
+
 interface ScmPromptPresenterOptions {
-	readonly git: GitPort;
 	/** The window's current locale, read each time a prompt shows. */
 	readonly intl: () => IntlShape;
 	readonly quickInput: SourceControlQuickInput;
@@ -38,82 +42,81 @@ function oneLine(text: string): string {
 }
 
 /**
- * Git's questions for one Workspace, which the relay routes to this window, asked in the window's
- * quick input as VS Code's askpass asks them. A username or password shows Git's word in the field
- * and the remote below it, a password masked; a key's passphrase is masked under its key file; a
- * host key is a yes-or-no pick under the host and fingerprint ssh named. A question that does not
- * read as Git's or ssh's usual one shows as Git wrote it. Questions show one at a time in the order
- * they came, and leaving the field or the window does not end one.
+ * Git's questions for this window, which the relay routes to it, asked in the window's quick input as
+ * VS Code's askpass asks them. A username or password shows Git's word in the field and the remote
+ * below it, a password masked; a key's passphrase is masked under its key file; a host key is a
+ * yes-or-no pick under the host and fingerprint ssh named. A question that does not read as Git's or
+ * ssh's usual one shows as Git wrote it. Questions show one at a time in the order they came,
+ * whichever session's Git asks, and leaving the field or the window does not end one.
  *
  * Escape, or another request that replaces the field, answers a credential empty, as VS Code
  * does. A host key is declined instead: the backend also routes ssh's `SSH_ASKPASS_PROMPT=confirm`
  * questions here, and ssh reads an empty answer to those as yes. A question Git stops waiting for
- * closes unanswered, and so does every question still open when the presenter ends with its
- * Workspace, which the backend then routes to another window viewing the Workspace or answers
- * empty; where the window keeps the Workspace's prompts, as a commit's message does, the question
- * shows again with the Workspace. A message's editor is a tab's, not asked here. An answer is sent
- * and dropped, never kept.
+ * closes unanswered, and so does every question still open when its session is no longer followed,
+ * which the backend then routes to another window viewing the Workspace or answers empty. A message's
+ * editor is a tab's, not asked here. An answer is sent and dropped, never kept.
  */
 export class ScmPromptPresenter {
-	#disposed = false;
-	readonly #git: GitPort;
+	readonly #followed = new Map<GitPort, () => void>();
 	readonly #intl: () => IntlShape;
-	readonly #queue: GitPrompt[] = [];
+	readonly #queue: AskedPrompt[] = [];
 	readonly #quickInput: SourceControlQuickInput;
 	#shown: ShownPrompt | null = null;
-	readonly #unsubscribe: () => void;
 
-	constructor({ git, intl, quickInput }: ScmPromptPresenterOptions) {
-		this.#git = git;
+	constructor({ intl, quickInput }: ScmPromptPresenterOptions) {
 		this.#intl = intl;
 		this.#quickInput = quickInput;
-		this.#unsubscribe = git.subscribeRelay((event) => this.#onRelay(event));
 	}
 
-	dispose(): void {
-		if (this.#disposed) return;
-		this.#disposed = true;
-		this.#unsubscribe();
-		this.#queue.length = 0;
-		const shown = this.#shown;
-		this.#shown = null;
-		shown?.abort.abort();
+	/** Asks a session's questions until the returned call. */
+	follow(git: GitPort): () => void {
+		this.#followed.set(
+			git,
+			git.subscribeRelay((event) => this.#onRelay(git, event)),
+		);
+		return () => {
+			const unsubscribe = this.#followed.get(git);
+			if (unsubscribe === undefined) return;
+			this.#followed.delete(git);
+			unsubscribe();
+			this.#withdraw((asked) => asked.git === git);
+		};
 	}
 
-	#onRelay(event: GitRelayEvent): void {
-		if (this.#disposed) return;
+	#onRelay(git: GitPort, event: GitRelayEvent): void {
+		if (!this.#followed.has(git)) return;
 		if (event.kind === 'closed') {
-			this.#close(event.id);
+			this.#withdraw((asked) => asked.git === git && asked.prompt.id === event.id);
 			return;
 		}
 		if (event.prompt.kind === 'editor') return;
-		this.#queue.push(event.prompt);
+		this.#queue.push({ git, prompt: event.prompt });
 		this.#showNext();
 	}
 
-	#close(id: string): void {
+	/** Drops the questions nothing waits for now, shown or queued. */
+	#withdraw(gone: (asked: AskedPrompt) => boolean): void {
+		const queued = this.#queue.filter((asked) => !gone(asked));
+		this.#queue.splice(0, this.#queue.length, ...queued);
 		const shown = this.#shown;
-		if (shown?.prompt.id !== id) {
-			const queued = this.#queue.findIndex((prompt) => prompt.id === id);
-			if (queued !== -1) this.#queue.splice(queued, 1);
-			return;
-		}
+		if (shown === null || !gone(shown)) return;
 		this.#shown = null;
 		shown.abort.abort();
 		this.#showNext();
 	}
 
 	#showNext(): void {
-		if (this.#disposed || this.#shown !== null) return;
-		const prompt = this.#queue.shift();
-		if (prompt === undefined) return;
-		const shown: ShownPrompt = { abort: new AbortController(), prompt };
+		if (this.#shown !== null) return;
+		const next = this.#queue.shift();
+		if (next === undefined) return;
+		const shown: ShownPrompt = { ...next, abort: new AbortController() };
 		this.#shown = shown;
-		void this.#ask(prompt, shown.abort.signal).then((answer) => {
-			// A question that closed, or a presenter that ended, meanwhile has nothing to answer.
+		void this.#ask(shown.prompt, shown.abort.signal).then((answer) => {
+			// A question withdrawn meanwhile has nothing to answer.
 			if (this.#shown !== shown) return;
 			this.#shown = null;
-			this.#answer(prompt.id, answer);
+			// A refused answer needs nothing more: its question closed meanwhile, or the session ended.
+			void shown.git.answer(shown.prompt.id, answer, new AbortController().signal);
 			this.#showNext();
 		});
 	}
@@ -188,10 +191,5 @@ export class ScmPromptPresenter {
 			signal,
 		});
 		return outcome.kind === 'accepted' ? { kind: 'value', value: outcome.value } : EMPTY;
-	}
-
-	#answer(id: string, answer: GitPromptAnswer): void {
-		// A refused answer needs nothing more: its question closed meanwhile, or the session ended.
-		void this.#git.answer(id, answer, new AbortController().signal);
 	}
 }

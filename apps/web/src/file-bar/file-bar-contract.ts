@@ -13,7 +13,7 @@ import type {
 import type { FileResource, FileWorkspaceSession } from '../file-session';
 import type {
 	scmOverlayChanges,
-	SourceControlCommitMessages,
+	SourceControlGitSessions,
 	SourceControlNotifications,
 	SourceControlQuestions,
 	SourceControlQuickInput,
@@ -63,10 +63,10 @@ export interface FileBarColumnProps {
 	readonly activeFile: FileResource | null;
 	/** The view the column shows. */
 	readonly activeView: FileBarViewId;
-	/** The window's commit message tabs, where Source Control's commits are written. */
-	readonly commitMessages: SourceControlCommitMessages;
 	/** What the Explorer's file operations share with the window. */
 	readonly fileOperations: FileBarFileOperations;
+	/** The sessions whose Git asks this window, which Source Control's operations keep. */
+	readonly gitSessions: SourceControlGitSessions;
 	/**
 	 * Whether the column touches the window's end, as it does on the right of the terminal area or
 	 * open across it, so its row keeps the places of the File Bar button and the caption buttons that
@@ -136,6 +136,8 @@ export interface FileBarColumnProps {
 
 /** What the Workbench tells Source Control's part of the window once the File Bar's chunk loaded. */
 export interface FileBarGitSessionProps {
+	/** The sessions whose Git asks this window: the held one, and those operations keep. */
+	readonly gitSessions: SourceControlGitSessions;
 	/** Where Source Control tells what VS Code's Git tells on its own. */
 	readonly notifications: SourceControlNotifications;
 	/** Opens a page in the person's browser; absent where no external browser port is wired. */

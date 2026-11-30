@@ -1,13 +1,16 @@
 import type { FileWorkspaceSession } from '../../file-session';
 
-/**
- * The window's commit message tabs, where Git's editor writes a commit's message, as VS Code's Git
- * opens `COMMIT_EDITMSG`.
- */
-export interface SourceControlCommitMessages {
+/** The sessions whose Git asks this window: the one it shows, and each one an operation keeps. */
+export interface SourceControlGitSessions {
 	/**
-	 * Keeps a session and the prompts of its Git until the returned call, whichever Workspace the
-	 * window shows: a commit waits while its message's tab is open.
+	 * Runs `enter` for each of these sessions, now or as it joins them, and what `enter` returned as
+	 * the session leaves them, until the returned call.
+	 */
+	each(enter: (session: FileWorkspaceSession) => () => void): () => void;
+	/**
+	 * Keeps a session open and its Git's prompts in this window until the returned call, whichever
+	 * Workspace the window shows: a push outlasts a switch to another Workspace, and a commit waits
+	 * while its message's tab is open.
 	 */
 	keep(session: FileWorkspaceSession): () => void;
 }

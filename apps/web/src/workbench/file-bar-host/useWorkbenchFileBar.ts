@@ -27,6 +27,7 @@ import {
 } from '../../file-bar';
 import type { SearchViewFind, SearchViewFindRequest, TextSearchSeed } from '../../file-search';
 import type { FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
+import type { SourceControlGitSessions } from '../../source-control';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
@@ -245,6 +246,8 @@ interface UseWorkbenchFileBarOptions {
 	readonly editorsShown: boolean;
 	/** Gives keyboard focus back to the current terminal. */
 	readonly focusTerminal: () => void;
+	/** The sessions whose Git asks this window, which the overlay's Git commands keep while they run. */
+	readonly gitSessions: SourceControlGitSessions;
 	/** The mobile layout, where the File Bar never docks and fills the window as it opens. */
 	readonly mobile: boolean;
 	/** The window's notification cards, where the overlay's Git commands tell a failure. */
@@ -325,6 +328,7 @@ export function useWorkbenchFileBar({
 	closeSurfacesOverContent,
 	editorsShown,
 	focusTerminal,
+	gitSessions,
 	mobile,
 	notifications,
 	questions,
@@ -879,8 +883,8 @@ export function useWorkbenchFileBar({
 		() =>
 			loaded === null || session === null
 				? null
-				: loaded.overlayChanges(session, intl, { notifications, questions }),
-		[intl, loaded, notifications, questions, session],
+				: loaded.overlayChanges(session, intl, { gitSessions, notifications, questions }),
+		[gitSessions, intl, loaded, notifications, questions, session],
 	);
 	const gitSession =
 		loaded === null ? null : { GitSession: loaded.FileBarGitSession, changes, session };

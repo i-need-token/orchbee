@@ -6,13 +6,13 @@ import type { FileWorkspaceSession } from '../../file-session';
 import { scmGitActions, type ScmGitCommands } from '../actions/scmGitActions';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import type {
-	SourceControlCommitMessages,
+	SourceControlGitSessions,
 	SourceControlNotifications,
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
 
 interface UseScmGitActionsOptions {
-	readonly commitMessages: SourceControlCommitMessages;
+	readonly gitSessions: SourceControlGitSessions;
 	readonly model: SourceControlModel | null;
 	readonly notifications: SourceControlNotifications;
 	readonly quickInput: SourceControlQuickInput;
@@ -27,7 +27,7 @@ interface UseScmGitActionsOptions {
  * what the commit input, the action button, the sync item and the menus run.
  */
 export function useScmGitActions({
-	commitMessages,
+	gitSessions,
 	model,
 	notifications,
 	quickInput,
@@ -40,7 +40,7 @@ export function useScmGitActions({
 	React.useEffect(() => {
 		if (model === null || session === null) return undefined;
 		const registration = actions.register({
-			commitMessages,
+			gitSessions,
 			intl,
 			model,
 			notifications,
@@ -48,6 +48,6 @@ export function useScmGitActions({
 			session,
 		});
 		return () => registration.dispose();
-	}, [actions, commitMessages, intl, model, notifications, quickInput, session]);
+	}, [actions, gitSessions, intl, model, notifications, quickInput, session]);
 	return actions.commands;
 }

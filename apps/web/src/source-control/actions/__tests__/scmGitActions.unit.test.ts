@@ -139,7 +139,7 @@ async function sourceControl(options: SourceControlOptions = {}) {
 	const { asked, quickInput } = scriptedQuickInput(options.pick ?? (() => null));
 	const actions = scmGitActions(runtime, scope);
 	actions.register({
-		commitMessages: { keep: () => () => undefined },
+		gitSessions: { each: () => () => undefined, keep: () => () => undefined },
 		intl: createOrchbeeIntl('en-US'),
 		model,
 		notifications,

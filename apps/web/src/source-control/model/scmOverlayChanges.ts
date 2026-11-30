@@ -18,10 +18,12 @@ import {
 	type FileWorkspaceSession,
 } from '../../file-session';
 import type {
+	SourceControlGitSessions,
 	SourceControlNotifications,
 	SourceControlQuestions,
 } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
+import { runWithSessionKept } from '../utils/runWithSessionKept';
 import { scmNameComparer } from '../utils/scmNameComparer';
 import { scmRelativeFolder } from '../utils/scmRelativeFolder';
 import { scmChangeOpening, scmChangeSides } from './scm-change-sides';
@@ -41,8 +43,9 @@ const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 /** What a repository that is no longer listed has, as VS Code's multi-diff then lists nothing. */
 const NO_CHANGES: readonly FileOverlayChange[] = [];
 
-/** Where the overlay's Git commands tell and ask what VS Code's Git does. */
+/** What the overlay's Git commands keep, and where they tell and ask what VS Code's Git does. */
 interface ScmOverlayPorts {
+	readonly gitSessions: SourceControlGitSessions;
 	readonly notifications: SourceControlNotifications;
 	readonly questions: SourceControlQuestions;
 }
@@ -130,6 +133,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	#files: FileChanges | null = null;
 	readonly #groups = new Map<string, ListedGroup>();
 	readonly #git: ReturnType<typeof scmGitRun>;
+	readonly #gitSessions: SourceControlGitSessions;
 	readonly #intl: IntlShape;
 	readonly #listeners = new Set<() => void>();
 	/** The last answer, which a file's tab asks for again each time it renders. */
@@ -143,6 +147,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	constructor(session: FileWorkspaceSession, intl: IntlShape, ports: ScmOverlayPorts) {
 		this.#compareNames = scmNameComparer(resolveOrchbeeLocale([intl.locale]));
 		this.#git = scmGitRun({ ...ports, intl, session });
+		this.#gitSessions = ports.gitSessions;
 		this.#intl = intl;
 		this.#session = session;
 		const separator = (): string => this.#rules?.separator ?? '/';
@@ -237,7 +242,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	): Promise<ActionResult<void>> {
 		const change = this.#find(key, FILE_GROUPS);
 		if (change === null) return UNCHANGED;
-		return this.#staging.stage([change], 'conflicts-first', context);
+		return this.#kept(() => this.#staging.stage([change], 'conflicts-first', context));
 	}
 
 	async stageText(
@@ -249,18 +254,23 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		const listed = rules === null ? null : repositoryOf(this.#workspace.state, path, rules);
 		if (listed === null) return UNCHANGED;
 		const { repository } = listed.summary;
-		const result = await this.#session.git.run(
-			gitRequestId(),
-			{ bom, encoding, op: 'stage-content', path, repository, text },
-			signal,
-		);
-		return this.#git.settle(result.kind === 'error' ? result.error : null);
+		const mutation = { bom, encoding, op: 'stage-content', path, repository, text } as const;
+		return this.#kept(async () => {
+			const result = await this.#session.git.run(gitRequestId(), mutation, signal);
+			return this.#git.settle(result.kind === 'error' ? result.error : null);
+		});
 	}
 
 	async unstage({ key }: FileResource, signal: AbortSignal): Promise<ActionResult<void>> {
 		const change = this.#find(key, ['index']);
 		if (change === null) return UNCHANGED;
-		return this.#git.settle(await this.#git.paths('unstage', [change], signal));
+		return this.#kept(async () =>
+			this.#git.settle(await this.#git.paths('unstage', [change], signal)),
+		);
+	}
+
+	#kept(run: () => Promise<ActionResult<void>>): Promise<ActionResult<void>> {
+		return runWithSessionKept(this.#gitSessions, this.#session, run);
 	}
 
 	#find(key: string, among: readonly ScmGroupId[]): ScmCurrentChange | null {

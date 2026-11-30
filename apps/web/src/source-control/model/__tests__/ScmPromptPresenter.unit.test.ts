@@ -86,7 +86,7 @@ function prompt(id: string, kind: GitPrompt['kind'], text: string): GitPrompt {
 	return { id, kind, path: null, repository: '/w', text };
 }
 
-/** One window over these Workspaces' sessions, presenting the prompts of the one it shows. */
+/** One window over these Workspaces' sessions, presenting the prompts of those it follows. */
 function windowOver(...workspaces: readonly string[]) {
 	const port = new MemoryFileSessionPort();
 	const sessions = workspaces.map((workspace) => {
@@ -96,26 +96,23 @@ function windowOver(...workspaces: readonly string[]) {
 	});
 	const quick = windowQuickInput();
 	const intl = createOrchbeeIntl('en-US');
-	const present = (index: number): ScmPromptPresenter => {
+	const presenter = new ScmPromptPresenter({ intl: () => intl, quickInput: quick.quickInput });
+	const follow = (index: number): (() => void) => {
 		const session = sessions[index];
 		if (session === undefined) throw new Error(`No Workspace ${String(index)}`);
-		return new ScmPromptPresenter({
-			git: session.git,
-			intl: () => intl,
-			quickInput: quick.quickInput,
-		});
+		return presenter.follow(session.git);
 	};
 	const answers = () =>
 		port.git
 			.answers()
 			.map(({ answer, promptId, workspaceId }) => ({ answer, promptId, workspaceId }));
-	return { answers, port, present, quick };
+	return { answers, follow, port, quick };
 }
 
 describe('a replaced prompt', () => {
 	it('ends unanswered when Git closes it, and the next one takes its place', async () => {
-		const { answers, port, present, quick } = windowOver('a');
-		present(0);
+		const { answers, follow, port, quick } = windowOver('a');
+		follow(0);
 		port.git.prompt('a', prompt('user', 'username', "Username for 'https://example.invalid': "));
 		await vi.waitFor(() =>
 			expect(quick.shown()).toMatchObject({ password: false, placeholder: 'Username' }),
@@ -143,8 +140,8 @@ describe('a replaced prompt', () => {
 	});
 
 	it('answers empty once when another request takes the quick input, as Escape does', async () => {
-		const { answers, port, present, quick } = windowOver('a');
-		present(0);
+		const { answers, follow, port, quick } = windowOver('a');
+		follow(0);
 		port.git.prompt('a', prompt('key', 'passphrase', "Enter passphrase for key '/k/id_ed25519': "));
 		await vi.waitFor(() =>
 			expect(quick.shown()).toMatchObject({
@@ -167,14 +164,14 @@ describe('a replaced prompt', () => {
 
 describe('a Workspace switch', () => {
 	it('closes the left Workspace’s prompt unanswered and asks only the shown one’s', async () => {
-		const { answers, port, present, quick } = windowOver('a', 'b');
-		const left = present(0);
+		const { answers, follow, port, quick } = windowOver('a', 'b');
+		const leave = follow(0);
 		port.git.prompt('a', prompt('a1', 'password', "Password for 'https://a.invalid': "));
 		await vi.waitFor(() => expect(quick.shown()?.prompt).toBe('Git: https://a.invalid'));
 
-		left.dispose();
+		leave();
 		expect(quick.shown()).toBeNull();
-		present(1);
+		follow(1);
 		port.git.prompt('a', prompt('a2', 'password', "Password for 'https://a.invalid': "));
 		port.git.prompt('b', prompt('b1', 'password', "Password for 'https://b.invalid': "));
 		await vi.waitFor(() => expect(quick.shown()?.prompt).toBe('Git: https://b.invalid'));
@@ -185,12 +182,34 @@ describe('a Workspace switch', () => {
 			{ answer: { kind: 'value', value: 'b-secret' }, promptId: 'b1', workspaceId: 'b' },
 		]);
 	});
+
+	it('asks for a kept Workspace beside the shown one’s, one question at a time', async () => {
+		const { answers, follow, port, quick } = windowOver('a', 'b');
+		const kept = follow(0);
+		follow(1);
+		port.git.prompt('a', prompt('p', 'password', "Password for 'https://a.invalid': "));
+		port.git.prompt('b', prompt('p', 'password', "Password for 'https://b.invalid': "));
+		await vi.waitFor(() => expect(quick.shown()?.prompt).toBe('Git: https://a.invalid'));
+		quick.enter('a-secret');
+		await vi.waitFor(() => expect(quick.shown()?.prompt).toBe('Git: https://b.invalid'));
+		quick.enter('b-secret');
+		await vi.waitFor(() => expect(answers()).toHaveLength(2));
+		expect(answers()).toEqual([
+			{ answer: { kind: 'value', value: 'a-secret' }, promptId: 'p', workspaceId: 'a' },
+			{ answer: { kind: 'value', value: 'b-secret' }, promptId: 'p', workspaceId: 'b' },
+		]);
+
+		kept();
+		port.git.prompt('a', prompt('q', 'password', "Password for 'https://a.invalid': "));
+		port.git.prompt('b', prompt('q', 'password', "Password for 'https://b.invalid': "));
+		await vi.waitFor(() => expect(quick.shown()?.prompt).toBe('Git: https://b.invalid'));
+	});
 });
 
 describe('a hidden window', () => {
 	it('keeps each prompt through the blur, declining the host key on Escape and leaving the editor to its tab', async () => {
-		const { answers, port, present, quick } = windowOver('a');
-		present(0);
+		const { answers, follow, port, quick } = windowOver('a');
+		follow(0);
 		port.git.prompt('a', prompt('message', 'editor', '/w/.git/COMMIT_EDITMSG'));
 		port.git.prompt(
 			'a',

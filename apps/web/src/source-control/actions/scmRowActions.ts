@@ -49,10 +49,12 @@ import type { SourceControlModel } from '../model/SourceControlModel';
 import { pathsByRepository, scmGitRun } from '../model/scm-git-run';
 import { scmStaging } from '../model/scmStaging';
 import type {
+	SourceControlGitSessions,
 	SourceControlNotifications,
 	SourceControlQuestions,
 } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
+import { runWithSessionKept } from '../utils/runWithSessionKept';
 import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from './scm-action-categories';
 import { scmActionInput } from './scmActionInput';
 
@@ -227,7 +229,12 @@ function planKey(plan: readonly ScmCurrentChange[]): string {
 		.join('\n');
 }
 
-/** Each repository's paths among the changes, in their order. */
+/** An untracked file the trash refused, and why. */
+interface ScmRefusedChange {
+	readonly change: ScmChangeTarget;
+	readonly error: FileError;
+}
+
 /**
  * Adds the paths of a clean that the trash refused to `refused`, as changes the person can delete
  * permanently instead, and returns the first other failure. A path already gone counts as cleaned.
@@ -235,13 +242,13 @@ function planKey(plan: readonly ScmCurrentChange[]): string {
 function cleanFailure(
 	output: GitMutationOutput,
 	repository: string,
-	refused: ScmChangeTarget[],
+	refused: ScmRefusedChange[],
 ): FileError | null {
 	if (output.kind !== 'cleaned') return null;
 	for (const { error, path } of output.items) {
 		if (error === null || error.code === 'not-found') continue;
 		if (error.code !== 'trash-failed' && error.code !== 'trash-unavailable') return error;
-		refused.push({ group: 'workingTree', path, repository });
+		refused.push({ change: { group: 'workingTree', path, repository }, error });
 	}
 	return null;
 }
@@ -585,6 +592,7 @@ function rowCommands(
 
 /** What the row Actions work with while the view shows a Workspace. */
 interface ScmRowActionsOptions {
+	readonly gitSessions: SourceControlGitSessions;
 	readonly intl: IntlShape;
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
@@ -598,8 +606,9 @@ function registerRowActions(
 	scope: ActionScope,
 	options: ScmRowActionsOptions,
 ): ActionDisposable {
-	const { intl, model, notifications, session } = options;
+	const { gitSessions, intl, model, notifications, session } = options;
 	const { paths: runPaths, settle } = scmGitRun(options);
+	let registered = true;
 	/** What each open or answered question asked about, by its execution's input. */
 	const questions = new WeakMap<object, string>();
 	const os = () => model.state.rules?.os ?? 'linux';
@@ -635,10 +644,12 @@ function registerRowActions(
 	const groupChanges = (repository: string, group: ScmGroupId): ScmCurrentChange[] =>
 		groupOf(repository, group).map((resource) => ({ repository, resource }));
 
+	const kept = (run: () => Promise<ActionResult<void>>): Promise<ActionResult<void>> =>
+		runWithSessionKept(gitSessions, session, run);
 	const clean = async (
 		mode: 'permanent' | 'trash',
 		changes: readonly ScmCurrentChange[],
-		refused: ScmChangeTarget[],
+		refused: ScmRefusedChange[],
 		signal: AbortSignal,
 	): Promise<FileError | null> => {
 		for (const [repository, paths] of pathsByRepository(changes)) {
@@ -659,7 +670,7 @@ function registerRowActions(
 		context: ActionExecutionContext,
 	): Promise<ActionResult<void>> => {
 		if (changes.length === 0) return UNCHANGED;
-		return staging.stage(changes, order, context);
+		return kept(() => staging.stage(changes, order, context));
 	};
 	const unstage = async (
 		changes: readonly ScmCurrentChange[],
@@ -667,7 +678,7 @@ function registerRowActions(
 	): Promise<ActionResult<void>> => {
 		if (changes.length === 0) return UNCHANGED;
 		context.markCommitted();
-		return settle(await runPaths('unstage', changes, context.signal));
+		return kept(async () => settle(await runPaths('unstage', changes, context.signal)));
 	};
 
 	/**
@@ -702,21 +713,25 @@ function registerRowActions(
 		if (plan.length === 0) return UNCHANGED;
 		if (!answered(input, plan)) return STALE;
 		context.markCommitted();
-		const refused: ScmChangeTarget[] = [];
-		// VS Code removes the untracked files first, then restores the tracked ones from the index.
-		const untracked = plan.filter(({ resource }) => isScmUntracked(resource.status));
-		const tracked = plan.filter(({ resource }) => !isScmUntracked(resource.status));
-		const failure =
-			(await clean('trash', untracked, refused, context.signal)) ??
-			(await runPaths('discard', tracked, context.signal));
-		if (failure === null && refused.length > 0) {
+		return kept(async () => {
+			const refused: ScmRefusedChange[] = [];
+			// VS Code removes the untracked files first, then restores the tracked ones from the index.
+			const untracked = plan.filter(({ resource }) => isScmUntracked(resource.status));
+			const tracked = plan.filter(({ resource }) => !isScmUntracked(resource.status));
+			const failure =
+				(await clean('trash', untracked, refused, context.signal)) ??
+				(await runPaths('discard', tracked, context.signal));
+			const [first] = refused;
+			if (failure !== null || first === undefined) return settle(failure);
+			// The question is the shown Workspace's; for one left meanwhile, the refusal is only told.
+			if (!registered) return settle(first.error);
 			typed.execute(
 				SCM_ROW_ACTION_IDS.deletePermanently,
-				{ changes: refused },
+				{ changes: refused.map(({ change }) => change) },
 				{ scope, source: context.source },
 			);
-		}
-		return settle(failure);
+			return COMPLETED;
+		});
 	};
 
 	/** Runs the overlay's open Action for this Action, reporting its refusal or failure as its own. */
@@ -850,7 +865,7 @@ function registerRowActions(
 						if (plan.length === 0) return UNCHANGED;
 						if (!answered(input, plan)) return STALE;
 						context.markCommitted();
-						return settle(await clean('permanent', plan, [], context.signal));
+						return kept(async () => settle(await clean('permanent', plan, [], context.signal)));
 					},
 				},
 				// VS Code parity: the permanent deletion VS Code Git's `_clean` offers when the trash fails.
@@ -1037,6 +1052,7 @@ function registerRowActions(
 	];
 	return {
 		dispose: () => {
+			registered = false;
 			for (const registration of registrations) registration.dispose();
 		},
 	};

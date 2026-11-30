@@ -18,11 +18,13 @@ import type { SourceControlModel } from '../model/SourceControlModel';
 import type { ScmViewMode, ScmViewSortKey } from '../model/scm-view-state';
 import type { SourceControlMenuCommand } from '../types/source-control-menu';
 import type {
+	SourceControlGitSessions,
 	SourceControlNotifications,
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
 import { gitFailureNotice } from '../utils/gitFailureNotice';
 import { gitRequestId } from '../utils/gitRequestId';
+import { runWithSessionKept } from '../utils/runWithSessionKept';
 
 const SOURCE_CONTROL_ACTION_IDS = {
 	initializeRepository: 'source-control.repository.initialize',
@@ -81,6 +83,7 @@ const SORT_ACTIONS = [
 }[];
 
 interface UseSourceControlActionsOptions {
+	readonly gitSessions: SourceControlGitSessions;
 	readonly model: SourceControlModel | null;
 	readonly notifications: SourceControlNotifications;
 	readonly quickInput: SourceControlQuickInput;
@@ -117,6 +120,7 @@ function enabledWhen(condition: boolean, checked?: boolean): ActionAvailability 
  * Code's words.
  */
 export function useSourceControlActions({
+	gitSessions,
 	model,
 	notifications,
 	quickInput,
@@ -213,12 +217,9 @@ export function useSourceControlActions({
 							if (session === null || root?.state !== 'present') return { kind: 'unsupported' };
 							context.markCommitted();
 							// VS Code's `git.init` from the welcome initializes the open folder itself.
-							return settle(
-								await session.git.run(
-									gitRequestId(),
-									{ op: 'init', path: root.path },
-									context.signal,
-								),
+							const mutation = { op: 'init', path: root.path } as const;
+							return runWithSessionKept(gitSessions, session, async () =>
+								settle(await session.git.run(gitRequestId(), mutation, context.signal)),
 							);
 						},
 					},
@@ -280,13 +281,16 @@ export function useSourceControlActions({
 							if (chosen === null) return { kind: 'cancelled' };
 							context.markCommitted();
 							// Marked safe in the global Git configuration, discovery opens each one.
-							for (const path of chosen) {
-								const result = settle(
-									await session.git.run(gitRequestId(), { op: 'mark-safe', path }, context.signal),
-								);
-								if (result.kind !== 'completed') return result;
-							}
-							return { kind: 'completed' };
+							return runWithSessionKept(gitSessions, session, async () => {
+								for (const path of chosen) {
+									const mutation = { op: 'mark-safe', path } as const;
+									const result = settle(
+										await session.git.run(gitRequestId(), mutation, context.signal),
+									);
+									if (result.kind !== 'completed') return result;
+								}
+								return { kind: 'completed' };
+							});
 						},
 					},
 					// VS Code parity: git.manageUnsafeRepositories.
@@ -326,7 +330,7 @@ export function useSourceControlActions({
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [intl, model, notifications, quickInput, scope, session, typedRuntime]);
+	}, [gitSessions, intl, model, notifications, quickInput, scope, session, typedRuntime]);
 	return React.useMemo(() => {
 		const run = (actionId: SourceControlActionId, source: 'button' | 'menu'): void => {
 			typedRuntime.execute(actionId, undefined, { scope, source });

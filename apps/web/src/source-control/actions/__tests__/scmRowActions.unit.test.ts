@@ -105,6 +105,7 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 	const actions = scmRowActions(runtime, scope);
 	const questions = { ask: () => Promise.resolve(null) };
 	actions.register({
+		gitSessions: { each: () => () => undefined, keep: () => () => undefined },
 		intl: createOrchbeeIntl('en-US'),
 		model,
 		notifications,

@@ -13,7 +13,7 @@ import type {
 	DesktopLocalFileHost,
 	FileSessionPort,
 } from '../../file-session';
-import type { SourceControlCommitMessages } from '../../source-control';
+import type { SourceControlGitSessions } from '../../source-control';
 import type { UserSettingsControl } from '../../user-settings';
 import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
 import type { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
@@ -79,14 +79,14 @@ export interface WorkbenchFileBarHostOptions {
 /** What the Workbench shows of the File Bar and passes to its terminals, sidebar and overlay. */
 export interface WorkbenchFileBarHostView {
 	readonly codeEditor: FileOverlayEditorHost;
-	/** The window's commit message tabs. */
-	readonly commitMessages: SourceControlCommitMessages;
 	readonly fileBar: WorkbenchFileBarView;
 	/** What the views' file operations share with the window: clipboard, tabs, undo and previews. */
 	readonly fileOperations: FileBarFileOperations;
 	readonly fileOverlay: WorkbenchFileOverlayView;
 	/** The content behind the shown overlay's tabs; null while no view shows it. */
 	readonly fileTabContents: FileTabContents | null;
+	/** The sessions whose Git asks this window, which Git operations keep while they run. */
+	readonly gitSessions: SourceControlGitSessions;
 	/** This computer's file manager, which reveals the Workbench's files; null where it cannot. */
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** The cards above the floating status notice. */

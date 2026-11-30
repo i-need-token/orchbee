@@ -34,13 +34,14 @@ import {
 } from '../model/scm-repository-row';
 import type { ScmLocalActivity, SourceControlModel } from '../model/SourceControlModel';
 import type {
-	SourceControlCommitMessages,
+	SourceControlGitSessions,
 	SourceControlNotifications,
 	SourceControlPickEntry,
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
 import { gitFailureNotice } from '../utils/gitFailureNotice';
 import { gitRequestId } from '../utils/gitRequestId';
+import { runWithSessionKept } from '../utils/runWithSessionKept';
 import { SCM_GIT_CATEGORY } from './scm-action-categories';
 import { scmActionInput } from './scmActionInput';
 
@@ -142,7 +143,7 @@ interface ScmGitMemory {
 
 /** What the Git Actions work with while the view shows a Workspace. */
 interface ScmGitActionsOptions {
-	readonly commitMessages: SourceControlCommitMessages;
+	readonly gitSessions: SourceControlGitSessions;
 	readonly intl: IntlShape;
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
@@ -154,7 +155,7 @@ function registerGitActions(
 	typed: TypedActionRuntime<ScmGitActionCatalog>,
 	scope: ActionScope,
 	memory: ScmGitMemory,
-	{ commitMessages, intl, model, notifications, quickInput, session }: ScmGitActionsOptions,
+	{ gitSessions, intl, model, notifications, quickInput, session }: ScmGitActionsOptions,
 ): ActionDisposable {
 	const summaryOf = (repository: string): GitRepositorySummary | null =>
 		model.state.repositories.find(({ summary }) => summary.repository === repository)?.summary ??
@@ -513,31 +514,29 @@ function registerGitActions(
 			repository,
 			signoff: false,
 		} as const;
-		// The message's tab stays open as long as the person likes, whichever Workspace shows then.
-		const release = editor ? commitMessages.keep(session) : null;
+		const result = await during(repository, 'committing', () =>
+			session.git.run(gitRequestId(), mutation, context.signal),
+		);
+		// A failed commit keeps the remembered command for the next press, as VS Code's does.
+		if (result.kind === 'error') return settle(result.error);
+		if (text !== '') input.set('');
+		if (rebasing) return COMPLETED;
+		const after = input.remembered ?? null;
 		try {
-			const result = await during(repository, 'committing', () =>
-				session.git.run(gitRequestId(), mutation, context.signal),
+			if (after === null) return COMPLETED;
+			const outcome = await during(repository, 'postCommit', () =>
+				after === 'push' ? push(context, repository) : sync(context, repository),
 			);
-			// A failed commit keeps the remembered command for the next press, as VS Code's does.
-			if (result.kind === 'error') return settle(result.error);
-			if (text !== '') input.set('');
-			if (rebasing) return COMPLETED;
-			const after = input.remembered ?? null;
-			try {
-				if (after === null) return COMPLETED;
-				const outcome = await during(repository, 'postCommit', () =>
-					after === 'push' ? push(context, repository) : sync(context, repository),
-				);
-				// The commit stands whatever its push or sync answers, unless that fails.
-				return outcome.kind === 'failed' ? outcome : COMPLETED;
-			} finally {
-				model.remember(repository, undefined);
-			}
+			// The commit stands whatever its push or sync answers, unless that fails.
+			return outcome.kind === 'failed' ? outcome : COMPLETED;
 		} finally {
-			release?.();
+			model.remember(repository, undefined);
 		}
 	};
+	// A commit's message stays open as long as the person likes, and a push may take its time, whichever
+	// Workspace shows then.
+	const kept = (run: () => Promise<ActionResult<void>>): Promise<ActionResult<void>> =>
+		runWithSessionKept(gitSessions, session, run);
 
 	const registrations = [
 		typed.register(
@@ -547,7 +546,8 @@ function registerGitActions(
 				execution: REPOSITORY_EXECUTION,
 				getAvailability: (_context, { repository }) => availability(repository),
 				handler: {
-					execute: (context, { post, repository }) => commit(context, repository, false, post),
+					execute: (context, { post, repository }) =>
+						kept(() => commit(context, repository, false, post)),
 				},
 				// VS Code parity: git.commit.
 				id: SCM_GIT_ACTION_IDS.commit,
@@ -562,7 +562,8 @@ function registerGitActions(
 				execution: REPOSITORY_EXECUTION,
 				getAvailability: (_context, { repository }) => availability(repository),
 				handler: {
-					execute: (context, { repository }) => commit(context, repository, true, undefined),
+					execute: (context, { repository }) =>
+						kept(() => commit(context, repository, true, undefined)),
 				},
 				// VS Code parity: git.commitAmend.
 				id: SCM_GIT_ACTION_IDS.commitAmend,
@@ -586,7 +587,9 @@ function registerGitActions(
 					category: SCM_GIT_CATEGORY,
 					execution: REPOSITORY_EXECUTION,
 					getAvailability: (_context, { repository }) => availability(repository),
-					handler: { execute: (context, { repository }) => run(context, repository) },
+					handler: {
+						execute: (context, { repository }) => kept(() => run(context, repository)),
+					},
 					id,
 					input: REPOSITORY_INPUT,
 					title: SCM_GIT_ACTION_TITLES[id],

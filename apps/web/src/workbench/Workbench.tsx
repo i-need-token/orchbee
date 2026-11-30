@@ -640,9 +640,9 @@ export function Workbench({
 								? fileBarView.fileBar.position === 'right'
 								: fileBarOverlay.atWindowEnd
 						}
-						commitMessages={fileBarView.commitMessages}
 						fileOperations={fileBarView.fileOperations}
 						findInFolders={fileBarContent.findInFolders}
+						gitSessions={fileBarView.gitSessions}
 						localFileHost={fileBarView.localFileHost}
 						leadingPlace={
 							(
@@ -1112,6 +1112,7 @@ export function Workbench({
 			)}
 			{fileBarView === null || fileBarGitSession === null || FileBarGitSession === null ? null : (
 				<FileBarGitSession
+					gitSessions={fileBarView.gitSessions}
 					notifications={fileBarView.notifications}
 					openExternal={openExternal}
 					quickInput={fileBarView.quickInput}

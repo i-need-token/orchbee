@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { FileOverlayRegistry } from '../../../file-overlay';
 import { FileSessionRegistry, MemoryFileSessionPort, type GitPrompt } from '../../../file-session';
 import { WorkbenchCommitMessages } from '../WorkbenchCommitMessages';
+import { WorkbenchGitSessions } from '../WorkbenchGitSessions';
 
 /** One window over these Workspaces, whose message tabs Git's editor prompts open. */
 function windowOver(...workspaces: readonly string[]) {
 	const port = new MemoryFileSessionPort();
 	const sessions = new FileSessionRegistry(port);
+	const gitSessions = new WorkbenchGitSessions(sessions);
 	const overlays = new FileOverlayRegistry(false);
 	const opened: string[] = [];
 	for (const workspace of workspaces) {
@@ -19,9 +21,9 @@ function windowOver(...workspaces: readonly string[]) {
 			opened.push(input.resource.path);
 			overlays.store(workspace).dispatch({ input, preview: false, type: 'file-opened' });
 		},
-		sessions,
 		storeOf: (workspace) => overlays.store(workspace),
 	});
+	gitSessions.each((session) => messages.follow(session));
 	return {
 		answers: () =>
 			port.git
@@ -36,10 +38,10 @@ function windowOver(...workspaces: readonly string[]) {
 		opened,
 		overlays,
 		port,
-		/** Shows a Workspace until the returned call, as the window holds and follows its session. */
+		/** Shows a Workspace until the returned call, as the window holds its session. */
 		show: (workspace: string) => {
 			const hold = sessions.hold(workspace);
-			const leave = messages.follow(hold.session);
+			const leave = gitSessions.show(hold.session);
 			return () => {
 				leave();
 				hold.release();
@@ -48,7 +50,7 @@ function windowOver(...workspaces: readonly string[]) {
 		/** What a commit of the shown Workspace keeps until the returned call. */
 		startCommit: (workspace: string) => {
 			const hold = sessions.hold(workspace);
-			const release = messages.keep(hold.session);
+			const release = gitSessions.keep(hold.session);
 			hold.release();
 			return release;
 		},
