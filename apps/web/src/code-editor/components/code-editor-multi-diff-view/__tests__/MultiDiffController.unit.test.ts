@@ -77,6 +77,7 @@ describe('MultiDiffController', () => {
 			},
 		];
 		left.setSlotEditor(slotOf(left, 'f10'), {
+			focus: () => undefined,
 			key: 'f10',
 			scrollTo: () => undefined,
 			selections: () => selections,

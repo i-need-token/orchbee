@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type React
 
 import {
 	useFileOverlayHostCommands,
+	useFileOverlayHostHandContentFocus,
 	useFileOverlayHostPlatform,
 } from '../../../../../../contexts/file-overlay-host-store';
 import styles from './FileTab.module.css';
@@ -40,7 +41,7 @@ function pressedAction(target: EventTarget): boolean {
 /**
  * One file tab, which behaves as VS Code's tabs do. A press shows it at once, except a Control-press
  * on a Mac, which asks for its menu, and a touch, which shows it on release so that a swipe can
- * scroll the row. A middle click closes it unless it is sticky, and a double-click keeps a preview
+ * scroll the row. A click gives the content the keys, which a touch leaves where they are. A middle click closes it unless it is sticky, and a double-click keeps a preview
  * tab. Its button closes it, or unpins a sticky tab; the dot of unsaved edits stands in the button's
  * place until the pointer reaches the button. A file gone from disk shows as VS Code decorates an
  * orphaned file: struck through in the error color, its tooltip adding that it was deleted.
@@ -62,6 +63,7 @@ export function FileTab({
 }: FileTabProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const commands = useFileOverlayHostCommands();
+	const handContentFocus = useFileOverlayHostHandContentFocus();
 	const platform = useFileOverlayHostPlatform();
 	const tabReference = useRef<HTMLDivElement>(null);
 	const pointerType = useRef('mouse');
@@ -82,9 +84,10 @@ export function FileTab({
 		commands.selectTab(tabId, 'pointer');
 	});
 	const onClick = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
-		if (pointerType.current === 'touch' && !pressedAction(event.target)) {
-			commands.selectTab(tabId, 'pointer');
-		}
+		const tab = tabReference.current;
+		if (tab === null || pressedAction(event.target)) return;
+		if (pointerType.current === 'touch') commands.selectTab(tabId, 'pointer');
+		else if (platform !== 'apple' || !event.ctrlKey) handContentFocus(tabId, tab);
 	});
 	// VS Code keeps a sticky tab from a middle click by default.
 	const onAuxClick = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
@@ -107,7 +110,9 @@ export function FileTab({
 	}
 	const title = preview ? intl.formatMessage(fileOverlayMessages.previewTabPath, { path }) : path;
 	return (
-		<Tooltip>
+		// It stands over the content below the tab, so it gives way to the pointer as VS Code's hover
+		// does: a press there reaches the content, not the tooltip.
+		<Tooltip disableHoverablePopup>
 			{/* The tab's id goes to the trigger, which Base UI tracks by its id: given only to the element it
 			    renders, the id would replace the trigger's own and the tooltip would never open. */}
 			<TooltipTrigger

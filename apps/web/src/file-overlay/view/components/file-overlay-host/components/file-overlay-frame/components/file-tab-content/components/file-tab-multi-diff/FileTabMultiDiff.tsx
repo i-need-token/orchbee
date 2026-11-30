@@ -1,5 +1,6 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type {
 	CodeEditorMultiDiffHandle,
@@ -12,6 +13,7 @@ import type { FileTabMultiDiff as MultiDiffTabInput } from '../../../../../../..
 import {
 	useFileOverlayHostChanges,
 	useFileOverlayHostContents,
+	useFileOverlayHostOfferContentFocus,
 	useFileOverlayHostPlatform,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useMultiDiffActions } from './hooks/useMultiDiffActions';
@@ -19,6 +21,8 @@ import { useMultiDiffEntries } from './hooks/useMultiDiffEntries';
 import styles from './FileTabMultiDiff.module.css';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
+
+const subscribeToNothing = (): (() => void) => () => undefined;
 
 interface FileTabMultiDiffProps {
 	readonly documents: CodeEditorOverlayDocuments;
@@ -45,8 +49,22 @@ export function FileTabMultiDiff({
 	const platform = useFileOverlayHostPlatform();
 	const rootReference = useRef<HTMLDivElement>(null);
 	const entries = useMultiDiffEntries(documents, changes, multiDiff);
-	const [handle, setHandle] = useState<CodeEditorMultiDiffHandle | null>(null);
+	// The view moves from list to list, and a handle is its tab's alone.
+	const [held, setHeld] = useState<{
+		readonly handle: CodeEditorMultiDiffHandle;
+		readonly tabId: string;
+	} | null>(null);
+	const onHandle = useMemoizedFn((next: CodeEditorMultiDiffHandle | null) => {
+		setHeld(next === null ? null : { handle: next, tabId });
+	});
+	const handle = held?.tabId === tabId ? held.handle : null;
 	useMultiDiffActions(handle);
+	const focusable = useSyncExternalStore(
+		handle?.subscribe ?? subscribeToNothing,
+		() => handle?.focusable() === true,
+	);
+	const takeKeys = useMemoizedFn(() => handle?.focus());
+	useFileOverlayHostOfferContentFocus(tabId, focusable ? takeKeys : null);
 	useWorkbenchKeyboardScope(rootReference, {
 		kind: 'code-editor',
 		yields: codeEditorKeyChords(platform, navigator.userAgent),
@@ -64,7 +82,7 @@ export function FileTabMultiDiff({
 			{entries === null ? null : (
 				<runtime.CodeEditorMultiDiffView
 					entries={entries}
-					onHandle={setHandle}
+					onHandle={onHandle}
 					runtime={runtime}
 					viewStateKey={tabId}
 					viewStates={documents.multiDiffViewStates}

@@ -15,7 +15,7 @@ import { useMultiDiffScrolling } from './useMultiDiffScrolling';
 interface CodeEditorMultiDiffViewProps {
 	/** The files in display order. Pass the same array while the list stays the same. */
 	readonly entries: readonly MultiDiffEntry[];
-	/** Receives the view's handle once it is mounted, and null as it goes. */
+	/** Receives a handle as each list shows, and null as it goes. */
 	readonly onHandle?: ((handle: CodeEditorMultiDiffHandle | null) => void) | undefined;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
 	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
@@ -54,11 +54,13 @@ export function CodeEditorMultiDiffView({
 			allCollapsed: () => controller.allCollapsed,
 			collapseAll: () => controller.collapseAll(),
 			expandAll: () => controller.expandAll(),
+			focus: () => controller.focus(),
+			focusable: () => controller.focusable,
 			reveal: (key) => controller.reveal(key),
 			subscribe: controller.subscribe,
 		});
 		return () => onHandle(null);
-	}, [controller, onHandle]);
+	}, [controller, onHandle, viewStateKey]);
 	// After the view state is kept, which reads the editors' selections, and before the items'
 	// cleanups, so the editors let go of their diffs before they go.
 	useLayoutEffect(() => () => controller.dispose(), [controller]);

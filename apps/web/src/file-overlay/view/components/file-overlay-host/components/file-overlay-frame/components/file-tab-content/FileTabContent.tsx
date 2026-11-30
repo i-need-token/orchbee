@@ -5,10 +5,10 @@ import type { ReactNode } from 'react';
 import { splitFileTabPath } from '../../../../../../../model';
 import {
 	useFileOverlayHostContents,
-	useFileOverlayHostPlatform,
 	useFileOverlayHostStore,
 } from '../../../../contexts/file-overlay-host-store';
 import { FileTabChange } from './components/file-tab-change/FileTabChange';
+import { FileTabImage } from './components/file-tab-image/FileTabImage';
 import { FileTabMultiDiff } from './components/file-tab-multi-diff/FileTabMultiDiff';
 import { FileTabOpenChanges } from './components/file-tab-open-changes/FileTabOpenChanges';
 import { FileTabTextEditor } from './components/file-tab-text-editor/FileTabTextEditor';
@@ -24,7 +24,6 @@ import styles from './FileTabContent.module.css';
 export function FileTabContent(): ReactNode {
 	const intl = useOrchbeeIntl();
 	const contents = useFileOverlayHostContents();
-	const platform = useFileOverlayHostPlatform();
 	const active = useFileOverlayHostStore(
 		(state) => state.tabs.tabs.find((tab) => tab.id === state.tabs.activeId) ?? null,
 	);
@@ -61,11 +60,12 @@ export function FileTabContent(): ReactNode {
 		<>
 			{input.kind === 'file' ? <FileTabOpenChanges resource={input.resource} /> : null}
 			{hold.kind === 'image' ? (
-				<runtime.ImagePreview
+				<FileTabImage
 					document={hold.document}
 					name={name}
 					onOpenAsText={() => contents.openAsText(tabId)}
-					platform={platform}
+					runtime={runtime}
+					tabId={tabId}
 					viewStateKey={hold.viewStateKey}
 					viewStates={hold.viewStates}
 				/>

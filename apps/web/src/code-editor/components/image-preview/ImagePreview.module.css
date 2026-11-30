@@ -5,6 +5,10 @@
 	background: var(--ob-sys-color-surface-canvas);
 }
 
+.root:focus {
+	outline: none;
+}
+
 .viewer {
 	box-sizing: border-box;
 	display: flex;

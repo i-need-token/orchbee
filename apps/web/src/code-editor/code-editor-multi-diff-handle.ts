@@ -7,6 +7,14 @@ export interface CodeEditorMultiDiffHandle {
 	allCollapsed(): boolean;
 	collapseAll(): void;
 	expandAll(): void;
+	/**
+	 * Gives the keys to the file VS Code's multi-diff would: the one last revealed or focused while it
+	 * is in sight, else the one at the top of the view. Its diff's right side takes them, or its header
+	 * while it shows no diff.
+	 */
+	focus(): void;
+	/** Whether that file can take the keys yet, as it cannot while it loads. */
+	focusable(): boolean;
 	/** Scrolls the file listed under `key` to the top, as VS Code reveals a multi-diff's resource. */
 	reveal(key: string): void;
 	/** Calls back after any change to the list, such as one to `allCollapsed`. */

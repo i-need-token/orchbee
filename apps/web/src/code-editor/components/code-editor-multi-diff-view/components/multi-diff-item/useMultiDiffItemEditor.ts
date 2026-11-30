@@ -124,6 +124,7 @@ export function useMultiDiffItemEditor({
 		];
 		for (const side of [shownEditor, originalEditor]) {
 			listeners.push(
+				side.onDidFocusEditorWidget(() => controller.focused(fileKey)),
 				side.onDidContentSizeChange(measureOverflow),
 				side.onDidLayoutChange(measureOverflow),
 				side.onDidScrollChange((event) => {
@@ -143,6 +144,7 @@ export function useMultiDiffItemEditor({
 		if (kept !== undefined) shownEditor.setSelections(kept);
 		measureOverflow();
 		controller.setSlotEditor(slot, {
+			focus: () => shownEditor.focus(),
 			key: fileKey,
 			scrollTo: (scrollTop, scrollLeft) => {
 				applying = true;

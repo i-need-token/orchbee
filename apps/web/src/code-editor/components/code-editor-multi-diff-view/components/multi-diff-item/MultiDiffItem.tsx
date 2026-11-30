@@ -49,6 +49,7 @@ function refusingSide(
  */
 export function MultiDiffItem({ controller, runtime, slot }: MultiDiffItemProps): ReactNode {
 	const shown = useSyncExternalStore(controller.subscribe, () => controller.slot(slot));
+	const headerReference = useRef<HTMLButtonElement>(null);
 	const hostReference = useRef<HTMLDivElement>(null);
 	const entry = shown?.entry ?? null;
 	const collapsed = shown?.collapsed ?? false;
@@ -93,6 +94,15 @@ export function MultiDiffItem({ controller, runtime, slot }: MultiDiffItemProps)
 			controller.setContentHeight(fileKey, MULTI_DIFF_PLACEHOLDER_HEIGHT);
 		}
 	}, [collapsed, controller, fileKey, settledPlaceholder]);
+	const diffless = collapsed || settledPlaceholder;
+	useLayoutEffect(() => {
+		if (fileKey === null || !diffless) return undefined;
+		controller.setSlotHeader(slot, {
+			focus: () => headerReference.current?.focus({ preventScroll: true }),
+			key: fileKey,
+		});
+		return () => controller.setSlotHeader(slot, null);
+	}, [controller, diffless, fileKey, slot]);
 
 	return (
 		<div
@@ -112,6 +122,7 @@ export function MultiDiffItem({ controller, runtime, slot }: MultiDiffItemProps)
 					onClick={() => {
 						if (fileKey !== null) controller.toggle(fileKey);
 					}}
+					ref={headerReference}
 					type='button'
 				>
 					<span className={styles['twistie']} data-open={collapsed ? undefined : ''}>

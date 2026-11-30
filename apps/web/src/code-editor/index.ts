@@ -20,4 +20,5 @@ export type {
 	CodeEditorOverlayHold,
 } from './createCodeEditorFileDocuments';
 export { loadCodeEditor } from './loadCodeEditor';
+export type { ImagePreviewHandle } from './image-preview-handle';
 export { prefetchCodeEditor } from './prefetchCodeEditor';

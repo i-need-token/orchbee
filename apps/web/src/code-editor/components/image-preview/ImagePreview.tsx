@@ -1,8 +1,9 @@
 import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
+import type { ImagePreviewHandle } from '../../image-preview-handle';
 import type { ImagePreviewDocument } from '../../ImagePreviewDocument';
 import type { ImageViewerViewState } from '../../ImageViewer';
 import { CodeEditorErrorPlaceholder } from '../code-editor-error-placeholder/CodeEditorErrorPlaceholder';
@@ -14,6 +15,8 @@ interface ImagePreviewProps {
 	readonly document: ImagePreviewDocument;
 	/** The file's name: the image's alternative text. */
 	readonly name: string;
+	/** Receives a handle as each document's image shows or is refused, and null as it goes. */
+	readonly onHandle?: ((handle: ImagePreviewHandle | null) => void) | undefined;
 	/** Reopens the file in the text editor, offered when the content is no image. */
 	readonly onOpenAsText: () => void;
 	readonly platform: KeyboardShortcutPlatform;
@@ -30,16 +33,18 @@ interface ImagePreviewProps {
 export function ImagePreview({
 	document,
 	name,
+	onHandle,
 	onOpenAsText,
 	platform,
 	viewStateKey,
 	viewStates,
 }: ImagePreviewProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const rootReference = useRef<HTMLDivElement>(null);
 	const viewerReference = useRef<HTMLDivElement>(null);
 	const imageReference = useRef<HTMLImageElement>(null);
 	const state = useSyncExternalStore(document.subscribe, document.getState);
-	const undecodable = useImageViewer({
+	const outcome = useImageViewer({
 		element: viewerReference,
 		image: imageReference,
 		platform,
@@ -51,7 +56,7 @@ export function ImagePreview({
 	let message: ReactNode = null;
 	if (state.kind === 'error') {
 		message = <CodeEditorErrorPlaceholder error={state.error} onRetry={() => document.retry()} />;
-	} else if (undecodable) {
+	} else if (outcome === 'undecodable') {
 		message = (
 			<CodeEditorPlaceholder
 				actions={[{ label: intl.formatMessage(codeEditorMessages.openAsText), run: onOpenAsText }]}
@@ -60,12 +65,27 @@ export function ImagePreview({
 		);
 	}
 
+	const refused = message !== null;
+	const settled = refused || outcome === 'decoded';
+	useLayoutEffect(() => {
+		const shown = refused ? rootReference.current : viewerReference.current;
+		if (onHandle === undefined || !settled || shown === null) return undefined;
+		onHandle({ focus: () => shown.focus({ preventScroll: true }) });
+		return () => onHandle(null);
+	}, [document, onHandle, refused, settled]);
+
 	return (
-		<div className={styles['root']} data-slot='image-preview'>
+		<div
+			className={styles['root']}
+			data-slot='image-preview'
+			ref={rootReference}
+			// The message takes the keys as a whole, as VS Code's does.
+			tabIndex={refused ? -1 : undefined}
+		>
 			<div
 				aria-label={intl.formatMessage(codeEditorMessages.imagePreview, { name })}
 				className={styles['viewer']}
-				hidden={message !== null}
+				hidden={refused}
 				ref={viewerReference}
 				role='img'
 				tabIndex={0}

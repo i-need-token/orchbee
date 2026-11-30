@@ -6,6 +6,7 @@ import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } 
 import { fileTabLabels, fileTabPath } from '../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
+	useFileOverlayHostHandContentFocus,
 	useFileOverlayHostPlatform,
 	useFileOverlayHostStore,
 } from '../../../../contexts/file-overlay-host-store';
@@ -52,14 +53,15 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
  * each tab as wide as its label, the row scrolling sideways when they do not fit. Its scrollbar is
  * hidden, so the row stays the height of the Tab bar; the wheel, a sideways swipe and the keys still
  * scroll it, and the active tab always scrolls into view. The keys move along the row and show each
- * tab they reach, and Enter or Space shows the focused one. Each tab has VS Code's tab menu, and a
- * drag along the row moves a tab while the others slide out of its way. The row's free end has VS
+ * tab they reach, and Enter or Space gives the keys to the content of the focused one. Each tab has
+ * VS Code's tab menu, and a drag along the row moves a tab while the others slide out of its way. The row's free end has VS
  * Code's tab bar menu, and a double-click there opens a new text file.
  */
 export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const tabs = useFileOverlayHostStore((state) => state.tabs);
 	const commands = useFileOverlayHostCommands();
+	const handContentFocus = useFileOverlayHostHandContentFocus();
 	const platform = useFileOverlayHostPlatform();
 	const rowReference = useRef<HTMLDivElement>(null);
 	const listReference = useRef<HTMLDivElement>(null);
@@ -101,6 +103,14 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 		commands.selectTab(next.id, 'keyboard');
 		elements[nextIndex]?.focus({ preventScroll: true });
 	});
+	// VS Code's tabs take these keys as they are released, so no repeat of one reaches the content.
+	const onKeyUp = useMemoizedFn((event: KeyboardEvent<HTMLDivElement>) => {
+		if (event.key !== 'Enter' && event.key !== ' ') return;
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		const tab = event.target;
+		if (tabs.activeId === null || !(tab instanceof HTMLElement)) return;
+		if (tab.matches('[role="tab"][data-active]')) handContentFocus(tabs.activeId, tab);
+	});
 	// VS Code's tab bar opens a new text file on a double-click on its free end, not on a tab.
 	const onDoubleClick = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
 		if (event.target === event.currentTarget) commands.newUntitledFile('pointer');
@@ -120,6 +130,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 					ref={listReference}
 					role='tablist'
 					onKeyDown={onKeyDown}
+					onKeyUp={onKeyUp}
 				>
 					{tabs.tabs.map((tab, index) => {
 						const { input } = tab;

@@ -50,6 +50,8 @@ interface MultiDiffFileState {
  * it, so the view returns to the same place without measuring the files above it again.
  */
 export interface CodeEditorMultiDiffViewState {
+	/** The file that takes the keys, as VS Code keeps its active item; null before any had them. */
+	readonly activeKey: string | null;
 	/** The file at the top of the view and how far into it, which outlasts changes to the list. */
 	readonly anchor: { readonly key: string; readonly offset: number } | null;
 	readonly files: ReadonlyMap<string, MultiDiffFileState>;
@@ -57,10 +59,15 @@ export interface CodeEditorMultiDiffViewState {
 	readonly scrollTop: number;
 }
 
-/** The part of a slot's diff editor that the controller drives. */
-export interface MultiDiffSlotEditor {
-	/** The file the editor shows. */
+/** What takes the keys for the file a slot shows. */
+interface MultiDiffFocusTarget {
+	/** The file the slot shows. */
 	readonly key: string;
+	focus(): void;
+}
+
+/** The part of a slot's diff editor that the controller drives. */
+export interface MultiDiffSlotEditor extends MultiDiffFocusTarget {
 	/** Scrolls the editor to the part of its file the view's offsets reach. */
 	scrollTo(scrollTop: number, scrollLeft: number): void;
 	selections(): MultiDiffSelections | null;
@@ -89,6 +96,8 @@ export class MultiDiffController {
 	private readonly contentHeights = new Map<string, number>();
 	/** Each file's selections from when it last left its editor, while the file is listed. */
 	private readonly keptSelections = new Map<string, MultiDiffSelections>();
+	/** The file last revealed or focused, VS Code's active item. */
+	private activeKey: string | null = null;
 	private readonly slotKeys: (string | null)[] = [];
 	private slotsValue: readonly (MultiDiffSlot | null)[] = [];
 	private viewWidth = 0;
@@ -109,6 +118,8 @@ export class MultiDiffController {
 	private scrollLeftPending = false;
 	private readonly listeners = new Set<() => void>();
 	private readonly slotEditors = new Map<number, MultiDiffSlotEditor>();
+	/** The headers of the slots whose file shows no diff to take the keys. */
+	private readonly slotHeaders = new Map<number, MultiDiffFocusTarget>();
 
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.listeners.add(listener);
@@ -151,6 +162,20 @@ export class MultiDiffController {
 
 	slot(slot: number): MultiDiffSlot | null {
 		return this.slotsValue[slot] ?? null;
+	}
+
+	/** Whether the file that takes the keys can take them yet. */
+	get focusable(): boolean {
+		return this.focusTarget() !== null;
+	}
+
+	focus(): void {
+		this.focusTarget()?.focus();
+	}
+
+	/** Records that a file's diff took the keys. */
+	focused(key: string): void {
+		this.activeKey = key;
 	}
 
 	clampScrollTop(offset: number): number {
@@ -247,6 +272,7 @@ export class MultiDiffController {
 	reveal(key: string): void {
 		const index = this.indexes.get(key);
 		if (index === undefined) return;
+		this.activeKey = key;
 		this.placeAnchor(index, 0);
 		this.scrollPending = true;
 		this.update();
@@ -298,10 +324,19 @@ export class MultiDiffController {
 			const lent = this.slotEditors.get(slot);
 			if (lent !== undefined) this.keepSelections(lent);
 			this.slotEditors.delete(slot);
+			this.notify();
 			return;
 		}
 		this.slotEditors.set(slot, slotEditor);
 		slotEditor.scrollTo(this.innerScrollTop(slotEditor.key), this.scrollLeftValue);
+		this.notify();
+	}
+
+	/** Lends the controller the header of a slot whose file shows no diff, or takes it back with null. */
+	setSlotHeader(slot: number, header: MultiDiffFocusTarget | null): void {
+		if (header === null) this.slotHeaders.delete(slot);
+		else this.slotHeaders.set(slot, header);
+		this.notify();
 	}
 
 	/** The selections a file had when it last left its editor, for the next editor that shows it. */
@@ -362,6 +397,7 @@ export class MultiDiffController {
 		const anchor = this.layout.anchor();
 		const anchorKey = anchor === null ? undefined : this.entries[anchor.index]?.key;
 		return {
+			activeKey: this.activeKey,
 			anchor:
 				anchor === null || anchorKey === undefined
 					? null
@@ -377,6 +413,7 @@ export class MultiDiffController {
 	 * the top returns to the top; a sideways offset waits until files wide enough to reach it show.
 	 */
 	restore(state: CodeEditorMultiDiffViewState | undefined): void {
+		this.activeKey = state?.activeKey ?? null;
 		this.collapsedKeys.clear();
 		this.keptSelections.clear();
 		for (const [key, file] of state?.files ?? []) {
@@ -404,6 +441,20 @@ export class MultiDiffController {
 
 	dispose(): void {
 		this.models.dispose();
+	}
+
+	private focusTarget(): MultiDiffFocusTarget | null {
+		const anchor = this.layout.anchor();
+		const top = anchor === null ? undefined : this.entries[anchor.index]?.key;
+		const key = this.slotKeys.includes(this.activeKey) ? this.activeKey : top;
+		for (const target of [...this.slotEditors.values(), ...this.slotHeaders.values()]) {
+			if (target.key === key) return target;
+		}
+		return null;
+	}
+
+	private notify(): void {
+		for (const listener of this.listeners) listener();
 	}
 
 	private keepSelections(slotEditor: MultiDiffSlotEditor): void {
@@ -495,7 +546,7 @@ export class MultiDiffController {
 		for (const slotEditor of this.slotEditors.values()) {
 			slotEditor.scrollTo(this.innerScrollTop(slotEditor.key), this.scrollLeftValue);
 		}
-		for (const listener of this.listeners) listener();
+		this.notify();
 		// Offsets that wait for no new content can move the scrollers now.
 		if (!changed && !heightChanged && !widthChanged) {
 			this.flushScroll({ contentHeight: this.layout.totalHeight, scrollWidth });

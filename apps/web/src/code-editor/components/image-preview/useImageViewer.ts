@@ -16,10 +16,13 @@ interface ImageViewerOptions {
 	readonly viewStates: CodeEditorViewStates<ImageViewerViewState>;
 }
 
+/** Whether the source decoded as an image, once that is known. */
+type ImageViewerOutcome = 'decoded' | 'pending' | 'undecodable';
+
 /**
  * VS Code's image viewer over the preview's elements while the preview is mounted. It shows each
  * source with the file's saved zoom and scroll, and saves them when the source changes or the
- * preview unmounts. Answers whether the shown source failed to decode as an image.
+ * preview unmounts.
  */
 export function useImageViewer({
 	element,
@@ -28,9 +31,12 @@ export function useImageViewer({
 	source,
 	viewStateKey,
 	viewStates,
-}: ImageViewerOptions): boolean {
+}: ImageViewerOptions): ImageViewerOutcome {
 	const [viewer, setViewer] = useState<ImageViewer | null>(null);
-	const [undecodable, setUndecodable] = useState<string | null>(null);
+	const [tried, setTried] = useState<{
+		readonly decoded: boolean;
+		readonly source: string;
+	} | null>(null);
 
 	useLayoutEffect(() => {
 		const container = element.current;
@@ -46,7 +52,7 @@ export function useImageViewer({
 		if (viewer === null || source === null) return undefined;
 		let current = true;
 		void viewer.setSource(source, viewStates.get(viewStateKey)).then((decoded) => {
-			if (current) setUndecodable(decoded ? null : source);
+			if (current) setTried({ decoded, source });
 		});
 		return () => {
 			current = false;
@@ -56,5 +62,6 @@ export function useImageViewer({
 		};
 	}, [source, viewStateKey, viewStates, viewer]);
 
-	return source !== null && undecodable === source;
+	if (source === null || tried?.source !== source) return 'pending';
+	return tried.decoded ? 'decoded' : 'undecodable';
 }
