@@ -1,11 +1,13 @@
 import { FileBarColumn } from './components/file-bar-column/FileBarColumn';
 import { FileBarGitSession } from './components/file-bar-git-session/FileBarGitSession';
 import { FileBarToggleBadge } from './components/file-bar-toggle-badge/FileBarToggleBadge';
+import { SearchViews } from '../file-search';
 import { scmOverlayChanges } from '../source-control';
 import type { FileBarModule } from './file-bar-contract';
 
 /** The root of the File Bar's chunk: nothing outside this module reaches its views statically. */
 export const fileBarModule: FileBarModule = {
+	createSearchViews: (options) => new SearchViews(options),
 	FileBarColumn,
 	FileBarGitSession,
 	FileBarToggleBadge,

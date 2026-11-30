@@ -100,7 +100,7 @@ interface WorkbenchFileBarContent {
 	readonly rowMenu: () => readonly FileBarRowMenuEntry[];
 	/** Shows the Search view searching the folders given as files to include: Find in Folder. */
 	readonly findInFolders: (includes: string) => void;
-	/** The latest Find in Files or Find in Folder ask for the Search view; null before the first. */
+	/** The latest ask for the Search view, such as Find in Files; null before the first. */
 	readonly searchFind: SearchViewFindRequest | null;
 	/** The active Workspace's file session the File Bar holds; null until the hold has started. */
 	readonly session: FileWorkspaceSession | null;
@@ -167,6 +167,13 @@ interface WorkbenchFileBarGitSession {
 	readonly session: FileWorkspaceSession | null;
 }
 
+/** The Search view's part of the window, from the File Bar's chunk. */
+interface WorkbenchFileBarSearch {
+	readonly createViews: FileBarModule['createSearchViews'];
+	/** The session the File Bar holds; null while it holds none. */
+	readonly session: FileWorkspaceSession | null;
+}
+
 /** Source Control's count badge on the File Bar's button, from the File Bar's chunk. */
 interface WorkbenchFileBarToggleBadge {
 	readonly Badge: FileBarModule['FileBarToggleBadge'];
@@ -215,6 +222,11 @@ export interface WorkbenchFileBarView {
 	readonly overlay: WorkbenchFileBarOverlay | null;
 	/** The side of the terminal area the File Bar takes, as the user's settings name it. */
 	readonly position: FileBarPosition;
+	/**
+	 * Present from the load of the File Bar's chunk on, shown or hidden, so the Search view keeps what
+	 * it shows while the File Bar hides.
+	 */
+	readonly search: WorkbenchFileBarSearch | null;
 	readonly toggle: WorkbenchFileBarToggle;
 }
 
@@ -234,6 +246,8 @@ interface UseWorkbenchFileBarOptions {
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench root, in which the File Bar opens over the terminal area. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
+	/** Whether the Search view of the session the File Bar holds has results, shown or hidden. */
+	readonly searchHasResults: () => boolean;
 	/** The Client's file sessions, which the Workbench shares; without them the File Bar opens none. */
 	readonly sessions: FileSessionRegistry | null;
 	/**
@@ -304,6 +318,7 @@ export function useWorkbenchFileBar({
 	mobile,
 	reportActionOutcome,
 	rootReference,
+	searchHasResults,
 	searchSeed,
 	sessions,
 	shortcutLabelForAction,
@@ -493,8 +508,8 @@ export function useWorkbenchFileBar({
 		commit({ ...current, activeView: view, visible: true });
 		setViewFocusRequest((request) => request + 1);
 	});
-	// Find in Files and Find in Folder show the Search view as VS Code's open it, without focusing it
-	// first, and leave its search box to take the keys as the view takes the ask.
+	// Find in Files, Find in Folder and Focus Search Result show the Search view as VS Code's open it,
+	// without focusing it first, and leave the view to place the keys as it takes the ask.
 	const pendingFind = React.useRef<SearchViewFind | null>(null);
 	const [searchFind, setSearchFind] = React.useState<SearchViewFindRequest | null>(null);
 	const find = useMemoizedFn((ask: SearchViewFind) => {
@@ -530,6 +545,9 @@ export function useWorkbenchFileBar({
 	const findInFiles = useMemoizedFn(() => findOrReplaceInFiles(false));
 	const replaceInFiles = useMemoizedFn(() => findOrReplaceInFiles(true));
 	const findInFolders = useMemoizedFn((includes: string) => find({ includes, kind: 'folders' }));
+	const focusSearchResult = useMemoizedFn((direction: 'next' | 'previous') =>
+		find({ direction, kind: 'result' }),
+	);
 	// Over the terminal area every tier of the file overlay lies over the File Bar's views, which
 	// shrink it as they take the keys, so only a docked File Bar's row controls take the full tier off.
 	const uncover = (): void => {
@@ -673,11 +691,13 @@ export function useWorkbenchFileBar({
 	React.useEffect(() => {
 		const registration = registerWorkbenchFileBarActions({
 			findInFiles,
+			focusSearchResult,
 			isVisible: shown,
 			move,
 			position,
 			replaceInFiles,
 			scope: actionScope,
+			searchHasResults,
 			showView,
 			toggle,
 			typedRuntime,
@@ -686,9 +706,11 @@ export function useWorkbenchFileBar({
 	}, [
 		actionScope,
 		findInFiles,
+		focusSearchResult,
 		move,
 		position,
 		replaceInFiles,
+		searchHasResults,
 		shown,
 		showView,
 		toggle,
@@ -852,6 +874,7 @@ export function useWorkbenchFileBar({
 		moveCatcher: moveDrag.catcher,
 		onLayoutChanged,
 		position,
+		search: loaded === null ? null : { createViews: loaded.createSearchViews, session },
 		toggle: toggleView,
 	};
 	const content = (): WorkbenchFileBarContent => ({

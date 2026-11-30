@@ -20,6 +20,7 @@ import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
+import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
@@ -80,6 +81,10 @@ export function useWorkbenchFileBarHost({
 		if (selected !== null) return { kind: 'terminal', text: selected };
 		return fileOverlay.searchSeed();
 	});
+	// The window's Search view needs the overlay's tabs, so it is built after the File Bar.
+	const searchHasResults = useMemoizedFn(
+		() => (searchViews?.current?.search.state.fileCount ?? 0) > 0,
+	);
 	// The overlay's save question saves and reverts through the tabs' content, which needs the overlay.
 	const saveTabs = useMemoizedFn((tabs: Parameters<FileTabContentPort['save']>[0]) =>
 		tabContent.save(tabs),
@@ -99,6 +104,7 @@ export function useWorkbenchFileBarHost({
 		mobile: view.mobileLayout,
 		reportActionOutcome: view.reportActionOutcome,
 		rootReference: view.shortcutScopeReference,
+		searchHasResults,
 		searchSeed,
 		sessions,
 		shortcutLabelForAction,
@@ -204,6 +210,7 @@ export function useWorkbenchFileBarHost({
 		}
 		return texts;
 	});
+	const searchViews = useWorkbenchSearchViews(fileBar.search, { fileOperations, openTexts });
 	React.useEffect(() => () => fileOperations.dispose(), [fileOperations]);
 	const workspaceIds = React.useMemo(
 		() => new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)),
@@ -284,13 +291,13 @@ export function useWorkbenchFileBarHost({
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
 		openTerminalFile,
-		openTexts,
 		QuestionDialog: WorkbenchQuestionDialog,
 		questions,
 		quickInput,
 		QuickInputSurface: WorkbenchQuickInputSurface,
 		quitQuestion,
 		replacePreviews,
+		searchViews,
 		terminalPathDrops,
 		terminals,
 		terminalSelections,

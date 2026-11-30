@@ -628,7 +628,7 @@ export function Workbench({
 				data-workbench-focus-region='file-bar'
 				ref={fileBarContent.attachElement}
 			>
-				{FileBarColumn === null ? null : (
+				{FileBarColumn === null || fileBarView.searchViews === null ? null : (
 					<FileBarColumn
 						actionRuntime={actionRuntime}
 						actionScope={view.actionScope}
@@ -655,7 +655,6 @@ export function Workbench({
 						onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
 						onSelectView={fileBarContent.onSelectView}
 						openFile={fileBarView.fileOverlay.openFile}
-						openTexts={fileBarView.openTexts}
 						questions={fileBarView.questions}
 						platform={shortcutPlatform}
 						quickInput={fileBarView.quickInput}
@@ -663,6 +662,7 @@ export function Workbench({
 						returnToTerminal={view.returnToTerminal}
 						rowMenu={fileBarContent.rowMenu}
 						searchFind={fileBarContent.searchFind}
+						searchViews={fileBarView.searchViews}
 						session={fileBarContent.session}
 						settings={userSettings}
 						shortcutLabelForAction={shortcutLabelForAction}

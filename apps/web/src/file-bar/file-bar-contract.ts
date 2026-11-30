@@ -6,10 +6,11 @@ import type { ComponentType, PointerEvent, ReactElement } from 'react';
 import type { FileExplorerProps } from '../file-explorer';
 import type { FileOverlayChanges } from '../file-overlay';
 import type {
-	FileSearchOpenText,
 	SearchViewFileOperations,
 	SearchViewFindRequest,
 	SearchViewQuestions,
+	SearchViews,
+	SearchViewsOptions,
 } from '../file-search';
 import type { FileResource, FileWorkspaceSession } from '../file-session';
 import type { SourceControlNotifications, SourceControlQuickInput } from '../source-control';
@@ -49,12 +50,6 @@ export type FileBarTerminals = FileExplorerProps['terminals'];
  */
 export type FileBarFileOperations = FileExplorerProps['fileOperations'] & SearchViewFileOperations;
 
-/**
- * The text a Workspace's open file tabs hold, unsaved edits included, which Search reads before the
- * files on disk, as VS Code searches its open editors first.
- */
-export type FileBarOpenTexts = (workspaceId: string) => readonly FileSearchOpenText[];
-
 /** What the Workbench tells the File Bar's column, which owns the views and their toggles. */
 export interface FileBarColumnProps {
 	readonly actionRuntime: ActionRuntime;
@@ -92,17 +87,17 @@ export interface FileBarColumnProps {
 	readonly findInFolders: FileExplorerProps['findInFolders'];
 	/** Opens a file in the shown Workspace's overlay, where the views open their files. */
 	readonly openFile: FileExplorerProps['openFile'];
-	/** The text a Workspace's open tabs hold, which Search reads before the disk. */
-	readonly openTexts: FileBarOpenTexts;
 	/** Which platform's keys the views answer to, as VS Code's lists do on it. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** The window's modal dialog, where the views ask what VS Code asks in one. */
 	readonly questions: SearchViewQuestions;
 	/**
-	 * The latest Find in Files or Find in Folder ask for the Search view, which takes it once; null
-	 * before the first.
+	 * The latest ask of a command outside the Search view, such as Find in Files, which the view takes
+	 * once; null before the first.
 	 */
 	readonly searchFind: SearchViewFindRequest | null;
+	/** The window's Search view, which keeps what it shows while the column is gone. */
+	readonly searchViews: SearchViews;
 	/** The window's quick input, where the views ask what VS Code asks there. */
 	readonly quickInput: SourceControlQuickInput;
 	/** Runs an Action chosen from a view's context menu and says its refusal or failure. */
@@ -157,6 +152,8 @@ export interface FileBarToggleBadgeProps {
 
 /** What the File Bar's chunk gives the Workbench, which places it and decides when it shows. */
 export interface FileBarModule {
+	/** A window's Search view, which the Workbench has follow the session the File Bar holds. */
+	readonly createSearchViews: (options: SearchViewsOptions) => SearchViews;
 	/** The column's content inside the Workbench's File Bar landmark, from its 36px row down. */
 	readonly FileBarColumn: ComponentType<FileBarColumnProps>;
 	/**

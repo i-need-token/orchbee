@@ -448,6 +448,22 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		shortcutId: 'file-search.replace-in-files.outside-terminals',
 		yieldsToTerminal: true,
 	},
+	// VS Code's Focus Next and Previous Search Result keys while its Search view has results, inside the
+	// File Bar and the file overlay; a terminal's program takes them, as it takes every function key.
+	searchFocusNextResult: {
+		actionId: WORKBENCH_ACTION_IDS.focusNextSearchResult,
+		defaults: { apple: [chord('F4', [])], standard: [chord('F4', [])] },
+		name: { message: fileSearchMessages.focusNextResult },
+		scope: 'file-bar',
+		shortcutId: WORKBENCH_ACTION_IDS.focusNextSearchResult,
+	},
+	searchFocusPreviousResult: {
+		actionId: WORKBENCH_ACTION_IDS.focusPreviousSearchResult,
+		defaults: { apple: [chord('F4', ['shift'])], standard: [chord('F4', ['shift'])] },
+		name: { message: fileSearchMessages.focusPreviousResult },
+		scope: 'file-bar',
+		shortcutId: WORKBENCH_ACTION_IDS.focusPreviousSearchResult,
+	},
 	// VS Code's Replace All while its Search view has focus with the replace box open, ahead of the
 	// window's New Terminal in Current Directory there.
 	searchReplaceAll: {

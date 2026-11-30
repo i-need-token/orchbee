@@ -16,6 +16,8 @@ import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/wo
 interface RegisterWorkbenchFileBarActionsOptions {
 	/** Shows the Search view with its search box filled from the selected text and focused. */
 	readonly findInFiles: () => void;
+	/** Shows the Search view, and opens the match after or before the selected one with the keys. */
+	readonly focusSearchResult: (direction: 'next' | 'previous') => void;
 	/** Whether the File Bar shows now, which Toggle File Bar reports as its checked state. */
 	readonly isVisible: boolean;
 	/**
@@ -32,6 +34,8 @@ interface RegisterWorkbenchFileBarActionsOptions {
 	 */
 	readonly replaceInFiles: () => void;
 	readonly scope: ActionScope;
+	/** Whether the Search view has results, which its matches' moves need. */
+	readonly searchHasResults: () => boolean;
 	/** Shows a view and focuses it, or returns focus to the terminal from that view when focused. */
 	readonly showView: (view: FileBarViewId) => void;
 	readonly toggle: () => void;
@@ -53,11 +57,13 @@ const SEARCH_CATEGORY = {
  */
 export function registerWorkbenchFileBarActions({
 	findInFiles,
+	focusSearchResult,
 	isVisible,
 	move,
 	position,
 	replaceInFiles,
 	scope,
+	searchHasResults,
 	showView,
 	toggle,
 	typedRuntime,
@@ -71,6 +77,16 @@ export function registerWorkbenchFileBarActions({
 		execute: (context: ActionExecutionContext): ActionResult<void> => {
 			context.markCommitted();
 			showView(view);
+			return { kind: 'completed' };
+		},
+	});
+	// VS Code offers them while its Search view has results, shown or hidden.
+	const searchResultAvailability = (): ActionAvailability =>
+		searchHasResults() ? { kind: 'enabled' } : { kind: 'hidden' };
+	const searchResultHandler = (direction: 'next' | 'previous') => ({
+		execute: (context: ActionExecutionContext): ActionResult<void> => {
+			context.markCommitted();
+			focusSearchResult(direction);
 			return { kind: 'completed' };
 		},
 	});
@@ -221,6 +237,32 @@ export function registerWorkbenchFileBarActions({
 				id: WORKBENCH_ACTION_IDS.replaceInFiles,
 				input: noActionInput,
 				title: fileSearchMessages.replaceInFiles,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: SEARCH_CATEGORY,
+				execution,
+				getAvailability: searchResultAvailability,
+				handler: searchResultHandler('next'),
+				// VS Code parity: search.action.focusNextSearchResult.
+				id: WORKBENCH_ACTION_IDS.focusNextSearchResult,
+				input: noActionInput,
+				title: fileSearchMessages.focusNextResult,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: SEARCH_CATEGORY,
+				execution,
+				getAvailability: searchResultAvailability,
+				handler: searchResultHandler('previous'),
+				// VS Code parity: search.action.focusPreviousSearchResult.
+				id: WORKBENCH_ACTION_IDS.focusPreviousSearchResult,
+				input: noActionInput,
+				title: fileSearchMessages.focusPreviousResult,
 			}),
 		),
 	];

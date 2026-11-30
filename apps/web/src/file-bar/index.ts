@@ -14,7 +14,6 @@ export { isInFileBarTogglesRow } from './isInFileBarTogglesRow';
 export type {
 	FileBarFileOperations,
 	FileBarModule,
-	FileBarOpenTexts,
 	FileBarRowMenuEntry,
 	FileBarTerminals,
 } from './file-bar-contract';

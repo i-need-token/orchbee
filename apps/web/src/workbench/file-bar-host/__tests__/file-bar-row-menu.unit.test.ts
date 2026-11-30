@@ -89,11 +89,13 @@ function createHarness(position: FileBarPosition) {
 	const toggle = vi.fn<() => void>();
 	registerWorkbenchFileBarActions({
 		findInFiles: () => undefined,
+		focusSearchResult: () => undefined,
 		isVisible: true,
 		move,
 		position,
 		replaceInFiles: () => undefined,
 		scope,
+		searchHasResults: () => false,
 		showView: () => undefined,
 		toggle,
 		typedRuntime,

@@ -183,8 +183,6 @@ interface SearchReplaceOptions {
 	readonly open: (item: SearchTreeItem) => void;
 	readonly questions: SearchViewQuestions;
 	readonly search: FileTextSearch | null;
-	/** Brings the rows to the results at once and settles once they show them. */
-	readonly showGroups: (groups: readonly TextSearchGroup[]) => Promise<void>;
 	readonly state: TextSearchState | null;
 	readonly treeReference: React.RefObject<HTMLDivElement | null>;
 }
@@ -219,7 +217,6 @@ export function useSearchReplace({
 	open,
 	questions,
 	search,
-	showGroups,
 	state,
 	treeReference,
 }: SearchReplaceOptions): SearchReplace {
@@ -313,7 +310,6 @@ export function useSearchReplace({
 			const after = replacer.state;
 			// A search that started meanwhile has its own rows, and its own focus.
 			if (after.serial !== before.serial) return { kind: 'completed' };
-			await showGroups(after.groups);
 			const target = focusAfter(after.groups, next, from.item.kind);
 			if (target !== null) {
 				// VS Code's walk expands the rows it passes, so a collapsed row's children load first.

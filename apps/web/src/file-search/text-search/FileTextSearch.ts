@@ -128,8 +128,6 @@ export interface FileTextSearchOptions {
 	/** The replace box as the view opens with it. */
 	readonly replace: TextSearchReplaceBox;
 	readonly session: FileWorkspaceSession;
-	/** Whether the view shows as the search starts. */
-	readonly shown: boolean;
 	/** Where a replace keeps its change; without it nothing replaces. */
 	readonly undo: TextSearchUndo | null;
 }
@@ -235,7 +233,8 @@ export class FileTextSearch {
 	} | null = null;
 	/** Ends the running replace's requests as the search goes. */
 	#replacing: AbortController | null = null;
-	#rerunWhenShown = false;
+	/** The search waits for the view to show. */
+	#rerunWhenShown: boolean;
 	#root: FileRoot | null = null;
 	#rootSettling: ReturnType<typeof setTimeout> | null = null;
 	#rules: FilePathRules | null = null;
@@ -244,7 +243,7 @@ export class FileTextSearch {
 	#searchedRoot: string | null | undefined = undefined;
 	/** The query whose results show, which the replace box is read for; null for none. */
 	#shownQuery: FileTextQuery | null = null;
-	#shown: boolean;
+	#shown = false;
 	#state: TextSearchState;
 	/** A search asked before the root came, and whether it was typed. */
 	#waiting: { readonly typed: boolean } | null = null;
@@ -252,7 +251,6 @@ export class FileTextSearch {
 	constructor(options: FileTextSearchOptions) {
 		this.#openTexts = options.openTexts;
 		this.#session = options.session;
-		this.#shown = options.shown;
 		this.#undo = options.session.capabilities.has('files-edit') ? options.undo : null;
 		this.#state = {
 			...NO_RESULTS,
@@ -273,9 +271,9 @@ export class FileTextSearch {
 			slow: false,
 			symlinkLoops: [],
 		};
+		// The boxes it opens with search as the view first shows it, as they did when it last did.
+		this.#rerunWhenShown = options.input.pattern !== '';
 		this.#unsubscribe = options.session.subscribe((event) => this.#follow(event));
-		// The boxes it opens with search as they did when the view last showed them.
-		if (options.input.pattern !== '') this.#search(false);
 	}
 
 	get state(): TextSearchState {
@@ -438,7 +436,10 @@ export class FileTextSearch {
 		);
 	}
 
-	/** The view showed or hid; one shown again searches if the root moved while it was hidden. */
+	/**
+	 * The view showed or hid. It starts hidden, and once it shows it searches for the boxes it opened
+	 * with, or if the root moved while it was hidden.
+	 */
 	setShown(shown: boolean): void {
 		if (this.#shown === shown) return;
 		this.#shown = shown;
@@ -465,6 +466,7 @@ export class FileTextSearch {
 		if (trigger === 'globs-typed') delay = TYPING_DELAY;
 		else if (trigger === 'pattern-typed') delay = typedPatternDelay(input);
 		if (delay === null) return;
+		this.#rerunWhenShown = false;
 		const typed = trigger !== 'now';
 		if (delay === 0) {
 			this.#search(typed);

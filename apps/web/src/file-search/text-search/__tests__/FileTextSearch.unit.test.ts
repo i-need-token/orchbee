@@ -95,14 +95,15 @@ function textSearch(
 	openTexts: readonly FileSearchOpenText[] = [],
 	undo: TextSearchUndo | null = null,
 ): FileTextSearch {
-	return new FileTextSearch({
+	const search = new FileTextSearch({
 		input: INPUT,
 		openTexts: () => openTexts,
 		replace: { pattern: '', preserveCase: false, shown: false },
 		session,
-		shown: true,
 		undo,
 	});
+	search.setShown(true);
+	return search;
 }
 
 /** A Workspace's undo stack that only keeps what a replace pushes. */

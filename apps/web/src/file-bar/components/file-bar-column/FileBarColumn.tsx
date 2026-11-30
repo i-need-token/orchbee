@@ -45,7 +45,6 @@ export function FileBarColumn({
 	onRowPointerDown,
 	onSelectView,
 	openFile,
-	openTexts,
 	platform,
 	questions,
 	quickInput,
@@ -53,6 +52,7 @@ export function FileBarColumn({
 	returnToTerminal,
 	rowMenu,
 	searchFind,
+	searchViews,
 	session,
 	settings,
 	shortcutLabelForAction,
@@ -174,11 +174,9 @@ export function FileBarColumn({
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
 							activeFile={activeFile}
-							fileOperations={fileOperations}
 							find={searchFind}
 							notifications={notifications}
 							openFile={openFile}
-							openTexts={openTexts}
 							platform={platform}
 							questions={questions}
 							ref={searchReference}
@@ -186,6 +184,7 @@ export function FileBarColumn({
 							session={session}
 							shortcutLabelForAction={shortcutLabelForAction}
 							shown={activeView === 'search'}
+							views={searchViews}
 						/>
 					</div>
 				) : null}

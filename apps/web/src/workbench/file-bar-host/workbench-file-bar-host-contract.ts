@@ -1,12 +1,13 @@
 import type { ActionRuntime } from '@orchbee/actions';
 
-import type { FileBarFileOperations, FileBarOpenTexts, FileBarTerminals } from '../../file-bar';
+import type { FileBarFileOperations, FileBarTerminals } from '../../file-bar';
 import type {
 	FileOverlayEditorHost,
 	FileOverlayReplacePreviews,
 	FileSaveQuestionProps,
 	FileTabContents,
 } from '../../file-overlay';
+import type { SearchViews } from '../../file-search';
 import type {
 	DesktopFileHostPort,
 	DesktopLocalFileHost,
@@ -88,8 +89,6 @@ export interface WorkbenchFileBarHostView {
 	readonly notifications: WorkbenchNotificationQueue;
 	/** Opens a followed terminal file link in the overlay; absent without file sessions. */
 	readonly openTerminalFile: WorkbenchTerminalFileOpener | undefined;
-	/** The text each Workspace's open file tabs hold, which Search reads before the disk. */
-	readonly openTexts: FileBarOpenTexts;
 	/** The modal dialog of the window's questions, such as Search's before Replace All and Undo. */
 	readonly QuestionDialog: typeof WorkbenchQuestionDialog;
 	readonly questions: WorkbenchQuestions;
@@ -99,6 +98,8 @@ export interface WorkbenchFileBarHostView {
 	readonly quitQuestion: FileSaveQuestionProps;
 	/** A Workspace's replace previews, which follow its Search view's replacements. */
 	readonly replacePreviews: (workspaceId: string) => FileOverlayReplacePreviews;
+	/** The window's Search view; null until the File Bar's chunk loads. */
+	readonly searchViews: SearchViews | null;
 	/** Drops of the File Bar's files on terminals. */
 	readonly terminalPathDrops: WorkbenchTerminalPathDrops;
 	/** The terminals' selected text, which Find in Files searches for from a focused one. */

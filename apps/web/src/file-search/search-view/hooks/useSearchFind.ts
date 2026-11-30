@@ -7,6 +7,8 @@ import type { SearchViewFindRequest } from '../types/search-view-find';
 
 interface SearchFindOptions {
 	readonly find: SearchViewFindRequest | null;
+	/** Selects the next or previous match and opens it. */
+	readonly openMatch: (direction: 'next' | 'previous') => void;
 	readonly replaceBoxReference: React.RefObject<HTMLInputElement | null>;
 	readonly search: FileTextSearch | null;
 	readonly searchBoxReference: React.RefObject<HTMLInputElement | null>;
@@ -28,17 +30,18 @@ function sameInput(one: TextSearchInput, other: TextSearchInput): boolean {
 }
 
 /**
- * Takes the latest Find in Files, Replace in Files or Find in Folder ask as soon as the view can
- * search, as VS Code's Search view takes them. Find in Files fills the search box from its seed,
+ * Takes the latest Find in Files, Replace in Files, Find in Folder or Focus Search Result ask as
+ * soon as the view can search, as VS Code's Search view takes them. Find in Files fills the search box from its seed,
  * which searches as typing would, hides the replace box and focuses the search box with its text
  * selected; Replace in Files shows the replace box, which takes the keys with its text selected when
  * the seed filled the search box, where the view replaces. Find in Folder with folders shows files to
  * include and fills it with them, and focuses the search box; without any, it empties files to
  * include and selects the search box's text. Without a session there is nothing to fill, and the
- * search box just takes the keys.
+ * search box just takes the keys. Focus Search Result opens a match and leaves the boxes alone.
  */
 export function useSearchFind({
 	find,
+	openMatch,
 	replaceBoxReference,
 	search,
 	searchBoxReference,
@@ -53,6 +56,10 @@ export function useSearchFind({
 		const ask = find.take();
 		if (ask === null) return;
 		replaceBoxPending.current = false;
+		if (ask.kind === 'result') {
+			openMatch(ask.direction);
+			return;
+		}
 		const box = searchBoxReference.current;
 		let select = true;
 		if (search !== null) {
@@ -86,7 +93,7 @@ export function useSearchFind({
 		}
 		box?.focus({ preventScroll: true });
 		if (select) box?.select();
-	}, [find, replaceBoxReference, search, searchBoxReference, session, showDetails]);
+	}, [find, openMatch, replaceBoxReference, search, searchBoxReference, session, showDetails]);
 	React.useLayoutEffect(() => {
 		const replaceBox = replaceBoxReference.current;
 		if (!replaceBoxPending.current || replaceBox === null) return;

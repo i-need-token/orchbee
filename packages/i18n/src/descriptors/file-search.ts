@@ -19,6 +19,14 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.actions.findInFiles',
 		'Action that shows the Search view with its search box focused, filled from the selected text, to search the text of the Workspace’s files, as VS Code names it.',
 	),
+	focusNextResult: message(
+		'fileSearch.actions.focusNextResult',
+		'Action that opens the Search view’s match after the selected one with the keys in the editor, as VS Code names it.',
+	),
+	focusPreviousResult: message(
+		'fileSearch.actions.focusPreviousResult',
+		'Action that opens the Search view’s match before the selected one with the keys in the editor, as VS Code names it.',
+	),
 	goToFile: message(
 		'fileSearch.actions.goToFile',
 		'Action that opens Quick Open to find a file of the Workspace by name and open it, as VS Code names it.',

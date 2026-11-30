@@ -297,9 +297,12 @@ keeps it. While the replace box holds text, a match opens in its file's replace 
 diff of the file with its text as the replacements would leave it: the Search view provides what it
 would replace to the Workspace's `WorkbenchReplacePreviews`, which the overlay's previews follow as
 the file's text and the replace box change, and a preview closes once its file leaves the results,
-a new search starts or the results go, as VS Code's closes with its file match. What a Workspace's
-boxes held, the replace box's too, stays while the File Bar's column does, for the 50 Workspaces
-shown last.
+a new search starts or the results go, as VS Code's closes with its file match. The File Bar's
+module makes the window's `SearchViews`, whose model follows the session the File Bar holds, shown
+or hidden: as VS Code keeps a hidden Search view, its boxes, results, selection and replace previews
+stay, and F4 steps through its matches. Another session ends the model, except what its Workspace's
+boxes held, the replace box's and the details' too, which the window keeps for the 50 Workspaces
+followed last and searches again once the view shows.
 
 A window that offers the File Bar awaits both before it builds anything that lists, opens or shows
 a part of the File Bar, then hands the host's shortcut rows to the shortcut settings and the host to
