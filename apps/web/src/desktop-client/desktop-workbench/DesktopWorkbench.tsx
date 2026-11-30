@@ -11,7 +11,7 @@ import {
 } from '../../workbench-client';
 import {
 	SessionDisconnectedStatus,
-	type SessionConnectionEndSource,
+	type SessionStatusSource,
 } from '../session-disconnected-status';
 import { SessionStopped } from '../session-stopped';
 
@@ -25,7 +25,9 @@ export interface DesktopWorkbenchProps extends Omit<
 	'children' | 'cover'
 > {
 	/** Whether the window's Session connection has ended; only loading the window again ends that. */
-	readonly ended: SessionConnectionEndSource;
+	readonly ended: SessionStatusSource;
+	/** Whether unsaved edits hold back the reload that would reconnect the window by itself. */
+	readonly heldBack: SessionStatusSource;
 	/** Loads the window again, which starts its Session when it is stopped, then connects. */
 	readonly onReconnect: () => void;
 	/** This computer's Sessions, where the build offers the Session switcher. */
@@ -41,6 +43,7 @@ export function DesktopWorkbench({
 	applicationLocaleSource,
 	ended,
 	failure,
+	heldBack,
 	onReconnect,
 	router,
 	sessions,
@@ -81,7 +84,7 @@ export function DesktopWorkbench({
 				terminalSurfaceCapability={terminalSurfaceCapability}
 			>
 				{stopped === undefined ? (
-					<SessionDisconnectedStatus ended={ended} onReconnect={onReconnect} />
+					<SessionDisconnectedStatus ended={ended} heldBack={heldBack} onReconnect={onReconnect} />
 				) : null}
 			</WorkbenchClientApplication>
 		</div>

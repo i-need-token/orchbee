@@ -13,9 +13,35 @@ export interface DesktopLocalFileHost {
 	saveAs(defaultPath: string): Promise<string | null>;
 }
 
+/** Unsaved edits of one file, as JSON that only the File Bar reads, and the Workspace they are of. */
+export interface DesktopHeldEdit {
+	readonly edit: unknown;
+	readonly workspaceId: string;
+}
+
+/**
+ * Unsaved edits that outlive the File Bar that shows them, as VS Code's hot exit keeps them over a
+ * reload of its window: what one held as it went waits for the next, in this document or, through
+ * Desktop's memory alone, in the window's next one.
+ */
+export interface DesktopHeldEdits {
+	/** Whether edits wait for a Workspace. */
+	has(workspaceId: string): boolean;
+	/**
+	 * Takes what reads the unsaved edits a File Bar shows, which the document leaves as it ends;
+	 * returns what withdraws it, after which what it read last waits for the next File Bar.
+	 */
+	hold(read: () => readonly DesktopHeldEdit[]): () => void;
+	/** Hears that edits arrived. */
+	subscribe(listener: () => void): () => void;
+	/** Takes the edits that wait for a Workspace, once, for the File Bar that shows them from now on. */
+	take(workspaceId: string): readonly unknown[];
+}
+
 /**
  * Desktop's quit, and a close of its window that would end the document, which ask the File Bar
- * first while it says it holds unsaved edits, as VS Code asks before it quits.
+ * first while it says it holds unsaved edits, as VS Code asks before it quits; so does what leaves
+ * the Session the window shows.
  */
 export interface DesktopQuitGuard {
 	/**
@@ -34,6 +60,8 @@ export interface DesktopFileHostPort {
 	 * of another machine's Session, whose files are not on this computer.
 	 */
 	readonly local: DesktopLocalFileHost | null;
+	/** Unsaved edits that wait for the File Bar of their Workspace, whichever machine's files they are. */
+	readonly edits: DesktopHeldEdits;
 	/** Desktop's quit, which asks about unsaved edits whichever machine's files they are. */
 	readonly quit: DesktopQuitGuard;
 }

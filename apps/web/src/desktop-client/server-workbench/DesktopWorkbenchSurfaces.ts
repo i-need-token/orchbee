@@ -16,6 +16,7 @@ import {
 	type ServerWorkbenchRuntime,
 	type ServerWorkbenchSession,
 } from '../../workbench-client';
+import type { DesktopFileHostClient } from '../file-host';
 import type { DesktopRemoteSession, DesktopRemoteSessions } from './DesktopRemoteSessions';
 import { LOCAL_MACHINE } from './local-machine';
 
@@ -36,10 +37,12 @@ interface DesktopWorkbenchSurfacesOptions {
 	) => ServerWorkbenchRuntime;
 	readonly createRouting: (
 		runtime: ServerWorkbenchRuntime,
-		local: boolean,
+		machine: string | null,
 		otherMachines: WorkbenchOtherMachines,
 		history: RouterHistory,
 	) => WebApplicationRouting;
+	/** The File Bar's unsaved edits, which the window asks about before it shows another machine. */
+	readonly edits: Pick<DesktopFileHostClient, 'askToLeave' | 'unsaved'>;
 	readonly local: {
 		readonly runtime: ServerWorkbenchRuntime;
 		readonly session: ServerWorkbenchSession;
@@ -63,6 +66,8 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 	#key = '';
 	/** The last landing of a move this window followed; undefined until the first view. */
 	#landed: number | null | undefined;
+	/** The last choice of a connected machine, whose question about unsaved edits a later one drops. */
+	#choice: Pending | null = null;
 	/** Ends the capacity reading a Change machine list holds open. */
 	#releaseCapacity: (() => void) | null = null;
 	/** The surface on screen whose connection ended, once seen. */
@@ -115,13 +120,17 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 	 * Shows `workspaceId` of `machine`. A saved machine whose connection is not open is chosen as
 	 * the TUI chooses it: its state's action runs, so the hub tries at once and a login asks this
 	 * window, and the card stands over the terminals until the connection opens and the choice
-	 * lands, another choice is made, or Not now gives it up.
+	 * lands, another choice is made, or Not now gives it up. Unsaved edits of another machine's
+	 * Session on screen are asked about before the choice lands, and cancelling that gives it up.
 	 */
 	readonly open = (machine: string, workspaceId: string): void => {
-		this.#pending = null;
-		if (this.#land(machine, workspaceId)) return;
-		this.#pending = { dismissed: null, machine, reattach: false, workspaceId };
-		this.act();
+		const choice: Pending = { dismissed: null, machine, reattach: false, workspaceId };
+		if (this.#connected(machine)) {
+			this.#pending = null;
+			if (this.#choose(choice)) return;
+		} else {
+			this.#wait(choice);
+		}
 		this.#refresh();
 	};
 
@@ -172,11 +181,46 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 
 	dispose(): void {
 		this.watchCapacity(false);
+		this.#choice = null;
 		for (const stop of this.#stops.splice(0)) stop();
 		this.#unmount(this.#surface);
 		this.#surface = undefined;
 		this.#options.remoteSessions.dispose();
 		this.#listeners.clear();
+	}
+
+	/** Whether `machine`'s surface can show. */
+	#connected(machine: string): boolean {
+		return machine === LOCAL_MACHINE || this.#options.remoteSessions.get(machine) !== undefined;
+	}
+
+	/** Holds a choice until its machine's connection opens, and runs its state's action at once. */
+	#wait(choice: Pending): void {
+		this.#choice = null;
+		this.#pending = choice;
+		this.act();
+	}
+
+	/**
+	 * Lands a choice of a connected machine; true once it has. Another machine's Session on screen
+	 * first asks about its unsaved edits, and the choice then lands unless the person cancelled it or
+	 * made another. A machine's own Session keeps them, as its next surface shows them again.
+	 */
+	#choose(choice: Pending): boolean {
+		const { machine, workspaceId } = choice;
+		const { edits } = this.#options;
+		this.#choice = choice;
+		if (!edits.unsaved || machine === (this.#surface?.machine ?? LOCAL_MACHINE)) {
+			return this.#land(machine, workspaceId);
+		}
+		void edits.askToLeave().then((proceed) => {
+			if (!proceed || this.#choice !== choice) return;
+			// Its connection may have ended while the question showed.
+			if (this.#land(machine, workspaceId)) return;
+			this.#wait(choice);
+			this.#refresh();
+		});
+		return false;
 	}
 
 	/** Shows `workspaceId`, or the Session's first location, of `machine` once its surface can. */
@@ -203,7 +247,7 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 		session: ServerWorkbenchSession,
 		history: RouterHistory,
 	): void {
-		const routing = this.#options.createRouting(runtime, machine === null, this, history);
+		const routing = this.#options.createRouting(runtime, machine, this, history);
 		const previous = this.#surface;
 		this.#surface = { machine, routing, runtime, session };
 		this.#refresh();
@@ -269,11 +313,11 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 				};
 			}
 		}
-		const pending = this.#pending;
-		if (pending !== null && remoteSessions.get(pending.machine) !== undefined) {
+		let pending = this.#pending;
+		if (pending !== null && this.#connected(pending.machine)) {
 			this.#pending = null;
-			this.#land(pending.machine, pending.workspaceId);
-			return;
+			if (this.#choose(pending)) return;
+			pending = null;
 		}
 		const shown = surface?.machine ?? null;
 		const view = machines.getSnapshot();

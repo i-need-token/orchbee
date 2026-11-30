@@ -18,6 +18,7 @@ import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchQuitQuestion } from './useWorkbenchQuitQuestion';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
+import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
@@ -254,6 +255,14 @@ export function useWorkbenchFileBarHost({
 		saves: fileSaves,
 		subscribeTabs: fileOverlay.subscribeTabs,
 		unsavedTabs: fileOverlay.unsavedTabs,
+	});
+	useWorkbenchHeldEdits({
+		contentsOf,
+		edits: desktopFileHost?.edits,
+		startContents: fileTabContents.of,
+		unsavedTabs: fileOverlay.unsavedTabs,
+		workspaceIds,
+		workspaceTabs: tabsOf,
 	});
 	useWorkbenchSearchUndo({
 		actionScope: view.actionScope,

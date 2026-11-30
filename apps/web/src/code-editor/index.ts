@@ -9,6 +9,11 @@ export type {
 	CodeEditorTextStatus,
 } from './code-editor-text-handle';
 export { codeEditorFontZoom } from './code-editor-font-zoom';
+export {
+	CodeEditorHeldTextSchema,
+	CodeEditorHeldViewStateSchema,
+	type CodeEditorHeldText,
+} from './code-editor-held-text';
 export type { CodeEditorSaveOptions, CodeEditorSaveOutcome } from './CodeEditorTextDocument';
 export type {
 	CodeEditorOverlayDocuments,

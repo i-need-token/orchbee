@@ -78,7 +78,7 @@ import { receiveDesktopFileDrops } from '../file-drop';
 import { DesktopFileHostClient } from '../file-host';
 import { DesktopProjectFolderAcquisitionClient } from '../project-folder-acquisition';
 import { SessionUnavailable, type DesktopSystem } from '../session-unavailable';
-import { DesktopSessionsClient } from '../sessions';
+import { DesktopSessionsClient, sessionsAskingToLeave } from '../sessions';
 import { WorkbenchFailure } from '../workbench-failure';
 import { followDesktopWindowCaption } from '../window-caption';
 import { forwardDesktopWindowFaults } from '../window-fault';
@@ -277,12 +277,20 @@ async function run(
 	} = await receiveConnection(targetWindow);
 	const backgroundStatus = new DesktopBackgroundStatusClient(backgroundStatusPort);
 	targetWindow.addEventListener('unload', () => backgroundStatus.dispose(), { once: true });
-	// Main closes its end where the build offers no Session switcher; then no list ever arrives and
-	// no switcher shows.
-	const sessions = new DesktopSessionsClient(sessionsPort);
-	targetWindow.addEventListener('unload', () => sessions.dispose(), { once: true });
 	const fileHost = new DesktopFileHostClient(fileHostPort, system);
 	targetWindow.addEventListener('unload', () => fileHost.dispose(), { once: true });
+	// Before the unmount below, which the same end of the document runs on its unload.
+	targetWindow.addEventListener('pagehide', () => fileHost.leaveEdits(), { once: true });
+	const reload = (): void => {
+		void fileHost.askToReload().then((proceed) => {
+			if (proceed) targetWindow.location.reload();
+		});
+	};
+	// Main closes its end where the build offers no Session switcher; then no list ever arrives and
+	// no switcher shows.
+	const sessionsClient = new DesktopSessionsClient(sessionsPort);
+	targetWindow.addEventListener('unload', () => sessionsClient.dispose(), { once: true });
+	const sessions = sessionsAskingToLeave(sessionsClient, () => fileHost.askToLeave());
 	let runtime: ServerWorkbenchRuntime | undefined;
 	// The relaunched window opens at the terminal this one displays, else at its Workspace.
 	const windowUpdate = new DesktopWindowUpdateClient(
@@ -623,7 +631,7 @@ async function run(
 				terminalPresentationConfigurationSource: terminalSettingsController,
 				terminalRuntime: serverSessionServes(remote.capabilities, 'follow-terminal-runtime'),
 			}),
-		createRouting: (shown, local, otherMachines, history) =>
+		createRouting: (shown, machine, otherMachines, history) =>
 			createWebApplicationRouting(
 				{
 					...sharedRouting,
@@ -631,10 +639,10 @@ async function run(
 					agentNameSource: shown.agentNameSource,
 					agentObservationSource: shown.agentObservationSource,
 					authority: shown.authority,
-					desktopFileHost: fileHost.portFor(local),
+					desktopFileHost: fileHost.portFor(machine),
 					fileSessionPort: shown.fileSessionPort,
 					otherMachines,
-					projectFolderAcquisition: local ? projectFolderAcquisition : undefined,
+					projectFolderAcquisition: machine === null ? projectFolderAcquisition : undefined,
 					projectWorkspaceRuntime: shown.projectWorkspaceRuntime,
 					workspaceLocationSource: shown.workspaceLocationSource,
 				},
@@ -642,6 +650,7 @@ async function run(
 				// recovery returns it to where it was.
 				history,
 			),
+		edits: fileHost,
 		local: { runtime: localRuntime, session },
 		machines,
 		remoteSessions,
@@ -651,12 +660,11 @@ async function run(
 					applicationLocaleSource: applicationLocaleController,
 					ended: sessionEnded,
 					// A Workbench that failed to render recovers as a lost connection does, by a reload.
-					failure: createElement(WorkbenchFailure, {
-						onReload: () => targetWindow.location.reload(),
-					}),
+					failure: createElement(WorkbenchFailure, { onReload: reload }),
+					heldBack: fileHost.heldBack,
 					// Main reloads the window once a Server serves the Session again; the person's Reconnect
 					// and a stopped Session's Start are reloads too, which start the Session, then connect.
-					onReconnect: () => targetWindow.location.reload(),
+					onReconnect: reload,
 					router: surface.routing.router,
 					sessions,
 					terminalSurfaceCapability: surface.runtime.terminalSurfaceCapability,

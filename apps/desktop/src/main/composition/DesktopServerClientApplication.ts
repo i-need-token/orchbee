@@ -311,6 +311,11 @@ function isSupersededLoad(error: unknown): boolean {
 export class DesktopServerClientApplication {
 	/** The current document's connection, which Quit All's Session stop goes through. */
 	#document: DocumentConnection | undefined;
+	/**
+	 * The unsaved edits the window's last document left, until the next one of the same Session takes
+	 * them or the window closes; they stay in memory, as Main neither reads nor writes them.
+	 */
+	#editsLeft: { readonly edits: string; readonly session: string } | null = null;
 	/** Where the next document opens, as the last Session switch named it; taken once. */
 	#nextPlace: DesktopRelaunchPlace | null = null;
 	/** Read once, when the first document asks; a shell installed later shows after a restart. */
@@ -486,6 +491,7 @@ export class DesktopServerClientApplication {
 			options.machines?.setWindow(false);
 			background?.windowClosed();
 			endDocumentConnection();
+			this.#editsLeft = null;
 			quitVeto?.closeSettled();
 			quitVeto?.stay();
 			endPageFaults();
@@ -652,8 +658,10 @@ export class DesktopServerClientApplication {
 	 * the Session, starting nothing, and reloads the window once a Server serves it again: the one a
 	 * restart handed it to, or one someone started. A Session the automatic update ended to run a
 	 * newer installed version is started again, by that version's window when it joins, as a click on
-	 * Update does. A person's stop or a crash that nobody follows with a start leaves the window
-	 * Disconnected. A newer document, which a person's Reconnect loads, ends the wait.
+	 * Update does; this window, where its page holds unsaved edits, which a reload keeps and that window
+	 * would not. Edits the page cannot leave to its next document hold the reload back. A person's stop
+	 * or a crash that nobody follows with a start leaves the window Disconnected. A newer document, which
+	 * a person's Reconnect loads, ends the wait.
 	 */
 	async #rejoin(window: BrowserWindow, document: DocumentConnection): Promise<void> {
 		const options = this.#options;
@@ -666,15 +674,19 @@ export class DesktopServerClientApplication {
 				options.clientEnvironment,
 			);
 			if (!current()) return;
-			if (state === 'moved') {
+			if (state === 'moved' && !document.fileHost.unsaved) {
 				const update = options.windowUpdate;
 				if (await update.switchIfOffered(() => update.askPlace())) return;
 			}
 			// A switch that restarted the Session relaunches this window itself, or waits; the reload
 			// follows only once it settled without leaving.
 			if (state !== 'absent' && !options.windowUpdate.checking) {
-				if (current()) window.webContents.reload();
-				return;
+				const proceed = await document.fileHost.askReload();
+				if (!current()) return;
+				if (proceed && !options.windowUpdate.checking) {
+					window.webContents.reload();
+					return;
+				}
 			}
 			await new Promise((resolve) => setTimeout(resolve, REJOIN_READ_INTERVAL_MILLISECONDS));
 		}
@@ -683,9 +695,11 @@ export class DesktopServerClientApplication {
 	/** Connects one document; what a failure had already started is ended before it rethrows. */
 	#connect(window: BrowserWindow, reply: DesktopServerConnectionReply): DocumentConnection {
 		const options = this.#options;
+		const sessionArguments = options.sessionArguments();
+		const session = sessionArguments.join(' ');
 		const relayProcess = spawn(
 			options.clientExecutable,
-			[...options.sessionArguments(), 'server', 'connect'],
+			[...sessionArguments, 'server', 'connect'],
 			{ env: options.clientEnvironment, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true },
 		);
 		const connection = new MessageChannelMain();
@@ -707,6 +721,12 @@ export class DesktopServerClientApplication {
 			new DesktopProjectFolderAcquisitionRuntime(window),
 		);
 		const fileHost = new DesktopFileHostBroker(files.port1, {
+			editsLeft: (edits) => {
+				this.#editsLeft = edits === null ? null : { edits, session };
+			},
+			editsTaken: () => {
+				this.#editsLeft = null;
+			},
 			ended: () => options.quitVeto?.documentLost(),
 			quitAnswered: (quitId, proceed) => options.quitVeto?.answered(quitId, proceed),
 			reveal: (path) => shell.showItemInFolder(path),
@@ -731,6 +751,7 @@ export class DesktopServerClientApplication {
 		try {
 			folderAcquisition.start();
 			fileHost.start();
+			if (this.#editsLeft?.session === session) fileHost.returnEdits(this.#editsLeft.edits);
 			backgroundStatusPort = serveDesktopBackgroundStatus(
 				backgroundStatus.port1,
 				containBackgroundSink(options.background, options.recordEvent),

@@ -667,10 +667,17 @@ export function useWorkbenchFileOverlay({
 	});
 	// The components load the first time an overlay shows, or earlier once the File Bar shows: a file
 	// is likely to open from it, and the File Bar over the content closes as one opens, which would
-	// otherwise leave the terminal beneath showing, and taking presses, until they load. Only a load an
-	// overlay waits for reports a failure; a failed early load leaves the next try to the overlay.
+	// otherwise leave the terminal beneath showing, and taking presses, until they load. Unsaved edits
+	// that come back to another Workspace's tabs load the save question too. Only a load an overlay
+	// waits for reports a failure; a failed early load leaves the next try to the overlay.
 	const [earlyLoadFailed, setEarlyLoadFailed] = React.useState(false);
-	const loadEarly = fileBarShown && !earlyLoadFailed;
+	const hasUnsavedTabs = useMemoizedFn(() => registry.unsavedTabs().length > 0);
+	const unsaved = React.useSyncExternalStore(
+		registry.subscribeTabs,
+		hasUnsavedTabs,
+		hasUnsavedTabs,
+	);
+	const loadEarly = (fileBarShown || unsaved) && !earlyLoadFailed;
 	React.useEffect(() => {
 		if ((!shown && !loadEarly) || load.kind !== 'idle') return undefined;
 		let current = true;

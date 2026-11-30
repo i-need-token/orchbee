@@ -129,8 +129,10 @@ export function useTextEditor({
 		const saved = viewStates.get(viewStateKey);
 		if (saved !== undefined) instance.restoreViewState(saved);
 		saveShownReference.current = saveShown;
+		const stopShowing = viewStates.show(viewStateKey, () => instance.saveViewState());
 		return () => {
 			saveShownReference.current = () => undefined;
+			stopShowing();
 			disposal.dispose();
 			saveShown();
 		};

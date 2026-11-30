@@ -23,6 +23,10 @@ class FakeModel {
 		return this.alternative;
 	}
 
+	public getEOL(): string {
+		return '\n';
+	}
+
 	public getValue(): string {
 		return this.text;
 	}
@@ -299,5 +303,50 @@ describe('CodeEditorTextDocument saves', () => {
 		writes[0]?.resolve(WRITTEN);
 		await saved;
 		expect(unsaved()).toBe(true);
+	});
+});
+
+describe('CodeEditorTextDocument held edits', () => {
+	it('takes held text over a read still running, unsaved, and saves it by the version it was edited from', async () => {
+		const reads: ((result: FileResult<FileContent>) => void)[] = [];
+		const writes: Omit<FileWriteRequest, 'path'>[] = [];
+		const document = new CodeEditorTextDocument<FakeModel>({
+			createModel: (content) => new FakeModel(content),
+			limit: 10,
+			read: () => new Promise((resolve) => reads.push(resolve)),
+			updateModel: (shown, content) => shown.edit(content.text),
+			write: (request) => {
+				writes.push(request);
+				return Promise.resolve(WRITTEN);
+			},
+		});
+		const held = {
+			bom: true,
+			chosenEncoding: null,
+			deleted: false,
+			encoding: 'utf16le',
+			lineBreak: 'lf',
+			text: 'edited',
+			version: { mtimeMs: 7, sha256: 'edited-from', size: 5 },
+		} as const;
+		document.restore(held);
+		reads.shift()?.(diskText('agent'));
+		await Promise.resolve();
+		expect(document.held()).toEqual(held);
+
+		await document.save();
+		expect(writes).toMatchObject([
+			{ bom: true, encoding: 'utf16le', precondition: held.version, text: 'edited' },
+		]);
+		expect(document.held()).toBeNull();
+	});
+
+	it('was let go of until the next edit', async () => {
+		const { document, model } = await writable();
+		model.edit('edited');
+		document.letGo();
+		expect(document.wasLetGo).toBe(true);
+		model.edit('edited more');
+		expect(document.wasLetGo).toBe(false);
 	});
 });

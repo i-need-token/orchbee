@@ -62,10 +62,11 @@ export type WorkbenchSessionChange =
 
 /**
  * What became of one change: done; refused, with the reason nothing changed, such as `exists` or
- * `in-use`; or failed, when it could not finish.
+ * `in-use`; failed, when it could not finish; or cancelled by the person before it was asked for,
+ * when its stop or deletion would have ended the Session the window shows with unsaved edits.
  */
 export interface WorkbenchSessionChangeAnswer {
-	readonly outcome: 'done' | 'failed' | 'refused';
+	readonly outcome: 'cancelled' | 'done' | 'failed' | 'refused';
 	readonly reason: string | null;
 }
 

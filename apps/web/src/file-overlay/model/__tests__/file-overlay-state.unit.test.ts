@@ -111,6 +111,9 @@ class ReferenceOverlay {
 					(event.type === 'close-requested' && !waiting && this.pending !== null)
 				) {
 					this.kind = 'open';
+				} else if (this.kind === 'closed') {
+					// Only a tab that comes back with its edits adds to an empty row without showing it.
+					this.kind = 'pip';
 				}
 				return effects;
 			}
@@ -169,6 +172,9 @@ class ReferenceOverlay {
 				if (tab !== undefined && this.moveTo(tab, event.index)) tab.preview = false;
 				return [];
 			}
+			case 'tab-restored':
+				this.restore(event);
+				return [];
 			case 'tab-stuck': {
 				const tab = this.tab(event.id);
 				if (tab !== undefined && !tab.sticky) this.stick(tab);
@@ -350,6 +356,27 @@ class ReferenceOverlay {
 			unsaved: false,
 		});
 		this.activate(id);
+	}
+
+	/** A tab comes back with its unsaved edits, on its own side of the sticky boundary. */
+	private restore({
+		active,
+		index,
+		input,
+		sticky,
+	}: Extract<FileOverlayEvent, { readonly type: 'tab-restored' }>): void {
+		const id = referenceId(input);
+		const open = this.tab(id);
+		if (open === undefined) {
+			this.closed = this.closed.filter((entry) => entry.id !== id);
+			const before = this.row.filter((tab, at) => tab.sticky === sticky && at < index);
+			const at = sticky ? before.length : this.stickyCount() + before.length;
+			this.row.splice(at, 0, { deleted: false, id, input, preview: false, sticky, unsaved: true });
+			this.recent.splice(1, 0, id);
+		} else {
+			open.preview = false;
+		}
+		if (active || this.active === null) this.activate(id);
 	}
 
 	/** Closes the tabs, inactive ones first, and tells their content in closing order. */
@@ -645,6 +672,17 @@ const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 		arbitrary: fc
 			.uniqueArray(idArbitrary, { maxLength: 3 })
 			.map((ids): FileOverlayEvent => ({ ids, type: 'tabs-discarded' })),
+		weight: 2,
+	},
+	{
+		arbitrary: fc
+			.record({
+				active: fc.boolean(),
+				index: fc.nat({ max: 5 }),
+				input: inputArbitrary,
+				sticky: fc.boolean(),
+			})
+			.map((event): FileOverlayEvent => ({ ...event, type: 'tab-restored' })),
 		weight: 2,
 	},
 	{

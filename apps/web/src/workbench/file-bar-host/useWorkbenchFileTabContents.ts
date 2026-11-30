@@ -21,6 +21,8 @@ interface UseWorkbenchFileTabContentsOptions {
 }
 
 interface WorkbenchFileTabContentsView {
+	/** The content behind a Workspace's tabs in its overlay `store`; null without file sessions. */
+	readonly of: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
 	/** The content behind a Workspace's tabs in its overlay `store`, once anything asked for it. */
 	readonly peek: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
 	/** The content behind the shown overlay's tabs; null while no overlay shows. */
@@ -46,10 +48,13 @@ export function useWorkbenchFileTabContents({
 	React.useEffect(() => {
 		registry?.retain(new Set(workspaces.map((workspace) => workspace.id)));
 	}, [registry, workspaces]);
+	const contentsOf = useMemoizedFn(
+		(id: string, of: FileOverlayStore) => registry?.of(id, of) ?? null,
+	);
 	const peek = useMemoizedFn((id: string, of: FileOverlayStore) => registry?.peek(id, of) ?? null);
 	const shown =
 		registry === null || store === null || workspaceId === null
 			? null
 			: registry.of(workspaceId, store);
-	return React.useMemo(() => ({ peek, shown }), [peek, shown]);
+	return React.useMemo(() => ({ of: contentsOf, peek, shown }), [contentsOf, peek, shown]);
 }

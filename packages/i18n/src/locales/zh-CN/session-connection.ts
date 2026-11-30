@@ -2,6 +2,7 @@ import type { SessionConnectionMessageId } from '../en-US';
 
 export const zhCNSessionConnectionMessages = {
 	'session.connection.disconnected': '已断开',
+	'session.connection.editsHeldBack': '已断开：未保存的改动太大，重新连接时无法保留',
 	'session.connection.reconnect': '重新连接',
 	'session.connection.reconnectDescription':
 		'重新连接此窗口；如 Orchbee 会话已停止，会先重新启动它。',

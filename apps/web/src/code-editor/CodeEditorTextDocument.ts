@@ -7,9 +7,12 @@ import {
 	type FileWriteRequest,
 	type FileWritten,
 } from '../file-session';
+import type { CodeEditorHeldText } from './code-editor-held-text';
 
 /** The ceiling Open Anyway reads up to, as VS Code's `Number.MAX_VALUE` does. */
 const LIFTED_LIMIT = Number.MAX_SAFE_INTEGER;
+/** No alternative version of a model's, so nothing undo returns to counts as saved. */
+const UNSAVED_ALTERNATIVE = -1;
 
 /** What a text read decoded, which the model holds and the info row describes. */
 export interface CodeEditorTextContent {
@@ -24,6 +27,8 @@ export interface CodeEditorTextModel {
 	dispose(): void;
 	/** Returns to an earlier value as undo or redo returns to that edit, as Monaco's does. */
 	getAlternativeVersionId(): number;
+	/** The line break its lines end in. */
+	getEOL(): string;
 	/** The text, with the model's line ending. */
 	getValue(): string;
 	/** Moves on with every edit. */
@@ -72,8 +77,11 @@ export type CodeEditorSaveOutcome =
 	| { readonly kind: 'skipped' };
 
 export interface CodeEditorTextDocumentOptions<Model> {
-	/** Creates the model from the text a read decoded; the document disposes of it. */
-	readonly createModel: (content: CodeEditorTextContent) => Model;
+	/**
+	 * Creates the model from the text a read decoded; the document disposes of it. Text without a line
+	 * break takes `lineBreak`, or else the machine's.
+	 */
+	readonly createModel: (content: CodeEditorTextContent, lineBreak?: 'crlf' | 'lf') => Model;
 	/**
 	 * The encoding its reads decode content without a byte order mark in from the first one on, as
 	 * if Reopen with Encoding had chosen it; without it the backend detects one.
@@ -139,6 +147,8 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 	/** The encoding Reopen with Encoding chose, for content without a byte order mark. */
 	private encoding: string | undefined;
 	private forceText = false;
+	/** The model's alternative version whose edits the person chose not to save. */
+	private letGoAlternative: number | null = null;
 	private limit: number;
 	private readonly listeners = new Set<() => void>();
 	/** A save asked for while one ran, which runs once that one ends. */
@@ -286,6 +296,60 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		this.savedAlternative = before;
 		this.followEdits();
 		return result.kind === 'error' ? result : { error: FAILED, kind: 'error' };
+	}
+
+	/** Its unsaved text, for another document of the file to take; null without any. */
+	public held(): CodeEditorHeldText | null {
+		const shown = this.state;
+		if (shown.kind !== 'text' || !shown.unsaved) return null;
+		const { bom, encoding } = shown.content;
+		return {
+			bom,
+			chosenEncoding: this.encoding ?? null,
+			deleted: shown.deleted,
+			encoding,
+			lineBreak: shown.model.getEOL() === '\r\n' ? 'crlf' : 'lf',
+			text: shown.model.getValue(),
+			version: this.version,
+		};
+	}
+
+	/**
+	 * Takes the unsaved text another document of the file held, as VS Code resolves a model from its
+	 * backup: it stays unsaved until a save or a revert, and the save names the version it was edited
+	 * from, so a file changed since refuses it. Only whether the file is still there is asked.
+	 */
+	public restore(held: CodeEditorHeldText): void {
+		if (this.disposed) return;
+		this.controller?.abort();
+		this.controller = null;
+		this.encoding = held.chosenEncoding ?? undefined;
+		const { bom, deleted, encoding, lineBreak, text } = held;
+		const content = { bom, encoding, lineEnding: lineBreak };
+		let model: Model;
+		if (this.state.kind === 'text') {
+			({ model } = this.state);
+			this.options.updateModel(model, { ...content, text });
+		} else {
+			model = this.options.createModel({ ...content, lineEnding: 'none', text }, lineBreak);
+		}
+		this.version = held.version;
+		this.savedAlternative = UNSAVED_ALTERNATIVE;
+		if (this.writable) this.watch(model);
+		this.update({ content, deleted, kind: 'text', model, unsaved: true });
+		this.check();
+	}
+
+	/** Whether the person chose not to save the edits it holds, and made none since. */
+	public get wasLetGo(): boolean {
+		const shown = this.state;
+		return shown.kind === 'text' && shown.model.getAlternativeVersionId() === this.letGoAlternative;
+	}
+
+	/** The person chose not to save the edits it holds, as the window leaves what it shows. */
+	public letGo(): void {
+		const shown = this.state;
+		if (shown.kind === 'text') this.letGoAlternative = shown.model.getAlternativeVersionId();
 	}
 
 	public dispose(): void {

@@ -130,7 +130,7 @@ function create(options: {
 	);
 	const stay = vi.fn<() => void>();
 	const update = new DesktopWindowUpdate({
-	...NOTHING_UNSAVED,
+		...NOTHING_UNSAVED,
 		askToLeave: options.askToLeave ?? (() => Promise.resolve(true)),
 		desktopRoot: ROOT,
 		fallbackFrom: null,

@@ -27,6 +27,8 @@ export type { FileError, FileResult } from './file-error';
 export type { FileGrantPort, FileGrantSource } from './file-grant-port';
 export type {
 	DesktopFileHostPort,
+	DesktopHeldEdit,
+	DesktopHeldEdits,
 	DesktopLocalFileHost,
 	DesktopQuitGuard,
 } from './desktop-file-host-port';

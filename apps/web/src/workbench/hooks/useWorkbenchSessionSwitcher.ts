@@ -251,7 +251,7 @@ export function useWorkbenchSessionSwitcher({
 		setDialog(null);
 		if (kind === 'stop') {
 			void sessions.change({ kind: 'stop', name: row.name }).then((answer) => {
-				if (answer.outcome === 'done') return;
+				if (answer.outcome === 'done' || answer.outcome === 'cancelled') return;
 				report(
 					unknown(answer)
 						? { descriptor: sessionSwitcherMessages.unknown }
@@ -266,6 +266,7 @@ export function useWorkbenchSessionSwitcher({
 				if (row.current) sessions.switchTo(DEFAULT_SESSION);
 				return;
 			}
+			if (answer.outcome === 'cancelled') return;
 			if (unknown(answer)) report({ descriptor: sessionSwitcherMessages.unknown });
 			else if (answer.reason === 'in-use')
 				report({ descriptor: sessionSwitcherMessages.deleteRunning, values });

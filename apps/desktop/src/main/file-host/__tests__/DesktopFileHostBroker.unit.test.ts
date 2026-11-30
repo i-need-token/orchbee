@@ -8,6 +8,8 @@ const ABSOLUTE = process.platform === 'win32' ? 'C:\\work\\notes.txt' : '/work/n
 function createBroker(saveAs: DesktopFileHostRuntime['saveAs'] = () => Promise.resolve(null)) {
 	const port = new FakeMessagePort();
 	const runtime = {
+		editsLeft: vi.fn<DesktopFileHostRuntime['editsLeft']>(),
+		editsTaken: vi.fn<DesktopFileHostRuntime['editsTaken']>(),
 		ended: vi.fn<DesktopFileHostRuntime['ended']>(),
 		quitAnswered: vi.fn<DesktopFileHostRuntime['quitAnswered']>(),
 		reveal: vi.fn<DesktopFileHostRuntime['reveal']>(),
@@ -88,6 +90,33 @@ describe('DesktopFileHostBroker', () => {
 			ended: 1,
 		});
 		expect(broker.unsaved).toBe(false);
+	});
+
+	it('asks the page before a reload only while it holds unsaved edits, and an ended port keeps it', async () => {
+		const { broker, port } = createBroker();
+		expect(await broker.askReload()).toBe(true);
+		expect(port.messages).toEqual([]);
+
+		port.emit({ type: 'desktop-file-host-unsaved-changed', unsaved: true });
+		const refused = broker.askReload();
+		const ended = broker.askReload();
+		port.emit({ proceed: false, reloadId: 1, type: 'desktop-file-host-reload-answered' });
+		expect(await refused).toBe(false);
+		port.emitClose();
+		expect(await ended).toBe(false);
+	});
+
+	it('carries the edits one document leaves to the next, until it says it took them', () => {
+		const { port, runtime } = createBroker();
+		port.emit({ edits: '[]', type: 'desktop-file-host-edits-left' });
+		expect(runtime.editsLeft.mock.calls).toEqual([['[]']]);
+
+		const next = createBroker();
+		next.broker.returnEdits('[]');
+		expect(next.port.messages).toEqual([{ edits: '[]', type: 'desktop-file-host-edits-returned' }]);
+		expect(next.runtime.editsTaken).not.toHaveBeenCalled();
+		next.port.emit({ type: 'desktop-file-host-edits-taken' });
+		expect(next.runtime.editsTaken).toHaveBeenCalledOnce();
 	});
 });
 

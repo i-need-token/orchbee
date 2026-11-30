@@ -19,7 +19,7 @@ and the new document connects again; a second crash within a minute of the last 
 and a native dialog, like VS Code's, offers Reopen or Close (Esc closes). Closing destroys the dead
 page, so the window opens afresh later. Closing the window or quitting ends no terminal: Main records
 the window's place and the Session's terminals keep running, so neither asks anything, unless the
-File Bar holds unsaved edits, which end with the window's page
+File Bar holds unsaved edits, which end with the window
 ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)). From start until
 quit, Desktop shows an icon in the Windows notification area, the macOS menu bar or the Linux panel,
 with or without a window, whose menu counts the running terminals. On Windows and Linux, closing the
@@ -76,8 +76,10 @@ A connection the process ends before Main or the page closed it, because its Ser
 waited on for `DESKTOP_SESSION_REJOIN_MILLISECONDS`, as the TUI waits. Main runs `status server`
 about once a second, which starts nothing, and reloads the window once a Server serves the Session
 again. A Session the automatic update's idle move ended reports `movedTo`: Main switches to the
-newer window as a click on Update does when its Client joins, and otherwise reloads, which starts
-the Session. The page reads Reconnecting… meanwhile and Disconnected after it; the person's
+newer window as a click on Update does when its Client joins and the File Bar holds no unsaved
+edits, and otherwise reloads, which starts the Session and keeps them. Edits too large to keep hold
+that reload back ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)). The page reads
+Reconnecting… meanwhile and Disconnected after it; the person's
 Reconnect reloads at any time, and a newer document ends the wait. Where the Sessions' list reads the
 window's Session stopped, the page says so instead, as [Session switching](#session-switching)
 describes.

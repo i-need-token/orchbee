@@ -29,6 +29,10 @@ class FakeModel {
 		return 1;
 	}
 
+	public getEOL(): string {
+		return '\n';
+	}
+
 	public getValue(): string {
 		return '';
 	}

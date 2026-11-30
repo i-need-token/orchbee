@@ -4,11 +4,12 @@ import type { Meta, StoryObj } from 'storybook-react-rsbuild';
 import { SessionDisconnectedStatus } from '../src/desktop-client/session-disconnected-status';
 
 const ended = { getSnapshot: () => true, subscribe: () => () => undefined };
+const heldBack = { getSnapshot: () => false, subscribe: () => () => undefined };
 
 const meta = {
 	title: 'Desktop/Session Disconnected Status',
 	component: SessionDisconnectedStatus,
-	args: { ended, onReconnect: () => undefined },
+	args: { ended, heldBack, onReconnect: () => undefined },
 	parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof SessionDisconnectedStatus>;
 

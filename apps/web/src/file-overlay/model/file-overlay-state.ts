@@ -47,8 +47,9 @@ export function createFileOverlayState(leftExpandOffered: boolean): FileOverlayS
 /**
  * A file shown from any source, by opening, reopening or activating one, brings a closed or
  * picture-in-picture overlay up at its tier, as does a close that asks the save question about the
- * tab it activates; closing its last tab closes it. Dismissing the open overlay hands the keyboard to
- * the terminal; a replaced terminal has already taken it.
+ * tab it activates; closing its last tab closes it, and a tab that comes back with its unsaved edits
+ * brings a closed one back shrunk, as a later run restores it. Dismissing the open overlay hands the
+ * keyboard to the terminal; a replaced terminal has already taken it.
  */
 export function transitionFileOverlay(
 	state: FileOverlayState,
@@ -74,10 +75,16 @@ export function transitionFileOverlay(
 			let mode = state.mode;
 			if (tabs.tabs.length === 0) mode = closeFileOverlayMode(mode);
 			else if (shows(event, state.tabs, tabs)) mode = openFileOverlayMode(mode);
+			else if (mode.kind === 'closed') mode = shrunk(openFileOverlayMode(mode));
 			if (tabs === state.tabs && mode === state.mode) return { effects, state };
 			return { effects, state: { mode, tabs } };
 		}
 	}
+}
+
+/** An open overlay shrunk to picture-in-picture, as a replaced terminal shrinks it. */
+function shrunk(mode: FileOverlayMode): FileOverlayMode {
+	return transitionFileOverlayMode(mode, { type: 'terminal-replaced' });
 }
 
 /**

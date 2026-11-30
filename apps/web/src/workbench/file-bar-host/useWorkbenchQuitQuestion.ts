@@ -37,8 +37,8 @@ const CLOSED: Pick<FileSaveQuestionProps, 'files' | 'open'> = { files: [], open:
  * as VS Code asks before it quits with hot exit off: while any Workspace's tabs hold unsaved edits,
  * Desktop asks, and one question names every such file, each once. Save All saves them all, and the
  * quit goes ahead only once every one is saved; a failure says why on its card, as a save does. Don't
- * Save lets the quit go ahead with the edits, and Cancel keeps Desktop running. Returns what the
- * question shows.
+ * Save lets the quit go ahead without the edits, and Cancel keeps Desktop running. What leaves the
+ * Session the window shows asks the same. Returns what the question shows.
  */
 export function useWorkbenchQuitQuestion({
 	contentsOf,
@@ -77,7 +77,12 @@ export function useWorkbenchQuitQuestion({
 				decide.current = resolve;
 				setShown({ files: files.map(({ id, name }) => ({ id, name })), open: true });
 			});
-			if (decision !== 'save') return decision === 'discard';
+			if (decision === 'cancel') return false;
+			if (decision === 'discard') {
+				// What was let go stays unsaved until the page goes, which then leaves none of it behind.
+				for (const { target } of files) target.document.letGo();
+				return true;
+			}
 			const saved = await Promise.all(files.map(({ target }) => saves.save(target, {})));
 			return saved.every(Boolean);
 		};

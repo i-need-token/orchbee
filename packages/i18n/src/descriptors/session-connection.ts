@@ -11,6 +11,10 @@ const REFUSED_VERSIONS =
 
 export const sessionConnectionMessages = defineMessages({
 	disconnected: message('session.connection.disconnected'),
+	editsHeldBack: message(
+		'session.connection.editsHeldBack',
+		'Shown beside Reconnect while a Server serves the Session again: the window does not reconnect by itself, because the reload that reconnects it would lose unsaved edits of open files too large to keep in memory.',
+	),
 	reconnect: message('session.connection.reconnect'),
 	reconnectDescription: message('session.connection.reconnectDescription'),
 	unavailableDescription: message('session.connection.unavailable.description'),

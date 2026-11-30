@@ -1,5 +1,7 @@
 export const enUSSessionConnectionMessages = {
 	'session.connection.disconnected': 'Disconnected',
+	'session.connection.editsHeldBack':
+		'Disconnected: unsaved edits are too large to keep over a reconnect',
 	'session.connection.reconnect': 'Reconnect',
 	'session.connection.reconnectDescription':
 		'Reconnects this window, starting the Orchbee session again if it stopped.',

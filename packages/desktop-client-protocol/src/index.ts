@@ -38,6 +38,7 @@ export {
 } from './desktop-file-drop-contract';
 
 export {
+	DESKTOP_HELD_EDITS_MAXIMUM_LENGTH,
 	DesktopFileHostMainMessageSchema,
 	DesktopFileHostRendererMessageSchema,
 	type DesktopFileHostMainMessage,

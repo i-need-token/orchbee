@@ -210,6 +210,8 @@ the quit or close go ahead, or cancels it and changes nothing else.
   this window to end. Cancelling it stops and starts nothing, and is not reported as a failure.
   Edits the person let go unsaved are not asked about again by the quit or close that follows, unless
   Desktop stays after all, as when the stop fails.
+- The page asks it itself before it shows another Session, stops or deletes the one the window
+  shows, or shows another machine's Session.
 - A second quit, close or leave while the question waits joins it, and a quit joined to a close
   quits.
 - A page that ends, crashes or stops answering while it is asked lets a quit go ahead, since its
@@ -218,6 +220,15 @@ the quit or close go ahead, or cancels it and changes nothing else.
   Windows tells the window, and Linux and macOS tell `powerMonitor`. Nothing is asked from then
   on. The development runtime's restart is never held either.
 - A window started hidden for automation asks nothing that Main would ask.
+
+A reload keeps them instead, as VS Code's hot exit does, because the connection that could save them
+has often ended: as a document ends, its page leaves Main the text, cursor and scroll position of
+every unsaved tab over the file-host port, and the next document of the same Session takes them and
+shows each tab unsaved again, over what the disk holds by then. Main keeps them in memory alone,
+never on disk, until then or until the window closes, at most `DESKTOP_HELD_EDITS_MAXIMUM_LENGTH`
+(16 MiB) as the page encodes them. Main asks the page before a reload of its own. Edits that do not
+fit hold that reload back, and the disconnected status says so; the person's Reconnect then asks the
+question first.
 
 ## State model and invariants
 

@@ -95,6 +95,17 @@ export type FileTabsEvent =
 	| { readonly id: string; readonly type: 'tab-kept' }
 	/** A drag in the row moves and pins a tab; crossing the sticky boundary changes its stickiness. */
 	| { readonly id: string; readonly index: number; readonly type: 'tab-moved' }
+	/**
+	 * A tab whose unsaved edits outlived the overlay that showed it comes back in the place it had,
+	 * unless it is open, and becomes active only if it was.
+	 */
+	| {
+			readonly active: boolean;
+			readonly index: number;
+			readonly input: Extract<FileTabInput, { readonly kind: 'file' | 'untitled' }>;
+			readonly sticky: boolean;
+			readonly type: 'tab-restored';
+	  }
 	| { readonly id: string; readonly type: 'tab-stuck' }
 	| { readonly id: string; readonly type: 'tab-unstuck' }
 	/** The tab's file went missing from disk or came back. */
@@ -540,6 +551,24 @@ function reopen(draft: FileTabsDraft): void {
 	if (last !== undefined) activate(draft, last.id);
 }
 
+/** Brings back a tab with unsaved edits, which are never a preview's. */
+function restore(
+	draft: FileTabsDraft,
+	input: FileTabInput,
+	{ active, index, sticky }: { active: boolean; index: number; sticky: boolean },
+): void {
+	const id = fileTabId(input);
+	if (indexOfTab(draft, id) < 0) {
+		forget(draft, id);
+		const { stickyCount } = draft;
+		const at = sticky ? Math.min(index, stickyCount) : Math.max(index, stickyCount);
+		insert(draft, at, { deleted: false, id, input, unsaved: true });
+		if (sticky) draft.stickyCount += 1;
+	}
+	pin(draft, id);
+	if (active || draft.activeId === null) activate(draft, id);
+}
+
 function decide(
 	draft: FileTabsDraft,
 	pending: PendingFileTabClose,
@@ -581,6 +610,9 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			break;
 		case 'tab-moved':
 			if (move(draft, event.id, event.index)) pin(draft, event.id);
+			break;
+		case 'tab-restored':
+			restore(draft, event.input, event);
 			break;
 		case 'tab-stuck':
 			stick(draft, event.id);

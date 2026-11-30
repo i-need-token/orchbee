@@ -8,10 +8,25 @@ const VIEW_STATE_LIMIT = 100;
 export class CodeEditorViewStates<State> {
 	/** By a file's key: the key of the file it took the place of, until its own state is kept. */
 	private readonly followed = new Map<string, string>();
+	/** By a file's key: reads the state of the editor that shows it. */
+	private readonly shown = new Map<string, () => State | null>();
 	private readonly states = new Map<string, State>();
 
 	public get(key: string): State | undefined {
 		return this.states.get(this.followed.get(key) ?? key);
+	}
+
+	/** Where a file's editor is while it shows, and otherwise where it was left. */
+	public current(key: string): State | undefined {
+		return this.shown.get(key)?.() ?? this.get(key);
+	}
+
+	/** Reads a file's current state from the editor that shows it, until the returned call. */
+	public show(key: string, read: () => State | null): () => void {
+		this.shown.set(key, read);
+		return () => {
+			if (this.shown.get(key) === read) this.shown.delete(key);
+		};
 	}
 
 	/**

@@ -467,8 +467,8 @@ export class CodeEditorFileDocuments<
 	): CodeEditorTextDocument<Model> {
 		const { models } = this.options;
 		return new CodeEditorTextDocument<Model>({
-			createModel: (text) =>
-				models.create(text, path, this.rules?.os === 'windows' ? 'crlf' : 'lf'),
+			createModel: (text, lineBreak) =>
+				models.create(text, path, lineBreak ?? (this.rules?.os === 'windows' ? 'crlf' : 'lf')),
 			encoding,
 			exists: saves?.exists,
 			limit: this.lease?.session.remote === true ? REMOTE_LIMIT : LOCAL_LIMIT,

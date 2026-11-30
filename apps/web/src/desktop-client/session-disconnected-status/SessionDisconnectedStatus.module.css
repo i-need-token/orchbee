@@ -18,6 +18,11 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
+/* The edits that hold a reload back are in the File Overlay, which must not cover the reason. */
+.root[data-held-back] {
+	z-index: var(--ob-ref-layer-toast);
+}
+
 .label {
 	min-inline-size: 0;
 	overflow: hidden;
