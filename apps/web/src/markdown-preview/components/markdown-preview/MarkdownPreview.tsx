@@ -128,7 +128,7 @@ export function MarkdownPreview({
 					<MarkdownContent generation={generation} ref={content} render={render} text={shown} />
 				</MarkdownPreviewPortsContext>
 			</ContextMenuTrigger>
-			<ContextMenuContent finalFocus={finalFocus} positionerClassName={styles['layer']}>
+			<ContextMenuContent finalFocus={finalFocus}>
 				{menu.overImage ? (
 					<>
 						<ContextMenuItem onClick={menu.copyImage}>

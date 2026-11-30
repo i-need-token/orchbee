@@ -56,9 +56,8 @@ not implement parallel mutations for those invocation paths.
   keyboard and scrolls the rows at `--ob-ref-size-menu-list`.
 - Use the shared overlay surface, radius, shadow, padding, and collision behavior from
   `@orchbee/ui`; feature styles do not redraw the menu container.
-- A portaled menu opened from a modal, or from a surface on `--ob-ref-layer-overlay`, participates
-  in `--ob-ref-layer-modal` through the shared positioner-layer override. The feature passes a CSS
-  Module class to the primitive; it does not assign a one-off `z-index` to the popup.
+- The primitives show every menu in `--ob-ref-layer-modal`, above a modal or an overlay it opens from
+  or over. Features do not assign a menu a layer or a `z-index`.
 - Every actionable command has a leading semantic `ProductIcon`. A checkbox or radio selection
   indicator may replace it only when the command has no separate action metaphor.
 - Group labels and separators are structural and do not receive decorative action icons.

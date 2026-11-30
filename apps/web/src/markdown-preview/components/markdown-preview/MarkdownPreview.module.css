@@ -19,8 +19,3 @@
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
-
-/* Above the overlay that shows the preview. */
-.layer {
-	z-index: var(--ob-ref-layer-modal);
-}

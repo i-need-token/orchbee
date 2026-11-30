@@ -20,8 +20,7 @@ interface VirtualTreeMenuProps<K, T> {
 
 /**
  * A tree with its context menu as VS Code draws it: rows of text without icons, each with its keys,
- * in groups with a separator between each two. It fills its container, and the menu opens over the
- * file overlay, which may lie under where it opens.
+ * in groups with a separator between each two. It fills its container.
  */
 export function VirtualTreeMenu<K, T>({ children, menu }: VirtualTreeMenuProps<K, T>): ReactNode {
 	const { choose, finalFocus, groups, onTriggerContextMenu } = menu;
@@ -31,7 +30,7 @@ export function VirtualTreeMenu<K, T>({ children, menu }: VirtualTreeMenuProps<K
 				{children}
 			</ContextMenuTrigger>
 			{groups.length === 0 ? null : (
-				<ContextMenuContent finalFocus={finalFocus} positionerClassName={styles['layer']}>
+				<ContextMenuContent finalFocus={finalFocus}>
 					{groups.map((group, index) => (
 						<Fragment key={group[0]?.id ?? index}>
 							{index > 0 ? <ContextMenuSeparator /> : null}

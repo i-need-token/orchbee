@@ -10,7 +10,6 @@ import type {
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 } from '../../../../../../../../../../file-overlay-contract';
-import styles from './FileTabEditorMenu.module.css';
 
 interface FileTabEditorMenuProps {
 	readonly entries: readonly FileOverlayMenuEntry[];
@@ -20,7 +19,7 @@ interface FileTabEditorMenuProps {
 
 /**
  * The text editor's menu, which shows VS Code's editor context menu: its items in VS Code's groups,
- * with VS Code's labels and keys. It shows above the overlay.
+ * with VS Code's labels and keys.
  */
 export function FileTabEditorMenu({
 	entries,
@@ -28,7 +27,7 @@ export function FileTabEditorMenu({
 	onChoose,
 }: FileTabEditorMenuProps): ReactNode {
 	return (
-		<ContextMenuContent finalFocus={finalFocus} positionerClassName={styles['layer']}>
+		<ContextMenuContent finalFocus={finalFocus}>
 			{entries.map((entry) =>
 				entry.kind === 'separator' ? (
 					<ContextMenuSeparator key={entry.id} />

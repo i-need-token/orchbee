@@ -191,11 +191,7 @@ function MoreActions({ tabId }: { readonly tabId: string }): ReactNode {
 				>
 					<ProductIcon name='ellipsis' />
 				</DropdownMenuTrigger>
-				<DropdownMenuContent
-					align='end'
-					finalFocus={finalFocus}
-					positionerClassName={styles['layer']}
-				>
+				<DropdownMenuContent align='end' finalFocus={finalFocus}>
 					{menu.entries.map((entry) =>
 						entry.kind === 'separator' ? (
 							<DropdownMenuSeparator key={entry.id} />

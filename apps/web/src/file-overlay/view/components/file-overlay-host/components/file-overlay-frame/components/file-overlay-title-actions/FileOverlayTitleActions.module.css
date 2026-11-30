@@ -12,8 +12,3 @@
 .action:is(:hover, :focus-visible, [data-popup-open]) {
 	color: var(--ob-sys-color-icon-hover);
 }
-
-/* More Actions shows above the overlay, as the tab menu does. */
-.layer {
-	z-index: var(--ob-ref-layer-modal);
-}

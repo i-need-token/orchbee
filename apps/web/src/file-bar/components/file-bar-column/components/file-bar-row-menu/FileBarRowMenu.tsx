@@ -8,7 +8,6 @@ import {
 import type { ReactNode } from 'react';
 
 import type { FileBarRowMenuEntry } from '../../../../file-bar-contract';
-import styles from './FileBarRowMenu.module.css';
 
 interface FileBarRowMenuProps {
 	readonly entries: readonly FileBarRowMenuEntry[];
@@ -18,12 +17,11 @@ interface FileBarRowMenuProps {
 
 /**
  * The toggles row's menu as VS Code draws its activity bar menu: rows of text without icons, a check
- * on each view whose toggle shows, and each item's shortcut. It shows above the file overlay, whose
- * tiers start below the row.
+ * on each view whose toggle shows, and each item's shortcut.
  */
 export function FileBarRowMenu({ entries, finalFocus, onChoose }: FileBarRowMenuProps): ReactNode {
 	return (
-		<ContextMenuContent finalFocus={finalFocus} positionerClassName={styles['layer']}>
+		<ContextMenuContent finalFocus={finalFocus}>
 			{entries.map((entry) => {
 				switch (entry.kind) {
 					case 'separator':
