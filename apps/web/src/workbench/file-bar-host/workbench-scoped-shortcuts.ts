@@ -779,6 +779,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	},
 	explorerPaste: {
 		actionId: FILE_EXPLORER_ACTION_IDS.paste,
+		browserPastes: true,
 		defaults: {
 			apple: [chord('KeyV', ['mod'])],
 			standard: [chord('KeyV', ['mod'])],

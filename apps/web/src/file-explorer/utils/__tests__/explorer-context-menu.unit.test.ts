@@ -193,7 +193,7 @@ async function createHarness() {
 		},
 		findInFolders: () => undefined,
 		localFileHost: {
-			droppedPaths: () => Promise.resolve(null),
+			arrivingPaths: () => Promise.resolve(null),
 			reveal: (path) => revealed.push(path),
 			saveAs: () => Promise.resolve(null),
 			system: 'windows',
@@ -236,6 +236,7 @@ async function createHarness() {
 		edit: new ExplorerEdit(),
 		elements: new ExplorerUndoElements(context),
 		focusTree: () => undefined,
+		markClipboard: () => null,
 	});
 	registerExplorerFileActions({ commands, scope, typedRuntime });
 	const runs: Promise<unknown>[] = [];

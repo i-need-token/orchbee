@@ -32,7 +32,10 @@ type FormatMessage = (
 type ShownTree = Extract<ExplorerTreeState, { readonly kind: 'tree' }>;
 
 /** The questions that Do not ask me again turns off, by the setting that asks them. */
-type ExplorerQuestionSetting = 'explorer.confirm_delete' | 'explorer.confirm_drag_and_drop';
+type ExplorerQuestionSetting =
+	| 'explorer.confirm_delete'
+	| 'explorer.confirm_drag_and_drop'
+	| 'explorer.confirm_paste_native';
 
 export interface ExplorerFileContextOptions {
 	readonly formatMessage: FormatMessage;
@@ -204,6 +207,20 @@ export class ExplorerFileContext {
 			for (const path of paths) await this.open(path, rules, false);
 		}
 		await this.open(first, rules, true);
+	}
+
+	/**
+	 * Selects the first item a paste brought, and opens it pinned when it is the only one and a file,
+	 * while the tree keeps the keys.
+	 */
+	async showPasted(path: string, only: boolean, rules: FilePathRules): Promise<void> {
+		await this.tree.select(path);
+		const shown = this.shown();
+		if (!only || shown === null || this.signal.aborted) return;
+		const item = explorerFocusedItem(shown.model);
+		if (item === null || item.directory) return;
+		if (filePathKey(item.path, rules) !== filePathKey(path, rules)) return;
+		void this.open(path, rules, false);
 	}
 
 	/** Reports a failure in a card. */

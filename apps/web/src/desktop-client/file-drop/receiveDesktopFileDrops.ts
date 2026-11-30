@@ -1,20 +1,20 @@
 import { DesktopFileDropWindowMessageSchema } from '@orchbee/desktop-client-protocol';
 
-/** A drop of files as the preload tells the page of it. */
+/** A drop or a paste of files as the preload tells the page of it. */
 interface DesktopFileDrop {
-	/** Where each dropped file is, in the drop's order; empty for one that is nowhere on disk. */
+	/** Where each file is, in its order; empty for one that is nowhere on disk. */
 	readonly paths: readonly string[];
 	/** The paths as a terminal types them; empty for none. */
 	readonly text: string;
 }
 
-/** How long a target waits for the preload's message after a drop; it arrives in the next task. */
+/** How long a target waits for the preload's message; it arrives in the next task. */
 const FILE_DROP_WAIT_MILLISECONDS = 1000;
 
 /**
- * Gives each target that takes a drop of files what the preload posted for that drop. The preload
- * posts before the page's drop listener runs, and the message arrives once that listener returns, so
- * each wait takes the next message; one nobody waits for came from a drop no target took.
+ * Gives each target that takes a drop or a paste of files what the preload posted for it. The preload
+ * posts before the page's listener runs, and the message arrives once that listener returns, so each
+ * wait takes the next message; one nobody waits for came from a drop or a paste no target took.
  */
 export function receiveDesktopFileDrops(
 	targetWindow: Window,

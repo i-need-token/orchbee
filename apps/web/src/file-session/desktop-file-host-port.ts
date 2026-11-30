@@ -5,10 +5,10 @@ type DesktopFileHostSystem = 'linux' | 'macos' | 'windows';
 export interface DesktopLocalFileHost {
 	readonly system: DesktopFileHostSystem;
 	/**
-	 * Where the files of the drop being handled are on this computer, in the drop's order, empty for
-	 * one that is nowhere on disk; null when Desktop does not tell. Call it while the drop event runs.
+	 * Where the files of the drop or the paste being handled are on this computer, in its order, empty
+	 * for one that is nowhere on disk; null when Desktop does not tell. Call it while the event runs.
 	 */
-	droppedPaths(): Promise<readonly string[] | null>;
+	arrivingPaths(): Promise<readonly string[] | null>;
 	/** Shows the file or folder at a path on this computer selected in the system's file manager. */
 	reveal(path: string): void;
 	/**

@@ -516,6 +516,12 @@ export interface WorkbenchScopedShortcutName {
  */
 export interface WorkbenchScopedShortcutDefinition {
 	readonly actionId: string;
+	/**
+	 * Whether the widget pastes on the browser's `paste` event, which alone brings what the clipboard
+	 * holds. The press the browser pastes on then goes on to the browser and runs no Action, while keys
+	 * a person chose instead run it.
+	 */
+	readonly browserPastes?: boolean;
 	readonly defaults: Readonly<Partial<Record<WorkbenchShortcutPlatform, KeyboardShortcutSequence>>>;
 	/**
 	 * Whether a code editor's key applies only while the editor's text has the keys, and not while

@@ -947,6 +947,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Explorer asks before it pastes files copied outside Orchbee.",
     )
+    .page()
     .clients(DESKTOP)
     .unreferenced(),
     key(

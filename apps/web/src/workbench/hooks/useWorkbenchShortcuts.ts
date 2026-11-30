@@ -15,6 +15,7 @@ import {
 	type WorkbenchKeyboardScopeRegistry,
 } from '../../workbench-keyboard-scopes';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
+import { isBrowserPastePress } from '../utils/isBrowserPastePress';
 import {
 	isWorkbenchExclusiveFocusTarget,
 	isWorkbenchTerminalTarget,
@@ -71,7 +72,8 @@ const WORKBENCH_TARGET: WorkbenchShortcutTarget = { kind: 'workbench' };
  *
  * It listens in the document's capture phase. A window shortcut keeps its key from the focused
  * element; every other key it takes also skips the document's later listeners, as a configured
- * command's key always has, so the terminal's bindings never see it.
+ * command's key always has, so the terminal's bindings never see it. A press the browser pastes on
+ * stays the browser's where the widget pastes on its event.
  */
 export function useWorkbenchShortcuts(
 	active: boolean,
@@ -140,6 +142,13 @@ export function useWorkbenchShortcuts(
 				},
 			);
 		}
+		const pastes = isBrowserPastePress(event, platform);
+		if (event.repeat && pastes && frames.some(({ bindings: held }) => held.some(browserPastes))) {
+			// The browser pastes on every repeat of a held key, and a shortcut runs once.
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			return;
+		}
 		const now = Date.now();
 		const resolution = resolveKeyboardScopes(
 			{ event, frames, now, pending: pending.current, platform },
@@ -148,6 +157,7 @@ export function useWorkbenchShortcuts(
 					case 'configured-command':
 						return invokeConfiguredCommandKey(event);
 					case 'scoped':
+						if (pastes && target.definition.browserPastes === true) return true;
 						return scopes?.invoke(target.definition, target.actionScope) ?? false;
 					case 'workbench': {
 						const binding = resolveWorkbenchShortcut(event, platform, bindings);
@@ -185,6 +195,10 @@ export function useWorkbenchShortcuts(
 					event.stopPropagation();
 					return;
 				}
+				if (pastes && browserPastes(resolution)) {
+					event.stopImmediatePropagation();
+					return;
+				}
 				break;
 		}
 		event.preventDefault();
@@ -205,6 +219,11 @@ export function useWorkbenchShortcuts(
 		};
 	}, [forgetSequence, handleKeyDown]);
 	return rootReference;
+}
+
+/** Whether a widget's shortcut leaves the press the browser pastes on to the browser. */
+function browserPastes({ target }: { readonly target: WorkbenchShortcutTarget }): boolean {
+	return target.kind === 'scoped' && target.definition.browserPastes === true;
 }
 
 type ScopedBindingGroups = ReadonlyMap<

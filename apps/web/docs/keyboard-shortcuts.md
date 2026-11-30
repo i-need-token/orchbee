@@ -210,6 +210,12 @@ where `yields` lists the chords the editor binds itself. A widget that handles k
 them in the same field, which no wider row takes from it once its own rows have passed; a
 `VirtualTree` registers its list keys there (see [Virtual tree](virtual-tree.md)).
 
+A widget that pastes what the system clipboard holds sets `browserPastes` on its row, because only
+the browser's `paste` event brings it. The press the browser pastes on, `Cmd+V` or `Ctrl+V`, then
+goes on to the browser without reaching any other listener and runs no Action, once while it is held,
+and the widget handles the event. A key a person chose instead runs the Action, as in
+[terminal paste routing](#terminal-paste-routing).
+
 A row's keys follow its scope's rule. The window, `shell`, keeps a modifier other than Shift,
 because a focused terminal receives every key the window does not take. The File Bar, the overlay,
 a code editor and a picker also take a function key alone or with Shift, and a widget takes any key

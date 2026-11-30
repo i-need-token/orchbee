@@ -52,6 +52,8 @@ interface ExplorerFiles {
 	readonly port: MemoryFileSessionPort;
 	/** The content of each of these paths; null for one where nothing stands. */
 	readonly read: (...paths: readonly string[]) => Promise<readonly (string | null)[]>;
+	/** Makes the row of a path the one Paste acts on. */
+	readonly select: (path: string) => Promise<void>;
 	readonly transfers: ExplorerFileTransfers;
 }
 
@@ -190,6 +192,7 @@ export async function createExplorerFiles(files: readonly string[]): Promise<Exp
 					return result.value.kind === 'text' ? result.value.text : '';
 				}),
 			),
+		select: (path) => answered(tree.select(path)),
 		transfers: new ExplorerFileTransfers({ context, elements: undoElements }),
 	};
 }

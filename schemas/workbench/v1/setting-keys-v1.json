@@ -801,7 +801,7 @@
 			"effect": "immediate",
 			"category": "file-bar",
 			"group": "explorer",
-			"page": false
+			"page": true
 		},
 		{
 			"path": "explorer.auto_open_dropped_file",

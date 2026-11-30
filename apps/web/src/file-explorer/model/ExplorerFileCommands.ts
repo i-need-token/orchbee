@@ -6,7 +6,6 @@ import {
 	filePathKey,
 	filePathName,
 	filePathParent,
-	isFilePathWithin,
 } from '../../file-session';
 import { EXPLORER_UNDO_SOURCE } from '../constants/explorer-undo-source';
 import type { ExplorerCopiedFiles, ExplorerMovedFile } from '../types/explorer-file-operations';
@@ -18,6 +17,7 @@ import type { ExplorerFileContext } from './ExplorerFileContext';
 import type { ExplorerItem } from './explorer-item';
 import { validateExplorerName, wellFormedExplorerName } from './explorer-name-validation';
 import { explorerFocusedItem } from './explorerFocusedItem';
+import { explorerPasteFolders } from './explorerPasteFolders';
 import type { ExplorerUndoElements } from './ExplorerUndoElements';
 import { filePathParents } from './filePathParents';
 import { isNameableItem } from './isNameableItem';
@@ -32,6 +32,8 @@ interface ExplorerFileCommandsOptions {
 	readonly elements: ExplorerUndoElements;
 	/** Gives the keys back to the tree, as VS Code's Explorer does once an edit ends. */
 	readonly focusTree: () => void;
+	/** Marks the system clipboard as holding what was cut or copied; null when it could not. */
+	readonly markClipboard: () => string | null;
 }
 
 /** Whether VS Code's delete question names one file, one folder or several items. */
@@ -76,12 +78,14 @@ export class ExplorerFileCommands {
 	readonly #edit: ExplorerEdit;
 	readonly #elements: ExplorerUndoElements;
 	readonly #focusTree: () => void;
+	readonly #markClipboard: () => string | null;
 
 	constructor(options: ExplorerFileCommandsOptions) {
 		this.#context = options.context;
 		this.#edit = options.edit;
 		this.#elements = options.elements;
 		this.#focusTree = options.focusTree;
+		this.#markClipboard = options.markClipboard;
 	}
 
 	/** Whether the session may change files. */
@@ -200,7 +204,8 @@ export class ExplorerFileCommands {
 
 	/**
 	 * VS Code's Cut and Copy: what its commands act on becomes the window's Explorer clipboard and
-	 * the connection's, which a paste reads; cut rows dim until a paste moves them.
+	 * the connection's, which a paste reads, and replaces what the system's holds; cut rows dim until
+	 * a paste moves them.
 	 */
 	copy(cut: boolean): void {
 		const { machine, operations, workspaceId } = this.#context;
@@ -208,7 +213,8 @@ export class ExplorerFileCommands {
 		if (shown === null || (cut && !this.editable)) return;
 		const paths = this.#context.contextItems().map((item) => item.path);
 		if (paths.length === 0) return;
-		operations.clipboard.set({ cut, machine, paths, rules: shown.rules, workspaceId });
+		const mark = this.#markClipboard();
+		operations.clipboard.set({ cut, machine, mark, paths, rules: shown.rules, workspaceId });
 		this.#context.shareClipboard(paths, cut);
 	}
 
@@ -353,27 +359,15 @@ export class ExplorerFileCommands {
 
 	async #paste(shown: ShownTree, copied: ExplorerCopiedFiles): Promise<void> {
 		const { rules } = shown;
-		const { format, operations, signal, stack, tree, workspaceId } = this.#context;
-		const focused = explorerFocusedItem(shown.model);
-		const element = focused !== null && isNameableItem(focused) ? focused : null;
-		const elementPath = element?.path ?? shown.root;
-		const elementKey = filePathKey(elementPath, rules);
-		const ancestor = copied.paths.some(
-			(source) =>
-				filePathKey(source, rules) !== elementKey && isFilePathWithin(elementPath, source, rules),
-		);
-		if (ancestor) {
+		const { format, operations, stack, tree, workspaceId } = this.#context;
+		const into = explorerPasteFolders(shown, copied.paths);
+		if (into === null) {
 			this.#context.report(format(fileExplorerMessages.pasteAncestor));
 			return;
 		}
-		const into =
-			element === null || element.directory
-				? elementPath
-				: (filePathParent(elementPath, rules) ?? shown.root);
-		const onItself = filePathParent(elementPath, rules) ?? shown.root;
 		const targets = new Map<string, string[]>();
-		for (const source of copied.paths) {
-			const target = filePathKey(source, rules) === elementKey ? onItself : into;
+		for (const [index, source] of copied.paths.entries()) {
+			const target = into[index] ?? shown.root;
 			const sources = targets.get(target);
 			if (sources === undefined) targets.set(target, [source]);
 			else sources.push(source);
@@ -426,17 +420,7 @@ export class ExplorerFileCommands {
 			);
 		}
 		await tree.settle(folders);
-		await tree.select(first.to);
-		if (pasted.length !== 1 || signal.aborted) return;
-		const selected = this.#context.shown();
-		const file = selected === null ? null : explorerFocusedItem(selected.model);
-		if (
-			file !== null &&
-			!file.directory &&
-			filePathKey(file.path, rules) === filePathKey(first.to, rules)
-		) {
-			void this.#context.open(first.to, rules, false);
-		}
+		await this.#context.showPasted(first.to, pasted.length === 1, rules);
 	}
 
 	#reportPaste(failure: ExplorerFileFailure | null, rules: FilePathRules): void {

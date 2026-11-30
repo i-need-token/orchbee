@@ -21,6 +21,8 @@ interface ExplorerFileCommandsOptions {
 	readonly edit: ExplorerEdit;
 	/** Gives the keys back to the tree. */
 	readonly focusTree: () => void;
+	/** Marks the system clipboard as holding what was cut or copied; null when it could not. */
+	readonly markClipboard: () => string | null;
 	readonly notifications: FileExplorerNotifications;
 	readonly openFile: FileOverlayOpenFile;
 	readonly operations: ExplorerFileOperations;
@@ -48,6 +50,7 @@ interface ExplorerTreeFiles {
 export function useExplorerFileCommands({
 	edit,
 	focusTree,
+	markClipboard,
 	notifications,
 	openFile,
 	operations,
@@ -84,7 +87,13 @@ export function useExplorerFileCommands({
 			tree,
 		});
 		const elements = new ExplorerUndoElements(context);
-		const commands = new ExplorerFileCommands({ context, edit, elements, focusTree });
+		const commands = new ExplorerFileCommands({
+			context,
+			edit,
+			elements,
+			focusTree,
+			markClipboard,
+		});
 		setFiles({
 			commands,
 			imports: new ExplorerFileImports({ context, elements }),
@@ -99,6 +108,7 @@ export function useExplorerFileCommands({
 		edit,
 		focusTree,
 		formatMessage,
+		markClipboard,
 		notify,
 		open,
 		operations,

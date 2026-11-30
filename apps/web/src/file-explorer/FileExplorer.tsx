@@ -36,6 +36,7 @@ import { useExplorerFocus } from './hooks/useExplorerFocus';
 import { useExplorerGitDecorations } from './hooks/useExplorerGitDecorations';
 import { useExplorerMenu } from './hooks/useExplorerMenu';
 import { useExplorerOpen } from './hooks/useExplorerOpen';
+import { useExplorerPaste } from './hooks/useExplorerPaste';
 import { useExplorerShown } from './hooks/useExplorerShown';
 import { useExplorerTree } from './hooks/useExplorerTree';
 import { useFileExplorerActions } from './hooks/useFileExplorerActions';
@@ -53,6 +54,7 @@ import type { FileExplorerFocus } from './types/file-explorer-focus';
 import type { FileExplorerNotifications } from './types/file-explorer-notifications';
 import { buildExplorerMenu } from './utils/buildExplorerMenu';
 import { canTakeFocus } from './utils/canTakeFocus';
+import { markClipboard } from './utils/explorer-clipboard-mark';
 import styles from './FileExplorer.module.css';
 
 export interface FileExplorerProps {
@@ -134,10 +136,10 @@ function hasFileIcon(row: VirtualTreeRow<string, ExplorerItem>): boolean {
  * files in the file overlay and follows the overlay's active tab, its rows carry VS Code's Git
  * decorations from the status Source Control reads, and they drag as the File Bar's files and folders,
  * which its tree takes as VS Code's does: a drop moves them, and copies them with the copy key held.
- * A drop of files from outside Orchbee copies them in. Its context menu holds the commands of VS Code's that Orchbee offers, among them VS Code's file
- * operations, which name items in their rows, ask VS Code's questions in a dialog and undo through
- * the Workspace's stack. Escape returns the keys to the current terminal once VS Code's Escape has
- * nothing left to do in the tree.
+ * A drop or a paste of files from outside Orchbee copies them in. Its context menu holds the commands
+ * of VS Code's that Orchbee offers, among them VS Code's file operations, which name items in their
+ * rows, ask VS Code's questions in a dialog and undo through the Workspace's stack. Escape returns the
+ * keys to the current terminal once VS Code's Escape has nothing left to do in the tree.
  */
 export function FileExplorer({
 	actionRuntime,
@@ -214,9 +216,14 @@ export function FileExplorer({
 		const frame = treeReference.current;
 		if (canTakeFocus(frame)) frame.focus({ preventScroll: true });
 	});
+	const markSystemClipboard = useMemoizedFn(() => {
+		const ownerDocument = rootReference.current?.ownerDocument;
+		return ownerDocument === undefined ? null : markClipboard(ownerDocument);
+	});
 	const files = useExplorerFileCommands({
 		edit,
 		focusTree,
+		markClipboard: markSystemClipboard,
 		notifications,
 		openFile,
 		operations: fileOperations,
@@ -227,10 +234,13 @@ export function FileExplorer({
 		tree,
 	});
 	const fileCommands = files?.commands ?? null;
-	const droppedPaths = useMemoizedFn(() => localFileHost?.droppedPaths() ?? Promise.resolve(null));
+	const editableFiles = fileCommands?.editable === true ? files : null;
+	const arrivingPaths = useMemoizedFn(
+		() => localFileHost?.arrivingPaths() ?? Promise.resolve(null),
+	);
 	const dragAndDrop = useExplorerDrag({
-		droppedPaths,
-		files: fileCommands?.editable === true ? files : null,
+		arrivingPaths,
+		files: editableFiles,
 		platform,
 		state,
 		workspaceId: session?.workspaceId ?? '',
@@ -239,6 +249,13 @@ export function FileExplorer({
 		commands: fileCommands,
 		scope: commands.scope,
 		typedRuntime: commands.actions,
+	});
+	const onPaste = useExplorerPaste({
+		arrivingPaths,
+		clipboard,
+		imports: editableFiles?.imports ?? null,
+		paste: fileActions.paste,
+		treeReference,
 	});
 	// VS Code's Escape calls a cut off before it clears the tree's selection.
 	const cancelCut = useMemoizedFn(() => fileCommands?.cancelCut() === true);
@@ -302,6 +319,7 @@ export function FileExplorer({
 			className={styles['root']}
 			data-slot='file-explorer'
 			onKeyDown={onKeyDown}
+			onPaste={onPaste}
 			ref={rootReference}
 			tabIndex={-1}
 		>

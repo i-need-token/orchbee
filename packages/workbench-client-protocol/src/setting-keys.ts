@@ -815,7 +815,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'file-bar',
 			group: 'explorer',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'explorer.auto_open_dropped_file',

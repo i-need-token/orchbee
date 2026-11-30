@@ -271,9 +271,17 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.paste.ancestor',
 		'Error notification when a paste would put a folder inside itself, as VS Code words it.',
 	),
+	pasteConfirm: message(
+		'fileExplorer.paste.confirm',
+		'Button in the Explorer’s question that pastes the files copied outside Orchbee, as VS Code words it.',
+	),
 	pasteFailed: message(
 		'fileExplorer.paste.failed',
 		'Error notification when the Explorer could not copy or move an item a paste took; {name} is the item’s name and {reason} one of the failure reasons, in lowercase.',
+	),
+	pasteQuestion: message(
+		'fileExplorer.paste.question',
+		'Title in the Explorer’s question before it pastes files copied outside Orchbee, as VS Code words it; {count} is how many items and {name} the one item’s name.',
 	),
 	progress: message(
 		'fileExplorer.progress.label',
@@ -290,6 +298,10 @@ export const fileExplorerMessages = defineMessages({
 	progressMoving: message(
 		'fileExplorer.progress.moving',
 		'Notification with a Cancel button while the Explorer moves several items that take a while, as VS Code words it; {shape} is folders, files or mixed, and {count} how many.',
+	),
+	progressPasting: message(
+		'fileExplorer.progress.pasting',
+		'Notification with a Cancel button while the Explorer copies in files pasted from outside Orchbee and it takes a while, as VS Code words it; {count} is how many items were pasted and {name} the one item’s name.',
 	),
 	questionCancel: message(
 		'fileExplorer.question.cancel',

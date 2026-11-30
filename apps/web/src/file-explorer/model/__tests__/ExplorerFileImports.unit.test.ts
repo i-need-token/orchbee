@@ -241,3 +241,46 @@ describe('drops on the Explorer from outside Orchbee', () => {
 		expect(harness.opened).toEqual(['/w/into/a.txt']);
 	});
 });
+
+describe('pastes of files copied outside Orchbee', () => {
+	it('ask first, and then take the next free names where the focused row says', async () => {
+		const harness = await createExplorerFiles(['/w/into/a.txt', '/w/into/lib/x.ts']);
+		await harness.select('/w/into/a.txt');
+		const items = incoming({
+			'a.txt': 'new a',
+			lib: [new OutsideEntry('y.ts', outsideFile('y.ts', 'new y'))],
+		});
+		const asked = 'Are you sure you want to paste the following 2 items?';
+		const declined = harness.imports.paste(items, ELSEWHERE);
+		expect(await harness.answer('cancel')).toBe(asked);
+		await harness.answered(declined);
+		expect(harness.elements).toEqual([]);
+		const pasted = harness.imports.paste(items, ELSEWHERE);
+		expect(await harness.answer('primary')).toBe(asked);
+		await harness.answered(pasted);
+		expect(
+			await harness.read('/w/into/a.txt', '/w/into/a copy.txt', '/w/into/lib copy/y.ts'),
+		).toEqual(['text of /w/into/a.txt', 'new a', 'new y']);
+		expect(harness.opened).toEqual([]);
+		expect(harness.elements).toMatchObject([{ confirmBeforeUndo: true, label: 'Paste 2 files' }]);
+		expect(harness.cards).toEqual([]);
+	});
+
+	it('put an item beside itself and refuse one that holds the focused row', async () => {
+		const harness = await createExplorerFiles(['/w/lib/sub/x.ts']);
+		const paste = async (source: string): Promise<void> => {
+			const pasted = harness.imports.paste(incoming({ lib: [] }), Promise.resolve([source]));
+			expect(await harness.answer('primary')).toBe('Are you sure you want to paste “lib”?');
+			await harness.answered(pasted);
+		};
+		await harness.select('/w/lib/sub');
+		await paste('/w/lib');
+		expect(harness.cards.map(({ message }) => message)).toEqual([
+			'File to paste is an ancestor of the destination folder',
+		]);
+		expect(harness.elements).toEqual([]);
+		await harness.select('/w/lib');
+		await paste('/w/lib');
+		expect(harness.elements.map(({ label }) => label)).toEqual(['Paste lib copy']);
+	});
+});

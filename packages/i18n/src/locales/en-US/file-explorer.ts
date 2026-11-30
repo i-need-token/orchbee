@@ -91,7 +91,10 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.name.whitespace': 'Leading or trailing whitespace detected in file or folder name.',
 	'fileExplorer.nameInput.label': 'Type file name. Press Enter to confirm or Escape to cancel.',
 	'fileExplorer.paste.ancestor': 'File to paste is an ancestor of the destination folder',
+	'fileExplorer.paste.confirm': 'Paste',
 	'fileExplorer.paste.failed': 'Unable to paste “{name}” ({reason})',
+	'fileExplorer.paste.question':
+		'{count, plural, =1 {Are you sure you want to paste “{name}”?} other {Are you sure you want to paste the following # items?}}',
 	'fileExplorer.progress.copying':
 		'{shape, select, folders {Copying {count} folders} files {Copying {count} files} other {Copying {count} files and folders}}',
 	'fileExplorer.progress.importing':
@@ -99,6 +102,7 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.progress.label': 'Loading folders',
 	'fileExplorer.progress.moving':
 		'{shape, select, folders {Moving {count} folders} files {Moving {count} files} other {Moving {count} files and folders}}',
+	'fileExplorer.progress.pasting': '{count, plural, =1 {Copying {name}} other {Copying # files}}',
 	'fileExplorer.question.cancel': 'Cancel',
 	'fileExplorer.question.doNotAskAgain': 'Do not ask me again',
 	'fileExplorer.question.irreversible': 'This action is irreversible!',

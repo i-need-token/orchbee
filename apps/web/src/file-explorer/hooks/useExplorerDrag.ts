@@ -21,13 +21,13 @@ interface ExplorerDropFiles {
 }
 
 interface ExplorerDragOptions {
-	/** What drops on the tree run; null where its files cannot change, which refuses them. */
-	readonly files: ExplorerDropFiles | null;
 	/**
 	 * Where the files of the drop being handled are on the machine that holds the tree, in its order;
 	 * null when that is another machine.
 	 */
-	readonly droppedPaths: () => Promise<readonly string[] | null>;
+	readonly arrivingPaths: () => Promise<readonly string[] | null>;
+	/** What drops on the tree run; null where its files cannot change, which refuses them. */
+	readonly files: ExplorerDropFiles | null;
 	/** Which platform's key makes a drop copy: Option on a Mac, Ctrl elsewhere. */
 	readonly platform: KeyboardShortcutPlatform;
 	readonly state: ExplorerTreeState;
@@ -48,7 +48,7 @@ interface DraggedItems {
  * copies the files in, as VS Code's does; it refuses every other.
  */
 export function useExplorerDrag({
-	droppedPaths,
+	arrivingPaths,
 	files,
 	platform,
 	state,
@@ -66,7 +66,6 @@ export function useExplorerDrag({
 		const own = dragged.current;
 		return own !== null && FILE_DRAG.read(drag) === own.drag ? own.items : null;
 	});
-	const sources = useMemoizedFn(() => droppedPaths());
 	return useMemo<VirtualTreeDragAndDrop<string, ExplorerItem> | undefined>(() => {
 		if (root === null || rules === null) return undefined;
 		const drag = (rows: readonly VirtualTreeSegment<string, ExplorerItem>[]) => {
@@ -90,7 +89,7 @@ export function useExplorerDrag({
 			drop: (active, target) => {
 				const item = target?.element ?? null;
 				const transfer = SYSTEM_FILE_DRAG.read(active)?.transfer;
-				if (transfer) void imports.drop(incomingItems(transfer), item, sources());
+				if (transfer) void imports.drop(incomingItems(transfer), item, arrivingPaths());
 				const items = itemsOf(active);
 				if (items !== null) void transfers.drop(items, item, copies(active));
 			},
@@ -102,5 +101,5 @@ export function useExplorerDrag({
 				return explorerDropReaction(items, item, { copies: copies(active), root, rules });
 			},
 		};
-	}, [copies, files, intl, itemsOf, root, rules, sources, workspaceId]);
+	}, [arrivingPaths, copies, files, intl, itemsOf, root, rules, workspaceId]);
 }

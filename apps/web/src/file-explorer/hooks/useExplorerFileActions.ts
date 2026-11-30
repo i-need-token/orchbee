@@ -16,10 +16,11 @@ interface UseExplorerFileActionsOptions {
 	readonly typedRuntime: TypedActionRuntime<FileExplorerActionCatalog>;
 }
 
-/** The header's New File and New Folder, each running its Action as a press. */
+/** The header's New File and New Folder, and the tree's paste, each running its Action. */
 interface ExplorerFileActionPresses {
 	readonly newFile: () => void;
 	readonly newFolder: () => void;
+	readonly paste: () => void;
 }
 
 /** The Explorer's file operations as Actions in its own scope, registered while it shows. */
@@ -35,13 +36,18 @@ export function useExplorerFileActions({
 		};
 	}, [commands, scope, typedRuntime]);
 	return React.useMemo(() => {
-		// The handlers cannot fail, and an unavailable Action is a disabled button, so no outcome shows.
-		const press = (actionId: ActionCatalogId<FileExplorerActionCatalog>): void => {
-			typedRuntime.execute(actionId, undefined, { scope, source: 'button' });
+		// The handlers cannot fail, and an unavailable Action is a disabled button or a key that does
+		// nothing, so no outcome shows.
+		const run = (
+			actionId: ActionCatalogId<FileExplorerActionCatalog>,
+			source: 'button' | 'keyboard',
+		): void => {
+			typedRuntime.execute(actionId, undefined, { scope, source });
 		};
 		return {
-			newFile: () => press(FILE_EXPLORER_ACTION_IDS.newFile),
-			newFolder: () => press(FILE_EXPLORER_ACTION_IDS.newFolder),
+			newFile: () => run(FILE_EXPLORER_ACTION_IDS.newFile, 'button'),
+			newFolder: () => run(FILE_EXPLORER_ACTION_IDS.newFolder, 'button'),
+			paste: () => run(FILE_EXPLORER_ACTION_IDS.paste, 'keyboard'),
 		};
 	}, [scope, typedRuntime]);
 }

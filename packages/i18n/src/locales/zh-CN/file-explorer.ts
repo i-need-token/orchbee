@@ -87,7 +87,10 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.name.whitespace': '文件或文件夹名称的开头或结尾有空白字符。',
 	'fileExplorer.nameInput.label': '键入文件名。按 Enter 确认，按 Esc 取消。',
 	'fileExplorer.paste.ancestor': '要粘贴的文件是目标文件夹的上级',
+	'fileExplorer.paste.confirm': '粘贴',
 	'fileExplorer.paste.failed': '无法粘贴“{name}”（{reason}）',
+	'fileExplorer.paste.question':
+		'{count, plural, =1 {确定要粘贴“{name}”吗？} other {确定要粘贴以下 # 个项目吗？}}',
 	'fileExplorer.progress.copying':
 		'{shape, select, folders {正在复制 {count} 个文件夹} files {正在复制 {count} 个文件} other {正在复制 {count} 个文件和文件夹}}',
 	'fileExplorer.progress.importing':
@@ -95,6 +98,8 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.progress.label': '正在加载文件夹',
 	'fileExplorer.progress.moving':
 		'{shape, select, folders {正在移动 {count} 个文件夹} files {正在移动 {count} 个文件} other {正在移动 {count} 个文件和文件夹}}',
+	'fileExplorer.progress.pasting':
+		'{count, plural, =1 {正在复制 {name}} other {正在复制 # 个文件}}',
 	'fileExplorer.question.cancel': '取消',
 	'fileExplorer.question.doNotAskAgain': '不再询问',
 	'fileExplorer.question.irreversible': '此操作不可逆！',

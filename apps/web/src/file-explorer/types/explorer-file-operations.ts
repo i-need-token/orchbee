@@ -6,6 +6,11 @@ export interface ExplorerCopiedFiles {
 	readonly cut: boolean;
 	/** The machine that holds them, where alone a paste can take them. */
 	readonly machine: string;
+	/**
+	 * What the system clipboard holds for them, by which a paste tells whether anything else was
+	 * copied since; null when it could not be put there.
+	 */
+	readonly mark: string | null;
 	readonly paths: readonly string[];
 	readonly rules: FilePathRules;
 	readonly workspaceId: string;

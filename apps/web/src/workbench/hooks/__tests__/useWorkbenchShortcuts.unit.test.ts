@@ -455,9 +455,11 @@ function scopedBinding(
 	actionId: string,
 	scope: WorkbenchScopedShortcutScope,
 	sequence: KeyboardShortcutSequence,
+	rules: Pick<WorkbenchScopedShortcutDefinition, 'browserPastes'> = {},
 ): WorkbenchScopedShortcutBinding {
 	return {
 		definition: {
+			...rules,
 			actionId,
 			defaults: { apple: sequence, standard: sequence },
 			name: { message: { defaultMessage: actionId, id: actionId } },
@@ -475,6 +477,19 @@ const CLOSE_TAB = scopedBinding('file-overlay.close', 'file-bar', [
 const RENAME = scopedBinding('file-explorer.rename', 'widget:explorer', [
 	{ code: 'F2', modifiers: [] },
 ]);
+/** A paste on the press the browser pastes on, and on a key of a person's own. */
+const PASTE = scopedBinding(
+	'file-explorer.paste',
+	'widget:explorer',
+	[{ code: 'KeyV', modifiers: ['mod'] }],
+	{ browserPastes: true },
+);
+const PASTE_OWN_KEY = scopedBinding(
+	'file-explorer.paste.own-key',
+	'widget:explorer',
+	[{ code: 'KeyV', modifiers: ['mod', 'alt'] }],
+	{ browserPastes: true },
+);
 /** Search's next result: a function key alone, which a region scope admits. */
 const NEXT_RESULT = scopedBinding('search.result.next', 'file-bar', [
 	{ code: 'F4', modifiers: [] },
@@ -570,7 +585,7 @@ function renderScopedShortcuts() {
 	);
 	const reportSequence = vi.fn<WorkbenchShortcutScopes['reportSequence']>();
 	const scopes: WorkbenchShortcutScopes = {
-		bindings: [CLOSE_TAB, NEXT_RESULT, PICKER_PREVIOUS, RENAME],
+		bindings: [CLOSE_TAB, NEXT_RESULT, PASTE, PASTE_OWN_KEY, PICKER_PREVIOUS, RENAME],
 		invoke,
 		registry: new WorkbenchKeyboardScopeRegistry(),
 		reportSequence,
@@ -679,6 +694,27 @@ describe('useWorkbenchShortcuts keyboard scopes', () => {
 			expect.objectContaining({ shortcutId: 'workbench.panel.active.maximization.toggle' }),
 			'keyboard',
 		);
+	});
+
+	it('leaves the press the browser pastes on to the browser, once while it is held', () => {
+		const { invoke, row } = renderScopedShortcuts();
+		const heard = vi.fn<(event: Event) => void>();
+		row.addEventListener('keydown', heard);
+
+		expect(press(row, 'KeyV', { key: 'v', metaKey: true }).defaultPrevented).toBe(false);
+		expect(press(row, 'KeyV', { key: 'v', metaKey: true, repeat: true }).defaultPrevented).toBe(
+			true,
+		);
+		expect(invoke).not.toHaveBeenCalled();
+		expect(heard).not.toHaveBeenCalled();
+
+		// On this layout the key of the letter K pastes nothing, so its binding runs the Action.
+		expect(press(row, 'KeyV', { key: 'k', metaKey: true }).defaultPrevented).toBe(true);
+		expect(invoke).toHaveBeenLastCalledWith(PASTE.definition, EXPLORER_ACTION_SCOPE);
+		expect(press(row, 'KeyV', { altKey: true, key: 'v', metaKey: true }).defaultPrevented).toBe(
+			true,
+		);
+		expect(invoke).toHaveBeenLastCalledWith(PASTE_OWN_KEY.definition, EXPLORER_ACTION_SCOPE);
 	});
 });
 
