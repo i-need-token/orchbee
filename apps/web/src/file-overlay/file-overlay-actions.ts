@@ -6,7 +6,11 @@ import type {
 } from '@orchbee/actions';
 
 import type { FileResource } from '../file-session';
-import type { FileChangeSide, FileTabChangeInput } from './file-tab-inputs';
+import type {
+	FileChangeSide,
+	FileTabChangeInput,
+	FileTabMarkdownPreviewInput,
+} from './file-tab-inputs';
 
 /**
  * The overlay's Actions that other features run: the views, terminal links and pickers open files
@@ -55,6 +59,21 @@ export const FILE_OVERLAY_QUICK_DIFF_ACTION_IDS = {
 	toggleFocus: 'file-overlay.quick-diff.toggle-focus',
 } as const;
 
+/**
+ * VS Code's Markdown commands, which exist while the overlay's active tab shows Markdown text or a
+ * Markdown preview; the Workbench binds VS Code's keys to them.
+ */
+export const FILE_OVERLAY_MARKDOWN_ACTION_IDS = {
+	openPreview: 'markdown-preview.preview.open',
+	openPreviewToSide: 'markdown-preview.preview.open-to-side',
+	openSource: 'markdown-preview.source.open',
+	refresh: 'markdown-preview.preview.refresh',
+	reopenAsPreview: 'markdown-preview.editor.reopen-as-preview',
+	reopenAsSource: 'markdown-preview.editor.reopen-as-source',
+	toggleLock: 'markdown-preview.preview.toggle-lock',
+	togglePreview: 'markdown-preview.editor.toggle-preview',
+} as const;
+
 /** A range of a text file by its 1-based lines and columns, as Monaco's. */
 export interface FileTextRange {
 	readonly endColumn: number;
@@ -64,8 +83,9 @@ export interface FileTextRange {
 }
 
 /**
- * A file, or a change Source Control opens, to show in the shown Workspace's overlay, and how it
- * opens. Callers name it through the catalog, which types the open Action's input.
+ * A file, a Markdown file's preview, or a change Source Control opens, to show in the shown
+ * Workspace's overlay, and how it opens. Callers name it through the catalog, which types the open
+ * Action's input.
  */
 type FileOverlayOpenInput = {
 	/**
@@ -91,11 +111,23 @@ type FileOverlayOpenInput = {
 			readonly selection?: FileTextRange | undefined;
 	  }
 	| {
+			/** The place of the document that the preview starts at; absent, where it was left. */
+			readonly fragment?: string | undefined;
+			readonly grant?: 'quick-open' | undefined;
+			/** A Markdown file's preview in a tab of its own. */
+			readonly markdownPreview: FileTabMarkdownPreviewInput;
+	  }
+	| {
 			/**
 			 * Accepts this side of every merge conflict in the file's text, which stays unsaved, as VS
 			 * Code's Accept All Current and Accept All Incoming do from Source Control.
 			 */
 			readonly acceptConflicts?: 'current' | 'incoming' | undefined;
+			/**
+			 * Shows the Markdown file's preview in place of its text, from this place of the document
+			 * on, as VS Code opens a link of a preview that took its editor's place.
+			 */
+			readonly asMarkdownPreview?: { readonly fragment: string | null } | undefined;
 			/**
 			 * Puts a cursor at each of these ranges in the tab's text editor once it shows the file,
 			 * the first one's the primary, and leaves the view where it is, as VS Code's Add Cursors at
@@ -143,6 +175,21 @@ function fileResource(input: unknown): FileResource | null {
 	if (!isRecord(input)) return null;
 	const { key, path } = input;
 	return isName(key) && isName(path) ? { key, path } : null;
+}
+
+function markdownPreview(input: unknown): FileTabMarkdownPreviewInput | null {
+	if (!isRecord(input) || typeof input['locked'] !== 'boolean') return null;
+	const { kind, locked } = input;
+	const resource = fileResource(input['resource']);
+	return kind === 'markdown-preview' && resource !== null ? { kind, locked, resource } : null;
+}
+
+/** Where a preview starts; undefined for no preview, null for one malformed. */
+function markdownStart(input: unknown): { readonly fragment: string | null } | null | undefined {
+	if (input === undefined) return undefined;
+	if (!isRecord(input)) return null;
+	const { fragment } = input;
+	return fragment === null || typeof fragment === 'string' ? { fragment } : null;
 }
 
 function isConflictSide(value: unknown): value is 'current' | 'incoming' {
@@ -227,17 +274,29 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		if (!isName(workspaceId) || typeof focus !== 'boolean' || typeof preview !== 'boolean') {
 			return FAILURE;
 		}
+		const { fragment, grant } = input;
+		if (grant !== undefined && grant !== 'quick-open') return FAILURE;
+		const previewed = markdownPreview(input['markdownPreview']);
+		if (previewed !== null) {
+			if (fragment !== undefined && typeof fragment !== 'string') return FAILURE;
+			return {
+				data: { focus, fragment, grant, markdownPreview: previewed, preview, workspaceId },
+				success: true,
+			};
+		}
 		const resource = fileResource(input['resource']);
 		const selection = textRange(input['selection']);
 		if (selection === null) return FAILURE;
 		if (resource !== null) {
-			const { acceptConflicts, grant } = input;
+			const { acceptConflicts } = input;
+			const asMarkdownPreview = markdownStart(input['asMarkdownPreview']);
 			const cursors = textRanges(input['cursors']);
-			if (cursors === null || (grant !== undefined && grant !== 'quick-open')) return FAILURE;
+			if (cursors === null || asMarkdownPreview === null) return FAILURE;
 			if (acceptConflicts !== undefined && !isConflictSide(acceptConflicts)) return FAILURE;
 			return {
 				data: {
 					acceptConflicts,
+					asMarkdownPreview,
 					cursors,
 					focus,
 					grant,

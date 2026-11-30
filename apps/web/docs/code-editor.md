@@ -27,9 +27,10 @@ defined when the editor loads and again whenever `data-theme` or `data-color-the
 root element, without a reload. Monaco parses only hex colors, so the system tokens are read through
 a 1×1 canvas, which resolves `oklch()` and `color-mix()` into sRGB bytes. Monaco takes token colors
 as opaque, so text colors are painted over the canvas color first; fills keep their alpha and layer
-as the page's do. The syntax roles color the tokens of every language, and the theme inherits no
-rules from Monaco's own, whose colors would show through every named theme. Colors the theme leaves
-out keep Monaco's defaults for the polarity.
+as the page's do. The syntax roles color the tokens of every language, in the code of a
+[Markdown preview](markdown-preview.md) as in an editor, and the theme inherits no rules from
+Monaco's own, whose colors would show through every named theme. Colors the theme leaves out keep
+Monaco's defaults for the polarity.
 
 ## File languages
 

@@ -19,13 +19,13 @@ export interface FileTabTitleItem {
 /**
  * Shows `items` at the tab row's end, before the Workbench's title actions, while the calling content
  * is mounted, each as VS Code shows an editor's title action: left out while its Action is hidden and
- * greyed while it is disabled, as the Action says each time it changes. Pass the same array while
- * the items stay the same. Items of several callers stand by `order`, VS Code's in its
- * `navigation` group.
+ * greyed while it is disabled, as the Action says each time it changes, with the keys that run it.
+ * Pass the same array while the items stay the same. Items of several callers stand by `order`,
+ * VS Code's in its `navigation` group.
  */
 export function useFileTabTitleButtons(items: readonly FileTabTitleItem[], order = 0): void {
 	const intl = useOrchbeeIntl();
-	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
+	const { actionRuntime, actionScope, shortcutLabelForAction } = useFileOverlayHostEditor();
 	const [revision, increment] = useReducer((count: number) => count + 1, 0);
 	useEffect(() => {
 		const subscription = actionRuntime.subscribe(increment);
@@ -50,10 +50,10 @@ export function useFileTabTitleButtons(items: readonly FileTabTitleItem[], order
 					run: () => {
 						actionRuntime.execute(actionId, input, invocation);
 					},
-					shortcut: undefined,
+					shortcut: shortcutLabelForAction(actionId),
 				},
 			];
 		});
-	}, [actionRuntime, actionScope, intl, items, revision]);
+	}, [actionRuntime, actionScope, intl, items, revision, shortcutLabelForAction]);
 	useFileOverlayFrameContentButtons(buttons, order);
 }

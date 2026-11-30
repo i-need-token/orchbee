@@ -125,7 +125,7 @@ describe('file overlay tabs storage', () => {
 		expect(readFileOverlayTabs(storage, workspaceId(3), true)).toBeNull();
 	});
 
-	it('brings back the changes Source Control can show again and no others', () => {
+	it('brings back the previews and the changes that a later run can show again', () => {
 		const { storage } = memoryStorage();
 		const id = workspaceId(1);
 		const resource = { key: '/w/a.ts', path: '/w/A.ts' };
@@ -148,6 +148,8 @@ describe('file overlay tabs storage', () => {
 				title: 'A.ts (in file) ↔ A.ts',
 			},
 			{ kind: 'change', left: file, right: { kind: 'replace', resource }, title: 'A.ts' },
+			{ kind: 'markdown-preview', locked: false, resource },
+			{ kind: 'markdown-preview', locked: true, resource },
 		];
 		changed(
 			storage,
@@ -162,6 +164,8 @@ describe('file overlay tabs storage', () => {
 			inputs[1],
 			// Its list starts where it was left, at the top.
 			{ ...inputs[2], reveal: null },
+			inputs[5],
+			inputs[6],
 		]);
 	});
 

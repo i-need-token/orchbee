@@ -1,4 +1,5 @@
 import type { editor } from './monaco-entry';
+import { SYNTAX_ROLES, type SyntaxRole } from './syntax-roles';
 
 /** The document's current theme colors, in the hex forms Monaco parses. */
 export interface CodeEditorThemeColors {
@@ -98,40 +99,18 @@ const EDITOR_COLORS: readonly (readonly [id: string, token: string, use: ColorUs
 	['minimapGutter.modifiedBackground', '--ob-sys-color-status-info', 'as-is'],
 ];
 
-/**
- * Monarch token types by their leading segments; each also colors every longer type, so `string`
- * colors `string.quote.js`. Types left out, such as delimiters and identifiers, take the editor
- * foreground.
- */
-const TOKEN_COLORS: readonly (readonly [token: string, color: string])[] = [
-	['comment', '--ob-sys-color-syntax-comment'],
-	['keyword', '--ob-sys-color-syntax-keyword'],
-	['string', '--ob-sys-color-syntax-string'],
-	['regexp', '--ob-sys-color-syntax-string'],
-	['string.escape', '--ob-sys-color-syntax-constant'],
-	['regexp.escape', '--ob-sys-color-syntax-constant'],
-	['number', '--ob-sys-color-syntax-constant'],
-	['constant', '--ob-sys-color-syntax-constant'],
-	['type', '--ob-sys-color-syntax-type'],
-	['annotation', '--ob-sys-color-syntax-type'],
-	['namespace', '--ob-sys-color-syntax-type'],
-	['tag', '--ob-sys-color-syntax-tag'],
-	['metatag', '--ob-sys-color-syntax-tag'],
-	['metatag.content', '--ob-sys-color-syntax-string'],
-	['attribute.name', '--ob-sys-color-syntax-attribute'],
-	['attribute.value', '--ob-sys-color-syntax-string'],
-	['attribute.value.number', '--ob-sys-color-syntax-constant'],
-	['attribute.value.unit', '--ob-sys-color-syntax-constant'],
-	['attribute.value.hex', '--ob-sys-color-syntax-constant'],
-	['key', '--ob-sys-color-syntax-attribute'],
-	['string.key', '--ob-sys-color-syntax-attribute'],
-	['variable', '--ob-sys-color-syntax-variable'],
-	['predefined', '--ob-sys-color-syntax-variable'],
-	['markup.changed', '--ob-sys-color-syntax-keyword'],
-	['markup.inserted', '--ob-sys-color-syntax-constant'],
-	['markup.deleted', '--ob-sys-color-syntax-string'],
-	['invalid', '--ob-sys-color-status-danger'],
-];
+/** The color of each syntax role. Types without a role take the editor foreground. */
+const ROLE_COLORS: Readonly<Record<SyntaxRole, string>> = {
+	attribute: '--ob-sys-color-syntax-attribute',
+	comment: '--ob-sys-color-syntax-comment',
+	constant: '--ob-sys-color-syntax-constant',
+	invalid: '--ob-sys-color-status-danger',
+	keyword: '--ob-sys-color-syntax-keyword',
+	string: '--ob-sys-color-syntax-string',
+	tag: '--ob-sys-color-syntax-tag',
+	type: '--ob-sys-color-syntax-type',
+	variable: '--ob-sys-color-syntax-variable',
+};
 
 /**
  * The editor theme for the document's current colors. It inherits no rules from Monaco's base
@@ -151,8 +130,8 @@ export function codeEditorThemeData(
 		{ fontStyle: 'italic', token: 'emphasis' },
 		{ fontStyle: 'bold', token: 'strong' },
 	];
-	for (const [token, color] of TOKEN_COLORS) {
-		const foreground = colors.onCanvas(color);
+	for (const [token, role] of SYNTAX_ROLES) {
+		const foreground = colors.onCanvas(ROLE_COLORS[role]);
 		if (foreground !== null) rules.push({ foreground, token });
 	}
 	return { base: dark ? 'vs-dark' : 'vs', colors: themeColors, inherit: false, rules };

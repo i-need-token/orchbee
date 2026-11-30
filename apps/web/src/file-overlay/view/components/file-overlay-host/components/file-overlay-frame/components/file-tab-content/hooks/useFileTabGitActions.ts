@@ -241,5 +241,6 @@ export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 			];
 		});
 	});
-	useFileOverlayFrameContentMenu(menu);
+	// VS Code's group 2_git.
+	useFileOverlayFrameContentMenu(menu, 2);
 }

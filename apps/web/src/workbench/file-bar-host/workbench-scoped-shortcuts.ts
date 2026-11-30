@@ -5,6 +5,7 @@ import {
 	fileOverlayMessages,
 	fileSearchMessages,
 	keyboardShortcutMessages,
+	markdownPreviewMessages,
 	sourceControlMessages,
 } from '@orchbee/i18n';
 import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
@@ -14,6 +15,7 @@ import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
 import {
 	FILE_OVERLAY_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
+	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
 	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
 } from '../../file-overlay';
 import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
@@ -696,6 +698,29 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: sourceControlMessages.toggleQuickDiffFocus },
 		scope: 'code-editor',
 		shortcutId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.toggleFocus,
+	},
+	// VS Code's Markdown keys: Open Preview to the Side in an editor of Markdown, and Toggle Preview in
+	// one or in the preview that took its place, which a text field of the File Bar's views keeps for
+	// pasting without formatting.
+	codeEditorOpenMarkdownPreviewToSide: {
+		actionId: FILE_OVERLAY_MARKDOWN_ACTION_IDS.openPreviewToSide,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyV', [])],
+			standard: [chord('KeyK', ['mod']), chord('KeyV', [])],
+		},
+		name: { message: markdownPreviewMessages.openPreviewToSide },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_MARKDOWN_ACTION_IDS.openPreviewToSide,
+	},
+	fileOverlayToggleMarkdownPreview: {
+		actionId: FILE_OVERLAY_MARKDOWN_ACTION_IDS.togglePreview,
+		defaults: {
+			apple: [chord('KeyV', ['mod', 'shift'])],
+			standard: [chord('KeyV', ['mod', 'shift'])],
+		},
+		name: { message: markdownPreviewMessages.togglePreview },
+		scope: 'file-overlay',
+		shortcutId: FILE_OVERLAY_MARKDOWN_ACTION_IDS.togglePreview,
 	},
 	// VS Code's Go to File keys: at window scope on a Mac; elsewhere inside the File Bar and the file
 	// overlay alone, as a terminal leaves Control with P and E to its shell, and Action search lists

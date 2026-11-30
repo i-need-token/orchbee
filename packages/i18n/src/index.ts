@@ -15,6 +15,7 @@ export {
 	fileOverlayMessages,
 	fileSearchMessages,
 	keyboardShortcutMessages,
+	markdownPreviewMessages,
 	projectedTerminalMessages,
 	sessionConnectionMessages,
 	sessionSwitcherMessages,

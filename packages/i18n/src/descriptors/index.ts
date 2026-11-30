@@ -14,6 +14,7 @@ export { fileExplorerMessages } from './file-explorer';
 export { fileOverlayMessages } from './file-overlay';
 export { fileSearchMessages } from './file-search';
 export { keyboardShortcutMessages } from './keyboard-shortcuts';
+export { markdownPreviewMessages } from './markdown-preview';
 export { projectedTerminalMessages } from './projected-terminal';
 export { sessionConnectionMessages, sessionPathRefusalMessages } from './session-connection';
 export { sessionSwitcherMessages } from './session-switcher';

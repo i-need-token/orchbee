@@ -17,8 +17,8 @@ import {
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
 	fileTabFile,
+	fileTabName,
 	fileTabPath,
-	fileTabTitle,
 	loadFileOverlay,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
@@ -559,7 +559,7 @@ export function useWorkbenchFileOverlay({
 					id,
 					italic: id === tabs.previewId,
 					kind: 'item',
-					label: fileTabTitle(input) ?? name,
+					label: fileTabName(input, name, intl),
 					value: id,
 				} as const,
 			];

@@ -2,6 +2,7 @@ import type {
 	FileChangeSide,
 	FileTabFileInput,
 	FileTabInput,
+	FileTabMarkdownPreviewInput,
 	FileTabRestorableInput,
 } from '../file-tab-inputs';
 
@@ -94,6 +95,15 @@ export type FileTabsEvent =
 	| { readonly failedIds: readonly string[]; readonly type: 'close-saved' }
 	/** A file opens from any source: a single click opens a preview, everything else a pinned tab. */
 	| { readonly input: FileTabInput; readonly preview: boolean; readonly type: 'file-opened' }
+	/**
+	 * A Markdown preview takes another file, or locks to its own or unlocks, in its place and state.
+	 * Another preview that shows the same closes, as VS Code's does.
+	 */
+	| {
+			readonly id: string;
+			readonly input: FileTabMarkdownPreviewInput;
+			readonly type: 'markdown-preview-changed';
+	  }
 	| { readonly type: 'reopen-requested' }
 	| { readonly id: string; readonly type: 'tab-activated' }
 	/** Keep Open, or a double-click, pins a preview tab. */
@@ -174,7 +184,7 @@ function sideId(side: FileChangeSide | null): string {
 	}
 }
 
-/** A tab's id: its kind with its sides' keys and Git references. */
+/** A tab's id: its kind with its sides' keys and Git references, or the unlocked preview's own. */
 export function fileTabId(input: FileTabInput): string {
 	switch (input.kind) {
 		case 'file':
@@ -183,6 +193,8 @@ export function fileTabId(input: FileTabInput): string {
 			return `change:${sideId(input.left)}|${sideId(input.right)}`;
 		case 'commit-message':
 			return `commit-message:${input.resource.key}`;
+		case 'markdown-preview':
+			return input.locked ? `markdown-preview:${input.resource.key}` : 'markdown-preview';
 		case 'multi-diff':
 			return `multi-diff:${input.group}:${input.repository}`;
 		case 'untitled':
@@ -202,6 +214,7 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 			return { kind: 'file', resource: input.resource };
 		case 'file':
 			return input;
+		case 'markdown-preview':
 		case 'multi-diff':
 		case 'untitled':
 			return null;
@@ -218,17 +231,13 @@ export function fileTabPath(input: FileTabInput): string {
 			return input.right.resource.path;
 		case 'commit-message':
 		case 'file':
+		case 'markdown-preview':
 			return input.resource.path;
 		case 'multi-diff':
 			return input.repository;
 		case 'untitled':
 			return input.name;
 	}
-}
-
-/** The title its opener gave a tab, or null where the tab is named after its file. */
-export function fileTabTitle(input: FileTabInput): string | null {
-	return input.kind === 'change' || input.kind === 'multi-diff' ? input.title : null;
 }
 
 function draftOf(tabs: FileTabs): FileTabsDraft {
@@ -401,8 +410,13 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	const index = indexOfTab(draft, id);
 	const existing = draft.tabs[index];
 	if (existing !== undefined) {
-		// A change's tab takes the latest open's input: its title, or the change a multi-diff reveals.
-		if (input.kind === 'change' || input.kind === 'multi-diff') {
+		// The tab takes the latest open's input: a change's title, the change a multi-diff reveals, or
+		// the file a Markdown preview shows.
+		if (
+			input.kind === 'change' ||
+			input.kind === 'markdown-preview' ||
+			input.kind === 'multi-diff'
+		) {
 			draft.tabs[index] = { ...existing, input };
 		}
 		if (pinned) pin(draft, id);
@@ -438,13 +452,15 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 /**
  * Closes tabs in the order given, inactive ones first and the active one last, so the most recent
  * remaining tab becomes active. They form one batch for Reopen Closed Editor, without a commit's
- * message, whose commit has read it by then.
+ * message, whose commit has read it by then, and a Markdown preview, which VS Code does not reopen.
  */
 function close(draft: FileTabsDraft, ids: readonly string[]): void {
 	const batch: ClosedFileTab[] = [];
 	const take = (id: string): void => {
 		const entry = remove(draft, id, true);
-		if (entry !== null && entry.input.kind !== 'commit-message') batch.push(entry);
+		const kind = entry?.input.kind;
+		if (entry === null || kind === 'commit-message' || kind === 'markdown-preview') return;
+		batch.push(entry);
 	};
 	let closesActive = false;
 	for (const id of new Set(ids)) {
@@ -501,6 +517,35 @@ function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readon
 	}
 }
 
+/** Gives the tab at `index` another id and input in its place and state. */
+function renew(draft: FileTabsDraft, index: number, id: string, input: FileTabInput): void {
+	const tab = draft.tabs[index];
+	if (tab === undefined) return;
+	const follow = (each: string): string => (each === tab.id ? id : each);
+	draft.tabs[index] = { ...tab, id, input };
+	if (draft.activeId === tab.id) draft.activeId = id;
+	if (draft.previewId === tab.id) draft.previewId = id;
+	draft.recent = draft.recent.map(follow);
+	const pending = draft.pendingClose;
+	if (pending?.ids.includes(tab.id) === true) {
+		draft.pendingClose = { ...pending, ids: pending.ids.map(follow) };
+	}
+}
+
+function changeMarkdownPreview(
+	draft: FileTabsDraft,
+	id: string,
+	input: FileTabMarkdownPreviewInput,
+): void {
+	const shown = draft.tabs[indexOfTab(draft, id)]?.input;
+	if (shown?.kind !== 'markdown-preview') return;
+	const { locked, resource } = input;
+	if (shown.locked === locked && shown.resource.path === resource.path) return;
+	const changedId = fileTabId(input);
+	if (changedId !== id) remove(draft, changedId, true);
+	renew(draft, indexOfTab(draft, id), changedId, input);
+}
+
 /**
  * Gives moved files' tabs their new inputs, each in its place and state. The moves read the tabs as
  * they were, as one file operation moves its files at once: a move from a path no tab had, or to a
@@ -526,15 +571,7 @@ function retarget(
 		if (unchanged) continue;
 		taken.add(id);
 		forget(draft, id);
-		draft.tabs[index] = { ...tab, id, input: moved.input };
-		const follow = (each: string): string => (each === moved.id ? id : each);
-		if (draft.activeId === moved.id) draft.activeId = id;
-		if (draft.previewId === moved.id) draft.previewId = id;
-		draft.recent = draft.recent.map(follow);
-		const pending = draft.pendingClose;
-		if (pending?.ids.includes(moved.id) === true) {
-			draft.pendingClose = { ...pending, ids: pending.ids.map(follow) };
-		}
+		renew(draft, index, id, moved.input);
 	}
 }
 
@@ -650,6 +687,9 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 		case 'file-opened':
 			open(draft, event.input, { index: null, pinned: !event.preview, sticky: false });
 			break;
+		case 'markdown-preview-changed':
+			changeMarkdownPreview(draft, event.id, event.input);
+			break;
 		case 'reopen-requested':
 			reopen(draft);
 			break;
@@ -744,7 +784,7 @@ function isRestorableSide(
 function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
 	// A multi-diff restores where its list is left, as VS Code's reveals nothing then.
 	if (input.kind === 'multi-diff') return { ...input, reveal: null };
-	if (input.kind === 'file') return input;
+	if (input.kind === 'file' || input.kind === 'markdown-preview') return input;
 	// A new file's text is in memory alone, and a commit's message is its commit's.
 	if (input.kind === 'untitled' || input.kind === 'commit-message') return null;
 	const { left, right } = input;

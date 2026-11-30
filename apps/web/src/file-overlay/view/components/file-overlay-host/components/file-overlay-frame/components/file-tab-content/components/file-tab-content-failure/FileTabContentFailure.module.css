@@ -1,5 +1,5 @@
-/* The code editor's own placeholder loads with it, so a failed load centers its message here. */
-.failure {
+/* The editors' own placeholders load with them, so a failed load centers its message here. */
+.root {
 	box-sizing: border-box;
 	display: flex;
 	height: 100%;

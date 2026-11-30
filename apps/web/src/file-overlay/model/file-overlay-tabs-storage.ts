@@ -61,6 +61,11 @@ const StoredTabSchema = z.discriminatedUnion('kind', [
 		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
 	}),
 	z.strictObject({
+		kind: z.literal('markdown-preview'),
+		locked: z.boolean(),
+		resource: StoredResourceSchema,
+	}),
+	z.strictObject({
 		group: z.enum(['index', 'merge', 'workingTree']),
 		kind: z.literal('multi-diff'),
 		repository: StoredPathSchema,

@@ -20,6 +20,7 @@ import { enUSFileExplorerMessages } from './file-explorer';
 import { enUSFileOverlayMessages } from './file-overlay';
 import { enUSFileSearchMessages } from './file-search';
 import { enUSKeyboardShortcutMessages } from './keyboard-shortcuts';
+import { enUSMarkdownPreviewMessages } from './markdown-preview';
 import { enUSProjectedTerminalMessages } from './projected-terminal';
 import { enUSSessionConnectionMessages } from './session-connection';
 import { enUSSessionSwitcherMessages } from './session-switcher';
@@ -51,6 +52,7 @@ export const enUSMessages = {
 	...enUSFileOverlayMessages,
 	...enUSFileSearchMessages,
 	...enUSKeyboardShortcutMessages,
+	...enUSMarkdownPreviewMessages,
 	...enUSProjectedTerminalMessages,
 	...enUSSessionConnectionMessages,
 	...enUSSessionSwitcherMessages,

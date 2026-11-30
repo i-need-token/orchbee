@@ -1,0 +1,10 @@
+/* In the line it stands in, as tall as it is or as the document says. */
+.image {
+	display: inline;
+	max-width: 100%;
+	vertical-align: baseline;
+}
+
+.image[data-sized] {
+	height: var(--ob-comp-markdown-preview-image-height);
+}

@@ -9,16 +9,23 @@ import {
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
-import { fileExplorerMessages, fileOverlayMessages, workbenchMessages } from '@orchbee/i18n';
+import {
+	fileExplorerMessages,
+	fileOverlayMessages,
+	markdownPreviewMessages,
+	workbenchMessages,
+} from '@orchbee/i18n';
 
 import {
 	FILE_OVERLAY_ACTION_IDS,
 	fileOverlayOpenInput,
 	type FileOverlayEvent,
+	type FileOverlayOpenFile,
 	type FileOverlayState,
 	type FileTabOpenings,
 } from '../../file-overlay';
-import type { DesktopLocalFileHost } from '../../file-session';
+import type { DesktopLocalFileHost, FileResource } from '../../file-session';
+import { isMarkdownPath } from '../../markdown-preview';
 import type { WorkbenchQuickNavigateKeys } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -116,6 +123,25 @@ interface PickedFileTabAction {
 	/** The tab to show from the row as it is now. */
 	readonly pick: (tabs: FileTabs) => string | undefined;
 	readonly title: ActionMessageDescriptor;
+}
+
+/** What an open shows, once its tab's content is told what it takes as it holds and shows it. */
+function noteOpening(
+	openings: FileTabOpenings,
+	input: Parameters<FileOverlayOpenFile>[0],
+): Extract<FileOverlayEvent, { readonly type: 'file-opened' }>['input'] {
+	if ('change' in input) {
+		openings.note(input.change, { selection: input.selection });
+		return input.change;
+	}
+	if ('markdownPreview' in input) {
+		const { fragment = null, grant, markdownPreview } = input;
+		openings.note(markdownPreview, { grant, markdownPreview: { fragment } });
+		return markdownPreview;
+	}
+	const opened = { kind: 'file', resource: input.resource } as const;
+	openings.note(opened, { ...input, markdownPreview: input.asMarkdownPreview });
+	return opened;
 }
 
 function activeIndex(tabs: FileTabs): number {
@@ -251,6 +277,7 @@ const VIEW_CATEGORY = {
 	title: workbenchMessages.actionCategoryView,
 };
 const FILE_CATEGORY = { id: 'file', title: fileOverlayMessages.categoryFile };
+const MARKDOWN_CATEGORY = { id: 'markdown', title: markdownPreviewMessages.category };
 
 const ENABLED: ActionAvailability = { kind: 'enabled' };
 const DISABLED: ActionAvailability = { kind: 'disabled' };
@@ -293,21 +320,33 @@ export function registerWorkbenchFileOverlayActions({
 			: { id: tab.id, preview: tabs.previewId === tab.id, sticky: index < tabs.stickyCount };
 	};
 	/**
-	 * The file on this computer that a tab shows, as VS Code reveals an editor's primary side: a
-	 * diff's right side. A multi-diff, or a version that only Git or the disk holds, names none.
+	 * The file that a tab shows, as VS Code takes an editor's primary side: a diff's right side. A
+	 * multi-diff, or a version that only Git or the disk holds, names none.
 	 */
-	const revealedPath = (input: WorkbenchFileOverlayTabInput): string | null => {
+	const shownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
 		const id = namedTab(input)?.id;
 		const tab = getState().tabs.tabs.find((candidate) => candidate.id === id);
 		if (tab === undefined || tab.input.kind === 'multi-diff') return null;
 		const shown = tab.input.kind === 'change' ? tab.input.right : tab.input;
-		return shown.kind === 'file' ? shown.resource.path : null;
+		return shown.kind === 'file' ? shown.resource : null;
+	};
+	/** The Markdown file that a tab shows, which its preview shows as well. */
+	const markdownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
+		const file = shownFile(input);
+		return file !== null && isMarkdownPath(file.path) ? file : null;
 	};
 	/** Applies the event and says whether it changed the overlay. */
 	const apply = (event: FileOverlayEvent): ActionResult<void> => {
 		const before = getState();
 		dispatch(event);
 		return getState() === before ? { kind: 'unchanged' } : { kind: 'completed' };
+	};
+	const open = (input: Parameters<FileOverlayOpenFile>[0]): ActionResult<void> => {
+		const opened = noteOpening(openings, input);
+		const result = apply({ input: opened, preview: input.preview, type: 'file-opened' });
+		const keysLeftFileBar = fileOpened();
+		focusOverlay(input.focus || keysLeftFileBar);
+		return result;
 	};
 	const tabConcurrencyKey = (input: WorkbenchFileOverlayTabInput): string =>
 		input === undefined ? `${workspaceId}:active` : `${input.workspaceId}:${input.tabId}`;
@@ -366,16 +405,7 @@ export function registerWorkbenchFileOverlayActions({
 					execute: (context, input) => {
 						if (input.workspaceId !== workspaceId) return SCOPE_CHANGED;
 						context.markCommitted();
-						const opened =
-							'change' in input
-								? input.change
-								: ({ kind: 'file', resource: input.resource } as const);
-						// The tab's content takes these as it holds the file and shows it.
-						openings.note(opened, 'change' in input ? { selection: input.selection } : input);
-						const result = apply({ input: opened, preview: input.preview, type: 'file-opened' });
-						const keysLeftFileBar = fileOpened();
-						focusOverlay(input.focus || keysLeftFileBar);
-						return result;
+						return open(input);
 					},
 				},
 				// VS Code parity: opening an editor with its pinned, preserveFocus and selection options,
@@ -826,6 +856,34 @@ export function registerWorkbenchFileOverlayActions({
 				title: fileOverlayMessages.pinEditor,
 			}),
 		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: MARKDOWN_CATEGORY,
+				execution: tabExecution,
+				// The tab's menu offers it; Action search has the editor's own, which its text's language
+				// offers, as VS Code's Command Palette does.
+				getAvailability: (context, input) =>
+					context.source === 'command-surface' || markdownFile(input) === null ? HIDDEN : ENABLED,
+				handler: {
+					execute: (context, input) => {
+						const resource = markdownFile(input);
+						if (resource === null) return SCOPE_CHANGED;
+						context.markCommitted();
+						return open({
+							focus: true,
+							markdownPreview: { kind: 'markdown-preview', locked: false, resource },
+							preview: false,
+							workspaceId,
+						});
+					},
+				},
+				// VS Code parity: markdown.showPreview on a tab.
+				id: WORKBENCH_ACTION_IDS.openFileOverlayTabPreview,
+				input: workbenchFileOverlayTabInput,
+				title: markdownPreviewMessages.openPreview,
+			}),
+		),
 		...(localFileHost === null
 			? []
 			: [
@@ -834,14 +892,13 @@ export function registerWorkbenchFileOverlayActions({
 						defineAction({
 							category: FILE_CATEGORY,
 							execution: tabExecution,
-							getAvailability: (_context, input) =>
-								revealedPath(input) === null ? HIDDEN : ENABLED,
+							getAvailability: (_context, input) => (shownFile(input) === null ? HIDDEN : ENABLED),
 							handler: {
 								execute: (context, input) => {
-									const path = revealedPath(input);
-									if (path === null) return SCOPE_CHANGED;
+									const file = shownFile(input);
+									if (file === null) return SCOPE_CHANGED;
 									context.markCommitted();
-									localFileHost.reveal(path);
+									localFileHost.reveal(file.path);
 									return { kind: 'completed' };
 								},
 							},

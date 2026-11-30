@@ -25,6 +25,7 @@ const WORKSPACE_ID = 'workspace-1';
 /** What VS Code's menus know of the tab they are for. */
 interface TabFacts {
 	readonly count: number;
+	readonly language: 'markdown' | 'typescript';
 	readonly last: boolean;
 	readonly preview: boolean;
 	readonly sticky: boolean;
@@ -61,8 +62,11 @@ function holds(condition: VSCodeCondition | undefined, facts: TabFacts): boolean
 	if ('or' in condition) return condition.or.some((part) => holds(part, facts));
 	if ('not' in condition) return !holds(condition.not, facts);
 	if ('notEquals' in condition) return facts.count !== condition.notEquals;
-	// Every tab shows a file on this computer's disk.
-	if ('equals' in condition) return condition.equals === 'file';
+	if ('equals' in condition) {
+		// Every tab shows a file on this computer's disk.
+		const value = condition.key === 'resourceLangId' ? facts.language : 'file';
+		return condition.equals === value;
+	}
 	switch (condition.key) {
 		case 'activeEditorCannotClose':
 		case 'editorPartModal':
@@ -177,7 +181,7 @@ function* everyTab(): Generator<{
 				const harness = createHarness();
 				const { store } = harness;
 				for (let index = 0; index < count; index += 1) {
-					const path = `/file-${index}.ts`;
+					const path = `/file-${index}.${index === 1 ? 'md' : 'ts'}`;
 					store.dispatch({
 						input: { kind: 'file', resource: { key: path, path } },
 						preview: (previewMask & (1 << index)) !== 0,
@@ -189,8 +193,9 @@ function* everyTab(): Generator<{
 				}
 				const { tabs } = store.state.getState();
 				for (const [index, tab] of tabs.tabs.entries()) {
-					const facts = {
+					const facts: TabFacts = {
 						count: tabs.tabs.length,
+						language: fileTabPath(tab.input).endsWith('.md') ? 'markdown' : 'typescript',
 						last: index === tabs.tabs.length - 1,
 						preview: tab.id === tabs.previewId,
 						sticky: index < tabs.stickyCount,

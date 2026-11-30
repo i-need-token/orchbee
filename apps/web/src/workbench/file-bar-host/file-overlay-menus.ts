@@ -5,7 +5,12 @@ import type {
 	ActionScope,
 	TypedActionRuntime,
 } from '@orchbee/actions';
-import { fileExplorerMessages, fileOverlayMessages, type MessageDescriptor } from '@orchbee/i18n';
+import {
+	fileExplorerMessages,
+	fileOverlayMessages,
+	markdownPreviewMessages,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import type { ProductIconName } from '@orchbee/ui/components';
 
 import type {
@@ -23,6 +28,7 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
+	| typeof WORKBENCH_ACTION_IDS.openFileOverlayTabPreview
 	| typeof WORKBENCH_ACTION_IDS.pinFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS
 	| typeof WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges
@@ -89,6 +95,16 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 				actionId: WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs,
 				label: fileOverlayMessages.tabMenuCloseAll,
 				target: 'row',
+			},
+		],
+	},
+	{
+		id: '1_open',
+		items: [
+			{
+				actionId: WORKBENCH_ACTION_IDS.openFileOverlayTabPreview,
+				label: markdownPreviewMessages.openPreview,
+				target: 'tab',
 			},
 		],
 	},

@@ -1,5 +1,3 @@
-import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Button } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import { splitFileTabPath } from '../../../../../../../model';
@@ -7,36 +5,31 @@ import {
 	useFileOverlayHostContents,
 	useFileOverlayHostStore,
 } from '../../../../contexts/file-overlay-host-store';
+import { FileTabContentFailure } from './components/file-tab-content-failure/FileTabContentFailure';
 import { FileTabChange } from './components/file-tab-change/FileTabChange';
 import { FileTabGit } from './components/file-tab-git/FileTabGit';
 import { FileTabImage } from './components/file-tab-image/FileTabImage';
+import { FileTabMarkdown } from './components/file-tab-markdown/FileTabMarkdown';
+import { FileTabMarkdownPreview } from './components/file-tab-markdown-preview/FileTabMarkdownPreview';
 import { FileTabMultiDiff } from './components/file-tab-multi-diff/FileTabMultiDiff';
 import { FileTabTextEditor } from './components/file-tab-text-editor/FileTabTextEditor';
 import { useFileTabDocuments } from './hooks/useFileTabDocuments';
-import styles from './FileTabContent.module.css';
 
 /**
  * The active tab's content: its file in the text editor or the image preview, each keeping one
- * editor while it shows and moving it from file to file, a commit's message among them, or the
- * change or group of changes Source Control opened in it. Nothing shows while the code editor loads,
- * and a chunk that failed to load says so, as VS Code says an editor failed to open, with Try Again.
+ * editor while it shows and moving it from file to file, a commit's message among them, the Markdown
+ * preview of a file or in its text's place, or the change or group of changes Source Control opened
+ * in it. Nothing shows while the code editor loads, and a chunk that failed to load says so, as
+ * VS Code says an editor failed to open, with Try Again.
  */
 export function FileTabContent(): ReactNode {
-	const intl = useOrchbeeIntl();
 	const contents = useFileOverlayHostContents();
 	const active = useFileOverlayHostStore(
 		(state) => state.tabs.tabs.find((tab) => tab.id === state.tabs.activeId) ?? null,
 	);
 	const input = active?.input ?? null;
 	const { documents, load, retry, shown } = useFileTabDocuments(contents);
-	if (load.kind === 'failed') {
-		return (
-			<div className={styles['failure']} data-slot='file-tab-content-failure'>
-				<p className={styles['message']}>{intl.formatMessage(codeEditorMessages.failed)}</p>
-				<Button onClick={retry}>{intl.formatMessage(codeEditorMessages.retry)}</Button>
-			</div>
-		);
-	}
+	if (load.kind === 'failed') return <FileTabContentFailure onRetry={retry} />;
 	if (load.kind !== 'ready' || contents === null) return null;
 	const { runtime } = load;
 	if (active === null || input === null) return null;
@@ -57,24 +50,53 @@ export function FileTabContent(): ReactNode {
 	const { hold, tabId } = shown;
 	const { name } = splitFileTabPath(shown.path);
 	const resource = input.kind === 'file' ? input.resource : null;
+	const git =
+		resource === null ? null : <FileTabGit quickDiff={null} resource={resource} tabId={tabId} />;
 	if (hold.kind === 'text') {
+		if (input.kind === 'markdown-preview' || shown.markdownPreview) {
+			if (documents === null) return null;
+			return (
+				<>
+					{git}
+					<FileTabMarkdownPreview
+						contents={contents}
+						documents={documents}
+						hold={hold}
+						input={input}
+						name={name}
+						runtime={runtime}
+						tabId={tabId}
+					/>
+				</>
+			);
+		}
 		return (
-			<FileTabTextEditor
-				commitMessage={input.kind === 'commit-message'}
-				document={hold.document}
-				documents={documents}
-				name={name}
-				resource={resource}
-				runtime={runtime}
-				tabId={tabId}
-				viewStateKey={hold.viewStateKey}
-				viewStates={hold.viewStates}
-			/>
+			<>
+				{input.kind === 'file' || input.kind === 'untitled' ? (
+					<FileTabMarkdown
+						contents={contents}
+						document={hold.document}
+						resource={resource}
+						tabId={tabId}
+					/>
+				) : null}
+				<FileTabTextEditor
+					commitMessage={input.kind === 'commit-message'}
+					document={hold.document}
+					documents={documents}
+					name={name}
+					resource={resource}
+					runtime={runtime}
+					tabId={tabId}
+					viewStateKey={hold.viewStateKey}
+					viewStates={hold.viewStates}
+				/>
+			</>
 		);
 	}
 	return (
 		<>
-			{resource === null ? null : <FileTabGit quickDiff={null} resource={resource} tabId={tabId} />}
+			{git}
 			<FileTabImage
 				document={hold.document}
 				name={name}

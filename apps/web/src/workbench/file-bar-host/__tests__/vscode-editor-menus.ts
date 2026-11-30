@@ -47,7 +47,7 @@ type VSCodeContextKey =
 
 export type VSCodeCondition =
 	| { readonly and: readonly VSCodeCondition[] }
-	| { readonly equals: string; readonly key: 'resourceScheme' }
+	| { readonly equals: string; readonly key: 'resourceLangId' | 'resourceScheme' }
 	| { readonly key: 'groupEditorsCount'; readonly notEquals: number }
 	| { readonly key: VSCodeContextKey }
 	| { readonly not: VSCodeCondition }
@@ -170,9 +170,10 @@ export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'markdown.showPreview',
 		group: '1_open',
-		orchbee: { kind: 'pending', slice: 'W6' },
+		orchbee: { action: 'file-overlay.tab.open-preview', kind: 'offered' },
 		order: 0,
 		title: 'Open Preview',
+		when: { equals: 'markdown', key: 'resourceLangId' },
 	},
 	{
 		command: 'workbench.action.browser.openFile',

@@ -47,6 +47,8 @@ export interface WorkbenchFileBarHostOptions {
 	/** Where the File Bar's file sessions come from; without it the File Bar opens none. */
 	readonly fileSessionPort: FileSessionPort | undefined;
 	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
+	/** Opens an external link in the person's browser; absent where no external browser port is wired. */
+	readonly openExternal: ((target: string) => void) | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	/** The File Bar family's keys now; without them, their platform defaults. */
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;

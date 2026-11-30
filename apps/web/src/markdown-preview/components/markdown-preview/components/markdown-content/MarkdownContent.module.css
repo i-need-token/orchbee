@@ -1,0 +1,139 @@
+/* VS Code's preview: one column as wide as the view, which the last line can scroll to the top of. */
+.root {
+	box-sizing: border-box;
+	padding: var(--ob-ref-space-4) var(--ob-ref-space-6) calc(100cqh - 1lh);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+	overflow-wrap: break-word;
+}
+
+.root :is(h1, h2, h3, h4, h5, h6) {
+	margin-block: var(--ob-ref-space-6) var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-heading);
+	font: var(--ob-sys-typography-label-lg);
+}
+
+.root h1 {
+	margin-block-start: 0;
+	font: var(--ob-sys-typography-heading-lg);
+}
+
+.root h2 {
+	font: var(--ob-sys-typography-heading-md);
+}
+
+.root h3 {
+	font: var(--ob-sys-typography-heading-sm);
+}
+
+.root h6 {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.root :is(h1, h2) {
+	padding-block-end: var(--ob-ref-space-1-5);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+
+.root :is(p, blockquote, dl, details, figure) {
+	margin-block-end: var(--ob-ref-space-4);
+}
+
+.root :is(ul, ol, table) {
+	margin-block-end: var(--ob-ref-space-2-5);
+}
+
+.root :is(ul, ol) {
+	padding-inline-start: var(--ob-ref-space-8);
+}
+
+.root ul {
+	list-style: disc;
+}
+
+.root ul ul {
+	list-style: circle;
+}
+
+.root ul ul ul {
+	list-style: square;
+}
+
+.root ol {
+	list-style: decimal;
+}
+
+.root ol[type='a'] {
+	list-style: lower-alpha;
+}
+
+.root ol[type='A'] {
+	list-style: upper-alpha;
+}
+
+.root ol[type='i'] {
+	list-style: lower-roman;
+}
+
+.root ol[type='I'] {
+	list-style: upper-roman;
+}
+
+.root li p {
+	margin-block-end: var(--ob-ref-space-2-5);
+}
+
+.root :is(ul, ol) :is(ul, ol):last-child,
+.root td > :last-child,
+.root blockquote > :last-child {
+	margin-block-end: 0;
+}
+
+.root dd {
+	margin-inline-start: var(--ob-ref-space-8);
+}
+
+.root hr {
+	margin-block: var(--ob-ref-space-4);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+
+.root blockquote {
+	padding-inline: var(--ob-ref-space-2-5) var(--ob-ref-space-4);
+	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-none);
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.root :is(th, td) {
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2-5);
+}
+
+.root th {
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
+}
+
+.root th:not([align]) {
+	text-align: start;
+}
+
+.root tr + tr > :is(th, td) {
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+
+.root tbody th {
+	border-block-end: none;
+	vertical-align: top;
+}
+
+.root :not(pre) > code {
+	padding-inline: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+	overflow-wrap: anywhere;
+}
+
+.root pre {
+	overflow: auto;
+	white-space: pre;
+}

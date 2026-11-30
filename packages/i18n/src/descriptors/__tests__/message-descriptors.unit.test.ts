@@ -18,6 +18,7 @@ import { fileExplorerMessages } from '../file-explorer';
 import { fileOverlayMessages } from '../file-overlay';
 import { fileSearchMessages } from '../file-search';
 import { keyboardShortcutMessages } from '../keyboard-shortcuts';
+import { markdownPreviewMessages } from '../markdown-preview';
 import { projectedTerminalMessages } from '../projected-terminal';
 import { sessionConnectionMessages, sessionPathRefusalMessages } from '../session-connection';
 import { sessionSwitcherMessages } from '../session-switcher';
@@ -53,6 +54,7 @@ const descriptorCollections: readonly (readonly [
 	['file overlay', fileOverlayMessages],
 	['file search', fileSearchMessages],
 	['keyboard shortcuts', keyboardShortcutMessages],
+	['Markdown preview', markdownPreviewMessages],
 	['projected terminal', projectedTerminalMessages],
 	['Session connection', sessionConnectionMessages],
 	['Session path refusal', sessionPathRefusalMessages],

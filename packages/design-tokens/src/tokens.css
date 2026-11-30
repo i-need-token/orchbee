@@ -1022,6 +1022,8 @@
 	--ob-comp-file-overlay-pip-block-size: 0px;
 	/* How far a file tab moves along the overlay's tab row from its slot while a drag reorders it. */
 	--ob-comp-file-tab-reorder-offset: 0px;
+	/* The height a Markdown document gives an image. */
+	--ob-comp-markdown-preview-image-height: 0px;
 
 	--ob-comp-tab-strip-length-negative-14: -14px;
 	--ob-comp-tab-strip-length-negative-12: -12px;

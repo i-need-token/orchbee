@@ -99,22 +99,33 @@ export interface FileTabCommitMessageInput {
 }
 
 /**
- * What a tab shows: a file's text, a new file's, a commit's message, or a change opened from Source
- * Control.
+ * A Markdown file as VS Code's preview shows it, in a tab of its own: the one unlocked preview shows
+ * the Markdown file whose editor was active last, and a locked one keeps to its file.
+ */
+export interface FileTabMarkdownPreviewInput {
+	readonly kind: 'markdown-preview';
+	readonly locked: boolean;
+	readonly resource: FileResource;
+}
+
+/**
+ * What a tab shows: a file's text, a new file's, a commit's message, a Markdown preview, or a change
+ * opened from Source Control.
  */
 export type FileTabInput =
 	| FileTabChangeInput
 	| FileTabCommitMessageInput
 	| FileTabFileInput
+	| FileTabMarkdownPreviewInput
 	| FileTabUntitledInput;
 
 /** A side that names what it shows, so a later run shows it again. */
 type FileTabRestorableSide = FileGitVersion | FileTabFileInput;
 
 /**
- * What a tab that a later run restores shows: a file's text, a group's changes, or a change between a
- * file and its versions in Git. A new file's text is in memory alone, a commit's message is its
- * commit's, and the other changes show what one run made, as a save conflict.
+ * What a tab that a later run restores shows: a file's text, a Markdown preview, a group's changes, or
+ * a change between a file and its versions in Git. A new file's text is in memory alone, a commit's
+ * message is its commit's, and the other changes show what one run made, as a save conflict.
  */
 export type FileTabRestorableInput =
 	| (Omit<FileTabChange, 'left' | 'right'> & {
@@ -122,4 +133,5 @@ export type FileTabRestorableInput =
 			readonly right: FileTabRestorableSide;
 	  })
 	| FileTabFileInput
+	| FileTabMarkdownPreviewInput
 	| FileTabMultiDiff;

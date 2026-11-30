@@ -115,6 +115,10 @@
 	composes: codicon-file from global;
 }
 
+.fileCode {
+	composes: codicon-file-code from global;
+}
+
 .files {
 	composes: codicon-files from global;
 }
@@ -191,6 +195,10 @@
 	composes: codicon-new-folder from global;
 }
 
+.openPreview {
+	composes: codicon-open-preview from global;
+}
+
 .panels {
 	composes: codicon-split-horizontal from global;
 }
@@ -205,6 +213,10 @@
 
 .preserveCase {
 	composes: codicon-preserve-case from global;
+}
+
+.preview {
+	composes: codicon-preview from global;
 }
 
 .question {

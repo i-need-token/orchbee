@@ -3,7 +3,9 @@ import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
-import { fileTabLabels, fileTabPath, fileTabTitle } from '../../../../../../../model';
+import type { FileTabInput } from '../../../../../../../file-tab-inputs';
+import { fileTabName } from '../../../../../../../fileTabName';
+import { fileTabLabels, fileTabPath, splitFileTabPath } from '../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostHandContentFocus,
@@ -48,6 +50,12 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
 	}
 }
 
+/** The icon a tab shows for what it is; null for its file's own. */
+function tabIcon(input: FileTabInput): 'diff-multiple' | 'preview' | null {
+	if (input.kind === 'multi-diff') return 'diff-multiple';
+	return input.kind === 'markdown-preview' ? 'preview' : null;
+}
+
 /**
  * The overlay's file tabs, one row as VS Code's single editor group shows them: sticky tabs first,
  * each tab as wide as its label, the row scrolling sideways when they do not fit. Its scrollbar is
@@ -66,7 +74,16 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 	const rowReference = useRef<HTMLDivElement>(null);
 	const listReference = useRef<HTMLDivElement>(null);
 	const paths = useMemo(() => tabs.tabs.map((tab) => fileTabPath(tab.input)), [tabs.tabs]);
-	const labels = useMemo(() => fileTabLabels(paths), [paths]);
+	// A Markdown preview's name tells it from its file's tab, so it takes no part in telling files apart.
+	const labels = useMemo(
+		() =>
+			fileTabLabels(
+				tabs.tabs.map(({ input }, index) =>
+					input.kind === 'markdown-preview' ? '' : (paths[index] ?? ''),
+				),
+			),
+		[paths, tabs.tabs],
+	);
 	// The tabs' ids in the row's order, which changes only as a tab opens, closes or moves.
 	const order = JSON.stringify(tabs.tabs.map((tab) => tab.id));
 	useFileTabRowWheel(rowReference);
@@ -135,17 +152,17 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 					{tabs.tabs.map((tab, index) => {
 						const { input } = tab;
 						const path = paths[index] ?? '';
-						const fileName = labels[index]?.name ?? path;
-						// A change's tab shows the title its opener gave it, as VS Code's Git titles its editors.
+						const { name: fileName } = splitFileTabPath(path);
 						return (
 							<FileTab
 								active={tab.id === tabs.activeId}
 								deleted={tab.deleted}
 								description={input.kind === 'multi-diff' ? '' : (labels[index]?.description ?? '')}
 								domId={fileTabDomId(idPrefix, index)}
-								fileName={input.kind === 'multi-diff' ? null : fileName}
+								fileName={fileName}
+								icon={tabIcon(input)}
 								key={tab.id}
-								name={fileTabTitle(input) ?? fileName}
+								name={fileTabName(input, fileName, intl)}
 								panelId={panelId}
 								path={path}
 								preview={tab.id === tabs.previewId}

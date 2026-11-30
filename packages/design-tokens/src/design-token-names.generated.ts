@@ -25,6 +25,7 @@ export const designTokenNames = [
 	'--ob-comp-file-overlay-pip-inline-start',
 	'--ob-comp-file-tab-reorder-offset',
 	'--ob-comp-machine-color',
+	'--ob-comp-markdown-preview-image-height',
 	'--ob-comp-pointer-drag-label-block-start',
 	'--ob-comp-pointer-drag-label-inline-start',
 	'--ob-comp-projected-terminal-progress-value',

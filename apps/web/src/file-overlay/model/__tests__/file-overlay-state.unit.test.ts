@@ -159,6 +159,9 @@ class ReferenceOverlay {
 					this.open(event.input, { index: null, pinned: !event.preview, sticky: false });
 				}
 				return [];
+			case 'markdown-preview-changed':
+				// The generated events open no Markdown preview.
+				return [];
 			case 'tab-activated':
 				if (this.tab(event.id) !== undefined) this.activate(event.id);
 				return [];

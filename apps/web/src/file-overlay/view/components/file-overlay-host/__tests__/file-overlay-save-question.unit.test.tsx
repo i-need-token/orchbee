@@ -51,6 +51,11 @@ const NO_EDITOR: FileOverlayEditorHost = {
 	actionScope: actionRuntime.createScope('workbench'),
 	inFocusRegion: () => false,
 	inform: () => undefined,
+	markdownLinks: {
+		follow: () => Promise.resolve(null),
+		locate: () => Promise.resolve(null),
+		openAddress: () => undefined,
+	},
 	quickInput: {
 		input: () => Promise.resolve({ kind: 'cancelled' }),
 		pick: () => Promise.resolve({ kind: 'cancelled' }),

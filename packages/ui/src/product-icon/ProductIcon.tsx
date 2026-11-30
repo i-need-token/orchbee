@@ -33,6 +33,7 @@ export type ProductIconName =
 	| 'exclude'
 	| 'expand-all'
 	| 'file'
+	| 'file-code'
 	| 'files'
 	| 'folder'
 	| 'folder-opened'
@@ -52,10 +53,12 @@ export type ProductIconName =
 	| 'more-vertical'
 	| 'new-file'
 	| 'new-folder'
+	| 'open-preview'
 	| 'panels'
 	| 'pin'
 	| 'pin-unsaved'
 	| 'preserve-case'
+	| 'preview'
 	| 'question'
 	| 'refresh'
 	| 'regex'
@@ -126,6 +129,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'exclude' && styles['exclude'],
 				name === 'expand-all' && styles['expandAll'],
 				name === 'file' && styles['file'],
+				name === 'file-code' && styles['fileCode'],
 				name === 'files' && styles['files'],
 				name === 'folder' && styles['folder'],
 				name === 'folder-opened' && styles['folderOpened'],
@@ -145,10 +149,12 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'more-vertical' && styles['moreVertical'],
 				name === 'new-file' && styles['newFile'],
 				name === 'new-folder' && styles['newFolder'],
+				name === 'open-preview' && styles['openPreview'],
 				name === 'panels' && styles['panels'],
 				name === 'pin' && styles['pin'],
 				name === 'pin-unsaved' && styles['pinUnsaved'],
 				name === 'preserve-case' && styles['preserveCase'],
+				name === 'preview' && styles['preview'],
 				name === 'question' && styles['question'],
 				name === 'refresh' && styles['refresh'],
 				name === 'regex' && styles['regex'],

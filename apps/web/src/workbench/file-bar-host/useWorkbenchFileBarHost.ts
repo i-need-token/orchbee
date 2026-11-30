@@ -20,6 +20,7 @@ import { useWorkbenchQuitQuestion } from './useWorkbenchQuitQuestion';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
+import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
@@ -45,6 +46,7 @@ export function useWorkbenchFileBarHost({
 	desktopFileHost,
 	fileSessionPort,
 	layoutStorage,
+	openExternal,
 	projectWorkspaceRuntime,
 	scopedShortcutBindings,
 	shortcutBindings,
@@ -288,10 +290,12 @@ export function useWorkbenchFileBarHost({
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,
 	});
+	const markdownLinks = useWorkbenchMarkdownLinks({ openExternal, sessions, workspaceId });
 	const codeEditor = useWorkbenchCodeEditor({
 		actionRuntime,
 		actionScope: view.actionScope,
 		heldLabels: configuredCommandHeldLabels,
+		markdownLinks,
 		notifications,
 		quickInput,
 		reportActionOutcome: view.reportActionOutcome,

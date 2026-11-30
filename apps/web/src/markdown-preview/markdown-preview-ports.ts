@@ -1,0 +1,58 @@
+import type { CodeEditorCodeLines } from '../code-editor';
+
+/** The text a preview shows, which it follows. */
+export interface MarkdownPreviewText {
+	get(): string;
+	subscribe(listener: () => void): () => void;
+}
+
+export type MarkdownPreviewImageState =
+	| { readonly kind: 'image'; readonly source: string }
+	| { readonly kind: 'loading' }
+	| { readonly kind: 'missing' };
+
+/** An image file a preview holds while it shows it, with its content as a `data:` address. */
+export interface MarkdownPreviewImage {
+	getState(): MarkdownPreviewImageState;
+	release(): void;
+	subscribe(listener: () => void): () => void;
+}
+
+/** What a preview asks of the application around it. */
+export interface MarkdownPreviewPorts {
+	/** Splits a code block's text into runs by what its tokens are; null for an unknown language. */
+	readonly highlight: (code: string, language: string) => Promise<CodeEditorCodeLines | null>;
+	/** Holds the image file that the document names; null for a name that means no file. */
+	readonly holdImage: (path: string) => MarkdownPreviewImage | null;
+	/** Opens an image file that the document names in a tab of its own. */
+	readonly openImage: (path: string) => void;
+	/** Opens what a link names outside the document. */
+	readonly openLink: (href: string) => void;
+	/** Shows a line of the document's text, from 0, in an editor. */
+	readonly openSource: (line: number) => void;
+}
+
+/** Where a preview is scrolled. */
+export interface MarkdownPreviewPosition {
+	/** The line of the source at its top, from 0, and how far that line is scrolled past. */
+	readonly line: number;
+	readonly scrollTop: number;
+}
+
+/** Where a preview starts as it first shows its text. */
+export type MarkdownPreviewStart =
+	/** At a place the document names, or its start where there is none. */
+	| { readonly fragment: string; readonly kind: 'fragment' }
+	| { readonly kind: 'line'; readonly line: number }
+	| { readonly kind: 'scroll-top'; readonly scrollTop: number };
+
+/** What a preview's owner may do with it while it shows. */
+export interface MarkdownPreviewHandle {
+	focus(): void;
+	/** Whether the keys are in the preview. */
+	hasFocus(): boolean;
+	/** Renders the text and loads its images again. */
+	refresh(): void;
+	/** Scrolls to where a preview could start. */
+	scrollTo(place: MarkdownPreviewStart): void;
+}

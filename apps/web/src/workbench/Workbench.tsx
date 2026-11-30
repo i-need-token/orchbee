@@ -290,6 +290,7 @@ export function Workbench({
 		desktopFileHost,
 		fileSessionPort,
 		layoutStorage,
+		openExternal,
 		projectWorkspaceRuntime,
 		scopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,

@@ -1,0 +1,22 @@
+/* What stands in the preview's place fills the tab's content area and takes its keys as a whole. */
+.root {
+	box-sizing: border-box;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.root:focus {
+	outline: none;
+}
+
+.message {
+	margin: 0;
+	padding: var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+	overflow-wrap: anywhere;
+	user-select: text;
+}

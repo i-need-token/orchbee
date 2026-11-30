@@ -18,6 +18,7 @@ import {
 import { useFileTabGitActions, type FileTabGitVersion } from '../../hooks/useFileTabGitActions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
+import { FileTabMarkdown } from '../file-tab-markdown/FileTabMarkdown';
 import { FileTabTextEditor } from '../file-tab-text-editor/FileTabTextEditor';
 import { useFileTabChangeDocuments } from './hooks/useFileTabChangeDocuments';
 
@@ -150,6 +151,9 @@ export function FileTabChange({
 				viewStateKey={tabId}
 				viewStates={documents.diffViewStates}
 			/>
+			{kind === 'file' ? (
+				<FileTabMarkdown contents={null} document={modified} resource={resource} tabId={tabId} />
+			) : null}
 		</FileTabEditorFrame>
 	);
 }

@@ -1,6 +1,7 @@
 export {
 	FILE_OVERLAY_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
+	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
 	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
 	fileOverlayOpenInput,
 } from './file-overlay-actions';
@@ -11,13 +12,13 @@ export {
 	fileTabId,
 	fileTabMoves,
 	fileTabPath,
-	fileTabTitle,
 	fileTabsWithin,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
 	writeFileOverlayPipPosition,
 } from './model';
 export type { FileChangeSide, FileTabChange, FileTabCommitMessageInput } from './file-tab-inputs';
+export { fileTabName } from './fileTabName';
 export type {
 	FileOverlayEvent,
 	FileOverlayPipPosition,
@@ -34,6 +35,8 @@ export type {
 	FileOverlayEditorHost,
 	FileOverlayFileChanges,
 	FileOverlayHandle,
+	FileOverlayMarkdownLinks,
+	FileOverlayMarkdownTarget,
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 	FileOverlayModule,

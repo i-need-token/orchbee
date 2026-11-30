@@ -4,7 +4,12 @@ import type {
 	CodeEditorOverlayHold,
 } from '../../code-editor';
 import type { FilePathRules, FileResource, FileSessionRegistry } from '../../file-session';
-import type { FileTabInput, FileTabMultiDiff } from '../file-tab-inputs';
+import { isMarkdownPath, MARKDOWN_LANGUAGE_ID } from '../../markdown-preview';
+import type {
+	FileTabInput,
+	FileTabMarkdownPreviewInput,
+	FileTabMultiDiff,
+} from '../file-tab-inputs';
 import {
 	fileChangesMoved,
 	fileTabFile,
@@ -29,9 +34,20 @@ export type FileTabTextDocument = Extract<
 /** The active tab's file, its own or a change's right side, and the document the tab holds. */
 export interface FileTabShown {
 	readonly hold: CodeEditorOverlayHold;
+	/** Whether the file's Markdown preview shows in place of its text. */
+	readonly markdownPreview: boolean;
 	/** The file's path, as the Workspace's file session names it. */
 	readonly path: string;
 	readonly tabId: string;
+}
+
+/** Where the Markdown preview that a tab showed last was left. */
+export interface FileTabMarkdownPlace {
+	/** The view state the preview's scrolling left its file's editor in; another one is newer. */
+	readonly editor: unknown;
+	/** The previewed file's key. */
+	readonly key: string;
+	readonly scrollTop: number;
 }
 
 /**
@@ -52,13 +68,18 @@ function heldInput(input: FileTabInput): FileTabEdits['input'] | null {
  * Source Control opened holds its documents from its content, only while it shows, except that its
  * tab holds the working tree's file on its right, whose edits outlast the change's showing. A new
  * file's tab holds a document of its own, which goes with the tab, and a commit message's holds its
- * file's, which Git names while the commit waits. Each tab shows whether its text document holds
- * unsaved edits, as VS Code's tab shows its dirty model, and whether its file is gone from disk, as
- * VS Code decorates an orphaned file's tab.
+ * file's, which Git names while the commit waits. A Markdown preview's tab holds the text of the file
+ * it previews, and the unlocked one moves to each Markdown file whose text editor becomes active.
+ * Each tab shows whether its text document holds unsaved edits, as VS Code's tab shows its dirty
+ * model, and whether its file is gone from disk, as VS Code decorates an orphaned file's tab.
  */
 export class FileTabContents {
+	/** Tabs that show their text's Markdown preview in its place, by Open as Preview. */
+	private readonly asMarkdownPreview = new Set<string>();
 	/** Tabs that show their file in the text editor whatever its name, by Open in Text Editor. */
 	private readonly asText = new Set<string>();
+	/** The tab that became active last, until its text has loaded and the preview has followed it. */
+	private arrived: string | null = null;
 	/**
 	 * The unsaved text of files moved from within Orchbee, by the moved file's key, which its tab's
 	 * new document takes as an edit once it loads.
@@ -73,6 +94,8 @@ export class FileTabContents {
 	private readonly holds = new Map<string, CodeEditorOverlayHold>();
 	private readonly lease: FileTabSessionLease;
 	private readonly listeners = new Set<() => void>();
+	/** Where each tab's Markdown preview was left. */
+	private readonly markdownPlaces = new Map<string, FileTabMarkdownPlace>();
 	/** Restored tabs not yet shown, whose files the backend admits as restored ones. */
 	private readonly restored: Set<string>;
 	/** Multi-diff opens whose list has been scrolled to the change they name. */
@@ -130,6 +153,37 @@ export class FileTabContents {
 		return true;
 	}
 
+	/** Where a tab's Markdown preview was left; null before it was scrolled. */
+	public markdownPlace(tabId: string): FileTabMarkdownPlace | null {
+		return this.markdownPlaces.get(tabId) ?? null;
+	}
+
+	/** Keeps where a tab's Markdown preview is while the tab stays open. */
+	public keepMarkdownPlace(tabId: string, place: FileTabMarkdownPlace): void {
+		const { tabs } = this.store.state.getState().tabs;
+		if (tabs.some((tab) => tab.id === tabId)) this.markdownPlaces.set(tabId, place);
+	}
+
+	/**
+	 * Open as Preview, or Reopen as source file: the tab shows its text's Markdown preview, or its text
+	 * again, in the tab's place and with its unsaved edits.
+	 */
+	public showMarkdownPreview(tabId: string, shown: boolean): void {
+		if (this.disposed || this.asMarkdownPreview.has(tabId) === shown) return;
+		if (shown) this.asMarkdownPreview.add(tabId);
+		else this.asMarkdownPreview.delete(tabId);
+		// The text editor that comes back is the active one again, which the preview follows.
+		if (!shown) this.arrived = tabId;
+		this.follow();
+	}
+
+	/** Whether a tab shows Markdown text in the text editor. */
+	private isMarkdownEditor(tabId: string): boolean {
+		if (this.asMarkdownPreview.has(tabId)) return false;
+		const state = this.textDocument(tabId)?.getState();
+		return state?.kind === 'text' && state.model.getLanguageId() === MARKDOWN_LANGUAGE_ID;
+	}
+
 	/** The text document a tab holds, which saves its file; null while it holds none. */
 	public textDocument(tabId: string): FileTabTextDocument | null {
 		const hold = this.holds.get(tabId);
@@ -180,6 +234,9 @@ export class FileTabContents {
 			const text = texts.get(input.resource.key);
 			if (text !== undefined) this.carried.set(input.resource.key, text);
 			if (this.asText.has(id)) this.asText.add(movedId);
+			if (this.asMarkdownPreview.has(id) && isMarkdownPath(input.resource.path)) {
+				this.asMarkdownPreview.add(movedId);
+			}
 			const left = this.holds.get(id);
 			if (left?.kind === 'text') left.viewStates.follow(input.resource.key, left.viewStateKey);
 		}
@@ -222,6 +279,9 @@ export class FileTabContents {
 		const held = this.holds.get(tabId);
 		if (held?.kind === 'text') held.viewStates.follow(resource.key, held.viewStateKey);
 		if ((tab.input.kind === 'file' || tab.input.kind === 'untitled') && !open) {
+			if (this.asMarkdownPreview.has(tabId) && isMarkdownPath(resource.path)) {
+				this.asMarkdownPreview.add(id);
+			}
 			this.store.dispatch({ moves: [{ id: tabId, input }], type: 'tabs-retargeted' });
 			// The new file holds no unsaved edits, whether or not its tab shows yet.
 			this.store.dispatch({ id, type: 'unsaved-changed', unsaved: false });
@@ -325,12 +385,19 @@ export class FileTabContents {
 			const left = this.takeHold(tabId);
 			setTimeout(() => left?.release(), 0);
 		}
-		for (const tabIds of [this.asText, this.edits, this.restored]) {
+		for (const tabIds of [
+			this.asMarkdownPreview,
+			this.asText,
+			this.edits,
+			this.markdownPlaces,
+			this.restored,
+		]) {
 			for (const tabId of tabIds.keys()) if (!open.has(tabId)) tabIds.delete(tabId);
 		}
 		// A tab with unsaved edits its document has yet to take holds it at once, as does one whose
 		// conflicts its open resolves.
 		for (const tab of tabs.tabs) {
+			if (this.store.openings.takeMarkdownPreview(tab.id)) this.asMarkdownPreview.add(tab.id);
 			const moved = tab.input.kind === 'file' && this.carried.has(tab.input.resource.key);
 			const side = this.store.openings.takeConflicts(tab.id);
 			if (!moved && side === null && !this.edits.has(tab.id)) continue;
@@ -343,14 +410,46 @@ export class FileTabContents {
 		if (active !== undefined && hold !== null) {
 			// A rename that changes only case keeps the document under the new spelling.
 			const path = fileTabPath(active.input);
+			const tabId = active.id;
+			const markdownPreview = this.asMarkdownPreview.has(tabId);
 			shown =
-				this.shown?.hold === hold && this.shown.path === path && this.shown.tabId === active.id
+				this.shown?.hold === hold &&
+				this.shown.markdownPreview === markdownPreview &&
+				this.shown.path === path &&
+				this.shown.tabId === tabId
 					? this.shown
-					: { hold, path, tabId: active.id };
+					: { hold, markdownPreview, path, tabId };
 		}
 		if (shown === this.shown) return;
+		if (shown?.tabId !== this.shown?.tabId) this.arrived = shown?.tabId ?? null;
 		this.shown = shown;
 		this.notify();
+		this.followMarkdown();
+	}
+
+	/**
+	 * Moves the unlocked Markdown preview to the active tab's file once its text shows as Markdown in
+	 * the text editor, once for each time the tab becomes active, as VS Code's follows the active
+	 * editor.
+	 */
+	private followMarkdown(): void {
+		const { arrived } = this;
+		if (arrived === null || this.textDocument(arrived)?.getState().kind === 'loading') return;
+		this.arrived = null;
+		const { tabs } = this.store.state.getState().tabs;
+		const input = tabs.find((tab) => tab.id === arrived)?.input;
+		const preview = tabs.find(
+			(tab): tab is FileTab & { readonly input: FileTabMarkdownPreviewInput } =>
+				tab.input.kind === 'markdown-preview' && !tab.input.locked,
+		);
+		if (input?.kind !== 'file' || preview === undefined) return;
+		if (preview.input.resource.key === input.resource.key) return;
+		if (!this.isMarkdownEditor(arrived)) return;
+		this.store.dispatch({
+			id: preview.id,
+			input: { ...preview.input, resource: input.resource },
+			type: 'markdown-preview-changed',
+		});
 	}
 
 	/**
@@ -361,10 +460,22 @@ export class FileTabContents {
 		documents: CodeEditorOverlayDocuments,
 		{ id, input }: FileTab,
 	): CodeEditorOverlayHold | null {
-		const held = this.holds.get(id);
+		let held = this.holds.get(id);
+		if (
+			held !== undefined &&
+			input.kind === 'markdown-preview' &&
+			held.viewStateKey !== input.resource.key
+		) {
+			// The preview moved to another file in its place.
+			const left = this.takeHold(id);
+			setTimeout(() => left?.release(), 0);
+			held = undefined;
+		}
 		const file = fileTabFile(input);
 		let hold: CodeEditorOverlayHold;
 		if (held !== undefined) hold = held;
+		else if (input.kind === 'markdown-preview')
+			hold = this.open(documents, id, input.resource, true);
 		else if (input.kind === 'untitled') hold = documents.openUntitled(input.name);
 		else if (file === null) return null;
 		else if (input.kind === 'file') hold = this.open(documents, id, file.resource);
@@ -377,7 +488,10 @@ export class FileTabContents {
 			if (edits.viewState !== null) hold.viewStates.set(hold.viewStateKey, edits.viewState);
 			hold.document.restore(edits.text);
 		}
-		if (held === undefined) this.watch(id, file?.resource.key ?? id, hold.document);
+		// A Markdown preview's edits are its file's, as VS Code's preview is no editor of them.
+		if (held === undefined && input.kind !== 'markdown-preview') {
+			this.watch(id, file?.resource.key ?? id, hold.document);
+		}
 		return hold;
 	}
 
@@ -386,6 +500,7 @@ export class FileTabContents {
 		documents: CodeEditorOverlayDocuments,
 		tabId: string,
 		resource: FileResource,
+		text = this.asText.has(tabId),
 	): CodeEditorOverlayHold {
 		const restored = this.restored.delete(tabId);
 		const { openings } = this.store;
@@ -393,7 +508,7 @@ export class FileTabContents {
 		return documents.open(resource, {
 			encoding: openings.takeEncoding(tabId) ?? undefined,
 			source: restored ? 'restored' : (granted ?? 'tree'),
-			text: this.asText.has(tabId),
+			text,
 		});
 	}
 
@@ -442,6 +557,7 @@ export class FileTabContents {
 			if (tab.deleted !== deleted) {
 				this.store.dispatch({ deleted, id: tabId, type: 'deleted-changed' });
 			}
+			this.followMarkdown();
 		};
 		this.unwatch.set(tabId, document.subscribe(report));
 		report();

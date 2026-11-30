@@ -21,6 +21,7 @@ import { zhCNFileExplorerMessages } from './file-explorer';
 import { zhCNFileOverlayMessages } from './file-overlay';
 import { zhCNFileSearchMessages } from './file-search';
 import { zhCNKeyboardShortcutMessages } from './keyboard-shortcuts';
+import { zhCNMarkdownPreviewMessages } from './markdown-preview';
 import { zhCNProjectedTerminalMessages } from './projected-terminal';
 import { zhCNSessionConnectionMessages } from './session-connection';
 import { zhCNSessionSwitcherMessages } from './session-switcher';
@@ -52,6 +53,7 @@ export const zhCNMessages = {
 	...zhCNFileOverlayMessages,
 	...zhCNFileSearchMessages,
 	...zhCNKeyboardShortcutMessages,
+	...zhCNMarkdownPreviewMessages,
 	...zhCNProjectedTerminalMessages,
 	...zhCNSessionConnectionMessages,
 	...zhCNSessionSwitcherMessages,

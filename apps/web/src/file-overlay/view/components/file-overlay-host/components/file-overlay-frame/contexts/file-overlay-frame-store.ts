@@ -20,6 +20,13 @@ interface FileOverlayFrameButtons {
 	readonly order: number;
 }
 
+interface FileOverlayFrameMenu {
+	/** Reads the group's items as More Actions opens. */
+	readonly items: () => readonly FileOverlayMenuCommand[];
+	/** Where VS Code's group stands among the editor title's. */
+	readonly order: number;
+}
+
 interface FileOverlayFrameState {
 	/**
 	 * The title buttons the active tab's content adds for its kind of tab, as VS Code's editors add
@@ -27,8 +34,8 @@ interface FileOverlayFrameState {
 	 * load with the content, so the Workbench's title menu does not carry them.
 	 */
 	readonly contentButtons: readonly FileOverlayFrameButtons[];
-	/** Reads the items the content adds to More Actions as it opens; null where it adds none. */
-	readonly contentMenu: (() => readonly FileOverlayMenuCommand[]) | null;
+	/** The groups the content adds to More Actions, in VS Code's order. */
+	readonly contentMenus: readonly FileOverlayFrameMenu[];
 }
 
 const FileOverlayFrameStoreContext = createContext<StoreApi<FileOverlayFrameState> | null>(null);
@@ -40,7 +47,7 @@ export function FileOverlayFrameStoreProvider({
 	readonly children: ReactNode;
 }): ReactNode {
 	const [store] = useState(() =>
-		createStore<FileOverlayFrameState>(() => ({ contentButtons: [], contentMenu: null })),
+		createStore<FileOverlayFrameState>(() => ({ contentButtons: [], contentMenus: [] })),
 	);
 	return createElement(FileOverlayFrameStoreContext.Provider, { value: store }, children);
 }
@@ -76,14 +83,20 @@ export function useFileOverlayFrameContentButtons(
 	}, [buttons, order, store]);
 }
 
-/** Shows `menu`'s items first in More Actions while the calling content is mounted. */
+/** Shows a group of `items`, by `order`, first in More Actions while the calling content is mounted. */
 export function useFileOverlayFrameContentMenu(
-	menu: () => readonly FileOverlayMenuCommand[],
+	items: () => readonly FileOverlayMenuCommand[],
+	order: number,
 ): void {
 	const store = useFileOverlayFrameStoreApi();
 	useLayoutEffect(() => {
-		store.setState({ contentMenu: menu });
+		const added: FileOverlayFrameMenu = { items, order };
+		store.setState(({ contentMenus }) => ({
+			contentMenus: [...contentMenus, added].sort((one, other) => one.order - other.order),
+		}));
 		return () =>
-			store.setState(({ contentMenu }) => (contentMenu === menu ? { contentMenu: null } : {}));
-	}, [menu, store]);
+			store.setState(({ contentMenus }) => ({
+				contentMenus: contentMenus.filter((each) => each !== added),
+			}));
+	}, [items, order, store]);
 }

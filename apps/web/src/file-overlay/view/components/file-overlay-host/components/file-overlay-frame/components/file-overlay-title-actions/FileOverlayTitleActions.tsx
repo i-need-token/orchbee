@@ -123,13 +123,17 @@ interface MoreActionsMenu {
 
 const CLOSED: MoreActionsMenu = { entries: [], open: false };
 
-/** The items the active tab's content adds, whose VS Code group comes first, then the Workbench's. */
+/** The groups the active tab's content adds, whose VS Code groups come first, then the Workbench's. */
 function moreActionsEntries(
-	contentItems: readonly FileOverlayMenuCommand[],
+	contentGroups: readonly (readonly FileOverlayMenuCommand[])[],
 	items: readonly FileOverlayMenuEntry[],
 ): readonly FileOverlayMenuEntry[] {
-	if (contentItems.length === 0) return items;
-	return [...contentItems, { id: 'content-separator', kind: 'separator' }, ...items];
+	const added = contentGroups.flatMap((group, index): readonly FileOverlayMenuEntry[] =>
+		group.length === 0
+			? []
+			: [...group, { id: `content-separator-${String(index)}`, kind: 'separator' }],
+	);
+	return [...added, ...items];
 }
 
 /**
@@ -140,14 +144,15 @@ function moreActionsEntries(
 function MoreActions({ tabId }: { readonly tabId: string }): ReactNode {
 	const intl = useOrchbeeIntl();
 	const commands = useFileOverlayHostCommands();
-	const contentMenu = useFileOverlayFrameStore((state) => state.contentMenu);
+	const contentMenus = useFileOverlayFrameStore((state) => state.contentMenus);
 	const triggerReference = useRef<HTMLButtonElement>(null);
 	const [menu, setMenu] = useState<MoreActionsMenu>(CLOSED);
 	const label = intl.formatMessage(fileOverlayMessages.moreActions);
 	const onOpenChange = useMemoizedFn((open: boolean) => {
 		if (open) {
 			const { more } = commands.titleActions(tabId);
-			setMenu({ entries: moreActionsEntries(contentMenu?.() ?? [], more), open: true });
+			const groups = contentMenus.map(({ items }) => items());
+			setMenu({ entries: moreActionsEntries(groups, more), open: true });
 		} else setMenu((current) => ({ ...current, open: false }));
 	});
 	const choose = useMemoizedFn((entry: FileOverlayMenuCommand) => {

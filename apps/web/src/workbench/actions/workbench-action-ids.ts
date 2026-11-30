@@ -120,6 +120,7 @@ export const WORKBENCH_ACTION_IDS = {
 	navigateNextInFileTabPicker: 'file-overlay.tab-picker.navigate-next',
 	navigatePreviousInFileTabPicker: 'file-overlay.tab-picker.navigate-previous',
 	newUntitledFileOverlayTab: 'file-overlay.tab.new-untitled',
+	openFileOverlayTabPreview: 'file-overlay.tab.open-preview',
 	pinFileOverlayTab: 'file-overlay.tab.pin',
 	quickOpenLeastRecentFileOverlayTab: 'file-overlay.tab.quick-open-least-recent',
 	quickOpenPreviousFileOverlayTab: 'file-overlay.tab.quick-open-previous',
@@ -438,6 +439,7 @@ export interface WorkbenchActionCatalog extends FileOverlayActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.openFileOverlayTabPreview]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.keepFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTabLeft]: ActionSignature<void>;

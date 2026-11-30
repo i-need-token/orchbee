@@ -28,6 +28,8 @@ export { enUSFileSearchMessages } from './file-search';
 export type { FileSearchMessageId } from './file-search';
 export { enUSKeyboardShortcutMessages } from './keyboard-shortcuts';
 export type { KeyboardShortcutMessageId } from './keyboard-shortcuts';
+export { enUSMarkdownPreviewMessages } from './markdown-preview';
+export type { MarkdownPreviewMessageId } from './markdown-preview';
 export { enUSProjectedTerminalMessages } from './projected-terminal';
 export type { ProjectedTerminalMessageId } from './projected-terminal';
 

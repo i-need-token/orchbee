@@ -1,0 +1,62 @@
+.root {
+	position: relative;
+	margin-block-end: var(--ob-ref-space-4);
+}
+
+.block {
+	overflow: auto;
+	padding: var(--ob-ref-space-4);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+	font: var(--ob-sys-typography-code-md);
+	white-space: pre;
+}
+
+.copy {
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-2);
+	inset-inline-end: var(--ob-ref-space-2);
+	background: var(--ob-sys-color-surface-raised);
+	user-select: none;
+}
+
+.root:not(:hover) > .copy:not(:focus-visible) {
+	opacity: 0;
+}
+
+.attribute {
+	color: var(--ob-sys-color-syntax-attribute);
+}
+
+.comment {
+	color: var(--ob-sys-color-syntax-comment);
+}
+
+.constant {
+	color: var(--ob-sys-color-syntax-constant);
+}
+
+.invalid {
+	color: var(--ob-sys-color-status-danger);
+}
+
+.keyword {
+	color: var(--ob-sys-color-syntax-keyword);
+}
+
+.string {
+	color: var(--ob-sys-color-syntax-string);
+}
+
+.tag {
+	color: var(--ob-sys-color-syntax-tag);
+}
+
+.type {
+	color: var(--ob-sys-color-syntax-type);
+}
+
+.variable {
+	color: var(--ob-sys-color-syntax-variable);
+}

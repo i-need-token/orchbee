@@ -8,7 +8,14 @@ interface FileTabAsk {
 	readonly acceptConflicts?: 'current' | 'incoming' | undefined;
 	readonly cursors?: readonly FileTextRange[] | undefined;
 	readonly grant?: FileGrantSource | undefined;
+	/** Shows the tab's Markdown preview, from this place of the document on. */
+	readonly markdownPreview?: FileTabMarkdownStart | undefined;
 	readonly selection?: FileTextRange | undefined;
+}
+
+/** Where a link opens a Markdown preview: at a place of the document, or null where it was left. */
+interface FileTabMarkdownStart {
+	readonly fragment: string | null;
 }
 
 /**
@@ -28,22 +35,32 @@ export interface FileTabSelection {
  * What opens asked of their tabs beyond showing the file, kept with the Workspace's overlay until
  * the tabs' content takes it: the gesture that admits a file outside the root, and the encoding a
  * Save As wrote the file in, taken as the tab first holds its document, the side of its merge
- * conflicts to accept, and where its editor goes, taken once the editor shows the file. The overlay
- * holds each only while its tab is open.
+ * conflicts to accept, its Markdown preview to show and where that starts, and where its editor goes,
+ * taken once the editor shows the file. The overlay holds each only while its tab is open.
  */
 export class FileTabOpenings {
 	readonly #conflicts = new Map<string, 'current' | 'incoming'>();
 	readonly #encodings = new Map<string, string>();
 	readonly #grants = new Map<string, FileGrantSource>();
 	readonly #listeners = new Set<() => void>();
+	readonly #markdownFragments = new Map<string, string>();
+	readonly #markdownPreviews = new Set<string>();
 	readonly #selections = new Map<string, FileTabSelection>();
 	#serial = 0;
 
 	/** Notes what an open asks of the tab it opens, before the open reaches the tabs. */
-	note(input: FileTabInput, { acceptConflicts, cursors, grant, selection }: FileTabAsk): void {
+	note(
+		input: FileTabInput,
+		{ acceptConflicts, cursors, grant, markdownPreview, selection }: FileTabAsk,
+	): void {
 		const tabId = fileTabId(input);
 		if (grant !== undefined) this.#grants.set(tabId, grant);
 		if (acceptConflicts !== undefined) this.#conflicts.set(tabId, acceptConflicts);
+		if (markdownPreview !== undefined) {
+			if (input.kind === 'file') this.#markdownPreviews.add(tabId);
+			const { fragment } = markdownPreview;
+			if (fragment !== null) this.#markdownFragments.set(tabId, fragment);
+		}
 		const ranges = cursors ?? (selection === undefined ? undefined : [selection]);
 		if (ranges !== undefined) {
 			this.#serial += 1;
@@ -53,7 +70,9 @@ export class FileTabOpenings {
 				serial: this.#serial,
 			});
 		}
-		if (acceptConflicts !== undefined || ranges !== undefined) this.#notify();
+		if (acceptConflicts !== undefined || markdownPreview !== undefined || ranges !== undefined) {
+			this.#notify();
+		}
 	}
 
 	/**
@@ -80,6 +99,21 @@ export class FileTabOpenings {
 		return side;
 	}
 
+	/** Whether the tab is to show its file's Markdown preview in place of its text, once. */
+	takeMarkdownPreview(tabId: string): boolean {
+		return this.#markdownPreviews.delete(tabId);
+	}
+
+	/** The place of its document that the tab's Markdown preview is to start at; null for none. */
+	markdownFragment(tabId: string): string | null {
+		return this.#markdownFragments.get(tabId) ?? null;
+	}
+
+	/** Hears that the tab's Markdown preview started where it was asked to. */
+	markdownStarted(tabId: string): void {
+		this.#markdownFragments.delete(tabId);
+	}
+
 	/** The encoding a Save As wrote the tab's file in, once; null when the backend detects one. */
 	takeEncoding(tabId: string): string | null {
 		const encoding = this.#encodings.get(tabId) ?? null;
@@ -101,7 +135,13 @@ export class FileTabOpenings {
 
 	/** Drops what was asked of tabs no longer open. */
 	retain(tabIds: ReadonlySet<string>): void {
-		for (const asked of [this.#conflicts, this.#encodings, this.#grants]) {
+		for (const asked of [
+			this.#conflicts,
+			this.#encodings,
+			this.#grants,
+			this.#markdownFragments,
+			this.#markdownPreviews,
+		]) {
 			for (const tabId of asked.keys()) if (!tabIds.has(tabId)) asked.delete(tabId);
 		}
 		let dropped = false;

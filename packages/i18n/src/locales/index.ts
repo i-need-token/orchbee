@@ -13,6 +13,7 @@ export {
 	enUSFileOverlayMessages,
 	enUSFileSearchMessages,
 	enUSKeyboardShortcutMessages,
+	enUSMarkdownPreviewMessages,
 	enUSProjectedTerminalMessages,
 	enUSMessages,
 	enUSSessionConnectionMessages,

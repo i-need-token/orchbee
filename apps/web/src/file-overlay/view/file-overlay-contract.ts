@@ -156,6 +156,35 @@ interface FileOverlayQuickInput {
 	}): Promise<FileOverlayQuickInputOutcome<Value>>;
 }
 
+/** What a link of a Markdown document leads to on the Workspace's machine. */
+export interface FileOverlayMarkdownTarget {
+	/** What stands there; a place past the Workspace's boundary is not looked at. */
+	readonly kind: 'directory' | 'file' | 'missing' | 'outside-scope';
+	readonly resource: FileResource;
+}
+
+/** How a Markdown preview reaches what its document names outside itself. */
+export interface FileOverlayMarkdownLinks {
+	/**
+	 * What a link's path in `document`, or in a new file where it is null, leads to; null where the
+	 * path has no folder to start from, and once the signal ends. Nothing at a name without an
+	 * extension leads to the Markdown file of that name, as VS Code follows it.
+	 */
+	readonly follow: (
+		document: FileResource | null,
+		path: string,
+		signal: AbortSignal,
+	) => Promise<FileOverlayMarkdownTarget | null>;
+	/** The file an image's path in `document` means, whether it exists or not; null as for `follow`. */
+	readonly locate: (
+		document: FileResource | null,
+		path: string,
+		signal: AbortSignal,
+	) => Promise<FileResource | null>;
+	/** Opens an address outside the machine's files where the person's other links open. */
+	readonly openAddress: (address: string) => void;
+}
+
 /** What the text editor in the overlay needs of the Workbench around it. */
 export interface FileOverlayEditorHost {
 	/** The runtime where the editor's own commands join the Workbench's Actions. */
@@ -169,6 +198,7 @@ export interface FileOverlayEditorHost {
 	readonly inFocusRegion: (target: EventTarget) => boolean;
 	/** Shows what VS Code's editor commands say in an information message. */
 	readonly inform: (message: string) => void;
+	readonly markdownLinks: FileOverlayMarkdownLinks;
 	/** Where the info row's commands ask what VS Code's ask in its quick input. */
 	readonly quickInput: FileOverlayQuickInput;
 	/**

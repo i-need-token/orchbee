@@ -20,6 +20,8 @@ interface UseWorkbenchCodeEditorOptions {
 	readonly actionScope: ActionScope;
 	/** The keys configured commands hold, which run those commands in place of the Workbench's. */
 	readonly heldLabels: ReadonlySet<string>;
+	/** What the Markdown documents of the overlay name beside themselves. */
+	readonly markdownLinks: FileOverlayEditorHost['markdownLinks'];
 	/** The Workbench's notification cards, where the editors' commands say what VS Code's say. */
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	/** The window's quick input, where the overlay's info row asks. */
@@ -38,6 +40,7 @@ export function useWorkbenchCodeEditor({
 	actionRuntime,
 	actionScope,
 	heldLabels,
+	markdownLinks,
 	notifications,
 	quickInput,
 	reportActionOutcome,
@@ -71,6 +74,7 @@ export function useWorkbenchCodeEditor({
 			actionScope,
 			inFocusRegion,
 			inform,
+			markdownLinks,
 			quickInput,
 			reportActionOutcome,
 			searchActions,
@@ -81,6 +85,7 @@ export function useWorkbenchCodeEditor({
 			actionRuntime,
 			actionScope,
 			inform,
+			markdownLinks,
 			quickInput,
 			reportActionOutcome,
 			searchActions,
