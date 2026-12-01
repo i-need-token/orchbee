@@ -6,13 +6,24 @@
 	--ob-ref-color-agent-error-light: #e1423e;
 	--ob-ref-color-agent-working-dark: #e5e5e5;
 	--ob-ref-color-agent-working-light: #383a42;
-	/* VS Code's Git decoration colors; each -on-light value is its light theme's. */
+	/* VS Code's Git decoration and source control graph colors; each -on-light value is its light
+	   theme's. */
 	--ob-ref-color-git-added: #81b88b;
 	--ob-ref-color-git-added-on-light: #587c0c;
 	--ob-ref-color-git-conflicting: #e4676b;
 	--ob-ref-color-git-conflicting-on-light: #ad0707;
 	--ob-ref-color-git-deleted: #c74e39;
 	--ob-ref-color-git-deleted-on-light: #ad0707;
+	--ob-ref-color-git-graph-base: #ea5c00;
+	--ob-ref-color-git-graph-current: #59a4f9;
+	--ob-ref-color-git-graph-current-on-light: #0063d3;
+	--ob-ref-color-git-graph-lane-1: #ffb000;
+	--ob-ref-color-git-graph-lane-2: #dc267f;
+	--ob-ref-color-git-graph-lane-3: #994f00;
+	--ob-ref-color-git-graph-lane-4: #40b0a6;
+	--ob-ref-color-git-graph-lane-5: #b66dff;
+	--ob-ref-color-git-graph-remote: #b180d7;
+	--ob-ref-color-git-graph-remote-on-light: #652d90;
 	--ob-ref-color-git-ignored: #8c8c8c;
 	--ob-ref-color-git-ignored-on-light: #8e8e90;
 	--ob-ref-color-git-modified: #e2c08d;
@@ -817,6 +828,16 @@
 	--ob-sys-color-git-stage-deleted: var(--ob-ref-color-git-deleted-on-light);
 	--ob-sys-color-git-stage-modified: var(--ob-ref-color-git-modified-on-light);
 	--ob-sys-color-git-untracked: var(--ob-ref-color-git-untracked-on-light);
+	/* The lanes of the source control graph: those of the current branch, of its remote one and of
+	   the branch it is based on, and the colors the others take in turn. */
+	--ob-sys-color-git-graph-base: var(--ob-ref-color-git-graph-base);
+	--ob-sys-color-git-graph-current: var(--ob-ref-color-git-graph-current-on-light);
+	--ob-sys-color-git-graph-lane-1: var(--ob-ref-color-git-graph-lane-1);
+	--ob-sys-color-git-graph-lane-2: var(--ob-ref-color-git-graph-lane-2);
+	--ob-sys-color-git-graph-lane-3: var(--ob-ref-color-git-graph-lane-3);
+	--ob-sys-color-git-graph-lane-4: var(--ob-ref-color-git-graph-lane-4);
+	--ob-sys-color-git-graph-lane-5: var(--ob-ref-color-git-graph-lane-5);
+	--ob-sys-color-git-graph-remote: var(--ob-ref-color-git-graph-remote-on-light);
 	--ob-sys-color-machine-cyan: var(--ob-ref-color-cyan-700);
 	--ob-sys-color-machine-teal: var(--ob-ref-color-teal-700);
 	--ob-sys-color-machine-sky: var(--ob-ref-color-sky-700);
@@ -986,11 +1007,11 @@
 	--ob-comp-explorer-name-message-block-start: 0px;
 	--ob-comp-explorer-name-message-inline-size: 0px;
 	--ob-comp-explorer-name-message-inline-start: 0px;
-	/* Source Control's runtime geometry: the Repositories list's height while the Changes list
-	   shows below it, a commit input's height as its content measures, where the input's message
-	   shows below the input, and VS Code's widest welcome button. */
+	/* Source Control's runtime geometry: a commit input's height as its content measures, the height
+	   of a section's list that fits its rows or was dragged, where the input's message shows below
+	   the input, and VS Code's widest welcome button. */
 	--ob-comp-source-control-input-height: 0px;
-	--ob-comp-source-control-repositories-height: 0px;
+	--ob-comp-source-control-section-height: 0px;
 	--ob-comp-source-control-validation-block-start: 0px;
 	--ob-comp-source-control-validation-inline-size: 0px;
 	--ob-comp-source-control-validation-inline-start: 0px;
@@ -1305,6 +1326,16 @@
 	--ob-sys-color-git-stage-deleted: var(--ob-ref-color-git-deleted);
 	--ob-sys-color-git-stage-modified: var(--ob-ref-color-git-modified);
 	--ob-sys-color-git-untracked: var(--ob-ref-color-git-untracked);
+	/* The lanes of the source control graph: those of the current branch, of its remote one and of
+	   the branch it is based on, and the colors the others take in turn. */
+	--ob-sys-color-git-graph-base: var(--ob-ref-color-git-graph-base);
+	--ob-sys-color-git-graph-current: var(--ob-ref-color-git-graph-current);
+	--ob-sys-color-git-graph-lane-1: var(--ob-ref-color-git-graph-lane-1);
+	--ob-sys-color-git-graph-lane-2: var(--ob-ref-color-git-graph-lane-2);
+	--ob-sys-color-git-graph-lane-3: var(--ob-ref-color-git-graph-lane-3);
+	--ob-sys-color-git-graph-lane-4: var(--ob-ref-color-git-graph-lane-4);
+	--ob-sys-color-git-graph-lane-5: var(--ob-ref-color-git-graph-lane-5);
+	--ob-sys-color-git-graph-remote: var(--ob-ref-color-git-graph-remote);
 	--ob-sys-color-machine-cyan: var(--ob-ref-color-cyan-400);
 	--ob-sys-color-machine-teal: var(--ob-ref-color-teal-400);
 	--ob-sys-color-machine-sky: var(--ob-ref-color-sky-400);

@@ -171,6 +171,10 @@
 	composes: codicon-git-commit from global;
 }
 
+.gitFetch {
+	composes: codicon-git-fetch from global;
+}
+
 .gitStashApply {
 	composes: codicon-git-stash-apply from global;
 }
@@ -283,6 +287,14 @@
 	composes: codicon-repo from global;
 }
 
+.repoPull {
+	composes: codicon-repo-pull from global;
+}
+
+.repoPush {
+	composes: codicon-repo-push from global;
+}
+
 .restore {
 	composes: codicon-discard from global;
 }
@@ -353,6 +365,10 @@
 
 .tag {
 	composes: codicon-tag from global;
+}
+
+.target {
+	composes: codicon-target from global;
 }
 
 .terminal {

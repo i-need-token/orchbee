@@ -412,6 +412,19 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
     ] {
         colors.push((format!("git-{state}"), color.to_string()));
     }
+    // The source control graph's lanes take the Tab-group accents nearest to VS Code's hues.
+    for (lane, color) in [
+        ("base", accents.orange),
+        ("current", accents.blue),
+        ("lane-1", accents.yellow),
+        ("lane-2", accents.pink),
+        ("lane-3", accents.red),
+        ("lane-4", accents.cyan),
+        ("lane-5", accents.green),
+        ("remote", accents.purple),
+    ] {
+        colors.push((format!("git-graph-{lane}"), color.to_string()));
+    }
     // A saved machine's color by name, raised onto the theme as the TUI writes it.
     for ((name, _), color) in orchbee_color_themes::MACHINE_COLORS
         .iter()

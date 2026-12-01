@@ -47,6 +47,7 @@ export type ProductIconName =
 	| 'git-branch-conflicts'
 	| 'git-branch-staged-changes'
 	| 'git-commit'
+	| 'git-fetch'
 	| 'git-stash-apply'
 	| 'go-to-file'
 	| 'history'
@@ -75,6 +76,8 @@ export type ProductIconName =
 	| 'replace'
 	| 'replace-all'
 	| 'repo'
+	| 'repo-pull'
+	| 'repo-push'
 	| 'restore'
 	| 'search'
 	| 'search-fuzzy'
@@ -93,6 +96,7 @@ export type ProductIconName =
 	| 'sync'
 	| 'tabs'
 	| 'tag'
+	| 'target'
 	| 'terminal'
 	| 'trash'
 	| 'ungroup'
@@ -153,6 +157,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'git-branch-conflicts' && styles['gitBranchConflicts'],
 				name === 'git-branch-staged-changes' && styles['gitBranchStagedChanges'],
 				name === 'git-commit' && styles['gitCommit'],
+				name === 'git-fetch' && styles['gitFetch'],
 				name === 'git-stash-apply' && styles['gitStashApply'],
 				name === 'go-to-file' && styles['goToFile'],
 				name === 'history' && styles['history'],
@@ -181,6 +186,8 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'replace' && styles['replace'],
 				name === 'replace-all' && styles['replaceAll'],
 				name === 'repo' && styles['repo'],
+				name === 'repo-pull' && styles['repoPull'],
+				name === 'repo-push' && styles['repoPush'],
 				name === 'restore' && styles['restore'],
 				name === 'search' && styles['search'],
 				name === 'search-fuzzy' && styles['searchFuzzy'],
@@ -199,6 +206,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'sync' && styles['sync'],
 				name === 'tabs' && styles['tabs'],
 				name === 'tag' && styles['tag'],
+				name === 'target' && styles['target'],
 				name === 'terminal' && styles['terminal'],
 				name === 'trash' && styles['trash'],
 				name === 'ungroup' && styles['ungroup'],
