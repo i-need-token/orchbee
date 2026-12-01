@@ -45,8 +45,10 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/* The dot for changes below a folder, which VS Code draws faint. */
+/* The dot for changes below a folder, which VS Code draws faint and 14px before the edge, so that it
+   is centered over the letters. */
 .mark[data-descendants] {
+	margin-inline-end: calc(var(--ob-ref-space-4) - var(--ob-ref-space-0-5));
 	opacity: var(--ob-sys-opacity-muted);
 }
 

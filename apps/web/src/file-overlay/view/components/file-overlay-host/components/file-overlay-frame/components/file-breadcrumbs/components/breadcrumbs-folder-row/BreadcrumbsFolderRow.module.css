@@ -26,6 +26,7 @@
 }
 
 .mark[data-below] {
+	margin-inline-end: calc(var(--ob-ref-space-4) - var(--ob-ref-space-0-5));
 	opacity: var(--ob-sys-opacity-muted);
 }
 

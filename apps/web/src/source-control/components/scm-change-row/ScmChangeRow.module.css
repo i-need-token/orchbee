@@ -59,6 +59,7 @@
 
 /* The dot for changes below a folder, as the Explorer draws it. */
 .mark[data-descendants] {
+	margin-inline-end: calc(var(--ob-ref-space-4) - var(--ob-ref-space-0-5));
 	opacity: var(--ob-sys-opacity-muted);
 }
 
