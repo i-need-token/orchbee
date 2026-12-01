@@ -53,7 +53,7 @@ interface FileOverlayInfoRowTarget {
 	/** The active file's text while it shows. */
 	readonly document: FileOverlayInfoRowDocument | null;
 	readonly handle: CodeEditorTextHandle | null;
-	/** The active file's path, which Auto Detect reads the language from. */
+	/** The path of the file the editor shows, which Auto Detect reads the language from. */
 	readonly path: string | null;
 	/** Whether the overlay is open, rather than shrunk to picture-in-picture. */
 	readonly shown: boolean;

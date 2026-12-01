@@ -7,14 +7,15 @@ import type {
 	CodeEditorMultiDiffHandle,
 } from '../../code-editor-multi-diff-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
-import type { editor } from '../../monaco-entry';
 import styles from './CodeEditorMultiDiffView.module.css';
 import { MultiDiffItem } from './components/multi-diff-item/MultiDiffItem';
+import type { MultiDiffEditorRuntime } from './components/multi-diff-item/useMultiDiffItemEditor';
 import {
 	MultiDiffController,
 	type CodeEditorMultiDiffViewState,
 	type MultiDiffEntry,
 } from './MultiDiffController';
+import { multiDiffHandle } from './multiDiffHandle';
 import { useMultiDiffScrolling } from './useMultiDiffScrolling';
 
 interface CodeEditorMultiDiffViewProps {
@@ -22,7 +23,10 @@ interface CodeEditorMultiDiffViewProps {
 	readonly actions: readonly CodeEditorMultiDiffAction[];
 	/** The files in display order. Pass the same array while the list stays the same. */
 	readonly entries: readonly MultiDiffEntry[];
-	/** Receives a handle as each list shows, and null as it goes. */
+	/**
+	 * Receives a handle as each list shows, and null as it goes. The owner shows the editor's menu on
+	 * the `contextmenu` events the editors let through.
+	 */
 	readonly onHandle?: ((handle: CodeEditorMultiDiffHandle | null) => void) | undefined;
 	/** Opens the diff of the file listed under `key` by itself, as a file that is not text offers. */
 	readonly onOpenDiff: (key: string) => void;
@@ -30,11 +34,11 @@ interface CodeEditorMultiDiffViewProps {
 	readonly onShowWhitespace: () => void;
 	readonly options: CodeEditorDiffOptions;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
-	readonly runtime: {
-		readonly editor: Pick<typeof editor, 'OverlayWidgetPositionPreference' | 'createDiffEditor'>;
-	};
+	readonly runtime: MultiDiffEditorRuntime;
 	/** Whether a drag of one file's divider moves every file's. */
 	readonly syncSplitView: boolean;
+	/** The files whose right side holds unsaved edits, by their keys, which their headers mark. */
+	readonly unsavedKeys: ReadonlySet<string>;
 	/** The key the list's view state is kept under, such as its tab's. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<CodeEditorMultiDiffViewState>;
@@ -42,9 +46,10 @@ interface CodeEditorMultiDiffViewProps {
 
 /**
  * A multi-diff tab's content, as VS Code's multi-diff editor shows it: every file's diff in one
- * scrolling list, each under a header that collapses it, all scrolled sideways together. Only the
- * files in sight have editors, lent from a pool as they scroll in, and a file keeps its computed
- * diff while it is listed. The list returns to where it was left under the same key.
+ * scrolling list, each under a header that collapses it, all scrolled sideways together, and edited
+ * where its right side takes edits. Only the files in sight have editors, lent from a pool as they
+ * scroll in, and a file keeps its sides and its computed diff until it has been out of sight a while.
+ * The list returns to where it was left under the same key.
  */
 export function CodeEditorMultiDiffView({
 	actions,
@@ -55,6 +60,7 @@ export function CodeEditorMultiDiffView({
 	options,
 	runtime,
 	syncSplitView,
+	unsavedKeys,
 	viewStateKey,
 	viewStates,
 }: CodeEditorMultiDiffViewProps): ReactNode {
@@ -78,26 +84,7 @@ export function CodeEditorMultiDiffView({
 	}, [controller, viewStateKey, viewStates]);
 	useLayoutEffect(() => {
 		if (onHandle === undefined) return undefined;
-		onHandle({
-			allCollapsed: () => controller.allCollapsed,
-			automaticSideBySide: () => controller.activeEditor?.layout.automaticSideBySide() ?? true,
-			collapseAll: () => controller.collapseAll(),
-			currentKey: () => controller.currentKey,
-			expandAll: () => controller.expandAll(),
-			focus: () => controller.focus(),
-			focusable: () => controller.focusable,
-			goToChange: (direction) => controller.goToChange(direction),
-			open: (key, { focus }) => controller.open(key, focus),
-			resetTemporaryInline: () => {
-				for (const { layout } of controller.shownEditors) layout.resetTemporaryInline();
-			},
-			reveal: (key) => controller.reveal(key),
-			run: (id) => controller.activeEditor?.run(id),
-			searchSeed: () => controller.activeEditor?.searchSeed() ?? null,
-			subscribe: controller.subscribe,
-			temporaryInline: () => controller.activeEditor?.layout.temporaryInline() ?? false,
-			toggleWordWrap: () => controller.activeEditor?.toggleWordWrap(),
-		});
+		onHandle(multiDiffHandle(controller));
 		return () => onHandle(null);
 	}, [controller, onHandle, viewStateKey]);
 	// After the view state is kept, which reads the editors' selections, and before the items'
@@ -131,6 +118,7 @@ export function CodeEditorMultiDiffView({
 				options={options}
 				runtime={runtime}
 				slot={slot}
+				unsavedKeys={unsavedKeys}
 			/>,
 		);
 	}

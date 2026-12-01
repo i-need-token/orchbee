@@ -1,7 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { codeEditorMessages } from '@orchbee/i18n';
 import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
-import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useRef, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 
 import {
@@ -9,24 +8,15 @@ import {
 	type CodeEditorTextHandle,
 	type loadCodeEditor,
 } from '../../../../../../../../../../code-editor';
-import { codeEditorKeyChords } from '../../../../../../../../../../code-editor-keys';
-import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workbench-keyboard-scopes';
 import type { FileChangeSide } from '../../../../../../../../../file-tab-inputs';
 import {
-	useFileOverlayHostEditor,
 	useFileOverlayHostOfferContentFocus,
-	useFileOverlayHostPlatform,
 	useFileOverlayHostPublishTextEditor,
 } from '../../../../../../contexts/file-overlay-host-store';
-import { useFileTabFind } from '../../hooks/useFileTabFind';
 import type { FileTabGitVersion } from '../../hooks/useFileTabGitActions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
-import { useFileTabWordWrap } from '../../hooks/useFileTabWordWrap';
-import { FileTabEditorMenu } from './components/file-tab-editor-menu/FileTabEditorMenu';
-import { useFileTabEditorActions } from './hooks/useFileTabEditorActions';
-import { useFileTabEditorMenu } from './hooks/useFileTabEditorMenu';
+import { FileTabEditorSurface } from '../file-tab-editor-surface/FileTabEditorSurface';
 import { useFileTabPlaces } from './hooks/useFileTabPlaces';
-import styles from './FileTabEditorFrame.module.css';
 
 type TextViewProps = ComponentProps<
 	Awaited<ReturnType<typeof loadCodeEditor>>['CodeEditorTextView']
@@ -90,11 +80,9 @@ const LONG_LINES_ITEMS: Readonly<Record<'unwrapped' | 'wrapped', readonly FileTa
 };
 
 /**
- * What VS Code gives an editor around its text, for the active tab's text editor or diff editor: the
- * keys Monaco binds, which no wider scope takes while focus is in the editor, the editor's commands
- * as Actions that its `Mod+K` keys and Action search run, and VS Code's editor menu in place of
- * Monaco's. An ask for the keys reaches the editor once it shows, or the placeholder that says why it
- * does not.
+ * The active tab's text editor or diff editor, with what VS Code gives an editor around its text. An
+ * ask for the keys reaches the editor once it shows, or the placeholder that says why it does not, and
+ * the Workspace's history and the info row follow the editor.
  */
 export function FileTabEditorFrame({
 	children,
@@ -108,8 +96,6 @@ export function FileTabEditorFrame({
 	tabId,
 	yields,
 }: FileTabEditorFrameProps): ReactNode {
-	const platform = useFileOverlayHostPlatform();
-	const host = useFileOverlayHostEditor();
 	const rootReference = useRef<HTMLDivElement>(null);
 	const kinds = [
 		useSyncExternalStore(document.subscribe, () => document.getState().kind),
@@ -129,8 +115,6 @@ export function FileTabEditorFrame({
 	});
 	useFileOverlayHostOfferContentFocus(tabId, handle === null || loading ? null : takeKeys);
 	useFileTabPlaces(main, tabId, !refused && !loading);
-	const actionScope = useFileTabEditorActions(handle, host);
-	useFileTabWordWrap(handle);
 	const longLines = useSyncExternalStore(
 		handle?.subscribeStatus ?? subscribeToNothing,
 		() => handle?.status()?.longLines ?? null,
@@ -139,41 +123,16 @@ export function FileTabEditorFrame({
 		longLines === null || original !== undefined ? NO_ITEMS : LONG_LINES_ITEMS[longLines],
 		1,
 	);
-	const hasTextFocus = useMemoizedFn(() => handle?.hasTextFocus() === true);
-	useFileTabFind(
-		refused || loading || main === null
-			? null
-			: {
-					run: (id) => {
-						const editor = hasTextFocus() ? (handle ?? main) : main;
-						editor.focus();
-						editor.run(id);
-					},
-					writable: () => main.writable(),
-				},
-	);
-	useWorkbenchKeyboardScope(rootReference, {
-		actionScope,
-		hasTextFocus,
-		kind: 'code-editor',
-		yields: yields ?? codeEditorKeyChords(platform, navigator.userAgent),
-	});
-	const menu = useFileTabEditorMenu({ diffVersion, handle, host, platform, rootReference });
 	return (
-		<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
-			<ContextMenuTrigger
-				className={styles['root']}
-				ref={rootReference}
-				// The placeholder takes the keys as a whole, as VS Code's does.
-				tabIndex={refused ? -1 : undefined}
-			>
-				{children}
-			</ContextMenuTrigger>
-			<FileTabEditorMenu
-				entries={menu.entries}
-				finalFocus={menu.finalFocus}
-				onChoose={menu.choose}
-			/>
-		</ContextMenu>
+		<FileTabEditorSurface
+			commands={handle}
+			diffVersion={diffVersion}
+			main={refused || loading ? null : main}
+			ref={rootReference}
+			takesKeys={refused}
+			yields={yields}
+		>
+			{children}
+		</FileTabEditorSurface>
 	);
 }

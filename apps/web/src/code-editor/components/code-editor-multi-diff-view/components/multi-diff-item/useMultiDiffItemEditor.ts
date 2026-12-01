@@ -9,19 +9,21 @@ import {
 	showsSideBySide,
 } from '../../../../diff-editor-layout';
 import { diffEditorOptions } from '../../../../diffEditorOptions';
+import { diffTextHandles } from '../../../../diffTextHandles';
 import { followCodeEditorDisplay } from '../../../../followCodeEditorDisplay';
 import { followCodeEditorLanguage } from '../../../../followCodeEditorLanguage';
 import { followDiffDifferences, type DiffDifferences } from '../../../../followDiffDifferences';
 import type { editor } from '../../../../monaco-entry';
-import { textEditorSearchSeed } from '../../../../textEditorSearchSeed';
-import { followDiffWordWrap } from '../../../../word-wrap';
+import { offerEditorContextMenu } from '../../../../offerEditorContextMenu';
+import type { TextEditorHandleRuntime } from '../../../../textEditorHandle';
 import type { MultiDiffController, MultiDiffSlotEditor } from '../../MultiDiffController';
 
 /**
  * A file's diff editor as VS Code's multi-diff configures it, over the diff view's settings:
  * unchanged regions folded, nothing to scroll past the last line, and no scrollbars or overview
  * ruler, because the list scrolls and the editor follows. Widgets such as the hover escape the
- * file's frame.
+ * file's frame. The right side is read only until its file takes edits, and Monaco's context menu
+ * never shows.
  */
 const ITEM_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions = {
 	contextmenu: false,
@@ -89,15 +91,30 @@ function goToChange(
 	return 'gone';
 }
 
+/** What the pool's editors need of Monaco, from what `loadCodeEditor` resolves to. */
+export interface MultiDiffEditorRuntime extends TextEditorHandleRuntime {
+	readonly editor: Pick<
+		typeof editor,
+		| 'ContentWidgetPositionPreference'
+		| 'EditorOption'
+		| 'EndOfLineSequence'
+		| 'MouseTargetType'
+		| 'OverlayWidgetPositionPreference'
+		| 'OverviewRulerLane'
+		| 'createDiffEditor'
+		| 'setModelLanguage'
+	>;
+}
+
 interface MultiDiffItemEditorOptions {
 	readonly controller: MultiDiffController;
-	/** The editor's height, what the file's frame leaves below its header. */
-	readonly editorHeight: number;
 	/** The shown file's key, or null while the slot shows no file. */
 	readonly fileKey: string | null;
 	readonly host: RefObject<HTMLDivElement | null>;
 	readonly options: CodeEditorDiffOptions;
-	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
+	/** Whether the right side refuses edits, as a version in Git does. */
+	readonly readOnly: boolean;
+	readonly runtime: MultiDiffEditorRuntime;
 	/** The sides to compare, or null while the file is collapsed or shows a placeholder. */
 	readonly sides: {
 		readonly modified: editor.ITextModel;
@@ -106,34 +123,34 @@ interface MultiDiffItemEditorOptions {
 	readonly slot: number;
 	/** The left side's share of the width; VS Code's half without one. */
 	readonly splitRatio: number | undefined;
-	readonly width: number;
 }
 
-/** The slot's diff editor, with what its sides differ in. */
+/** The slot's diff editor, with what its sides differ in and its handles. */
 interface MultiDiffItemEditor {
 	readonly differences: DiffDifferences;
+	readonly handles: ReturnType<typeof diffTextHandles>;
 	readonly instance: editor.IStandaloneDiffEditor;
 }
 
 /**
  * The slot's diff editor, created when the slot first shows a diff and kept while the view is
  * mounted, as the pool's share. It shows each file's diff from the controller's view models,
- * measures the diff once it is computed, so a file counts its estimated height until then, and
- * scrolls as the controller says while the list scrolls through the file. It tells the controller how
- * far the diff overflows sideways, and hands a file's selections back as the file leaves it. Returns
- * it, and where its right side starts while the sides show beside each other.
+ * measures the diff once it is computed, so a file counts its estimated height until then, and takes
+ * its size and its offsets from the controller while the list scrolls through the file. It tells the
+ * controller how far the diff overflows sideways, and hands a file's selections back as the file leaves
+ * it. A right click in either side reaches the view's owner where `offerEditorContextMenu` lets it.
+ * Returns the editor, and where its right side starts while the sides show beside each other.
  */
 export function useMultiDiffItemEditor({
 	controller,
-	editorHeight,
 	fileKey,
 	host,
 	options: { ignoreTrimWhitespace, renderSideBySide, showMoves, useInlineViewWhenSpaceIsLimited },
+	readOnly,
 	runtime,
 	sides,
 	slot,
 	splitRatio,
-	width,
 }: MultiDiffItemEditorOptions): {
 	readonly editor: MultiDiffItemEditor | null;
 	readonly splitStart: number | null;
@@ -172,24 +189,32 @@ export function useMultiDiffItemEditor({
 			...split(),
 			...(overflowWidgetsDomNode === null ? null : { overflowWidgetsDomNode }),
 		});
-		setCreated({ differences: followDiffDifferences(next), instance: next });
+		setCreated({
+			differences: followDiffDifferences(next),
+			handles: diffTextHandles({ instance: next, lineChanges: null, runtime }),
+			instance: next,
+		});
 	}, [controller, createdOptions, host, instance, runtime, split, wanted]);
 
 	useLayoutEffect(() => {
 		if (created === null) return undefined;
-		const { differences, instance: shown } = created;
+		const { differences, handles, instance: shown } = created;
+		const sideEditors = [shown.getOriginalEditor(), shown.getModifiedEditor()];
 		const stopDisplay = followCodeEditorDisplay(
 			codeEditorDisplay,
 			(options) => shown.updateOptions({ ...split(), ...options }),
-			[shown.getOriginalEditor(), shown.getModifiedEditor()],
+			sideEditors,
 		);
+		const contextMenus = sideEditors.map((side) => offerEditorContextMenu(side, runtime.editor));
 		return () => {
 			stopDisplay();
+			for (const contextMenu of contextMenus) contextMenu.dispose();
+			handles.dispose();
 			differences.dispose();
 			controller.models.release(shown);
 			shown.dispose();
 		};
-	}, [controller, created, split]);
+	}, [controller, created, runtime, split]);
 
 	useLayoutEffect(() => {
 		instance?.updateOptions({
@@ -197,10 +222,6 @@ export function useMultiDiffItemEditor({
 			splitViewDefaultRatio: splitRatio ?? DEFAULT_SPLIT_RATIO,
 		});
 	}, [instance, shownOptions, splitRatio]);
-
-	useLayoutEffect(() => {
-		if (instance !== null) instance.layout({ height: Math.max(0, editorHeight), width });
-	}, [editorHeight, instance, width]);
 
 	useLayoutEffect(() => {
 		if (instance === null) return undefined;
@@ -220,15 +241,16 @@ export function useMultiDiffItemEditor({
 	const original = sides?.original ?? null;
 	const modified = sides?.modified ?? null;
 	useLayoutEffect(() => {
-		if (instance === null || fileKey === null || original === null || modified === null) {
+		if (created === null || fileKey === null || original === null || modified === null) {
 			return undefined;
 		}
-		const shownEditor = instance.getModifiedEditor();
-		const originalEditor = instance.getOriginalEditor();
+		const { handles, instance: diff } = created;
+		const shownEditor = diff.getModifiedEditor();
+		const originalEditor = diff.getOriginalEditor();
 		let current = true;
 		// Until the diff is computed, the editor shows every line, and scrolls only as it is told.
 		let computed = false;
-		let applying = false;
+		let placing = false;
 		const measure = (): void => {
 			if (computed) controller.setContentHeight(fileKey, shownEditor.getContentHeight());
 		};
@@ -238,18 +260,15 @@ export function useMultiDiffItemEditor({
 		// diff editor scrolls the other side with it.
 		const leadingSide = (): editor.ICodeEditor =>
 			overflowOf(shownEditor) > overflowOf(originalEditor) ? shownEditor : originalEditor;
-		const wordWrap = followDiffWordWrap(instance);
 		const measureOverflow = (): void => {
 			controller.setOverflow(slot, Math.max(overflowOf(shownEditor), overflowOf(originalEditor)));
 		};
+		diff.updateOptions({ ...split(), readOnly });
 		const listeners = [
-			wordWrap,
-			followCodeEditorLanguage(modified, (shown) =>
-				instance.updateOptions({ ...split(), ...shown }),
-			),
+			followCodeEditorLanguage(modified, (shown) => diff.updateOptions({ ...split(), ...shown })),
 			shownEditor.onDidContentSizeChange(measure),
 			shownEditor.onDidScrollChange((event) => {
-				if (computed && !applying && event.scrollTopChanged) {
+				if (computed && !placing && event.scrollTopChanged) {
 					controller.followInnerScroll(fileKey, event.scrollTop);
 				}
 			}),
@@ -260,14 +279,14 @@ export function useMultiDiffItemEditor({
 				side.onDidContentSizeChange(measureOverflow),
 				side.onDidLayoutChange(measureOverflow),
 				side.onDidScrollChange((event) => {
-					if (applying || !event.scrollLeftChanged) return;
+					if (placing || !event.scrollLeftChanged) return;
 					// The width that let it scroll counts before the offset it scrolled to.
 					measureOverflow();
 					controller.scrollLeftTo(leadingSide().getScrollLeft());
 				}),
 			);
 		}
-		void controller.models.show(fileKey, { modified, original }, instance).then(() => {
+		void controller.models.show(fileKey, { modified, original }, diff).then(() => {
 			if (!current) return;
 			computed = true;
 			measure();
@@ -278,25 +297,19 @@ export function useMultiDiffItemEditor({
 		measureOverflow();
 		controller.setSlotEditor(slot, {
 			focus: () => shownEditor.focus(),
-			goTo: (change) => (computed ? goToChange(instance, change) : 'uncomputed'),
+			goTo: (change) => (computed ? goToChange(diff, change) : 'uncomputed'),
 			key: fileKey,
-			layout: diffEditorLayout({ instance, options: layoutOptions, repeated: split }),
-			run: (id) => {
-				const side = originalEditor.hasTextFocus() ? originalEditor : shownEditor;
-				side.focus();
-				side.trigger('orchbee', id, null);
-			},
-			scrollTo: (scrollTop, scrollLeft) => {
-				applying = true;
+			layout: diffEditorLayout({ instance: diff, options: layoutOptions, repeated: split }),
+			modified: handles.modified,
+			place: ({ height, scrollLeft, scrollTop, width }) => {
+				placing = true;
+				diff.layout({ height, width });
 				originalEditor.setScrollTop(scrollTop);
 				leadingSide().setScrollLeft(scrollLeft);
-				applying = false;
+				placing = false;
 			},
-			searchSeed: () =>
-				textEditorSearchSeed(originalEditor.hasTextFocus() ? originalEditor : shownEditor),
 			selections: () => shownEditor.getSelections(),
-			toggleWordWrap: () =>
-				wordWrap.toggle(originalEditor.hasTextFocus() ? originalEditor : shownEditor),
+			whole: handles.whole,
 		});
 		return () => {
 			current = false;
@@ -304,9 +317,9 @@ export function useMultiDiffItemEditor({
 			// The file takes its selections along before its diff leaves the editor.
 			controller.setSlotEditor(slot, null);
 			controller.setOverflow(slot, 0);
-			controller.models.release(instance);
+			controller.models.release(diff);
 		};
-	}, [controller, fileKey, instance, layoutOptions, modified, original, slot, split]);
+	}, [controller, created, fileKey, layoutOptions, modified, original, readOnly, slot, split]);
 
 	return { editor: created, splitStart };
 }

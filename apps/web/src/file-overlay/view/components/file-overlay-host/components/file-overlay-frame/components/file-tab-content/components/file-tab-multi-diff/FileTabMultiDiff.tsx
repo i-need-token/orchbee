@@ -7,11 +7,9 @@ import type {
 	CodeEditorOverlayDocuments,
 	loadCodeEditor,
 } from '../../../../../../../../../../code-editor';
-import { codeEditorKeyChords } from '../../../../../../../../../../code-editor-keys';
 import { fileNameComparer } from '../../../../../../../../../../file-session';
-import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workbench-keyboard-scopes';
 import type { FileTabChangeList } from '../../../../../../../../../file-tab-inputs';
-import { fileTabId } from '../../../../../../../../../model';
+import { fileTabId, unsavedListedTabs } from '../../../../../../../../../model';
 import {
 	useFileOverlayHostChanges,
 	useFileOverlayHostChangeDiffView,
@@ -20,9 +18,9 @@ import {
 	useFileOverlayHostOfferContentFocus,
 	useFileOverlayHostPlatform,
 	useFileOverlayHostPublishTextEditor,
+	useFileOverlayHostStore,
 } from '../../../../../../contexts/file-overlay-host-store';
-import { useFileTabFind } from '../../hooks/useFileTabFind';
-import { useFileTabWordWrap } from '../../hooks/useFileTabWordWrap';
+import { FileTabEditorSurface } from '../file-tab-editor-surface/FileTabEditorSurface';
 import { MultiDiffColumn } from './components/multi-diff-column/MultiDiffColumn';
 import { MultiDiffFileList } from './components/multi-diff-file-list/MultiDiffFileList';
 import styles from './FileTabMultiDiff.module.css';
@@ -31,6 +29,7 @@ import { useMultiDiffEntries } from './hooks/useMultiDiffEntries';
 import { useMultiDiffFileList } from './hooks/useMultiDiffFileList';
 import { useMultiDiffTitle } from './hooks/useMultiDiffTitle';
 import { useStashActions } from './hooks/useStashActions';
+import { listedChanges } from './utils/listedChanges';
 import { multiDiffFileRows, multiDiffFilesOf } from './utils/multi-diff-file-rows';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
@@ -47,10 +46,12 @@ interface FileTabMultiDiffProps {
 /**
  * A multi-diff tab, as VS Code's multi-diff editor follows a Source Control group or shows a commit or
  * a stash: every change of it in one list, which follows the group as it changes, keeps its view under
- * the tab, and scrolls to the change an open names, once for that open. A list of the files stands
- * beside the diffs, whose order it gives. The title adds VS Code's actions of a multi-diff and of a
- * stash, and each file's header those of the group and Open File. An empty list says so, and one not
- * read yet that it loads.
+ * the tab, and scrolls to the change an open names, once for that open. The right side of a file as it
+ * is in its folder takes edits, which the file's own tab keeps and asks to save, so the list's tab never
+ * asks; the editor's commands and the info row follow the active file. A list of the files stands beside
+ * the diffs, whose order it gives. The title adds VS Code's actions of a multi-diff and of a stash, and
+ * each file's header those of the group and Open File. An empty list says so, and one not read yet that
+ * it loads.
  */
 export function FileTabMultiDiff({
 	documents,
@@ -69,7 +70,13 @@ export function FileTabMultiDiff({
 	// Another open of the same list may only name another change to reveal.
 	const [list, setList] = useState(multiDiff);
 	if (list !== multiDiff && fileTabId(list) !== fileTabId(multiDiff)) setList(multiDiff);
-	const listing = useMultiDiffEntries(documents, changes, list);
+	const listing = useMultiDiffEntries(documents, contents, changes, list);
+	const tabs = useFileOverlayHostStore((state) => state.tabs.tabs);
+	// The list's changes are read as its entries follow them.
+	const unsavedKeys = useMemo(
+		() => new Set(listing === null ? [] : unsavedListedTabs(list, tabs, changes).keys()),
+		[changes, list, listing, tabs],
+	);
 	const compareNames = useMemo(
 		() => fileNameComparer(resolveOrchbeeLocale([intl.locale])),
 		[intl.locale],
@@ -96,18 +103,21 @@ export function FileTabMultiDiff({
 	useStashActions(list.kind === 'stash-diff' ? list : null, tabId);
 	const fileListReference = useMultiDiffFileList(handle);
 	useMultiDiffTitle(handle);
-	useFileTabWordWrap(handle);
-	useFileTabFind(handle === null ? null : { run: (id) => handle.run(id), writable: () => false });
-	useFileOverlayHostPublishTextEditor({ main: null, side: null, whole: handle });
-	const focusable = useSyncExternalStore(
-		handle?.subscribe ?? subscribeToNothing,
-		() => handle?.focusable() === true,
-	);
+	const subscribe = handle?.subscribe ?? subscribeToNothing;
+	const focusable = useSyncExternalStore(subscribe, () => handle?.focusable() === true);
 	const takeKeys = useMemoizedFn(() => handle?.focus());
 	useFileOverlayHostOfferContentFocus(tabId, focusable ? takeKeys : null);
-	useWorkbenchKeyboardScope(diffsReference, {
-		kind: 'code-editor',
-		yields: codeEditorKeyChords(platform, navigator.userAgent),
+	const modified = useSyncExternalStore(subscribe, () => handle?.modified() ?? null);
+	const activeKey = useSyncExternalStore(subscribe, () => handle?.activeKey() ?? null);
+	const active =
+		changes === null || listing === null || modified === null
+			? undefined
+			: listedChanges(changes, list)?.find(({ resource }) => resource.path === activeKey);
+	const commands = handle?.commands ?? null;
+	useFileOverlayHostPublishTextEditor({
+		main: modified,
+		side: active?.modified ?? null,
+		whole: commands,
 	});
 	useEffect(() => {
 		const { reveal } = multiDiff;
@@ -119,21 +129,24 @@ export function FileTabMultiDiff({
 	}, [contents, entries, handle, multiDiff]);
 	return (
 		<div className={styles['root']} data-file-list={position}>
-			<div className={styles['diffs']} ref={diffsReference}>
-				{entries === null ? null : (
-					<runtime.CodeEditorMultiDiffView
-						actions={actions}
-						entries={entries}
-						onHandle={onHandle}
-						onOpenDiff={openDiff}
-						onShowWhitespace={showWhitespace}
-						options={diffView}
-						runtime={runtime}
-						syncSplitView={diffView.syncSplitView}
-						viewStateKey={tabId}
-						viewStates={documents.multiDiffViewStates}
-					/>
-				)}
+			<div className={styles['diffs']}>
+				<FileTabEditorSurface commands={commands} main={modified} mixed ref={diffsReference}>
+					{entries === null ? null : (
+						<runtime.CodeEditorMultiDiffView
+							actions={actions}
+							entries={entries}
+							onHandle={onHandle}
+							onOpenDiff={openDiff}
+							onShowWhitespace={showWhitespace}
+							options={diffView}
+							runtime={runtime}
+							syncSplitView={diffView.syncSplitView}
+							unsavedKeys={unsavedKeys}
+							viewStateKey={tabId}
+							viewStates={documents.multiDiffViewStates}
+						/>
+					)}
+				</FileTabEditorSurface>
 				{entries === null || entries.length === 0 ? (
 					<p className={styles['empty']}>
 						{intl.formatMessage(

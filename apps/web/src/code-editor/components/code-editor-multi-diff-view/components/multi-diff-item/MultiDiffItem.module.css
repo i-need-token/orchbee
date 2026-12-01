@@ -125,6 +125,12 @@
 	color: var(--ob-sys-color-git-modified);
 }
 
+/* The mark a file's tab shows in place of its close button. */
+.unsaved {
+	display: inline-flex;
+	flex: none;
+}
+
 .description {
 	min-width: 0;
 	overflow: hidden;

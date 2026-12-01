@@ -105,6 +105,8 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	readonly scope: ActionScope;
 	readonly tabPicker: FileTabPicker;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
+	/** The tabs that list files with unsaved edits, which Close Saved keeps as VS Code's does. */
+	readonly unsavedLists: () => readonly string[];
 	/** The name of the new file numbered `number`, in the Client's locale, as VS Code's `Untitled-1`. */
 	readonly untitledName: (number: number) => string;
 	/** The Workspace whose overlay shows; a tab named in another one is not offered. */
@@ -304,6 +306,7 @@ export function registerWorkbenchFileOverlayActions({
 	scope,
 	tabPicker,
 	typedRuntime,
+	unsavedLists,
 	untitledName,
 	workspaceId,
 }: RegisterWorkbenchFileOverlayActionsOptions): readonly ActionDisposable[] {
@@ -708,7 +711,10 @@ export function registerWorkbenchFileOverlayActions({
 					execute: (context) => {
 						if (getState().tabs.tabs.length === 0) return SCOPE_CHANGED;
 						context.markCommitted();
-						return apply({ target: { kind: 'saved' }, type: 'close-requested' });
+						return apply({
+							target: { keepIds: unsavedLists(), kind: 'saved' },
+							type: 'close-requested',
+						});
 					},
 				},
 				// VS Code parity: workbench.action.closeUnmodifiedEditors.

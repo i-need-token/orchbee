@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
 	CODE_EDITOR_ACTION_IDS,
 	inStickyScroll,
-	type CodeEditorTextHandle,
+	type CodeEditorCommands,
 } from '../../../../../../../../../../../code-editor';
 import {
 	FILE_OVERLAY_BREADCRUMBS_ACTION_IDS,
@@ -68,8 +68,8 @@ function isRangeCommand(command: FileTabEditorMenuCommand): command is FileTabRa
 }
 
 interface FileTabEditorMenuOptions {
+	readonly commands: CodeEditorCommands | null;
 	readonly diffVersion: (() => FileTabEditorMenuFacts['diffVersion']) | undefined;
-	readonly handle: CodeEditorTextHandle | null;
 	readonly host: FileOverlayEditorHost;
 	readonly platform: KeyboardShortcutPlatform;
 	/** The menu's trigger, around the editor. */
@@ -94,8 +94,8 @@ interface FileTabEditorMenu {
  * top open VS Code's menu of their own.
  */
 export function useFileTabEditorMenu({
+	commands,
 	diffVersion,
-	handle,
 	host,
 	platform,
 	rootReference,
@@ -163,7 +163,7 @@ export function useFileTabEditorMenu({
 			}),
 		].filter((entry) => entry !== null);
 	const item = (
-		editor: CodeEditorTextHandle,
+		editor: CodeEditorCommands,
 		command: FileTabEditorMenuCommand,
 	): FileOverlayMenuCommand => {
 		const label = intl.formatMessage(FILE_TAB_EDITOR_MENU_LABELS[command]);
@@ -215,20 +215,20 @@ export function useFileTabEditorMenu({
 			return;
 		}
 		const { target } = details.event;
-		if (handle === null || !(target instanceof Node) || !handle.contains(target)) return;
+		if (commands === null || !(target instanceof Node) || !commands.contains(target)) return;
 		const groups = fileTabEditorMenuGroups({
-			changeAll: handle.supports('editor.action.changeAll'),
+			changeAll: commands.supports('editor.action.changeAll'),
 			diffVersion: diffVersion?.() ?? null,
-			writable: handle.writable(),
+			writable: commands.writable(),
 		});
 		const entries = groups.flatMap((group, index): FileOverlayMenuEntry[] => [
 			...(index === 0 ? [] : [{ id: `separator-${index}`, kind: 'separator' as const }]),
-			...group.map((command) => item(handle, command)),
+			...group.map((command) => item(commands, command)),
 		]);
 		setMenu({ entries, open: true });
 	});
 	const choose = useMemoizedFn((entry: FileOverlayMenuCommand) => {
-		handle?.focus();
+		commands?.focus();
 		entry.run();
 	});
 	const finalFocus = useMemoizedFn((): false => {
@@ -238,7 +238,7 @@ export function useFileTabEditorMenu({
 			activeElement !== null &&
 			activeElement !== body &&
 			activeElement.closest('[role="menu"]') === null;
-		if (!placed) handle?.focus();
+		if (!placed) commands?.focus();
 		return false;
 	});
 	return { choose, entries: menu.entries, finalFocus, onOpenChange, open: menu.open };

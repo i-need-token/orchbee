@@ -1,3 +1,4 @@
+import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	Button,
 	ProductIcon,
@@ -19,15 +20,11 @@ import { keepKeys } from '../../../../keepKeys';
 import type { editor } from '../../../../monaco-entry';
 import { CodeEditorDocumentPlaceholder } from '../../../code-editor-document-placeholder/CodeEditorDocumentPlaceholder';
 import { DiffWhitespaceHint } from '../../../diff-whitespace-hint/DiffWhitespaceHint';
-import {
-	MULTI_DIFF_BOTTOM_PADDING,
-	MULTI_DIFF_HEADER_HEIGHT,
-	MULTI_DIFF_PLACEHOLDER_HEIGHT,
-} from '../../constants/multi-diff-geometry';
+import { MULTI_DIFF_PLACEHOLDER_HEIGHT } from '../../constants/multi-diff-geometry';
 import type { MultiDiffController, MultiDiffEntry } from '../../MultiDiffController';
 import { MultiDiffBinaryFile } from './components/multi-diff-binary-file/MultiDiffBinaryFile';
 import styles from './MultiDiffItem.module.css';
-import { useMultiDiffItemEditor } from './useMultiDiffItemEditor';
+import { useMultiDiffItemEditor, type MultiDiffEditorRuntime } from './useMultiDiffItemEditor';
 
 type DocumentState = CodeEditorTextDocumentState<editor.ITextModel>;
 
@@ -43,10 +40,9 @@ interface MultiDiffItemProps {
 	readonly onOpenDiff: (key: string) => void;
 	readonly onShowWhitespace: () => void;
 	readonly options: CodeEditorDiffOptions;
-	readonly runtime: {
-		readonly editor: Pick<typeof editor, 'OverlayWidgetPositionPreference' | 'createDiffEditor'>;
-	};
+	readonly runtime: MultiDiffEditorRuntime;
 	readonly slot: number;
+	readonly unsavedKeys: ReadonlySet<string>;
 }
 
 /** The letters VS Code's header gives a file; one that changed in place has none. */
@@ -71,10 +67,10 @@ function refusingSide(
 }
 
 /**
- * One slot of the multi-diff's pool: the file it shows under a header that collapses it and ends
- * with the file's actions, with the file's diff, or the placeholder of the side that does not read as
- * text, left first. A slot that shows no file stays mounted and hidden, keeping its editor for the
- * next file.
+ * One slot of the multi-diff's pool: the file it shows under a header that collapses it, marks its
+ * unsaved edits and ends with the file's actions, with the file's diff, or the placeholder of the side
+ * that does not read as text, left first. A slot that shows no file stays mounted and hidden, keeping
+ * its editor for the next file.
  */
 export function MultiDiffItem({
 	actions,
@@ -84,7 +80,9 @@ export function MultiDiffItem({
 	options,
 	runtime,
 	slot,
+	unsavedKeys,
 }: MultiDiffItemProps): ReactNode {
+	const intl = useOrchbeeIntl();
 	const shown = useSyncExternalStore(controller.subscribe, () => controller.slot(slot));
 	const itemReference = useRef<HTMLDivElement>(null);
 	const headerReference = useRef<HTMLButtonElement>(null);
@@ -94,8 +92,8 @@ export function MultiDiffItem({
 	const hostReference = useRef<HTMLDivElement>(null);
 	const entry = shown?.entry ?? null;
 	const collapsed = shown?.collapsed ?? false;
-	const original = entry?.original ?? null;
-	const modified = entry?.modified ?? null;
+	const original = shown?.sides?.original ?? null;
+	const modified = shown?.sides?.modified ?? null;
 	const originalState: DocumentState | null = useSyncExternalStore(
 		original?.subscribe ?? subscribeToNothing,
 		original?.getState ?? readNothing,
@@ -105,7 +103,7 @@ export function MultiDiffItem({
 		modified?.getState ?? readNothing,
 	);
 	const sides =
-		!collapsed && originalState?.kind === 'text' && modifiedState?.kind === 'text'
+		originalState?.kind === 'text' && modifiedState?.kind === 'text'
 			? { modified: modifiedState.model, original: originalState.model }
 			: null;
 	const refusing = refusingSide(
@@ -137,15 +135,14 @@ export function MultiDiffItem({
 	}, [collapsed, controller, fileKey, slot]);
 	const { editor: created, splitStart } = useMultiDiffItemEditor({
 		controller,
-		editorHeight: (shown?.frameHeight ?? 0) - MULTI_DIFF_HEADER_HEIGHT - MULTI_DIFF_BOTTOM_PADDING,
 		fileKey,
 		host: hostReference,
 		options,
+		readOnly: modified?.writable !== true,
 		runtime,
 		sides,
 		slot,
 		splitRatio: shown?.splitRatio,
-		width: shown?.width ?? 0,
 	});
 	// A placeholder has its fixed height; a loading file keeps its estimate until it reads.
 	const settledPlaceholder = placeholder && refusing?.state.kind !== 'loading';
@@ -210,6 +207,15 @@ export function MultiDiffItem({
 								>
 									{entry.name}
 								</span>
+								{unsavedKeys.has(entry.key) ? (
+									<span
+										aria-label={intl.formatMessage(codeEditorMessages.multiDiffUnsaved)}
+										className={styles['unsaved']}
+										role='img'
+									>
+										<ProductIcon name='unsaved' />
+									</span>
+								) : null}
 								<span className={styles['description']}>{entry.description}</span>
 								{status === null ? null : (
 									<span className={styles['status']} data-status={entry.status}>

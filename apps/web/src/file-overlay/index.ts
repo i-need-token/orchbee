@@ -33,6 +33,7 @@ export {
 	selectedFileTabs,
 	splitFileTabPath,
 	unsavedFileTabsWithin,
+	unsavedListedTabs,
 	writeFileBreadcrumbs,
 	writeFileOverlayDiffView,
 	writeFileOverlayPipPosition,

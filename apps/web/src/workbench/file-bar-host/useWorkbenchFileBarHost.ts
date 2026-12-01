@@ -225,6 +225,7 @@ export function useWorkbenchFileBarHost({
 	const fileOverlay = useWorkbenchFileOverlay({
 		actionRuntime,
 		actionScope: view.actionScope,
+		changes: () => fileBar.gitSession?.changes ?? null,
 		currentTerminal,
 		fileBarDocked: fileBar.column !== null,
 		fileBarPosition: fileBar.position,
@@ -234,7 +235,6 @@ export function useWorkbenchFileBarHost({
 		focusWindow,
 		localFileHost,
 		notifications,
-		place,
 		quickInputSessions: quickInput,
 		recordStorage,
 		reportActionOutcome: view.reportActionOutcome,
@@ -410,6 +410,7 @@ export function useWorkbenchFileBarHost({
 		saves: fileSaves,
 	} = useWorkbenchFileSaves({
 		actionScope: view.actionScope,
+		changes: fileBar.gitSession?.changes ?? null,
 		contents: fileTabContents.shown,
 		contentsOf: contentsIn,
 		isGone,

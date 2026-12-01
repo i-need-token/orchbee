@@ -276,6 +276,7 @@ function createHarness() {
 			showing: () => false,
 		},
 		typedRuntime,
+		unsavedLists: () => [],
 		untitledName: (number) => `Untitled-${String(number)}`,
 		workspaceId: WORKSPACE_ID,
 	});

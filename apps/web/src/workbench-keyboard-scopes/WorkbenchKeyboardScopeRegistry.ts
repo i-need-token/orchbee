@@ -12,6 +12,12 @@ export type WorkbenchKeyboardScope =
 			/** The Action scope the scope's bindings resolve in; the Workbench's when absent. */
 			readonly actionScope?: ActionScope | undefined;
 			/**
+			 * Whether an element inside the scope's is an editor's, where editors stand among other things,
+			 * such as the headers of a list of diffs, whose keys are the wider scopes'; every one is when
+			 * absent.
+			 */
+			readonly contains?: ((element: Node) => boolean) | undefined;
+			/**
 			 * Whether the editor's text has the keys now, rather than one of its widgets such as its
 			 * find box. A binding for the editor's text applies only while this says so, and never in
 			 * an editor that cannot say.

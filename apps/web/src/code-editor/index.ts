@@ -7,6 +7,7 @@ export type {
 } from './code-editor-multi-diff-handle';
 export type {
 	CodeEditorActionEntry,
+	CodeEditorCommands,
 	CodeEditorGoToLineTarget,
 	CodeEditorIndentation,
 	CodeEditorLanguageMode,

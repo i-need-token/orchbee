@@ -85,6 +85,7 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.mergeConflicts.previous': '上一个冲突',
 	'codeEditor.multiDiff.binaryFileChanged': '二进制文件已更改',
 	'codeEditor.multiDiff.openDiff': '打开差异',
+	'codeEditor.multiDiff.unsaved': '有未保存的更改',
 	'codeEditor.placeholder.binary':
 		'这个文件是二进制文件，或者用了不支持的文本编码，所以没有在文本编辑器中显示。',
 	'codeEditor.placeholder.createFile': '创建文件',

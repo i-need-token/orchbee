@@ -154,7 +154,7 @@ A terminal-replacing event is one of: the terminal area starts showing another T
 | -------------------------- | ---------------------------------------------------------------------------------------------------------- | ----- |
 | Text                       | One model per resource; read-only until batch 2, where Monaco's read-only message answers a typing attempt | 1     |
 | Diff                       | Original and modified models                                                                               | 1     |
-| Multi-diff                 | Variable-height list of file diffs                                                                         | 1     |
+| Multi-diff                 | Variable-height list of file diffs, whose right sides take edits where they show a file in its folder      | 1     |
 | Media, binary, too large   | Preview, or VS Code's placeholder with Open Anyway                                                         | 1     |
 | Git Output                 | Read-only log, streamed                                                                                    | 1     |
 | Commit message             | `COMMIT_EDITMSG`, pinned, with ✓ Commit and Cancel in the content area                                     | 1     |
@@ -170,6 +170,7 @@ A terminal-replacing event is one of: the terminal area starts showing another T
 
 - Closing the overlay closes every tab with VS Code's Close All Editor Groups semantics, sticky tabs included. Closing the last tab closes the overlay.
 - For unsaved tabs in scope, one tab asks VS Code's single-file question, and several ask the multi-file question with Don't Save, Cancel and Save All in that order, initial focus on Save All, and Esc as Cancel. Both are `AlertDialog`s. A tab whose save fails stays open with a localized error; the others close.
+- A multi-diff is never an unsaved tab: the first edit in one opens the edited file's own pinned tab in the background where no tab shows the file, which asks as it closes. Closing the multi-diff asks nothing, as in VS Code.
 - A commit message tab among the closed tabs completes the commit, as closing VS Code's commit editor does. Don't Save leaves Git the template, so Git cancels the commit for an empty message.
 
 ## Unsaved work

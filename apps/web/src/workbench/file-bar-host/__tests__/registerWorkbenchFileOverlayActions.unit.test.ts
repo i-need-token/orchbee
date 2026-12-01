@@ -41,6 +41,7 @@ function createHarness(paths: readonly string[]) {
 			showing: () => false,
 		},
 		typedRuntime: createTypedActionRuntime<WorkbenchActionCatalog>(runtime),
+		unsavedLists: () => [],
 		untitledName: (number) => `Untitled-${String(number)}`,
 		workspaceId: WORKSPACE_ID,
 	});

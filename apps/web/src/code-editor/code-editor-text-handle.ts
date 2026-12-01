@@ -163,15 +163,55 @@ export type CodeEditorSearchSeed =
 	| { readonly kind: 'selection'; readonly text: string };
 
 /**
- * What a text view's owner may do with its editor while the editor exists: list and run the
- * editor's own actions, give it the keys, read and run what VS Code's status bar shows for it, show a
- * widget over it, and act on its Quick Diff and its text's conflicts. The editor's commands act on the
- * peek's sides in its place while they have the keys. It holds no Monaco object, so it crosses into
+ * What an editor's commands need of it, whether it shows one text, a diff, or a list of diffs: list and
+ * run the editor's own actions, and give it the keys. It holds no Monaco object, so it crosses into
  * code that never loads Monaco.
  */
-export interface CodeEditorTextHandle {
+export interface CodeEditorCommands {
 	/** Starts a change of the indentation of the model the editor shows; null while it shows none. */
 	changeIndentation(): CodeEditorIndentation | null;
+	/** Whether `node` lies in the editor, its widgets included. */
+	contains(node: Node): boolean;
+	/** Gives the editor the keys. */
+	focus(): void;
+	/** Whether the editor's text has the keys, rather than one of its widgets such as its find box. */
+	hasTextFocus(): boolean;
+	/**
+	 * Runs the editor's command `id`, as its key would: one of its actions, or a command such as
+	 * `editor.action.clipboardCopyAction` that acts on the editor with the keys. Nothing happens where
+	 * the editor does not offer it now.
+	 */
+	run(id: string): void;
+	/**
+	 * What Find in Files searches for from this editor, by VS Code's rule: the find box's text and
+	 * options while the find box has the keys with its text selected, or the selection's text, its
+	 * lines joined by a line feed. Null when neither gives any, which an empty selection does not.
+	 */
+	searchSeed(): CodeEditorSearchSeed | null;
+	/**
+	 * The actions the editor offers now, which a command palette lists, as Monaco's
+	 * `getSupportedActions` reads them. Some offer themselves only while the editor has the keys, or
+	 * only in some states, so the list holds as it is read.
+	 */
+	supportedActions(): readonly CodeEditorActionEntry[];
+	/**
+	 * Whether the editor offers the action `id` now. Some offer themselves only while the editor has
+	 * the keys, so the answer holds as it is read.
+	 */
+	supports(id: string): boolean;
+	/** VS Code's Toggle Word Wrap, which every editor of the same model follows. */
+	toggleWordWrap(): void;
+	/** Whether the editor takes edits, which is when VS Code shows Cut and Paste. */
+	writable(): boolean;
+}
+
+/**
+ * What a text view's owner may do with its editor while the editor exists: run its commands, read and
+ * run what VS Code's status bar shows for it, show a widget over it, and act on its Quick Diff and its
+ * text's conflicts. The editor's commands act on the peek's sides in its place while they have the
+ * keys.
+ */
+export interface CodeEditorTextHandle extends CodeEditorCommands {
 	/** Starts Change Language Mode on the model the editor shows; null while it shows none. */
 	changeLanguageMode(): CodeEditorLanguageMode | null;
 	/**
@@ -179,12 +219,6 @@ export interface CodeEditorTextHandle {
 	 * an editor that takes no edits changes nothing.
 	 */
 	changeLineEnding(lineEnding: 'crlf' | 'lf'): void;
-	/** Whether `node` lies in the editor, its widgets included. */
-	contains(node: Node): boolean;
-	/** Gives the editor the keys. */
-	focus(): void;
-	/** Whether the editor's text has the keys, rather than one of its widgets such as its find box. */
-	hasTextFocus(): boolean;
 	/** Starts Go to Line on the model the editor shows; null while it shows none. */
 	goToLine(): CodeEditorGoToLine | null;
 	/** How the text differs from its file's versions, a diff's right side's; null on a left side. */
@@ -193,22 +227,10 @@ export interface CodeEditorTextHandle {
 	readonly mergeConflicts: CodeEditorMergeConflicts | null;
 	/** The editor's Quick Diff; null for a diff's, which shows its changes itself. */
 	readonly quickDiff: CodeEditorQuickDiff | null;
-	/**
-	 * What Find in Files searches for from this editor, by VS Code's rule: the find box's text and
-	 * options while the find box has the keys with its text selected, or the selection's text, its
-	 * lines joined by a line feed. Null when neither gives any, which an empty selection does not.
-	 */
-	searchSeed(): CodeEditorSearchSeed | null;
 	/** The primary selection, in a diff its right side's; null while the editor shows no model. */
 	selection(): CodeEditorTextRange | null;
 	/** A search editor's results in the editor's text; null for a diff's, which shows none. */
 	readonly searchResults: CodeEditorSearchResults | null;
-	/**
-	 * Runs the editor's command `id`, as its key would: one of its actions, or a command such as
-	 * `editor.action.clipboardCopyAction` that acts on the editor with the keys. Nothing happens where
-	 * the editor does not offer it now.
-	 */
-	run(id: string): void;
 	/**
 	 * Shows `node` at the editor's bottom right, clear of its scrollbars and minimap, while the editor
 	 * shows a model, until the function returned runs.
@@ -231,19 +253,4 @@ export interface CodeEditorTextHandle {
 	subscribeSelection(listener: (change: CodeEditorSelectionChange) => void): () => void;
 	/** Calls `listener` whenever `status` may answer differently, until the function returned runs. */
 	subscribeStatus(listener: () => void): () => void;
-	/**
-	 * The actions the editor offers now, which a command palette lists, as Monaco's
-	 * `getSupportedActions` reads them. Some offer themselves only while the editor has the keys, or
-	 * only in some states, so the list holds as it is read.
-	 */
-	supportedActions(): readonly CodeEditorActionEntry[];
-	/**
-	 * Whether the editor offers the action `id` now. Some offer themselves only while the editor has
-	 * the keys, so the answer holds as it is read.
-	 */
-	supports(id: string): boolean;
-	/** VS Code's Toggle Word Wrap, which every editor of the same model follows. */
-	toggleWordWrap(): void;
-	/** Whether the editor takes edits, which is when VS Code shows Cut and Paste. */
-	writable(): boolean;
 }

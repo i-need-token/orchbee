@@ -67,7 +67,7 @@ export async function changeIndentation({
 	if (outcome.kind === 'cancelled') return { kind: 'cancelled' };
 	const { id, label } = outcome.value;
 	if (asksTabSize(id))
-		return changeTabSize({ context, handle, id, intl, quickInput, title: label });
+		return changeTabSize({ commands: handle, context, id, intl, quickInput, title: label });
 	context.markCommitted();
 	handle.focus();
 	handle.run(id);

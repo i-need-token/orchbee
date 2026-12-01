@@ -66,7 +66,7 @@ type FileOverlaySeedEditor = Pick<CodeEditorTextHandle, 'searchSeed'>;
 
 /** What a view publishes of its text editor. */
 interface PublishedTextEditor {
-	/** The editor the info row shows, a diff's right side and none of a multi-diff's. */
+	/** The editor the info row shows, a diff's right side, in a multi-diff the active file's. */
 	readonly main: CodeEditorTextHandle | null;
 	/** The version of a file that editor shows; null for a text that is none. */
 	readonly side: FileChangeSide | null;
@@ -80,7 +80,7 @@ const NO_TEXT_EDITOR: PublishedTextEditor = { main: null, side: null, whole: nul
 export interface FileOverlayTextEditorSlot {
 	/** The editor the info row shows as blame reads it; null where it shows no version of a file. */
 	readonly blamed: () => FileOverlayBlamedEditor | null;
-	/** The editor the info row shows, a diff's right side. */
+	/** The editor the info row shows. */
 	readonly get: () => CodeEditorTextHandle | null;
 	/** Publishes the editors until the returned call, which takes back none published since. */
 	readonly publish: (editor: PublishedTextEditor) => () => void;
@@ -416,8 +416,8 @@ export function useFileOverlayHostShortcutLabels(): FileOverlayShortcutLabels {
 
 /**
  * Publishes the active tab's text editor, until it goes away: the one the info row shows, a diff's
- * right side and none of a multi-diff's, with the version of a file it shows, and the whole editor,
- * which Find in Files seeds its search from.
+ * right side, in a multi-diff the active file's, with the version of a file it shows, and the whole
+ * editor, which Find in Files seeds its search from.
  */
 export function useFileOverlayHostPublishTextEditor({
 	main,

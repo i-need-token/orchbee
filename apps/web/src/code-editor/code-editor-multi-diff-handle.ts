@@ -1,7 +1,7 @@
 import type { ProductIconName } from '@orchbee/ui/components';
 
 import type { CodeEditorDiffLayout } from './code-editor-diff-options';
-import type { CodeEditorSearchSeed } from './code-editor-text-handle';
+import type { CodeEditorCommands, CodeEditorTextHandle } from './code-editor-text-handle';
 
 /** A button at the end of each file's header, as VS Code's multi-diff shows its resource actions. */
 export interface CodeEditorMultiDiffAction {
@@ -28,9 +28,17 @@ export interface CodeEditorSelection {
  * item; with none in sight, a file is as wide as its sides need.
  */
 export interface CodeEditorMultiDiffHandle extends CodeEditorDiffLayout {
+	/** The active file, whether an editor shows it or not; null without one. */
+	activeKey(): string | null;
 	/** Whether every file is collapsed; with no files, as in VS Code, they all count as collapsed. */
 	allCollapsed(): boolean;
 	collapseAll(): void;
+	/**
+	 * The list as one editor, whose commands act on the active file, VS Code's active control: on its
+	 * side with the keys, or the one that had them last, at first the right. Nothing happens while no
+	 * editor shows the file.
+	 */
+	readonly commands: CodeEditorCommands;
 	/**
 	 * The file a list of the files selects: the active one while it is in sight, else the one at the
 	 * top of the view; null without files.
@@ -51,21 +59,17 @@ export interface CodeEditorMultiDiffHandle extends CodeEditorDiffLayout {
 	 */
 	goToChange(direction: 'next' | 'previous'): void;
 	/**
+	 * The active file's right side, which VS Code's status bar shows; null while no editor shows the
+	 * file. The same object returns while the same editor shows it.
+	 */
+	modified(): CodeEditorTextHandle | null;
+	/**
 	 * Opens the file listed under `key` as a list of the files does: scrolls it to the top, and, for
 	 * one that takes the keys, expands it first.
 	 */
 	open(key: string, options: { readonly focus: boolean }): void;
 	/** Scrolls the file listed under `key` to the top, as VS Code reveals a multi-diff's resource. */
 	reveal(key: string): void;
-	/**
-	 * Runs one of the editor's own actions, by Monaco's identity, in the active file's side with the
-	 * keys, or its right, which takes the keys.
-	 */
-	run(id: string): void;
-	/** What Find in Files seeds its search from: the active file's side with the keys, or its right. */
-	searchSeed(): CodeEditorSearchSeed | null;
-	/** Calls back after any change to the list, such as one to `allCollapsed`. */
+	/** Calls back after any change to the list, such as one to `allCollapsed` or `modified`. */
 	subscribe(listener: () => void): () => void;
-	/** Toggle Word Wrap in the active file's side with the keys, or its right. */
-	toggleWordWrap(): void;
 }

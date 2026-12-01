@@ -1,12 +1,11 @@
 import type { CodeEditorDiffHandle } from '../../code-editor-diff-handle';
 import type { CodeEditorDiffLayout } from '../../code-editor-diff-options';
 import type { CodeEditorLineChanges } from '../../code-editor-line-changes';
-import type { CodeEditorTextHandle } from '../../code-editor-text-handle';
+import { diffTextHandles } from '../../diffTextHandles';
 import type { DiffDifferences } from '../../followDiffDifferences';
 import { lineChangeRanges, type LineChangeDiff } from '../../lineChangeRanges';
 import type { editor } from '../../monaco-entry';
-import { textEditorHandle, type TextEditorHandleRuntime } from '../../textEditorHandle';
-import { followDiffWordWrap } from '../../word-wrap';
+import type { TextEditorHandleRuntime } from '../../textEditorHandle';
 
 interface DiffEditorHandleOptions {
 	readonly differences: DiffDifferences;
@@ -33,66 +32,29 @@ export function diffEditorHandle({
 	readonly dispose: () => void;
 	readonly handle: CodeEditorDiffHandle;
 } {
-	const modifiedEditor = instance.getModifiedEditor();
-	const originalEditor = instance.getOriginalEditor();
-	const modified = { ...textEditorHandle(modifiedEditor, runtime), lineChanges };
-	const original = textEditorHandle(originalEditor, runtime);
-	const wordWrap = followDiffWordWrap(instance);
-	let current: CodeEditorTextHandle = modified;
-	const watches = [
-		wordWrap,
-		originalEditor.onDidFocusEditorWidget(() => {
-			current = original;
-		}),
-		modifiedEditor.onDidFocusEditorWidget(() => {
-			current = modified;
-		}),
-		instance.onDidChangeModel(() => {
-			current = modified;
-		}),
-	];
+	const { dispose, modified, modifiedIsCurrent, whole } = diffTextHandles({
+		instance,
+		lineChanges,
+		runtime,
+	});
 	return {
-		dispose: () => {
-			for (const watch of watches) watch.dispose();
-		},
+		dispose,
 		handle: {
-			changeIndentation: modified.changeIndentation,
-			changeLanguageMode: modified.changeLanguageMode,
-			changeLineEnding: modified.changeLineEnding,
-			contains: (node) => instance.getContainerDomNode().contains(node),
+			...whole,
 			differences: differences.read,
-			focus: () => current.focus(),
 			goToChange: (direction) => instance.goToDiff(direction),
 			goToDifference: (direction) => {
 				if (direction === 'next') instance.accessibleDiffViewerNext();
 				else instance.accessibleDiffViewerPrev();
 			},
-			goToLine: modified.goToLine,
-			hasTextFocus: () => modified.hasTextFocus() || original.hasTextFocus(),
 			layout,
-			lineChanges,
-			mergeConflicts: null,
 			modified,
-			modifiedIsCurrent: () => current === modified,
-			quickDiff: null,
-			ranges: lineChangeRanges({ instance: modifiedEditor, settled }),
-			run: (id) => current.run(id),
-			searchResults: null,
-			searchSeed: () => (original.hasTextFocus() ? original : modified).searchSeed(),
-			showInCorner: modified.showInCorner,
-			showInEmptyText: modified.showInEmptyText,
-			selection: modified.selection,
+			modifiedIsCurrent,
+			ranges: lineChangeRanges({ instance: instance.getModifiedEditor(), settled }),
 			// Monaco tells it only by what stands in the viewer, which empties as it closes.
 			showsAccessibleViewer: () =>
 				instance.getContainerDomNode().querySelector('.diff-review-content') !== null,
-			status: modified.status,
 			subscribeDifferences: differences.subscribe,
-			subscribeSelection: modified.subscribeSelection,
-			subscribeStatus: modified.subscribeStatus,
-			supportedActions: () => current.supportedActions(),
-			supports: (id) => current.supports(id),
-			toggleWordWrap: () => wordWrap.toggle(current === modified ? modifiedEditor : originalEditor),
-			writable: () => current.writable(),
 		},
 	};
 }

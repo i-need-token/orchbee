@@ -6,6 +6,8 @@ import {
 	fileTabName,
 	fileTabPath,
 	splitFileTabPath,
+	unsavedListedTabs,
+	type FileOverlayChanges,
 	type FileOverlayPlace,
 	type FileOverlayState,
 	type FileOverlayStore,
@@ -30,11 +32,11 @@ interface ListedTab {
 }
 
 interface PickFileTabOptions extends FileTabPickOptions {
+	/** Source Control's changes, which tell where the Workspace's files are; null while unknown. */
+	readonly changes: () => FileOverlayChanges | null;
 	/** Closes a tab as its button does, which may ask about its unsaved edits. */
 	readonly closeTab: (tabId: string) => void;
 	readonly intl: IntlShape;
-	/** Where the Workspace's files are now; null while it is not known. */
-	readonly place: () => FileOverlayPlace | null;
 	readonly quickInput: Pick<WorkbenchQuickInputSessions, 'pick'>;
 	readonly state: FileOverlayStore['state'];
 }
@@ -49,11 +51,12 @@ function tabsInOrder({ recent, tabs }: FileTabs, order: FileTabPickOptions['orde
 /** A tab by its name, its file's icon or its own, and what tells it beside its name, the preview in italics. */
 function listTab(
 	tab: FileTab,
-	preview: boolean,
-	place: FileOverlayPlace | null,
+	{ previewId, tabs }: FileTabs,
+	changes: FileOverlayChanges | null,
 	intl: IntlShape,
 ): ListedTab {
-	const { id, input, unsaved } = tab;
+	const { id, input } = tab;
+	const unsaved = tab.unsaved || unsavedListedTabs(input, tabs, changes).size > 0;
 	const path = fileTabPath(input);
 	const { name } = splitFileTabPath(path);
 	const icon = fileTabIcon(input);
@@ -65,10 +68,10 @@ function listTab(
 				label: intl.formatMessage(fileOverlayMessages.closeEditor),
 			},
 		],
-		description: fileTabDescription(tab, place),
+		description: fileTabDescription(tab, changes?.place() ?? null),
 		icon: icon === null ? { kind: 'file', name, path } : { kind: 'product', name: icon },
 		id,
-		italic: preview,
+		italic: id === previewId,
 		kind: 'item',
 		label: fileTabName(tab, name, intl),
 		value: id,
@@ -112,12 +115,12 @@ function matchingEntries(
  */
 export async function pickFileTab({
 	activation,
+	changes,
 	closeTab,
 	hideInput,
 	inBackground,
 	intl,
 	order,
-	place,
 	quickInput,
 	quickNavigate,
 	signal,
@@ -125,10 +128,10 @@ export async function pickFileTab({
 }: PickFileTabOptions): Promise<string | null> {
 	const ordered = (): string[] => tabsInOrder(state.getState().tabs, order);
 	const listed = (ids: readonly string[]): readonly ListedTab[] => {
-		const { previewId, tabs } = state.getState().tabs;
+		const row = state.getState().tabs;
 		return ids.flatMap((id) => {
-			const tab = tabs.find((candidate) => candidate.id === id);
-			return tab === undefined ? [] : [listTab(tab, id === previewId, place(), intl)];
+			const tab = row.tabs.find((candidate) => candidate.id === id);
+			return tab === undefined ? [] : [listTab(tab, row, changes(), intl)];
 		});
 	};
 	const outcome = await quickInput.pick<string>({
@@ -144,7 +147,7 @@ export async function pickFileTab({
 			const update = (): void =>
 				show({
 					empty: intl.formatMessage(fileOverlayMessages.tabPickEmpty),
-					entries: matchingEntries(listed(ids), filter, place(), intl),
+					entries: matchingEntries(listed(ids), filter, changes()?.place() ?? null, intl),
 				});
 			update();
 			const stop = state.subscribe((next, before) => {

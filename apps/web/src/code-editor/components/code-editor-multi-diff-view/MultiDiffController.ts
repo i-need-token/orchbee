@@ -1,6 +1,6 @@
 import type { CodeEditorDiffLayout } from '../../code-editor-diff-options';
 import type { CodeEditorSelection } from '../../code-editor-multi-diff-handle';
-import type { CodeEditorSearchSeed } from '../../code-editor-text-handle';
+import type { CodeEditorTextHandle } from '../../code-editor-text-handle';
 import { CodeEditorMultiDiffLayout } from '../../CodeEditorMultiDiffLayout';
 import { CodeEditorMultiDiffModels } from '../../CodeEditorMultiDiffModels';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
@@ -13,6 +13,16 @@ import {
 
 /** A diff editor's selections in its modified side. */
 type MultiDiffSelections = Parameters<editor.ICodeEditor['setSelections']>[0];
+
+/** How many files that went out of sight keep their sides, for the way back to them. */
+const KEPT_FILES = 10;
+
+/** A file's two sides, held until they are let go of. */
+export interface MultiDiffSides {
+	readonly modified: CodeEditorTextDocument<editor.ITextModel>;
+	readonly original: CodeEditorTextDocument<editor.ITextModel>;
+	readonly release: () => void;
+}
 
 /** One file of a multi-diff. */
 export interface MultiDiffEntry {
@@ -28,8 +38,8 @@ export interface MultiDiffEntry {
 	readonly renamedFrom: MultiDiffRenamedFrom | null;
 	/** Whether the file has both sides, and at one path. */
 	readonly status: 'added' | 'deleted' | 'modified' | 'renamed';
-	readonly original: CodeEditorTextDocument<editor.ITextModel>;
-	readonly modified: CodeEditorTextDocument<editor.ITextModel>;
+	/** Holds the file's sides while its diff shows, and a little longer. */
+	readonly hold: () => MultiDiffSides;
 }
 
 /** Where a renamed file was, as its header shows it. */
@@ -47,6 +57,8 @@ export interface MultiDiffSlot {
 	readonly top: number;
 	readonly height: number;
 	readonly frameHeight: number;
+	/** The file's sides; null while it is collapsed. */
+	readonly sides: MultiDiffSides | null;
 	/** The left side's share of the width, while the sides show beside each other; VS Code's half. */
 	readonly splitRatio: number | undefined;
 	/** The width of the view, which every diff editor takes. */
@@ -104,25 +116,34 @@ interface MultiDiffArrival {
 	readonly key: string | null;
 }
 
+/** The size of a slot's diff editor, and how far it is scrolled, in CSS pixels. */
+interface MultiDiffEditorPlace {
+	readonly height: number;
+	readonly scrollLeft: number;
+	readonly scrollTop: number;
+	readonly width: number;
+}
+
 /** The part of a slot's diff editor that the controller drives. */
 export interface MultiDiffSlotEditor extends MultiDiffFocusTarget {
 	readonly layout: CodeEditorDiffLayout;
+	/** The right side, the same object for every file the slot shows. */
+	readonly modified: CodeEditorTextHandle;
+	/** Both sides, whose commands act on the current one. */
+	readonly whole: CodeEditorTextHandle;
 	/** Goes to a change of the file, if it has it and its diff is computed. */
 	goTo(change: MultiDiffChange): 'gone' | 'none' | 'uncomputed';
-	/** Runs one of the editor's own actions in the side with the keys, or the right, which takes them. */
-	run(id: string): void;
-	/** Scrolls the editor to the part of its file the view's offsets reach. */
-	scrollTo(scrollTop: number, scrollLeft: number): void;
-	searchSeed(): CodeEditorSearchSeed | null;
+	/** Takes the size its file's frame leaves it, and shows the part of the file the view reaches. */
+	place(place: MultiDiffEditorPlace): void;
 	selections(): MultiDiffSelections | null;
-	toggleWordWrap(): void;
 }
 
 /**
  * A mounted multi-diff: its files' heights and the offsets the view shows, which files the view
  * shows, and the pool of slots that shows them. A file keeps its slot, and the slot's diff editor,
  * while it stays in sight or has the keys; a file scrolling in takes a slot that a file scrolling
- * out left, so there are only as many editors as files in sight at once, and one more at most.
+ * out left, so there are only as many editors as files in sight at once, and one more at most. It
+ * holds the sides of the files whose diffs those slots show, and of a few that showed last.
  *
  * All files share one sideways offset, as in VS Code's multi-diff, which the files in sight bound:
  * the view scrolls as far as the widest of them overflows it.
@@ -136,13 +157,19 @@ export class MultiDiffController {
 	private readonly layout = new CodeEditorMultiDiffLayout();
 	private entries: readonly MultiDiffEntry[] = [];
 	private readonly indexes = new Map<string, number>();
+	/** The sides the files hold, the file that showed last at the end. */
+	private readonly holds = new Map<
+		string,
+		{ readonly entry: MultiDiffEntry; readonly sides: MultiDiffSides }
+	>();
+	private disposed = false;
 	private readonly collapsedKeys = new Set<string>();
 	/** The measured height of each file's diff or placeholder, while the file is listed. */
 	private readonly contentHeights = new Map<string, number>();
 	/** Each file's selections from when it last left its editor, while the file is listed. */
 	private readonly keptSelections = new Map<string, MultiDiffSelections>();
 	/** The file last revealed or focused, VS Code's active item. */
-	private activeKey: string | null = null;
+	private activeKeyValue: string | null = null;
 	private arrival: MultiDiffArrival | null = null;
 	/** Whether every file's divider moves together, VS Code's Resize All Diffs Together. */
 	private syncSplit = true;
@@ -232,7 +259,7 @@ export class MultiDiffController {
 	focused(key: string): void {
 		if (this.arrivalKey() !== key) this.arrival = null;
 		if (this.activeKey === key) return;
-		this.activeKey = key;
+		this.activeKeyValue = key;
 		this.notify();
 	}
 
@@ -250,6 +277,11 @@ export class MultiDiffController {
 		if (this.activeKey !== null && this.inSight.has(this.activeKey)) return this.activeKey;
 		const anchor = this.layout.anchor();
 		return (anchor === null ? undefined : this.entries[anchor.index]?.key) ?? this.activeKey;
+	}
+
+	/** The active file, VS Code's active item; null without one. */
+	get activeKey(): string | null {
+		return this.activeKeyValue;
 	}
 
 	/** The active file's editor, VS Code's active control; null while none shows it. */
@@ -349,6 +381,11 @@ export class MultiDiffController {
 		for (const key of this.splitRatios.keys()) {
 			if (!this.indexes.has(key)) this.splitRatios.delete(key);
 		}
+		for (const [key, { sides }] of this.holds) {
+			if (this.indexes.has(key)) continue;
+			this.holds.delete(key);
+			sides.release();
+		}
 		this.models.retain(new Set(this.indexes.keys()));
 		this.layout.reset(entries.map((entry) => this.fileHeight(entry.key)));
 		this.update();
@@ -402,7 +439,7 @@ export class MultiDiffController {
 	reveal(key: string): void {
 		const index = this.indexes.get(key);
 		if (index === undefined) return;
-		this.activeKey = key;
+		this.activeKeyValue = key;
 		this.arrival = null;
 		this.placeAnchor(index, 0);
 		this.scrollPending = true;
@@ -453,8 +490,8 @@ export class MultiDiffController {
 	}
 
 	/**
-	 * Lends the controller a slot's diff editor, or takes it back with null. The editor scrolls to the
-	 * offsets of the file it shows at once, and then as the view scrolls.
+	 * Lends the controller a slot's diff editor, or takes it back with null. The editor takes the place
+	 * of the file it shows at once, and then as the view scrolls and the file's height changes.
 	 */
 	setSlotEditor(slot: number, slotEditor: MultiDiffSlotEditor | null): void {
 		if (slotEditor === null) {
@@ -465,7 +502,7 @@ export class MultiDiffController {
 			return;
 		}
 		this.slotEditors.set(slot, slotEditor);
-		slotEditor.scrollTo(this.innerScrollTop(slotEditor.key), this.scrollLeftValue);
+		this.place(slotEditor);
 		if (this.arrivalKey() === slotEditor.key) this.arrive();
 		this.notify();
 	}
@@ -581,7 +618,7 @@ export class MultiDiffController {
 	 * the top returns to the top; a sideways offset waits until files wide enough to reach it show.
 	 */
 	restore(state: CodeEditorMultiDiffViewState | undefined): void {
-		this.activeKey = state?.activeKey ?? null;
+		this.activeKeyValue = state?.activeKey ?? null;
 		this.arrival = state === undefined ? { change: 'first', focus: false, key: null } : null;
 		this.collapsedKeys.clear();
 		this.keptSelections.clear();
@@ -611,7 +648,10 @@ export class MultiDiffController {
 	}
 
 	dispose(): void {
+		this.disposed = true;
 		this.models.dispose();
+		for (const { sides } of this.holds.values()) sides.release();
+		this.holds.clear();
 	}
 
 	private focusTarget(): MultiDiffFocusTarget | null {
@@ -659,7 +699,7 @@ export class MultiDiffController {
 			this.goPast(key, change);
 			return;
 		}
-		this.activeKey = key;
+		this.activeKeyValue = key;
 		if (focus) target.focus();
 		this.notify();
 	}
@@ -743,10 +783,17 @@ export class MultiDiffController {
 		this.scrollLeftPending = true;
 	}
 
-	/** How far the diff editor of a file is scrolled for the view's offset. */
-	private innerScrollTop(key: string): number {
-		const index = this.indexes.get(key);
-		return index === undefined ? 0 : this.layout.geometry(index).innerScrollTop;
+	/** Gives an editor the size its file's frame leaves it, scrolled as the view's offsets reach it. */
+	private place(slotEditor: MultiDiffSlotEditor): void {
+		const index = this.indexes.get(slotEditor.key);
+		if (index === undefined || this.collapsedKeys.has(slotEditor.key)) return;
+		const { frameHeight, innerScrollTop } = this.layout.geometry(index);
+		slotEditor.place({
+			height: Math.max(0, frameHeight - MULTI_DIFF_HEADER_HEIGHT - MULTI_DIFF_BOTTOM_PADDING),
+			scrollLeft: this.scrollLeftValue,
+			scrollTop: innerScrollTop,
+			width: this.viewWidth,
+		});
 	}
 
 	private fileHeight(key: string): number {
@@ -784,6 +831,7 @@ export class MultiDiffController {
 			if (free === -1) this.slotKeys.push(key);
 			else this.slotKeys[free] = key;
 		}
+		this.holdShown();
 		let changed = this.slotsValue.length !== this.slotKeys.length;
 		const slots = this.slotKeys.map((key, slot) => {
 			const previous = this.slotsValue[slot] ?? null;
@@ -797,13 +845,43 @@ export class MultiDiffController {
 		const scrollWidth = this.viewWidth + this.maxScrollLeftValue;
 		const widthChanged = scrollWidth !== this.announcedScrollWidth;
 		this.announcedScrollWidth = scrollWidth;
-		for (const slotEditor of this.slotEditors.values()) {
-			slotEditor.scrollTo(this.innerScrollTop(slotEditor.key), this.scrollLeftValue);
-		}
+		for (const slotEditor of this.slotEditors.values()) this.place(slotEditor);
 		this.notify();
 		// Offsets that wait for no new content can move the scrollers now.
 		if (!changed && !heightChanged && !widthChanged) {
 			this.flushScroll({ contentHeight: this.layout.totalHeight, scrollWidth });
+		}
+	}
+
+	/**
+	 * Holds the sides of the files whose diffs the slots show, and lets go of those out of sight the
+	 * longest, past the few kept for the way back to them.
+	 */
+	private holdShown(): void {
+		if (this.disposed) return;
+		const shown = new Set<string>();
+		for (const key of this.slotKeys) {
+			if (key === null || this.collapsedKeys.has(key)) continue;
+			const index = this.indexes.get(key);
+			const entry = index === undefined ? undefined : this.entries[index];
+			if (entry === undefined) continue;
+			shown.add(key);
+			const held = this.holds.get(key);
+			this.holds.delete(key);
+			if (held?.entry === entry) {
+				this.holds.set(key, held);
+			} else {
+				this.holds.set(key, { entry, sides: entry.hold() });
+				held?.sides.release();
+			}
+		}
+		let kept = this.holds.size - shown.size;
+		for (const [key, { sides }] of this.holds) {
+			if (kept <= KEPT_FILES) return;
+			if (shown.has(key)) continue;
+			this.holds.delete(key);
+			sides.release();
+			kept -= 1;
 		}
 	}
 
@@ -813,6 +891,7 @@ export class MultiDiffController {
 		if (index === undefined || entry === undefined) return null;
 		const { frameHeight, height, top } = this.layout.geometry(index);
 		const collapsed = this.collapsedKeys.has(key);
+		const sides = collapsed ? null : (this.holds.get(key)?.sides ?? null);
 		const splitRatio = this.splitRatioOf(key);
 		if (
 			previous?.entry === entry &&
@@ -820,11 +899,12 @@ export class MultiDiffController {
 			previous.top === top &&
 			previous.height === height &&
 			previous.frameHeight === frameHeight &&
+			previous.sides === sides &&
 			previous.splitRatio === splitRatio &&
 			previous.width === this.viewWidth
 		) {
 			return previous;
 		}
-		return { collapsed, entry, frameHeight, height, splitRatio, top, width: this.viewWidth };
+		return { collapsed, entry, frameHeight, height, sides, splitRatio, top, width: this.viewWidth };
 	}
 }

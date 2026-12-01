@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CodeEditorHeldText, CodeEditorOverlayDocuments } from '../../../code-editor';
 import type { FilePathRules } from '../../../file-session';
 import type { FileTabSearchEditor, FileTabSearchResults } from '../file-tab-search-editor';
+import type { FileTabTextDocument } from '../file-tab-text-document';
 import { FileOverlayRegistry } from '../FileOverlayRegistry';
 import { FileTabContents } from '../FileTabContents';
 
@@ -123,6 +124,14 @@ const COMPARISON = {
 	title: 'left ↔ a',
 } as const;
 
+const LIST = {
+	group: 'workingTree',
+	kind: 'multi-diff',
+	repository: '/w',
+	reveal: null,
+	title: 'w',
+} as const;
+
 /** One overlay's content, whose documents the test attaches as the code editor loads. */
 function createContents(searchEditor = new FakeSearchEditor()) {
 	const documents = new Map<string, FakeDocument>();
@@ -163,7 +172,7 @@ function createContents(searchEditor = new FakeSearchEditor()) {
 				}) as unknown as CodeEditorOverlayDocuments,
 		);
 	const row = () => store.state.getState().tabs.tabs.map(({ id, unsaved }) => ({ id, unsaved }));
-	return { attach, contents, documents, left, row, store };
+	return { attach, contents, documents, left, open, row, store };
 }
 
 describe('FileTabContents', () => {
@@ -277,6 +286,30 @@ describe('FileTabContents', () => {
 		expect(contents.textDocument('file:/w/a')).toBe(right);
 		documents.get('/w/moved')?.settle({ kind: 'error' });
 		expect(documents.get('/w/moved')?.restored).toEqual([left.edits]);
+	});
+
+	it("keeps the edits to a file in a list of changes in the file's own tab, each time it takes some", () => {
+		const { attach, contents, open, row, store } = createContents();
+		attach();
+		store.dispatch({ input: LIST, preview: true, type: 'file-opened' });
+		const list = store.state.getState().tabs.activeId ?? '';
+		const { document } = open('/w/a');
+		contents.followListed(list, FILE, document as unknown as FileTabTextDocument);
+		document.settle({ deleted: false, kind: 'text', model: EMPTY_MODEL, unsaved: false });
+		expect(row()).toEqual([{ id: list, unsaved: false }]);
+
+		for (let edits = 0; edits < 2; edits += 1) {
+			document.settle({ deleted: false, kind: 'text', model: EMPTY_MODEL, unsaved: true });
+			expect(row()).toEqual([
+				{ id: list, unsaved: false },
+				{ id: 'file:/w/a', unsaved: true },
+			]);
+			expect(store.state.getState().tabs.activeId).toBe(list);
+			expect(contents.textDocument('file:/w/a')).toBe(document);
+
+			store.dispatch({ ids: ['file:/w/a'], type: 'tabs-discarded' });
+			document.settle({ deleted: false, kind: 'text', model: EMPTY_MODEL, unsaved: false });
+		}
 	});
 
 	it('keeps the edits and the place of a moved file that cannot be read where it went', () => {

@@ -140,7 +140,8 @@ function isSearchInput(
  * itself, which follows the tab as a file takes its place.
  * Each tab shows whether its text document holds unsaved edits, as VS Code's tab shows its dirty
  * model, and whether its file is gone from disk, as VS Code decorates an orphaned file's tab. A diff
- * shows its right side's; edits to a file on its left that no tab shows open the file's own tab.
+ * shows its right side's; edits that no tab holds, to a file on a diff's left or in a list of changes,
+ * open the file's own tab.
  * A tab that came back first shows where the device last kept that it was left.
  */
 export class FileTabContents {
@@ -245,6 +246,18 @@ export class FileTabContents {
 		};
 		this.follow();
 		this.notify();
+	}
+
+	/**
+	 * Follows the edits to a file that the list of changes in a tab shows, until the call returned: those
+	 * that no tab holds open the file's own tab in the background, which asks to save them as it closes.
+	 */
+	public followListed(
+		tabId: string,
+		file: FileTabFileInput,
+		document: FileTabTextDocument,
+	): () => void {
+		return this.watchEdits(document, () => this.openBeside(tabId, file, new Set()));
 	}
 
 	/**
@@ -894,22 +907,21 @@ export class FileTabContents {
 			this.lefts.set(tabId, { hold: documents.openUntitled(left.name), stop: () => undefined });
 		} else if (left?.kind === 'file') {
 			const hold = documents.open(left.resource, { source, text: true });
-			this.lefts.set(tabId, { hold, stop: this.watchLeft(tabId, left, hold) });
+			const stop =
+				hold.kind === 'text'
+					? this.watchEdits(hold.document, () => this.openBeside(tabId, left, new Set()))
+					: () => undefined;
+			this.lefts.set(tabId, { hold, stop });
 		}
 	}
 
-	private watchLeft(
-		tabId: string,
-		file: FileTabFileInput,
-		hold: CodeEditorOverlayHold,
-	): () => void {
-		if (hold.kind !== 'text') return () => undefined;
-		const { document } = hold;
+	/** Calls `edited` each time a document without unsaved edits takes some, until the call returned. */
+	private watchEdits(document: FileTabTextDocument, edited: () => void): () => void {
 		let unsaved = isUnsaved(document);
 		return document.subscribe(() => {
-			const edited = !unsaved && isUnsaved(document);
+			const before = unsaved;
 			unsaved = isUnsaved(document);
-			if (edited) this.openBeside(tabId, file, new Set());
+			if (unsaved && !before) edited();
 		});
 	}
 

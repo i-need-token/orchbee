@@ -21,9 +21,11 @@ import {
 	loadFileOverlay,
 	readFileOverlayDiffView,
 	readFileOverlayPipPosition,
+	unsavedListedTabs,
 	writeFileOverlayDiffView,
 	writeFileOverlayPipPosition,
 	type FileChangeSide,
+	type FileOverlayChanges,
 	type FileOverlayCommandSource,
 	type FileOverlayCommands,
 	type FileOverlayDiffView,
@@ -35,7 +37,6 @@ import {
 	type FileOverlayOpenFile,
 	type FileOverlayPipPosition,
 	type FileOverlayPipStorage,
-	type FileOverlayPlace,
 	type FileOverlayRegionElements,
 	type FileOverlayShortcutLabels,
 	type FileOverlayState,
@@ -98,6 +99,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly actionRuntime: ActionRuntime;
 	/** The Workbench's own scope, where the overlay's Actions resolve. */
 	readonly actionScope: ActionScope;
+	/** Source Control's changes in the active Workspace; null until the File Bar serves them. */
+	readonly changes: () => FileOverlayChanges | null;
 	/** The terminal a press on the scrim gives the keys to, which the scrim covers. */
 	readonly currentTerminal: () => string | null;
 	/**
@@ -120,8 +123,6 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Where a failed load of the overlay's chunk is reported. */
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
-	/** Where the active Workspace's files are now; null while it is not known. */
-	readonly place: () => FileOverlayPlace | null;
 	/** The quick input, where the tab picker lists the tabs. */
 	readonly quickInputSessions: Pick<WorkbenchQuickInputSessions, 'navigate' | 'pick'>;
 	/** Where each Workspace's tabs persist, read as its overlay starts. */
@@ -322,6 +323,7 @@ type FileOverlayTabActionId =
 export function useWorkbenchFileOverlay({
 	actionRuntime,
 	actionScope,
+	changes,
 	currentTerminal,
 	fileBarDocked,
 	fileBarPosition,
@@ -331,7 +333,6 @@ export function useWorkbenchFileOverlay({
 	focusWindow,
 	localFileHost,
 	notifications,
-	place,
 	quickInputSessions,
 	recordStorage,
 	reportActionOutcome,
@@ -637,9 +638,9 @@ export function useWorkbenchFileOverlay({
 		try {
 			return await pickFileTab({
 				...options,
+				changes,
 				closeTab: (tabId) => commands.closeTab(tabId, 'button'),
 				intl,
-				place,
 				quickInput: quickInputSessions,
 				state: store.state,
 			});
@@ -655,6 +656,12 @@ export function useWorkbenchFileOverlay({
 		}),
 		[pickTab, quickInputSessions],
 	);
+	const unsavedLists = useMemoizedFn((): readonly string[] => {
+		const tabs = store?.state.getState().tabs.tabs ?? [];
+		return tabs
+			.filter(({ input }) => unsavedListedTabs(input, tabs, changes()).size > 0)
+			.map(({ id }) => id);
+	});
 	const quickNavigateKeys = useMemoizedFn((actionId: string) =>
 		workbenchQuickNavigateKeys(scopedShortcutBindings, actionId, shortcutPlatform),
 	);
@@ -735,6 +742,7 @@ export function useWorkbenchFileOverlay({
 				scope: actionScope,
 				tabPicker,
 				typedRuntime,
+				unsavedLists,
 				untitledName,
 				workspaceId,
 			}),
@@ -769,6 +777,7 @@ export function useWorkbenchFileOverlay({
 		store,
 		tabPicker,
 		typedRuntime,
+		unsavedLists,
 		untitledName,
 		workspaceId,
 	]);

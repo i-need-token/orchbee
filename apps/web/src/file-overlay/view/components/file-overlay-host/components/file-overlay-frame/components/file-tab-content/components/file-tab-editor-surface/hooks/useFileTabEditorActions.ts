@@ -10,7 +10,7 @@ import { useEffect, useMemo } from 'react';
 import {
 	codeEditorCommandActionId,
 	type CodeEditorActionEntry,
-	type CodeEditorTextHandle,
+	type CodeEditorCommands,
 } from '../../../../../../../../../../../code-editor';
 import type { FileOverlayEditorHost } from '../../../../../../../../../file-overlay-contract';
 import { asksTabSize, changeTabSize } from '../../../../../utils/tab-size-commands';
@@ -48,7 +48,7 @@ const CATEGORY = {
  * ask for a tab size ask in the window's quick input, where Monaco would open its own.
  */
 export function useFileTabEditorActions(
-	handle: CodeEditorTextHandle | null,
+	commands: CodeEditorCommands | null,
 	host: FileOverlayEditorHost,
 ): ActionScope {
 	const intl = useOrchbeeIntl();
@@ -58,10 +58,10 @@ export function useFileTabEditorActions(
 		[actionRuntime, actionScope],
 	);
 	useEffect(() => {
-		if (handle === null) return undefined;
+		if (commands === null) return undefined;
 		const hasKeys = (): boolean => {
 			const active = document.activeElement;
-			return active !== null && handle.contains(active);
+			return active !== null && commands.contains(active);
 		};
 		let current = hasKeys();
 		const registrations = new Map<string, ActionDisposable>();
@@ -79,11 +79,11 @@ export function useFileTabEditorActions(
 					handler: {
 						execute: (context) => {
 							if (asksTabSize(id)) {
-								return changeTabSize({ context, handle, id, intl, quickInput, title: label });
+								return changeTabSize({ commands, context, id, intl, quickInput, title: label });
 							}
 							context.markCommitted();
-							if (!hasKeys()) handle.focus();
-							handle.run(id);
+							if (!hasKeys()) commands.focus();
+							commands.run(id);
 							return { kind: 'completed' };
 						},
 					},
@@ -100,7 +100,7 @@ export function useFileTabEditorActions(
 		const read = (): void => {
 			if (!hasKeys()) return;
 			const offered = new Map(
-				handle
+				commands
 					.supportedActions()
 					.filter(({ id }) => !LEFT_OUT.has(id))
 					.map((entry) => [entry.id, entry]),
@@ -117,7 +117,7 @@ export function useFileTabEditorActions(
 		const onFocusIn = ({ target }: FocusEvent): void => {
 			if (!(target instanceof Node)) return;
 			read();
-			const next = handle.contains(target) || (current && !inFocusRegion(target));
+			const next = commands.contains(target) || (current && !inFocusRegion(target));
 			if (next === current) return;
 			current = next;
 			actionRuntime.notifyChanged();
@@ -133,6 +133,6 @@ export function useFileTabEditorActions(
 			document.removeEventListener('focusin', onFocusIn, true);
 			for (const registration of registrations.values()) registration.dispose();
 		};
-	}, [actionRuntime, handle, inFocusRegion, intl, quickInput, scope]);
+	}, [actionRuntime, commands, inFocusRegion, intl, quickInput, scope]);
 	return scope;
 }

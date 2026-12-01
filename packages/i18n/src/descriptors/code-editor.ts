@@ -210,6 +210,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.mergeConflicts.previous',
 		'Action and title button that move the cursor to the previous merge conflict in the file.',
 	),
+	multiDiffUnsaved: message(
+		'codeEditor.multiDiff.unsaved',
+		'Accessible name of the dot in a file’s header in a multi-diff tab while the file has unsaved edits.',
+	),
 	notFound: message(
 		'codeEditor.placeholder.notFound',
 		'Shown in place of the editor when the file no longer exists.',

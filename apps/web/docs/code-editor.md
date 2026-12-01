@@ -67,10 +67,15 @@ compares it as a bug, so the diff view lets go of both sides first.
 A side of a diff that shows a file in its folder, or a new file, is that file's own document, so it
 takes edits. The diff's tab shows, saves, reverts and asks about its right side's unsaved text as the
 file's tab does. Edits to a file on its left open the file's own tab where no tab shows the file, and
-saving the diff saves them too, unless its right side is a new file. Every other side is read only,
-as is every side of the multi-diff. A version in Git is read again as its repository's status moves
-on; one whose read failed, as a restored tab's does before Git has found its repository, is read
-again once Git lists the repository.
+saving the diff saves them too, unless its right side is a new file. Every other side is read only.
+A version in Git is read again as its repository's status moves on; one whose read failed, as a
+restored tab's does before Git has found its repository, is read again once Git lists the
+repository.
+
+A multi-diff holds no unsaved text of its own. The first edit to a file it shows, on its right side,
+opens the file's own tab in the background where no tab shows the file, and that tab holds the text
+and asks about it, so the multi-diff closes without asking. It shows which of its files are unsaved,
+and Save and Revert File on it act on those files' tabs.
 
 Stage, Unstage and Revert Selected Ranges act on the line changes Monaco computed for the texts the
 diff shows, or in a file's own editor for the file and the index's version, so each waits until
@@ -158,10 +163,12 @@ in sight and its diff editor scrolls instead, so no editor grows taller than the
 
 Only the files in sight, and the file that has the keys, hold a slot. Each slot keeps its diff editor
 and moves it between files, so scrolling creates at most one editor beyond the most files the view
-has shown at once, and a file keeps its computed diff while it stays listed, so a file that scrolls
-back does not compute it again. Until its diff is computed, a file counts as VS Code's estimate of
-500 pixels, and a placeholder counts as 100 below its header. A file wholly above the view that
-changes height moves the offset, so the files in sight stay where they are.
+has shown at once. The view holds the documents and the computed diffs of the files it shows and of
+the ten that showed last, so one that soon scrolls back is neither read nor computed again, and a
+list of hundreds of files takes no more memory than a short one. Until its diff is computed, a file
+counts as VS Code's estimate of 500 pixels, and a placeholder counts as 100 below its header. A file
+wholly above the view that changes height moves the offset, so the files in sight stay where they
+are.
 
 As in VS Code's multi-diff, the files share one sideways offset, which the files in sight bound:
 the view's scrollbar reaches as far as the widest of them overflows, and in each diff the side that
@@ -179,15 +186,17 @@ editor's default ratio, which every update of the editor's options repeats, as M
 one given. Together the files share one ratio; apart, each keeps its own. Monaco computes a diff by the
 options of the editor that made its view model, so every pooled editor takes the same options.
 
-The tab's owner drives the view through a handle the view gives it: Collapse All Diffs and Expand All
-Diffs, which keep the file at the top of the view at the top, going from change to change across the
-files, and the file its list of the files selects and opens. It also gives the buttons of each file's
-header and names the key the view state is kept under. The view state places the view by the file at
-its top, so a tab returns to the same file after files are added above it, and keeps each file's
-collapse, selections, divider and measured height. VS Code keeps those heights in a view model that outlives the view;
-here the view state carries them, so a returning tab measures no file above the view again. A
-sideways offset waits until a file in sight is wide enough to reach it, and scrolling first gives it
-up, as VS Code gives up a scroll restore that the person overtakes.
+The tab's owner drives the view through a handle the view gives it: Collapse All Diffs and Expand
+All Diffs, which keep the file at the top of the view at the top, going from change to change across
+the files, and the file its list of the files selects and opens. Through it the editor's commands
+act on the side of the active file that has or last had the keys, and Find, Go to Line and the info
+row on its right side. The owner also gives the buttons of each file's header and names the key the
+view state is kept under. The view state places the view by the file at its top, so a tab returns to
+the same file after files are added above it, and keeps each file's collapse, selections, divider
+and measured height. VS Code keeps those heights in a view model that outlives the view; here the
+view state carries them, so a returning tab measures no file above the view again. A sideways offset
+waits until a file in sight is wide enough to reach it, and scrolling first gives it up, as VS Code
+gives up a scroll restore that the person overtakes.
 
 ## Image preview
 

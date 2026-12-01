@@ -89,7 +89,7 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 	const actions = useFileOverlayInfoRowActions(host, {
 		document,
 		handle,
-		path: active?.path ?? null,
+		path: active?.path ?? blamed?.side.resource.path ?? null,
 		shown,
 		status,
 	});

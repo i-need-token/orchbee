@@ -16,6 +16,8 @@ import {
 	fileTabFile,
 	fileTabId,
 	splitFileTabPath,
+	unsavedListedTabs,
+	type FileOverlayChanges,
 	type FileOverlayOpenFile,
 	type FileTab,
 	type FileTabContentPort,
@@ -68,6 +70,8 @@ interface WorkbenchFileSavesView {
 
 interface UseWorkbenchFileSavesOptions {
 	readonly actionScope: ActionScope;
+	/** Source Control's changes in the shown Workspace; null until the File Bar serves them. */
+	readonly changes: FileOverlayChanges | null;
 	/** The content behind the shown Workspace's tabs; null while no overlay shows them. */
 	readonly contents: FileTabContents | null;
 	/** The content behind any Workspace's tabs, a gone one's too; null without any. */
@@ -124,11 +128,11 @@ function showTab({ store }: FileTabContents, tabId: string): boolean {
  * saves and reverts the save question asks for.
  * Save takes the active tab, or the tab named, and writes even without unsaved edits, as VS Code's
  * does; a diff saves the file it shows on its right, and the one on its left with it once that holds
- * unsaved edits. Save As saves the tab's own file, or a diff's right one, as a file the person chooses,
- * starting at the file itself: in Desktop's dialog for a file of this computer, as VS Code does for a
- * local file, and in the picker of VS Code's simple dialog for any other machine's and on the Web.
- * Save All writes every tab with unsaved edits. Nothing saves on its own: Desktop's VS Code
- * leaves auto save off.
+ * unsaved edits. A list of changes saves and reverts the files it lists that hold unsaved edits.
+ * Save As saves the tab's own file, or a diff's right one, as a file the person chooses, starting at
+ * the file itself: in Desktop's dialog for a file of this computer, as VS Code does for a local file,
+ * and in the picker of VS Code's simple dialog for any other machine's and on the Web. Save All writes
+ * every tab with unsaved edits. Nothing saves on its own: Desktop's VS Code leaves auto save off.
  * A new file's tab has no file until Save As writes one, so its Save, a close's or a quit's among
  * them, runs Save As, one at a time, starting at the name VS Code suggests; the saved file then takes
  * the tab's place, except as a close saves it. Reverting a new file closes its tab, as VS Code does,
@@ -137,6 +141,7 @@ function showTab({ store }: FileTabContents, tabId: string): boolean {
  */
 export function useWorkbenchFileSaves({
 	actionScope,
+	changes,
 	contents,
 	contentsOf,
 	isGone,
@@ -392,6 +397,12 @@ export function useWorkbenchFileSaves({
 			? null
 			: leftFileSaveTargetOf(contents, tab, workspaceId),
 	);
+	/** The files a list of changes shows that hold unsaved edits; none for any other tab. */
+	const listedTargetsOf = useMemoizedFn((tab: FileTab): readonly WorkbenchFileSaveTarget[] => {
+		const tabs = contents?.store.state.getState().tabs.tabs ?? [];
+		const unsaved = unsavedListedTabs(tab.input, tabs, changes);
+		return [...unsaved.values()].flatMap((each) => targetOf(each) ?? []);
+	});
 	/** Saves the tabs and answers those that failed; `closing` leaves new files' tabs to their close. */
 	const saveTabs = useMemoizedFn(
 		async (tabs: readonly FileTab[], closing: boolean): Promise<readonly string[]> => {
@@ -493,7 +504,7 @@ export function useWorkbenchFileSaves({
 							>();
 							for (const tab of saving) {
 								const fromConflict = conflictOf(tab) !== null;
-								for (const target of [targetOf(tab), leftTargetOf(tab)]) {
+								for (const target of [targetOf(tab), leftTargetOf(tab), ...listedTargetsOf(tab)]) {
 									if (target !== null) targets.set(target.document, { fromConflict, target });
 								}
 							}
@@ -590,13 +601,23 @@ export function useWorkbenchFileSaves({
 				defineAction({
 					category: FILE_CATEGORY,
 					execution: tabExecution,
-					getAvailability: (_context, input) =>
-						targetOf(namedTab(input)) === null ? HIDDEN : ENABLED,
+					getAvailability: (_context, input) => {
+						const tab = namedTab(input);
+						if (tab === undefined) return HIDDEN;
+						return targetOf(tab) === null && listedTargetsOf(tab).length === 0 ? HIDDEN : ENABLED;
+					},
 					handler: {
 						execute: async (context, input) => {
 							const tab = namedTab(input);
+							if (tab === undefined) return SCOPE_CHANGED;
 							const target = targetOf(tab);
-							if (tab === undefined || target === null) return SCOPE_CHANGED;
+							if (target === null) {
+								const listed = listedTargetsOf(tab);
+								if (listed.length === 0) return SCOPE_CHANGED;
+								context.markCommitted();
+								const reverted = await Promise.all(listed.map((each) => saves.revert(each)));
+								return reverted.includes(true) ? COMPLETED : UNCHANGED;
+							}
 							context.markCommitted();
 							if (!(await saves.revert(target))) return UNCHANGED;
 							// A new file has nothing to go back to, so VS Code closes its editor, and a comparison
@@ -698,6 +719,7 @@ export function useWorkbenchFileSaves({
 		chooseSaveAs,
 		contents,
 		leftTargetOf,
+		listedTargetsOf,
 		openDiskDiff,
 		openFile,
 		saveAsContext,

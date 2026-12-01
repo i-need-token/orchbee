@@ -103,8 +103,8 @@ type FileTabCloseTarget =
 	| { readonly keepIds: readonly string[]; readonly kind: 'others' }
 	/** Closing the overlay, as Close All Editor Groups does: every tab, sticky ones too. */
 	| { readonly kind: 'overlay' }
-	/** Close Saved: every non-sticky tab without unsaved edits. */
-	| { readonly kind: 'saved' }
+	/** Close Saved: every non-sticky tab without unsaved edits but these, which list files with some. */
+	| { readonly keepIds: readonly string[]; readonly kind: 'saved' }
 	/** Close from a tab's button or menu: these tabs, sticky or not. */
 	| { readonly ids: readonly string[]; readonly kind: 'tabs' };
 
@@ -730,7 +730,10 @@ function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readon
 		}
 		case 'saved':
 			return draft.recent.filter(
-				(id) => nonSticky.includes(id) && draft.tabs[indexOfTab(draft, id)]?.unsaved === false,
+				(id) =>
+					nonSticky.includes(id) &&
+					!target.keepIds.includes(id) &&
+					draft.tabs[indexOfTab(draft, id)]?.unsaved === false,
 			);
 		case 'all':
 			return nonSticky;

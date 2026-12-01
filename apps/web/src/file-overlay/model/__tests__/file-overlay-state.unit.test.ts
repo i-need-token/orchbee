@@ -542,9 +542,13 @@ class ReferenceOverlay {
 					.map((tab) => tab.id);
 				break;
 			}
-			case 'saved':
-				ids = this.recent.filter((id) => this.tab(id)?.sticky === false && !this.tab(id)?.unsaved);
+			case 'saved': {
+				const kept = new Set(target.keepIds);
+				ids = this.recent.filter(
+					(id) => this.tab(id)?.sticky === false && !this.tab(id)?.unsaved && !kept.has(id),
+				);
 				break;
+			}
 			case 'all':
 				ids = nonSticky;
 				break;
@@ -694,18 +698,16 @@ const idArbitrary = fc.constantFrom(
 );
 
 const targetArbitrary: fc.Arbitrary<FileTabCloseTarget> = fc.oneof(
-	fc.constantFrom<FileTabCloseTarget>(
-		{ kind: 'active' },
-		{ kind: 'all' },
-		{ kind: 'overlay' },
-		{ kind: 'saved' },
-	),
+	fc.constantFrom<FileTabCloseTarget>({ kind: 'active' }, { kind: 'all' }, { kind: 'overlay' }),
 	fc
 		.record({ id: idArbitrary, left: fc.boolean() })
 		.map(({ id, left }): FileTabCloseTarget => ({ id, kind: left ? 'left' : 'right' })),
 	fc
 		.uniqueArray(idArbitrary, { maxLength: 2 })
 		.map((keepIds): FileTabCloseTarget => ({ keepIds, kind: 'others' })),
+	fc
+		.uniqueArray(idArbitrary, { maxLength: 2 })
+		.map((keepIds): FileTabCloseTarget => ({ keepIds, kind: 'saved' })),
 	fc
 		.uniqueArray(idArbitrary, { maxLength: 3 })
 		.map((ids): FileTabCloseTarget => ({ ids, kind: 'tabs' })),

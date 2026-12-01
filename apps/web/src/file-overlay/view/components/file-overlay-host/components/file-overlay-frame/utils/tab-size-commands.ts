@@ -1,7 +1,7 @@
 import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
 import { fileOverlayMessages, type IntlShape } from '@orchbee/i18n';
 
-import type { CodeEditorIndentation, CodeEditorTextHandle } from '../../../../../../../code-editor';
+import type { CodeEditorCommands, CodeEditorIndentation } from '../../../../../../../code-editor';
 import type { FileOverlayEditorHost } from '../../../../../file-overlay-contract';
 
 /** The sizes VS Code's pick lists. */
@@ -26,8 +26,9 @@ export function asksTabSize(id: string): boolean {
 }
 
 interface TabSizeRequest {
+	/** The editor that runs the action. */
+	readonly commands: CodeEditorCommands;
 	readonly context: ActionExecutionContext;
-	readonly handle: CodeEditorTextHandle;
 	/** The editor's action, one that asks for a tab size. */
 	readonly id: string;
 	readonly intl: IntlShape;
@@ -41,9 +42,9 @@ interface TabSizeRequest {
  * input, the file's own size first, with the editor taking the keys again after.
  */
 export async function changeTabSize(request: TabSizeRequest): Promise<ActionResult<void>> {
-	const { context, handle, id, intl, quickInput, title } = request;
+	const { commands, context, id, intl, quickInput, title } = request;
 	const change = TAB_SIZE_COMMANDS.get(id);
-	const indentation = handle.changeIndentation();
+	const indentation = commands.changeIndentation();
 	if (change === undefined || indentation === null)
 		return { code: 'scope-changed', kind: 'blocked' };
 	const { configuredTabSize, tabSize } = indentation;
@@ -66,7 +67,7 @@ export async function changeTabSize(request: TabSizeRequest): Promise<ActionResu
 		signal: context.signal,
 		title,
 	});
-	handle.focus();
+	commands.focus();
 	if (outcome.kind === 'cancelled') return { kind: 'cancelled' };
 	context.markCommitted();
 	change(indentation, outcome.value);

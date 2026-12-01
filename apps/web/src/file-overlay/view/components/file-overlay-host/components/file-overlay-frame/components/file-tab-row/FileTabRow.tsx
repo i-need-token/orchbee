@@ -39,6 +39,7 @@ import { useFileTabFocusRequest } from './hooks/useFileTabFocusRequest';
 import { useFileTabMenu } from './hooks/useFileTabMenu';
 import { useFileTabReveal } from './hooks/useFileTabReveal';
 import { useGiveActiveFileTabKeys } from './hooks/useGiveActiveFileTabKeys';
+import { useUnsavedFileTabLists } from './hooks/useUnsavedFileTabLists';
 import { fileTabDescriptions, fileTabTooltip } from './utils/file-tab-row-labels';
 import styles from './FileTabRow.module.css';
 
@@ -105,6 +106,7 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 		() => changes?.place() ?? null,
 	);
 	const descriptions = useMemo(() => fileTabDescriptions(tabs.tabs, place), [place, tabs.tabs]);
+	const unsavedLists = useUnsavedFileTabLists(tabs);
 	const giveKeys = useGiveActiveFileTabKeys(rowReference, tabs.activeId);
 	/** The tabs that a drag of one holds, itself included, left to right. */
 	const heldWith = (tabId: string): readonly FileTabRecord[] => {
@@ -226,7 +228,7 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 								selected={tabs.selected.includes(tab.id)}
 								sticky={index < tabs.stickyCount}
 								tabId={tab.id}
-								unsaved={tab.unsaved}
+								unsaved={tab.unsaved || unsavedLists.has(tab.id)}
 								onLeaveWithFocus={handOffFocus}
 								onRelease={onRelease}
 							/>
