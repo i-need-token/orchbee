@@ -94,7 +94,6 @@
 }
 
 .name {
-	flex: none;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -131,10 +130,14 @@
 	flex: none;
 }
 
+/* The file rows' description, 6px after the name; it gives its width up before the name loses any. */
 .description {
+	flex: 0 100000 auto;
 	min-width: 0;
+	margin-inline-start: var(--ob-ref-space-0-5);
 	overflow: hidden;
 	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 }
 

@@ -3,7 +3,7 @@
 	height: var(--ob-ref-size-control-2xs);
 	flex: 1;
 	margin-inline-end: var(--ob-ref-space-2);
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-sm);
 	background: var(--ob-sys-color-surface-hovered);
 	opacity: var(--ob-sys-opacity-disabled);
 }

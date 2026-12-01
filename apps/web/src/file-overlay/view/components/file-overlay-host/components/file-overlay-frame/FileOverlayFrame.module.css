@@ -24,10 +24,12 @@
 	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
+/* The layers within an editor, such as its minimap's, stay below picture-in-picture's controls. */
 .content {
 	position: relative;
 	min-height: 0;
 	flex: 1;
+	isolation: isolate;
 }
 
 /* Files that would open here light the whole frame up. */

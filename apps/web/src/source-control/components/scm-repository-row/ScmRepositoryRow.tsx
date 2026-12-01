@@ -99,7 +99,9 @@ function ScmRepositoryItem({
 	return (
 		<Tooltip>
 			<TooltipTrigger render={item} />
-			<TooltipContent side='bottom'>{tooltip}</TooltipContent>
+			<TooltipContent className={styles['tooltip']} side='bottom'>
+				{tooltip}
+			</TooltipContent>
 		</Tooltip>
 	);
 }

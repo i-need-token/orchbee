@@ -13,7 +13,7 @@
 	border: none;
 	border-radius: calc(var(--ob-ref-radius-2xl) - var(--ob-ref-border-width-default));
 	background: transparent;
-	cursor: pointer;
+	cursor: default;
 	touch-action: none;
 }
 

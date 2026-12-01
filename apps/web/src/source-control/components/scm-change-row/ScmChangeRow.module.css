@@ -20,10 +20,11 @@
 	text-decoration: var(--ob-sys-text-decoration-deleted);
 }
 
-/* The folder gives up its room long before the name does. */
+/* The folder gives up all its room before the name gives up a fraction of a pixel, which would
+   already cut it. */
 .description {
 	min-width: 0;
-	flex: 0 100 auto;
+	flex: 0 100000 auto;
 	overflow: hidden;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
@@ -90,12 +91,13 @@
 	color: var(--ob-sys-color-git-untracked);
 }
 
-/* VS Code's count badge at the end of a group row. */
+/* VS Code's count badge at the end of a group row, 12px before its edge as the commit button's end
+   and centered over the letters. */
 .count {
 	box-sizing: border-box;
 	min-width: var(--ob-ref-size-control-2xs);
 	flex: none;
-	margin-inline-end: var(--ob-ref-space-2);
+	margin-inline-end: var(--ob-ref-space-3);
 	padding-inline: var(--ob-ref-space-1);
 	border-radius: var(--ob-ref-radius-full);
 	background: var(--ob-sys-color-surface-selected);

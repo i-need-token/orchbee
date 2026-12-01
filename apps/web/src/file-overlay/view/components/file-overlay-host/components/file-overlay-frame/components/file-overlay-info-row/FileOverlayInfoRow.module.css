@@ -14,6 +14,7 @@
 .item {
 	flex: none;
 	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }

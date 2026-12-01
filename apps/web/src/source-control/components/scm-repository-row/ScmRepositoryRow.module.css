@@ -1,5 +1,5 @@
 /* VS Code's provider row: the repo icon, the name and its quieter description, then the status
-   items at the far end. */
+   items at the far end, which give up their room before the name gives up any. */
 .root {
 	display: flex;
 	min-width: 0;
@@ -16,7 +16,7 @@
 
 .name {
 	min-width: 0;
-	flex: none;
+	flex: 0 1 auto;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -24,7 +24,7 @@
 
 .description {
 	min-width: 0;
-	flex: 0 1 auto;
+	flex: 0 100000 auto;
 	overflow: hidden;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
@@ -34,11 +34,13 @@
 
 .items {
 	display: flex;
-	min-width: 0;
-	flex: 0 1 auto;
+	min-width: var(--ob-ref-space-6);
+	flex: 1 100000 auto;
 	align-items: center;
+	justify-content: flex-end;
 	gap: var(--ob-ref-space-0-5);
-	margin-inline: auto var(--ob-ref-space-2);
+	margin-inline-end: var(--ob-ref-space-2);
+	overflow: hidden;
 }
 
 .item {
@@ -100,4 +102,9 @@ button.item:focus-visible {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/* A branch's name has no spaces to break at. */
+.tooltip {
+	overflow-wrap: anywhere;
 }

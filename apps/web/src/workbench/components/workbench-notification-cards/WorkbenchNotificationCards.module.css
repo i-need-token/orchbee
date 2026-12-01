@@ -54,7 +54,23 @@
 	background: transparent;
 	color: inherit;
 	font: var(--ob-sys-typography-label-sm);
-	cursor: pointer;
+	cursor: default;
+}
+
+.button:hover,
+.close:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.button:active,
+.close:active {
+	background: var(--ob-sys-color-surface-pressed);
+}
+
+.button:focus-visible,
+.close:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
 }
 
 .close {

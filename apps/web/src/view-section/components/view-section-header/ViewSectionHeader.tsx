@@ -108,17 +108,15 @@ export function ViewSectionHeader({
 				{content}
 			</button>
 		);
-	const named =
-		tooltip === undefined ? (
-			name
-		) : (
-			<Tooltip>
-				<TooltipTrigger render={name} />
-				<TooltipContent align='start' side='bottom'>
-					{tooltip}
-				</TooltipContent>
-			</Tooltip>
-		);
+	// A section without a tooltip only disables it, so one that comes or goes keeps the focused button.
+	const named = (
+		<Tooltip disabled={tooltip === undefined}>
+			<TooltipTrigger render={name} />
+			<TooltipContent align='start' className={styles['tooltip']} side='bottom'>
+				{tooltip}
+			</TooltipContent>
+		</Tooltip>
+	);
 	const header = (
 		<div
 			className={styles[press === undefined ? 'root' : 'pressable']}

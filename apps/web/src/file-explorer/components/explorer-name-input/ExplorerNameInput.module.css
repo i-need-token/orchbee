@@ -8,13 +8,15 @@
 	gap: var(--ob-ref-space-1-5);
 }
 
-/* VS Code's 20 px input without padding, its focus border drawn inside it. */
+/* VS Code's 20 px input without padding, its focus border drawn inside it, on the input's own surface
+   rather than the row's selection. */
 .input {
 	height: calc(var(--ob-ref-size-control-2xs) + var(--ob-ref-space-0-5));
 	min-width: var(--ob-ref-space-0);
 	flex: 1;
 	padding: var(--ob-ref-space-0) var(--ob-ref-space-0-5);
 	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-canvas);
 	font: var(--ob-sys-typography-body-sm);
 }
 

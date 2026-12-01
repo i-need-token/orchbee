@@ -113,3 +113,8 @@
 	flex: none;
 	align-items: center;
 }
+
+/* A branch's name has no spaces to break at. */
+.tooltip {
+	overflow-wrap: anywhere;
+}

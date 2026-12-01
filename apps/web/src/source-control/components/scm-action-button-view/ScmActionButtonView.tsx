@@ -162,7 +162,9 @@ export function ScmActionButtonView({
 						</span>
 					) : null}
 				</TooltipTrigger>
-				<TooltipContent side='bottom'>{tooltip}</TooltipContent>
+				<TooltipContent className={styles['tooltip']} side='bottom'>
+					{tooltip}
+				</TooltipContent>
 			</Tooltip>
 			{secondary.length === 0 ? null : (
 				<>

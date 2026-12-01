@@ -1,8 +1,9 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
 /**
- * Scrolls the row just enough that the active tab's slot shows whole, as VS Code reveals the tab.
- * It reads the slot from the layout, which leaves out the offset a drag along the row gives a tab.
+ * Scrolls the row just enough that the active tab's slot shows whole, or from its start where the row
+ * is too narrow for it, as VS Code reveals the tab. It reads the slot from the layout, which leaves
+ * out the offset a drag along the row gives a tab.
  */
 function revealActiveTab(row: HTMLElement, list: HTMLElement): void {
 	const tab = list.querySelector<HTMLElement>(':scope > [role="tab"][data-active]');
@@ -10,8 +11,10 @@ function revealActiveTab(row: HTMLElement, list: HTMLElement): void {
 	const rowBox = row.getBoundingClientRect();
 	const left = list.getBoundingClientRect().left + tab.offsetLeft;
 	const right = left + tab.offsetWidth;
-	if (left < rowBox.left) row.scrollLeft -= rowBox.left - left;
-	else if (right > rowBox.right) row.scrollLeft += right - rowBox.right;
+	if (left < rowBox.left || tab.offsetWidth > row.clientWidth) {
+		// The first tab keeps the row's padding before it.
+		row.scrollLeft = tab.offsetLeft === 0 ? 0 : row.scrollLeft + left - rowBox.left;
+	} else if (right > rowBox.right) row.scrollLeft += right - rowBox.right;
 }
 
 /**

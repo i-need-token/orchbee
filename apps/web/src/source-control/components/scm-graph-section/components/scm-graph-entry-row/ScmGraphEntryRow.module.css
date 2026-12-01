@@ -6,7 +6,7 @@
 	min-width: 0;
 	flex: 1;
 	align-items: center;
-	padding-inline-end: var(--ob-ref-space-2);
+	padding-inline-end: var(--ob-ref-space-3);
 }
 
 .label {

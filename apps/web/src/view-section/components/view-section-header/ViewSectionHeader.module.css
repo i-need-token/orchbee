@@ -85,11 +85,11 @@
 /* VS Code's description recedes beside the title and gives way before it. */
 .description {
 	min-width: 0;
-	flex-shrink: 1000;
+	flex-shrink: 100000;
 	overflow: hidden;
 	margin-inline-start: var(--ob-ref-space-1-5);
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-body-sm);
+	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -99,7 +99,7 @@
 	flex: none;
 	margin-inline-start: var(--ob-ref-space-1);
 	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-sm);
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-xs);
@@ -107,7 +107,7 @@
 
 button.badge {
 	border: none;
-	cursor: pointer;
+	cursor: default;
 }
 
 button.badge:focus-visible {
@@ -129,4 +129,9 @@ button.badge:focus-visible {
 [data-view-section]:not(:hover, :focus-within) .tools:not([data-stay], :has([data-popup-open])) {
 	opacity: 0;
 	pointer-events: none;
+}
+
+/* A path has no spaces to break at. */
+.tooltip {
+	overflow-wrap: anywhere;
 }

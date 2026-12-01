@@ -4,6 +4,7 @@
 	min-width: 0;
 	flex: 0 1 auto;
 	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -15,7 +16,6 @@
 	display: flex;
 	align-items: center;
 	padding-inline: var(--ob-ref-space-2);
-	font: var(--ob-sys-typography-label-sm);
 	gap: var(--ob-ref-space-1);
 }
 

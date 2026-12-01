@@ -48,10 +48,10 @@
 	background-color: transparent;
 }
 
-/* The editor's background hides the focus outline of the text receiver beneath it; with that
-   background clear, the box's border alone shows focus, as in VS Code. */
+/* The editor's background hides the text receiver beneath it; with that background clear, the focused
+   receiver's caret and outline would show beside the editor's own. */
 .editor :global(.monaco-editor .native-edit-context:focus) {
-	outline: none;
+	opacity: 0;
 }
 
 .editor :global(.monaco-editor .editorPlaceholder) {
