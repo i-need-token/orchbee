@@ -24,18 +24,21 @@ interface UseWorkbenchFileEditorsOptions {
 		WorkbenchFileOverlayView,
 		'openFile' | 'typedRuntime' | 'workspaceTabs'
 	>;
+	/** Asks about a file's unsaved text before an editor without it shows the file; whether it may. */
+	readonly leaveText: (workspaceId: string, resource: FileResource) => Promise<boolean>;
 	/** Where Open With and Reopen Editor With list the editors. */
 	readonly quickInput: WorkbenchQuickInputSessions;
 	readonly workspaceId: string | null;
 }
 
 type OpenWith = Parameters<FileBarFileEditors['openWith']>;
+type PickedEditor = NonNullable<Awaited<ReturnType<typeof pickFileEditor>>>['editor'];
 
 const CANCELLED: ActionResult<void> = { kind: 'cancelled' };
 const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 
 /** How an open names the editor that shows its file. */
-function shownIn(editor: NonNullable<Awaited<ReturnType<typeof pickFileEditor>>>['editor']) {
+function shownIn(editor: PickedEditor) {
 	return editor === 'markdown-preview'
 		? ({ asMarkdownPreview: { fragment: null } } as const)
 		: ({ editor } as const);
@@ -50,6 +53,7 @@ export function useWorkbenchFileEditors({
 	actionScope,
 	contentsOf,
 	fileOverlay,
+	leaveText,
 	quickInput,
 	workspaceId,
 }: UseWorkbenchFileEditorsOptions): FileBarFileEditors {
@@ -80,11 +84,31 @@ export function useWorkbenchFileEditors({
 			signal,
 		});
 	});
+	/**
+	 * Whether a file's tab may show the editor: the image holds no text, so unsaved text is saved or let
+	 * go first, as VS Code asks before it closes the text editor it replaces, which it shows meanwhile.
+	 */
+	const mayShow = useMemoizedFn(
+		async (id: string, resource: FileResource, editor: PickedEditor): Promise<boolean> => {
+			if (editor !== 'image-preview') return true;
+			const { dispatch, store } = tabsOf(id);
+			const { tabs } = store.state.getState().tabs;
+			const own = tabs.find(
+				({ input }) => input.kind === 'file' && input.resource.key === resource.key,
+			);
+			const text = own === undefined ? null : contentsOf(id, store)?.textDocument(own.id);
+			const state = text?.getState();
+			if (own === undefined || state?.kind !== 'text' || !state.unsaved) return true;
+			dispatch({ id: own.id, type: 'tab-activated' });
+			return leaveText(id, resource);
+		},
+	);
 	const openWith = useMemoizedFn(async (...[context, id, resource]: OpenWith) => {
 		const picked = await pickEditor(id, resource, context.signal);
 		if (picked === null) return CANCELLED;
 		context.markCommitted();
 		const { editor, inBackground } = picked;
+		if (!(await mayShow(id, resource, editor))) return CANCELLED;
 		return openFile(
 			{
 				...shownIn(editor),
@@ -104,7 +128,7 @@ export function useWorkbenchFileEditors({
 			signal: AbortSignal,
 		): Promise<ActionResult<void>> => {
 			const reopened: {
-				readonly editor: NonNullable<Awaited<ReturnType<typeof pickEditor>>>['editor'];
+				readonly editor: PickedEditor;
 				readonly tab: WorkbenchReopenedTab;
 			}[] = [];
 			for (const tab of tabs) {
@@ -120,6 +144,8 @@ export function useWorkbenchFileEditors({
 			let result: ActionResult<void> = UNCHANGED;
 			for (const { editor, tab } of reopened) {
 				const { kind, resource } = tab.input;
+				// VS Code reopens no more of them once its question about one is cancelled.
+				if (!(await mayShow(id, resource, editor))) return CANCELLED;
 				result = await openFile(
 					{
 						...shownIn(editor),

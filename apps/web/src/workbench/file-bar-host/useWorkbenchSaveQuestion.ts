@@ -3,7 +3,12 @@ import { fileExplorerMessages, fileOverlayMessages, useOrchbeeIntl } from '@orch
 import * as React from 'react';
 
 import type { FileSaveDecision, FileSaveQuestionProps } from '../../file-overlay';
-import type { DesktopHeldEdits, DesktopLeaving, DesktopQuitGuard } from '../../file-session';
+import type {
+	DesktopHeldEdits,
+	DesktopLeaving,
+	DesktopQuitGuard,
+	FileResource,
+} from '../../file-session';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchUnsavedFile } from './listUnsavedFiles';
@@ -32,6 +37,11 @@ interface UseWorkbenchSaveQuestionOptions {
 }
 
 interface WorkbenchSaveQuestionView {
+	/**
+	 * Asks about the unsaved text of a file of the Workspace before an editor that shows none of it takes
+	 * its place, saves the text or lets it go, and answers whether none is left; true at once without any.
+	 */
+	readonly leaveText: (workspaceId: string, resource: FileResource) => Promise<boolean>;
 	/**
 	 * Asks about the Workspaces' running file operations and unsaved files, and answers whether the
 	 * Workspaces may close.
@@ -81,6 +91,14 @@ export function useWorkbenchSaveQuestion({
 		setShown((question) => ({ ...question, open: false }));
 		resolve(decision);
 	});
+	/** What the person decides about the question's files. */
+	const decisionAbout = (
+		question: Omit<FileSaveQuestionProps, 'finalFocus' | 'onDecide' | 'open'>,
+	): Promise<FileSaveDecision> =>
+		new Promise<FileSaveDecision>((resolve) => {
+			decide.current = resolve;
+			setShown({ ...question, open: true });
+		});
 	/** VS Code's question about each operation that runs, and whether every one may end. */
 	const askAboutOperations = async (workspaceIds: ReadonlySet<string> | null): Promise<boolean> => {
 		for (const operation of operations.running(workspaceIds)) {
@@ -137,15 +155,10 @@ export function useWorkbenchSaveQuestion({
 		let notes = notesOf(waiting);
 		while (files.length + waiting.length > 0) {
 			if (gone.current) return false;
-			const question = {
+			const decision = await decisionAbout({
 				files: [...files.map(({ id, name }) => ({ id, name })), ...waiting.map(namedElsewhere)],
 				notes,
-				open: true,
 				savable: files.length > 0,
-			};
-			const decision = await new Promise<FileSaveDecision>((resolve) => {
-				decide.current = resolve;
-				setShown(question);
 			});
 			if (decision === 'cancel') return false;
 			if (decision === 'discard') {
@@ -223,6 +236,28 @@ export function useWorkbenchSaveQuestion({
 	const leaveWorkspaces = useMemoizedFn((workspaceIds: readonly string[]) =>
 		inTurn(() => ask(new Set(workspaceIds), 'machine')),
 	);
+	const leaveText = useMemoizedFn((workspaceId: string, { key }: FileResource) =>
+		inTurn(async () => {
+			const file = unsavedFiles().find(
+				({ target }) =>
+					target.workspaceId === workspaceId &&
+					target.resource.key === key &&
+					target.searchFile === undefined &&
+					target.untitled === undefined,
+			);
+			if (file === undefined) return true;
+			if (gone.current) return false;
+			const { id, name, target } = file;
+			switch (await decisionAbout({ files: [{ id, name }] })) {
+				case 'cancel':
+					return false;
+				case 'discard':
+					return saves.revert(target);
+				case 'save':
+					return saves.save(target, {});
+			}
+		}),
+	);
 	const question = React.useMemo(() => ({ ...shown, onDecide }), [onDecide, shown]);
-	return { leaveWorkspaces, question };
+	return { leaveText, leaveWorkspaces, question };
 }

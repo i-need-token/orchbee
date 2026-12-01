@@ -327,10 +327,14 @@ export function useWorkbenchFileBarHost({
 	const contentsOf = useMemoizedFn((...args: Parameters<typeof fileTabContents.peek>) =>
 		fileTabContents.peek(...args),
 	);
+	const leaveText = useMemoizedFn((...args: Parameters<typeof saveQuestion.leaveText>) =>
+		saveQuestion.leaveText(...args),
+	);
 	const fileEditors = useWorkbenchFileEditors({
 		actionScope: view.actionScope,
 		contentsOf,
 		fileOverlay,
+		leaveText,
 		quickInput,
 		workspaceId,
 	});
@@ -472,7 +476,7 @@ export function useWorkbenchFileBarHost({
 		openAsNew,
 		otherMachines,
 	});
-	const { leaveWorkspaces, question: saveQuestion } = useWorkbenchSaveQuestion({
+	const saveQuestion = useWorkbenchSaveQuestion({
 		edits: heldEdits,
 		elsewhere: editsElsewhere,
 		operations: fileOperations,
@@ -546,7 +550,7 @@ export function useWorkbenchFileBarHost({
 		fileOverlay,
 		fileTabContents: fileTabContents.shown,
 		gitSessions,
-		leaveWorkspaces,
+		leaveWorkspaces: saveQuestion.leaveWorkspaces,
 		localFileHost,
 		localHistory,
 		NotificationCards: WorkbenchNotificationCards,
@@ -559,7 +563,7 @@ export function useWorkbenchFileBarHost({
 		recordStorage,
 		renderBlame,
 		replacePreviews,
-		saveQuestion,
+		saveQuestion: saveQuestion.question,
 		searchEditors,
 		searchViews,
 		sourceControlNotifications,
