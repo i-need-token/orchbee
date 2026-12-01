@@ -28,6 +28,8 @@ import {
 	fileTabMoves,
 	fileTabPath,
 	isSearchEditorPath,
+	UNTITLED_FILE_LINE_LENGTH,
+	untitledFileWords,
 	type FileTab,
 	type FileTabMove,
 } from '../model';
@@ -36,6 +38,12 @@ import type { FileTabEditor } from './FileTabOpenings';
 import { FileTabEditsSchema, type FileTabEdits } from './file-tab-edits';
 import type { FileTabSearchEditor, FileTabSearchEditorFactory } from './file-tab-search-editor';
 import type { FileTabTextDocument } from './file-tab-text-document';
+
+/** The model of a text document's text. */
+type FileTabTextModel = Extract<
+	ReturnType<FileTabTextDocument['getState']>,
+	{ readonly kind: 'text' }
+>['model'];
 
 /** Holds the Workspace's file session for the documents. */
 type FileTabSessionLease = () => ReturnType<FileSessionRegistry['hold']>;
@@ -712,6 +720,7 @@ export class FileTabContents {
 			// A moved file's text goes to its own tab, not to its search editor's results.
 			const key = search === null ? fileTabFile(input)?.resource.key : undefined;
 			this.watch(id, key ?? id, document);
+			if (input.kind === 'untitled') this.watchWords(id, document);
 		}
 		return hold;
 	}
@@ -871,6 +880,41 @@ export class FileTabContents {
 		};
 		this.unwatch.set(tabId, document.subscribe(report));
 		report();
+	}
+
+	/** Keeps the words of a new file's first line on its tab, which they name. */
+	private watchWords(tabId: string, document: FileTabTextDocument): void {
+		let model: FileTabTextModel | null = null;
+		let edits: { readonly dispose: () => void } | null = null;
+		const report = (shown: FileTabTextModel): void => {
+			const line = shown.getValueInRange({
+				endColumn: UNTITLED_FILE_LINE_LENGTH + 1,
+				endLineNumber: 1,
+				startColumn: 1,
+				startLineNumber: 1,
+			});
+			const words = untitledFileWords(line);
+			const tab = this.store.state.getState().tabs.tabs.find((each) => each.id === tabId);
+			if (tab === undefined || tab.words === words) return;
+			this.store.dispatch({ id: tabId, type: 'words-changed', words });
+		};
+		const follow = (): void => {
+			const state = document.getState();
+			const shown = state.kind === 'text' ? state.model : null;
+			if (shown === model) return;
+			model = shown;
+			edits?.dispose();
+			edits = shown?.onDidChangeContent(() => report(shown)) ?? null;
+			if (shown !== null) report(shown);
+		};
+		const stop = document.subscribe(follow);
+		const unwatch = this.unwatch.get(tabId);
+		this.unwatch.set(tabId, () => {
+			unwatch?.();
+			stop();
+			edits?.dispose();
+		});
+		follow();
 	}
 
 	private notify(): void {

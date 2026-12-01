@@ -82,6 +82,8 @@ interface CodeEditorFileModels<Model> {
 	 * break takes `lineBreak`, the machine's, as VS Code's `files.eol` `auto` gives it.
 	 */
 	create(content: CodeEditorTextContent, path: string, lineBreak: 'crlf' | 'lf'): Model;
+	/** The name a new file called `name` is saved under, as the model's language suggests it. */
+	fileName(model: Model, name: string): string;
 	/** Marks ranges of the model as matches, in place of those marked before. */
 	mark(model: Model, ranges: readonly CodeEditorTextRange[]): void;
 	/** The ranges marked as matches, where edits have moved them. */
@@ -541,6 +543,12 @@ export class CodeEditorFileDocuments<
 			viewStateKey: `untitled:${name}`,
 			viewStates: this.textViewStates,
 		};
+	}
+
+	/** The name to save a new file called `name` under, as its document's language suggests it. */
+	public suggestFileName(document: CodeEditorTextDocument<Model>, name: string): string {
+		const state = document.getState();
+		return state.kind === 'text' ? this.options.models.fileName(state.model, name) : name;
 	}
 
 	/**

@@ -36,7 +36,7 @@ export type SaveAsVerdict =
  * name: not blank, not `.` or `..`, at most 255 characters, without `/`, and on Windows without the
  * characters and device names Windows refuses or a trailing dot or space.
  */
-function isValidFileName(name: string, os: FilePathRules['os']): boolean {
+export function isValidFileName(name: string, os: FilePathRules['os']): boolean {
 	if (name.trim() === '' || name === '.' || name === '..') return false;
 	if (name.length > MAXIMUM_NAME_LENGTH) return false;
 	if (os !== 'windows') return !name.includes('/');

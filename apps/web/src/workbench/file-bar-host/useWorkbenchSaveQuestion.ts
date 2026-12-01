@@ -93,7 +93,7 @@ export function useWorkbenchSaveQuestion({
 			const target = contents === null ? null : fileSaveTargetOf(contents, tab, workspaceId);
 			if (target === null || files.has(target.document)) continue;
 			const id = `${workspaceId}:${tab.id}`;
-			files.set(target.document, { id, name: fileTabSaveName(tab.input, intl), target });
+			files.set(target.document, { id, name: fileTabSaveName(tab, intl), target });
 		}
 		return [...files.values()];
 	};

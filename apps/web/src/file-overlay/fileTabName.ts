@@ -15,12 +15,22 @@ function searchName(pattern: string, intl: IntlShape): string {
 	});
 }
 
+/** What names a tab: what it shows, and the words of a new file's first line. */
+interface NamedFileTab {
+	readonly input: FileTabInput;
+	readonly words?: string | undefined;
+}
+
 /**
  * What a tab of the file named `fileName` is called: by its file, by what VS Code calls a search
- * editor or the preview of its file, or as its opener titled it, as VS Code's Git titles the editors
- * it opens.
+ * editor or the preview of its file, by the words of a new file's first line, or as its opener titled
+ * it, as VS Code's Git titles the editors it opens.
  */
-export function fileTabName(input: FileTabInput, fileName: string, intl: IntlShape): string {
+export function fileTabName(
+	{ input, words }: NamedFileTab,
+	fileName: string,
+	intl: IntlShape,
+): string {
 	switch (input.kind) {
 		case 'change':
 		case 'commit-diff':
@@ -39,9 +49,10 @@ export function fileTabName(input: FileTabInput, fileName: string, intl: IntlSha
 					? fileName.slice(0, -SEARCH_EXTENSION.length)
 					: fileName,
 			});
+		case 'untitled':
+			return words ?? fileName;
 		case 'commit-message':
 		case 'file':
-		case 'untitled':
 			return fileName;
 	}
 }

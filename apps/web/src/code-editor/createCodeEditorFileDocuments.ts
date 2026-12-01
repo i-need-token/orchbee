@@ -12,6 +12,7 @@ import {
 	markSearchMatches,
 	type SearchMatchMarksRuntime,
 } from './search-match-marks';
+import { suggestedFileName } from './suggestedFileName';
 
 /** Monaco, from what `loadCodeEditor` resolves to. */
 interface CodeEditorFileMonaco {
@@ -79,6 +80,8 @@ export function createCodeEditorFileDocuments(
 				}
 				return model;
 			},
+			fileName: (model, name) =>
+				suggestedFileName(monaco.languages.getLanguages(), model.getLanguageId(), name),
 			mark: (model, ranges) => markSearchMatches(model, ranges, monaco.editor),
 			marked: markedSearchMatches,
 			update: (model, content) => updateTextModel(monaco, model, content),

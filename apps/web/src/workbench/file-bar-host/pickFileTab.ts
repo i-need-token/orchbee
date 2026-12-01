@@ -37,11 +37,8 @@ function tabsInOrder({ recent, tabs }: FileTabs, order: FileTabPickOptions['orde
 }
 
 /** A tab by its file's name, icon and folder, what is no file by its own, the preview in italics. */
-function tabEntry(
-	{ id, input, unsaved }: FileTab,
-	preview: boolean,
-	intl: IntlShape,
-): FileTabEntry {
+function tabEntry(tab: FileTab, preview: boolean, intl: IntlShape): FileTabEntry {
+	const { id, input, unsaved } = tab;
 	const path = fileTabPath(input);
 	const { folder, name } = splitFileTabPath(path);
 	const icon = fileTabIcon(input);
@@ -58,7 +55,7 @@ function tabEntry(
 		id,
 		italic: preview,
 		kind: 'item',
-		label: fileTabName(input, name, intl),
+		label: fileTabName(tab, name, intl),
 		value: id,
 	};
 }

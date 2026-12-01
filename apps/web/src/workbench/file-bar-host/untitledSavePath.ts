@@ -6,6 +6,16 @@ import {
 	type FileResult,
 	type FileWorkspaceSession,
 } from '../../file-session';
+import { isValidFileName } from './save-as-paths';
+
+/** What a file is saved under for the first time. */
+interface UntitledSaveName {
+	readonly name: string;
+	/** The name as its language would have it. */
+	readonly suggest: (name: string) => string;
+	/** The words of its first line, which name it where a file can be named so. */
+	readonly words: string | undefined;
+}
 
 /**
  * Where Save As of a new file or a search editor starts, as VS Code suggests a path for one: its name,
@@ -15,7 +25,7 @@ import {
 export async function untitledSavePath(
 	session: FileWorkspaceSession,
 	tabs: FileOverlayState['tabs'],
-	name: string,
+	{ name, suggest, words }: UntitledSaveName,
 	signal: AbortSignal,
 ): Promise<FileResult<string>> {
 	const snapshot = await readFileSnapshot(session, signal);
@@ -38,5 +48,6 @@ export async function untitledSavePath(
 		folder = opened.value.home;
 		opened.value.close();
 	}
-	return { kind: 'ok', value: filePathChild(folder, name, rules) };
+	const named = words !== undefined && isValidFileName(words, rules.os) ? words : name;
+	return { kind: 'ok', value: filePathChild(folder, suggest(named), rules) };
 }

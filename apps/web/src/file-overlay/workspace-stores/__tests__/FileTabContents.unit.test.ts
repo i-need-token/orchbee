@@ -30,8 +30,19 @@ function heldText(text: string): CodeEditorHeldText {
 }
 
 type FakeState =
-	| { readonly deleted: boolean; readonly kind: 'text'; readonly unsaved: boolean }
+	| {
+			readonly deleted: boolean;
+			readonly kind: 'text';
+			readonly model?: unknown;
+			readonly unsaved: boolean;
+	  }
 	| { readonly kind: 'error' | 'loading' };
+
+/** The model of a text whose first line names no tab. */
+const EMPTY_MODEL = {
+	getValueInRange: () => '',
+	onDidChangeContent: () => ({ dispose: () => undefined }),
+};
 
 /** A text document whose read the test answers. */
 class FakeDocument {
@@ -54,7 +65,7 @@ class FakeDocument {
 
 	public restore(text: CodeEditorHeldText): void {
 		this.restored.push(text);
-		this.settle({ deleted: text.deleted, kind: 'text', unsaved: true });
+		this.settle({ deleted: text.deleted, kind: 'text', model: EMPTY_MODEL, unsaved: true });
 	}
 
 	public settle(state: FakeState): void {

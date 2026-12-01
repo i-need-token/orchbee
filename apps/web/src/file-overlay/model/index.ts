@@ -33,6 +33,7 @@ export type { FileOverlayBox, FileOverlayRegions } from './fileOverlayCover';
 export { fileOverlayEdgeTier } from './fileOverlayEdgeTier';
 export { fileTabIcon } from './fileTabIcon';
 export { fileTabSaveName } from './fileTabSaveName';
+export { UNTITLED_FILE_LINE_LENGTH, untitledFileWords } from './untitled-file-words';
 export { isSearchEditorPath } from './isSearchEditorPath';
 export { fileOverlayPipBox, fileOverlayPipPosition, moveFileOverlayPip } from './file-overlay-pip';
 export type { FileOverlayPipPosition } from './file-overlay-pip';

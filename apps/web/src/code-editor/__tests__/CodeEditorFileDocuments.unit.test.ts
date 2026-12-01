@@ -53,6 +53,7 @@ describe('CodeEditorFileDocuments', () => {
 			lease: () => sessions.hold(WORKSPACE),
 			models: {
 				create: (content) => new FakeModel(content.text),
+				fileName: (_model, name) => name,
 				mark: () => undefined,
 				marked: () => [],
 				update: (model, content) => {

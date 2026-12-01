@@ -73,10 +73,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 	const platform = useFileOverlayHostPlatform();
 	const rowReference = useRef<HTMLDivElement>(null);
 	const listReference = useRef<HTMLDivElement>(null);
-	const descriptions = useMemo(
-		() => fileTabDescriptions(tabs.tabs.map((tab) => tab.input)),
-		[tabs.tabs],
-	);
+	const descriptions = useMemo(() => fileTabDescriptions(tabs.tabs), [tabs.tabs]);
 	// The tabs' ids in the row's order, which changes only as a tab opens, closes or moves.
 	const order = JSON.stringify(tabs.tabs.map((tab) => tab.id));
 	useFileTabRowWheel(rowReference);
@@ -147,7 +144,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 						const { input } = tab;
 						const filePath = fileTabPath(input);
 						const { name: fileName } = splitFileTabPath(filePath);
-						const name = fileTabName(input, fileName, intl);
+						const name = fileTabName(tab, fileName, intl);
 						return (
 							<FileTab
 								active={tab.id === tabs.activeId}
@@ -161,7 +158,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 								key={tab.id}
 								name={name}
 								panelId={panelId}
-								path={fileTabTooltip(input, name, intl)}
+								path={fileTabTooltip(tab, name, intl)}
 								preview={tab.id === tabs.previewId}
 								readonly={isReadonlyFileTab(input)}
 								sticky={index < tabs.stickyCount}

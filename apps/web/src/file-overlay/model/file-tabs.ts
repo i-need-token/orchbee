@@ -26,6 +26,8 @@ export interface FileTab {
 	readonly input: FileTabInput;
 	/** Whether its content holds edits not yet saved. */
 	readonly unsaved: boolean;
+	/** The words a new file's first line holds, which name its tab as VS Code's do; absent without any. */
+	readonly words?: string | undefined;
 }
 
 /** A closed tab that Reopen Closed Editor brings back pinned, where it was if that still fits. */
@@ -160,7 +162,9 @@ export type FileTabsEvent =
 	 */
 	| { readonly ids: readonly string[]; readonly type: 'tabs-discarded' }
 	/** The tab's content gained or lost unsaved edits; gaining them pins a preview tab. */
-	| { readonly id: string; readonly type: 'unsaved-changed'; readonly unsaved: boolean };
+	| { readonly id: string; readonly type: 'unsaved-changed'; readonly unsaved: boolean }
+	/** A new file's first line holds other words. */
+	| { readonly id: string; readonly type: 'words-changed'; readonly words: string | undefined };
 
 /** What closing tabs asks of their content; a save's outcome returns as a later event. */
 export type FileTabsEffect =
@@ -856,6 +860,14 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			if (tab === undefined || tab.unsaved === event.unsaved) break;
 			draft.tabs[index] = { ...tab, unsaved: event.unsaved };
 			if (event.unsaved) pin(draft, event.id);
+			break;
+		}
+		case 'words-changed': {
+			const index = indexOfTab(draft, event.id);
+			const tab = draft.tabs[index];
+			if (tab !== undefined && tab.words !== event.words) {
+				draft.tabs[index] = { ...tab, words: event.words };
+			}
 			break;
 		}
 		case 'tabs-retargeted':

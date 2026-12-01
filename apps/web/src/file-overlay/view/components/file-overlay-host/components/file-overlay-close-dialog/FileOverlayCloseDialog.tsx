@@ -28,7 +28,7 @@ function askedAbout(
 ): FileOverlaySaveQuestion {
 	const files = unsavedFileTabs(state.tabs.tabs, pendingClose.ids).map((tab) => ({
 		id: tab.id,
-		name: fileTabSaveName(tab.input, intl),
+		name: fileTabSaveName(tab, intl),
 	}));
 	return { files, pendingClose };
 }

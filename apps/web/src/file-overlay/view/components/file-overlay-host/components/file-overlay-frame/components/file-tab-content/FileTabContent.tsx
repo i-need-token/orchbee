@@ -62,7 +62,7 @@ export function FileTabContent(): ReactNode {
 				document={hold.document}
 				editor={searchEditor}
 				key={tabId}
-				name={fileTabName(input, name, intl)}
+				name={fileTabName(active, name, intl)}
 				runtime={runtime}
 				tabId={tabId}
 				viewStateKey={hold.viewStateKey}

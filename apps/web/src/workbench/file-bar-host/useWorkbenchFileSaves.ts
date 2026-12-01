@@ -214,9 +214,24 @@ export function useWorkbenchFileSaves({
 				let { path } = source.resource;
 				const suggests = source.searchFile ?? source.untitled;
 				if (suggests !== undefined) {
-					const { tabs } = suggests.contents.store.state.getState();
-					const name = source.searchFile?.fileName ?? path;
-					const suggested = await untitledSavePath(hold.session, tabs, name, signal);
+					const { contents: shown } = suggests;
+					const { tabs } = shown.store.state.getState();
+					const newFile = tabs.tabs.find(
+						({ id, input }) => id === source.resource.key && input.kind === 'untitled',
+					);
+					const suggested = await untitledSavePath(
+						hold.session,
+						tabs,
+						{
+							name: source.searchFile?.fileName ?? path,
+							suggest: (name) =>
+								newFile === undefined
+									? name
+									: (shown.getDocuments()?.suggestFileName(source.document, name) ?? name),
+							words: newFile?.words,
+						},
+						signal,
+					);
 					if (suggested.kind === 'error') return suggested;
 					path = suggested.value;
 				}

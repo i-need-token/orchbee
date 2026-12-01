@@ -170,7 +170,9 @@ class ReferenceOverlay {
 			case 'diff-replaced':
 			case 'markdown-preview-changed':
 			case 'search-changed':
-				// The generated events open no diff, no Markdown preview and no search editor.
+			case 'words-changed':
+				// The generated events open no diff, no Markdown preview and no search editor, and type no
+				// text.
 				return [];
 			case 'tab-activated':
 				if (this.tab(event.id) !== undefined) this.activate(event.id);
