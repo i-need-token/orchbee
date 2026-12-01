@@ -144,12 +144,12 @@ multi-diff editor lays them out: files follow one another, each under a header t
 and none renders taller than the view. While the view scrolls through a taller file, the file stays
 in sight and its diff editor scrolls instead, so no editor grows taller than the screen.
 
-Only the files in sight hold a slot. Each slot keeps its diff editor and moves it between files, so
-scrolling creates no editor beyond the most files the view has shown at once, and a file keeps its
-computed diff while it stays listed, so a file that scrolls back does not compute it again. Until
-its diff is computed, a file counts as VS Code's estimate of 500 pixels, and a placeholder counts as
-100 below its header. A file wholly above the view that changes height moves the offset, so the
-files in sight stay where they are.
+Only the files in sight, and the file that has the keys, hold a slot. Each slot keeps its diff editor
+and moves it between files, so scrolling creates at most one editor beyond the most files the view
+has shown at once, and a file keeps its computed diff while it stays listed, so a file that scrolls
+back does not compute it again. Until its diff is computed, a file counts as VS Code's estimate of
+500 pixels, and a placeholder counts as 100 below its header. A file wholly above the view that
+changes height moves the offset, so the files in sight stay where they are.
 
 As in VS Code's multi-diff, the files share one sideways offset, which the files in sight bound:
 the view's scrollbar reaches as far as the widest of them overflows, and in each diff the side that

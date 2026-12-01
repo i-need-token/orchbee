@@ -15,6 +15,7 @@ import type {
 	CodeEditorTextDocument,
 	CodeEditorTextDocumentState,
 } from '../../../../CodeEditorTextDocument';
+import { keepKeys } from '../../../../keepKeys';
 import type { editor } from '../../../../monaco-entry';
 import { CodeEditorDocumentPlaceholder } from '../../../code-editor-document-placeholder/CodeEditorDocumentPlaceholder';
 import { DiffWhitespaceHint } from '../../../diff-whitespace-hint/DiffWhitespaceHint';
@@ -85,6 +86,7 @@ export function MultiDiffItem({
 	slot,
 }: MultiDiffItemProps): ReactNode {
 	const shown = useSyncExternalStore(controller.subscribe, () => controller.slot(slot));
+	const itemReference = useRef<HTMLDivElement>(null);
 	const headerReference = useRef<HTMLButtonElement>(null);
 	const binaryReference = useRef<HTMLElement | null>(null);
 	const splitOrigin = useRef(0);
@@ -116,6 +118,10 @@ export function MultiDiffItem({
 	);
 	const placeholder = sides === null && refusing !== null && refusing.state.kind !== 'text';
 	const fileKey = entry?.key ?? null;
+	useLayoutEffect(() => {
+		controller.setSlotElement(slot, itemReference.current);
+		return () => controller.setSlotElement(slot, null);
+	}, [controller, slot]);
 	// Ahead of the editor's own Effects, whose cleanup takes the collapsing diff out with the keys in it.
 	useLayoutEffect(() => {
 		const body = bodyReference.current;
@@ -169,6 +175,7 @@ export function MultiDiffItem({
 			className={styles['item']}
 			data-slot='code-editor-multi-diff-item'
 			hidden={shown === null}
+			ref={itemReference}
 			style={{
 				'--ob-comp-code-editor-multi-diff-frame-height': `${shown?.frameHeight ?? 0}px`,
 				'--ob-comp-code-editor-multi-diff-item-height': `${shown?.height ?? 0}px`,
@@ -232,6 +239,7 @@ export function MultiDiffItem({
 												if (fileKey === null) return;
 												run(fileKey, controller.currentSelection(fileKey));
 											}}
+											onMouseDown={keepKeys}
 											size='icon-xs'
 											variant='ghost'
 										/>

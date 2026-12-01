@@ -23,6 +23,7 @@ import type {
 	FileOverlayMenuCommand,
 	FileOverlayTitleMenuEntry,
 } from '../../../../../../../../file-overlay-contract';
+import { keepOverlayKeys, overlayKeys } from '../../utils/overlay-keys';
 import styles from './FileOverlayTitleMenu.module.css';
 
 interface FileOverlayTitleMenuProps {
@@ -44,7 +45,8 @@ const CLOSED: TitleMenu = { entries: [], open: false };
 /**
  * A menu of the editor title, such as VS Code's More Actions. It takes its rows as it opens and keeps
  * them while it closes. VS Code's menus give the keys back before a chosen item runs, so the item
- * finds them on this button, where a quick input it opens returns them.
+ * finds them where they were in the overlay, or else on this button, and a quick input it opens
+ * returns them there.
  */
 export function FileOverlayTitleMenu({
 	entries,
@@ -53,25 +55,38 @@ export function FileOverlayTitleMenu({
 	label,
 }: FileOverlayTitleMenuProps): ReactNode {
 	const triggerReference = useRef<HTMLButtonElement>(null);
+	const keysReference = useRef<HTMLElement | null>(null);
 	const [menu, setMenu] = useState<TitleMenu>(CLOSED);
+	const keysNow = (): HTMLElement | null =>
+		triggerReference.current === null ? null : overlayKeys(triggerReference.current);
 	const onOpenChange = useMemoizedFn((open: boolean) => {
-		if (open) setMenu({ entries: entries(), open: true });
-		else setMenu((current) => ({ ...current, open: false }));
+		if (!open) {
+			setMenu((current) => ({ ...current, open: false }));
+			return;
+		}
+		keysReference.current = keysNow();
+		setMenu({ entries: entries(), open: true });
 	});
+	const keysBefore = (): HTMLElement | null => {
+		const { current } = keysReference;
+		return current?.isConnected === true ? current : triggerReference.current;
+	};
 	const choose = useMemoizedFn((entry: FileOverlayMenuCommand) => {
-		triggerReference.current?.focus({ preventScroll: true });
+		keysBefore()?.focus({ preventScroll: true });
 		entry.run();
+		// The menu holds the keys until it has closed, so what the item gave them to waits for them.
+		keysReference.current = keysNow() ?? keysReference.current;
 	});
 	const finalFocus = useMemoizedFn((): HTMLElement | false => {
-		const trigger = triggerReference.current;
-		if (trigger === null) return false;
-		const { activeElement, body } = trigger.ownerDocument;
+		const before = keysBefore();
+		if (before === null) return false;
+		const { activeElement, body } = before.ownerDocument;
 		// A chosen item or a press outside has placed the keys already; Base UI would take them back.
 		const placed =
 			activeElement !== null &&
 			activeElement !== body &&
 			activeElement.closest('[role="menu"]') === null;
-		return placed ? false : trigger;
+		return placed ? false : before;
 	});
 	return (
 		<Tooltip>
@@ -88,6 +103,7 @@ export function FileOverlayTitleMenu({
 									ref={triggerReference}
 									size='icon-sm'
 									variant='ghost'
+									onMouseDown={keepOverlayKeys}
 								/>
 							}
 						/>

@@ -118,8 +118,8 @@ export interface MultiDiffSlotEditor extends MultiDiffFocusTarget {
 /**
  * A mounted multi-diff: its files' heights and the offsets the view shows, which files the view
  * shows, and the pool of slots that shows them. A file keeps its slot, and the slot's diff editor,
- * while it stays in sight; a file scrolling in takes a slot that a file scrolling out left, so
- * there are only as many editors as files in sight at once.
+ * while it stays in sight or has the keys; a file scrolling in takes a slot that a file scrolling
+ * out left, so there are only as many editors as files in sight at once, and one more at most.
  *
  * All files share one sideways offset, as in VS Code's multi-diff, which the files in sight bound:
  * the view scrolls as far as the widest of them overflows it.
@@ -148,6 +148,8 @@ export class MultiDiffController {
 	/** Where each file's divider is while they move apart. */
 	private readonly splitRatios = new Map<string, number>();
 	private readonly slotKeys: (string | null)[] = [];
+	/** The files in sight, each in a slot. */
+	private inSight: ReadonlySet<string> = new Set();
 	private slotsValue: readonly (MultiDiffSlot | null)[] = [];
 	private viewWidth = 0;
 	/** How far each slot's diff overflows the view sideways, while it shows one. */
@@ -166,6 +168,7 @@ export class MultiDiffController {
 	private scrollPending = false;
 	private scrollLeftPending = false;
 	private readonly listeners = new Set<() => void>();
+	private readonly slotElements = new Map<number, HTMLElement>();
 	private readonly slotEditors = new Map<number, MultiDiffSlotEditor>();
 	/** The headers of the slots whose file shows no diff to take the keys. */
 	private readonly slotHeaders = new Map<number, MultiDiffSlotHeader>();
@@ -241,7 +244,7 @@ export class MultiDiffController {
 
 	/** The file a list of the files selects. */
 	get currentKey(): string | null {
-		if (this.activeKey !== null && this.slotKeys.includes(this.activeKey)) return this.activeKey;
+		if (this.activeKey !== null && this.inSight.has(this.activeKey)) return this.activeKey;
 		const anchor = this.layout.anchor();
 		return (anchor === null ? undefined : this.entries[anchor.index]?.key) ?? this.activeKey;
 	}
@@ -440,6 +443,12 @@ export class MultiDiffController {
 		this.update();
 	}
 
+	/** Lends the controller the element of a slot, which tells whether its file has the keys. */
+	setSlotElement(slot: number, element: HTMLElement | null): void {
+		if (element === null) this.slotElements.delete(slot);
+		else this.slotElements.set(slot, element);
+	}
+
 	/**
 	 * Lends the controller a slot's diff editor, or takes it back with null. The editor scrolls to the
 	 * offsets of the file it shows at once, and then as the view scrolls.
@@ -603,7 +612,9 @@ export class MultiDiffController {
 	}
 
 	private focusTarget(): MultiDiffFocusTarget | null {
-		const key = this.currentKey;
+		const { activeKey } = this;
+		const key =
+			activeKey !== null && this.slotKeys.includes(activeKey) ? activeKey : this.currentKey;
 		return key === null ? null : this.focusTargetOf(key);
 	}
 
@@ -743,6 +754,12 @@ export class MultiDiffController {
 			: MULTI_DIFF_HEADER_HEIGHT + content + MULTI_DIFF_BOTTOM_PADDING;
 	}
 
+	/** Whether the file a slot shows has the keys. */
+	private holdsKeys(slot: number): boolean {
+		const element = this.slotElements.get(slot);
+		return element?.contains(element.ownerDocument.activeElement) === true;
+	}
+
 	/** Lends the slots to the files in sight, scrolls their editors, and tells the views. */
 	private update(): void {
 		const range = this.layout.visibleRange();
@@ -750,10 +767,12 @@ export class MultiDiffController {
 		if (range !== null) {
 			for (const entry of this.entries.slice(range.first, range.last + 1)) visible.add(entry.key);
 		}
+		this.inSight = visible;
 		const placed = new Set<string>();
 		for (const [slot, key] of this.slotKeys.entries()) {
 			if (key === null) continue;
-			if (visible.has(key)) placed.add(key);
+			// VS Code keeps the file that has the keys, which would be lost with its editor.
+			if (visible.has(key) || (this.indexes.has(key) && this.holdsKeys(slot))) placed.add(key);
 			else this.slotKeys[slot] = null;
 		}
 		for (const key of visible) {

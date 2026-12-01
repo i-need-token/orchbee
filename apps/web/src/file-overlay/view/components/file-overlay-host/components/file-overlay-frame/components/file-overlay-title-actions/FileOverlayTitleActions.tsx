@@ -9,7 +9,7 @@ import {
 	TooltipTrigger,
 	type ProductIconName,
 } from '@orchbee/ui/components';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import type { FileOverlayTitleMenuEntry } from '../../../../../../file-overlay-contract';
 import {
@@ -20,6 +20,7 @@ import {
 import { useFileOverlayFrameStore } from '../../contexts/file-overlay-frame-store';
 import { FileOverlayTitleMenu } from './components/file-overlay-title-menu/FileOverlayTitleMenu';
 import styles from './FileOverlayTitleActions.module.css';
+import { keepOverlayKeys } from './utils/overlay-keys';
 
 /**
  * The end of the tab row, as VS Code's editor title: the active tab's title actions that VS Code
@@ -119,13 +120,6 @@ function titleMenuGroups(
 				? group
 				: [{ id: `group-separator-${String(index)}`, kind: 'separator' }, ...group],
 		);
-}
-
-/** A press leaves the keys inside the overlay where they are, as VS Code's title actions do. */
-function keepOverlayKeys(event: MouseEvent<HTMLElement>): void {
-	const { currentTarget } = event;
-	const frame = currentTarget.closest('[data-slot="file-overlay-frame"]');
-	if (frame?.contains(currentTarget.ownerDocument.activeElement) === true) event.preventDefault();
 }
 
 /** A title action's icon button, whose tooltip names it with the keys that run it. */
