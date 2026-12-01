@@ -102,6 +102,14 @@ export function textSearchRange({ range }: TextSearchMatchRow): {
 	};
 }
 
+/** A file of a search's results, or one of its matches, wherever the results hold it. */
+export interface TextSearchPlace {
+	/** The file's key. */
+	readonly file: string;
+	/** The match's row, as `textSearchRowId` names it; null for the file. */
+	readonly row: string | null;
+}
+
 /** Some of a file's results, which a replace replaces or Dismiss takes out. */
 export interface TextSearchTarget {
 	readonly file: TextSearchFileResult;

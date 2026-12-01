@@ -299,8 +299,8 @@ that moves to another directory tree puts the old tree's files away until it ret
 trees. A path typed past the root is stated alone and never listed, and it opens through the
 `quick-open` grant, as a history entry does.
 
-Search reads the open tabs' text before the files on disk, as VS Code searches its open editors
-first: the host's `openTexts` hands it the text document of each of the Workspace's file tabs that
+Search and Quick Open's `%` read the open tabs' text before the files on disk, as VS Code searches
+its open editors first: the host's `openTexts` hands it the text document of each of the Workspace's file tabs that
 holds one, unsaved edits included, and the Server's results for those files are dropped. A tab
 never shown holds no document, so its file is read from the disk. A replace edits a writable tab's
 text in its model, as one step of the model's own undo, and saves the tab through the overlay's

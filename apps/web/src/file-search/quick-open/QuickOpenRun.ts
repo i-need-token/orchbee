@@ -12,6 +12,7 @@ import {
 	prepareFuzzyQuery,
 	removeQuickOpenHistory,
 	resolveQuickOpenPath,
+	sameFileRoot,
 	scopeQuickOpenHistory,
 	type FuzzyItemComparer,
 	type FuzzyQuery,
@@ -22,16 +23,15 @@ import type { QuickOpenFileLists, QuickOpenListTarget } from './QuickOpenFileLis
 import {
 	matchQuickOpenHistory,
 	QUICK_OPEN_MAXIMUM_FILES,
-	QUICK_OPEN_REMOVE_BUTTON,
 	quickOpenEntries,
 	rankQuickOpenFiles,
 	typedQuickOpenPick,
 	type QuickOpenPick,
 	type QuickOpenPickContext,
 	type QuickOpenRowTexts,
-	type QuickOpenUpdate,
-	type QuickOpenValue,
 } from './quick-open-picks';
+import type { QuickOpenUpdate } from './quick-open-rows';
+import { waited } from './waited';
 
 /**
  * VS Code's merge delay for Quick Open's history: how long it waits for the file results before it
@@ -41,10 +41,9 @@ const MERGE_DELAY_MILLISECONDS = 200;
 /** VS Code's file query delayer: how long typing pauses before a search while no list is made. */
 const SEARCH_DELAY_MILLISECONDS = 200;
 
-/** Quick Open's copy, in the person's language. */
-export interface QuickOpenTexts extends QuickOpenRowTexts {
+/** The files session's copy, in the person's language. */
+export interface QuickOpenFileTexts extends QuickOpenRowTexts {
 	readonly fileResultsTruncated: string;
-	readonly goToLineWithoutEditor: string;
 	readonly noResults: string;
 	readonly noResultsTruncated: string;
 	readonly searchFailed: string;
@@ -59,16 +58,10 @@ interface QuickOpenWorkspace {
 	keep(history: QuickOpenHistory): void;
 }
 
-interface QuickOpenRunOptions {
-	/** Whether Go to Line would open now, which a typed `:` hands over to. */
-	readonly canGoToLine: () => boolean;
+export interface QuickOpenRunOptions {
 	readonly comparer: FuzzyItemComparer;
-	/** Ends the pick, as when another session takes over from it. */
-	readonly end: () => void;
-	readonly goToLine: () => void;
-	readonly searchActions: () => void;
 	readonly session: FileWorkspaceSession;
-	readonly texts: QuickOpenTexts;
+	readonly texts: QuickOpenFileTexts;
 	/** Whether a tab of the Workspace holds unsaved edits of a file. */
 	readonly unsaved: (resource: FileResource) => boolean;
 	readonly workspace: QuickOpenWorkspace;
@@ -114,44 +107,18 @@ function keyOf({ resource }: QuickOpenPick): string {
 	return resource.key;
 }
 
-function sameRoot(one: FileRoot | null, other: FileRoot): boolean {
-	if (one === null || one.state !== other.state) return false;
-	return one.state === 'none' || other.state === 'none' || one.path === other.path;
-}
-
-/** Waits, and answers whether the wait ran its course before the signal aborted. */
-function waited(milliseconds: number, signal: AbortSignal): Promise<boolean> {
-	return new Promise((resolve) => {
-		if (signal.aborted) {
-			resolve(false);
-			return;
-		}
-		const onAbort = (): void => {
-			clearTimeout(timer);
-			resolve(false);
-		};
-		const timer = setTimeout(() => {
-			signal.removeEventListener('abort', onAbort);
-			resolve(true);
-		}, milliseconds);
-		signal.addEventListener('abort', onAbort, { once: true });
-	});
-}
-
 /**
- * One open of Quick Open: VS Code's anything provider for its files session. It follows the root
- * the Workspace's session reports, puts the history away or brings it back as the root moves, and
- * finds the rows for each text: the recently opened files, then the file results the root's list
- * finds and the paths typed, merged as VS Code merges its fast and slow picks. A `>` hands over to
- * Action search and a `:` to Go to Line. A root that moves while it shows makes a list for the new
- * root and finds the text's rows again, keeping the rows shown until they come.
+ * One open of Quick Open's files session: VS Code's anything provider. It follows the root the
+ * Workspace's session reports, puts the history away or brings it back as the root moves, and finds
+ * the rows for each text: the recently opened files, then the file results the root's list finds and
+ * the paths typed, merged as VS Code merges its fast and slow picks. A root that moves while it shows
+ * makes a list for the new root and finds the text's rows again, keeping the rows shown until they
+ * come.
  */
 export class QuickOpenRun {
 	readonly #ended = new AbortController();
 	readonly #options: QuickOpenRunOptions;
 	#ask: QuickOpenAsk | null = null;
-	/** Set once the text named another session, which the pick no longer finds rows for. */
-	#handedOff = false;
 	/** The current pass's recently opened files, which a press of a row's button changes. */
 	#history: readonly QuickOpenPick[] = [];
 	/** The home directory of the Workspace's machine, once a typed `~` needs it. */
@@ -178,35 +145,22 @@ export class QuickOpenRun {
 	dispose(): void {
 		this.#ended.abort();
 		this.#unsubscribe();
+		this.stop();
+	}
+
+	/** Stops finding rows until the next text, as while another session finds them. */
+	stop(): void {
 		this.#pass?.controller.abort();
 		this.#pass = null;
 		this.#ask = null;
+		this.#lastUpdate = null;
+		this.#range = null;
 	}
 
-	/** The pick's provider: the rows for the text its field holds. */
-	readonly provide = (
-		text: string,
-		show: (update: QuickOpenUpdate) => void,
-		signal: AbortSignal,
-	): void => {
-		if (this.#handedOff) return;
-		const { canGoToLine, goToLine, searchActions, texts } = this.#options;
-		if (text.startsWith('>')) {
-			this.#handOff(signal, searchActions, false);
-			return;
-		}
-		if (text.startsWith(':') && canGoToLine()) {
-			this.#handOff(signal, goToLine, true);
-			return;
-		}
+	/** The session's rows for the text the pick's field holds. */
+	provide(text: string, show: (update: QuickOpenUpdate) => void, signal: AbortSignal): void {
 		const ask: QuickOpenAsk = { show, signal, text };
 		this.#ask = ask;
-		if (text.startsWith(':')) {
-			this.#stop();
-			this.#range = null;
-			this.#present(ask, { empty: texts.goToLineWithoutEditor, entries: [], keepActive: false });
-			return;
-		}
 		const { filter, range } = extractQuickOpenRange(text.trim());
 		this.#range = range;
 		// The rows wait for the root, which the session reports first.
@@ -218,12 +172,10 @@ export class QuickOpenRun {
 		// VS Code keeps the rows when only the position after the name changed.
 		if (pass?.filter === filter && pass.complete) return;
 		this.#run(ask, filter, pass?.filter === filter);
-	};
+	}
 
-	/** A press of a row's button: Remove from Recently Opened takes the file out of the history. */
-	readonly press = (value: QuickOpenValue, buttonId: string): void => {
-		if (buttonId !== QUICK_OPEN_REMOVE_BUTTON || value.source !== 'history') return;
-		const { key } = value.resource;
+	/** Remove from Recently Opened takes a file out of the history. */
+	remove({ key }: FileResource): void {
 		const { workspace } = this.#options;
 		const history = workspace.history();
 		const removed = removeQuickOpenHistory(history, key);
@@ -236,27 +188,11 @@ export class QuickOpenRun {
 		const entries = last.entries.filter(
 			(entry) =>
 				entry.kind !== 'item' ||
+				entry.value.kind !== 'file' ||
 				entry.value.source !== 'history' ||
 				entry.value.resource.key !== key,
 		);
 		this.#present(ask, { ...last, entries, keepActive: true });
-	};
-
-	#handOff(signal: AbortSignal, next: () => void, replaces: boolean): void {
-		this.#handedOff = true;
-		this.#stop();
-		queueMicrotask(() => {
-			if (signal.aborted) return;
-			// Go to Line's field takes the pick's place; Action search opens once the pick has ended.
-			if (!replaces) this.#options.end();
-			next();
-			if (!signal.aborted) this.#options.end();
-		});
-	}
-
-	#stop(): void {
-		this.#pass?.controller.abort();
-		this.#pass = null;
 	}
 
 	#present(ask: QuickOpenAsk, update: QuickOpenUpdate): void {
@@ -270,10 +206,10 @@ export class QuickOpenRun {
 		if (event.kind === 'snapshot') {
 			const first = this.#rules === null;
 			this.#rules = event.rules;
-			if (first || !sameRoot(this.#root, event.root)) this.#moveTo(event.root, first);
+			if (first || !sameFileRoot(this.#root, event.root)) this.#moveTo(event.root, first);
 			return;
 		}
-		if (event.root !== null && this.#rules !== null && !sameRoot(this.#root, event.root)) {
+		if (event.root !== null && this.#rules !== null && !sameFileRoot(this.#root, event.root)) {
 			this.#moveTo(event.root, false);
 		}
 	}
@@ -290,8 +226,7 @@ export class QuickOpenRun {
 		}
 		workspace.lists.follow(session, root.state === 'present' ? root.path : null);
 		const ask = this.#ask;
-		if (ask === null || this.#handedOff || ask.text.startsWith(':')) return;
-		this.#run(ask, extractQuickOpenRange(ask.text.trim()).filter, !first);
+		if (ask !== null) this.#run(ask, extractQuickOpenRange(ask.text.trim()).filter, !first);
 	}
 
 	/**

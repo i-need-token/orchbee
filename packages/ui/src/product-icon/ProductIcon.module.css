@@ -199,6 +199,10 @@
 	composes: codicon-go-to-file from global;
 }
 
+.goToSearch {
+	composes: codicon-go-to-search from global;
+}
+
 .history {
 	composes: codicon-history from global;
 }

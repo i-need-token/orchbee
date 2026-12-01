@@ -1,5 +1,10 @@
 import { VirtualTreeModel } from '../../../virtual-tree';
-import type { FileTextSearch, TextSearchGroup } from '../../text-search';
+import {
+	textSearchRowId,
+	type FileTextSearch,
+	type TextSearchGroup,
+	type TextSearchPlace,
+} from '../../text-search';
 import type {
 	SearchResultsLayout,
 	SearchTreeItem,
@@ -77,20 +82,40 @@ export class SearchResultsTree {
 	 */
 	selectMatch(direction: 'next' | 'previous'): SearchTreeMatch | null {
 		const found = direction === 'next' ? this.#nextMatch() : this.#previousMatch();
-		if (found === null) return null;
-		const model = this.#model;
-		const key = searchTreeKey(found);
-		model.setFocus(key);
-		model.setAnchor(key);
-		model.setSelection([key]);
-		model.reveal(key);
+		if (found !== null) this.#select(searchTreeKey(found));
 		return found;
+	}
+
+	/**
+	 * Focuses, selects and reveals the row of a place in the results, and answers it; null while they
+	 * do not show it.
+	 */
+	selectPlace({ file, row }: TextSearchPlace): SearchTreeRow | null {
+		for (const { item, key } of searchTreeOrder(this.#items)) {
+			const there =
+				item.kind === 'match'
+					? item.file.key === file && textSearchRowId(item.match) === row
+					: item.kind === 'file' && row === null && item.file.key === file;
+			if (!there) continue;
+			if (this.#model.indexOf(key) < 0) return null;
+			this.#select(key);
+			return item;
+		}
+		return null;
 	}
 
 	dispose(): void {
 		this.#unsubscribe();
 		this.#listeners.clear();
 		this.#model.dispose();
+	}
+
+	#select(key: string): void {
+		const model = this.#model;
+		model.setFocus(key);
+		model.setAnchor(key);
+		model.setSelection([key]);
+		model.reveal(key);
 	}
 
 	#build(): VirtualTreeModel<string, SearchTreeItem> {

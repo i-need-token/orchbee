@@ -7,61 +7,15 @@ import {
 	type FuzzyItemComparer,
 	type FuzzyItemScore,
 	type FuzzyQuery,
-	type FuzzyRange,
 } from '../model';
+import type { QuickOpenEntry, QuickOpenHighlights, QuickOpenSource } from './quick-open-rows';
+import { quickOpenRowId } from './quickOpenRowId';
 
 /** VS Code's `MAX_RESULTS`: the file results Quick Open shows at most. */
 export const QUICK_OPEN_MAXIMUM_FILES = 512;
 
 /** The button on a recently opened file, VS Code's Remove from Recently Opened. */
 export const QUICK_OPEN_REMOVE_BUTTON = 'remove';
-
-/**
- * Where a file Quick Open lists came from: its history, the file search, or a path typed in the
- * field. A history entry and a typed path may lie outside the root, so they open with a grant.
- */
-type QuickOpenSource = 'file' | 'history' | 'typed';
-
-/** What choosing a row of Quick Open opens. */
-export interface QuickOpenValue {
-	readonly resource: FileResource;
-	readonly source: QuickOpenSource;
-}
-
-interface QuickOpenHighlights {
-	readonly description?: readonly FuzzyRange[] | undefined;
-	readonly label?: readonly FuzzyRange[] | undefined;
-}
-
-/** One row of Quick Open, as the Workbench's quick pick takes it. */
-export type QuickOpenEntry =
-	| {
-			readonly accessibleName?: string | undefined;
-			readonly buttons?:
-				| readonly {
-						readonly hoverIcon?: 'close' | undefined;
-						readonly icon: 'close' | 'unsaved';
-						readonly id: string;
-						readonly label: string;
-				  }[]
-				| undefined;
-			readonly description?: string | undefined;
-			readonly highlights?: QuickOpenHighlights | undefined;
-			readonly icon?: { readonly kind: 'file'; readonly name: string; readonly path: string };
-			readonly id: string;
-			readonly kind: 'item';
-			readonly label: string;
-			readonly value: QuickOpenValue;
-	  }
-	| { readonly kind: 'separator'; readonly label?: string | undefined };
-
-/** The rows Quick Open shows for one text, as the Workbench's quick pick takes them. */
-export interface QuickOpenUpdate {
-	readonly busy?: boolean | undefined;
-	readonly empty?: string | undefined;
-	readonly entries: readonly QuickOpenEntry[];
-	readonly keepActive?: boolean | undefined;
-}
 
 /** One file Quick Open shows, before it becomes a row. */
 export interface QuickOpenPick {
@@ -209,11 +163,6 @@ export function typedQuickOpenPick(
 	};
 }
 
-/** A row's identity, which the list's element identities hold, so it holds no white space. */
-function rowId(key: string): string {
-	return key.replaceAll(/[%\s]/gu, (unit) => `%${unit.codePointAt(0)?.toString(16) ?? ''};`);
-}
-
 function entryOf(pick: QuickOpenPick, texts: QuickOpenRowTexts, unsaved: boolean): QuickOpenEntry {
 	const button = { id: QUICK_OPEN_REMOVE_BUTTON, label: texts.removeFromHistory };
 	const name = pick.description === '' ? pick.label : `${pick.label} ${pick.description}`;
@@ -230,10 +179,10 @@ function entryOf(pick: QuickOpenPick, texts: QuickOpenRowTexts, unsaved: boolean
 		description: pick.description === '' ? undefined : pick.description,
 		highlights: pick.highlights,
 		icon: { kind: 'file', name: pick.label, path: pick.resource.path },
-		id: rowId(pick.resource.key),
+		id: quickOpenRowId(pick.resource.key),
 		kind: 'item',
 		label: pick.label,
-		value: { resource: pick.resource, source: pick.source },
+		value: { kind: 'file', resource: pick.resource, source: pick.source },
 	};
 }
 

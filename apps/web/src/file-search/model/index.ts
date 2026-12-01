@@ -20,7 +20,9 @@ export {
 	readQuickOpenHistory,
 	writeQuickOpenHistory,
 } from './quick-open-history-storage';
+export { plainTextSearchInput } from './plainTextSearchInput';
 export { resolveQuickOpenPath } from './resolveQuickOpenPath';
+export { sameFileRoot } from './sameFileRoot';
 export {
 	addSearched,
 	REPLACE_HISTORY_DELAY,

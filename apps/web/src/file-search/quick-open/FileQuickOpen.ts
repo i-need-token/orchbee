@@ -9,23 +9,15 @@ import {
 	recordQuickOpenHistory,
 	writeQuickOpenHistory,
 	type QuickOpenHistory,
-	type QuickOpenRange,
 } from '../model';
+import type { FileSearchOpenTexts } from '../text-search';
+import type { QuickOpenEntry, QuickOpenUpdate, QuickOpenValue } from './quick-open-rows';
+import { QuickOpenAccess, type QuickOpenOutcome, type QuickOpenTexts } from './QuickOpenAccess';
 import { QuickOpenFileLists } from './QuickOpenFileLists';
-import { QuickOpenRun, type QuickOpenTexts } from './QuickOpenRun';
-import type { QuickOpenEntry, QuickOpenUpdate, QuickOpenValue } from './quick-open-picks';
+import type { QuickOpenPrefix } from './quick-open-help';
 
-/** The file a person chose in Quick Open, and where in it to go. */
-export interface FileQuickOpenChoice {
-	/**
-	 * It came from the history or was typed, so it may lie past the root and opens through the
-	 * backend's Quick Open grant.
-	 */
-	readonly granted: boolean;
-	readonly range: QuickOpenRange | null;
-	readonly resource: FileResource;
-	readonly workspaceId: string;
-}
+/** What Quick Open is asked for in a Workspace: a file, or the text found in the Search view. */
+export type FileQuickOpenChoice = QuickOpenOutcome & { readonly workspaceId: string };
 
 /** The pick Quick Open shows its rows in: the Workbench's quick input. */
 interface FileQuickOpenPicker {
@@ -33,6 +25,7 @@ interface FileQuickOpenPicker {
 		readonly entries: readonly QuickOpenEntry[];
 		readonly onAcceptInBackground: (value: QuickOpenValue) => void;
 		readonly onButton: (value: QuickOpenValue, buttonId: string) => void;
+		readonly onFieldButton: () => void;
 		readonly placeholder: string;
 		readonly provide: (
 			filter: string,
@@ -46,9 +39,16 @@ interface FileQuickOpenPicker {
 }
 
 interface FileQuickOpenOptions {
+	/** The file a Workspace's overlay shows in its active tab, whose matches come first; null for none. */
+	readonly activeFile: (workspaceId: string) => FileResource | null;
 	/** Whether Go to Line would open now, which a typed `:` hands over to. */
 	readonly canGoToLine: () => boolean;
-	readonly goToLine: () => void;
+	/** Opens Go to Line with the text typed after its prefix. */
+	readonly goToLine: (text: string) => void;
+	/** The keys that go to what a prefix names, as the person reads them. */
+	readonly keysOf: (prefix: QuickOpenPrefix) => string | undefined;
+	/** The text a Workspace's open tabs hold, unsaved edits included. */
+	readonly openTexts: (workspaceId: string) => FileSearchOpenTexts;
 	readonly picker: FileQuickOpenPicker;
 	/** Opens Action search, which a typed `>` hands over to. */
 	readonly searchActions: () => void;
@@ -65,16 +65,17 @@ interface QuickOpenRecord {
 }
 
 /**
- * VS Code's Go to File: Quick Open's files session for one Workbench. Each Workspace has a history
- * of the files its overlay showed, kept on this device, and the file lists its last opens made. A
- * Workspace's file session is held only while its Quick Open shows.
+ * VS Code's Go to File: Quick Open for one Workbench. Each Workspace has a history of the files its
+ * overlay showed, kept on this device, and the file lists its last opens made. A Workspace's file
+ * session is held only while its Quick Open shows.
  */
 export class FileQuickOpen {
+	/** The latest open, while it shows. */
+	#access: QuickOpenAccess | null = null;
 	/** The Workspaces the window listed last, whose disappearance drops what the device keeps. */
 	#listed: ReadonlySet<string> = new Set();
 	readonly #options: FileQuickOpenOptions;
 	readonly #records = new Map<string, QuickOpenRecord>();
-	#showing = 0;
 
 	constructor(options: FileQuickOpenOptions) {
 		this.#options = options;
@@ -82,13 +83,21 @@ export class FileQuickOpen {
 
 	/** Whether a Quick Open shows, which its navigate keys move through. */
 	showing(): boolean {
-		return this.#showing > 0;
+		return this.#access !== null;
 	}
 
 	/**
-	 * Shows Quick Open for a Workspace and answers the file chosen, or null once it closes without
-	 * one or the signal aborts. A file chosen in the background goes to `openInBackground`, and Quick
-	 * Open stays.
+	 * The text to find files by after the prefix of the session that shows, which its navigate keys
+	 * leave; null while the files session shows.
+	 */
+	textForFiles(): string | null {
+		return this.#access?.textForFiles ?? null;
+	}
+
+	/**
+	 * Shows Quick Open for a Workspace and answers what it is asked for, or null once it closes
+	 * without anything or the signal aborts. What it is asked for in the background goes to
+	 * `openInBackground`, and Quick Open stays.
 	 */
 	async show(
 		workspaceId: string,
@@ -97,17 +106,27 @@ export class FileQuickOpen {
 		signal?: AbortSignal,
 	): Promise<FileQuickOpenChoice | null> {
 		if (signal?.aborted === true) return null;
-		const { canGoToLine, goToLine, picker, searchActions, sessions, unsaved } = this.#options;
+		const { activeFile, openTexts, picker, sessions, unsaved } = this.#options;
+		const { canGoToLine, goToLine, keysOf, searchActions } = this.#options;
 		const record = this.#record(workspaceId);
 		const hold = sessions.hold(workspaceId);
 		const ended = new AbortController();
 		const end = (): void => ended.abort();
 		signal?.addEventListener('abort', end, { once: true });
-		const run = new QuickOpenRun({
+		// What a button asked for, which ends the pick.
+		const asked: { outcome: QuickOpenOutcome | null } = { outcome: null };
+		const access = new QuickOpenAccess({
+			activeFile: () => activeFile(workspaceId),
 			canGoToLine,
 			comparer: new FuzzyItemComparer(intl.locale),
 			end,
+			finish: (outcome) => {
+				asked.outcome = outcome;
+				end();
+			},
 			goToLine,
+			keysOf,
+			openTexts: openTexts(workspaceId),
 			searchActions,
 			session: hold.session,
 			texts: quickOpenTexts(intl),
@@ -121,27 +140,27 @@ export class FileQuickOpen {
 				lists: record.lists,
 			},
 		});
-		const choiceOf = ({ resource, source }: QuickOpenValue): FileQuickOpenChoice => ({
-			granted: source !== 'file',
-			range: run.range,
-			resource,
-			workspaceId,
-		});
-		this.#showing += 1;
+		this.#access = access;
 		try {
 			const outcome = await picker.pick({
 				entries: [],
-				onAcceptInBackground: (value) => openInBackground(choiceOf(value)),
-				onButton: run.press,
+				onAcceptInBackground: (value) => {
+					const chosen = access.outcomeOf(value);
+					if (chosen !== null) openInBackground({ ...chosen, workspaceId });
+				},
+				onButton: access.press,
+				onFieldButton: access.pressField,
 				placeholder: intl.formatMessage(fileSearchMessages.placeholder),
-				provide: run.provide,
+				provide: access.provide,
 				signal: ended.signal,
 			});
-			return outcome.kind === 'accepted' ? choiceOf(outcome.value) : null;
+			const accepted = outcome.kind === 'accepted' ? access.outcomeOf(outcome.value) : null;
+			const chosen = asked.outcome ?? accepted;
+			return chosen === null ? null : { ...chosen, workspaceId };
 		} finally {
-			this.#showing -= 1;
+			if (this.#access === access) this.#access = null;
 			signal?.removeEventListener('abort', end);
-			run.dispose();
+			access.dispose();
 			hold.release();
 		}
 	}
@@ -198,11 +217,29 @@ export class FileQuickOpen {
 
 function quickOpenTexts(intl: IntlShape): QuickOpenTexts {
 	return {
+		descriptions: {
+			'': intl.formatMessage(fileSearchMessages.quickOpenGoToFile),
+			'%': intl.formatMessage(fileSearchMessages.quickOpenSearchText),
+			':': intl.formatMessage(fileSearchMessages.quickOpenGoToLine),
+			'::': intl.formatMessage(fileSearchMessages.quickOpenGoToOffset),
+			'>': intl.formatMessage(fileSearchMessages.quickOpenSearchActions),
+		},
+		enterTerm: intl.formatMessage(fileSearchMessages.quickSearchEnterTerm),
 		fileResults: intl.formatMessage(fileSearchMessages.fileResults),
 		fileResultsTruncated: intl.formatMessage(fileSearchMessages.fileResultsTruncated),
 		goToLineWithoutEditor: intl.formatMessage(fileSearchMessages.goToLineWithoutEditor),
+		helpPlaceholder: intl.formatMessage(fileSearchMessages.quickOpenHelpPlaceholder),
+		helpRow: (prefix, description) =>
+			intl.formatMessage(fileSearchMessages.quickOpenHelpRow, { description, prefix }),
+		match: (line, column, text) =>
+			intl.formatMessage(fileSearchMessages.quickSearchMatch, { column, line, text }),
+		more: intl.formatMessage(fileSearchMessages.quickSearchMore),
+		moreFiles: intl.formatMessage(fileSearchMessages.quickSearchMoreFiles),
 		noResults: intl.formatMessage(fileSearchMessages.noResults),
 		noResultsTruncated: intl.formatMessage(fileSearchMessages.noResultsTruncated),
+		openFile: intl.formatMessage(fileSearchMessages.quickSearchOpenFile),
+		openInSearchView: intl.formatMessage(fileSearchMessages.quickSearchOpenInSearchView),
+		placeholder: intl.formatMessage(fileSearchMessages.quickSearchPlaceholder),
 		recentlyOpened: intl.formatMessage(fileSearchMessages.recentlyOpened),
 		removeFromHistory: intl.formatMessage(fileSearchMessages.removeFromHistory),
 		searchFailed: intl.formatMessage(fileSearchMessages.searchFailed),

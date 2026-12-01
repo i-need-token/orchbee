@@ -191,6 +191,62 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.quickOpen.placeholder',
 		'Placeholder of the Quick Open field. The colon is typed after a file name to go to a line and must stay a colon.',
 	),
+	quickOpenGoToFile: message(
+		'fileSearch.quickOpen.goToFile',
+		'What text without a prefix does in Quick Open, as its help lists it, as VS Code words it.',
+	),
+	quickOpenGoToLine: message(
+		'fileSearch.quickOpen.goToLine',
+		'What a colon does in Quick Open, as its help lists it, as VS Code words it.',
+	),
+	quickOpenGoToOffset: message(
+		'fileSearch.quickOpen.goToOffset',
+		'What two colons do in Quick Open, as its help lists it: going to a character of the file by its count from the start, as VS Code words it.',
+	),
+	quickOpenHelpPlaceholder: message(
+		'fileSearch.quickOpen.helpPlaceholder',
+		'Placeholder of the Quick Open field while it lists what each prefix does. The question mark is what is typed and must stay a question mark.',
+	),
+	quickOpenHelpRow: message(
+		'fileSearch.quickOpen.helpRow',
+		'Accessible name of a prefix in Quick Open’s help. prefix is the text typed, as a colon; description says what it does.',
+	),
+	quickOpenSearchActions: message(
+		'fileSearch.quickOpen.searchActions',
+		'What a greater-than sign does in Quick Open, as its help lists it: going on to the search of the Workbench’s Actions.',
+	),
+	quickOpenSearchText: message(
+		'fileSearch.quickOpen.searchText',
+		'What a percent sign does in Quick Open, as its help lists it: searching the text of the Workspace’s files, as VS Code words it.',
+	),
+	quickSearchEnterTerm: message(
+		'fileSearch.quickSearch.enterTerm',
+		'Shown in Quick Open’s search of the files’ text before any text to find is typed, as VS Code words it.',
+	),
+	quickSearchMatch: message(
+		'fileSearch.quickSearch.match',
+		'Accessible name of a match in Quick Open’s search of the files’ text. line and column say where in its file it lies; text is the line’s text around it.',
+	),
+	quickSearchMore: message(
+		'fileSearch.quickSearch.more',
+		'Row below the first matches of a file in Quick Open’s search of the files’ text, which shows the rest in the Search view, as VS Code words it.',
+	),
+	quickSearchMoreFiles: message(
+		'fileSearch.quickSearch.moreFiles',
+		'Last row of Quick Open’s search of the files’ text when more files match than it lists, which shows the rest in the Search view, as VS Code words it.',
+	),
+	quickSearchOpenFile: message(
+		'fileSearch.quickSearch.openFile',
+		'Accessible name and tooltip of the button on a file in Quick Open’s search of the files’ text that opens the file, as VS Code words it.',
+	),
+	quickSearchOpenInSearchView: message(
+		'fileSearch.quickSearch.openInSearchView',
+		'Accessible name and tooltip of the buttons on a match and in the field of Quick Open’s search of the files’ text that go on with the search in the Search view, as VS Code words it.',
+	),
+	quickSearchPlaceholder: message(
+		'fileSearch.quickSearch.placeholder',
+		'Placeholder of the Quick Open field while it searches the text of the Workspace’s files, as VS Code words it.',
+	),
 	recentlyOpened: message(
 		'fileSearch.quickOpen.recentlyOpened',
 		'Separator label in Quick Open above the files opened recently in the Workspace, lowercase as VS Code writes it.',

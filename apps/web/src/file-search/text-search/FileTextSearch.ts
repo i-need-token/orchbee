@@ -15,6 +15,7 @@ import {
 } from '../../file-session';
 import {
 	planTextSearch,
+	sameFileRoot,
 	searchRegexError,
 	TextSearchReplacement,
 	typedPatternDelay,
@@ -180,11 +181,6 @@ const REFRESH_INTERVAL = 80;
 const ROOT_SETTLE = 500;
 
 const NO_RESULTS: FoundResults = { fileCount: 0, groups: [], resultCount: 0 };
-
-function sameRoot(one: FileRoot | null, other: FileRoot): boolean {
-	if (one === null || one.state !== other.state) return false;
-	return one.state === 'none' || other.state === 'none' || one.path === other.path;
-}
 
 function sameFiles(one: readonly string[], other: readonly string[]): boolean {
 	return one.length === other.length && one.every((file, index) => file === other[index]);
@@ -539,7 +535,7 @@ export class FileTextSearch {
 		if (event.kind === 'snapshot') this.#rules = event.rules;
 		else this.#followDeleted(event.changes);
 		const root = event.root;
-		if (root === null || sameRoot(this.#root, root)) return;
+		if (root === null || sameFileRoot(this.#root, root)) return;
 		const first = this.#root === null;
 		this.#root = root;
 		if (first) {

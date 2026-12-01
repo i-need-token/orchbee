@@ -8,8 +8,9 @@ import {
 	type FilePathRules,
 	type FileSessionPort,
 } from '../../../file-session';
+import type { FileSearchOpenText } from '../../text-search';
 import { FileQuickOpen } from '../FileQuickOpen';
-import type { QuickOpenUpdate } from '../quick-open-picks';
+import type { QuickOpenEntry, QuickOpenUpdate } from '../quick-open-rows';
 
 type QuickOpenOptions = ConstructorParameters<typeof FileQuickOpen>[0];
 type PickRequest = Parameters<QuickOpenOptions['picker']['pick']>[0];
@@ -61,17 +62,20 @@ class Picker {
 	}
 
 	choose(label: string): void {
-		this.#settle?.({ kind: 'accepted', value: this.#item(label).value });
+		const item = this.rows?.entries.find((entry) => entry.kind === 'item' && entry.label === label);
+		if (item?.kind !== 'item') throw new Error(`No row is labelled ${label}.`);
+		this.#settle?.({ kind: 'accepted', value: item.value });
 	}
 
 	press(label: string, buttonId: string): void {
-		this.#request?.onButton(this.#item(label).value, buttonId);
+		const row = this.rows?.entries.find((entry) => entry.label === label);
+		const pressed = row?.kind === 'separator' ? row.actions : row;
+		if (pressed === undefined) throw new Error(`No row labelled ${label} has buttons.`);
+		this.#request?.onButton(pressed.value, buttonId);
 	}
 
-	#item(label: string) {
-		const item = this.rows?.entries.find((entry) => entry.kind === 'item' && entry.label === label);
-		if (item?.kind !== 'item') throw new Error(`No row is labelled ${label}.`);
-		return item;
+	pressField(): void {
+		this.#request?.onFieldButton();
 	}
 }
 
@@ -130,14 +134,53 @@ function machine() {
 	return { listed, port, sessions: new FileSessionRegistry(watched), stated };
 }
 
+/** An open tab whose text finds plain text without regard to case, as Monaco's models do. */
+function openText(path: string, text: string): FileSearchOpenText {
+	const lines = text.split('\n');
+	return {
+		document: null,
+		highlight: () => undefined,
+		model: {
+			findMatches: (found) =>
+				lines.flatMap((line, index) => {
+					const at = line.toLowerCase().indexOf(found.toLowerCase());
+					if (at === -1) return [];
+					const range = {
+						endColumn: at + found.length + 1,
+						endLineNumber: index + 1,
+						startColumn: at + 1,
+						startLineNumber: index + 1,
+					};
+					return [{ range }];
+				}),
+			getLineContent: (lineNumber) => lines[lineNumber - 1] ?? '',
+			getLineCount: () => lines.length,
+			onDidChangeContent: () => ({ dispose: () => undefined }),
+			onWillDispose: () => ({ dispose: () => undefined }),
+		},
+		resource: resource(path),
+	};
+}
+
+function openTexts(...texts: readonly FileSearchOpenText[]): QuickOpenOptions['openTexts'] {
+	return () => ({
+		files: () => texts.map(({ resource: { path } }) => path),
+		list: () => texts,
+		subscribe: () => () => undefined,
+	});
+}
+
 function quickOpen(
 	sessions: FileSessionRegistry,
 	picker: Picker,
 	overrides: Partial<QuickOpenOptions> = {},
 ): FileQuickOpen {
 	return new FileQuickOpen({
+		activeFile: () => null,
 		canGoToLine: () => false,
 		goToLine: () => undefined,
+		keysOf: () => undefined,
+		openTexts: openTexts(),
 		picker,
 		searchActions: () => undefined,
 		sessions,
@@ -197,6 +240,7 @@ describe('FileQuickOpen', () => {
 		picker.choose('notes.txt');
 		await expect(fromHistory).resolves.toEqual({
 			granted: true,
+			kind: 'file',
 			range: null,
 			resource: resource('/outside/notes.txt'),
 			workspaceId: WORKSPACE,
@@ -209,6 +253,7 @@ describe('FileQuickOpen', () => {
 		picker.choose('alphabet.ts');
 		await expect(found).resolves.toEqual({
 			granted: false,
+			kind: 'file',
 			range: { endColumn: 3, endLineNumber: 12, startColumn: 3, startLineNumber: 12 },
 			resource: resource('/repo/lib/alphabet.ts'),
 			workspaceId: WORKSPACE,
@@ -238,7 +283,7 @@ describe('FileQuickOpen', () => {
 		const { sessions } = machine();
 		const picker = new Picker();
 		const searchActions = vi.fn<() => void>();
-		const goToLine = vi.fn<() => void>();
+		const goToLine = vi.fn<(text: string) => void>();
 		let editor = false;
 		const files = quickOpen(sessions, picker, {
 			canGoToLine: () => editor,
@@ -264,7 +309,146 @@ describe('FileQuickOpen', () => {
 		editor = true;
 		picker.type(':12');
 		await expect(line).resolves.toBeNull();
-		expect(goToLine).toHaveBeenCalledOnce();
+		expect(goToLine).toHaveBeenCalledExactlyOnceWith('12');
+	});
+
+	it('lists the prefixes after a typed ? and goes on to one typed after it', async () => {
+		const { sessions } = machine();
+		const picker = new Picker();
+		const files = quickOpen(sessions, picker);
+		void files.show(WORKSPACE, intl, ignoreBackground);
+		await settle();
+
+		picker.type('?');
+		expect(picker.rows?.entries).toMatchObject([
+			{ accessibleName: '…, Go to File', completes: '', label: '…' },
+			{ accessibleName: ':, Go to Line/Column', completes: ':', label: ':' },
+			{ accessibleName: '::, Go to Offset', completes: '::', label: '::' },
+			{ accessibleName: '%, Search for Text', completes: '%', label: '%' },
+			{ accessibleName: '>, Search Actions', completes: '>', label: '>' },
+		]);
+		expect(files.textForFiles()).toBe('');
+
+		picker.type('?%');
+		expect(picker.rows).toMatchObject({ entries: [], text: '%' });
+		picker.type('alpha');
+		expect(files.textForFiles()).toBeNull();
+	});
+
+	it('finds text after a typed %, what the open tabs hold first and the rest from the disk', async () => {
+		const { port, sessions } = machine();
+		port.writeFile('/repo/lib/alphabet.ts', 'one needle\nno more');
+		port.writeFile('/repo/src/alpha.ts', 'the needle on the disk');
+		port.writeFile('/repo/src/beta.ts', '  a needle in the disk’s text');
+		const picker = new Picker();
+		const files = quickOpen(sessions, picker, {
+			activeFile: () => resource('/repo/src/gamma.ts'),
+			// An open tab answers for its file, which the disk then does not.
+			openTexts: openTexts(
+				openText('/repo/src/alpha.ts', 'edited away'),
+				openText('/repo/src/delta.ts', 'a Needle'),
+				openText('/repo/src/gamma.ts', 'unsaved needle'),
+			),
+		});
+		const found = files.show(WORKSPACE, intl, ignoreBackground);
+		await settle();
+
+		picker.type('%');
+		expect(shown(picker)).toEqual([]);
+		expect(picker.rows?.empty).toBe('Enter a term to search for across your files.');
+		await settle();
+		picker.type('%needle');
+		expect(shown(picker)).toEqual(['- gamma.ts', 'unsaved needle', '- delta.ts', 'a Needle']);
+		expect(picker.rows?.busy).toBe(true);
+		await settle();
+		expect(shown(picker)).toEqual([
+			'- gamma.ts',
+			'unsaved needle',
+			'- delta.ts',
+			'a Needle',
+			'- alphabet.ts',
+			'one needle',
+			'- beta.ts',
+			'a needle in the disk’s text',
+		]);
+		expect(picker.rows?.entries.at(-1)).toMatchObject({
+			accessibleName: 'Match at location 1:5 - a needle in the disk’s text',
+			highlights: { label: [[2, 8]] },
+		});
+
+		picker.choose('a needle in the disk’s text');
+		await expect(found).resolves.toEqual({
+			granted: false,
+			kind: 'file',
+			range: { endColumn: 11, endLineNumber: 1, startColumn: 5, startLineNumber: 1 },
+			resource: resource('/repo/src/beta.ts'),
+			workspaceId: WORKSPACE,
+		});
+
+		const none = files.show(WORKSPACE, intl, ignoreBackground);
+		picker.type('%nowhere');
+		await settle();
+		expect(picker.rows).toMatchObject({ empty: 'No matching results', entries: [] });
+		picker.type('>');
+		await none;
+	});
+
+	it('goes on in the Search view past ten matches of a file and thirty files', async () => {
+		const { port, sessions } = machine();
+		const lines = (count: number) =>
+			Array.from({ length: count }, (_, index) => `needle ${index + 1}`).join('\n');
+		port.writeFile('/repo/a.ts', lines(11));
+		for (let file = 10; file < 41; file += 1) port.writeFile(`/repo/b/${file}.ts`, 'needle');
+		const picker = new Picker();
+		const files = quickOpen(sessions, picker);
+		const more = files.show(WORKSPACE, intl, ignoreBackground);
+		await settle();
+		picker.type('%needle');
+		await settle();
+		const rows: readonly QuickOpenEntry[] = picker.rows?.entries ?? [];
+		expect(rows.slice(0, 12).map(({ label }) => label)).toEqual([
+			'a.ts',
+			...Array.from({ length: 10 }, (_, index) => `needle ${index + 1}`),
+			'More',
+		]);
+		expect(
+			rows.filter(({ kind, label }) => kind === 'separator' && label !== undefined),
+		).toHaveLength(30);
+		expect(rows.slice(-2)).toMatchObject([{ kind: 'separator' }, { label: 'See More Files' }]);
+		picker.choose('More');
+		await expect(more).resolves.toEqual({
+			at: { file: resource('/repo/a.ts').key, row: '10:0:10:6 needle' },
+			kind: 'search-view',
+			pattern: 'needle',
+			workspaceId: WORKSPACE,
+		});
+
+		const moreFiles = files.show(WORKSPACE, intl, ignoreBackground);
+		await settle();
+		picker.type('%needle');
+		await settle();
+		picker.choose('See More Files');
+		await expect(moreFiles).resolves.toMatchObject({
+			at: { file: resource('/repo/b/39.ts').key, row: null },
+			kind: 'search-view',
+		});
+
+		const file = files.show(WORKSPACE, intl, ignoreBackground);
+		await settle();
+		picker.type('%needle');
+		await settle();
+		picker.press('a.ts', 'open-file');
+		await expect(file).resolves.toMatchObject({
+			kind: 'file',
+			range: null,
+			resource: resource('/repo/a.ts'),
+		});
+
+		const box = files.show(WORKSPACE, intl, ignoreBackground);
+		await settle();
+		picker.type('%needle');
+		picker.pressField();
+		await expect(box).resolves.toMatchObject({ at: null, kind: 'search-view', pattern: 'needle' });
 	});
 
 	it('keeps each history on the device until a file leaves it or its Workspace goes', async () => {

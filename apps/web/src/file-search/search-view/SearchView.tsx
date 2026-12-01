@@ -114,8 +114,8 @@ function withKey(label: string, key: string | undefined): string {
  * too, as does an empty one for the files the boxes name. Escape stops a running search, and once
  * nothing runs gives the keys back to the current terminal. VS Code's keys move between the boxes
  * and the results, toggle the options and the details, and replace from the results, Find in Files,
- * Replace in Files and Find in Folder fill the boxes as they show the view, and Focus Next and
- * Previous Search Result open its matches.
+ * Replace in Files and Find in Folder fill the boxes as they show the view, Focus Next and Previous
+ * Search Result open its matches, and Quick Open's quick search goes on in it.
  */
 export function SearchView({
 	actionRuntime,
@@ -205,7 +205,7 @@ export function SearchView({
 	const globs = useSearchGlobs({ search, searchBoxReference, showDetails });
 	const dismiss = useSearchDismiss({
 		model: resultsTree.model,
-		openPreview: open.openDismissed,
+		openPreview: open.openUnfocused,
 		resultRows: resultsTree.rows,
 		search,
 		treeReference,
@@ -236,11 +236,14 @@ export function SearchView({
 	useSearchFind({
 		find,
 		openMatch,
+		openUnfocused: open.openUnfocused,
 		replaceBoxReference,
 		search,
 		searchBoxReference,
 		searchInFolders: globs.searchInFolders,
 		session,
+		tree: model?.tree ?? null,
+		treeReference,
 	});
 	const dismissLabel = withKey(
 		intl.formatMessage(fileSearchMessages.dismiss),

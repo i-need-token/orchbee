@@ -1,4 +1,4 @@
-import type { TextSearchInput } from '../../model';
+import { plainTextSearchInput, type TextSearchInput } from '../../model';
 import type { TextSearchReplaceBox } from '../../text-search';
 import type { SearchResultsLayout } from '../types/search-tree-item';
 
@@ -19,16 +19,7 @@ export interface SearchViewBoxes {
  */
 export const EMPTY_SEARCH_VIEW_BOXES: SearchViewBoxes = {
 	detailsShown: false,
-	input: {
-		caseSensitive: false,
-		excludes: '',
-		includes: '',
-		only: null,
-		pattern: '',
-		regex: false,
-		useExcludeSettings: true,
-		wholeWord: false,
-	},
+	input: plainTextSearchInput(''),
 	layout: 'list',
 	replace: { pattern: '', preserveCase: false, shown: true },
 };

@@ -16,13 +16,23 @@ import {
 import * as React from 'react';
 
 import { FILE_OVERLAY_ACTION_IDS, fileTabFile } from '../../file-overlay';
-import { FileQuickOpen, type FileQuickOpenChoice } from '../../file-search';
+import {
+	FileQuickOpen,
+	type FileQuickOpenChoice,
+	type FileQuickOpenPrefix,
+	type FileSearchOpenTexts,
+	type TextSearchPlace,
+} from '../../file-search';
 import type { FileRecordStorage, FileResource, FileSessionRegistry } from '../../file-session';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
-import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
+import {
+	formatWorkbenchShortcut,
+	type WorkbenchScopedShortcutBinding,
+	type WorkbenchShortcutBindings,
+} from '../utils/workbench-shortcuts';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import { workbenchQuickNavigateKeys } from './workbenchQuickNavigateKeys';
 
@@ -38,12 +48,19 @@ interface UseWorkbenchQuickOpenOptions {
 		WorkbenchFileOverlayView,
 		'openFile' | 'typedRuntime' | 'workspaceTabs'
 	>;
+	/** Shows the Search view with a text's results, at a place in them or at the search box. */
+	readonly findText: (pattern: string, at: TextSearchPlace | null) => void;
+	/** The text a Workspace's open tabs hold, unsaved edits included. */
+	readonly openTexts: (workspaceId: string) => FileSearchOpenTexts;
 	readonly quickInput: WorkbenchQuickInputSessions;
 	/** Where each Workspace's history of opened files persists. */
 	readonly recordStorage: FileRecordStorage | undefined;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[];
 	readonly sessions: FileSessionRegistry | null;
+	readonly shortcutBindings: WorkbenchShortcutBindings;
+	/** The keys bound to an Action; undefined for none. */
+	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
 	readonly workspaceId: string | null;
 	readonly workspaceIds: ReadonlySet<string>;
@@ -56,6 +73,7 @@ const NAVIGATION_CATEGORY = {
 
 const NO_FILES: readonly FileResource[] = [];
 
+const COMPLETED: ActionResult<void> = { kind: 'completed' };
 const ENABLED: ActionAvailability = { kind: 'enabled' };
 const HIDDEN: ActionAvailability = { kind: 'hidden' };
 /** Quick Open closed before the key that moves through it ran. */
@@ -77,20 +95,24 @@ const QUICK_OPEN_NAVIGATIONS = [
 ] as const;
 
 /**
- * VS Code's Go to File for the shown Workspace: Quick Open's files session in the quick input, which
- * opens the chosen file in the overlay, and its navigate keys. Each file the shown overlay's active
- * tab shows joins the Workspace's history, as VS Code's editor history follows its active editor.
- * The Actions exist while the window has file sessions.
+ * VS Code's Go to File for the shown Workspace: Quick Open in the quick input, which opens the chosen
+ * file in the overlay or goes on in the Search view, and its navigate keys. Each file the shown
+ * overlay's active tab shows joins the Workspace's history, as VS Code's editor history follows its
+ * active editor. The Actions exist while the window has file sessions.
  */
 export function useWorkbenchQuickOpen({
 	actionRuntime,
 	actionScope,
 	fileOverlay,
+	findText,
+	openTexts,
 	quickInput,
 	recordStorage,
 	reportActionOutcome,
 	scopedShortcutBindings,
 	sessions,
+	shortcutBindings,
+	shortcutLabelForAction,
 	shortcutPlatform,
 	workspaceId,
 	workspaceIds,
@@ -112,10 +134,30 @@ export function useWorkbenchQuickOpen({
 			actionRuntime.resolveAction(FILE_OVERLAY_ACTION_IDS.goToLine, undefined, goToLineInvocation)
 				?.availability.kind === 'enabled',
 	);
-	const goToLine = useMemoizedFn(() => {
+	const goToLine = useMemoizedFn((value: string) => {
 		reportActionOutcome(goToLineInvocation.source, () =>
-			actionRuntime.execute(FILE_OVERLAY_ACTION_IDS.goToLine, undefined, goToLineInvocation),
+			actionRuntime.execute(FILE_OVERLAY_ACTION_IDS.goToLine, { value }, goToLineInvocation),
 		);
+	});
+	const activeFile = useMemoizedFn((id: string) => {
+		const { tabs } = workspaceTabs(id).store.state.getState();
+		const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
+		return active === undefined ? null : (fileTabFile(active.input)?.resource ?? null);
+	});
+	const keysOf = useMemoizedFn((prefix: FileQuickOpenPrefix): string | undefined => {
+		switch (prefix) {
+			case '':
+				return shortcutLabelForAction(WORKBENCH_ACTION_IDS.goToFile);
+			case ':':
+				return shortcutLabelForAction(FILE_OVERLAY_ACTION_IDS.goToLine);
+			case '>': {
+				const keys = formatWorkbenchShortcut('actionsSearch', shortcutPlatform, shortcutBindings);
+				return keys === '' ? undefined : keys;
+			}
+			case '%':
+			case '::':
+				return undefined;
+		}
 	});
 	const unsaved = useMemoizedFn((id: string, resource: FileResource) =>
 		workspaceTabs(id)
@@ -129,15 +171,29 @@ export function useWorkbenchQuickOpen({
 			sessions === null
 				? null
 				: new FileQuickOpen({
+						activeFile,
 						canGoToLine,
 						goToLine,
+						keysOf,
+						openTexts,
 						picker: quickInput,
 						searchActions,
 						sessions,
 						storage: recordStorage,
 						unsaved,
 					}),
-		[canGoToLine, goToLine, quickInput, recordStorage, searchActions, sessions, unsaved],
+		[
+			activeFile,
+			canGoToLine,
+			goToLine,
+			keysOf,
+			openTexts,
+			quickInput,
+			recordStorage,
+			searchActions,
+			sessions,
+			unsaved,
+		],
 	);
 	React.useEffect(() => () => quickOpen?.dispose(), [quickOpen]);
 	React.useEffect(() => {
@@ -159,7 +215,10 @@ export function useWorkbenchQuickOpen({
 		return state.subscribe(recordActive);
 	}, [quickOpen, workspaceId, workspaceTabs]);
 	// VS Code's Quick Open opens a pinned editor, and focuses it unless it opened in the background.
-	const openChoice = useMemoizedFn((choice: FileQuickOpenChoice, focus: boolean) =>
+	const openChosenFile = (
+		choice: Extract<FileQuickOpenChoice, { readonly kind: 'file' }>,
+		focus: boolean,
+	) =>
 		openFile(
 			{
 				focus,
@@ -170,10 +229,15 @@ export function useWorkbenchQuickOpen({
 				workspaceId: choice.workspaceId,
 			},
 			{ scope: actionScope, source: 'programmatic' },
-		),
-	);
+		);
+	const openChoice = useMemoizedFn((choice: FileQuickOpenChoice) => {
+		if (choice.kind === 'file') return openChosenFile(choice, true).completion;
+		findText(choice.pattern, choice.at);
+		return COMPLETED;
+	});
 	const openInBackground = useMemoizedFn((choice: FileQuickOpenChoice) => {
-		reportActionOutcome('programmatic', () => openChoice(choice, false));
+		if (choice.kind === 'search-view') findText(choice.pattern, choice.at);
+		else reportActionOutcome('programmatic', () => openChosenFile(choice, false));
 	});
 	const quickNavigateKeys = useMemoizedFn((actionId: string) =>
 		workbenchQuickNavigateKeys(scopedShortcutBindings, actionId, shortcutPlatform),
@@ -203,7 +267,7 @@ export function useWorkbenchQuickOpen({
 							);
 							if (choice === null) return { kind: 'cancelled' };
 							context.markCommitted();
-							return openChoice(choice, true).completion;
+							return openChoice(choice);
 						},
 					},
 					// VS Code parity: workbench.action.quickOpen.
@@ -226,9 +290,15 @@ export function useWorkbenchQuickOpen({
 						getAvailability: () => (quickOpen.showing() ? ENABLED : HIDDEN),
 						handler: {
 							execute: (context) => {
-								if (!quickInput.navigate(direction, quickNavigateKeys(id))) return SCOPE_CHANGED;
+								// In its other sessions VS Code's keys go to the files session and to its commands.
+								const text = quickOpen.textForFiles();
+								const moved =
+									text === null
+										? quickInput.navigate(direction, quickNavigateKeys(id))
+										: quickInput.fill(direction === 'next' ? text : '>');
+								if (!moved) return SCOPE_CHANGED;
 								context.markCommitted();
-								return { kind: 'completed' };
+								return COMPLETED;
 							},
 						},
 						id,

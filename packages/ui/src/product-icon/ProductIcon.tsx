@@ -54,6 +54,7 @@ export type ProductIconName =
 	| 'git-fetch'
 	| 'git-stash-apply'
 	| 'go-to-file'
+	| 'go-to-search'
 	| 'history'
 	| 'info'
 	| 'keyboard'
@@ -175,6 +176,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'git-fetch' && styles['gitFetch'],
 				name === 'git-stash-apply' && styles['gitStashApply'],
 				name === 'go-to-file' && styles['goToFile'],
+				name === 'go-to-search' && styles['goToSearch'],
 				name === 'history' && styles['history'],
 				name === 'info' && styles['info'],
 				name === 'keyboard' && styles['keyboard'],

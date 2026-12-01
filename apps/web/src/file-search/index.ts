@@ -8,7 +8,7 @@ export {
 } from './model';
 export type { TextSearchSeed } from './model';
 export { FileQuickOpen } from './quick-open';
-export type { FileQuickOpenChoice } from './quick-open';
+export type { FileQuickOpenChoice, FileQuickOpenPrefix } from './quick-open';
 export {
 	DEFAULT_CONTEXT_LINES,
 	DEFAULT_SEARCH_EDITOR_CONFIG,
@@ -28,4 +28,9 @@ export type {
 	SearchViewsOptions,
 } from './search-view';
 export { TextSearchReplaceUndo } from './text-search';
-export type { FileSearchOpenText, FileSearchOpenTexts, TextSearchUndoPrompt } from './text-search';
+export type {
+	FileSearchOpenText,
+	FileSearchOpenTexts,
+	TextSearchPlace,
+	TextSearchUndoPrompt,
+} from './text-search';

@@ -21,10 +21,13 @@ import type { SearchTreeItem, SearchTreeMatch } from '../types/search-tree-item'
 import { useDebouncedOpen } from './useDebouncedOpen';
 
 interface SearchOpen {
-	/** Opens the match Dismiss moved to as a preview that leaves the keys in the results. */
-	readonly openDismissed: (item: SearchTreeMatch) => void;
 	/** Opens the match Focus Next or Previous Search Result selected, as a preview with the keys. */
 	readonly openMatch: (item: SearchTreeMatch) => void;
+	/**
+	 * Opens the match Dismiss or Open in Search View went to as a preview that leaves the keys where
+	 * they are.
+	 */
+	readonly openUnfocused: (item: SearchTreeMatch) => void;
 	/**
 	 * Opens the row a replace moved to as a preview that leaves the keys in the results, as VS Code
 	 * does after a row's Replace: a match in its replace preview, unless the active tab shows its file,
@@ -140,8 +143,8 @@ export function useSearchOpen({
 		if (item.kind !== 'match') return;
 		openItem(item, event.sideBySide || !event.preserveFocus, !event.sideBySide && !event.pinned);
 	});
-	const openDismissed = useMemoizedFn((item: SearchTreeMatch) => openItem(item, false, true));
 	const openMatch = useMemoizedFn((item: SearchTreeMatch) => openItem(item, true, true));
+	const openUnfocused = useMemoizedFn((item: SearchTreeMatch) => openItem(item, false, true));
 	const open = useMemoizedFn((item: SearchTreeItem) => {
 		if (item.kind === 'file') {
 			openAt(item.file, item.file.matches.at(-1), false, true);
@@ -165,5 +168,5 @@ export function useSearchOpen({
 			invocation,
 		);
 	});
-	return { onOpen, open, openDismissed, openMatch, openWithCursors };
+	return { onOpen, open, openMatch, openUnfocused, openWithCursors };
 }

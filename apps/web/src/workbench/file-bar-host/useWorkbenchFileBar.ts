@@ -26,7 +26,12 @@ import {
 	type FileBarViewId,
 } from '../../file-bar';
 import type { ExplorerAsk, ExplorerRequest } from '../../file-explorer';
-import type { SearchViewFind, SearchViewFindRequest, TextSearchSeed } from '../../file-search';
+import type {
+	SearchViewFind,
+	SearchViewFindRequest,
+	TextSearchPlace,
+	TextSearchSeed,
+} from '../../file-search';
 import type { FileResource, FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
 import type { SourceControlGitSessions, SourceControlNotifications } from '../../source-control';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
@@ -212,6 +217,8 @@ export interface WorkbenchFileBarView {
 	 * held the keys, which the file's tab then takes.
 	 */
 	readonly fileOpened: () => boolean;
+	/** Shows the Search view with a text's results, at a place in them or at the search box. */
+	readonly findText: (pattern: string, at: TextSearchPlace | null) => void;
 	/**
 	 * Present from the load of the File Bar's chunk on, shown or hidden, so Git's questions for the
 	 * Workspace whose session the File Bar holds reach the window, and what Source Control told about
@@ -588,8 +595,8 @@ export function useWorkbenchFileBar({
 	const revealInExplorer = useMemoizedFn((resource: FileResource) =>
 		askExplorer({ kind: 'reveal', resource }),
 	);
-	// Find in Files, Find in Folder and Focus Search Result leave the Search view to place the keys as
-	// it takes the ask.
+	// Find in Files, Find in Folder, Focus Search Result and Open in Search View leave the Search view
+	// to place the keys as it takes the ask.
 	const pendingFind = React.useRef<SearchViewFind | null>(null);
 	const [searchFind, setSearchFind] = React.useState<SearchViewFindRequest | null>(null);
 	const find = useMemoizedFn((ask: SearchViewFind) => {
@@ -614,6 +621,10 @@ export function useWorkbenchFileBar({
 	const findInFiles = useMemoizedFn(() => findOrReplaceInFiles(false));
 	const replaceInFiles = useMemoizedFn(() => findOrReplaceInFiles(true));
 	const findInFolders = useMemoizedFn((includes: string) => find({ includes, kind: 'folders' }));
+	// A file that opens closes the File Bar over the terminal area, so there no match opens with it.
+	const findText = useMemoizedFn((pattern: string, at: TextSearchPlace | null) =>
+		find({ at, kind: 'text', open: dockable, pattern }),
+	);
 	const focusSearchResult = useMemoizedFn((direction: 'next' | 'previous') => {
 		if (!goToSearchEditorMatch(direction)) find({ direction, kind: 'result' });
 	});
@@ -960,6 +971,7 @@ export function useWorkbenchFileBar({
 		areaReference,
 		askExplorer,
 		fileOpened,
+		findText,
 		gitSession,
 		moveCatcher: moveDrag.catcher,
 		onLayoutChanged,
