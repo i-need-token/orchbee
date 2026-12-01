@@ -13,6 +13,10 @@ import {
 import { loadWorkbenchFileBarHost } from '../../../../workbench';
 import { KeyboardShortcutSettings } from '../KeyboardShortcutSettings';
 
+/** The File Bar family's rows and rules, which its host brings. */
+const { scopedShortcuts } = await loadWorkbenchFileBarHost();
+const scopedShortcutRules = await loadKeyboardShortcutScopedRules();
+
 beforeAll(() => {
 	Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 		configurable: true,
@@ -168,10 +172,7 @@ async function createHarness(
 	const controller = new KeyboardShortcutSettingsController({
 		platform,
 		scopedShortcuts: fileBarOffered
-			? {
-					entries: (await loadWorkbenchFileBarHost()).scopedShortcuts,
-					rules: await loadKeyboardShortcutScopedRules(),
-				}
+			? { entries: scopedShortcuts, rules: scopedShortcutRules }
 			: undefined,
 		storage: { getItem: () => null, setItem },
 	});
