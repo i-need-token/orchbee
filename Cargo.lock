@@ -1905,7 +1905,6 @@ dependencies = [
  "orchbee-local-worker-protocol",
  "orchbee-terminal-protocol",
  "process-wrap",
- "rustix",
  "sha2 0.11.2",
  "windows",
  "winsafe",

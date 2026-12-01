@@ -32,9 +32,6 @@ winsafe = { workspace = true, features = ["advapi", "kernel", "shell"] }
 # The cohort fixtures declare canonical sha256 digests.
 sha2.workspace = true
 
-[target.'cfg(target_os = "linux")'.dev-dependencies]
-rustix = { workspace = true, features = ["process"] }
-
 [lints]
 workspace = true
 
