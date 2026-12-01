@@ -6,7 +6,7 @@ import { ContextMenu, ContextMenuTrigger, ViewProgress } from '@orchbee/ui/compo
 import * as React from 'react';
 import type { Ref } from 'react';
 
-import type { FileRecordStorage, FileWorkspaceSession } from '../file-session';
+import type { FileRecordStorage, FileResource, FileWorkspaceSession } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
 import { ViewSectionHeader, ViewSectionSash, ViewSectionTool } from '../view-section';
 import { VirtualTree, type VirtualTreeOpenEvent, type VirtualTreeRow } from '../virtual-tree';
@@ -72,6 +72,8 @@ interface SourceControlProps {
 	readonly quickInput: SourceControlQuickInput;
 	/** Receives what moves focus into Source Control. */
 	readonly ref?: Ref<SourceControlFocus> | undefined;
+	/** Shows the Explorer with a file selected. */
+	readonly revealInExplorer: (resource: FileResource) => void;
 	/** The active Workspace's file session; null while there is none to show. */
 	readonly session: FileWorkspaceSession | null;
 	/** The user's settings, the Git ones read and answered into; without them those keep defaults. */
@@ -169,6 +171,7 @@ export function SourceControl({
 	questions,
 	quickInput,
 	ref,
+	revealInExplorer,
 	session,
 	settings,
 	storage,
@@ -200,6 +203,7 @@ export function SourceControl({
 		model,
 		notifications,
 		questions,
+		revealInExplorer,
 		runtime: actionRuntime,
 		scope,
 		session,

@@ -110,6 +110,7 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 		model,
 		notifications,
 		questions,
+		revealInExplorer: () => undefined,
 		session,
 		terminals: { openTab: () => Promise.resolve({ kind: 'completed' }) },
 	});

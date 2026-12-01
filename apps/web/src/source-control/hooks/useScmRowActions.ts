@@ -2,7 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { FileWorkspaceSession } from '../../file-session';
+import type { FileResource, FileWorkspaceSession } from '../../file-session';
 import { scmRowActions, type ScmRowCommands } from '../actions/scmRowActions';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import type {
@@ -17,6 +17,8 @@ interface UseScmRowActionsOptions {
 	readonly model: SourceControlModel | null;
 	readonly notifications: SourceControlNotifications;
 	readonly questions: SourceControlQuestions;
+	/** Shows the Explorer with a file selected. */
+	readonly revealInExplorer: (resource: FileResource) => void;
 	readonly runtime: ActionRuntime;
 	/** Source Control's own scope, which the row Actions register in. */
 	readonly scope: ActionScope;
@@ -30,6 +32,7 @@ export function useScmRowActions({
 	model,
 	notifications,
 	questions,
+	revealInExplorer,
 	runtime,
 	scope,
 	session,
@@ -45,10 +48,21 @@ export function useScmRowActions({
 			model,
 			notifications,
 			questions,
+			revealInExplorer,
 			session,
 			terminals,
 		});
 		return () => registration.dispose();
-	}, [actions, gitSessions, intl, model, notifications, questions, session, terminals]);
+	}, [
+		actions,
+		gitSessions,
+		intl,
+		model,
+		notifications,
+		questions,
+		revealInExplorer,
+		session,
+		terminals,
+	]);
 	return actions.commands;
 }

@@ -216,6 +216,7 @@ export function FileBarColumn({
 							questions={questions}
 							quickInput={quickInput}
 							ref={sourceControlReference}
+							revealInExplorer={revealInExplorer}
 							session={session}
 							settings={settings}
 							storage={storage}

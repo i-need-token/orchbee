@@ -18,6 +18,7 @@ import {
 import {
 	codeEditorMessages,
 	fileExplorerMessages,
+	fileSearchMessages,
 	sourceControlMessages,
 	type IntlShape,
 	type MessageDescriptor,
@@ -27,7 +28,9 @@ import { z } from 'zod';
 import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
 import {
 	filePathKey,
+	isFilePathWithin,
 	type FileError,
+	type FileResource,
 	type FileWorkspaceSession,
 	type GitMutationOutput,
 } from '../../file-session';
@@ -72,6 +75,7 @@ const SCM_ROW_ACTION_IDS = {
 	discardAll: 'source-control.group.discard-all',
 	openHeadFile: 'source-control.changes.open-head-file',
 	openInTerminal: 'source-control.repository.open-in-terminal',
+	revealInExplorer: 'source-control.changes.reveal-in-explorer',
 	stage: 'source-control.changes.stage',
 	stageAll: 'source-control.group.stage-all',
 	stageAllMerge: 'source-control.group.stage-all-merge',
@@ -103,6 +107,7 @@ interface ScmRowActionCatalog {
 	readonly [SCM_ROW_ACTION_IDS.discardAll]: ActionSignature<ScmGroupInput>;
 	readonly [SCM_ROW_ACTION_IDS.openHeadFile]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.openInTerminal]: ActionSignature<ScmRepositoriesInput>;
+	readonly [SCM_ROW_ACTION_IDS.revealInExplorer]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stage]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stageAll]: ActionSignature<ScmGroupInput>;
 	readonly [SCM_ROW_ACTION_IDS.stageAllMerge]: ActionSignature<ScmGroupInput>;
@@ -124,6 +129,7 @@ const SCM_ROW_ACTION_TITLES = {
 	[SCM_ROW_ACTION_IDS.discardAll]: sourceControlMessages.discardAll,
 	[SCM_ROW_ACTION_IDS.openHeadFile]: sourceControlMessages.openHeadFile,
 	[SCM_ROW_ACTION_IDS.openInTerminal]: fileExplorerMessages.openInTerminal,
+	[SCM_ROW_ACTION_IDS.revealInExplorer]: fileSearchMessages.revealInExplorer,
 	[SCM_ROW_ACTION_IDS.stage]: sourceControlMessages.stage,
 	[SCM_ROW_ACTION_IDS.stageAll]: sourceControlMessages.stageAll,
 	[SCM_ROW_ACTION_IDS.stageAllMerge]: sourceControlMessages.stageAllMerge,
@@ -295,9 +301,8 @@ const REPOSITORY_ACTIONS = {
 
 /**
  * The Source Control Action a row command runs. Open File, Open Changes and Accept All run the file
- * overlay's open Action instead. Reveal in Explorer View waits for the Explorer to reveal a path, Reveal in
- * File Explorer for a desktop bridge, and Add to .gitignore for a backend write: until then they
- * have none, so they hide.
+ * overlay's open Action instead. Reveal in File Explorer waits for a desktop bridge and Add to
+ * .gitignore for a backend write: until then they have none, so they hide.
  */
 function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 	switch (command) {
@@ -319,12 +324,13 @@ function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 			return REPOSITORY_ACTIONS[command];
 		case 'open-head-file':
 			return SCM_ROW_ACTION_IDS.openHeadFile;
+		case 'reveal-in-explorer':
+			return SCM_ROW_ACTION_IDS.revealInExplorer;
 		case 'accept-all-current':
 		case 'accept-all-incoming':
 		case 'ignore':
 		case 'open-change':
 		case 'open-file':
-		case 'reveal-in-explorer':
 		case 'reveal-in-os':
 			return null;
 	}
@@ -511,6 +517,12 @@ function bindRowCommand(
 				? null
 				: bound(SCM_ROW_ACTION_IDS.openHeadFile, { changes: [first] });
 		}
+		case 'reveal-in-explorer': {
+			const [first] = target.kind === 'changes' ? target.changes : [];
+			return first === undefined
+				? null
+				: bound(SCM_ROW_ACTION_IDS.revealInExplorer, { changes: [first] });
+		}
 		default:
 			return null;
 	}
@@ -599,6 +611,8 @@ interface ScmRowActionsOptions {
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
 	readonly questions: SourceControlQuestions;
+	/** Shows the Explorer with a file selected. */
+	readonly revealInExplorer: (resource: FileResource) => void;
 	readonly session: FileWorkspaceSession;
 	readonly terminals: SourceControlTerminals;
 }
@@ -776,6 +790,16 @@ function registerRowActions(
 			preview: false,
 			workspaceId: session.workspaceId,
 		});
+	};
+
+	/** The first change's file, where the Explorer shows it: in the Workspace's root. */
+	const explorerFile = ({ changes: [first] }: ScmChangesInput): FileResource | null => {
+		const { root, rules } = model.state;
+		const path = first === undefined ? undefined : currentResource(options, first)?.path;
+		if (path === undefined || rules === null || root === null || root.state === 'none') return null;
+		return isFilePathWithin(path, root.path, rules)
+			? { key: filePathKey(path, rules), path }
+			: null;
 	};
 
 	const discardPlan = ({ changes }: ScmChangesInput) => currentChanges(changes, 'workingTree');
@@ -977,6 +1001,27 @@ function registerRowActions(
 				id: SCM_ROW_ACTION_IDS.openHeadFile,
 				input: CHANGES_INPUT,
 				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.openHeadFile],
+			}),
+		),
+		typed.register(
+			scope,
+			defineAction({
+				category: SCM_VIEW_CATEGORY,
+				execution: OPEN_EXECUTION,
+				getAvailability: (_context, input) => shownWhen(explorerFile(input) !== null),
+				handler: {
+					execute: (context, input) => {
+						const file = explorerFile(input);
+						if (file === null) return STALE;
+						context.markCommitted();
+						options.revealInExplorer(file);
+						return COMPLETED;
+					},
+				},
+				// VS Code parity: git.revealInExplorer, which acts on the row its menu is for.
+				id: SCM_ROW_ACTION_IDS.revealInExplorer,
+				input: CHANGES_INPUT,
+				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.revealInExplorer],
 			}),
 		),
 		typed.register(

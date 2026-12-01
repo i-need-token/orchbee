@@ -209,7 +209,7 @@ export const fileSearchMessages = defineMessages({
 	),
 	revealInExplorer: message(
 		'fileSearch.actions.revealInExplorer',
-		'Action in the context menu of a file in the Search view’s results that shows the Explorer with that file selected, as VS Code names it.',
+		'Action in the context menu of a file in the Search view’s results, a changed file in Source Control and a file tab that shows the Explorer with that file selected, as VS Code names it.',
 	),
 	searchFailed: message(
 		'fileSearch.quickOpen.searchFailed',
