@@ -63,6 +63,7 @@ export function VirtualTreeSlot<K, T>({
 			collapsible={row.collapsible}
 			control={typeof slot === 'object'}
 			depth={shown.depth}
+			dropSide={shown.dropSide}
 			dropTarget={shown.dropTarget}
 			expanded={expanded}
 			focused={focused}

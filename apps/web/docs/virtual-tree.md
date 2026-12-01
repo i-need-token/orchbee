@@ -222,7 +222,7 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
 
 ## Dragging rows
 
-- `dragAndDrop` turns on dragging rows and dropping on them; each of its three parts is optional,
+- `dragAndDrop` turns on dragging rows and dropping on them; each of its parts is optional,
   and the drag itself is [Pointer drag](pointer-drag.md)'s. Its parts take items, so a compact row
   drags and takes drops for one of its items. `drag` makes the cargo for the rows a press drags: a
   selected row drags the whole selection in tree order, any other row drags alone, and neither
@@ -236,7 +236,8 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   Explorer does. Over the name of an item that a compact row joins, `over` hears that item, and an
   accepted drop lights its name alone while `autoExpand` still expands the row. `drop` receives the
   item the drag was released on, not the folder it bubbled to, so the view resolves where the drop
-  goes and invokes its Action:
+  goes and invokes its Action. In a list whose rows have an order, answer with `between`, which shows
+  a line at the half of the row the pointer is on and gives `drop` that side:
 
   ```tsx
   const resources = new PointerDragKind<readonly Resource[]>();
@@ -258,6 +259,9 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   };
   ```
 
+- `reorder` lets a drag put the rows of a flat list in another order, each row sliding to its place
+  as the drag moves; `drag` then makes only what the rows carry elsewhere. Every row of the list
+  mounts while such a drag lasts, so give it only to a list that stays short.
 - While a drag is over the tree, the tree scrolls within 35 px of its top or bottom edge, faster
   nearer the edge, as VS Code's lists do, whether or not the view takes the drop there.
 

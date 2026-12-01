@@ -22,6 +22,7 @@ import {
 	splitFileTabPath,
 	type FileTab as FileTabRecord,
 } from '../../../../../../../model';
+import { fileTabsDrag } from '../../../../../../fileTabsDrag';
 import {
 	useFileOverlayHostChanges,
 	useFileOverlayHostCommands,
@@ -117,15 +118,13 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 	useFileTabDrag({
 		carry: (tabId) => {
 			const held = heldWith(tabId);
-			// A file and a diff of it are one path.
-			const paths = new Set(held.flatMap(({ input }) => fileTabFile(input)?.resource.path ?? []));
+			const files = place === null ? null : fileTabsDrag(held, place.rules, workspaceId);
 			const pressed = held.find(({ id }) => id === tabId);
-			const [first] = paths;
-			if (pressed === undefined || first === undefined || place === null) return null;
+			const [first] = files?.paths ?? [];
+			if (files === null || pressed === undefined || first === undefined) return null;
 			const { name } = splitFileTabPath(fileTabPath(pressed.input));
 			return FILE_DRAG.carry(
-				// The overlay that shows them already has nothing to open.
-				{ files: [], paths: [...paths], rules: place.rules, workspaceId },
+				files,
 				held.length === 1
 					? splitFileTabPath(first).name
 					: `${fileTabName(pressed, name, intl)} + ${intl.formatNumber(held.length - 1)}`,

@@ -19,6 +19,7 @@ import { useTreeFind } from './hooks/useTreeFind';
 import { useTreeHover } from './hooks/useTreeHover';
 import { useTreeKeyboard } from './hooks/useTreeKeyboard';
 import { useTreePointer } from './hooks/useTreePointer';
+import { useTreeReorder } from './hooks/useTreeReorder';
 import { useViewportSize } from './hooks/useViewportSize';
 import { useVirtualTreeScrollbar } from './hooks/useVirtualTreeScrollbar';
 import { useWheelScrolling } from './hooks/useWheelScrolling';
@@ -31,7 +32,7 @@ import {
 } from './layout/TreeViewport';
 import type { VirtualTreeModel } from './model/VirtualTreeModel';
 import type { VirtualTreeRow, VirtualTreeSegment } from './model/virtual-tree-types';
-import type { VirtualTreeDragAndDrop } from './types/virtual-tree-drag';
+import type { VirtualTreeDragAndDrop, VirtualTreeDropSide } from './types/virtual-tree-drag';
 import type {
 	VirtualTreeContextMenuEvent,
 	VirtualTreeOpenEvent,
@@ -262,13 +263,25 @@ export function VirtualTree<K, T>({
 		(drag: PointerDrag, target: VirtualTreeSegment<K, T> | null) =>
 			dragAndDrop?.over?.(drag, target) ?? null,
 	);
-	const dropOn = useMemoizedFn((drag: PointerDrag, target: VirtualTreeSegment<K, T> | null) => {
-		dragAndDrop?.drop?.(drag, target);
-	});
+	const dropOn = useMemoizedFn(
+		(drag: PointerDrag, target: VirtualTreeSegment<K, T> | null, side: VirtualTreeDropSide) => {
+			dragAndDrop?.drop?.(drag, target, side);
+		},
+	);
+	const reorderRows = useMemoizedFn(
+		(rows: readonly VirtualTreeRow<K, T>[], before: VirtualTreeRow<K, T> | null) => {
+			dragAndDrop?.reorder?.(rows, before);
+		},
+	);
+	const reorders = dragAndDrop?.reorder !== undefined;
 	useTreeDrag(frameReference, scrollbarReference, viewport, {
-		drag: dragAndDrop?.drag === undefined ? null : dragItems,
+		drag: dragAndDrop?.drag === undefined || reorders ? null : dragItems,
 		drop: dropOn,
 		over: dragAndDrop?.over === undefined ? null : dragOver,
+	});
+	useTreeReorder(frameReference, scrollbarReference, viewport, platform, {
+		carry: dragItems,
+		reorder: reorders ? reorderRows : null,
 	});
 	const { hover, showFocused } = useTreeHover(
 		frameReference,

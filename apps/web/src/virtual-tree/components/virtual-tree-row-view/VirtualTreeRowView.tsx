@@ -1,6 +1,7 @@
 import { ProductIcon } from '@orchbee/ui/components';
 import type * as React from 'react';
 
+import type { VirtualTreeDropSide } from '../../types/virtual-tree-drag';
 import type { VirtualTreeRowLead } from '../../types/virtual-tree-row-renderer';
 import styles from './VirtualTreeRowView.module.css';
 
@@ -52,6 +53,8 @@ interface VirtualTreeRowViewProps {
 	readonly height: number;
 	readonly focused: boolean;
 	readonly selected: boolean;
+	/** The side of the row a drag would drop at; null for none. */
+	readonly dropSide?: VirtualTreeDropSide | null | undefined;
 	/** Whether a drag would drop into this row or the row it belongs to. */
 	readonly dropTarget: boolean;
 	/** The view's content for the row. */
@@ -69,6 +72,7 @@ export function VirtualTreeRowView({
 	collapsible,
 	control = false,
 	depth,
+	dropSide = null,
 	dropTarget,
 	expanded,
 	focused,
@@ -91,6 +95,7 @@ export function VirtualTreeRowView({
 			aria-setsize={item?.setSize}
 			className={styles['row']}
 			data-control={control ? '' : undefined}
+			data-drop-side={dropSide ?? undefined}
 			data-drop-target={dropTarget ? '' : undefined}
 			data-focused={focused ? '' : undefined}
 			data-lead={lead === null ? undefined : ''}

@@ -13,7 +13,7 @@ import {
 import { dragScrollStep, HOVER_EXPAND_DELAY, rowsToDrag } from '../interaction/tree-drag';
 import type { TreeDropTarget, TreeViewport } from '../layout/TreeViewport';
 import type { VirtualTreeRow, VirtualTreeSegment } from '../model/virtual-tree-types';
-import type { VirtualTreeDropReaction } from '../types/virtual-tree-drag';
+import type { VirtualTreeDropReaction, VirtualTreeDropSide } from '../types/virtual-tree-drag';
 import { hitTreeRow, TREE_ROW_CONTROLS, treePointerTarget } from '../utils/tree-row-hit';
 
 /** The view's drag and drop parts as the tree calls them; null where the view has none. */
@@ -30,7 +30,11 @@ interface TreeDragParts<K, T> {
 				target: VirtualTreeSegment<K, T> | null,
 		  ) => VirtualTreeDropReaction | null)
 		| null;
-	readonly drop: (drag: PointerDrag, target: VirtualTreeSegment<K, T> | null) => void;
+	readonly drop: (
+		drag: PointerDrag,
+		target: VirtualTreeSegment<K, T> | null,
+		side: VirtualTreeDropSide,
+	) => void;
 }
 
 /** The view's last answer, kept while the item under the pointer and the keys held stay the same. */
@@ -44,6 +48,8 @@ interface DropAnswer<K, T> {
 /** The row under the pointer and the item of it a drop lands on; null for the tree itself. */
 interface DropPlace<K, T> {
 	readonly row: VirtualTreeRow<K, T>;
+	/** The half of the row under the pointer. */
+	readonly side: VirtualTreeDropSide;
 	readonly target: VirtualTreeSegment<K, T>;
 }
 
@@ -62,7 +68,8 @@ function dropTargetOf<K, T>(
 	reaction: VirtualTreeDropReaction,
 ): TreeDropTarget<K> {
 	if (place === null) return 'tree';
-	const { row, target } = place;
+	const { row, side, target } = place;
+	if (reaction.between === true) return { key: row.key, side };
 	// An item a compact row joins lights up alone, as VS Code's Explorer shows a drop on its name.
 	if (target !== row) return { key: target.key };
 	if (reaction.bubble !== 'up') return { key: row.key };
@@ -124,7 +131,13 @@ export function useTreeDrag<K, T>(
 		const placeAt = (point: PointerDragPoint): DropPlace<K, T> | null => {
 			if (scrollbarReference.current?.contains(point.element) === true) return null;
 			const hit = hitTreeRow(frame, viewport, point.element);
-			return hit === null ? null : { row: hit.row, target: hit.segment ?? hit.row };
+			if (hit === null) return null;
+			const { bottom, top } = hit.element.getBoundingClientRect();
+			return {
+				row: hit.row,
+				side: point.clientY < (top + bottom) / 2 ? 'before' : 'after',
+				target: hit.segment ?? hit.row,
+			};
 		};
 		const reactionTo = (active: PointerDrag, target: VirtualTreeSegment<K, T> | null) => {
 			if (
@@ -148,10 +161,12 @@ export function useTreeDrag<K, T>(
 			drop(active, point) {
 				const place = placeAt(point);
 				clear();
-				drop(active, place?.target ?? null);
+				drop(active, place?.target ?? null, place?.side ?? 'before');
 			},
 			leave: clear,
 			over(active, point) {
+				// The tree's own rows reorder under their gesture, which scrolls it.
+				if (viewport.showsEveryRow) return false;
 				const step = dragScrollStep(
 					point.clientY - frame.getBoundingClientRect().top,
 					viewport.viewportHeight,

@@ -1003,6 +1003,10 @@
 	--ob-comp-virtual-tree-content-offset: 0px;
 	--ob-comp-virtual-tree-row-depth: 0;
 	--ob-comp-virtual-tree-row-height: 0px;
+	/* How far a row stands from its place while a drag reorders the rows. */
+	--ob-comp-virtual-tree-row-reorder-offset: 0px;
+	/* How far a row still is from the row dragged with it as it slides beside that one. */
+	--ob-comp-virtual-tree-row-reorder-gather: 0px;
 	--ob-comp-virtual-tree-row-start: 0px;
 	--ob-comp-virtual-tree-sticky-height: 0px;
 	--ob-comp-virtual-tree-thumb-opacity: 0;

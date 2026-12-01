@@ -7,7 +7,7 @@ target's `drop` hands it to the target's owner, which runs an Action where anoth
 has the same result, as [Frontend Actions](../../../docs/frontend/actions.md) asks. Files dragged in
 from outside Orchbee arrive as the browser's own drag events, which it turns into the same drags for
 the targets that take them. The API and its contracts are the TSDoc of `startPointerDrag`,
-`PointerDragCarrier`, `PointerDragKind`, `registerPointerDropTarget`, `registerSystemFileDropTarget`
+`followReorderPress`, `PointerDragKind`, `registerPointerDropTarget`, `registerSystemFileDropTarget`
 and `pointer-drag-types.ts`.
 
 ## Dragging from a surface and dropping on one
@@ -15,9 +15,10 @@ and `pointer-drag-types.ts`.
 - Call `startPointerDrag` from a source's `pointerdown` handler with the element that holds the
   press. `start` runs once the pointer has traveled the Tab Strip's 10 px, so make the cargo there,
   however large the selection is; return null to leave the press a click.
-- A source with a gesture of its own, as the file tabs reorder along their row, follows the pointer
-  itself and gives a `PointerDragCarrier` its places. Such a source ends the carrier, with a drop
-  where it accepts and a cancel anywhere else.
+- `followReorderPress` reorders a list's items along the list, as the file tabs and the open editors
+  do, with the squeeze motion of the [direct reorder
+  vocabulary](../../../docs/frontend/experience-components.md#direct-reorder-vocabulary), and carries
+  its cargo to the targets outside the list.
 - Give each kind of payload one `PointerDragKind`, exported by the module that owns the payload. A
   source wraps its payload with `carry`, and a target reads it back with `read` and refuses a drag
   of a kind it does not take. Payloads never leave the window, so they stay live objects.

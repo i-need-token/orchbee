@@ -8,13 +8,19 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type {
-	FileOverlayChanges,
-	FileOverlayCommandSource,
-	FileOverlayStore,
-	FileTabContents,
+import { FILE_DRAG } from '../../file-drag';
+import {
+	fileTabName,
+	fileTabPath,
+	fileTabsDrag,
+	splitFileTabPath,
+	type FileOverlayChanges,
+	type FileOverlayCommandSource,
+	type FileOverlayStore,
+	type FileTabContents,
 } from '../../file-overlay';
 import type { OpenEditorsHost, OpenEditorsTarget } from '../../open-editors';
+import type { PointerDragCargo } from '../../pointer-drag';
 import type { VirtualTreeMenuGroup } from '../../virtual-tree';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -90,6 +96,32 @@ export function useWorkbenchOpenEditors({
 			}),
 		);
 	});
+	const carry = useMemoizedFn((tabIds: readonly string[]): PointerDragCargo | null => {
+		const place = changes?.place() ?? null;
+		if (workspaceId === null || place === null) return null;
+		const { tabs } = workspaceTabs(workspaceId).store.state.getState().tabs;
+		const held = tabs.filter(({ id }) => tabIds.includes(id));
+		const files = fileTabsDrag(held, place.rules, workspaceId);
+		const [first] = held;
+		if (files === null || first === undefined) return null;
+		// VS Code's list says how many it drags, or which one.
+		return FILE_DRAG.carry(
+			files,
+			held.length === 1
+				? fileTabName(first, splitFileTabPath(fileTabPath(first.input)).name, intl)
+				: intl.formatNumber(held.length),
+		);
+	});
+	const move = useMemoizedFn((tabIds: readonly string[], before: string | null) => {
+		if (workspaceId === null) return;
+		const input = { before, tabIds, workspaceId };
+		reportActionOutcome('pointer', () =>
+			typedRuntime.execute(WORKBENCH_ACTION_IDS.moveFileOverlayTab, input, {
+				scope: actionScope,
+				source: 'pointer',
+			}),
+		);
+	});
 	const menu = useMemoizedFn((tabIds: readonly string[]): readonly VirtualTreeMenuGroup[] => {
 		if (workspaceId === null) return [];
 		const { store } = workspaceTabs(workspaceId);
@@ -124,6 +156,7 @@ export function useWorkbenchOpenEditors({
 			state === null
 				? null
 				: {
+						carry,
 						changes,
 						close: (target, source) =>
 							runTabAction(WORKBENCH_ACTION_IDS.closeFileOverlayTab, target, source),
@@ -132,6 +165,7 @@ export function useWorkbenchOpenEditors({
 						keyInput,
 						keys: { close: closeKeys, unpin: unpinKeys },
 						menu,
+						move,
 						newUntitledFile: () => runRowAction(WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab),
 						open,
 						saveAll: () => runRowAction(WORKBENCH_ACTION_IDS.saveAllFileOverlayTabs),
@@ -140,11 +174,13 @@ export function useWorkbenchOpenEditors({
 							runTabAction(WORKBENCH_ACTION_IDS.unpinFileOverlayTab, target, source),
 					},
 		[
+			carry,
 			changes,
 			closeKeys,
 			frameDrop,
 			keyInput,
 			menu,
+			move,
 			open,
 			runRowAction,
 			runTabAction,

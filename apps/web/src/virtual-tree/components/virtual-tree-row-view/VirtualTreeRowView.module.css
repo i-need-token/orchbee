@@ -48,6 +48,51 @@
 	background: var(--ob-sys-color-surface-hovered);
 }
 
+/* A drop between two rows shows a line where they meet, as a drop among the overlay's tabs does. */
+.row[data-drop-side]::after {
+	position: absolute;
+	inset-inline: 0;
+	height: var(--ob-ref-border-width-strong);
+	background: var(--ob-sys-color-border-focus);
+	content: '';
+	pointer-events: none;
+}
+
+.row[data-drop-side='before']::after {
+	inset-block-start: 0;
+}
+
+.row[data-drop-side='after']::after {
+	inset-block-end: 0;
+}
+
+/* While a drag reorders the rows, each stands its offset away from its place: the others slide out of
+   the held rows' way, and the held ones follow the pointer, then land in their places. */
+.row[data-reorder] {
+	transform: translateY(var(--ob-comp-virtual-tree-row-reorder-offset));
+	translate: 0 var(--ob-comp-virtual-tree-row-reorder-gather);
+	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
+}
+
+/* A held row passes above the others and paints its selection over the File Bar's surface, which the
+   sticky rows paint, so that no row it passes shows through. */
+.row[data-reorder]:not([data-reorder='shifted']) {
+	z-index: var(--ob-ref-layer-raised);
+	background:
+		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
+		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
+		var(--ob-sys-color-surface-raised);
+}
+
+.row[data-reorder='held'] {
+	transition: none;
+}
+
+/* The rows held with the pressed one slide beside it as the drag starts. */
+.row[data-reorder='gathered'] {
+	transition: translate var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
+}
+
 /* A row that holds its own controls paints no hover or selection, as VS Code's `force-no-hover`. */
 .row[data-control],
 .row[data-control]:hover,

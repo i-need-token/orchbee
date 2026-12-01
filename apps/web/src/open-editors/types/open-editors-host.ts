@@ -4,6 +4,7 @@ import type {
 	FileOverlayFrameDrop,
 	FileOverlayStore,
 } from '../../file-overlay';
+import type { PointerDragCargo } from '../../pointer-drag';
 import type { VirtualTreeMenuGroup } from '../../virtual-tree';
 
 /** The tab a command of the list names, and what it acts on besides that tab. */
@@ -17,6 +18,8 @@ export interface OpenEditorsTarget {
 
 /** The shown Workspace's file tabs, and the window's commands on them. */
 export interface OpenEditorsHost {
+	/** What a drag of tabs carries to the places outside the list that take it; null for nothing. */
+	readonly carry: (tabIds: readonly string[]) => PointerDragCargo | null;
 	/**
 	 * Source Control's changes, which tell where the Workspace's files are and what a list of them holds;
 	 * null while nothing does.
@@ -32,6 +35,8 @@ export interface OpenEditorsHost {
 	readonly keys: { readonly close: string | undefined; readonly unpin: string | undefined };
 	/** The menu of the first tab named, which acts on the others named with it. */
 	readonly menu: (tabIds: readonly string[]) => readonly VirtualTreeMenuGroup[];
+	/** Moves tabs to stand before another, or last for null, as the release of a drag asks. */
+	readonly move: (tabIds: readonly string[], before: string | null) => void;
 	readonly newUntitledFile: () => void;
 	/** Shows a tab: with the keys in its content, and for good rather than as the preview. */
 	readonly open: (

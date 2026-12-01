@@ -135,6 +135,8 @@ export const designTokenNames = [
 	'--ob-comp-virtual-tree-content-offset',
 	'--ob-comp-virtual-tree-row-depth',
 	'--ob-comp-virtual-tree-row-height',
+	'--ob-comp-virtual-tree-row-reorder-gather',
+	'--ob-comp-virtual-tree-row-reorder-offset',
 	'--ob-comp-virtual-tree-row-start',
 	'--ob-comp-virtual-tree-sticky-height',
 	'--ob-comp-virtual-tree-thumb-opacity',

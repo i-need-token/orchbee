@@ -1,3 +1,4 @@
+export { fileTabsDrag } from './fileTabsDrag';
 export { loadFileOverlay } from './loadFileOverlay';
 export { useFileGitDecoration } from './useFileGitDecoration';
 export { useUnsavedFileTabLists } from './useUnsavedFileTabLists';

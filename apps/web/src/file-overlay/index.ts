@@ -65,7 +65,12 @@ export type {
 	FileTabs,
 	FileTabSelection,
 } from './model';
-export { loadFileOverlay, useFileGitDecoration, useUnsavedFileTabLists } from './view';
+export {
+	fileTabsDrag,
+	loadFileOverlay,
+	useFileGitDecoration,
+	useUnsavedFileTabLists,
+} from './view';
 export type {
 	FileOverlayBlamedEditor,
 	FileOverlayBreadcrumbs,

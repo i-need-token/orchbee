@@ -13,6 +13,7 @@ import {
 	useVirtualTreeMenu,
 	VirtualTree,
 	VirtualTreeMenu,
+	type VirtualTreeDragAndDrop,
 	type VirtualTreeOpenEvent,
 	type VirtualTreeRowLead,
 	type VirtualTreeRowState,
@@ -69,8 +70,9 @@ function renderLead(): VirtualTreeRowLead {
 
 /**
  * VS Code's Open Editors: the overlay's tabs in a list, which a click shows with the keys left in the
- * list, and a double-click or Enter keeps and gives the keys. Each row closes or unpins its tab, and
- * has the menu of VS Code's list. The header counts what is unsaved, and the count shows the first.
+ * list, and a double-click or Enter keeps and gives the keys. Each row closes or unpins its tab, has
+ * the menu of VS Code's list and drags to another place in it, where files dropped on it open. The
+ * header counts what is unsaved, and the count shows the first.
  */
 export function OpenEditors({
 	disclosure,
@@ -165,6 +167,28 @@ export function OpenEditors({
 				),
 		[act, gitDecorations, keys, place, unsavedLists],
 	);
+	const dragAndDrop = React.useMemo(():
+		| VirtualTreeDragAndDrop<string, OpenEditorItem>
+		| undefined => {
+		if (host === null) return undefined;
+		const { frameDrop } = host;
+		return {
+			drag: (rows) => host.carry(rows.map(({ key }) => key)),
+			drop: (drag, target, side) => {
+				const { tabs } = host.state.getState().tabs;
+				const at = tabs.findIndex(({ id }) => id === target?.key);
+				// Off the rows VS Code's list takes files in the first place.
+				const before = tabs[side === 'after' && at >= 0 ? at + 1 : Math.max(at, 0)];
+				frameDrop?.open(drag, before?.id ?? null);
+			},
+			over: (drag) => (frameDrop?.accepts(drag) === true ? { between: true } : null),
+			reorder: (rows, before) =>
+				host.move(
+					rows.map(({ key }) => key),
+					before?.key ?? null,
+				),
+		};
+	}, [host]);
 	// VS Code's Escape clears the list's selection and focus first, and the list takes the key while it
 	// does; then the key gives the keys back to the terminal.
 	const onKeyDown = useMemoizedFn((event: React.KeyboardEvent<HTMLElement>) => {
@@ -219,6 +243,7 @@ export function OpenEditors({
 				<div className={styles['body']}>
 					<VirtualTreeMenu menu={menu}>
 						<VirtualTree
+							dragAndDrop={dragAndDrop}
 							keyboardScope={{ listedTabs, widget: 'open-editors' }}
 							label={title}
 							maxStickyRows={0}

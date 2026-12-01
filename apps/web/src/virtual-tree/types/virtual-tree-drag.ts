@@ -1,5 +1,8 @@
 import type { PointerDrag, PointerDragCargo } from '../../pointer-drag';
-import type { VirtualTreeSegment } from '../model/virtual-tree-types';
+import type { VirtualTreeRow, VirtualTreeSegment } from '../model/virtual-tree-types';
+
+/** A side of a row: above it, where the row before it ends, or below it. */
+export type VirtualTreeDropSide = 'after' | 'before';
 
 /** How the tree takes a drag over a row that the view accepts, as VS Code's drag-over reaction says. */
 export interface VirtualTreeDropReaction {
@@ -11,6 +14,11 @@ export interface VirtualTreeDropReaction {
 	readonly bubble?: 'down' | 'up' | undefined;
 	/** Expands the row, while it is collapsed, once the pointer rests on it for 500 ms. */
 	readonly autoExpand?: boolean | undefined;
+	/**
+	 * The drop would go between the row under the pointer and the next one on that side of it, as VS
+	 * Code's Open Editors take files; a line there shows it.
+	 */
+	readonly between?: boolean | undefined;
 	/** The drop would copy what the drag carries rather than move it, which the drag's label says. */
 	readonly copies?: boolean | undefined;
 }
@@ -43,8 +51,23 @@ export interface VirtualTreeDragAndDrop<K, T> {
 				target: VirtualTreeSegment<K, T> | null,
 		  ) => VirtualTreeDropReaction | null)
 		| undefined;
-	/** Drops `drag` on `target`, or on the tree for null, where `over` accepted it. */
+	/**
+	 * Drops `drag` on `target`, or on the tree for null, where `over` accepted it. `side` is the half of
+	 * the target's row under the pointer.
+	 */
 	readonly drop?:
-		| ((drag: PointerDrag, target: VirtualTreeSegment<K, T> | null) => void)
+		| ((
+				drag: PointerDrag,
+				target: VirtualTreeSegment<K, T> | null,
+				side: VirtualTreeDropSide,
+		  ) => void)
+		| undefined;
+	/**
+	 * Puts rows of a flat list before another, or last for null. With it a drag reorders the rows among
+	 * themselves as it moves, with the squeeze motion of the direct reorder vocabulary, and what `drag`
+	 * answers is carried only to places outside the list.
+	 */
+	readonly reorder?:
+		| ((rows: readonly VirtualTreeRow<K, T>[], before: VirtualTreeRow<K, T> | null) => void)
 		| undefined;
 }

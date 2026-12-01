@@ -10,6 +10,8 @@ export const TREE_ROW_CONTROLS =
 
 /** The row an element of the tree belongs to. */
 export interface TreeRowHit<K, T> {
+	/** The row's element, or its sticky copy's. */
+	readonly element: Element;
 	readonly row: VirtualTreeRow<K, T>;
 	readonly index: number;
 	/** Whether the element belongs to the row's sticky copy. */
@@ -51,7 +53,7 @@ export function hitTreeRow<K, T>(
 		if (index < 0) return null;
 	}
 	const segment = row.segments.length > 1 ? (row.segments[segmentIndex] ?? null) : null;
-	return { index, row, segment, sticky: depth !== null, twistie: onTwistie };
+	return { element, index, row, segment, sticky: depth !== null, twistie: onTwistie };
 }
 
 /**

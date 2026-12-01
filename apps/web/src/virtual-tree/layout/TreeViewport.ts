@@ -6,6 +6,7 @@ import type {
 	VirtualTreeRow,
 	VirtualTreeSplice,
 } from '../model/virtual-tree-types';
+import type { VirtualTreeDropSide } from '../types/virtual-tree-drag';
 
 /** A row's height in CSS pixels: one height for every row, or a height read from each row. */
 export type VirtualTreeRowHeight<K, T> = number | ((row: VirtualTreeRow<K, T>) => number);
@@ -33,26 +34,40 @@ interface RowSlot<K, T> {
 	readonly dropTarget: boolean;
 	/** The index of the joined item a drag would drop on, in a compact row; -1 otherwise. */
 	readonly dropSegment: number;
+	/** The side of the row a drag would drop at, between it and the next row there; null otherwise. */
+	readonly dropSide: VirtualTreeDropSide | null;
 }
 
 /**
  * Where a drag would drop: into a row and the rows below it that belong to it, into an item a compact
- * row joins, alone, or into the whole tree.
+ * row joins, alone, at one side of a row, or into the whole tree.
  */
-export type TreeDropTarget<K> = { readonly key: K } | 'tree' | null;
+export type TreeDropTarget<K> =
+	| { readonly key: K; readonly side?: VirtualTreeDropSide | undefined }
+	| 'tree'
+	| null;
 
 /**
  * The indexes of the rows a drag would drop into, first and last, -1 for none, or the row and the
- * segment of a joined item it would drop on.
+ * segment of a joined item it would drop on, or the row it would drop beside and the side.
  */
 interface DropRows {
 	readonly start: number;
 	readonly end: number;
 	readonly segmentRow: number;
 	readonly segment: number;
+	readonly side: VirtualTreeDropSide | null;
+	readonly sideRow: number;
 }
 
-const NO_DROP_ROWS: DropRows = { end: -1, segment: -1, segmentRow: -1, start: -1 };
+const NO_DROP_ROWS: DropRows = {
+	end: -1,
+	segment: -1,
+	segmentRow: -1,
+	side: null,
+	sideRow: -1,
+	start: -1,
+};
 
 /** How far the content scrolls and how far it is scrolled, in CSS pixels. */
 interface ContentGeometry {
@@ -133,6 +148,7 @@ export class TreeViewport<K, T> {
 	private pendingReveal: VirtualTreeRevealRequest<K> | null = null;
 	private dropTargetValue: TreeDropTarget<K> = null;
 	private dropOnTreeValue = false;
+	private everyRow = false;
 
 	constructor(model: VirtualTreeModel<K, T>) {
 		this.model = model;
@@ -277,6 +293,19 @@ export class TreeViewport<K, T> {
 		this.update(true);
 	}
 
+	/** Whether every row shows, in sight or not, as while a drag reorders them. */
+	get showsEveryRow(): boolean {
+		return this.everyRow;
+	}
+
+	/** Shows every row, as while a drag reorders them, or again only those in sight. */
+	setShowsEveryRow(shows: boolean): void {
+		if (shows === this.everyRow) return;
+		this.everyRow = shows;
+		this.slotCountValue = 0;
+		this.update(true);
+	}
+
 	/** Limits how many rows stick at the top, VS Code's 7 by default; 0 turns sticky scroll off. */
 	setMaxStickyRows(count: number = DEFAULT_MAX_STICKY_ROWS): void {
 		if (!Number.isInteger(count) || count < 0) {
@@ -344,7 +373,8 @@ export class TreeViewport<K, T> {
 			target !== 'tree' &&
 			current !== null &&
 			current !== 'tree' &&
-			target.key === current.key;
+			target.key === current.key &&
+			target.side === current.side;
 		if (target === current || sameRow) return;
 		this.dropTargetValue = target;
 		this.update();
@@ -445,11 +475,13 @@ export class TreeViewport<K, T> {
 
 		let start = 0;
 		let end = 0;
-		if (count > 0 && this.height > 0) {
+		if (this.everyRow) {
+			end = count;
+		} else if (count > 0 && this.height > 0) {
 			start = this.indexAt(offset, count);
 			end = this.indexAt(offset + this.height - 1, count) + 1;
 		}
-		const slotCount = this.slotCountFor(end - start);
+		const slotCount = this.everyRow ? count : this.slotCountFor(end - start);
 		if (slotCount !== this.slotCountValue) {
 			this.slotCountValue = slotCount;
 			changed = true;
@@ -476,7 +508,10 @@ export class TreeViewport<K, T> {
 			this.dropOnTreeValue = dropOnTree;
 			changed = true;
 		}
-		const dropRows = drop === null || drop === 'tree' ? NO_DROP_ROWS : this.dropRowsOf(drop.key);
+		const dropRows =
+			drop === null || drop === 'tree'
+				? NO_DROP_ROWS
+				: this.dropRowsOf(drop.key, drop.side ?? null);
 		const first = slotCount === 0 ? 0 : start % slotCount;
 		for (let slot = 0; slot < slotCount; slot += 1) {
 			const index = start + ((slot - first + slotCount) % slotCount);
@@ -541,17 +576,18 @@ export class TreeViewport<K, T> {
 		return this.controlKeyOf(shown) === null ? shown : null;
 	}
 
-	/** Where a drop on the item with `key` shows. */
-	private dropRowsOf(key: K): DropRows {
+	/** Where a drop on the item with `key`, or at a side of its row, shows. */
+	private dropRowsOf(key: K, side: VirtualTreeDropSide | null): DropRows {
 		const model = this.model;
 		const index = model.indexOf(key);
 		if (index < 0) return NO_DROP_ROWS;
+		if (side !== null) return { ...NO_DROP_ROWS, side, sideRow: index };
 		const row = model.rowAt(index);
 		// An item a compact row joins takes the drop alone, as VS Code's Explorer shows it on its name.
 		if (row.key !== key) {
-			return { end: -1, segment: segmentOf(row, key), segmentRow: index, start: -1 };
+			return { ...NO_DROP_ROWS, segment: segmentOf(row, key), segmentRow: index };
 		}
-		return { end: index + row.visibleDescendantCount, segment: -1, segmentRow: -1, start: index };
+		return { ...NO_DROP_ROWS, end: index + row.visibleDescendantCount, start: index };
 	}
 
 	private slotFor(
@@ -571,6 +607,7 @@ export class TreeViewport<K, T> {
 		const selected = selection.has(row.key);
 		const dropTarget = dropRows.start >= 0 && index >= dropRows.start && index <= dropRows.end;
 		const dropSegment = index === dropRows.segmentRow ? dropRows.segment : -1;
+		const dropSide = index === dropRows.sideRow ? dropRows.side : null;
 		if (
 			previous !== null &&
 			previous.index === index &&
@@ -585,13 +622,15 @@ export class TreeViewport<K, T> {
 			previous.focusedSegment === focusedSegment &&
 			previous.selected === selected &&
 			previous.dropTarget === dropTarget &&
-			previous.dropSegment === dropSegment
+			previous.dropSegment === dropSegment &&
+			previous.dropSide === dropSide
 		) {
 			return previous;
 		}
 		return {
 			depth,
 			dropSegment,
+			dropSide,
 			dropTarget,
 			focused,
 			focusedSegment,
