@@ -27,7 +27,9 @@ export function useSearchBoxHistory({
 	onChange,
 }: SearchBoxHistoryOptions): SearchBoxHistoryView {
 	const intl = useOrchbeeIntl();
-	const [announcement, setAnnouncement] = React.useState('');
+	const [announced, setAnnounced] = React.useState({ history, text: '' });
+	// Another Workspace's history announced nothing yet.
+	if (announced.history !== history) setAnnounced({ history, text: '' });
 	const onKeyDown = (event: React.KeyboardEvent<SearchBoxElement>): void => {
 		const up = event.key === 'ArrowUp';
 		if (
@@ -47,7 +49,8 @@ export function useSearchBoxHistory({
 		const text = up ? history.previous(box.value) : history.next(box.value);
 		if (text === null) return;
 		if (text !== box.value) onChange(text);
-		setAnnouncement(text === '' ? intl.formatMessage(fileSearchMessages.viewClearedInput) : text);
+		const cleared = text === '' ? intl.formatMessage(fileSearchMessages.viewClearedInput) : text;
+		setAnnounced({ history, text: cleared });
 	};
-	return { announcement, onKeyDown };
+	return { announcement: announced.text, onKeyDown };
 }
