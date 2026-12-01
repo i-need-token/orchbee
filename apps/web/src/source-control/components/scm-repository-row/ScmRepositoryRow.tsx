@@ -17,6 +17,8 @@ interface ScmRepositoryRowProps {
 	readonly checkout: ScmCheckoutItem;
 	/** Disambiguates repositories that share a name. */
 	readonly description: string | null;
+	/** What the repository is, and whether Changes shows it among several. */
+	readonly icon: ProductIconName;
 	readonly name: string;
 	/** Runs the checkout item's action, Checkout to; null where the machine offers none. */
 	readonly onCheckout: (() => void) | null;
@@ -103,12 +105,13 @@ function ScmRepositoryItem({
 }
 
 /**
- * VS Code's repository row: the repository's name, described when another shares it, then its
- * checkout and sync items, which show the branch with its marks and the commits to pull and push.
+ * VS Code's repository row: the repository's icon and name, described when another shares it, then
+ * its checkout and sync items, which show the branch with its marks and the commits to pull and push.
  */
 export function ScmRepositoryRow({
 	checkout,
 	description,
+	icon,
 	name,
 	onCheckout,
 	onSync,
@@ -124,7 +127,7 @@ export function ScmRepositoryRow({
 			data-tree-hover={intl.formatMessage(sourceControlMessages.repositoryTitle, { path })}
 		>
 			<span className={styles['repo']}>
-				<ProductIcon name='repo' size='section-action' />
+				<ProductIcon name={icon} size='section-action' />
 			</span>
 			<span className={styles['name']}>{name}</span>
 			{description === null ? null : <span className={styles['description']}>{description}</span>}

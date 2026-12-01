@@ -18,6 +18,8 @@ export interface TreeKeyContext<K, T> {
 	 * reports whether it applied, as VS Code's Explorer cancels a cut there.
 	 */
 	readonly escape?: (() => boolean) | undefined;
+	/** Whether Enter leaves the expansion of a row alone, VS Code's `expandOnlyOnTwistieClick`. */
+	readonly expandsOnTwistieOnly?: boolean | undefined;
 	/**
 	 * Whether the selection goes along as a key moves focus, VS Code's `selectionNavigation`: while it
 	 * holds the focused row alone, or nothing is focused or selected, the row focus reaches becomes it
@@ -47,7 +49,7 @@ const SCROLL_STEP = 10;
 export function runTreeKeyCommand<K, T>(
 	viewport: TreeViewport<K, T>,
 	command: TreeKeyCommand,
-	{ escape, find, open, selectionNavigation }: TreeKeyContext<K, T>,
+	{ escape, expandsOnTwistieOnly, find, open, selectionNavigation }: TreeKeyContext<K, T>,
 ): boolean {
 	const count = viewport.model.rowCount;
 	const allows: FocusFilter<K, T> = find?.allowsFocus ?? anyRow;
@@ -94,7 +96,7 @@ export function runTreeKeyCommand<K, T>(
 		case 'expand':
 			return expandOrFocusChild(viewport, go);
 		case 'select':
-			return select(viewport, false, open);
+			return select(viewport, false, open, expandsOnTwistieOnly !== true);
 		case 'toggleExpand':
 			return toggleExpand(viewport, open);
 		case 'selectAll':
@@ -373,18 +375,19 @@ function expandOrFocusChild<K, T>(
 }
 
 /**
- * VS Code's Enter, and Space on a row that cannot expand: the focused row toggles its expansion,
- * becomes the anchor and the whole selection, and opens. Enter opens it for good and moves focus to
- * it; Space previews it and keeps focus in the tree.
+ * VS Code's Enter, and Space on a row that cannot expand: the focused row becomes the anchor and the
+ * whole selection, and opens, once it has toggled its expansion where Enter does. Enter opens it for
+ * good and moves focus to it; Space previews it and keeps focus in the tree.
  */
 function select<K, T>(
 	viewport: TreeViewport<K, T>,
 	preserveFocus: boolean,
 	open: OpenTreeRow<K, T>,
+	toggles: boolean,
 ): true {
 	const { model } = viewport;
 	const row = focusedRow(viewport);
-	if (row?.collapsible === true) toggleCollapsed(model, row, false);
+	if (toggles && row?.collapsible === true) toggleCollapsed(model, row, false);
 	const focus = model.focus;
 	model.setAnchor(focus);
 	model.setSelection(focus === null ? [] : [focus]);
@@ -404,7 +407,7 @@ function select<K, T>(
 /** VS Code's Space: toggles the focused row's expansion, or selects it when it cannot expand. */
 function toggleExpand<K, T>(viewport: TreeViewport<K, T>, open: OpenTreeRow<K, T>): true {
 	const row = focusedRow(viewport);
-	if (row?.collapsible !== true) return select(viewport, true, open);
+	if (row?.collapsible !== true) return select(viewport, true, open, false);
 	toggleCollapsed(viewport.model, row, false);
 	return true;
 }

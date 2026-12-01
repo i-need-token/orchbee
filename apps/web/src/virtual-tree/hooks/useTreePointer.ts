@@ -24,7 +24,8 @@ const TEXT_FIELDS = 'input, select, textarea, [contenteditable], .monaco-editor'
 /**
  * Handles the pointer as VS Code's tree does. A click focuses, anchors and selects its row and opens
  * it as a preview; on a row that expands it also toggles the row, with Alt every row below it, and
- * a click on the twistie only toggles. Shift-click selects a range from the anchor, Ctrl-click, or
+ * a click on the twistie only toggles. With `expandsOnTwistieOnly` a click off the twistie toggles
+ * nothing, and the second one of a double click does. Shift-click selects a range from the anchor, Ctrl-click, or
  * Cmd-click on macOS, adds or removes one row, where several may be selected, and a click on the
  * empty space clears focus, selection and anchor. A middle click opens the row for good, and a double click selects the
  * focused row and opens it for good, moving focus to it, while one on the empty space is the view's.
@@ -44,6 +45,7 @@ export function useTreePointer<K, T>(
 	open: OpenTreeRow<K, T>,
 	showContextMenu: (event: VirtualTreeContextMenuEvent<K, T>) => void,
 	multipleSelection: boolean,
+	expandsOnTwistieOnly: boolean,
 	doubleClickEmpty: () => void,
 ): void {
 	React.useEffect(() => {
@@ -96,7 +98,7 @@ export function useTreePointer<K, T>(
 				if (hit.twistie && row.collapsible) toggleCollapsed(model, row, event.altKey);
 				return;
 			}
-			if (row.collapsible) {
+			if (row.collapsible && (hit.twistie || !expandsOnTwistieOnly || event.detail === 2)) {
 				model.setFocus(focus);
 				toggleCollapsed(model, row, event.altKey);
 				if (hit.twistie) return;
@@ -174,6 +176,7 @@ export function useTreePointer<K, T>(
 		};
 	}, [
 		doubleClickEmpty,
+		expandsOnTwistieOnly,
 		frameReference,
 		multipleSelection,
 		open,

@@ -36,10 +36,12 @@ export function useTreeKeyboard<K, T>(
 	escape: () => boolean,
 	multipleSelection: boolean,
 	selectionNavigation: boolean,
+	expandsOnTwistieOnly: boolean,
 ): void {
 	React.useEffect(() => {
 		const frame = frameReference.current;
 		if (frame === null) return undefined;
+		const context = { escape, expandsOnTwistieOnly, find, open, selectionNavigation };
 		const typeNavigation = new TreeTypeNavigation<K, T>();
 		// The context menu key, or F10, between its press with Shift and its release.
 		let contextMenuCode: string | null = null;
@@ -59,9 +61,7 @@ export function useTreeKeyboard<K, T>(
 			}
 			for (const command of treeKeyCommands(event, platform)) {
 				if (!multipleSelection && MULTIPLE_SELECTION_COMMANDS.has(command)) continue;
-				if (!runTreeKeyCommand(viewport, command, { escape, find, open, selectionNavigation })) {
-					continue;
-				}
+				if (!runTreeKeyCommand(viewport, command, context)) continue;
 				event.preventDefault();
 				return;
 			}
@@ -90,6 +90,7 @@ export function useTreeKeyboard<K, T>(
 		};
 	}, [
 		escape,
+		expandsOnTwistieOnly,
 		find,
 		frameReference,
 		label,

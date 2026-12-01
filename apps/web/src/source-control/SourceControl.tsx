@@ -2,7 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { ViewProgress } from '@orchbee/ui/components';
+import { ViewProgress, type ProductIconName } from '@orchbee/ui/components';
 import * as React from 'react';
 import type { Ref } from 'react';
 
@@ -12,6 +12,7 @@ import type {
 	FileRecordStorage,
 	FileResource,
 	FileWorkspaceSession,
+	GitRepositorySummary,
 } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
 import { ViewSectionSash, ViewSectionTool } from '../view-section';
@@ -44,7 +45,9 @@ import { useScmTreeMenu } from './hooks/useScmTreeMenu';
 import { useSourceControlActions } from './hooks/useSourceControlActions';
 import { useSourceControlFocus } from './hooks/useSourceControlFocus';
 import { useSourceControlModel } from './hooks/useSourceControlModel';
+import { useTreeRowCount } from './hooks/useTreeRowCount';
 import type { ScmGitCommand } from './model/scm-git-command';
+import { scmRepositoryKind } from './model/scm-repository-parents';
 import { scmActivity } from './model/scmActivity';
 import {
 	scmCheckoutItem,
@@ -149,16 +152,23 @@ function useRepositoryRenderer(
 	checksOut: boolean,
 ): (repository: string) => React.ReactNode {
 	return React.useMemo(() => {
-		const repositories = state?.repositories ?? [];
+		const summaries = (state?.repositories ?? []).map(({ summary }) => summary);
 		const names = scmRepositoryNames(
-			repositories.map(({ summary }) => summary.repository),
+			summaries.map(({ repository }) => repository),
 			state?.rules?.separator ?? '/',
 			state?.root?.state === 'present' ? state.root.path : null,
 		);
+		const iconOf = (summary: GitRepositorySummary): ProductIconName => {
+			const rules = state?.rules ?? null;
+			const kind = rules === null ? 'repository' : scmRepositoryKind(summary, summaries, rules);
+			if (kind === 'submodule') return 'archive';
+			if (kind === 'worktree') return 'worktree';
+			const selected =
+				summaries.length > 1 && state?.visible.some((visible) => visible.summary === summary);
+			return selected === true ? 'repo-selected' : 'repo';
+		};
 		return (repository: string): React.ReactNode => {
-			const summary = repositories.find(
-				(entry) => entry.summary.repository === repository,
-			)?.summary;
+			const summary = summaries.find((each) => each.repository === repository);
 			if (summary === undefined || state === null) return null;
 			const name = names.get(repository);
 			const { checkingOut, committing, syncing } = scmActivity(
@@ -176,6 +186,7 @@ function useRepositoryRenderer(
 				<ScmRepositoryRow
 					checkout={scmCheckoutItem(summary, activity, checkingOut)}
 					description={name?.description ?? null}
+					icon={iconOf(summary)}
 					name={name?.name ?? repository}
 					path={repository}
 					sync={scmSyncItem(summary, state.remotes.get(repository) ?? [], activity)}
@@ -189,9 +200,10 @@ function useRepositoryRenderer(
 
 /**
  * The File Bar's Source Control: VS Code's Git view over the active Workspace. Its Repositories
- * section lists every repository with its branch and sync state, even a single one; its Changes
- * section lists each repository's groups of changed files, as a list or a tree; and its Graph draws
- * the history of one repository. While no repository shows, VS Code's welcome says why.
+ * section lists every repository with its branch and sync state, even a single one, with submodules
+ * and linked worktrees below the repository they belong to; its Changes section lists each
+ * repository's groups of changed files, as a list or a tree; and its Graph draws the history of one
+ * repository. While no repository shows, VS Code's welcome says why.
  */
 export function SourceControl({
 	actionRuntime,
@@ -221,6 +233,7 @@ export function SourceControl({
 	const changesTree = React.useRef<HTMLDivElement>(null);
 	const graphTree = React.useRef<HTMLDivElement>(null);
 	const { model, state } = useSourceControlModel({ session, settings, storage });
+	const repositoryRows = useTreeRowCount(model?.repositories ?? null);
 	useGitClientFocus(session?.git ?? null);
 	const scope = React.useMemo(
 		() => actionRuntime.createScope('source-control', actionScope),
@@ -416,7 +429,7 @@ export function SourceControl({
 	const graphOffered = model.session.capabilities.has('files-history');
 	const graphExpanded = graphOffered && !graphCollapsed;
 	const listsExpanded = !changesCollapsed || graphExpanded;
-	const fitted = Math.min(state.repositories.length, SCM_VISIBLE_REPOSITORIES) * SCM_ROW_HEIGHT;
+	const fitted = Math.min(repositoryRows, SCM_VISIBLE_REPOSITORIES) * SCM_ROW_HEIGHT;
 	const [onlyRepository] = state.visible.length === 1 ? state.visible : [];
 	const singleRepository = onlyRepository?.summary.repository ?? null;
 	return (
@@ -445,9 +458,9 @@ export function SourceControl({
 				onToggle={() => toggle('repositories')}
 			>
 				<VirtualTree
+					expandsOnTwistieOnly
 					keyboardScope={{ actionScope: scope, widget: 'source-control-repositories' }}
 					label={intl.formatMessage(sourceControlMessages.repositories)}
-					maxStickyRows={0}
 					model={model.repositories}
 					multipleSelection={state.selectionMode === 'multiple'}
 					platform={platform}

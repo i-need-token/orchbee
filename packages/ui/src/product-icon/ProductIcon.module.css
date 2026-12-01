@@ -23,6 +23,10 @@
 	composes: codicon-color-mode from global;
 }
 
+.archive {
+	composes: codicon-archive from global;
+}
+
 .arrowDown {
 	composes: codicon-arrow-down from global;
 }
@@ -335,6 +339,10 @@
 	composes: codicon-repo-push from global;
 }
 
+.repoSelected {
+	composes: codicon-repo-selected from global;
+}
+
 .restore {
 	composes: codicon-discard from global;
 }
@@ -445,4 +453,8 @@
 
 .wordWrap {
 	composes: codicon-word-wrap from global;
+}
+
+.worktree {
+	composes: codicon-worktree from global;
 }

@@ -10,6 +10,7 @@ export type ProductIconName =
 	| 'add'
 	| 'agent'
 	| 'appearance'
+	| 'archive'
 	| 'arrow-down'
 	| 'arrow-left'
 	| 'arrow-swap'
@@ -88,6 +89,7 @@ export type ProductIconName =
 	| 'repo'
 	| 'repo-pull'
 	| 'repo-push'
+	| 'repo-selected'
 	| 'restore'
 	| 'save-all'
 	| 'search'
@@ -115,7 +117,8 @@ export type ProductIconName =
 	| 'warning'
 	| 'whitespace'
 	| 'whole-word'
-	| 'word-wrap';
+	| 'word-wrap'
+	| 'worktree';
 
 interface ProductIconProps {
 	readonly name: ProductIconName;
@@ -133,6 +136,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'add' && styles['add'],
 				name === 'agent' && styles['agent'],
 				name === 'appearance' && styles['appearance'],
+				name === 'archive' && styles['archive'],
 				name === 'arrow-down' && styles['arrowDown'],
 				name === 'arrow-left' && styles['arrowLeft'],
 				name === 'arrow-swap' && styles['arrowSwap'],
@@ -211,6 +215,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'repo' && styles['repo'],
 				name === 'repo-pull' && styles['repoPull'],
 				name === 'repo-push' && styles['repoPush'],
+				name === 'repo-selected' && styles['repoSelected'],
 				name === 'restore' && styles['restore'],
 				name === 'save-all' && styles['saveAll'],
 				name === 'search' && styles['search'],
@@ -239,6 +244,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'whitespace' && styles['whitespace'],
 				name === 'whole-word' && styles['wholeWord'],
 				name === 'word-wrap' && styles['wordWrap'],
+				name === 'worktree' && styles['worktree'],
 			)}
 			data-icon={name}
 			data-icon-size={size}

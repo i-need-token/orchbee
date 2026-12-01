@@ -149,6 +149,11 @@ export interface VirtualTreeProps<K, T> {
 	 */
 	readonly selectionNavigation?: boolean | undefined;
 	/**
+	 * Keeps a click on a row that expands, and Enter, to selecting it: its twistie, a double click,
+	 * Space and the arrow keys toggle it, as a tree with VS Code's `expandOnlyOnTwistieClick` does.
+	 */
+	readonly expandsOnTwistieOnly?: boolean | undefined;
+	/**
 	 * Whether the rows recede while one holds an input, whose own content stays as it is, as VS Code's
 	 * Explorer draws its rows while a name is typed.
 	 */
@@ -170,6 +175,7 @@ export function VirtualTree<K, T>({
 	controlKey,
 	dimmed = false,
 	dragAndDrop,
+	expandsOnTwistieOnly = false,
 	find: findOptions,
 	hoverCard,
 	keyboardNavigationLabel,
@@ -235,6 +241,7 @@ export function VirtualTree<K, T>({
 		escape,
 		multipleSelection,
 		selectionNavigation,
+		expandsOnTwistieOnly,
 	);
 	useTreePointer(
 		frameReference,
@@ -244,6 +251,7 @@ export function VirtualTree<K, T>({
 		open,
 		showContextMenu,
 		multipleSelection,
+		expandsOnTwistieOnly,
 		doubleClickEmpty,
 	);
 	const dragItems = useMemoizedFn(
