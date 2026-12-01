@@ -22,9 +22,10 @@ export type SaveAsEntryState = 'directory' | 'file' | 'missing';
 
 /**
  * What VS Code's simple dialog makes of the file the person chose to save as: save it, ask before
- * replacing a file, or say why it cannot be used.
+ * replacing a file or creating its folder, or say why it cannot be used.
  */
 export type SaveAsVerdict =
+	| 'create-folder'
 	| 'folder-exists'
 	| 'invalid-name'
 	| 'overwrite'
@@ -96,8 +97,9 @@ export function saveAsNameSelection(text: string, name: string): readonly [numbe
 
 /**
  * VS Code's checks of a file chosen to save as, in its order: a folder there cannot be replaced, a
- * file there is replaced only once the person agrees, and a new file needs a valid name in a folder
- * that exists. VS Code offers to create a missing folder; the picker asks for a path that exists.
+ * file there is replaced only once the person agrees, and a new file needs a valid name in a folder,
+ * which is created only once the person agrees. VS Code's check of a folder that takes no file is of a
+ * file system that says so, which no machine's does; the write says why it fails there.
  */
 export function saveAsVerdict(
 	target: SaveAsEntryState,
@@ -108,5 +110,12 @@ export function saveAsVerdict(
 	if (target === 'directory') return 'folder-exists';
 	if (target === 'file') return 'overwrite';
 	if (!isValidFileName(name, os)) return 'invalid-name';
-	return parent === 'directory' ? 'save' : 'parent-missing';
+	switch (parent) {
+		case 'directory':
+			return 'save';
+		case 'file':
+			return 'parent-missing';
+		case 'missing':
+			return 'create-folder';
+	}
 }

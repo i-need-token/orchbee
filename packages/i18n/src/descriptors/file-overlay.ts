@@ -523,9 +523,17 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.saveAs',
 		'Action that saves the text of a file tab in the file overlay, the active tab unless a tab is named, as a file the person chooses, then shows that file in the tab, VS Code’s Save As. The ellipsis says it asks for the file first.',
 	),
+	saveAsCreateFolder: message(
+		'fileOverlay.saveAs.createFolder',
+		'Question under the path field of Save As’s picker before the file is saved in a folder that does not exist, VS Code’s; Enter creates the folder and Escape goes back. `name` is the folder’s name.',
+	),
 	saveAsFolderExists: message(
 		'fileOverlay.saveAs.folderExists',
 		'Message under the path field of Save As’s picker after Enter on a path that names an existing folder, VS Code’s simple file dialog message.',
+	),
+	saveAsHideDotFiles: message(
+		'fileOverlay.saveAs.hideDotFiles',
+		'Button in Save As’s picker that leaves out the files and folders whose names start with a dot, VS Code’s.',
 	),
 	saveAsInvalidName: message(
 		'fileOverlay.saveAs.invalidName',
@@ -541,11 +549,19 @@ export const fileOverlayMessages = defineMessages({
 	),
 	saveAsPathMissing: message(
 		'fileOverlay.saveAs.pathMissing',
-		'Message under the path field of Save As’s picker after Enter on a file whose folder does not exist.',
+		'Message under the path field of Save As’s picker after Enter on a path below something that is not a folder.',
 	),
 	saveAsPathNotFound: message(
 		'fileOverlay.saveAs.pathNotFound',
 		'Message under the path field of Save As’s picker while the folder typed before a trailing separator does not exist; `~` at the start of the field stands for the home directory.',
+	),
+	saveAsPlaceholder: message(
+		'fileOverlay.saveAs.placeholder',
+		'Placeholder of the path field of Save As’s picker while it is empty, VS Code’s.',
+	),
+	saveAsShowDotFiles: message(
+		'fileOverlay.saveAs.showDotFiles',
+		'Button in Save As’s picker that lists the files and folders whose names start with a dot again, VS Code’s.',
 	),
 	saveAsTitle: message(
 		'fileOverlay.saveAs.title',

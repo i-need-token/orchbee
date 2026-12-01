@@ -26,6 +26,7 @@ import {
 import type {
 	DesktopLocalFileHost,
 	FileContentVersion,
+	FileRecordStorage,
 	FileResult,
 	FileSessionHold,
 	FileSessionRegistry,
@@ -49,6 +50,7 @@ import {
 } from './file-save-targets';
 import { pickSaveAsPath } from './pickSaveAsPath';
 import { rewriteThroughSession } from './rewriteThroughSession';
+import { readDotFilesHidden, writeDotFilesHidden } from './save-as-dot-files-storage';
 import { saveFileAs, type FileSaveAsContext, type FileSaveAsRequest } from './saveFileAs';
 import { serialAsks } from './serialAsks';
 import { untitledSavePath } from './untitledSavePath';
@@ -89,6 +91,8 @@ interface UseWorkbenchFileSavesOptions {
 	readonly openFile: FileOverlayOpenFile;
 	/** Where Save As's picker asks for a file of any machine but this computer. */
 	readonly quickInput: WorkbenchQuickInputSessions;
+	/** Where each Workspace's choice of what Save As's picker lists stays; undefined without any. */
+	readonly recordStorage: FileRecordStorage | undefined;
 	/** The Client's file sessions, which write the file a Save As chose; null without a file backend. */
 	readonly sessions: FileSessionRegistry | null;
 	/** Shows the Workspace whose file a card's button acts on. */
@@ -153,6 +157,7 @@ export function useWorkbenchFileSaves({
 	notifications,
 	openFile,
 	quickInput,
+	recordStorage,
 	sessions,
 	showIn,
 	storage,
@@ -245,7 +250,8 @@ export function useWorkbenchFileSaves({
 			source: WorkbenchSaveAsSource,
 			signal: AbortSignal,
 		): Promise<FileResult<string | null>> => {
-			const hold = registry.hold(servingWorkspace(source.workspaceId));
+			const serving = servingWorkspace(source.workspaceId);
+			const hold = registry.hold(serving);
 			try {
 				let { path } = source.resource;
 				const { document } = source;
@@ -276,10 +282,14 @@ export function useWorkbenchFileSaves({
 					return { kind: 'ok', value: await localFileHost.saveAs(path) };
 				}
 				return await pickSaveAsPath(
-					quickInput,
-					hold.session,
-					path,
-					{ format, formatLabel },
+					{
+						dotFilesHidden: readDotFilesHidden(recordStorage, serving),
+						onDotFilesHidden: (hidden) => writeDotFilesHidden(recordStorage, serving, hidden),
+						path,
+						quickInput,
+						session: hold.session,
+						text: { format, formatLabel },
+					},
 					signal,
 				);
 			} finally {

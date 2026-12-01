@@ -100,6 +100,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Closed repositories                                   | Per Workspace                            | `orchbee:source-control:view-state:v1`                                                     |
 | Prompt-written choices                                | Global                                   | Settings ([settings](#settings))                                                           |
 | Dismissed save conflict help                          | Global                                   | `orchbee:file-saves:conflict-help:v1`                                                      |
+| Hidden dot files in Save As                           | Per Workspace                            | `orchbee:file-saves:hidden-dot-files:v1`                                                   |
 | Ignored limits on file watches                        | Per Workspace                            | `orchbee:file-bar:ignored-watch-limits:v1`                                                 |
 | Answered autofetch question                           | Global                                   | `orchbee:source-control:autofetch-question:v1`                                             |
 

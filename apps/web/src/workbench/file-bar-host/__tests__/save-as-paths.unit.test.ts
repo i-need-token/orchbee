@@ -73,7 +73,7 @@ describe('save-as-paths', () => {
 		expect(saveAsVerdict('directory', 'directory', 'docs', 'linux')).toBe('folder-exists');
 		expect(saveAsVerdict('file', 'directory', 'a.txt', 'linux')).toBe('overwrite');
 		expect(saveAsVerdict('missing', 'missing', 'a:b', 'windows')).toBe('invalid-name');
-		expect(saveAsVerdict('missing', 'missing', 'a.txt', 'linux')).toBe('parent-missing');
+		expect(saveAsVerdict('missing', 'missing', 'a.txt', 'linux')).toBe('create-folder');
 		expect(saveAsVerdict('missing', 'file', 'a.txt', 'linux')).toBe('parent-missing');
 		expect(saveAsVerdict('missing', 'directory', 'a.txt', 'linux')).toBe('save');
 	});

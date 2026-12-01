@@ -41,6 +41,8 @@ export type ProductIconName =
 	| 'ellipsis'
 	| 'exclude'
 	| 'expand-all'
+	| 'eye'
+	| 'eye-closed'
 	| 'file'
 	| 'file-code'
 	| 'files'
@@ -167,6 +169,8 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'ellipsis' && styles['ellipsis'],
 				name === 'exclude' && styles['exclude'],
 				name === 'expand-all' && styles['expandAll'],
+				name === 'eye' && styles['eye'],
+				name === 'eye-closed' && styles['eyeClosed'],
 				name === 'file' && styles['file'],
 				name === 'file-code' && styles['fileCode'],
 				name === 'files' && styles['files'],

@@ -147,6 +147,14 @@
 	composes: codicon-expand-all from global;
 }
 
+.eye {
+	composes: codicon-eye from global;
+}
+
+.eyeClosed {
+	composes: codicon-eye-closed from global;
+}
+
 .file {
 	composes: codicon-file from global;
 }
