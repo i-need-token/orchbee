@@ -1,31 +1,31 @@
-/** Where a tab of the row sits along it, measured from the start of the row's list. */
-export interface FileTabSlot {
+/** Where an item sits along its list, measured from the list's start. */
+export interface ReorderSlot {
 	readonly size: number;
 	readonly start: number;
 }
 
-/** What a drag shows: where the held tabs stand once let go, and how far each tab moves. */
-export interface FileTabSqueeze {
-	/** How many of the other tabs stand before the held ones once those are let go. */
+/** What a drag shows: where the held items stand once let go, and how far each item moves. */
+export interface ReorderSqueeze {
+	/** How many of the other items stand before the held ones once those are let go. */
 	readonly index: number;
-	/** How far each tab, the held ones included, moves along the row from its slot. */
+	/** How far each item, the held ones included, moves along the list from its slot. */
 	readonly offsets: readonly number[];
 }
 
 /**
- * The squeeze motion of a drag along the row. The held tabs, `held` in the row's order, stand side by
- * side with the pressed one at `start`, kept within the row. Once their leading edge crosses another
- * tab's midpoint, that tab and every tab between them slide into the place they left; crossing back
+ * The squeeze motion of a drag along a list. The held items, `held` in the list's order, stand side by
+ * side with the pressed one at `start`, kept within the list. Once their leading edge crosses another
+ * item's midpoint, that item and every item between them slide into the place they left; crossing back
  * slides them home.
  */
-export function squeezeFileTabs(
-	slots: readonly FileTabSlot[],
+export function squeezeReorder(
+	slots: readonly ReorderSlot[],
 	held: readonly number[],
 	pressed: number,
 	start: number,
 	gap: number,
-): FileTabSqueeze {
-	// How far each held tab stands from the first, and the room they take with the gap after them.
+): ReorderSqueeze {
+	// How far each held item stands from the first, and the room they take with the gap after them.
 	const within = new Map<number, number>();
 	let room = 0;
 	for (const place of held) {
@@ -38,7 +38,7 @@ export function squeezeFileTabs(
 	const furthest = last.start + last.size - size;
 	const heldStart = Math.min(Math.max(start - (within.get(pressed) ?? 0), first), furthest);
 	let index = 0;
-	// The room that the held tabs before a place leave there.
+	// The room that the held items before a place leave there.
 	let left = 0;
 	const offsets = slots.map((slot, place) => {
 		const inside = within.get(place);

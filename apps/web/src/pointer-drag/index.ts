@@ -1,6 +1,7 @@
+export { followReorderPress } from './followReorderPress';
+export type { ReorderGesture } from './followReorderPress';
 export { PointerDragKind } from './pointer-drag-cargo';
 export type { PointerDragCargo } from './pointer-drag-cargo';
-export { PointerDragCarrier } from './PointerDragCarrier';
 export type {
 	PointerDrag,
 	PointerDragModifiers,

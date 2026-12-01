@@ -1,12 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { squeezeFileTabs, type FileTabSlot } from '../squeezeFileTabs';
+import { squeezeReorder, type ReorderSlot } from '../squeezeReorder';
 
 const GAP = 4;
 
-/** Lays tabs of these widths out along a row from 0, with the gap between them. */
-function layOut(widths: readonly number[]): FileTabSlot[] {
+/** Lays items of these widths out along a list from 0, with the gap between them. */
+function layOut(widths: readonly number[]): ReorderSlot[] {
 	let start = 0;
 	return widths.map((size) => {
 		const slot = { size, start };
@@ -21,7 +21,7 @@ function at<Item>(items: readonly Item[], place: number): Item {
 	return item;
 }
 
-/** A row of tabs, the tabs a drag holds, the pressed one of them, and where the pointer puts it. */
+/** A list of items, those a drag holds, the pressed one of them, and where the pointer puts it. */
 const drag = fc
 	.array(fc.integer({ max: 240, min: 24 }), { maxLength: 12, minLength: 2 })
 	.chain((widths) =>
@@ -39,18 +39,18 @@ const drag = fc
 		widths,
 	}));
 
-describe('squeezeFileTabs', () => {
-	it('slides every other tab to the slot the shown move gives it, and keeps the held ones together in the row', () => {
+describe('squeezeReorder', () => {
+	it('slides every other item to the slot the shown move gives it, and keeps the held ones together in the list', () => {
 		fc.assert(
 			fc.property(drag, ({ held, pressed, start, widths }) => {
 				const slots = layOut(widths);
-				const { index, offsets } = squeezeFileTabs(slots, held, pressed, start, GAP);
+				const { index, offsets } = squeezeReorder(slots, held, pressed, start, GAP);
 				const order = [...widths.keys()].filter((place) => !held.includes(place));
 				order.splice(index, 0, ...held);
 				const moved = layOut(order.map((place) => at(widths, place)));
 				const shown = (tab: number): number => at(slots, tab).start + at(offsets, tab);
 				const others = order.filter((tab) => !held.includes(tab));
-				// Released, the row stands where the drag showed it, so nothing jumps.
+				// Released, the list stands where the drag showed it, so nothing jumps.
 				expect(others.map(shown)).toEqual(others.map((tab) => at(moved, order.indexOf(tab)).start));
 				const gathered = layOut(held.map((tab) => at(widths, tab)));
 				expect(held.map(shown)).toEqual(gathered.map((slot) => shown(at(held, 0)) + slot.start));
@@ -62,18 +62,18 @@ describe('squeezeFileTabs', () => {
 		);
 	});
 
-	it('moves the held tabs no nearer the start as the pointer goes on, and keeps the others on their sides of the pressed one where it began', () => {
+	it('moves the held items no nearer the start as the pointer goes on, and keeps the others on their sides of the pressed one where it began', () => {
 		fc.assert(
 			fc.property(
 				drag,
 				fc.integer({ max: 400, min: 0 }),
 				({ held, pressed, start, widths }, step) => {
 					const slots = layOut(widths);
-					const here = squeezeFileTabs(slots, held, pressed, start, GAP);
+					const here = squeezeReorder(slots, held, pressed, start, GAP);
 					expect(
-						squeezeFileTabs(slots, held, pressed, start + step, GAP).index,
+						squeezeReorder(slots, held, pressed, start + step, GAP).index,
 					).toBeGreaterThanOrEqual(here.index);
-					const began = squeezeFileTabs(slots, held, pressed, at(slots, pressed).start, GAP);
+					const began = squeezeReorder(slots, held, pressed, at(slots, pressed).start, GAP);
 					const others = [...widths.keys()].filter((place) => !held.includes(place));
 					expect(began.index).toBe(others.filter((place) => place < pressed).length);
 					expect(at(began.offsets, pressed)).toBe(0);

@@ -1,8 +1,17 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
-import type { PointerDragCargo } from '../../../../../../../../../pointer-drag';
-import { followFileTabPress, type FileTabGesture } from '../utils/followFileTabPress';
+import {
+	followReorderPress,
+	type PointerDragCargo,
+	type ReorderGesture,
+} from '../../../../../../../../../pointer-drag';
+
+/** The runtime custom properties of a tab while a drag reorders the row. */
+const REORDER_PROPERTIES = {
+	gather: '--ob-comp-file-tab-reorder-gather',
+	offset: '--ob-comp-file-tab-reorder-offset',
+} as const;
 
 interface FileTabDragOptions {
 	/** What a drag of a tab carries to the places outside the row that take it; null for nothing. */
@@ -43,13 +52,13 @@ export function useFileTabDrag({
 	rowReference,
 	tabs,
 }: FileTabDragOptions): void {
-	const gesture = useRef<FileTabGesture | null>(null);
+	const gesture = useRef<ReorderGesture | null>(null);
 	const latest = useRef({ carry, giveKeys, heldWith, moveTabs, platform, tabs });
 	useLayoutEffect(() => {
 		latest.current = { carry, giveKeys, heldWith, moveTabs, platform, tabs };
 	});
 	useLayoutEffect(() => {
-		gesture.current?.rowChanged();
+		gesture.current?.listChanged();
 	}, [order]);
 	useEffect(() => {
 		const list = listReference.current;
@@ -72,14 +81,13 @@ export function useFileTabDrag({
 			const place = [...list.querySelectorAll(':scope > [role="tab"]')].indexOf(pressed);
 			const pressedId = latest.current.tabs[place]?.id;
 			if (pressedId === undefined) return;
-			let started: FileTabGesture | null = null;
-			started = followFileTabPress({
-				carry: () => latest.current.carry(pressedId),
-				held: () => {
-					const held = latest.current.heldWith(pressedId);
-					return latest.current.tabs.flatMap(({ id }, index) => (held.includes(id) ? index : []));
-				},
+			let elements: readonly HTMLElement[] = [];
+			let started: ReorderGesture | null = null;
+			started = followReorderPress({
+				axis: 'inline',
 				list,
+				// The elements go with their tabs.
+				movedElements: () => elements,
 				onDragEnd: () => latest.current.giveKeys(),
 				onEnd: () => {
 					if (gesture.current === started) gesture.current = null;
@@ -92,8 +100,26 @@ export function useFileTabDrag({
 					);
 				},
 				press: event,
-				pressed,
-				row,
+				properties: REORDER_PROPERTIES,
+				scroll: (clientX) => {
+					// The faster the farther in the pointer goes.
+					const bounds = row.getBoundingClientRect();
+					const edge = Math.min(bounds.height, bounds.width / 4);
+					const before = Math.min(edge, bounds.left + edge - clientX);
+					const after = Math.min(edge, clientX - (bounds.right - edge));
+					if (before > 0) row.scrollLeft -= Math.ceil(before / 4);
+					else if (after > 0) row.scrollLeft += Math.ceil(after / 4);
+				},
+				start: () => {
+					elements = [...list.querySelectorAll<HTMLElement>(':scope > [role="tab"]')];
+					const held = latest.current.heldWith(pressedId);
+					return {
+						cargo: latest.current.carry(pressedId),
+						elements,
+						held: latest.current.tabs.flatMap(({ id }, index) => (held.includes(id) ? index : [])),
+						pressed: elements.indexOf(pressed),
+					};
+				},
 			});
 			gesture.current = started;
 		};
