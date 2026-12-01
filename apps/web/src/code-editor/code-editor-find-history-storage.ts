@@ -8,14 +8,16 @@ import {
 } from '../file-session';
 import {
 	CODE_EDITOR_FIND_HISTORY_LIMIT,
-	EMPTY_CODE_EDITOR_FIND_TEXTS,
-	type CodeEditorFindTexts,
+	CODE_EDITOR_FIND_OPTIONS,
+	EMPTY_CODE_EDITOR_FIND_RECORD,
+	type CodeEditorFindRecord,
 } from './code-editor-find-history';
 
 /**
- * What the boxes of each Workspace's find widgets held, kept on this device as VS Code keeps them with
- * the workspace; losing the record only empties what the boxes offer. It holds what the person searched
- * for and replaced it with in file editors, never the text of a file, within the bounds below.
+ * What the boxes of each Workspace's find widgets held and which of their options are on, kept on this
+ * device as VS Code keeps them with the workspace; losing the record only empties what the boxes offer
+ * and turns the options off. It holds what the person searched for and replaced it with in file editors,
+ * never the text of a file, within the bounds below.
  */
 const FIND_HISTORY_STORAGE_KEY = 'orchbee:code-editor:find-history:v1';
 /** The Workspaces the record keeps, most recently changed first. */
@@ -38,6 +40,7 @@ const StoredFindHistorySchema = z.strictObject({
 			z.strictObject({
 				...FILE_RECORD_WORKSPACE_SHAPE,
 				find: StoredTextsSchema,
+				options: z.array(z.enum(CODE_EDITOR_FIND_OPTIONS)).max(CODE_EDITOR_FIND_OPTIONS.length),
 				replace: StoredTextsSchema,
 			}),
 		)
@@ -98,22 +101,23 @@ function withinLength(
 	return kept;
 }
 
-/** What the boxes of a Workspace's find widgets held, as this device last saved it. */
+/** What a Workspace's find widgets keep, as this device last saved it. */
 export function readCodeEditorFindHistory(
 	storage: FileRecordStorage | undefined,
 	workspaceId: string,
-): CodeEditorFindTexts {
-	if (storage === undefined) return EMPTY_CODE_EDITOR_FIND_TEXTS;
+): CodeEditorFindRecord {
+	if (storage === undefined) return EMPTY_CODE_EDITOR_FIND_RECORD;
 	const stored = readStored(storage).find((entry) => isFileRecordOf(storage, workspaceId, entry));
-	if (stored === undefined) return EMPTY_CODE_EDITOR_FIND_TEXTS;
-	return { find: stored.find, replace: stored.replace };
+	if (stored === undefined) return EMPTY_CODE_EDITOR_FIND_RECORD;
+	const { find, options, replace } = stored;
+	return { find, options, replace };
 }
 
-/** Saves a Workspace's texts as the most recently changed, within the record's bounds. */
+/** Saves what a Workspace's find widgets keep as the most recently changed, within the record's bounds. */
 export function writeCodeEditorFindHistory(
 	storage: FileRecordStorage | undefined,
 	workspaceId: string,
-	{ find, replace }: CodeEditorFindTexts,
+	{ find, options, replace }: CodeEditorFindRecord,
 ): void {
 	if (storage === undefined) return;
 	const others = readStored(storage).filter(
@@ -124,6 +128,7 @@ export function writeCodeEditorFindHistory(
 	const saved: StoredWorkspace = {
 		...fileRecordWorkspace(storage, workspaceId),
 		find: held(find),
+		options: [...options],
 		replace: held(replace),
 	};
 	writeStored(storage, withinLength(saved, others));

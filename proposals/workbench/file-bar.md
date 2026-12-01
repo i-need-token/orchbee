@@ -86,7 +86,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Timeline filters                                      | Global                                   | `orchbee:file-timeline:excluded-sources:v1`                                                |
 | Search view boxes, what they held, results' layout    | Per Workspace                            | `orchbee:file-search:search-view:v1`                                                       |
 | Quick Open history                                    | Per Workspace                            | `orchbee:file-search:quick-open-history:v1`                                                |
-| What the find widgets' boxes held                     | Per Workspace                            | `orchbee:code-editor:find-history:v1`                                                      |
+| What the find widgets' boxes held, their options      | Per Workspace                            | `orchbee:code-editor:find-history:v1`                                                      |
 | Tree expansion                                        | Per Workspace, keyed by absolute path    | `orchbee:file-explorer:expanded-folders:v1`                                                |
 | Tree selection, focus, scroll                         | Per Workspace and root                   | Memory                                                                                     |
 | Overlay mode, tier, tabs, their editors, active tab   | Per Workspace                            | `orchbee:file-overlay:tabs:v1`; MRU, the reopen stack and the selected tabs stay in memory |

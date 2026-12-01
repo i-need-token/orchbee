@@ -27,22 +27,36 @@ function memoryStorage(initial: string | null = null): FileRecordStorage {
 	};
 }
 
-/** A page whose find box keeps its history as Monaco's does: read as the box shows, in memory between. */
+/**
+ * A page whose find box keeps its history as Monaco's does: read as the box shows, in memory between.
+ * Its Match Case is read as an editor takes a text, which is all a change of Workspace waits for.
+ */
 class Page {
-	readonly #history = new CodeEditorFindHistory();
-	readonly #service = new CodeEditorStorageService(this.#history);
-	readonly #storage: FileRecordStorage;
+	readonly #service: CodeEditorStorageService;
 	#held = new Set<string>();
+	#shown: string | null = null;
 
 	constructor(storage: FileRecordStorage) {
-		this.#storage = storage;
+		const history = new CodeEditorFindHistory();
+		history.follow({
+			read: (id) => readCodeEditorFindHistory(storage, id),
+			workspaceId: () => this.#shown,
+			write: (id, record) => writeCodeEditorFindHistory(storage, id, record),
+		});
+		this.#service = new CodeEditorStorageService(history);
 	}
 
 	showWorkspace(id: string): void {
-		this.#history.follow({
-			read: () => readCodeEditorFindHistory(this.#storage, id),
-			write: (texts) => writeCodeEditorFindHistory(this.#storage, id, texts),
-		});
+		this.#shown = id;
+	}
+
+	/** Shows a text, whose editor finds with the Match Case it returns. */
+	showText(): boolean | undefined {
+		return this.#service.getBoolean('editor.matchCase', WORKSPACE_SCOPE, false);
+	}
+
+	setMatchCase(on: boolean): void {
+		this.#service.store('editor.matchCase', on, WORKSPACE_SCOPE);
 	}
 
 	/** Shows a find box, which offers what it returns. */
@@ -107,6 +121,28 @@ describe('Find history', () => {
 		expect(readCodeEditorFindHistory(storage, workspaceId(2)).find).toEqual(['two', 'both']);
 	});
 
+	it('finds in each Workspace with the options left in it, in a later run too', () => {
+		const storage = memoryStorage();
+		const page = new Page(storage);
+		page.showWorkspace(workspaceId(1));
+		expect(page.showText()).toBe(false);
+		page.setMatchCase(true);
+		page.showWorkspace(workspaceId(2));
+		expect(page.showText()).toBe(false);
+		page.showBox();
+		page.find('two');
+		page.showWorkspace(workspaceId(1));
+		expect(page.showText()).toBe(true);
+
+		const later = new Page(storage);
+		later.showWorkspace(workspaceId(2));
+		expect(later.showText()).toBe(false);
+		later.showWorkspace(workspaceId(1));
+		expect(later.showText()).toBe(true);
+		later.setMatchCase(false);
+		expect(readCodeEditorFindHistory(storage, workspaceId(1)).options).toEqual([]);
+	});
+
 	it('keeps the latest 100 texts, and none from a record outside its shape', () => {
 		const storage = memoryStorage();
 		const page = new Page(storage);
@@ -118,8 +154,9 @@ describe('Find history', () => {
 
 		for (const stored of [
 			'not-json',
-			`{"workspaces":[{"machine":"local","session":"default","workspaceId":"${workspaceId(1)}","find":["one"]}]}`,
-			`{"workspaces":[{"machine":"local","session":"default","workspaceId":"${workspaceId(1)}","find":[""],"replace":[]}]}`,
+			`{"workspaces":[{"machine":"local","session":"default","workspaceId":"${workspaceId(1)}","find":["one"],"replace":[]}]}`,
+			`{"workspaces":[{"machine":"local","session":"default","workspaceId":"${workspaceId(1)}","find":[""],"options":[],"replace":[]}]}`,
+			`{"workspaces":[{"machine":"local","session":"default","workspaceId":"${workspaceId(1)}","find":["one"],"options":["fuzzy"],"replace":[]}]}`,
 		]) {
 			expect(readCodeEditorFindHistory(memoryStorage(stored), workspaceId(1)).find).toEqual([]);
 		}

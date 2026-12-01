@@ -377,7 +377,7 @@ export function useWorkbenchFileBarHost({
 		storage: recordStorage,
 		workspaceIds,
 	});
-	useWorkbenchFindHistory({ storage: recordStorage, workspaceId, workspaceIds });
+	useWorkbenchFindHistory({ projectWorkspaceRuntime, storage: recordStorage, workspaceIds });
 	const searchEditors = useWorkbenchSearchEditors({
 		actionScope: view.actionScope,
 		contentsOf: fileTabContents.of,

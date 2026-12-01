@@ -156,19 +156,21 @@ test holds it to VS Code's menu at the pinned commit and names each item it leav
 
 ## Find history
 
-Monaco keeps what its find widgets' boxes held in one history of each box for the page, in its
-storage service. It takes a page's own storage service only with the first editor, made before
-anything else needs its services, so `followCodeEditorFindHistory` runs before the runtime's other
-calls and makes an editor that never shows. Its `CodeEditorStorageService` holds what Monaco stores
-in memory, as Monaco's own does, apart from those two histories: they are the shown Workspace's, as
-VS Code's are the workspace's, with VS Code's 100 texts of each box at most. A find widget that a
-change of Workspace leaves showing offers the other Workspace's texts until a text joins its own.
+Monaco keeps what its find widgets' boxes held in one history of each box for the page, and their
+options, in its storage service. It takes a page's own storage service only with the first editor,
+made before anything else needs its services, so `followCodeEditorFindHistory` runs before the
+runtime's other calls and makes an editor that never shows. Its `CodeEditorStorageService` holds what
+Monaco stores in memory, as Monaco's own does, apart from those two histories and the four options:
+they are the shown Workspace's, as VS Code's are the workspace's, with VS Code's 100 texts of each box
+at most. A find widget that a change of Workspace leaves showing offers the other Workspace's texts
+until a text joins its own. Its options are read as its editor takes a text of the Workspace shown
+next, in the commit that shows it, so the page says which Workspace that is as Monaco asks.
 
 The record may live in [browser storage](../../../docs/frontend/browser-storage.md): it stays on this
-device, losing it only empties what the boxes offer, `code-editor-find-history-storage.ts` bounds it,
-and it goes with its Workspace. It holds only what the person typed into the find widgets of file
-editors. The commit box has no find widget, and nothing asks for a password or passphrase in a Monaco
-editor.
+device, losing it only empties what the boxes offer and turns the options off,
+`code-editor-find-history-storage.ts` bounds it, and it goes with its Workspace. It holds only what the
+person typed into the find widgets of file editors and which options are on. The commit box has no find
+widget, and nothing asks for a password or passphrase in a Monaco editor.
 
 ## Multi-diff
 
