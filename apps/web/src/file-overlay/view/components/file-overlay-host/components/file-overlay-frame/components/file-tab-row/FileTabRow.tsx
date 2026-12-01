@@ -1,8 +1,16 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
-import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import {
+	useMemo,
+	useRef,
+	useSyncExternalStore,
+	type KeyboardEvent,
+	type MouseEvent,
+	type ReactNode,
+} from 'react';
 
+import { FILE_DRAG } from '../../../../../../../../file-drag';
 import { fileTabName } from '../../../../../../../fileTabName';
 import {
 	fileTabFile,
@@ -12,10 +20,12 @@ import {
 	splitFileTabPath,
 } from '../../../../../../../model';
 import {
+	useFileOverlayHostChanges,
 	useFileOverlayHostCommands,
 	useFileOverlayHostHandContentFocus,
 	useFileOverlayHostPlatform,
 	useFileOverlayHostStore,
+	useFileOverlayHostWorkspaceId,
 } from '../../../../contexts/file-overlay-host-store';
 import { fileTabDomId } from '../../utils/fileTabDomId';
 import { FileTab } from './components/file-tab/FileTab';
@@ -36,6 +46,10 @@ interface FileTabRowProps {
 	readonly panelId: string;
 	/** False while picture-in-picture hides the row. */
 	readonly shown: boolean;
+}
+
+function subscribeToNothing(): () => void {
+	return () => undefined;
 }
 
 /** The tab a key moves the focus to from the tab at `index`; VS Code's tabs do not wrap. */
@@ -62,8 +76,9 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
  * hidden, so the row stays the height of the Tab bar; the wheel, a sideways swipe and the keys still
  * scroll it, and the active tab always scrolls into view. The keys move along the row and show each
  * tab they reach, and Enter or Space gives the keys to the content of the focused one. Each tab has
- * VS Code's tab menu, and a drag along the row moves a tab while the others slide out of its way. The row's free end has VS
- * Code's tab bar menu, and a double-click there opens a new text file.
+ * VS Code's tab menu, and a drag along the row moves a tab while the others slide out of its way; one
+ * onto a terminal types its file's path there. The row's free end has VS Code's tab bar menu, and a
+ * double-click there opens a new text file.
  */
 export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -78,7 +93,22 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 	const order = JSON.stringify(tabs.tabs.map((tab) => tab.id));
 	useFileTabRowWheel(rowReference);
 	useFileTabReveal(rowReference, listReference, tabs.activeId, order);
+	const changes = useFileOverlayHostChanges();
+	const workspaceId = useFileOverlayHostWorkspaceId();
+	const rules = useSyncExternalStore(
+		changes?.subscribe ?? subscribeToNothing,
+		() => changes?.place()?.rules ?? null,
+	);
 	useFileTabDrag({
+		carry: (tabId) => {
+			const tab = tabs.tabs.find(({ id }) => id === tabId);
+			const file = tab === undefined ? null : fileTabFile(tab.input);
+			if (file === null || rules === null) return null;
+			const { path } = file.resource;
+			// The overlay that shows it already has nothing to open.
+			const carried = { files: [], paths: [path], rules, workspaceId };
+			return FILE_DRAG.carry(carried, splitFileTabPath(path).name);
+		},
 		handContentFocus,
 		listReference,
 		moveTab: (tabId, index) => commands.moveTab(tabId, index, 'pointer'),

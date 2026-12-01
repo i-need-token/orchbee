@@ -1,9 +1,12 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
+import type { PointerDragCargo } from '../../../../../../../../../pointer-drag';
 import { followFileTabPress, type FileTabGesture } from '../utils/followFileTabPress';
 
 interface FileTabDragOptions {
+	/** What a tab carries to the places outside the row that take it; null for nothing. */
+	readonly carry: (tabId: string) => PointerDragCargo | null;
 	/** Gives a tab's content the keys that the tab holds, as a click on the tab does. */
 	readonly handContentFocus: (tabId: string, tab: HTMLElement) => void;
 	/** The tab list, whose children are the row's tabs in its order. */
@@ -21,11 +24,13 @@ interface FileTabDragOptions {
 
 /**
  * Lets the pointer reorder the row's tabs by dragging one along it, with the squeeze motion of the
- * direct reorder vocabulary; the release runs the move. The press showed the tab, and once the drag
- * ends its content has the keys, as after a click. A touch scrolls the row instead, and a press on a
- * tab's button or a Control-press on a Mac never drags.
+ * direct reorder vocabulary; the release runs the move. Where something outside the row takes what
+ * the tab carries, as a terminal takes its file's path, the release drops it there instead. The press
+ * showed the tab, and once any other drag ends its content has the keys, as after a click. A touch
+ * scrolls the row instead, and a press on a tab's button or a Control-press on a Mac never drags.
  */
 export function useFileTabDrag({
+	carry,
 	handContentFocus,
 	listReference,
 	moveTab,
@@ -35,9 +40,9 @@ export function useFileTabDrag({
 	tabs,
 }: FileTabDragOptions): void {
 	const gesture = useRef<FileTabGesture | null>(null);
-	const latest = useRef({ handContentFocus, moveTab, platform, tabs });
+	const latest = useRef({ carry, handContentFocus, moveTab, platform, tabs });
 	useLayoutEffect(() => {
-		latest.current = { handContentFocus, moveTab, platform, tabs };
+		latest.current = { carry, handContentFocus, moveTab, platform, tabs };
 	});
 	useLayoutEffect(() => {
 		gesture.current?.rowChanged();
@@ -64,6 +69,7 @@ export function useFileTabDrag({
 			const pressedId = latest.current.tabs[place]?.id;
 			let started: FileTabGesture | null = null;
 			started = followFileTabPress({
+				carry: () => (pressedId === undefined ? null : latest.current.carry(pressedId)),
 				list,
 				onDragEnd: () => {
 					if (pressedId !== undefined) latest.current.handContentFocus(pressedId, pressed);

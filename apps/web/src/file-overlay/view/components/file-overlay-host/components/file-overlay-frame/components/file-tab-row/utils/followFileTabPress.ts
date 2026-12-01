@@ -1,5 +1,6 @@
 import { holdDragCursor } from '@orchbee/ui/components';
 
+import { PointerDragCarrier, type PointerDragCargo } from '../../../../../../../../../pointer-drag';
 import { squeezeFileTabs, type FileTabSlot } from './squeezeFileTabs';
 
 /** The Tab Strip's threshold: a press turns into a drag once the pointer travels farther. */
@@ -22,9 +23,14 @@ export interface FileTabGesture {
 }
 
 interface FileTabPressOptions {
+	/** What the pressed tab carries to the places outside the row that take it; null for nothing. */
+	readonly carry: () => PointerDragCargo | null;
 	/** The tab list, whose children are the row's tabs in its order. */
 	readonly list: HTMLElement;
-	/** Called as the pointer lets go of the tab it dragged, before any move, or the drag is cancelled. */
+	/**
+	 * Called as the pointer lets go of the tab it dragged, before any move, or the drag is cancelled;
+	 * never as what the tab carries drops elsewhere.
+	 */
 	readonly onDragEnd: () => void;
 	/** Called once the gesture is over and every tab stands in its slot. */
 	readonly onEnd: () => void;
@@ -50,9 +56,11 @@ function swallowEvent(event: Event): void {
  * the row scrolls while the pointer holds one of its ends, and the `grabbing` cursor shows
  * everywhere. Every key belongs to the drag, and Escape puts the tabs back, as the window losing
  * focus or the browser taking the pointer does. A release asks for the move, and the held tab lands
- * in its new place once the row shows it.
+ * in its new place once the row shows it. While the pointer is over a drop target that takes what
+ * the tab carries, the tabs stand in their slots, and a release drops it there.
  */
 export function followFileTabPress({
+	carry,
 	list,
 	onDragEnd,
 	onEnd,
@@ -82,6 +90,9 @@ export function followFileTabPress({
 	let heldLeft = 0;
 	let shownListLeft = 0;
 	let frame: number | null = null;
+	let carrier: PointerDragCarrier | null = null;
+	// Whether a release now would drop what the tab carries.
+	let carried = false;
 	let captured = false;
 	let releaseCursor: (() => void) | null = null;
 
@@ -95,7 +106,11 @@ export function followFileTabPress({
 	/** Moves every tab to where the pointer puts the held one. */
 	const show = (): void => {
 		shownListLeft = list.getBoundingClientRect().left;
-		const squeeze = squeezeFileTabs(slots, held, clientX - grab - shownListLeft, gap);
+		carried = carrier?.accepts === true;
+		// The held tab slides into its slot, and out of it as the drag returns to the row.
+		pressed.setAttribute('data-reorder', carried ? 'landing' : 'held');
+		const start = carried ? (slots[held]?.start ?? 0) : clientX - grab - shownListLeft;
+		const squeeze = squeezeFileTabs(slots, held, start, gap);
 		index = squeeze.index;
 		heldLeft = shownListLeft + (slots[held]?.start ?? 0) + (squeeze.offsets[held] ?? 0);
 		for (const [place, tab] of tabs.entries()) setOffset(tab, squeeze.offsets[place] ?? 0);
@@ -103,14 +118,19 @@ export function followFileTabPress({
 	/** Scrolls the row while the pointer holds one of its ends, the faster the farther in it goes. */
 	const tick = (): void => {
 		frame = view.requestAnimationFrame(tick);
-		const bounds = row.getBoundingClientRect();
-		const edge = Math.min(bounds.height, bounds.width / 4);
-		const before = Math.min(edge, bounds.left + edge - clientX);
-		const after = Math.min(edge, clientX - (bounds.right - edge));
-		if (before > 0) row.scrollLeft -= Math.ceil(before / 4);
-		else if (after > 0) row.scrollLeft += Math.ceil(after / 4);
+		carrier?.follow();
+		const accepted = carrier?.accepts === true;
+		if (!accepted) {
+			const bounds = row.getBoundingClientRect();
+			const edge = Math.min(bounds.height, bounds.width / 4);
+			const before = Math.min(edge, bounds.left + edge - clientX);
+			const after = Math.min(edge, clientX - (bounds.right - edge));
+			if (before > 0) row.scrollLeft -= Math.ceil(before / 4);
+			else if (after > 0) row.scrollLeft += Math.ceil(after / 4);
+		}
 		// The row scrolled, by this or by the wheel: the held tab stays under the pointer.
-		if (list.getBoundingClientRect().left !== shownListLeft) show();
+		const scrolled = list.getBoundingClientRect().left !== shownListLeft;
+		if (scrolled || accepted !== carried) show();
 	};
 	/** Lets go of the pointer, the keys and the cursor. */
 	const stopFollowing = (): void => {
@@ -177,6 +197,11 @@ export function followFileTabPress({
 		view.addEventListener('pointerdown', settle, true);
 		view.addEventListener('pointercancel', settle, true);
 	};
+	/** Leaves the drop target under the pointer, if any. */
+	const letGo = (): void => {
+		carrier?.cancel();
+		carrier = null;
+	};
 	/** Ends the press without a move: a drag puts its tabs back, and a press stays a click. */
 	function cancel(): void {
 		if (phase === 'armed') {
@@ -186,16 +211,18 @@ export function followFileTabPress({
 		}
 		if (phase !== 'dragging') return;
 		stopFollowing();
+		letGo();
 		onDragEnd();
 		for (const tab of tabs) setOffset(tab, 0);
 		land();
 		swallowReleaseClick();
 	}
-	/** Starts the drag, unless the row has nothing to reorder. */
-	const latch = (): boolean => {
+	/** Starts the drag, unless the row has nothing to reorder and the tab nothing to carry. */
+	const latch = (event: PointerEvent): boolean => {
 		tabs = [...list.querySelectorAll<HTMLElement>(':scope > [role="tab"]')];
 		held = tabs.indexOf(pressed);
-		if (held < 0 || tabs.length < 2) return false;
+		const cargo = held < 0 ? null : carry();
+		if (held < 0 || (tabs.length < 2 && cargo === null)) return false;
 		// Measured now, as the row may have scrolled to show the tab once the press made it active.
 		grab = originX - pressed.getBoundingClientRect().left;
 		const listLeft = list.getBoundingClientRect().left;
@@ -221,6 +248,14 @@ export function followFileTabPress({
 		view.addEventListener('keyup', onKey, true);
 		view.addEventListener('blur', cancel);
 		list.addEventListener('lostpointercapture', cancel);
+		if (cargo !== null) {
+			carrier = new PointerDragCarrier({
+				cargo,
+				label: 'over-targets',
+				ownerDocument,
+				pointer: event,
+			});
+		}
 		frame = view.requestAnimationFrame(tick);
 		phase = 'dragging';
 		return true;
@@ -236,12 +271,14 @@ export function followFileTabPress({
 		clientX = event.clientX;
 		if (phase === 'armed') {
 			if (Math.hypot(clientX - originX, event.clientY - originY) <= DRAG_THRESHOLD) return;
-			if (!latch()) {
+			if (!latch(event)) {
 				cancel();
 				return;
 			}
 		}
 		event.preventDefault();
+		carrier?.move(event);
+		carrier?.follow();
 		show();
 	}
 	function onPointerUp(event: PointerEvent): void {
@@ -251,9 +288,18 @@ export function followFileTabPress({
 			return;
 		}
 		clientX = event.clientX;
+		carrier?.move(event);
+		carrier?.follow();
 		show();
 		stopFollowing();
 		swallowClick();
+		if (carried) {
+			carrier?.drop();
+			carrier = null;
+			land();
+			return;
+		}
+		letGo();
 		onDragEnd();
 		if (index === held) {
 			land();
@@ -282,6 +328,7 @@ export function followFileTabPress({
 		swallowEvent(event);
 		const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 		if (event.type === 'keydown' && event.key === 'Escape' && plain) cancel();
+		else carrier?.hold(event);
 	}
 
 	view.addEventListener('pointermove', onPointerMove, true);
@@ -292,6 +339,7 @@ export function followFileTabPress({
 	return {
 		dispose: () => {
 			stopFollowing();
+			letGo();
 			finish();
 		},
 		rowChanged: () => {
@@ -299,6 +347,7 @@ export function followFileTabPress({
 			if (phase === 'dragging') {
 				// The tabs it measured changed: they go back at once, and the press ends quietly.
 				stopFollowing();
+				letGo();
 				finish();
 				swallowReleaseClick();
 				return;

@@ -1,5 +1,6 @@
 export { PointerDragKind } from './pointer-drag-cargo';
 export type { PointerDragCargo } from './pointer-drag-cargo';
+export { PointerDragCarrier } from './PointerDragCarrier';
 export type {
 	PointerDrag,
 	PointerDragModifiers,

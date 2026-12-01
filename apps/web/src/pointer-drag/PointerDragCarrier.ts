@@ -1,0 +1,133 @@
+import { attachCargo, type PointerDragCargo } from './pointer-drag-cargo';
+import type {
+	PointerDrag,
+	PointerDragModifiers,
+	PointerDragPoint,
+	PointerDropTarget,
+} from './pointer-drag-types';
+import { dropTargetAt } from './pointer-drop-targets';
+import styles from './PointerDragLabel.module.css';
+import { pointerDragModifiers } from './pointerDragModifiers';
+
+/** How far right of and below the pointer the label sits, as VS Code places its drag image. */
+const LABEL_OFFSET = 10;
+
+/** On the label while a drop where the pointer is would copy. */
+const COPY_ATTRIBUTE = 'data-copy';
+
+/** A drag's own record, which its targets see as a `PointerDrag`. */
+class ActivePointerDrag implements PointerDrag {
+	readonly label: string;
+	modifiers: PointerDragModifiers;
+
+	constructor(label: string, modifiers: PointerDragModifiers) {
+		this.label = label;
+		this.modifiers = modifiers;
+	}
+}
+
+interface PointerDragCarrierOptions {
+	readonly cargo: PointerDragCargo;
+	/** Where the label shows: beside the pointer wherever it is, or only where a drop would land. */
+	readonly label: 'always' | 'over-targets';
+	readonly ownerDocument: Document;
+	/** The pointer's event as the drag starts. */
+	readonly pointer: MouseEvent;
+}
+
+/**
+ * What a drag carries, under a pointer its source follows: the label beside the pointer, and the drop
+ * target there, found through `elementFromPoint`, which hears the drag whenever `follow` runs. Either
+ * `drop` or `cancel` ends it.
+ */
+export class PointerDragCarrier {
+	/** Where the target under the pointer last accepted the drag; null while it refuses. */
+	private accepted: PointerDragPoint | null = null;
+	private clientX = 0;
+	private clientY = 0;
+	private readonly drag: ActivePointerDrag;
+	private readonly label: HTMLElement;
+	private readonly options: PointerDragCarrierOptions;
+	private target: PointerDropTarget | null = null;
+
+	public constructor(options: PointerDragCarrierOptions) {
+		const { cargo, ownerDocument, pointer } = options;
+		this.options = options;
+		this.drag = new ActivePointerDrag(cargo.label, pointerDragModifiers(pointer));
+		attachCargo(cargo, this.drag);
+		this.label = ownerDocument.createElement('div');
+		this.label.className = styles['label'] ?? '';
+		this.label.setAttribute('aria-hidden', 'true');
+		this.label.textContent = cargo.label;
+		this.move(pointer);
+		ownerDocument.body.append(this.label);
+		this.follow();
+	}
+
+	/** Whether a drop where the pointer is would land. */
+	public get accepts(): boolean {
+		return this.accepted !== null;
+	}
+
+	/** Takes the pointer's place and the keys held, which the target hears as `follow` next runs. */
+	public move(pointer: MouseEvent): void {
+		this.clientX = pointer.clientX;
+		this.clientY = pointer.clientY;
+		this.drag.modifiers = pointerDragModifiers(pointer);
+		this.label.style.setProperty(
+			'--ob-comp-pointer-drag-label-inline-start',
+			`${this.clientX + LABEL_OFFSET}px`,
+		);
+		this.label.style.setProperty(
+			'--ob-comp-pointer-drag-label-block-start',
+			`${this.clientY + LABEL_OFFSET}px`,
+		);
+	}
+
+	/** Takes the keys held, which the target under the pointer hears at once. */
+	public hold(keys: KeyboardEvent): void {
+		this.drag.modifiers = pointerDragModifiers(keys);
+		this.follow();
+	}
+
+	/** Finds the target under the pointer and lets it hear the drag. */
+	public follow(): void {
+		const hit = dropTargetAt(this.options.ownerDocument, this.clientX, this.clientY);
+		if (this.target !== null && this.target !== hit?.target) this.leave();
+		let answer: boolean | 'copy' = false;
+		if (hit !== null) {
+			this.target = hit.target;
+			const point = { clientX: this.clientX, clientY: this.clientY, element: hit.element };
+			answer = hit.target.over(this.drag, point);
+			this.accepted = answer === false ? null : point;
+		}
+		this.label.toggleAttribute(COPY_ATTRIBUTE, answer === 'copy');
+		this.label.hidden = this.options.label === 'over-targets' && answer === false;
+	}
+
+	/** Ends the drag with a drop on the target under the pointer, where it last accepted one. */
+	public drop(): void {
+		const { accepted, target } = this;
+		this.label.remove();
+		if (target === null || accepted === null) {
+			this.leave();
+			return;
+		}
+		this.target = null;
+		this.accepted = null;
+		target.drop(this.drag, accepted);
+	}
+
+	/** Ends the drag without a drop. */
+	public cancel(): void {
+		this.label.remove();
+		this.leave();
+	}
+
+	private leave(): void {
+		const { target } = this;
+		this.target = null;
+		this.accepted = null;
+		target?.leave(this.drag);
+	}
+}

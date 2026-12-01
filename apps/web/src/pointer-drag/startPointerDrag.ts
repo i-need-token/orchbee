@@ -1,38 +1,13 @@
 import { holdDragCursor } from '@orchbee/ui/components';
 
-import { attachCargo, type PointerDragCargo } from './pointer-drag-cargo';
-import styles from './PointerDragLabel.module.css';
-import type {
-	PointerDrag,
-	PointerDragModifiers,
-	PointerDragPoint,
-	PointerDropTarget,
-} from './pointer-drag-types';
-import { dropTargetAt } from './pointer-drop-targets';
-import { pointerDragModifiers } from './pointerDragModifiers';
+import type { PointerDragCargo } from './pointer-drag-cargo';
+import { PointerDragCarrier } from './PointerDragCarrier';
 
 /** The Tab Strip's threshold: a press turns into a drag once the pointer travels farther. */
 const DRAG_THRESHOLD = 10;
 
-/** How far right of and below the pointer the label sits, as VS Code places its drag image. */
-const LABEL_OFFSET = 10;
-
-/** On the label while a drop where the pointer is would copy. */
-const COPY_ATTRIBUTE = 'data-copy';
-
 /** The bit of `PointerEvent.buttons` for the primary button. */
 const PRIMARY_BUTTON = 1;
-
-/** A drag's own record, which its targets see as a `PointerDrag`. */
-class ActivePointerDrag implements PointerDrag {
-	readonly label: string;
-	modifiers: PointerDragModifiers;
-
-	constructor(label: string, modifiers: PointerDragModifiers) {
-		this.label = label;
-		this.modifiers = modifiers;
-	}
-}
 
 /** Keeps a click from its element and from the browser's default action. */
 function swallowEvent(event: MouseEvent): void {
@@ -63,49 +38,14 @@ export function startPointerDrag(
 	const { pointerId } = press;
 	const originX = press.clientX;
 	const originY = press.clientY;
-	let clientX = originX;
-	let clientY = originY;
-	let drag: ActivePointerDrag | null = null;
-	let label: HTMLElement | null = null;
+	let carrier: PointerDragCarrier | null = null;
 	let captured = false;
 	let releaseCursor: (() => void) | null = null;
 	let frame: number | null = null;
-	let target: PointerDropTarget | null = null;
-	/** Where the target under the pointer last accepted the drag; null while it refuses. */
-	let accepted: PointerDragPoint | null = null;
 
-	const placeLabel = () => {
-		label?.style.setProperty(
-			'--ob-comp-pointer-drag-label-inline-start',
-			`${clientX + LABEL_OFFSET}px`,
-		);
-		label?.style.setProperty(
-			'--ob-comp-pointer-drag-label-block-start',
-			`${clientY + LABEL_OFFSET}px`,
-		);
-	};
-	/** Finds the target under the pointer and lets it hear the drag. */
-	const follow = (active: ActivePointerDrag) => {
-		const hit = dropTargetAt(ownerDocument, clientX, clientY);
-		if (target !== null && target !== hit?.target) {
-			const left = target;
-			target = null;
-			accepted = null;
-			left.leave(active);
-		}
-		if (hit === null) {
-			label?.removeAttribute(COPY_ATTRIBUTE);
-			return;
-		}
-		target = hit.target;
-		const point = { clientX, clientY, element: hit.element };
-		const answer = hit.target.over(active, point);
-		accepted = answer === false ? null : point;
-		label?.toggleAttribute(COPY_ATTRIBUTE, answer === 'copy');
-	};
 	const tick = () => {
 		frame = view.requestAnimationFrame(tick);
-		if (drag !== null) follow(drag);
+		carrier?.follow();
 	};
 	/** Swallows the click, or double click, that the release of this press is about to cause. */
 	const swallowClick = () => {
@@ -137,15 +77,12 @@ export function startPointerDrag(
 			cancel(false);
 			return;
 		}
-		clientX = event.clientX;
-		clientY = event.clientY;
-		if (drag !== null) {
+		if (carrier !== null) {
 			event.preventDefault();
-			drag.modifiers = pointerDragModifiers(event);
-			placeLabel();
+			carrier.move(event);
 			return;
 		}
-		if (Math.hypot(clientX - originX, clientY - originY) <= DRAG_THRESHOLD) return;
+		if (Math.hypot(event.clientX - originX, event.clientY - originY) <= DRAG_THRESHOLD) return;
 		const cargo = start();
 		if (cargo === null) {
 			stop();
@@ -155,34 +92,24 @@ export function startPointerDrag(
 	};
 	const onPointerUp = (event: PointerEvent) => {
 		if (event.pointerId !== pointerId) return;
-		const active = drag;
+		const active = carrier;
 		if (active === null) {
 			stop();
 			return;
 		}
-		clientX = event.clientX;
-		clientY = event.clientY;
-		active.modifiers = pointerDragModifiers(event);
-		follow(active);
-		const landed = target;
-		const point = accepted;
-		target = null;
+		active.move(event);
+		active.follow();
 		stop();
 		swallowClick();
-		if (landed !== null) {
-			if (point === null) landed.leave(active);
-			else landed.drop(active, point);
-		}
+		active.drop();
 		end?.();
 	};
 	const onKey = (event: KeyboardEvent) => {
-		const active = drag;
-		if (active === null) return;
+		if (carrier === null) return;
 		event.preventDefault();
 		event.stopPropagation();
-		active.modifiers = pointerDragModifiers(event);
 		if (event.type === 'keydown' && event.key === 'Escape') cancel(true);
-		else follow(active);
+		else carrier.hold(event);
 	};
 	/** The browser took the pointer, as for a touch that scrolls: no release follows. */
 	const onPointerCancel = (event: PointerEvent) => {
@@ -201,13 +128,10 @@ export function startPointerDrag(
 		if (event.target instanceof view.Node && holder.contains(event.target)) event.preventDefault();
 	};
 	const onSelectStart = (event: Event) => {
-		if (drag !== null) event.preventDefault();
+		if (carrier !== null) event.preventDefault();
 	};
 
 	const begin = (cargo: PointerDragCargo, event: PointerEvent) => {
-		const active = new ActivePointerDrag(cargo.label, pointerDragModifiers(event));
-		drag = active;
-		attachCargo(cargo, active);
 		try {
 			holder.setPointerCapture(pointerId);
 			captured = true;
@@ -215,16 +139,10 @@ export function startPointerDrag(
 			// The pointer is gone, or the host keeps no capture; the window still hears its release.
 		}
 		releaseCursor = holdDragCursor(ownerDocument);
-		label = ownerDocument.createElement('div');
-		label.className = styles['label'] ?? '';
-		label.setAttribute('aria-hidden', 'true');
-		label.textContent = cargo.label;
-		placeLabel();
-		ownerDocument.body.append(label);
 		view.addEventListener('keydown', onKey, true);
 		view.addEventListener('keyup', onKey, true);
 		view.addEventListener('blur', onBlur);
-		follow(active);
+		carrier = new PointerDragCarrier({ cargo, label: 'always', ownerDocument, pointer: event });
 		frame = view.requestAnimationFrame(tick);
 	};
 	/**
@@ -232,12 +150,10 @@ export function startPointerDrag(
 	 * without a click.
 	 */
 	const cancel = (pressed: boolean) => {
-		const active = drag;
-		const left = target;
-		target = null;
+		const active = carrier;
 		stop();
 		if (active === null) return;
-		left?.leave(active);
+		active.cancel();
 		if (pressed) awaitRelease();
 		end?.();
 	};
@@ -263,10 +179,7 @@ export function startPointerDrag(
 		}
 		releaseCursor?.();
 		releaseCursor = null;
-		label?.remove();
-		label = null;
-		drag = null;
-		accepted = null;
+		carrier = null;
 	};
 
 	view.addEventListener('pointermove', onPointerMove, true);
