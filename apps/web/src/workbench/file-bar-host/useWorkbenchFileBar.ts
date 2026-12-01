@@ -885,8 +885,8 @@ export function useWorkbenchFileBar({
 		if (placementForFocus !== 'hidden') setViewFocusRequest(0);
 		setPlacementForFocus(placement);
 	}
-	// Keys the File Bar held as it left its place go to its active view where it shows next, or to the
-	// terminal while it shows nowhere, unless a file's tab or a surface over the content took them.
+	// Keys the File Bar held as it left its place go to its active view where it shows next, or to what
+	// shows in front while it shows nowhere, unless a file's tab or a surface over the content took them.
 	const placed = React.useRef(placement);
 	React.useLayoutEffect(() => {
 		if (placed.current === placement) return;
@@ -896,8 +896,8 @@ export function useWorkbenchFileBar({
 		keysWentToFile.current = false;
 		if (!focusLeft) return;
 		if (placement !== 'hidden') setViewFocusRequest((request) => request + 1);
-		else if (!surfacesOverContent) focusTerminal();
-	}, [focusTerminal, placement, surfacesOverContent]);
+		else if (!surfacesOverContent) returnFocus();
+	}, [placement, returnFocus, surfacesOverContent]);
 	// The shown File Bar takes its place in the region cycle, where its active view takes the keys.
 	React.useEffect(() => {
 		if (!shown) return undefined;
