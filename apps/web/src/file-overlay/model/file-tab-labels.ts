@@ -8,15 +8,14 @@ export interface FileComparisonTab {
 	readonly sameName: boolean;
 }
 
-/** What a tab reads: its file's name, and the folder part that tells it from tabs of the same name. */
-export interface FileTabLabel {
-	/** Empty unless another tab shows the same name from another folder. */
-	readonly description: string;
+/** A tab of a file or of a change to one: what it reads, and the path of its file. */
+export interface FileFolderTab {
 	readonly name: string;
+	readonly path: string;
 }
 
 /** Where the Workspace's files are: its root, null without one, and how its machine spells paths. */
-interface FileTabPlace {
+export interface FileTabPlace {
 	readonly root: string | null;
 	readonly rules: FilePathRules;
 }
@@ -56,39 +55,41 @@ export function fileTabFolder(path: string, place: FileTabPlace | null): string 
 }
 
 /**
- * Labels the row's tabs as VS Code's tabs do by default: each shows its file's name, and tabs that
- * share a name show the shortest part of their folders that no other of those folders contains.
+ * The folders that tell the row's tabs apart, as VS Code's tabs show them by default: tabs that read
+ * the same show the shortest part of their folders that no other of those folders contains. Empty
+ * for every other tab, and for null, a tab that no folder tells apart.
  */
-export function fileTabLabels(
-	paths: readonly string[],
+export function fileFolderDescriptions(
+	tabs: readonly (FileFolderTab | null)[],
 	place: FileTabPlace | null,
-): readonly FileTabLabel[] {
-	const parts = paths.map((path) => ({
-		folder: fileTabFolder(path, place),
-		name: splitFileTabPath(path).name,
-	}));
-	const labels = parts.map((part) => ({ description: '', name: part.name }));
-	const byName = new Map<string, number[]>();
-	parts.forEach((part, index) => {
-		const indexes = byName.get(part.name);
-		if (indexes === undefined) byName.set(part.name, [index]);
-		else indexes.push(index);
-	});
-	for (const indexes of byName.values()) {
-		if (indexes.length < 2) continue;
-		const folders = [...new Set(indexes.map((index) => parts[index]?.folder ?? ''))];
-		// Tabs of one name in one folder need no description to tell them apart.
-		if (folders.length < 2) continue;
-		const descriptions = shortenFolders(folders, place);
-		for (const index of indexes) {
-			const folder = parts[index]?.folder ?? '';
-			labels[index] = {
-				description: descriptions[folders.indexOf(folder)] ?? folder,
-				name: parts[index]?.name ?? '',
-			};
-		}
+): readonly string[] {
+	const parts = tabs.map((tab) =>
+		tab === null ? null : { folder: fileTabFolder(tab.path, place), name: tab.name },
+	);
+	const foldersByName = new Map<string, Set<string>>();
+	for (const part of parts) {
+		if (part === null) continue;
+		const folders = foldersByName.get(part.name) ?? new Set();
+		foldersByName.set(part.name, folders.add(part.folder));
 	}
-	return labels;
+	const told = new Map<string, ReadonlyMap<string, string>>();
+	for (const [name, shared] of foldersByName) {
+		// Tabs of one name in one folder need no description to tell them apart.
+		if (shared.size < 2) continue;
+		const folders = [...shared];
+		const short = shortenFolders(folders, place);
+		told.set(name, new Map(folders.map((folder, index) => [folder, short[index] ?? folder])));
+	}
+	return parts.map((part) => (part === null ? '' : (told.get(part.name)?.get(part.folder) ?? '')));
+}
+
+/** Both folders of a comparison, as VS Code's diff editor tells them; empty beside a new file's. */
+export function fileComparisonFolders(
+	[left, right]: FileComparisonTab['folders'],
+	place: FileTabPlace | null,
+): string {
+	if (left === null || right === null) return '';
+	return left === right ? right : shortenFolders([left, right], place).join(' - ');
 }
 
 /**
@@ -110,11 +111,10 @@ export function fileComparisonDescriptions(
 	return tabs.map((tab) => {
 		if (tab === null) return null;
 		const { folders, name, sameName } = tab;
-		const [left, right] = folders;
-		if (left === null || right === null) return '';
 		const told = (folderPairs.get(name)?.size ?? 0) === 1;
-		if (told && (!sameName || left === right)) return '';
-		return left === right ? right : shortenFolders([left, right], place).join(' - ');
+		return told && (!sameName || folders[0] === folders[1])
+			? ''
+			: fileComparisonFolders(folders, place);
 	});
 }
 

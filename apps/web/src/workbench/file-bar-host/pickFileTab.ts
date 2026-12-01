@@ -1,7 +1,7 @@
 import { fileOverlayMessages, type IntlShape } from '@orchbee/i18n';
 
 import {
-	fileTabFolder,
+	fileTabDescription,
 	fileTabIcon,
 	fileTabName,
 	fileTabPath,
@@ -40,10 +40,7 @@ function tabsInOrder({ recent, tabs }: FileTabs, order: FileTabPickOptions['orde
 	return order === 'recent' ? [...recent] : tabs.map(({ id }) => id);
 }
 
-/**
- * A tab by its file's name, icon and folder, or what is no file by its own name and icon, the preview
- * in italics.
- */
+/** A tab by its name, its file's icon or its own, and what tells it beside its name, the preview in italics. */
 function tabEntry(
 	tab: FileTab,
 	preview: boolean,
@@ -62,7 +59,7 @@ function tabEntry(
 				label: intl.formatMessage(fileOverlayMessages.closeEditor),
 			},
 		],
-		description: icon === null ? fileTabFolder(path, place) : '',
+		description: fileTabDescription(tab, place),
 		icon: icon === null ? { kind: 'file', name, path } : { kind: 'product', name: icon },
 		id,
 		italic: preview,

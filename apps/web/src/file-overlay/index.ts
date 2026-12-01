@@ -15,8 +15,8 @@ export type {
 } from './file-overlay-actions';
 export {
 	fileChangesMoved,
+	fileTabDescription,
 	fileTabFile,
-	fileTabFolder,
 	fileTabIcon,
 	fileTabId,
 	fileTabMoves,

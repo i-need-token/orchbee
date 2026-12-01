@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { fileTabLabels } from '../file-tab-labels';
+import { fileFolderDescriptions } from '../file-tab-labels';
 
 interface GeneratedFile {
 	readonly drive: 'C' | 'D';
@@ -29,6 +29,10 @@ function pathOf(file: GeneratedFile): string {
 	}
 }
 
+function tabOf(file: GeneratedFile): { readonly name: string; readonly path: string } {
+	return { name: file.name, path: pathOf(file) };
+}
+
 /** Which folder holds the file, independent of how its path spells it. */
 function folderOf(file: GeneratedFile): string {
 	return `${file.style}:${file.style === 'drive' ? file.drive : ''}:${file.folders.join('/')}`;
@@ -36,20 +40,19 @@ function folderOf(file: GeneratedFile): string {
 
 const rowArbitrary = fc.array(fileArbitrary, { maxLength: 8, minLength: 1 });
 
-describe('fileTabLabels', () => {
-	it('names each tab by its file and describes exactly the names that several folders share', () => {
+describe('fileFolderDescriptions', () => {
+	it('describes exactly the names that several folders share', () => {
 		fc.assert(
 			fc.property(rowArbitrary, (files) => {
-				const labels = fileTabLabels(files.map(pathOf), null);
+				const descriptions = fileFolderDescriptions(files.map(tabOf), null);
 				files.forEach((file, index) => {
-					expect(labels[index]?.name).toBe(file.name);
 					const sharing = files.filter((other) => other.name === file.name);
 					const folders = new Set(sharing.map(folderOf));
-					expect(labels[index]?.description === '').toBe(folders.size < 2);
+					expect(descriptions[index] === '').toBe(folders.size < 2);
 					files.forEach((other, otherIndex) => {
 						if (other.name !== file.name) return;
 						// Two tabs of one name read the same exactly when their files share a folder.
-						expect(labels[index]?.description === labels[otherIndex]?.description).toBe(
+						expect(descriptions[index] === descriptions[otherIndex]).toBe(
 							folderOf(file) === folderOf(other),
 						);
 					});
@@ -58,7 +61,7 @@ describe('fileTabLabels', () => {
 		);
 	});
 
-	it('labels a tab the same wherever it stands in the row', () => {
+	it('describes a tab the same wherever it stands in the row', () => {
 		const rowAndOrder = rowArbitrary.chain((files) =>
 			fc.tuple(
 				fc.constant(files),
@@ -67,12 +70,11 @@ describe('fileTabLabels', () => {
 		);
 		fc.assert(
 			fc.property(rowAndOrder, ([files, reordered]) => {
-				const labelOf = (row: readonly GeneratedFile[]) => {
-					const paths = row.map(pathOf);
-					const labels = fileTabLabels(paths, null);
-					return new Map(paths.map((path, index) => [path, labels[index]]));
+				const descriptionOf = (row: readonly GeneratedFile[]) => {
+					const descriptions = fileFolderDescriptions(row.map(tabOf), null);
+					return new Map(row.map((file, index) => [pathOf(file), descriptions[index]]));
 				};
-				expect(labelOf(reordered)).toStrictEqual(labelOf(files));
+				expect(descriptionOf(reordered)).toStrictEqual(descriptionOf(files));
 			}),
 		);
 	});
@@ -133,9 +135,10 @@ describe('fileTabLabels', () => {
 			['\\\\a\\b', '\\\\a\\c'],
 		],
 	])('describes the folders %j as %j', (folders, descriptions) => {
-		const paths = folders.map((folder) => `${folder}${folder.includes('\\') ? '\\' : '/'}x.ts`);
-		expect(fileTabLabels(paths, null).map((label) => label.description)).toStrictEqual(
-			descriptions,
-		);
+		const tabs = folders.map((folder) => ({
+			name: 'x.ts',
+			path: `${folder}${folder.includes('\\') ? '\\' : '/'}x.ts`,
+		}));
+		expect(fileFolderDescriptions(tabs, null)).toStrictEqual(descriptions);
 	});
 });

@@ -3,51 +3,35 @@ import { fileOverlayMessages, type IntlShape } from '@orchbee/i18n';
 import type { FileTabInput } from '../../../../../../../../file-tab-inputs';
 import {
 	fileComparisonDescriptions,
+	fileComparisonTab,
+	fileFolderDescriptions,
 	fileTabComparison,
-	fileTabFolder,
-	fileTabLabels,
 	fileTabPath,
-	isFileTabChangeList,
 	splitFileTabPath,
-	type FileComparisonTab,
+	type FileFolderTab,
 	type FileTab,
 } from '../../../../../../../../model';
 import type { FileOverlayPlace } from '../../../../../../../file-overlay-contract';
 
-/** Whether a tab's name already tells it from every file's, so that it takes no part in telling files apart. */
-function isNamedApart(input: FileTabInput): boolean {
-	return (
-		input.kind === 'git-output' ||
-		input.kind === 'markdown-preview' ||
-		input.kind === 'search-editor' ||
-		input.kind === 'search-file' ||
-		fileTabComparison(input) !== null
-	);
-}
-
-/** A compared text's name, and its folder as its labels tell it; null for a new file's. */
-function comparedText(
-	input: FileTabInput,
-	place: FileOverlayPlace | null,
-): { readonly folder: string | null; readonly name: string } {
+/** A tab of a file or of a change to one; null for one that its file's folder does not tell apart. */
+function folderTab(input: FileTabInput): FileFolderTab | null {
 	const path = fileTabPath(input);
-	const { folder, name } = splitFileTabPath(path);
-	return { folder: folder === '' ? null : fileTabFolder(path, place), name };
-}
-
-function comparisonTab(
-	input: FileTabInput,
-	place: FileOverlayPlace | null,
-): FileComparisonTab | null {
-	const compared = fileTabComparison(input);
-	if (compared === null || input.kind !== 'change') return null;
-	const left = comparedText(compared.left, place);
-	const right = comparedText(compared.right, place);
-	return {
-		folders: [left.folder, right.folder],
-		name: input.title,
-		sameName: left.name === right.name,
-	};
+	switch (input.kind) {
+		case 'change':
+			return fileTabComparison(input) === null ? { name: input.title, path } : null;
+		case 'commit-message':
+		case 'file':
+			return { name: splitFileTabPath(path).name, path };
+		case 'commit-diff':
+		case 'git-output':
+		case 'markdown-preview':
+		case 'multi-diff':
+		case 'search-editor':
+		case 'search-file':
+		case 'stash-diff':
+		case 'untitled':
+			return null;
+	}
 }
 
 /** The number that tells a new file named by its words from the others named by the same ones. */
@@ -66,17 +50,15 @@ export function fileTabDescriptions(
 	place: FileOverlayPlace | null,
 ): readonly string[] {
 	const comparisons = fileComparisonDescriptions(
-		tabs.map(({ input }) => comparisonTab(input, place)),
+		tabs.map(({ input }) => fileComparisonTab(input, place)),
 		place,
 	);
-	const files = fileTabLabels(
-		tabs.map(({ input }) => (isNamedApart(input) ? '' : fileTabPath(input))),
+	const files = fileFolderDescriptions(
+		tabs.map(({ input }) => folderTab(input)),
 		place,
 	);
-	return tabs.map((tab, index) =>
-		isFileTabChangeList(tab.input)
-			? ''
-			: (untitledDescription(tab, tabs) ?? comparisons[index] ?? files[index]?.description ?? ''),
+	return tabs.map(
+		(tab, index) => untitledDescription(tab, tabs) ?? comparisons[index] ?? files[index] ?? '',
 	);
 }
 

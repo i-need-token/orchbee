@@ -47,8 +47,8 @@ export { readFileOverlayPreviews, writeFileOverlayPreviews } from './file-overla
 export type { FileOverlayNarrowTier } from './overlay-mode';
 export {
 	fileComparisonDescriptions,
-	fileTabFolder,
-	fileTabLabels,
+	fileFolderDescriptions,
 	splitFileTabPath,
 } from './file-tab-labels';
-export type { FileComparisonTab } from './file-tab-labels';
+export type { FileFolderTab } from './file-tab-labels';
+export { fileComparisonTab, fileTabDescription } from './file-tab-description';
