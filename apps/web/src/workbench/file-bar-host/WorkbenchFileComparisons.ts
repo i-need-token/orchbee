@@ -7,7 +7,10 @@ import type { WorkbenchWorkspaceTabs } from './useWorkbenchFileOverlay';
 /** One of the two files a comparison shows. */
 export interface WorkbenchComparedFile {
 	/** The gesture that admits the file from outside the Workspace's root, as a tab's. */
-	readonly grant?: Parameters<FileOverlayOpenFile>[0]['grant'];
+	readonly grant?: Extract<
+		Parameters<FileOverlayOpenFile>[0],
+		{ readonly change: unknown }
+	>['grant'];
 	/** A file, a version of one, or a new file's text. */
 	readonly side: Extract<FileTabSide, { readonly kind: 'file' | 'git' | 'history' | 'untitled' }>;
 }

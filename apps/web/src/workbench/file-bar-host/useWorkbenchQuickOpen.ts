@@ -18,6 +18,7 @@ import * as React from 'react';
 import { FILE_OVERLAY_ACTION_IDS, fileTabFile } from '../../file-overlay';
 import {
 	FileQuickOpen,
+	foundFileToOpen,
 	type FileQuickOpenChoice,
 	type FileQuickOpenPrefix,
 	type FileSearchOpenTexts,
@@ -139,10 +140,11 @@ export function useWorkbenchQuickOpen({
 			actionRuntime.execute(FILE_OVERLAY_ACTION_IDS.goToLine, { value }, goToLineInvocation),
 		);
 	});
-	const activeFile = useMemoizedFn((id: string) => {
+	const activePath = useMemoizedFn((id: string) => {
 		const { tabs } = workspaceTabs(id).store.state.getState();
-		const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
-		return active === undefined ? null : (fileTabFile(active.input)?.resource ?? null);
+		const input = tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input;
+		if (input?.kind === 'untitled') return input.name;
+		return input === undefined ? null : (fileTabFile(input)?.resource.path ?? null);
 	});
 	const keysOf = useMemoizedFn((prefix: FileQuickOpenPrefix): string | undefined => {
 		switch (prefix) {
@@ -171,7 +173,7 @@ export function useWorkbenchQuickOpen({
 			sessions === null
 				? null
 				: new FileQuickOpen({
-						activeFile,
+						activePath,
 						canGoToLine,
 						goToLine,
 						keysOf,
@@ -183,7 +185,7 @@ export function useWorkbenchQuickOpen({
 						unsaved,
 					}),
 		[
-			activeFile,
+			activePath,
 			canGoToLine,
 			goToLine,
 			keysOf,
@@ -221,10 +223,10 @@ export function useWorkbenchQuickOpen({
 	) =>
 		openFile(
 			{
+				...foundFileToOpen(choice.resource),
 				focus,
 				grant: choice.granted ? 'quick-open' : undefined,
 				preview: false,
-				resource: choice.resource,
 				selection: choice.range ?? undefined,
 				workspaceId: choice.workspaceId,
 			},

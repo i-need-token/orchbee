@@ -4,7 +4,7 @@ import {
 	type FileTextFile,
 	type FileTextQuery,
 } from '../../file-session';
-import { compareSearchPaths } from '../model';
+import { compareSearchPaths, isNewFilePath } from '../model';
 import {
 	joinedTextSearchResults,
 	textSearchFileResult,
@@ -120,6 +120,24 @@ export class FoundFiles {
 			found,
 			rows.filter((row) => !found.dismissed.has(textSearchRowId(row))),
 		);
+	}
+
+	/**
+	 * Keeps those of the new files that tabs show, by key, with the words that name their tabs, and
+	 * answers whether that changed any.
+	 */
+	keepNewFiles(shown: ReadonlyMap<string, string | undefined>): boolean {
+		let changed = false;
+		for (const [key, found] of this.#files) {
+			const { file } = found;
+			if (!isNewFilePath(file.path)) continue;
+			const words = shown.get(key);
+			if (!shown.has(key)) this.#files.delete(key);
+			else if (file.words === words) continue;
+			else this.#files.set(key, { ...found, file: { ...file, words } });
+			changed = true;
+		}
+		return changed;
 	}
 
 	/** Takes out the files at or below deleted paths, and answers whether there were any. */

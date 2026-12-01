@@ -244,9 +244,7 @@ export class TextSearchReplaceUndo implements FileUndoElement {
 
 	#open(): ReadonlyMap<string, FileSearchOpenText> {
 		const { rules } = this.#options;
-		return new Map(
-			this.#options.openTexts().map((text) => [filePathKey(text.resource.path, rules), text]),
-		);
+		return new Map(this.#options.openTexts().map((text) => [filePathKey(text.path, rules), text]));
 	}
 
 	/** Where every file stands, in the order of the changes; a file not read stands changed. */

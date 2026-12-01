@@ -12,7 +12,7 @@ import {
 
 import type { FileOverlayOpenFile, FileTabSearchEditorProps } from '../../../../file-overlay';
 import { SEARCH_EDITOR_ACTION_IDS } from '../../../../file-search-actions';
-import { TYPING_DELAY, type SearchedBoxHistories } from '../../../model';
+import { foundFileToOpen, TYPING_DELAY, type SearchedBoxHistories } from '../../../model';
 import {
 	SearchBox,
 	searchBoxKey,
@@ -92,9 +92,9 @@ export function SearchEditorView({
 				const { place, resource } = target;
 				openFile(
 					{
+						...foundFileToOpen(resource),
 						focus: true,
 						preview: true,
-						resource,
 						selection:
 							place === null
 								? undefined

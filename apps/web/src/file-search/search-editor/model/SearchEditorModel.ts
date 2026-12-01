@@ -316,8 +316,10 @@ export class SearchEditorModel {
 		if (results === null || this.#root === null) return null;
 		const { path: root, rules } = this.#root;
 		const found = searchEditorTarget((line) => results.line(line), place);
-		const path = found === null ? null : searchEditorPath(found.label, root, rules);
-		if (found === null || path === null) return null;
+		if (found === null) return null;
+		const isNewFile = this.#openTexts().newFiles().has(found.label);
+		const path = isNewFile ? found.label : searchEditorPath(found.label, root, rules);
+		if (path === null) return null;
 		return {
 			place:
 				found.place === null

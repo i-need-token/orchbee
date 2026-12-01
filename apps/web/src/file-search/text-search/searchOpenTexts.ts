@@ -2,7 +2,6 @@ import {
 	filePathKey,
 	type FileContentVersion,
 	type FilePathRules,
-	type FileResource,
 	type FileResult,
 	type FileTextContextLine,
 	type FileTextFile,
@@ -97,12 +96,16 @@ interface FileSearchHighlights {
 	readonly moved: () => void;
 }
 
-/** A text file open in the overlay, whose model holds its text with the edits not saved yet. */
+/**
+ * A text open in the overlay, whose model holds it with the edits not saved yet: a file's, or a new
+ * file's, which no file holds yet.
+ */
 export interface FileSearchOpenText {
 	/** What saves the tab's file; null for a tab that cannot save it, as a read-only one. */
 	readonly document: FileSearchOpenDocument | null;
 	readonly model: FileSearchTextModel;
-	readonly resource: FileResource;
+	/** The file's path; for a new file, the name its tab is numbered by. */
+	readonly path: string;
 	/** Highlights matches in the text's editors in place of those before; null for none. */
 	highlight(highlights: FileSearchHighlights | null): void;
 }
@@ -110,12 +113,17 @@ export interface FileSearchOpenText {
 /** The texts of a Workspace's open tabs. */
 export interface FileSearchOpenTexts {
 	/**
-	 * The paths of the files the tabs show, in the row's order, shown yet or not, which Search only in
-	 * Open Editors searches.
+	 * The paths of the files the tabs show and the names of the new files, in the row's order, shown
+	 * yet or not, which Search only in Open Editors searches.
 	 */
 	files(): readonly string[];
 	/** The texts now, in the row's order. */
 	list(): readonly FileSearchOpenText[];
+	/**
+	 * The new files the tabs show, by the names they are numbered by, each with the words of its first
+	 * line that name its tab; undefined without any.
+	 */
+	newFiles(): ReadonlyMap<string, string | undefined>;
 	/** Calls `listener` after the list may have changed; the returned function stops following. */
 	subscribe(listener: () => void): () => void;
 }
@@ -199,9 +207,9 @@ export function searchOpenTexts(
 	const files: FileTextFile[] = [];
 	const keys = new Set<string>();
 	const asked = query.maxResults + 1;
-	for (const { model, resource } of texts) {
-		const key = filePathKey(resource.path, rules);
-		if (keys.has(key) || !admits(resource.path)) continue;
+	for (const { model, path } of texts) {
+		const key = filePathKey(path, rules);
+		if (keys.has(key) || !admits(path)) continue;
 		keys.add(key);
 		let found = model.findMatches(
 			query.pattern,
@@ -219,7 +227,7 @@ export function searchOpenTexts(
 			files.push({
 				context: contextOf(model, ranges, query.context),
 				matches: matchesOf(model, ranges, query.preview.charsPerLine),
-				path: resource.path,
+				path,
 			});
 		}
 		if (limitHit) return { files, keys, limitHit };

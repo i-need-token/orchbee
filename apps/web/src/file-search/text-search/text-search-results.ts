@@ -32,7 +32,10 @@ export interface TextSearchMatchRow {
 export interface TextSearchFileResult {
 	readonly key: string;
 	readonly matches: readonly TextSearchMatchRow[];
+	/** The file's path; for a new file, the name its tab is numbered by. */
 	readonly path: string;
+	/** The words of a new file's first line, which name its tab; undefined without any. */
+	readonly words?: string | undefined;
 }
 
 /** The files found in one place: a folder the search searched, or open files outside them. */

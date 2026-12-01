@@ -1,5 +1,6 @@
 export {
 	FILE_SEARCH_DEFAULT_EXCLUDES,
+	foundFileToOpen,
 	FuzzyItemComparer,
 	prepareFuzzyQuery,
 	scoreFuzzyItem,

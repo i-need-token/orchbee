@@ -1,7 +1,6 @@
 import {
 	filePathKey,
 	type FilePathRules,
-	type FileResource,
 	type FileRoot,
 	type FileRootEvent,
 	type FileWorkspaceSession,
@@ -34,8 +33,11 @@ export interface QuickSearchTexts extends QuickSearchRowTexts {
 }
 
 export interface QuickSearchRunOptions {
-	/** The file the overlay's active tab shows, whose matches come first; null for none. */
-	readonly activeFile: () => FileResource | null;
+	/**
+	 * The path of the file that the overlay's active tab shows, whose matches come first, or a new
+	 * file's name; null for none.
+	 */
+	readonly activePath: () => string | null;
 	/** The text the Workspace's open tabs hold, unsaved edits included. */
 	readonly openTexts: FileSearchOpenTexts;
 	readonly session: FileWorkspaceSession;
@@ -137,14 +139,15 @@ export class QuickSearchRun {
 		const searching = new AbortController();
 		this.#searching = searching;
 		const signal = AbortSignal.any([ask.signal, searching.signal]);
-		const { activeFile, openTexts, session, texts } = this.#options;
+		const { activePath, openTexts, session, texts } = this.#options;
 		const path = root.state === 'none' ? null : root.path;
 		const input = plainTextSearchInput(ask.pattern);
 		const { admits, query } = planTextSearch(input, path ?? '', rules, null);
 		const open = searchOpenTexts(openTexts.list(), query, admits, rules);
 		const found = new FoundFiles(query, rules);
 		found.add(open.files);
-		const first = filesOf(found, activeFile());
+		const active = activePath();
+		const first = filesOf(found, active === null ? null : filePathKey(active, rules));
 		const options = { root: path, rules, texts };
 		const firstEntries = quickSearchEntries(first, {
 			...options,
@@ -190,8 +193,8 @@ export class QuickSearchRun {
 }
 
 /** The files found, the active one first and the others in the Search view's order. */
-function filesOf(found: FoundFiles, active: FileResource | null): readonly TextSearchFileResult[] {
+function filesOf(found: FoundFiles, active: string | null): readonly TextSearchFileResult[] {
 	const files = found.results().groups.flatMap((group) => group.files);
-	const shown = files.find(({ key }) => key === active?.key);
+	const shown = files.find(({ key }) => key === active);
 	return shown === undefined ? files : [shown, ...files.filter((file) => file !== shown)];
 }

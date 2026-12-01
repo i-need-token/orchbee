@@ -21,11 +21,43 @@ interface WorkbenchOpenTextsOptions {
 	readonly store: FileOverlayStore;
 }
 
+type OpenDocument = NonNullable<FileSearchOpenText['document']>;
+
+/** The text that a tab's document holds, which it saves with `save`; none until it shows any. */
+function openText(
+	contents: FileTabContents,
+	document: FileTabTextDocument | null,
+	path: string,
+	save: (document: FileTabTextDocument) => ReturnType<OpenDocument['save']>,
+): FileSearchOpenText[] {
+	const state = document?.getState();
+	if (document === null || state?.kind !== 'text') return [];
+	const { model } = state;
+	return [
+		{
+			document: document.writable
+				? {
+						encoding: state.content.encoding,
+						model,
+						save: () => save(document),
+						unsaved: state.unsaved,
+					}
+				: null,
+			highlight: (highlights) => contents.getDocuments()?.highlightMatches(document, highlights),
+			model,
+			path,
+		},
+	];
+}
+
+/** A new file keeps what a replace edits unsaved, as VS Code saves no untitled editor. */
+const keepUnsaved: OpenDocument['save'] = () => Promise.resolve({ kind: 'ok', value: null });
+
 /**
- * The text documents a Workspace's tabs hold of its files, in the row's order, which Search reads as
- * VS Code searches the models of its open editors; a tab never shown holds none, and its file is read
- * from the disk, as a search editor's is, which holds its results alone. A replace edits the text of a
- * tab whose file can be written, and saves it as Save does.
+ * The text documents a Workspace's tabs hold of its files and of new ones, in the row's order, which
+ * Search reads as VS Code searches the models of its open editors; a tab never shown holds none, and
+ * its file is read from the disk, as a search editor's is, which holds its results alone. A replace
+ * edits the text of a tab whose file can be written, and saves it as Save does.
  */
 export function workbenchOpenTexts({
 	peek,
@@ -38,6 +70,7 @@ export function workbenchOpenTexts({
 		// A comparison names no file, as VS Code's diff editor has no resource of its own.
 		files: () =>
 			tabs().flatMap(({ input }) => {
+				if (input.kind === 'untitled') return [input.name];
 				const file = input.kind === 'change' ? null : fileTabFile(input);
 				return file === null ? [] : [file.resource.path];
 			}),
@@ -45,32 +78,24 @@ export function workbenchOpenTexts({
 			const contents = peek();
 			if (contents === null) return [];
 			const read = new Set<string>();
-			return tabs().flatMap(({ input }) => {
+			return tabs().flatMap(({ id, input }) => {
+				if (input.kind === 'untitled') {
+					return openText(contents, contents.textDocument(id), input.name, keepUnsaved);
+				}
 				const resource = input.kind === 'search-file' ? undefined : fileTabFile(input)?.resource;
 				if (resource === undefined || read.has(resource.key)) return [];
 				read.add(resource.key);
-				const document = contents.fileDocument(resource.key);
-				const state = document?.getState();
-				if (document === null || state?.kind !== 'text') return [];
-				const { model } = state;
-				return [
-					{
-						document: document.writable
-							? {
-									encoding: state.content.encoding,
-									model,
-									save: () => save(document, resource),
-									unsaved: state.unsaved,
-								}
-							: null,
-						highlight: (highlights) =>
-							contents.getDocuments()?.highlightMatches(document, highlights),
-						model,
-						resource,
-					},
-				];
+				return openText(contents, contents.fileDocument(resource.key), resource.path, (document) =>
+					save(document, resource),
+				);
 			});
 		},
+		newFiles: () =>
+			new Map(
+				tabs().flatMap(({ input, words }) =>
+					input.kind === 'untitled' ? [[input.name, words] as const] : [],
+				),
+			),
 		subscribe: (listener) => {
 			const contents = start();
 			if (contents === null) return () => undefined;

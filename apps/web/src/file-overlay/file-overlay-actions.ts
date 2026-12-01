@@ -144,9 +144,9 @@ export interface FileTextRange {
 type FileOverlayOpenGrant = 'os-open' | 'quick-open';
 
 /**
- * A file, a Markdown file's preview, a comparison, or a change Source Control or the Timeline opens,
- * to show in the shown Workspace's overlay, and how it opens. Callers name it through the catalog,
- * which types the open Action's input.
+ * A file, a Markdown file's preview, a new file, a comparison, or a change Source Control or the
+ * Timeline opens, to show in the shown Workspace's overlay, and how it opens. Callers name it through
+ * the catalog, which types the open Action's input.
  */
 type FileOverlayOpenInput = {
 	/**
@@ -221,6 +221,14 @@ type FileOverlayOpenInput = {
 			 * middle, as VS Code's `selection` editor option does.
 			 */
 			readonly selection?: FileTextRange | undefined;
+	  }
+	| {
+			/** Puts a cursor at each of these ranges; as a file's. */
+			readonly cursors?: readonly FileTextRange[] | undefined;
+			/** Selects this range; as a file's. */
+			readonly selection?: FileTextRange | undefined;
+			/** A new file by the name its tab is numbered by; one that no tab shows opens empty. */
+			readonly untitled: string;
 	  }
 );
 
@@ -406,14 +414,18 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 				success: true,
 			};
 		}
+		const { untitled } = input;
 		const resource = fileResource(input['resource']);
+		const cursors = textRanges(input['cursors']);
 		const selection = textRange(input['selection']);
-		if (selection === null) return FAILURE;
+		if (cursors === null || selection === null) return FAILURE;
+		if (isName(untitled)) {
+			return { data: { cursors, focus, preview, selection, untitled, workspaceId }, success: true };
+		}
 		if (resource !== null) {
 			const { acceptConflicts, before, editor } = input;
 			const asMarkdownPreview = markdownStart(input['asMarkdownPreview']);
-			const cursors = textRanges(input['cursors']);
-			if (cursors === null || asMarkdownPreview === null) return FAILURE;
+			if (asMarkdownPreview === null) return FAILURE;
 			if (acceptConflicts !== undefined && !isConflictSide(acceptConflicts)) return FAILURE;
 			if (editor !== undefined && !isEditor(editor)) return FAILURE;
 			if (before !== undefined && before !== null && !isName(before)) return FAILURE;

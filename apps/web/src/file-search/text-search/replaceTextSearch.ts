@@ -92,7 +92,7 @@ function stillFound(
 
 /**
  * Replaces in an open tab, as VS Code's bulk edit edits the model of an open editor: the matches its
- * model holds now, one step of the model's own undo, and a save.
+ * model holds now, one step of the model's own undo, and a save, which a new file's tab has none of.
  */
 async function replaceInTab(
 	target: TextSearchTarget,
@@ -285,7 +285,7 @@ export async function replaceTextSearch(
 	request: TextSearchReplaceRequest,
 ): Promise<readonly TextSearchFileReplace[]> {
 	const open = new Map(
-		request.openTexts.map((text) => [filePathKey(text.resource.path, request.rules), text]),
+		request.openTexts.map((text) => [filePathKey(text.path, request.rules), text]),
 	);
 	const results = await eachFewAtOnce(
 		request.targets,

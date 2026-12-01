@@ -41,6 +41,7 @@ export { compareSearchPaths } from './compareSearchPaths';
 export { describeFileFolder } from './describeFileFolder';
 export { searchFileTypeGlob, withSearchGlob } from './search-file-types';
 export { searchFolderIncludes } from './searchFolderIncludes';
+export { foundFileToOpen, isNewFilePath } from './search-new-files';
 export { previewTextMatch, textSearchRowPreview } from './text-search-preview';
 export type { TextSearchRowPreview } from './text-search-preview';
 export { planTextSearch, searchRegexError } from './text-search-query';

@@ -251,6 +251,8 @@ export class FileTextSearch {
 		this.#undo = options.session.capabilities.has('files-edit') ? options.undo : null;
 		this.#follower = new OpenTextFollower({
 			edited: (text) => this.#edited(text),
+			keyOf: (path) => (this.#rules === null ? path : filePathKey(path, this.#rules)),
+			listed: () => this.#followNewFiles(),
 			matchesOf: (key) => this.#matchesOf(key),
 			moved: () => this.#setCurrent(null),
 			openTexts: options.openTexts,
@@ -603,6 +605,22 @@ export class FileTextSearch {
 		if (deleted.length > 0 && this.#found?.delete(deleted) === true) this.#amend();
 	}
 
+	/**
+	 * The results' new files as their tabs show them now: by the words of their first lines, and gone
+	 * once their tabs close or save them as files, as VS Code's results of an untitled editor go.
+	 */
+	#followNewFiles(): void {
+		const rules = this.#rules;
+		if (rules === null || this.#found?.keepNewFiles(this.#newFiles(rules)) !== true) return;
+		this.#amend();
+	}
+
+	/** The words that name each open new file's tab, by the file's key. */
+	#newFiles(rules: FilePathRules): ReadonlyMap<string, string | undefined> {
+		const files = [...this.#openTexts.newFiles()];
+		return new Map(files.map(([name, words]) => [filePathKey(name, rules), words]));
+	}
+
 	/** Searches an edited text again for its file's rows; false while a replace edits it. */
 	#edited(text: FileSearchOpenText): boolean {
 		const found = this.#found;
@@ -610,7 +628,7 @@ export class FileTextSearch {
 		if (this.#disposed || found === null || rules === null) return true;
 		if (this.#state.replacing) return false;
 		const [file] = searchOpenTexts([text], found.query, () => true, rules).files;
-		found.searchedAgain(text.resource.key, file);
+		found.searchedAgain(filePathKey(text.path, rules), file);
 		this.#amend();
 		return true;
 	}
@@ -727,6 +745,7 @@ export class FileTextSearch {
 		};
 		this.#run = run;
 		this.#add(run, open.files);
+		run.found.keepNewFiles(this.#newFiles(rules));
 		this.#publish({
 			...this.#state,
 			...(this.#found === run.found ? run.found.results() : {}),

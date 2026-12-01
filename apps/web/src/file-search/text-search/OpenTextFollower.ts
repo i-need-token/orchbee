@@ -14,6 +14,10 @@ interface OpenTextMatches {
 interface OpenTextFollowerOptions {
 	/** Takes what an edited text holds now; false while it cannot, after which it is asked again. */
 	readonly edited: (text: FileSearchOpenText) => boolean;
+	/** The key that the results know a text's file by. */
+	readonly keyOf: (path: string) => string;
+	/** The open tabs changed. */
+	readonly listed: () => void;
 	/** What a text's editors highlight; null for none. */
 	readonly matchesOf: (key: string) => OpenTextMatches | null;
 	/** The cursor left the current match. */
@@ -58,7 +62,10 @@ export class OpenTextFollower {
 			this.#unsubscribe?.();
 			this.#unsubscribe = null;
 		} else {
-			this.#unsubscribe ??= this.#options.openTexts.subscribe(() => this.#match());
+			this.#unsubscribe ??= this.#options.openTexts.subscribe(() => {
+				this.#options.listed();
+				this.#match();
+			});
 		}
 		this.#match();
 	}
@@ -90,7 +97,7 @@ export class OpenTextFollower {
 			if (!this.#files.has(key)) this.#letGo(key, followed);
 		}
 		for (const text of this.#files.size === 0 ? [] : this.#options.openTexts.list()) {
-			const { key } = text.resource;
+			const key = this.#options.keyOf(text.path);
 			if (this.#files.has(key) && !this.#texts.has(key)) this.#take(key, text);
 		}
 		this.highlight();

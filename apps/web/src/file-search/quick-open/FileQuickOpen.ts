@@ -39,8 +39,11 @@ interface FileQuickOpenPicker {
 }
 
 interface FileQuickOpenOptions {
-	/** The file a Workspace's overlay shows in its active tab, whose matches come first; null for none. */
-	readonly activeFile: (workspaceId: string) => FileResource | null;
+	/**
+	 * The path of the file that a Workspace's overlay shows in its active tab, whose matches come first,
+	 * or a new file's name; null for none.
+	 */
+	readonly activePath: (workspaceId: string) => string | null;
 	/** Whether Go to Line would open now, which a typed `:` hands over to. */
 	readonly canGoToLine: () => boolean;
 	/** Opens Go to Line with the text typed after its prefix. */
@@ -106,7 +109,7 @@ export class FileQuickOpen {
 		signal?: AbortSignal,
 	): Promise<FileQuickOpenChoice | null> {
 		if (signal?.aborted === true) return null;
-		const { activeFile, openTexts, picker, sessions, unsaved } = this.#options;
+		const { activePath, openTexts, picker, sessions, unsaved } = this.#options;
 		const { canGoToLine, goToLine, keysOf, searchActions } = this.#options;
 		const record = this.#record(workspaceId);
 		const hold = sessions.hold(workspaceId);
@@ -116,7 +119,7 @@ export class FileQuickOpen {
 		// What a button asked for, which ends the pick.
 		const asked: { outcome: QuickOpenOutcome | null } = { outcome: null };
 		const access = new QuickOpenAccess({
-			activeFile: () => activeFile(workspaceId),
+			activePath: () => activePath(workspaceId),
 			canGoToLine,
 			comparer: new FuzzyItemComparer(intl.locale),
 			end,

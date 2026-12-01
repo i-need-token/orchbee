@@ -10,7 +10,7 @@ import {
 	type FileWorkspaceSession,
 } from '../../../file-session';
 import type { VirtualTreeOpenEvent } from '../../../virtual-tree';
-import type { TextSearchReplacement } from '../../model';
+import { foundFileToOpen, isNewFilePath, type TextSearchReplacement } from '../../model';
 import {
 	textSearchRange,
 	type FileTextSearch,
@@ -99,9 +99,9 @@ export function useSearchOpen({
 		if (session === null) return;
 		openFile(
 			{
+				...foundFileToOpen({ key: file.key, path: file.path }),
 				focus,
 				preview,
-				resource: { key: file.key, path: file.path },
 				...(match === undefined ? {} : { selection: selectionOf(match, replacement) }),
 				workspaceId: session.workspaceId,
 			},
@@ -115,6 +115,11 @@ export function useSearchOpen({
 		preview: boolean,
 	): void => {
 		if (session === null) return;
+		// A new file has no text on the disk for a preview to leave as it is.
+		if (isNewFilePath(file.path)) {
+			openAt(file, match, focus, preview);
+			return;
+		}
 		const resource = { key: file.key, path: file.path };
 		const name = rules === null ? file.path : filePathName(file.path, rules);
 		openFile(
@@ -159,10 +164,10 @@ export function useSearchOpen({
 		if (session === null) return;
 		openFile(
 			{
+				...foundFileToOpen({ key: file.key, path: file.path }),
 				cursors: file.matches.map(textSearchRange),
 				focus: true,
 				preview: false,
-				resource: { key: file.key, path: file.path },
 				workspaceId: session.workspaceId,
 			},
 			invocation,

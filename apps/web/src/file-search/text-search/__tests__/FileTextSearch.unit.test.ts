@@ -11,7 +11,7 @@ import {
 import type { TextSearchInput } from '../../model';
 import type { FileSearchChangedFiles } from '../file-search-changed-files';
 import { FileTextSearch, type TextSearchState, type TextSearchUndo } from '../FileTextSearch';
-import type { FileSearchOpenText } from '../searchOpenTexts';
+import type { FileSearchOpenText, FileSearchOpenTexts } from '../searchOpenTexts';
 import { TextSearchReplaceUndo, type TextSearchUndoPrompt } from '../TextSearchReplaceUndo';
 
 const WORKSPACE = '0123456789abcdef0123456789abcdef';
@@ -70,7 +70,7 @@ function openText(path: string, text: string, model = textModel(text)): FileSear
 		document: null,
 		highlight: () => undefined,
 		model,
-		resource: { key: filePathKey(path, RULES), path },
+		path,
 	};
 }
 
@@ -104,9 +104,19 @@ function machine(
 	return { port, session: port.open(WORKSPACE) };
 }
 
+/** Open tabs of files whose texts stay as they are. */
+function openTabs(texts: readonly FileSearchOpenText[]): FileSearchOpenTexts {
+	return {
+		files: () => texts.map(({ path }) => path),
+		list: () => texts,
+		newFiles: () => new Map(),
+		subscribe: () => () => undefined,
+	};
+}
+
 function textSearch(
 	session: FileWorkspaceSession,
-	openTexts: readonly FileSearchOpenText[] = [],
+	openTexts: readonly FileSearchOpenText[] | FileSearchOpenTexts = [],
 	undo: TextSearchUndo | null = null,
 	changedFiles: FileSearchChangedFiles = { list: () => [], subscribe: () => () => undefined },
 ): FileTextSearch {
@@ -114,11 +124,7 @@ function textSearch(
 		changedFiles,
 		dormant: false,
 		input: INPUT,
-		openTexts: {
-			files: () => openTexts.map(({ resource }) => resource.path),
-			list: () => openTexts,
-			subscribe: () => () => undefined,
-		},
+		openTexts: 'list' in openTexts ? openTexts : openTabs(openTexts),
 		replace: { pattern: '', preserveCase: false, shown: false },
 		session,
 		undo,
@@ -299,6 +305,39 @@ describe('FileTextSearch', () => {
 		await settle(250);
 		expect(Object.keys(shown(search.state))).toEqual(['/repo/a.ts', '/repo/lib/b.ts']);
 		expect(search.state).toMatchObject({ fileCount: 2, resultCount: 2 });
+		search.dispose();
+	});
+
+	it('finds the text of new files by their names, until their tabs close', async () => {
+		const { session } = machine();
+		const tabs = new Map<string, string | undefined>([['Untitled-1', undefined]]);
+		let changed = (): void => undefined;
+		const search = textSearch(session, {
+			files: () => [...tabs.keys()],
+			list: () => [...tabs.keys()].map((name) => openText(name, 'new alpha')),
+			newFiles: () => tabs,
+			subscribe: (listener) => {
+				changed = listener;
+				return () => undefined;
+			},
+		});
+		search.update({ ...INPUT, pattern: 'alpha' }, 'now');
+		await settle(1000);
+		expect(shown(search.state)).toEqual({
+			'/repo/a.ts': ['0:0'],
+			'/repo/lib/b.ts': ['0:5'],
+			'other Untitled-1': ['0:4'],
+		});
+		tabs.set('Untitled-1', 'new alpha');
+		changed();
+		expect(search.state.groups.at(-1)?.files.map(({ words }) => words)).toEqual(['new alpha']);
+		// Only the open tabs' files are searched, which a new file's tab is one of.
+		search.update({ ...INPUT, only: 'open-editors', pattern: 'alpha' }, 'now');
+		await settle(1000);
+		expect(shown(search.state)).toEqual({ 'other Untitled-1': ['0:4'] });
+		tabs.delete('Untitled-1');
+		changed();
+		expect(search.state).toMatchObject({ fileCount: 0, resultCount: 0 });
 		search.dispose();
 	});
 

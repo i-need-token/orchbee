@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useFileGitDecoration, type FileOverlayGitDecorations } from '../../../../file-overlay';
 import { filePathKey, filePathName, type FilePathRules } from '../../../../file-session';
 import { VirtualTreeRowAction } from '../../../../virtual-tree';
-import { describeFileFolder, type TextSearchReplacement } from '../../../model';
+import { describeFileFolder, isNewFilePath, type TextSearchReplacement } from '../../../model';
 import type { TextSearchMatchRow } from '../../../text-search';
 import type { SearchTreeFile, SearchTreeFolder, SearchTreeRow } from '../../types/search-tree-item';
 import { searchFilesBelow } from '../../utils/searchFilesBelow';
@@ -164,7 +164,7 @@ function FileRow({
 	const name = filePathName(file.path, rules);
 	const folder = describeFileFolder(file.path, root, rules);
 	const count = file.matches.length;
-	const git = useFileGitDecoration(gitDecorations, file.path);
+	const git = useFileGitDecoration(gitDecorations, isNewFilePath(file.path) ? null : file.path);
 	return (
 		<span
 			className={styles['root']}
@@ -183,7 +183,7 @@ function FileRow({
 			</SpokenName>
 			<span aria-hidden='true' className={styles['label']}>
 				<FileIcon name={name} path={file.path} />
-				<span className={styles['name']}>{name}</span>
+				<span className={styles['name']}>{file.words ?? name}</span>
 				{folder === '' || !described ? null : (
 					<span className={styles['description']}>{folder}</span>
 				)}

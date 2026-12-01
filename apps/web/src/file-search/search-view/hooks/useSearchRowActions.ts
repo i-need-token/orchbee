@@ -17,7 +17,7 @@ import {
 	type FileResource,
 } from '../../../file-session';
 import type { VirtualTreeModel, VirtualTreeRow } from '../../../virtual-tree';
-import { searchFileTypeGlob, searchFolderIncludes } from '../../model';
+import { isNewFilePath, searchFileTypeGlob, searchFolderIncludes } from '../../model';
 import type { TextSearchFileResult, TextSearchState } from '../../text-search';
 import type { SearchTreeItem } from '../types/search-tree-item';
 import type { SearchViewTerminalPaths, SearchViewTerminals } from '../types/search-view-ports';
@@ -195,13 +195,16 @@ export function useSearchRowActions({
 			isFilePathWithin(item.file.path, root, rules)
 		);
 	});
-	/** The paths of the files `row`'s command acts on, in the results' order; null for another row. */
+	/** The paths of the files `row`'s command acts on, in the results' order; null for none. */
 	const terminalPaths = useMemoizedFn((row: SearchRow | null): SearchViewTerminalPaths | null => {
 		if (row?.element.kind !== 'file' || model === null || rules === null) return null;
 		const keys = searchOperatedKeys(model, row.key);
 		const paths = resultRows().flatMap(({ item, key }) =>
-			item.kind === 'file' && keys.has(key) ? [item.file.path] : [],
+			item.kind === 'file' && keys.has(key) && !isNewFilePath(item.file.path)
+				? [item.file.path]
+				: [],
 		);
+		if (paths.length === 0) return null;
 		return { paths, platform: rules.os === 'windows' ? 'windows' : 'posix' };
 	});
 	const reveal = useMemoizedFn(({ element }: SearchRow): SearchRowResult => {

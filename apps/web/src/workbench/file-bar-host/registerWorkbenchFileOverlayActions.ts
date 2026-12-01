@@ -156,6 +156,12 @@ function noteOpening(
 		openings.note(input.change, { grant, selection });
 		return input.change;
 	}
+	if ('untitled' in input) {
+		const { cursors, selection, untitled } = input;
+		const opened = { kind: 'untitled', name: untitled } as const;
+		openings.note(opened, { cursors, selection });
+		return opened;
+	}
 	if ('markdownPreview' in input) {
 		const { fragment = null, grant, markdownPreview } = input;
 		openings.note(markdownPreview, { grant, markdownPreview: { fragment } });

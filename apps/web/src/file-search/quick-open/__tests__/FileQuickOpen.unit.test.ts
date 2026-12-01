@@ -158,14 +158,15 @@ function openText(path: string, text: string): FileSearchOpenText {
 			onDidChangeContent: () => ({ dispose: () => undefined }),
 			onWillDispose: () => ({ dispose: () => undefined }),
 		},
-		resource: resource(path),
+		path,
 	};
 }
 
 function openTexts(...texts: readonly FileSearchOpenText[]): QuickOpenOptions['openTexts'] {
 	return () => ({
-		files: () => texts.map(({ resource: { path } }) => path),
+		files: () => texts.map(({ path }) => path),
 		list: () => texts,
+		newFiles: () => new Map(),
 		subscribe: () => () => undefined,
 	});
 }
@@ -176,7 +177,7 @@ function quickOpen(
 	overrides: Partial<QuickOpenOptions> = {},
 ): FileQuickOpen {
 	return new FileQuickOpen({
-		activeFile: () => null,
+		activePath: () => null,
 		canGoToLine: () => false,
 		goToLine: () => undefined,
 		keysOf: () => undefined,
@@ -342,7 +343,7 @@ describe('FileQuickOpen', () => {
 		port.writeFile('/repo/src/beta.ts', '  a needle in the disk’s text');
 		const picker = new Picker();
 		const files = quickOpen(sessions, picker, {
-			activeFile: () => resource('/repo/src/gamma.ts'),
+			activePath: () => '/repo/src/gamma.ts',
 			// An open tab answers for its file, which the disk then does not.
 			openTexts: openTexts(
 				openText('/repo/src/alpha.ts', 'edited away'),
