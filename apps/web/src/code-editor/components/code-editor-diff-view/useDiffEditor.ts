@@ -13,6 +13,7 @@ import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import { followCodeEditorLanguage } from '../../followCodeEditorLanguage';
 import { followDiffDifferences, type DiffDifferences } from '../../followDiffDifferences';
 import type { editor } from '../../monaco-entry';
+import { nameDiffSides } from '../../nameDiffSides';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
 import { onceLaidOut } from '../../onceLaidOut';
 import { NO_QUICK_DIFF_VERSIONS, type QuickDiffVersions } from '../../quick-diff-changes';
@@ -59,6 +60,8 @@ interface DiffEditorOptions {
 	readonly host: RefObject<HTMLDivElement | null>;
 	/** The sides to compare, or null while the view shows a placeholder instead. */
 	readonly models: DiffModels | null;
+	/** What a screen reader calls the sides. */
+	readonly name: string;
 	/** Receives the editor's handle once it exists, and null as it goes. */
 	readonly onHandle: ((handle: CodeEditorDiffHandle | null) => void) | undefined;
 	/** Hears that the editor took a reveal, by its serial. */
@@ -104,6 +107,7 @@ function onceDiffLaidOut(instance: editor.IStandaloneDiffEditor, show: () => voi
 export function useDiffEditor({
 	host,
 	models,
+	name,
 	onHandle,
 	onRevealed,
 	options: {
@@ -269,6 +273,11 @@ export function useDiffEditor({
 	useLayoutEffect(() => {
 		view?.instance.updateOptions({ ...shownOptions, originalEditable, readOnly });
 	}, [originalEditable, readOnly, shownOptions, view]);
+
+	useLayoutEffect(
+		() => (view === null ? undefined : nameDiffSides(view.instance, name)),
+		[name, view],
+	);
 
 	const revealed = useMemoizedFn((serial: number): void => onRevealed?.(serial));
 	// After the sides' own effect, so the line wins over the view state it restored.

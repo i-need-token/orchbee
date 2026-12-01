@@ -14,6 +14,7 @@ import { followCodeEditorDisplay } from '../../../../followCodeEditorDisplay';
 import { followCodeEditorLanguage } from '../../../../followCodeEditorLanguage';
 import { followDiffDifferences, type DiffDifferences } from '../../../../followDiffDifferences';
 import type { editor } from '../../../../monaco-entry';
+import { nameDiffSides } from '../../../../nameDiffSides';
 import { offerEditorContextMenu } from '../../../../offerEditorContextMenu';
 import type { TextEditorHandleRuntime } from '../../../../textEditorHandle';
 import type { MultiDiffController, MultiDiffSlotEditor } from '../../MultiDiffController';
@@ -124,6 +125,8 @@ interface MultiDiffItemEditorOptions {
 	/** The shown file's key, or null while the slot shows no file. */
 	readonly fileKey: string | null;
 	readonly host: RefObject<HTMLDivElement | null>;
+	/** What a screen reader calls the sides. */
+	readonly name: string;
 	readonly options: CodeEditorDiffOptions;
 	/** Whether the right side refuses edits, as a version in Git does. */
 	readonly readOnly: boolean;
@@ -158,6 +161,7 @@ export function useMultiDiffItemEditor({
 	controller,
 	fileKey,
 	host,
+	name,
 	options: { ignoreTrimWhitespace, renderSideBySide, showMoves, useInlineViewWhenSpaceIsLimited },
 	readOnly,
 	runtime,
@@ -235,6 +239,11 @@ export function useMultiDiffItemEditor({
 			splitViewDefaultRatio: splitRatio ?? DEFAULT_SPLIT_RATIO,
 		});
 	}, [instance, shownOptions, splitRatio]);
+
+	useLayoutEffect(
+		() => (instance === null ? undefined : nameDiffSides(instance, name)),
+		[instance, name],
+	);
 
 	useLayoutEffect(() => {
 		if (instance === null) return undefined;

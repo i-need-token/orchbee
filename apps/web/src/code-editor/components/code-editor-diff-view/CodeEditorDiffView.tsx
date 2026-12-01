@@ -15,7 +15,7 @@ import { useDiffEditor, type DiffEditorRuntime } from './useDiffEditor';
 interface CodeEditorDiffViewProps {
 	/** The right side, such as the working tree's file, which a text tab of that file shares. */
 	readonly modified: CodeEditorTextDocument<editor.ITextModel>;
-	/** The file's name, which a refusal quotes. */
+	/** The file's name, which a refusal quotes and a screen reader calls both sides. */
 	readonly name: string;
 	/**
 	 * Receives the editor's handle once it exists, and null as it goes. The owner shows the editor's
@@ -73,6 +73,7 @@ export function CodeEditorDiffView({
 	const view = useDiffEditor({
 		host: hostReference,
 		models,
+		name,
 		onHandle,
 		onRevealed,
 		options,

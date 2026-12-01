@@ -137,6 +137,7 @@ export function MultiDiffItem({
 		controller,
 		fileKey,
 		host: hostReference,
+		name: entry?.name ?? '',
 		options,
 		readOnly: modified?.writable !== true,
 		runtime,

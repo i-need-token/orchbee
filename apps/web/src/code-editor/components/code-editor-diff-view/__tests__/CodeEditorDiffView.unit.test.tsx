@@ -78,10 +78,12 @@ interface FakeViewModel {
 
 /** One side's editor, of which only its listeners matter here. */
 const SIDE_EDITOR = {
+	getRawOptions: () => ({}),
 	onContextMenu: () => ({ dispose: () => undefined }),
 	onDidChangeConfiguration: () => ({ dispose: () => undefined }),
 	onDidChangeModel: () => ({ dispose: () => undefined }),
 	onDidFocusEditorWidget: () => ({ dispose: () => undefined }),
+	updateOptions: () => undefined,
 };
 
 /** Monaco's diff editor reduced to what a view state is, the line scrolled to, and its bug report. */
