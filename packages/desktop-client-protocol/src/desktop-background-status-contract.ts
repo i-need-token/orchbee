@@ -14,7 +14,6 @@ const DesktopBackgroundAgentTargetSchema = z.strictObject({
 });
 
 const DesktopBackgroundAgentSchema = z.strictObject({
-	location: z.string().min(1).max(4096),
 	name: z.string().min(1).max(4096),
 	state: z.enum(['blocked', 'error']),
 	target: DesktopBackgroundAgentTargetSchema,

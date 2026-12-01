@@ -193,11 +193,10 @@ export class DesktopBackgroundTray implements DesktopBackgroundSurface {
 			]);
 		} else if (menu.agents.length > 0) {
 			sections.push(
-				menu.agents.map(({ location, name, state, target }) => ({
+				menu.agents.map(({ name, state, target }) => ({
 					click: () => this.#options.onOpenAgent(target),
 					label: intl
 						.formatMessage(desktopTrayMessages.agent, {
-							location,
 							name,
 							status: intl.formatMessage(
 								state === 'error'

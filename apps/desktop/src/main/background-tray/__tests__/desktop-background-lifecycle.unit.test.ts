@@ -34,7 +34,7 @@ function agent(
 		type: 'desktop-background-agent-selected',
 	});
 	if (message.type !== 'desktop-background-agent-selected') throw new Error('Missing Agent target');
-	return { location: 'Workspace', name: 'Codex', state, target: message.target };
+	return { name: 'Codex', state, target: message.target };
 }
 
 function run(

@@ -1,7 +1,7 @@
 import type { DesktopTrayMessageId } from '../en-US';
 
 export const zhCNDesktopTrayMessages = {
-	'desktop.tray.agent': '{name} — {status} · {location}',
+	'desktop.tray.agent': '{name} — {status}',
 	'desktop.tray.attentionCount': '{count, plural, other {# 个智能体需要处理}}',
 	'desktop.tray.notice.body':
 		'{terminals, plural, other {# 个终端继续工作。}}点击右下角的 Orchbee 图标重新打开，右键可停止会话。',

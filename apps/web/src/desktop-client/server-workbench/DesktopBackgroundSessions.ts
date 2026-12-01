@@ -106,15 +106,7 @@ export class DesktopBackgroundSessions {
 			runningTerminals: local.runtime.countRunningTerminals(),
 			workingAgents: 0,
 		};
-		addAgentStatus(
-			summary,
-			intl,
-			local.session.snapshot,
-			local.agents,
-			null,
-			undefined,
-			local.names,
-		);
+		addAgentStatus(summary, intl, local.session.snapshot, local.agents, null, local.names);
 		const rows = machines.getSnapshot()?.machines ?? [];
 		for (const [machine, watched] of this.#watched) {
 			const row = rows.find((candidate) => candidate.machine === machine);
@@ -125,7 +117,6 @@ export class DesktopBackgroundSessions {
 				watched.remote.session.snapshot,
 				watched.remote.agents,
 				machine,
-				row?.label,
 			);
 		}
 		return summary;
@@ -298,14 +289,12 @@ function addAgentStatus(
 	snapshot: WorkbenchSnapshot,
 	agents: WorkbenchAgentSource,
 	machine: string | null,
-	machineLabel: string | undefined,
 	names?: WorkbenchAgentNameSource,
 ): void {
 	const observations = agents.getSnapshot().presentations;
 	if (observations.size === 0) return;
 	const namesByPresentation = names?.getSnapshot();
-	for (const destination of destinations(snapshot)) {
-		const { presentation, workspaceName } = destination;
+	for (const { presentation } of destinations(snapshot)) {
 		const { presentationId } = presentation;
 		const observation = observations.get(presentationId);
 		if (observation === undefined) continue;
@@ -319,10 +308,7 @@ function addAgentStatus(
 			observation,
 			namesByPresentation?.get(presentationId),
 		);
-		const workspace =
-			machineLabel === undefined ? workspaceName : `${workspaceName} @${machineLabel}`;
 		summary.attentionAgents.push({
-			location: `${workspace} · ${formatWorkbenchAgentLocation(intl, destination)}`,
 			name: titleLabel === '' ? agentLabel : `${titleLabel} · ${agentLabel}`,
 			state,
 			target: { binding: observation.binding, machine, presentationId },

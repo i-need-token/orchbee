@@ -1,5 +1,5 @@
 export const enUSDesktopTrayMessages = {
-	'desktop.tray.agent': '{name} — {status} · {location}',
+	'desktop.tray.agent': '{name} — {status}',
 	'desktop.tray.attentionCount':
 		'{count, plural, one {# Agent needs attention} other {# Agents need attention}}',
 	'desktop.tray.notice.body':

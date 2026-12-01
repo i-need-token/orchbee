@@ -8,7 +8,7 @@ const message = createMessageDescriptorFactory(enUSDesktopTrayMessages);
 export const desktopTrayMessages = defineMessages({
 	agent: message(
 		'desktop.tray.agent',
-		'Clickable tray item that opens one Agent. {name} is its title or provider, {status} is its attention or failure state, and {location} names its Workspace and terminal.',
+		'Clickable tray item that opens one Agent. {name} includes its provider and any title. {status} is its attention or failure state.',
 	),
 	attentionCount: message(
 		'desktop.tray.attentionCount',

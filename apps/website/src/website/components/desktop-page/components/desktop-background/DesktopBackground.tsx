@@ -74,7 +74,6 @@ export function DesktopBackground({ release }: { release: Release }): ReactEleme
 							{t(desktopTrayMessages.agent, {
 								name: t(agentObservationMessages.providerCodex),
 								status: t(agentObservationMessages.statusNeedsAttention),
-								location: 'Orchbee',
 							})}
 						</span>
 						<i className={styles['rule']} />
