@@ -1,0 +1,28 @@
+/* The rows before those in sight change height as they are measured, which the list scrolls by
+   itself. */
+.root {
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overflow-anchor: none;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	outline: none;
+}
+
+/* As tall as every row together, with those drawn at their places. */
+.content {
+	position: relative;
+	height: var(--ob-comp-workbench-quick-pick-content-height);
+}
+
+.empty {
+	display: flex;
+	height: var(--ob-comp-workbench-search-empty-height);
+	max-height: 100%;
+	align-items: center;
+	justify-content: center;
+	padding: var(--ob-ref-space-8);
+	color: var(--ob-sys-color-text-muted);
+	text-align: center;
+}

@@ -270,7 +270,8 @@ export type WorkbenchQuickInputOutcome<Value> =
 	| { readonly kind: 'accepted'; readonly value: Value }
 	| { readonly kind: 'cancelled' };
 
-type WorkbenchQuickPickRow =
+/** A row of a pick as the surface renders it, without the requester's value. */
+export type WorkbenchQuickPickRow =
 	| {
 			readonly accessibleName?: string | undefined;
 			readonly buttons: readonly WorkbenchQuickPickButton[];

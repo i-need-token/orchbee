@@ -1,0 +1,21 @@
+.root {
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+/* A button whose icon the pointer changes shows at all times. */
+.root[data-rests] {
+	visibility: visible;
+}
+
+.restIcon {
+	display: contents;
+}
+
+.hoverIcon,
+[role='option']:hover .restIcon {
+	display: none;
+}
+
+[role='option']:hover .hoverIcon {
+	display: contents;
+}

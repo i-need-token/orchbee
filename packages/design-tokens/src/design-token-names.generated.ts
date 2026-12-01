@@ -188,6 +188,8 @@ export const designTokenNames = [
 	'--ob-comp-workbench-panel-drag-source-width',
 	'--ob-comp-workbench-panel-drag-width',
 	'--ob-comp-workbench-panel-header-height',
+	'--ob-comp-workbench-quick-pick-content-height',
+	'--ob-comp-workbench-quick-pick-row-start',
 	'--ob-comp-workbench-search-block-start',
 	'--ob-comp-workbench-search-empty-height',
 	'--ob-comp-workbench-search-filter-height',
