@@ -107,11 +107,12 @@ export interface VirtualTreeFindQuery<K, T> {
 	 */
 	readonly filter: boolean;
 	/**
-	 * The text a row is found by, such as its type navigation label. It must depend only on the row's
-	 * items, since a find that extends the pattern trusts earlier misses, and keep its identity while
-	 * it means the same, since a new function starts the find over.
+	 * The text a row is found by, such as its type navigation label, or null for a row that is never
+	 * found and that filtering never hides. It must depend only on the row's items, since a find that
+	 * extends the pattern trusts earlier misses, and keep its identity while it means the same, since
+	 * a new function starts the find over.
 	 */
-	readonly label: (row: VirtualTreeRow<K, T>) => string;
+	readonly label: (row: VirtualTreeRow<K, T>) => string | null;
 	/**
 	 * While filtering, hides each row it answers false for, with its subtree, as an asynchronous find
 	 * provider's `isVisible` does in VS Code. It is asked again whenever the rows settle.

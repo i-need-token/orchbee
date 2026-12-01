@@ -2,6 +2,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components'
 import { FileIcon } from '@orchbee/ui/file-icon';
 import type { ReactNode } from 'react';
 
+import { VirtualTreeLabel } from '../../../virtual-tree';
+import type { ScmFileHighlights } from '../../model/scm-navigation-text';
 import { SCM_STATUS_FACTS, type ScmResourceStatus } from '../../model/scm-resource';
 import styles from './ScmChangeRow.module.css';
 
@@ -10,6 +12,8 @@ interface ScmChangeRowProps {
 	readonly label: string;
 	/** A file's folder in list view; empty for none. */
 	readonly description: string;
+	/** The characters of the label and of the description that the tree's find matched. */
+	readonly highlights: ScmFileHighlights;
 	/** The row's hover text, a folder's or file's path; empty for none. */
 	readonly title: string;
 	/** A group's number of changes; null on other rows. */
@@ -37,6 +41,7 @@ export function ScmChangeRow({
 	count,
 	description,
 	focused,
+	highlights,
 	icon,
 	label,
 	status,
@@ -53,9 +58,13 @@ export function ScmChangeRow({
 		>
 			{icon === null ? null : <FileIcon name={icon.name} path={icon.path} />}
 			<span className={styles['name']} data-struck-through={struckThrough ? '' : undefined}>
-				{label}
+				<VirtualTreeLabel highlights={highlights.name} text={label} />
 			</span>
-			{description === '' ? null : <span className={styles['description']}>{description}</span>}
+			{description === '' ? null : (
+				<span className={styles['description']}>
+					<VirtualTreeLabel highlights={highlights.description} text={description} />
+				</span>
+			)}
 			<span className={styles['actions']}>{actions}</span>
 			{count === null ? null : <span className={styles['count']}>{count}</span>}
 			{facts === null ? null : (

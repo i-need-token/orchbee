@@ -14,7 +14,7 @@ import type { VirtualTreeFindOptions } from '../types/virtual-tree-find';
  */
 export function useTreeFind<K, T>(
 	viewport: TreeViewport<K, T>,
-	label: ((row: VirtualTreeRow<K, T>) => string) | null,
+	label: ((row: VirtualTreeRow<K, T>) => string | null) | null,
 	options: VirtualTreeFindOptions<K, T> | undefined,
 	focusTree: () => void,
 ): TreeFind<K, T> | null {

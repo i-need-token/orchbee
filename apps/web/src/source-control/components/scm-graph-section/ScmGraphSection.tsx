@@ -133,6 +133,7 @@ export function ScmGraphSection({
 			) : null}
 			{model === null || state?.empty !== false || rules === null ? null : (
 				<ScmGraphTree
+					actionScope={scope}
 					commands={commands}
 					gitCommands={gitCommands.graph}
 					gitHub={opensPages ? state.gitHub : null}

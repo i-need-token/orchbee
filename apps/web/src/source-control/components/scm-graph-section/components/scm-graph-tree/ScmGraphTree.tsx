@@ -1,3 +1,4 @@
+import type { ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
@@ -27,6 +28,8 @@ import { ScmGraphDetails } from '../scm-graph-details/ScmGraphDetails';
 import { ScmGraphLead } from '../scm-graph-lead/ScmGraphLead';
 
 interface ScmGraphTreeProps {
+	/** Where the list's keys run Actions. */
+	readonly actionScope: ActionScope;
 	readonly commands: ScmGraphCommands;
 	readonly gitCommands: Parameters<typeof scmGraphMenuGroups>[0]['gitCommands'];
 	/** The repository's page on GitHub, where pages open; null without one. */
@@ -96,6 +99,7 @@ function navigationLabel({ element }: VirtualTreeRow<string, ScmGraphItem>): str
  * A click previews and leaves the keys in the list.
  */
 export function ScmGraphTree({
+	actionScope,
 	commands,
 	gitCommands,
 	gitHub,
@@ -167,6 +171,7 @@ export function ScmGraphTree({
 		<>
 			<VirtualTree
 				keyboardNavigationLabel={navigationLabel}
+				keyboardScope={{ actionScope, widget: 'source-control-graph' }}
 				label={intl.formatMessage(sourceControlMessages.graphTree)}
 				model={model.tree}
 				multipleSelection={false}

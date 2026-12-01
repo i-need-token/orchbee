@@ -428,7 +428,8 @@ export class VirtualTreeModel<K, T> {
 		const scorer = this.findScorer;
 		const cached = this.highlights.get(node);
 		if (cached?.scorer === scorer && cached.revision === node.revision) return cached.highlights;
-		const score = scorer(query.label(node));
+		const text = query.label(node);
+		const score = text === null ? undefined : scorer(text);
 		const highlights = score === undefined ? NO_HIGHLIGHTS : scoreHighlights(score);
 		this.highlights.set(node, { highlights, revision: node.revision, scorer });
 		return highlights;
@@ -1363,7 +1364,8 @@ export class VirtualTreeModel<K, T> {
 			// A changed label marked its row already, which new highlights need.
 			for (const node of dirty) {
 				if (!node.attached) continue;
-				this.setFindMatched(node, !node.merged && test(query.label(node)), false);
+				const text = node.merged ? null : query.label(node);
+				this.setFindMatched(node, text !== null && test(text), false);
 			}
 			this.settleFind(null);
 		}
@@ -1438,8 +1440,8 @@ export class VirtualTreeModel<K, T> {
 
 	/**
 	 * Settles one node and its subtree and returns whether it shows, as VS Code's filter decides: a
-	 * row that misses shows while filtering only when a row below it shows, and a row `visible` hides
-	 * takes its subtree along, which the counts then leave out.
+	 * row that misses shows while filtering only when a row below it shows or it has no label, and a
+	 * row `visible` hides takes its subtree along, which the counts then leave out.
 	 */
 	private settleNode(
 		node: TreeNode<K, T>,
@@ -1474,7 +1476,8 @@ export class VirtualTreeModel<K, T> {
 			if (matched) tally.candidates.push(node);
 			const hidden = query.filter && query.visible !== undefined && !query.visible(node);
 			const shown = parent ? this.settleChildren(node, tally, counted && !hidden, below) : 0;
-			visible = !hidden && (!query.filter || matched || shown > 0);
+			const kept = !query.filter || matched || shown > 0 || query.label(node) === null;
+			visible = !hidden && kept;
 		}
 		if (!visible) {
 			rows.length = start;

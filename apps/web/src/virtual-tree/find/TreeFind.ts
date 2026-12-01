@@ -40,8 +40,11 @@ export interface TreeFindSnapshot {
 }
 
 export interface TreeFindOptions<K, T> {
-	/** The text a row is found by; it keeps its identity, since a new one starts a find over. */
-	readonly label: (row: VirtualTreeRow<K, T>) => string;
+	/**
+	 * The text a row is found by, or null for a row the find leaves alone; it keeps its identity, since
+	 * a new one starts a find over.
+	 */
+	readonly label: (row: VirtualTreeRow<K, T>) => string | null;
 	/** The provider to ask now, read whenever the find asks one; null for none. */
 	readonly provider: () => VirtualTreeFindProvider<K, T> | null;
 	/** Moves keyboard focus to the tree, as closing the find or leaving its input does. */

@@ -29,6 +29,7 @@ import {
 } from './constants/scm-rows';
 import { useGitClientFocus } from './hooks/useGitClientFocus';
 import { useScmActiveRepository } from './hooks/useScmActiveRepository';
+import { useScmChangeNavigationLabel } from './hooks/useScmChangeNavigationLabel';
 import { useScmChangeRowRenderer } from './hooks/useScmChangeRowRenderer';
 import { useScmControlRenderer } from './hooks/useScmControlRenderer';
 import { useScmGitActions } from './hooks/useScmGitActions';
@@ -295,6 +296,7 @@ export function SourceControl({
 				renderRepository(row.element),
 		[renderRepository],
 	);
+	const changeNavigationLabel = useScmChangeNavigationLabel(state);
 	const renderChangeRow = useScmChangeRowRenderer({
 		model,
 		renderControl: controls.render,
@@ -421,6 +423,7 @@ export function SourceControl({
 				onToggle={() => toggle('repositories')}
 			>
 				<VirtualTree
+					keyboardScope={{ actionScope: scope, widget: 'source-control-repositories' }}
 					label={intl.formatMessage(sourceControlMessages.repositories)}
 					maxStickyRows={0}
 					model={model.repositories}
@@ -469,6 +472,8 @@ export function SourceControl({
 				<VirtualTree
 					alignIconWithTwistie={startsWithFileIcon}
 					isControlRow={isControlRow}
+					keyboardNavigationLabel={changeNavigationLabel}
+					keyboardScope={{ actionScope: scope, widget: 'source-control-changes' }}
 					label={intl.formatMessage(sourceControlMessages.tree)}
 					model={model.changes}
 					platform={platform}

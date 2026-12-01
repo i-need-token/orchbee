@@ -99,6 +99,7 @@ export function useScmGraphRowRenderer({
 							count={null}
 							description=''
 							focused={focused}
+							highlights={{ description: [], name: highlights }}
 							icon={null}
 							label={element.names.join(separator)}
 							status={null}
@@ -128,6 +129,7 @@ export function useScmGraphRowRenderer({
 								mode === 'list' ? scmRelativeFolder(path, entry.repository, separator) : ''
 							}
 							focused={focused}
+							highlights={{ description: [], name: highlights }}
 							icon={{ name, path }}
 							label={name}
 							status={status}

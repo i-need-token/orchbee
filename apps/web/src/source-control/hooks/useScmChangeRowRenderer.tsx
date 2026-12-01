@@ -1,24 +1,20 @@
-import { sourceControlMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
+import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { VirtualTreeRow } from '../../virtual-tree';
+import type { VirtualTreeRow, VirtualTreeRowState } from '../../virtual-tree';
 import type { ScmRowCommands } from '../actions/scmRowActions';
 import { ScmChangeRow } from '../components/scm-change-row/ScmChangeRow';
 import { ScmRowActions, type ScmRowAction } from '../components/scm-row-actions/ScmRowActions';
+import { SCM_GROUP_MESSAGES } from '../constants/scm-group-messages';
 import { scmItemMenuTarget, scmRowMenus, type ScmRowCommand } from '../model/scm-menus';
-import { SCM_STATUS_FACTS, type ScmGroupId } from '../model/scm-resource';
+import { scmFileHighlights } from '../model/scm-navigation-text';
+import { SCM_STATUS_FACTS } from '../model/scm-resource';
 import { scmChangesRowTarget } from '../model/scm-row-target';
 import type { ScmTreeItem } from '../model/scm-tree';
 import type { SourceControlModel, SourceControlState } from '../model/SourceControlModel';
 import { scmRelativeFolder } from '../utils/scmRelativeFolder';
 import { selectedTreeElements } from '../utils/selectedTreeElements';
 import type { ScmControlItem } from './useScmControlRenderer';
-
-const GROUP_MESSAGES = {
-	index: sourceControlMessages.groupIndex,
-	merge: sourceControlMessages.groupMerge,
-	workingTree: sourceControlMessages.groupWorkingTree,
-} as const satisfies Record<ScmGroupId, MessageDescriptor>;
 
 interface UseScmChangeRowRendererOptions {
 	readonly model: SourceControlModel | null;
@@ -32,7 +28,7 @@ interface UseScmChangeRowRendererOptions {
 
 type ScmChangeRowRenderer = (
 	row: VirtualTreeRow<string, ScmTreeItem>,
-	state: { readonly focused: boolean },
+	state: Pick<VirtualTreeRowState, 'focused' | 'highlights'>,
 ) => React.ReactNode;
 
 /**
@@ -52,7 +48,7 @@ export function useScmChangeRowRenderer({
 		const mode = state?.view.mode ?? 'list';
 		const separator = state?.rules?.separator ?? '/';
 		const repositories = state?.repositories.map(({ summary }) => summary) ?? [];
-		return (row, { focused }) => {
+		return (row, { focused, highlights }) => {
 			const item = row.element;
 			if (item.kind === 'repository') return renderRepository(item.repository);
 			if (item.kind === 'input' || item.kind === 'button') return renderControl(item);
@@ -78,8 +74,9 @@ export function useScmChangeRowRenderer({
 							count={intl.formatNumber(item.resources.length)}
 							description=''
 							focused={focused}
+							highlights={{ description: [], name: highlights }}
 							icon={null}
-							label={intl.formatMessage(GROUP_MESSAGES[item.group])}
+							label={intl.formatMessage(SCM_GROUP_MESSAGES[item.group])}
 							status={null}
 							statusText=''
 							struckThrough={false}
@@ -93,6 +90,7 @@ export function useScmChangeRowRenderer({
 							count={null}
 							description=''
 							focused={focused}
+							highlights={{ description: [], name: highlights }}
 							icon={null}
 							label={item.names.join(separator)}
 							status={null}
@@ -103,14 +101,14 @@ export function useScmChangeRowRenderer({
 					);
 				case 'resource': {
 					const { path, status } = item.resource;
+					const folder = mode === 'list' ? scmRelativeFolder(path, item.repository, separator) : '';
 					return (
 						<ScmChangeRow
 							actions={buttons}
 							count={null}
-							description={
-								mode === 'list' ? scmRelativeFolder(path, item.repository, separator) : ''
-							}
+							description={folder}
 							focused={focused}
+							highlights={scmFileHighlights(highlights, item.name, folder)}
 							icon={{ name: item.name, path }}
 							label={item.name}
 							status={status}

@@ -106,7 +106,7 @@ export interface VirtualTreeProps<K, T> {
 	/**
 	 * A row's text for type navigation and the find, such as a file's name; without it, typing does
 	 * nothing and the tree has no find. VS Code's Explorer gives a compact row its items' names joined
-	 * by `/`.
+	 * by `/`, and its SCM view gives a commit input none, null, which stays while the find filters.
 	 */
 	readonly keyboardNavigationLabel?: VirtualTreeKeyboardNavigationLabel<K, T> | undefined;
 	/**
@@ -191,7 +191,7 @@ export function VirtualTree<K, T>({
 	);
 	const doubleClickEmpty = useMemoizedFn(() => onDoubleClickEmpty?.());
 	const navigationLabel = useMemoizedFn(
-		(row: VirtualTreeRow<K, T>) => keyboardNavigationLabel?.(row) ?? '',
+		(row: VirtualTreeRow<K, T>) => keyboardNavigationLabel?.(row) ?? null,
 	);
 	const rowLabel = keyboardNavigationLabel === undefined ? null : navigationLabel;
 	const focusTree = useMemoizedFn(() => {

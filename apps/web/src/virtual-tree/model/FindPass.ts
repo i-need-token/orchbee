@@ -77,7 +77,8 @@ export class FindPass<K, T> {
 			if (node.attached) {
 				node.findPass = id;
 				// A merged node shows in its chain's row, which the find matches as a whole by its tail.
-				const found = !node.merged && test(label(node));
+				const text = node.merged ? null : label(node);
+				const found = text !== null && test(text);
 				node.findPassMatched = found;
 				if (found) matched.push(node);
 			}
