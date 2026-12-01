@@ -17,4 +17,4 @@ pub use contract::{
     encode_request,
 };
 pub use identity::IntegrationId;
-pub use reading::{CommandPurpose, explain_starts_agent};
+pub use reading::CommandPurpose;

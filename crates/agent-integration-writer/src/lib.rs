@@ -37,8 +37,6 @@ pub use hook_configuration::{
     CapsuleLocation, HookConfigurationKind, HookConfigurationScan, RootPolicy, capsule_location,
     configuration_kinds, owned_by_another_environment, scan_hook_configuration,
 };
-#[cfg(any(unix, windows))]
-pub use hook_configuration_files::ROOT_POLICY as CONFIGURATION_ROOT_POLICY;
 /// The closed result vocabularies stay available on every platform — the
 /// parser names them — while platform adapters own filesystem and process effects.
 pub(crate) mod model;

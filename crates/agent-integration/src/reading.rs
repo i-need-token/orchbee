@@ -16,18 +16,6 @@ impl IntegrationId {
     }
 }
 
-/// Whether an `explain` of this row starts the Agent's program: the Agent must be managed here and
-/// not known to be missing.
-pub const fn explain_starts_agent(
-    id: IntegrationId,
-    availability: Availability,
-    management_mode: ManagementMode,
-) -> bool {
-    id.read_by_starting_agent()
-        && matches!(management_mode, ManagementMode::ManagedLocal)
-        && !matches!(availability, Availability::NotFound)
-}
-
 impl SnapshotItem {
     /// A found, managed Agent read only through its own program whose reported state is unknown
     /// with no issue and no timeout: no check read it, as `list` reports it. A failed or timed-out

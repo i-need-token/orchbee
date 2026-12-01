@@ -230,7 +230,7 @@ pub use validation::{
     MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_PROJECTS, MAXIMUM_TAB_GROUPS_PER_CONTEXT,
     MAXIMUM_TABS_PER_CONTEXT, MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES_PER_PROJECT,
     apply_workbench_delta, apply_workbench_publication, parse_delta, parse_document,
-    parse_snapshot, parse_snapshot_read_intent, serialize_document,
+    parse_snapshot, serialize_document,
 };
 
 pub use command::{

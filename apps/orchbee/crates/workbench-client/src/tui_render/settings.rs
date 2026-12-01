@@ -492,10 +492,8 @@ fn render_content(
         render_scrollbar(frame, list, region, first, visible, total, theme);
     }
     if detail && bottom < region.bottom() {
-        let line = Rect::new(x, bottom, width, 1);
         let (text, role) = child_detail(page, locale);
         put(frame, x, bottom, width, &text, theme.style(role));
-        let _ = line;
     }
     hits.record(
         HitLayer::OverlaySurface,

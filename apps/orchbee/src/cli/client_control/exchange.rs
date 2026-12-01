@@ -67,9 +67,8 @@ pub(super) fn exchange_and_wait(
             verify_attention(client, &reply, deadline, signals)?;
             answer.reply = Some(reply);
         }
-        Err(error) if submitted => {
+        Err(_) if submitted => {
             answer.unknown = true;
-            let _ = error;
             return Ok(());
         }
         Err(error) => return Err(error),

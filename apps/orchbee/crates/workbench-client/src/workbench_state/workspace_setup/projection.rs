@@ -78,8 +78,7 @@ impl SetupKnownCommit {
         if let WorkbenchSetupCommit::WorkspaceLaunched(commit) = &self.commit {
             return self.validate_launch(snapshot, commit);
         }
-        let active =
-            validate_canonical_refresh(baseline, baseline.project_snapshot(snapshot).ok()?).ok()?;
+        validate_canonical_refresh(baseline, baseline.project_snapshot(snapshot).ok()?).ok()?;
         let mut expected = baseline.canonical_snapshot().clone();
         expected.revision = self.commit.revision();
         let navigation = &mut expected.navigation;
@@ -258,7 +257,6 @@ impl SetupKnownCommit {
         if snapshot.revision == self.commit.revision() && snapshot != &expected {
             return None;
         }
-        let _ = active;
         project_native_context_tabs(snapshot, &self.target()).ok()
     }
 

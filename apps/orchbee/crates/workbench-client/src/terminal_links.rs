@@ -300,18 +300,5 @@ fn url_range(text: &str, clicked: usize) -> Option<Range<usize>> {
     (start <= clicked && clicked < end).then_some(start..end)
 }
 
-/// Crate-internal `ResolvedLink` operations the application's tests drive.
-#[cfg(any(test, feature = "test-support"))]
-pub trait ResolvedLinkTestAccess {
-    fn none() -> Self;
-}
-
-#[cfg(any(test, feature = "test-support"))]
-impl ResolvedLinkTestAccess for ResolvedLink {
-    fn none() -> Self {
-        ResolvedLink::none()
-    }
-}
-
 #[cfg(test)]
 mod tests;

@@ -436,7 +436,6 @@ impl ClientExecutor {
         let (snapshot, created) =
             self.directory_startup(snapshot, initial_geometry, startup_deadline)?;
 
-        #[allow(unused_mut)]
         let mut selection = None;
         let cache = if let Some((cache, member)) = created {
             selection = Some(member);

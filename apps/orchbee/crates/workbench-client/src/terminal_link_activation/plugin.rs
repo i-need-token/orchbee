@@ -461,22 +461,5 @@ fn request_id<E>() -> Result<WorkbenchRequestId, Error<E>> {
     WorkbenchRequestId::parse(&text).map_err(|_| Error::IdentityUnavailable)
 }
 
-/// Crate-internal `Selection` choices the application's tests read.
-#[cfg(any(test, feature = "test-support"))]
-pub trait SelectionTestAccess {
-    fn entry(&self) -> &PluginRegistryEntry;
-    fn handler(&self) -> &str;
-}
-
-#[cfg(any(test, feature = "test-support"))]
-impl SelectionTestAccess for Selection {
-    fn entry(&self) -> &PluginRegistryEntry {
-        &self.entry
-    }
-    fn handler(&self) -> &str {
-        &self.handler
-    }
-}
-
 #[cfg(test)]
 mod tests;

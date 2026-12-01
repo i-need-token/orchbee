@@ -647,14 +647,12 @@ pub mod test_support {
     pub mod terminal_link_activation {
 
         pub mod plugin {
-            pub use crate::terminal_link_activation::plugin::{
-                SelectionTestAccess, select_entries,
-            };
+            pub use crate::terminal_link_activation::plugin::select_entries;
         }
     }
 
     pub mod terminal_links {
-        pub use crate::terminal_links::{LinkRegion, ResolvedLinkTestAccess};
+        pub use crate::terminal_links::LinkRegion;
     }
 
     pub mod terminal_pointer_admission {
@@ -665,11 +663,6 @@ pub mod test_support {
 
     pub mod terminal_text {
         pub use crate::terminal_text::{display_width, truncate_display};
-    }
-
-    pub mod termination_signal {
-        #[cfg(unix)]
-        pub use crate::termination_signal::arm_install_fault;
     }
 
     pub mod tui_graphics {

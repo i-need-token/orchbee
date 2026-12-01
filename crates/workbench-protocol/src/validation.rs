@@ -14,8 +14,7 @@ use crate::{
     },
     model::{
         Delta, DeltaChange, DeltaRejectionReason, Navigation, PanelNode, Presentation, Snapshot,
-        SnapshotReadIntent, TerminalContext, WorkbenchProtocolDocument,
-        WorkbenchPublicationDocument,
+        TerminalContext, WorkbenchProtocolDocument, WorkbenchPublicationDocument,
     },
 };
 
@@ -73,15 +72,6 @@ pub fn parse_document(encoded: &[u8]) -> Result<WorkbenchProtocolDocument, Contr
         WorkbenchProtocolDocument::Delta(delta) => validate_delta_structure(delta)?,
     }
     Ok(document)
-}
-
-pub fn parse_snapshot_read_intent(encoded: &[u8]) -> Result<SnapshotReadIntent, ContractError> {
-    match parse_document(encoded)? {
-        WorkbenchProtocolDocument::SnapshotRead(intent) => Ok(intent),
-        WorkbenchProtocolDocument::Snapshot(_) | WorkbenchProtocolDocument::Delta(_) => {
-            Err(ContractError::WrongDocumentKind)
-        }
-    }
 }
 
 pub fn parse_snapshot(encoded: &[u8]) -> Result<Snapshot, ContractError> {
