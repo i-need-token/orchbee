@@ -25,6 +25,7 @@ import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTermi
 import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
 import { useWorkbenchCommitMessages } from './useWorkbenchCommitMessages';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
+import { useWorkbenchFileEditors } from './useWorkbenchFileEditors';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
@@ -261,6 +262,13 @@ export function useWorkbenchFileBarHost({
 	const contentsOf = useMemoizedFn((...args: Parameters<typeof fileTabContents.peek>) =>
 		fileTabContents.peek(...args),
 	);
+	const fileEditors = useWorkbenchFileEditors({
+		actionScope: view.actionScope,
+		contentsOf,
+		fileOverlay,
+		quickInput,
+		workspaceId,
+	});
 	const downloads = desktopFileHost?.downloads ?? null;
 	const fileOperations = React.useMemo(
 		() => new WorkbenchFileOperations({ contentsOf, downloads, focusWindow, sessions, tabsOf }),
@@ -413,6 +421,7 @@ export function useWorkbenchFileBarHost({
 	return {
 		codeEditor,
 		fileBar,
+		fileEditors,
 		fileOperations,
 		fileOverlay,
 		fileTabContents: fileTabContents.shown,

@@ -73,14 +73,18 @@ export type FileChangeSide =
 	| FileReplacePreview
 	| FileTabFileInput;
 
+/** One side of a diff tab: a file's, or a new file's text, which its own tab shows as well. */
+export type FileTabSide = FileChangeSide | FileTabUntitledInput;
+
 /**
- * A change as VS Code's Git opens it: the diff of `left` and `right`, or `right` alone where the
- * change has no left side, as the last committed version of a deleted file.
+ * The diff of `left` and `right`: a change as VS Code's Git opens it, or two files compared, as VS
+ * Code's Compare with Selected opens them. A change without a left side shows `right` alone, as the
+ * last committed version of a deleted file.
  */
 export interface FileTabChange {
 	readonly kind: 'change';
-	readonly left: FileChangeSide | null;
-	readonly right: FileChangeSide;
+	readonly left: FileTabSide | null;
+	readonly right: FileTabSide;
 	readonly title: string;
 }
 
@@ -132,8 +136,8 @@ export interface FileTabStashDiff {
 export type FileTabChangeList = FileTabCommitDiff | FileTabMultiDiff | FileTabStashDiff;
 
 /**
- * What a tab opened from Source Control or the Timeline shows, with the title its opener gave it, as
- * VS Code's Git titles the editors it opens.
+ * What a tab opened from Source Control or the Timeline, or one that compares files, shows, with the
+ * title its opener gave it, as VS Code's Git titles the editors it opens.
  */
 export type FileTabChangeInput = FileTabChange | FileTabChangeList;
 
@@ -141,7 +145,7 @@ export type FileTabChangeInput = FileTabChange | FileTabChangeList;
  * A new file's text, which no file holds until Save As writes one, as VS Code's untitled editor; its
  * name, `Untitled-1` and on, is the lowest number no other untitled tab of the Workspace has.
  */
-interface FileTabUntitledInput {
+export interface FileTabUntitledInput {
 	readonly kind: 'untitled';
 	readonly name: string;
 }
@@ -201,7 +205,7 @@ export interface FileTabSearchFileInput {
 
 /**
  * What a tab shows: a file's text, a new file's, a commit's message, a Markdown preview, a search
- * editor, or a change opened from Source Control or the Timeline.
+ * editor, a change opened from Source Control or the Timeline, or two files compared.
  */
 export type FileTabInput =
 	| FileTabChangeInput

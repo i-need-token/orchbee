@@ -14,6 +14,7 @@ import * as React from 'react';
 
 import {
 	fileTabFile,
+	fileTabId,
 	splitFileTabPath,
 	type FileOverlayOpenFile,
 	type FileTab,
@@ -35,7 +36,11 @@ import {
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
-import { fileSaveTargetOf, type WorkbenchFileSaveTarget } from './fileSaveTargetOf';
+import {
+	fileSaveTargetOf,
+	leftFileSaveTargetOf,
+	type WorkbenchFileSaveTarget,
+} from './file-save-targets';
 import { pickSaveAsPath } from './pickSaveAsPath';
 import { saveFileAs, type FileSaveAsContext, type FileSaveAsRequest } from './saveFileAs';
 import { serialAsks } from './serialAsks';
@@ -104,10 +109,11 @@ function showTab({ store }: FileTabContents, tabId: string): boolean {
  * the shown Workspace's overlay, the two actions of the diff that resolves a save conflict, and the
  * saves and reverts the save question asks for.
  * Save takes the active tab, or the tab named, and writes even without unsaved edits, as VS Code's
- * does; a diff saves the file it shows on its right. Save As does the same with a file the person
- * chooses, starting at the file itself: in Desktop's dialog for a file of this computer, as VS Code
- * does for a local file, and in the picker of VS Code's simple dialog for any other machine's and on
- * the Web. Save All writes every tab with unsaved edits. Nothing saves on its own: Desktop's VS Code
+ * does; a diff saves the file it shows on its right, and the one on its left with it once that holds
+ * unsaved edits. Save As saves the tab's own file, or a diff's right one, as a file the person chooses,
+ * starting at the file itself: in Desktop's dialog for a file of this computer, as VS Code does for a
+ * local file, and in the picker of VS Code's simple dialog for any other machine's and on the Web.
+ * Save All writes every tab with unsaved edits. Nothing saves on its own: Desktop's VS Code
  * leaves auto save off.
  * A new file's tab has no file until Save As writes one, so its Save, a close's or a quit's among
  * them, runs Save As, one at a time, starting at the name VS Code suggests; the saved file then takes
@@ -290,6 +296,11 @@ export function useWorkbenchFileSaves({
 			? null
 			: fileSaveTargetOf(contents, tab, workspaceId),
 	);
+	const leftTargetOf = useMemoizedFn((tab: FileTab): WorkbenchFileSaveTarget | null =>
+		contents === null || workspaceId === null
+			? null
+			: leftFileSaveTargetOf(contents, tab, workspaceId),
+	);
 	/** Saves the tabs and answers those that failed; `closing` leaves new files' tabs to their close. */
 	const saveTabs = useMemoizedFn(
 		async (tabs: readonly FileTab[], closing: boolean): Promise<readonly string[]> => {
@@ -383,14 +394,15 @@ export function useWorkbenchFileSaves({
 						execute: async (context, input) => {
 							const tab = namedTab(input);
 							if (tab === undefined) return SCOPE_CHANGED;
-							const target = targetOf(tab);
-							if (target === null) return UNCHANGED;
+							const targets = [targetOf(tab), leftTargetOf(tab)].flatMap((target) => target ?? []);
+							if (targets.length === 0) return UNCHANGED;
 							context.markCommitted();
 							// A failure says so on its card.
 							const fromConflict = conflictOf(input) !== null;
-							return (await saves.save(target, { force: true }, fromConflict))
-								? COMPLETED
-								: UNCHANGED;
+							const saved = await Promise.all(
+								targets.map((target) => saves.save(target, { force: true }, fromConflict)),
+							);
+							return saved.includes(true) ? COMPLETED : UNCHANGED;
 						},
 					},
 					id,
@@ -485,12 +497,13 @@ export function useWorkbenchFileSaves({
 							if (tab === undefined || target === null) return SCOPE_CHANGED;
 							context.markCommitted();
 							if (!(await saves.revert(target))) return UNCHANGED;
-							// A new file has nothing to go back to, so VS Code closes its editor; a new search
-							// editor only empties.
-							if (tab.input.kind === 'untitled') {
+							// A new file has nothing to go back to, so VS Code closes its editor, and a comparison
+							// goes with it; a new search editor only empties.
+							const reverted = tab.input.kind === 'change' ? tab.input.right : tab.input;
+							if (reverted.kind === 'untitled') {
 								void typedRuntime.execute(
 									WORKBENCH_ACTION_IDS.closeFileOverlayTab,
-									{ tabId: tab.id, workspaceId },
+									{ tabId: fileTabId(reverted), workspaceId },
 									invocation,
 								).completion;
 							}
@@ -580,6 +593,7 @@ export function useWorkbenchFileSaves({
 		actionScope,
 		chooseSaveAs,
 		contents,
+		leftTargetOf,
 		openDiskDiff,
 		openFile,
 		saveTabs,

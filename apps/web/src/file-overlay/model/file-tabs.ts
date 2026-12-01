@@ -1,5 +1,4 @@
 import type {
-	FileChangeSide,
 	FileTabChangeList,
 	FileTabFileInput,
 	FileTabInput,
@@ -8,6 +7,8 @@ import type {
 	FileTabRestorableSide,
 	FileTabSearch,
 	FileTabSearchFileInput,
+	FileTabSide,
+	FileTabUntitledInput,
 } from '../file-tab-inputs';
 
 /** How many closed tabs Reopen Closed Editor remembers, as VS Code's history does. */
@@ -180,7 +181,7 @@ interface FileTabsDraft {
 	tabs: FileTab[];
 }
 
-function sideId(side: FileChangeSide | null): string {
+function sideId(side: FileTabSide | null): string {
 	if (side === null) return '';
 	switch (side.kind) {
 		case 'conflicts':
@@ -196,6 +197,8 @@ function sideId(side: FileChangeSide | null): string {
 			return `history:${side.entry}:${side.resource.key}`;
 		case 'replace':
 			return `replace:${side.resource.key}`;
+		case 'untitled':
+			return `untitled:${side.name}`;
 	}
 }
 
@@ -203,6 +206,7 @@ function sideId(side: FileChangeSide | null): string {
 export function fileTabId(input: FileTabInput): string {
 	switch (input.kind) {
 		case 'file':
+		case 'untitled':
 			return sideId(input);
 		case 'change':
 			return `change:${sideId(input.left)}|${sideId(input.right)}`;
@@ -220,8 +224,6 @@ export function fileTabId(input: FileTabInput): string {
 			return `search-file:${input.resource.key}`;
 		case 'stash-diff':
 			return `stash-diff:${input.commit}:${input.repository}`;
-		case 'untitled':
-			return `untitled:${input.name}`;
 	}
 }
 
@@ -246,6 +248,31 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 		case 'untitled':
 			return null;
 	}
+}
+
+/** A text a tab edits: a file's, or a new file's. */
+type FileTabText = FileTabFileInput | FileTabUntitledInput;
+
+function textOf(side: FileTabSide | null): FileTabText | null {
+	return side?.kind === 'file' || side?.kind === 'untitled' ? side : null;
+}
+
+/**
+ * The two texts a comparison shows, the file or new file selected first on its left, as VS Code's
+ * Compare with Selected opens them; null for any other tab.
+ */
+export function fileTabComparison(
+	input: FileTabInput,
+): { readonly left: FileTabText; readonly right: FileTabText } | null {
+	if (input.kind !== 'change') return null;
+	const left = textOf(input.left);
+	const right = textOf(input.right);
+	return left === null || right === null ? null : { left, right };
+}
+
+/** The text that a tab's unsaved edits are of, where the tab shows a change. */
+function changedText(input: FileTabInput): FileTabText | null {
+	return input.kind === 'change' ? textOf(input.right) : null;
 }
 
 /** Whether a tab lists changes, which names no file. */
@@ -274,7 +301,7 @@ export function isFileTabChangeList(input: FileTabInput): input is FileTabChange
 export function fileTabPath(input: FileTabInput): string {
 	switch (input.kind) {
 		case 'change':
-			return input.right.resource.path;
+			return input.right.kind === 'untitled' ? input.right.name : input.right.resource.path;
 		case 'commit-message':
 		case 'file':
 		case 'markdown-preview':
@@ -638,8 +665,8 @@ function retarget(draft: FileTabsDraft, moves: readonly FileTabRetarget[]): void
 
 /**
  * The tabs a close of `ids` asks about, as VS Code's group asks for its editors: each with unsaved
- * edits, except a change whose file has its own tab open, which asks when it closes, and one more
- * change of a file already asked about.
+ * edits, except a change whose file or new file has its own tab open, which asks when it closes, and
+ * one more change of a file already asked about.
  */
 export function unsavedFileTabs(
 	tabs: readonly FileTab[],
@@ -649,9 +676,9 @@ export function unsavedFileTabs(
 	const asked = new Set<string>();
 	return tabs.filter((tab) => {
 		if (!tab.unsaved || !ids.includes(tab.id)) return false;
-		const file = tab.input.kind === 'change' ? fileTabFile(tab.input) : null;
-		if (file === null) return true;
-		const id = fileTabId(file);
+		const text = changedText(tab.input);
+		if (text === null) return true;
+		const id = fileTabId(text);
 		if (openIds.has(id) || asked.has(id)) return false;
 		asked.add(id);
 		return true;
@@ -735,6 +762,20 @@ function decide(
 	draft.pendingClose = null;
 	close(draft, pending.ids);
 	return unsaved.length > 0 ? [{ kind: 'revert', tabs: unsaved }] : NO_EFFECTS;
+}
+
+/**
+ * A comparison goes with the tab of a new file it shows, as VS Code's goes once the new file is saved
+ * as a file or let go.
+ */
+function closeWithNewFiles(draft: FileTabsDraft): void {
+	const ids = new Set(draft.tabs.map((tab) => tab.id));
+	const gone = (side: FileTabSide | null): boolean =>
+		side?.kind === 'untitled' && !ids.has(fileTabId(side));
+	const closing = draft.tabs.filter(
+		({ input }) => input.kind === 'change' && (gone(input.left) || gone(input.right)),
+	);
+	for (const { id } of closing) remove(draft, id, true);
 }
 
 /**
@@ -823,6 +864,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			break;
 		}
 	}
+	closeWithNewFiles(draft);
 	return { effects, tabs: settle(draft, tabs) };
 }
 
@@ -838,8 +880,19 @@ export interface FileTabsSnapshot {
 	readonly stickyCount: number;
 }
 
-function isRestorableSide(side: FileChangeSide): side is FileTabRestorableSide {
-	return side.kind !== 'conflicts' && side.kind !== 'disk' && side.kind !== 'replace';
+function isRestorableSide(side: FileTabSide): side is FileTabRestorableSide {
+	switch (side.kind) {
+		case 'conflicts':
+		case 'disk':
+		case 'replace':
+		case 'untitled':
+			return false;
+		case 'empty':
+		case 'file':
+		case 'git':
+		case 'history':
+			return true;
+	}
 }
 
 /** What a later run restores a tab with; null for one it does not restore. */

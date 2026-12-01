@@ -18,6 +18,20 @@ import {
 import type { ExplorerFileCommands } from '../model/ExplorerFileCommands';
 import type { ExplorerFileDownloads } from '../model/ExplorerFileDownloads';
 
+/** The Explorer's file operations. */
+type ExplorerFileActionId = (typeof FILE_EXPLORER_ACTION_IDS)[
+	| 'copy'
+	| 'cut'
+	| 'deletePermanently'
+	| 'download'
+	| 'newFile'
+	| 'newFolder'
+	| 'paste'
+	| 'redo'
+	| 'rename'
+	| 'trash'
+	| 'undo'];
+
 /** Where Action search lists an Action. */
 interface ActionCategory {
 	readonly id: string;
@@ -82,7 +96,7 @@ export function registerExplorerFileActions({
 			return COMPLETED;
 		};
 	const register = (
-		id: keyof FileExplorerActionCatalog,
+		id: ExplorerFileActionId,
 		title: (typeof fileExplorerMessages)[keyof typeof fileExplorerMessages],
 		getAvailability: (context: ActionAvailabilityContext) => ActionAvailability,
 		step: (shown: ExplorerFileCommands) => Promise<void> | void,

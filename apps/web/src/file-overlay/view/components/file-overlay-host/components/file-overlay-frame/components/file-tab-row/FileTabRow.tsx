@@ -5,12 +5,7 @@ import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } 
 
 import type { FileTabInput } from '../../../../../../../file-tab-inputs';
 import { fileTabName } from '../../../../../../../fileTabName';
-import {
-	fileTabLabels,
-	fileTabPath,
-	isFileTabChangeList,
-	splitFileTabPath,
-} from '../../../../../../../model';
+import { fileTabPath, isFileTabChangeList, splitFileTabPath } from '../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostHandContentFocus,
@@ -26,6 +21,7 @@ import { useFileTabFocusRequest } from './hooks/useFileTabFocusRequest';
 import { useFileTabMenu } from './hooks/useFileTabMenu';
 import { useFileTabReveal } from './hooks/useFileTabReveal';
 import { useFileTabRowWheel } from './hooks/useFileTabRowWheel';
+import { fileTabDescriptions, fileTabTooltip } from './utils/file-tab-row-labels';
 import styles from './FileTabRow.module.css';
 
 interface FileTabRowProps {
@@ -69,15 +65,6 @@ function tabIcon(input: FileTabInput): 'diff-multiple' | 'preview' | 'search' | 
 	}
 }
 
-/** Whether a tab's name already tells it from every file's, so that it takes no part in telling files apart. */
-function isNamedApart(input: FileTabInput): boolean {
-	return (
-		input.kind === 'markdown-preview' ||
-		input.kind === 'search-editor' ||
-		input.kind === 'search-file'
-	);
-}
-
 /**
  * The overlay's file tabs, one row as VS Code's single editor group shows them: sticky tabs first,
  * each tab as wide as its label, the row scrolling sideways when they do not fit. Its scrollbar is
@@ -95,13 +82,9 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 	const platform = useFileOverlayHostPlatform();
 	const rowReference = useRef<HTMLDivElement>(null);
 	const listReference = useRef<HTMLDivElement>(null);
-	const paths = useMemo(() => tabs.tabs.map((tab) => fileTabPath(tab.input)), [tabs.tabs]);
-	const labels = useMemo(
-		() =>
-			fileTabLabels(
-				tabs.tabs.map(({ input }, index) => (isNamedApart(input) ? '' : (paths[index] ?? ''))),
-			),
-		[paths, tabs.tabs],
+	const descriptions = useMemo(
+		() => fileTabDescriptions(tabs.tabs.map((tab) => tab.input)),
+		[tabs.tabs],
 	);
 	// The tabs' ids in the row's order, which changes only as a tab opens, closes or moves.
 	const order = JSON.stringify(tabs.tabs.map((tab) => tab.id));
@@ -171,21 +154,22 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 				>
 					{tabs.tabs.map((tab, index) => {
 						const { input } = tab;
-						const path = paths[index] ?? '';
-						const { name: fileName } = splitFileTabPath(path);
+						const filePath = fileTabPath(input);
+						const { name: fileName } = splitFileTabPath(filePath);
 						const name = fileTabName(input, fileName, intl);
 						return (
 							<FileTab
 								active={tab.id === tabs.activeId}
 								deleted={tab.deleted}
-								description={isFileTabChangeList(input) ? '' : (labels[index]?.description ?? '')}
+								description={descriptions[index] ?? ''}
 								domId={fileTabDomId(idPrefix, index)}
 								fileName={fileName}
+								filePath={filePath}
 								icon={tabIcon(input)}
 								key={tab.id}
 								name={name}
 								panelId={panelId}
-								path={path === '' ? name : path}
+								path={fileTabTooltip(input, name, intl)}
 								preview={tab.id === tabs.previewId}
 								sticky={index < tabs.stickyCount}
 								tabId={tab.id}

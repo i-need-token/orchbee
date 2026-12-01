@@ -12,7 +12,7 @@ import {
 	FILE_OVERLAY_LOCAL_HISTORY_ACTION_IDS,
 } from '../../../../../../../../../file-overlay-actions';
 import type { FileTabChange as ChangeTabInput } from '../../../../../../../../../file-tab-inputs';
-import { splitFileTabPath } from '../../../../../../../../../model';
+import { fileTabPath, splitFileTabPath } from '../../../../../../../../../model';
 import {
 	useFileOverlayHostContents,
 	useFileOverlayHostReplacePreviews,
@@ -54,17 +54,17 @@ function comparesRanges({ left }: ChangeTabInput, version: FileTabGitVersion): b
 /**
  * What a change's tab adds to its title: VS Code's Restore Contents where it shows an entry of the
  * file's local history, and its Git's Open File for any other change, which opens the file the right
- * side shows, pinned, with the keys; nothing on a replace preview and on the sides of merge conflicts,
- * which VS Code's Git does not name.
+ * side shows, pinned, with the keys; nothing on a replace preview, on the sides of merge conflicts and
+ * on a new file, which VS Code's Git does not name.
  */
 function titleItems(
 	{ right }: ChangeTabInput,
 	workspaceId: string | null,
 ): readonly FileTabTitleItem[] {
-	const { resource } = right;
 	switch (right.kind) {
 		case 'conflicts':
 		case 'replace':
+		case 'untitled':
 			return [];
 		case 'history':
 			return [
@@ -72,7 +72,7 @@ function titleItems(
 					actionId: FILE_OVERLAY_LOCAL_HISTORY_ACTION_IDS.restore,
 					icon: 'check',
 					id: 'workbench.action.localHistory.restoreViaEditor',
-					input: { entry: right.entry, resource, workspaceId },
+					input: { entry: right.entry, resource: right.resource, workspaceId },
 					label: fileTimelineMessages.restore,
 				},
 			];
@@ -85,7 +85,7 @@ function titleItems(
 					actionId: FILE_OVERLAY_ACTION_IDS.openFile,
 					icon: 'go-to-file',
 					id: 'git.openFile',
-					input: { focus: true, preview: false, resource, workspaceId },
+					input: { focus: true, preview: false, resource: right.resource, workspaceId },
 					label: fileOverlayMessages.openFile,
 				},
 			];
@@ -93,10 +93,11 @@ function titleItems(
 }
 
 /**
- * A change's tab, as VS Code's Git opens it: its sides in the diff editor, or the one version a change
- * without a left side shows in the text editor, read-only, each keeping its view under the tab. The
- * right side of a Git diff has VS Code's commands that stage and revert what it shows. A line an
- * open asked for shows in the middle of the diff, as VS Code's replace preview reveals its match.
+ * A change's tab, as VS Code's Git opens it, or two files compared, as VS Code's Explorer opens them:
+ * its sides in the diff editor, or the one version a change without a left side shows in the text
+ * editor, read-only, each keeping its view under the tab. The right side of a Git diff has VS Code's
+ * commands that stage and revert what it shows. A line an open asked for shows in the middle of the
+ * diff, as VS Code's replace preview reveals its match.
  */
 export function FileTabChange({
 	change: opened,
@@ -116,7 +117,8 @@ export function FileTabChange({
 	);
 	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
 	const [handle, setHandle] = useState<CodeEditorDiffHandle | null>(null);
-	const { kind, resource } = change.right;
+	const { right } = change;
+	const resource = right.kind === 'untitled' ? null : right.resource;
 	const items = useMemo(() => titleItems(change, workspaceId), [change, workspaceId]);
 	useFileTabTitleButtons(items);
 	const original = held?.original ?? null;
@@ -125,7 +127,7 @@ export function FileTabChange({
 	const ranges = version === null || !comparesRanges(change, version) ? null : version;
 	const modifiedIsCurrent = (): boolean => handle?.modifiedIsCurrent() === true;
 	useFileTabGitActions(
-		version === null || modified === null
+		version === null || modified === null || resource === null
 			? null
 			: {
 					current: modifiedIsCurrent,
@@ -143,7 +145,7 @@ export function FileTabChange({
 				},
 	);
 	if (modified === null) return null;
-	const { name } = splitFileTabPath(resource.path);
+	const { name } = splitFileTabPath(fileTabPath(change));
 	if (original === null) {
 		return (
 			<FileTabTextEditor
@@ -177,11 +179,11 @@ export function FileTabChange({
 				reveal={reveal}
 				runtime={runtime}
 				// VS Code's replace preview only scrolls to its line.
-				selectsReveal={kind !== 'replace'}
+				selectsReveal={right.kind !== 'replace'}
 				viewStateKey={tabId}
 				viewStates={documents.diffViewStates}
 			/>
-			{kind === 'file' ? (
+			{right.kind === 'file' ? (
 				<FileTabMarkdown contents={null} document={modified} resource={resource} tabId={tabId} />
 			) : null}
 		</FileTabEditorFrame>

@@ -53,6 +53,7 @@ import { ExplorerFileProgress } from './model/ExplorerFileProgress';
 import type { ExplorerItem } from './model/explorer-item';
 import type { ExplorerMenuTarget } from './model/explorer-menus';
 import { ExplorerQuestions } from './model/ExplorerQuestions';
+import type { ExplorerFileEditors } from './types/explorer-file-editors';
 import type { ExplorerFileOperations } from './types/explorer-file-operations';
 import type { FileExplorerReportActionOutcome } from './types/explorer-menu';
 import type { ExplorerOpenTimeline } from './types/explorer-open-timeline';
@@ -73,6 +74,11 @@ export interface FileExplorerProps {
 	readonly activeFile: FileResource | null;
 	/** What collapses the Explorer to its header; null while it is the view's only section. */
 	readonly disclosure: ViewSectionDisclosure | null;
+	/**
+	 * The window's editors, where the context menu's compare commands and Open With show files: the
+	 * one file to compare others with, and the editors a file can open in.
+	 */
+	readonly fileEditors: ExplorerFileEditors;
 	/**
 	 * What the Explorer's file operations share with the window: the Explorer clipboard, the
 	 * overlay's tabs, which follow what they move and delete, and each Workspace's undo stack.
@@ -160,6 +166,7 @@ export function FileExplorer({
 	actionScope,
 	activeFile,
 	disclosure,
+	fileEditors,
 	fileOperations,
 	findInFolders,
 	localFileHost,
@@ -222,6 +229,7 @@ export function FileExplorer({
 	);
 	const canCollapse = useHasExpandedFolder(state.kind === 'tree' ? state.model : null);
 	const commands = useFileExplorerActions({
+		fileEditors,
 		findInFolders,
 		localFileHost,
 		openFile,

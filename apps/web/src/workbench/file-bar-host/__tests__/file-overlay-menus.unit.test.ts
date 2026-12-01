@@ -7,8 +7,14 @@ import {
 import { createOrchbeeIntl, fileOverlayMessages, type MessageDescriptor } from '@orchbee/i18n';
 import { describe, expect, it } from 'vitest';
 
-import { FileOverlayRegistry, fileTabPath, type FileOverlayMenuEntry } from '../../../file-overlay';
+import {
+	FileOverlayRegistry,
+	fileTabPath,
+	type FileOverlayMenuEntry,
+	type FileOverlayOpenFile,
+} from '../../../file-overlay';
 import { FileSessionRegistry, MemoryFileSessionPort } from '../../../file-session';
+import { registerWorkbenchFileComparisonActions } from '../registerWorkbenchFileComparisonActions';
 import { registerWorkbenchFileOverlayActions } from '../registerWorkbenchFileOverlayActions';
 import { registerWorkbenchFileTabPathActions } from '../registerWorkbenchFileTabPathActions';
 import {
@@ -17,6 +23,7 @@ import {
 	type WorkbenchActionCatalog,
 } from '../../actions/workbench-action-ids';
 import { buildFileOverlayTitleActions, buildFileTabMenuEntries } from '../file-overlay-menus';
+import { WorkbenchFileComparisons } from '../WorkbenchFileComparisons';
 import {
 	VSCODE_EDITOR_TITLE,
 	VSCODE_EDITOR_TITLE_CONTEXT,
@@ -26,8 +33,38 @@ import {
 
 const WORKSPACE_ID = 'workspace-1';
 
+const CHOSEN = { kind: 'file', resource: { key: '/chosen.ts', path: '/chosen.ts' } } as const;
+
+/**
+ * The items Orchbee adds to VS Code's tab menu, where they stand among VS Code's: the compare commands
+ * of VS Code's Open Editors, whose place the tab row has.
+ */
+const ORCHBEE_ADDITIONS: readonly VSCodeMenuItem[] = [
+	{
+		command: 'compareFiles',
+		group: '1_compare',
+		orchbee: { action: 'file-overlay.tab.compare-with-selected', kind: 'offered' },
+		order: 20,
+		title: 'Compare with Selected',
+		when: { key: 'resourceSelectedForCompare' },
+	},
+	{
+		command: 'selectForCompare',
+		group: '1_compare',
+		orchbee: { action: 'file-overlay.tab.select-for-compare', kind: 'offered' },
+		order: 30,
+		title: 'Select for Compare',
+	},
+];
+
+const TAB_MENU = [...VSCODE_EDITOR_TITLE_CONTEXT, ...ORCHBEE_ADDITIONS].sort(
+	compareVSCodeMenuItems,
+);
+
 /** What VS Code's menus know of the tab they are for. */
 interface TabFacts {
+	/** Whether the window has a file to compare others with. */
+	readonly chosen: boolean;
 	readonly count: number;
 	readonly dirty: boolean;
 	readonly language: 'markdown' | 'typescript';
@@ -89,6 +126,8 @@ function holds(condition: VSCodeCondition | undefined, facts: TabFacts): boolean
 		case 'editorTabsVisible':
 		case 'isFileSystemResource':
 			return true;
+		case 'resourceSelectedForCompare':
+			return facts.chosen;
 	}
 }
 
@@ -118,13 +157,42 @@ function shownGroups(entries: readonly FileOverlayMenuEntry[]): ShownItem[][] {
 
 /** The shown Workspace's overlay with its Actions, and the menus for any of its tabs. */
 function createHarness() {
+	const intl = createOrchbeeIntl('en-US');
 	const registry = new FileOverlayRegistry(true);
 	const store = registry.store(WORKSPACE_ID);
 	const runtime = new ActionRuntime();
 	const scope = runtime.createScope('workbench');
 	const typedRuntime = createTypedActionRuntime<WorkbenchActionCatalog>(runtime);
 	const copied: string[] = [];
+	const opened: Parameters<FileOverlayOpenFile>[0][] = [];
 	const revealed: string[] = [];
+	const comparisons = new WorkbenchFileComparisons({
+		openFile: (input) => {
+			opened.push(input);
+			return {
+				cancel: () => undefined,
+				completion: Promise.resolve({ kind: 'completed' }),
+				executionId: 'open',
+				getSnapshot: () => {
+					throw new Error('A comparison read how its open went.');
+				},
+				subscribe: () => ({ dispose: () => undefined }),
+			};
+		},
+		readIntl: () => intl,
+		tabsOf: () => ({ dispatch: () => undefined, store }),
+	});
+	const tabOf = (id: string | undefined) => {
+		const { activeId, tabs } = store.state.getState().tabs;
+		return tabs.find((tab) => tab.id === (id ?? activeId));
+	};
+	registerWorkbenchFileComparisonActions({
+		comparisons,
+		scope,
+		tabOf,
+		typedRuntime,
+		workspaceId: WORKSPACE_ID,
+	});
 	const sessions = new MemoryFileSessionPort();
 	sessions.setRoot(WORKSPACE_ID, '/work');
 	registerWorkbenchFileTabPathActions({
@@ -137,10 +205,7 @@ function createHarness() {
 		revealInExplorer: ({ path }) => revealed.push(`explorer ${path}`),
 		scope,
 		sessions: new FileSessionRegistry(sessions),
-		tabOf: (id) => {
-			const { activeId, tabs } = store.state.getState().tabs;
-			return tabs.find((tab) => tab.id === (id ?? activeId));
-		},
+		tabOf,
 		typedRuntime,
 		workspaceId: WORKSPACE_ID,
 	});
@@ -193,7 +258,6 @@ function createHarness() {
 		workspaceId: WORKSPACE_ID,
 	});
 	const runs: Promise<unknown>[] = [];
-	const intl = createOrchbeeIntl('en-US');
 	const options = (tabId: string) => ({
 		// The English labels, which are VS Code's titles.
 		formatMessage: (descriptor: MessageDescriptor, values: ActionMessageDescriptor['values']) =>
@@ -209,8 +273,10 @@ function createHarness() {
 		workspaceId: WORKSPACE_ID,
 	});
 	return {
+		comparisons,
 		copied,
 		menu: (tabId: string) => buildFileTabMenuEntries(options(tabId)),
+		opened,
 		revealed,
 		runs,
 		store,
@@ -220,7 +286,8 @@ function createHarness() {
 
 /**
  * Every row of up to three tabs, each opened in preview or not and with unsaved edits or not, with any
- * count pinned, and each tab of the row with what VS Code's menus know of it.
+ * count pinned and a file to compare others with or none, and each tab of the row with what VS Code's
+ * menus know of it.
  */
 function* everyTab(): Generator<{
 	readonly facts: TabFacts;
@@ -251,16 +318,20 @@ function* everyTab(): Generator<{
 					store.dispatch({ id: tab.id, type: 'tab-stuck' });
 				}
 				const { tabs } = store.state.getState();
-				for (const [index, tab] of tabs.tabs.entries()) {
-					const facts: TabFacts = {
-						count: tabs.tabs.length,
-						dirty: tab.unsaved,
-						language: fileTabPath(tab.input).endsWith('.md') ? 'markdown' : 'typescript',
-						last: index === tabs.tabs.length - 1,
-						preview: tab.id === tabs.previewId,
-						sticky: index < tabs.stickyCount,
-					};
-					yield { facts, harness, tabId: tab.id };
+				for (const chosen of [false, true]) {
+					if (chosen) harness.comparisons.choose(WORKSPACE_ID, { side: CHOSEN });
+					for (const [index, tab] of tabs.tabs.entries()) {
+						const facts: TabFacts = {
+							chosen,
+							count: tabs.tabs.length,
+							dirty: tab.unsaved,
+							language: fileTabPath(tab.input).endsWith('.md') ? 'markdown' : 'typescript',
+							last: index === tabs.tabs.length - 1,
+							preview: tab.id === tabs.previewId,
+							sticky: index < tabs.stickyCount,
+						};
+						yield { facts, harness, tabId: tab.id };
+					}
 				}
 			}
 		}
@@ -278,7 +349,7 @@ describe('file overlay menus', () => {
 		const mismatches: string[] = [];
 		for (const { facts, harness, tabId } of everyTab()) {
 			const shown = shownGroups(harness.menu(tabId));
-			const expected = expectedGroups(VSCODE_EDITOR_TITLE_CONTEXT, facts);
+			const expected = expectedGroups(TAB_MENU, facts);
 			if (JSON.stringify(shown) !== JSON.stringify(expected)) {
 				mismatches.push(
 					`${JSON.stringify(facts)}: shown ${JSON.stringify(shown)}, VS Code ${JSON.stringify(expected)}`,
@@ -322,7 +393,7 @@ describe('file overlay menus', () => {
 	});
 
 	it('acts on the tab right-clicked, not the active one', async () => {
-		const { copied, menu, revealed, runs, store } = createHarness();
+		const { copied, menu, opened, revealed, runs, store } = createHarness();
 		for (const path of ['/work/src/a.ts', '/b.ts', '/work/c.ts']) {
 			store.dispatch({
 				input: { kind: 'file', resource: { key: path, path } },
@@ -346,12 +417,16 @@ describe('file overlay menus', () => {
 				await choose(tab?.id, id);
 			}
 		}
+		await choose(first?.id, WORKBENCH_ACTION_IDS.selectFileOverlayTabForCompare);
+		await choose(outside?.id, WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected);
 		await choose(first?.id, WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs);
 		expect({
+			compared: opened.map((input) => ('change' in input ? input.change.title : null)),
 			copied,
 			revealed,
 			tabs: store.state.getState().tabs.tabs.map((tab) => fileTabPath(tab.input)),
 		}).toEqual({
+			compared: ['a.ts ↔ b.ts'],
 			copied: ['/work/src/a.ts', 'src/a.ts', '/b.ts', '/b.ts'],
 			revealed: ['explorer /work/src/a.ts', 'system /work/src/a.ts', 'system /b.ts'],
 			tabs: ['/work/src/a.ts'],

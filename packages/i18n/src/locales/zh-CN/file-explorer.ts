@@ -2,6 +2,8 @@ import type { FileExplorerMessageId } from '../en-US';
 
 export const zhCNFileExplorerMessages = {
 	'fileExplorer.actions.collapse': '在资源管理器中折叠文件夹',
+	'fileExplorer.actions.compareSelected': '比较所选项',
+	'fileExplorer.actions.compareWithSelected': '与已选项目进行比较',
 	'fileExplorer.actions.copy': '复制',
 	'fileExplorer.actions.copyPath': '复制路径',
 	'fileExplorer.actions.copyRelativePath': '复制相对路径',
@@ -17,12 +19,14 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.actions.openInTerminal': '在集成终端中打开',
 	'fileExplorer.actions.openTimeline': '打开时间线',
 	'fileExplorer.actions.openToSide': '在侧边打开',
+	'fileExplorer.actions.openWith': '打开方式…',
 	'fileExplorer.actions.paste': '粘贴',
 	'fileExplorer.actions.redo': '重做',
 	'fileExplorer.actions.refresh': '刷新资源管理器',
 	'fileExplorer.actions.rename': '重命名…',
 	'fileExplorer.actions.revealInOS':
 		'{system, select, windows {在文件资源管理器中显示} macos {在 Finder 中显示} other {打开所在的文件夹}}',
+	'fileExplorer.actions.selectForCompare': '选择以进行比较',
 	'fileExplorer.actions.undo': '撤销',
 	'fileExplorer.copy.failed': '无法复制“{name}”（{reason}）',
 	'fileExplorer.create.failed': '无法创建“{name}”（{reason}）',

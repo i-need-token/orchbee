@@ -39,6 +39,7 @@ export function FileBarColumn({
 	activeView,
 	atWindowEnd,
 	explorerReveal,
+	fileEditors,
 	fileOperations,
 	findInFolders,
 	gitSessions,
@@ -161,6 +162,7 @@ export function FileBarColumn({
 							actionScope={actionScope}
 							activeFile={activeFile}
 							explorerReveal={explorerReveal}
+							fileEditors={fileEditors}
 							fileOperations={fileOperations}
 							findInFolders={findInFolders}
 							localFileHost={localFileHost}

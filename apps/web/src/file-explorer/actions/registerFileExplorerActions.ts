@@ -29,6 +29,7 @@ import { canOpenExplorerItem } from '../model/canOpenExplorerItem';
 import type { ExplorerItem } from '../model/explorer-item';
 import { explorerContext } from '../model/explorerContext';
 import type { ExplorerTree, ExplorerTreeState } from '../model/ExplorerTree';
+import { focusedExplorerItem } from '../model/focusedExplorerItem';
 import { hasExpandedFolder } from '../model/hasExpandedFolder';
 import type { ExplorerClipboard } from '../types/explorer-clipboard';
 import type { ExplorerOpenTimeline } from '../types/explorer-open-timeline';
@@ -102,16 +103,6 @@ function terminalPaths(
 		paths: items.filter(isNameable).map((item) => item.path),
 		platform: rules.os === 'windows' ? 'windows' : 'posix',
 	};
-}
-
-/** The item whose row holds focus, a compact row's focused folder; null without focus. */
-function focusedItem(shown: ShownTree): ExplorerItem | null {
-	const { focus } = shown.model;
-	const index = focus === null ? -1 : shown.model.indexOf(focus);
-	if (index < 0) return null;
-	return (
-		shown.model.rowAt(index).segments.find((segment) => segment.key === focus)?.element ?? null
-	);
 }
 
 /** Whether the item is a file whose Markdown preview the overlay can open. */
@@ -273,7 +264,7 @@ export function registerFileExplorerActions({
 				getAvailability: (context) => {
 					const shown = shownTree();
 					if (shown === null || rowAvailability(context).kind === 'hidden') return HIDDEN;
-					const focused = focusedItem(shown);
+					const focused = focusedExplorerItem(shown.model);
 					return focused !== null && isMarkdownItem(focused) ? ENABLED : HIDDEN;
 				},
 				handler: {
@@ -349,7 +340,7 @@ export function registerFileExplorerActions({
 					const shown = shownTree();
 					if (shown === null || rowAvailability(context).kind === 'hidden') return HIDDEN;
 					if (context.source !== 'keyboard') return ENABLED;
-					return focusedItem(shown)?.directory === true ? ENABLED : HIDDEN;
+					return focusedExplorerItem(shown.model)?.directory === true ? ENABLED : HIDDEN;
 				},
 				handler: {
 					execute: (context) => {
@@ -406,7 +397,7 @@ export function registerFileExplorerActions({
 					execute: (context) => {
 						const shown = shownTree();
 						if (shown === null || openTimeline === null) return TREE_CHANGED;
-						const item = focusedItem(shown) ?? explorerContext(shown)[0];
+						const item = focusedExplorerItem(shown.model) ?? explorerContext(shown)[0];
 						if (item === undefined || !isNameable(item)) return { kind: 'unchanged' };
 						context.markCommitted();
 						openTimeline({

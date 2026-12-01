@@ -13,7 +13,7 @@ import type { DesktopQuitGuard } from '../../file-session';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
-import { fileSaveTargetOf, type WorkbenchFileSaveTarget } from './fileSaveTargetOf';
+import { fileSaveTargetOf, type WorkbenchFileSaveTarget } from './file-save-targets';
 import { serialAsks } from './serialAsks';
 import type { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import type { WorkbenchFileSaves } from './WorkbenchFileSaves';

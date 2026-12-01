@@ -193,12 +193,21 @@ const DERIVED = {
 	version: { mtimeMs: 0, sha256: null, size: 0 },
 } as const;
 
+/** What several holders share. */
+interface SharedEntry {
+	holders: number;
+}
+
+/** A new file's document and the holds on it. */
+interface UntitledEntry<Model extends CodeEditorTextModel> extends SharedEntry {
+	readonly document: CodeEditorTextDocument<Model>;
+}
+
 /** A version's document and the holds on it. */
-interface VersionEntry<Model extends CodeEditorTextModel> {
+interface VersionEntry<Model extends CodeEditorTextModel> extends SharedEntry {
 	/** Whether it is a commit's, which the repository's status does not move on from. */
 	readonly commit: boolean;
 	readonly document: CodeEditorTextDocument<Model>;
-	holders: number;
 	readonly repository: string;
 }
 
@@ -207,12 +216,12 @@ type FileDocument<Model extends CodeEditorTextModel> =
 	| { readonly document: CodeEditorTextDocument<Model>; readonly kind: 'text' };
 
 /** A document and the holds on it. */
-type DocumentEntry<Model extends CodeEditorTextModel> = FileDocument<Model> & {
-	/** Whether it shows what the disk holds now, rather than what the file's local history kept. */
-	readonly current: boolean;
-	holders: number;
-	readonly resource: FileResource;
-};
+type DocumentEntry<Model extends CodeEditorTextModel> = FileDocument<Model> &
+	SharedEntry & {
+		/** Whether it shows what the disk holds now, rather than what the file's local history kept. */
+		readonly current: boolean;
+		readonly resource: FileResource;
+	};
 
 /** A file some document shows, granted to the session while any does. */
 interface OpenedFile {
@@ -257,8 +266,8 @@ export class CodeEditorFileDocuments<
 	private rules: FilePathRules | null = null;
 	/** Records were lost since the last snapshot, so the next one reads every file again. */
 	private stale = false;
-	/** New files' documents, which hold the session for its line ending. */
-	private readonly untitled = new Set<CodeEditorTextDocument<Model>>();
+	/** New files, by name, which hold the session for its line ending. */
+	private readonly untitled = new Map<string, UntitledEntry<Model>>();
 	private unfollow: (() => void) | null = null;
 	private unfollowGit: (() => void) | null = null;
 	/** By the reference, the encoding asked for and the file's key. */
@@ -278,7 +287,7 @@ export class CodeEditorFileDocuments<
 		const kind =
 			options.text || imagePreviewMimeType(resource.path) === undefined ? 'text' : 'image';
 		const id = codec === undefined ? `${kind}:${resource.key}` : codedViewStateKey(resource.key);
-		const { entry: held, release } = this.take(id, () =>
+		const { entry: held, release } = this.takeDocument(id, () =>
 			this.create(kind, resource, options.source, {
 				codec,
 				editable: true,
@@ -330,41 +339,29 @@ export class CodeEditorFileDocuments<
 	public openVersion(version: CodeEditorGitVersion): CodeEditorTextHold<Model> {
 		if (this.disposed) throw new Error('The file documents were disposed of.');
 		const { encoding, ref, repository, resource } = version;
-		const id = `${ref}:${encoding ?? ''}:${resource.key}`;
-		let entry = this.versions.get(id);
-		if (entry === undefined) {
-			const { git } = this.hold().session;
-			this.unfollowGit ??= git.subscribe((event) => this.followGit(event));
-			const { path } = resource;
-			entry = {
-				commit: ref !== 'HEAD' && ref !== 'index',
-				document: this.textDocument(
-					path,
-					(options, signal) =>
-						git.show({ ...options, mode: 'text', path, ref, repository }, signal),
-					undefined,
-					encoding,
-				),
-				holders: 0,
-				repository,
-			};
-			this.versions.set(id, entry);
-		}
-		entry.holders += 1;
-		const held = entry;
-		let released = false;
-		return {
-			document: held.document,
-			release: () => {
-				if (released) return;
-				released = true;
-				held.holders -= 1;
-				if (held.holders > 0 || this.versions.get(id) !== held) return;
-				this.versions.delete(id);
-				held.document.dispose();
-				this.letGoWhenUnused();
+		const { entry, release } = this.take(
+			this.versions,
+			`${ref}:${encoding ?? ''}:${resource.key}`,
+			() => {
+				const { git } = this.hold().session;
+				this.unfollowGit ??= git.subscribe((event) => this.followGit(event));
+				const { path } = resource;
+				return {
+					commit: ref !== 'HEAD' && ref !== 'index',
+					document: this.textDocument(
+						path,
+						(options, signal) =>
+							git.show({ ...options, mode: 'text', path, ref, repository }, signal),
+						undefined,
+						encoding,
+					),
+					holders: 0,
+					repository,
+				};
 			},
-		};
+			({ document }) => this.closeText(document),
+		);
+		return { document: entry.document, release };
 	}
 
 	/**
@@ -512,35 +509,35 @@ export class CodeEditorFileDocuments<
 	}
 
 	/**
-	 * A new file's text document, which no file holds until Save As writes one, as VS Code's untitled
-	 * text model: it starts empty, in the line ending of the Workspace's machine, and its text is
-	 * unsaved while it holds any. The file Save As writes keeps the text as `codec` has it. It writes
-	 * nothing itself; releasing it disposes of it.
+	 * Holds a new file's text document, which no file holds until Save As writes one, as VS Code's
+	 * untitled text model: it starts empty, in the line ending of the Workspace's machine, and its text
+	 * is unsaved while it holds any. The file Save As writes keeps the text as `codec` has it. It
+	 * writes nothing itself, and its holders share it by its name; disposed documents open nothing.
 	 */
 	public openUntitled(
 		name: string,
 		codec?: CodeEditorTextCodec,
 	): CodeEditorFileHold<Model, TextViewState> {
 		if (this.disposed) throw new Error('The file documents were disposed of.');
-		const { session } = this.hold();
-		// The model takes its line ending from the machine's rules, which the session's snapshot gives.
-		const document = this.textDocument(
+		const { entry, release } = this.take(
+			this.untitled,
 			name,
-			(_options, signal) => readFilePathRules(session, signal).then(() => EMPTY),
-			{ codec, untitled: true, write: () => Promise.resolve(UNTITLED_WRITE) },
-		);
-		this.untitled.add(document);
-		let released = false;
-		return {
-			document,
-			kind: 'text',
-			release: () => {
-				if (released) return;
-				released = true;
-				this.untitled.delete(document);
-				document.dispose();
-				this.letGoWhenUnused();
+			() => {
+				const { session } = this.hold();
+				// The model takes its line ending from the machine's rules, which the session's snapshot gives.
+				const document = this.textDocument(
+					name,
+					(_options, signal) => readFilePathRules(session, signal).then(() => EMPTY),
+					{ codec, untitled: true, write: () => Promise.resolve(UNTITLED_WRITE) },
+				);
+				return { document, holders: 0 };
 			},
+			({ document }) => this.closeText(document),
+		);
+		return {
+			document: entry.document,
+			kind: 'text',
+			release,
 			viewStateKey: `untitled:${name}`,
 			viewStates: this.textViewStates,
 		};
@@ -574,8 +571,9 @@ export class CodeEditorFileDocuments<
 		const versions = [...this.versions.values()];
 		this.versions.clear();
 		for (const version of versions) version.document.dispose();
-		for (const document of this.untitled) document.dispose();
+		const untitled = [...this.untitled.values()];
 		this.untitled.clear();
+		for (const { document } of untitled) document.dispose();
 		this.letGoWhenUnused();
 	}
 
@@ -604,15 +602,17 @@ export class CodeEditorFileDocuments<
 		});
 	}
 
-	/** Holds the document under `id`, creating it with the first hold; the last release closes it. */
-	private take(
+	/** Holds the entry under `id`, made with the first hold; the last release closes it. */
+	private take<Entry extends SharedEntry>(
+		entries: Map<string, Entry>,
 		id: string,
-		create: () => DocumentEntry<Model>,
-	): { readonly entry: DocumentEntry<Model>; readonly release: () => void } {
-		let entry = this.documents.get(id);
+		create: () => Entry,
+		close: (entry: Entry) => void,
+	): { readonly entry: Entry; readonly release: () => void } {
+		let entry = entries.get(id);
 		if (entry === undefined) {
 			entry = create();
-			this.documents.set(id, entry);
+			entries.set(id, entry);
 		}
 		entry.holders += 1;
 		const held = entry;
@@ -621,11 +621,24 @@ export class CodeEditorFileDocuments<
 			if (released) return;
 			released = true;
 			held.holders -= 1;
-			if (held.holders > 0 || this.documents.get(id) !== held) return;
-			this.documents.delete(id);
-			this.close(held);
+			if (held.holders > 0 || entries.get(id) !== held) return;
+			entries.delete(id);
+			close(held);
 		};
 		return { entry: held, release };
+	}
+
+	private takeDocument(
+		id: string,
+		create: () => DocumentEntry<Model>,
+	): { readonly entry: DocumentEntry<Model>; readonly release: () => void } {
+		return this.take(this.documents, id, create, (entry) => this.close(entry));
+	}
+
+	/** Closes a text document that shows no file of its own. */
+	private closeText(document: CodeEditorTextDocument<Model>): void {
+		document.dispose();
+		this.letGoWhenUnused();
 	}
 
 	/** Holds a read-only text document of a file apart from the one its editors share. */
@@ -634,7 +647,9 @@ export class CodeEditorFileDocuments<
 		resource: FileResource,
 		options: CodeEditorFileCreateOptions,
 	): CodeEditorTextHold<Model> {
-		const { entry, release } = this.take(id, () => this.create('text', resource, 'diff', options));
+		const { entry, release } = this.takeDocument(id, () =>
+			this.create('text', resource, 'diff', options),
+		);
 		if (entry.kind === 'text') return { document: entry.document, release };
 		release();
 		throw new Error('A file opened as text opened in the image preview.');

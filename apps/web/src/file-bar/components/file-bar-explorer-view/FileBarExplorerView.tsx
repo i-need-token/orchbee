@@ -20,6 +20,7 @@ interface FileBarExplorerViewProps extends Pick<
 	| 'actionScope'
 	| 'activeFile'
 	| 'explorerReveal'
+	| 'fileEditors'
 	| 'fileOperations'
 	| 'findInFolders'
 	| 'localFileHost'
@@ -53,6 +54,7 @@ export function FileBarExplorerView({
 	actionScope,
 	activeFile,
 	explorerReveal,
+	fileEditors,
 	fileOperations,
 	findInFolders,
 	localFileHost,
@@ -137,6 +139,7 @@ export function FileBarExplorerView({
 								}
 							: null
 					}
+					fileEditors={fileEditors}
 					fileOperations={fileOperations}
 					findInFolders={findInFolders}
 					localFileHost={localFileHost}

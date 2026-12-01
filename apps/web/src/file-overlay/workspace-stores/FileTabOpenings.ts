@@ -3,10 +3,14 @@ import type { FileTextRange } from '../file-overlay-actions';
 import type { FileTabInput } from '../file-tab-inputs';
 import { fileTabId } from '../model';
 
+/** An editor that an open chose for a file's tab. */
+export type FileTabEditor = 'image-preview' | 'markdown-preview' | 'text-editor';
+
 /** What an open asks of its tab beyond showing the file, by the open Action's names. */
 interface FileTabAsk {
 	readonly acceptConflicts?: 'current' | 'incoming' | undefined;
 	readonly cursors?: readonly FileTextRange[] | undefined;
+	readonly editor?: Exclude<FileTabEditor, 'markdown-preview'> | undefined;
 	readonly grant?: FileGrantSource | undefined;
 	/** Shows the tab's Markdown preview, from this place of the document on. */
 	readonly markdownPreview?: FileTabMarkdownStart | undefined;
@@ -35,32 +39,32 @@ export interface FileTabSelection {
  * What opens asked of their tabs beyond showing the file, kept with the Workspace's overlay until
  * the tabs' content takes it: the gesture that admits a file outside the root, and the encoding a
  * Save As wrote the file in, taken as the tab first holds its document, the side of its merge
- * conflicts to accept, its Markdown preview to show and where that starts, and where its editor goes,
- * taken once the editor shows the file. The overlay holds each only while its tab is open.
+ * conflicts to accept, the editor to show it in and where its Markdown preview starts, and where its
+ * editor goes, taken once the editor shows the file. The overlay holds each only while its tab is
+ * open.
  */
 export class FileTabOpenings {
 	readonly #conflicts = new Map<string, 'current' | 'incoming'>();
+	readonly #editors = new Map<string, FileTabEditor>();
 	readonly #encodings = new Map<string, string>();
 	readonly #grants = new Map<string, FileGrantSource>();
 	readonly #listeners = new Set<() => void>();
 	readonly #markdownFragments = new Map<string, string>();
-	readonly #markdownPreviews = new Set<string>();
 	readonly #selections = new Map<string, FileTabSelection>();
 	#serial = 0;
 
 	/** Notes what an open asks of the tab it opens, before the open reaches the tabs. */
 	note(
 		input: FileTabInput,
-		{ acceptConflicts, cursors, grant, markdownPreview, selection }: FileTabAsk,
+		{ acceptConflicts, cursors, editor, grant, markdownPreview, selection }: FileTabAsk,
 	): void {
 		const tabId = fileTabId(input);
 		if (grant !== undefined) this.#grants.set(tabId, grant);
 		if (acceptConflicts !== undefined) this.#conflicts.set(tabId, acceptConflicts);
-		if (markdownPreview !== undefined) {
-			if (input.kind === 'file') this.#markdownPreviews.add(tabId);
-			const { fragment } = markdownPreview;
-			if (fragment !== null) this.#markdownFragments.set(tabId, fragment);
-		}
+		const chosen = markdownPreview === undefined ? editor : 'markdown-preview';
+		if (chosen !== undefined && input.kind === 'file') this.#editors.set(tabId, chosen);
+		const fragment = markdownPreview?.fragment ?? null;
+		if (fragment !== null) this.#markdownFragments.set(tabId, fragment);
 		const ranges = cursors ?? (selection === undefined ? undefined : [selection]);
 		if (ranges !== undefined) {
 			this.#serial += 1;
@@ -70,7 +74,12 @@ export class FileTabOpenings {
 				serial: this.#serial,
 			});
 		}
-		if (acceptConflicts !== undefined || markdownPreview !== undefined || ranges !== undefined) {
+		if (
+			acceptConflicts !== undefined ||
+			chosen !== undefined ||
+			fragment !== null ||
+			ranges !== undefined
+		) {
 			this.#notify();
 		}
 	}
@@ -99,9 +108,11 @@ export class FileTabOpenings {
 		return side;
 	}
 
-	/** Whether the tab is to show its file's Markdown preview in place of its text, once. */
-	takeMarkdownPreview(tabId: string): boolean {
-		return this.#markdownPreviews.delete(tabId);
+	/** The editor the tab is to show its file in, once; null for the one it shows it in already. */
+	takeEditor(tabId: string): FileTabEditor | null {
+		const editor = this.#editors.get(tabId) ?? null;
+		this.#editors.delete(tabId);
+		return editor;
 	}
 
 	/** The place of its document that the tab's Markdown preview is to start at; null for none. */
@@ -137,10 +148,10 @@ export class FileTabOpenings {
 	retain(tabIds: ReadonlySet<string>): void {
 		for (const asked of [
 			this.#conflicts,
+			this.#editors,
 			this.#encodings,
 			this.#grants,
 			this.#markdownFragments,
-			this.#markdownPreviews,
 		]) {
 			for (const tabId of asked.keys()) if (!tabIds.has(tabId)) asked.delete(tabId);
 		}

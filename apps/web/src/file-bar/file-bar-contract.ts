@@ -50,6 +50,9 @@ export type FileBarRowMenuEntry =
 /** The Workbench's terminals, where the views' terminal commands act. */
 export type FileBarTerminals = FileExplorerProps['terminals'];
 
+/** The window's editors, where the Explorer's compare commands and Open With show files. */
+export type FileBarFileEditors = FileExplorerProps['fileEditors'];
+
 /**
  * What the views' file operations share with the window: the Explorer's clipboard, tabs and undo,
  * and the replace previews Search's replacements reach.
@@ -67,6 +70,8 @@ export interface FileBarColumnProps {
 	readonly activeView: FileBarViewId;
 	/** The latest ask to reveal a file in the Explorer, which it takes once; null before the first. */
 	readonly explorerReveal: FileExplorerProps['reveal'];
+	/** Where the Explorer's compare commands and Open With show files. */
+	readonly fileEditors: FileBarFileEditors;
 	/** What the Explorer's file operations share with the window. */
 	readonly fileOperations: FileBarFileOperations;
 	/** The sessions whose Git asks this window, which Source Control's operations keep. */

@@ -1,7 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import { fileTabsWithin, type FileTabContentPort } from '../../file-overlay';
+import { unsavedFileTabsWithin, type FileTabContentPort } from '../../file-overlay';
 import type { SourceControlUnsavedFiles } from '../../source-control';
 import type { WorkbenchWorkspaceTabs } from './useWorkbenchFileOverlay';
 import type { WorkbenchFileOperations } from './WorkbenchFileOperations';
@@ -27,7 +27,7 @@ export function useWorkbenchUnsavedFiles({
 		// Only the Workspace that shows has content to save; another keeps its text unsaved.
 		if (id !== workspaceId) return;
 		const { tabs } = tabsOf(id).store.state.getState().tabs;
-		await save(fileTabsWithin(tabs, paths, rules).filter(({ unsaved }) => unsaved));
+		await save(unsavedFileTabsWithin(tabs, paths, rules));
 	}) satisfies SourceControlUnsavedFiles['save']);
 	return React.useMemo(() => ({ list, save: saveFiles }), [list, saveFiles]);
 }

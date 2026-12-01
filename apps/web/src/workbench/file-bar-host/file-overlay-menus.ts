@@ -28,6 +28,7 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
+	| typeof WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected
 	| typeof WORKBENCH_ACTION_IDS.copyFileOverlayTabPath
 	| typeof WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
@@ -38,6 +39,7 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges
 	| typeof WORKBENCH_ACTION_IDS.saveFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.saveFileOverlayTabAs
+	| typeof WORKBENCH_ACTION_IDS.selectFileOverlayTabForCompare
 	| typeof WORKBENCH_ACTION_IDS.unpinFileOverlayTab;
 
 /** The menus' Actions that act on the whole row. */
@@ -73,7 +75,9 @@ type FileOverlayTitleButtonItem = FileOverlayMenuItem & { readonly icon: Product
 
 /**
  * VS Code's tab menu as Orchbee offers it, `MenuId.EditorTitleContext`, group by group in VS Code's
- * order and labelled with VS Code's menu titles.
+ * order and labelled with VS Code's menu titles. The compare commands of one file are from the menu of
+ * VS Code's Open Editors, which the tab row stands for; VS Code's tab menu compares two selected tabs,
+ * in the group they take here.
  */
 const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 	{
@@ -120,6 +124,21 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 				label: fileOverlayMessages.saveAs,
 				target: 'tab',
 				unsavedOnly: true,
+			},
+		],
+	},
+	{
+		id: '1_compare',
+		items: [
+			{
+				actionId: WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected,
+				label: fileExplorerMessages.compareWithSelected,
+				target: 'tab',
+			},
+			{
+				actionId: WORKBENCH_ACTION_IDS.selectFileOverlayTabForCompare,
+				label: fileExplorerMessages.selectForCompare,
+				target: 'tab',
 			},
 		],
 	},

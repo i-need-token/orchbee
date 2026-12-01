@@ -1,5 +1,6 @@
 import {
 	fileTabFile,
+	fileTabId,
 	type FileTab,
 	type FileTabContents,
 	type FileTabTextDocument,
@@ -23,8 +24,9 @@ export interface WorkbenchFileSaveTarget {
 		  }
 		| undefined;
 	/**
-	 * A new file's tab, or a new search editor's, which has no file to write until Save As chooses one,
-	 * as VS Code's untitled editors, and whose place the saved file then takes.
+	 * A new file's tab, a comparison with it on the right, or a new search editor's, which has no file to
+	 * write until Save As chooses one, as VS Code's untitled editors, and whose place the saved file then
+	 * takes.
 	 */
 	readonly untitled?: { readonly contents: FileTabContents; readonly tabId: string } | undefined;
 	/** The Workspace whose overlay shows the file. */
@@ -32,9 +34,9 @@ export interface WorkbenchFileSaveTarget {
 }
 
 /**
- * The file a tab saves: its own, or the file on the right of a diff, while a tab of the Workspace
- * holds its text in a document that can write it; a new file's tab saves its own text, and a search
- * editor's its search and results.
+ * The file a tab saves: its own, or the file or new file on the right of a diff, while a tab of the
+ * Workspace holds its text in a document that can write it; a new file's tab saves its own text, and a
+ * search editor's its search and results.
  */
 export function fileSaveTargetOf(
 	contents: FileTabContents,
@@ -66,8 +68,40 @@ export function fileSaveTargetOf(
 					workspaceId,
 				};
 	}
+	if (input.kind === 'change' && input.right.kind === 'untitled') {
+		const document = contents.textDocument(tab.id);
+		return document === null
+			? null
+			: {
+					document,
+					resource: { key: fileTabId(input.right), path: input.right.name },
+					untitled: { contents, tabId: tab.id },
+					workspaceId,
+				};
+	}
 	const file = fileTabFile(input);
 	if (file === null) return null;
 	const document = contents.fileDocument(file.resource.key);
 	return document?.writable === true ? { document, resource: file.resource, workspaceId } : null;
+}
+
+/**
+ * The file on the left of a diff that Save writes with the one on its right, as VS Code's Save does
+ * once the left one holds unsaved edits, unless the right one is a new file or the same file.
+ */
+export function leftFileSaveTargetOf(
+	contents: FileTabContents,
+	{ id, input }: FileTab,
+	workspaceId: string,
+): WorkbenchFileSaveTarget | null {
+	if (input.kind !== 'change' || input.left?.kind !== 'file') return null;
+	const { resource } = input.left;
+	if (input.right.kind === 'untitled' || fileTabFile(input)?.resource.key === resource.key) {
+		return null;
+	}
+	const document = contents.leftDocument(id);
+	const state = document?.getState();
+	return document?.writable === true && state?.kind === 'text' && state.unsaved
+		? { document, resource, workspaceId }
+		: null;
 }

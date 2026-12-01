@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { FileExplorerActionCatalog } from '../../../file-explorer-actions';
 import type { FileOverlayOpenFile } from '../../../file-overlay';
 import { MemoryFileSessionPort, type FileUndoStack } from '../../../file-session';
+import { registerExplorerEditorActions } from '../../actions/registerExplorerEditorActions';
 import { registerExplorerFileActions } from '../../actions/registerExplorerFileActions';
 import { registerFileExplorerActions } from '../../actions/registerFileExplorerActions';
 import { ExplorerEdit } from '../../model/ExplorerEdit';
@@ -35,9 +36,13 @@ type MenuContext = Readonly<Record<VSCodeContextKey, boolean>> & {
 	readonly resourceScheme: 'file';
 };
 
-/** A menu's target, and the row a right click asks for it with. */
+/** A menu's target, the row a right click asks for it with, and what else its items depend on. */
 interface MenuRequest {
+	/** Whether the window has a file to compare others with. */
+	readonly chosen?: true;
 	readonly clicked: string | null;
+	/** The rows selected with it; itself alone without them. */
+	readonly selected?: readonly string[];
 	readonly target: ExplorerMenuTarget;
 }
 
@@ -47,6 +52,15 @@ interface MenuRequest {
  */
 const REQUESTS: readonly MenuRequest[] = [
 	{ clicked: '/w/a.txt', target: 'file' },
+	{ chosen: true, clicked: '/w/a.txt', target: 'file' },
+	{ clicked: '/w/a.txt', selected: ['/w/a.txt', '/w/b.md'], target: 'file' },
+	{ chosen: true, clicked: '/w/a.txt', selected: ['/w/a.txt', '/w/b.md'], target: 'file' },
+	{
+		chosen: true,
+		clicked: '/w/a.txt',
+		selected: ['/w/a.txt', '/w/b.md', '/w/docs'],
+		target: 'file',
+	},
 	{ clicked: '/w/b.md', target: 'file' },
 	{ clicked: '/w/docs', target: 'folder' },
 	{ clicked: null, target: 'root' },
@@ -94,18 +108,21 @@ function compareVSCodeMenuItems(first: VSCodeMenuItem, second: VSCodeMenuItem): 
 /**
  * The context keys VS Code sets for the item a menu is for: the root counts as a folder, every item
  * is a resource of the file system that can be written and moved to the trash, as on a local disk,
- * and nothing is cut or copied.
+ * every file has an editor, and nothing is cut or copied.
  */
-function contextOf({ clicked, target }: MenuRequest): MenuContext {
+function contextOf({ chosen, clicked, selected, target }: MenuRequest): MenuContext {
 	return {
+		explorerResourceAvailableEditorIds: true,
 		explorerResourceIsFolder: target !== 'file',
 		explorerResourceIsRoot: target === 'root',
 		explorerResourceMoveableToTrash: true,
 		explorerResourceReadonly: false,
 		fileCopied: false,
 		isFileSystemResource: true,
+		listDoubleSelection: selected?.length === 2,
 		resourceLangId: clicked?.endsWith('.md') === true ? 'markdown' : 'plaintext',
 		resourceScheme: 'file',
+		resourceSelectedForCompare: chosen === true,
 		resourceSet: true,
 	};
 }
@@ -172,7 +189,7 @@ const NO_UNDO: FileUndoStack = {
 	undoElement: () => Promise.resolve({ kind: 'none' }),
 };
 
-/** An Explorer over a Workspace directory with its Actions, its menus, and what they copy. */
+/** An Explorer over a Workspace directory with its Actions, its menus, and what they run. */
 async function createHarness() {
 	const port = new MemoryFileSessionPort({ capabilities: ['files', 'files-edit'] });
 	port.writeFile('/w/a.txt', 'a');
@@ -191,12 +208,30 @@ async function createHarness() {
 	const runtime = new ActionRuntime();
 	const scope = runtime.createScope('file-explorer');
 	const typedRuntime = createTypedActionRuntime<FileExplorerActionCatalog>(runtime);
+	const compared: string[][] = [];
 	const copied: string[] = [];
 	const revealed: string[] = [];
+	let chosen = false;
 	const tabs: Parameters<ExplorerTerminals['openTab']>[1][] = [];
 	const openFile: FileOverlayOpenFile = () => {
 		throw new Error('The menu opened a file.');
 	};
+	registerExplorerEditorActions({
+		editors: {
+			chooseToCompare: () => undefined,
+			compare: (_workspaceId, left, right) => {
+				compared.push([left.path, right.path]);
+				return Promise.resolve({ kind: 'completed' });
+			},
+			compareWithChosen: () => null,
+			hasChosen: () => chosen,
+			openWith: () => Promise.reject(new Error('The menu asked for an editor.')),
+		},
+		scope,
+		session,
+		tree,
+		typedRuntime,
+	});
 	registerFileExplorerActions({
 		clipboard: {
 			lineBreak: '\n',
@@ -274,7 +309,18 @@ async function createHarness() {
 		});
 	const { state } = tree;
 	if (state.kind !== 'tree') throw new Error(`The Explorer shows ${state.kind}.`);
-	return { copied, menu, model: state.model, revealed, runs, tabs };
+	return {
+		choose: (file: boolean) => {
+			chosen = file;
+		},
+		compared,
+		copied,
+		menu,
+		model: state.model,
+		revealed,
+		runs,
+		tabs,
+	};
 }
 
 describe('Explorer context menu', () => {
@@ -285,11 +331,12 @@ describe('Explorer context menu', () => {
 	});
 
 	it('shows VS Code’s menu for a file, a folder and the root: its items, groups and titles', async () => {
-		const { menu, model } = await createHarness();
+		const { choose, menu, model } = await createHarness();
 		for (const alternative of [false, true]) {
 			for (const request of REQUESTS) {
-				const { clicked, target } = request;
-				model.setSelection(clicked === null ? [] : [clicked]);
+				const { clicked, selected, target } = request;
+				choose(request.chosen === true);
+				model.setSelection(selected ?? (clicked === null ? [] : [clicked]));
 				model.setFocus(clicked);
 				expect({ alternative, request, groups: shownGroups(menu(target, alternative)) }).toEqual({
 					alternative,
@@ -336,6 +383,17 @@ describe('Explorer context menu', () => {
 				revealed: paths.split('\n'),
 			});
 		}
+	});
+
+	it('compares the two selected files, the one selected first on the left', async () => {
+		const { compared, menu, model, runs } = await createHarness();
+		model.setSelection(['/w/b.md', '/w/a.txt']);
+		model.setFocus('/w/a.txt');
+		for (const item of menu('file').flat()) {
+			if (item.id === 'compare-selected') item.run();
+		}
+		await Promise.all(runs);
+		expect(compared).toEqual([['/w/b.md', '/w/a.txt']]);
 	});
 
 	// VS Code's openInIntegratedTerminal.

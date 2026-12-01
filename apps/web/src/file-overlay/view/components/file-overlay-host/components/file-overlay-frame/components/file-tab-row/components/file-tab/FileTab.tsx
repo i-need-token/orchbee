@@ -20,12 +20,17 @@ interface FileTabProps {
 	readonly domId: string;
 	/** The name of the file whose icon the tab shows. */
 	readonly fileName: string;
+	/** The whole path of the file whose icon the tab shows. */
+	readonly filePath: string;
 	/** VS Code's icon of a multi-diff, a Markdown preview or a search editor, in place of the file's. */
 	readonly icon: 'diff-multiple' | 'preview' | 'search' | null;
 	readonly name: string;
 	/** The content panel's element id, which the active tab controls. */
 	readonly panelId: string;
-	/** The file's whole path, a multi-diff's repository's, or a search editor's name, for the tooltip. */
+	/**
+	 * The file's whole path, both paths of a comparison, a multi-diff's repository's, or a search
+	 * editor's name, for the tooltip.
+	 */
 	readonly path: string;
 	readonly preview: boolean;
 	readonly sticky: boolean;
@@ -54,6 +59,7 @@ export function FileTab({
 	description,
 	domId,
 	fileName,
+	filePath,
 	icon,
 	name,
 	panelId,
@@ -143,7 +149,11 @@ export function FileTab({
 				}
 			>
 				<span className={styles['icon']}>
-					{icon === null ? <FileIcon name={fileName} path={path} /> : <ProductIcon name={icon} />}
+					{icon === null ? (
+						<FileIcon name={fileName} path={filePath} />
+					) : (
+						<ProductIcon name={icon} />
+					)}
 				</span>
 				<span className={styles['label']}>
 					<span>{name}</span>

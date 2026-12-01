@@ -23,6 +23,7 @@ export {
 	isSearchEditorPath,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
+	unsavedFileTabsWithin,
 	writeFileOverlayPipPosition,
 } from './model';
 export type {
@@ -33,6 +34,7 @@ export type {
 	FileTabSearch,
 	FileTabSearchEditorInput,
 	FileTabSearchFileInput,
+	FileTabSide,
 	FileTabStashDiff,
 } from './file-tab-inputs';
 export { fileTabName } from './fileTabName';

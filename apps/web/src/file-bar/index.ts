@@ -12,6 +12,7 @@ export { readFileBarLayout, writeFileBarLayout } from './file-bar-layout-storage
 export type { FileBarLayoutStorage } from './file-bar-layout-storage';
 export { isInFileBarTogglesRow } from './isInFileBarTogglesRow';
 export type {
+	FileBarFileEditors,
 	FileBarFileOperations,
 	FileBarModule,
 	FileBarRowMenuEntry,

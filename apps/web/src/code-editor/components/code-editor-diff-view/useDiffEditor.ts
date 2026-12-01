@@ -11,10 +11,10 @@ import type { TextEditorHandleRuntime } from '../../textEditorHandle';
 import { diffEditorHandle } from './diffEditorHandle';
 
 /**
- * The diff editor over Monaco's defaults: read only until its right document saves, without Monaco's
- * context menu, and with VS Code's inline breakpoint and computation timeout pinned. Narrower than
- * 900 pixels it shows the inline view, and a diff that takes longer than 5 seconds to compute shows
- * none.
+ * The diff editor over Monaco's defaults: either side read only until its document saves, without
+ * Monaco's context menu, and with VS Code's inline breakpoint and computation timeout pinned. Narrower
+ * than 900 pixels it shows the inline view, and a diff that takes longer than 5 seconds to compute
+ * shows none.
  */
 const DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions = {
 	automaticLayout: true,
@@ -51,7 +51,9 @@ interface DiffEditorOptions {
 	readonly onHandle: ((handle: CodeEditorDiffHandle | null) => void) | undefined;
 	/** Hears that the editor took a reveal, by its serial. */
 	readonly onRevealed: ((serial: number) => void) | undefined;
-	/** Whether the right side refuses edits, as a version in Git does; the left side always does. */
+	/** Whether the left side takes edits, as a file compared with another does. */
+	readonly originalEditable: boolean;
+	/** Whether the right side refuses edits, as a version in Git does. */
 	readonly readOnly: boolean;
 	/** The first range's first line shows in the middle once the sides show, over their view state. */
 	readonly reveal: CodeEditorTextReveal | null;
@@ -69,6 +71,25 @@ interface CreatedDiffEditor {
 	readonly sides: DiffEditorSides;
 }
 
+/** Runs `show` once the editor has a height to center a line in. Returns what gives up on that. */
+function onceLaidOut(instance: editor.IStandaloneDiffEditor, show: () => void): () => void {
+	// The commit may have resized the box, as leaving picture-in-picture does, before the editor's
+	// own observer measures it.
+	instance.layout();
+	const shown = instance.getModifiedEditor();
+	if (shown.getLayoutInfo().height > 0) {
+		show();
+		return () => undefined;
+	}
+	// An editor that just stopped hiding has no height until its next layout.
+	const layout = shown.onDidLayoutChange((info) => {
+		if (info.height <= 0) return;
+		layout.dispose();
+		show();
+	});
+	return () => layout.dispose();
+}
+
 /**
  * One Monaco diff editor in `host` for as long as the view is mounted, moving between pairs of
  * models and keeping each pair's view state, as `useTextEditor` does for one model. The sides stay
@@ -80,6 +101,7 @@ export function useDiffEditor({
 	models,
 	onHandle,
 	onRevealed,
+	originalEditable,
 	readOnly,
 	reveal,
 	runtime,
@@ -115,6 +137,7 @@ export function useDiffEditor({
 
 	const original = models?.original ?? null;
 	const modified = models?.modified ?? null;
+	const revealsFirstChange = useMemoizedFn((): boolean => reveal === null);
 	useLayoutEffect(() => {
 		if (view === null || original === null || modified === null) return undefined;
 		const { instance, sides } = view;
@@ -124,17 +147,29 @@ export function useDiffEditor({
 		};
 		sides.show({ modified, original }, saveShown);
 		const saved = viewStates.get(viewStateKey);
+		let shows = true;
+		let giveUp = (): void => undefined;
 		if (saved !== undefined) instance.restoreViewState(saved);
+		else if (revealsFirstChange()) {
+			// A diff computed once the editor compares others is not theirs to show.
+			void sides.settled().then((settled) => {
+				if (shows && settled !== null) {
+					giveUp = onceLaidOut(instance, () => instance.revealFirstDiff());
+				}
+			});
+		}
 		saveShownReference.current = saveShown;
 		return () => {
+			shows = false;
+			giveUp();
 			saveShownReference.current = () => undefined;
 			if (sides.shows({ modified, original })) saveShown();
 		};
-	}, [modified, original, view, viewStateKey, viewStates]);
+	}, [modified, original, revealsFirstChange, view, viewStateKey, viewStates]);
 
 	useLayoutEffect(() => {
-		view?.instance.updateOptions({ originalEditable: false, readOnly });
-	}, [readOnly, view]);
+		view?.instance.updateOptions({ originalEditable, readOnly });
+	}, [originalEditable, readOnly, view]);
 
 	const revealed = useMemoizedFn((serial: number): void => onRevealed?.(serial));
 	// After the sides' own effect, so the line wins over the view state it restored.
@@ -143,28 +178,13 @@ export function useDiffEditor({
 			return undefined;
 		}
 		const { instance } = view;
-		const shown = instance.getModifiedEditor();
-		const apply = (): void => {
+		return onceLaidOut(instance, () => {
 			const [first] = reveal.ranges;
 			if (first !== undefined) {
-				if (selectsReveal) shown.setSelection(first);
+				if (selectsReveal) instance.getModifiedEditor().setSelection(first);
 				instance.revealLineInCenter(first.startLineNumber);
 			}
 			revealed(reveal.serial);
-		};
-		// The commit may have resized the box, as leaving picture-in-picture does, before the editor's
-		// own observer measures it.
-		instance.layout();
-		if (shown.getLayoutInfo().height > 0) {
-			apply();
-			return undefined;
-		}
-		// An editor that just stopped hiding has no height to center in until its next layout.
-		const layout = shown.onDidLayoutChange((info) => {
-			if (info.height <= 0) return;
-			layout.dispose();
-			apply();
 		});
-		return () => layout.dispose();
 	}, [modified, original, reveal, revealed, selectsReveal, view]);
 }

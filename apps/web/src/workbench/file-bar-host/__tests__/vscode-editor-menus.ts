@@ -45,7 +45,8 @@ type VSCodeContextKey =
 	| 'editorPartModal'
 	| 'editorTabsVisible'
 	| 'isFileSystemResource'
-	| 'multipleEditorsSelectedInGroup';
+	| 'multipleEditorsSelectedInGroup'
+	| 'resourceSelectedForCompare';
 
 export type VSCodeCondition =
 	| { readonly and: readonly VSCodeCondition[] }

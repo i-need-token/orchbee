@@ -8,10 +8,8 @@ import type { FileTabFileInput, FileTabSearchFileInput } from '../file-tab-input
 import { fileTabFile, type FileTab } from './file-tabs';
 import { isSearchEditorPath } from './isSearchEditorPath';
 
-/** The working tree's file a tab shows: its text, or the side of a change that is that file. */
-function workingTreeFile(input: FileTab['input']): FileTabFileInput | null {
-	const file = fileTabFile(input);
-	if (file !== null) return file;
+/** The file on the left of a change, as it is in its folder; null for any other left side. */
+function leftFile(input: FileTab['input']): FileTabFileInput | null {
 	return input.kind === 'change' && input.left?.kind === 'file' ? input.left : null;
 }
 
@@ -19,6 +17,13 @@ function workingTreeFile(input: FileTab['input']): FileTabFileInput | null {
 export interface FileTabMove {
 	readonly from: string;
 	readonly to: string;
+}
+
+/** A change that closes as moves took away a file it shows. */
+interface FileChangeMoved {
+	/** The file it writes, on its right, where the moves took it; null where they left it. */
+	readonly file: FileTabFileInput | null;
+	readonly tab: FileTab;
 }
 
 /** A tab whose file moved, and that file where it went. */
@@ -60,35 +65,54 @@ export function fileTabMoves(
 }
 
 /**
- * The changes whose working tree side moves took away, which close, as VS Code's diffs close once a
- * side's file moved from within it, each with that file where it went. A rename that changes only
- * case takes nothing away.
+ * The changes that moves took a side's file away from, which close, as VS Code's diffs close once a
+ * side's file moved from within it. A rename that changes only case takes nothing away.
  */
 export function fileChangesMoved(
 	tabs: readonly FileTab[],
 	moves: readonly FileTabMove[],
 	rules: FilePathRules,
-): readonly { readonly file: FileTabFileInput; readonly tab: FileTab }[] {
-	return tabs.flatMap((tab) => {
-		const side = tab.input.kind === 'change' ? workingTreeFile(tab.input) : null;
-		if (side === null) return [];
+): readonly FileChangeMoved[] {
+	const moved = (side: FileTabFileInput | null): FileTabFileInput | null => {
+		if (side === null) return null;
 		const away = moves.filter(({ to }) => !isFilePathWithin(side.resource.path, to, rules));
-		const file = movedFile(side.resource, away, rules);
-		return file === null ? [] : [{ file, tab }];
+		return movedFile(side.resource, away, rules);
+	};
+	return tabs.flatMap((tab) => {
+		if (tab.input.kind !== 'change') return [];
+		const file = moved(fileTabFile(tab.input));
+		return file === null && moved(leftFile(tab.input)) === null ? [] : [{ file, tab }];
 	});
 }
 
+function isWithin(
+	file: FileTabFileInput | null,
+	paths: readonly string[],
+	rules: FilePathRules,
+): boolean {
+	return file !== null && paths.some((path) => isFilePathWithin(file.resource.path, path, rules));
+}
+
 /**
- * The tabs that show a file at or below these paths: its text, or a change whose working tree side
- * it is, as VS Code closes the editors of the files its Explorer deletes.
+ * The tabs that show a file at or below these paths: its text, or a change that has it on a side, as
+ * VS Code closes the editors of the files its Explorer deletes.
  */
 export function fileTabsWithin(
 	tabs: readonly FileTab[],
 	paths: readonly string[],
 	rules: FilePathRules,
 ): readonly FileTab[] {
-	return tabs.filter((tab) => {
-		const file = workingTreeFile(tab.input);
-		return file !== null && paths.some((path) => isFilePathWithin(file.resource.path, path, rules));
-	});
+	return tabs.filter(
+		({ input }) =>
+			isWithin(fileTabFile(input), paths, rules) || isWithin(leftFile(input), paths, rules),
+	);
+}
+
+/** The tabs whose unsaved edits are of a file at or below these paths. */
+export function unsavedFileTabsWithin(
+	tabs: readonly FileTab[],
+	paths: readonly string[],
+	rules: FilePathRules,
+): readonly FileTab[] {
+	return tabs.filter(({ input, unsaved }) => unsaved && isWithin(fileTabFile(input), paths, rules));
 }

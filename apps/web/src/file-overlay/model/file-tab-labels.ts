@@ -1,3 +1,11 @@
+/** A tab that compares two texts: what it reads, and each text's folder, empty for a new file's. */
+export interface FileComparisonTab {
+	readonly folders: readonly [left: string, right: string];
+	readonly name: string;
+	/** Whether both texts are called the same. */
+	readonly sameName: boolean;
+}
+
 /** What a tab reads: its file's name, and the folder part that tells it from tabs of the same name. */
 export interface FileTabLabel {
 	/** Empty unless another tab shows the same name from another folder. */
@@ -55,6 +63,32 @@ export function fileTabLabels(paths: readonly string[]): readonly FileTabLabel[]
 		}
 	}
 	return labels;
+}
+
+/**
+ * The folders that tell the row's comparisons apart, as VS Code's diff editors show them: both files'
+ * where the files share a name, or where another comparison reads the same with files from other
+ * folders, and empty otherwise; null for any other tab.
+ */
+export function fileComparisonDescriptions(
+	tabs: readonly (FileComparisonTab | null)[],
+): readonly (string | null)[] {
+	const folderPairs = new Map<string, Set<string>>();
+	for (const tab of tabs) {
+		if (tab === null) continue;
+		const pairs = folderPairs.get(tab.name) ?? new Set();
+		pairs.add(JSON.stringify(tab.folders));
+		folderPairs.set(tab.name, pairs);
+	}
+	return tabs.map((tab) => {
+		if (tab === null) return null;
+		const { folders, name, sameName } = tab;
+		const [left, right] = folders;
+		if (left === '' || right === '') return '';
+		const told = (folderPairs.get(name)?.size ?? 0) === 1;
+		if (told && (!sameName || left === right)) return '';
+		return left === right ? right : shortenFolders(folders).join(' - ');
+	});
 }
 
 /**

@@ -8,7 +8,7 @@ import {
 	type FileOverlayEvent,
 	type FileOverlayState,
 } from '../file-overlay-state';
-import { fileTabPath } from '../file-tabs';
+import { fileTabId, fileTabPath } from '../file-tabs';
 
 type FileTabInput = Extract<
 	Extract<FileOverlayEvent, { readonly type: 'file-opened' }>['input'],
@@ -753,5 +753,39 @@ describe('the file overlay model', () => {
 		expect(state.tabs.tabs.map((tab) => fileTabPath(tab.input))).toEqual(paths.slice(2));
 		expect(state.tabs.activeId).toBe('file:/w/21');
 		expect(state.mode.kind).toBe('open');
+	});
+
+	it('asks about a new file once, and closes its comparisons with it', () => {
+		const untitled = { kind: 'untitled', name: 'Untitled-1' } as const;
+		const [first, second] = ['/w/a', '/w/b'].map(
+			(path) => ({ kind: 'file', resource: { key: path, path } }) as const,
+		);
+		if (first === undefined || second === undefined) throw new Error('No files to compare.');
+		const compare = (left: FileTabFileInput | typeof untitled, right: typeof left) =>
+			({ kind: 'change', left, right, title: 'comparison' }) as const;
+		const newOnRight = compare(first, untitled);
+		const files = compare(first, second);
+		let state = createFileOverlayState(false);
+		for (const input of [untitled, compare(untitled, first), newOnRight, files]) {
+			state = transitionFileOverlay(state, { input, preview: false, type: 'file-opened' }).state;
+		}
+		for (const input of [untitled, newOnRight]) {
+			const id = fileTabId(input);
+			const event: FileOverlayEvent = { id, type: 'unsaved-changed', unsaved: true };
+			state = transitionFileOverlay(state, event).state;
+		}
+		const ids = [untitled, newOnRight].map((input) => fileTabId(input));
+		state = transitionFileOverlay(state, {
+			target: { ids, kind: 'tabs' },
+			type: 'close-requested',
+		}).state;
+		expect(state.tabs.tabs).toHaveLength(4);
+
+		const { effects, state: closed } = transitionFileOverlay(state, {
+			decision: 'discard',
+			type: 'close-decided',
+		});
+		expect(effects).toMatchObject([{ kind: 'revert', tabs: [{ input: untitled }] }]);
+		expect(closed.tabs.tabs.map(({ input }) => input)).toEqual([files]);
 	});
 });

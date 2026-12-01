@@ -1,6 +1,6 @@
 import type { ActionRuntime } from '@orchbee/actions';
 
-import type { FileBarFileOperations, FileBarTerminals } from '../../file-bar';
+import type { FileBarFileEditors, FileBarFileOperations, FileBarTerminals } from '../../file-bar';
 import type {
 	FileOverlayEditorHost,
 	FileOverlayReplacePreviews,
@@ -83,6 +83,8 @@ export interface WorkbenchFileBarHostOptions {
 export interface WorkbenchFileBarHostView {
 	readonly codeEditor: FileOverlayEditorHost;
 	readonly fileBar: WorkbenchFileBarView;
+	/** Where the Explorer's compare commands and Open With show files. */
+	readonly fileEditors: FileBarFileEditors;
 	/** What the views' file operations share with the window: clipboard, tabs, undo and previews. */
 	readonly fileOperations: FileBarFileOperations;
 	readonly fileOverlay: WorkbenchFileOverlayView;

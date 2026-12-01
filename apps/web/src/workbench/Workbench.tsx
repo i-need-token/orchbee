@@ -657,6 +657,7 @@ export function Workbench({
 								: fileBarOverlay.atWindowEnd
 						}
 						explorerReveal={fileBarContent.explorerReveal}
+						fileEditors={fileBarView.fileEditors}
 						fileOperations={fileBarView.fileOperations}
 						findInFolders={fileBarContent.findInFolders}
 						gitSessions={fileBarView.gitSessions}

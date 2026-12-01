@@ -112,6 +112,7 @@ export const WORKBENCH_ACTION_IDS = {
 	closeOtherFileOverlayTabs: 'file-overlay.tab.close-others',
 	closeSavedFileOverlayTabs: 'file-overlay.tab.close-saved',
 	compareFileOverlayTabWithSaved: 'file-overlay.tab.compare-with-saved',
+	compareFileOverlayTabWithSelected: 'file-overlay.tab.compare-with-selected',
 	copyFileOverlayTabPath: 'file-overlay.tab.copy-path',
 	copyFileOverlayTabRelativePath: 'file-overlay.tab.copy-relative-path',
 	keepFileOverlayTab: 'file-overlay.tab.keep',
@@ -137,6 +138,7 @@ export const WORKBENCH_ACTION_IDS = {
 	saveFileOverlayTabWithoutFormatting: 'file-overlay.tab.save-without-formatting',
 	selectFileOverlayTab: 'file-overlay.tab.select',
 	selectFileOverlayTabByPosition: 'file-overlay.tab.select-by-position',
+	selectFileOverlayTabForCompare: 'file-overlay.tab.select-for-compare',
 	selectLastFileOverlayTab: 'file-overlay.tab.select-last',
 	selectNextFileOverlayTab: 'file-overlay.tab.select-next',
 	selectPreviousFileOverlayTab: 'file-overlay.tab.select-previous',
@@ -447,6 +449,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyFileOverlayTabPath]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.openFileOverlayTabPreview]: ActionSignature<WorkbenchFileOverlayTabInput>;
@@ -480,6 +483,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.saveFileOverlayTabWithoutFormatting]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTabByPosition]: ActionSignature<WorkbenchTabPositionInput>;
+	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTabForCompare]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectLastFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectNextFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectPreviousFileOverlayTab]: ActionSignature<void>;

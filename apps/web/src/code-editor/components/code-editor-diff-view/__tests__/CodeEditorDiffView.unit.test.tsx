@@ -86,6 +86,7 @@ interface FakePair {
 interface FakeViewModel {
 	readonly dispose: () => void;
 	readonly model: FakePair;
+	readonly waitForDiff: () => Promise<void>;
 }
 
 /** One side's editor, of which only its listeners matter here. */
@@ -104,7 +105,7 @@ class FakeDiffEditor {
 	private watches: { dispose(): void }[] = [];
 
 	public createViewModel(model: FakePair): FakeViewModel {
-		return { dispose: () => undefined, model };
+		return { dispose: () => undefined, model, waitForDiff: () => new Promise(() => undefined) };
 	}
 
 	public dispose(): void {

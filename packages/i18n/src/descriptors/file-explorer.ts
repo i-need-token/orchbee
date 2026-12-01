@@ -11,6 +11,14 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.actions.collapse',
 		'Action and Explorer header button that collapses every expanded folder in the Explorer tree, as VS Code names it.',
 	),
+	compareSelected: message(
+		'fileExplorer.actions.compareSelected',
+		'Explorer context menu command that opens a diff of the two selected files, the first selected on the left, as VS Code names it.',
+	),
+	compareWithSelected: message(
+		'fileExplorer.actions.compareWithSelected',
+		'Explorer and editor tab context menu command that opens a diff of the file chosen with Select for Compare, on the left, and this one, as VS Code names it.',
+	),
 	containsEmphasizedItems: message(
 		'fileExplorer.decorations.containsEmphasizedItems',
 		'Accessible name and tooltip of the dot at the end of an Explorer folder row when decorations below it, such as changed files, color the folder, as VS Code words it.',
@@ -303,6 +311,10 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.actions.openToSide',
 		'Explorer context menu command that opens the selected files in the file overlay as tabs that stay open and moves the keyboard there, as VS Code names the command that opens them beside the current editor.',
 	),
+	openWith: message(
+		'fileExplorer.actions.openWith',
+		'Explorer context menu command that lists the editors the file can open in and opens it in the one picked, as VS Code names it. The ellipsis says it asks for the editor first.',
+	),
 	paste: message(
 		'fileExplorer.actions.paste',
 		'Explorer context menu command that copies or moves the files and folders last copied or cut into the folder, as VS Code names it.',
@@ -434,6 +446,10 @@ export const fileExplorerMessages = defineMessages({
 	section: message(
 		'fileExplorer.section.label',
 		'Accessible name of the Explorer header, which shows the name of the folder the tree browses; {name} is that name.',
+	),
+	selectForCompare: message(
+		'fileExplorer.actions.selectForCompare',
+		'Explorer and editor tab context menu command that chooses the file as the left side of a later Compare with Selected, as VS Code names it.',
 	),
 	symbolicLink: message(
 		'fileExplorer.decorations.symbolicLink',

@@ -22,7 +22,9 @@ function noFollowing(): TimelineFollowing {
 function followingOf(input: FileTab['input']): TimelineFollowing {
 	switch (input.kind) {
 		case 'change':
-			return { kind: 'file', resource: input.right.resource };
+			return input.right.kind === 'untitled'
+				? { kind: 'unsaved', name: input.right.name }
+				: { kind: 'file', resource: input.right.resource };
 		case 'commit-message':
 		case 'file':
 		case 'search-file':

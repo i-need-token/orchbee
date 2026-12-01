@@ -1,5 +1,7 @@
 export const enUSFileExplorerMessages = {
 	'fileExplorer.actions.collapse': 'Collapse Folders in Explorer',
+	'fileExplorer.actions.compareSelected': 'Compare Selected',
+	'fileExplorer.actions.compareWithSelected': 'Compare with Selected',
 	'fileExplorer.actions.copy': 'Copy',
 	'fileExplorer.actions.copyPath': 'Copy Path',
 	'fileExplorer.actions.copyRelativePath': 'Copy Relative Path',
@@ -15,12 +17,14 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.actions.openInTerminal': 'Open in Integrated Terminal',
 	'fileExplorer.actions.openTimeline': 'Open Timeline',
 	'fileExplorer.actions.openToSide': 'Open to the Side',
+	'fileExplorer.actions.openWith': 'Open With…',
 	'fileExplorer.actions.paste': 'Paste',
 	'fileExplorer.actions.redo': 'Redo',
 	'fileExplorer.actions.refresh': 'Refresh Explorer',
 	'fileExplorer.actions.rename': 'Rename…',
 	'fileExplorer.actions.revealInOS':
 		'{system, select, windows {Reveal in File Explorer} macos {Reveal in Finder} other {Open Containing Folder}}',
+	'fileExplorer.actions.selectForCompare': 'Select for Compare',
 	'fileExplorer.actions.undo': 'Undo',
 	'fileExplorer.copy.failed': 'Unable to copy “{name}” ({reason})',
 	'fileExplorer.create.failed': 'Unable to create “{name}” ({reason})',

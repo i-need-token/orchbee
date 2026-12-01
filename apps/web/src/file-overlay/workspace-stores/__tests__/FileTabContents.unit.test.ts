@@ -104,10 +104,17 @@ const CHANGE = {
 	right: FILE,
 	title: 'a (Working Tree)',
 } as const;
+const COMPARISON = {
+	kind: 'change',
+	left: { kind: 'file', resource: { key: '/w/left', path: '/w/left' } },
+	right: FILE,
+	title: 'left ↔ a',
+} as const;
 
 /** One overlay's content, whose documents the test attaches as the code editor loads. */
 function createContents(searchEditor = new FakeSearchEditor()) {
 	const documents = new Map<string, FakeDocument>();
+	const shared = new Map<string, { readonly document: FakeDocument; holds: number }>();
 	const left = new Map<string, unknown>();
 	const viewStates = {
 		current: (key: string) => left.get(key),
@@ -115,9 +122,16 @@ function createContents(searchEditor = new FakeSearchEditor()) {
 		set: (key: string, state: unknown) => left.set(key, state),
 	};
 	const open = (key: string) => {
-		const document = new FakeDocument();
+		const held = shared.get(key) ?? { document: new FakeDocument(), holds: 0 };
+		held.holds += 1;
+		shared.set(key, held);
+		const { document } = held;
 		documents.set(key, document);
-		return { document, kind: 'text', release: () => undefined, viewStateKey: key, viewStates };
+		const release = (): void => {
+			held.holds -= 1;
+			if (held.holds === 0) shared.delete(key);
+		};
+		return { document, kind: 'text', release, viewStateKey: key, viewStates };
 	};
 	const store = new FileOverlayRegistry(false).store('w');
 	const contents = new FileTabContents(
@@ -220,6 +234,37 @@ describe('FileTabContents', () => {
 		expect(row().at(1)).toEqual({ id: 'file:/w/b', unsaved: true });
 		documents.get('/w/b')?.settle({ kind: 'error' });
 		expect(documents.get('/w/b')?.restored).toEqual([before.edits]);
+	});
+
+	it("keeps the edits to a comparison's sides in their files' own tabs, which stay as it goes", () => {
+		const { attach, contents, documents, row, store } = createContents();
+		attach();
+		store.dispatch({ input: COMPARISON, preview: false, type: 'file-opened' });
+		const comparison = store.state.getState().tabs.activeId ?? '';
+		const [left, right] = ['/w/left', '/w/a'].map((key) => documents.get(key));
+		if (left === undefined || right === undefined) throw new Error('A side has no document.');
+		for (const [document, text] of [
+			[left, 'left'],
+			[right, 'right'],
+		] as const) {
+			document.edits = heldText(text);
+			document.settle({ deleted: false, kind: 'text', unsaved: true });
+		}
+		expect(row()).toEqual([
+			{ id: comparison, unsaved: true },
+			{ id: 'file:/w/left', unsaved: true },
+		]);
+		expect(store.state.getState().tabs.activeId).toBe(comparison);
+
+		contents.retarget([{ from: '/w/left', to: '/w/moved' }], RULES);
+		store.dispatch({ ids: [comparison], type: 'tabs-discarded' });
+		expect(row()).toEqual([
+			{ id: 'file:/w/a', unsaved: true },
+			{ id: 'file:/w/moved', unsaved: true },
+		]);
+		expect(contents.textDocument('file:/w/a')).toBe(right);
+		documents.get('/w/moved')?.settle({ kind: 'error' });
+		expect(documents.get('/w/moved')?.restored).toEqual([left.edits]);
 	});
 
 	it('keeps the edits and the place of a moved file that cannot be read where it went', () => {

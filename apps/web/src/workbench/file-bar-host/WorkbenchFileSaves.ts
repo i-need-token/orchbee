@@ -4,7 +4,7 @@ import type { CodeEditorSaveOptions, CodeEditorSaveOutcome } from '../../code-ed
 import { splitFileTabPath } from '../../file-overlay';
 import type { FileError } from '../../file-session';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
-import type { WorkbenchFileSaveTarget } from './fileSaveTargetOf';
+import type { WorkbenchFileSaveTarget } from './file-save-targets';
 import {
 	readSaveConflictHelpHidden,
 	writeSaveConflictHelpHidden,

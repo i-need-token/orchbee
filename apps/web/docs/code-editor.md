@@ -58,11 +58,13 @@ A tab's owner may dispose of a document before the view unmounts, so a view save
 when its model is about to be disposed of. The diff editor treats a side disposed of while it still
 compares it as a bug, so the diff view lets go of both sides first.
 
-The right side of a diff that shows the working tree's file is that file's own document, so it takes
-edits, and the change's tab shows, saves, reverts and asks about the file's unsaved text as the
-file's tab does. Every other side is read only, as is every side of the multi-diff. A version in Git
-is read again as its repository's status moves on; one whose read failed, as a restored tab's does
-before Git has found its repository, is read again once Git lists the repository.
+A side of a diff that shows a file in its folder, or a new file, is that file's own document, so it
+takes edits. The diff's tab shows, saves, reverts and asks about its right side's unsaved text as the
+file's tab does. Edits to a file on its left open the file's own tab where no tab shows the file, and
+saving the diff saves them too, unless its right side is a new file. Every other side is read only,
+as is every side of the multi-diff. A version in Git is read again as its repository's status moves
+on; one whose read failed, as a restored tab's does before Git has found its repository, is read
+again once Git lists the repository.
 
 Stage, Unstage and Revert Selected Ranges act on the line changes Monaco computed for the texts the
 diff shows, or in a file's own editor for the file and the index's version, so each waits until

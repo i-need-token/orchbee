@@ -21,7 +21,7 @@ interface CodeEditorDiffViewProps {
 	readonly onHandle?: ((handle: CodeEditorDiffHandle | null) => void) | undefined;
 	/** Hears that the diff took `reveal`, by its serial. */
 	readonly onRevealed?: ((serial: number) => void) | undefined;
-	/** The left side, such as the file at `HEAD` or in the index. */
+	/** The left side, such as the file at `HEAD` or in the index, or a file compared with another. */
 	readonly original: CodeEditorTextDocument<editor.ITextModel>;
 	/** The first range's first line shows in the middle once both sides show; null or absent for none. */
 	readonly reveal?: CodeEditorTextReveal | null | undefined;
@@ -63,6 +63,7 @@ export function CodeEditorDiffView({
 		models,
 		onHandle,
 		onRevealed,
+		originalEditable: original.writable,
 		readOnly: !modified.writable,
 		reveal,
 		runtime,

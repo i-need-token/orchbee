@@ -9,8 +9,10 @@ import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
 /**
  * A command of the Explorer's context menu, named after the VS Code command it stands for:
  * `new-file` is `explorer.newFile`, `new-folder` is `explorer.newFolder`, `open-to-side` is
- * `explorer.openToSide`, `open-preview` is `markdown.showPreview`, `open-in-terminal` is
- * `openInIntegratedTerminal`, `open-timeline` is `files.openTimeline`, `cut`, `copy` and `paste` are
+ * `explorer.openToSide`, `open-with` is `explorer.openWith`, `open-preview` is
+ * `markdown.showPreview`, `open-in-terminal` is `openInIntegratedTerminal`, `open-timeline` is
+ * `files.openTimeline`, `select-for-compare` is `selectForCompare`, `compare-with-selected` is
+ * `compareFiles`, `compare-selected` is `compareSelected`, `cut`, `copy` and `paste` are
  * `filesExplorer.cut`, `filesExplorer.copy` and `filesExplorer.paste`, `download` is
  * `explorer.download`, `copy-path` is
  * `copyFilePath`, `copy-relative-path` is `copyRelativeFilePath`, `find-in-folder` is
@@ -19,6 +21,8 @@ import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
  * `revealFileInOS`. `insert-paths`, Insert Path into Terminal, is Orchbee's own.
  */
 export type ExplorerMenuCommand =
+	| 'compare-selected'
+	| 'compare-with-selected'
 	| 'copy'
 	| 'copy-path'
 	| 'copy-relative-path'
@@ -34,9 +38,11 @@ export type ExplorerMenuCommand =
 	| 'open-preview'
 	| 'open-timeline'
 	| 'open-to-side'
+	| 'open-with'
 	| 'paste'
 	| 'rename'
-	| 'reveal-in-os';
+	| 'reveal-in-os'
+	| 'select-for-compare';
 
 /**
  * What a menu is for: a file's row, a folder's, or the empty space below the rows, which stands for
@@ -46,6 +52,14 @@ export type ExplorerMenuTarget = 'file' | 'folder' | 'root';
 
 /** The Action each command runs, and the title the Action and its menu row show. */
 export const EXPLORER_MENU_COMMANDS = {
+	'compare-selected': {
+		actionId: FILE_EXPLORER_ACTION_IDS.compareSelected,
+		title: fileExplorerMessages.compareSelected,
+	},
+	'compare-with-selected': {
+		actionId: FILE_EXPLORER_ACTION_IDS.compareWithSelected,
+		title: fileExplorerMessages.compareWithSelected,
+	},
 	copy: { actionId: FILE_EXPLORER_ACTION_IDS.copy, title: fileExplorerMessages.copy },
 	'copy-path': {
 		actionId: FILE_EXPLORER_ACTION_IDS.copyPath,
@@ -91,11 +105,19 @@ export const EXPLORER_MENU_COMMANDS = {
 		actionId: FILE_EXPLORER_ACTION_IDS.openToSide,
 		title: fileExplorerMessages.openToSide,
 	},
+	'open-with': {
+		actionId: FILE_EXPLORER_ACTION_IDS.openWith,
+		title: fileExplorerMessages.openWith,
+	},
 	paste: { actionId: FILE_EXPLORER_ACTION_IDS.paste, title: fileExplorerMessages.paste },
 	rename: { actionId: FILE_EXPLORER_ACTION_IDS.rename, title: fileExplorerMessages.rename },
 	'reveal-in-os': {
 		actionId: FILE_EXPLORER_ACTION_IDS.revealInOS,
 		title: fileExplorerMessages.revealInOS,
+	},
+	'select-for-compare': {
+		actionId: FILE_EXPLORER_ACTION_IDS.selectForCompare,
+		title: fileExplorerMessages.selectForCompare,
 	},
 } as const satisfies Readonly<
 	Record<ExplorerMenuCommand, { readonly actionId: string; readonly title: MessageDescriptor }>
@@ -104,8 +126,9 @@ export const EXPLORER_MENU_COMMANDS = {
 /**
  * The Explorer's context menu for a target, group by group, as VS Code's shows the commands Orchbee
  * offers at its default settings: New File and New Folder for a folder or the root, Open Preview for
- * a Markdown file and Open to the Side for any file, Reveal in File Explorer in Desktop, and Open in
- * Integrated Terminal; Find in Folder for a folder or the root; Open Timeline; Cut and Copy for an
+ * a Markdown file and Open to the Side and Open With for any file, Reveal in File Explorer in
+ * Desktop, and Open in Integrated Terminal; the compare commands for a file; Find in Folder for a
+ * folder or the root; Open Timeline; Cut and Copy for an
  * item and Paste for a folder or the root; Download in a Desktop window of another machine;
  * Copy Path and Copy Relative Path; then Rename and Delete for an item. VS Code sorts the
  * groups by its menu rule, `navigation` first and then by name. Insert Path into Terminal follows
@@ -119,7 +142,7 @@ export function explorerMenu(
 	const terminal: readonly ExplorerMenuCommand[] = ['open-in-terminal', 'insert-paths'];
 	const navigation: readonly ExplorerMenuCommand[] =
 		target === 'file'
-			? ['open-preview', 'open-to-side', 'reveal-in-os', ...terminal]
+			? ['open-preview', 'open-to-side', 'open-with', 'reveal-in-os', ...terminal]
 			: ['new-file', 'new-folder', 'reveal-in-os', ...terminal];
 	const cutCopyPaste: Readonly<Record<ExplorerMenuTarget, readonly ExplorerMenuCommand[]>> = {
 		file: ['cut', 'copy'],
@@ -127,11 +150,13 @@ export function explorerMenu(
 		root: ['paste'],
 	};
 	const copyPath: readonly ExplorerMenuCommand[] = ['copy-path', 'copy-relative-path'];
-	const search: readonly (readonly ExplorerMenuCommand[])[] =
-		target === 'file' ? [] : [['find-in-folder']];
+	const compareOrSearch: readonly ExplorerMenuCommand[] =
+		target === 'file'
+			? ['compare-with-selected', 'compare-selected', 'select-for-compare']
+			: ['find-in-folder'];
 	const groups: readonly (readonly ExplorerMenuCommand[])[] = [
 		navigation,
-		...search,
+		compareOrSearch,
 		['open-timeline'],
 		cutCopyPaste[target],
 		['download'],

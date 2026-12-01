@@ -127,14 +127,13 @@ interface PickedFileTabAction {
 }
 
 /**
- * Whether an open shows its file in a search editor: as the open asks, or by the file's name, as VS
- * Code opens a `.code-search` file in one unless the active editor shows it as text.
+ * Whether a file opens in a search editor by its name, as VS Code opens a `.code-search` file in one
+ * unless the active editor shows it as text.
  */
 function opensSearchEditor(
-	{ editor, resource }: Extract<Parameters<FileOverlayOpenFile>[0], { resource: FileResource }>,
+	resource: FileResource,
 	active: FileTabs['tabs'][number]['input'] | undefined,
 ): boolean {
-	if (editor !== undefined) return true;
 	const asText = active?.kind === 'file' && active.resource.key === resource.key;
 	return !asText && isSearchEditorPath(resource.path);
 }
@@ -146,7 +145,8 @@ function noteOpening(
 	{ activeId, tabs }: FileTabs,
 ): Extract<FileOverlayEvent, { readonly type: 'file-opened' }>['input'] {
 	if ('change' in input) {
-		openings.note(input.change, { selection: input.selection });
+		const { grant, selection } = input;
+		openings.note(input.change, { grant, selection });
 		return input.change;
 	}
 	if ('markdownPreview' in input) {
@@ -154,15 +154,16 @@ function noteOpening(
 		openings.note(markdownPreview, { grant, markdownPreview: { fragment } });
 		return markdownPreview;
 	}
-	const { grant, resource } = input;
-	if (opensSearchEditor(input, tabs.find((tab) => tab.id === activeId)?.input)) {
+	const { editor, grant, resource } = input;
+	const active = tabs.find((tab) => tab.id === activeId)?.input;
+	if (editor === 'search-editor' || (editor === undefined && opensSearchEditor(resource, active))) {
 		// A search editor reads its file's search, and goes to no place in its results.
 		const opened = { kind: 'search-file', resource } as const;
 		openings.note(opened, { grant });
 		return opened;
 	}
 	const opened = { kind: 'file', resource } as const;
-	openings.note(opened, { ...input, markdownPreview: input.asMarkdownPreview });
+	openings.note(opened, { ...input, editor, markdownPreview: input.asMarkdownPreview });
 	return opened;
 }
 

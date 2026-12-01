@@ -8,9 +8,9 @@ import type {
 import type { FileResource } from '../file-session';
 import {
 	FILE_GIT_REF,
-	type FileChangeSide,
 	type FileTabChangeInput,
 	type FileTabMarkdownPreviewInput,
+	type FileTabSide,
 } from './file-tab-inputs';
 
 /**
@@ -100,14 +100,14 @@ export interface FileTextRange {
 
 /**
  * A gesture that opens a file outside the Workspace's root: a drop of the system's own files, or a
- * pick in Quick Open, from its history or as a typed path.
+ * pick in Quick Open, from its history or as a typed path, or of a file open in a tab, to compare.
  */
 type FileOverlayOpenGrant = 'os-open' | 'quick-open';
 
 /**
- * A file, a Markdown file's preview, or a change Source Control or the Timeline opens, to show in the
- * shown Workspace's overlay, and how it opens. Callers name it through the catalog, which types the
- * open Action's input.
+ * A file, a Markdown file's preview, a comparison, or a change Source Control or the Timeline opens,
+ * to show in the shown Workspace's overlay, and how it opens. Callers name it through the catalog,
+ * which types the open Action's input.
  */
 type FileOverlayOpenInput = {
 	/**
@@ -126,6 +126,8 @@ type FileOverlayOpenInput = {
 	| {
 			/** A change's diff, or a group's or a commit's changes, with the tab's title. */
 			readonly change: FileTabChangeInput;
+			/** Admits files outside the Workspace's root that the diff shows; as a file's. */
+			readonly grant?: FileOverlayOpenGrant | undefined;
 			/**
 			 * Reveals this range's first line in the middle of the diff once it shows, as VS Code's
 			 * replace preview reveals the match it opens at.
@@ -157,10 +159,12 @@ type FileOverlayOpenInput = {
 			 */
 			readonly cursors?: readonly FileTextRange[] | undefined;
 			/**
-			 * Shows the file in a search editor whatever its name; otherwise its name says, as VS Code
-			 * opens a `.code-search` file in one.
+			 * Shows the file in this editor whatever its name; otherwise its name says, as VS Code opens
+			 * a `.code-search` file in a search editor and a picture in the image preview. Where the
+			 * file's tab shows it in another editor, this one takes its place, except the image preview
+			 * the place of unsaved text.
 			 */
-			readonly editor?: 'search-editor' | undefined;
+			readonly editor?: 'image-preview' | 'search-editor' | 'text-editor' | undefined;
 			/**
 			 * Admits a file outside the Workspace's root by the gesture that picked it; without it, the
 			 * file must be inside the root or already open.
@@ -227,10 +231,11 @@ function isGitRef(value: unknown): value is string {
 	return typeof value === 'string' && FILE_GIT_REF.test(value);
 }
 
-function changeSide(input: unknown): FileChangeSide | null {
+function changeSide(input: unknown): FileTabSide | null {
 	if (!isRecord(input)) return null;
 	const resource = fileResource(input['resource']);
-	const { entry, kind, purpose, ref, repository, side } = input;
+	const { entry, kind, name, purpose, ref, repository, side } = input;
+	if (kind === 'untitled') return isName(name) ? { kind, name } : null;
 	if (resource === null) return null;
 	if (kind === 'empty' || kind === 'file' || kind === 'replace') return { kind, resource };
 	if (kind === 'history') return isName(entry) ? { entry, kind, resource } : null;
@@ -267,6 +272,10 @@ function change(input: unknown): FileTabChangeInput | null {
 	return kind === 'change' && right !== null && (left === null || leftSide !== null)
 		? { kind, left: leftSide, right, title }
 		: null;
+}
+
+function isEditor(value: unknown): value is 'image-preview' | 'search-editor' | 'text-editor' {
+	return value === 'image-preview' || value === 'search-editor' || value === 'text-editor';
 }
 
 function isLineOrColumn(value: unknown): value is number {
@@ -351,7 +360,7 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 			const cursors = textRanges(input['cursors']);
 			if (cursors === null || asMarkdownPreview === null) return FAILURE;
 			if (acceptConflicts !== undefined && !isConflictSide(acceptConflicts)) return FAILURE;
-			if (editor !== undefined && editor !== 'search-editor') return FAILURE;
+			if (editor !== undefined && !isEditor(editor)) return FAILURE;
 			return {
 				data: {
 					acceptConflicts,
@@ -371,6 +380,6 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		const opened = change(input['change']);
 		return opened === null
 			? FAILURE
-			: { data: { change: opened, focus, preview, selection, workspaceId }, success: true };
+			: { data: { change: opened, focus, grant, preview, selection, workspaceId }, success: true };
 	},
 };

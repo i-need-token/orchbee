@@ -6,7 +6,7 @@ import {
 	type FileError,
 	type FileSessionRegistry,
 } from '../../file-session';
-import type { WorkbenchFileSaveTarget } from './fileSaveTargetOf';
+import type { WorkbenchFileSaveTarget } from './file-save-targets';
 import type { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 /** What a Save As needs of the Workbench. */

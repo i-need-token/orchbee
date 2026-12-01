@@ -5,6 +5,7 @@ import {
 	fileTabMoves,
 	fileTabPath,
 	fileTabsWithin,
+	unsavedFileTabsWithin,
 	type FileOverlayStore,
 	type FileTabContents,
 } from '../../file-overlay';
@@ -59,7 +60,7 @@ function makeWay(
 	const moving = new Set(fileTabMoves(open, [move], rules).map(({ input }) => fileTabId(input)));
 	// The unsaved edits of a change go to its file's own tab.
 	for (const { file, tab } of fileChangesMoved(open, [move], rules)) {
-		if (tab.unsaved) moving.add(fileTabId(file));
+		if (tab.unsaved && file !== null) moving.add(fileTabId(file));
 	}
 	const closing: string[] = [];
 	for (const tab of fileTabsWithin(open, [move.to], rules)) {
@@ -107,10 +108,17 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 	readonly tabs: FileBarFileOperations['tabs'] = {
 		deleted: (workspaceId, paths, rules) => {
 			const tabs = this.#options.tabsOf(workspaceId);
-			const ids = fileTabsWithin(tabs.store.state.getState().tabs.tabs, paths, rules).map(
-				(tab) => tab.id,
+			const open = tabs.store.state.getState().tabs.tabs;
+			const closing = fileTabsWithin(open, paths, rules);
+			if (closing.length === 0) return;
+			// A comparison that goes with the file on its left leaves the edits of the one on its right.
+			const lost = new Set(unsavedFileTabsWithin(open, paths, rules));
+			const contents = this.#options.contentsOf(workspaceId, tabs.store);
+			contents?.keepEdits(
+				closing.filter((tab) => !lost.has(tab)),
+				closing,
 			);
-			if (ids.length > 0) tabs.dispatch({ ids, type: 'tabs-discarded' });
+			tabs.dispatch({ ids: closing.map((tab) => tab.id), type: 'tabs-discarded' });
 		},
 		moved: (workspaceId, moves, rules) => {
 			const tabs = this.#options.tabsOf(workspaceId);
@@ -131,8 +139,7 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 		unsaved: (workspaceId, paths, rules) => {
 			const { tabs } = this.#options.tabsOf(workspaceId).store.state.getState().tabs;
 			const files = new Map<string, string>();
-			for (const tab of fileTabsWithin(tabs, paths, rules)) {
-				if (!tab.unsaved) continue;
+			for (const tab of unsavedFileTabsWithin(tabs, paths, rules)) {
 				const path = fileTabPath(tab.input);
 				files.set(filePathKey(path, rules), path);
 			}

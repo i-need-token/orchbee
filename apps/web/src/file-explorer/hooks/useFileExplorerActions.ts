@@ -13,13 +13,17 @@ import {
 } from '../../file-explorer-actions';
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import type { DesktopLocalFileHost, FileWorkspaceSession } from '../../file-session';
+import { registerExplorerEditorActions } from '../actions/registerExplorerEditorActions';
 import { registerFileExplorerActions } from '../actions/registerFileExplorerActions';
 import type { ExplorerTree } from '../model/ExplorerTree';
 import type { ExplorerClipboard } from '../types/explorer-clipboard';
+import type { ExplorerFileEditors } from '../types/explorer-file-editors';
 import type { ExplorerOpenTimeline } from '../types/explorer-open-timeline';
 import type { ExplorerTerminals } from '../types/explorer-terminals';
 
 interface UseFileExplorerActionsOptions {
+	/** Where the compare commands and Open With show files. */
+	readonly fileEditors: ExplorerFileEditors;
 	/** Shows the Search view searching files to include: where Find in Folder searches. */
 	readonly findInFolders: (includes: string) => void;
 	/** This computer's file manager, where Reveal in File Explorer shows items; null hides it. */
@@ -65,6 +69,7 @@ function windowClipboard(): ExplorerClipboard {
  * finds its title Actions only then.
  */
 export function useFileExplorerActions({
+	fileEditors,
 	findInFolders,
 	localFileHost,
 	openFile,
@@ -84,22 +89,32 @@ export function useFileExplorerActions({
 		[runtime],
 	);
 	React.useEffect(() => {
-		const registrations = registerFileExplorerActions({
-			clipboard: windowClipboard(),
-			findInFolders,
-			localFileHost,
-			openFile,
-			openTimeline,
-			scope,
-			session,
-			terminals,
-			tree,
-			typedRuntime,
-		});
+		const registrations = [
+			...registerFileExplorerActions({
+				clipboard: windowClipboard(),
+				findInFolders,
+				localFileHost,
+				openFile,
+				openTimeline,
+				scope,
+				session,
+				terminals,
+				tree,
+				typedRuntime,
+			}),
+			...registerExplorerEditorActions({
+				editors: fileEditors,
+				scope,
+				session,
+				tree,
+				typedRuntime,
+			}),
+		];
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
 	}, [
+		fileEditors,
 		findInFolders,
 		localFileHost,
 		openFile,

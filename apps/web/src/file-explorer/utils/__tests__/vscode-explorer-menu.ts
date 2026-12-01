@@ -34,15 +34,19 @@
 /**
  * The context keys the offered items read, by VS Code's names. Each is about the item the menu is
  * for: the row right-clicked, or the root on the empty space below the rows; `fileCopied` is about
- * the Explorer's clipboard.
+ * the Explorer's clipboard, `listDoubleSelection` about its selection, exactly two rows, and
+ * `resourceSelectedForCompare` about the window's file to compare others with.
  */
 export type VSCodeContextKey =
+	| 'explorerResourceAvailableEditorIds'
 	| 'explorerResourceIsFolder'
 	| 'explorerResourceIsRoot'
 	| 'explorerResourceMoveableToTrash'
 	| 'explorerResourceReadonly'
 	| 'fileCopied'
 	| 'isFileSystemResource'
+	| 'listDoubleSelection'
+	| 'resourceSelectedForCompare'
 	| 'resourceSet';
 
 export type VSCodeCondition =
@@ -78,6 +82,9 @@ export interface VSCodeMenuItem {
 const WRITABLE: VSCodeCondition = { not: { key: 'explorerResourceReadonly' } };
 const NOT_ROOT: VSCodeCondition = { not: { key: 'explorerResourceIsRoot' } };
 const FOLDER: VSCodeCondition = { key: 'explorerResourceIsFolder' };
+const FILE: VSCodeCondition = { not: FOLDER };
+const RESOURCE: VSCodeCondition = { key: 'resourceSet' };
+const TWO_SELECTED: VSCodeCondition = { key: 'listDoubleSelection' };
 const NO_TEST_PROVIDERS = 'Orchbee runs no test providers.';
 const NO_LANGUAGE_SERVER = 'Orchbee runs no language server that finds file references.';
 const ONE_FOLDER =
@@ -117,14 +124,15 @@ export const VSCODE_EXPLORER_CONTEXT: readonly VSCodeMenuItem[] = [
 		orchbee: { action: 'file-explorer.file.open-to-side', kind: 'offered' },
 		order: 10,
 		title: 'Open to the Side',
-		when: { and: [{ not: { key: 'explorerResourceIsFolder' } }, { key: 'resourceSet' }] },
+		when: { and: [FILE, RESOURCE] },
 	},
 	{
 		command: 'explorer.openWith',
 		group: 'navigation',
-		orchbee: { kind: 'pending', slice: 'M2' },
+		orchbee: { action: 'file-explorer.file.open-with', kind: 'offered' },
 		order: 20,
 		title: 'Open With...',
+		when: { and: [FILE, { key: 'explorerResourceAvailableEditorIds' }] },
 	},
 	{
 		command: 'revealFileInOS',
@@ -211,23 +219,28 @@ export const VSCODE_EXPLORER_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'compareFiles',
 		group: '3_compare',
-		orchbee: { kind: 'pending', slice: 'M6' },
+		orchbee: { action: 'file-explorer.item.compare-with-selected', kind: 'offered' },
 		order: 20,
 		title: 'Compare with Selected',
+		when: {
+			and: [FILE, RESOURCE, { key: 'resourceSelectedForCompare' }, { not: TWO_SELECTED }],
+		},
 	},
 	{
 		command: 'compareSelected',
 		group: '3_compare',
-		orchbee: { kind: 'pending', slice: 'M6' },
+		orchbee: { action: 'file-explorer.items.compare', kind: 'offered' },
 		order: 30,
 		title: 'Compare Selected',
+		when: { and: [FILE, RESOURCE, TWO_SELECTED] },
 	},
 	{
 		command: 'selectForCompare',
 		group: '3_compare',
-		orchbee: { kind: 'pending', slice: 'M6' },
+		orchbee: { action: 'file-explorer.item.select-for-compare', kind: 'offered' },
 		order: 30,
 		title: 'Select for Compare',
+		when: { and: [FILE, RESOURCE, { not: TWO_SELECTED }] },
 	},
 	{
 		command: 'markdown.findAllFileReferences',

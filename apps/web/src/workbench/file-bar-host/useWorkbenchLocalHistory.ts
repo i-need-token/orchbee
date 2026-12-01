@@ -4,10 +4,10 @@ import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type {
-	FileChangeSide,
 	FileOverlayOpenFile,
 	FileOverlayStore,
 	FileTabContents,
+	FileTabSide,
 } from '../../file-overlay';
 import type { DesktopLocalFileHost, FileResource, FileSessionRegistry } from '../../file-session';
 import {
@@ -62,7 +62,7 @@ export function useWorkbenchLocalHistory({
 	const open = useMemoizedFn((...args: Parameters<FileOverlayOpenFile>) => openFile(...args));
 	const closeEntries = useMemoizedFn(
 		(id: string, resource: FileResource, entries: readonly string[]) => {
-			const shows = (side: FileChangeSide | null): boolean =>
+			const shows = (side: FileTabSide | null): boolean =>
 				side?.kind === 'history' &&
 				side.resource.key === resource.key &&
 				entries.includes(side.entry);

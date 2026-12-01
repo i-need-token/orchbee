@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 
 import type { CodeEditorOverlayDocuments } from '../../../../../../../../../../../code-editor';
-import type { FileChangeSide, FileTabChange } from '../../../../../../../../../../file-tab-inputs';
+import type { FileTabChange, FileTabSide } from '../../../../../../../../../../file-tab-inputs';
 import type { FileOverlayReplacePreviews } from '../../../../../../../../../file-overlay-contract';
 
 type ChangeHold = ReturnType<CodeEditorOverlayDocuments['openVersion']>;
@@ -20,11 +20,11 @@ const NO_CHANGES = (): (() => void) => () => undefined;
 /**
  * Holds a side's document: a version from Git or Local History, an empty one, the file's content on
  * disk apart from its shared text, the file's text with the Search view's replacements or with a side
- * of its merge conflicts, or the working tree's file as text whatever its name.
+ * of its merge conflicts, a new file's text, or the working tree's file as text whatever its name.
  */
 function holdSide(
 	documents: CodeEditorOverlayDocuments,
-	side: FileChangeSide,
+	side: FileTabSide,
 	previews: FileOverlayReplacePreviews | null,
 ): ChangeHold {
 	if (side.kind === 'git') return documents.openVersion(side);
@@ -39,7 +39,10 @@ function holdSide(
 			subscribe: previews === null ? NO_CHANGES : (listener) => previews.subscribe(listener),
 		});
 	}
-	const hold = documents.open(side.resource, { source: 'diff', text: true });
+	const hold =
+		side.kind === 'untitled'
+			? documents.openUntitled(side.name)
+			: documents.open(side.resource, { source: 'diff', text: true });
 	if (hold.kind === 'text') return hold;
 	hold.release();
 	throw new Error('A file opened as text opened in the image preview.');

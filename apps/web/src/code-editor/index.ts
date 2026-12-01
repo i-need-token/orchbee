@@ -39,5 +39,6 @@ export type {
 } from './createCodeEditorFileDocuments';
 export { loadCodeEditor } from './loadCodeEditor';
 export type { ImagePreviewHandle } from './image-preview-handle';
+export { imagePreviewMimeType } from './imagePreviewMimeType';
 export { prefetchCodeEditor } from './prefetchCodeEditor';
 export type { CodeEditorCodeLines } from './tokenizeCode';

@@ -59,6 +59,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.collapseAllDiffs',
 		'Action and title button that collapses every file of a multi-diff tab.',
 	),
+	compareTitle: message(
+		'fileOverlay.tabs.compareTitle',
+		'Title of the diff tab that compares two files, with their names, and its tooltip, with their full paths, as VS Code writes both.',
+	),
 	compareWithSaved: message(
 		'fileOverlay.actions.compareWithSaved',
 		'Action that opens a diff of the active file’s content on disk, on the left, with its text in Orchbee, on the right, as VS Code’s Compare Active File with Saved.',
@@ -242,6 +246,38 @@ export const fileOverlayMessages = defineMessages({
 	openFile: message(
 		'fileOverlay.actions.openFile',
 		'Action that opens a file in a tab of the file overlay, as a click on it in the File Bar does.',
+	),
+	openWithActive: message(
+		'fileOverlay.openWith.active',
+		'Description of the editor in the Open With pick that the file is open in now, as VS Code words it.',
+	),
+	openWithActiveDefault: message(
+		'fileOverlay.openWith.activeDefault',
+		'Description of the editor in the Open With pick that the file is open in now and opens in by default, as VS Code words it.',
+	),
+	openWithDefault: message(
+		'fileOverlay.openWith.default',
+		'Description of the editor in the Open With pick that the file opens in by default, as VS Code words it.',
+	),
+	openWithImagePreview: message(
+		'fileOverlay.openWith.imagePreview',
+		'Item of the Open With pick that shows an image file as its picture, as VS Code names that editor.',
+	),
+	openWithMarkdownPreview: message(
+		'fileOverlay.openWith.markdownPreview',
+		'Item of the Open With pick that shows a Markdown file as its preview, as VS Code names that editor.',
+	),
+	openWithPlaceholder: message(
+		'fileOverlay.openWith.placeholder',
+		'Placeholder of the Open With pick, which lists the editors a file can open in, as VS Code words it. {name} is the file name.',
+	),
+	openWithSearchEditor: message(
+		'fileOverlay.openWith.searchEditor',
+		'Item of the Open With pick that shows a saved search in a search editor, as VS Code names that editor.',
+	),
+	openWithTextEditor: message(
+		'fileOverlay.openWith.textEditor',
+		'Item of the Open With pick that shows a file as its text, as VS Code names that editor.',
 	),
 	pinEditor: message(
 		'fileOverlay.actions.pinEditor',

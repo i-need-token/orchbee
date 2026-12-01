@@ -6,13 +6,19 @@ export {
 	writeFileOverlayTabs,
 } from './file-overlay-tabs-storage';
 export {
+	fileTabComparison,
 	fileTabFile,
 	fileTabId,
 	fileTabPath,
 	isFileTabChangeList,
 	unsavedFileTabs,
 } from './file-tabs';
-export { fileChangesMoved, fileTabMoves, fileTabsWithin } from './file-tab-moves';
+export {
+	fileChangesMoved,
+	fileTabMoves,
+	fileTabsWithin,
+	unsavedFileTabsWithin,
+} from './file-tab-moves';
 export type { FileTabMove } from './file-tab-moves';
 export type { FileTab } from './file-tabs';
 export { fileOverlayCover } from './fileOverlayCover';
@@ -28,4 +34,5 @@ export {
 } from './file-overlay-pip-storage';
 export type { FileOverlayPipStorage } from './file-overlay-pip-storage';
 export type { FileOverlayNarrowTier } from './overlay-mode';
-export { fileTabLabels, splitFileTabPath } from './file-tab-labels';
+export { fileComparisonDescriptions, fileTabLabels, splitFileTabPath } from './file-tab-labels';
+export type { FileComparisonTab } from './file-tab-labels';
