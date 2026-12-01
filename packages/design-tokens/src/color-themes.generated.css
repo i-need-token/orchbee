@@ -134,6 +134,7 @@
 	--ob-sys-color-git-renamed: #c5cb57;
 	--ob-sys-color-git-stage-deleted: #ffb0a2;
 	--ob-sys-color-git-stage-modified: #f9b849;
+	--ob-sys-color-git-submodule: #89d1cd;
 	--ob-sys-color-git-untracked: #c5cb57;
 	--ob-sys-color-git-graph-base: #ffb386;
 	--ob-sys-color-git-graph-current: #89d1cd;
@@ -295,6 +296,7 @@
 	--ob-sys-color-git-renamed: #75bcd7;
 	--ob-sys-color-git-stage-deleted: #ff92ab;
 	--ob-sys-color-git-stage-modified: #f6c177;
+	--ob-sys-color-git-submodule: #9ccfd8;
 	--ob-sys-color-git-untracked: #75bcd7;
 	--ob-sys-color-git-graph-base: #f49c89;
 	--ob-sys-color-git-graph-current: #9ccfd8;
@@ -456,6 +458,7 @@
 	--ob-sys-color-git-renamed: #a6e3a1;
 	--ob-sys-color-git-stage-deleted: #ff9db5;
 	--ob-sys-color-git-stage-modified: #f9e2af;
+	--ob-sys-color-git-submodule: #90bbff;
 	--ob-sys-color-git-untracked: #a6e3a1;
 	--ob-sys-color-git-graph-base: #f8b7ac;
 	--ob-sys-color-git-graph-current: #90bbff;
@@ -617,6 +620,7 @@
 	--ob-sys-color-git-renamed: #97ad4c;
 	--ob-sys-color-git-stage-deleted: #ff7c69;
 	--ob-sys-color-git-stage-modified: #d0a215;
+	--ob-sys-color-git-submodule: #63aae4;
 	--ob-sys-color-git-untracked: #97ad4c;
 	--ob-sys-color-git-graph-base: #e78e47;
 	--ob-sys-color-git-graph-current: #63aae4;
@@ -778,6 +782,7 @@
 	--ob-sys-color-git-renamed: #90c5a9;
 	--ob-sys-color-git-stage-deleted: #ff9ead;
 	--ob-sys-color-git-stage-modified: #dbc074;
+	--ob-sys-color-git-submodule: #8cbdf7;
 	--ob-sys-color-git-untracked: #90c5a9;
 	--ob-sys-color-git-graph-base: #f4a78a;
 	--ob-sys-color-git-graph-current: #8cbdf7;
@@ -939,6 +944,7 @@
 	--ob-sys-color-git-renamed: #50fa7b;
 	--ob-sys-color-git-stage-deleted: #ffc1b9;
 	--ob-sys-color-git-stage-modified: #f1fa8c;
+	--ob-sys-color-git-submodule: #dac7ff;
 	--ob-sys-color-git-untracked: #50fa7b;
 	--ob-sys-color-git-graph-base: #ffc496;
 	--ob-sys-color-git-graph-current: #dac7ff;
@@ -1100,6 +1106,7 @@
 	--ob-sys-color-git-renamed: #9ece6a;
 	--ob-sys-color-git-stage-deleted: #ff92a2;
 	--ob-sys-color-git-stage-modified: #e0af68;
+	--ob-sys-color-git-submodule: #8cb2ff;
 	--ob-sys-color-git-untracked: #9ece6a;
 	--ob-sys-color-git-graph-base: #f49b83;
 	--ob-sys-color-git-graph-current: #8cb2ff;
@@ -1261,6 +1268,7 @@
 	--ob-sys-color-git-renamed: #b5bd68;
 	--ob-sys-color-git-stage-deleted: #ff9890;
 	--ob-sys-color-git-stage-modified: #f0c674;
+	--ob-sys-color-git-submodule: #93b9d5;
 	--ob-sys-color-git-untracked: #b5bd68;
 	--ob-sys-color-git-graph-base: #eca478;
 	--ob-sys-color-git-graph-current: #93b9d5;
@@ -1422,6 +1430,7 @@
 	--ob-sys-color-git-renamed: #a0c493;
 	--ob-sys-color-git-stage-deleted: #ffa098;
 	--ob-sys-color-git-stage-modified: #d3b67d;
+	--ob-sys-color-git-submodule: #99baf8;
 	--ob-sys-color-git-untracked: #a0c493;
 	--ob-sys-color-git-graph-base: #f7a681;
 	--ob-sys-color-git-graph-current: #99baf8;
@@ -1583,6 +1592,7 @@
 	--ob-sys-color-git-renamed: #325e40;
 	--ob-sys-color-git-stage-deleted: #a4212f;
 	--ob-sys-color-git-stage-modified: #8a4100;
+	--ob-sys-color-git-submodule: #2848a9;
 	--ob-sys-color-git-untracked: #325e40;
 	--ob-sys-color-git-graph-base: #9a3113;
 	--ob-sys-color-git-graph-current: #2848a9;
@@ -1744,6 +1754,7 @@
 	--ob-sys-color-git-renamed: #585800;
 	--ob-sys-color-git-stage-deleted: #ae0006;
 	--ob-sys-color-git-stage-modified: #734e00;
+	--ob-sys-color-git-submodule: #1c5d62;
 	--ob-sys-color-git-untracked: #585800;
 	--ob-sys-color-git-graph-base: #903b00;
 	--ob-sys-color-git-graph-current: #1c5d62;
@@ -1905,6 +1916,7 @@
 	--ob-sys-color-git-renamed: #495d00;
 	--ob-sys-color-git-stage-deleted: #a52320;
 	--ob-sys-color-git-stage-modified: #6d5200;
+	--ob-sys-color-git-submodule: #17569d;
 	--ob-sys-color-git-untracked: #495d00;
 	--ob-sys-color-git-graph-base: #8a4200;
 	--ob-sys-color-git-graph-current: #17569d;
@@ -2066,6 +2078,7 @@
 	--ob-sys-color-git-renamed: #20617b;
 	--ob-sys-color-git-stage-deleted: #8d425c;
 	--ob-sys-color-git-stage-modified: #824f00;
+	--ob-sys-color-git-submodule: #22626d;
 	--ob-sys-color-git-untracked: #20617b;
 	--ob-sys-color-git-graph-base: #8b482c;
 	--ob-sys-color-git-graph-current: #22626d;
@@ -2227,6 +2240,7 @@
 	--ob-sys-color-git-renamed: #306200;
 	--ob-sys-color-git-stage-deleted: #b10000;
 	--ob-sys-color-git-stage-modified: #685400;
+	--ob-sys-color-git-submodule: #285695;
 	--ob-sys-color-git-untracked: #306200;
 	--ob-sys-color-git-graph-base: #8a4200;
 	--ob-sys-color-git-graph-current: #285695;

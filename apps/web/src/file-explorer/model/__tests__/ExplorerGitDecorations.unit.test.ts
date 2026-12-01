@@ -22,6 +22,7 @@ function repository(path: string): GitRepositorySummary {
 		repository: path,
 		revision: 1,
 		stale: false,
+		submodules: null,
 		truncated: false,
 		upstream: null,
 		warm: true,
@@ -108,6 +109,20 @@ describe('ExplorerGitDecorations', () => {
 		expect(shown(decorations, '/w/old.ts', false).own).toBe('index-renamed');
 		expect(shown(decorations, '/w/lib', true).descendant).toBe('index-renamed');
 		expect(shown(decorations, '/w/conflict.ts', false).own).toBe('both-modified');
+	});
+
+	it('marks a submodule over its change, and colors no folder by it', async () => {
+		const port = new MemoryFileSessionPort();
+		port.setRoot(WORKSPACE, '/w');
+		port.git.setStatus('/w', 1, [entry('/w/libs/x', '.', 'M')]);
+		const submodules = { count: 1, paths: ['/w/libs/x'] };
+		const repositories = [{ ...repository('/w'), submodules }];
+		port.git.setSummary(WORKSPACE, { ...summary('/w'), repositories });
+		const decorations = new ExplorerGitDecorations(port.open(WORKSPACE));
+		await settle();
+
+		expect(shown(decorations, '/w/libs/x', true)).toEqual({ descendant: null, own: 'submodule' });
+		expect(shown(decorations, '/w/libs', true)).toEqual({ descendant: null, own: null });
 	});
 
 	it('matches paths in any case and orders them by segment on a machine that ignores case', async () => {

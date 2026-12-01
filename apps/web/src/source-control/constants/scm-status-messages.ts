@@ -1,6 +1,6 @@
 import { sourceControlMessages } from '@orchbee/i18n';
 
-import type { ScmResourceStatus } from '../model/scm-resource';
+import type { ScmFileDecoration } from '../model/scmFileDecorations';
 
 /** Each status's hover text, as VS Code's Git extension names it on a row and on a decoration. */
 export const SCM_STATUS_MESSAGES = {
@@ -21,6 +21,7 @@ export const SCM_STATUS_MESSAGES = {
 	'intent-to-add': sourceControlMessages.statusIntentToAdd,
 	'intent-to-rename': sourceControlMessages.statusIntentToRename,
 	modified: sourceControlMessages.statusModified,
+	submodule: sourceControlMessages.statusSubmodule,
 	'type-changed': sourceControlMessages.statusTypeChanged,
 	untracked: sourceControlMessages.statusUntracked,
-} as const satisfies Record<ScmResourceStatus, unknown>;
+} as const satisfies Record<ScmFileDecoration['status'], unknown>;

@@ -38,11 +38,13 @@ export interface ScmResource {
 	/** The path the row shows and opens: a rename's new path. */
 	readonly path: string;
 	readonly status: ScmResourceStatus;
+	/** The path is a submodule, whose change is of the commit it is at or of its own files. */
+	readonly submodule: boolean;
 }
 
 export type ScmResourceGroups = Readonly<Record<ScmGroupId, readonly ScmResource[]>>;
 
-/** The theme color of a status: VS Code's `gitDecoration.*ResourceForeground` roles. */
+/** The theme color of a decoration: VS Code's `gitDecoration.*ResourceForeground` roles. */
 export type ScmStatusColor =
 	| 'added'
 	| 'conflicting'
@@ -52,6 +54,7 @@ export type ScmStatusColor =
 	| 'renamed'
 	| 'stage-deleted'
 	| 'stage-modified'
+	| 'submodule'
 	| 'untracked';
 
 interface ScmStatusFacts {
@@ -156,26 +159,26 @@ export function scmResourceGroups(entries: readonly GitStatusEntry[]): ScmResour
 	const merge: ScmResource[] = [];
 	const index: ScmResource[] = [];
 	const workingTree: ScmResource[] = [];
-	for (const { original, path, x, y } of entries) {
+	for (const { original, path, submodule, x, y } of entries) {
 		if (x === '?' || x === '!') {
 			const status = x === '?' ? 'untracked' : 'ignored';
-			workingTree.push({ group: 'workingTree', original: null, path, status });
+			workingTree.push({ group: 'workingTree', original: null, path, status, submodule });
 			continue;
 		}
 		const conflict = mergeStatus(x, y);
 		if (conflict !== null) {
-			merge.push({ group: 'merge', original: null, path, status: conflict });
+			merge.push({ group: 'merge', original: null, path, status: conflict, submodule });
 			continue;
 		}
 		const staged = indexStatus(x);
 		if (staged !== null) {
 			// Only a rename or copy reads its source on the index side.
 			const source = staged === 'index-renamed' || staged === 'index-copied' ? original : null;
-			index.push({ group: 'index', original: source, path, status: staged });
+			index.push({ group: 'index', original: source, path, status: staged, submodule });
 		}
 		const changed = workingTreeStatus(y);
 		if (changed !== null) {
-			workingTree.push({ group: 'workingTree', original, path, status: changed });
+			workingTree.push({ group: 'workingTree', original, path, status: changed, submodule });
 		}
 	}
 	return { index, merge, workingTree };

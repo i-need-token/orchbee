@@ -56,10 +56,22 @@ describe('scmResourceGroups', () => {
 	it('shows a rename at its new path and keeps the source for both of its rows', () => {
 		const groups = scmResourceGroups([entry('RM', '/r/new', '/r/old')]);
 		expect(groups.index).toEqual([
-			{ group: 'index', original: '/r/old', path: '/r/new', status: 'index-renamed' },
+			{
+				group: 'index',
+				original: '/r/old',
+				path: '/r/new',
+				status: 'index-renamed',
+				submodule: false,
+			},
 		]);
 		expect(groups.workingTree).toEqual([
-			{ group: 'workingTree', original: '/r/old', path: '/r/new', status: 'modified' },
+			{
+				group: 'workingTree',
+				original: '/r/old',
+				path: '/r/new',
+				status: 'modified',
+				submodule: false,
+			},
 		]);
 	});
 

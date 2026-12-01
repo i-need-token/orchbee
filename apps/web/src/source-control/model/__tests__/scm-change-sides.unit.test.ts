@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { FileChangeSide } from '../../../file-overlay';
 import type { FilePathRules } from '../../../file-session';
 import { scmChangeSides } from '../scm-change-sides';
-import type { ScmResourceStatus } from '../scm-resource';
+import type { ScmGroupId, ScmResourceStatus } from '../scm-resource';
 
 const RULES: FilePathRules = { caseSensitive: true, os: 'linux', separator: '/' };
 
@@ -11,8 +11,18 @@ const name = (side: FileChangeSide | null): string =>
 	side === null ? '-' : `${side.kind === 'git' ? side.ref : side.kind}:${side.resource.path}`;
 
 /** A change's sides as `left right | original modified`, each a version and its path, or `-`. */
-function sides(status: ScmResourceStatus, original: string | null = null): string {
-	const resource = { group: 'workingTree', original, path: '/r/a', status } as const;
+function sides(
+	status: ScmResourceStatus,
+	original: string | null = null,
+	submoduleIn: ScmGroupId | null = null,
+): string {
+	const resource = {
+		group: submoduleIn ?? 'workingTree',
+		original,
+		path: '/r/a',
+		status,
+		submodule: submoduleIn !== null,
+	};
 	const { left, modified, original: before, right } = scmChangeSides(resource, '/r', RULES);
 	return `${name(left)} ${name(right)} | ${name(before)} ${name(modified)}`;
 }
@@ -20,7 +30,7 @@ function sides(status: ScmResourceStatus, original: string | null = null): strin
 // The expectations follow VS Code's Git `ResourceCommandResolver`: `getLeftResource`,
 // `getRightResource` and `getResources`, with its `~` read as the index.
 describe('scmChangeSides', () => {
-	it("compares what VS Code's Git compares, and lists a deletion as its last version alone", () => {
+	it("compares what VS Code's Git compares, and lists a deletion's last version or a submodule's diff alone", () => {
 		expect({
 			added: sides('index-added'),
 			bothAdded: sides('both-added'),
@@ -35,6 +45,8 @@ describe('scmChangeSides', () => {
 			intentToRename: sides('intent-to-rename', '/r/old'),
 			modified: sides('modified'),
 			renamed: sides('index-renamed', '/r/old'),
+			stagedSubmodule: sides('index-modified', null, 'index'),
+			submodule: sides('modified', null, 'workingTree'),
 			typeChanged: sides('type-changed'),
 			untracked: sides('untracked'),
 		}).toEqual({
@@ -51,6 +63,8 @@ describe('scmChangeSides', () => {
 			intentToRename: 'HEAD:/r/old file:/r/a | HEAD:/r/old file:/r/a',
 			modified: 'index:/r/a file:/r/a | index:/r/a file:/r/a',
 			renamed: 'HEAD:/r/old index:/r/a | HEAD:/r/old index:/r/a',
+			stagedSubmodule: '- submodule-index:/r/a | - submodule-index:/r/a',
+			submodule: '- submodule-worktree:/r/a | - submodule-worktree:/r/a',
 			typeChanged: 'HEAD:/r/a file:/r/a | HEAD:/r/a file:/r/a',
 			untracked: '- file:/r/a | - file:/r/a',
 		});

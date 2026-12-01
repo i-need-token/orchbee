@@ -302,6 +302,8 @@ export const enUSSourceControlMessages = {
 	'sourceControl.notice.parentRepositories':
 		'{count, plural, one {A Git repository was found in the parent folders of the open folder or files. Would you like to open the repository?} other {Git repositories were found in the parent folders of the open folder or files. Would you like to open the repositories?}}',
 	'sourceControl.notice.parentYes': 'Yes',
+	'sourceControl.notice.submodules':
+		'The Git repository at “{path}” has {count, number} submodules, and only the first {limit, number} open with it. You can still open each of the others by opening a file within.',
 	'sourceControl.notice.tooManyChanges':
 		'The Git repository at “{path}” has too many active changes, only a subset of Git features will be enabled.',
 	'sourceControl.notice.tooManyChangesIgnore':
@@ -412,6 +414,7 @@ export const enUSSourceControlMessages = {
 	'sourceControl.status.intentToAdd': 'Intent to Add',
 	'sourceControl.status.intentToRename': 'Intent to Rename',
 	'sourceControl.status.modified': 'Modified',
+	'sourceControl.status.submodule': 'Submodule',
 	'sourceControl.status.typeChanged': 'Type Changed',
 	'sourceControl.status.untracked': 'Untracked',
 	'sourceControl.sync.both': '{behind, number}↓ {ahead, number}↑',

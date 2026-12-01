@@ -5,11 +5,15 @@ export type FileTabFileInput = { readonly kind: 'file'; readonly resource: FileR
 
 /**
  * What names a file's version to Git: the `HEAD` commit, the index, a conflict's base or one of its
- * two sides, or a commit by its whole hash.
+ * two sides, a commit by its whole hash, or the text of a submodule's staged or unstaged change.
  */
-export const FILE_GIT_REF = /^(?:HEAD|index|base|ours|theirs|[0-9a-f]{40}|[0-9a-f]{64})$/u;
+export const FILE_GIT_REF =
+	/^(?:HEAD|index|base|ours|theirs|submodule-index|submodule-worktree|[0-9a-f]{40}|[0-9a-f]{64})$/u;
 
-/** A file's content in a commit or the index of its repository, or on a side of a conflict. */
+/**
+ * A file's content in a commit or the index of its repository or on a side of a conflict, or the text
+ * of a submodule's change.
+ */
 interface FileGitVersion {
 	readonly kind: 'git';
 	/** As `FILE_GIT_REF` admits. */

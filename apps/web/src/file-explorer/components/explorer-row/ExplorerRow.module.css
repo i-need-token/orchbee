@@ -97,6 +97,11 @@
 	color: var(--ob-sys-color-git-stage-modified);
 }
 
+.name[data-git-color='submodule'],
+.mark[data-git-color='submodule'] {
+	color: var(--ob-sys-color-git-submodule);
+}
+
 .name[data-git-color='untracked'],
 .mark[data-git-color='untracked'] {
 	color: var(--ob-sys-color-git-untracked);

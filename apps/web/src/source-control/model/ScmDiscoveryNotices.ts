@@ -33,6 +33,8 @@ interface ScmNoticeMemory {
 	readonly missingGit: Set<string>;
 	/** Each Workspace's parent repositories the run asked about, or opened for Always. */
 	readonly parents: Map<string, Set<string>>;
+	/** Each Workspace's repositories the run warned had too many submodules. */
+	readonly submodules: Map<string, Set<string>>;
 	/** Each Workspace's unsafe repositories the run told of. */
 	readonly unsafe: Map<string, Set<string>>;
 }
@@ -69,6 +71,9 @@ type ScmSettingsSnapshot = UserSettingsState['snapshot'];
 /** The folder VS Code's Git knows to grow huge. */
 const HUGE_FOLDER = 'node_modules';
 
+/** The submodules of a repository that open with it, as VS Code's `git.detectSubmodulesLimit`. */
+const OPENED_SUBMODULES = 10;
+
 function remembered(memory: Map<string, Set<string>>, workspaceId: string): Set<string> {
 	let paths = memory.get(workspaceId);
 	if (paths === undefined) {
@@ -81,8 +86,8 @@ function remembered(memory: Map<string, Set<string>>, workspaceId: string): Set<
 /**
  * What VS Code's Git tells on its own about one session's Workspace: whether to open the Git
  * repositories found above its root, that repositories beside the open ones are unsafe, that a
- * repository has too many changes for a whole status, and that the machine has no Git, which VS Code
- * tells only when an open folder is a Git repository. Each is told once in the window's run, and only
+ * repository has too many changes for a whole status or too many submodules to open each, and that the
+ * machine has no Git, which VS Code tells only when an open folder is a Git repository. Each is told once in the window's run, and only
  * once the settings file arrives, so an answer it holds stands: Never and Always answer the question
  * for good, Always also opening every repository found later, and Don't Show Again ends its warning.
  * Yes and Manage Unsafe Repositories list the repositories to pick from, as the welcome's buttons do.
@@ -91,7 +96,13 @@ function remembered(memory: Map<string, Set<string>>, workspaceId: string): Set<
 export class ScmDiscoveryNotices {
 	/** A run's memory, which every session's notices in the window share. */
 	static createMemory(): ScmNoticeMemory {
-		return { limits: new Map(), missingGit: new Set(), parents: new Map(), unsafe: new Map() };
+		return {
+			limits: new Map(),
+			missingGit: new Set(),
+			parents: new Map(),
+			submodules: new Map(),
+			unsafe: new Map(),
+		};
 	}
 
 	/** Ends the notices' cards, pick and requests once the presenter ends. */
@@ -156,6 +167,7 @@ export class ScmDiscoveryNotices {
 		this.#reviewParents(summary, snapshot);
 		this.#reviewUnsafe(summary, snapshot);
 		this.#reviewLimits(summary, snapshot);
+		this.#reviewSubmodules(summary);
 	}
 
 	#reviewGit(summary: GitSummary, snapshot: ScmSettingsSnapshot): void {
@@ -380,6 +392,32 @@ export class ScmDiscoveryNotices {
 			void this.#settings?.set('git.ignore_limit_warning', true);
 		} else if (folder !== null && outcome.index === 0) {
 			await this.#ignore(repository, folder);
+		}
+	}
+
+	#reviewSubmodules(summary: GitSummary): void {
+		const warned = remembered(this.#memory.submodules, this.#session.workspaceId);
+		for (const { repository, submodules } of summary.repositories) {
+			const count = submodules?.count ?? 0;
+			if (count <= OPENED_SUBMODULES || warned.has(repository)) continue;
+			warned.add(repository);
+			void this.#warnSubmodules(repository, count);
+		}
+	}
+
+	async #warnSubmodules(repository: string, count: number): Promise<void> {
+		const signal = this.#abort.signal;
+		await this.#notifications.notify({
+			message: this.#intl().formatMessage(sourceControlMessages.noticeSubmodules, {
+				count,
+				limit: OPENED_SUBMODULES,
+				path: repository,
+			}),
+			severity: 'warning',
+			signal,
+		});
+		if (signal.aborted) {
+			remembered(this.#memory.submodules, this.#session.workspaceId).delete(repository);
 		}
 	}
 

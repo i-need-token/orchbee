@@ -24,6 +24,12 @@ export interface ExplorerGitDecoration {
 	readonly own: ScmFileDecoration | null;
 }
 
+/** What of a repository's state the decorations are made from. */
+interface DecoratedRepository {
+	readonly groups: ScmRepositoryState['groups'];
+	readonly submodules: readonly string[];
+}
+
 const UNDECORATED: ExplorerGitDecoration = { descendant: null, ignored: false, own: null };
 
 /** How long VS Code's Git extension gathers the paths it shows before it asks which are ignored. */
@@ -89,8 +95,8 @@ export class ExplorerGitDecorations {
 	#decorations: ReadonlyMap<string, ScmFileDecoration> = new Map();
 	#disposed = false;
 	readonly #git: GitPort;
-	/** The groups the table was last built from, so that it is built again only when they change. */
-	#groups: readonly ScmRepositoryState['groups'][] = [];
+	/** The repositories' state the table was last built from, so that only a change builds it again. */
+	#decorated: readonly DecoratedRepository[] = [];
 	/** Git's answer for each path asked about, as the row spells it. */
 	readonly #ignored = new Map<string, boolean>();
 	/** Each changed path's decoration by its key. */
@@ -184,12 +190,24 @@ export class ExplorerGitDecorations {
 	}
 
 	#onStatus(repositories: readonly ScmRepositoryState[]): void {
-		const groups = repositories.map((repository) => repository.groups);
+		const decorated = repositories.map(
+			({ groups, summary }): DecoratedRepository => ({
+				groups,
+				submodules: summary.submodules?.paths ?? [],
+			}),
+		);
 		const unchanged =
-			groups.length === this.#groups.length &&
-			groups.every((group, index) => group === this.#groups[index]);
+			decorated.length === this.#decorated.length &&
+			decorated.every(({ groups, submodules }, index) => {
+				const previous = this.#decorated[index];
+				return (
+					groups === previous?.groups &&
+					submodules.length === previous.submodules.length &&
+					submodules.every((path, at) => path === previous.submodules[at])
+				);
+			});
 		if (unchanged) return;
-		this.#groups = groups;
+		this.#decorated = decorated;
 		this.#decorations = scmFileDecorations(repositories);
 		this.#build();
 	}

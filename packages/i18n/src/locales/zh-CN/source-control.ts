@@ -291,6 +291,8 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.notice.parentRepositories':
 		'{count, plural, other {在当前文件夹或已打开文件的上层文件夹中找到了 Git 仓库。是否打开？}}',
 	'sourceControl.notice.parentYes': '是',
+	'sourceControl.notice.submodules':
+		'位于“{path}”的 Git 仓库有 {count, number} 个子模块，只有前 {limit, number} 个会随它打开。打开其余子模块里的文件，就能打开那个子模块。',
 	'sourceControl.notice.tooManyChanges':
 		'位于“{path}”的 Git 仓库中活动更改过多，只会启用部分 Git 功能。',
 	'sourceControl.notice.tooManyChangesIgnore':
@@ -395,6 +397,7 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.status.intentToAdd': '打算添加',
 	'sourceControl.status.intentToRename': '打算重命名',
 	'sourceControl.status.modified': '已修改',
+	'sourceControl.status.submodule': '子模块',
 	'sourceControl.status.typeChanged': '类型已更改',
 	'sourceControl.status.untracked': '未跟踪的',
 	'sourceControl.sync.both': '{behind, number}↓ {ahead, number}↑',

@@ -5,7 +5,10 @@ import { scmDiscardQuestion, type ScmCurrentChange } from '../scm-discard';
 import type { ScmResourceStatus } from '../scm-resource';
 
 function change(path: string, status: ScmResourceStatus): ScmCurrentChange {
-	return { repository: '/w', resource: { group: 'workingTree', original: null, path, status } };
+	return {
+		repository: '/w',
+		resource: { group: 'workingTree', original: null, path, status, submodule: false },
+	};
 }
 
 describe('the question before discarding changes', () => {

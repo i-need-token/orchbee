@@ -28,6 +28,8 @@
 	--ob-ref-color-git-ignored-on-light: #8e8e90;
 	--ob-ref-color-git-modified: #e2c08d;
 	--ob-ref-color-git-modified-on-light: #895503;
+	--ob-ref-color-git-submodule: #8db9e2;
+	--ob-ref-color-git-submodule-on-light: #1258a7;
 	--ob-ref-color-git-untracked: #73c991;
 	--ob-ref-color-git-untracked-on-light: #007100;
 	--ob-ref-color-groknight-gray: #585858;
@@ -827,6 +829,7 @@
 	--ob-sys-color-git-renamed: var(--ob-ref-color-git-untracked-on-light);
 	--ob-sys-color-git-stage-deleted: var(--ob-ref-color-git-deleted-on-light);
 	--ob-sys-color-git-stage-modified: var(--ob-ref-color-git-modified-on-light);
+	--ob-sys-color-git-submodule: var(--ob-ref-color-git-submodule-on-light);
 	--ob-sys-color-git-untracked: var(--ob-ref-color-git-untracked-on-light);
 	/* The lanes of the source control graph: those of the current branch, of its remote one and of
 	   the branch it is based on, and the colors the others take in turn. */
@@ -1330,6 +1333,7 @@
 	--ob-sys-color-git-renamed: var(--ob-ref-color-git-untracked);
 	--ob-sys-color-git-stage-deleted: var(--ob-ref-color-git-deleted);
 	--ob-sys-color-git-stage-modified: var(--ob-ref-color-git-modified);
+	--ob-sys-color-git-submodule: var(--ob-ref-color-git-submodule);
 	--ob-sys-color-git-untracked: var(--ob-ref-color-git-untracked);
 	/* The lanes of the source control graph: those of the current branch, of its remote one and of
 	   the branch it is based on, and the colors the others take in turn. */

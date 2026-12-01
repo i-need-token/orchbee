@@ -66,7 +66,8 @@ function titleOf(status: ScmResourceStatus): ScmChangeTitle | null {
 
 /**
  * A change's sides by VS Code's `ResourceCommandResolver`. The index stands for VS Code's `~`, which
- * reads the index where the path is staged and `HEAD` otherwise, the same content.
+ * reads the index where the path is staged and `HEAD` otherwise, the same content. A submodule's
+ * change has the text of its diff as its one side.
  */
 export function scmChangeSides(
 	resource: ScmResource,
@@ -75,14 +76,26 @@ export function scmChangeSides(
 ): ScmChangeSides {
 	const side = (
 		path: string,
-		ref: 'HEAD' | 'base' | 'index' | 'ours' | 'theirs' | null,
+		ref:
+			| 'HEAD'
+			| 'base'
+			| 'index'
+			| 'ours'
+			| 'submodule-index'
+			| 'submodule-worktree'
+			| 'theirs'
+			| null,
 	): FileChangeSide => {
 		const fileResource = { key: filePathKey(path, rules), path };
 		return ref === null
 			? { kind: 'file', resource: fileResource }
 			: { kind: 'git', ref, repository, resource: fileResource };
 	};
-	const { original, path, status } = resource;
+	const { group, original, path, status, submodule } = resource;
+	if (submodule) {
+		const change = side(path, group === 'index' ? 'submodule-index' : 'submodule-worktree');
+		return { left: null, modified: change, original: null, right: change, title: titleOf(status) };
+	}
 	let left: FileChangeSide | null = null;
 	let right: FileChangeSide | null = null;
 	// Whether the right side is the version a deletion left, which the multi-diff compares as the

@@ -742,6 +742,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.notice.parentYes',
 		'Answer to the parent repository question that lists the repositories to pick which to open.',
 	),
+	noticeSubmodules: message(
+		'sourceControl.notice.submodules',
+		'Warning when a repository has more submodules than open with it; path is the repository’s folder, count how many it has and limit how many open.',
+	),
 	noticeTooManyChanges: message(
 		'sourceControl.notice.tooManyChanges',
 		'Warning when a repository’s status stopped at its limit; path is the repository’s folder.',
@@ -1236,6 +1240,10 @@ export const sourceControlMessages = defineMessages({
 		'Hover text of a Git status.',
 	),
 	statusModified: message('sourceControl.status.modified', 'Hover text of a Git status.'),
+	statusSubmodule: message(
+		'sourceControl.status.submodule',
+		'Hover text of a submodule’s folder in the Explorer.',
+	),
 	statusTypeChanged: message('sourceControl.status.typeChanged', 'Hover text of a Git status.'),
 	statusUntracked: message('sourceControl.status.untracked', 'Hover text of a Git status.'),
 	sync: message('sourceControl.actions.sync', 'Title of the Sync Action.'),

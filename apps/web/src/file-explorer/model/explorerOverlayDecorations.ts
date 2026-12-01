@@ -34,7 +34,8 @@ export function explorerOverlayDecorations(
 			const decoration = followed?.decorations.decorationOf(path, false);
 			if (decoration === undefined) return null;
 			const { ignored, own } = decoration;
-			if (own === null) return ignored ? IGNORED : null;
+			// A submodule is a folder, which no tab shows.
+			if (own === null || own.color === 'submodule') return ignored ? IGNORED : null;
 			return {
 				color: own.color,
 				letter: own.letter,

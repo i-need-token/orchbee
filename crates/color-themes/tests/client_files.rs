@@ -408,6 +408,7 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
         ("renamed", accents.green),
         ("stage-deleted", accents.red),
         ("stage-modified", accents.yellow),
+        ("submodule", accents.blue),
         ("untracked", accents.green),
     ] {
         colors.push((format!("git-{state}"), color.to_string()));
