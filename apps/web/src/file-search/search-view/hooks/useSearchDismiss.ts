@@ -8,12 +8,14 @@ import type { SearchTreeItem, SearchTreeMatch } from '../types/search-tree-item'
 import { focusSearchRow, searchFocusAfter, searchNextFocus } from '../utils/search-row-focus';
 import { searchOperatedKeys } from '../utils/searchOperatedKeys';
 import { searchRowTargets } from '../utils/searchRowTargets';
-import { searchTreeOrder, type SearchOrderedRow } from '../utils/searchTreeOrder';
+import type { SearchOrderedRow } from '../utils/searchTreeOrder';
 
 interface SearchDismissOptions {
 	readonly model: VirtualTreeModel<string, SearchTreeItem> | null;
 	/** Opens the match Dismiss moved to as a preview that leaves the keys in the results. */
 	readonly openPreview: (item: SearchTreeMatch) => void;
+	/** The results' rows in the tree's order as they are now. */
+	readonly resultRows: () => readonly SearchOrderedRow[];
 	readonly search: FileTextSearch | null;
 	readonly treeReference: RefObject<HTMLDivElement | null>;
 }
@@ -27,12 +29,13 @@ interface SearchDismissOptions {
 export function useSearchDismiss({
 	model,
 	openPreview,
+	resultRows,
 	search,
 	treeReference,
 }: SearchDismissOptions): (key: string) => Promise<ActionResult<void>> {
 	return useMemoizedFn(async (key: string): Promise<ActionResult<void>> => {
 		if (model === null || search === null) return { code: 'scope-changed', kind: 'blocked' };
-		const rows = [...searchTreeOrder(search.state.groups)];
+		const rows = resultRows();
 		const row = rows.find((each) => each.key === key);
 		if (row === undefined) return { code: 'scope-changed', kind: 'blocked' };
 		const keys = searchOperatedKeys(model, key);
@@ -42,7 +45,7 @@ export function useSearchDismiss({
 		const next = leaves(focused) ? searchNextFocus(rows, focused, leaves) : null;
 		search.dismiss(searchRowTargets(rows, keys));
 		if (leaves(focused)) {
-			const target = searchFocusAfter(search.state.groups, next, focused.item.kind);
+			const target = searchFocusAfter(model, resultRows(), next, focused.item.kind);
 			if (target !== null) {
 				await focusSearchRow(model, target);
 				if (target.item.kind === 'match') openPreview(target.item);

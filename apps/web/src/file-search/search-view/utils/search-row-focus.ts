@@ -1,7 +1,6 @@
 import type { VirtualTreeModel } from '../../../virtual-tree';
-import type { TextSearchGroup } from '../../text-search';
-import type { SearchTreeItem } from '../types/search-tree-item';
-import { searchTreeOrder, type SearchOrderedRow } from './searchTreeOrder';
+import type { SearchTreeItem, SearchTreeRow } from '../types/search-tree-item';
+import type { SearchOrderedRow } from './searchTreeOrder';
 
 /**
  * Where the focus goes once its row left the results: a folder or a file by its key, or a match by its
@@ -42,15 +41,22 @@ export function searchNextFocus(
 	return null;
 }
 
-/** The row `next` names among the results left, else VS Code's last row of the kind. */
+/**
+ * The row `next` names among the rows left, else VS Code's `getLastNodeFromSameType`: the last file or
+ * match, or the folder that the last row showing is or lies in.
+ */
 export function searchFocusAfter(
-	groups: readonly TextSearchGroup[],
+	model: VirtualTreeModel<string, SearchTreeItem>,
+	rows: readonly SearchOrderedRow[],
 	next: SearchNextFocus | null,
-	kind: SearchOrderedRow['item']['kind'],
+	kind: SearchTreeRow['kind'],
 ): SearchOrderedRow | null {
+	const lowest = model.rowCount === 0 ? null : model.rowAt(model.rowCount - 1).key;
+	const lowestRow = rows.find(({ key }) => key === lowest);
+	const above = new Set(lowestRow === undefined ? [] : [...lowestRow.within, lowestRow.key]);
 	let last: SearchOrderedRow | null = null;
 	let fileIndex = 0;
-	for (const row of searchTreeOrder(groups)) {
+	for (const row of rows) {
 		const { item } = row;
 		if (item.kind === 'file') fileIndex = 0;
 		if (next?.kind === 'row' && row.key === next.key) return row;
@@ -58,7 +64,7 @@ export function searchFocusAfter(
 			if (fileIndex === next.index) return row;
 			fileIndex += 1;
 		}
-		if (item.kind === kind) last = row;
+		if (item.kind === kind && (kind !== 'folder' || above.has(row.key))) last = row;
 	}
 	return last;
 }

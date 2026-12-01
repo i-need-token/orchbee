@@ -1,56 +1,52 @@
 import { VirtualTreeModel } from '../../../virtual-tree';
 import type { FileTextSearch, TextSearchGroup } from '../../text-search';
-import type { SearchTreeItem, SearchTreeMatch } from '../types/search-tree-item';
+import type {
+	SearchResultsLayout,
+	SearchTreeItem,
+	SearchTreeMatch,
+	SearchTreeRow,
+} from '../types/search-tree-item';
+import { searchTreeChildren } from '../utils/searchTreeChildren';
+import { searchTreeItems } from '../utils/searchTreeItems';
 import { searchTreeKey } from '../utils/searchTreeKey';
+import { searchTreeOrder, type SearchOrderedRow } from '../utils/searchTreeOrder';
 
 const INPUT: SearchTreeItem = { kind: 'input' };
 
 /**
- * VS Code's results tree: the files of the one place the results lie in, or a row for each folder
- * searched and for Other files when they lie in more than one, then each file's matches.
- */
-function childrenOf(
-	item: SearchTreeItem,
-	groups: readonly TextSearchGroup[],
-): readonly SearchTreeItem[] {
-	switch (item.kind) {
-		case 'input': {
-			const [only] = groups;
-			if (groups.length === 1 && only !== undefined) {
-				return only.files.map((file) => ({ file, kind: 'file' }));
-			}
-			return groups.map((group) => ({ group, kind: 'group' }));
-		}
-		case 'group':
-			return item.group.files.map((file) => ({ file, kind: 'file' }));
-		case 'file':
-			return item.file.matches.map((match) => ({ file: item.file, kind: 'match', match }));
-		case 'match':
-			return [];
-	}
-}
-
-/**
- * A search's results as VS Code's Search view shows them, everything expanded as its `alwaysExpand`
- * default has them. Each search starts a tree of its own, without the focus, selection and collapsed
- * rows of the one before, as VS Code's view gives its tree a new input; its rows follow the results
- * as they stream in, whether or not the view shows them.
+ * A search's results as VS Code's Search view shows them, in its list or its tree, everything expanded
+ * as its `alwaysExpand` default has them. Each search starts a tree of its own, without the focus,
+ * selection and collapsed rows of the one before, as VS Code's view gives its tree a new input; its
+ * rows follow the results as they stream in, whether or not the view shows them.
  */
 export class SearchResultsTree {
 	readonly #listeners = new Set<() => void>();
 	readonly #search: FileTextSearch;
 	readonly #unsubscribe: () => void;
 	#groups: readonly TextSearchGroup[];
+	#items: readonly SearchTreeRow[];
+	#layout: SearchResultsLayout;
 	#model: VirtualTreeModel<string, SearchTreeItem>;
 	#serial: number;
 
-	constructor(search: FileTextSearch) {
+	constructor(search: FileTextSearch, layout: SearchResultsLayout) {
 		const { groups, serial } = search.state;
 		this.#groups = groups;
+		this.#layout = layout;
 		this.#search = search;
 		this.#serial = serial;
+		this.#items = this.#list();
 		this.#model = this.#build();
 		this.#unsubscribe = search.subscribe(() => this.#follow());
+	}
+
+	get layout(): SearchResultsLayout {
+		return this.#layout;
+	}
+
+	/** The results' rows in the tree's order, collapsed ones' too. */
+	get rows(): readonly SearchOrderedRow[] {
+		return [...searchTreeOrder(this.#items)];
 	}
 
 	/** The tree of the latest search. */
@@ -65,6 +61,14 @@ export class SearchResultsTree {
 			this.#listeners.delete(listener);
 		};
 	};
+
+	/** Shows the results in VS Code's list or tree, with the focus and the selection kept. */
+	setLayout(layout: SearchResultsLayout): void {
+		if (layout === this.#layout) return;
+		this.#layout = layout;
+		this.#items = this.#list();
+		void this.#model.refresh(null, { recursive: true });
+	}
 
 	/**
 	 * Focuses, selects and reveals the match after or before the first selected row, as VS Code's
@@ -95,7 +99,7 @@ export class SearchResultsTree {
 			expandedByDefault: () => true,
 			input: INPUT,
 			source: {
-				children: (item) => childrenOf(item, this.#groups),
+				children: (item) => (item.kind === 'input' ? this.#items : searchTreeChildren(item)),
 				hasChildren: (item) => item.kind !== 'match',
 				key: searchTreeKey,
 			},
@@ -107,7 +111,10 @@ export class SearchResultsTree {
 	#follow(): void {
 		const { groups, serial } = this.#search.state;
 		const regrouped = groups !== this.#groups;
-		this.#groups = groups;
+		if (regrouped) {
+			this.#groups = groups;
+			this.#items = this.#list();
+		}
 		if (serial !== this.#serial) {
 			this.#serial = serial;
 			const previous = this.#model;
@@ -117,6 +124,12 @@ export class SearchResultsTree {
 		} else if (regrouped) {
 			void this.#model.refresh(null, { recursive: true });
 		}
+	}
+
+	/** The results' top rows; none before the search told the Workspace's path rules, when it has none. */
+	#list(): readonly SearchTreeRow[] {
+		const { rules } = this.#search;
+		return rules === null ? [] : searchTreeItems(this.#groups, this.#layout, rules);
 	}
 
 	/** The first selected row's place, or -1 while none shows selected. */

@@ -6,12 +6,9 @@ import type { FileOverlayGitDecorations } from '../../../../file-overlay';
 import { filePathKey, filePathName, type FilePathRules } from '../../../../file-session';
 import { VirtualTreeRowAction } from '../../../../virtual-tree';
 import { describeFileFolder, type TextSearchReplacement } from '../../../model';
-import type {
-	TextSearchFileResult,
-	TextSearchGroup,
-	TextSearchMatchRow,
-} from '../../../text-search';
-import type { SearchTreeItem } from '../../types/search-tree-item';
+import type { TextSearchMatchRow } from '../../../text-search';
+import type { SearchTreeFile, SearchTreeFolder, SearchTreeRow } from '../../types/search-tree-item';
+import { searchFilesBelow } from '../../utils/searchFilesBelow';
 import { useSearchFileDecoration } from './hooks/useSearchFileDecoration';
 import styles from './SearchResultRow.module.css';
 
@@ -34,7 +31,7 @@ interface SearchResultRowProps {
 	readonly focused: boolean;
 	/** Git's decorations, which file rows show; null while there are none. */
 	readonly gitDecorations: FileOverlayGitDecorations | null;
-	readonly item: Exclude<SearchTreeItem, { readonly kind: 'input' }>;
+	readonly item: SearchTreeRow;
 	/** The row's Replace, or a file's or a folder's Replace All; null while replace is not active. */
 	readonly replace: SearchRowAction | null;
 	/** What replaces each match, which match rows then show; null while they show none. */
@@ -69,12 +66,6 @@ function RowActions({ dismiss, icon, replace }: RowActionsProps): ReactNode {
 	);
 }
 
-function matchCount(files: readonly TextSearchFileResult[]): number {
-	let count = 0;
-	for (const file of files) count += file.matches.length;
-	return count;
-}
-
 interface SpokenNameProps {
 	readonly children: string;
 }
@@ -97,45 +88,49 @@ function CountBadge({ count, title }: CountBadgeProps): ReactNode {
 	);
 }
 
-interface GroupRowProps extends RowStateProps {
-	readonly group: TextSearchGroup;
+interface FolderRowProps extends RowStateProps {
+	readonly item: SearchTreeFolder;
 	readonly root: string | null;
 	readonly rules: FilePathRules;
 }
 
-function GroupRow({
+function FolderRow({
 	dismiss,
 	focused,
-	group,
+	item,
 	replace,
 	root,
 	rules,
 	selected,
-}: GroupRowProps): ReactNode {
+}: FolderRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const count = matchCount(group.files);
-	const { folder } = group;
+	const { described, names, path } = item;
+	let count = 0;
+	for (const { matches } of searchFilesBelow(item.children)) count += matches.length;
 	const isRoot =
-		folder !== null && root !== null && filePathKey(folder, rules) === filePathKey(root, rules);
+		path !== null && root !== null && filePathKey(path, rules) === filePathKey(root, rules);
 	const name =
-		folder === null
+		path === null
 			? intl.formatMessage(fileSearchMessages.viewOtherFiles)
-			: filePathName(folder, rules) || folder;
-	const description = folder === null || isRoot ? '' : describeFileFolder(folder, root, rules);
+			: filePathName(path, rules) || path;
+	const description =
+		path === null || isRoot || !described ? '' : describeFileFolder(path, root, rules);
 	return (
 		<span
 			className={styles['root']}
 			data-focused={focused ? '' : undefined}
 			data-selected={selected ? '' : undefined}
-			title={folder ?? undefined}
+			title={path ?? undefined}
 		>
 			<SpokenName>
-				{folder === null
+				{path === null
 					? intl.formatMessage(fileSearchMessages.viewOtherFilesRow, { count })
 					: intl.formatMessage(fileSearchMessages.viewFolderRow, { count, name })}
 			</SpokenName>
 			<span aria-hidden='true' className={styles['label']}>
-				<span className={styles['name']}>{name}</span>
+				<span className={styles['name']}>
+					{names === null ? name : names.join(rules.separator)}
+				</span>
 				{description === '' ? null : <span className={styles['description']}>{description}</span>}
 			</span>
 			{/* VS Code's folder badge counts the matches below it, as its file badges do. */}
@@ -149,25 +144,26 @@ function GroupRow({
 }
 
 interface FileRowProps extends RowStateProps {
-	readonly file: TextSearchFileResult;
 	readonly gitDecorations: FileOverlayGitDecorations | null;
+	readonly item: SearchTreeFile;
 	readonly root: string | null;
 	readonly rules: FilePathRules;
 }
 
 function FileRow({
 	dismiss,
-	file,
 	focused,
 	gitDecorations,
+	item,
 	replace,
 	root,
 	rules,
 	selected,
 }: FileRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const { described, file } = item;
 	const name = filePathName(file.path, rules);
-	const description = describeFileFolder(file.path, root, rules);
+	const folder = describeFileFolder(file.path, root, rules);
 	const count = file.matches.length;
 	const git = useSearchFileDecoration(gitDecorations, file.path);
 	return (
@@ -182,14 +178,16 @@ function FileRow({
 				{intl.formatMessage(fileSearchMessages.viewFileRow, {
 					count,
 					// VS Code names the folder of a file at the root as `dirname` does.
-					folder: description === '' ? '.' : description,
+					folder: folder === '' ? '.' : folder,
 					name,
 				})}
 			</SpokenName>
 			<span aria-hidden='true' className={styles['label']}>
 				<FileIcon name={name} path={file.path} />
 				<span className={styles['name']}>{name}</span>
-				{description === '' ? null : <span className={styles['description']}>{description}</span>}
+				{folder === '' || !described ? null : (
+					<span className={styles['description']}>{folder}</span>
+				)}
 			</span>
 			{git === null || git.letter === '' ? null : (
 				<span aria-hidden='true' className={styles['mark']}>
@@ -274,12 +272,12 @@ function MatchRow({
 }
 
 /**
- * One row of the results as VS Code's Search view draws it: a folder searched or Other files, with
- * the matches below it; a file with its icon, its folder, Git's color and letter, and its matches; or
- * a match's line with the match highlighted, `+N` before it when it spans more lines, and while the
- * replace box holds text, the match struck through before what replaces it. A hovered, focused or selected row shows its
- * Dismiss, and while replace is active its Replace or Replace All before it. Each row's name is VS
- * Code's.
+ * One row of the results as VS Code's Search view draws it: a folder searched, one of the tree or Other
+ * files, with the matches below it; a file with its icon, in the list its folder, Git's color and
+ * letter, and its matches; or a match's line with the match highlighted, `+N` before it when it spans
+ * more lines, and while the replace box holds text, the match struck through before what replaces it. A
+ * hovered, focused or selected row shows its Dismiss, and while replace is active its Replace or Replace
+ * All before it. Each row's name is VS Code's.
  */
 export function SearchResultRow({
 	dismiss,
@@ -293,12 +291,12 @@ export function SearchResultRow({
 	selected,
 }: SearchResultRowProps): ReactNode {
 	switch (item.kind) {
-		case 'group':
+		case 'folder':
 			return (
-				<GroupRow
+				<FolderRow
 					dismiss={dismiss}
 					focused={focused}
-					group={item.group}
+					item={item}
 					replace={replace}
 					root={root}
 					rules={rules}
@@ -309,9 +307,9 @@ export function SearchResultRow({
 			return (
 				<FileRow
 					dismiss={dismiss}
-					file={item.file}
 					focused={focused}
 					gitDecorations={gitDecorations}
+					item={item}
 					replace={replace}
 					root={root}
 					rules={rules}

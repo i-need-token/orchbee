@@ -10,8 +10,9 @@ import { SEARCH_BOX_HISTORY_LIMIT, type SearchBoxTexts } from '../../model';
 import type { SearchViewBoxes } from './search-view-boxes';
 
 /**
- * What each Workspace's Search view boxes hold and held before, kept on this device as VS Code keeps
- * its Search view's state and histories with the workspace; losing the record only empties the boxes.
+ * What each Workspace's Search view boxes hold and held before and how it lays out its results, kept on
+ * this device as VS Code keeps its Search view's state and histories with the workspace; losing the
+ * record only empties the boxes and lists the results.
  * It holds what the person typed into them, never what a search found, within the bounds below.
  */
 const SEARCH_VIEW_STORAGE_KEY = 'orchbee:file-search:search-view:v1';
@@ -44,6 +45,7 @@ const StoredSearchViewsSchema = z.strictObject({
 					useExcludeSettings: z.boolean(),
 					wholeWord: z.boolean(),
 				}),
+				layout: z.enum(['list', 'tree']).default('list'),
 				replace: z.strictObject({
 					pattern: StoredTextSchema,
 					preserveCase: z.boolean(),
@@ -134,10 +136,10 @@ export function readSearchView(
 	if (storage === undefined) return null;
 	const stored = readStored(storage).find((entry) => isFileRecordOf(storage, workspaceId, entry));
 	if (stored === undefined) return null;
-	const { detailsShown, input, replace, texts } = stored;
+	const { detailsShown, input, layout, replace, texts } = stored;
 	// VS Code's view opens with its details shown wherever they say something.
 	const says = input.excludes !== '' || input.includes !== '' || !input.useExcludeSettings;
-	return { boxes: { detailsShown: detailsShown || says, input, replace }, texts };
+	return { boxes: { detailsShown: detailsShown || says, input, layout, replace }, texts };
 }
 
 /**
@@ -147,7 +149,7 @@ export function readSearchView(
 export function writeSearchView(
 	storage: FileRecordStorage | undefined,
 	workspaceId: string,
-	{ boxes: { detailsShown, input, replace }, texts }: StoredSearchView,
+	{ boxes: { detailsShown, input, layout, replace }, texts }: StoredSearchView,
 ): void {
 	if (storage === undefined) return;
 	const others = readStored(storage).filter(
@@ -170,6 +172,7 @@ export function writeSearchView(
 			useExcludeSettings: input.useExcludeSettings,
 			wholeWord: input.wholeWord,
 		},
+		layout,
 		replace: {
 			pattern: replace.shown ? kept(replace.pattern) : '',
 			preserveCase: replace.preserveCase,

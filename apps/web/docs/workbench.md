@@ -314,10 +314,11 @@ a new search starts or the results go, as VS Code's closes with its file match. 
 module makes the window's `SearchViews`, whose model follows the session the File Bar holds, shown
 or hidden: as VS Code keeps a hidden Search view, its boxes, results, selection and replace previews
 stay, and F4 steps through its matches. Another session ends the model, except what its Workspace's
-boxes hold and held before, the replace box's and the details' too, which the window keeps for the
-50 Workspaces followed last and searches again once the view shows. The device keeps the same, except
-that the search keeps to changed files, so a later run opens with the boxes as they were left, and as
-VS Code's view comes back without results, they search only once asked to.
+boxes hold and held before, the replace box's and the details' too, and the layout of its results,
+which the window keeps for the 50 Workspaces followed last and searches again once the view shows. The
+device keeps the same, except that the search keeps to changed files, so a later run opens with the
+boxes as they were left, and as VS Code's view comes back without results, they search only once asked
+to.
 
 A search editor is a file tab whose text is the results of its own search. The overlay shows and saves
 that text and knows the rest only as the `FileTabSearchEditor` the host makes for the tab from

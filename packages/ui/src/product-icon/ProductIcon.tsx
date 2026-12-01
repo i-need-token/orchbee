@@ -62,6 +62,7 @@ export type ProductIconName =
 	| 'list-filter'
 	| 'list-flat'
 	| 'list-selection'
+	| 'list-tree'
 	| 'loading'
 	| 'lock-small'
 	| 'machine'
@@ -182,6 +183,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'list-filter' && styles['listFilter'],
 				name === 'list-flat' && styles['listFlat'],
 				name === 'list-selection' && styles['listSelection'],
+				name === 'list-tree' && styles['listTree'],
 				name === 'loading' && styles['loading'],
 				name === 'lock-small' && styles['lockSmall'],
 				name === 'machine' && styles['machine'],

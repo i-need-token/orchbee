@@ -14,6 +14,7 @@ import {
 	type TextSearchGroup,
 	type TextSearchState,
 } from '../../text-search';
+import type { SearchResultsLayout } from '../types/search-tree-item';
 import type {
 	SearchViewFileOperations,
 	SearchViewReplacePreviews,
@@ -77,9 +78,9 @@ function provideReplacePreviews(
 }
 
 /**
- * What the Search view shows of one Workspace's session: its search, the results' tree, whether the
- * details show and what its boxes held before, with the replace previews its replacements reach. It
- * lives as long as the File Bar holds the session, so hiding the File Bar keeps all of it, as VS Code
+ * What the Search view shows of one Workspace's session: its search, the results' tree and its layout,
+ * whether the details show and what its boxes held before, with the replace previews its replacements
+ * reach. It lives as long as the File Bar holds the session, so hiding the File Bar keeps all of it, as VS Code
  * keeps its view. What the boxes hold joins their histories as VS Code's does: the replace box's once
  * it stays as it is, the others' once no search has started for a while.
  */
@@ -125,7 +126,7 @@ export class SearchViewModel {
 		});
 		this.#followed = this.search.state;
 		this.search.subscribe(() => this.#follow());
-		this.tree = new SearchResultsTree(this.search);
+		this.tree = new SearchResultsTree(this.search, boxes.layout);
 		this.#stopPreviews = this.search.replaces
 			? provideReplacePreviews(this.search, fileOperations.previews(workspaceId))
 			: null;
@@ -133,7 +134,7 @@ export class SearchViewModel {
 
 	get boxes(): SearchViewBoxes {
 		const { input, replace } = this.search.state;
-		return { detailsShown: this.#detailsShown, input, replace };
+		return { detailsShown: this.#detailsShown, input, layout: this.layout, replace };
 	}
 
 	get memory(): SearchViewMemory {
@@ -145,14 +146,27 @@ export class SearchViewModel {
 		return this.#detailsShown;
 	}
 
+	/** How the view lays out the results. */
+	get layout(): SearchResultsLayout {
+		return this.tree.layout;
+	}
+
 	showDetails(shown: boolean): void {
 		if (shown === this.#detailsShown) return;
 		this.#detailsShown = shown;
-		for (const listener of this.#listeners) listener();
-		this.#changed();
+		this.#announce();
 	}
 
-	/** Calls `listener` as the details show or hide; the returned function stops following. */
+	showLayout(layout: SearchResultsLayout): void {
+		if (layout === this.layout) return;
+		this.tree.setLayout(layout);
+		this.#announce();
+	}
+
+	/**
+	 * Calls `listener` as the details show or hide or the results' layout changes; the returned function
+	 * stops following.
+	 */
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
 		return () => {
@@ -167,6 +181,11 @@ export class SearchViewModel {
 		this.tree.dispose();
 		this.search.dispose();
 		this.#listeners.clear();
+	}
+
+	#announce(): void {
+		for (const listener of this.#listeners) listener();
+		this.#changed();
 	}
 
 	#follow(): void {

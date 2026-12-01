@@ -25,7 +25,7 @@ import { searchResultsText, searchRowText } from '../utils/search-copy-text';
 import { searchCommandRow } from '../utils/searchCommandRow';
 import { searchOperatedKeys } from '../utils/searchOperatedKeys';
 import { searchRowInput } from '../utils/search-row-input';
-import { searchTreeOrder } from '../utils/searchTreeOrder';
+import type { SearchOrderedRow } from '../utils/searchTreeOrder';
 import type { SearchActions } from './useSearchActions';
 import type { SearchGlobs } from './useSearchGlobs';
 
@@ -65,6 +65,8 @@ interface SearchRowActionsOptions {
 	readonly model: VirtualTreeModel<string, SearchTreeItem> | null;
 	/** Opens a file pinned with the keys and a cursor at each of its matches. */
 	readonly openWithCursors: (file: TextSearchFileResult) => void;
+	/** The results' rows in the tree's order as they are now. */
+	readonly resultRows: () => readonly SearchOrderedRow[];
 	/** Shows the Explorer with a file selected. */
 	readonly revealInExplorer: (resource: FileResource) => void;
 	/** The Workspace's path rules; null before the search told them. */
@@ -76,7 +78,7 @@ interface SearchRowActionsOptions {
 /** The path a row stands for, which a match and VS Code's Other files have none of. */
 function rowPath(item: SearchTreeItem): string | null {
 	if (item.kind === 'file') return item.file.path;
-	return item.kind === 'group' ? item.group.folder : null;
+	return item.kind === 'folder' ? item.path : null;
 }
 
 /** The folder a row's search is in: a folder itself, or a file's. */
@@ -85,7 +87,7 @@ function rowFolder(item: SearchTreeItem, rules: FilePathRules): string | null {
 }
 
 function isFolderRow(item: SearchTreeItem): boolean {
-	return item.kind === 'group' && item.group.folder !== null;
+	return item.kind === 'folder' && item.path !== null;
 }
 
 /** The selected row that shows first, which VS Code's Copy copies for its key; null for none. */
@@ -128,6 +130,7 @@ export function useSearchRowActions({
 	globs,
 	model,
 	openWithCursors,
+	resultRows,
 	revealInExplorer,
 	rules,
 	state,
@@ -138,12 +141,14 @@ export function useSearchRowActions({
 		const copied = input !== undefined || model === null ? row : firstSelectedRow(model);
 		if (copied === null) return { kind: 'unchanged' };
 		const { element } = copied;
-		if (element.kind === 'input') return GONE;
-		return copyText(searchRowText(element, copiedLineBreak()));
+		if (element.kind === 'input' || rules === null) return GONE;
+		return copyText(searchRowText(element, copiedLineBreak(), rules));
 	});
 	const copyAll = useMemoizedFn(
 		(): SearchRowResult =>
-			state === null ? GONE : copyText(searchResultsText(state.groups, copiedLineBreak())),
+			state === null || rules === null
+				? GONE
+				: copyText(searchResultsText(state.groups, copiedLineBreak(), rules)),
 	);
 	const copyPath = useMemoizedFn(({ element }: SearchRow): SearchRowResult => {
 		const path = rowPath(element);
@@ -153,9 +158,9 @@ export function useSearchRowActions({
 	const fillFolders = useMemoizedFn(
 		({ key }: SearchRow, fill: (globs: string) => void): SearchRowResult => {
 			const root = state?.root ?? null;
-			if (model === null || state === null || rules === null || root === null) return GONE;
+			if (model === null || rules === null || root === null) return GONE;
 			const keys = searchOperatedKeys(model, key);
-			const folders = [...searchTreeOrder(state.groups)]
+			const folders = resultRows()
 				.filter((row) => keys.has(row.key))
 				.map((row) => rowFolder(row.item, rules))
 				.filter((folder) => folder !== null);
@@ -192,11 +197,9 @@ export function useSearchRowActions({
 	});
 	/** The paths of the files `row`'s command acts on, in the results' order; null for another row. */
 	const terminalPaths = useMemoizedFn((row: SearchRow | null): SearchViewTerminalPaths | null => {
-		if (row?.element.kind !== 'file' || model === null || state === null || rules === null) {
-			return null;
-		}
+		if (row?.element.kind !== 'file' || model === null || rules === null) return null;
 		const keys = searchOperatedKeys(model, row.key);
-		const paths = [...searchTreeOrder(state.groups)].flatMap(({ item, key }) =>
+		const paths = resultRows().flatMap(({ item, key }) =>
 			item.kind === 'file' && keys.has(key) ? [item.file.path] : [],
 		);
 		return { paths, platform: rules.os === 'windows' ? 'windows' : 'posix' };
@@ -245,7 +248,7 @@ export function useSearchRowActions({
 			// VS Code parity: search.action.excludeFromSearch.
 			register('excludeFolder', isFolderRow, exclude),
 			// VS Code parity: search.action.expandRecursively.
-			register('expandRecursively', ({ kind }) => kind === 'group', expandRecursively),
+			register('expandRecursively', ({ kind }) => kind === 'folder', expandRecursively),
 			// VS Code parity: search.action.excludeFileTypeFromSearch.
 			register('excludeFileType', ({ kind }) => kind === 'file', excludeFileType),
 			// VS Code parity: search.action.includeFileTypeInSearch.

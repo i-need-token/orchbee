@@ -231,6 +231,10 @@
 	composes: codicon-list-selection from global;
 }
 
+.listTree {
+	composes: codicon-list-tree from global;
+}
+
 .loading {
 	composes: codicon-loading from global;
 }

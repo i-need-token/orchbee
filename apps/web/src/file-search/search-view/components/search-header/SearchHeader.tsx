@@ -8,6 +8,7 @@ import {
 } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
+import type { SearchResultsLayout } from '../../types/search-tree-item';
 import styles from './SearchHeader.module.css';
 
 interface SearchHeaderProps {
@@ -19,10 +20,13 @@ interface SearchHeaderProps {
 	readonly canRefresh: boolean;
 	/** Whether results show, which Collapse All and Expand All act on. */
 	readonly hasResults: boolean;
+	/** How the results show, which its button changes. */
+	readonly layout: SearchResultsLayout;
 	readonly onCancel: () => void;
 	readonly onClear: () => void;
 	readonly onCollapseAll: () => void;
 	readonly onExpandAll: () => void;
+	readonly onLayoutToggle: () => void;
 	readonly onOpenEditor: () => void;
 	readonly onRefresh: () => void;
 	/** The search has run for two seconds, when Cancel Search takes Refresh's place. */
@@ -60,17 +64,20 @@ function SearchHeaderTool({ disabled, icon, label, onPress }: SearchHeaderToolPr
 /**
  * The Search view's title, which VS Code merges into its container's, and its title Actions in
  * VS Code's order: Cancel Search while a search is slow, else Refresh; Clear Search Results; Open New
- * Search Editor; and Collapse All while a row shows expanded, else Expand All.
+ * Search Editor; View as Tree over the list of results, and View as List over their tree, each with the
+ * icon of the layout that shows; and Collapse All while a row shows expanded, else Expand All.
  */
 export function SearchHeader({
 	canCollapse,
 	canClear,
 	canRefresh,
 	hasResults,
+	layout,
 	onCancel,
 	onClear,
 	onCollapseAll,
 	onExpandAll,
+	onLayoutToggle,
 	onOpenEditor,
 	onRefresh,
 	slow,
@@ -106,6 +113,14 @@ export function SearchHeader({
 					icon='new-file'
 					label={intl.formatMessage(fileSearchMessages.editorOpenNew)}
 					onPress={onOpenEditor}
+				/>
+				<SearchHeaderTool
+					disabled={!hasResults}
+					icon={layout === 'tree' ? 'list-tree' : 'list-flat'}
+					label={intl.formatMessage(
+						layout === 'tree' ? fileSearchMessages.viewAsList : fileSearchMessages.viewAsTree,
+					)}
+					onPress={onLayoutToggle}
 				/>
 				{canCollapse ? (
 					<SearchHeaderTool

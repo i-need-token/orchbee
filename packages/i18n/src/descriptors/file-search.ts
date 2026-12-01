@@ -247,6 +247,14 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.unsavedEntry',
 		'Accessible name of a file Quick Open lists whose tab has unsaved edits, as VS Code words it. {name} is the file and its folder.',
 	),
+	viewAsList: message(
+		'fileSearch.view.asList',
+		'Title Action of the Search view that lists the files of the results with their folders beside them, as VS Code names it.',
+	),
+	viewAsTree: message(
+		'fileSearch.view.asTree',
+		'Title Action of the Search view that nests the files of the results under their folders, as VS Code names it.',
+	),
 	viewCancel: message(
 		'fileSearch.view.cancel',
 		'Title Action of the Search view, shown while a search has run for two seconds, that stops it, as VS Code names it.',

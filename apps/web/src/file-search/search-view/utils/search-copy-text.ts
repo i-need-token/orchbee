@@ -1,10 +1,13 @@
+import type { FilePathRules } from '../../../file-session';
 import {
 	compareTextSearchRows,
 	type TextSearchFileResult,
 	type TextSearchGroup,
 	type TextSearchMatchRow,
 } from '../../text-search';
-import type { SearchTreeItem } from '../types/search-tree-item';
+import type { SearchTreeRow } from '../types/search-tree-item';
+import { searchFilesBelow } from './searchFilesBelow';
+import { searchTreeItems } from './searchTreeItems';
 
 /** A match as VS Code copies it: each line after its place, the first with its column. */
 function matchText({ lines, range }: TextSearchMatchRow, indent: string): string {
@@ -26,29 +29,35 @@ function fileText({ matches, path }: TextSearchFileResult, lineBreak: string): s
 	return `${path}${lineBreak}${rows.join(lineBreak)}`;
 }
 
-function filesText(files: readonly TextSearchFileResult[], lineBreak: string): string {
-	return files.map((file) => fileText(file, lineBreak)).join(`${lineBreak}${lineBreak}`);
+/**
+ * Every result as VS Code's Copy All writes them, with `lineBreak` between their lines: the files in
+ * the tree's order, whichever layout the results show.
+ */
+export function searchResultsText(
+	groups: readonly TextSearchGroup[],
+	lineBreak: string,
+	rules: FilePathRules,
+): string {
+	return groups
+		.flatMap((group) => [...searchFilesBelow(searchTreeItems([group], 'tree', rules))])
+		.map((file) => fileText(file, lineBreak))
+		.join(`${lineBreak}${lineBreak}`);
 }
 
 /** A row of the results as VS Code's Copy writes it, with `lineBreak` between its lines. */
 export function searchRowText(
-	item: Exclude<SearchTreeItem, { readonly kind: 'input' }>,
+	item: SearchTreeRow,
 	lineBreak: string,
+	rules: FilePathRules,
 ): string {
 	switch (item.kind) {
-		case 'group':
-			return filesText(item.group.files, lineBreak);
+		case 'folder': {
+			const files = [...searchFilesBelow(item.children)];
+			return searchResultsText([{ files, folder: item.path }], lineBreak, rules);
+		}
 		case 'file':
 			return fileText(item.file, lineBreak);
 		case 'match':
 			return matchText(item.match, '');
 	}
-}
-
-/** Every result as VS Code's Copy All writes them. */
-export function searchResultsText(groups: readonly TextSearchGroup[], lineBreak: string): string {
-	return filesText(
-		groups.flatMap(({ files }) => files),
-		lineBreak,
-	);
 }

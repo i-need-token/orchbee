@@ -146,8 +146,11 @@ export function SearchView({
 	const includesBoxReference = useRef<HTMLInputElement>(null);
 	const excludesBoxReference = useRef<HTMLInputElement>(null);
 	const treeReference = useRef<HTMLDivElement>(null);
-	const { detailsShown, input, model, replace, search, state } = useSearchViewModel(views, shown);
-	const resultsTree = useSearchResultsTree(model?.tree ?? null);
+	const { detailsShown, input, layout, model, replace, search, state } = useSearchViewModel(
+		views,
+		shown,
+	);
+	const resultsTree = useSearchResultsTree(model?.tree ?? null, treeReference);
 	const rules = search?.rules ?? null;
 	const root = state?.root ?? null;
 	const hasResults = (state?.fileCount ?? 0) > 0;
@@ -168,6 +171,7 @@ export function SearchView({
 		notifications,
 		open: open.open,
 		questions,
+		resultRows: resultsTree.rows,
 		search,
 		state,
 		treeReference,
@@ -202,6 +206,7 @@ export function SearchView({
 	const dismiss = useSearchDismiss({
 		model: resultsTree.model,
 		openPreview: open.openDismissed,
+		resultRows: resultsTree.rows,
 		search,
 		treeReference,
 	});
@@ -211,6 +216,7 @@ export function SearchView({
 		globs,
 		model: resultsTree.model,
 		openWithCursors: open.openWithCursors,
+		resultRows: resultsTree.rows,
 		revealInExplorer,
 		rules,
 		state,
@@ -253,7 +259,7 @@ export function SearchView({
 				intl.formatMessage(fileSearchMessages.viewReplaceAll),
 				shortcutLabelForAction(FILE_SEARCH_ACTION_IDS.replaceAllInFile),
 			),
-			group: withKey(
+			folder: withKey(
 				intl.formatMessage(fileSearchMessages.viewReplaceAll),
 				shortcutLabelForAction(FILE_SEARCH_ACTION_IDS.replaceAllInFolder),
 			),
@@ -316,6 +322,9 @@ export function SearchView({
 	const cancel = useMemoizedFn(() => {
 		search?.cancel();
 		focusSearchBox();
+	});
+	const toggleLayout = useMemoizedFn(() => {
+		model?.showLayout(layout === 'tree' ? 'list' : 'tree');
 	});
 	const clear = useMemoizedFn(() => {
 		search?.clear();
@@ -392,10 +401,12 @@ export function SearchView({
 				}
 				canRefresh={input.pattern !== ''}
 				hasResults={hasResults}
+				layout={layout}
 				onCancel={cancel}
 				onClear={clear}
 				onCollapseAll={resultsTree.collapseAll}
 				onExpandAll={resultsTree.expandAll}
+				onLayoutToggle={toggleLayout}
 				onOpenEditor={editors.openNew}
 				onRefresh={searchNow}
 				slow={state?.slow === true}

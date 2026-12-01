@@ -83,7 +83,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Source Control's view mode, sort, sections and graph  | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                  |
 | Explorer section sizes and collapsed states           | Global                                   | `orchbee:file-bar:explorer-sections:v1`                                 |
 | Timeline filters                                      | Global                                   | `orchbee:file-timeline:excluded-sources:v1`                             |
-| Search view boxes and what they held before           | Per Workspace                            | `orchbee:file-search:search-view:v1`                                    |
+| Search view boxes, what they held, results' layout    | Per Workspace                            | `orchbee:file-search:search-view:v1`                                    |
 | Quick Open history                                    | Per Workspace                            | `orchbee:file-search:quick-open-history:v1`                             |
 | Tree expansion                                        | Per Workspace, keyed by absolute path    | `orchbee:file-explorer:expanded-folders:v1`                             |
 | Tree selection, focus, scroll                         | Per Workspace and root                   | Memory                                                                  |

@@ -61,6 +61,8 @@ export const enUSFileSearchMessages = {
 	'fileSearch.undo.shortcut': 'Undo',
 	'fileSearch.undo.thisFile': 'Undo this File',
 	'fileSearch.unsavedEntry': '{name} unsaved changes',
+	'fileSearch.view.asList': 'View as List',
+	'fileSearch.view.asTree': 'View as Tree',
 	'fileSearch.view.cancel': 'Cancel Search',
 	'fileSearch.view.cancelled':
 		'Search was canceled before any results could be found - <again>Search again</again>',

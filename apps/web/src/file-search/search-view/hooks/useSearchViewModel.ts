@@ -32,9 +32,14 @@ export function useSearchViewModel(views: SearchViews, shown: boolean): SearchVi
 		model === null ? subscribeToNothing : model.subscribe,
 		() => model?.detailsShown ?? EMPTY_SEARCH_VIEW_BOXES.detailsShown,
 	);
+	const layout = React.useSyncExternalStore(
+		model === null ? subscribeToNothing : model.subscribe,
+		() => model?.layout ?? EMPTY_SEARCH_VIEW_BOXES.layout,
+	);
 	return {
 		detailsShown,
 		input: state?.input ?? EMPTY_SEARCH_VIEW_BOXES.input,
+		layout,
 		model,
 		replace: state?.replace ?? EMPTY_SEARCH_VIEW_BOXES.replace,
 		search,

@@ -12,7 +12,7 @@ import { FILE_SEARCH_ACTION_IDS, type FileSearchRowInput } from '../../../file-s
 import type { VirtualTreeModel } from '../../../virtual-tree';
 import type { TextSearchReplacement } from '../../model';
 import type { FileTextSearch, TextSearchReplaceOutcome, TextSearchState } from '../../text-search';
-import type { SearchTreeItem } from '../types/search-tree-item';
+import type { SearchTreeItem, SearchTreeRow } from '../types/search-tree-item';
 import type { SearchViewNotifications, SearchViewQuestions } from '../types/search-view-ports';
 import { focusSearchRow, searchFocusAfter, searchNextFocus } from '../utils/search-row-focus';
 import { searchCommandRow } from '../utils/searchCommandRow';
@@ -20,7 +20,7 @@ import { searchOperatedKeys } from '../utils/searchOperatedKeys';
 import { searchReplaceState } from '../utils/searchReplaceState';
 import { searchRowInput } from '../utils/search-row-input';
 import { searchRowTargets } from '../utils/searchRowTargets';
-import { searchTreeOrder, type SearchOrderedRow } from '../utils/searchTreeOrder';
+import type { SearchOrderedRow } from '../utils/searchTreeOrder';
 import type { SearchActions } from './useSearchActions';
 
 const CATEGORY = { id: 'search', title: workbenchMessages.actionCategorySearch };
@@ -34,12 +34,12 @@ const EXECUTION = {
 	mode: 'foreground',
 } as const;
 
-type RowKind = Exclude<SearchTreeItem['kind'], 'input'>;
+type RowKind = SearchTreeRow['kind'];
 
 /** The command each kind of row replaces with, VS Code's Replace or Replace All. */
 const ROW_ACTIONS = {
 	file: FILE_SEARCH_ACTION_IDS.replaceAllInFile,
-	group: FILE_SEARCH_ACTION_IDS.replaceAllInFolder,
+	folder: FILE_SEARCH_ACTION_IDS.replaceAllInFolder,
 	match: FILE_SEARCH_ACTION_IDS.replace,
 } as const satisfies Record<RowKind, string>;
 
@@ -50,6 +50,8 @@ interface SearchReplaceOptions {
 	/** Opens the row a replace moved to as a preview that leaves the keys in the results. */
 	readonly open: (item: SearchTreeItem) => void;
 	readonly questions: SearchViewQuestions;
+	/** The results' rows in the tree's order as they are now. */
+	readonly resultRows: () => readonly SearchOrderedRow[];
 	readonly search: FileTextSearch | null;
 	readonly state: TextSearchState | null;
 	readonly treeReference: React.RefObject<HTMLDivElement | null>;
@@ -81,6 +83,7 @@ export function useSearchReplace({
 	notifications,
 	open,
 	questions,
+	resultRows,
 	search,
 	state,
 	treeReference,
@@ -147,7 +150,7 @@ export function useSearchReplace({
 			}
 			const { model: tree, search: replacer, state: before } = now;
 			const key = input === undefined ? tree.focus : input.row;
-			const rows = [...searchTreeOrder(before.groups)];
+			const rows = resultRows();
 			const row = rows.find((each) => each.key === key);
 			if (row === undefined) return GONE;
 			const keys = searchOperatedKeys(tree, row.key);
@@ -166,7 +169,7 @@ export function useSearchReplace({
 			const after = replacer.state;
 			// A search that started meanwhile has its own rows, and its own focus.
 			if (after.serial !== before.serial) return { kind: 'completed' };
-			const target = searchFocusAfter(after.groups, next, from.item.kind);
+			const target = searchFocusAfter(tree, resultRows(), next, from.item.kind);
 			if (target !== null) {
 				await focusSearchRow(tree, target);
 				open(target.item);
@@ -224,7 +227,7 @@ export function useSearchReplace({
 			),
 			rowAction('match'),
 			rowAction('file'),
-			rowAction('group'),
+			rowAction('folder'),
 		];
 		return () => {
 			for (const registration of registrations) registration.dispose();

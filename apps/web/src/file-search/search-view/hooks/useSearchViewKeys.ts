@@ -175,7 +175,7 @@ export function useSearchViewKeys({
 		switch (key) {
 			case 'caseSensitive': {
 				const row = inTree ? focusedRow() : null;
-				if (platform === 'apple' && (row?.kind === 'file' || row?.kind === 'group')) return false;
+				if (platform === 'apple' && (row?.kind === 'file' || row?.kind === 'folder')) return false;
 				return toggle(key);
 			}
 			case 'regex':
