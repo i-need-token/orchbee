@@ -33,6 +33,8 @@ export interface VirtualTreeRowState {
 	 * `VirtualTreeLabel` or `VirtualTreeSegments` to highlight; empty while it matched none.
 	 */
 	readonly highlights: readonly VirtualTreeHighlight[];
+	/** The index of the text `highlights` are in, for a row whose label has several; else 0. */
+	readonly highlightedLabel: number;
 	/**
 	 * Whether this draws the row's sticky copy at the top of the view, which leaves what holds the
 	 * row's own state, such as an input for its name, to the row itself.

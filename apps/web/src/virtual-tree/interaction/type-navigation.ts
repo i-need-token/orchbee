@@ -1,14 +1,16 @@
 import type { TreeViewport } from '../layout/TreeViewport';
-import type { VirtualTreeRow } from '../model/virtual-tree-types';
+import type { VirtualTreeRow, VirtualTreeRowLabel } from '../model/virtual-tree-types';
 
 /** How long VS Code's type navigation waits for the next character before a word starts over. */
 const TYPE_NAVIGATION_DELAY_MILLISECONDS = 800;
 
 /**
- * A row's text as type navigation matches it, such as a file's name; null for a row that typing and
- * the find leave alone.
+ * A row's text as type navigation matches it, such as a file's name, or several the find tries in
+ * order, of which typing matches the first; null for a row that typing and the find leave alone.
  */
-export type VirtualTreeKeyboardNavigationLabel<K, T> = (row: VirtualTreeRow<K, T>) => string | null;
+export type VirtualTreeKeyboardNavigationLabel<K, T> = (
+	row: VirtualTreeRow<K, T>,
+) => VirtualTreeRowLabel | null;
 
 /** Whether a key press types a character: one printable character, without Ctrl, Cmd or Alt. */
 export function typesCharacter(event: KeyboardEvent): boolean {
@@ -50,7 +52,9 @@ export class TreeTypeNavigation<K, T> {
 		const word = this.word.toLowerCase();
 		for (let offset = 0; offset < count; offset += 1) {
 			const row = model.rowAt((start + offset) % count);
-			if (label(row)?.slice(0, word.length).toLowerCase().startsWith(word) !== true) continue;
+			const texts = label(row);
+			const text = typeof texts === 'string' ? texts : texts?.[0];
+			if (text?.slice(0, word.length).toLowerCase().startsWith(word) !== true) continue;
 			model.setFocus(row.key);
 			model.reveal(row.key);
 			return;

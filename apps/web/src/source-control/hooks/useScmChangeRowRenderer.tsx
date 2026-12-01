@@ -28,7 +28,7 @@ interface UseScmChangeRowRendererOptions {
 
 type ScmChangeRowRenderer = (
 	row: VirtualTreeRow<string, ScmTreeItem>,
-	state: Pick<VirtualTreeRowState, 'focused' | 'highlights'>,
+	state: Pick<VirtualTreeRowState, 'focused' | 'highlightedLabel' | 'highlights'>,
 ) => React.ReactNode;
 
 /**
@@ -48,7 +48,7 @@ export function useScmChangeRowRenderer({
 		const mode = state?.view.mode ?? 'list';
 		const separator = state?.rules?.separator ?? '/';
 		const repositories = state?.repositories.map(({ summary }) => summary) ?? [];
-		return (row, { focused, highlights }) => {
+		return (row, { focused, highlightedLabel, highlights }) => {
 			const item = row.element;
 			if (item.kind === 'repository') return renderRepository(item.repository);
 			if (item.kind === 'input' || item.kind === 'button') return renderControl(item);
@@ -108,7 +108,7 @@ export function useScmChangeRowRenderer({
 							count={null}
 							description={folder}
 							focused={focused}
-							highlights={scmFileHighlights(highlights, item.name, folder)}
+							highlights={scmFileHighlights({ highlightedLabel, highlights }, item.name, folder)}
 							icon={{ name: item.name, path }}
 							label={item.name}
 							path={path}

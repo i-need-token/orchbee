@@ -1,6 +1,6 @@
 import { ChildrenRequest } from './ChildrenRequest';
 import { FindPass, type FindPassWork } from './FindPass';
-import { findMatcher, scoreHighlights, type FindScore } from './find-score';
+import { findMatcher, labelMatches, scoreHighlights, type FindScore } from './find-score';
 import { longestIncreasingSubsequence } from './longestIncreasingSubsequence';
 import { replaceRows, RowSpliceBuilder, SpliceList } from './row-splices';
 import { chainTail, collectRow, collectRows, NO_CHILDREN, TreeNode } from './tree-node';
@@ -8,11 +8,11 @@ import type {
 	VirtualTreeEvent,
 	VirtualTreeFindQuery,
 	VirtualTreeFindStatus,
-	VirtualTreeHighlight,
 	VirtualTreeModelOptions,
 	VirtualTreeRevealOptions,
 	VirtualTreeRevealRequest,
 	VirtualTreeRow,
+	VirtualTreeRowMatch,
 	VirtualTreeSource,
 	VirtualTreeSplice,
 	VirtualTreeViewState,
@@ -32,7 +32,7 @@ const FIND_SLICE_MS = 8;
 
 const RESOLVED: Promise<void> = Promise.resolve();
 const NO_ITEMS: readonly never[] = [];
-const NO_HIGHLIGHTS: readonly VirtualTreeHighlight[] = [];
+const NO_MATCH: VirtualTreeRowMatch = { highlights: [], label: 0 };
 
 type VirtualTreeListener<K> = (event: VirtualTreeEvent<K>) => void;
 
@@ -46,11 +46,10 @@ interface RecursiveOption {
 	readonly recursive?: boolean;
 }
 
-/** A row's highlights as last computed, valid while the scorer and the row's revision hold. */
-interface CachedHighlights {
+/** A row's match as last computed, valid while the scorer and the row's revision hold. */
+interface CachedMatch extends VirtualTreeRowMatch {
 	readonly scorer: (label: string) => FindScore | undefined;
 	readonly revision: number;
-	readonly highlights: readonly VirtualTreeHighlight[];
 }
 
 /** What settling the rows for a find counts and collects on its walk over the tree. */
@@ -155,7 +154,7 @@ export class VirtualTreeModel<K, T> {
 	/** Whether the applied find hides any node, so settling again can show rows. */
 	private findHiding = false;
 	private findChanged = false;
-	private readonly highlights = new WeakMap<TreeNode<K, T>, CachedHighlights>();
+	private readonly matches = new WeakMap<TreeNode<K, T>, CachedMatch>();
 
 	constructor(options: VirtualTreeModelOptions<K, T>) {
 		this.source = options.source;
@@ -420,19 +419,26 @@ export class VirtualTreeModel<K, T> {
 	 * are scored when first asked for, so a find matches labels without scoring them; the row's
 	 * revision changes whenever they may.
 	 */
-	highlightsOf(row: VirtualTreeRow<K, T>): readonly VirtualTreeHighlight[] {
+	matchOf(row: VirtualTreeRow<K, T>): VirtualTreeRowMatch {
 		const node = this.nodes.get(row.key);
 		const query = this.findQuery;
-		if (node !== row || query === null || !node.findMatched) return NO_HIGHLIGHTS;
+		if (node !== row || query === null || !node.findMatched) return NO_MATCH;
 		this.findScorer ??= findMatcher(query.pattern, query.matchType);
 		const scorer = this.findScorer;
-		const cached = this.highlights.get(node);
-		if (cached?.scorer === scorer && cached.revision === node.revision) return cached.highlights;
-		const text = query.label(node);
-		const score = text === null ? undefined : scorer(text);
-		const highlights = score === undefined ? NO_HIGHLIGHTS : scoreHighlights(score);
-		this.highlights.set(node, { highlights, revision: node.revision, scorer });
-		return highlights;
+		const cached = this.matches.get(node);
+		if (cached?.scorer === scorer && cached.revision === node.revision) return cached;
+		const label = query.label(node) ?? [];
+		const texts = typeof label === 'string' ? [label] : label;
+		let match = NO_MATCH;
+		for (const [index, text] of texts.entries()) {
+			const score = scorer(text);
+			if (score === undefined) continue;
+			match = { highlights: scoreHighlights(score), label: index };
+			break;
+		}
+		const computed = { ...match, revision: node.revision, scorer };
+		this.matches.set(node, computed);
+		return computed;
 	}
 
 	/** Whether the applied find matched a row's label. */
@@ -1364,8 +1370,8 @@ export class VirtualTreeModel<K, T> {
 			// A changed label marked its row already, which new highlights need.
 			for (const node of dirty) {
 				if (!node.attached) continue;
-				const text = node.merged ? null : query.label(node);
-				this.setFindMatched(node, text !== null && test(text), false);
+				const found = labelMatches(node.merged ? null : query.label(node), test);
+				this.setFindMatched(node, found, false);
 			}
 			this.settleFind(null);
 		}

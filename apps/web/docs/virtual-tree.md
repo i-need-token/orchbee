@@ -173,8 +173,11 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
 - The find says under its input when nothing matched, and announces each pattern's count politely
   through a status region that the tree keeps while it can find. Rows that load or change while a
   pattern applies update the count without announcing it again.
+- A label may be several texts, such as a file's name and then its path, which the find tries in
+  order: the first that matches stands for the row, and typing matches the first alone.
 - `renderRow` receives the characters of the row's `keyboardNavigationLabel` the find matched in
-  `state.highlights`. `VirtualTreeLabel` draws a text with them highlighted; put it in an element
+  `state.highlights`, and which of its texts they are in in `state.highlightedLabel`.
+  `VirtualTreeLabel` draws a text with them highlighted; put it in an element
   that keeps it one line of text and clips it, such as the Explorer's name element, since the row's
   content is a flex container that would make each part an item of its own. `VirtualTreeSegments`
   highlights its names itself.

@@ -70,6 +70,7 @@ function StickySlot<K, T>({
 	if (sticky === null) return null;
 	const { row } = sticky;
 	const expanded = row.collapsible && !row.collapsed;
+	const match = viewport.model.matchOf(row);
 	// A sticky compact row draws its items, which a press reaches, without the semantics of its row's.
 	const compact =
 		row.segments.length > 1
@@ -101,7 +102,8 @@ function StickySlot<K, T>({
 			{renderRow(row, {
 				compact,
 				focused: false,
-				highlights: viewport.model.highlightsOf(row),
+				highlightedLabel: match.label,
+				highlights: match.highlights,
 				selected: false,
 				sticky: true,
 			})}

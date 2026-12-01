@@ -9,12 +9,13 @@ import {
 	VirtualTree,
 	type VirtualTreeOpenEvent,
 	type VirtualTreeRow,
+	type VirtualTreeRowLabel,
 	type VirtualTreeRowLead,
 } from '../../../../../virtual-tree';
 import type { ScmOpenTabInput } from '../../../../actions/openScmTab';
 import { SCM_ROW_HEIGHT } from '../../../../constants/scm-rows';
 import { scmGraphChangeTab, scmGraphVersionTab } from '../../../../graph/scm-graph-openings';
-import { scmGraphNavigationText } from '../../../../graph/scm-graph-row-text';
+import { scmGraphNavigationLabel } from '../../../../graph/scm-graph-row-text';
 import type { ScmGraphItem } from '../../../../graph/scm-graph-tree';
 import type { ScmGraphModel } from '../../../../graph/ScmGraphModel';
 import type { ScmViewMode } from '../../../../model/scm-view-state';
@@ -77,13 +78,13 @@ function renderLead({
 }
 
 /** What the find and typing match of a row, as VS Code's graph. */
-function navigationLabel({ element }: VirtualTreeRow<string, ScmGraphItem>): string {
+function navigationLabel({ element }: VirtualTreeRow<string, ScmGraphItem>): VirtualTreeRowLabel {
 	switch (element.kind) {
 		case 'change':
 			return element.name;
 		case 'entry': {
 			const { commit, names } = element.entry;
-			return scmGraphNavigationText(commit?.message ?? '', commit?.authorName ?? names?.to ?? '');
+			return scmGraphNavigationLabel(commit?.message ?? '', commit?.authorName ?? names?.to ?? '');
 		}
 		case 'folder':
 			return element.names.join('/');

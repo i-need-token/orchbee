@@ -1,33 +1,29 @@
 import type { GitLogCommit } from '../../file-session';
+import type { VirtualTreeRowLabel, VirtualTreeRowState } from '../../virtual-tree';
 
 /** Characters of a text, as the tree's find matched them. */
-interface Range {
-	readonly end: number;
-	readonly start: number;
-}
+type Highlights = VirtualTreeRowState['highlights'];
 
 /** A commit message's first line. */
 export function scmGraphSubject({ message }: Pick<GitLogCommit, 'message'>): string {
 	return message.split('\n', 1)[0] ?? '';
 }
 
-/** What the find and typing match of an entry: its whole message, then its author. */
-export function scmGraphNavigationText(message: string, author: string): string {
-	return `${message}\n${author}`;
+/** What the find and typing match of an entry: its whole message, else its author. */
+export function scmGraphNavigationLabel(message: string, author: string): VirtualTreeRowLabel {
+	return [message, author];
 }
 
-/** The matched characters of an entry's text that its row shows: in its subject, and in its author. */
+/** The matched characters of an entry's label that its row shows: in its subject, or in its author. */
 export function scmGraphHighlights(
-	highlights: readonly Range[],
+	{ highlightedLabel, highlights }: Pick<VirtualTreeRowState, 'highlightedLabel' | 'highlights'>,
 	{ message, subject }: { readonly message: string; readonly subject: string },
-): { readonly author: readonly Range[]; readonly subject: readonly Range[] } {
-	const author = message.length + 1;
+): { readonly author: Highlights; readonly subject: Highlights } {
+	if (highlightedLabel !== 0) return { author: highlights, subject: [] };
 	// A node's text is no part of what it is found by.
 	const shown = Math.min(subject.length, message.length);
 	return {
-		author: highlights.flatMap(({ end, start }) =>
-			start < author ? [] : [{ end: end - author, start: start - author }],
-		),
+		author: [],
 		subject: highlights.flatMap(({ end, start }) =>
 			start < shown ? [{ end: Math.min(end, shown), start }] : [],
 		),

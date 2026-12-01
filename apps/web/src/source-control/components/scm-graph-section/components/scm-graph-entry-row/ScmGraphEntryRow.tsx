@@ -17,10 +17,10 @@ interface ScmGraphEntryRowProps {
 	readonly entry: ScmGraphEntry;
 	/** Whether the row holds the tree's focus, which shows its button as a hover does. */
 	readonly focused: boolean;
-	/** The characters of the row's text the find matched. */
-	readonly highlights: VirtualTreeRowState['highlights'];
 	/** The entry's lanes. */
 	readonly lead: ReactNode;
+	/** Where the find matched the row's label. */
+	readonly match: Pick<VirtualTreeRowState, 'highlightedLabel' | 'highlights'>;
 	readonly onOpenChanges: () => void;
 	/** The name of the button that opens the entry's changes. */
 	readonly openChanges: string;
@@ -36,15 +36,15 @@ export function ScmGraphEntryRow({
 	author,
 	entry,
 	focused,
-	highlights,
 	lead,
+	match,
 	onOpenChanges,
 	openChanges,
 	subject,
 }: ScmGraphEntryRowProps): ReactNode {
 	const { commit, row } = entry;
 	const labels = scmGraphLabels(row.references);
-	const matched = scmGraphHighlights(highlights, { message: commit?.message ?? '', subject });
+	const matched = scmGraphHighlights(match, { message: commit?.message ?? '', subject });
 	return (
 		<span className={styles['root']} data-focused={focused ? '' : undefined}>
 			{lead}

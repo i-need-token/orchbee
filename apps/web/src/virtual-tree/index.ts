@@ -10,6 +10,7 @@ export { VirtualTreeModel } from './model/VirtualTreeModel';
 export type {
 	VirtualTreeFindMatchType,
 	VirtualTreeRow,
+	VirtualTreeRowLabel,
 	VirtualTreeSegment,
 	VirtualTreeSource,
 } from './model/virtual-tree-types';

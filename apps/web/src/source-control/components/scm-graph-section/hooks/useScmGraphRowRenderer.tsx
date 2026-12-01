@@ -43,7 +43,7 @@ interface UseScmGraphRowRendererOptions {
 
 type ScmGraphRowRenderer = (
 	row: VirtualTreeRow<string, ScmGraphItem>,
-	state: Pick<VirtualTreeRowState, 'focused' | 'highlights'>,
+	state: Pick<VirtualTreeRowState, 'focused' | 'highlightedLabel' | 'highlights'>,
 ) => React.ReactNode;
 
 /** Draws a row of the graph: a commit or a node, a file or folder below one, or what loads more. */
@@ -66,7 +66,7 @@ export function useScmGraphRowRenderer({
 					: sourceControlMessages.graphOutgoing,
 			);
 		};
-		return ({ collapsed, element }, { focused, highlights }) => {
+		return ({ collapsed, element }, { focused, highlightedLabel, highlights }) => {
 			switch (element.kind) {
 				case 'graph':
 					return null;
@@ -77,8 +77,8 @@ export function useScmGraphRowRenderer({
 							author={entry.commit?.authorName ?? entry.names?.to ?? ''}
 							entry={entry}
 							focused={focused}
-							highlights={highlights}
 							lead={<ScmGraphLead expanded={!collapsed} item={element} />}
+							match={{ highlightedLabel, highlights }}
 							openChanges={openChanges}
 							subject={subjectOf(entry)}
 							onOpenChanges={() =>

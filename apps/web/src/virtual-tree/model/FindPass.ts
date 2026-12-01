@@ -1,4 +1,4 @@
-import { findTester } from './find-score';
+import { findTester, labelMatches } from './find-score';
 import type { TreeNode } from './tree-node';
 import type { VirtualTreeFindQuery } from './virtual-tree-types';
 
@@ -77,8 +77,7 @@ export class FindPass<K, T> {
 			if (node.attached) {
 				node.findPass = id;
 				// A merged node shows in its chain's row, which the find matches as a whole by its tail.
-				const text = node.merged ? null : label(node);
-				const found = text !== null && test(text);
+				const found = labelMatches(node.merged ? null : label(node), test);
 				node.findPassMatched = found;
 				if (found) matched.push(node);
 			}

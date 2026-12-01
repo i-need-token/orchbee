@@ -1,4 +1,8 @@
-import type { VirtualTreeFindMatchType, VirtualTreeHighlight } from './virtual-tree-types';
+import type {
+	VirtualTreeFindMatchType,
+	VirtualTreeHighlight,
+	VirtualTreeRowLabel,
+} from './virtual-tree-types';
 
 /**
  * How a find's pattern matched a label, recorded as VS Code's `FuzzyScore` is: the score, the label
@@ -139,6 +143,15 @@ export function findTester(
 		}
 		return true;
 	};
+}
+
+/** Whether a row is found by its label: its text, or any of its texts. */
+export function labelMatches(
+	label: VirtualTreeRowLabel | null,
+	test: (text: string) => boolean,
+): boolean {
+	if (label === null) return false;
+	return typeof label === 'string' ? test(label) : label.some(test);
 }
 
 /** Matches labels against one pattern as VS Code's tree find does: a score, or undefined for a miss. */

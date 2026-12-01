@@ -42,6 +42,7 @@ export function VirtualTreeSlot<K, T>({
 	if (shown === null) return null;
 	const { focused, row, selected } = shown;
 	const id = rowElementId(treeId, shown.index);
+	const match = viewport.model.matchOf(row);
 	const expanded = row.collapsible && !row.collapsed;
 	const compact =
 		row.segments.length > 1
@@ -83,7 +84,8 @@ export function VirtualTreeSlot<K, T>({
 			{renderRow(row, {
 				compact,
 				focused,
-				highlights: viewport.model.highlightsOf(row),
+				highlightedLabel: match.label,
+				highlights: match.highlights,
 				selected,
 				sticky: false,
 			})}

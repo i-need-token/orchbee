@@ -7,6 +7,7 @@ import type {
 	VirtualTreeFindQuery,
 	VirtualTreeHighlight,
 	VirtualTreeRow,
+	VirtualTreeRowLabel,
 	VirtualTreeSource,
 	VirtualTreeSplice,
 } from '../virtual-tree-types';
@@ -233,27 +234,28 @@ function nameOf(item: Item): string {
 
 /** A find label, computed from a row by the model and from a compact row's items by the naive tree. */
 interface Labeling {
-	readonly row: (row: VirtualTreeRow<string, Item>) => string;
-	readonly items: (items: readonly Item[]) => string;
+	readonly row: (row: VirtualTreeRow<string, Item>) => VirtualTreeRowLabel;
+	readonly items: (items: readonly Item[]) => readonly string[];
 }
 
 function joinedNames(items: readonly Item[]): string {
 	return items.map(nameOf).join('/');
 }
 
-function reversedNames(items: readonly Item[]): string {
-	return items.map(nameOf).reverse().join('\\').toUpperCase();
+/** The last item's name in capitals, then every name: a label of two texts. */
+function lastNameAndNames(items: readonly Item[]): readonly string[] {
+	return [items.slice(-1).map(nameOf).join('').toUpperCase(), joinedNames(items)];
 }
 
 const NAME_LABEL: Labeling = {
-	items: joinedNames,
+	items: (items) => [joinedNames(items)],
 	row: (row) => joinedNames(row.segments.map(({ element }) => element)),
 };
 
 /** Another label, so a find that switches to it must match every item again. */
-const REVERSED_LABEL: Labeling = {
-	items: reversedNames,
-	row: (row) => reversedNames(row.segments.map(({ element }) => element)),
+const TWO_TEXTS_LABEL: Labeling = {
+	items: lastNameAndNames,
+	row: (row) => lastNameAndNames(row.segments.map(({ element }) => element)),
 };
 
 /** Which rows a find provider leaves visible, as the model and the naive tree ask it. */
@@ -391,16 +393,22 @@ class NaiveTree {
 		return result;
 	}
 
-	/** The label the applied find reads from a row: the names of every item the row shows. */
-	label(node: NaiveNode): string {
-		const labeling = this.query?.label === REVERSED_LABEL.row ? REVERSED_LABEL : NAME_LABEL;
+	/** The texts of the label the applied find reads from a row, from every item the row shows. */
+	texts(node: NaiveNode): readonly string[] {
+		const labeling = this.query?.label === TWO_TEXTS_LABEL.row ? TWO_TEXTS_LABEL : NAME_LABEL;
 		return labeling.items(this.segments(node).map(({ item }) => item));
+	}
+
+	/** The first text of a row's label the applied find matches, or -1; a merged node has no row. */
+	matchedText(node: NaiveNode): number {
+		const query = this.query;
+		if (query === null || this.merged(node)) return -1;
+		return this.texts(node).findIndex((text) => matchesPattern(query, text));
 	}
 
 	/** Whether the applied find matches a row's label; a merged node has no row of its own. */
 	matches(node: NaiveNode): boolean {
-		const query = this.query;
-		return query !== null && !this.merged(node) && matchesPattern(query, this.label(node));
+		return this.matchedText(node) >= 0;
 	}
 
 	/**
@@ -909,33 +917,36 @@ function expectSameTree(
 			};
 			count(node);
 		}
-		const label = naive.label(node);
+		const texts = naive.texts(node);
+		const match = model.matchOf(row);
 		const contiguous = naive.query?.matchType === 'contiguous';
 		actual.push({
 			collapsible: row.collapsible,
 			depth: row.depth,
 			element: row.element === node.item,
 			expanded: row.collapsible && !row.collapsed,
-			highlights: readHighlights(model.highlightsOf(row), label, contiguous),
+			highlights: readHighlights(match.highlights, texts[match.label] ?? '', contiguous),
 			key: row.key,
 			level: row.level,
 			matched: model.matchesFind(row),
+			matchedText: match.label,
 			parent: row.parent?.key ?? null,
 			positionInSet: row.positionInSet,
 			segments: row.segments.map((segment) => segment.key),
 			setSize: row.setSize,
 			visibleDescendantCount: row.visibleDescendantCount,
 		});
-		const matched = naive.matches(node);
+		const matchedText = naive.matchedText(node);
 		expected.push({
 			collapsible: node.collapsible,
 			depth,
 			element: true,
 			expanded: node.collapsible && !node.collapsed,
-			highlights: matched ? expectedHighlights(naive, label) : '',
+			highlights: matchedText < 0 ? '' : expectedHighlights(naive, texts[matchedText] ?? ''),
 			key: node.key,
 			level,
-			matched,
+			matched: matchedText >= 0,
+			matchedText: Math.max(matchedText, 0),
 			parent: head.parent === naive.root ? null : (head.parent?.key ?? null),
 			positionInSet: siblings.indexOf(head) + 1,
 			segments: segments.map(({ key }) => key),
@@ -1116,13 +1127,13 @@ function run(
 			const base = command.extend ? (previous?.pattern ?? '') : '';
 			const pattern = `${base}${command.text}`.slice(0, 6);
 			const fuzzy = (previous?.matchType !== 'contiguous') !== command.switchMatch;
-			const reversed = (previous?.label === REVERSED_LABEL.row) !== command.switchLabel;
+			const twoTexts = (previous?.label === TWO_TEXTS_LABEL.row) !== command.switchLabel;
 			const query: VirtualTreeFindQuery<string, Item> | null =
 				pattern === ''
 					? null
 					: {
 							filter: command.filter,
-							label: (reversed ? REVERSED_LABEL : NAME_LABEL).row,
+							label: (twoTexts ? TWO_TEXTS_LABEL : NAME_LABEL).row,
 							matchType: fuzzy ? 'fuzzy' : 'contiguous',
 							pattern,
 							visible: VISIBILITIES[command.visible]?.row,
@@ -1163,7 +1174,7 @@ function drawnRows(
 	const drawn = new Map<VirtualTreeRow<string, Item>, readonly [number, string]>();
 	for (let index = 0; index < model.rowCount; index += 1) {
 		const row = model.rowAt(index);
-		drawn.set(row, [row.revision, JSON.stringify(model.highlightsOf(row))]);
+		drawn.set(row, [row.revision, JSON.stringify(model.matchOf(row).highlights)]);
 	}
 	return drawn;
 }
@@ -1176,7 +1187,8 @@ function expectRedrawn(
 	for (let index = 0; index < model.rowCount; index += 1) {
 		const row = model.rowAt(index);
 		const before = drawn.get(row);
-		if (before === undefined || before[1] === JSON.stringify(model.highlightsOf(row))) continue;
+		if (before === undefined || before[1] === JSON.stringify(model.matchOf(row).highlights))
+			continue;
 		expect(row.revision).not.toBe(before[0]);
 	}
 }

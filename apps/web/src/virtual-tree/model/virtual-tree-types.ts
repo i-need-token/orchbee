@@ -84,10 +84,23 @@ export interface VirtualTreeRow<K, T> extends VirtualTreeSegment<K, T> {
 	readonly revision: number;
 }
 
+/**
+ * What a row is found by: its text, or several texts in the order a find tries them, as VS Code's
+ * Source Control gives a file's name and then its path. The first text that matches stands for the
+ * row.
+ */
+export type VirtualTreeRowLabel = string | readonly string[];
+
 /** Characters of a label a find matched, from `start` up to but not including `end`. */
 export interface VirtualTreeHighlight {
 	readonly start: number;
 	readonly end: number;
+}
+
+/** Where a find matched a row: the characters, and the index of the row's text they are in. */
+export interface VirtualTreeRowMatch {
+	readonly highlights: readonly VirtualTreeHighlight[];
+	readonly label: number;
 }
 
 /**
@@ -107,12 +120,12 @@ export interface VirtualTreeFindQuery<K, T> {
 	 */
 	readonly filter: boolean;
 	/**
-	 * The text a row is found by, such as its type navigation label, or null for a row that is never
-	 * found and that filtering never hides. It must depend only on the row's items, since a find that
-	 * extends the pattern trusts earlier misses, and keep its identity while it means the same, since
-	 * a new function starts the find over.
+	 * What a row is found by, such as its type navigation label, or null for a row that is never found
+	 * and that filtering never hides. It must depend only on the row's items, since a find that extends
+	 * the pattern trusts earlier misses, and keep its identity while it means the same, since a new
+	 * function starts the find over.
 	 */
-	readonly label: (row: VirtualTreeRow<K, T>) => string | null;
+	readonly label: (row: VirtualTreeRow<K, T>) => VirtualTreeRowLabel | null;
 	/**
 	 * While filtering, hides each row it answers false for, with its subtree, as an asynchronous find
 	 * provider's `isVisible` does in VS Code. It is asked again whenever the rows settle.

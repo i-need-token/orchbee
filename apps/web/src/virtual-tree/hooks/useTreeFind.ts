@@ -2,8 +2,8 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import { TreeFind } from '../find/TreeFind';
+import type { VirtualTreeKeyboardNavigationLabel } from '../interaction/type-navigation';
 import type { TreeViewport } from '../layout/TreeViewport';
-import type { VirtualTreeRow } from '../model/virtual-tree-types';
 import type { VirtualTreeFindOptions } from '../types/virtual-tree-find';
 
 /**
@@ -14,7 +14,7 @@ import type { VirtualTreeFindOptions } from '../types/virtual-tree-find';
  */
 export function useTreeFind<K, T>(
 	viewport: TreeViewport<K, T>,
-	label: ((row: VirtualTreeRow<K, T>) => string | null) | null,
+	label: VirtualTreeKeyboardNavigationLabel<K, T> | null,
 	options: VirtualTreeFindOptions<K, T> | undefined,
 	focusTree: () => void,
 ): TreeFind<K, T> | null {
