@@ -11,6 +11,7 @@ import type {
 	SearchViews,
 	SearchViewsOptions,
 } from '../file-search';
+import type { FileChangeSide } from '../file-overlay';
 import type { FileRecordStorage, FileResource, FileWorkspaceSession } from '../file-session';
 import type { LocalHistoryCommands, TimelineFollowing } from '../file-timeline';
 import type {
@@ -69,6 +70,8 @@ export interface FileBarColumnProps {
 	readonly actionScope: ActionScope;
 	/** The file the overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
+	/** What the overlay's active tab shows, whichever version of its file that is; null without one. */
+	readonly activeSide: FileChangeSide | null;
 	/** The view the column shows. */
 	readonly activeView: FileBarViewId;
 	/** The latest ask of a command outside the Explorer, which takes it once; null before the first. */

@@ -1,3 +1,4 @@
+import type { FileChangeSide } from '../../file-overlay';
 import type {
 	FilePathRules,
 	FileRecordStorage,
@@ -10,9 +11,17 @@ import type {
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { VirtualTreeModel } from '../../virtual-tree';
 import { scmActionButtonShown, type ScmPostCommit } from './scm-action-button';
-import type { ScmGroupId, ScmResourceGroups, ScmResourceStatus } from './scm-resource';
+import { showsScmChange } from './scm-change-sides';
+import {
+	SCM_GROUP_IDS,
+	type ScmGroupId,
+	type ScmResource,
+	type ScmResourceGroups,
+	type ScmResourceStatus,
+} from './scm-resource';
 import {
 	SCM_TREE_INPUT,
+	scmRowsTo,
 	scmTreeSource,
 	type ScmTreeItem,
 	type ScmTreeSnapshot,
@@ -300,6 +309,43 @@ export class SourceControlModel {
 		const item: ScmTreeItem = { group, kind: 'group', repository, resources: groups[group] };
 		for (const child of this.#source.children(item)) {
 			this.changes.collapse(this.#source.key(child), { recursive: true });
+		}
+	}
+
+	/**
+	 * Selects and focuses the change that a tab showing `side` shows, and scrolls to it, as VS Code's
+	 * `scm.autoReveal` does: the last group's of the first repository that lists one, with what holds it
+	 * expanded. Nothing moves while the focused and selected rows are of it already.
+	 */
+	async revealChange(side: FileChangeSide, signal: AbortSignal): Promise<void> {
+		const { repositories, rules } = this.#state;
+		if (rules === null) return;
+		const shows = (repository: string, resource: ScmResource): boolean =>
+			showsScmChange(side, resource, repository, rules);
+		const isOfIt = (key: string): boolean => {
+			const index = this.changes.indexOf(key);
+			const element = index < 0 ? null : this.changes.rowAt(index).element;
+			return element?.kind === 'resource' && shows(element.repository, element.resource);
+		};
+		const { focus, selection } = this.changes;
+		if (focus !== null && isOfIt(focus) && [...selection].some(isOfIt)) return;
+		for (const { groups, summary } of repositories) {
+			if (groups === null) continue;
+			for (const group of [...SCM_GROUP_IDS].reverse()) {
+				const resource = groups[group].find((each) => shows(summary.repository, each));
+				if (resource === undefined) continue;
+				const keys = scmRowsTo(this.#source, summary.repository, resource).map(this.#source.key);
+				const own = keys.pop();
+				for (const key of keys) {
+					await this.changes.expand(key).catch(() => undefined);
+					if (signal.aborted || this.#disposed) return;
+				}
+				if (own === undefined || this.changes.indexOf(own) < 0) return;
+				this.changes.reveal(own);
+				this.changes.setSelection([own]);
+				this.changes.setFocus(own);
+				return;
+			}
 		}
 	}
 

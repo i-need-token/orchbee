@@ -21,6 +21,7 @@ export {
 	fileTabMoves,
 	fileTabPath,
 	fileTabSaveName,
+	fileTabSide,
 	fileTabsWithin,
 	isSearchEditorPath,
 	readFileOverlayDiffView,

@@ -17,11 +17,13 @@ import {
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
 	fileTabFile,
+	fileTabSide,
 	loadFileOverlay,
 	readFileOverlayDiffView,
 	readFileOverlayPipPosition,
 	writeFileOverlayDiffView,
 	writeFileOverlayPipPosition,
+	type FileChangeSide,
 	type FileOverlayCommandSource,
 	type FileOverlayCommands,
 	type FileOverlayDiffView,
@@ -38,6 +40,7 @@ import {
 	type FileOverlayState,
 	type FileOverlayStore,
 	type FileOverlayTitleActions,
+	type FileTab,
 	type FileTabCommitMessageInput,
 	type FileTabContentPort,
 	type FileTabGitOutputInput,
@@ -187,6 +190,8 @@ export interface WorkbenchWorkspaceTabs {
 export interface WorkbenchFileOverlayView {
 	/** The file the shown overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
+	/** What the shown overlay's active tab shows, whichever version of its file that is; null without one. */
+	readonly activeSide: FileChangeSide | null;
 	/** Whether the open overlay lies over an element, which then cannot take the keys without it shrinking. */
 	readonly covers: (element: HTMLElement) => boolean;
 	/**
@@ -281,7 +286,7 @@ const NO_TAB_CONTENT: FileTabContentPort = {
 const subscribeToNothing = (): (() => void) => () => undefined;
 const NO_TITLE_ACTIONS: FileOverlayTitleActions = { buttons: [], more: [] };
 const noActiveTab = (): null => null;
-const noActiveFile = (): null => null;
+const noActiveInput = (): null => null;
 const neverShown = (): boolean => false;
 
 /** The overlay's Actions that name one tab. */
@@ -384,23 +389,26 @@ export function useWorkbenchFileOverlay({
 		isShown,
 		isShown,
 	);
-	const readActiveFile = React.useMemo(
+	const readActiveInput = React.useMemo(
 		() =>
 			store === null
-				? noActiveFile
-				: (): FileResource | null => {
+				? noActiveInput
+				: (): FileTab['input'] | null => {
 						const { tabs } = store.state.getState();
-						const input = tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input;
-						// A diff names the working tree's file by its right side, as VS Code's modified side.
-						const file = input === undefined ? null : fileTabFile(input);
-						return file?.resource ?? null;
+						return tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input ?? null;
 					},
 		[store],
 	);
-	const activeFile = React.useSyncExternalStore(
+	const activeInput = React.useSyncExternalStore(
 		store?.state.subscribe ?? subscribeToNothing,
-		readActiveFile,
-		readActiveFile,
+		readActiveInput,
+		readActiveInput,
+	);
+	// A diff names the working tree's file by its right side, as VS Code's modified side.
+	const activeFile = activeInput === null ? null : (fileTabFile(activeInput)?.resource ?? null);
+	const activeSide = React.useMemo(
+		() => (activeInput === null ? null : fileTabSide(activeInput)),
+		[activeInput],
 	);
 	// The row keeps the keys on its own tabs.
 	const contentKeys = useMemoizedFn((target: FileOverlayStore): (() => void) | null => {
@@ -803,6 +811,7 @@ export function useWorkbenchFileOverlay({
 				};
 	return {
 		activeFile,
+		activeSide,
 		covers,
 		focusFront,
 		host,

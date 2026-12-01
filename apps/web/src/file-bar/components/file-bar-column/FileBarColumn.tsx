@@ -36,6 +36,7 @@ export function FileBarColumn({
 	actionRuntime,
 	actionScope,
 	activeFile,
+	activeSide,
 	activeView,
 	atWindowEnd,
 	explorerRequest,
@@ -223,7 +224,7 @@ export function FileBarColumn({
 						<SourceControl
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
-							activeFile={activeFile}
+							activeSide={activeSide}
 							gitSessions={gitSessions}
 							localFileHost={localFileHost}
 							notifications={notifications}

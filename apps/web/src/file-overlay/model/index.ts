@@ -10,6 +10,7 @@ export {
 	fileTabFile,
 	fileTabId,
 	fileTabPath,
+	fileTabSide,
 	isFileTabChangeList,
 	isReadonlyFileTab,
 	unsavedFileTabs,

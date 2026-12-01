@@ -1,4 +1,5 @@
 import type {
+	FileChangeSide,
 	FileTabChange,
 	FileTabChangeList,
 	FileTabFileInput,
@@ -269,6 +270,15 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 		case 'untitled':
 			return null;
 	}
+}
+
+/**
+ * What a tab shows as a side of a change does: the file it edits, or the right side of a change,
+ * whichever version of its file that is; null for anything else.
+ */
+export function fileTabSide(input: FileTabInput): FileChangeSide | null {
+	if (input.kind !== 'change') return fileTabFile(input);
+	return input.right.kind === 'untitled' ? null : input.right;
 }
 
 /**

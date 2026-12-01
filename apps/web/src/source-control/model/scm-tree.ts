@@ -180,6 +180,38 @@ function repositoryItems(repository: ScmTreeRepository, single: boolean): ScmTre
 	return items;
 }
 
+/** The rows that hold a change, outermost first, and its own last; none where the tree lists it not. */
+export function scmRowsTo(
+	source: ScmTreeSource,
+	repository: string,
+	resource: ScmResource,
+): readonly ScmTreeItem[] {
+	const leads = (item: ScmTreeItem): boolean => {
+		switch (item.kind) {
+			case 'repository':
+				return item.repository === repository;
+			case 'group':
+				return item.repository === repository && item.group === resource.group;
+			case 'folder':
+				return resource.path.startsWith(item.path);
+			case 'resource':
+				return item.resource === resource;
+			default:
+				return false;
+		}
+	};
+	const find = (item: ScmTreeItem): readonly ScmTreeItem[] => {
+		for (const child of source.children(item)) {
+			if (!leads(child)) continue;
+			if (child.kind === 'resource') return [child];
+			const rows = find(child);
+			if (rows.length > 0) return [child, ...rows];
+		}
+		return [];
+	};
+	return find(SCM_TREE_INPUT);
+}
+
 /** The Changes tree's source, whose children are always at hand. */
 export interface ScmTreeSource extends VirtualTreeSource<string, ScmTreeItem> {
 	readonly children: (item: ScmTreeItem) => readonly ScmTreeItem[];

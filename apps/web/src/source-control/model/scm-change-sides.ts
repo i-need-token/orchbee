@@ -119,6 +119,23 @@ export function scmChangeSides(
 	};
 }
 
+/**
+ * Whether a tab that shows `side` shows a change: the working tree's file is of each of its path's
+ * changes, and a version of a file is of the change that opens it.
+ */
+export function showsScmChange(
+	side: FileChangeSide,
+	resource: ScmResource,
+	repository: string,
+	rules: FilePathRules,
+): boolean {
+	if (filePathKey(resource.path, rules) !== side.resource.key) return false;
+	if (side.kind === 'file') return true;
+	if (side.kind !== 'git' || side.repository !== repository) return false;
+	const { right } = scmChangeSides(resource, repository, rules);
+	return right?.kind === 'git' && right.ref === side.ref;
+}
+
 /** How a change opens: as the tab of a diff or a version, or as the working tree's file itself. */
 export type ScmChangeOpening =
 	| { readonly change: FileTabChange }

@@ -650,6 +650,7 @@ export function Workbench({
 						actionRuntime={actionRuntime}
 						actionScope={view.actionScope}
 						activeFile={fileBarView.fileOverlay.activeFile}
+						activeSide={fileBarView.fileOverlay.activeSide}
 						activeView={fileBarContent.activeView}
 						atWindowEnd={
 							fileBarOverlay === null

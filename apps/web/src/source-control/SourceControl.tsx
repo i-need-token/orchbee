@@ -6,6 +6,7 @@ import { ViewProgress } from '@orchbee/ui/components';
 import * as React from 'react';
 import type { Ref } from 'react';
 
+import type { FileChangeSide } from '../file-overlay';
 import type {
 	DesktopLocalFileHost,
 	FileRecordStorage,
@@ -28,7 +29,9 @@ import {
 	SCM_VISIBLE_REPOSITORIES,
 } from './constants/scm-rows';
 import { useGitClientFocus } from './hooks/useGitClientFocus';
+import { useScmActiveChange } from './hooks/useScmActiveChange';
 import { useScmActiveRepository } from './hooks/useScmActiveRepository';
+import { useScmChangeDrag } from './hooks/useScmChangeDrag';
 import { useScmChangeNavigationLabel } from './hooks/useScmChangeNavigationLabel';
 import { useScmChangeRowRenderer } from './hooks/useScmChangeRowRenderer';
 import { useScmControlRenderer } from './hooks/useScmControlRenderer';
@@ -68,11 +71,14 @@ import { scmGitMenuGroups } from './utils/scmGitMenuGroups';
 import styles from './SourceControl.module.css';
 
 interface SourceControlProps {
-	/** The file the overlay's active tab shows, whose repository the Graph shows; null without one. */
-	readonly activeFile: FileResource | null;
 	readonly actionRuntime: ActionRuntime;
 	/** The scope Source Control's own Actions nest in while it shows. */
 	readonly actionScope: ActionScope;
+	/**
+	 * What the overlay's active tab shows, whose change the Changes tree selects and whose file's
+	 * repository the Graph shows; null where it shows no file.
+	 */
+	readonly activeSide: FileChangeSide | null;
 	/** The sessions whose Git asks this window, which operations keep while they run. */
 	readonly gitSessions: SourceControlGitSessions;
 	/** This computer's file manager, where a file's row reveals it; null where it cannot. */
@@ -190,7 +196,7 @@ function useRepositoryRenderer(
 export function SourceControl({
 	actionRuntime,
 	actionScope,
-	activeFile,
+	activeSide,
 	gitSessions,
 	localFileHost,
 	notifications,
@@ -277,7 +283,11 @@ export function SourceControl({
 	const changesMenu = useScmTreeMenu(changesTree);
 	const { resize, sections, toggle } = useScmSections(storage);
 	const sashes = useScmSashes({ changesTree, graphTree, repositoriesTree, resize, sections });
-	const activeRepository = useScmActiveRepository({ activeFile, model, state });
+	const activeRepository = useScmActiveRepository({
+		activeFile: activeSide?.kind === 'file' ? activeSide.resource : null,
+		model,
+		state,
+	});
 	const renderRepository = useRepositoryRenderer(
 		state,
 		gitCommands,
@@ -296,6 +306,7 @@ export function SourceControl({
 				renderRepository(row.element),
 		[renderRepository],
 	);
+	const changeDrag = useScmChangeDrag(model, state);
 	const changeNavigationLabel = useScmChangeNavigationLabel(state);
 	const renderChangeRow = useScmChangeRowRenderer({
 		model,
@@ -360,6 +371,12 @@ export function SourceControl({
 					root: state.root,
 					summary: state.workspace.summary,
 				});
+	useScmActiveChange({
+		activeSide,
+		model,
+		shown: shown && welcome.length === 0 && !sections.changesCollapsed,
+		state,
+	});
 	const focusTracking = useSourceControlFocus({
 		focusInput,
 		reference: ref,
@@ -471,6 +488,7 @@ export function SourceControl({
 			>
 				<VirtualTree
 					alignIconWithTwistie={startsWithFileIcon}
+					dragAndDrop={changeDrag}
 					isControlRow={isControlRow}
 					keyboardNavigationLabel={changeNavigationLabel}
 					keyboardScope={{ actionScope: scope, widget: 'source-control-changes' }}
