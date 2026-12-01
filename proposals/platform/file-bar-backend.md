@@ -513,8 +513,10 @@ a 30 s deadline (`timeout`). With 8 abandoned helpers outstanding, new filesyste
   it; no automatic status runs during a write, and a newer status cancels a running one.
 - A file change starts a 1,000 ms debounce, then waits until the repository is idle and a subscribed
   Client is focused (`client.focus`), runs status and cools down for 5,000 ms. A mutation refreshes
-  at once. `agent-settled` refreshes every displayed repository of its Workspace at once, skipping
-  the debounce and the focus wait, after any running operation, and again after a running status.
+  at once, after its answer: the Client shows in the rows what a stage, an unstage, a discard, a
+  clean or a commit did until a status read after it says (VS Code's `git.optimisticUpdate`).
+  `agent-settled` refreshes every displayed repository of its Workspace at once, skipping the
+  debounce and the focus wait, after any running operation, and again after a running status.
 - Status is `git status --porcelain=v2 -z --branch -uall`, killed at entry 10,001 (`truncated`,
   VS Code's 10,000 limit).
 - Autofetch is the Client's: when the user enabled it, `git.fetch {background: true}` every 180 s

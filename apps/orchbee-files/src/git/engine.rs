@@ -1920,6 +1920,8 @@ impl Actor {
         if job.found.is_none() && ended.is_ok() {
             space.workspace.rediscover(now);
         }
+        // The callers hear of it before the status that counts it, so that a Client can show what it
+        // did until that status comes.
         for caller in job.callers {
             finish(space, caller, ended.clone(), now);
         }

@@ -57,6 +57,7 @@ import {
 import type { ScmChangeTarget, ScmRowTarget } from '../model/scm-row-target';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import { pathsByRepository, scmGitRun } from '../model/scm-git-run';
+import { runScmChange } from '../model/runScmChange';
 import { scmStaging } from '../model/scmStaging';
 import type {
 	SourceControlGitSessions,
@@ -65,7 +66,6 @@ import type {
 	SourceControlTerminals,
 	SourceControlTextFiles,
 } from '../types/source-control-ports';
-import { gitRequestId } from '../utils/gitRequestId';
 import { ignoreScmPaths } from '../utils/ignoreScmPaths';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
 import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from './scm-action-categories';
@@ -742,11 +742,8 @@ function registerRowActions(
 		signal: AbortSignal,
 	): Promise<FileError | null> => {
 		for (const [repository, paths] of pathsByRepository(changes)) {
-			const result = await session.git.run(
-				gitRequestId(),
-				{ mode, op: 'clean', paths, repository },
-				signal,
-			);
+			const mutation = { mode, op: 'clean', paths, repository } as const;
+			const result = await runScmChange(session.git, mutation, signal);
 			if (result.kind === 'error') return result.error;
 			const failure = cleanFailure(result.value, repository, refused);
 			if (failure !== null) return failure;

@@ -58,6 +58,7 @@ import {
 import type { ScmTreeItem } from './model/scm-tree';
 import type { SourceControlState } from './model/SourceControlModel';
 import { scmWelcomeItems } from './model/scmWelcomeItems';
+import { showsScmProgress } from './model/showsScmProgress';
 import type { SourceControlFocus } from './types/source-control-focus';
 import type {
 	SourceControlGitSessions,
@@ -407,9 +408,7 @@ export function SourceControl({
 			/>
 		);
 	}
-	const busy =
-		state.activity.size > 0 ||
-		state.repositories.some((repository) => repository.summary.busy !== null || repository.loading);
+	const busy = state.activity.size > 0 || state.repositories.some(showsScmProgress);
 	if (welcome.length > 0) {
 		return (
 			<div className={styles['root']} data-slot='source-control' ref={rootReference} tabIndex={-1}>

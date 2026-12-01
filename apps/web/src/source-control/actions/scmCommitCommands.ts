@@ -1,9 +1,9 @@
 import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
 import { sourceControlMessages, type MessageDescriptor } from '@orchbee/i18n';
 
+import { runScmChange } from '../model/runScmChange';
 import type { ScmPostCommit } from '../model/scm-action-button';
 import type { SourceControlPickEntry } from '../types/source-control-ports';
-import { gitRequestId } from '../utils/gitRequestId';
 import {
 	SCM_GIT_CANCELLED,
 	SCM_GIT_COMPLETED,
@@ -167,10 +167,10 @@ export function scmCommitCommands(
 		const result = await git.during(repository, 'committing', async () => {
 			if (!noStaged && saved.length > 0) {
 				const staging = { op: 'stage', paths: saved, repository } as const;
-				const staged = await session.git.run(gitRequestId(), staging, context.signal);
+				const staged = await runScmChange(session.git, staging, context.signal);
 				if (staged.kind === 'error') return staged;
 			}
-			const ran = await session.git.run(gitRequestId(), mutation, context.signal);
+			const ran = await runScmChange(session.git, mutation, context.signal);
 			if (ran.kind === 'ok' && text !== '') await restartInput(repository, context.signal);
 			return ran;
 		});

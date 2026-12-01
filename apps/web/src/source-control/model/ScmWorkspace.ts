@@ -5,6 +5,7 @@ import type {
 	GitStatusEntry,
 	GitSummary,
 } from '../../file-session';
+import { applyScmChange, type ScmRanChange } from './applyScmChange';
 import { scmResourceGroups, type ScmResourceGroups } from './scm-resource';
 
 /** One repository with the groups of its latest read status. */
@@ -13,6 +14,9 @@ export interface ScmRepositoryState {
 	readonly groups: ScmResourceGroups | null;
 	/** Status pages are being read for this repository now. */
 	readonly loading: boolean;
+	/** The groups show what a change did before a status read after it says. */
+	readonly optimistic: boolean;
+	/** The latest summary, whose counts follow the groups while they are optimistic. */
 	readonly summary: GitRepositorySummary;
 }
 
@@ -23,13 +27,25 @@ export interface ScmWorkspaceState {
 	readonly summary: GitSummary | null;
 }
 
+/** A change that ran after the status at `revision`. */
+interface RanChange {
+	readonly change: ScmRanChange;
+	readonly revision: number;
+}
+
 interface StatusLoad {
 	abort: AbortController | null;
+	/** The changes that `read` does not count, the oldest first. */
+	changes: readonly RanChange[];
+	/** The last summary that `changes` counted, with its counts. */
+	counted: { readonly from: GitRepositorySummary; readonly to: GitRepositorySummary } | null;
+	/** `read` with `changes`, as the rows show. */
 	groups: ScmResourceGroups | null;
-	/** The revision `groups` hold, or null when they must be read again whatever the summary says. */
+	/** The revision `read` holds, or null when it must be read again whatever the summary says. */
 	loaded: number | null;
 	/** The revision being read or waiting for a turn. */
 	pending: number | null;
+	read: ScmResourceGroups | null;
 }
 
 interface Observer {
@@ -41,15 +57,47 @@ interface Observer {
 const MAXIMUM_CONCURRENT_LOADS = 5;
 
 const EMPTY_STATE: ScmWorkspaceState = { repositories: [], summary: null };
+const NO_CHANGES: readonly RanChange[] = [];
+
+function applied(groups: ScmResourceGroups, changes: readonly RanChange[]): ScmResourceGroups {
+	return changes.reduce((shown, { change }) => applyScmChange(shown, change), groups);
+}
+
+/** A summary with the counts that the changes after its status leave. */
+function countedSummary(load: StatusLoad, summary: GitRepositorySummary): GitRepositorySummary {
+	if (load.counted?.from === summary) return load.counted.to;
+	const changes = load.changes.filter(({ revision }) => revision >= summary.revision);
+	if (load.read === null || changes.length === 0) return summary;
+	const before = load.read;
+	const after = applied(before, changes);
+	const moved = (count: number, size: (groups: ScmResourceGroups) => number): number =>
+		Math.max(0, count + size(after) - size(before));
+	const untracked = ({ workingTree }: ScmResourceGroups): number =>
+		workingTree.filter(({ status }) => status === 'untracked').length;
+	const counts = {
+		index: moved(summary.counts.index, ({ index }) => index.length),
+		merge: moved(summary.counts.merge, ({ merge }) => merge.length),
+		untracked: moved(summary.counts.untracked, untracked),
+		workingTree: moved(
+			summary.counts.workingTree,
+			(groups) => groups.workingTree.length - untracked(groups),
+		),
+	};
+	load.counted = { from: summary, to: { ...summary, counts } };
+	return load.counted.to;
+}
 
 /**
  * Source Control for one Workspace's session. It follows the summary while anyone observes it,
  * and reads each displayed repository's status pages at the summary's revision while an observer
  * wants rows, so a Workspace whose Changes nobody shows reads only its summary. A newer revision
  * replaces a read in progress, a stale one waits for the summary that follows, and the previous
- * groups stay until the new ones are whole.
+ * groups stay until the new ones are whole. What a change run here did shows as soon as it ran,
+ * until a status read after it is whole.
  */
 export class ScmWorkspace {
+	/** Counts the gaps, which void what was known of revisions before them. */
+	#gaps = 0;
 	readonly #git: GitPort;
 	readonly #loads = new Map<string, StatusLoad>();
 	readonly #observers = new Set<Observer>();
@@ -77,8 +125,13 @@ export class ScmWorkspace {
 			if (event.kind === 'gap') {
 				// A restarted service counts revisions afresh: reads in progress are void, and every
 				// repository is read again at the next summary, its rows shown until then.
+				this.#gaps += 1;
+				for (const load of this.#loads.values()) {
+					load.changes = NO_CHANGES;
+					load.counted = null;
+					load.loaded = null;
+				}
 				this.#stopLoads();
-				for (const load of this.#loads.values()) load.loaded = null;
 				return;
 			}
 			this.#summarize(event.summary);
@@ -91,6 +144,31 @@ export class ScmWorkspace {
 				this.#unsubscribe = null;
 			}
 			if (!this.#wantsStatus()) this.#stopLoads();
+		};
+	}
+
+	/**
+	 * Readies a change of a repository about to run; the call it returns, for when it ran, shows what
+	 * it did in the rows.
+	 */
+	expect(repository: string): (change: ScmRanChange) => void {
+		const summaryNow = (): GitRepositorySummary | undefined =>
+			this.#state.summary?.repositories.find((each) => each.repository === repository);
+		const gaps = this.#gaps;
+		const before = summaryNow()?.revision;
+		return (change) => {
+			const load = this.#loads.get(repository);
+			const summary = summaryNow();
+			if (gaps !== this.#gaps || load === undefined || summary === undefined) return;
+			if (!this.#wantsStatus()) return;
+			// A change answers before the status that counts it. Should that one be here already, no
+			// other would come to say what the rows show.
+			const counted = summary.revision !== before && summary.busy === null && !summary.stale;
+			if (counted) return;
+			load.changes = [...load.changes, { change, revision: summary.revision }];
+			load.counted = null;
+			if (load.groups !== null) load.groups = applyScmChange(load.groups, change);
+			this.#publish(this.#state.summary);
 		};
 	}
 
@@ -123,7 +201,15 @@ export class ScmWorkspace {
 			if (!repository.warm) continue;
 			let load = this.#loads.get(repository.repository);
 			if (load === undefined) {
-				load = { abort: null, groups: null, loaded: null, pending: null };
+				load = {
+					abort: null,
+					changes: NO_CHANGES,
+					counted: null,
+					groups: null,
+					loaded: null,
+					pending: null,
+					read: null,
+				};
 				this.#loads.set(repository.repository, load);
 			}
 			if (load.loaded === repository.revision || load.pending === repository.revision) continue;
@@ -151,8 +237,12 @@ export class ScmWorkspace {
 				this.#running -= 1;
 				const revision = load.pending;
 				load.pending = null;
-				if (result.kind === 'ok') {
-					load.groups = scmResourceGroups(result.entries);
+				if (result.kind === 'ok' && revision !== null) {
+					// A status from before a change leaves it to be shown still.
+					load.changes = load.changes.filter((ran) => ran.revision >= revision);
+					load.counted = null;
+					load.read = scmResourceGroups(result.entries);
+					load.groups = applied(load.read, load.changes);
 					load.loaded = revision;
 				}
 				// A stale revision or a failure waits for the next summary to read again.
@@ -200,7 +290,8 @@ export class ScmWorkspace {
 				return {
 					groups: load?.groups ?? null,
 					loading: load !== undefined && load.pending !== null,
-					summary: repository,
+					optimistic: load !== undefined && load.changes.length > 0,
+					summary: load === undefined ? repository : countedSummary(load, repository),
 				};
 			}) ?? [];
 		const previous = this.#state;
@@ -211,6 +302,7 @@ export class ScmWorkspace {
 				(state, index) =>
 					state.groups === repositories[index]?.groups &&
 					state.loading === repositories[index]?.loading &&
+					state.optimistic === repositories[index]?.optimistic &&
 					state.summary === repositories[index]?.summary,
 			);
 		if (unchanged) return;

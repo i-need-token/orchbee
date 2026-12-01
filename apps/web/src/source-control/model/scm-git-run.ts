@@ -3,8 +3,8 @@ import type { IntlShape } from '@orchbee/i18n';
 
 import type { FileError, FileWorkspaceSession } from '../../file-session';
 import type { SourceControlNotifications } from '../types/source-control-ports';
-import { gitRequestId } from '../utils/gitRequestId';
 import { tellGitFailure } from '../utils/tellGitFailure';
+import { runScmChange } from './runScmChange';
 import type { ScmCurrentChange } from './scm-discard';
 
 interface ScmGitRunOptions {
@@ -45,7 +45,7 @@ export function scmGitRun({ intl, notifications, session }: ScmGitRunOptions): S
 	return {
 		paths: async (op, changes, signal) => {
 			for (const [repository, paths] of pathsByRepository(changes)) {
-				const result = await session.git.run(gitRequestId(), { op, paths, repository }, signal);
+				const result = await runScmChange(session.git, { op, paths, repository }, signal);
 				if (result.kind === 'error') return result.error;
 			}
 			return null;
