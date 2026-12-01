@@ -52,8 +52,13 @@ export const enUSFileSearchMessages = {
 	'fileSearch.quickOpen.helpPlaceholder':
 		'Type ? to get help on the actions you can take from here.',
 	'fileSearch.quickOpen.helpRow': '{prefix}, {description}',
+	'fileSearch.quickOpen.invalidLink': 'Invalid Link',
+	'fileSearch.quickOpen.invalidLinkDescription': 'Enter a valid link to open it from Quick Open.',
+	'fileSearch.quickOpen.linkNotOpened':
+		'The link could not be opened. It may be unsupported or opening it was canceled.',
 	'fileSearch.quickOpen.noResults': 'No matching results',
 	'fileSearch.quickOpen.noResultsTruncated': 'No matching results (some files were not searched)',
+	'fileSearch.quickOpen.openLink': 'Open Link',
 	'fileSearch.quickOpen.placeholder': 'Search files by name (append : to go to line)',
 	'fileSearch.quickOpen.recentlyOpened': 'recently opened',
 	'fileSearch.quickOpen.removeFromHistory': 'Remove from Recently Opened',

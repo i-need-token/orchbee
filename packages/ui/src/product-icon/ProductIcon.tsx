@@ -63,6 +63,7 @@ export type ProductIconName =
 	| 'keyboard'
 	| 'layout'
 	| 'link'
+	| 'link-external'
 	| 'list-filter'
 	| 'list-flat'
 	| 'list-selection'
@@ -191,6 +192,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'keyboard' && styles['keyboard'],
 				name === 'layout' && styles['layout'],
 				name === 'link' && styles['link'],
+				name === 'link-external' && styles['linkExternal'],
 				name === 'list-filter' && styles['listFilter'],
 				name === 'list-flat' && styles['listFlat'],
 				name === 'list-selection' && styles['listSelection'],

@@ -396,6 +396,8 @@ export function useWorkbenchFileBarHost({
 		actionScope: view.actionScope,
 		fileOverlay,
 		findText: fileBar.findText,
+		notifications,
+		openExternal,
 		openTexts,
 		quickInput,
 		recordStorage,

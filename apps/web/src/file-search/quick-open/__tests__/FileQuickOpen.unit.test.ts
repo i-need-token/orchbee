@@ -280,6 +280,47 @@ describe('FileQuickOpen', () => {
 		});
 	});
 
+	it('offers typed text that is a link alone, unless it is no link to open', async () => {
+		const { sessions } = machine();
+		const picker = new Picker();
+		const opened = quickOpen(sessions, picker).show(WORKSPACE, intl, ignoreBackground);
+		await settle();
+
+		for (const typed of ['https://example.com/a?b#c', 'mailto://a@example.com', 'file://host/a']) {
+			picker.type(` ${typed} `);
+			expect(shown(picker)).toEqual(['Open Link']);
+			expect(picker.rows?.entries[0]).toMatchObject({
+				description: typed,
+				value: { link: { address: typed, kind: 'address' } },
+			});
+		}
+		for (const typed of [
+			'https:///a',
+			'https://a b',
+			'JavaScript://a',
+			'file:////a',
+			'x1://a\\b',
+		]) {
+			picker.type(typed);
+			expect(shown(picker)).toEqual(['Invalid Link']);
+			expect(picker.rows?.entries[0]).toMatchObject({ completes: typed });
+		}
+		for (const typed of ['c://alpha.ts', 'al pha://ts', 'https:alpha.ts']) {
+			picker.type(typed);
+			await settle();
+			expect(shown(picker)).not.toContain('Open Link');
+			expect(shown(picker)).not.toContain('Invalid Link');
+		}
+
+		picker.type('file:///outside/my%20notes.txt#L3');
+		picker.choose('Open Link');
+		await expect(opened).resolves.toEqual({
+			kind: 'link',
+			link: { fragment: 'L3', kind: 'file', path: '/outside/my notes.txt' },
+			workspaceId: WORKSPACE,
+		});
+	});
+
 	it('hands a typed > to Action search and a typed : to Go to Line', async () => {
 		const { sessions } = machine();
 		const picker = new Picker();

@@ -18,7 +18,10 @@ interface UseWorkbenchFileLinksOptions {
 	readonly workspaceId: string | null;
 }
 
-/** Opens the files that links in the overlay's text name; only the latest one followed counts. */
+/**
+ * Opens the files that links in the overlay's text name, as previews with the keys; only the latest one
+ * followed counts.
+ */
 export function useWorkbenchFileLinks({
 	actionScope,
 	openFile,
@@ -31,8 +34,19 @@ export function useWorkbenchFileLinks({
 		if (sessions === null || workspaceId === null) return;
 		const controller = new AbortController();
 		looking.current = controller;
-		const context = { actionScope, openFile, sessions, workspaceId };
-		void openFileLink(context, link, controller.signal);
+		void openFileLink(
+			{
+				actionScope,
+				focus: true,
+				openFile,
+				preview: true,
+				sessions,
+				source: 'pointer',
+				workspaceId,
+			},
+			link,
+			controller.signal,
+		);
 	});
 	React.useEffect(() => {
 		const stop = codeEditorFileLinks.offer(follow);

@@ -13,6 +13,7 @@ import {
 	useOrchbeeIntl,
 	workbenchMessages,
 } from '@orchbee/i18n';
+import { normalizePermittedExternalTerminalUrl } from '@orchbee/terminal';
 import * as React from 'react';
 
 import { FILE_OVERLAY_ACTION_IDS, fileTabFile } from '../../file-overlay';
@@ -26,6 +27,7 @@ import {
 } from '../../file-search';
 import type { FileRecordStorage, FileResource, FileSessionRegistry } from '../../file-session';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
+import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
@@ -34,6 +36,7 @@ import {
 	type WorkbenchScopedShortcutBinding,
 	type WorkbenchShortcutBindings,
 } from '../utils/workbench-shortcuts';
+import { openFileLink } from './openFileLink';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import { workbenchQuickNavigateKeys } from './workbenchQuickNavigateKeys';
 
@@ -51,6 +54,10 @@ interface UseWorkbenchQuickOpenOptions {
 	>;
 	/** Shows the Search view with a text's results, at a place in them or at the search box. */
 	readonly findText: (pattern: string, at: TextSearchPlace | null) => void;
+	/** The window's cards, which say that a link did not open. */
+	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
+	/** Opens an address in the person's browser; undefined where no external browser port is wired. */
+	readonly openExternal: ((target: string) => void) | undefined;
 	/** The text a Workspace's open tabs hold, unsaved edits included. */
 	readonly openTexts: (workspaceId: string) => FileSearchOpenTexts;
 	readonly quickInput: WorkbenchQuickInputSessions;
@@ -97,7 +104,8 @@ const QUICK_OPEN_NAVIGATIONS = [
 
 /**
  * VS Code's Go to File for the shown Workspace: Quick Open in the quick input, which opens the chosen
- * file in the overlay or goes on in the Search view, and its navigate keys. Each file the shown
+ * file in the overlay or the link typed, or goes on in the Search view, and its navigate keys. A link
+ * that is no `file:` address opens under the rules of a terminal's links. Each file the shown
  * overlay's active tab shows joins the Workspace's history, as VS Code's editor history follows its
  * active editor. The Actions exist while the window has file sessions.
  */
@@ -106,6 +114,8 @@ export function useWorkbenchQuickOpen({
 	actionScope,
 	fileOverlay,
 	findText,
+	notifications,
+	openExternal,
 	openTexts,
 	quickInput,
 	recordStorage,
@@ -232,14 +242,63 @@ export function useWorkbenchQuickOpen({
 			},
 			{ scope: actionScope, source: 'programmatic' },
 		);
-	const openChoice = useMemoizedFn((choice: FileQuickOpenChoice) => {
-		if (choice.kind === 'file') return openChosenFile(choice, true).completion;
-		findText(choice.pattern, choice.at);
+	const openAddress = (typed: string): boolean => {
+		const address = normalizePermittedExternalTerminalUrl(typed);
+		if (address === null || openExternal === undefined) return false;
+		openExternal(address);
+		return true;
+	};
+	const openLink = async (
+		{ link, workspaceId: shownId }: Extract<FileQuickOpenChoice, { readonly kind: 'link' }>,
+		focus: boolean,
+		signal: AbortSignal,
+	): Promise<ActionResult<void>> => {
+		let opened = false;
+		if (link.kind === 'address') {
+			opened = openAddress(link.address);
+		} else if (sessions !== null) {
+			const context = {
+				actionScope,
+				focus,
+				openFile,
+				preview: false,
+				sessions,
+				source: 'programmatic',
+				workspaceId: shownId,
+			} as const;
+			opened = await openFileLink(context, link, signal);
+		}
+		if (!opened && !signal.aborted) {
+			void notifications.notify({
+				message: intl.formatMessage(fileSearchMessages.quickOpenLinkNotOpened),
+				severity: 'warning',
+			});
+		}
 		return COMPLETED;
+	};
+	const openChoice = useMemoizedFn((choice: FileQuickOpenChoice, signal: AbortSignal) => {
+		switch (choice.kind) {
+			case 'file':
+				return openChosenFile(choice, true).completion;
+			case 'link':
+				return openLink(choice, true, signal);
+			case 'search-view':
+				findText(choice.pattern, choice.at);
+				return COMPLETED;
+		}
 	});
-	const openInBackground = useMemoizedFn((choice: FileQuickOpenChoice) => {
-		if (choice.kind === 'search-view') findText(choice.pattern, choice.at);
-		else reportActionOutcome('programmatic', () => openChosenFile(choice, false));
+	const openInBackground = useMemoizedFn((choice: FileQuickOpenChoice, signal: AbortSignal) => {
+		switch (choice.kind) {
+			case 'file':
+				reportActionOutcome('programmatic', () => openChosenFile(choice, false));
+				break;
+			case 'link':
+				void openLink(choice, false, signal);
+				break;
+			case 'search-view':
+				findText(choice.pattern, choice.at);
+				break;
+		}
 	});
 	const quickNavigateKeys = useMemoizedFn((actionId: string) =>
 		workbenchQuickNavigateKeys(scopedShortcutBindings, actionId, shortcutPlatform),
@@ -261,15 +320,16 @@ export function useWorkbenchQuickOpen({
 					getAvailability: () => ENABLED,
 					handler: {
 						execute: async (context) => {
+							const signal = AbortSignal.any([context.signal, registered.signal]);
 							const choice = await quickOpen.show(
 								workspaceId,
 								intl,
-								openInBackground,
-								AbortSignal.any([context.signal, registered.signal]),
+								(asked) => openInBackground(asked, signal),
+								signal,
 							);
 							if (choice === null) return { kind: 'cancelled' };
 							context.markCommitted();
-							return openChoice(choice);
+							return openChoice(choice, signal);
 						},
 					},
 					// VS Code parity: workbench.action.quickOpen.

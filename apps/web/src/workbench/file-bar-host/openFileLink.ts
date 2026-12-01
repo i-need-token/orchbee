@@ -1,57 +1,63 @@
-import type { ActionScope } from '@orchbee/actions';
+import type { ActionInvocationSource, ActionScope } from '@orchbee/actions';
 
 import type { CodeEditorFileLink } from '../../code-editor';
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import { filePathKey, readFilePathRules, type FileSessionRegistry } from '../../file-session';
 import { markdownLinkRange, resolveMarkdownPath } from '../../markdown-preview';
 
-/** Where a followed link opens its file. */
+/** Where and how a link opens its file. */
 export interface FileLinkContext {
 	/** The Workbench's own scope, where the file overlay's open Action resolves. */
 	readonly actionScope: ActionScope;
+	/** Whether the file takes the keys. */
+	readonly focus: boolean;
 	/** Opens a file in the shown Workspace's overlay. */
 	readonly openFile: FileOverlayOpenFile;
+	/** Whether it opens as a preview. */
+	readonly preview: boolean;
 	/** The Client's file sessions, which state a link's path. */
 	readonly sessions: FileSessionRegistry;
+	readonly source: ActionInvocationSource;
 	/** The Workspace whose overlay shows the text. */
 	readonly workspaceId: string;
 }
 
 /**
- * Opens the file that a followed link in a text names, as VS Code opens a `file:` address: as a
- * preview with the keys, at the lines its fragment names. A person's press opens a file outside the
- * Workspace's root too, and what cannot open says why in its tab. A path that is no absolute path on
- * the Workspace's machine opens nothing.
+ * Opens the file that a link names, as VS Code opens a `file:` address, at the lines its fragment
+ * names, and answers whether it did. What a person follows or chooses opens outside the Workspace's
+ * root too, and what cannot open says why in its tab. A path that is no absolute path on the
+ * Workspace's machine opens nothing.
  */
 export async function openFileLink(
-	{ actionScope, openFile, sessions, workspaceId }: FileLinkContext,
+	{ actionScope, focus, openFile, preview, sessions, source, workspaceId }: FileLinkContext,
 	{ fragment, path }: CodeEditorFileLink,
 	signal: AbortSignal,
-): Promise<void> {
+): Promise<boolean> {
 	const hold = sessions.hold(workspaceId);
 	try {
 		const rules = await readFilePathRules(hold.session, signal);
-		if (rules === null || signal.aborted) return;
+		if (rules === null || signal.aborted) return false;
 		const windows = rules.os === 'windows';
 		const folders = { document: null, root: windows ? null : '/' };
 		const located = resolveMarkdownPath(windows ? path.slice(1) : path, folders, rules);
-		if (located === null) return;
+		if (located === null) return false;
 		const stated = await hold.session.tree.stat([located], signal);
-		if (signal.aborted) return;
+		if (signal.aborted) return false;
 		const item = stated.kind === 'ok' ? stated.value[0] : undefined;
 		const outside = item?.kind === 'error' && item.error.code === 'outside-scope';
 		const resource = item?.path ?? located;
 		await openFile(
 			{
-				focus: true,
+				focus,
 				grant: outside ? 'quick-open' : undefined,
-				preview: true,
+				preview,
 				resource: { key: filePathKey(resource, rules), path: resource },
 				selection: markdownLinkRange(fragment) ?? undefined,
 				workspaceId,
 			},
-			{ scope: actionScope, source: 'pointer' },
+			{ scope: actionScope, source },
 		).completion;
+		return true;
 	} finally {
 		hold.release();
 	}

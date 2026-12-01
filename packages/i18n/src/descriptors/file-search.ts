@@ -211,6 +211,22 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.quickOpen.helpRow',
 		'Accessible name of a prefix in Quick Open’s help. prefix is the text typed, as a colon; description says what it does.',
 	),
+	quickOpenInvalidLink: message(
+		'fileSearch.quickOpen.invalidLink',
+		'Quick Open’s row for typed text that is written as a link and opens nothing, as VS Code words it.',
+	),
+	quickOpenInvalidLinkDescription: message(
+		'fileSearch.quickOpen.invalidLinkDescription',
+		'What Quick Open’s row for an invalid link says beside its name, as VS Code words it.',
+	),
+	quickOpenLinkNotOpened: message(
+		'fileSearch.quickOpen.linkNotOpened',
+		'Warning after the link typed in Quick Open was chosen and did not open, as VS Code words it.',
+	),
+	quickOpenOpenLink: message(
+		'fileSearch.quickOpen.openLink',
+		'Quick Open’s row for a typed link, which opens it; the link itself stands beside it. As VS Code words it.',
+	),
 	quickOpenSearchActions: message(
 		'fileSearch.quickOpen.searchActions',
 		'What a greater-than sign does in Quick Open, as its help lists it: going on to the search of the Workbench’s Actions.',

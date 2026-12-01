@@ -1,5 +1,5 @@
 import type { FileResource } from '../../file-session';
-import type { FuzzyRange, QuickOpenRange } from '../model';
+import type { FuzzyRange, QuickOpenLink, QuickOpenRange } from '../model';
 import type { TextSearchPlace } from '../text-search';
 
 /**
@@ -23,6 +23,8 @@ export type QuickOpenValue =
 			readonly range: QuickOpenRange | null;
 			readonly resource: FileResource;
 	  }
+	/** A link to open; null for text that is an invalid one. */
+	| { readonly kind: 'link'; readonly link: QuickOpenLink | null }
 	/** What was found past the rows shown, which the Search view shows from there on. */
 	| { readonly at: TextSearchPlace; readonly kind: 'more' }
 	/** A prefix the help lists. */
@@ -52,7 +54,7 @@ export type QuickOpenEntry =
 			readonly highlights?: QuickOpenHighlights | undefined;
 			readonly icon?:
 				| { readonly kind: 'file'; readonly name: string; readonly path: string }
-				| { readonly kind: 'product'; readonly name: 'ellipsis' }
+				| { readonly kind: 'product'; readonly name: 'ellipsis' | 'link-external' }
 				| undefined;
 			readonly id: string;
 			readonly keys?: string | undefined;

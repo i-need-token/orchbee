@@ -235,6 +235,10 @@
 	composes: codicon-link from global;
 }
 
+.linkExternal {
+	composes: codicon-link-external from global;
+}
+
 .listFilter {
 	composes: codicon-list-filter from global;
 }

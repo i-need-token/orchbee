@@ -1,4 +1,4 @@
-import type { QuickOpenRange } from '../model';
+import type { QuickOpenLink, QuickOpenRange } from '../model';
 import type { TextSearchPlace } from '../text-search';
 import { QUICK_OPEN_REMOVE_BUTTON } from './quick-open-picks';
 import type { QuickOpenUpdate, QuickOpenValue } from './quick-open-rows';
@@ -9,6 +9,7 @@ import {
 	type QuickOpenHelpTexts,
 	type QuickOpenPrefix,
 } from './quick-open-help';
+import { quickOpenLinkEntry, type QuickOpenLinkTexts } from './quickOpenLinkEntry';
 import { QuickOpenRun, type QuickOpenFileTexts, type QuickOpenRunOptions } from './QuickOpenRun';
 import {
 	QuickSearchRun,
@@ -17,11 +18,12 @@ import {
 } from './QuickSearchRun';
 
 /** Quick Open's copy, in the person's language. */
-export interface QuickOpenTexts extends QuickOpenFileTexts, QuickOpenHelpTexts, QuickSearchTexts {
+export interface QuickOpenTexts
+	extends QuickOpenFileTexts, QuickOpenHelpTexts, QuickOpenLinkTexts, QuickSearchTexts {
 	readonly goToLineWithoutEditor: string;
 }
 
-/** What Quick Open is asked for: a file, or the text found in the Search view. */
+/** What Quick Open is asked for: a file, a link, or the text found in the Search view. */
 export type QuickOpenOutcome =
 	| {
 			/** Whether it may lie past the root, as what the history lists and a typed path do. */
@@ -30,6 +32,7 @@ export type QuickOpenOutcome =
 			readonly range: QuickOpenRange | null;
 			readonly resource: Extract<QuickOpenValue, { readonly kind: 'file' }>['resource'];
 	  }
+	| { readonly kind: 'link'; readonly link: QuickOpenLink }
 	| {
 			/** Where in the results to go; null for the search box. */
 			readonly at: TextSearchPlace | null;
@@ -60,7 +63,7 @@ function isPrefix(text: string): text is QuickOpenPrefix {
 /**
  * One open of Quick Open: VS Code's quick access, whose text's prefix names the session that finds
  * its rows. A `%` searches the files' text and a `?` lists the prefixes; a `>` hands over to Action
- * search and a `:` to Go to Line; any other text finds files.
+ * search and a `:` to Go to Line; a link opens, and any other text finds files.
  */
 export class QuickOpenAccess {
 	readonly #files: QuickOpenRun;
@@ -130,6 +133,12 @@ export class QuickOpenAccess {
 			show({ empty: texts.goToLineWithoutEditor, entries: [], keepActive: false });
 			return;
 		}
+		const link = quickOpenLinkEntry(text, texts);
+		if (link !== null) {
+			this.#files.stop();
+			show({ entries: [link] });
+			return;
+		}
 		this.#files.provide(text, show, signal);
 	};
 
@@ -162,6 +171,8 @@ export class QuickOpenAccess {
 				};
 			case 'found':
 				return { granted: false, kind: 'file', range: value.range, resource: value.resource };
+			case 'link':
+				return value.link === null ? null : { kind: 'link', link: value.link };
 			case 'more':
 				return { at: value.at, kind: 'search-view', pattern: this.#pattern };
 			case 'prefix':

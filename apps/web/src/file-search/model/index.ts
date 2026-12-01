@@ -20,6 +20,8 @@ export {
 	readQuickOpenHistory,
 	writeQuickOpenHistory,
 } from './quick-open-history-storage';
+export { parseQuickOpenLink } from './parseQuickOpenLink';
+export type { QuickOpenLink } from './parseQuickOpenLink';
 export { plainTextSearchInput } from './plainTextSearchInput';
 export { resolveQuickOpenPath } from './resolveQuickOpenPath';
 export { sameFileRoot } from './sameFileRoot';

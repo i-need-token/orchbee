@@ -240,6 +240,8 @@ Beyond those:
   overlay, and Open in Search View searches again where VS Code hands its results over.
 - A root move puts Quick Open's history away only between directories neither of which contains the
   other, for at most 20 of them; VS Code does so on every change of folder.
+- An address typed in Quick Open that is no file's opens under the rules of a terminal's links, so one
+  of any other scheme says that it did not open.
 - Search and Quick Open apply the `.gitignore` files between the root and the top of the working tree
   ([why](../../orchbee-files/README.md#search)).
 - UNC paths open nothing, since no session serves them, and Save As has no file types.

@@ -16,7 +16,7 @@ import { QuickOpenAccess, type QuickOpenOutcome, type QuickOpenTexts } from './Q
 import { QuickOpenFileLists } from './QuickOpenFileLists';
 import type { QuickOpenPrefix } from './quick-open-help';
 
-/** What Quick Open is asked for in a Workspace: a file, or the text found in the Search view. */
+/** What Quick Open is asked for in a Workspace: a file, a link, or the text found in the Search view. */
 export type FileQuickOpenChoice = QuickOpenOutcome & { readonly workspaceId: string };
 
 /** The pick Quick Open shows its rows in: the Workbench's quick input. */
@@ -234,6 +234,8 @@ function quickOpenTexts(intl: IntlShape): QuickOpenTexts {
 		helpPlaceholder: intl.formatMessage(fileSearchMessages.quickOpenHelpPlaceholder),
 		helpRow: (prefix, description) =>
 			intl.formatMessage(fileSearchMessages.quickOpenHelpRow, { description, prefix }),
+		invalidLink: intl.formatMessage(fileSearchMessages.quickOpenInvalidLink),
+		invalidLinkDescription: intl.formatMessage(fileSearchMessages.quickOpenInvalidLinkDescription),
 		match: (line, column, text) =>
 			intl.formatMessage(fileSearchMessages.quickSearchMatch, { column, line, text }),
 		more: intl.formatMessage(fileSearchMessages.quickSearchMore),
@@ -242,6 +244,7 @@ function quickOpenTexts(intl: IntlShape): QuickOpenTexts {
 		noResultsTruncated: intl.formatMessage(fileSearchMessages.noResultsTruncated),
 		openFile: intl.formatMessage(fileSearchMessages.quickSearchOpenFile),
 		openInSearchView: intl.formatMessage(fileSearchMessages.quickSearchOpenInSearchView),
+		openLink: intl.formatMessage(fileSearchMessages.quickOpenOpenLink),
 		placeholder: intl.formatMessage(fileSearchMessages.quickSearchPlaceholder),
 		recentlyOpened: intl.formatMessage(fileSearchMessages.recentlyOpened),
 		removeFromHistory: intl.formatMessage(fileSearchMessages.removeFromHistory),
