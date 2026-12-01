@@ -154,6 +154,37 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: CODE_EDITOR_ACTION_IDS.replace,
 	},
+	// VS Code's Undo and Redo keys, which act on the active editor from outside it, unless a text field
+	// has the keys, or the Explorer has file operations to undo or redo; in an editor they are Monaco's
+	// own.
+	codeEditorUndo: {
+		actionId: CODE_EDITOR_ACTION_IDS.undo,
+		defaults: {
+			apple: [chord('KeyZ', ['mod'])],
+			standard: [chord('KeyZ', ['mod'])],
+		},
+		name: { message: codeEditorMessages.undo },
+		scope: 'file-bar',
+		shortcutId: CODE_EDITOR_ACTION_IDS.undo,
+	},
+	codeEditorRedo: {
+		actionId: CODE_EDITOR_ACTION_IDS.redo,
+		defaults: {
+			apple: [chord('KeyZ', ['mod', 'shift'])],
+			standard: [chord('KeyY', ['mod'])],
+		},
+		name: { message: codeEditorMessages.redo },
+		scope: 'file-bar',
+		shortcutId: CODE_EDITOR_ACTION_IDS.redo,
+	},
+	// Redo's second key in VS Code off a Mac.
+	codeEditorRedoShiftKey: {
+		actionId: CODE_EDITOR_ACTION_IDS.redo,
+		defaults: { standard: [chord('KeyZ', ['mod', 'shift'])] },
+		name: { message: codeEditorMessages.redo },
+		scope: 'file-bar',
+		shortcutId: 'code-editor.redo.shift-key',
+	},
 	codeEditorToggleWordWrap: {
 		actionId: CODE_EDITOR_ACTION_IDS.toggleWordWrap,
 		defaults: {

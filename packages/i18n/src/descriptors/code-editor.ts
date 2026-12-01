@@ -246,6 +246,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.quickDiff.modified',
 		'Hover text of the mark in the text editor’s gutter beside lines that were changed.',
 	),
+	redo: message(
+		'codeEditor.actions.redo',
+		'Action that makes the change last undone in the file or diff the editor shows again.',
+	),
 	removeLineComment: command('codeEditor.commands.removeLineComment'),
 	removeManualFoldingRanges: command('codeEditor.commands.removeManualFoldingRanges'),
 	replace: message(
@@ -318,6 +322,10 @@ export const codeEditorMessages = defineMessages({
 		'Shown in place of the editor for a file larger than the Client opens unasked, above an Open Anyway button; size is the size of the file, such as 62.50MB.',
 	),
 	trimTrailingWhitespace: command('codeEditor.commands.trimTrailingWhitespace'),
+	undo: message(
+		'codeEditor.actions.undo',
+		'Action that takes back the last change of the file or diff the editor shows.',
+	),
 	unfoldAll: command('codeEditor.commands.unfoldAll'),
 	unfoldAllExcept: command('codeEditor.commands.unfoldAllExcept'),
 	unfoldAllRegions: command('codeEditor.commands.unfoldAllRegions'),

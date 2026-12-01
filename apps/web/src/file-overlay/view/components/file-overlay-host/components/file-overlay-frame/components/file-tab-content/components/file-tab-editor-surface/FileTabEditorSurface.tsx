@@ -11,6 +11,7 @@ import {
 	useFileOverlayHostPlatform,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabFind } from '../../hooks/useFileTabFind';
+import { useFileTabUndo } from '../../hooks/useFileTabUndo';
 import type { FileTabGitVersion } from '../../hooks/useFileTabGitActions';
 import { useFileTabWordWrap } from '../../hooks/useFileTabWordWrap';
 import { FileTabEditorMenu } from './components/file-tab-editor-menu/FileTabEditorMenu';
@@ -30,7 +31,10 @@ interface FileTabEditorSurfaceProps {
 	readonly diffVersion?: (() => FileTabGitVersion | null) | undefined;
 	/** Whether more than editors stand in the view, such as the headers of a list of diffs. */
 	readonly mixed?: boolean | undefined;
-	/** The editor Find opens in while the commands' editor has no keys; null while no text shows. */
+	/**
+	 * The editor that Find opens in and Undo acts on while the commands' editor has no keys; null while
+	 * no text shows.
+	 */
 	readonly main: CodeEditorCommands | null;
 	readonly ref: RefObject<HTMLDivElement | null>;
 	/** Whether the surface takes the keys as a whole, as a placeholder in place of the editor does. */
@@ -61,19 +65,14 @@ export function FileTabEditorSurface({
 	useFileTabWordWrap(commands);
 	const hasTextFocus = useMemoizedFn(() => commands?.hasTextFocus() === true);
 	// Action search gives the keys back only after it ran an Action, so what had them before decides.
-	const findIn = (): CodeEditorCommands | null => (holdsKeys() ? commands : main);
-	useFileTabFind(
-		main === null
-			? null
-			: {
-					run: (id) => {
-						const editor = findIn();
-						editor?.focus();
-						editor?.run(id);
-					},
-					writable: () => findIn()?.writable() === true,
-				},
-	);
+	const target = (): CodeEditorCommands | null => (holdsKeys() ? commands : main);
+	const run = (id: string): void => {
+		const editor = target();
+		editor?.focus();
+		editor?.run(id);
+	};
+	useFileTabFind(main === null ? null : { run, writable: () => target()?.writable() === true });
+	useFileTabUndo(main === null ? null : target);
 	const contains = useMemoizedFn((node: Node) => commands?.contains(node) === true);
 	useWorkbenchKeyboardScope(ref, {
 		actionScope,

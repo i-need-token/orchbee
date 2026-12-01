@@ -53,6 +53,7 @@ const NO_BREADCRUMBS: FileOverlayBreadcrumbs = {
 const NO_EDITOR: FileOverlayEditorHost = {
 	actionRuntime,
 	actionScope: actionRuntime.createScope('workbench'),
+	hasTextFieldFocus: () => false,
 	inFocusRegion: () => false,
 	inform: () => undefined,
 	markdownLinks: {
@@ -68,6 +69,7 @@ const NO_EDITOR: FileOverlayEditorHost = {
 	searchActions: () => undefined,
 	searchActionsShortcut: undefined,
 	shortcutLabelForAction: () => undefined,
+	undoReplace: () => false,
 };
 
 /** The overlay's frame with a tab for each path, and the handle the Workbench asks for the keys by. */

@@ -12,10 +12,12 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.actions.minimap': '切换缩略图',
 	'codeEditor.actions.multiCursorModifier': '切换多光标修改键',
 	'codeEditor.actions.renderWhitespace': '切换空白字符显示',
+	'codeEditor.actions.redo': '重做',
 	'codeEditor.actions.replace': '替换',
 	'codeEditor.actions.setRenderWhitespace':
 		'将空白字符显示设为{value, select, all {全部} boundary {边界} none {无} selection {所选内容} other {尾随}}',
 	'codeEditor.actions.stickyScroll': '切换编辑器粘滞滚动',
+	'codeEditor.actions.undo': '撤销',
 	'codeEditor.actions.wordWrap': '切换自动换行',
 	'codeEditor.commands.addLineComment': '添加行注释',
 	'codeEditor.commands.createFoldingRangeFromSelection': '根据所选内容创建折叠范围',

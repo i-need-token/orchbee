@@ -21,8 +21,9 @@ const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as const;
 
 /**
  * The keys the input's editor keeps from wider bindings: those it handles itself, Escape, the
- * history arrows and Accept Input, those of the find it does not have, and Monaco's editing chords
- * that a window binding also holds, such as copying a line down or adding a cursor below.
+ * history arrows and Accept Input, those of the find it does not have and of the word wrap it does
+ * not change, and Monaco's editing chords that a wider binding also holds, such as undoing, copying a
+ * line down or adding a cursor below.
  */
 const SHARED_YIELDS = [
 	chord('Escape'),
@@ -32,6 +33,9 @@ const SHARED_YIELDS = [
 	chord('ArrowDown', ['alt']),
 	chord('Enter', ['mod']),
 	chord('Enter', ['mod', 'shift']),
+	chord('KeyZ', ['alt']),
+	chord('KeyZ', ['mod']),
+	chord('KeyZ', ['mod', 'shift']),
 	chord('ArrowUp', ['alt', 'mod']),
 	chord('ArrowDown', ['alt', 'mod']),
 	...ARROWS.map((code) => chord(code, ['alt', 'mod', 'shift'])),
@@ -44,6 +48,7 @@ const INPUT_YIELDS: Record<KeyboardShortcutPlatform, readonly KeyboardShortcutCh
 		...SCM_INPUT_FIND_KEYS.standard,
 		...ARROWS.map((code) => chord(code, ['alt', 'shift'])),
 		chord('KeyK', ['mod', 'shift']),
+		chord('KeyY', ['mod']),
 	],
 };
 

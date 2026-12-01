@@ -13,7 +13,10 @@ import type { FileOverlayEditorHost } from '../../file-overlay';
 import { registerWorkbenchCodeEditorActions } from './registerWorkbenchCodeEditorActions';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
-import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
+import {
+	isWorkbenchTextEntryWithin,
+	resolveWorkbenchFocusRegionFromTarget,
+} from '../utils/workbench-focus-dom';
 import {
 	formatWorkbenchShortcut,
 	type WorkbenchShortcutBindings,
@@ -82,6 +85,16 @@ export function useWorkbenchCodeEditor({
 	const inform = useMemoizedFn((message: string) => {
 		void notifications.notify({ message, severity: 'info' });
 	});
+	const undoReplace = useMemoizedFn(() => {
+		const invocation = { scope: actionScope, source: 'programmatic' } as const;
+		const actionId = WORKBENCH_ACTION_IDS.undoSearchReplace;
+		const resolved = actionRuntime.resolveAction(actionId, undefined, invocation);
+		if (resolved?.availability.kind !== 'enabled') return false;
+		reportActionOutcome(invocation.source, () =>
+			actionRuntime.execute(actionId, undefined, invocation),
+		);
+		return true;
+	});
 	// VS Code's menu shows Command Palette's keys, which are Search actions' in Orchbee.
 	const shortcut = formatWorkbenchShortcut('actionsSearch', shortcutPlatform, shortcutBindings);
 	const searchActionsShortcut = heldLabels.has(shortcut) ? undefined : shortcut;
@@ -89,6 +102,7 @@ export function useWorkbenchCodeEditor({
 		() => ({
 			actionRuntime,
 			actionScope,
+			hasTextFieldFocus,
 			inFocusRegion,
 			inform,
 			markdownLinks,
@@ -97,6 +111,7 @@ export function useWorkbenchCodeEditor({
 			searchActions,
 			searchActionsShortcut,
 			shortcutLabelForAction,
+			undoReplace,
 		}),
 		[
 			actionRuntime,
@@ -108,7 +123,16 @@ export function useWorkbenchCodeEditor({
 			searchActions,
 			searchActionsShortcut,
 			shortcutLabelForAction,
+			undoReplace,
 		],
+	);
+}
+
+function hasTextFieldFocus(): boolean {
+	const { activeElement, documentElement } = document;
+	return (
+		resolveWorkbenchFocusRegionFromTarget(activeElement) !== null &&
+		isWorkbenchTextEntryWithin(activeElement, documentElement)
 	);
 }
 

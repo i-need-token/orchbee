@@ -260,6 +260,8 @@ export interface FileOverlayEditorHost {
 	readonly actionRuntime: ActionRuntime;
 	/** The Workbench's scope, under which the editor's commands resolve. */
 	readonly actionScope: ActionScope;
+	/** Whether a text field in one of the Workbench's focus regions has the keys. */
+	readonly hasTextFieldFocus: () => boolean;
 	/**
 	 * Whether `target` lies in one of the Workbench's focus regions, which takes the keys from the
 	 * editor. Focus outside them, as in Action search or a menu, leaves the editor its commands.
@@ -284,6 +286,11 @@ export interface FileOverlayEditorHost {
 	readonly searchActionsShortcut: string | undefined;
 	/** The keys bound to an Action now, absent while nothing binds it. */
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
+	/**
+	 * Takes a replace made from the Search view back where it is the newest change of the active tab's
+	 * file, as its Undo does; false where there is none, so that the text's own Undo runs.
+	 */
+	readonly undoReplace: () => boolean;
 }
 
 /** One change a multi-diff tab lists, with the sides its diff compares, as VS Code's multi-diff does. */

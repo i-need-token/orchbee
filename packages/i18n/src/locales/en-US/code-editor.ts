@@ -10,10 +10,12 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.actions.minimap': 'Toggle Minimap',
 	'codeEditor.actions.multiCursorModifier': 'Toggle Multi-Cursor Modifier',
 	'codeEditor.actions.renderWhitespace': 'Toggle Render Whitespace',
+	'codeEditor.actions.redo': 'Redo',
 	'codeEditor.actions.replace': 'Replace',
 	'codeEditor.actions.setRenderWhitespace':
 		'Set Render Whitespace to {value, select, all {All} boundary {Boundary} none {None} selection {Selection} other {Trailing}}',
 	'codeEditor.actions.stickyScroll': 'Toggle Editor Sticky Scroll',
+	'codeEditor.actions.undo': 'Undo',
 	'codeEditor.actions.wordWrap': 'Toggle Word Wrap',
 	'codeEditor.commands.addLineComment': 'Add Line Comment',
 	'codeEditor.commands.createFoldingRangeFromSelection': 'Create Folding Range from Selection',

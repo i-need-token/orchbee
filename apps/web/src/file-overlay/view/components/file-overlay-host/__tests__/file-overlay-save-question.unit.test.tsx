@@ -58,6 +58,7 @@ const NO_BREADCRUMBS: FileOverlayBreadcrumbs = {
 const NO_EDITOR: FileOverlayEditorHost = {
 	actionRuntime,
 	actionScope: actionRuntime.createScope('workbench'),
+	hasTextFieldFocus: () => false,
 	inFocusRegion: () => false,
 	inform: () => undefined,
 	markdownLinks: {
@@ -73,6 +74,7 @@ const NO_EDITOR: FileOverlayEditorHost = {
 	searchActions: () => undefined,
 	searchActionsShortcut: undefined,
 	shortcutLabelForAction: () => undefined,
+	undoReplace: () => false,
 };
 
 /** The overlay with a tab for each path, those in `unsaved` with unsaved edits, and its save question. */
