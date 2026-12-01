@@ -253,7 +253,17 @@ export class ExplorerListings {
 		}
 		const items: ExplorerItem[] = [];
 		const excluded: ExplorerItem[] = [];
-		for (const item of byName.values()) (item.excluded ? excluded : items).push(item);
+		// The children shown before lead in their old order, a run the sort keeps rather than makes, so
+		// a large folder that lists again after a change sorts in a pass.
+		for (const { name } of previous?.items ?? []) {
+			const item = byName.get(name);
+			if (item !== undefined && !item.excluded) items.push(item);
+		}
+		for (const item of byName.values()) {
+			const before = previous?.byName.get(item.name);
+			if (item.excluded) excluded.push(item);
+			else if (before === undefined || before.excluded) items.push(item);
+		}
 		const listing: KeptListing = {
 			byName,
 			dirty,
