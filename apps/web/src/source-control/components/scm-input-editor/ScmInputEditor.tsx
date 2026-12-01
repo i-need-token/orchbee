@@ -59,8 +59,8 @@ interface ScmInputEditorProps {
 	readonly platform: KeyboardShortcutPlatform;
 	/** Whether the message cannot change, as while it commits. */
 	readonly readOnly: boolean;
-	/** The message VS Code's input validation gives, shown below the input while it has focus. */
-	readonly validation: string | null;
+	/** What VS Code's input validation says of a message, shown below the input while it has focus. */
+	readonly validate: (message: string) => string | null;
 }
 
 /**
@@ -76,7 +76,7 @@ export function ScmInputEditor({
 	placeholder,
 	platform,
 	readOnly,
-	validation,
+	validate,
 }: ScmInputEditorProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const boxReference = React.useRef<HTMLDivElement>(null);
@@ -86,7 +86,7 @@ export function ScmInputEditor({
 		kind: 'code-editor',
 		yields: INPUT_YIELDS[platform],
 	});
-	const { dismissValidation, height, validationAnchor } = useScmInputEditor({
+	const { dismissValidation, height, validation, validationAnchor } = useScmInputEditor({
 		box: boxReference,
 		host: hostReference,
 		input,
@@ -97,7 +97,7 @@ export function ScmInputEditor({
 		placeholder,
 		platform,
 		readOnly,
-		validation: validation !== null,
+		validate,
 	});
 	const close = intl.formatMessage(sourceControlMessages.inputValidationClose);
 	return (

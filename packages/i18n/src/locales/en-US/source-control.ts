@@ -263,6 +263,8 @@ export const enUSSourceControlMessages = {
 	'sourceControl.group.workingTree': 'Changes',
 	'sourceControl.input.placeholder': 'Message ({key} to commit on “{branch}”)',
 	'sourceControl.input.placeholderNoBranch': 'Message ({key} to commit)',
+	'sourceControl.input.rebaseMessage':
+		'It’s not possible to change the commit message in the middle of a rebase. Please complete the rebase operation and use interactive rebase instead.',
 	'sourceControl.input.tooManyChanges':
 		'Too many changes were detected. Only the first {count, number} changes will be shown below.',
 	'sourceControl.input.validationClose': 'Close',

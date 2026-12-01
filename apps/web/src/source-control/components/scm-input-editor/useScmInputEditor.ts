@@ -88,8 +88,8 @@ interface ScmInputEditorOptions {
 	readonly platform: KeyboardShortcutPlatform;
 	/** Whether the message cannot change, as while it commits. */
 	readonly readOnly: boolean;
-	/** Whether the input has a validation message to show while its text has focus. */
-	readonly validation: boolean;
+	/** What the input's validation says of a message; null for nothing. */
+	readonly validate: (message: string) => string | null;
 }
 
 /** Where the validation message shows: below the input, as wide as it. */
@@ -102,6 +102,8 @@ interface ScmInputValidationAnchor {
 interface ScmInputEditor {
 	/** The editor's height, which its host takes at once while its row follows the model. */
 	readonly height: number;
+	/** The validation message of the text, shown while the text has focus; null for none. */
+	readonly validation: string | null;
 	/** Where the validation message shows; null while it does not. */
 	readonly validationAnchor: ScmInputValidationAnchor | null;
 	/** VS Code's Close on the message, or Escape: hides it until the cursor or text moves. */
@@ -128,18 +130,20 @@ export function useScmInputEditor({
 	placeholder,
 	platform,
 	readOnly,
-	validation,
+	validate,
 }: ScmInputEditorOptions): ScmInputEditor {
 	const locale = resolveOrchbeeLocale([useOrchbeeIntl().locale]);
 	const [runtime, setRuntime] = React.useState<CodeEditorRuntime | null>(null);
 	const [instance, setInstance] = React.useState<InputEditor | null>(null);
 	const [height, setHeight] = React.useState(input.height);
+	const [message, setMessage] = React.useState(input.value);
 	const [focused, setFocused] = React.useState(false);
 	const [dismissed, setDismissed] = React.useState(false);
 	const [validationAnchor, setValidationAnchor] = React.useState<ScmInputValidationAnchor | null>(
 		null,
 	);
-	const validationShown = validation && focused && !dismissed;
+	const validation = validate(message);
+	const validationShown = validation !== null && focused && !dismissed;
 	const accept = useMemoizedFn(onAccept);
 	const giveFocusTarget = useMemoizedFn(onFocusTarget);
 	const reportHeight = useMemoizedFn(onHeight);
@@ -176,6 +180,7 @@ export function useScmInputEditor({
 		overflow.classList.add('monaco-editor', overflowClass);
 		ownerDocument.body.append(overflow);
 		const model = runtime.editor.createModel(input.value, 'plaintext');
+		setMessage(input.value);
 		const created = runtime.editor.create(element, {
 			...INPUT_EDITOR_OPTIONS,
 			...initialOptions(),
@@ -197,7 +202,9 @@ export function useScmInputEditor({
 				if (event.contentHeightChanged) measure();
 			}),
 			model.onDidChangeContent(() => {
-				input.type(model.getValue());
+				const value = model.getValue();
+				input.type(value);
+				setMessage(value);
 				setDismissed(false);
 			}),
 			created.onDidChangeCursorPosition(() => setDismissed(false)),
@@ -321,5 +328,5 @@ export function useScmInputEditor({
 		};
 	}, [box, dismissValidation, height, validationShown]);
 
-	return { dismissValidation, height, validationAnchor };
+	return { dismissValidation, height, validation, validationAnchor };
 }

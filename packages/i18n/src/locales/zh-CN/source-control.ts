@@ -253,6 +253,8 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.group.workingTree': '更改',
 	'sourceControl.input.placeholder': '消息({key} 在“{branch}”提交)',
 	'sourceControl.input.placeholderNoBranch': '消息({key} 待提交)',
+	'sourceControl.input.rebaseMessage':
+		'在变基过程中不能更改提交消息。请先完成变基操作，再改用交互式变基。',
 	'sourceControl.input.tooManyChanges': '检测到过多更改。下面将仅显示第一个 {count, number} 更改。',
 	'sourceControl.input.validationClose': '关闭',
 	'sourceControl.menu.branch': '分支',

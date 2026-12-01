@@ -652,6 +652,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.input.placeholderNoBranch',
 		'Placeholder of a commit input in a repository without a HEAD; key is the Accept Input shortcut.',
 	),
+	inputRebaseMessage: message(
+		'sourceControl.input.rebaseMessage',
+		'Warning below a commit input whose message was changed while a rebase is under way.',
+	),
 	inputTooManyChanges: message(
 		'sourceControl.input.tooManyChanges',
 		"Warning below a commit input while the repository's status stopped at its bound.",

@@ -379,6 +379,7 @@ export class SourceControlModel {
 			({ summary }) => !closed.has(summary.repository),
 		);
 		this.#readRemotes(displayed);
+		this.#clearRebased(displayed);
 		this.#readTemplates(displayed);
 		this.#publish({ ...this.#state, closed: closed.size, repositories: displayed, workspace });
 		const repositories = displayed.map(({ summary }) => summary.repository);
@@ -431,11 +432,28 @@ export class SourceControlModel {
 		}
 	}
 
-	/** Reads what each repository's commit input starts with, at every status as VS Code does. */
+	/** Empties the commit input of each repository whose rebase ended, whatever its message became. */
+	#clearRebased(repositories: readonly ScmRepositoryState[]): void {
+		const rebasing = new Set<string>();
+		for (const { summary } of this.#state.repositories) {
+			if (summary.operation === 'rebase') rebasing.add(summary.repository);
+		}
+		for (const { summary } of repositories) {
+			const { operation, repository, warm } = summary;
+			if (warm && operation !== 'rebase' && rebasing.has(repository)) {
+				this.input(repository).restart();
+			}
+		}
+	}
+
+	/**
+	 * Reads what each repository's commit input starts with, at every status as VS Code does. Git
+	 * leaves the message of the commit a rebase stopped at where it leaves a merge's.
+	 */
 	#readTemplates(repositories: readonly ScmRepositoryState[]): void {
 		const displayed = new Set<string>();
 		for (const { summary } of repositories) {
-			const { repository, revision, warm } = summary;
+			const { operation, repository, revision, warm } = summary;
 			displayed.add(repository);
 			if (!warm || this.#templateReads.get(repository)?.revision === revision) continue;
 			this.#templateReads.get(repository)?.abort.abort();
@@ -443,7 +461,11 @@ export class SourceControlModel {
 			this.#templateReads.set(repository, { abort, revision });
 			void this.session.git.commitTemplate(repository, abort.signal).then((result) => {
 				if (abort.signal.aborted || result.kind === 'error') return;
-				this.input(repository).follow(result.value);
+				const input = this.input(repository);
+				// A rebase goes on with its commit's own message, whatever the input held.
+				if (operation === 'rebase' && result.value.message !== input.start) {
+					input.restart(result.value);
+				} else input.follow(result.value);
 			});
 		}
 		for (const [repository, read] of this.#templateReads) {

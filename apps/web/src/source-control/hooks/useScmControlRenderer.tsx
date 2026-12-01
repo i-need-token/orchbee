@@ -104,13 +104,17 @@ export function useScmControlRenderer({
 						}
 						platform={platform}
 						readOnly={activity.committing}
-						validation={
-							summary.truncated
-								? intl.formatMessage(sourceControlMessages.inputTooManyChanges, {
-										count: STATUS_LIMIT,
-									})
-								: null
-						}
+						validate={(message) => {
+							if (summary.truncated) {
+								return intl.formatMessage(sourceControlMessages.inputTooManyChanges, {
+									count: STATUS_LIMIT,
+								});
+							}
+							// A rebase continues with its commit's own message, which the input starts with.
+							return summary.operation === 'rebase' && message !== input.start
+								? intl.formatMessage(sourceControlMessages.inputRebaseMessage)
+								: null;
+						}}
 						onAccept={() => gitCommands.run(repository, { kind: 'commit' }, 'keyboard')}
 						onFocusTarget={onFocusTarget}
 						onHeight={(height) => model.setInputHeight(repository, height)}

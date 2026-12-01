@@ -53,6 +53,11 @@ export class ScmCommitInput {
 		return this.#template.template;
 	}
 
+	/** What the message starts with by itself, as last read: Git's merge message, or the template. */
+	get start(): string {
+		return this.#template.message;
+	}
+
 	get value(): string {
 		return this.#value;
 	}
