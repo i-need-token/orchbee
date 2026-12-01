@@ -541,6 +541,16 @@ export class FileTabContents {
 		this.follow();
 	}
 
+	/**
+	 * Reopen as Image Preview: the tab shows its file in the image preview again, which unsaved text
+	 * keeps from its place.
+	 */
+	public openAsImage(tabId: string): void {
+		if (this.disposed) return;
+		this.chooseEditor(tabId, 'image-preview');
+		this.follow();
+	}
+
 	/** Lets go of every document, as the Workspace's tabs go with it. */
 	public dispose(): void {
 		if (this.disposed) return;

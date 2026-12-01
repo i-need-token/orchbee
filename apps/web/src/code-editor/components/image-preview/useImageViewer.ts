@@ -16,8 +16,14 @@ interface ImageViewerOptions {
 	readonly viewStates: CodeEditorViewStates<ImageViewerViewState>;
 }
 
-/** Whether the source decoded as an image, once that is known. */
-type ImageViewerOutcome = 'decoded' | 'pending' | 'undecodable';
+interface ShownImageViewer {
+	/**
+	 * Whether the file's content decoded as an image, once that is known; content that takes its place
+	 * leaves what it decoded as until it has decoded itself.
+	 */
+	readonly outcome: 'decoded' | 'pending' | 'undecodable';
+	readonly viewer: ImageViewer | null;
+}
 
 /**
  * VS Code's image viewer over the preview's elements while the preview is mounted. It shows each
@@ -31,11 +37,11 @@ export function useImageViewer({
 	source,
 	viewStateKey,
 	viewStates,
-}: ImageViewerOptions): ImageViewerOutcome {
+}: ImageViewerOptions): ShownImageViewer {
 	const [viewer, setViewer] = useState<ImageViewer | null>(null);
 	const [tried, setTried] = useState<{
 		readonly decoded: boolean;
-		readonly source: string;
+		readonly viewStateKey: string;
 	} | null>(null);
 
 	useLayoutEffect(() => {
@@ -52,7 +58,7 @@ export function useImageViewer({
 		if (viewer === null || source === null) return undefined;
 		let current = true;
 		void viewer.setSource(source, viewStates.get(viewStateKey)).then((decoded) => {
-			if (current) setTried({ decoded, source });
+			if (current) setTried({ decoded, viewStateKey });
 		});
 		return () => {
 			current = false;
@@ -62,6 +68,7 @@ export function useImageViewer({
 		};
 	}, [source, viewStateKey, viewStates, viewer]);
 
-	if (source === null || tried?.source !== source) return 'pending';
-	return tried.decoded ? 'decoded' : 'undecodable';
+	if (source === null || tried?.viewStateKey !== viewStateKey)
+		return { outcome: 'pending', viewer };
+	return { outcome: tried.decoded ? 'decoded' : 'undecodable', viewer };
 }

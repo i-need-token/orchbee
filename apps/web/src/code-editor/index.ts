@@ -52,7 +52,10 @@ export type {
 } from './createCodeEditorFileDocuments';
 export { inStickyScroll } from './inStickyScroll';
 export { loadCodeEditor } from './loadCodeEditor';
+export { fileSizeText } from './fileSizeText';
 export type { ImagePreviewHandle } from './image-preview-handle';
 export { imagePreviewMimeType } from './imagePreviewMimeType';
+export { imageZoomText } from './imageZoomText';
+export type { ImageViewerScale } from './ImageViewer';
 export { prefetchCodeEditor } from './prefetchCodeEditor';
 export type { CodeEditorCodeLines } from './tokenizeCode';

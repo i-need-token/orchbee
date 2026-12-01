@@ -12,7 +12,11 @@ import {
 } from 'react';
 import { useStore } from 'zustand';
 
-import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../../../../code-editor';
+import type {
+	CodeEditorSearchSeed,
+	CodeEditorTextHandle,
+	ImagePreviewHandle,
+} from '../../../../../code-editor';
 import type { FileChangeSide } from '../../../../file-tab-inputs';
 import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayState } from '../../../../model';
 import type { FileOverlayStore, FileTabContents } from '../../../../workspace-stores';
@@ -40,6 +44,7 @@ interface FileOverlayHostValue {
 	readonly focusRequest: FileOverlayFocusRequest;
 	readonly focusTerminal: () => void;
 	readonly gitDecorations: FileOverlayGitDecorations | null;
+	readonly image: FileOverlayImageSlot;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly renderBlame: FileOverlayRenderBlame | null;
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
@@ -109,6 +114,38 @@ export function createFileOverlayTextEditorSlot(): FileOverlayTextEditorSlot {
 	};
 }
 
+/** The active tab's image preview, which its view publishes. */
+interface FileOverlayImageSlot {
+	readonly get: () => ImagePreviewHandle | null;
+	/** Publishes the preview until the returned call, which takes back none published since. */
+	readonly publish: (handle: ImagePreviewHandle) => () => void;
+	readonly subscribe: (listener: () => void) => () => void;
+}
+
+function createFileOverlayImageSlot(): FileOverlayImageSlot {
+	let published: ImagePreviewHandle | null = null;
+	const listeners = new Set<() => void>();
+	const set = (handle: ImagePreviewHandle | null): void => {
+		published = handle;
+		for (const listener of listeners) listener();
+	};
+	return {
+		get: () => published,
+		publish: (handle) => {
+			set(handle);
+			return () => {
+				if (published === handle) set(null);
+			};
+		},
+		subscribe: (listener) => {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+	};
+}
+
 /**
  * How an ask for the keys reaches the active tab's content, as VS Code focuses the editor it opens:
  * the tab holds the keys until its content can take them, and keeps them if the person moved them
@@ -148,7 +185,10 @@ function createFileTabContentFocus(): FileTabContentFocus {
 
 const FileOverlayHostContext = createContext<FileOverlayHostValue | null>(null);
 
-interface FileOverlayHostStoreProviderProps extends Omit<FileOverlayHostValue, 'contentFocus'> {
+interface FileOverlayHostStoreProviderProps extends Omit<
+	FileOverlayHostValue,
+	'contentFocus' | 'image'
+> {
 	readonly children: ReactNode;
 }
 
@@ -178,6 +218,7 @@ export function FileOverlayHostStoreProvider({
 	workspaceId,
 }: FileOverlayHostStoreProviderProps): ReactNode {
 	const [contentFocus] = useState(createFileTabContentFocus);
+	const [image] = useState(createFileOverlayImageSlot);
 	const value = useMemo(
 		() => ({
 			changeDiffView,
@@ -191,6 +232,7 @@ export function FileOverlayHostStoreProvider({
 			focusRequest,
 			focusTerminal,
 			gitDecorations,
+			image,
 			platform,
 			renderBlame,
 			replacePreviews,
@@ -212,6 +254,7 @@ export function FileOverlayHostStoreProvider({
 			focusRequest,
 			focusTerminal,
 			gitDecorations,
+			image,
 			platform,
 			renderBlame,
 			replacePreviews,
@@ -361,6 +404,18 @@ export function useFileOverlayHostPublishTextEditor({
 }: PublishedTextEditor): void {
 	const { textEditor } = useFileOverlayHostValue();
 	useEffect(() => textEditor.publish({ main, side, whole }), [main, side, textEditor, whole]);
+}
+
+/** Publishes the active tab's image preview, until it goes away; null while it shows none. */
+export function useFileOverlayHostPublishImage(handle: ImagePreviewHandle | null): void {
+	const { image } = useFileOverlayHostValue();
+	useEffect(() => (handle === null ? undefined : image.publish(handle)), [handle, image]);
+}
+
+/** The active tab's image preview; null while it shows none. */
+export function useFileOverlayHostImage(): ImagePreviewHandle | null {
+	const { image } = useFileOverlayHostValue();
+	return useSyncExternalStore(image.subscribe, image.get, image.get);
 }
 
 /** The active tab's text editor; null while an image shows, or before the editor exists. */

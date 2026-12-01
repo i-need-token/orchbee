@@ -49,6 +49,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.placeholder.failed',
 		'Shown in place of the editor when reading the file failed for any other reason, above a Try Again button.',
 	),
+	fileSize: message(
+		'codeEditor.fileSize',
+		'A file’s size, as VS Code writes it; {size} is the number in the unit {unit} names.',
+	),
 	foldAll: command('codeEditor.commands.foldAll'),
 	foldAllBlockComments: command('codeEditor.commands.foldAllBlockComments'),
 	foldAllExcept: command('codeEditor.commands.foldAllExcept'),
@@ -70,6 +74,14 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.actions.fontZoomReset',
 		'Action that returns the text in every editor to its normal size.',
 	),
+	imageCategory: message(
+		'codeEditor.imagePreview.category',
+		'Group in Action search that lists the image preview’s commands.',
+	),
+	imageCopy: message(
+		'codeEditor.imagePreview.copy',
+		'Item of an image’s context menu that copies the image.',
+	),
 	imageLoadFailed: message(
 		'codeEditor.imagePreview.loadFailed',
 		'Shown in place of an image whose content could not be decoded as an image, above an Open in Text Editor button.',
@@ -78,6 +90,29 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.imagePreview.label',
 		'Accessible name of an image preview; {name} is the file name.',
 	),
+	imageReopenAsPreview: message(
+		'codeEditor.imagePreview.reopenAsPreview',
+		'Action and button that show an SVG file as its image in place of its text.',
+	),
+	imageReopenAsText: message(
+		'codeEditor.imagePreview.reopenAsText',
+		'Action and button that show an SVG file as its text in place of its image.',
+	),
+	imageSelectZoomLevel: message(
+		'codeEditor.imagePreview.selectZoomLevel',
+		'Action that asks for the scale an image shows at, and the tooltip of the info row’s scale.',
+	),
+	imageSelectZoomLevelPlaceholder: message(
+		'codeEditor.imagePreview.selectZoomLevelPlaceholder',
+		'Placeholder of the pick that asks for the scale an image shows at.',
+	),
+	imageSize: message('codeEditor.imagePreview.size', 'An image’s own width and height in pixels.'),
+	imageZoom: message(
+		'codeEditor.imagePreview.zoom',
+		'The scale an image shows at: whole, scaled down to fit, or a percentage of its own size.',
+	),
+	imageZoomIn: message('codeEditor.imagePreview.zoomIn', 'Action that shows an image larger.'),
+	imageZoomOut: message('codeEditor.imagePreview.zoomOut', 'Action that shows an image smaller.'),
 	moveSelectionToNextFindMatch: command('codeEditor.commands.moveSelectionToNextFindMatch'),
 	mergeConflictAcceptAllBoth: message(
 		'codeEditor.mergeConflicts.acceptAllBoth',

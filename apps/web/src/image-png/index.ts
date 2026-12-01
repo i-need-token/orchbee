@@ -1,0 +1,1 @@
+export { imagePng } from './imagePng';

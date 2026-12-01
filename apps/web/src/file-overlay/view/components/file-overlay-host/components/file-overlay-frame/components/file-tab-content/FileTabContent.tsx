@@ -15,8 +15,10 @@ import { FileTabMarkdown } from './components/file-tab-markdown/FileTabMarkdown'
 import { FileTabMarkdownPreview } from './components/file-tab-markdown-preview/FileTabMarkdownPreview';
 import { FileTabMultiDiff } from './components/file-tab-multi-diff/FileTabMultiDiff';
 import { FileTabSearchEditor } from './components/file-tab-search-editor/FileTabSearchEditor';
+import { FileTabSvg } from './components/file-tab-svg/FileTabSvg';
 import { FileTabTextEditor } from './components/file-tab-text-editor/FileTabTextEditor';
 import { useFileTabDocuments } from './hooks/useFileTabDocuments';
+import { isSvgPath } from './utils/isSvgPath';
 
 /**
  * The active tab's content: its file in the text editor or the image preview, each keeping one
@@ -98,6 +100,15 @@ export function FileTabContent(): ReactNode {
 						contents={contents}
 						document={hold.document}
 						resource={resource}
+						tabId={tabId}
+					/>
+				) : null}
+				{resource !== null && isSvgPath(resource.path) ? (
+					<FileTabSvg
+						contents={contents}
+						document={hold.document}
+						key={tabId}
+						name={name}
 						tabId={tabId}
 					/>
 				) : null}

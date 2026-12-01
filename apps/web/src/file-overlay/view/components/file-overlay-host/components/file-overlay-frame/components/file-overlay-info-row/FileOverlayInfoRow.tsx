@@ -1,14 +1,21 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { codeEditorMessages, fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import { useSyncExternalStore, type ReactNode } from 'react';
 
-import { CODE_EDITOR_ACTION_IDS } from '../../../../../../../../code-editor';
+import {
+	CODE_EDITOR_ACTION_IDS,
+	fileSizeText,
+	imageZoomText,
+	type ImagePreviewHandle,
+} from '../../../../../../../../code-editor';
+import { FILE_OVERLAY_IMAGE_ACTION_IDS } from '../../../../../../../file-overlay-actions';
 import {
 	useFileOverlayHostBlamedEditor,
 	useFileOverlayHostCommands,
 	useFileOverlayHostContents,
 	useFileOverlayHostEditor,
+	useFileOverlayHostImage,
 	useFileOverlayHostRenderBlame,
 	useFileOverlayHostTextEditor,
 } from '../../../../contexts/file-overlay-host-store';
@@ -36,8 +43,9 @@ interface FileOverlayInfoRowProps {
  * The overlay's info row, under the content: what VS Code's status bar shows of the active text
  * editor, in its order: who last changed the line, the modes it is in, the cursor's position, the
  * indentation, the encoding, the line ending and the language. A mode's item ends the mode, and each
- * other of the editor's items runs the Action VS Code's runs, which asks in the window's quick input;
- * the row stays while no text shows, empty, so the content keeps its height from tab to tab.
+ * other of the editor's items runs the Action VS Code's runs, which asks in the window's quick input.
+ * An image preview's are the image's scale and size and the file's. The row stays while neither
+ * shows, empty, so the content keeps its height from tab to tab.
  */
 export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -45,6 +53,7 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 	const commands = useFileOverlayHostCommands();
 	const contents = useFileOverlayHostContents();
 	const handle = useFileOverlayHostTextEditor();
+	const image = useFileOverlayHostImage();
 	const blamed = useFileOverlayHostBlamedEditor();
 	const renderBlame = useFileOverlayHostRenderBlame();
 	const active = useSyncExternalStore(
@@ -84,15 +93,15 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 		shown,
 		status,
 	});
-	// The keys return to the editor, as the mode's item goes with the mode.
-	const endColumnSelection = useMemoizedFn(() => {
+	const press = useMemoizedFn((actionId: string) => {
 		const { actionRuntime, actionScope, reportActionOutcome } = host;
 		reportActionOutcome('button', () =>
-			actionRuntime.execute(CODE_EDITOR_ACTION_IDS.toggleColumnSelection, undefined, {
-				scope: actionScope,
-				source: 'button',
-			}),
+			actionRuntime.execute(actionId, undefined, { scope: actionScope, source: 'button' }),
 		);
+	});
+	// The keys return to the editor, as the mode's item goes with the mode.
+	const endColumnSelection = useMemoizedFn(() => {
+		press(CODE_EDITOR_ACTION_IDS.toggleColumnSelection);
 		handle?.focus();
 	});
 	const endTabFocus = useMemoizedFn(() => {
@@ -140,7 +149,46 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 					<InfoRowItem actions={actions} command='changeLanguageMode' value={status.languageName} />
 				</>
 			)}
+			{image === null ? null : (
+				<InfoRowImage
+					image={image}
+					onSelectZoomLevel={() => press(FILE_OVERLAY_IMAGE_ACTION_IDS.selectZoomLevel)}
+				/>
+			)}
 		</div>
+	);
+}
+
+interface InfoRowImageProps {
+	readonly image: ImagePreviewHandle;
+	readonly onSelectZoomLevel: () => void;
+}
+
+/** VS Code's items of an image preview: the scale and size of its image, and the file's size. */
+function InfoRowImage({ image, onSelectZoomLevel }: InfoRowImageProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const status = useSyncExternalStore(image.subscribeStatus, image.status);
+	return (
+		<>
+			{status.image === null ? null : (
+				<>
+					<InfoRowButton
+						name={intl.formatMessage(codeEditorMessages.imageSelectZoomLevel)}
+						value={imageZoomText(intl, status.image.scale)}
+						onPress={onSelectZoomLevel}
+					/>
+					<span className={styles['value']}>
+						{intl.formatMessage(codeEditorMessages.imageSize, {
+							height: String(status.image.height),
+							width: String(status.image.width),
+						})}
+					</span>
+				</>
+			)}
+			{status.size === null ? null : (
+				<span className={styles['value']}>{fileSizeText(intl, status.size)}</span>
+			)}
+		</>
 	);
 }
 

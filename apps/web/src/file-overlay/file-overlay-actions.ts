@@ -93,6 +93,18 @@ export const FILE_OVERLAY_MARKDOWN_ACTION_IDS = {
 	togglePreview: 'markdown-preview.editor.toggle-preview',
 } as const;
 
+/**
+ * VS Code's image preview commands, which exist while the overlay's active tab shows an image, or an
+ * SVG's text.
+ */
+export const FILE_OVERLAY_IMAGE_ACTION_IDS = {
+	reopenAsPreview: 'image-preview.editor.reopen-as-preview',
+	reopenAsText: 'image-preview.editor.reopen-as-text',
+	selectZoomLevel: 'image-preview.zoom-level.select',
+	zoomIn: 'image-preview.image.zoom-in',
+	zoomOut: 'image-preview.image.zoom-out',
+} as const;
+
 /** An entry of a file's local history, in the Workspace whose overlay shows it. */
 export interface FileOverlayLocalHistoryInput {
 	readonly entry: string;

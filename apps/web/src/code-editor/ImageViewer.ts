@@ -1,5 +1,7 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 
+import { imagePng } from '../image-png';
+
 /** A zoom factor, `1` being the natural size, or `'fit'`: scaled down to fit the viewer. */
 export type ImageViewerScale = number | 'fit';
 
@@ -7,6 +9,13 @@ export interface ImageViewerViewState {
 	readonly scale: ImageViewerScale;
 	readonly scrollLeft: number;
 	readonly scrollTop: number;
+}
+
+/** A shown image: its own size, and the scale it shows at. */
+export interface ImageViewerImage {
+	readonly height: number;
+	readonly scale: ImageViewerScale;
+	readonly width: number;
 }
 
 /** Only the larger dimension: the other follows from the aspect ratio. */
@@ -49,8 +58,9 @@ function clamp(value: number, minimum: number, maximum: number): number {
  * VS Code's image viewer over two elements React renders: a scroll container and its image. It
  * fits the image by default; a click zooms in through fixed levels and a modified click zooms out
  * (Ctrl, or Option on Apple systems), as do the modified wheel and a pinch, keeping the visible
- * center in place. State shows through attributes for the stylesheet: `data-ready`, `data-zoomed` and
- * `data-zoom-out` on the container, `data-fit` and `data-pixelated` on the image.
+ * center in place. Copying while it has the keys copies the image. State shows through attributes for
+ * the stylesheet: `data-ready`, `data-zoomed` and `data-zoom-out` on the container, `data-fit` and
+ * `data-pixelated` on the image.
  */
 export class ImageViewer {
 	private readonly element: HTMLElement;
@@ -58,7 +68,10 @@ export class ImageViewer {
 	private readonly image: HTMLImageElement;
 	/** The image's size when it was last fitted, for an image without a natural size. */
 	private lastFitSize: ImageSize | undefined;
+	private readonly changeListeners = new Set<() => void>();
 	private readonly listeners = new AbortController();
+	/** The shown image's size as it decoded, which the element learns only once it has loaded too. */
+	private naturalSize = { height: 0, width: 0 };
 	/** An image without an intrinsic width, such as an SVG with only a viewBox, would stretch. */
 	private needsExplicitSize = false;
 	private requestId = 0;
@@ -82,9 +95,25 @@ export class ImageViewer {
 		this.requestId += 1;
 	}
 
+	/** Copies the shown image as a PNG. */
+	public copyImage(): void {
+		if (!this.hasImage) return;
+		// The write starts while the gesture that asked for it still counts, and a refused clipboard
+		// leaves what it held.
+		navigator.clipboard
+			.write([new ClipboardItem({ 'image/png': imagePng(this.image) })])
+			.catch(() => undefined);
+	}
+
 	public dispose(): void {
 		this.cancelPendingSource();
+		this.changeListeners.clear();
 		this.listeners.abort();
+	}
+
+	/** The shown image, or `undefined` without one. */
+	public getImage(): ImageViewerImage | undefined {
+		return this.hasImage ? { ...this.naturalSize, scale: this.scale } : undefined;
 	}
 
 	/** The shown image's view state, or `undefined` without one. */
@@ -125,6 +154,7 @@ export class ImageViewer {
 			this.applyScale('fit');
 			return false;
 		}
+		this.naturalSize = { height: loader.naturalHeight, width: loader.naturalWidth };
 		this.needsExplicitSize = !this.hasIntrinsicWidth(loader);
 		this.lastFitSize = undefined;
 		this.applyScale('fit');
@@ -133,6 +163,18 @@ export class ImageViewer {
 			this.element.scrollTo(viewState.scrollLeft, viewState.scrollTop);
 		}
 		return true;
+	}
+
+	public setScale(scale: ImageViewerScale): void {
+		this.applyScale(scale);
+	}
+
+	/** Tells `listener` whenever the shown image or its scale may have changed. */
+	public subscribe(listener: () => void): () => void {
+		this.changeListeners.add(listener);
+		return () => {
+			this.changeListeners.delete(listener);
+		};
 	}
 
 	public zoomIn(): void {
@@ -189,6 +231,16 @@ export class ImageViewer {
 		const showZoomOutCursor = (event: KeyboardEvent | MouseEvent): void => {
 			this.element.toggleAttribute('data-zoom-out', event[this.zoomOutModifier]);
 		};
+		this.element.addEventListener(
+			'copy',
+			(event) => {
+				if (!this.hasImage) return;
+				event.preventDefault();
+				this.copyImage();
+			},
+			options,
+		);
+
 		this.element.addEventListener('keydown', showZoomOutCursor, options);
 		this.element.addEventListener('keyup', showZoomOutCursor, options);
 		this.element.addEventListener('mousemove', showZoomOutCursor, options);
@@ -218,6 +270,7 @@ export class ImageViewer {
 			const wasZoomed = container.hasAttribute('data-zoomed');
 			container.toggleAttribute('data-zoomed', false);
 			if (wasZoomed) container.scrollTo(0, 0);
+			this.notify();
 			return;
 		}
 		if (!this.hasImage) return;
@@ -246,6 +299,11 @@ export class ImageViewer {
 			container.scrollWidth * centerX - container.clientWidth / 2,
 			container.scrollHeight * centerY - container.clientHeight / 2,
 		);
+		this.notify();
+	}
+
+	private notify(): void {
+		for (const listener of this.changeListeners) listener();
 	}
 
 	/** The image's size at a zoom of 1: natural sizes round, so only the larger dimension. */

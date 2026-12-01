@@ -1,8 +1,15 @@
 import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
+import {
+	ContextMenu,
+	ContextMenuContent,
+	ContextMenuItem,
+	ContextMenuTrigger,
+} from '@orchbee/ui/components';
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
+import { createImagePreviewHandle } from '../../createImagePreviewHandle';
 import type { ImagePreviewHandle } from '../../image-preview-handle';
 import type { ImagePreviewDocument } from '../../ImagePreviewDocument';
 import type { ImageViewerViewState } from '../../ImageViewer';
@@ -44,7 +51,7 @@ export function ImagePreview({
 	const viewerReference = useRef<HTMLDivElement>(null);
 	const imageReference = useRef<HTMLImageElement>(null);
 	const state = useSyncExternalStore(document.subscribe, document.getState);
-	const outcome = useImageViewer({
+	const { outcome, viewer } = useImageViewer({
 		element: viewerReference,
 		image: imageReference,
 		platform,
@@ -69,18 +76,19 @@ export function ImagePreview({
 	const settled = refused || outcome === 'decoded';
 	useLayoutEffect(() => {
 		const root = rootReference.current;
-		const viewer = viewerReference.current;
+		const image = viewerReference.current;
 		const focused = root?.ownerDocument.activeElement ?? null;
 		// The keys stay with the file as its content turns into an image or out of one.
-		if (refused && focused === viewer) root?.focus({ preventScroll: true });
-		else if (!refused && focused === root) viewer?.focus({ preventScroll: true });
+		if (refused && focused === image) root?.focus({ preventScroll: true });
+		else if (!refused && focused === root) image?.focus({ preventScroll: true });
 	}, [refused]);
 	useLayoutEffect(() => {
 		const shown = refused ? rootReference.current : viewerReference.current;
-		if (onHandle === undefined || !settled || shown === null) return undefined;
-		onHandle({ focus: () => shown.focus({ preventScroll: true }) });
+		if (onHandle === undefined || !settled || shown === null || viewer === null) return undefined;
+		const focus = (): void => shown.focus({ preventScroll: true });
+		onHandle(createImagePreviewHandle({ document, focus, viewer }));
 		return () => onHandle(null);
-	}, [document, onHandle, refused, settled]);
+	}, [document, onHandle, refused, settled, viewer]);
 
 	return (
 		<div
@@ -92,15 +100,22 @@ export function ImagePreview({
 			// them.
 			tabIndex={-1}
 		>
-			<div
-				aria-label={intl.formatMessage(codeEditorMessages.imagePreview, { name })}
-				className={styles['viewer']}
-				ref={viewerReference}
-				role='img'
-				tabIndex={0}
-			>
-				<img alt={name} className={styles['image']} ref={imageReference} />
-			</div>
+			<ContextMenu disabled={outcome !== 'decoded'}>
+				<ContextMenuTrigger
+					aria-label={intl.formatMessage(codeEditorMessages.imagePreview, { name })}
+					className={styles['viewer']}
+					ref={viewerReference}
+					role='img'
+					tabIndex={0}
+				>
+					<img alt={name} className={styles['image']} ref={imageReference} />
+				</ContextMenuTrigger>
+				<ContextMenuContent finalFocus={viewerReference}>
+					<ContextMenuItem onClick={() => viewer?.copyImage()}>
+						{intl.formatMessage(codeEditorMessages.imageCopy)}
+					</ContextMenuItem>
+				</ContextMenuContent>
+			</ContextMenu>
 			{message}
 		</div>
 	);
