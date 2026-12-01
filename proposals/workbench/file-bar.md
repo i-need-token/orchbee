@@ -80,7 +80,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | ----------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------- |
 | Placement                                             | Global                                   | Setting `appearance.file_bar.position`                                  |
 | Width, docked visibility, active view, hidden toggles | Global                                   | `orchbee:file-bar:layout:v1`                                            |
-| Remembered menu states (view as tree or list, sort)   | VS Code's scope: per Workspace or global | `orchbee:file-bar:view-state:v1`                                        |
+| Source Control's view mode, sort, sections and graph  | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                  |
 | Explorer section sizes and collapsed states           | Global                                   | `orchbee:file-bar:explorer-sections:v1`                                 |
 | Timeline filters                                      | Global                                   | `orchbee:file-timeline:excluded-sources:v1`                             |
 | Search view boxes and what they held before           | Per Workspace                            | `orchbee:file-search:search-view:v1`                                    |
@@ -88,13 +88,17 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Tree expansion                                        | Per Workspace, keyed by absolute path    | `orchbee:file-explorer:expanded-folders:v1`                             |
 | Tree selection, focus, scroll                         | Per Workspace and root                   | Memory                                                                  |
 | Overlay mode, tier, tabs, active tab                  | Per Workspace                            | `orchbee:file-overlay:tabs:v1`; MRU and the reopen stack stay in memory |
+| Where each tab was left: selections, scroll, zoom     | Per Workspace, by tab                    | `orchbee:file-overlay:tab-positions:v1`                                 |
 | Picture-in-picture position                           | Global                                   | `orchbee:file-overlay:pip-position:v1`                                  |
+| How diffs show                                        | Global                                   | `orchbee:file-overlay:diff-view:v1`                                     |
+| What the editor's display toggles chose               | Global                                   | `orchbee:code-editor:display:v1`                                        |
 | Commit messages and their history                     | Per Workspace and repository             | `orchbee:source-control:commit-inputs:v1`                               |
 | Closed repositories                                   | Per Workspace                            | `orchbee:source-control:view-state:v1`                                  |
 | Prompt-written choices                                | Global                                   | Settings ([settings](#settings))                                        |
-| Dismissals VS Code keeps outside its settings         | Global                                   | `orchbee:file-bar:dismissed-notices:v1`                                 |
+| Dismissed save conflict help                          | Global                                   | `orchbee:file-saves:conflict-help:v1`                                   |
+| Answered autofetch question                           | Global                                   | `orchbee:source-control:autofetch-question:v1`                          |
 
-Each record follows [browser storage](../../docs/frontend/browser-storage.md): strict Zod; bounded to 50 Workspaces by least recent use, 200 tabs and 2,000 expanded paths per Workspace; local only; never file content; entries of Workspaces that no longer exist are dropped. A Workspace's entry names its Session and machine, outside which its id is not unique.
+Each record follows [browser storage](../../docs/frontend/browser-storage.md): strict Zod; bounded to 50 Workspaces by least recent use, 200 tabs, 100 tab positions and 2,000 expanded paths per Workspace; local only; never file content; entries of Workspaces that no longer exist are dropped. A Workspace's entry names its Session and machine, outside which its id is not unique.
 
 ## Overlay geometry
 

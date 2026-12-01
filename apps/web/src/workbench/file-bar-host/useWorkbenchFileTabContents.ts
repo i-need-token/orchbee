@@ -35,7 +35,7 @@ interface WorkbenchFileTabContentsView {
 /**
  * Keeps the content behind each Workspace's file tabs for this Workbench while its Workspace exists,
  * and gives the shown overlay its Workspace's. New file sessions, as a new connection brings, start
- * every Workspace's content again.
+ * every Workspace's content again, with the tabs where they were.
  */
 export function useWorkbenchFileTabContents({
 	searchEditorsOf,
@@ -49,6 +49,20 @@ export function useWorkbenchFileTabContents({
 		[searchEditorsOf, sessions],
 	);
 	React.useEffect(() => () => registry?.dispose(), [registry]);
+	// A window that hides may go without another word, as may a document that its page leaves.
+	React.useEffect(() => {
+		if (registry === null) return undefined;
+		const onLeave = (): void => registry.keepPositions();
+		const onVisibilityChange = (): void => {
+			if (document.visibilityState === 'hidden') registry.keepPositions();
+		};
+		globalThis.addEventListener('pagehide', onLeave);
+		document.addEventListener('visibilitychange', onVisibilityChange);
+		return () => {
+			globalThis.removeEventListener('pagehide', onLeave);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+		};
+	}, [registry]);
 	React.useEffect(() => {
 		registry?.retain(new Set(workspaces.map((workspace) => workspace.id)));
 	}, [registry, workspaces]);

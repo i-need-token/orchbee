@@ -112,10 +112,22 @@ class FakeDiffEditor {
 	public disposed = false;
 	public line = 1;
 	public model: FakePair | null = null;
+	private changes: [] | null = null;
+	private tellComputed: () => void = () => undefined;
+	private readonly computed = new Promise<void>((resolve) => {
+		this.tellComputed = resolve;
+	});
 	private watches: { dispose(): void }[] = [];
 
+	/** The diff is computed, and the space it takes moves another line into sight. */
+	public computeDiff(line: number): void {
+		this.changes = [];
+		this.line = line;
+		this.tellComputed();
+	}
+
 	public createViewModel(model: FakePair): FakeViewModel {
-		return { dispose: () => undefined, model, waitForDiff: () => new Promise(() => undefined) };
+		return { dispose: () => undefined, model, waitForDiff: () => this.computed };
 	}
 
 	public dispose(): void {
@@ -127,8 +139,8 @@ class FakeDiffEditor {
 		return document.createElement('div');
 	}
 
-	public getLineChanges(): null {
-		return null;
+	public getLineChanges(): [] | null {
+		return this.changes;
 	}
 
 	public getModel(): FakePair | null {
@@ -209,58 +221,65 @@ function shownModel(document: CodeEditorTextDocument<FakeModel>): FakeModel {
 	return state.model;
 }
 
+/** A view over fake editors, and the diffs it shows. */
+function createDiffView() {
+	const editors: FakeDiffEditor[] = [];
+	const runtime = {
+		editor: {
+			createDiffEditor: () => {
+				const created = new FakeDiffEditor();
+				editors.push(created);
+				return created;
+			},
+			MouseTargetType: {},
+		},
+		languages: { getLanguages: () => [] },
+	} as unknown as ComponentProps<typeof CodeEditorDiffView>['runtime'];
+	const viewStates = new CodeEditorViewStates<editor.IDiffEditorViewState>();
+	const container = document.createElement('div');
+	const root = createRoot(container);
+	const show = async (
+		original: CodeEditorTextDocument<FakeModel>,
+		modified: CodeEditorTextDocument<FakeModel>,
+		key: string,
+	): Promise<void> => {
+		await act(async () => {
+			root.render(
+				createElement(
+					OrchbeeI18nProvider,
+					{ locale: 'en-US' },
+					createElement(CodeEditorDiffView, {
+						modified: modified as unknown as CodeEditorTextDocument<editor.ITextModel>,
+						name: key,
+						onShowWhitespace: () => undefined,
+						options: {
+							hideUnchangedRegions: false,
+							ignoreTrimWhitespace: true,
+							renderSideBySide: true,
+							showMoves: false,
+							useInlineViewWhenSpaceIsLimited: true,
+						},
+						original: original as unknown as CodeEditorTextDocument<editor.ITextModel>,
+						runtime,
+						viewStateKey: key,
+						viewStates,
+					}),
+				),
+			);
+		});
+	};
+	return { container, editors, root, show, viewStates };
+}
+
 describe('CodeEditorDiffView', () => {
 	it('moves one diff editor between pairs and lets go of a pair before either side goes', async () => {
-		const editors: FakeDiffEditor[] = [];
-		const runtime = {
-			editor: {
-				createDiffEditor: () => {
-					const created = new FakeDiffEditor();
-					editors.push(created);
-					return created;
-				},
-				MouseTargetType: {},
-			},
-			languages: { getLanguages: () => [] },
-		} as unknown as ComponentProps<typeof CodeEditorDiffView>['runtime'];
-		const viewStates = new CodeEditorViewStates<editor.IDiffEditorViewState>();
+		const { editors, root, show, viewStates } = createDiffView();
 		const head = textDocument(true);
 		const working = textDocument(true);
 		const staged = textDocument(true);
 		const index = textDocument(true);
 		const loading = textDocument(false);
 		await Promise.resolve();
-		const root = createRoot(document.createElement('div'));
-		const show = async (
-			original: CodeEditorTextDocument<FakeModel>,
-			modified: CodeEditorTextDocument<FakeModel>,
-			key: string,
-		): Promise<void> => {
-			await act(async () => {
-				root.render(
-					createElement(
-						OrchbeeI18nProvider,
-						{ locale: 'en-US' },
-						createElement(CodeEditorDiffView, {
-							modified: modified as unknown as CodeEditorTextDocument<editor.ITextModel>,
-							name: key,
-							onShowWhitespace: () => undefined,
-							options: {
-								hideUnchangedRegions: false,
-								ignoreTrimWhitespace: true,
-								renderSideBySide: true,
-								showMoves: false,
-								useInlineViewWhenSpaceIsLimited: true,
-							},
-							original: original as unknown as CodeEditorTextDocument<editor.ITextModel>,
-							runtime,
-							viewStateKey: key,
-							viewStates,
-						}),
-					),
-				);
-			});
-		};
 
 		await show(head, working, 'working');
 		const [only] = editors;
@@ -291,4 +310,31 @@ describe('CodeEditorDiffView', () => {
 		expect(viewStates.get('index')).toEqual({ line: 5 });
 		expect(viewStates.get('working')).toEqual({ line: 12 });
 	});
+
+	it.each([
+		{ input: 'nothing', shown: 40 },
+		{ input: 'keydown', shown: 7 },
+		{ input: 'wheel', shown: 7 },
+	])(
+		'shows a computed diff where it was left, after $input meanwhile',
+		async ({ input, shown }) => {
+			const { container, editors, root, show, viewStates } = createDiffView();
+			const left = { line: 40 } as unknown as editor.IDiffEditorViewState;
+			viewStates.set('working', left);
+			const head = textDocument(true);
+			const working = textDocument(true);
+			await Promise.resolve();
+
+			await show(head, working, 'working');
+			const [only] = editors;
+			const host = container.querySelector('[data-slot="code-editor-diff-view"] > div');
+			if (only === undefined || host === null) throw new Error('The view created no diff editor.');
+			expect(only.line).toBe(40);
+			if (input !== 'nothing') host.dispatchEvent(new Event(input));
+			await act(async () => only.computeDiff(7));
+			expect(only.line).toBe(shown);
+
+			await act(async () => root.unmount());
+		},
+	);
 });

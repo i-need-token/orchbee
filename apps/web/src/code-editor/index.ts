@@ -42,6 +42,12 @@ export type { CodeEditorQuickDiff, CodeEditorQuickDiffKind } from './code-editor
 export type { CodeEditorRangeEdit, CodeEditorRangeEdits } from './code-editor-range-edits';
 export type { CodeEditorLineChange } from './line-change-edits';
 export type { CodeEditorSearchMatch, CodeEditorTextPlace } from './code-editor-search-results';
+export {
+	codeEditorViewPosition,
+	CodeEditorViewPositionSchema,
+	showAtCodeEditorViewPosition,
+	type CodeEditorViewPosition,
+} from './code-editor-view-position';
 export type {
 	CodeEditorSaveOptions,
 	CodeEditorSaveOutcome,

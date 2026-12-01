@@ -57,8 +57,14 @@ export class FileTabContentRegistry {
 		}
 	}
 
+	/** Keeps where every Workspace's tabs are on this device, as the window may be about to go. */
+	public keepPositions(): void {
+		for (const contents of this.contents.values()) contents.keepPositions();
+	}
+
 	/** Lets go of every Workspace's content, as the Workbench or its file sessions go. */
 	public dispose(): void {
+		this.keepPositions();
 		for (const contents of this.contents.values()) contents.dispose();
 		this.contents.clear();
 	}

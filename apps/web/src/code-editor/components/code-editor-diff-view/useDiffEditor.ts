@@ -124,6 +124,7 @@ export function useDiffEditor({
 }: DiffEditorOptions): CreatedDiffEditor | null {
 	const [view, setView] = useState<CreatedDiffEditor | null>(null);
 	const saveShownReference = useRef<() => void>(() => undefined);
+	const restoringReference = useRef<AbortController | null>(null);
 	const announce = useMemoizedFn((handle: CodeEditorDiffHandle | null): void => onHandle?.(handle));
 	const shownOptions = useMemo(
 		(): editor.IDiffEditorOptions => ({
@@ -203,7 +204,10 @@ export function useDiffEditor({
 	}, [compares, view]);
 	const revealsFirstChange = useMemoizedFn((): boolean => reveal === null);
 	useLayoutEffect(() => {
-		if (view === null || original === null || modified === null) return undefined;
+		const element = host.current;
+		if (element === null || view === null || original === null || modified === null) {
+			return undefined;
+		}
 		const { instance, sides } = view;
 		const saveShown = (): void => {
 			const shown = instance.saveViewState();
@@ -216,8 +220,24 @@ export function useDiffEditor({
 		const saved = viewStates.get(viewStateKey);
 		let shows = true;
 		let giveUp = (): void => undefined;
-		if (saved !== undefined) instance.restoreViewState(saved);
-		else if (revealsFirstChange()) {
+		const restoring = new AbortController();
+		restoringReference.current = restoring;
+		if (saved !== undefined) {
+			instance.restoreViewState(saved);
+			// The space a diff gives the lines of one side moves the lines below it, so the view state
+			// counts once more when the diff is computed, unless someone has started to use the sides.
+			for (const type of ['keydown', 'pointerdown', 'wheel']) {
+				element.addEventListener(type, () => restoring.abort(), {
+					capture: true,
+					passive: true,
+					signal: restoring.signal,
+				});
+			}
+			void sides.settled().then((settled) => {
+				if (settled !== null && !restoring.signal.aborted) instance.restoreViewState(saved);
+				restoring.abort();
+			});
+		} else if (revealsFirstChange()) {
 			// A diff computed once the editor compares others is not theirs to show.
 			void sides.settled().then((settled) => {
 				if (shows && settled !== null) {
@@ -226,14 +246,19 @@ export function useDiffEditor({
 			});
 		}
 		saveShownReference.current = saveShown;
+		const stopShowing = viewStates.show(viewStateKey, () =>
+			sides.shows({ modified, original }) ? instance.saveViewState() : null,
+		);
 		return () => {
 			shows = false;
 			giveUp();
+			restoring.abort();
+			stopShowing();
 			language.dispose();
 			saveShownReference.current = () => undefined;
 			if (sides.shows({ modified, original })) saveShown();
 		};
-	}, [modified, original, revealsFirstChange, view, viewStateKey, viewStates]);
+	}, [host, modified, original, revealsFirstChange, view, viewStateKey, viewStates]);
 
 	// After the sides' own effect, so the changes are of the text the right side shows.
 	useLayoutEffect(() => {
@@ -252,6 +277,7 @@ export function useDiffEditor({
 			return undefined;
 		}
 		const { instance } = view;
+		restoringReference.current?.abort();
 		return onceDiffLaidOut(instance, () => {
 			const [first] = reveal.ranges;
 			if (first !== undefined) {

@@ -57,14 +57,21 @@ export function useImageViewer({
 	useLayoutEffect(() => {
 		if (viewer === null || source === null) return undefined;
 		let current = true;
+		let shows = false;
 		void viewer.setSource(source, viewStates.get(viewStateKey)).then((decoded) => {
+			shows = decoded;
 			if (current) setTried({ decoded, viewStateKey });
 		});
+		// Until its own source shows, the viewer shows the one before.
+		const read = (): ImageViewerViewState | null =>
+			shows ? (viewer.getViewState() ?? null) : null;
+		const stopShowing = viewStates.show(viewStateKey, read);
 		return () => {
 			current = false;
+			stopShowing();
 			viewer.cancelPendingSource();
-			const shown = viewer.getViewState();
-			if (shown !== undefined) viewStates.set(viewStateKey, shown);
+			const shown = read();
+			if (shown !== null) viewStates.set(viewStateKey, shown);
 		};
 	}, [source, viewStateKey, viewStates, viewer]);
 

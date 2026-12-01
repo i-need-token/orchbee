@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
+import type { CodeEditorViewPosition } from '../../code-editor';
 import type { FileRecordStorage } from '../../file-session';
 import {
 	createFileOverlayState,
@@ -12,8 +13,19 @@ import {
 	type FileOverlayState,
 	type FileTab,
 } from '../model';
+import {
+	forgetFileTabPositions,
+	readFileTabPositions,
+	writeFileTabPositions,
+} from './file-tab-positions-storage';
 import { FileTabHistory } from './FileTabHistory';
 import { FileTabOpenings } from './FileTabOpenings';
+
+/** Where one Workspace's tabs were left, by their ids, as this device keeps it between runs. */
+interface FileTabPositions {
+	readonly keep: (positions: ReadonlyMap<string, CodeEditorViewPosition>) => void;
+	readonly read: () => ReadonlyMap<string, CodeEditorViewPosition>;
+}
 
 /** One Workspace's overlay: its state to select from and the one way to change it. */
 export interface FileOverlayStore {
@@ -23,6 +35,8 @@ export interface FileOverlayStore {
 	readonly history: FileTabHistory;
 	/** What opens asked of the open tabs' content beyond their files. */
 	readonly openings: FileTabOpenings;
+	/** Null where the device keeps nothing. */
+	readonly positions: FileTabPositions | null;
 	readonly state: Pick<StoreApi<FileOverlayState>, 'getInitialState' | 'getState' | 'subscribe'>;
 }
 
@@ -44,7 +58,10 @@ interface FileOverlayTerminalView {
 
 const NO_EFFECTS: readonly FileOverlayEffect[] = [];
 
-function createFileOverlayStore(initial: FileOverlayState): FileOverlayStore {
+function createFileOverlayStore(
+	initial: FileOverlayState,
+	positions: FileTabPositions | null,
+): FileOverlayStore {
 	const state = createStore<FileOverlayState>()(() => initial);
 	const history = new FileTabHistory(initial.tabs);
 	const openings = new FileTabOpenings();
@@ -63,7 +80,19 @@ function createFileOverlayStore(initial: FileOverlayState): FileOverlayStore {
 		},
 		history,
 		openings,
+		positions,
 		state,
+	};
+}
+
+function filePositionsOf(
+	storage: FileRecordStorage | undefined,
+	workspaceId: string,
+): FileTabPositions | null {
+	if (storage === undefined) return null;
+	return {
+		keep: (positions) => writeFileTabPositions(storage, workspaceId, positions),
+		read: () => readFileTabPositions(storage, workspaceId),
 	};
 }
 
@@ -90,7 +119,10 @@ export class FileOverlayRegistry {
 		let store = this.stores.get(workspaceId);
 		if (store === undefined) {
 			const restored = readFileOverlayTabs(this.storage, workspaceId, this.leftExpandOffered);
-			store = createFileOverlayStore(restored ?? createFileOverlayState(this.leftExpandOffered));
+			store = createFileOverlayStore(
+				restored ?? createFileOverlayState(this.leftExpandOffered),
+				filePositionsOf(this.storage, workspaceId),
+			);
 			store.state.subscribe((state, previous) => {
 				writeFileOverlayTabs(this.storage, workspaceId, state, previous);
 				if (state.tabs.tabs === previous.tabs.tabs) return;
@@ -169,5 +201,8 @@ export class FileOverlayRegistry {
 			gone.add(workspaceId);
 		}
 		forgetFileOverlayTabs(this.storage, [...gone]);
+		if (this.storage !== undefined && gone.size > 0) {
+			forgetFileTabPositions(this.storage, [...gone]);
+		}
 	}
 }

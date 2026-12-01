@@ -1,9 +1,12 @@
 import {
 	codedViewStateKey,
+	codeEditorViewPosition,
 	imagePreviewMimeType,
+	showAtCodeEditorViewPosition,
 	type CodeEditorHeldText,
 	type CodeEditorOverlayDocuments,
 	type CodeEditorOverlayHold,
+	type CodeEditorViewPosition,
 } from '../../code-editor';
 import type {
 	FileGrantSource,
@@ -88,6 +91,27 @@ function isUnsaved(document: FileTabTextDocument): boolean {
 	return state.kind === 'text' && state.unsaved;
 }
 
+/** The key a tab's editors keep their view states under; null for a tab that no next run shows again. */
+function tabViewStateKey({ id, input }: FileTab): string | null {
+	switch (input.kind) {
+		case 'change':
+		case 'commit-diff':
+		case 'multi-diff':
+		case 'stash-diff':
+			return id;
+		case 'file':
+		case 'markdown-preview':
+			return input.resource.key;
+		case 'search-file':
+			return codedViewStateKey(input.resource.key);
+		case 'commit-message':
+		case 'git-output':
+		case 'search-editor':
+		case 'untitled':
+			return null;
+	}
+}
+
 /** Whether a tab shows a file's own text, or a diff with it on the right, which its edits belong to. */
 function showsText({ input }: FileTab, key: string): boolean {
 	return input.kind !== 'search-file' && fileTabFile(input)?.resource.key === key;
@@ -116,8 +140,11 @@ function isSearchInput(
  * Each tab shows whether its text document holds unsaved edits, as VS Code's tab shows its dirty
  * model, and whether its file is gone from disk, as VS Code decorates an orphaned file's tab. A diff
  * shows its right side's; edits to a file on its left that no tab shows open the file's own tab.
+ * A tab that came back first shows where the device last kept that it was left.
  */
 export class FileTabContents {
+	/** The tab that was active last. */
+	private activeId: string | null = null;
 	/** Tabs that show their text's Markdown preview in its place, by Open as Preview or Open With. */
 	private readonly asMarkdownPreview = new Set<string>();
 	/**
@@ -198,7 +225,16 @@ export class FileTabContents {
 	/** Gives the tabs their documents once the code editor has loaded; later calls change nothing. */
 	public attach(create: (lease: FileTabSessionLease) => CodeEditorOverlayDocuments): void {
 		if (this.documents !== null || this.disposed) return;
-		this.documents = create(this.lease);
+		const documents = create(this.lease);
+		this.documents = documents;
+		const positions = this.store.positions?.read();
+		for (const tab of this.store.state.getState().tabs.tabs) {
+			const key = tabViewStateKey(tab);
+			const position = positions?.get(tab.id);
+			if (key !== null && position !== undefined) {
+				showAtCodeEditorViewPosition(documents, key, position);
+			}
+		}
 		const unfollow = [
 			this.store.openings.subscribe(() => this.follow()),
 			this.store.state.subscribe(() => this.follow()),
@@ -564,6 +600,20 @@ export class FileTabContents {
 		this.follow();
 	}
 
+	/** Keeps where the tabs are on this device, for the next run to show them there. */
+	public keepPositions(): void {
+		const { documents } = this;
+		const { positions } = this.store;
+		if (documents === null || positions === null) return;
+		const kept = new Map<string, CodeEditorViewPosition>();
+		for (const tab of this.store.state.getState().tabs.tabs) {
+			const key = tabViewStateKey(tab);
+			const position = key === null ? null : codeEditorViewPosition(documents, key);
+			if (position !== null) kept.set(tab.id, position);
+		}
+		positions.keep(kept);
+	}
+
 	/** Lets go of every document, as the Workspace's tabs go with it. */
 	public dispose(): void {
 		if (this.disposed) return;
@@ -589,6 +639,9 @@ export class FileTabContents {
 		const { documents } = this;
 		if (documents === null || this.retargeting) return;
 		const { tabs } = this.store.state.getState();
+		// The content still shows the tab left, where the person left it.
+		if (tabs.activeId !== this.activeId) this.keepPositions();
+		this.activeId = tabs.activeId;
 		const open = new Set(tabs.tabs.map((tab) => tab.id));
 		// A Map visits on past the entry its loop deletes. The content shows the next tab first, as an
 		// editor whose text goes while it has the keys drops them on the page.

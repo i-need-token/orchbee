@@ -70,7 +70,11 @@ export function CodeEditorMultiDiffView({
 	}, [controller, syncSplitView]);
 	useLayoutEffect(() => {
 		controller.restore(viewStates.get(viewStateKey));
-		return () => viewStates.set(viewStateKey, controller.viewState());
+		const stopShowing = viewStates.show(viewStateKey, () => controller.viewState());
+		return () => {
+			stopShowing();
+			viewStates.set(viewStateKey, controller.viewState());
+		};
 	}, [controller, viewStateKey, viewStates]);
 	useLayoutEffect(() => {
 		if (onHandle === undefined) return undefined;
