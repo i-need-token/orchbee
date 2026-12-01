@@ -207,6 +207,10 @@ interface FileOverlayQuickInput {
 					readonly severity: 'error' | 'info' | 'warning';
 			  } | null>)
 			| undefined;
+		/** What the field opens with. */
+		readonly value?: string | undefined;
+		/** The part of that value selected as the field opens, in place of all of it. */
+		readonly valueSelection?: readonly [start: number, end: number] | undefined;
 	}): Promise<FileOverlayQuickInputOutcome<string>>;
 	pick<Value>(request: {
 		/** The item active first, the first one unless this names another. */

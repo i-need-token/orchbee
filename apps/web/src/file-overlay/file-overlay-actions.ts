@@ -116,6 +116,11 @@ export const FILE_OVERLAY_IMAGE_ACTION_IDS = {
 	zoomOut: 'image-preview.image.zoom-out',
 } as const;
 
+/** What Go to Line's field opens with, as typed after Quick Open's `:`; undefined for nothing. */
+export interface FileOverlayGoToLineInput {
+	readonly value: string;
+}
+
 /** An entry of a file's local history, in the Workspace whose overlay shows it. */
 export interface FileOverlayLocalHistoryInput {
 	readonly entry: string;
@@ -369,6 +374,17 @@ export const fileOverlayLocalHistoryInput: ActionInputValidation<FileOverlayLoca
 			: HISTORY_FAILURE;
 	},
 };
+
+export const fileOverlayGoToLineInput: ActionInputValidation<FileOverlayGoToLineInput | undefined> =
+	{
+		name: 'FileOverlayGoToLineInput',
+		parse: (input) => {
+			if (input === undefined) return { data: undefined, success: true };
+			return isRecord(input) && typeof input['value'] === 'string'
+				? { data: { value: input['value'] }, success: true }
+				: { code: 'expected-file-overlay-go-to-line-input', success: false };
+		},
+	};
 
 const FAILURE = { code: 'expected-file-overlay-open-input', success: false } as const;
 

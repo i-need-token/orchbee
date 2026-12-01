@@ -21,6 +21,7 @@ import type {
 	CodeEditorTextHandle,
 	CodeEditorTextStatus,
 } from '../../../../../../../../../code-editor';
+import { fileOverlayGoToLineInput } from '../../../../../../../../file-overlay-actions';
 import type { FileOverlayEditorHost } from '../../../../../../../file-overlay-contract';
 import { changeEncoding, type FileOverlayInfoRowDocument } from '../utils/changeEncoding';
 import { changeIndentation } from '../utils/changeIndentation';
@@ -32,15 +33,19 @@ import {
 } from '../utils/file-overlay-info-row-commands';
 import { goToLinePrompt } from '../utils/file-overlay-info-row-text';
 
-const COMMANDS: readonly FileOverlayInfoRowCommand[] = [
+const COMMANDS: readonly Exclude<FileOverlayInfoRowCommand, 'goToLine'>[] = [
 	'changeEncoding',
 	'changeEndOfLine',
 	'changeLanguageMode',
-	'goToLine',
 	'selectIndentation',
 ];
 
 const CATEGORY = { id: 'code-editor', title: codeEditorMessages.actionCategory };
+const EXECUTION = {
+	concurrency: 'parallel',
+	concurrencyKey: () => 'code-editor.info-row',
+	mode: 'foreground',
+} as const;
 const ENABLED: ActionAvailability = { kind: 'enabled' };
 const HIDDEN: ActionAvailability = { kind: 'hidden' };
 const CANCELLED: ActionResult<void> = { kind: 'cancelled' };
@@ -143,6 +148,7 @@ export function useFileOverlayInfoRowActions(
 		async (
 			command: FileOverlayInfoRowCommand,
 			context: ActionExecutionContext,
+			goToLineValue: string,
 		): Promise<ActionResult<void>> => {
 			const { document, handle, path } = target;
 			if (handle === null) return SCOPE_CHANGED;
@@ -171,6 +177,8 @@ export function useFileOverlayInfoRowActions(
 							const message = goToLinePrompt(intl, goToLine.describe(value));
 							return Promise.resolve({ message, severity: 'info' });
 						},
+						value: goToLineValue,
+						valueSelection: [goToLineValue.length, goToLineValue.length],
 					});
 					if (outcome.kind === 'cancelled') {
 						goToLine.cancel();
@@ -226,24 +234,36 @@ export function useFileOverlayInfoRowActions(
 		},
 	);
 	useEffect(() => {
-		const registrations = COMMANDS.map((command) =>
+		const registrations = [
+			...COMMANDS.map((command) =>
+				typedRuntime.register(
+					actionScope,
+					defineAction({
+						category: CATEGORY,
+						execution: EXECUTION,
+						getAvailability: (context) => availability(command, context.source),
+						handler: { execute: (context) => execute(command, context, '') },
+						id: FILE_OVERLAY_INFO_ROW_ACTION_IDS[command],
+						input: noActionInput,
+						title: FILE_OVERLAY_INFO_ROW_TITLES[command],
+					}),
+				),
+			),
 			typedRuntime.register(
 				actionScope,
 				defineAction({
 					category: CATEGORY,
-					execution: {
-						concurrency: 'parallel',
-						concurrencyKey: () => 'code-editor.info-row',
-						mode: 'foreground',
+					execution: EXECUTION,
+					getAvailability: (context) => availability('goToLine', context.source),
+					handler: {
+						execute: (context, input) => execute('goToLine', context, input?.value ?? ''),
 					},
-					getAvailability: (context) => availability(command, context.source),
-					handler: { execute: (context) => execute(command, context) },
-					id: FILE_OVERLAY_INFO_ROW_ACTION_IDS[command],
-					input: noActionInput,
-					title: FILE_OVERLAY_INFO_ROW_TITLES[command],
+					id: FILE_OVERLAY_INFO_ROW_ACTION_IDS.goToLine,
+					input: fileOverlayGoToLineInput,
+					title: FILE_OVERLAY_INFO_ROW_TITLES.goToLine,
 				}),
 			),
-		);
+		];
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
