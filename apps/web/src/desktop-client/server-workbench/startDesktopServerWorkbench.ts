@@ -295,7 +295,7 @@ async function run(
 	// no switcher shows.
 	const sessionsClient = new DesktopSessionsClient(sessionsPort);
 	targetWindow.addEventListener('unload', () => sessionsClient.dispose(), { once: true });
-	const sessions = sessionsAskingToLeave(sessionsClient, () => fileHost.askToLeave());
+	const sessions = sessionsAskingToLeave(sessionsClient, () => fileHost.askToLeave('window'));
 	let runtime: ServerWorkbenchRuntime | undefined;
 	// The relaunched window opens at the terminal this one displays, else at its Workspace.
 	const windowUpdate = new DesktopWindowUpdateClient(
@@ -548,7 +548,7 @@ async function run(
 		layoutStorage: storage.preferences,
 		macosTerminalInputSettingsController,
 		machines: machinesAskingToLeave(machines, {
-			askToLeave: () => fileHost.askToLeave(),
+			askToLeave: () => fileHost.askToLeave('machine'),
 			shown: () => surfaces?.shown() ?? null,
 		}),
 		openExternal: (target: string) => {

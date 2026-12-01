@@ -156,6 +156,8 @@ interface UseWorkbenchFileOverlayOptions {
 	/** Drops of files on terminals, which the scrim passes to the terminal it covers. */
 	readonly terminalPathDrops: WorkbenchTerminalPathDrops | undefined;
 	/** The active Workspace; null outside a Workspace. */
+	/** Whether the save question has files to ask about that no tab of the overlays shows. */
+	readonly unsavedElsewhere: boolean;
 	readonly workspaceId: string | null;
 	/** The window's Workspaces, whose overlays live while they exist. */
 	readonly workspaces: readonly WorkbenchWorkspace[];
@@ -338,6 +340,7 @@ export function useWorkbenchFileOverlay({
 	tabContent = NO_TAB_CONTENT,
 	terminalContext,
 	terminalPathDrops,
+	unsavedElsewhere,
 	workspaceId,
 	workspaces,
 }: UseWorkbenchFileOverlayOptions): WorkbenchFileOverlayView {
@@ -757,8 +760,9 @@ export function useWorkbenchFileOverlay({
 	// The components load the first time an overlay shows, or earlier once the File Bar shows: a file
 	// is likely to open from it, and the File Bar over the content closes as one opens, which would
 	// otherwise leave the terminal beneath showing, and taking presses, until they load. Unsaved edits
-	// that come back to another Workspace's tabs load the save question too. Only a load an overlay
-	// waits for reports a failure; a failed early load leaves the next try to the overlay.
+	// that come back to another Workspace's tabs, or wait for another machine, load the save question
+	// too. Only a load an overlay waits for reports a failure; a failed early load leaves the next try to
+	// the overlay.
 	const [earlyLoadFailed, setEarlyLoadFailed] = React.useState(false);
 	const hasUnsavedTabs = useMemoizedFn(() => registry.unsavedTabs().length > 0);
 	const unsaved = React.useSyncExternalStore(
@@ -766,7 +770,7 @@ export function useWorkbenchFileOverlay({
 		hasUnsavedTabs,
 		hasUnsavedTabs,
 	);
-	const loadEarly = (fileBarShown || unsaved) && !earlyLoadFailed;
+	const loadEarly = (fileBarShown || unsaved || unsavedElsewhere) && !earlyLoadFailed;
 	React.useEffect(() => {
 		if ((!shown && !loadEarly) || load.kind !== 'idle') return undefined;
 		let current = true;

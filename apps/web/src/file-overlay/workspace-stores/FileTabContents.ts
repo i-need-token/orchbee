@@ -31,6 +31,7 @@ import {
 	fileTabMoves,
 	fileTabPath,
 	isSearchEditorPath,
+	splitFileTabPath,
 	UNTITLED_FILE_LINE_LENGTH,
 	untitledFileWords,
 	type FileTab,
@@ -592,6 +593,33 @@ export class FileTabContents {
 		if (!open && (input.kind === 'file' || input.kind === 'search-file')) this.restored.add(id);
 		this.store.dispatch({ active, index, input, sticky, type: 'tab-restored' });
 		this.follow();
+	}
+
+	/**
+	 * Takes unsaved edits of a file whose machine is gone, which `heldEdits` gave, as a new file's, in
+	 * front; edits it cannot read bring nothing back.
+	 */
+	public restoreAsNew(held: unknown): void {
+		const parsed = FileTabEditsSchema.safeParse(held);
+		if (this.disposed || !parsed.success) return;
+		const { tabs } = this.store.state.getState().tabs;
+		const { input, text } = parsed.data;
+		const { name } = splitFileTabPath(fileTabPath(input));
+		const file = name === '' ? 'Search.code-search' : name;
+		const untitled = (number: number) =>
+			({ kind: 'untitled', name: number === 1 ? file : `${file}-${String(number)}` }) as const;
+		let number = 1;
+		while (tabs.some((tab) => tab.id === fileTabId(untitled(number)))) number += 1;
+		const taken = untitled(number);
+		this.restoreEdits({
+			...parsed.data,
+			active: true,
+			index: tabs.length,
+			input: taken,
+			sticky: false,
+			text: { ...text, deleted: false },
+		});
+		this.store.dispatch({ id: fileTabId(taken), type: 'tab-activated' });
 	}
 
 	/** Open in Text Editor: the tab shows its file in the text editor while it stays open. */

@@ -10,6 +10,8 @@ import type {
 	DesktopFileHostPort,
 	DesktopHeldEdit,
 	DesktopHeldEdits,
+	DesktopHeldElsewhere,
+	DesktopLeaving,
 	DesktopLocalFileHost,
 	DesktopQuitGuard,
 } from '../../file-session';
@@ -21,7 +23,9 @@ const HeldEditsSchema = z.array(
 	z.strictObject({
 		edit: z.unknown(),
 		machine: z.string().min(1).nullable(),
+		name: z.string(),
 		workspaceId: z.string().min(1),
+		workspaceName: z.string(),
 	}),
 );
 
@@ -34,9 +38,9 @@ interface MachineHeldEdit extends DesktopHeldEdit {
  * The page's end of the file-host port, where the File Bar asks Desktop for what only it does: a
  * Workbench of this computer's Session reaches this computer's file manager through it, and one of
  * another machine's Session downloads to this computer. Either answers Desktop's question about a
- * quit through it, and leaves its unsaved edits to the File Bar that shows its Workspaces next. The
- * page asks the same question before it leaves the Session it shows, and before a reload that cannot
- * keep the edits.
+ * quit through it, and leaves its unsaved edits to the File Bar that shows its machine next, as after
+ * a reload, which shows this computer first. The page asks the same question before it leaves the
+ * Session it shows, and before a reload that cannot keep the edits.
  */
 export class DesktopFileHostClient {
 	/** Edits hold a reload back, which the disconnected status says; its functions keep their identity. */
@@ -47,13 +51,13 @@ export class DesktopFileHostClient {
 			return () => this.#heldBackListeners.delete(listener);
 		},
 	};
-	#ask: (() => Promise<boolean>) | null = null;
+	#ask: ((leaving: DesktopLeaving) => Promise<boolean>) | null = null;
 	/** How many questions about unsaved edits show. */
 	#asking = 0;
 	#disposed = false;
 	readonly #downloads = new DesktopFileDownloadClient((message) => this.#post(message));
-	/** Edits that wait for a File Bar of their Workspace. */
-	#edits: MachineHeldEdit[] = [];
+	/** Edits that wait for a File Bar of their machine. */
+	#edits: readonly MachineHeldEdit[] = [];
 	readonly #editsListeners = new Set<() => void>();
 	readonly #focusWindow = (): void => {
 		this.#post({ type: 'desktop-file-host-focus-requested' });
@@ -63,6 +67,8 @@ export class DesktopFileHostClient {
 	/** What reads the edits each File Bar shows. */
 	readonly #holders = new Set<() => readonly MachineHeldEdit[]>();
 	#lastSaveAsId = 0;
+	/** The edits that wait, which the person chose not to save. */
+	readonly #letGo = new WeakSet<MachineHeldEdit>();
 	readonly #local: DesktopLocalFileHost;
 	readonly #port: MessagePort;
 	readonly #quit: DesktopQuitGuard;
@@ -117,15 +123,16 @@ export class DesktopFileHostClient {
 	}
 
 	/**
-	 * Asks the File Bar about its unsaved work and answers whether what would end it may go ahead.
-	 * Without a File Bar to ask, nothing here holds it; a question that fails keeps the work.
+	 * Asks the File Bar about the unsaved work that what the window leaves would end, and answers whether
+	 * that may go ahead. Without a File Bar to ask, nothing here holds it; a question that fails keeps the
+	 * work.
 	 */
-	async askToLeave(): Promise<boolean> {
+	async askToLeave(leaving: DesktopLeaving): Promise<boolean> {
 		const ask = this.#ask;
 		if (ask === null) return true;
 		this.#asking += 1;
 		try {
-			return await ask();
+			return await ask(leaving);
 		} catch {
 			return false;
 		} finally {
@@ -135,7 +142,7 @@ export class DesktopFileHostClient {
 
 	/** Settles whether the page may reload, asking first about edits it could not keep over it. */
 	askToReload(): Promise<boolean> {
-		return this.#keepsEdits() ? Promise.resolve(true) : this.askToLeave();
+		return this.#keepsEdits() ? Promise.resolve(true) : this.askToLeave('window');
 	}
 
 	/** Leaves the unsaved edits to the window's next document, as this one ends. */
@@ -155,10 +162,23 @@ export class DesktopFileHostClient {
 
 	/** The unsaved edits of one machine's Session, which no other machine's File Bar ever shows. */
 	#editsOf(machine: string | null): DesktopHeldEdits {
-		const of = (workspaceId: string) => (held: MachineHeldEdit) =>
-			held.machine === machine && held.workspaceId === workspaceId;
 		return {
-			has: (workspaceId) => this.#edits.some(of(workspaceId)),
+			drop: (other) => this.#setEdits(this.#edits.filter((held) => held.machine !== other)),
+			elsewhere: () => {
+				const machines = new Map<string | null, MachineHeldEdit[]>();
+				for (const held of this.#edits) {
+					if (held.machine === machine) continue;
+					const edits = machines.get(held.machine);
+					if (edits === undefined) machines.set(held.machine, [held]);
+					else edits.push(held);
+				}
+				return [...machines].map(
+					([other, edits]): DesktopHeldElsewhere => ({
+						edits,
+						machine: other,
+					}),
+				);
+			},
 			hold: (read) => {
 				const reader = (): readonly MachineHeldEdit[] =>
 					read().map((held) => ({ ...held, machine }));
@@ -167,27 +187,48 @@ export class DesktopFileHostClient {
 					if (this.#holders.delete(reader)) this.#keep(reader());
 				};
 			},
+			letGoElsewhere: () => {
+				for (const held of this.#edits) {
+					if (held.machine !== machine) this.#letGo.add(held);
+				}
+			},
 			subscribe: (listener) => {
 				this.#editsListeners.add(listener);
 				return () => this.#editsListeners.delete(listener);
 			},
 			take: (workspaceId) => {
-				const taken = of(workspaceId);
-				const edits = this.#edits.filter(taken);
-				this.#edits = this.#edits.filter((held) => !taken(held));
-				return edits.map(({ edit }) => edit);
+				const taken = this.#edits.filter(
+					(held) => held.machine === machine && held.workspaceId === workspaceId,
+				);
+				this.#setEdits(this.#edits.filter((held) => !taken.includes(held)));
+				return taken.map(({ edit }) => edit);
+			},
+			waiting: () => {
+				const names = new Map<string, string>();
+				for (const held of this.#edits) {
+					if (held.machine === machine) names.set(held.workspaceId, held.workspaceName);
+				}
+				return [...names].map(([workspaceId, workspaceName]) => ({ workspaceId, workspaceName }));
 			},
 		};
 	}
 
+	/** Every edit the window's next document would show. */
 	#everyEdit(): readonly MachineHeldEdit[] {
-		return [...this.#edits, ...[...this.#holders].flatMap((read) => read())];
+		return [
+			...this.#edits.filter((held) => !this.#letGo.has(held)),
+			...[...this.#holders].flatMap((read) => read()),
+		];
 	}
 
 	/** Edits a File Bar left, or the window's last document did, wait for the next File Bar. */
 	#keep(edits: readonly MachineHeldEdit[]): void {
-		if (edits.length === 0) return;
-		this.#edits.push(...edits);
+		this.#setEdits([...this.#edits, ...edits]);
+	}
+
+	#setEdits(edits: readonly MachineHeldEdit[]): void {
+		if (edits.length === this.#edits.length) return;
+		this.#edits = edits;
 		for (const listener of this.#editsListeners) listener();
 	}
 
@@ -231,7 +272,7 @@ export class DesktopFileHostClient {
 			}
 			case 'desktop-file-host-quit-requested': {
 				const { quitId } = message;
-				void this.askToLeave().then((proceed) =>
+				void this.askToLeave('window').then((proceed) =>
 					this.#post({ proceed, quitId, type: 'desktop-file-host-quit-answered' }),
 				);
 				break;

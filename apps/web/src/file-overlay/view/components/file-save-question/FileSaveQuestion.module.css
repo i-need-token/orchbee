@@ -23,7 +23,8 @@
 }
 
 /* VS Code leaves one blank line between the files and what not saving loses. */
-.files + .consequence {
+.files + .consequence,
+.consequence + .consequence {
 	margin-block-start: var(--ob-ref-space-2);
 }
 

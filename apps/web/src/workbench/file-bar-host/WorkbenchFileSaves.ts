@@ -82,6 +82,8 @@ export class WorkbenchFileSaves {
 	private readonly helps = new Map<string, AbortController>();
 	private helpHidden: boolean;
 	private readonly options: WorkbenchFileSavesOptions;
+	/** The files whose last save failed because the connection to their machine was lost. */
+	private readonly unreachable = new Set<string>();
 
 	public constructor(options: WorkbenchFileSavesOptions) {
 		this.options = options;
@@ -114,6 +116,7 @@ export class WorkbenchFileSaves {
 		const outcome = await target.document.save({ ...options, overwrite, rewrite });
 		if (outcome.kind !== 'failed') return outcome;
 		const { code } = outcome.error;
+		this.noteFailure(target, code);
 		if (fromConflict && code === 'content-newer') this.showConflictHelp(target);
 		else if (code !== 'cancelled') this.saveFailed(target, code);
 		return outcome;
@@ -133,11 +136,17 @@ export class WorkbenchFileSaves {
 	): void {
 		this.withdraw(target);
 		if (code === 'cancelled') return;
+		this.noteFailure(target, code);
 		const choice: SaveChoice =
 			code === 'read-only'
 				? [fileOverlayMessages.saveErrorOverwrite, () => write(true)]
 				: [fileOverlayMessages.saveErrorRetry, () => write(false)];
 		this.show(target, saveFailure(code), [choice], splitFileTabPath(path).name);
+	}
+
+	/** Whether the file's last save failed because the connection to its machine was lost. */
+	public isUnreachable(target: WorkbenchFileSaveTarget): boolean {
+		return this.unreachable.has(cardKey(target));
 	}
 
 	/** Withdraws the help of every conflict's diff, as VS Code does once one conflict is resolved. */
@@ -165,6 +174,9 @@ export class WorkbenchFileSaves {
 				cards.delete(key);
 				card.abort();
 			}
+		}
+		for (const key of this.unreachable) {
+			if (key.startsWith(`${workspaceId}:`)) this.unreachable.delete(key);
 		}
 	}
 
@@ -260,9 +272,14 @@ export class WorkbenchFileSaves {
 		});
 	}
 
+	private noteFailure(target: WorkbenchFileSaveTarget, code: FileError['code']): void {
+		if (code === 'remote-disconnected') this.unreachable.add(cardKey(target));
+	}
+
 	private withdraw(target: WorkbenchFileSaveTarget): void {
 		const key = cardKey(target);
 		this.cards.get(key)?.abort();
 		this.cards.delete(key);
+		this.unreachable.delete(key);
 	}
 }

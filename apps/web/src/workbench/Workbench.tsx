@@ -306,6 +306,7 @@ export function Workbench({
 		fileSessionPort,
 		layoutStorage,
 		openExternal,
+		otherMachines,
 		projectWorkspaceRuntime,
 		scopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
@@ -1138,8 +1139,10 @@ export function Workbench({
 			{fileBarView === null || FileSaveQuestion === null ? null : (
 				<FileSaveQuestion
 					files={fileBarView.saveQuestion.files}
+					notes={fileBarView.saveQuestion.notes}
 					onDecide={fileBarView.saveQuestion.onDecide}
 					open={fileBarView.saveQuestion.open}
+					savable={fileBarView.saveQuestion.savable}
 				/>
 			)}
 			{fileBarView === null || fileBarGitSession === null || FileBarGitSession === null ? null : (

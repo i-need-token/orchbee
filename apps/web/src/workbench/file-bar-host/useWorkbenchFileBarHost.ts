@@ -10,7 +10,11 @@ import {
 	SearchEditor,
 	type TextSearchSeed,
 } from '../../file-search';
-import { FileSessionRegistry, type FileRecordStorage } from '../../file-session';
+import {
+	FileSessionRegistry,
+	type DesktopHeldEdit,
+	type FileRecordStorage,
+} from '../../file-session';
 import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
 import { useWorkbenchNotificationQueue } from '../components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
 import { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
@@ -21,6 +25,7 @@ import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTermi
 import { useWorkbenchBlame } from './useWorkbenchBlame';
 import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
 import { useWorkbenchCommitMessages } from './useWorkbenchCommitMessages';
+import { useWorkbenchEditsElsewhere } from './useWorkbenchEditsElsewhere';
 import { useWorkbenchExplorerCreate } from './useWorkbenchExplorerCreate';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileEditors } from './useWorkbenchFileEditors';
@@ -58,6 +63,8 @@ import { WorkbenchGitSessions } from './WorkbenchGitSessions';
 import { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
 import { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections';
 
+const subscribeToNothing = (): (() => void) => () => undefined;
+
 /**
  * Everything of the File Bar a Workbench shows: the File Bar itself, each Workspace's file overlay
  * and its editors, the file sessions they share with terminal file links and Quick Open, drops of
@@ -70,6 +77,7 @@ export function useWorkbenchFileBarHost({
 	fileSessionPort,
 	layoutStorage,
 	openExternal,
+	otherMachines,
 	projectWorkspaceRuntime,
 	scopedShortcutBindings,
 	shortcutBindings,
@@ -201,6 +209,13 @@ export function useWorkbenchFileBarHost({
 	const fileBarShortcutBindings =
 		scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform);
 	const localFileHost = desktopFileHost?.local ?? null;
+	const heldEdits = desktopFileHost?.edits;
+	const editsWaitElsewhere = (): boolean => (heldEdits?.elsewhere().length ?? 0) > 0;
+	const unsavedElsewhere = React.useSyncExternalStore(
+		heldEdits?.subscribe ?? subscribeToNothing,
+		editsWaitElsewhere,
+		editsWaitElsewhere,
+	);
 	const focusWindow = useMemoizedFn(() => {
 		if (desktopFileHost === undefined) window.focus();
 		else desktopFileHost.focusWindow();
@@ -232,6 +247,7 @@ export function useWorkbenchFileBarHost({
 		tabContent: lateTabContent,
 		terminalContext: view.terminalContext,
 		terminalPathDrops,
+		unsavedElsewhere,
 		workspaceId,
 		workspaces: view.projectWorkspaceState.workspaces,
 	});
@@ -427,7 +443,21 @@ export function useWorkbenchFileBarHost({
 		unsavedTabs: fileOverlay.unsavedTabs,
 		workspaces: view.projectWorkspaceState.workspaces,
 	});
+	const openAsNew = useMemoizedFn((held: readonly DesktopHeldEdit[]): boolean => {
+		const contents =
+			workspaceId === null ? null : fileTabContents.of(workspaceId, tabsOf(workspaceId).store);
+		for (const { edit } of held) contents?.restoreAsNew(edit);
+		return contents !== null;
+	});
+	const editsElsewhere = useWorkbenchEditsElsewhere({
+		edits: heldEdits,
+		notifications,
+		openAsNew,
+		otherMachines,
+	});
 	const { leaveWorkspaces, question: saveQuestion } = useWorkbenchSaveQuestion({
+		edits: heldEdits,
+		elsewhere: editsElsewhere,
 		operations: fileOperations,
 		questions,
 		quit: desktopFileHost?.quit,
@@ -438,10 +468,10 @@ export function useWorkbenchFileBarHost({
 	});
 	useWorkbenchHeldEdits({
 		contentsOf,
-		edits: desktopFileHost?.edits,
+		edits: heldEdits,
+		goneWorkspaces,
 		startContents: fileTabContents.of,
 		unsavedTabs: fileOverlay.unsavedTabs,
-		workspaceIds,
 		workspaceTabs: tabsOf,
 	});
 	useWorkbenchSearchUndo({

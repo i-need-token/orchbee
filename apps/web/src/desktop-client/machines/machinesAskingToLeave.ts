@@ -2,7 +2,7 @@ import type { TerminalSettingsMachines } from '../../terminal-settings-surface';
 
 /** What the window shows, and how it asks about unsaved edits before it leaves that. */
 interface MachineLeaving {
-	/** Asks about the window's unsaved edits, and answers whether to go ahead. */
+	/** Asks about the unsaved edits of the Session the window shows, and answers whether to go ahead. */
 	readonly askToLeave: () => Promise<boolean>;
 	/** The machine whose Session the window shows; null for this computer. */
 	readonly shown: () => string | null;

@@ -226,7 +226,7 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 		if (!edits.unsaved || machine === (this.#surface?.machine ?? LOCAL_MACHINE)) {
 			return this.#land(choice);
 		}
-		void edits.askToLeave().then((proceed) => {
+		void edits.askToLeave('machine').then((proceed) => {
 			if (!proceed || this.#choice !== choice) return;
 			// Its connection may have ended while the question showed.
 			if (this.#land(choice)) return;
