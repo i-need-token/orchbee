@@ -320,6 +320,13 @@ device keeps the same, except that the search keeps to changed files, so a later
 boxes as they were left, and as VS Code's view comes back without results, they search only once asked
 to.
 
+Both records, `orchbee:file-search:search-view:v1` and `orchbee:file-search:quick-open-history:v1`, may
+live in [browser storage](../../../docs/frontend/browser-storage.md) for the reasons the editor's
+[find history](code-editor.md#find-history) may: they stay on this device, losing them only empties the
+boxes and the list, their modules bound them, and a Workspace's entry goes with it. They hold what the
+person typed into the boxes and the paths of files the person opened, never a file's text or what a
+search found.
+
 A search editor is a file tab whose text is the results of its own search. The overlay shows and saves
 that text and knows the rest only as the `FileTabSearchEditor` the host makes for the tab from
 `src/file-search/`, which shares what its boxes held before with the Workspace's others. Its

@@ -86,6 +86,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Timeline filters                                      | Global                                   | `orchbee:file-timeline:excluded-sources:v1`                                                |
 | Search view boxes, what they held, results' layout    | Per Workspace                            | `orchbee:file-search:search-view:v1`                                                       |
 | Quick Open history                                    | Per Workspace                            | `orchbee:file-search:quick-open-history:v1`                                                |
+| What the find widgets' boxes held                     | Per Workspace                            | `orchbee:code-editor:find-history:v1`                                                      |
 | Tree expansion                                        | Per Workspace, keyed by absolute path    | `orchbee:file-explorer:expanded-folders:v1`                                                |
 | Tree selection, focus, scroll                         | Per Workspace and root                   | Memory                                                                                     |
 | Overlay mode, tier, tabs, active tab                  | Per Workspace                            | `orchbee:file-overlay:tabs:v1`; MRU, the reopen stack and the selected tabs stay in memory |
@@ -101,7 +102,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Dismissed save conflict help                          | Global                                   | `orchbee:file-saves:conflict-help:v1`                                                      |
 | Answered autofetch question                           | Global                                   | `orchbee:source-control:autofetch-question:v1`                                             |
 
-Each record follows [browser storage](../../docs/frontend/browser-storage.md): strict Zod; bounded to 50 Workspaces by least recent use, 200 tabs, 100 tab positions and 2,000 expanded paths per Workspace; local only; never file content; entries of Workspaces that no longer exist are dropped. A Workspace's entry names its Session and machine, outside which its id is not unique.
+Each record follows [browser storage](../../docs/frontend/browser-storage.md): strict Zod; bounded to 50 Workspaces by least recent use, 200 tabs, 100 tab positions, 100 texts of each find box and 2,000 expanded paths per Workspace; local only; never file content; entries of Workspaces that no longer exist are dropped. A Workspace's entry names its Session and machine, outside which its id is not unique.
 
 ## Overlay geometry
 

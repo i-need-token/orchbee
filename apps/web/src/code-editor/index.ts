@@ -29,6 +29,12 @@ export {
 	type CodeEditorDisplayStorage,
 } from './code-editor-display-storage';
 export { codeEditorFileLinks, type CodeEditorFileLink } from './code-editor-file-links';
+export { codeEditorFindHistory } from './code-editor-find-history';
+export {
+	forgetCodeEditorFindHistory,
+	readCodeEditorFindHistory,
+	writeCodeEditorFindHistory,
+} from './code-editor-find-history-storage';
 export { codeEditorFontZoom } from './code-editor-font-zoom';
 export {
 	CodeEditorHeldTextSchema,

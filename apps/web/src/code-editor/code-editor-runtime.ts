@@ -2,12 +2,15 @@
  * What `loadCodeEditor` resolves to: Monaco as `monaco-entry.ts` composes it, with the JSON
  * languages, the commit message's, the log's, the makefile's, VS Code's first lines and the search
  * results' declared, the editor theme following the document's and the editor zoom the page's from
- * the first load on, links to files going to the page's, and the documents and views that show files
- * in it, which load with the editor rather than in the main bundle. Kept apart from `monaco-entry.ts`
- * so the modules it composes can take Monaco's types from there without an import cycle.
+ * the first load on, what find widgets held and links to files going to the page's, and the documents
+ * and views that show files in it, which load with the editor rather than in the main bundle. Kept
+ * apart from `monaco-entry.ts` so the modules it composes can take Monaco's types from there without
+ * an import cycle.
  */
 import { codeEditorFileLinks, followCodeEditorFileLinks } from './code-editor-file-links';
+import { codeEditorFindHistory } from './code-editor-find-history';
 import { codeEditorFontZoom } from './code-editor-font-zoom';
+import { followCodeEditorFindHistory } from './followCodeEditorFindHistory';
 import { followCodeEditorFontZoom } from './followCodeEditorFontZoom';
 import { followCodeEditorTheme } from './followCodeEditorTheme';
 import { registerGitCommitLanguage } from './git-commit-language';
@@ -18,6 +21,8 @@ import { registerLogLanguage } from './registerLogLanguage';
 import { registerMakefileLanguage } from './registerMakefileLanguage';
 import { registerSearchResultLanguage } from './search-result-language';
 
+// Monaco takes the page's storage only before its other calls.
+followCodeEditorFindHistory(codeEditorFindHistory, { editor });
 registerGitCommitLanguage(languages);
 registerJsonLanguages(languages);
 registerLogLanguage(languages);

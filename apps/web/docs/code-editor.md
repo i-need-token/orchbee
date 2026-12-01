@@ -154,6 +154,22 @@ Monaco's context menu stays off, so the editor's menu looks and behaves as the p
 menus do. The overlay shows VS Code's editor context menu with the items the editor offers; a parity
 test holds it to VS Code's menu at the pinned commit and names each item it leaves out.
 
+## Find history
+
+Monaco keeps what its find widgets' boxes held in one history of each box for the page, in its
+storage service. It takes a page's own storage service only with the first editor, made before
+anything else needs its services, so `followCodeEditorFindHistory` runs before the runtime's other
+calls and makes an editor that never shows. Its `CodeEditorStorageService` holds what Monaco stores
+in memory, as Monaco's own does, apart from those two histories: they are the shown Workspace's, as
+VS Code's are the workspace's, with VS Code's 100 texts of each box at most. A find widget that a
+change of Workspace leaves showing offers the other Workspace's texts until a text joins its own.
+
+The record may live in [browser storage](../../../docs/frontend/browser-storage.md): it stays on this
+device, losing it only empties what the boxes offer, `code-editor-find-history-storage.ts` bounds it,
+and it goes with its Workspace. It holds only what the person typed into the find widgets of file
+editors. The commit box has no find widget, and nothing asks for a password or passphrase in a Monaco
+editor.
+
 ## Multi-diff
 
 `CodeEditorMultiDiffView` lists many files' diffs in one scrolling view, laid out as VS Code's
@@ -262,5 +278,8 @@ the [File Bar host](workbench.md#file-bar-host).
    Linux user agent, since Monaco takes the operating system from it. Update `codeEditorKeyChords.ts`
    by the rules its comment states, and confirm that each `code-editor` row in
    `WORKBENCH_SCOPED_SHORTCUTS` still names the command Monaco binds to its `Mod+K` key.
-6. Run a production build, load the editor in a Desktop window and confirm that the console
+6. Confirm that the find widgets still keep their histories under the keys in
+   `CodeEditorStorageService.ts` and call no storage method it lacks, and that a text found in a file
+   is offered again after a reload.
+7. Run a production build, load the editor in a Desktop window and confirm that the console
    reports no content security violation, then update the sizes above.

@@ -35,6 +35,7 @@ import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchFileTabPaths } from './useWorkbenchFileTabPaths';
+import { useWorkbenchFindHistory } from './useWorkbenchFindHistory';
 import { useWorkbenchGoneWorkspaces } from './useWorkbenchGoneWorkspaces';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
 import { useWorkbenchLocalHistory } from './useWorkbenchLocalHistory';
@@ -363,6 +364,7 @@ export function useWorkbenchFileBarHost({
 		storage: recordStorage,
 		workspaceIds,
 	});
+	useWorkbenchFindHistory({ storage: recordStorage, workspaceId, workspaceIds });
 	const searchEditors = useWorkbenchSearchEditors({
 		actionScope: view.actionScope,
 		contentsOf: fileTabContents.of,
