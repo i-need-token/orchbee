@@ -91,7 +91,7 @@ export function ScmGraphSection({
 		scope,
 		sourceControl,
 	});
-	const menu = useScmTreeMenu();
+	const menu = useScmTreeMenu(treeReference);
 	const openTab = useMemoizedFn((input: ScmOpenTabInput) => {
 		// The tree turned a click or a key into the open, so the section runs the Action itself.
 		runtime.execute(FILE_OVERLAY_ACTION_IDS.openFile, input, { scope, source: 'programmatic' });
@@ -124,7 +124,6 @@ export function ScmGraphSection({
 				)
 			}
 			toolsStay
-			treeReference={treeReference}
 			onFocus={onFocus}
 			onToggle={onToggle}
 		>

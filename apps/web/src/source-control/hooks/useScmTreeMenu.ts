@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
+import { useMenuChoice, type MenuChoice } from '../../view-section';
 import type { SourceControlMenuGroup } from '../types/source-control-menu';
 
 /**
@@ -8,7 +9,7 @@ import type { SourceControlMenuGroup } from '../types/source-control-menu';
  * for the row; the menu's trigger around the tree then hears the same request and opens it, unless
  * the menu is empty, as VS Code shows nothing where a row offers nothing.
  */
-export interface ScmTreeMenu {
+export interface ScmTreeMenu extends MenuChoice {
 	/** The menu the last request asked for. */
 	readonly groups: readonly SourceControlMenuGroup[];
 	/** The trigger's handler: keeps a request whose menu is empty from opening it. */
@@ -17,7 +18,8 @@ export interface ScmTreeMenu {
 	readonly show: (groups: readonly SourceControlMenuGroup[]) => void;
 }
 
-export function useScmTreeMenu(): ScmTreeMenu {
+export function useScmTreeMenu(treeReference: React.RefObject<HTMLElement | null>): ScmTreeMenu {
+	const choice = useMenuChoice(treeReference);
 	const [groups, setGroups] = React.useState<readonly SourceControlMenuGroup[]>([]);
 	const asked = React.useRef<readonly SourceControlMenuGroup[] | null>(null);
 	const show = useMemoizedFn((next: readonly SourceControlMenuGroup[]) => {
@@ -31,5 +33,5 @@ export function useScmTreeMenu(): ScmTreeMenu {
 			if (next === null || next.length === 0) event.preventBaseUIHandler();
 		},
 	);
-	return { groups, onTriggerContextMenu, show };
+	return { ...choice, groups, onTriggerContextMenu, show };
 }

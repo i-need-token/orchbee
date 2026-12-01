@@ -51,7 +51,7 @@ export function TimelineTools({ commands, state }: TimelineToolsProps): ReactNod
 			<ViewSectionMenuTool
 				icon='filter'
 				label={intl.formatMessage(fileTimelineMessages.filter)}
-				menu={() => (
+				menu={(choose) => (
 					<DropdownMenuGroup>
 						{state.sources.map(({ id, title }) => {
 							const command = {
@@ -63,7 +63,7 @@ export function TimelineTools({ commands, state }: TimelineToolsProps): ReactNod
 									checked={commands.offered(command, 'menu')?.checked === true}
 									closeOnClick
 									key={id}
-									onCheckedChange={() => commands.run(command, 'menu')}
+									onCheckedChange={() => choose(() => commands.run(command, 'menu'))}
 								>
 									{intl.formatMessage(title)}
 								</DropdownMenuCheckboxItem>
@@ -75,7 +75,7 @@ export function TimelineTools({ commands, state }: TimelineToolsProps): ReactNod
 			<ViewSectionMenuTool
 				icon='ellipsis'
 				label={intl.formatMessage(fileTimelineMessages.moreActions)}
-				menu={() =>
+				menu={(choose) =>
 					more
 						.map(({ actionId, label }) => ({
 							command: { actionId, input: undefined },
@@ -85,7 +85,7 @@ export function TimelineTools({ commands, state }: TimelineToolsProps): ReactNod
 						.map(({ command, label }, index) => (
 							<DropdownMenuGroup key={command.actionId}>
 								{index > 0 ? <DropdownMenuSeparator /> : null}
-								<DropdownMenuItem onClick={() => commands.run(command, 'menu')}>
+								<DropdownMenuItem onClick={() => choose(() => commands.run(command, 'menu'))}>
 									{label}
 								</DropdownMenuItem>
 							</DropdownMenuGroup>

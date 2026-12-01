@@ -18,6 +18,7 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import type { MenuChoice } from '../../../view-section';
 import type { SourceControlMenuGroup } from '../../types/source-control-menu';
 
 const PARTS = {
@@ -44,6 +45,8 @@ const PARTS = {
 } as const;
 
 interface ScmMenuGroupsProps {
+	/** Takes what a chosen row runs. */
+	readonly choose: MenuChoice['choose'];
 	readonly groups: readonly SourceControlMenuGroup[];
 	/** The kind of menu that holds the rows. */
 	readonly menu: keyof typeof PARTS;
@@ -53,7 +56,7 @@ interface ScmMenuGroupsProps {
  * A Source Control menu's rows as VS Code draws them: text without icons, in groups with a separator
  * between each two, a choice group's choice in force checked, and submenus of the same.
  */
-export function ScmMenuGroups({ groups, menu }: ScmMenuGroupsProps): React.ReactNode {
+export function ScmMenuGroups({ choose, groups, menu }: ScmMenuGroupsProps): React.ReactNode {
 	const { Group, Item, RadioGroup, RadioItem, Separator, Sub, SubContent, SubTrigger } =
 		PARTS[menu];
 	return groups.map((group, index) => (
@@ -67,7 +70,7 @@ export function ScmMenuGroups({ groups, menu }: ScmMenuGroupsProps): React.React
 							closeOnClick
 							disabled={row.disabled}
 							value={row.id}
-							onClick={row.onSelect}
+							onClick={() => choose(row.onSelect)}
 						>
 							{row.label}
 						</RadioItem>
@@ -80,11 +83,11 @@ export function ScmMenuGroups({ groups, menu }: ScmMenuGroupsProps): React.React
 							<Sub key={row.id}>
 								<SubTrigger>{row.label}</SubTrigger>
 								<SubContent>
-									<ScmMenuGroups groups={row.groups} menu={menu} />
+									<ScmMenuGroups choose={choose} groups={row.groups} menu={menu} />
 								</SubContent>
 							</Sub>
 						) : (
-							<Item key={row.id} disabled={row.disabled} onClick={row.onSelect}>
+							<Item key={row.id} disabled={row.disabled} onClick={() => choose(row.onSelect)}>
 								{row.label}
 							</Item>
 						),

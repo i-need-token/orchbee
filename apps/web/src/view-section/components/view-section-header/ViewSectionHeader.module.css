@@ -85,13 +85,12 @@
 	flex: 0 1 auto;
 	gap: var(--ob-ref-space-0-5);
 	margin-inline-start: auto;
-	visibility: hidden;
 }
 
 /* VS Code shows a pane's title Actions while the pointer or focus is anywhere in the pane, or, for
-   some panes, all the while; and here while a menu that one of them opened shows. */
-[data-view-section]:is(:hover, :focus-within) .tools,
-.tools[data-stay],
-.tools:has([data-popup-open]) {
-	visibility: visible;
+   some panes, all the while; and here while a menu that one of them opened shows. One that does not
+   show can still take the keys back, as from a picker it opened. */
+[data-view-section]:not(:hover, :focus-within) .tools:not([data-stay], :has([data-popup-open])) {
+	opacity: 0;
+	pointer-events: none;
 }

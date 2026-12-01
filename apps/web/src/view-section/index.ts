@@ -6,3 +6,4 @@ export type {
 export { ViewSectionMenuTool } from './components/view-section-menu-tool/ViewSectionMenuTool';
 export { ViewSectionSash } from './components/view-section-sash/ViewSectionSash';
 export { ViewSectionTool } from './components/view-section-tool/ViewSectionTool';
+export { useMenuChoice, type MenuChoice } from './useMenuChoice';

@@ -17,7 +17,7 @@ export function ScmChangesMenu({ groups }: ScmChangesMenuProps): React.ReactNode
 		<ViewSectionMenuTool
 			icon='ellipsis'
 			label={intl.formatMessage(sourceControlMessages.moreActions)}
-			menu={() => <ScmMenuGroups groups={groups()} menu='dropdown' />}
+			menu={(choose) => <ScmMenuGroups choose={choose} groups={groups()} menu='dropdown' />}
 		/>
 	);
 }

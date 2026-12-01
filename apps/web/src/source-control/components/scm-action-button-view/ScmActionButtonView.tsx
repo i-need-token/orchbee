@@ -27,6 +27,7 @@ import type {
 	ScmActionButtonTitle,
 	ScmActionButtonTooltip,
 } from '../../model/scm-action-button';
+import { useMenuChoice } from '../../../view-section';
 import { scmSyncTooltipText } from '../../utils/scmSyncTooltipText';
 import styles from './ScmActionButtonView.module.css';
 
@@ -109,6 +110,8 @@ export function ScmActionButtonView({
 }: ScmActionButtonViewProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const [open, setOpen] = React.useState(false);
+	const dropdownReference = React.useRef<HTMLButtonElement>(null);
+	const { choose, finalFocus } = useMenuChoice(dropdownReference);
 	const { enabled, primary, secondary } = button;
 	const tooltip = tooltipText(intl, primary.tooltip);
 	const moreActions = intl.formatMessage(sourceControlMessages.moreActions);
@@ -170,6 +173,7 @@ export function ScmActionButtonView({
 												aria-label={moreActions}
 												className={styles['dropdown']}
 												disabled={!enabled}
+												ref={dropdownReference}
 												type='button'
 											/>
 										}
@@ -181,13 +185,16 @@ export function ScmActionButtonView({
 							<TooltipContent side='bottom'>{moreActions}</TooltipContent>
 						</Tooltip>
 						{open ? (
-							<DropdownMenuContent align='end'>
+							<DropdownMenuContent align='end' finalFocus={finalFocus}>
 								{secondary.map((items, index) => (
 									<React.Fragment key={items[0]?.title.kind ?? index}>
 										{index > 0 ? <DropdownMenuSeparator /> : null}
 										<DropdownMenuGroup>
 											{items.map((item) => (
-												<DropdownMenuItem key={item.title.kind} onClick={() => onRun(item.command)}>
+												<DropdownMenuItem
+													key={item.title.kind}
+													onClick={() => choose(() => onRun(item.command))}
+												>
 													{titleText(intl, item.title)}
 												</DropdownMenuItem>
 											))}

@@ -243,8 +243,8 @@ export function SourceControl({
 		return scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, rowCommands, state });
 	});
 	const menus = useScmMenuGroups({ commands, gitMenu, model, rowCommands });
-	const repositoriesMenu = useScmTreeMenu();
-	const changesMenu = useScmTreeMenu();
+	const repositoriesMenu = useScmTreeMenu(repositoriesTree);
+	const changesMenu = useScmTreeMenu(changesTree);
 	const { resize, sections, toggle } = useScmSections(storage);
 	const sashes = useScmSashes({ changesTree, graphTree, repositoriesTree, resize, sections });
 	const activeRepository = useScmActiveRepository({ activeFile, model, state });
@@ -387,7 +387,6 @@ export function SourceControl({
 						/>
 					)
 				}
-				treeReference={repositoriesTree}
 				onFocus={focusTracking.onRepositoriesFocus}
 				onToggle={() => toggle('repositories')}
 			>
@@ -434,7 +433,6 @@ export function SourceControl({
 						<ScmChangesMenu groups={titleMenu} />
 					</>
 				}
-				treeReference={changesTree}
 				onFocus={focusTracking.onChangesFocus}
 				onToggle={() => toggle('changes')}
 			>

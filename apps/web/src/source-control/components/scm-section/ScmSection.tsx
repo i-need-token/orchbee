@@ -1,6 +1,6 @@
 import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 
 import { ViewSectionHeader, type ViewSectionBadge } from '../../../view-section';
 import type { ScmTreeMenu } from '../../hooks/useScmTreeMenu';
@@ -24,7 +24,6 @@ interface ScmSectionProps {
 	readonly tools: ReactNode;
 	/** Whether the title's Actions show without the pointer or focus in the section. */
 	readonly toolsStay?: boolean | undefined;
-	readonly treeReference: RefObject<HTMLDivElement | null>;
 }
 
 /** A section of Source Control: VS Code's pane header over a tree with the menu of its rows. */
@@ -39,7 +38,6 @@ export function ScmSection({
 	title,
 	tools,
 	toolsStay,
-	treeReference,
 }: ScmSectionProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
@@ -68,9 +66,7 @@ export function ScmSection({
 					>
 						{children}
 					</ContextMenuTrigger>
-					{menu.groups.length === 0 ? null : (
-						<ScmContextMenuContent finalFocus={treeReference} groups={menu.groups} />
-					)}
+					{menu.groups.length === 0 ? null : <ScmContextMenuContent menu={menu} />}
 				</ContextMenu>
 			)}
 		</section>
