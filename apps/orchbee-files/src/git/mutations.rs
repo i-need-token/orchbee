@@ -314,7 +314,7 @@ pub(super) fn commit(
                 .checked(Classifier::General)
         })?;
     }
-    let committed = if rebase_waits(found) {
+    let committed = if rebase_commit(found).is_some() {
         retried(context, || {
             let mut command = found.command(Access::Write, context.relay);
             command
@@ -381,13 +381,15 @@ fn commit_arguments(commit: &Commit) -> (Vec<&'static str>, Vec<u8>) {
     (arguments, input)
 }
 
-/// Whether a rebase stopped at a commit that a commit continues, as VS Code's rebase commit
-/// reads it: a rebase folder and a readable `REBASE_HEAD`.
-fn rebase_waits(found: &Found) -> bool {
+/// The commit a rebase stopped at, which a commit continues, as VS Code's rebase commit reads it:
+/// what `REBASE_HEAD` names beside a rebase folder.
+pub(super) fn rebase_commit(found: &Found) -> Option<String> {
     let rebasing = ["rebase-merge", "rebase-apply"]
         .iter()
         .any(|folder| found.git_dir.join(folder).is_dir());
-    rebasing && std::fs::read(found.git_dir.join("REBASE_HEAD")).is_ok()
+    let named = rebasing.then(|| std::fs::read_to_string(found.git_dir.join("REBASE_HEAD")).ok());
+    let name = named.flatten()?.trim().to_owned();
+    command::is_object_name(&name).then_some(name)
 }
 
 /// The commit deadline: 30 minutes, and for a message from the editor, its prompt's time too.

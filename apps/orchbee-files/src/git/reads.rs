@@ -8,7 +8,7 @@ use super::{
     errors::{Classifier, GitError, GitErrorCode},
     history::{NAME_LIMIT, cut},
     json::escaped_len,
-    native_paths,
+    mutations, native_paths,
     output::GitOutput,
     runner::{self, Limits},
 };
@@ -425,9 +425,10 @@ pub(super) struct CommitTemplate {
     pub(super) template: String,
 }
 
-/// `git.commit-template`: `MERGE_MSG`, else `SQUASH_MSG`, else the template, each without its
-/// comments, and the template apart. A file that is missing, cannot be read or is past the bounds
-/// counts as none, as does a template Git cannot name.
+/// `git.commit-template`: the message of the commit a rebase stopped at, else `MERGE_MSG`, else
+/// `SQUASH_MSG`, else the template, each file without its comments, and the template apart. A
+/// message that is missing, cannot be read or is past the bounds counts as none, as does a template
+/// Git cannot name.
 pub(super) fn commit_template(
     found: &Found,
     limits: &Limits,
@@ -444,12 +445,39 @@ pub(super) fn commit_template(
     } else {
         String::new()
     };
-    let message = ["MERGE_MSG", "SQUASH_MSG"]
-        .iter()
-        .map(|name| message_file(&found.git_dir.join(name)))
-        .find(|message| !message.is_empty())
+    let rebased = match mutations::rebase_commit(found) {
+        Some(commit) => commit_message(found, &commit, limits, output)?,
+        None => None,
+    };
+    let message = rebased
+        .or_else(|| {
+            ["MERGE_MSG", "SQUASH_MSG"]
+                .iter()
+                .map(|name| message_file(&found.git_dir.join(name)))
+                .find(|message| !message.is_empty())
+        })
         .unwrap_or_else(|| template.clone());
     Ok(CommitTemplate { message, template })
+}
+
+/// The message of `commit` without the newline that ends it; none when Git cannot show it.
+fn commit_message(
+    found: &Found,
+    commit: &str,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Result<Option<String>, GitError> {
+    let mut command = found.command(Access::Read, None);
+    command.args(["-c", "i18n.logOutputEncoding=UTF-8"]);
+    command.args(["show", "--no-show-signature", "-s", "--format=format:%B"]);
+    command.args([commit, "--"]);
+    let ran = runner::run(command, Vec::new(), limits, output)?;
+    if !ran.exited_with(0) {
+        return Ok(None);
+    }
+    let text = String::from_utf8_lossy(&ran.stdout);
+    let text = text.strip_suffix('\n').unwrap_or(&text);
+    Ok(carried(text).then(|| text.to_owned()))
 }
 
 fn message_file(path: &Path) -> String {
@@ -459,11 +487,12 @@ fn message_file(path: &Path) -> String {
     let text = content.map_or_else(String::new, |content| {
         without_comments(&String::from_utf8_lossy(&content))
     });
-    if text.contains('\0') || escaped_len(&text) > MESSAGE_BYTES {
-        String::new()
-    } else {
-        text
-    }
+    if carried(&text) { text } else { String::new() }
+}
+
+/// Whether an answer carries a message's text.
+fn carried(text: &str) -> bool {
+    !text.contains('\0') && escaped_len(text) <= MESSAGE_BYTES
 }
 
 /// A message without its comment lines, the blank lines before each, or any space around it.

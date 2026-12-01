@@ -626,8 +626,8 @@ export class SourceControlModel {
 	}
 
 	/**
-	 * Reads what each repository's commit input starts with, at every status as VS Code does. Git
-	 * leaves the message of the commit a rebase stopped at where it leaves a merge's.
+	 * Reads what each repository's commit input starts with, at every status as VS Code does: while a
+	 * rebase waits at a commit, that commit's message.
 	 */
 	#readTemplates(repositories: readonly ScmRepositoryState[]): void {
 		const displayed = new Set<string>();

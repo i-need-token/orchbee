@@ -186,7 +186,8 @@ fn detailed_refs_list_the_newest_commit_first_with_its_facts_and_a_branch_with_i
 }
 
 #[test]
-fn a_commit_message_starts_with_the_merge_message_the_squash_message_or_the_template() {
+fn a_commit_message_starts_with_the_rebased_commits_the_merge_message_the_squash_message_or_the_template()
+ {
     let fixture = Fixture::new();
     fixture.repository("repo");
     let repository = fixture.found("repo");
@@ -232,6 +233,16 @@ Body"
         template,
     };
     assert_eq!(read(), expected);
+
+    let message = "Edited commit\n\n#1 stays, as in the commit";
+    let commit = ["commit", "-q", "--allow-empty", "--cleanup=verbatim", "-m"];
+    fixture.git("repo", &[&commit[..], &[message]].concat());
+    let edited = fixture.git("repo", &["rev-parse", "HEAD"]);
+    fixture.write("repo/.git/REBASE_HEAD", &edited);
+    fixture.write("repo/.git/MERGE_MSG", message);
+    assert_eq!(read().message, "Edited commit");
+    fs::create_dir(repository.git_dir.join("rebase-merge")).unwrap();
+    assert_eq!(read().message, message);
 }
 
 #[test]
