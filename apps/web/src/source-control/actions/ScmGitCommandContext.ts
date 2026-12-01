@@ -21,6 +21,7 @@ import type {
 	SourceControlQuestions,
 	SourceControlQuickInput,
 	SourceControlUnsavedFiles,
+	SourceControlWorktrees,
 } from '../types/source-control-ports';
 import { gitFailureNotice } from '../utils/gitFailureNotice';
 import { gitRequestId } from '../utils/gitRequestId';
@@ -51,6 +52,8 @@ interface ScmGitCommandContextOptions {
 	readonly runCommand: (repository: string, kind: ScmGitCommandKind) => void;
 	readonly session: FileWorkspaceSession;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
+	/** Null where the Workspace's machine has no worktree flows. */
+	readonly worktrees: SourceControlWorktrees | null;
 }
 
 /** An activity this window may run several times at once in a repository. */
@@ -102,6 +105,7 @@ export class ScmGitCommandContext {
 	readonly quickInput: SourceControlQuickInput;
 	readonly session: FileWorkspaceSession;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
+	readonly worktrees: SourceControlWorktrees | null;
 	readonly #notifications: SourceControlNotifications;
 	readonly #questions: SourceControlQuestions;
 	readonly #runCommand: (repository: string, kind: ScmGitCommandKind) => void;
@@ -117,6 +121,7 @@ export class ScmGitCommandContext {
 		this.quickInput = options.quickInput;
 		this.session = options.session;
 		this.unsavedFiles = options.unsavedFiles;
+		this.worktrees = options.worktrees;
 		this.#notifications = options.notifications;
 		this.#questions = options.questions;
 		this.#runCommand = options.runCommand;

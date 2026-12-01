@@ -59,6 +59,9 @@ const OVERWRITTEN_ANSWERS = [
 	sourceControlMessages.checkoutForce,
 ] as const;
 
+/** The answer to a branch another worktree has checked out. */
+const OPEN_WORKTREE_ANSWERS = [sourceControlMessages.openWorktree] as const;
+
 /** What Git says when another worktree has the branch checked out. */
 const BRANCH_USED = /'(.*?)' is already (?:checked out|used by worktree) at '(.*?)'/u;
 
@@ -163,6 +166,26 @@ export function scmCheckoutCommands(
 		return git.checkingOut(repository, label, () => git.run(context, checkout));
 	};
 
+	/** VS Code's question about a branch another worktree checked out, which offers to open that one. */
+	const branchUsed = async (
+		context: ActionExecutionContext,
+		repository: string,
+		values: { readonly branch: string; readonly path: string },
+	): Promise<ActionResult<void>> => {
+		const { session, worktrees } = git;
+		if (worktrees === null) {
+			return git.tell(sourceControlMessages.worktreeBranchUsed, 'error', values);
+		}
+		const answer = await git.ask(
+			context,
+			intl.formatMessage(sourceControlMessages.worktreeBranchUsed, values),
+			OPEN_WORKTREE_ANSWERS,
+		);
+		if (answer === null) return SCM_GIT_UNCHANGED;
+		const { path } = values;
+		return worktrees.open({ path, repository, workspaceId: session.workspaceId });
+	};
+
 	/**
 	 * Runs a checkout; one that would overwrite changes asks as VS Code does: stash them, take them
 	 * along, or discard them.
@@ -179,7 +202,7 @@ export function scmCheckoutCommands(
 			const [, branch, path] = BRANCH_USED.exec(detail ?? '') ?? [];
 			return branch === undefined || path === undefined
 				? git.settle(result.error)
-				: git.tell(sourceControlMessages.worktreeBranchUsed, 'error', { branch, path });
+				: branchUsed(context, repository, { branch, path });
 		}
 		if (gitErrorCode !== 'dirty-work-tree') return git.settle(result.error);
 		const answer = await git.ask(

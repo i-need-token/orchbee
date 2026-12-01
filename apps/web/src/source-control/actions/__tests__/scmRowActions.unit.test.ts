@@ -3,6 +3,7 @@ import {
 	createTypedActionRuntime,
 	defineAction,
 	type ActionConfirmation,
+	type ActionScope,
 } from '@orchbee/actions';
 import { createOrchbeeIntl, sourceControlMessages } from '@orchbee/i18n';
 import { describe, expect, it, vi } from 'vitest';
@@ -30,14 +31,14 @@ type Presenter = Parameters<ActionRuntime['registerConfirmationPresenter']>[1];
 const WORKSPACE = 'workspace-1';
 const REPOSITORY = '/w';
 
-function summary(revision: number): GitSummary {
+function summary(revision: number, commonDirectory: string | null = null): GitSummary {
 	return {
 		candidates: [],
 		git: { state: 'ok', version: '2.47.1' },
 		repositories: [
 			{
 				busy: null,
-				commonDirectory: null,
+				commonDirectory,
 				counts: { index: 0, merge: 0, untracked: 1, workingTree: 1 },
 				head: { branch: 'main', commit: 'a'.repeat(40), detached: false, unborn: false },
 				kind: 'root',
@@ -213,27 +214,62 @@ describe('discarding changes from a row', () => {
 	});
 });
 
+/** Opens the overlay's tabs into a list, as its Action would into tabs. */
+function openedTabs(runtime: ActionRuntime, workbench: ActionScope): readonly unknown[] {
+	const opened: unknown[] = [];
+	createTypedActionRuntime<FileOverlayActionCatalog>(runtime).register(
+		workbench,
+		defineAction({
+			category: SCM_VIEW_CATEGORY,
+			execution: { concurrency: 'parallel', concurrencyKey: () => 'open', mode: 'foreground' },
+			getAvailability: () => ({ kind: 'enabled' }),
+			handler: {
+				execute: (_context, input) => {
+					opened.push(input);
+					return { kind: 'completed' };
+				},
+			},
+			id: FILE_OVERLAY_ACTION_IDS.openFile,
+			input: fileOverlayOpenInput,
+			title: sourceControlMessages.openFile,
+		}),
+	);
+	return opened;
+}
+
 describe('opening files from rows', () => {
+	it('compares a worktree’s change with the main checkout’s file, or opens it alone without one', async () => {
+		const { commands, port, runtime, workbench } = await sourceControl(() => true);
+		const opened = openedTabs(runtime, workbench);
+		port.makeDirectory('/main');
+		port.writeFile('/main/a.ts', '');
+		port.git.setSummary(WORKSPACE, summary(1, '/main/.git'));
+		const file = (path: string) => ({ key: path, path });
+		const compare = (path: string) => {
+			const change = { group: 'workingTree', path, repository: REPOSITORY } as const;
+			const target: ScmRowTarget = { changes: [change], kind: 'changes' };
+			return commands.run('compare-with-workspace', target, 'context-menu')?.completion;
+		};
+
+		expect(await compare(MODIFIED.path)).toEqual({ kind: 'completed' });
+		expect(await compare(UNTRACKED.path)).toEqual({ kind: 'completed' });
+
+		expect(opened).toMatchObject([
+			{
+				change: {
+					left: { kind: 'file', resource: file('/main/a.ts') },
+					right: { kind: 'file', resource: file(MODIFIED.path) },
+					title: 'a.ts (Working Tree)',
+				},
+			},
+			{ resource: file(UNTRACKED.path) },
+		]);
+		expect(port.grants()).toHaveLength(1);
+	});
+
 	it('opens the files VS Code opens through the file overlay, and leaves deleted files', async () => {
 		const { commands, port, runtime, workbench } = await sourceControl(() => true);
-		const opened: unknown[] = [];
-		createTypedActionRuntime<FileOverlayActionCatalog>(runtime).register(
-			workbench,
-			defineAction({
-				category: SCM_VIEW_CATEGORY,
-				execution: { concurrency: 'parallel', concurrencyKey: () => 'open', mode: 'foreground' },
-				getAvailability: () => ({ kind: 'enabled' }),
-				handler: {
-					execute: (_context, input) => {
-						opened.push(input);
-						return { kind: 'completed' };
-					},
-				},
-				id: FILE_OVERLAY_ACTION_IDS.openFile,
-				input: fileOverlayOpenInput,
-				title: sourceControlMessages.openFile,
-			}),
-		);
+		const opened = openedTabs(runtime, workbench);
 		const gone = entry('gone.ts', '.', 'D');
 		port.git.setStatus(REPOSITORY, 2, [MODIFIED, UNTRACKED, gone]);
 		port.git.setSummary(WORKSPACE, summary(2));

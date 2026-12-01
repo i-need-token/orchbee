@@ -24,11 +24,13 @@ import type {
 	SourceControlQuestions,
 	SourceControlQuickInput,
 	SourceControlUnsavedFiles,
+	SourceControlWorktrees,
 } from '../types/source-control-ports';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
 import {
 	SCM_GIT_COMMAND_TITLES,
 	SCM_GIT_HISTORY_COMMANDS,
+	scmGitActionId,
 	type ScmGitCommand,
 	type ScmGitCommandKind,
 } from '../model/scm-git-command';
@@ -51,6 +53,7 @@ import { scmRemoteCommands } from './scmRemoteCommands';
 import { scmRemoteListCommands } from './scmRemoteListCommands';
 import { scmStashCommands } from './scmStashCommands';
 import { scmTagCommands } from './scmTagCommands';
+import { scmWorktreeCommands, type ScmWorktreeCommandKind } from './scmWorktreeCommands';
 
 interface ScmGitActionInput {
 	/** What runs after a commit; absent, what the action button remembers, as for Accept Input. */
@@ -58,11 +61,9 @@ interface ScmGitActionInput {
 	readonly repository: string;
 }
 
-type ScmGitActionId = `source-control.${string}`;
-
 /** Every Git command takes the same input, so one signature stands for all of them. */
 interface ScmGitActionCatalog {
-	readonly [id: ScmGitActionId]: ActionSignature<ScmGitActionInput>;
+	readonly [id: ReturnType<typeof scmGitActionId>]: ActionSignature<ScmGitActionInput>;
 }
 
 const GIT_INPUT = scmActionInput<ScmGitActionInput>(
@@ -98,16 +99,14 @@ interface ScmGitActionsOptions {
 	readonly quickInput: SourceControlQuickInput;
 	readonly session: FileWorkspaceSession;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
+	/** Orchbee's worktree flows; null where the Workspace's machine has none. */
+	readonly worktrees: SourceControlWorktrees | null;
 }
 
 /** Whether this Git can stash only what is staged, as VS Code checks before it offers it. */
 function gitStashesStaged(version: string | null): boolean {
 	const [major = 0, minor = 0] = (version ?? '').split('.').map(Number);
 	return major > 2 || (major === 2 && minor >= 35);
-}
-
-function scmGitActionId(kind: ScmGitCommandKind): ScmGitActionId {
-	return `source-control.${kind}`;
 }
 
 /** The typed adapters the Git Actions are registered and run through, one per catalog. */
@@ -123,7 +122,7 @@ function registerGitActions(
 	memory: ScmGitMemory,
 	options: ScmGitActionsOptions,
 ): ActionDisposable {
-	const { gitSessions, model, session } = options;
+	const { gitSessions, model, session, worktrees } = options;
 	const git = new ScmGitCommandContext({
 		...options,
 		memory,
@@ -147,10 +146,13 @@ function registerGitActions(
 	});
 	const branches = scmBranchCommands(git);
 	const tags = scmTagCommands(git);
+	const worktreeRuns = scmWorktreeCommands(git);
 	const { commit, ...committing } = scmCommitCommands(git, remote);
 	const refresh: ScmGitCommandRun = async (context, repository) =>
 		git.completed(await session.git.refresh(repository, context.signal));
-	const runs: Readonly<Record<Exclude<ScmGitCommandKind, 'commit'>, ScmGitCommandRun>> = {
+	const runs: Readonly<
+		Record<Exclude<ScmGitCommandKind, 'commit' | ScmWorktreeCommandKind>, ScmGitCommandRun>
+	> = {
 		...branches.runs,
 		...checkouts.runs,
 		...committing,
@@ -168,6 +170,18 @@ function registerGitActions(
 		if (kind === 'refresh') return ENABLED;
 		if (SCM_GIT_HISTORY_COMMANDS.has(kind) && !session.capabilities.has('files-history')) {
 			return HIDDEN;
+		}
+		if (kind === 'create-worktree' || kind === 'delete-worktree' || kind === 'open-worktree') {
+			const linked = summary.commonDirectory !== null;
+			const offered = kind === 'create-worktree' ? !linked : linked;
+			if (worktrees === null || !offered) return HIDDEN;
+			const { rules } = model.state;
+			if (
+				kind === 'delete-worktree' &&
+				(rules === null || !worktrees.removable(repository, rules))
+			) {
+				return DISABLED;
+			}
 		}
 		const { version } = model.state.workspace.summary?.git ?? { version: null };
 		if (kind === 'stash-staged' && !gitStashesStaged(version)) return HIDDEN;
@@ -199,7 +213,7 @@ function registerGitActions(
 				category: SCM_GIT_CATEGORY,
 				execution: REPOSITORY_EXECUTION,
 				getAvailability: (_context, { repository }) => availability(kind, repository),
-				handler: { execute: (context, input) => kept(() => run(context, input)) },
+				handler: { execute: run },
 				// VS Code parity: the `git` command of the same name.
 				id: scmGitActionId(kind),
 				input: GIT_INPUT,
@@ -207,12 +221,23 @@ function registerGitActions(
 			}),
 		);
 	const registrations = [
-		register('commit', (context, { post, repository }) => commit(context, repository, post)),
+		register('commit', (context, { post, repository }) =>
+			kept(() => commit(context, repository, post)),
+		),
 	];
 	let kind: keyof typeof runs;
 	for (kind in runs) {
 		const run = runs[kind];
-		registrations.push(register(kind, (context, { repository }) => run(context, repository)));
+		registrations.push(
+			register(kind, (context, { repository }) => kept(() => run(context, repository))),
+		);
+	}
+	// The Workbench's flows outlast the view themselves, and a kept session would hold the folder that
+	// a deletion removes.
+	let flow: ScmWorktreeCommandKind;
+	for (flow in worktreeRuns) {
+		const run = worktreeRuns[flow];
+		registrations.push(register(flow, (context, { repository }) => run(context, repository)));
 	}
 	registrations.push(
 		registerScmGraphGitActions(graph, scope, {

@@ -34,13 +34,18 @@ import {
 	type FileWorkspaceSession,
 	type GitMutationOutput,
 } from '../../file-session';
-import { scmChangeOpening, scmHeadFileTab } from '../model/scm-change-sides';
+import {
+	scmChangeOpening,
+	scmHeadFileTab,
+	scmMainCheckoutComparison,
+} from '../model/scm-change-sides';
 import {
 	isScmUntracked,
 	scmDiscardQuestion,
 	scmPermanentDeleteQuestion,
 	type ScmCurrentChange,
 } from '../model/scm-discard';
+import { SCM_GIT_COMMAND_TITLES, scmGitActionId } from '../model/scm-git-command';
 import type { ScmRowCommand } from '../model/scm-menus';
 import {
 	SCM_GROUP_IDS,
@@ -70,6 +75,7 @@ const SCM_ROW_ACTION_IDS = {
 	closeOtherRepositories: 'source-control.repository.close-others',
 	closeRepository: 'source-control.repository.close',
 	collapseAll: 'source-control.group.collapse-all',
+	compareWithWorkspace: 'source-control.changes.compare-with-workspace',
 	deletePermanently: 'source-control.changes.delete-permanently',
 	discard: 'source-control.changes.discard',
 	discardAll: 'source-control.group.discard-all',
@@ -102,6 +108,7 @@ interface ScmRowActionCatalog {
 	readonly [SCM_ROW_ACTION_IDS.closeOtherRepositories]: ActionSignature<ScmRepositoriesInput>;
 	readonly [SCM_ROW_ACTION_IDS.closeRepository]: ActionSignature<ScmRepositoriesInput>;
 	readonly [SCM_ROW_ACTION_IDS.collapseAll]: ActionSignature<ScmGroupInput>;
+	readonly [SCM_ROW_ACTION_IDS.compareWithWorkspace]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.deletePermanently]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.discard]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.discardAll]: ActionSignature<ScmGroupInput>;
@@ -124,6 +131,7 @@ const SCM_ROW_ACTION_TITLES = {
 	[SCM_ROW_ACTION_IDS.closeOtherRepositories]: sourceControlMessages.closeOtherRepositories,
 	[SCM_ROW_ACTION_IDS.closeRepository]: sourceControlMessages.closeRepository,
 	[SCM_ROW_ACTION_IDS.collapseAll]: sourceControlMessages.collapseAll,
+	[SCM_ROW_ACTION_IDS.compareWithWorkspace]: sourceControlMessages.compareWithWorkspace,
 	[SCM_ROW_ACTION_IDS.deletePermanently]: sourceControlMessages.deletePermanently,
 	[SCM_ROW_ACTION_IDS.discard]: sourceControlMessages.discard,
 	[SCM_ROW_ACTION_IDS.discardAll]: sourceControlMessages.discardAll,
@@ -301,8 +309,9 @@ const REPOSITORY_ACTIONS = {
 
 /**
  * The Source Control Action a row command runs. Open File, Open Changes and Accept All run the file
- * overlay's open Action instead. Reveal in File Explorer waits for a desktop bridge and Add to
- * .gitignore for a backend write: until then they have none, so they hide.
+ * overlay's open Action instead, and a worktree's commands the Git menu's. Reveal in File Explorer
+ * waits for a desktop bridge and Add to .gitignore for a backend write: until then they have none, so
+ * they hide.
  */
 function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 	switch (command) {
@@ -322,15 +331,19 @@ function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 		case 'close-others':
 		case 'open-in-terminal':
 			return REPOSITORY_ACTIONS[command];
+		case 'compare-with-workspace':
+			return SCM_ROW_ACTION_IDS.compareWithWorkspace;
 		case 'open-head-file':
 			return SCM_ROW_ACTION_IDS.openHeadFile;
 		case 'reveal-in-explorer':
 			return SCM_ROW_ACTION_IDS.revealInExplorer;
 		case 'accept-all-current':
 		case 'accept-all-incoming':
+		case 'delete-worktree':
 		case 'ignore':
 		case 'open-change':
 		case 'open-file':
+		case 'open-worktree':
 		case 'reveal-in-os':
 			return null;
 	}
@@ -510,6 +523,27 @@ function bindRowCommand(
 			return first === undefined
 				? null
 				: bindOpenChanges(opening, scope, [...rest, first], { focus: true, preview: true });
+		}
+		case 'compare-with-workspace': {
+			const [first] = target.kind === 'changes' ? target.changes : [];
+			return first === undefined
+				? null
+				: bound(SCM_ROW_ACTION_IDS.compareWithWorkspace, { changes: [first] });
+		}
+		case 'delete-worktree':
+		case 'open-worktree': {
+			// VS Code parity: a repository's command acts on the one its menu is for.
+			const [repository] = target.kind === 'repositories' ? target.repositories : [];
+			const id = scmGitActionId(command);
+			const { runtime } = opening;
+			return repository === undefined
+				? null
+				: {
+						execute: (source) => runtime.execute(id, { repository }, { scope, source }),
+						resolve: (source) =>
+							runtime.resolveAction(id, { repository }, { scope, source })?.availability ?? HIDDEN,
+						title: SCM_GIT_COMMAND_TITLES[command],
+					};
 		}
 		case 'open-head-file': {
 			const [first] = target.kind === 'changes' ? target.changes : [];
@@ -792,6 +826,36 @@ function registerRowActions(
 		});
 	};
 
+	const compareWithWorkspace = async (
+		context: ActionExecutionContext,
+		{ changes: [first] }: ScmChangesInput,
+	): Promise<ActionResult<void>> => {
+		const { repositories, rules } = model.state;
+		const summary = repositories.find(
+			({ summary: { repository } }) => repository === first?.repository,
+		)?.summary;
+		const resource = first === undefined ? null : currentResource(options, first);
+		if (summary === undefined || resource === null || rules === null) return STALE;
+		const comparison = scmMainCheckoutComparison(resource, summary, rules, intl);
+		if (comparison === null) return STALE;
+		const { path } = comparison.file;
+		// The main checkout lies outside the Workspace's files, so asking for its file opens it; the tab
+		// that then shows it holds it open itself.
+		const found = await session.grants.grant(path, 'diff', context.signal);
+		if (found.kind === 'error' && found.error.code === 'cancelled') return { kind: 'cancelled' };
+		try {
+			const compared = found.kind === 'ok' && found.value?.type === 'file';
+			return await open(context, {
+				...(compared ? comparison.opening : comparison.alone),
+				focus: true,
+				preview: true,
+				workspaceId: session.workspaceId,
+			});
+		} finally {
+			if (found.kind === 'ok') session.grants.ungrant([path]);
+		}
+	};
+
 	/** The first change's file, where the Explorer shows it: in the Workspace's root. */
 	const explorerFile = ({ changes: [first] }: ScmChangesInput): FileResource | null => {
 		const { root, rules } = model.state;
@@ -1001,6 +1065,20 @@ function registerRowActions(
 				id: SCM_ROW_ACTION_IDS.openHeadFile,
 				input: CHANGES_INPUT,
 				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.openHeadFile],
+			}),
+		),
+		typed.register(
+			scope,
+			defineAction({
+				category: SCM_GIT_CATEGORY,
+				execution: OPEN_EXECUTION,
+				getAvailability: (_context, { changes }) =>
+					shownWhen(changes.some(({ group }) => group !== 'merge')),
+				handler: { execute: compareWithWorkspace },
+				// VS Code parity: git.compareWithWorkspace, which acts on the row its menu is for.
+				id: SCM_ROW_ACTION_IDS.compareWithWorkspace,
+				input: CHANGES_INPUT,
+				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.compareWithWorkspace],
 			}),
 		),
 		typed.register(

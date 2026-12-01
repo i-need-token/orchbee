@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { GitMutation, GitStash } from '../../../file-session';
+import type { SourceControlWorktrees } from '../../types/source-control-ports';
 import { gitRef, REPOSITORY, sourceControl } from './scm-git-fixture';
 
 const DONE = { kind: 'ok', value: { kind: 'done' } } as const;
@@ -13,6 +14,16 @@ function failingOnce(op: GitMutation['op'], gitErrorCode: string, detail = '') {
 		failed = true;
 		return { error: { code: 'git-failed', detail, gitErrorCode }, kind: 'error' } as const;
 	};
+}
+
+/** Worktree flows that finish at once; a Workspace stands in each of the worktrees named. */
+function worktreeFlows(...standing: readonly string[]) {
+	return {
+		create: vi.fn<SourceControlWorktrees['create']>(() => Promise.resolve({ kind: 'completed' })),
+		open: vi.fn<SourceControlWorktrees['open']>(() => Promise.resolve({ kind: 'completed' })),
+		removable: (path) => standing.includes(path),
+		remove: vi.fn<SourceControlWorktrees['remove']>(() => Promise.resolve({ kind: 'completed' })),
+	} satisfies SourceControlWorktrees;
 }
 
 const STASH: GitStash = {
@@ -102,8 +113,14 @@ describe('checking out', () => {
 		expect(ran()).toHaveLength(3);
 	});
 
-	it('names the worktree that has the branch checked out', async () => {
-		const { commands, port, told } = await sourceControl({ pick: () => 'head:topic', refs });
+	it('offers to open the worktree that has the branch checked out', async () => {
+		const worktrees = worktreeFlows();
+		const { commands, port, questions, told } = await sourceControl({
+			ask: 0,
+			pick: () => 'head:topic',
+			refs,
+			worktrees,
+		});
 		port.git.handle(
 			failingOnce(
 				'checkout',
@@ -112,11 +129,37 @@ describe('checking out', () => {
 			),
 		);
 
-		await commands.run(REPOSITORY, { kind: 'checkout' }, 'button').completion;
+		const result = await commands.run(REPOSITORY, { kind: 'checkout' }, 'button').completion;
 
-		expect(told()).toEqual([
-			'Branch “topic” is already checked out in the worktree at “/w-worktrees/topic”.',
-		]);
+		expect(result).toEqual({ kind: 'completed' });
+		expect(questions.ask.mock.calls[0]?.[0]).toMatchObject({
+			answers: ['Open Worktree in New Workspace'],
+			message: 'Branch “topic” is already checked out in the worktree at “/w-worktrees/topic”.',
+		});
+		expect(worktrees.open.mock.calls[0]?.[0]).toMatchObject({
+			path: '/w-worktrees/topic',
+			repository: REPOSITORY,
+		});
+		expect(told()).toEqual([]);
+	});
+});
+
+describe('worktrees', () => {
+	const KINDS = ['create-worktree', 'open-worktree', 'delete-worktree'] as const;
+	const linked = { commonDirectory: '/main/.git' };
+
+	it.each([
+		['a main working tree', {}, worktreeFlows(), ['enabled', 'hidden', 'hidden']],
+		['a worktree', linked, worktreeFlows(), ['hidden', 'enabled', 'disabled']],
+		['a Workspace’s worktree', linked, worktreeFlows(REPOSITORY), ['hidden', 'enabled', 'enabled']],
+		['a machine without flows', linked, undefined, ['hidden', 'hidden', 'hidden']],
+	] as const)('offers the commands of %s', async (_name, repository, worktrees, offered) => {
+		const { commands } = await sourceControl({
+			repository,
+			...(worktrees === undefined ? {} : { worktrees }),
+		});
+
+		expect(KINDS.map((kind) => commands.availability(REPOSITORY, { kind }))).toEqual(offered);
 	});
 });
 

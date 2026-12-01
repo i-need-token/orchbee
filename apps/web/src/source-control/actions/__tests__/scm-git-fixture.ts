@@ -21,6 +21,7 @@ import type {
 	SourceControlQuestions,
 	SourceControlQuickInput,
 	SourceControlUnsavedFiles,
+	SourceControlWorktrees,
 } from '../../types/source-control-ports';
 import { scmGitActions, type ScmGitCommands } from '../scmGitActions';
 
@@ -157,6 +158,8 @@ interface SourceControlOptions {
 	readonly status?: readonly GitStatusEntry[];
 	/** The files whose text is not on disk. */
 	readonly unsaved?: readonly string[];
+	/** The worktree flows; absent, the machine has none. */
+	readonly worktrees?: SourceControlWorktrees;
 }
 
 interface SourceControlFixture {
@@ -245,6 +248,7 @@ export async function sourceControl(
 		quickInput,
 		session,
 		unsavedFiles,
+		worktrees: options.worktrees ?? null,
 	});
 	return {
 		asked,

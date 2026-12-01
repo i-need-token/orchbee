@@ -47,6 +47,8 @@ interface DiscoveryFacts {
 	readonly discovery: WorkbenchWorktreeDiscovery;
 	readonly repositoryRoot: string;
 	readonly source: WorktreeSource;
+	/** The checkout that holds the source, which the discovery does not offer. */
+	readonly sourceCheckout: string;
 }
 
 type DiscoveryReading =
@@ -131,8 +133,16 @@ function boundTerminals(node: WorkbenchPanelNode): number {
 	).length;
 }
 
-/** Discoveries and their commands meet on the source they read: the Workspace, or one Panel's terminal. */
-function sourceKey(workspaceId: string, panel: WorkbenchPanelTerminal | undefined): string {
+/**
+ * Discoveries and their commands meet on the source they read: the Workspace, one Panel's terminal, or
+ * a folder.
+ */
+function sourceKey(
+	workspaceId: string,
+	panel: WorkbenchPanelTerminal | undefined,
+	directory: string | undefined,
+): string {
+	if (directory !== undefined) return `${workspaceId}//${directory}`;
 	return panel === undefined
 		? workspaceId
 		: `${workspaceId}/${panel.panelId}/${panel.presentationId}`;
@@ -464,9 +474,14 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 			return outcome;
 		}
 		let facts: DiscoveryFacts | undefined;
-		if (command.kind === 'create' && command.panel !== undefined) {
-			// The person was shown nothing, so the creation reads Git where the Panel stands first.
-			const reading = await discoverSource(command.workspaceId, command.panel);
+		const folder = command.directory;
+		const panel = command.kind === 'remove' ? undefined : command.panel;
+		if (
+			(command.kind === 'create' && panel !== undefined) ||
+			(command.kind !== 'remove' && folder !== undefined)
+		) {
+			// The person was shown nothing, so the command reads Git where its source stands first.
+			const reading = await discoverSource(command.workspaceId, panel, folder);
 			if (reading.kind === 'failed') {
 				return failed(
 					reading.reason === 'not-repository' ? 'not-repository' : 'listing-unavailable',
@@ -474,9 +489,7 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 			}
 			facts = reading.facts;
 		} else {
-			facts = discoveries.get(
-				sourceKey(command.workspaceId, command.kind === 'remove' ? undefined : command.panel),
-			);
+			facts = discoveries.get(sourceKey(command.workspaceId, panel, folder));
 		}
 		if (facts === undefined) return failed('source-changed');
 		const operationId = createWorkbenchRequestId();
@@ -518,18 +531,20 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 				);
 			}
 			case 'open': {
-				const checkout = facts.discovery.checkouts.find((candidate) =>
-					sameDirectorySpelling(candidate.path, command.path),
-				);
-				if (checkout === undefined) return failed('source-changed');
+				// Nobody was shown the checkouts of a folder, so the one that holds it can be meant as well.
+				const path = [
+					...facts.discovery.checkouts.map((checkout) => checkout.path),
+					...(folder === undefined ? [] : [facts.sourceCheckout]),
+				].find((candidate) => sameDirectorySpelling(candidate, command.path));
+				if (path === undefined) return failed('source-changed');
 				return start(
 					{
 						kind: 'start',
 						operationId,
 						projectId: null,
-						intent: { kind: 'open', ...launch, selector: { kind: 'path', path: checkout.path } },
+						intent: { kind: 'open', ...launch, selector: { kind: 'path', path } },
 					},
-					{ attempt: 1, expectation: { kind: 'opened', path: checkout.path }, operationId },
+					{ attempt: 1, expectation: { kind: 'opened', path }, operationId },
 				);
 			}
 			case 'remove': {
@@ -565,10 +580,11 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 	async function listCheckouts(
 		workspaceId: string,
 		panel: WorkbenchPanelTerminal | undefined,
+		directory: string | undefined,
 	): Promise<DiscoveryReading> {
 		const unavailable: DiscoveryReading = { kind: 'failed', reason: 'unavailable' };
 		const deadline = performance.now() + DISCOVERY_MILLISECONDS;
-		const observed = await currentDirectory(session, workspaceId, panel);
+		const observed = directory ?? (await currentDirectory(session, workspaceId, panel));
 		const source = workspaceSource(session.snapshot, workspaceId, observed);
 		const remaining = deadline - performance.now();
 		if (source === null || remaining <= 0) return unavailable;
@@ -612,18 +628,24 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 		};
 		return {
 			kind: 'discovered',
-			facts: { discovery, repositoryRoot: listing.source.repositoryRoot, source },
+			facts: {
+				discovery,
+				repositoryRoot: listing.source.repositoryRoot,
+				source,
+				sourceCheckout: listing.source.checkoutPath,
+			},
 		};
 	}
 
 	async function discoverSource(
 		workspaceId: string,
 		panel: WorkbenchPanelTerminal | undefined,
+		directory: string | undefined,
 	): Promise<DiscoveryReading> {
-		const key = sourceKey(workspaceId, panel);
+		const key = sourceKey(workspaceId, panel, directory);
 		const reading = (readings.get(key) ?? 0) + 1;
 		readings.set(key, reading);
-		const result = await listCheckouts(workspaceId, panel);
+		const result = await listCheckouts(workspaceId, panel, directory);
 		// Only the newest read speaks for the source, as only it reaches the menu or picker.
 		if (readings.get(key) === reading) {
 			if (result.kind === 'discovered') discoveries.set(key, result.facts);
@@ -636,8 +658,9 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 		async discover(
 			workspaceId: string,
 			panel?: WorkbenchPanelTerminal,
+			directory?: string,
 		): Promise<WorkbenchWorktreeDiscoveryResult> {
-			const result = await discoverSource(workspaceId, panel);
+			const result = await discoverSource(workspaceId, panel, directory);
 			const stoppedRemoval = stoppedRemovalOf(workspaceId);
 			return result.kind === 'discovered'
 				? { kind: 'discovered', discovery: result.facts.discovery, stoppedRemoval }

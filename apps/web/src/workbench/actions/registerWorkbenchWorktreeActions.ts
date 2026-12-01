@@ -27,8 +27,8 @@ import {
 	type WorkbenchWorktreeOpening,
 	workbenchAgentStartOption,
 	workbenchFocusedPanelWorktreeCheckoutInput,
-	workbenchWorkspaceInput,
 	workbenchWorktreeCheckoutInput,
+	workbenchWorktreeCreationInput,
 	workbenchWorktreeRemovalInput,
 	workbenchWorktreeResumeInput,
 } from './workbench-action-ids';
@@ -148,13 +148,11 @@ export function registerWorkbenchWorktreeActions({
 						if (workspaceName(input.workspaceId) === undefined) {
 							return { kind: 'blocked', code: 'workspace-unavailable' };
 						}
-						return openingResult(
-							await send(context, { ...creation(answer), workspaceId: input.workspaceId }),
-						);
+						return openingResult(await send(context, { ...creation(answer), ...input }));
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.createWorktree,
-				input: workbenchWorkspaceInput,
+				input: workbenchWorktreeCreationInput,
 				title: workbenchMessages.worktreeNew,
 			}),
 		),
@@ -166,13 +164,7 @@ export function registerWorkbenchWorktreeActions({
 				getAvailability: (_context, input) => workspaceAvailability(input),
 				handler: {
 					execute: async (context, input) =>
-						openingResult(
-							await send(context, {
-								kind: 'open',
-								path: input.path,
-								workspaceId: input.workspaceId,
-							}),
-						),
+						openingResult(await send(context, { kind: 'open', ...input })),
 				},
 				id: WORKBENCH_ACTION_IDS.openWorktree,
 				input: workbenchWorktreeCheckoutInput,
@@ -271,12 +263,9 @@ export function registerWorkbenchWorktreeActions({
 						const left =
 							leaveWorkspaces === undefined || (await leaveWorkspaces([input.workspaceId]));
 						if (!left) return { kind: 'cancelled' };
+						const { directory, path, workspaceId } = input;
 						return removalResult(
-							await send(context, {
-								kind: 'remove',
-								path: input.path,
-								workspaceId: input.workspaceId,
-							}),
+							await send(context, { directory, kind: 'remove', path, workspaceId }),
 						);
 					},
 				},

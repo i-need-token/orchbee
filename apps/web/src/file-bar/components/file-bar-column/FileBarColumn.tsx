@@ -70,6 +70,7 @@ export function FileBarColumn({
 	toggles,
 	unsavedFiles,
 	viewFocusRequest,
+	worktrees,
 }: FileBarColumnProps): ReactNode {
 	const rootReference = useRef<HTMLDivElement>(null);
 	const rowReference = useRef<HTMLDivElement>(null);
@@ -228,6 +229,7 @@ export function FileBarColumn({
 							storage={storage}
 							terminals={terminals}
 							unsavedFiles={unsavedFiles}
+							worktrees={worktrees}
 						/>
 					</div>
 				) : null}

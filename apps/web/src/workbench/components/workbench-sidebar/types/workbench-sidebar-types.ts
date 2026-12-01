@@ -2,6 +2,7 @@ import type { ActionExecution } from '@orchbee/actions';
 
 import type {
 	WorkbenchWorktreeCheckoutInput,
+	WorkbenchWorktreeCreationInput,
 	WorkbenchWorktreeOpening,
 	WorkbenchWorktreeRemovalInput,
 	WorkbenchWorktreeResumeInput,
@@ -9,10 +10,16 @@ import type {
 import type { WorkbenchActionMenuEntry } from '../../../types/workbench-action-menu';
 import type { WorkbenchWorktreeDiscoveryResult } from '../../../types/workbench-worktrees';
 
-/** What a Workspace menu reads about Worktrees and the Actions it invokes on them. */
+/** What the Workbench's menus read about Worktrees and the Actions they invoke on them. */
 export interface WorkbenchWorktreeCommands {
-	readonly create: (workspaceId: string) => ActionExecution<WorkbenchWorktreeOpening>;
-	readonly discover: (workspaceId: string) => Promise<WorkbenchWorktreeDiscoveryResult>;
+	readonly create: (
+		input: WorkbenchWorktreeCreationInput,
+	) => ActionExecution<WorkbenchWorktreeOpening>;
+	/** Reads Git in the folder, or where the Workspace stands. */
+	readonly discover: (
+		workspaceId: string,
+		directory?: string,
+	) => Promise<WorkbenchWorktreeDiscoveryResult>;
 	readonly open: (
 		input: WorkbenchWorktreeCheckoutInput,
 	) => ActionExecution<WorkbenchWorktreeOpening>;

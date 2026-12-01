@@ -112,7 +112,7 @@ function reportingWorktrees(
 	setNotice: React.Dispatch<React.SetStateAction<WorkbenchAuthorityNotice | null>>,
 ): WorkbenchWorktrees {
 	return {
-		discover: (workspaceId, panel) => worktrees.discover(workspaceId, panel),
+		discover: (workspaceId, panel, directory) => worktrees.discover(workspaceId, panel, directory),
 		run: async (command) => {
 			const progress = workbenchWorktreeProgressNotice(command);
 			setNotice(progress);

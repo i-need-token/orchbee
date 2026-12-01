@@ -49,7 +49,7 @@ export type WorkbenchWorktreeDiscoveryResult =
 
 /**
  * Why a Worktree command stopped, in terms a person can act on. `not-repository` and
- * `listing-unavailable` stop a creation from the focused Panel, which reads Git first.
+ * `listing-unavailable` stop a command that reads Git first.
  */
 export type WorkbenchWorktreeFailureCause =
 	| 'launch-request-too-large'
@@ -83,7 +83,7 @@ export interface WorkbenchWorktreeStoppedRemoval {
  * A command names the Workspace and, where it acts on one, the checkout the person was shown. The
  * authority refuses it as `source-changed` once its latest discovery for that source no longer
  * offers that checkout. A `panel` makes the source that Panel's terminal rather than the Workspace's
- * first terminal.
+ * first terminal, and a `directory` that folder, where a creation or an opening reads Git first.
  */
 export type WorkbenchWorktreeCommand =
 	/**
@@ -96,20 +96,28 @@ export type WorkbenchWorktreeCommand =
 			readonly agentStart?: WorkbenchAgentStartProvider | undefined;
 			readonly base?: string | undefined;
 			readonly branch?: string | undefined;
+			readonly directory?: string | undefined;
 			readonly kind: 'create';
 			/** The Workspace's name; without it the Server names the Workspace after the branch. */
 			readonly label?: string | undefined;
 			readonly panel?: WorkbenchPanelTerminal;
 			readonly workspaceId: string;
 	  }
+	/** Opens a checkout in a Workspace; from a `directory`, also the checkout that holds the folder. */
 	| {
+			readonly directory?: string | undefined;
 			readonly kind: 'open';
 			readonly panel?: WorkbenchPanelTerminal;
 			readonly path: string;
 			readonly workspaceId: string;
 	  }
 	/** Closes the Workspace, then deletes its checkout. The branch stays. */
-	| { readonly kind: 'remove'; readonly path: string; readonly workspaceId: string }
+	| {
+			readonly directory?: string | undefined;
+			readonly kind: 'remove';
+			readonly path: string;
+			readonly workspaceId: string;
+	  }
 	| { readonly kind: 'resume'; readonly operationId: string };
 
 export type WorkbenchWorktreeOutcome =
@@ -126,12 +134,13 @@ export type WorkbenchWorktreeOutcome =
 /** Git Worktrees for Workspaces, decided by the authority that owns the Workbench. */
 export interface WorkbenchWorktrees {
 	/**
-	 * Reads Git where the Workspace's first terminal stands, or where the terminal shown in `panel`
-	 * stands, as the TUI's `Ctrl+B W` and `Ctrl+B O` read their focused Panel.
+	 * Reads Git where the Workspace's first terminal stands, where the terminal shown in `panel`
+	 * stands, as the TUI's `Ctrl+B W` and `Ctrl+B O` read their focused Panel, or in `directory`.
 	 */
 	discover(
 		workspaceId: string,
 		panel?: WorkbenchPanelTerminal,
+		directory?: string,
 	): Promise<WorkbenchWorktreeDiscoveryResult>;
 	/** Settles when the operation does, or when it can no longer be observed. */
 	run(command: WorkbenchWorktreeCommand): Promise<WorkbenchWorktreeOutcome>;

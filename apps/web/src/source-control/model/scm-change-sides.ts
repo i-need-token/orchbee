@@ -1,7 +1,16 @@
 import { sourceControlMessages, type IntlShape } from '@orchbee/i18n';
 
 import type { FileChangeSide, FileTabChange } from '../../file-overlay';
-import { filePathKey, type FilePathRules, type FileResource } from '../../file-session';
+import {
+	filePathChild,
+	filePathKey,
+	filePathParent,
+	isFilePathWithin,
+	relativeFilePath,
+	type FilePathRules,
+	type FileResource,
+	type GitRepositorySummary,
+} from '../../file-session';
 import type { ScmResource, ScmResourceStatus } from './scm-resource';
 
 /** The version or state a change's tab names after the file's name, as VS Code's Git titles it. */
@@ -150,6 +159,44 @@ export function scmChangeOpening(
 	const text = changeTitle(resource, title, rules, intl);
 	return {
 		change: left === null ? versionTab(right, text) : { kind: 'change', left, right, title: text },
+	};
+}
+
+/** What VS Code's Compare with Workspace opens for a change of a linked worktree. */
+interface ScmMainCheckoutComparison {
+	/** What opens where the main checkout has no such file: the change's right side alone. */
+	readonly alone: ScmChangeOpening;
+	/** The file the main checkout has at the change's place. */
+	readonly file: FileResource;
+	/** What opens where it has: that file compared with the change's right side. */
+	readonly opening: ScmChangeOpening;
+}
+
+/**
+ * A change's comparison with the main checkout, the folder that holds the Git directory its worktree
+ * shares; null for a change of no linked worktree, or without a version to compare.
+ */
+export function scmMainCheckoutComparison(
+	resource: ScmResource,
+	{ commonDirectory, repository }: GitRepositorySummary,
+	rules: FilePathRules,
+	intl: IntlShape,
+): ScmMainCheckoutComparison | null {
+	const { right, title } = scmChangeSides(resource, repository, rules);
+	const main = commonDirectory === null ? null : filePathParent(commonDirectory, rules);
+	if (right === null || main === null || !isFilePathWithin(resource.path, repository, rules)) {
+		return null;
+	}
+	const path = filePathChild(main, relativeFilePath(resource.path, repository, rules), rules);
+	const file = { key: filePathKey(path, rules), path };
+	const text = changeTitle(resource, title, rules, intl);
+	return {
+		alone:
+			right.kind === 'file' ? { resource: right.resource } : { change: versionTab(right, text) },
+		file,
+		opening: {
+			change: { kind: 'change', left: { kind: 'file', resource: file }, right, title: text },
+		},
 	};
 }
 

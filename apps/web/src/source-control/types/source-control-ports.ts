@@ -139,6 +139,25 @@ export interface SourceControlUnsavedFiles {
 	save(workspaceId: string, paths: readonly string[], rules: FilePathRules): Promise<void>;
 }
 
+/** Orchbee's worktree flows, which tell their own progress and failures. */
+export interface SourceControlWorktrees {
+	/** Asks for a worktree of this repository, creates it and opens it in a Workspace. */
+	create(worktree: {
+		readonly repository: string;
+		readonly workspaceId: string;
+	}): Promise<ActionResult<void>>;
+	/** Opens a worktree of this repository in a Workspace, the one that stands in it if any does. */
+	open(worktree: {
+		readonly path: string;
+		readonly repository: string;
+		readonly workspaceId: string;
+	}): Promise<ActionResult<void>>;
+	/** Whether a Workspace stands in this worktree, which only its removal deletes. */
+	removable(path: string, rules: FilePathRules): boolean;
+	/** Asks, closes the Workspace that stands in this worktree and deletes the worktree. */
+	remove(path: string, rules: FilePathRules): Promise<ActionResult<void>>;
+}
+
 /** The Workbench's terminals, where a repository's Open in Integrated Terminal opens a Tab. */
 export interface SourceControlTerminals {
 	/** Opens a Tab at the directory as New Tab opens one, which selects it and gives it the keys. */

@@ -20,6 +20,7 @@ import type {
 	SourceControlQuestions,
 	SourceControlQuickInput,
 	SourceControlUnsavedFiles,
+	SourceControlWorktrees,
 } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
 import type { FileBarViewId } from './file-bar-layout';
@@ -153,6 +154,8 @@ export interface FileBarColumnProps {
 	readonly unsavedFiles: SourceControlUnsavedFiles;
 	/** Each increase moves focus into the active view; zero asks for nothing. */
 	readonly viewFocusRequest: number;
+	/** Orchbee's worktree flows, which Source Control's Worktrees commands run. */
+	readonly worktrees: SourceControlWorktrees | null;
 }
 
 /** What the Workbench tells Source Control's part of the window once the File Bar's chunk loaded. */

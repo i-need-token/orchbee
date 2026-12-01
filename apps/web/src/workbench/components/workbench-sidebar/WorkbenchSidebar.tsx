@@ -16,6 +16,7 @@ import type {
 	WorkbenchPanelTargetInput,
 } from '../../actions/workbench-action-ids';
 
+import { useWorkspaceCreationActivation } from '../../hooks/useWorkspaceCreationActivation';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../model/workbench-terminal-location-activation';
 import { NameDialog } from '../name-dialog/NameDialog';
 import { ProjectNavigationItem } from './components/project-navigation-item/ProjectNavigationItem';
@@ -27,7 +28,6 @@ import { useWorkbenchSidebarFocusRequest } from './hooks/useWorkbenchSidebarFocu
 import { useWorkbenchSidebarKeyboard } from './hooks/useWorkbenchSidebarKeyboard';
 import { useWorkbenchSidebarWorkspaceLocations } from './hooks/useWorkbenchSidebarWorkspaceLocations';
 import { useWorkspaceAgentMenu } from './hooks/useWorkspaceAgentMenu';
-import { useWorkspaceCreationActivation } from './hooks/useWorkspaceCreationActivation';
 import { useWorkspaceWorktrees } from './hooks/useWorkspaceWorktrees';
 import type {
 	WorkbenchProjectNavigationMessages,

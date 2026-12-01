@@ -1224,9 +1224,9 @@ export function useWorkbench({
 			worktrees === undefined
 				? undefined
 				: {
-						create: (workspaceId) =>
-							invokeAction(WORKBENCH_ACTION_IDS.createWorktree, { workspaceId }, 'menu'),
-						discover: (workspaceId) => worktrees.discover(workspaceId),
+						create: (input) => invokeAction(WORKBENCH_ACTION_IDS.createWorktree, input, 'menu'),
+						discover: (workspaceId, directory) =>
+							worktrees.discover(workspaceId, undefined, directory),
 						open: (input) => invokeAction(WORKBENCH_ACTION_IDS.openWorktree, input, 'menu'),
 						remove: (input) => invokeAction(WORKBENCH_ACTION_IDS.removeWorktree, input, 'menu'),
 						resume: (input) =>

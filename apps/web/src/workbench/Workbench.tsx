@@ -696,6 +696,7 @@ export function Workbench({
 						toggles={fileBarContent.toggles}
 						unsavedFiles={fileBarView.unsavedFiles}
 						viewFocusRequest={fileBarContent.viewFocusRequest}
+						worktrees={fileBarView.worktrees}
 					/>
 				)}
 				{fileBarContent.failure === null ? null : (

@@ -160,7 +160,7 @@ export function useWorkspaceWorktrees({
 		id: 'new-worktree',
 		kind: 'command',
 		label: intl.formatMessage(workbenchMessages.worktreeNew),
-		onSelect: () => openInto(() => available.create(workspaceId)),
+		onSelect: () => openInto(() => available.create({ workspaceId })),
 	});
 
 	const checkoutRows = (

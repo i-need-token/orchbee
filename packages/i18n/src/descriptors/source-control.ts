@@ -306,6 +306,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.commit.unsavedDetail',
 		'What the question before committing with unsaved files asks.',
 	),
+	compareWithWorkspace: message(
+		'sourceControl.actions.compareWithWorkspace',
+		'Title of the command that compares a changed file of a worktree with the main checkout’s file.',
+	),
 	conflictCancel: message(
 		'sourceControl.conflicts.cancel',
 		'Button that cancels the questions asked before files with merge conflicts are staged.',
@@ -343,6 +347,10 @@ export const sourceControlMessages = defineMessages({
 		'Answer that stages files that still hold merge conflict markers.',
 	),
 	createTag: message('sourceControl.actions.createTag', 'Title of the Create Tag Action.'),
+	createWorktree: message(
+		'sourceControl.actions.createWorktree',
+		'Title of the command that creates a worktree of a repository and opens it in a Workspace.',
+	),
 	deleteBranch: message('sourceControl.actions.deleteBranch', 'Title of the Delete Branch Action.'),
 	deletePermanently: message(
 		'sourceControl.actions.deletePermanently',
@@ -368,6 +376,10 @@ export const sourceControlMessages = defineMessages({
 	deleteUntrackedTitle: message(
 		'sourceControl.discard.untracked.title',
 		'Question before moving untracked files to the trash. {count} is how many files; {name} is the file’s name when there is one.',
+	),
+	deleteWorktree: message(
+		'sourceControl.actions.deleteWorktree',
+		'Title of the command that closes a worktree’s Workspace and deletes the worktree.',
 	),
 	discard: message(
 		'sourceControl.actions.discard',
@@ -681,6 +693,10 @@ export const sourceControlMessages = defineMessages({
 	openHeadFile: message(
 		'sourceControl.actions.openHeadFile',
 		'Menu item that opens, read-only, the version a change’s diff compares against.',
+	),
+	openWorktree: message(
+		'sourceControl.actions.openWorktree',
+		'Title of the command that opens a worktree in a Workspace of its own.',
 	),
 	parentRepositoriesPlaceholder: message(
 		'sourceControl.parentRepositories.placeholder',
@@ -1405,5 +1421,9 @@ export const sourceControlMessages = defineMessages({
 	worktreeBranchUsed: message(
 		'sourceControl.worktree.branchUsed',
 		'Error when a branch to check out is checked out in another worktree.',
+	),
+	worktreesMenu: message(
+		'sourceControl.menu.worktrees',
+		'Title of the Git menu’s submenu of worktree commands.',
 	),
 });

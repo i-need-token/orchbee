@@ -16,4 +16,5 @@ export type {
 	SourceControlQuestions,
 	SourceControlQuickInput,
 	SourceControlUnsavedFiles,
+	SourceControlWorktrees,
 } from './types/source-control-ports';

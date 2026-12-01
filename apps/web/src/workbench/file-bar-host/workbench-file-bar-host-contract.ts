@@ -15,7 +15,11 @@ import type {
 	FileSessionPort,
 } from '../../file-session';
 import type { LocalHistoryCommands, TimelineFollowing } from '../../file-timeline';
-import type { SourceControlGitSessions, SourceControlUnsavedFiles } from '../../source-control';
+import type {
+	SourceControlGitSessions,
+	SourceControlUnsavedFiles,
+	SourceControlWorktrees,
+} from '../../source-control';
 import type { UserSettingsControl } from '../../user-settings';
 import type { WorkbenchLayoutStorage } from '../../workbench-layout-storage';
 import type { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
@@ -66,6 +70,7 @@ export interface WorkbenchFileBarHostOptions {
 	readonly view: Pick<
 		WorkbenchView,
 		| 'actionScope'
+		| 'activateWorkspace'
 		| 'closeSurfacesOverContent'
 		| 'mobileLayout'
 		| 'openTerminalTab'
@@ -76,6 +81,7 @@ export interface WorkbenchFileBarHostOptions {
 		| 'sidebarPresentation'
 		| 'supplyFocusRegion'
 		| 'terminalContext'
+		| 'worktreeCommands'
 	>;
 }
 
@@ -133,6 +139,8 @@ export interface WorkbenchFileBarHostView {
 	readonly unsavedFiles: SourceControlUnsavedFiles;
 	/** The sidebar's Workspace menu items that show the File Bar's views. */
 	readonly workspaceMenu: WorkspaceFileBarMenu;
+	/** Orchbee's worktree flows, which Source Control runs; null where the authority has none. */
+	readonly worktrees: SourceControlWorktrees | null;
 }
 
 /**

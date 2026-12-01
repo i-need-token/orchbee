@@ -12,6 +12,7 @@ import type {
 	SourceControlQuestions,
 	SourceControlQuickInput,
 	SourceControlUnsavedFiles,
+	SourceControlWorktrees,
 } from '../types/source-control-ports';
 
 interface UseScmGitActionsOptions {
@@ -27,6 +28,7 @@ interface UseScmGitActionsOptions {
 	readonly scope: ActionScope;
 	readonly session: FileWorkspaceSession | null;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
+	readonly worktrees: SourceControlWorktrees | null;
 }
 
 /**
@@ -45,6 +47,7 @@ export function useScmGitActions({
 	scope,
 	session,
 	unsavedFiles,
+	worktrees,
 }: UseScmGitActionsOptions): ScmGitCommands {
 	const intl = useOrchbeeIntl();
 	const actions = React.useMemo(() => scmGitActions(runtime, scope), [runtime, scope]);
@@ -64,6 +67,7 @@ export function useScmGitActions({
 			quickInput,
 			session,
 			unsavedFiles,
+			worktrees,
 		});
 		return () => registration.dispose();
 	}, [
@@ -77,6 +81,7 @@ export function useScmGitActions({
 		rowCommands,
 		session,
 		unsavedFiles,
+		worktrees,
 	]);
 	return actions.commands;
 }

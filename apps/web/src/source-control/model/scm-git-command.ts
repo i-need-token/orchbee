@@ -21,14 +21,17 @@ export const SCM_GIT_COMMAND_TITLES = {
 	'commit-staged-amend': sourceControlMessages.commitStagedAmend,
 	'commit-staged-signed': sourceControlMessages.commitStagedSigned,
 	'create-tag': sourceControlMessages.createTag,
+	'create-worktree': sourceControlMessages.createWorktree,
 	'delete-branch': sourceControlMessages.deleteBranch,
 	'delete-remote-branch': sourceControlMessages.deleteRemoteBranch,
 	'delete-remote-tag': sourceControlMessages.deleteRemoteTag,
 	'delete-tag': sourceControlMessages.deleteTag,
+	'delete-worktree': sourceControlMessages.deleteWorktree,
 	fetch: sourceControlMessages.fetch,
 	'fetch-all': sourceControlMessages.fetchAll,
 	'fetch-prune': sourceControlMessages.fetchPrune,
 	merge: sourceControlMessages.merge,
+	'open-worktree': sourceControlMessages.openWorktree,
 	publish: sourceControlMessages.publish,
 	pull: sourceControlMessages.pull,
 	'pull-from': sourceControlMessages.pullFrom,
@@ -57,6 +60,11 @@ export const SCM_GIT_COMMAND_TITLES = {
 } as const satisfies Record<string, MessageDescriptor>;
 
 export type ScmGitCommandKind = keyof typeof SCM_GIT_COMMAND_TITLES;
+
+/** The Action that runs a Git command. */
+export function scmGitActionId(kind: ScmGitCommandKind): `source-control.${string}` {
+	return `source-control.${kind}`;
+}
 
 /** The commands that need `files-history`, which a machine may lack. */
 export const SCM_GIT_HISTORY_COMMANDS: ReadonlySet<ScmGitCommandKind> = new Set([

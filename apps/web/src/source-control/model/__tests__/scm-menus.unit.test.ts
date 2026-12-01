@@ -13,11 +13,14 @@ const COMMANDS: Readonly<Record<string, ScmRowCommand>> = {
 	'git.cleanAll': 'clean-all',
 	'git.close': 'close',
 	'git.closeOtherRepositories': 'close-others',
+	'git.compareWithWorkspace': 'compare-with-workspace',
+	'git.deleteWorktree2': 'delete-worktree',
 	'git.ignore': 'ignore',
 	'git.openChange': 'open-change',
 	'git.openFile': 'open-file',
 	'git.openFile2': 'open-file',
 	'git.openHEADFile': 'open-head-file',
+	'git.openWorktreeInNewWindow': 'open-worktree',
 	'git.revealFileInOS.linux': 'reveal-in-os',
 	'git.revealFileInOS.mac': 'reveal-in-os',
 	'git.revealFileInOS.windows': 'reveal-in-os',
@@ -34,6 +37,9 @@ const COMMANDS: Readonly<Record<string, ScmRowCommand>> = {
 	'scm.openInIntegratedTerminal': 'open-in-terminal',
 	'workbench.scm.action.collapseAll': 'collapse-all',
 };
+
+/** Open Worktree in Current Window: a Workspace does not take another folder. */
+const LEFT_OUT: ReadonlySet<string> = new Set(['git.openWorktree']);
 
 type MenuKey = keyof typeof fixture.menus;
 type Context = Readonly<Record<string, boolean | number | string>>;
@@ -84,6 +90,7 @@ function compareEntries(one: SortedEntry, other: SortedEntry): number {
 
 function vscodeMenus(key: MenuKey, context: Context) {
 	const entries = fixture.menus[key]
+		.filter(({ command }) => !LEFT_OUT.has(command))
 		.filter((entry) => holds(entry.when, { ...SETTINGS, ...context }))
 		.map(({ command, group }) => {
 			const [name = '', order] = group.split('@');
@@ -118,16 +125,19 @@ describe('scmRowMenus', () => {
 	it.each(SCM_GROUP_IDS)("matches VS Code's file menus in %s", (group) => {
 		for (const platform of PLATFORMS) {
 			for (const local of [true, false]) {
-				const target: ScmMenuTarget = { group, kind: 'resource' };
-				const context = {
-					...platform,
-					remoteName: local ? '' : 'ssh-remote',
-					scmResourceGroup: group,
-				};
+				for (const worktree of [true, false]) {
+					const target: ScmMenuTarget = { group, kind: 'resource', worktree };
+					const context = {
+						...platform,
+						remoteName: local ? '' : 'ssh-remote',
+						scmResourceGroup: group,
+						scmResourceState: worktree ? 'worktree' : 'repository',
+					};
 
-				expect(scmRowMenus(target, local)).toEqual(
-					vscodeMenus('scm/resourceState/context', context),
-				);
+					expect(scmRowMenus(target, local)).toEqual(
+						vscodeMenus('scm/resourceState/context', context),
+					);
+				}
 			}
 		}
 	});
@@ -147,8 +157,13 @@ describe('scmRowMenus', () => {
 	});
 
 	it.each([1, 2])("matches VS Code's repository menu among %i repositories", (repositories) => {
-		expect(scmRowMenus({ kind: 'repository', repositories }, true)).toEqual(
-			vscodeMenus('scm/sourceControl', { gitOpenRepositoryCount: repositories }),
-		);
+		for (const worktree of [true, false]) {
+			expect(scmRowMenus({ kind: 'repository', repositories, worktree }, true)).toEqual(
+				vscodeMenus('scm/sourceControl', {
+					gitOpenRepositoryCount: repositories,
+					scmProviderContext: worktree ? 'worktree' : 'repository',
+				}),
+			);
+		}
 	});
 });

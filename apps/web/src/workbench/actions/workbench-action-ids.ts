@@ -188,21 +188,32 @@ export interface WorkbenchProjectNewInput {
 	readonly folder: 'existing' | 'new';
 }
 
-/** A checkout the Workspace's menu offered to open. */
+/** A Workspace, with the folder of the repository to read in place of where the Workspace stands. */
+export interface WorkbenchWorktreeCreationInput {
+	readonly directory?: string;
+	readonly workspaceId: string;
+}
+
+/** A checkout the Workspace's menu offered to open, or one of the repository that holds a folder. */
 export interface WorkbenchWorktreeCheckoutInput {
+	readonly directory?: string;
 	readonly path: string;
 	readonly workspaceId: string;
 }
 
 /** A checkout Git listed where the focused Panel's terminal stands, read for that Panel. */
-export interface WorkbenchFocusedPanelWorktreeCheckoutInput extends WorkbenchWorktreeCheckoutInput {
+export interface WorkbenchFocusedPanelWorktreeCheckoutInput {
 	readonly panelId: string;
+	readonly path: string;
 	readonly presentationId: string;
+	readonly workspaceId: string;
 }
 
 /** The Workspace's own checkout as its menu showed it, which the confirmation repeats. */
 export interface WorkbenchWorktreeRemovalInput {
 	readonly branch: string | null;
+	/** The folder Git was read in, in place of where the Workspace stands. */
+	readonly directory?: string;
 	readonly path: string;
 	readonly terminalCount: number;
 	readonly workspaceId: string;
@@ -494,7 +505,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.toggleSidebar]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.updateWorkspace]: ActionSignature<WorkbenchWorkspaceUpdateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createWorktree]: ActionSignature<
-		WorkbenchWorkspaceInput,
+		WorkbenchWorktreeCreationInput,
 		WorkbenchWorktreeOpening
 	>;
 	readonly [WORKBENCH_ACTION_IDS.createFocusedPanelWorktree]: ActionSignature<
@@ -965,15 +976,41 @@ export const workbenchProjectReorderInput: ActionInputValidation<WorkbenchProjec
 			: { success: false, code: 'expected-workbench-project-reorder-input' },
 };
 
+/** The folder a Worktree command reads Git in, if any; null for one that is none. */
+function worktreeDirectory(
+	input: Readonly<Record<string, unknown>>,
+): { readonly directory?: string } | null {
+	const directory = input['directory'];
+	if (directory === undefined) return {};
+	return typeof directory === 'string' ? { directory } : null;
+}
+
+export const workbenchWorktreeCreationInput: ActionInputValidation<WorkbenchWorktreeCreationInput> =
+	{
+		name: 'WorkbenchWorktreeCreationInput',
+		parse: (input) => {
+			const directory = isRecord(input) ? worktreeDirectory(input) : null;
+			return isRecord(input) && directory !== null && typeof input['workspaceId'] === 'string'
+				? { success: true, data: { ...directory, workspaceId: input['workspaceId'] } }
+				: { success: false, code: 'expected-workbench-worktree-creation-input' };
+		},
+	};
+
 export const workbenchWorktreeCheckoutInput: ActionInputValidation<WorkbenchWorktreeCheckoutInput> =
 	{
 		name: 'WorkbenchWorktreeCheckoutInput',
-		parse: (input) =>
-			isRecord(input) &&
-			typeof input['path'] === 'string' &&
-			typeof input['workspaceId'] === 'string'
-				? { success: true, data: { path: input['path'], workspaceId: input['workspaceId'] } }
-				: { success: false, code: 'expected-workbench-worktree-checkout-input' },
+		parse: (input) => {
+			const directory = isRecord(input) ? worktreeDirectory(input) : null;
+			return isRecord(input) &&
+				directory !== null &&
+				typeof input['path'] === 'string' &&
+				typeof input['workspaceId'] === 'string'
+				? {
+						success: true,
+						data: { ...directory, path: input['path'], workspaceId: input['workspaceId'] },
+					}
+				: { success: false, code: 'expected-workbench-worktree-checkout-input' };
+		},
 	};
 
 export const workbenchFocusedPanelWorktreeCheckoutInput: ActionInputValidation<WorkbenchFocusedPanelWorktreeCheckoutInput> =
@@ -999,24 +1036,28 @@ export const workbenchFocusedPanelWorktreeCheckoutInput: ActionInputValidation<W
 
 export const workbenchWorktreeRemovalInput: ActionInputValidation<WorkbenchWorktreeRemovalInput> = {
 	name: 'WorkbenchWorktreeRemovalInput',
-	parse: (input) =>
-		isRecord(input) &&
-		(input['branch'] === null || typeof input['branch'] === 'string') &&
-		typeof input['path'] === 'string' &&
-		typeof input['terminalCount'] === 'number' &&
-		Number.isSafeInteger(input['terminalCount']) &&
-		input['terminalCount'] >= 0 &&
-		typeof input['workspaceId'] === 'string'
+	parse: (input) => {
+		const directory = isRecord(input) ? worktreeDirectory(input) : null;
+		return isRecord(input) &&
+			directory !== null &&
+			(input['branch'] === null || typeof input['branch'] === 'string') &&
+			typeof input['path'] === 'string' &&
+			typeof input['terminalCount'] === 'number' &&
+			Number.isSafeInteger(input['terminalCount']) &&
+			input['terminalCount'] >= 0 &&
+			typeof input['workspaceId'] === 'string'
 			? {
 					success: true,
 					data: {
+						...directory,
 						branch: input['branch'],
 						path: input['path'],
 						terminalCount: input['terminalCount'],
 						workspaceId: input['workspaceId'],
 					},
 				}
-			: { success: false, code: 'expected-workbench-worktree-removal-input' },
+			: { success: false, code: 'expected-workbench-worktree-removal-input' };
+	},
 };
 
 export const workbenchWorktreeResumeInput: ActionInputValidation<WorkbenchWorktreeResumeInput> = {

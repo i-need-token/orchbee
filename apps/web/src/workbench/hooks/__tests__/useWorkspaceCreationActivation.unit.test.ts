@@ -18,7 +18,7 @@ import {
 	snapshotTab,
 	snapshotWorkspace,
 	workbenchSnapshot,
-} from '../../../../../__tests__/server-workbench-snapshot';
+} from '../../../__tests__/server-workbench-snapshot';
 import { useWorkspaceCreationActivation } from '../useWorkspaceCreationActivation';
 
 afterEach(cleanup);

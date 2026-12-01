@@ -38,6 +38,7 @@ import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
 import { useWorkbenchSearchEditors } from './useWorkbenchSearchEditors';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
+import { useWorkbenchSourceControlWorktrees } from './useWorkbenchSourceControlWorktrees';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
 import { useWorkbenchTimelineFollowing } from './useWorkbenchTimelineFollowing';
 import { useWorkbenchUnsavedFiles } from './useWorkbenchUnsavedFiles';
@@ -418,6 +419,11 @@ export function useWorkbenchFileBarHost({
 		reportActionOutcome: view.reportActionOutcome,
 	});
 	const replacePreviews = useMemoizedFn((id: string) => fileOperations.previews(id));
+	const worktrees = useWorkbenchSourceControlWorktrees({
+		notifications,
+		projectWorkspaceRuntime,
+		view,
+	});
 	return {
 		codeEditor,
 		fileBar,
@@ -447,5 +453,6 @@ export function useWorkbenchFileBarHost({
 		timelineFollowing,
 		unsavedFiles,
 		workspaceMenu,
+		worktrees,
 	};
 }

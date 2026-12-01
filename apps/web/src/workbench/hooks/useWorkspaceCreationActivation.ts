@@ -1,7 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import type { ProjectWorkspaceState } from '../../../../project-workspace';
+import type { ProjectWorkspaceState } from '../../project-workspace';
 import {
 	INITIAL_WORKSPACE_CREATION_ACTIVATION_STATE,
 	transitionWorkspaceCreationActivation,

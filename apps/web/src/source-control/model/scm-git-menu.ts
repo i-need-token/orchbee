@@ -87,12 +87,19 @@ const TAGS: ScmGitSubmenu = {
 	title: sourceControlMessages.tagsMenu,
 };
 
+const WORKTREES: ScmGitSubmenu = {
+	groups: [['open-worktree'], ['create-worktree', 'delete-worktree']],
+	id: 'menu.worktrees',
+	title: sourceControlMessages.worktreesMenu,
+};
+
 /**
  * Git's rows of VS Code's `scm/title` and `scm/repository` menus, in groups with a separator between
  * each two. Restore Commit Template, which VS Code offers no menu for, closes the Commit submenu;
- * Sync (Rebase), which VS Code's menu hides on a context key nothing sets, is left out.
+ * Sync (Rebase), which VS Code's menu hides on a context key nothing sets, and Open Worktree in
+ * Current Window, as no Workspace takes another folder, are left out.
  */
 export const SCM_GIT_MENU: readonly (readonly (ScmGitMenuCommand | ScmGitSubmenu)[])[] = [
 	['pull', 'push', 'checkout', 'fetch'],
-	[COMMIT, CHANGES, PULL_PUSH, BRANCH, REMOTE, STASH, TAGS],
+	[COMMIT, CHANGES, PULL_PUSH, BRANCH, REMOTE, STASH, TAGS, WORKTREES],
 ];

@@ -77,7 +77,11 @@ export function useScmMenuGroups({
 				if (model === null) return [];
 				if (row === null) return commands.viewAndSort();
 				const { repositories, view } = model.state;
-				const menuTarget = scmItemMenuTarget(row.element, view.mode, repositories.length);
+				const menuTarget = scmItemMenuTarget(
+					row.element,
+					view.mode,
+					repositories.map(({ summary }) => summary),
+				);
 				const target = scmChangesRowTarget(row.element, model.changes.selection.has(row.key), () =>
 					selectedTreeElements(model.changes),
 				);
@@ -94,10 +98,14 @@ export function useScmMenuGroups({
 					model.repositories.selection.has(row.key),
 					() => selectedTreeElements(model.repositories),
 				);
-				const menuTarget = {
-					kind: 'repository',
-					repositories: model.state.repositories.length,
-				} as const;
+				const { repositories, view } = model.state;
+				const item = { kind: 'repository', repository: row.element } as const;
+				const menuTarget = scmItemMenuTarget(
+					item,
+					view.mode,
+					repositories.map(({ summary }) => summary),
+				);
+				if (menuTarget === null) return [];
 				return [...gitMenu(row.element), ...rowGroups(menuTarget, target)];
 			},
 		};

@@ -51,7 +51,7 @@ export function useScmChangeRowRenderer({
 	return React.useMemo(() => {
 		const mode = state?.view.mode ?? 'list';
 		const separator = state?.rules?.separator ?? '/';
-		const repositories = state?.repositories.length ?? 0;
+		const repositories = state?.repositories.map(({ summary }) => summary) ?? [];
 		return (row, { focused }) => {
 			const item = row.element;
 			if (item.kind === 'repository') return renderRepository(item.repository);

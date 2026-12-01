@@ -54,6 +54,7 @@ import type {
 	SourceControlQuickInput,
 	SourceControlTerminals,
 	SourceControlUnsavedFiles,
+	SourceControlWorktrees,
 } from './types/source-control-ports';
 import type { SourceControlMenuGroup } from './types/source-control-menu';
 import { scmGitMenuGroups } from './utils/scmGitMenuGroups';
@@ -93,6 +94,8 @@ interface SourceControlProps {
 	readonly terminals: SourceControlTerminals;
 	/** The files whose text is not on disk, which a stash and a commit ask about. */
 	readonly unsavedFiles: SourceControlUnsavedFiles;
+	/** Orchbee's worktree flows; null where the Workspace's machine has none. */
+	readonly worktrees: SourceControlWorktrees | null;
 }
 
 /** What the Changes title's buttons run while one repository shows, as VS Code's. */
@@ -191,6 +194,7 @@ export function SourceControl({
 	storage,
 	terminals,
 	unsavedFiles,
+	worktrees,
 }: SourceControlProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const rootReference = React.useRef<HTMLDivElement>(null);
@@ -234,6 +238,7 @@ export function SourceControl({
 		scope,
 		session,
 		unsavedFiles,
+		worktrees,
 	});
 	const gitMenu = useMemoizedFn((repository: string): readonly SourceControlMenuGroup[] => {
 		if (state === null) return [];
