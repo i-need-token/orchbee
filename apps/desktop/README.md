@@ -19,7 +19,7 @@ and the new document connects again; a second crash within a minute of the last 
 and a native dialog, like VS Code's, offers Reopen or Close (Esc closes). Closing destroys the dead
 page, so the window opens afresh later. Closing the window or quitting ends no terminal: Main records
 the window's place and the Session's terminals keep running, so neither asks anything, unless the
-File Bar holds unsaved edits, which end with the window
+File Bar holds unsaved edits or runs file operations, which end with the window
 ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)). From start until
 quit, Desktop shows an icon in the Windows notification area, the macOS menu bar or the Linux panel,
 with or without a window, whose menu counts the running terminals. On Windows and Linux, closing the
@@ -34,7 +34,7 @@ that stops the Session, and it asks first.
 
 ## Server connection
 
-Each document gets one `orchbee server connect` process and six transferred ports, in the order
+Each document gets one `orchbee server connect` process and seven transferred ports, in the order
 `DESKTOP_SERVER_CONNECTION_PORT_ROLES` fixes. `ServerConnectionRelay` moves bytes between the
 process and the first port without reading any, bounded both ways: the page reports each chunk
 it has read, and Main pauses the process's output while 4 MiB it relayed are unread, until half is
@@ -71,6 +71,16 @@ for Desktop's life; the page's Session switcher reads it. A page's request reach
 a number of Main's own, so its answer reaches only the document that asked. Where the process
 answers that the build withholds the switcher, Main closes the port, so no list arrives and the page
 shows no switcher.
+
+The seventh is its file-host port, over which `src/main/file-host/` does what the
+[File Bar](../web/docs/file-bar.md) asks of this computer: its file manager, save dialogs and
+downloads, and the questions and held edits of
+[Unsaved edits](docs/window-lifecycle.md#unsaved-edits). Only a faulty page sends a message that does
+not parse or a path that is not absolute, so either ends the port.
+
+Besides its connections, the page reaches other servers only for the web images of a
+[Markdown preview](../web/docs/markdown-preview.md#links-and-images), and Main keeps cookies and client
+certificates out of those requests.
 
 A connection the process ends before Main or the page closed it, because its Server ended, is
 waited on for `DESKTOP_SESSION_REJOIN_MILLISECONDS`, as the TUI waits. Main runs `status server`

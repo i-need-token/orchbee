@@ -310,8 +310,9 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   in sight asks for them.
 - `keyboardNavigationLabel` runs for every item a pattern looks at, so keep it cheap, and make it
   depend only on the row's items: the find matches a row again only when its items change.
-- `pnpm --filter @orchbee/web benchmark:virtual-tree` times the File Bar proposal's reference
-  scenarios and the height index; run it before and after a change to the model or the index.
+- `pnpm --filter @orchbee/web benchmark:virtual-tree` times the model's
+  [performance targets](#performance-targets) and the height index; run it before and after a change
+  to the model or the index.
   `pnpm --filter @orchbee/web test:system virtual-tree` checks which row elements exist, how keys,
   clicks and the context menu act, how rows drag and take drops and how compact rows act on their
   items, and how the find opens, highlights, filters and closes, and prints the render benchmark:
@@ -321,6 +322,28 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   own task, its painted frame and the longest task until then, and scrolling it at fixed speeds, with
   each frame's script time, long tasks and the layouts that script forced. It needs an installed
   Playwright Chromium.
+
+## Performance targets
+
+The model runs in Node over 100,000 rows with labels like `file-123.ts`, or 1,000 folders of 100 files,
+with 2 warm-up runs and the median of 7; rendering runs in a Desktop development build, with long-task
+observation and frame intervals under fixed-speed scroll. VS Code's numbers are its model's at the
+[pinned commit](file-bar.md#what-specifies-the-behavior), on the same scenarios.
+
+| Metric                                                    | Target                                           | VS Code                        |
+| --------------------------------------------------------- | ------------------------------------------------ | ------------------------------ |
+| Expand a node with 100,000 children, model                | ≤5 ms, one splice                                | 1.6 ms                         |
+| Same, to the first painted frame                          | ≤1 frame (16.7 ms)                               | Not measured                   |
+| Collapse any node, model                                  | ≤1 ms                                            | 0.02 ms                        |
+| Insert 100,000 nodes, model                               | ≤25 ms, one splice                               | 13.6–19.2 ms                   |
+| Script per scroll frame                                   | ≤4 ms, no forced layout, no long task over 50 ms | Not measured                   |
+| Live row elements                                         | Visible rows and the focused row                 | Visible rows                   |
+| Variable-height lookup at 100,000 rows                    | O(log n), ≤2 µs                                  | 77 µs                          |
+| Select all of 100,000 siblings, with the painted frame    | ≤50 ms, O(n)                                     | 34.8 s for index mapping alone |
+| Identity refresh, 100,000 children, 10% scattered changes | ≤100 ms, merged splices                          | 11.9 s, 10,000 splices         |
+| Identity refresh, 100,000 unchanged                       | No splice, ≤30 ms                                | 26.7 ms                        |
+| Find keystroke over 100,000 nodes                         | ≤16 ms per slice; input never blocks             | 13–42 ms                       |
+| Concurrent loads of one node                              | One request; no indicator before 800 ms          | Same                           |
 
 ## Decisions
 
@@ -349,9 +372,9 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   refreshes during one read cost a read each; aborting the running read instead would starve a
   folder whose watcher fires faster than it reads.
 - **Collapsing aborts the read.** VS Code lets a collapsed row's read finish; here collapsing aborts
-  it, as the File Bar proposal asks. A refresh it aborted, like a failed read, leaves the row stale,
-  so the next expansion reads again instead of showing children the read was meant to replace. VS
-  Code keeps the old children of a failed row and shows them on the next expansion without reading.
+  it. A refresh it aborted, like a failed read, leaves the row stale, so the next expansion reads
+  again instead of showing children the read was meant to replace. VS Code keeps the old children of
+  a failed row and shows them on the next expansion without reading.
 - **A key under a new parent wins.** The node it displaces leaves with its subtree when the refresh
   ends; a key that would make a row its own ancestor is skipped, and a key repeated in one list keeps
   its first row. VS Code leaves these cases undefined, and silent duplicates would corrupt focus and
@@ -391,8 +414,8 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   unaffected, since `aria-activedescendant`, level, position and set size name the focused row, and
   keeping visual order would move elements on every scrolled frame.
 - **Rows drag with the pointer.** VS Code's lists use the browser's drag and drop; these trees use
-  [Pointer drag](pointer-drag.md), as the File Bar proposal asks, so a drag shows Orchbee's
-  `grabbing` cursor and label and carries live rows.
+  [Pointer drag](pointer-drag.md), so a drag shows Orchbee's `grabbing` cursor and label and carries
+  live rows.
 - **The row under the pointer has the last word.** When a row's answer bubbles up, VS Code asks the
   view again about the parent and lets that answer decide; here the first answer decides, since a
   view that bubbles a file up already knows its folder.
@@ -423,9 +446,8 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   it can be dragged aside; in the File Bar's narrow lists it would cover the first rows, which a
   find focuses most often, so the find takes its height from the rows while it is open.
 - **The find matches in slices.** VS Code refilters the whole tree in one task, 13 to 42 ms a
-  keystroke over 100,000 rows by the File Bar proposal's measure; here no task of a keystroke runs
-  longer than a slice and the input's own work, and the rows keep the previous find for the frame
-  or two the slices take.
+  keystroke over 100,000 rows; here no task of a keystroke runs longer than a slice and the input's
+  own work, and the rows keep the previous find for the frame or two the slices take.
 - **Model changes update the find quietly.** VS Code announces the count again whenever the model
   changes while a pattern applies, so every folder that loads repeats it; here only a pattern, a
   mode or a match type announces.

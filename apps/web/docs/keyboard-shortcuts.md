@@ -191,6 +191,12 @@ reopen opens no terminal. A focused terminal is inside no registered scope, so n
 nor `Mod+K` sequences reach it. Without the offer no scope registers and no scoped binding exists, so
 the walk is the configured-command and Workbench dispatch it always was.
 
+A key that both VS Code and Orchbee use means VS Code's command while focus is inside the File Bar or
+the overlay and Orchbee's anywhere else; only Apple's `Cmd+Shift+F` is Find in Files everywhere. A
+default joins the window's scope only where no terminal would miss it, so on Windows and Linux
+`Ctrl+P` and `Ctrl+E` open Go to File inside the File Bar and the overlay alone, and a shell keeps its
+previous history entry and end of line where VS Code's terminal gives them up.
+
 A tree or list widget gets keys in three edits. Its component declares the scope once and registers
 the element that holds focus, which a `VirtualTree` does itself when its view passes
 `keyboardScope={{ widget: 'explorer' }}`:
@@ -202,15 +208,14 @@ const treeReference = React.useRef<HTMLDivElement>(null);
 useWorkbenchKeyboardScope(treeReference, EXPLORER_KEYBOARD_SCOPE);
 ```
 
-Each key is then a row in `WORKBENCH_SCOPED_SHORTCUTS` with the scope `widget:explorer`, its Action
-ID and its platform defaults; an unmodified or Shift-only default such as F2 is legal there. Pass
-the widget's Action scope as `actionScope` when its Actions register below the Workbench's scope.
-Last, the row's Settings name goes in `SCOPED_SHORTCUT_NAMES` in
-`model/keyboard-shortcut-scoped-catalog.ts`, which `formatKeyboardShortcutActionName` localizes;
-typecheck refuses a row without one. A code editor registers `{ kind: 'code-editor', yields }`,
-where `yields` lists the chords the editor binds itself. A widget that handles keys itself lists
-them in the same field, which no wider row takes from it once its own rows have passed; a
-`VirtualTree` registers its list keys there (see [Virtual tree](virtual-tree.md)).
+Each key is then a row in `WORKBENCH_SCOPED_SHORTCUTS` with the scope `widget:explorer`, its Action ID
+and its platform defaults; an unmodified or Shift-only default such as F2 is legal there. Pass the
+widget's Action scope as `actionScope` when its Actions register below the Workbench's scope. Last,
+the row's `name` is the message Settings calls it by; typecheck refuses a row without one. A code
+editor registers `{ kind: 'code-editor', yields }`, where `yields` lists the chords the editor binds
+itself. A widget that handles keys itself lists them in the same field, which no wider row takes from
+it once its own rows have passed; a `VirtualTree` registers its list keys there (see [Virtual
+tree](virtual-tree.md)).
 
 A widget that pastes what the system clipboard holds sets `browserPastes` on its row, because only
 the browser's `paste` event brings it. The press the browser pastes on, `Cmd+V` or `Ctrl+V`, then
@@ -220,8 +225,9 @@ and the widget handles the event. A key a person chose instead runs the Action, 
 
 A row's keys follow its scope's rule. The window, `shell`, keeps a modifier other than Shift,
 because a focused terminal receives every key the window does not take. The File Bar, the overlay,
-a code editor and a picker also take a function key alone or with Shift, and a widget takes any key
-but Tab. A row without a default for a platform does not exist there, so a key that applies to the
+a code editor and a picker also take a function key alone or with Shift, and a widget takes any key.
+None takes Tab, which moves focus, except the Control and Tab of VS Code's quick switch, with or
+without Shift. A row without a default for a platform does not exist there, so a key that applies to the
 whole window on one platform and only inside the File Bar on another is two rows. A picker
 registers `{ kind: 'quick-input' }` while it is open and is the narrowest scope: inside a dialog or
 a menu, which otherwise keeps every key, its rows still run and nothing wider does. A picker admits
@@ -458,9 +464,10 @@ control owns physical-key capture at a time. The search field reports its result
 status and remains labeled independently of its placeholder.
 
 The interaction adopts VS Code revision `cd429513258458bcbe37b17fe714874197fe2adf`'s distinction
-between ordinary keybinding search and an explicit Record Keys mode. Orchbee deliberately supports
+between ordinary keybinding search and an explicit Record Keys mode. Orchbee deliberately records
 one physical chord rather than VS Code's chord sequences, uses its own effective catalog and
-localized metadata, and makes the recording path discovery-only rather than an editing command.
+localized metadata, and makes the recording path discovery-only rather than an editing command. A
+sequence matches by either of its steps.
 
 New Worktree and Open Worktree from the focused Panel (`workbench.worktree.active.create` and `workbench.worktree.active.open`), the counterparts of the TUI's `Ctrl+B W` and `Ctrl+B O`, have no default key and run from Action search. Standard `Ctrl+Shift+W` already closes the active terminal and `Mod+Shift+O` shows keyboard hints, and a `Ctrl+Alt` chord types an AltGr character on many Windows layouts, so no chord carries the TUI's mnemonic without taking one from the terminal or another command.
 
@@ -516,7 +523,8 @@ terminal Actions discovered from descendant scopes.
 
 ## Persistence and recovery
 
-New writes use `orchbee:web:keyboard-shortcut-overrides:v1` and a strict record:
+A window without the File Bar's offer reads and writes
+`orchbee:web:keyboard-shortcut-overrides:v1`, a strict record:
 
 ```json
 {
@@ -548,9 +556,11 @@ chords per entry, ordered by shortcut ID. Each write stores it first and then th
 alone as the v1 record, so a build without the offer still reads what this one wrote. A read
 prefers v2; without one it reads v1 as one-step bindings in memory and writes nothing. A v2 record
 is invalid under the v1 rules and also when a window entry has two steps or a File Bar entry holds
-keys its scope could never reach. Without the offer only v1 is read and written.
+keys its scope could never reach.
 
-Only the current keys are read. Missing data uses platform defaults; invalid records report an issue and use defaults. Old keys are neither read, migrated nor deleted. The `keyboard-shortcut-overrides` name avoids accepting a shape-compatible development record from the old `keyboard-shortcuts:v1` key.
+Missing data uses platform defaults; invalid records report an issue and use defaults. The
+`keyboard-shortcut-overrides` name avoids accepting a shape-compatible development record from the
+old `keyboard-shortcuts:v1` key, which is neither read, migrated nor deleted.
 
 The Desktop composition creates and disposes one controller against its origin-local storage and
 passes the controller's narrow binding source through

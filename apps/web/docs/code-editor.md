@@ -2,7 +2,7 @@
 
 `src/code-editor/` owns Monaco. It is the only module that imports `monaco-editor`, and the rest of
 the application reaches the editor only through its lazy entry, so the editor loads as chunks of
-its own and never in the main bundle. Once a window shows the [File Bar](workbench.md#release-withheld-file-bar),
+its own and never in the main bundle. Once a window shows the [File Bar](file-bar.md),
 those chunks load at idle, so the first file a person opens does not wait for them.
 
 ## Worker and content security
@@ -47,8 +47,7 @@ not.
 Text shows and indents as VS Code's built-in defaults for its language have it. Monaco's model service
 itself applies those that set the indentation of YAML, Go and makefiles, and no others: the line break
 of new shell scripts comes from `createCodeEditorFileDocuments`, and an editor's options, a diff
-editor's by its right side, from `codeEditorLanguageOptions`. The shorter line limit for coloring
-JavaScript and C# is left out, since Monaco has one limit for every language.
+editor's by its right side, from `codeEditorLanguageOptions`.
 
 ## Documents and views
 
@@ -120,7 +119,7 @@ keyboard scope therefore yields the single keys that `codeEditorKeyChords.ts` ho
 operating system, as the pinned package's default keybinding registry declares them, so no wider
 scope takes a key Monaco would handle, except that a search editor's results leave out the keys VS
 Code binds to the search editor's own commands. The table is the module `src/code-editor-keys/` rather than
-part of this one, whose index loads with the Workbench's [File Bar host](workbench.md#file-bar-host),
+part of this one, whose index loads with the Workbench's [File Bar host](file-bar.md#host-and-loading),
 so it loads with the overlay that yields its keys. `Mod+K` never reaches Monaco, so VS Code's
 `Mod+K` editor keys are Workbench sequences in the same scope, and each runs one of the editor's
 commands as an Action.
@@ -166,11 +165,9 @@ at most. A find widget that a change of Workspace leaves showing offers the othe
 until a text joins its own. Its options are read as its editor takes a text of the Workspace shown
 next, in the commit that shows it, so the page says which Workspace that is as Monaco asks.
 
-The record may live in [browser storage](../../../docs/frontend/browser-storage.md): it stays on this
-device, losing it only empties what the boxes offer and turns the options off,
-`code-editor-find-history-storage.ts` bounds it, and it goes with its Workspace. It holds only what the
-person typed into the find widgets of file editors and which options are on. The commit box has no find
-widget, and nothing asks for a password or passphrase in a Monaco editor.
+The record is one of the File Bar's in [browser storage](file-bar.md#browser-storage). What the person
+typed into find widgets is safe there: the commit box has none, and nothing asks for a password or
+passphrase in a Monaco editor.
 
 ## Multi-diff
 
@@ -217,6 +214,21 @@ view state carries them, so a returning tab measures no file above the view agai
 waits until a file in sight is wide enough to reach it, and scrolling first gives it up, as VS Code
 gives up a scroll restore that the person overtakes.
 
+## What Monaco keeps from the editor
+
+Monaco's public API is the limit of the editor: what it keeps to itself is left out rather than reached
+through undocumented modules.
+
+- A diff's left line numbers cannot be hidden, so a multi-diff shows both sides', where VS Code hides
+  the left (`hideOriginalLineNumbers`).
+- The diff gutter's Stage Block and Stage Selection buttons are not offered; staging ranges is a command.
+- Whether a diff's computation stopped early (`quitEarly`) cannot be read, so no notice says so.
+- Which regions are folded has no public shape, so folding is not kept between runs.
+- The line limit for coloring is one for every language, so VS Code's shorter ones for JavaScript and
+  C# are left out.
+- Monaco asks about unusual line terminators with the browser's own `confirm`, so that feature is left
+  out.
+
 ## Image preview
 
 Images show from `data:` URLs, because the production policy's `img-src` admits `data:` but not
@@ -259,11 +271,11 @@ a change that grows them reports the new sizes.
 | Production web build growth                      | 4,749,084 B | 1,288,318 B |
 
 What the editor adds to the main bundle counts toward the
-[File Bar's main bundle cost](workbench.md#file-bar-main-bundle-cost): the Settings names of its
+[File Bar's main bundle cost](file-bar.md#main-bundle-cost): the Settings names of its
 shortcut rows, the editor's messages, and in the main stylesheet the syntax roles of both
 appearances and every named theme and the multi-diff's geometry tokens. The rows, the Actions
 over every editor and the store that keeps each Workspace's file documents for the overlay's tabs load with
-the [File Bar host](workbench.md#file-bar-host).
+the [File Bar host](file-bar.md#host-and-loading).
 
 ## Upgrading Monaco
 

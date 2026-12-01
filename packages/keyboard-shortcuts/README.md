@@ -23,8 +23,9 @@ A chord's admission rule depends on where its owner binds it:
 | `widget`      | Also unmodified and Shift-only keys, and Escape as a declared default only |
 | `second-step` | Also unmodified and Shift-only keys, as the step after `Mod+K`; no Escape  |
 
-No rule admits Tab, and capture never records Escape, so Escape and Tab keep cancelling recording
-and moving focus. Text entry, modifier-only events, input-method composition, and repeated keydown
+`region` and `widget` admit Tab as a declared default, with the Control key and Shift if any, as VS
+Code's quick switch does; no rule admits it otherwise. Capture records neither Escape nor Tab, so they
+keep cancelling recording and moving focus. Text entry, modifier-only events, input-method composition, and repeated keydown
 events stay outside matching and capture. A widget rule exists for tree and list keys such as F2 or
 Delete; the owner, not this package, decides that focus is on the widget and not in a text field.
 

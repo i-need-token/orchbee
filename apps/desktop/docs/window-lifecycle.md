@@ -193,12 +193,13 @@ whether or not terminals run, and never quits by itself.
 ## Unsaved edits
 
 A quit, and a close of the window that the background lifecycle does not turn into a hide, end the
-window's document and the edits its File Bar holds unsaved. While the page says over its file-host
-port that it holds some, `DesktopQuitVeto` holds that quit in `before-quit`, before the background
-lifecycle hears it, or that close in the window's `close`; it shows the window and asks the page,
-which shows VS Code's save question about every Workspace's unsaved files, a gone Workspace's and
-those that wait for a machine the window does not show included. The page's answer lets the quit or
-close go ahead, or cancels it and changes nothing else.
+window's document, the edits its File Bar holds unsaved and the file operations it runs. While the
+page says over its file-host port that it has any, `DesktopQuitVeto` holds that quit in
+`before-quit`, before the background lifecycle hears it, or that close in the window's `close`; it
+shows the window and asks the page, which asks about the running operations and then shows VS
+Code's save question about every Workspace's unsaved files, a gone Workspace's and those that wait
+for a machine the window does not show included. The page's answer lets the quit or close go ahead,
+or cancels it and changes nothing else.
 
 - What Main does that ends in a quit, a close or a stopped Session asks the same question before it
   starts, because nothing can be saved once the Session has stopped: Stop Session… after its

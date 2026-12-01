@@ -1,0 +1,289 @@
+# File Bar
+
+The File Bar is a column with three views, Explorer, Search and Source Control, and the file overlay
+is the surface above the terminal area that shows the files they open, in one row of tabs. Both are
+this Client's view of the active Workspace: Workspaces, Tabs and Panels stay with the
+[Workbench](workbench.md), and every file, Git, search and history effect runs in
+[`orchbee-files`](../../orchbee-files/README.md) on the machine that holds the directory. The window
+owns only its file tabs, its layout and the text not yet saved.
+
+## What specifies the behavior
+
+Visual Studio Code without extensions, at commit `ef5ca45a6e545e4767e0117905ee9d6120b86e11`,
+specifies behavior, menus, keys, defaults and English copy, apart from the
+[differences](#differences-from-vs-code) and what is [out of scope](#out-of-scope). Its source is
+read and never vendored, nothing is imported from undocumented `monaco-editor` modules, and a module
+whose algorithm follows VS Code's closely carries VS Code's license in its `NOTICE.reference`. The
+`vscode-*.json` fixtures hold what that commit does with their inputs, so moving to another commit
+means generating them again, outside this repository.
+
+## Module boundaries
+
+- `code-editor/` alone imports `monaco-editor`, and is reached only through its lazy loader; no store
+  holds a Monaco object.
+- `file-session/` declares the ports, resource identity and error codes, and holds no React state.
+  Views and the overlay reach files only through it; its adapters are in
+  `workbench-client/server-workbench/file-session/`, and in `desktop-client/file-host/` for what the
+  person's computer does.
+- A resource is its machine and the key the backend gives it. Nothing derives identity from a path's
+  text, because only the backend knows how that machine compares names.
+- `virtual-tree/` knows nothing of files or Git, and `file-timeline/` reads no Git: Source Control
+  supplies its commits.
+- Views open files through the overlay's Actions and never reach into the overlay.
+
+## Release gate
+
+`offersFileBar()` in `desktop-client/server-workbench/` is the window's one gate. A development or test
+Desktop window offers the File Bar. A release window and a Web Client load none of it, register none
+of its Actions, list none of its shortcuts or settings, read none of its storage, open no session, and
+keep the host's behavior for terminal file links. Where it is offered, the capabilities the Session's
+Server lists decide what it can do: `files`, `files-edit`, `files-search` and `files-history`
+([Server](../../orchbee-server/README.md#file-bar)).
+
+## Host and loading
+
+The host is the Workbench's one entry to the code it runs for the File Bar.
+`src/workbench/file-bar-host/` holds that code, and the rest of the application reaches it only
+through `loadWorkbenchFileBarHost()`, which loads it as a chunk of its own together with what it
+imports, and through type imports, which leave no code behind. The Server file sessions load the same
+way through `loadServerFileSessions()`, the File Bar's views through `loadFileBar()` the first time
+a window shows the File Bar, and the overlay's components through `loadFileOverlay()`.
+
+A window that offers the File Bar awaits the host and the sessions before it builds anything that
+lists, opens or shows a part of it. Settings' shortcut list, Action search, focus routing and keyboard
+scopes therefore all have the File Bar or all lack it. The Workbench reads the host once, when it
+mounts, and calls its `useView` Hook on every render or on none.
+
+New code that the Workbench runs for the File Bar goes in the host, or in a module that the host or
+the File Bar's views load. The Workbench keeps only the layout that gives the File Bar, its overlay
+and its button their places, and the rest of the application imports no more than the host's types.
+A workspace package's code that only the File Bar uses comes through a package entry that nothing
+in the main bundle imports, as the file icons come from `@orchbee/ui/file-icon`: a bundle keeps a
+module whole, so once the main bundle imports a module for anything, every export the host uses
+from it stays there too.
+
+## Main bundle cost
+
+Every distribution loads the same main bundle, the scripts and stylesheet that `index.html` names,
+so a release window carries what the File Bar adds there although it shows none of it. That share
+stays as small as the File Bar's lazy chunks allow, without a fixed ceiling: new File Bar code goes
+into those chunks. [`attribute-main-bundle.mjs`](../scripts/attribute-main-bundle.mjs) measures what
+remains: it builds the app for production with hidden source maps, which leave every file as the
+release build writes it, maps each byte of the main bundle to its source line, gives each line
+changed since the baseline to the commit that last changed it, and prints each group of those lines
+with the gzip size it adds.
+The File Bar's baseline is `721b471ed`, the parent of its first commit. `--shared` counts apart the
+File Bar's improvements to shared systems: keyboard scopes and `Mod+K` sequences, scoped shortcuts
+in Settings and storage, quick input sessions, and notification cards. `--other` takes the commits
+of other features, which a new measurement adds from the list of commits it prints:
+
+```sh
+pnpm --filter "@orchbee/web^..." build
+node apps/web/scripts/attribute-main-bundle.mjs --baseline 721b471ed \
+  --shared 651303768,a5ebd9a03,98209e3b0,c9bfb1168 \
+  --other 2ed28e713,19c6e46c4,16cdddf47,ab1bf8841,8ac1076d7
+```
+
+The baseline row builds `721b471ed` with the measured commit's `@orchbee/i18n` build, so neither side
+carries translator descriptions.
+
+| Main bundle scripts, measured at `55099fbe6` | Raw         | Gzip      |
+| -------------------------------------------- | ----------- | --------- |
+| At the baseline                              | 3,404,542 B | 933,757 B |
+| At `55099fbe6`                               | 3,578,826 B | 973,340 B |
+| File Bar lines                               | 114,070 B   | 25,190 B  |
+| Shared improvements                          | 21,323 B    | 5,857 B   |
+| Other features                               | 2,344 B     | 331 B     |
+| Growth that no changed line carries          | 36,547 B    | 8,679 B   |
+
+Growth that no changed line carries is the rest of the difference from the baseline: longer module
+IDs, the loader's map of the new chunks, and parts of older modules that new code started to use.
+The File Bar's message domains add 17,283 B gzip of its lines because `@orchbee/i18n` carries
+every domain in one module. The rest is code that every window loads although only a window that
+offers the File Bar uses it: the Workbench's places for the File Bar, its toggle and the File Bar's
+Action IDs (2,793 B), the names and conflict rules that Settings gives the File Bar's shortcuts
+(1,572 B), the multiplex's check of `files` records, which every Desktop carrier negotiates
+(754 B), the File Bar's settings page (718 B), and settings keys and wiring under 300 B a group
+(1,242 B). Each group is measured alone. The main stylesheet grew from 72,512 B to 76,488 B gzip.
+
+## Workspaces and sessions
+
+- A Workspace whose files nothing has shown in this run costs nothing: no session, Git read or
+  prefetch. The File Bar therefore starts hidden, and its count badge waits for the first display; a
+  File Bar restored as docked and an overlay restored with its tabs are displays. From then on the
+  Workbench holds the Workspace's session while the Workspace is active, for the badge and the
+  editors, also while both hide, and lets it go as another Workspace becomes active.
+- Views, tabs, terminal file links and Quick Open share that session through one
+  `FileSessionRegistry`; a Workspace's session opens on its first hold and closes on its last release.
+- Each Workspace has one file overlay, which lives as long as the Workspace, and only the active
+  Workspace's shows.
+- The root is the Workspace's current directory, which the Server follows. A root move never clears
+  the tree: the previous one stays until the new listing arrives.
+- The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path.
+- Git's prompts show only in a window viewing the Workspace. A secret lives in the quick input's
+  memory alone and is cleared as the prompt settles; leaving the Workspace closes the question
+  unanswered.
+- A commit keeps its session and that session's prompts until it ends, so its message tab outlasts a
+  hidden overlay and a switch to another Workspace.
+
+## Place in the window
+
+- The File Bar docks on the side of the terminal area that `appearance.file_bar.position` names; the
+  Sidebar never moves. Its width commits on release, so terminals and their PTYs resize once per
+  gesture. Where there is no room it steps aside as the Sidebar does, and only a docked choice
+  persists, so regained room docks it as it was left.
+- The File Bar button is one element in every state rather than one per row, so it keeps focus as it
+  toggles. It follows the layout and the File Bar over it in the document because Electron folds app
+  regions in document order and its no-drag region must come after the toggles row's drag region.
+- In Desktop the toggles row's empty space is the window's drag region, so the drag that moves the
+  File Bar to the other side starts from the row's toggles.
+
+## File overlay
+
+- It renders over the Workbench root, outside the panel group, so it never resizes the terminal area
+  or a PTY. Every tier starts below the `36px` row, and the scrim dims only what the tier covers.
+- It is non-modal: a `region` landmark, never a dialog, so focus routing does not treat it as an
+  exclusive surface, and it joins the region cycle after the File Bar.
+- What replaces the terminal behind it (another Tab or Workspace, focus entering a region it covers,
+  an Action that types into the current terminal) shrinks it to picture-in-picture. The overlay
+  derives these from Workbench state and focus, not from individual controls, so a new control needs
+  no wiring.
+- Escape is no shortcut binding: the overlay hears it as it bubbles, after the focused widget, field
+  or drag, so it never takes an Escape that one of them needs.
+- Picture-in-picture shows the same mounted editor laid out again at the same font size, so shrinking
+  and restoring load nothing. A later run restores an overlay that way even if it was open, because
+  the terminal takes the keys as a Workspace first shows.
+
+## Unsaved work
+
+- A tab holds unsaved text, and a multi-diff never does: editing a file in one opens the file's own
+  tab. An unsaved tab leaves only through a decision about its text: saved, given up, or kept.
+- Closing a Workspace, its Project or its worktree, and moving a Workspace to another machine, ask
+  before they start. A Workspace that goes for another reason keeps its tabs in memory behind a card
+  that offers Save All and Discard, and its session stays until then; text that session can no longer
+  save goes through another Workspace's session of the same Session.
+- Quitting, and whatever else ends or replaces the Session the window shows, asks first, also about
+  file operations still running. A reload instead leaves the edits with Desktop Main for the next
+  document, and edits of a machine the window does not show wait behind a card. Desktop's half is in
+  [Unsaved edits](../../desktop/docs/window-lifecycle.md#unsaved-edits).
+- Desktop delays no log-off or shutdown, so edits unsaved at the end of the operating-system session
+  are lost.
+
+## File operations and undo
+
+- Tabs follow the files an operation moves and close for those it deletes or replaces.
+- One undo stack per Workspace holds file operations and replaces across files, and an editor's Undo
+  consults it before its own. Each step first checks the file's SHA-256, or an open tab's model
+  version, so it never overwrites what something else wrote since. An undo holds the Workspace's
+  session while it runs, since the session its change was made in may have closed.
+- One Explorer clipboard per window serves every Workspace on the same machine. The mark it leaves on
+  the system's clipboard tells a paste whether anything else was copied since.
+
+## Browser storage
+
+Each key is declared, validated and bounded in its module's `*-storage.ts`, under
+[browser storage](../../../docs/frontend/browser-storage.md).
+
+| Key                                                                         | Owner                      | Kept for                                                            |
+| --------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------- |
+| `orchbee:file-bar:{layout,explorer-sections}:v1`                            | `file-bar/`                | The device                                                          |
+| `orchbee:file-bar:ignored-watch-limits:v1`                                  | `workbench/file-bar-host/` | Each Workspace                                                      |
+| `orchbee:file-explorer:expanded-folders:v1`                                 | `file-explorer/`           | Each Workspace, by absolute path, so a root that returns finds them |
+| `orchbee:file-overlay:{tabs,tab-positions}:v1`                              | `file-overlay/`            | Each Workspace                                                      |
+| `orchbee:file-overlay:{pip-position,diff-view,preview-tabs,breadcrumbs}:v1` | `file-overlay/`            | The device                                                          |
+| `orchbee:code-editor:find-history:v1`                                       | `code-editor/`             | Each Workspace                                                      |
+| `orchbee:code-editor:display:v1`                                            | `code-editor/`             | The device                                                          |
+| `orchbee:file-search:{search-view,quick-open-history}:v1`                   | `file-search/`             | Each Workspace                                                      |
+| `orchbee:file-timeline:excluded-sources:v1`                                 | `file-timeline/`           | The device                                                          |
+| `orchbee:source-control:view-state:v1`                                      | `source-control/`          | Each Workspace, except sections and selection mode                  |
+| `orchbee:source-control:commit-inputs:v1`                                   | `source-control/`          | Each repository of a Workspace                                      |
+| `orchbee:source-control:{autofetch-question,branch-publish-question}:v1`    | `source-control/`          | The device                                                          |
+| `orchbee:file-saves:conflict-help:v1`                                       | `workbench/file-bar-host/` | The device                                                          |
+| `orchbee:file-saves:hidden-dot-files:v1`                                    | `workbench/file-bar-host/` | Each Workspace                                                      |
+
+They may live there because they hold only how the person arranged the window, the paths of files
+they opened, and what they typed into search and commit boxes, never a file's text, a search's results
+or a secret; losing one loses only that. A Workspace's entry goes with the Workspace, and names its
+Session and machine, outside which a Workspace ID is not unique. Tree selection and scroll, the tabs'
+most-recent order, the reopen list and the selected tabs stay in memory, and a commit message tab and
+Git Output are not restored.
+
+## Settings
+
+The File Bar's keys are in the [user settings registry](../../../crates/local-runtime/README.md).
+No other VS Code setting exists, and everything else stays at a fresh VS Code's default. Every key is
+at user scope, so what VS Code would write for its workspace is written for the user. Neither the
+Server nor `orchbee-files` reads one: autofetch, for example, is a timer of the Client's. What a VS
+Code menu remembers as a setting, such as a view mode or a display toggle, is layout memory in browser
+storage instead.
+
+## Differences from VS Code
+
+A menu item that a File Bar menu leaves out is named with its reason in that menu's parity test.
+Beyond those:
+
+- There is one row of tabs and no second editor group, so Open to the Side opens a pinned tab and
+  takes the keys, and a file dropped on the frame never splits it.
+- Escape in the Explorer ends at the terminal, after it closed find, cancelled a cut and cleared the
+  selection.
+- Files dropped on a terminal are typed in the format of the machine that holds them; on the scrim
+  they go to the terminal behind it.
+- Reveal in the file manager shows only for files on this computer, Download only for files on another.
+- Worktree commands run Orchbee's worktree flows, and a worktree opens in a new Workspace where VS Code
+  opens a window.
+- The card about files that are not all watched offers Reload, which watches again (`fs.rewatch`)
+  where VS Code reloads the window, and names `fs.inotify.max_user_watches` where VS Code links
+  instructions.
+- Lines too long to send and a truncated Quick Open list are said on notices VS Code does not have.
+- Quick Search (`%`) shows no preview of a match as the keys pass it, because the picker covers the
+  overlay, and Open in Search View searches again where VS Code hands its results over.
+- A root move puts Quick Open's history away only between directories neither of which contains the
+  other, for at most 20 of them; VS Code does so on every change of folder.
+- Search and Quick Open apply the `.gitignore` files between the root and the top of the working tree
+  ([why](../../orchbee-files/README.md#search)).
+- UNC paths open nothing, since no session serves them, and Save As has no file types.
+- Pulling does not warn that a branch may have been rebased, and an old Git on Windows asks for no
+  update, because neither question could be turned off without its VS Code setting.
+- A row's hover shows after VS Code's `workbench.hover.delay`, `500ms` or `1500ms` on macOS, longer
+  than a control's tooltip because the pointer crosses rows on its way elsewhere.
+
+The editor's differences are under
+[What Monaco keeps from the editor](code-editor.md#what-monaco-keeps-from-the-editor), and the keys'
+under [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
+
+## Out of scope
+
+- Language services: completion, definitions, references, symbol rename, outline, `@` and `#` search,
+  problems and formatters; also language detection from content and word-based completion.
+- Debugging, tasks, extensions, the marketplace, and the command palette with the commands reachable
+  only from it. Action search lists Orchbee's Actions and the focused editor's.
+- Several editor groups, an editor area, and a tab bar shared by terminals and files.
+- AI items, the three-way merge editor, Share, Learn More, Open in Images Preview, Open in Integrated
+  Browser, vscode.dev links, Open in External Terminal, Retry as Admin, and Show Local in Save As.
+- Forwarding the local ssh-agent to a remote machine, a Files group in the unified search, Review
+  Changes on Agent rows, and dragging files from the File Bar into other applications.
+- Hot exit.
+
+## Adding to the File Bar
+
+- **A view:** add its ID to `FILE_BAR_VIEW_IDS` in `file-bar/file-bar-layout.ts`; the type checker
+  names the switcher, the column and the menu that then need it. Import it from the column so that it
+  loads with the column's chunk, and add its show and focus Actions in
+  `registerWorkbenchFileBarActions.ts`.
+- **A tab kind:** add its input to `file-overlay/file-tab-inputs.ts` and follow the type checker. A
+  kind that returns in the next run also needs its shape in `model/file-overlay-tabs-storage.ts`: a
+  row with a kind that the strict schema lacks is not saved at all.
+- **An Action and its key:** declare the ID with its module's others and register the handler in the
+  module's Action scope. The key is a row of `WORKBENCH_SCOPED_SHORTCUTS` with its scope, its
+  platforms' defaults and its own `name`; choose the TUI's with it, under the
+  [keyboard transfer rules](../../../docs/INTERFACE-DESIGN.md#keyboard-transfer-rules).
+- **A menu item:** add it to the menu's builder in VS Code's group and order, and to its parity test.
+- **Copy:** take VS Code's English at the pinned commit with Orchbee's nouns, write zh-CN by
+  [product language](../../../packages/i18n/docs/product-language.md#file-bar-copy), and put both in
+  the domain of the view that shows it.
+
+## Terminal interface
+
+The TUI has no File Bar, file overlay or views yet; a terminal's shell tools and `$EDITOR` are what it
+offers. `apps/orchbee/crates/workbench-client` owns the counterpart, which is complete once the TUI
+offers the same Actions, root and `orchbee-files` session. Prefix `e` is reserved for it.

@@ -23,7 +23,9 @@ Grammar may vary with a complete message, but the underlying product concept and
 | Built-in colors       | Built-in colors       | 内置颜色     | Terminal colors option `host`; in the GUI it paints the theme's colors | Terminal default、Host、终端默认、主机     |
 | Color theme name      | Gruvbox Dark          | Gruvbox Dark | Published name of a third-party color theme; never translated          | Translated names such as Gruvbox 深色      |
 | Command output        | Command output        | 命令输出     | Shell-marked text produced by one command                              | Terminal output、log                       |
+| Editor                | Editor                | 编辑器       | A file open in the file overlay, and its tab, in commands and messages | Tab、标签页                                |
 | File Bar              | File Bar              | 文件栏       | Column of file views beside the terminal area; never the Sidebar       | Primary Side Bar、Sidebar、侧边栏、边栏    |
+| File overlay          | File overlay          | 文件浮窗     | Place over the terminal area where a Workspace's files open            | Window、窗口、弹窗                         |
 | Keyboard shortcut     | Keyboard shortcut     | 键盘快捷键   | Physical chord bound to one semantic product action                    | Hotkey、快捷方式                           |
 | Personal Access Token | Personal Access Token | 个人访问令牌 | Installation-scoped secret used to sign in to Browser access           | Access token、API token、personal token    |
 | Planned               | Planned               | 规划中       | Visible future setting that is explicitly unavailable and inert        | Coming soon、即将推出、未来                |
@@ -88,6 +90,12 @@ A person who uses Windows Terminal, iTerm2, Ghostty or the VS Code terminal ever
 "Client" never appears in product copy; say window (窗口). In notices, Worker, Terminal Host and Server are Orchbee.
 
 A grey row says why only when the fix is not obvious, in one form each: **Terminal disconnected** (终端已断开), **Not in a Git repository** (不在 Git 仓库里), **Select text first** (请先选中文本), and **Stop it first to delete it** (先停止才能删除) under a running Session's Delete Session…. Every other disabled row is simply grey, with no reason and no short form.
+
+## File Bar copy
+
+The File Bar, the file overlay and their dialogs say in English what VS Code says at the [pinned commit](../../../apps/web/docs/file-bar.md#what-specifies-the-behavior), with Orchbee's nouns for what is Orchbee's, so a message taken from VS Code keeps its sentence where [Status sentences](#status-sentences) would write another, and only a message VS Code lacks follows them. `zh-CN` is translated here rather than copied, with VS Code's Chinese language pack as the reference for terms: 资源管理器 for Explorer, 源代码管理 for Source Control, 更改 for changes. 边栏 stays the Sidebar, 标签页 a terminal Tab and 工作区 an Orchbee Workspace, so what VS Code calls by those words takes another, such as Compare with Main Checkout (与主检出比较) for Compare with Workspace.
+
+A thrown error's text never shows. Git's own words may, as data inside a localized sentence: a failure Orchbee has no message for shows the line of Git's error that VS Code's extension would show, with Open Git Log beside it.
 
 ## Desktop menu bar
 

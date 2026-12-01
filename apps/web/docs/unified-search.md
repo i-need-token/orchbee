@@ -13,9 +13,10 @@ local Actions and Settings projections, deterministic ranking, nested Action inp
 isolation, accessibility behavior, and stale-completion rejection. No Agent-owned or active
 Terminal-instance provider is currently composed.
 
-File search, persistent query or action history, user-defined keybindings, action chaining, opaque
-ranking, telemetry containing query or result data, and Workbench-owned Agent or Terminal runtime
-state are excluded.
+Finding files is no provider of this surface: Go to File's Quick Open in `src/file-search/` is a
+[quick input session](#quick-input-sessions) of its own. Persistent query or action history,
+user-defined keybindings, action chaining, opaque ranking, telemetry containing query or result data,
+and Workbench-owned Agent or Terminal runtime state are excluded.
 
 Every distribution offers only the `Actions` filter, without filter tabs, and no entry point to
 the others; see [release-withheld Search](workbench.md#release-withheld-search).

@@ -27,7 +27,7 @@ Panel structure reaches the authority as `panel-moved`, `panels-swapped`, and sp
 
 A divider moves a local draft and its release sends one ratio, so a release where it began, a canceled pointer, and lost capture send nothing. Keyboard moves commit when the key is released or focus leaves. The split keeps the released geometry until the answer settles, then follows the publication. A split's limits are its `minimumSplitPercent`, because the Server refuses a share outside them. A dropped Panel keeps its previewed place until the new layer takes over, and any other result returns it at once. A publication that changes the Tab's structure ends a held drag without a write, and one that changes only ratios or names lets it continue.
 
-Workbench owns a full-height, horizontally resizable two-panel shell. The left sidebar defaults to `250px` and is constrained to `200px`–`400px`; the right panel fills the remaining width and renders the active Workspace's terminal context through `@orchbee/tab-strip`. The horizontal shell chrome is `36px` high: its `28px` sidebar control is centered in that row, and both the sidebar content inset and native drag surface use the same boundary. In Desktop the window's own controls sit in that band, the macOS traffic lights at its start and the Windows caption buttons at its end, so every dialog or sheet that can reach the window's top keeps it clear: Settings starts below it, Search starts no higher than its end, and a dialog centered over the window never grows into it. The sidebar control and its shortcut, `Cmd+B` on Apple and `Ctrl+Shift+B` elsewhere, hide or restore the sidebar. The control remains mounted at one fixed shell position in both states. Below a `731px` window, the default sidebar plus about 60 terminal columns, the sidebar steps aside on its own, as the TUI hides its sidebar when fewer than 60 columns would remain. The control and shortcut then open it at full height over the content, which keeps its size and is not dimmed, and the overlay takes the keyboard. Esc inside it, a click outside it, or choosing a row closes it and returns the keyboard to the terminal; widening the window docks the sidebar again as it was left, because only a wide window's choice is persisted. The divider double-click returns the width to `250px`, and the focused divider takes ← and → in `10px` steps. The list hides its native scrollbar: a hairline marks each edge where rows have scrolled out of sight, and while the list overflows it carries the Panels' scrollbar from `@orchbee/terminal`, counted in pixels, as the TUI's sidebar carries its Panel scrollbar. Its `8px` thumb shows as the list scrolls and fades after the Panels' `1.5 s` of stillness; pressing the thumb drags it, pressing the track jumps there, and the wheel over it scrolls the list. Its gutter stops at the rows' `12px` end inset so their end tools keep their clicks. A list that fits shows none. While the sidebar is hidden, a transparent leading position inside the tab-strip surface reserves its footprint so the control never overlaps the first tab or paints a separate background. The localized sidebar fixes full-row `New workspace` and `Search` actions at the top, in that order, and anchors Settings at the bottom-left as a `28px` gear button, as Cursor does, whose tooltip names Settings and its key. While a newer version, or the move of an older Session onto this window's version, is offered, Update ends that row as the shared primary button, the sidebar's one [ready-state chrome action](../../../docs/INTERFACE-DESIGN.md#visual-roles-and-themes): a `24px` pill with a semibold label, as Cursor's footer Update is, centered on the gear, and it ends at the rows' `12px` end inset, in line with their end tools. The keyboard shortcut reference has no footer button: its key, Search, and Settings → Keyboard open it through `workbench.shortcuts.open`. A development or test Desktop window shows the [environment marker](../../orchbee/docs/tui-shell-layout.md#environment-marker) right-aligned at the footer's end, `8px` before Update while it shows: `Dev` or `Test` in secondary text, then a middle dot and the checkout directory's name in muted text for a development build. It alone yields width, dropping the name whole and then the word, offers its tooltip only with a checkout name, and is no target; a release window and a served Web page show none. The two top rows show their keys while the pointer or keyboard is on them, and the Settings tooltip shows its own; [keyboard shortcuts](keyboard-shortcuts.md) lists the defaults. Icons and labels align left; the whole row supports pointer and keyboard activation. New workspace uses the existing immediate independent-Workspace creation flow, while Search opens the existing All-search surface. The list scrolls independently below them with the expandable Project/Workspace hierarchy, under Project and Recents headings and no heading of its own, and no New Project row: New Project… in Search starts a Project from a folder. Narrow sidebars retain single-line action labels and the same full-row targets. Project rows control disclosure without changing the active terminal context. Workspace rows switch to their independent Tab and Panel context. A heading is never current, even folded around the active Workspace; the sidebar's keys and rows are described in [`project-workspace.md`](project-workspace.md).
+Workbench owns a full-height, horizontally resizable two-panel shell, beside whose right panel the [File Bar](file-bar.md) docks where it is offered. The left sidebar defaults to `250px` and is constrained to `200px`–`400px`; the right panel fills the remaining width and renders the active Workspace's terminal context through `@orchbee/tab-strip`. The horizontal shell chrome is `36px` high: its `28px` sidebar control is centered in that row, and both the sidebar content inset and native drag surface use the same boundary. In Desktop the window's own controls sit in that band, the macOS traffic lights at its start and the Windows caption buttons at its end, so every dialog or sheet that can reach the window's top keeps it clear: Settings starts below it, Search starts no higher than its end, and a dialog centered over the window never grows into it. The sidebar control and its shortcut, `Cmd+B` on Apple and `Ctrl+Shift+B` elsewhere, hide or restore the sidebar. The control remains mounted at one fixed shell position in both states. Below a `731px` window, the default sidebar plus about 60 terminal columns, the sidebar steps aside on its own, as the TUI hides its sidebar when fewer than 60 columns would remain. The control and shortcut then open it at full height over the content, which keeps its size and is not dimmed, and the overlay takes the keyboard. Esc inside it, a click outside it, or choosing a row closes it and returns the keyboard to the terminal; widening the window docks the sidebar again as it was left, because only a wide window's choice is persisted. The divider double-click returns the width to `250px`, and the focused divider takes ← and → in `10px` steps. The list hides its native scrollbar: a hairline marks each edge where rows have scrolled out of sight, and while the list overflows it carries the Panels' scrollbar from `@orchbee/terminal`, counted in pixels, as the TUI's sidebar carries its Panel scrollbar. Its `8px` thumb shows as the list scrolls and fades after the Panels' `1.5 s` of stillness; pressing the thumb drags it, pressing the track jumps there, and the wheel over it scrolls the list. Its gutter stops at the rows' `12px` end inset so their end tools keep their clicks. A list that fits shows none. While the sidebar is hidden, a transparent leading position inside the tab-strip surface reserves its footprint so the control never overlaps the first tab or paints a separate background. The localized sidebar fixes full-row `New workspace` and `Search` actions at the top, in that order, and anchors Settings at the bottom-left as a `28px` gear button, as Cursor does, whose tooltip names Settings and its key. While a newer version, or the move of an older Session onto this window's version, is offered, Update ends that row as the shared primary button, the sidebar's one [ready-state chrome action](../../../docs/INTERFACE-DESIGN.md#visual-roles-and-themes): a `24px` pill with a semibold label, as Cursor's footer Update is, centered on the gear, and it ends at the rows' `12px` end inset, in line with their end tools. The keyboard shortcut reference has no footer button: its key, Search, and Settings → Keyboard open it through `workbench.shortcuts.open`. A development or test Desktop window shows the [environment marker](../../orchbee/docs/tui-shell-layout.md#environment-marker) right-aligned at the footer's end, `8px` before Update while it shows: `Dev` or `Test` in secondary text, then a middle dot and the checkout directory's name in muted text for a development build. It alone yields width, dropping the name whole and then the word, offers its tooltip only with a checkout name, and is no target; a release window and a served Web page show none. The two top rows show their keys while the pointer or keyboard is on them, and the Settings tooltip shows its own; [keyboard shortcuts](keyboard-shortcuts.md) lists the defaults. Icons and labels align left; the whole row supports pointer and keyboard activation. New workspace uses the existing immediate independent-Workspace creation flow, while Search opens the existing All-search surface. The list scrolls independently below them with the expandable Project/Workspace hierarchy, under Project and Recents headings and no heading of its own, and no New Project row: New Project… in Search starts a Project from a folder. Narrow sidebars retain single-line action labels and the same full-row targets. Project rows control disclosure without changing the active terminal context. Workspace rows switch to their independent Tab and Panel context. A heading is never current, even folded around the active Workspace; the sidebar's keys and rows are described in [`project-workspace.md`](project-workspace.md).
 
 A wide window always shows the horizontal Tab Strip; the vertical strip appears only as the mobile layout's Tab list, which keeps every Tab capability. The person does not choose the strip's direction, and blank strip space has no menu of its own, while Tabs, groups, and the new-tab control keep theirs.
 
@@ -66,10 +66,11 @@ Below a `481px` window the Workbench takes the mobile layout, from the width alo
 
 Workbench owns semantic focus routing among its ordinary product regions. `Mod+F6` and
 `Mod+Shift+F6` invoke configurable next- and previous-region Actions; direct Actions focus the
-active terminal, Tab Strip, or visible sidebar. The ring contains only currently available regions
-in this order: active terminal, Tab Strip, visible sidebar. A hidden sidebar and a missing terminal
-are skipped. Temporary dialogs, menus, search, Settings, and other exclusive keyboard surfaces are
-not members of the ring and retain their narrower focus scopes.
+active terminal, Tab Strip, visible sidebar, or shown File Bar. The ring contains only currently
+available regions in this order: active terminal, Tab Strip, visible sidebar, shown File Bar, file
+overlay. The overlay comes last so that the region after it is the terminal it covers. A hidden
+sidebar and a missing terminal are skipped. Temporary dialogs, menus, search, Settings, and other
+exclusive keyboard surfaces are not members of the ring and retain their narrower focus scopes.
 
 The Tab Strip is one composite focus stop. Its remembered roving item is the active Tab on first
 entry and the last still-live keyboard-focused item on re-entry. A collapsed group header is the
@@ -150,248 +151,17 @@ and no filter tabs, because it is the counterpart of the TUI's action menu, whic
 only route to Actions without a default key. The renderer passes `searchOffered` as `false` to the
 shortcut settings controller and the Workbench in every distribution. Desktop Main still names its
 distribution (`development`, `release` or `test`) in the document's connection bootstrap, which the
-renderer reads only for the environment marker and the [File Bar](#release-withheld-file-bar). A Web
+renderer reads only for the environment marker and the [File Bar](file-bar.md#release-gate). A Web
 Client gets the Workbench's default, which also withholds Search; the shortcut settings controller
 still defaults to offered, so pass `searchOffered: false` to it too.
 
-The sidebar Search control and the All-search binding, `Mod+Shift+K` on both platforms, open one upper-viewport modal with the `All` filter and an empty query. `Mod+Shift+P` opens the same surface with the `Actions` filter. Each global open starts a new in-memory session; switching among `All`, `Agents`, `Actions`, and `Settings` preserves the current query, while closing discards the session. File search is intentionally absent.
+The sidebar Search control and the All-search binding, `Mod+Shift+K` on both platforms, open one upper-viewport modal with the `All` filter and an empty query. `Mod+Shift+P` opens the same surface with the `Actions` filter. Each global open starts a new in-memory session; switching among `All`, `Agents`, `Actions`, and `Settings` preserves the current query, while closing discards the session. Files are found through [Quick Open](unified-search.md#quick-input-sessions) instead, where the File Bar is offered.
 
 The current local provider projects Actions by requesting subtree discovery from the mounted application `ActionRuntime`. It keeps every runtime-owned prepared or unbound invocation intact, groups results by localized Action category, explains disabled capabilities, displays the composing application's current shortcut label for Workbench and descendant terminal Actions, and invokes a selected ready result through `executePrepared(...)`. An Action that needs input opens an in-surface picker supplied by `argumentPickerForAction`, binds the selected value through `prepareInvocation(...)`, and then executes that same scope-bound token. The Settings provider projects the stable root Settings destination through `workbench.settings.open`.
 
-`All` shows curated recommended Actions plus Settings before a query, then searches the complete local catalog after typing. Matching normalizes Unicode, case, and repeated whitespace and ranks exact localized titles, title prefixes, title-token prefixes, localized keywords, canonical English titles, and fuzzy subsequences in deterministic tiers. The `Agents` filter is present as the accepted navigation slot but remains empty because no Agent-owned searchable read model is composed; the Workspace overview's exact navigation Action requires an internal Session row input and is deliberately not a searchable catalog item. The provider coordinator accepts bounded synchronous or asynchronous providers and rejects stale completions. File search, Agent fallback, persistent MRU, and user-editable keybindings remain outside the current implementation.
+`All` shows curated recommended Actions plus Settings before a query, then searches the complete local catalog after typing. Matching normalizes Unicode, case, and repeated whitespace and ranks exact localized titles, title prefixes, title-token prefixes, localized keywords, canonical English titles, and fuzzy subsequences in deterministic tiers. The `Agents` filter is present as the accepted navigation slot but remains empty because no Agent-owned searchable read model is composed; the Workspace overview's exact navigation Action requires an internal Session row input and is deliberately not a searchable catalog item. The provider coordinator accepts bounded synchronous or asynchronous providers and rejects stale completions. Agent fallback, persistent MRU, and user-editable keybindings remain outside the current implementation.
 
 The dialog keeps DOM focus in its combobox. Up and Down move `aria-activedescendant` through inspectable results, Enter opens or runs the highlighted row, Escape returns from a nested picker or closes the surface, and pointer movement updates the same visual highlight. Input, filters, and footer remain fixed while grouped results scroll. The results keep their usual minimum height while the window has room and give it up in a short one, so the dialog always fits below its top offset, the query stays in view at every window size, and only the results scroll. Up and Down scroll the results just enough to show the whole highlighted row; neither a pointer highlight nor the wheel scrolls back to it. Closing occurs before a selected Action begins; it does not cancel or assume ownership of that Action's asynchronous lifecycle.
-
-### Release-withheld File Bar
-
-The File Bar is unfinished, so only a development or test Desktop window offers it: the renderer
-loads the Workbench's [File Bar host](#file-bar-host) for that distribution and passes it on, and a
-release window and a Web Client, which load none of it, register none of its Actions, list none of
-its shortcuts, render none of it and read none of its storage. Where it is offered it docks as a column on the side of the terminal area that the user's settings
-name, in a panel group of its own with that area, while the area keeps 481px beside it: as the room
-narrows the File Bar narrows first, down to its minimum, and widens back as the room returns. With
-less room it steps aside as the Sidebar does in a narrow window: its button opens it at its width
-over the terminal area from its side, where it takes the keys until Escape, a press outside it or a
-file opening closes it, and the Sidebar and the Tab list over the content give way to it. Only a
-docked choice persists, so regained room docks it as it was left. The mobile layout never docks it:
-its button opens it filling the window as the sidebar list does, its top row at touch sizes, and the
-lists that fill the window give way to it and it to them; the terminal taking the keys closes it,
-as it closes those lists. The Workbench owns the File Bar's place, its width, visibility and active
-view, its button and its Actions, and keeps them in the `file-bar` module's layout record; the File
-Bar's views reach it only through `loadFileBar()`, which loads them as their own chunk the first
-time a window shows the File Bar. A failed load says so inside the File Bar and tries again the next
-time it shows. A shown File Bar loads the [code editor](code-editor.md) at idle.
-
-The File Bar button floats at the window's top end over whichever chrome lies beneath it: the File
-Bar's toggles row while the File Bar reaches the window's end, on the right of the terminal area,
-open across it or filling the window, else a reserve at the end of the horizontal Tab bar, or in the
-mobile bar a place after `Tabs 8` that both of the bar's sides hold, so the current Tab stays
-centered. It stays over the sidebar list filling the window, whose top band leaves its place empty,
-so the File Bar can take that list's place, and the Tab list covers it, as it covers the sidebar
-button. Like the Sidebar button, it is one element in every state rather than one per row, so it
-keeps focus as it toggles. It follows the layout and the File Bar over it in the document because
-Electron folds app regions in document order and its no-drag region must come after the toggles
-row's drag region. Where Windows and Linux draw their caption buttons over the row, the button
-stands left of them and the File Bar's minimum width grows so that its toggles still fit.
-
-Dragging the docked File Bar's toggles row past the Tab Strip's threshold and past the middle of the
-terminal area lights up the place the File Bar would take on the area's other side, and a release
-there moves it through Move File Bar Left or Right; a release elsewhere or Escape leaves it. While
-the drag runs, a layer over the Workbench catches it, so the terminals and the file overlay beneath
-take no part. In Desktop the row's empty space is the window's drag region and moves the window, so
-the drag starts from the row's toggles.
-
-Once the File Bar or the file overlay has shown files of the active Workspace in this run, the
-Workbench holds that Workspace's file session from its `fileSessionPort` input through a
-`FileSessionRegistry`, which opens a Workspace's session on its first hold and closes it on the last
-release; the hold stays while both hide, for the File Bar button's count badge. Source Control's
-code, which the File Bar's chunk holds, loads with it, since the overlay's editors offer its
-commands. Switching Workspaces moves the hold, and a withheld File Bar holds none, so no session
-exists for a Workspace whose files were not shown.
-While it holds a session, the File Bar asks Git's credential, passphrase and host-key questions for
-that Workspace in the quick input; leaving the Workspace closes an open question unanswered, and the
-Server routes it to another window viewing the Workspace or answers it empty. It also shows VS
-Code's parent repository question and its too-many-changes and missing-Git warnings for that
-Workspace on notification cards, each once in the window's run; leaving the Workspace withdraws one
-not yet answered, which shows again when the Workspace does. Staging asks VS Code's questions about
-merge conflicts in the window's question dialog, after it has read each file that both branches
-changed for conflict markers; Delete File, for one a branch deleted, deletes the file for good and
-stages that, as `git rm` would. A commit without a message asks for one in VS Code's message editor:
-the file that Git's editor prompt names opens as a pinned tab of the Workspace's overlay, and Git
-waits until the tab leaves the row, however it closes. The tab is neither restored nor reopened. The
-commit keeps its session and that session's prompts until it ends, so its message outlasts a hidden
-overlay and a switch to another Workspace, and a question it asks meanwhile shows when the Workspace
-does. A window without the input opens no session. Desktop passes it where it offers the File Bar and
-the shown Session's handshake lists `files`: that Session's runtime opens sessions over its
-connection through the `ServerFileSessionPort` that `loadServerFileSessions()` loads, with the
-`files` contract, as a chunk of its own before the window starts, and closes them when it is
-disposed. A session's Source Control shares its connection: its summary and prompt streams stay open
-while something follows them, and each Git change runs on a lane of its own, so a change its caller
-gives up stops its Git process.
-
-Each Workspace has one file overlay, which a `FileOverlayRegistry` keeps while the Workspace
-exists; only the active Workspace's shows. Its components load through `loadFileOverlay()` as
-their own chunk the first time an overlay is not closed, or earlier once the File Bar shows, since a
-file is likely to open from it and the File Bar over the content closes as one opens. A failed load
-that an overlay waits for says so on an error card whose Try Again loads it again; a failed early
-load stays silent and leaves the next try to the overlay. The open overlay lies over the Workbench root after the File
-Bar, outside the panel group, so the terminal area and its PTY never resize. Its scrim dims the
-part of the window its tier covers below the 36px row, and its frame, a region landmark rather
-than a dialog, stands 24px inside that.
-
-The File Bar's views drag files and folders as the `file-drag` module's `FILE_DRAG`, a
-[pointer drag](pointer-drag.md), and where the File Bar is offered a `WorkbenchTerminalPathDrops`
-lets the shown terminal Panels take them. A terminal that takes input lights up under such a drag,
-and a drop runs its `terminal.paths.insert` with the paths and the platform family of the machine
-that holds them, so the shell reads them as it reads that machine's own dropped files; a refusal or
-failure shows on the floating status notice. The open overlay's scrim covers the terminal a press on
-it returns to and takes such drops for that terminal: it lights up the same way, and a drop shrinks
-the overlay to picture-in-picture before the paths are typed, so the terminal they go to shows. The
-frame lights up under a drag that holds files and opens each in a pinned tab, the first active, as VS
-Code's editor area does; it has one group, so a drop never splits it. Over the row of tabs, a line
-shows between which two they would open instead.
-
-Where the File Bar is offered, the Workbench also holds a `WorkbenchNotificationQueue` and shows
-its cards above the floating status notice, at the toast layer and so above the overlay. A card has
-a severity, a message, up to three buttons and a close button. The newest three show, and an older
-card waits until a newer one closes. A card that is not an error and has no buttons closes ten
-seconds after it last began to show, and its clock stops while it waits; errors and cards with
-buttons stay until answered. Errors and warnings announce assertively, information politely, and
-Escape on a card dismisses it. Each card settles once, with its button or a dismissal, and
-unmounting the Workbench dismisses every card. A File Bar feature that notifies gets the queue
-from the Workbench, as the overlay does for a failed load and the Explorer for a folder it cannot
-list; a release window renders no card.
-
-The host also keeps what the Explorer's file operations share with the window, which the File Bar
-passes to the Explorer as its `fileOperations`: one Explorer clipboard for the window, which a cut
-or copy in any Workspace's Explorer fills and a paste on the same machine reads; each Workspace's
-overlay tabs, which follow the files those operations move and close for the files they delete or
-replace; and each Workspace's undo stack, a `WorkbenchFileUndo` that lives while the Workspace does and goes with
-it. The stack holds the `file-session` module's `FileUndoElement`s, each named by the view that
-made it, whose own Undo and Redo take only its elements, while a text editor's Undo takes back the
-newest element of its file through `undoElement`, wholly or in part. An undo or a redo holds the
-Workspace's file session while it runs, since the session the change was made in may have closed
-with the Workspace's switch. Each replace from the Search view pushes one element, under the
-`search` source, for every file it changed; its steps check each file by its SHA-256, or an open
-tab's model by its version, before they touch it. As VS Code's undo service does, the editor's Undo
-of such an element asks whether to take it back in every file, and once another of its files has
-changed, takes it back in the editor's file alone and says which files changed.
-
-#### File Bar host
-
-The host is the Workbench's one entry to the code it runs for the File Bar.
-`src/workbench/file-bar-host/` holds that code: the Hooks that place the File Bar and keep each
-Workspace's file overlay, their Actions and menus, the File Bar family's shortcut rows, terminal
-file links, path drops and the selections Find in Files searches for, and the quick input and notification cards, which only File Bar features
-use. The rest of the application reaches it only through `loadWorkbenchFileBarHost()`, which loads
-it as a chunk of its own together with what it imports, such as the file session registry, the
-overlay's tab model and the file icons, and through type imports, which leave no code behind. The
-Server file sessions load the same way through `loadServerFileSessions()`.
-
-Go to File's Quick Open and the File Bar's Search view live in `src/file-search/`: the host imports
-Quick Open and the File Bar's column the Search view, so both load only where the File Bar is
-offered, and the Explorer's find takes only the default excludes it shares with them. Quick Open
-holds a Workspace's file session only while it shows. Each open makes a new list of the root's
-files, and the list the last open made answers meanwhile, as VS Code's file query caches do; a list
-belongs to the session that made it, so it outlasts a close only while the File Bar holds that
-session. Each Workspace's history of the files its overlay showed stays on the device, and a root
-that moves to another directory tree puts the old tree's files away until it returns, for at most 20
-trees. A path typed past the root is stated alone and never listed, and it opens through the
-`quick-open` grant, as a history entry does.
-
-Search and Quick Open's `%` read the open tabs' text before the files on disk, as VS Code searches
-its open editors first: the host's `openTexts` hands it the text document of each of the Workspace's file tabs that
-holds one, unsaved edits included, and the Server's results for those files are dropped. A tab
-never shown holds no document, so its file is read from the disk. A replace edits a writable tab's
-text in its model, as one step of the model's own undo, and saves the tab through the overlay's
-save, as VS Code's bulk edit does; it writes any other file over the version it read, keeping the
-file's encoding, BOM and line breaks, and a file whose text no longer holds what the search found
-keeps it. While the replace box holds text, a match opens in its file's replace preview, a read-only
-diff of the file with its text as the replacements would leave it: the Search view provides what it
-would replace to the Workspace's `WorkbenchReplacePreviews`, which the overlay's previews follow as
-the file's text and the replace box change, and a preview closes once its file leaves the results,
-a new search starts or the results go, as VS Code's closes with its file match. The File Bar's
-module makes the window's `SearchViews`, whose model follows the session the File Bar holds, shown
-or hidden: as VS Code keeps a hidden Search view, its boxes, results, selection and replace previews
-stay, and F4 steps through its matches. Another session ends the model, except what its Workspace's
-boxes hold and held before, the replace box's and the details' too, and the layout of its results,
-which the window keeps for the 50 Workspaces followed last and searches again once the view shows. The
-device keeps the same, except that the search keeps to changed files, so a later run opens with the
-boxes as they were left, and as VS Code's view comes back without results, they search only once asked
-to.
-
-Both records, `orchbee:file-search:search-view:v1` and `orchbee:file-search:quick-open-history:v1`, may
-live in [browser storage](../../../docs/frontend/browser-storage.md) for the reasons the editor's
-[find history](code-editor.md#find-history) may: they stay on this device, losing them only empties the
-boxes and the list, their modules bound them, and a Workspace's entry goes with it. They hold what the
-person typed into the boxes and the paths of files the person opened, never a file's text or what a
-search found.
-
-A search editor is a file tab whose text is the results of its own search. The overlay shows and saves
-that text and knows the rest only as the `FileTabSearchEditor` the host makes for the tab from
-`src/file-search/`, which shares what its boxes held before with the Workspace's others. Its
-document's codec keeps the search above the results in a `.code-search` file, in VS Code's format, so
-a save, a revert and a change on disk move both together. A new search editor has no file, and its
-tab keeps its search on this device without the results, so a later run offers to run the search
-again.
-
-A window that offers the File Bar awaits both before it builds anything that lists, opens or shows
-a part of the File Bar, then hands the host's shortcut rows to the shortcut settings and the host to
-the Workbench. Settings' shortcut list, Action search, focus routing and keyboard scopes therefore
-all have the File Bar or all lack it, and none shows part of it. The Workbench reads the host once,
-when it mounts, and calls its `useView` Hook on every render or on none.
-
-New code that the Workbench runs for the File Bar goes in the host, or in a module that the host or
-the File Bar's views load. The Workbench keeps only the layout that gives the File Bar, its overlay
-and its button their places, and the rest of the application imports no more than the host's types.
-A workspace package's code that only the File Bar uses comes through a package entry that nothing
-in the main bundle imports, as the file icons come from `@orchbee/ui/file-icon`: a bundle keeps a
-module whole, so once the main bundle imports a module for anything, every export the host uses
-from it stays there too.
-
-#### File Bar main bundle cost
-
-Every distribution loads the same main bundle, the scripts and stylesheet that `index.html` names,
-so a release window carries what the File Bar adds there although it shows none of it. That share
-stays as small as the File Bar's lazy chunks allow, without a fixed ceiling: new File Bar code goes
-into those chunks. [`attribute-main-bundle.mjs`](../scripts/attribute-main-bundle.mjs) measures what
-remains: it builds the app for production with hidden source maps, which leave every file as the
-release build writes it, maps each byte of the main bundle to its source line, gives each line
-changed since the baseline to the commit that last changed it, and prints each group of those lines
-with the gzip size it adds.
-The File Bar's baseline is `721b471ed`, the parent of its first commit. `--shared` counts apart the
-File Bar's improvements to shared systems: keyboard scopes and `Mod+K` sequences, scoped shortcuts
-in Settings and storage, quick input sessions, and notification cards. `--other` takes the commits
-of other features, which a new measurement adds from the list of commits it prints:
-
-```sh
-pnpm --filter "@orchbee/web^..." build
-node apps/web/scripts/attribute-main-bundle.mjs --baseline 721b471ed \
-  --shared 651303768,a5ebd9a03,98209e3b0,c9bfb1168 \
-  --other 2ed28e713,19c6e46c4,16cdddf47,ab1bf8841,8ac1076d7
-```
-
-The baseline row builds `721b471ed` with the measured commit's `@orchbee/i18n` build, so neither side
-carries translator descriptions.
-
-| Main bundle scripts, measured at `55099fbe6` | Raw         | Gzip      |
-| -------------------------------------------- | ----------- | --------- |
-| At the baseline                              | 3,404,542 B | 933,757 B |
-| At `55099fbe6`                               | 3,578,826 B | 973,340 B |
-| File Bar lines                               | 114,070 B   | 25,190 B  |
-| Shared improvements                          | 21,323 B    | 5,857 B   |
-| Other features                               | 2,344 B     | 331 B     |
-| Growth that no changed line carries          | 36,547 B    | 8,679 B   |
-
-Growth that no changed line carries is the rest of the difference from the baseline: longer module
-IDs, the loader's map of the new chunks, and parts of older modules that new code started to use.
-The File Bar's message domains add 17,283 B gzip of its lines because `@orchbee/i18n` carries
-every domain in one module. The rest is code that every window loads although only a window that
-offers the File Bar uses it: the Workbench's places for the File Bar, its toggle and the File Bar's
-Action IDs (2,793 B), the names and conflict rules that Settings gives the File Bar's shortcuts
-(1,572 B), the multiplex's check of `files` records, which every Desktop carrier negotiates
-(754 B), the File Bar's settings page (718 B), and settings keys and wiring under 300 B a group
-(1,242 B). Each group is measured alone. The main stylesheet grew from 72,512 B to 76,488 B gzip.
 
 ### Search modeling record
 
@@ -399,6 +169,13 @@ Action IDs (2,793 B), the names and conflict rules that Settings gives the File 
 - **Data and ownership:** `WorkbenchSearchState` is the sole owner of the open session, filter, query revision, query, highlight, and nested parent snapshot. Semantic owners remain authoritative for Action availability and effects. Projected results carry stable provider, group, result, Action, and scope identity plus a runtime-owned prepared or unbound invocation.
 - **Invariants:** A rendered highlight always names one current visible row; hidden Actions never render; disabled or unsupported unbound rows never execute; prepared input is bound only through the originating runtime token; one accepted row reaches at most one `executePrepared(...)` call; and closing or nested cancellation performs no domain mutation.
 - **Dependencies and exclusions:** React owns the mounted dialog lifecycle and focus adapter; `@orchbee/actions` owns registration, discovery, preparation, availability, confirmation, and execution; `@orchbee/i18n` owns product copy; and design tokens own geometry and appearance. Network, storage, telemetry, process state, Agent data, and async provider coordination are excluded until their semantic owners expose the required contracts.
+
+## File Bar
+
+[`file-bar.md`](file-bar.md) owns the File Bar and the file overlay. The Workbench owns only their
+place: the File Bar's side, width, visibility and active view, its button, and the layers above the
+terminal area. It reaches everything else through the
+[File Bar host](file-bar.md#host-and-loading), which only a window that offers the File Bar loads.
 
 ## Panel workspace
 

@@ -31,11 +31,11 @@ and `pointer-drag-types.ts`.
 
 ## Decisions
 
-- **Pointer events, not the browser's drag and drop**, as the File Bar proposal asks. A browser
-  drag shows the system's cursor and a snapshot for its image and carries only strings; a pointer
-  drag shows the `grabbing` cursor every Orchbee drag shows, draws its label with the theme, and
-  carries live objects. Only the browser's drag brings files in from outside, so its events stand in
-  for the pointer there: the system draws that drag, and Escape and the keys held belong to it.
+- **Pointer events, not the browser's drag and drop.** A browser drag shows the system's cursor and
+  a snapshot for its image and carries only strings; a pointer drag shows the `grabbing` cursor
+  every Orchbee drag shows, draws its label with the theme, and carries live objects. Only the
+  browser's drag brings files in from outside, so its events stand in for the pointer there: the
+  system draws that drag, and Escape and the keys held belong to it.
 - **Every key belongs to the drag.** A key pressed during a drag changes only the modifiers its
   targets read, and Escape cancels; no binding beneath hears it, as none hears keys during a system
   drag.
