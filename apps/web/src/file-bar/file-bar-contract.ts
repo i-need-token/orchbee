@@ -14,6 +14,7 @@ import type {
 import type { FileChangeSide } from '../file-overlay';
 import type { FileRecordStorage, FileResource, FileWorkspaceSession } from '../file-session';
 import type { LocalHistoryCommands, TimelineFollowing } from '../file-timeline';
+import type { OpenEditorsHost, OpenEditorsRequest } from '../open-editors';
 import type {
 	ScmBlame,
 	scmOverlayChanges,
@@ -40,6 +41,17 @@ export type FileBarRowMenuEntry =
 			readonly label: string;
 			readonly run: () => void;
 			readonly shortcut: string | undefined;
+	  }
+	| {
+			/** Checked while the section shows in the active view. */
+			readonly checked: boolean;
+			/** A section that always shows. */
+			readonly disabled: boolean;
+			readonly id: string;
+			readonly kind: 'section';
+			readonly label: string;
+			readonly run: () => void;
+			readonly shortcut?: undefined;
 	  }
 	| {
 			readonly disabled: boolean;
@@ -101,6 +113,10 @@ export interface FileBarColumnProps {
 	readonly notifications: FileExplorerProps['notifications'] & SourceControlNotifications;
 	/** Selecting a view's toggle: the active view takes focus, another one shows. */
 	readonly onSelectView: (view: FileBarViewId) => void;
+	/** The shown Workspace's file tabs, which the Explorer's Open Editors lists; null outside one. */
+	readonly openEditors: OpenEditorsHost | null;
+	/** The latest ask for the Open Editors, which take it once; null before the first. */
+	readonly openEditorsRequest: OpenEditorsRequest | null;
 	/** Opens a page in the person's browser; absent where no external browser port is wired. */
 	readonly openExternal: ((target: string) => void) | undefined;
 	/**
@@ -134,10 +150,11 @@ export interface FileBarColumnProps {
 	/** Shows the Explorer with a file selected: Reveal in Explorer View. */
 	readonly revealInExplorer: (resource: FileResource) => void;
 	/**
-	 * The toggles row's menu as it opens, VS Code's activity bar menu with File Bar wording: a checkbox
-	 * for each view's toggle, then moving and hiding the File Bar.
+	 * The toggles row's menu as it opens, after a checkbox for each of the active view's `sections`: VS
+	 * Code's activity bar menu with File Bar wording, a checkbox for each view's toggle, then moving
+	 * and hiding the File Bar.
 	 */
-	readonly rowMenu: () => readonly FileBarRowMenuEntry[];
+	readonly rowMenu: (sections: readonly FileBarRowMenuEntry[]) => readonly FileBarRowMenuEntry[];
 	/** The active Workspace's file session the File Bar holds; null while it holds none. */
 	readonly session: FileWorkspaceSession | null;
 	/**

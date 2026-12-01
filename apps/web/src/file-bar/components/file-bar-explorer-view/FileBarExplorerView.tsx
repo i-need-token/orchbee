@@ -1,17 +1,34 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import {
+	fileBarMessages,
+	fileExplorerMessages,
+	fileTimelineMessages,
+	useOrchbeeIntl,
+} from '@orchbee/i18n';
 import * as React from 'react';
-import { flushSync } from 'react-dom';
 
 import {
 	FileExplorer,
 	type FileExplorerFocus,
 	type FileExplorerProps,
 } from '../../../file-explorer';
+import type { FileOverlayGitDecorations, FileOverlayOpenFile } from '../../../file-overlay';
 import { FileTimeline, type FileTimelineFocus } from '../../../file-timeline';
+import {
+	OpenEditors,
+	openEditorsHeights,
+	useOpenEditorsCount,
+	useOpenEditorsList,
+	type OpenEditorsFocus,
+} from '../../../open-editors';
 import { useScmTimeline } from '../../../source-control';
-import { ViewSectionSash } from '../../../view-section';
+import { ViewSectionSash, type ViewSectionToggle } from '../../../view-section';
 import type { FileBarColumnProps } from '../../file-bar-contract';
+import type { ExplorerSectionsState } from '../../file-bar-explorer-sections-storage';
+import { useAfterRender } from './hooks/useAfterRender';
 import { useExplorerSections } from './hooks/useExplorerSections';
+import { useSectionResize } from './hooks/useSectionResize';
+import type { FileBarExplorerFocus } from './types/file-bar-explorer-focus';
 import styles from './FileBarExplorerView.module.css';
 
 interface FileBarExplorerViewProps extends Pick<
@@ -26,6 +43,8 @@ interface FileBarExplorerViewProps extends Pick<
 	| 'localFileHost'
 	| 'localHistory'
 	| 'notifications'
+	| 'openEditors'
+	| 'openEditorsRequest'
 	| 'openExternal'
 	| 'openFile'
 	| 'platform'
@@ -38,16 +57,26 @@ interface FileBarExplorerViewProps extends Pick<
 	| 'terminals'
 	| 'timelineFollowing'
 > {
-	/** Receives what moves the keys into the view. */
-	readonly ref?: React.Ref<FileExplorerFocus> | undefined;
+	/** Git's decorations of the session's files, which the open editors show; null without a session. */
+	readonly gitDecorations: FileOverlayGitDecorations | null;
+	/** Receives what moves the keys into the view, and its sections. */
+	readonly ref?: React.Ref<FileBarExplorerFocus> | undefined;
 	/** Whether the column shows this view. */
 	readonly shown: boolean;
 }
 
+/** VS Code's views of its Explorer, by the names the menus and the layout know them. */
+type ExplorerSectionId = 'folders' | 'open-editors' | 'timeline';
+
+function pixels(size: number | null): string | undefined {
+	return size === null ? undefined : `${size}px`;
+}
+
 /**
- * VS Code's Explorer view container: the Workspace's files and, on a machine that keeps local
- * history, the timeline below them. Each collapses to its header, and a sash divides the room between
- * the two expanded.
+ * VS Code's Explorer view container: the overlay's tabs once they are asked for, the Workspace's files
+ * and, on a machine that keeps local history, the timeline below them. Each collapses to its header
+ * while another shows, and a sash divides the room between two expanded. The tabs and the timeline can
+ * be hidden from the menus of the headers and the toggles row.
  */
 export function FileBarExplorerView({
 	actionRuntime,
@@ -57,9 +86,12 @@ export function FileBarExplorerView({
 	fileEditors,
 	fileOperations,
 	findInFolders,
+	gitDecorations,
 	localFileHost,
 	localHistory,
 	notifications,
+	openEditors,
+	openEditorsRequest,
 	openExternal,
 	openFile,
 	platform,
@@ -74,70 +106,191 @@ export function FileBarExplorerView({
 	terminals,
 	timelineFollowing,
 }: FileBarExplorerViewProps): React.ReactNode {
-	const timelineElement = React.useRef<HTMLDivElement>(null);
+	const intl = useOrchbeeIntl();
+	const rootReference = React.useRef<HTMLDivElement>(null);
+	const openEditorsReference = React.useRef<OpenEditorsFocus>(null);
 	const explorerReference = React.useRef<FileExplorerFocus>(null);
 	const timelineReference = React.useRef<FileTimelineFocus>(null);
-	const dragOrigin = React.useRef(0);
-	const [dragging, setDragging] = React.useState<number | null>(null);
+	const lastFocused = React.useRef<ExplorerSectionId | null>(null);
+	const afterRender = useAfterRender();
 	const { change, sections } = useExplorerSections(storage);
 	const hasTimeline = session !== null && session.capabilities.has('files-history');
+	const timelineShown = hasTimeline && sections.timelineVisible;
+	const openEditorsShown = sections.openEditorsVisible;
 	const git = useScmTimeline({
 		actionRuntime,
 		actionScope,
 		openExternal,
-		session: hasTimeline ? session : null,
+		session: timelineShown ? session : null,
 	});
-	const foldersCollapsed = hasTimeline && sections.foldersCollapsed;
-	const timelineCollapsed = !hasTimeline || sections.timelineCollapsed;
+	// VS Code merges the header of a container's only view, which never collapses, into the container's.
+	const only = !openEditorsShown && !timelineShown;
+	const foldersCollapsed = !only && sections.foldersCollapsed;
+	const openEditorsCollapsed = !openEditorsShown || sections.openEditorsCollapsed;
+	const timelineCollapsed = !timelineShown || sections.timelineCollapsed;
 	// VS Code's Reveal in Explorer View, New File and New Folder expand the files first.
 	React.useEffect(() => {
 		if (foldersCollapsed && explorerRequest !== null && explorerRequest.pending() !== null) {
 			change({ foldersCollapsed: false });
 		}
 	}, [change, explorerRequest, foldersCollapsed]);
-	// VS Code's container gives the keys to its first expanded view, and expands the files where each
-	// is collapsed.
-	React.useImperativeHandle(
-		ref,
-		() => ({
-			focus: () => {
-				if (foldersCollapsed && !timelineCollapsed) {
-					timelineReference.current?.focus();
-					return;
-				}
-				if (foldersCollapsed) flushSync(() => change({ foldersCollapsed: false }));
+	// VS Code's Focus on Open Editors View shows them, expanded, first.
+	React.useEffect(() => {
+		if (openEditorsCollapsed && openEditorsRequest?.pending() === true) {
+			change({ openEditorsCollapsed: false, openEditorsVisible: true });
+		}
+	}, [change, openEditorsCollapsed, openEditorsRequest]);
+	// VS Code's container gives the keys to the expanded files, which it expands where every view is
+	// collapsed, and otherwise to the view that had them last.
+	const focus = useMemoizedFn(() => {
+		if (!foldersCollapsed || (openEditorsCollapsed && timelineCollapsed)) {
+			if (foldersCollapsed) {
+				change({ foldersCollapsed: false });
+				afterRender(() => explorerReference.current?.focus());
+			} else {
 				explorerReference.current?.focus();
-			},
-		}),
-		[change, foldersCollapsed, timelineCollapsed],
-	);
+			}
+			return;
+		}
+		const toTimeline =
+			openEditorsCollapsed || (!timelineCollapsed && lastFocused.current === 'timeline');
+		(toTimeline ? timelineReference : openEditorsReference).current?.focus();
+	});
+	const show = (
+		change_: Partial<Pick<ExplorerSectionsState, 'openEditorsVisible' | 'timelineVisible'>>,
+	): void => {
+		const root = rootReference.current;
+		const holdsKeys = (): boolean => root?.contains(root.ownerDocument.activeElement) === true;
+		const held = holdsKeys();
+		change(change_);
+		if (!held) return;
+		// A view that goes hands on the keys it had.
+		afterRender(() => {
+			if (!holdsKeys()) focus();
+		});
+	};
+	const toggles: readonly ViewSectionToggle[] = [
+		{
+			checked: openEditorsShown,
+			disabled: false,
+			id: 'open-editors',
+			label: intl.formatMessage(fileBarMessages.openEditors),
+			run: () => show({ openEditorsVisible: !openEditorsShown }),
+		},
+		{
+			checked: true,
+			disabled: true,
+			id: 'folders',
+			label: intl.formatMessage(fileExplorerMessages.folders),
+			run: () => undefined,
+		},
+		...(hasTimeline
+			? [
+					{
+						checked: timelineShown,
+						disabled: false,
+						id: 'timeline',
+						label: intl.formatMessage(fileTimelineMessages.title),
+						run: () => show({ timelineVisible: !timelineShown }),
+					},
+				]
+			: []),
+	];
+	const readToggles = useMemoizedFn(() => toggles);
+	React.useImperativeHandle(ref, () => ({ focus, sections: readToggles }), [focus, readToggles]);
+	const viewsOf = (id: ExplorerSectionId) => ({ id, toggles });
 	const openTimeline = useMemoizedFn(
 		({ directory, resource }: Parameters<NonNullable<FileExplorerProps['openTimeline']>>[0]) => {
-			if (timelineCollapsed) flushSync(() => change({ timelineCollapsed: false }));
-			timelineReference.current?.open({ directory, kind: 'file', resource });
-			timelineReference.current?.focus();
+			if (timelineCollapsed) change({ timelineCollapsed: false, timelineVisible: true });
+			afterRender(() => {
+				timelineReference.current?.open({ directory, kind: 'file', resource });
+				timelineReference.current?.focus();
+			});
 		},
 	);
+	const openEditorsList = useOpenEditorsList(openEditors);
+	const openEditorsSizes = openEditorsHeights(useOpenEditorsCount(openEditorsList));
+	const openPressedFile = useMemoizedFn((...request: Parameters<FileOverlayOpenFile>) =>
+		openEditorsList === null
+			? openFile(...request)
+			: openEditorsList.delayRows(() => openFile(...request)),
+	);
+	const openEditorsResize = useSectionResize(sections.openEditorsSize, false, (openEditorsSize) =>
+		change({ openEditorsSize }),
+	);
+	const timelineResize = useSectionResize(sections.timelineSize, true, (timelineSize) =>
+		change({ timelineSize }),
+	);
 	const divided = !foldersCollapsed && !timelineCollapsed;
-	const timelineSize = dragging ?? sections.timelineSize;
+	const othersExpanded = !foldersCollapsed || !timelineCollapsed;
+	const dividedAs = openEditorsCollapsed ? 'in-two' : 'in-three';
 	return (
-		<div className={styles['root']} data-divided={divided ? '' : undefined}>
+		<div
+			className={styles['root']}
+			data-divided={divided ? dividedAs : undefined}
+			ref={rootReference}
+		>
+			{openEditorsShown ? (
+				<div
+					className={styles['section']}
+					data-collapsed={openEditorsCollapsed ? '' : undefined}
+					data-section='open-editors'
+					ref={openEditorsResize.reference}
+					style={{
+						// Alone expanded, it takes the room its list asks for.
+						'--ob-comp-file-bar-open-editors-block-size': othersExpanded
+							? pixels(openEditorsResize.height)
+							: '100%',
+						'--ob-comp-file-bar-open-editors-max-block-size': pixels(openEditorsSizes.maximum),
+						'--ob-comp-file-bar-open-editors-min-block-size': pixels(openEditorsSizes.minimum),
+					}}
+					onFocus={() => {
+						lastFocused.current = 'open-editors';
+					}}
+				>
+					<OpenEditors
+						disclosure={{
+							collapsed: openEditorsCollapsed,
+							onToggle: () => change({ openEditorsCollapsed: !openEditorsCollapsed }),
+						}}
+						gitDecorations={gitDecorations}
+						host={openEditors}
+						list={openEditorsList}
+						platform={platform}
+						ref={openEditorsReference}
+						request={openEditorsRequest}
+						returnToTerminal={returnToTerminal}
+						shown={shown}
+						views={viewsOf('open-editors')}
+					/>
+				</div>
+			) : null}
+			{!openEditorsCollapsed &&
+			othersExpanded &&
+			openEditorsSizes.minimum < openEditorsSizes.maximum ? (
+				<ViewSectionSash
+					onDrag={openEditorsResize.onDrag}
+					onDragEnd={openEditorsResize.onDragEnd}
+					onDragStart={openEditorsResize.onDragStart}
+				/>
+			) : null}
 			<div
 				className={styles['section']}
 				data-collapsed={foldersCollapsed ? '' : undefined}
 				data-fill=''
+				data-section='folders'
 			>
 				<FileExplorer
 					actionRuntime={actionRuntime}
 					actionScope={actionScope}
 					activeFile={activeFile}
 					disclosure={
-						hasTimeline
-							? {
+						only
+							? null
+							: {
 									collapsed: foldersCollapsed,
 									onToggle: () => change({ foldersCollapsed: !foldersCollapsed }),
 								}
-							: null
 					}
 					fileEditors={fileEditors}
 					fileOperations={fileOperations}
@@ -145,6 +298,7 @@ export function FileBarExplorerView({
 					localFileHost={localFileHost}
 					notifications={notifications}
 					openFile={openFile}
+					openPressedFile={openPressedFile}
 					openTimeline={hasTimeline ? openTimeline : null}
 					platform={platform}
 					ref={explorerReference}
@@ -156,31 +310,26 @@ export function FileBarExplorerView({
 					shortcutLabelForAction={shortcutLabelForAction}
 					storage={storage}
 					terminals={terminals}
+					views={viewsOf('folders')}
 				/>
 			</div>
 			{divided ? (
 				<ViewSectionSash
-					onDrag={(offset) => setDragging(Math.max(0, dragOrigin.current - offset))}
-					onDragEnd={() => {
-						// The height the room gave it, which is what the next drag starts from.
-						const height = timelineElement.current?.offsetHeight;
-						if (dragging !== null && height !== undefined) change({ timelineSize: height });
-						setDragging(null);
-					}}
-					onDragStart={() => {
-						dragOrigin.current = timelineElement.current?.offsetHeight ?? 0;
-					}}
+					onDrag={timelineResize.onDrag}
+					onDragEnd={timelineResize.onDragEnd}
+					onDragStart={timelineResize.onDragStart}
 				/>
 			) : null}
-			{hasTimeline ? (
+			{timelineShown ? (
 				<div
 					className={styles['section']}
 					data-collapsed={timelineCollapsed ? '' : undefined}
 					data-fill={foldersCollapsed ? '' : undefined}
-					ref={timelineElement}
-					style={{
-						'--ob-comp-file-bar-timeline-block-size':
-							timelineSize === null ? undefined : `${timelineSize}px`,
+					data-section='timeline'
+					ref={timelineResize.reference}
+					style={{ '--ob-comp-file-bar-timeline-block-size': pixels(timelineResize.height) }}
+					onFocus={() => {
+						lastFocused.current = 'timeline';
 					}}
 				>
 					<FileTimeline
@@ -202,6 +351,7 @@ export function FileBarExplorerView({
 						shown={shown}
 						sources={git.sources}
 						storage={storage}
+						views={viewsOf('timeline')}
 					/>
 				</div>
 			) : null}

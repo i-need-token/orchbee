@@ -33,6 +33,7 @@ import type {
 	TextSearchSeed,
 } from '../../file-search';
 import type { FileResource, FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
+import type { OpenEditorsRequest } from '../../open-editors';
 import type { SourceControlGitSessions, SourceControlNotifications } from '../../source-control';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActions';
@@ -106,8 +107,10 @@ interface WorkbenchFileBarContent {
 	readonly label: string;
 	/** Selecting a view's toggle in the column. */
 	readonly onSelectView: (view: FileBarViewId) => void;
-	/** The toggles row's menu as it opens. */
-	readonly rowMenu: () => readonly FileBarRowMenuEntry[];
+	/** The latest ask for the Explorer's Open Editors; null before the first. */
+	readonly openEditorsRequest: OpenEditorsRequest | null;
+	/** The toggles row's menu as it opens, after a checkbox for each of the active view's sections. */
+	readonly rowMenu: (sections: readonly FileBarRowMenuEntry[]) => readonly FileBarRowMenuEntry[];
 	/** Shows the Search view searching the folders given as files to include: Find in Folder. */
 	readonly findInFolders: (includes: string) => void;
 	/** The latest ask for the Search view, such as Find in Files; null before the first. */
@@ -595,6 +598,21 @@ export function useWorkbenchFileBar({
 	const revealInExplorer = useMemoizedFn((resource: FileResource) =>
 		askExplorer({ kind: 'reveal', resource }),
 	);
+	// The Open Editors show and take the keys as they take the ask.
+	const pendingOpenEditors = React.useRef(false);
+	const [openEditorsRequest, setOpenEditorsRequest] = React.useState<OpenEditorsRequest | null>(
+		null,
+	);
+	const focusOpenEditors = useMemoizedFn(() => {
+		pendingOpenEditors.current = true;
+		setOpenEditorsRequest({
+			pending: () => pendingOpenEditors.current,
+			take: () => {
+				pendingOpenEditors.current = false;
+			},
+		});
+		openView('explorer');
+	});
 	// Find in Files, Find in Folder, Focus Search Result and Open in Search View leave the Search view
 	// to place the keys as it takes the ask.
 	const pendingFind = React.useRef<SearchViewFind | null>(null);
@@ -668,13 +686,14 @@ export function useWorkbenchFileBar({
 		commit(keepFileBarToggle(current, view));
 		setViewFocusRequest((request) => request + 1);
 	});
-	const rowMenu = useMemoizedFn(() =>
+	const rowMenu = useMemoizedFn((sections: readonly FileBarRowMenuEntry[]) =>
 		buildFileBarRowMenu({
 			formatMessage: (descriptor) => intl.formatMessage(descriptor),
 			layout: layoutReference.current,
 			position,
 			report: reportActionOutcome,
 			scope: actionScope,
+			sections,
 			setToggleShown,
 			shortcutLabelForAction,
 			typedRuntime,
@@ -772,6 +791,7 @@ export function useWorkbenchFileBar({
 		const registration = registerWorkbenchFileBarActions({
 			findInFiles,
 			focusFileBar,
+			focusOpenEditors,
 			focusSearchResult,
 			isVisible: shown,
 			move,
@@ -788,6 +808,7 @@ export function useWorkbenchFileBar({
 		actionScope,
 		findInFiles,
 		focusFileBar,
+		focusOpenEditors,
 		focusSearchResult,
 		move,
 		position,
@@ -990,6 +1011,7 @@ export function useWorkbenchFileBar({
 		findInFolders,
 		label: intl.formatMessage(fileBarMessages.label),
 		onSelectView: selectView,
+		openEditorsRequest,
 		rowMenu,
 		searchFind,
 		session,

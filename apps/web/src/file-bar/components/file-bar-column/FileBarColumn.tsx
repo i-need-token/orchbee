@@ -4,7 +4,7 @@ import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { prefetchCodeEditor } from '../../../code-editor';
-import { explorerOverlayDecorations, type FileExplorerFocus } from '../../../file-explorer';
+import { explorerOverlayDecorations } from '../../../file-explorer';
 import { SearchView, type SearchViewFocus } from '../../../file-search';
 import {
 	SourceControl,
@@ -18,6 +18,7 @@ import {
 import type { FileBarColumnProps } from '../../file-bar-contract';
 import type { FileBarViewId } from '../../file-bar-layout';
 import { FileBarExplorerView } from '../file-bar-explorer-view/FileBarExplorerView';
+import type { FileBarExplorerFocus } from '../file-bar-explorer-view/types/file-bar-explorer-focus';
 import { FileBarRowMenu } from './components/file-bar-row-menu/FileBarRowMenu';
 import { FileBarViewSwitcher } from './components/file-bar-view-switcher/FileBarViewSwitcher';
 import { useFileBarRowMenu } from './hooks/useFileBarRowMenu';
@@ -50,6 +51,8 @@ export function FileBarColumn({
 	notifications,
 	onRowPointerDown,
 	onSelectView,
+	openEditors,
+	openEditorsRequest,
 	openExternal,
 	openFile,
 	platform,
@@ -76,7 +79,15 @@ export function FileBarColumn({
 }: FileBarColumnProps): ReactNode {
 	const rootReference = useRef<HTMLDivElement>(null);
 	const rowReference = useRef<HTMLDivElement>(null);
-	const menu = useFileBarRowMenu(rowReference, rowMenu);
+	const explorerReference = useRef<FileBarExplorerFocus>(null);
+	// VS Code's menu of a container's title starts with its views.
+	const buildRowMenu = useMemoizedFn(() => {
+		const explorer = activeView === 'explorer' ? explorerReference.current : null;
+		return rowMenu(
+			(explorer?.sections() ?? []).map((section) => ({ ...section, kind: 'section' })),
+		);
+	});
+	const menu = useFileBarRowMenu(rowReference, buildRowMenu);
 	useWorkbenchKeyboardScope(rootReference, FILE_BAR_KEYBOARD_SCOPE);
 	const intl = useOrchbeeIntl();
 	const locale = resolveOrchbeeLocale([intl.locale]);
@@ -96,7 +107,6 @@ export function FileBarColumn({
 	if (activeView === 'search' && !searchMounted) setSearchMounted(true);
 	const [sourceControlMounted, setSourceControlMounted] = useState(activeView === 'source-control');
 	if (activeView === 'source-control' && !sourceControlMounted) setSourceControlMounted(true);
-	const explorerReference = useRef<FileExplorerFocus>(null);
 	const searchReference = useRef<SearchViewFocus>(null);
 	const sourceControlReference = useRef<SourceControlFocus>(null);
 	const focusView = useMemoizedFn((): boolean => {
@@ -112,7 +122,7 @@ export function FileBarColumn({
 		return view !== null;
 	});
 	const changes = useSourceControlCount(session?.git ?? null);
-	// The Search view's results show the Explorer's Git decorations.
+	// The open editors and the Search view's results show the Explorer's Git decorations.
 	const gitDecorations = useMemo(
 		() => (session === null ? null : explorerOverlayDecorations(session, intl)),
 		[intl, session],
@@ -174,9 +184,12 @@ export function FileBarColumn({
 							fileEditors={fileEditors}
 							fileOperations={fileOperations}
 							findInFolders={findInFolders}
+							gitDecorations={gitDecorations}
 							localFileHost={localFileHost}
 							localHistory={localHistory}
 							notifications={notifications}
+							openEditors={openEditors}
+							openEditorsRequest={openEditorsRequest}
 							openExternal={openExternal}
 							openFile={openFile}
 							platform={platform}

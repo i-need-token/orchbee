@@ -1,5 +1,6 @@
-/* The sections fill the view: the files take the room the timeline leaves, or the timeline all of it
-   while the files are collapsed. Both collapsed, their headers stack from the top. */
+/* The sections fill the view: the open editors are as tall as their list asks, the files take the room
+   the timeline leaves, or the timeline all of it while the files are collapsed. All collapsed, their
+   headers stack from the top. */
 .root {
 	display: flex;
 	height: 100%;
@@ -17,15 +18,38 @@
 	flex: 1 1 0;
 }
 
+/* Below VS Code's 22px header, the open editors' list keeps the height it was dragged to, from what
+   shows the first of it to what shows it all, as far as the room reaches. */
+.section[data-section='open-editors']:not([data-collapsed]) {
+	min-height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
+	block-size: clamp(
+		calc(
+			var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5) +
+				var(--ob-comp-file-bar-open-editors-min-block-size)
+		),
+		var(--ob-comp-file-bar-open-editors-block-size),
+		calc(
+			var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5) +
+				var(--ob-comp-file-bar-open-editors-max-block-size)
+		)
+	);
+	flex: 0 1 auto;
+}
+
 /* Beside the expanded files, the timeline keeps its height as far as the room reaches. */
-.section:not([data-fill], [data-collapsed]) {
+.section[data-section='timeline']:not([data-fill], [data-collapsed]) {
 	block-size: var(--ob-comp-file-bar-timeline-block-size);
 	flex: 0 1 auto;
 }
 
-/* In a view too low for two of VS Code's smallest panes, each keeps half. */
-.root[data-divided] > .section {
+/* In a view too low for two of VS Code's smallest panes, each keeps half, or a third beside the open
+   editors. */
+.root[data-divided] > .section:not([data-section='open-editors']) {
 	min-height: min(var(--ob-comp-file-bar-section-min-block-size), 50%);
+}
+
+.root[data-divided='in-three'] > .section:not([data-section='open-editors']) {
+	min-height: min(var(--ob-comp-file-bar-section-min-block-size), 33%);
 }
 
 .section + .section,

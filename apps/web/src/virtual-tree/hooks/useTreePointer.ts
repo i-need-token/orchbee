@@ -107,6 +107,7 @@ export function useTreePointer<K, T>(
 			open({
 				middleClick: event.button === 1,
 				pinned: event.button === 1,
+				pointer: true,
 				preserveFocus: true,
 				row,
 				sideBySide: event.ctrlKey || event.metaKey || event.altKey,
@@ -131,6 +132,7 @@ export function useTreePointer<K, T>(
 			open({
 				middleClick: false,
 				pinned: true,
+				pointer: true,
 				preserveFocus: false,
 				row: hit.row,
 				sideBySide: event.ctrlKey || event.metaKey || event.altKey,

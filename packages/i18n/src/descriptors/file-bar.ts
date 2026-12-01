@@ -63,9 +63,17 @@ export const fileBarMessages = defineMessages({
 		'fileBar.actions.focus',
 		'Action that shows the File Bar column and focuses its active view, as VS Code’s Focus into Primary Side Bar.',
 	),
+	focusOpenEditors: message(
+		'fileBar.actions.focusOpenEditors',
+		'Action that shows the Explorer’s Open Editors section and focuses its list, as VS Code’s Focus on Open Editors View.',
+	),
 	hideFileBar: message(
 		'fileBar.actions.hide',
 		'Label of the button that hides the File Bar column while it shows.',
+	),
+	hideView: message(
+		'fileBar.views.hide',
+		'Item of the menu of a File Bar section’s title, such as Open Editors in the Explorer, that hides the section, as VS Code’s Hide of a view. `name` is the section’s name.',
 	),
 	label: message(
 		'fileBar.label',
@@ -82,6 +90,26 @@ export const fileBarMessages = defineMessages({
 	moveRight: message(
 		'fileBar.actions.moveRight',
 		'Action and menu item that moves the File Bar to the right of the terminal area, as VS Code’s Move Primary Side Bar Right.',
+	),
+	openEditors: message(
+		'fileBar.openEditors.label',
+		'Title of the Explorer section that lists the file overlay’s tabs, and accessible name of its list, as VS Code’s Open Editors.',
+	),
+	openEditorsOpenUnsaved: message(
+		'fileBar.openEditors.openUnsaved',
+		'Tooltip of the count of unsaved files in the Open Editors section’s title, which opens the first of them, as VS Code says it.',
+	),
+	openEditorsSection: message(
+		'fileBar.openEditors.section',
+		'Accessible name of the Open Editors section’s title, as VS Code names it.',
+	),
+	openEditorsUnsaved: message(
+		'fileBar.openEditors.unsaved',
+		'Count of unsaved files in the Open Editors section’s title, as VS Code writes it. `count` is 1 or more.',
+	),
+	openEditorsUnsavedButton: message(
+		'fileBar.openEditors.unsavedButton',
+		'Accessible name of the count of unsaved files in the Open Editors section’s title, which opens the first of them. `count` is 1 or more.',
 	),
 	search: message(
 		'fileBar.views.search',
@@ -115,6 +143,14 @@ export const fileBarMessages = defineMessages({
 	viewSwitcher: message(
 		'fileBar.viewSwitcher',
 		'Accessible name of the row of toggles at the top of the File Bar that switches between its views.',
+	),
+	views: message(
+		'fileBar.views.menu',
+		'Submenu of the Explorer’s Views and More Actions that shows and hides its sections, as VS Code names it.',
+	),
+	viewsAndMoreActions: message(
+		'fileBar.views.moreActions',
+		'Accessible name and tooltip of the button of the Explorer’s title whose menu shows and hides its sections, as VS Code names it.',
 	),
 	workspaceRevealInFileBar: message(
 		'fileBar.workspaceMenu.revealInFileBar',

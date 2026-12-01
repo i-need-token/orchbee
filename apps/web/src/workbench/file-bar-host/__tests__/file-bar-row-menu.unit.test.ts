@@ -68,7 +68,7 @@ function shownGroups(entries: readonly FileBarRowMenuEntry[]): ShownItem[][] {
 			continue;
 		}
 		groups.at(-1)?.push({
-			checked: entry.kind === 'toggle' ? entry.checked : null,
+			checked: entry.kind === 'command' ? null : entry.checked,
 			disabled: entry.disabled,
 			id: entry.id,
 			label: entry.label,
@@ -90,6 +90,7 @@ function createHarness(position: FileBarPosition) {
 	registerWorkbenchFileBarActions({
 		findInFiles: () => undefined,
 		focusFileBar: () => undefined,
+		focusOpenEditors: () => undefined,
 		focusSearchResult: () => undefined,
 		isVisible: true,
 		move,
@@ -103,7 +104,7 @@ function createHarness(position: FileBarPosition) {
 	});
 	const runs: Promise<unknown>[] = [];
 	const setToggleShown = vi.fn<(view: FileBarViewId, shown: boolean) => void>();
-	const menu = (layout: FileBarLayout) =>
+	const menu = (layout: FileBarLayout, sections: readonly FileBarRowMenuEntry[] = []) =>
 		buildFileBarRowMenu({
 			// The English labels, which are VS Code's titles in File Bar wording.
 			formatMessage: (descriptor) =>
@@ -114,6 +115,7 @@ function createHarness(position: FileBarPosition) {
 				runs.push(start().completion);
 			},
 			scope,
+			sections,
 			setToggleShown,
 			shortcutLabelForAction: shortcutOf,
 			typedRuntime,

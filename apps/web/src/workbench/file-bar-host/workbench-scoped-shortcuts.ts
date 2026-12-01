@@ -87,6 +87,16 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: WORKBENCH_ACTION_IDS.showExplorer,
 	},
+	fileBarFocusOpenEditors: {
+		actionId: WORKBENCH_ACTION_IDS.focusOpenEditors,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyE', [])],
+			standard: [chord('KeyK', ['mod']), chord('KeyE', [])],
+		},
+		name: { message: fileBarMessages.focusOpenEditors },
+		scope: 'file-bar',
+		shortcutId: WORKBENCH_ACTION_IDS.focusOpenEditors,
+	},
 	fileBarShowSourceControl: {
 		actionId: WORKBENCH_ACTION_IDS.showSourceControl,
 		defaults: {

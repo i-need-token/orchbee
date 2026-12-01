@@ -18,6 +18,8 @@ interface RegisterWorkbenchFileBarActionsOptions {
 	readonly findInFiles: () => void;
 	/** Shows the File Bar and focuses its active view. */
 	readonly focusFileBar: () => void;
+	/** Shows the Explorer's Open Editors, expanded, and gives their list the keys. */
+	readonly focusOpenEditors: () => void;
 	/**
 	 * Moves to the match after or before the selected one: in the search editor that shows, or in the
 	 * Search view, which then shows and opens it, with the keys.
@@ -63,6 +65,7 @@ const SEARCH_CATEGORY = {
 export function registerWorkbenchFileBarActions({
 	findInFiles,
 	focusFileBar,
+	focusOpenEditors,
 	focusSearchResult,
 	isVisible,
 	move,
@@ -198,6 +201,25 @@ export function registerWorkbenchFileBarActions({
 				id: WORKBENCH_ACTION_IDS.showExplorer,
 				input: noActionInput,
 				title: fileBarMessages.showExplorer,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: VIEW_CATEGORY,
+				execution,
+				getAvailability: () => ({ kind: 'enabled' }),
+				handler: {
+					execute: (context) => {
+						context.markCommitted();
+						focusOpenEditors();
+						return { kind: 'completed' };
+					},
+				},
+				// VS Code parity: workbench.files.action.focusOpenEditorsView.
+				id: WORKBENCH_ACTION_IDS.focusOpenEditors,
+				input: noActionInput,
+				title: fileBarMessages.focusOpenEditors,
 			}),
 		),
 		typedRuntime.register(

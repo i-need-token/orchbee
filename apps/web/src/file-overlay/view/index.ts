@@ -1,4 +1,6 @@
 export { loadFileOverlay } from './loadFileOverlay';
+export { useFileGitDecoration } from './useFileGitDecoration';
+export { useUnsavedFileTabLists } from './useUnsavedFileTabLists';
 export type {
 	FileOverlayBlamedEditor,
 	FileOverlayBreadcrumbs,

@@ -50,7 +50,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 ### Columns and placement
 
 - From the left: Sidebar, terminal area, File Bar (default); or Sidebar, File Bar, terminal area. The Sidebar never moves, and the terminal area keeps its Tabs, Tab Groups and Panels unchanged.
-- Placement is the global setting `appearance.file_bar.position` (`right` or `left`, default `right`), the analog of `workbench.sideBar.location`. Move File Bar Left, Move File Bar Right and Toggle File Bar Position write it; they appear in Action search, in the toggles-row context menu and in the view title context menu. Dragging the toggles row to the other side of the terminal area is an add-on that invokes the same Action.
+- Placement is the global setting `appearance.file_bar.position` (`right` or `left`, default `right`), the analog of `workbench.sideBar.location`. Move File Bar Left, Move File Bar Right and Toggle File Bar Position write it; they appear in Action search and in the toggles-row context menu. Dragging the toggles row to the other side of the terminal area is an add-on that invokes the same Action.
 - Copy says "File Bar" wherever VS Code says "Primary Side Bar".
 
 ### Width and resize
@@ -82,7 +82,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Width, docked visibility, active view, hidden toggles | Global                                   | `orchbee:file-bar:layout:v1`                                                               |
 | Source Control's view mode, sort, sections and graph  | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                                     |
 | The repositories Changes shows and their sort         | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                                     |
-| Explorer section sizes and collapsed states           | Global                                   | `orchbee:file-bar:explorer-sections:v1`                                                    |
+| Explorer section sizes, shown and collapsed states    | Global                                   | `orchbee:file-bar:explorer-sections:v1`                                                    |
 | Timeline filters                                      | Global                                   | `orchbee:file-timeline:excluded-sources:v1`                                                |
 | Search view boxes, what they held, results' layout    | Per Workspace                            | `orchbee:file-search:search-view:v1`                                                       |
 | Quick Open history                                    | Per Workspace                            | `orchbee:file-search:quick-open-history:v1`                                                |
@@ -272,13 +272,13 @@ Model measurements run in Node on the reference scenarios: N = 100,000, labels l
 
 ## View composition
 
-| Toggle         | Sections                                    | Batch         |
-| -------------- | ------------------------------------------- | ------------- |
-| Explorer       | Folders (the root tree), Timeline           | 1; Timeline 4 |
-| Search         | Search results                              | 3             |
-| Source Control | Repositories (always shown), Changes, Graph | 1; Graph 4    |
+| Toggle         | Sections                                                            | Batch                       |
+| -------------- | ------------------------------------------------------------------- | --------------------------- |
+| Explorer       | Open Editors (hidden by default), Folders (the root tree), Timeline | 1; Open Editors, Timeline 4 |
+| Search         | Search results                                                      | 3                           |
+| Source Control | Repositories (always shown), Changes, Graph                         | 1; Graph 4                  |
 
-Sections stack with `22px` collapsible headers, title actions on hover and focus, and resizable boundaries; their sizes and collapsed states are global. Section sets and defaults follow VS Code.
+Sections stack with `22px` collapsible headers, title actions on hover and focus, and resizable boundaries; their sizes, shown and collapsed states are global. Section sets and defaults follow VS Code: the Explorer's Open Editors and Timeline hide and show from the toggles-row context menu, a section header's context menu and the Folders title's Views submenu, and Open Editors lists the overlay's tabs, a Workspace's as one editor group.
 
 ### Explorer
 
@@ -349,7 +349,7 @@ One listener replaces the capture listeners in `useWorkbenchShortcuts.ts`. It bu
 | Code editor           | Monaco text or widget                       | The declared editor key table. While focus is inside an editor, the resolver yields these keys to Monaco and never consumes them |
 | Tree and list widgets | Explorer, Changes, results, Timeline, Graph | Widget commands, modified or not: F2, Delete, Enter, Space, arrows, `Mod+C`, `Mod+X`, `Mod+V`, find                              |
 | File overlay          | Tab row, content, info row                  | Tab commands: `Ctrl+Tab`, close, reopen, next and previous, Keep Open, full                                                      |
-| File Bar              | Anywhere in the column or the overlay       | View, toggle and focus keys: Show Explorer, Show Source Control, Toggle File Bar, Focus File Bar                                 |
+| File Bar              | Anywhere in the column or the overlay       | View, toggle and focus keys: Show Explorer, Focus on Open Editors View, Show Source Control, Toggle File Bar, Focus File Bar     |
 | Terminal              | Focused terminal                            | Existing terminal bindings                                                                                                       |
 | Shell and application | Window                                      | Existing Workbench bindings                                                                                                      |
 

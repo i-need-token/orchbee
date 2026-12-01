@@ -334,6 +334,7 @@ function openSoleSelection<K, T>(viewport: TreeViewport<K, T>, open: OpenTreeRow
 		open({
 			middleClick: false,
 			pinned: false,
+			pointer: false,
 			preserveFocus: true,
 			row: model.rowAt(index),
 			sideBySide: false,
@@ -388,7 +389,14 @@ function select<K, T>(
 	model.setAnchor(focus);
 	model.setSelection(focus === null ? [] : [focus]);
 	if (row !== null) {
-		open({ middleClick: false, pinned: !preserveFocus, preserveFocus, row, sideBySide: false });
+		open({
+			middleClick: false,
+			pinned: !preserveFocus,
+			pointer: false,
+			preserveFocus,
+			row,
+			sideBySide: false,
+		});
 	}
 	return true;
 }

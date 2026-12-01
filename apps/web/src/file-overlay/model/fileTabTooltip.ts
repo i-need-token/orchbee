@@ -1,6 +1,6 @@
 import { fileOverlayMessages, type IntlShape } from '@orchbee/i18n';
 
-import { fileTabComparison, fileTabPath, type FileTab } from './model';
+import { fileTabComparison, fileTabPath, type FileTab } from './file-tabs';
 
 /**
  * What a tab's tooltip reads: its file's whole path, both of a comparison's, a new file's words with

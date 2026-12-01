@@ -214,6 +214,8 @@ export interface WorkbenchFileOverlayView {
 	 * Code gives them to its editor area.
 	 */
 	readonly focusFront: () => void;
+	/** What the shown Workspace's overlay does with files dropped on it; null outside a Workspace. */
+	readonly frameDrop: FileOverlayFrameDrop | null;
 	/** Present while the shown Workspace's overlay is not closed and its chunk has loaded. */
 	readonly host: WorkbenchFileOverlayHost | null;
 	/**
@@ -880,6 +882,7 @@ export function useWorkbenchFileOverlay({
 		dropWorkspace: registry.drop,
 		focusBreadcrumbs,
 		focusFront,
+		frameDrop,
 		host,
 		openEditor,
 		openFile,

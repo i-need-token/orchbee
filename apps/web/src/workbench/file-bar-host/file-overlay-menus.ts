@@ -28,6 +28,7 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
+	| typeof WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved
 	| typeof WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected
 	| typeof WORKBENCH_ACTION_IDS.compareSelectedFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.copyFileOverlayTabPath
@@ -39,6 +40,7 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer
 	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS
 	| typeof WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges
+	| typeof WORKBENCH_ACTION_IDS.revertFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.saveFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.saveFileOverlayTabAs
 	| typeof WORKBENCH_ACTION_IDS.selectFileOverlayTabForCompare
@@ -53,15 +55,15 @@ type FileOverlayRowMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.toggleFileOverlayPreviewTabs;
 
-type FileOverlayMenuItem =
+export type FileOverlayMenuItem =
 	| {
 			readonly actionId: FileOverlayTabMenuActionId;
 			readonly label: MessageDescriptor;
 			/** Greyed while several tabs are selected, as VS Code greys it in its menu alone. */
 			readonly singleOnly?: true;
 			readonly target: 'tab';
-			/** Shows only for a tab with unsaved edits, whose Action its keys run on any tab. */
-			readonly unsavedOnly?: true;
+			/** Greyed, or not shown, for a tab without unsaved edits, whatever its Action is for the tab. */
+			readonly unsavedOnly?: 'enabled' | 'shown';
 	  }
 	| {
 			readonly actionId: FileOverlayRowMenuActionId;
@@ -81,8 +83,8 @@ type FileOverlayTitleButtonItem = FileOverlayMenuItem & { readonly icon: Product
 /**
  * VS Code's tab menu as Orchbee offers it, `MenuId.EditorTitleContext`, group by group in VS Code's
  * order and labelled with VS Code's menu titles. The compare commands of one file are from the menu of
- * VS Code's Open Editors, which the tab row stands for, in the group where VS Code's tab menu compares
- * two selected tabs.
+ * VS Code's Open Editors, which do not show until they are asked for, in the group where VS Code's tab
+ * menu compares two selected tabs.
  */
 const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 	{
@@ -123,14 +125,14 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 				actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTab,
 				label: fileOverlayMessages.save,
 				target: 'tab',
-				unsavedOnly: true,
+				unsavedOnly: 'shown',
 			},
 			{
 				actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
 				label: fileOverlayMessages.saveAs,
 				singleOnly: true,
 				target: 'tab',
-				unsavedOnly: true,
+				unsavedOnly: 'shown',
 			},
 		],
 	},
@@ -310,12 +312,17 @@ const FILE_OVERLAY_TITLE_MENU: {
 	],
 };
 
-interface FileOverlayMenuOptions {
+export interface FileOverlayMenuOptions {
 	/** Formats a label with the values its Action's title reads, such as the system it names. */
 	readonly formatMessage: (
 		descriptor: MessageDescriptor,
 		values: ActionMessageDescriptor['values'],
 	) => string;
+	/**
+	 * The tabs that the list the menu belongs to names with its tab, which the tab's items act on as well;
+	 * without them, they act on the tabs selected with it in the row.
+	 */
+	readonly others?: readonly string[] | undefined;
 	/** Runs an item's Action and says a refusal or failure that no surface showed. */
 	readonly report: (source: ActionInvocationSource, start: () => ActionExecution<unknown>) => void;
 	/** Whether several tabs of the row are selected, whichever tab the menu is for. */
@@ -338,14 +345,15 @@ interface FileOverlayMenuOptions {
 /**
  * An item as its menu offers it now, greyed where its Action is disabled, as VS Code shows an item
  * whose precondition fails, and checked or not where the Action toggles; null while its Action is
- * hidden or not registered. A tab's item acts on the tabs selected with its own as well, where its
- * Action acts on several.
+ * hidden or not registered. A tab's item acts on the tabs its list names with its own, or on those
+ * selected with it, where its Action acts on several.
  */
 function commandOf(
 	item: FileOverlayMenuItem,
 	source: ActionInvocationSource,
 	{
 		formatMessage,
+		others,
 		report,
 		scope,
 		severalSelected,
@@ -364,10 +372,15 @@ function commandOf(
 		readonly values: ActionMessageDescriptor['values'];
 	} | null = null;
 	if (item.target === 'tab') {
-		if (tabId === null || (item.unsavedOnly === true && !unsaved)) return null;
-		const input = { tabId, withSelected: true, workspaceId };
+		if (tabId === null || (item.unsavedOnly === 'shown' && !unsaved)) return null;
+		const input =
+			others === undefined
+				? { tabId, withSelected: true, workspaceId }
+				: { others, tabId, workspaceId };
 		const resolved = typedRuntime.resolveAction(item.actionId, input, invocation);
-		if (resolved !== null && resolved.availability.kind !== 'hidden') {
+		if (item.unsavedOnly === 'enabled' && !unsaved) {
+			offer = { checked: undefined, disabled: true, run: () => undefined, values: undefined };
+		} else if (resolved !== null && resolved.availability.kind !== 'hidden') {
 			offer = {
 				checked: resolved.availability.checked,
 				disabled:
@@ -401,6 +414,15 @@ function commandOf(
 			};
 }
 
+/** A group's items as its menu offers them now. */
+export function fileOverlayMenuCommands(
+	items: readonly FileOverlayMenuItem[],
+	source: ActionInvocationSource,
+	options: FileOverlayMenuOptions,
+): readonly FileOverlayMenuCommand[] {
+	return items.flatMap((item) => commandOf(item, source, options) ?? []);
+}
+
 /** A menu's offered items, group by group, with a line between groups. */
 function menuEntries(
 	groups: readonly FileOverlayMenuGroup[],
@@ -409,10 +431,7 @@ function menuEntries(
 ): readonly FileOverlayMenuEntry[] {
 	const entries: FileOverlayMenuEntry[] = [];
 	for (const group of groups) {
-		const commands = group.items.flatMap((item) => {
-			const command = commandOf(item, source, options);
-			return command === null ? [] : [command];
-		});
+		const commands = fileOverlayMenuCommands(group.items, source, options);
 		if (commands.length === 0) continue;
 		if (entries.length > 0) entries.push({ id: group.id, kind: 'separator' });
 		entries.push(...commands);

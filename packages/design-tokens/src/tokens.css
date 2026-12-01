@@ -980,8 +980,13 @@
 	   starts in the Workbench, against the terminal area's far edge. */
 	--ob-comp-workbench-file-bar-move-zone-inline-size: 18.75rem;
 	--ob-comp-workbench-file-bar-move-zone-inline-start: 0px;
-	/* The Explorer's sections: the least each keeps beside the other expanded, VS Code's 120px below
-	   a 22px header, and the timeline's height, VS Code's share of the room until it is dragged. */
+	/* The Explorer's sections: the heights between which the open editors' list stays and what it was
+	   dragged to, the least the files and the timeline each keep beside the other expanded, VS Code's
+	   120px below a 22px header, and the timeline's height, VS Code's share of the room until it is
+	   dragged. */
+	--ob-comp-file-bar-open-editors-block-size: 0px;
+	--ob-comp-file-bar-open-editors-max-block-size: 0px;
+	--ob-comp-file-bar-open-editors-min-block-size: 0px;
 	--ob-comp-file-bar-section-min-block-size: 8.875rem;
 	--ob-comp-file-bar-timeline-block-size: 37.5%;
 	/* A machine's color where its name is written: a --ob-sys-color-machine-* token, or the custom

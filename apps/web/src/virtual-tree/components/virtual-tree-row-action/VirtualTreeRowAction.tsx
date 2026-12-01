@@ -14,6 +14,8 @@ interface VirtualTreeRowActionProps {
 	/** The button's name and tooltip. */
 	readonly label: string;
 	readonly onRun: () => void;
+	/** What shows in the icon's place until the pointer is over the row, such as an unsaved file's dot. */
+	readonly restIcon?: ProductIconName | undefined;
 }
 
 /**
@@ -23,7 +25,12 @@ interface VirtualTreeRowActionProps {
  * action items do, so a question the button asks gives it back there even when the button's row is
  * gone by then.
  */
-export function VirtualTreeRowAction({ icon, label, onRun }: VirtualTreeRowActionProps): ReactNode {
+export function VirtualTreeRowAction({
+	icon,
+	label,
+	onRun,
+	restIcon,
+}: VirtualTreeRowActionProps): ReactNode {
 	return (
 		<Tooltip>
 			<TooltipTrigger
@@ -38,7 +45,14 @@ export function VirtualTreeRowAction({ icon, label, onRun }: VirtualTreeRowActio
 					/>
 				}
 			>
-				<ProductIcon name={icon} size='section-action' />
+				{restIcon === undefined ? null : (
+					<span className={styles['rest']}>
+						<ProductIcon name={restIcon} size='section-action' />
+					</span>
+				)}
+				<span className={styles['icon']}>
+					<ProductIcon name={icon} size='section-action' />
+				</span>
 			</TooltipTrigger>
 			<TooltipContent side='bottom'>{label}</TooltipContent>
 		</Tooltip>

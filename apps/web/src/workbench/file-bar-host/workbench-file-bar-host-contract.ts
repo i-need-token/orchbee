@@ -17,6 +17,7 @@ import type {
 	FileSessionPort,
 } from '../../file-session';
 import type { LocalHistoryCommands, TimelineFollowing } from '../../file-timeline';
+import type { OpenEditorsHost } from '../../open-editors';
 import type {
 	SourceControlGitSessions,
 	SourceControlNotifications,
@@ -116,6 +117,8 @@ export interface WorkbenchFileBarHostView {
 	/** The cards above the floating status notice. */
 	readonly NotificationCards: typeof WorkbenchNotificationCards;
 	readonly notifications: WorkbenchNotificationQueue;
+	/** The shown Workspace's file tabs, which the Explorer's Open Editors lists; null outside one. */
+	readonly openEditors: OpenEditorsHost | null;
 	/** Opens a followed terminal file link in the overlay; absent without file sessions. */
 	readonly openTerminalFile: WorkbenchTerminalFileOpener | undefined;
 	/** The modal dialog of the window's questions, such as Search's before Replace All and Undo. */

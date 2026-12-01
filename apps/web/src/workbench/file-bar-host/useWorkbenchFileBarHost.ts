@@ -39,6 +39,7 @@ import { useWorkbenchGoneWorkspaces } from './useWorkbenchGoneWorkspaces';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
 import { useWorkbenchLocalHistory } from './useWorkbenchLocalHistory';
 import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
+import { useWorkbenchOpenEditors } from './useWorkbenchOpenEditors';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
 import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
 import { useWorkbenchSearchEditors } from './useWorkbenchSearchEditors';
@@ -407,6 +408,15 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 	});
 	const timelineFollowing = useWorkbenchTimelineFollowing(workspaceId, tabsOf);
+	const openEditors = useWorkbenchOpenEditors({
+		actionScope: view.actionScope,
+		changes: fileBar.gitSession?.changes ?? null,
+		contentsOf,
+		fileOverlay,
+		reportActionOutcome: view.reportActionOutcome,
+		shortcutLabelForAction,
+		workspaceId,
+	});
 	const isGone = useMemoizedFn((id: string) => goneWorkspaces.isGone(id));
 	const contentsIn = useMemoizedFn((id: string) => {
 		const store = fileOverlay.peekWorkspace(id);
@@ -555,6 +565,7 @@ export function useWorkbenchFileBarHost({
 		localHistory,
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
+		openEditors,
 		openTerminalFile,
 		QuestionDialog: WorkbenchQuestionDialog,
 		questions,

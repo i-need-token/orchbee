@@ -26,6 +26,7 @@ export {
 	fileTabSaveName,
 	fileTabSide,
 	fileTabsWithin,
+	fileTabTooltip,
 	isReadonlyFileTab,
 	isSearchEditorPath,
 	readFileBreadcrumbs,
@@ -53,7 +54,7 @@ export type {
 	FileTabStashDiff,
 } from './file-tab-inputs';
 export { fileTabName } from './fileTabName';
-export { fileTabTooltip } from './fileTabTooltip';
+export { fileTabNotes } from './fileTabNotes';
 export type {
 	FileOverlayDiffView,
 	FileOverlayEvent,
@@ -64,7 +65,7 @@ export type {
 	FileTabs,
 	FileTabSelection,
 } from './model';
-export { loadFileOverlay } from './view';
+export { loadFileOverlay, useFileGitDecoration, useUnsavedFileTabLists } from './view';
 export type {
 	FileOverlayBlamedEditor,
 	FileOverlayBreadcrumbs,

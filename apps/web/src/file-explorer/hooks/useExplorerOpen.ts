@@ -16,6 +16,7 @@ import type { ExplorerItem } from '../model/explorer-item';
  */
 export function useExplorerOpen(
 	openFile: FileOverlayOpenFile,
+	openPressedFile: FileOverlayOpenFile,
 	scope: ActionScope,
 	session: FileWorkspaceSession | null,
 	rules: FilePathRules | null,
@@ -24,7 +25,8 @@ export function useExplorerOpen(
 		const item = event.row.element;
 		if (session === null || rules === null || !canOpenExplorerItem(item)) return;
 		const { path } = item;
-		openFile(
+		const open = event.pointer ? openPressedFile : openFile;
+		open(
 			{
 				focus: event.sideBySide || !event.preserveFocus,
 				preview: !event.sideBySide && !event.pinned,

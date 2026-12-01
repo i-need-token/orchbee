@@ -2,14 +2,13 @@ import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import type { ReactNode } from 'react';
 
-import type { FileOverlayGitDecorations } from '../../../../file-overlay';
+import { useFileGitDecoration, type FileOverlayGitDecorations } from '../../../../file-overlay';
 import { filePathKey, filePathName, type FilePathRules } from '../../../../file-session';
 import { VirtualTreeRowAction } from '../../../../virtual-tree';
 import { describeFileFolder, type TextSearchReplacement } from '../../../model';
 import type { TextSearchMatchRow } from '../../../text-search';
 import type { SearchTreeFile, SearchTreeFolder, SearchTreeRow } from '../../types/search-tree-item';
 import { searchFilesBelow } from '../../utils/searchFilesBelow';
-import { useSearchFileDecoration } from './hooks/useSearchFileDecoration';
 import styles from './SearchResultRow.module.css';
 
 /** VS Code's longest match tooltip. */
@@ -165,7 +164,7 @@ function FileRow({
 	const name = filePathName(file.path, rules);
 	const folder = describeFileFolder(file.path, root, rules);
 	const count = file.matches.length;
-	const git = useSearchFileDecoration(gitDecorations, file.path);
+	const git = useFileGitDecoration(gitDecorations, file.path);
 	return (
 		<span
 			className={styles['root']}

@@ -5,14 +5,16 @@ import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/u
 import { FileIcon } from '@orchbee/ui/file-icon';
 import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
+import { fileTabNotes } from '../../../../../../../../../fileTabNotes';
 import type { FileTabSelection } from '../../../../../../../../../model';
+import { useFileGitDecoration } from '../../../../../../../../useFileGitDecoration';
 import {
 	useFileOverlayHostCommands,
+	useFileOverlayHostGitDecorations,
 	useFileOverlayHostPlatform,
 } from '../../../../../../contexts/file-overlay-host-store';
 import styles from './FileTab.module.css';
 import { useAltOverFileTab } from './hooks/useAltOverFileTab';
-import { useFileTabGitDecoration } from './hooks/useFileTabGitDecoration';
 
 interface FileTabProps {
 	readonly active: boolean;
@@ -118,7 +120,7 @@ export function FileTab({
 	const platform = useFileOverlayHostPlatform();
 	const tabReference = useRef<HTMLDivElement>(null);
 	const pointerType = useRef('mouse');
-	const git = useFileTabGitDecoration(gitPath);
+	const git = useFileGitDecoration(useFileOverlayHostGitDecorations(), gitPath);
 	const closesOthers = useAltOverFileTab(tabReference) && !sticky;
 	useLayoutEffect(() => {
 		const tab = tabReference.current;
@@ -166,10 +168,6 @@ export function FileTab({
 	let action: FileTabActionKind = 'close';
 	if (sticky) action = 'pin';
 	else if (closesOthers) action = 'close-all';
-	const notes = new Set<string>();
-	if (git !== null && git.tooltip !== '') notes.add(git.tooltip);
-	if (deleted) notes.add(intl.formatMessage(fileOverlayMessages.deletedTab));
-	if (readonly) notes.add(intl.formatMessage(fileOverlayMessages.readonlyTab));
 	const title = preview ? intl.formatMessage(fileOverlayMessages.previewTabPath, { path }) : path;
 	return (
 		// It stands over the content below the tab, so it gives way to the pointer as VS Code's hover
@@ -230,7 +228,7 @@ export function FileTab({
 				/>
 			</TooltipTrigger>
 			<TooltipContent align='start' className={styles['path']} side='bottom'>
-				{[title, ...notes].join(' • ')}
+				{[title, ...fileTabNotes({ deleted, git, readonly }, intl)].join(' • ')}
 			</TooltipContent>
 		</Tooltip>
 	);

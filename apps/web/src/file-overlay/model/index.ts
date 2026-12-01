@@ -38,6 +38,7 @@ export type { FileOverlayBox, FileOverlayRegions } from './fileOverlayCover';
 export { fileOverlayEdgeTier } from './fileOverlayEdgeTier';
 export { fileTabIcon } from './fileTabIcon';
 export { fileTabSaveName } from './fileTabSaveName';
+export { fileTabTooltip } from './fileTabTooltip';
 export { UNTITLED_FILE_LINE_LENGTH, untitledFileWords } from './untitled-file-words';
 export { isSearchEditorPath } from './isSearchEditorPath';
 export { unsavedListedTabs } from './unsavedListedTabs';

@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import {
 	ViewSectionHeader,
 	ViewSectionTool,
+	ViewSectionViewsTool,
 	type ViewSectionDisclosure,
+	type ViewSectionViews,
 } from '../../../view-section';
 
 interface ExplorerHeaderProps {
@@ -24,11 +26,13 @@ interface ExplorerHeaderProps {
 	readonly onRefresh: () => void;
 	/** The root's whole path, which the title's tooltip shows; none while there is no root. */
 	readonly path: string | undefined;
+	/** The container's views, which the header's menus show and hide. */
+	readonly views: ViewSectionViews;
 }
 
 /**
  * The Explorer's section header, VS Code's pane title with the root's name, and its title Actions,
- * which show while the pointer or focus is in the Explorer.
+ * which show while the pointer or focus is in the Explorer, the container's own last.
  */
 export function ExplorerHeader({
 	canCollapse,
@@ -41,6 +45,7 @@ export function ExplorerHeader({
 	onNewFolder,
 	onRefresh,
 	path,
+	views,
 }: ExplorerHeaderProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
@@ -49,6 +54,7 @@ export function ExplorerHeader({
 			label={intl.formatMessage(fileExplorerMessages.section, { name })}
 			title={name}
 			tooltip={path}
+			views={views}
 		>
 			<ViewSectionTool
 				disabled={!canCreate}
@@ -74,6 +80,7 @@ export function ExplorerHeader({
 				label={intl.formatMessage(fileExplorerMessages.collapse)}
 				onPress={onCollapse}
 			/>
+			<ViewSectionViewsTool toggles={views.toggles} />
 		</ViewSectionHeader>
 	);
 }

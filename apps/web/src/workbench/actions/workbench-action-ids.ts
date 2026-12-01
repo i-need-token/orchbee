@@ -55,6 +55,7 @@ export const WORKBENCH_ACTION_IDS = {
 	focusFileBar: 'workbench.file-bar.focus',
 	focusLastPanel: 'workbench.panel.focus-last',
 	focusNextRegion: 'workbench.focus.next-region',
+	focusOpenEditors: 'workbench.file-bar.focus-open-editors',
 	focusPreviousRegion: 'workbench.focus.previous-region',
 	focusSidebar: 'workbench.focus.sidebar',
 	focusTabStrip: 'workbench.focus.tab-strip',
@@ -439,6 +440,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.focusFileBar]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.focusLastPanel]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.focusNextRegion]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.focusOpenEditors]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.focusPreviousRegion]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.focusSidebar]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.focusTabStrip]: ActionSignature<void>;

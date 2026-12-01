@@ -32,12 +32,14 @@
  * OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
+import type { VSCodeMenuItem } from './vscode-menus';
+
 /**
  * The context keys the menus read, by VS Code's names. Each is about the tab the menu is for, the tab
  * right-clicked or the active tab for the title actions, but those of the selected tabs, which are the
  * row's, and of the selected rows of the Open Editors.
  */
-type VSCodeContextKey =
+export type VSCodeEditorMenuKey =
 	| 'activeEditorAvailableEditorIds'
 	| 'activeEditorCannotClose'
 	| 'activeEditorIsDirty'
@@ -47,36 +49,20 @@ type VSCodeContextKey =
 	| 'config.workbench.editor.enablePreview'
 	| 'editorPartModal'
 	| 'editorTabsVisible'
+	| 'groupEditorsCount'
 	| 'isFileSystemResource'
 	| 'listDoubleSelection'
 	| 'multipleEditorsSelectedInGroup'
+	| 'resourceLangId'
+	| 'resourceScheme'
 	| 'resourceSelectedForCompare'
 	| 'resourceSet'
 	| 'SelectedEditorsInGroupFileOrUntitledResourceContextKey'
 	| 'twoEditorsSelectedInGroup';
 
-export type VSCodeCondition =
-	| { readonly and: readonly VSCodeCondition[] }
-	| { readonly equals: string; readonly key: 'resourceLangId' | 'resourceScheme' }
-	| { readonly key: 'groupEditorsCount'; readonly notEquals: number }
-	| { readonly key: VSCodeContextKey }
-	| { readonly not: VSCodeCondition }
-	| { readonly or: readonly VSCodeCondition[] };
+type VSCodeEditorMenuItem = VSCodeMenuItem<VSCodeEditorMenuKey>;
 
-export interface VSCodeMenuItem {
-	readonly command: string;
-	readonly group: string;
-	readonly orchbee:
-		| { readonly action: string; readonly kind: 'offered' }
-		| { readonly action: string; readonly kind: 'content' }
-		| { readonly kind: 'excluded'; readonly reason: string };
-	readonly order: number;
-	readonly precondition?: VSCodeCondition;
-	readonly title: string;
-	readonly when?: VSCodeCondition;
-}
-
-export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
+export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeEditorMenuItem[] = [
 	{
 		command: 'workbench.action.closeActiveEditor',
 		group: '1_close',
@@ -402,7 +388,7 @@ export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
 	},
 ];
 
-export const VSCODE_EDITOR_TITLE: readonly VSCodeMenuItem[] = [
+export const VSCODE_EDITOR_TITLE: readonly VSCodeEditorMenuItem[] = [
 	{
 		command: 'workbench.action.toggleMaximizeEditorGroup',
 		group: 'navigation',

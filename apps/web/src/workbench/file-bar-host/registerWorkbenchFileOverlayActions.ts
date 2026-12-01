@@ -329,11 +329,13 @@ export function registerWorkbenchFileOverlayActions({
 	 * of changes, a search editor without a file, or a version that only Git, Local History or the disk
 	 * holds, names none.
 	 */
+	const fileOf = ({ input }: FileTab): FileResource | null => {
+		const shown = input.kind === 'change' ? input.right : input;
+		return shown.kind === 'file' || shown.kind === 'search-file' ? shown.resource : null;
+	};
 	const shownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
 		const tab = namedFileTab(getState().tabs, workspaceId, input);
-		if (tab === undefined) return null;
-		const shown = tab.input.kind === 'change' ? tab.input.right : tab.input;
-		return shown.kind === 'file' || shown.kind === 'search-file' ? shown.resource : null;
+		return tab === undefined ? null : fileOf(tab);
 	};
 	/** The Markdown file that a tab shows, which its preview shows as well. */
 	const markdownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
@@ -903,8 +905,15 @@ export function registerWorkbenchFileOverlayActions({
 								execute: (context, input) => {
 									const file = shownFile(input);
 									if (file === null) return SCOPE_CHANGED;
+									// Each one a list names, as VS Code reveals each resource it acts on.
+									const files =
+										input?.others === undefined
+											? [file]
+											: actedFileTabs(getState().tabs, workspaceId, input).flatMap(
+													(tab) => fileOf(tab) ?? [],
+												);
 									context.markCommitted();
-									localFileHost.reveal(file.path);
+									for (const { path } of files) localFileHost.reveal(path);
 									return { kind: 'completed' };
 								},
 							},

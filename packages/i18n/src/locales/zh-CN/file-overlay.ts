@@ -198,6 +198,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.tabs.menu.closeOthers': '关闭其他',
 	'fileOverlay.tabs.menu.closeRight': '关闭右侧文件标签',
 	'fileOverlay.tabs.menu.closeSaved': '关闭已保存',
+	'fileOverlay.tabs.menu.compareWithSaved': '与已保存的文件进行比较',
 	'fileOverlay.tabs.menu.keepOpen': '保持打开状态',
 	'fileOverlay.tabs.menu.newTextFile': '新建文本文件',
 	'fileOverlay.tabs.menu.openFile': '打开文件...',

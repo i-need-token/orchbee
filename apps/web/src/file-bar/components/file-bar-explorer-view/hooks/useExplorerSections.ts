@@ -14,7 +14,7 @@ interface ExplorerSections {
 	readonly sections: ExplorerSectionsState;
 }
 
-/** The Explorer's two sections, which the device remembers once the person changes them. */
+/** The Explorer's sections, which the device remembers once the person changes them. */
 export function useExplorerSections(
 	storage: ExplorerSectionsStorage | undefined,
 ): ExplorerSections {

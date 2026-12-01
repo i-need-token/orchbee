@@ -1,0 +1,4 @@
+/* The header lays itself out; its menu's trigger has no box of its own. */
+.root {
+	display: contents;
+}

@@ -21,7 +21,7 @@ import type {
 	FileWorkspaceSession,
 } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
-import type { ViewSectionDisclosure } from '../view-section';
+import type { ViewSectionDisclosure, ViewSectionViews } from '../view-section';
 import {
 	VirtualTree,
 	VirtualTreeMenu,
@@ -99,6 +99,8 @@ export interface FileExplorerProps {
 	readonly notifications: FileExplorerNotifications;
 	/** Opens a file in the file overlay, where the tree opens its files. */
 	readonly openFile: FileOverlayOpenFile;
+	/** Opens one that a click on its row asks for, which a double click may follow. */
+	readonly openPressedFile: FileOverlayOpenFile;
 	/** Shows and pins an item's timeline; null without one, which hides the command. */
 	readonly openTimeline: ExplorerOpenTimeline | null;
 	/** Which platform's keys the tree answers to. */
@@ -124,6 +126,8 @@ export interface FileExplorerProps {
 	readonly storage?: FileRecordStorage | undefined;
 	/** Where the context menu's terminal commands open Tabs and type paths. */
 	readonly terminals: ExplorerTerminals;
+	/** The container's views, which the header's menus show and hide. */
+	readonly views: ViewSectionViews;
 }
 
 /**
@@ -174,6 +178,7 @@ export function FileExplorer({
 	localFileHost,
 	notifications,
 	openFile,
+	openPressedFile,
 	openTimeline,
 	platform,
 	ref,
@@ -185,6 +190,7 @@ export function FileExplorer({
 	shortcutLabelForAction,
 	storage,
 	terminals,
+	views,
 }: FileExplorerProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const rootReference = useRef<HTMLDivElement>(null);
@@ -313,6 +319,7 @@ export function FileExplorer({
 	);
 	const open = useExplorerOpen(
 		openFile,
+		openPressedFile,
 		commands.scope,
 		session,
 		state.kind === 'tree' ? state.rules : null,
@@ -375,20 +382,19 @@ export function FileExplorer({
 			ref={rootReference}
 			tabIndex={-1}
 		>
-			{root === null && disclosure === null ? null : (
-				<ExplorerHeader
-					canCollapse={canCollapse}
-					canCreate={state.kind === 'tree' && fileCommands?.editable === true}
-					canRefresh={root !== null && !filtering}
-					disclosure={disclosure}
-					name={root?.name ?? intl.formatMessage(fileExplorerMessages.folders)}
-					path={root?.root}
-					onCollapse={commands.collapseFolders}
-					onNewFile={fileActions.newFile}
-					onNewFolder={fileActions.newFolder}
-					onRefresh={commands.refresh}
-				/>
-			)}
+			<ExplorerHeader
+				canCollapse={canCollapse}
+				canCreate={state.kind === 'tree' && fileCommands?.editable === true}
+				canRefresh={root !== null && !filtering}
+				disclosure={disclosure}
+				name={root?.name ?? intl.formatMessage(fileExplorerMessages.folders)}
+				path={root?.root}
+				views={views}
+				onCollapse={commands.collapseFolders}
+				onNewFile={fileActions.newFile}
+				onNewFolder={fileActions.newFolder}
+				onRefresh={commands.refresh}
+			/>
 			<div className={styles['content']} hidden={collapsed}>
 				{busy ? <ViewProgress label={intl.formatMessage(fileExplorerMessages.progress)} /> : null}
 				{state.kind === 'none' ? (

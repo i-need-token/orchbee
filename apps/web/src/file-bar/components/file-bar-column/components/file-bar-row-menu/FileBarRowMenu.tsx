@@ -17,7 +17,7 @@ interface FileBarRowMenuProps {
 
 /**
  * The toggles row's menu as VS Code draws its activity bar menu: rows of text without icons, a check
- * on each view whose toggle shows, and each item's shortcut.
+ * on each section and each view's toggle that shows, and each item's shortcut.
  */
 export function FileBarRowMenu({ entries, finalFocus, onChoose }: FileBarRowMenuProps): ReactNode {
 	return (
@@ -26,6 +26,7 @@ export function FileBarRowMenu({ entries, finalFocus, onChoose }: FileBarRowMenu
 				switch (entry.kind) {
 					case 'separator':
 						return <ContextMenuSeparator key={entry.id} />;
+					case 'section':
 					case 'toggle':
 						return (
 							<ContextMenuCheckboxItem

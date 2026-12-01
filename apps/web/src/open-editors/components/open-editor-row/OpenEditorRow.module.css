@@ -1,0 +1,118 @@
+/* VS Code's row: 8px, the button, the icon's 16px column, 6px, the name and its quieter folder. */
+.root {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline-start: var(--ob-ref-space-2);
+}
+
+.action {
+	display: flex;
+	flex: none;
+	visibility: hidden;
+}
+
+/* A sticky tab always shows its pin, and an unsaved one its dot. */
+[role='treeitem']:hover .action,
+.root:is([data-focused], [data-sticky], [data-unsaved]) .action {
+	visibility: visible;
+}
+
+.label {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+
+.root[data-preview] .label {
+	font-style: italic;
+}
+
+.name {
+	min-width: 0;
+	flex: 0 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The folder gives up its room long before the name does. */
+.description {
+	min-width: 0;
+	flex: 0 100 auto;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	font-style: inherit;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Git's letter and the lock at the row's far end, 16px before its edge, as VS Code's label ends. */
+.marks {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	margin-inline: auto var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* A file gone from disk strikes its label through in the error color, as VS Code decorates an
+   orphaned file's editor; a Git color below takes over. */
+.root[data-deleted] :is(.name, .description) {
+	color: var(--ob-sys-color-status-danger-text);
+	text-decoration: var(--ob-sys-text-decoration-deleted);
+}
+
+/* Git colors the label and the letter, as VS Code's gitDecoration colors do. */
+.root[data-git-color='added'] :is(.name, .description, .marks) {
+	color: var(--ob-sys-color-git-added);
+}
+
+.root[data-git-color='conflicting'] :is(.name, .description, .marks) {
+	color: var(--ob-sys-color-git-conflicting);
+}
+
+.root[data-git-color='deleted'] :is(.name, .description, .marks) {
+	color: var(--ob-sys-color-git-deleted);
+}
+
+.root[data-git-color='ignored'] :is(.name, .description, .marks) {
+	color: var(--ob-sys-color-git-ignored);
+}
+
+.root[data-git-color='modified'] :is(.name, .description, .marks) {
+	color: var(--ob-sys-color-git-modified);
+}
+
+.root[data-git-color='renamed'] :is(.name, .description, .marks) {
+	color: var(--ob-sys-color-git-renamed);
+}
+
+.root[data-git-color='stage-deleted'] :is(.name, .description, .marks) {
+	color: var(--ob-sys-color-git-stage-deleted);
+}
+
+.root[data-git-color='stage-modified'] :is(.name, .description, .marks) {
+	color: var(--ob-sys-color-git-stage-modified);
+}
+
+.root[data-git-color='untracked'] :is(.name, .description, .marks) {
+	color: var(--ob-sys-color-git-untracked);
+}
+
+.spoken {
+	position: absolute;
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

@@ -1,6 +1,8 @@
 import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
+import type { ViewSectionViews } from '../../view-section-views';
+import { ViewSectionTitleMenu } from '../view-section-title-menu/ViewSectionTitleMenu';
 import styles from './ViewSectionHeader.module.css';
 
 /** What collapses a section to its header and expands it again. */
@@ -14,6 +16,8 @@ export interface ViewSectionBadge {
 	/** What the badge means, its tooltip. */
 	readonly hint: string;
 	readonly label: string;
+	/** What a badge that is a button does, with the name it has as one. */
+	readonly press?: { readonly label: string; readonly run: () => void } | undefined;
 }
 
 interface ViewSectionHeaderProps {
@@ -31,11 +35,14 @@ interface ViewSectionHeaderProps {
 	readonly toolsStay?: boolean | undefined;
 	/** What the title stands for in full, such as the path of a folder it names. */
 	readonly tooltip?: string | undefined;
+	/** The views that the header's menu shows and hides; without them it has no menu. */
+	readonly views?: ViewSectionViews | undefined;
 }
 
 /**
  * VS Code's 22px pane header: a disclosure that collapses the section to this header, its title and
- * description, and its title Actions. The section around it carries `data-view-section`.
+ * description, and its title Actions. The section around it carries `data-view-section`. A badge that
+ * is a button stands beside the disclosure, whose press still reaches across the header.
  */
 export function ViewSectionHeader({
 	badge,
@@ -46,8 +53,32 @@ export function ViewSectionHeader({
 	title,
 	toolsStay = false,
 	tooltip,
+	views,
 }: ViewSectionHeaderProps): ReactNode {
 	const collapsed = disclosure?.collapsed === true;
+	const press = badge?.press;
+	const badgeContent =
+		badge === undefined ? null : (
+			<Tooltip>
+				<TooltipTrigger
+					render={
+						press === undefined ? (
+							<span className={styles['badge']} />
+						) : (
+							<button
+								aria-label={press.label}
+								className={styles['badge']}
+								type='button'
+								onClick={press.run}
+							/>
+						)
+					}
+				>
+					{badge.label}
+				</TooltipTrigger>
+				<TooltipContent side='bottom'>{badge.hint}</TooltipContent>
+			</Tooltip>
+		);
 	const content = (
 		<>
 			{disclosure === null ? null : (
@@ -57,14 +88,7 @@ export function ViewSectionHeader({
 			{description === undefined ? null : (
 				<span className={styles['description']}>{description}</span>
 			)}
-			{badge === undefined ? null : (
-				<Tooltip>
-					<TooltipTrigger render={<span className={styles['badge']} />}>
-						{badge.label}
-					</TooltipTrigger>
-					<TooltipContent side='bottom'>{badge.hint}</TooltipContent>
-				</Tooltip>
-			)}
+			{press === undefined ? badgeContent : null}
 		</>
 	);
 	const name =
@@ -95,14 +119,23 @@ export function ViewSectionHeader({
 				</TooltipContent>
 			</Tooltip>
 		);
-	return (
-		<div className={styles['root']} data-slot='view-section-header'>
+	const header = (
+		<div
+			className={styles[press === undefined ? 'root' : 'pressable']}
+			data-slot='view-section-header'
+		>
 			{disclosure === null ? named : <h2 className={styles['heading']}>{named}</h2>}
+			{press === undefined ? null : badgeContent}
 			{collapsed ? null : (
 				<div className={styles['tools']} data-stay={toolsStay ? '' : undefined}>
 					{children}
 				</div>
 			)}
 		</div>
+	);
+	return views === undefined ? (
+		header
+	) : (
+		<ViewSectionTitleMenu views={views}>{header}</ViewSectionTitleMenu>
 	);
 }

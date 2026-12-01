@@ -15,6 +15,8 @@ export interface VirtualTreeOpenEvent<K, T> {
 	readonly sideBySide: boolean;
 	/** Whether a middle click asked, which VS Code's views read from the open's browser event. */
 	readonly middleClick: boolean;
+	/** Whether any click asked rather than a key. */
+	readonly pointer: boolean;
 }
 
 /**

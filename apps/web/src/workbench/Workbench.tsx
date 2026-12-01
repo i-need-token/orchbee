@@ -677,6 +677,8 @@ export function Workbench({
 						notifications={fileBarView.sourceControlNotifications}
 						onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
 						onSelectView={fileBarContent.onSelectView}
+						openEditors={fileBarView.openEditors}
+						openEditorsRequest={fileBarContent.openEditorsRequest}
 						openExternal={openExternal}
 						openFile={fileBarView.fileOverlay.openFile}
 						questions={fileBarView.questions}

@@ -205,6 +205,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.tabs.menu.closeOthers': 'Close Others',
 	'fileOverlay.tabs.menu.closeRight': 'Close to the Right',
 	'fileOverlay.tabs.menu.closeSaved': 'Close Saved',
+	'fileOverlay.tabs.menu.compareWithSaved': 'Compare with Saved',
 	'fileOverlay.tabs.menu.keepOpen': 'Keep Open',
 	'fileOverlay.tabs.menu.newTextFile': 'New Text File',
 	'fileOverlay.tabs.menu.openFile': 'Open File...',

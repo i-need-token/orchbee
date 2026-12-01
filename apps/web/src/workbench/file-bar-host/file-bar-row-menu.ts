@@ -45,6 +45,8 @@ interface FileBarRowMenuOptions {
 	readonly report: (source: ActionInvocationSource, start: () => ActionExecution<unknown>) => void;
 	/** The Workbench's own scope, where the File Bar's Actions resolve. */
 	readonly scope: ActionScope;
+	/** A checkbox for each section of the active view, or none. */
+	readonly sections: readonly FileBarRowMenuEntry[];
 	/** Shows or hides a view's toggle, as VS Code's checkboxes pin and unpin a container. */
 	readonly setToggleShown: (view: FileBarViewId, shown: boolean) => void;
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
@@ -73,15 +75,17 @@ function commandOf(
 }
 
 /**
- * The toggles row's menu as it opens, VS Code's activity bar menu with File Bar wording: a checkbox
- * for each view, checked while its toggle shows and greyed for the last one shown; then Move File
- * Bar Left or Right, which toggles the side as VS Code's does, and Hide File Bar. Each item shows its
- * Action's shortcut, as VS Code's menu shows each action's keybinding.
+ * The toggles row's menu as it opens. First what VS Code's menu of a Side Bar's title starts with: a
+ * checkbox for each view of the active container, the sections here. Then VS Code's activity bar menu
+ * with File Bar wording: a checkbox for each view, checked while its toggle shows and greyed for the
+ * last one shown; then Move File Bar Left or Right, which toggles the side as VS Code's does, and Hide
+ * File Bar. Each item shows its Action's shortcut, as VS Code's menu shows each action's keybinding.
  */
 export function buildFileBarRowMenu(
 	options: FileBarRowMenuOptions,
 ): readonly FileBarRowMenuEntry[] {
-	const { formatMessage, layout, position, setToggleShown, shortcutLabelForAction } = options;
+	const { formatMessage, layout, position, sections, setToggleShown, shortcutLabelForAction } =
+		options;
 	const shownCount = FILE_BAR_VIEW_IDS.filter(
 		(view) => !layout.hiddenToggles.includes(view),
 	).length;
@@ -105,7 +109,12 @@ export function buildFileBarRowMenu(
 		),
 		commandOf(WORKBENCH_ACTION_IDS.toggleFileBar, fileBarMessages.hideFileBar, options),
 	].filter((entry) => entry !== null);
-	return commands.length === 0
-		? toggles
-		: [...toggles, { id: 'file-bar-place', kind: 'separator' }, ...commands];
+	const groups = [
+		{ entries: sections, id: 'file-bar-sections' },
+		{ entries: toggles, id: 'file-bar-views' },
+		{ entries: commands, id: 'file-bar-place' },
+	].filter(({ entries }) => entries.length > 0);
+	return groups.flatMap(({ entries, id }, index): readonly FileBarRowMenuEntry[] =>
+		index === 0 ? entries : [{ id, kind: 'separator' }, ...entries],
+	);
 }

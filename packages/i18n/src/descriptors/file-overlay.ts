@@ -723,6 +723,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.tabs.menu.closeSaved',
 		'Item in a file tab’s context menu in the file overlay, and in its More Actions menu, that closes every tab without unsaved edits, except the pinned ones.',
 	),
+	tabMenuCompareWithSaved: message(
+		'fileOverlay.tabs.menu.compareWithSaved',
+		'Item in the context menu of a file tab in the Open Editors list that shows the tab’s unsaved edits beside the file on disk. It is greyed for a tab without unsaved edits.',
+	),
 	tabMenuKeepOpen: message(
 		'fileOverlay.tabs.menu.keepOpen',
 		'Item in a file tab’s context menu in the file overlay that keeps that tab in preview open, so the next file opened in preview does not replace it. It is greyed for a tab not in preview.',

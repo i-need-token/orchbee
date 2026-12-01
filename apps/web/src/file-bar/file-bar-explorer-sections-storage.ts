@@ -4,22 +4,33 @@ const EXPLORER_SECTIONS_STORAGE_KEY = 'orchbee:file-bar:explorer-sections:v1';
 /** No column is this tall; a larger stored height is not one the person dragged. */
 const MAXIMUM_SECTION_SIZE = 10_000;
 
+/** A height the person dragged, or null for the section's own. */
+const SectionSizeSchema = z.number().int().min(0).max(MAXIMUM_SECTION_SIZE).nullable();
+
 const StoredExplorerSectionsSchema = z.strictObject({
 	foldersCollapsed: z.boolean(),
+	openEditorsCollapsed: z.boolean(),
+	openEditorsSize: SectionSizeSchema,
+	openEditorsVisible: z.boolean(),
 	timelineCollapsed: z.boolean(),
-	timelineSize: z.number().int().min(0).max(MAXIMUM_SECTION_SIZE).nullable(),
+	timelineSize: SectionSizeSchema,
+	timelineVisible: z.boolean(),
 });
 
-/** How the Explorer's sections share the view, whichever Workspace it shows. */
+/** Which sections the Explorer shows and how they share it, whichever Workspace it shows. */
 export type ExplorerSectionsState = z.output<typeof StoredExplorerSectionsSchema>;
 
 export type ExplorerSectionsStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** VS Code starts with its timeline collapsed. */
+/** VS Code starts with its open editors hidden and its timeline collapsed. */
 const DEFAULT_EXPLORER_SECTIONS: ExplorerSectionsState = {
 	foldersCollapsed: false,
+	openEditorsCollapsed: false,
+	openEditorsSize: null,
+	openEditorsVisible: false,
 	timelineCollapsed: true,
 	timelineSize: null,
+	timelineVisible: true,
 };
 
 /** The sections as this device last left them, or the defaults when there is nothing it can trust. */

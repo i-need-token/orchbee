@@ -7,7 +7,11 @@ import * as React from 'react';
 
 import type { FileOverlayOpenFile } from '../file-overlay';
 import type { FileWorkspaceSession } from '../file-session';
-import { ViewSectionHeader, type ViewSectionDisclosure } from '../view-section';
+import {
+	ViewSectionHeader,
+	type ViewSectionDisclosure,
+	type ViewSectionViews,
+} from '../view-section';
 import { TimelineTools } from './components/timeline-tools/TimelineTools';
 import { TimelineTree } from './components/timeline-tree/TimelineTree';
 import { useTimelineCommands, type TimelineReportActionOutcome } from './hooks/useTimelineCommands';
@@ -52,6 +56,8 @@ interface FileTimelineProps {
 	readonly sources: readonly TimelineSource[];
 	/** Where the filter is saved between runs; without it it is not. */
 	readonly storage?: TimelineFilterStorage | undefined;
+	/** The views that the header's menu shows and hides. */
+	readonly views: ViewSectionViews;
 }
 
 /**
@@ -75,6 +81,7 @@ export function FileTimeline({
 	shown,
 	sources: others,
 	storage,
+	views,
 }: FileTimelineProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const rootReference = React.useRef<HTMLElement>(null);
@@ -153,6 +160,7 @@ export function FileTimeline({
 				label={intl.formatMessage(fileTimelineMessages.section, { name: title })}
 				title={title}
 				tooltip={target?.kind === 'file' ? target.resource.path : undefined}
+				views={views}
 			>
 				{state === null ? null : <TimelineTools commands={commands} state={state} />}
 			</ViewSectionHeader>
