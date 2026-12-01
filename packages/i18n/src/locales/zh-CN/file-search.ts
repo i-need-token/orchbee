@@ -72,6 +72,7 @@ export const zhCNFileSearchMessages = {
 	'fileSearch.view.expandAll': '全部展开',
 	'fileSearch.view.fileMatches': '找到 {count} 个匹配项',
 	'fileSearch.view.fileRow': '文件夹 {folder} 的文件 {name} 中有 {count} 个匹配项，搜索结果',
+	'fileSearch.view.folderNotFound': '找不到搜索路径：{path}',
 	'fileSearch.view.folderRow': '根文件夹 {name} 中有 {count} 个匹配项，搜索结果',
 	'fileSearch.view.historyHint': '{placeholder}（⇅ 查看历史记录）',
 	'fileSearch.view.includes': '包含的文件',

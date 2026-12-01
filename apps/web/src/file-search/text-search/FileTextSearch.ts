@@ -101,6 +101,8 @@ export interface TextSearchState extends FoundResults {
 	readonly invalidRegex: string | null;
 	/** The search stopped at the most results it takes. */
 	readonly limitHit: boolean;
+	/** The first folder asked for, where none of them exists, so nothing was searched; null otherwise. */
+	readonly missingFolder: string | null;
 	/** Matched lines left out because they were too long to carry. */
 	readonly omittedLongLines: number;
 	readonly phase: TextSearchPhase;
@@ -189,8 +191,8 @@ function rootPath(root: FileRoot | null): string | null {
  * The File Bar's text search of one Workspace, VS Code's Search view model: each search reads the
  * boxes, searches the open tabs' text in memory first, unsaved edits included, and streams the
  * backend's results for the other files, dropping those for files the tabs answered for. It
- * searches as VS Code's view triggers it, keeps the previous results until the next search adds its
- * first, shows what arrived every 80 ms, and searches again
+ * searches as VS Code's view triggers it, the folders asked for that exist, keeps the previous
+ * results until the next search adds its first, shows what arrived every 80 ms, and searches again
  * when the root moves, at once while the view shows and once it shows otherwise. The results follow
  * the open tabs' edits and the files that are deleted, and while the view shows, the tabs highlight
  * them. It replaces as VS Code's Replace and Replace All do, and keeps each replace's change on the
@@ -204,6 +206,8 @@ export class FileTextSearch {
 	readonly #undo: TextSearchUndo | null;
 	readonly #unsubscribe: () => void;
 	#asked: ReturnType<typeof setTimeout> | null = null;
+	/** Ends the look at whether the folders of the search asked for exist. */
+	#checking: AbortController | null = null;
 	/** The match opened last, which the cursor has not left: its file's key and its row's identity. */
 	#current: { readonly file: string; readonly row: string } | null = null;
 	#disposed = false;
@@ -248,6 +252,7 @@ export class FileTextSearch {
 			input: options.input,
 			invalidRegex: searchRegexError(options.input),
 			limitHit: false,
+			missingFolder: null,
 			omittedLongLines: 0,
 			phase: 'idle',
 			progress: false,
@@ -504,6 +509,8 @@ export class FileTextSearch {
 	}
 
 	#cancelAsked(): void {
+		this.#checking?.abort();
+		this.#checking = null;
 		if (this.#asked === null) return;
 		clearTimeout(this.#asked);
 		this.#asked = null;
@@ -607,10 +614,43 @@ export class FileTextSearch {
 		this.#searchedRoot = root;
 		this.#rerunWhenShown = false;
 		const plan = planTextSearch(input, root ?? '', rules);
-		const folders = root === null ? [] : plan.query.folders;
-		this.#start(input, root, { ...plan, query: { ...plan.query, folders } }, typed, rules);
+		const start = (folders: FileTextQuery['folders']): void => {
+			this.#start(input, root, { ...plan, query: { ...plan.query, folders } }, typed, rules);
+		};
+		const { folders } = plan.query;
+		const [first] = folders;
+		if (root === null || first === undefined) start([]);
+		else if (this.#root.state === 'present' && folders.every(({ path }) => path === root)) {
+			start(folders);
+		} else void this.#check(folders, first.path, start);
 	}
 
+	/**
+	 * Goes on with those of the folders that exist, as VS Code's view does before it searches; where
+	 * none does, it clears the results and names the first.
+	 */
+	async #check(
+		folders: FileTextQuery['folders'],
+		first: string,
+		start: (folders: FileTextQuery['folders']) => void,
+	): Promise<void> {
+		const controller = new AbortController();
+		this.#checking = controller;
+		const stats = await Promise.all(
+			folders.map(({ path }) => this.#session.search.statTyped(path, controller.signal)),
+		);
+		if (this.#checking !== controller) return;
+		this.#checking = null;
+		// A folder that could not be looked at is left to the search, which says why it cannot either.
+		const present = folders.filter((_folder, index) => {
+			const stat = stats[index];
+			return stat?.kind !== 'ok' || stat.value.kind === 'entry';
+		});
+		if (present.length > 0) start(present);
+		else this.#clearResults(this.#state.input, first);
+	}
+
+	/** Starts a search of the folders that exist. */
 	#start(
 		input: TextSearchInput,
 		root: string | null,
@@ -639,6 +679,7 @@ export class FileTextSearch {
 			amended: false,
 			error: null,
 			limitHit: false,
+			missingFolder: null,
 			omittedLongLines: 0,
 			phase: 'searching',
 			progress: !typed,
@@ -750,8 +791,11 @@ export class FileTextSearch {
 		});
 	}
 
-	/** Clears the results and stops searching, with the boxes as `input` holds them. */
-	#clearResults(input: TextSearchInput): void {
+	/**
+	 * Clears the results and stops searching, with the boxes as `input` holds them, for a folder that
+	 * does not exist where it is why.
+	 */
+	#clearResults(input: TextSearchInput, missingFolder: string | null = null): void {
 		this.#cancelAsked();
 		this.#stop();
 		this.#take(null);
@@ -763,6 +807,7 @@ export class FileTextSearch {
 			input,
 			invalidRegex: searchRegexError(input),
 			limitHit: false,
+			missingFolder,
 			omittedLongLines: 0,
 			phase: 'idle',
 			progress: false,

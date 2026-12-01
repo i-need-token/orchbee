@@ -291,6 +291,10 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.view.fileRow',
 		"Accessible name of a file in the Search view's results: how many matches it holds, its name and the folder it is in, as VS Code words it.",
 	),
+	viewFolderNotFound: message(
+		'fileSearch.view.folderNotFound',
+		'Shown under the Search view search box when none of the folders that files to include asks for exists; names the first one, as VS Code does.',
+	),
 	viewFolderRow: message(
 		'fileSearch.view.folderRow',
 		"Accessible name of a searched folder in the Search view's results, shown when matches also lie outside it, as VS Code words it.",

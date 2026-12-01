@@ -73,6 +73,7 @@ export const enUSFileSearchMessages = {
 	'fileSearch.view.expandAll': 'Expand All',
 	'fileSearch.view.fileMatches': '{count, plural, one {# match found} other {# matches found}}',
 	'fileSearch.view.fileRow': '{count} matches in file {name} of folder {folder}, Search result',
+	'fileSearch.view.folderNotFound': 'Search path not found: {path}',
 	'fileSearch.view.folderRow': '{count} matches in folder root {name}, Search result',
 	'fileSearch.view.historyHint': '{placeholder} (⇅ for history)',
 	'fileSearch.view.includes': 'files to include',

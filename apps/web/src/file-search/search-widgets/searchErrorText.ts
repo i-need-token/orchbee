@@ -8,12 +8,21 @@ export function searchErrorText(
 	{
 		error,
 		invalidRegex,
-	}: { readonly error: FileError | null; readonly invalidRegex: string | null },
+		missingFolder = null,
+	}: {
+		readonly error: FileError | null;
+		readonly invalidRegex: string | null;
+		/** The first folder asked for, where none of them exists; null otherwise. */
+		readonly missingFolder?: string | null;
+	},
 ): string | null {
 	if (invalidRegex !== null) {
 		return intl.formatMessage(fileSearchMessages.viewRegexParseErrorDetail, {
 			detail: invalidRegex,
 		});
+	}
+	if (missingFolder !== null) {
+		return intl.formatMessage(fileSearchMessages.viewFolderNotFound, { path: missingFolder });
 	}
 	if (error === null) return null;
 	if (error.code === 'invalid-regex') {

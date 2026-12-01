@@ -149,8 +149,9 @@ export interface FileSearchPort {
 	/** A new file list of the files `query` names, made by its first find. */
 	list(query: FileListQuery): FileList;
 	/**
-	 * States exactly one path the person typed in Quick Open, wherever it lies, and lists nothing,
-	 * as VS Code's Quick Open states a typed path before it shows it.
+	 * States exactly one path the person typed, wherever it lies, and lists nothing, as VS Code's
+	 * Quick Open states a typed path before it shows it and its Search view the folders to include
+	 * before it searches them.
 	 */
 	statTyped(path: string, signal: AbortSignal): Promise<FileResult<FileStatItem>>;
 	/**
