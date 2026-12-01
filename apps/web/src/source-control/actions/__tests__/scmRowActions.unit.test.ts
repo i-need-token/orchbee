@@ -37,6 +37,7 @@ function summary(revision: number): GitSummary {
 		repositories: [
 			{
 				busy: null,
+				commonDirectory: null,
 				counts: { index: 0, merge: 0, untracked: 1, workingTree: 1 },
 				head: { branch: 'main', commit: 'a'.repeat(40), detached: false, unborn: false },
 				kind: 'root',

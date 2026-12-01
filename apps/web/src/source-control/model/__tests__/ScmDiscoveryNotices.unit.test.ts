@@ -83,6 +83,7 @@ function summary(change: Partial<GitSummary>, ...repositories: Partial<GitReposi
 		git: { state: 'ok', version: '2.47.1' },
 		repositories: repositories.map((repository) => ({
 			busy: null,
+			commonDirectory: null,
 			counts: { index: 0, merge: 0, untracked: 0, workingTree: 0 },
 			head: { branch: 'main', commit: 'a'.repeat(40), detached: false, unborn: false },
 			kind: 'root',

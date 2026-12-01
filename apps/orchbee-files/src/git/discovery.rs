@@ -71,6 +71,13 @@ impl Found {
             .ok_or(GitError::new(ErrorCode::OutsideScope))
     }
 
+    /// The Git directory a linked worktree shares with its main working tree.
+    pub(super) fn shared_git_directory(&self) -> Option<&str> {
+        (self.common_dir != self.git_dir)
+            .then(|| self.common_dir.to_str())
+            .flatten()
+    }
+
     /// Whether `path`, a real native path, lies inside the Git directory or the common one, where
     /// Git leaves every file it hands its editor.
     pub(super) fn in_git_directories(&self, path: &str) -> bool {

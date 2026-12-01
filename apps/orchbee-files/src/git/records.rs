@@ -77,6 +77,10 @@ fn repository(shown: &RepositorySummary) -> Option<ScmRepository> {
     Some(ScmRepository {
         repository: FilePath::new(shown.repository.as_str()).ok()?,
         kind: shown.kind,
+        common_directory: shown
+            .common_directory
+            .as_deref()
+            .and_then(|directory| FilePath::new(directory).ok()),
         head: Head {
             branch: shown
                 .head

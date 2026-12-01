@@ -18,6 +18,8 @@ type GitBusyOperation =
 export interface GitRepositorySummary {
 	/** The Git change of this repository that runs now, from any window; null while none does. */
 	readonly busy: GitBusyOperation | null;
+	/** The Git directory a linked worktree shares with its main working tree; null for any other. */
+	readonly commonDirectory: string | null;
 	readonly counts: {
 		readonly index: number;
 		readonly merge: number;

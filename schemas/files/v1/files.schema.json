@@ -4446,6 +4446,10 @@
 				"kind": {
 					"enum": ["root", "nested", "parent", "file"]
 				},
+				"commonDirectory": {
+					"description": "The Git directory a linked worktree shares with its main working tree.",
+					"$ref": "#/$defs/path"
+				},
 				"head": {
 					"type": "object",
 					"properties": {

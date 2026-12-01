@@ -335,6 +335,7 @@ const scmRepositorySchema = z
 				'unstage',
 			])
 			.optional(),
+		commonDirectory: pathSchema.optional(),
 		counts: z.strictObject({
 			index: safeIntegerSchema,
 			merge: safeIntegerSchema,
@@ -362,9 +363,10 @@ const scmRepositorySchema = z
 			.optional(),
 		warm: z.boolean(),
 	})
-	.transform(({ busy, head, upstream, ...repository }) => ({
+	.transform(({ busy, commonDirectory, head, upstream, ...repository }) => ({
 		...repository,
 		busy: busy ?? null,
+		commonDirectory: commonDirectory ?? null,
 		head: {
 			branch: head.branch ?? null,
 			commit: head.commit ?? null,

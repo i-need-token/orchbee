@@ -14,6 +14,7 @@ const WORKSPACE = 'workspace-1';
 function repository(path: string, revision: number): GitRepositorySummary {
 	return {
 		busy: null,
+		commonDirectory: null,
 		counts: { index: 0, merge: 0, untracked: 0, workingTree: 0 },
 		head: { branch: 'main', commit: 'a'.repeat(40), detached: false, unborn: false },
 		kind: 'nested',

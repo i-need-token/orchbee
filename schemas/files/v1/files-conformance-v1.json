@@ -4523,6 +4523,7 @@
 						{
 							"repository": "/home/dev/project/vendor/lib",
 							"kind": "nested",
+							"commonDirectory": "/home/dev/lib/.git",
 							"head": {
 								"commit": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 								"detached": true,
@@ -4901,6 +4902,50 @@
 								"index": 1,
 								"workingTree": 3,
 								"untracked": 2
+							},
+							"truncated": false,
+							"revision": "7",
+							"busy": "push",
+							"warm": true,
+							"stale": false
+						}
+					],
+					"candidates": ["/home/dev"],
+					"unsafe": ["/srv/shared"],
+					"repositoriesTruncated": false
+				}
+			},
+			{
+				"name": "common-directory-empty",
+				"op": "scm.subscribe",
+				"kind": "snapshot",
+				"json": {
+					"git": {
+						"state": "ok",
+						"version": "2.47.1"
+					},
+					"repositories": [
+						{
+							"repository": "/home/dev/project",
+							"kind": "root",
+							"commonDirectory": "",
+							"head": {
+								"branch": "main",
+								"commit": "0123456789abcdef0123456789abcdef01234567",
+								"detached": false,
+								"unborn": false
+							},
+							"upstream": {
+								"name": "origin/main",
+								"ahead": 2,
+								"behind": 0
+							},
+							"operation": "none",
+							"counts": {
+								"merge": 0,
+								"index": 0,
+								"workingTree": 0,
+								"untracked": 0
 							},
 							"truncated": false,
 							"revision": "7",

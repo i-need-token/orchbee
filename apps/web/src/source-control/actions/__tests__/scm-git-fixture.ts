@@ -60,6 +60,7 @@ function summary(repository: Partial<GitRepositorySummary>): GitSummary {
 		repositories: [
 			{
 				busy: null,
+				commonDirectory: null,
 				counts: { index: 1, merge: 0, untracked: 0, workingTree: 0 },
 				head: { branch: 'main', commit: 'a'.repeat(40), detached: false, unborn: false },
 				kind: 'root',

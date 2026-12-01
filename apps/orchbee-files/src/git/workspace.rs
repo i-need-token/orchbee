@@ -118,6 +118,8 @@ pub(super) struct Summary {
 pub(super) struct RepositorySummary {
     pub(super) repository: String,
     pub(super) kind: RepositoryKind,
+    /// The Git directory a linked worktree shares with its main working tree.
+    pub(super) common_directory: Option<String>,
     pub(super) head: Head,
     pub(super) upstream: Option<Upstream>,
     pub(super) operation: RepositoryOperation,
@@ -529,6 +531,7 @@ impl Workspace {
             RepositorySummary {
                 repository: repository.found.toplevel.clone(),
                 kind: repository.kind,
+                common_directory: repository.found.shared_git_directory().map(str::to_owned),
                 head: snapshot
                     .map(|snapshot| snapshot.head.clone())
                     .unwrap_or_default(),

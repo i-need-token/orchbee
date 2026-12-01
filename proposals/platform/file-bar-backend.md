@@ -182,11 +182,12 @@ Every request names `workspaceId`. Paths are absolute in the machine's native fo
 | `request.outcome`                         | `requestId`                                                                                                              | `state`, `result?`                                                                                                                                                                                                                                 |
 
 The SCM summary: `git` `{state, version?}` (`ok`, `missing`, `too-old`); `repositories`
-`[{repository, kind, head {branch?, commit?, detached, unborn}, upstream? {name, ahead, behind},
-operation, counts {merge, index, workingTree, untracked}, truncated, revision, busy?, warm, stale}]`
-where `kind` is `root`, `nested`, `parent` or `file` and `operation` is `none`, `merge`, `rebase`,
-`cherry-pick` or `revert`; `candidates` and `unsafe` paths; `repositoriesTruncated`. `repository` is
-the canonical toplevel path.
+`[{repository, kind, commonDirectory?, head {branch?, commit?, detached, unborn}, upstream? {name,
+ahead, behind}, operation, counts {merge, index, workingTree, untracked}, truncated, revision, busy?,
+warm, stale}]` where `kind` is `root`, `nested`, `parent` or `file` and `operation` is `none`,
+`merge`, `rebase`, `cherry-pick` or `revert`; `candidates` and `unsafe` paths;
+`repositoriesTruncated`. `repository` is the canonical toplevel path, and `commonDirectory` the Git
+directory a linked worktree shares with its main working tree.
 
 `files-edit`, batch ②:
 

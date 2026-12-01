@@ -317,6 +317,13 @@ pub struct ScmRepository {
     pub repository: FilePath,
     /// How it came into the summary.
     pub kind: RepositoryKind,
+    /// The Git directory a linked worktree shares with its main working tree.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub common_directory: Option<FilePath>,
     /// Its `HEAD`.
     pub head: Head,
     /// The branch's upstream, when it has one.

@@ -26,6 +26,7 @@ function button(
 		...state,
 		summary: {
 			busy: null,
+			commonDirectory: null,
 			kind: 'root',
 			operation: 'none',
 			repository: '/r',

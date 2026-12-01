@@ -384,13 +384,12 @@ fn an_editor_prompt_opens_only_for_a_file_in_its_repository_git_directories() {
     let workspace = WorkspaceId::from_bytes([7; 16]).unwrap();
     harness.state(workspace, WorkspaceScope::Root(fixture.path("wt")));
     harness.service().subscribe(harness.open(1), workspace);
-    let repository = harness.summary(1, |summary| {
-        summary
-            .repositories
-            .as_slice()
-            .first()
-            .map(|shown| shown.repository.clone())
+    let shown = harness.summary(1, |summary| {
+        summary.repositories.as_slice().first().cloned()
     });
+    let repository = shown.repository;
+    let common = shown.common_directory.unwrap();
+    assert_eq!(common.as_str(), fixture.path("repo/.git"));
     harness
         .service()
         .subscribe_relay(harness.open(2), workspace, true);
