@@ -12,6 +12,7 @@ export type ProductIconName =
 	| 'appearance'
 	| 'arrow-down'
 	| 'arrow-left'
+	| 'arrow-swap'
 	| 'arrow-up'
 	| 'bell'
 	| 'case-sensitive'
@@ -60,6 +61,7 @@ export type ProductIconName =
 	| 'list-selection'
 	| 'loading'
 	| 'machine'
+	| 'map'
 	| 'more-vertical'
 	| 'new-file'
 	| 'new-folder'
@@ -103,6 +105,7 @@ export type ProductIconName =
 	| 'ungroup'
 	| 'unsaved'
 	| 'warning'
+	| 'whitespace'
 	| 'whole-word';
 
 interface ProductIconProps {
@@ -123,6 +126,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'appearance' && styles['appearance'],
 				name === 'arrow-down' && styles['arrowDown'],
 				name === 'arrow-left' && styles['arrowLeft'],
+				name === 'arrow-swap' && styles['arrowSwap'],
 				name === 'arrow-up' && styles['arrowUp'],
 				name === 'bell' && styles['bell'],
 				name === 'case-sensitive' && styles['caseSensitive'],
@@ -171,6 +175,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'list-selection' && styles['listSelection'],
 				name === 'loading' && styles['loading'],
 				name === 'machine' && styles['machine'],
+				name === 'map' && styles['map'],
 				name === 'more-vertical' && styles['moreVertical'],
 				name === 'new-file' && styles['newFile'],
 				name === 'new-folder' && styles['newFolder'],
@@ -214,6 +219,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'ungroup' && styles['ungroup'],
 				name === 'unsaved' && styles['unsaved'],
 				name === 'warning' && styles['warning'],
+				name === 'whitespace' && styles['whitespace'],
 				name === 'whole-word' && styles['wholeWord'],
 			)}
 			data-icon={name}

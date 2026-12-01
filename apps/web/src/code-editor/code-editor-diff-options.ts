@@ -1,7 +1,13 @@
 /** How a diff shows, as VS Code's settings of the same names say it. */
 export interface CodeEditorDiffOptions {
+	/** Whether the unchanged lines between changes fold; a list of diffs folds its own always. */
+	readonly hideUnchangedRegions: boolean;
+	/** Whether the space lines start and end with does not count. */
+	readonly ignoreTrimWhitespace: boolean;
 	/** Whether the sides show beside each other, and not inline. */
 	readonly renderSideBySide: boolean;
+	/** Whether sides that show beside each other say which code moved. */
+	readonly showMoves: boolean;
 	/** Whether a diff too narrow for its sides beside each other shows them inline. */
 	readonly useInlineViewWhenSpaceIsLimited: boolean;
 }

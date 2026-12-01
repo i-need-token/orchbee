@@ -14,7 +14,9 @@ import {
 import type { FileTabChange as ChangeTabInput } from '../../../../../../../../../file-tab-inputs';
 import { fileTabPath, splitFileTabPath } from '../../../../../../../../../model';
 import {
+	useFileOverlayHostChangeDiffView,
 	useFileOverlayHostContents,
+	useFileOverlayHostDiffView,
 	useFileOverlayHostReplacePreviews,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../contexts/file-overlay-host-store';
@@ -24,9 +26,13 @@ import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFi
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabMarkdown } from '../file-tab-markdown/FileTabMarkdown';
 import { FileTabTextEditor } from '../file-tab-text-editor/FileTabTextEditor';
+import { useDiffActions } from './hooks/useDiffActions';
+import { useDiffTitle } from './hooks/useDiffTitle';
 import { useFileTabChangeDocuments } from './hooks/useFileTabChangeDocuments';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
+
+type ChangeDocument = NonNullable<ReturnType<typeof useFileTabChangeDocuments>>['modified'];
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 
@@ -35,6 +41,12 @@ interface FileTabChangeProps {
 	readonly documents: CodeEditorOverlayDocuments;
 	readonly runtime: CodeEditorRuntime;
 	readonly tabId: string;
+}
+
+/** Whether a side shows its text, once it is read, and no placeholder in its place. */
+function showsText(document: ChangeDocument | null): boolean {
+	const kind = document?.getState().kind;
+	return kind === 'loading' || kind === 'text';
 }
 
 /** The version of the file on the right of a Git diff; null for any other change. */
@@ -107,6 +119,8 @@ export function FileTabChange({
 	tabId: openedId,
 }: FileTabChangeProps): ReactNode {
 	const workspaceId = useFileOverlayHostWorkspaceId();
+	const diffView = useFileOverlayHostDiffView();
+	const changeDiffView = useFileOverlayHostChangeDiffView();
 	const previews = useFileOverlayHostReplacePreviews();
 	const held = useFileTabChangeDocuments(documents, opened, openedId, previews);
 	const change = held?.change ?? opened;
@@ -125,6 +139,22 @@ export function FileTabChange({
 	useFileTabTitleButtons(items);
 	const original = held?.original ?? null;
 	const modified = held?.modified ?? null;
+	const originalShows = useSyncExternalStore(original?.subscribe ?? subscribeToNothing, () =>
+		showsText(original),
+	);
+	const modifiedShows = useSyncExternalStore(modified?.subscribe ?? subscribeToNothing, () =>
+		showsText(modified),
+	);
+	// VS Code opens other editors for sides that are not text.
+	const diff = originalShows && modifiedShows ? handle : null;
+	useDiffActions({
+		change,
+		handle: diff,
+		originalWritable: original?.writable === true,
+		tabId,
+	});
+	useDiffTitle(diff);
+	const showWhitespace = useMemoizedFn(() => changeDiffView({ ignoreTrimWhitespace: false }));
 	const version = diffVersionOf(change);
 	const ranges = version === null || !comparesRanges(change, version) ? null : version;
 	const modifiedIsCurrent = (): boolean => handle?.modifiedIsCurrent() === true;
@@ -189,6 +219,8 @@ export function FileTabChange({
 				name={name}
 				onHandle={setHandle}
 				onRevealed={onRevealed}
+				onShowWhitespace={showWhitespace}
+				options={diffView}
 				original={original}
 				reveal={reveal}
 				runtime={runtime}

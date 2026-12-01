@@ -841,6 +841,16 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: FILE_OVERLAY_DIFF_ACTION_IDS.goToPreviousChange,
 	},
+	codeEditorOpenDiffSide: {
+		actionId: FILE_OVERLAY_DIFF_ACTION_IDS.openSide,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyO', ['shift'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyO', ['shift'])],
+		},
+		name: { message: fileOverlayMessages.openActiveDiffSide },
+		scope: 'code-editor',
+		shortcutId: FILE_OVERLAY_DIFF_ACTION_IDS.openSide,
+	},
 	codeEditorToggleQuickDiffFocus: {
 		actionId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.toggleFocus,
 		defaults: {

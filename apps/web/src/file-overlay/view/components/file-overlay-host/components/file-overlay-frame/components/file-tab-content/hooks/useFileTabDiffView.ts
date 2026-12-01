@@ -147,6 +147,5 @@ export function useFileTabDiffView(
 			...more(),
 		];
 	});
-	// VS Code's group 1_diff.
-	useFileOverlayFrameContentMenu(entries, 1);
+	useFileOverlayFrameContentMenu(entries, '1_diff');
 }

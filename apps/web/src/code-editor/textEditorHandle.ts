@@ -4,6 +4,7 @@ import { changeLineEnding } from './changeLineEnding';
 import { followTextEditorStatus } from './followTextEditorStatus';
 import type { CodeEditorTextHandle } from './code-editor-text-handle';
 import type { editor, languages } from './monaco-entry';
+import { showInEditorCorner } from './showInEditorCorner';
 import { startGoToLine } from './startGoToLine';
 import { textEditorSearchSeed } from './textEditorSearchSeed';
 
@@ -39,16 +40,7 @@ export function textEditorHandle(
 		run: (id) => instance.trigger('orchbee', id, null),
 		searchResults: null,
 		searchSeed: () => textEditorSearchSeed(instance),
-		showInCorner: (node) => {
-			const preference = runtime.editor.OverlayWidgetPositionPreference.BOTTOM_RIGHT_CORNER;
-			const widget: editor.IOverlayWidget = {
-				getDomNode: () => node,
-				getId: () => 'orchbee.corner',
-				getPosition: () => ({ preference }),
-			};
-			instance.addOverlayWidget(widget);
-			return () => instance.removeOverlayWidget(widget);
-		},
+		showInCorner: (node) => showInEditorCorner(instance, runtime.editor, 'orchbee.corner', node),
 		status,
 		subscribeStatus,
 		supportedActions: () =>

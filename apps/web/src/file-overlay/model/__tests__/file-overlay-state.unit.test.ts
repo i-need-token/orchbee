@@ -167,9 +167,10 @@ class ReferenceOverlay {
 					this.open(event.input, { index: null, pinned: !event.preview, sticky: false });
 				}
 				return [];
+			case 'diff-replaced':
 			case 'markdown-preview-changed':
 			case 'search-changed':
-				// The generated events open no Markdown preview and no search editor.
+				// The generated events open no diff, no Markdown preview and no search editor.
 				return [];
 			case 'tab-activated':
 				if (this.tab(event.id) !== undefined) this.activate(event.id);

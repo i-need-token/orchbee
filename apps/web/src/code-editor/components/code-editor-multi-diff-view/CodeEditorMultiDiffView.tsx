@@ -26,9 +26,13 @@ interface CodeEditorMultiDiffViewProps {
 	readonly onHandle?: ((handle: CodeEditorMultiDiffHandle | null) => void) | undefined;
 	/** Opens the diff of the file listed under `key` by itself, as a file that is not text offers. */
 	readonly onOpenDiff: (key: string) => void;
+	/** Asks for diffs that count the space at the ends of lines as well. */
+	readonly onShowWhitespace: () => void;
 	readonly options: CodeEditorDiffOptions;
 	/** Monaco, from what `loadCodeEditor` resolves to. */
-	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
+	readonly runtime: {
+		readonly editor: Pick<typeof editor, 'OverlayWidgetPositionPreference' | 'createDiffEditor'>;
+	};
 	/** Whether a drag of one file's divider moves every file's. */
 	readonly syncSplitView: boolean;
 	/** The key the list's view state is kept under, such as its tab's. */
@@ -47,6 +51,7 @@ export function CodeEditorMultiDiffView({
 	entries,
 	onHandle,
 	onOpenDiff,
+	onShowWhitespace,
 	options,
 	runtime,
 	syncSplitView,
@@ -116,6 +121,7 @@ export function CodeEditorMultiDiffView({
 				controller={controller}
 				key={slot}
 				onOpenDiff={openDiff}
+				onShowWhitespace={onShowWhitespace}
 				options={options}
 				runtime={runtime}
 				slot={slot}

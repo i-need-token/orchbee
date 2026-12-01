@@ -27,6 +27,7 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.commands.unfoldAllExcept': '展开除所选区域之外的所有区域',
 	'codeEditor.commands.unfoldAllRegions': '展开所有区域',
 	'codeEditor.commands.unfoldRecursively': '以递归方式展开',
+	'codeEditor.diff.showWhitespaceDifferences': '显示空格差异',
 	'codeEditor.imagePreview.label': '图片预览：{name}',
 	'codeEditor.imagePreview.loadFailed': '没能加载这张图片。',
 	'codeEditor.imagePreview.openAsText': '在文本编辑器中打开',

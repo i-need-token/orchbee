@@ -75,6 +75,7 @@ export const FILE_OVERLAY_QUICK_DIFF_ACTION_IDS = {
 export const FILE_OVERLAY_DIFF_ACTION_IDS = {
 	goToNextChange: 'file-overlay.diff.go-to-next-change',
 	goToPreviousChange: 'file-overlay.diff.go-to-previous-change',
+	openSide: 'file-overlay.diff.open-side',
 } as const;
 
 /**

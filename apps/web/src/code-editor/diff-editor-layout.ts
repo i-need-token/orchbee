@@ -7,7 +7,10 @@ export const DIFF_INLINE_BREAKPOINT = 900;
 interface DiffEditorLayoutOptions {
 	readonly instance: editor.IStandaloneDiffEditor;
 	/** How the diff shows now. */
-	readonly options: () => CodeEditorDiffOptions;
+	readonly options: () => Pick<
+		CodeEditorDiffOptions,
+		'renderSideBySide' | 'useInlineViewWhenSpaceIsLimited'
+	>;
 	/** What every change of the editor's options must repeat, since Monaco does not keep it. */
 	readonly repeated?: (() => editor.IDiffEditorOptions) | undefined;
 }

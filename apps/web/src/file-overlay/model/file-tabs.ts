@@ -1,4 +1,5 @@
 import type {
+	FileTabChange,
 	FileTabChangeList,
 	FileTabFileInput,
 	FileTabInput,
@@ -102,6 +103,11 @@ export type FileTabsEvent =
 	/** The person's answer to the save question: Save All, Don't Save or Cancel. */
 	| { readonly decision: 'cancel' | 'discard' | 'save'; readonly type: 'close-decided' }
 	| { readonly target: FileTabCloseTarget; readonly type: 'close-requested' }
+	/**
+	 * Another diff takes a diff's place in the row, pinned, as VS Code replaces one whose sides change
+	 * places. Another tab that shows the same closes.
+	 */
+	| { readonly id: string; readonly input: FileTabChange; readonly type: 'diff-replaced' }
 	/** Saving after Save All finished; the tabs that failed to save stay open. */
 	| { readonly failedIds: readonly string[]; readonly type: 'close-saved' }
 	/** A file opens from any source: a single click opens a preview, everything else a pinned tab. */
@@ -624,6 +630,15 @@ function changeMarkdownPreview(
 	renew(draft, indexOfTab(draft, id), changedId, input);
 }
 
+function replaceDiff(draft: FileTabsDraft, id: string, input: FileTabChange): void {
+	if (draft.tabs[indexOfTab(draft, id)]?.input.kind !== 'change') return;
+	const replacedId = fileTabId(input);
+	forget(draft, replacedId);
+	if (replacedId !== id) remove(draft, replacedId, true);
+	renew(draft, indexOfTab(draft, id), replacedId, input);
+	pin(draft, replacedId);
+}
+
 /** Whether what a tab shows can take a file's place: a file's text, a search editor, or a new file's. */
 function isRetargetable({ kind }: FileTabInput): boolean {
 	return (
@@ -788,6 +803,9 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 	switch (event.type) {
 		case 'file-opened':
 			open(draft, event.input, { index: null, pinned: !event.preview, sticky: false });
+			break;
+		case 'diff-replaced':
+			replaceDiff(draft, event.id, event.input);
 			break;
 		case 'markdown-preview-changed':
 			changeMarkdownPreview(draft, event.id, event.input);

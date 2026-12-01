@@ -14,6 +14,7 @@ import type { FileTabChangeList } from '../../../../../../../../../file-tab-inpu
 import { fileTabId } from '../../../../../../../../../model';
 import {
 	useFileOverlayHostChanges,
+	useFileOverlayHostChangeDiffView,
 	useFileOverlayHostContents,
 	useFileOverlayHostDiffView,
 	useFileOverlayHostOfferContentFocus,
@@ -59,6 +60,8 @@ export function FileTabMultiDiff({
 	const changes = useFileOverlayHostChanges();
 	const contents = useFileOverlayHostContents();
 	const diffView = useFileOverlayHostDiffView();
+	const changeDiffView = useFileOverlayHostChangeDiffView();
+	const showWhitespace = useMemoizedFn(() => changeDiffView({ ignoreTrimWhitespace: false }));
 	const platform = useFileOverlayHostPlatform();
 	const diffsReference = useRef<HTMLDivElement>(null);
 	// Another open of the same list may only name another change to reveal.
@@ -119,6 +122,7 @@ export function FileTabMultiDiff({
 						entries={entries}
 						onHandle={onHandle}
 						onOpenDiff={openDiff}
+						onShowWhitespace={showWhitespace}
 						options={diffView}
 						runtime={runtime}
 						syncSplitView={diffView.syncSplitView}

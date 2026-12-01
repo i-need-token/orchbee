@@ -17,6 +17,7 @@ import type {
 } from '../../../../CodeEditorTextDocument';
 import type { editor } from '../../../../monaco-entry';
 import { CodeEditorDocumentPlaceholder } from '../../../code-editor-document-placeholder/CodeEditorDocumentPlaceholder';
+import { DiffWhitespaceHint } from '../../../diff-whitespace-hint/DiffWhitespaceHint';
 import {
 	MULTI_DIFF_BOTTOM_PADDING,
 	MULTI_DIFF_HEADER_HEIGHT,
@@ -39,8 +40,11 @@ interface MultiDiffItemProps {
 	readonly controller: MultiDiffController;
 	/** Opens the diff of the file listed under `key` by itself. */
 	readonly onOpenDiff: (key: string) => void;
+	readonly onShowWhitespace: () => void;
 	readonly options: CodeEditorDiffOptions;
-	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
+	readonly runtime: {
+		readonly editor: Pick<typeof editor, 'OverlayWidgetPositionPreference' | 'createDiffEditor'>;
+	};
 	readonly slot: number;
 }
 
@@ -75,6 +79,7 @@ export function MultiDiffItem({
 	actions,
 	controller,
 	onOpenDiff,
+	onShowWhitespace,
 	options,
 	runtime,
 	slot,
@@ -124,7 +129,7 @@ export function MultiDiffItem({
 			}
 		};
 	}, [collapsed, controller, fileKey, slot]);
-	const splitStart = useMultiDiffItemEditor({
+	const { editor: created, splitStart } = useMultiDiffItemEditor({
 		controller,
 		editorHeight: (shown?.frameHeight ?? 0) - MULTI_DIFF_HEADER_HEIGHT - MULTI_DIFF_BOTTOM_PADDING,
 		fileKey,
@@ -243,6 +248,14 @@ export function MultiDiffItem({
 				</div>
 				<div className={styles['body']} hidden={collapsed} ref={bodyReference}>
 					<div className={styles['editor']} hidden={sides === null} ref={hostReference} />
+					{created === null ? null : (
+						<DiffWhitespaceHint
+							differences={created.differences}
+							instance={created.instance}
+							runtime={runtime}
+							onShow={onShowWhitespace}
+						/>
+					)}
 					{sides === null || splitStart === null || shown === null ? null : (
 						<div
 							className={styles['split']}

@@ -13,8 +13,14 @@ export interface FileOverlayDiffFileList {
  */
 export interface FileOverlayDiffView {
 	readonly fileList: FileOverlayDiffFileList;
+	/** Whether a diff folds the unchanged lines between its changes; a list's diffs fold theirs always. */
+	readonly hideUnchangedRegions: boolean;
+	/** Whether the space lines start and end with does not count. */
+	readonly ignoreTrimWhitespace: boolean;
 	/** Whether a diff shows its sides beside each other, and not inline. */
 	readonly renderSideBySide: boolean;
+	/** Whether sides that show beside each other say which code moved. */
+	readonly showMoves: boolean;
 	/** Whether a drag of one file's divider moves every file's, VS Code's Resize All Diffs Together. */
 	readonly syncSplitView: boolean;
 	/** Whether a diff too narrow for its sides beside each other shows them inline. */
@@ -24,7 +30,10 @@ export interface FileOverlayDiffView {
 /** VS Code's defaults. */
 export const DEFAULT_FILE_OVERLAY_DIFF_VIEW: FileOverlayDiffView = {
 	fileList: { hidden: false, position: 'right', viewMode: 'list', width: 260 },
+	hideUnchangedRegions: false,
+	ignoreTrimWhitespace: true,
 	renderSideBySide: true,
+	showMoves: false,
 	syncSplitView: true,
 	useInlineViewWhenSpaceIsLimited: true,
 };

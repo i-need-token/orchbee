@@ -59,6 +59,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.collapseAllDiffs',
 		'Action and title button that collapses every file of a multi-diff tab.',
 	),
+	collapseAllUnchangedRegions: message(
+		'fileOverlay.actions.collapseAllUnchangedRegions',
+		'Action that folds the unchanged lines between the changes of the active file tab’s diff again.',
+	),
 	compareTitle: message(
 		'fileOverlay.tabs.compareTitle',
 		'Title of the diff tab that compares two files, with their names, and its tooltip, with their full paths, as VS Code writes both.',
@@ -86,6 +90,18 @@ export const fileOverlayMessages = defineMessages({
 	deletedTabPath: message(
 		'fileOverlay.tabs.deletedPath',
 		'Tooltip of a file tab whose file is gone from disk while the tab keeps its text. {title} is the tab’s tooltip otherwise: the file’s full path, or that path marked as a preview.',
+	),
+	diffCategoryAccessible: message(
+		'fileOverlay.diff.accessibleCategory',
+		'Action category of the commands of a diff’s accessible viewer, which lists its changes line by line for a screen reader.',
+	),
+	diffCategoryCompare: message(
+		'fileOverlay.diff.compareCategory',
+		'Action category of the commands that choose how a diff compares its sides.',
+	),
+	diffCategoryEditor: message(
+		'fileOverlay.diff.editorCategory',
+		'Action category of the commands that act on the shown diff.',
 	),
 	diffView: message(
 		'fileOverlay.diffView.label',
@@ -146,6 +162,14 @@ export const fileOverlayMessages = defineMessages({
 	goToLine: message(
 		'fileOverlay.actions.goToLine',
 		'Action, and the tooltip of the info row’s cursor position, that moves the cursor to a typed line.',
+	),
+	goToNextDifference: message(
+		'fileOverlay.actions.goToNextDifference',
+		'Action that opens the accessible diff viewer, or moves to its next change.',
+	),
+	goToPreviousDifference: message(
+		'fileOverlay.actions.goToPreviousDifference',
+		'Action that opens the accessible diff viewer, or moves to its previous change.',
 	),
 	infoRowAutoDetect: message(
 		'fileOverlay.infoRow.autoDetect',
@@ -287,6 +311,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.newUntitledFile',
 		'Action that opens a new, empty file in a tab of the file overlay, which has no file on disk until Save As writes one. VS Code calls such a file untitled.',
 	),
+	nextChange: message(
+		'fileOverlay.diff.nextChange',
+		'Title button of a file tab that shows a diff. It moves to the next change.',
+	),
 	nextEditor: message(
 		'fileOverlay.actions.nextEditor',
 		'Action that shows the file of the tab after the active one in the file overlay’s tab row, the first after the last. VS Code calls a file open in a tab an editor.',
@@ -294,6 +322,14 @@ export const fileOverlayMessages = defineMessages({
 	noChangedFiles: message(
 		'fileOverlay.multiDiff.noChangedFiles',
 		'Shown in a multi-diff tab whose group has no changes.',
+	),
+	openAccessibleDiffViewer: message(
+		'fileOverlay.diff.openAccessibleViewer',
+		'Title menu item of a file tab that shows a diff. It opens the viewer that lists the diff’s changes line by line for a screen reader.',
+	),
+	openActiveDiffSide: message(
+		'fileOverlay.actions.openActiveDiffSide',
+		'Action that opens the side of the shown diff that has the keys in a file tab of its own.',
 	),
 	openFile: message(
 		'fileOverlay.actions.openFile',
@@ -355,6 +391,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.tabs.previewPath',
 		'Tooltip of the file tab in preview, which the next file opened in preview replaces. {path} is the file’s full path.',
 	),
+	previousChange: message(
+		'fileOverlay.diff.previousChange',
+		'Title button of a file tab that shows a diff. It moves to the previous change.',
+	),
 	previousEditor: message(
 		'fileOverlay.actions.previousEditor',
 		'Action that shows the file of the tab before the active one in the file overlay’s tab row, the last before the first. VS Code calls a file open in a tab an editor.',
@@ -386,6 +426,10 @@ export const fileOverlayMessages = defineMessages({
 	retry: message(
 		'fileOverlay.actions.retry',
 		'Button on the error card that tries loading the file overlay again.',
+	),
+	revertDiff: message(
+		'fileOverlay.actions.revertDiff',
+		'Action that takes back the changes of the shown diff that the selection touches, in the text on its right.',
 	),
 	revertErrorFailed: message(
 		'fileOverlay.revertError.failed',
@@ -539,6 +583,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.selectIndentation',
 		'Tooltip of the info row’s indentation.',
 	),
+	showAllUnchangedRegions: message(
+		'fileOverlay.actions.showAllUnchangedRegions',
+		'Action that unfolds the unchanged lines between the changes of the active file tab’s diff.',
+	),
 	showEditor: message(
 		'fileOverlay.actions.showEditor',
 		'Action that shows the file of one tab in the file overlay. VS Code calls a file open in a tab an editor.',
@@ -546,6 +594,26 @@ export const fileOverlayMessages = defineMessages({
 	showEditorsByMostRecentlyUsed: message(
 		'fileOverlay.actions.showEditorsByMostRecentlyUsed',
 		'Action that lists the file overlay’s file tabs, the most recently shown first, to pick one to show. VS Code calls a file open in a tab an editor.',
+	),
+	showMovedCodeBlocks: message(
+		'fileOverlay.diff.showMovedCodeBlocks',
+		'Checked title menu item of a file tab that shows a diff. While on, diffs connect the code that moved from one place to another.',
+	),
+	showWhitespaceDifferences: message(
+		'fileOverlay.diff.showWhitespaceDifferences',
+		'Title button of a file tab that shows a diff. While pressed, diffs show changes of the spaces and tabs that lines start and end with.',
+	),
+	swapDiffEditorSides: message(
+		'fileOverlay.actions.swapDiffSides',
+		'Action that puts the file on the left of the shown comparison on its right, and the other on its left.',
+	),
+	swapDiffSides: message(
+		'fileOverlay.diff.swapSides',
+		'Title button of a file tab that compares two files. It puts the file on the left on the right, and the other on the left.',
+	),
+	switchDiffSide: message(
+		'fileOverlay.actions.switchDiffSide',
+		'Action that moves the keys to the other side of the shown diff, to the same place in it.',
 	),
 	tabMenuClose: message(
 		'fileOverlay.tabs.menu.close',
@@ -606,6 +674,14 @@ export const fileOverlayMessages = defineMessages({
 	toggleFull: message(
 		'fileOverlay.actions.toggleFull',
 		'Action that widens the file overlay to the whole window, or returns it to its size before.',
+	),
+	toggleInlineView: message(
+		'fileOverlay.actions.toggleInlineView',
+		'Action that shows diffs inline, or their sides beside each other again.',
+	),
+	toggleUnchangedRegions: message(
+		'fileOverlay.diff.toggleUnchangedRegions',
+		'Title button of a file tab that shows a diff. While pressed, diffs fold the unchanged lines between their changes.',
 	),
 	unpin: message(
 		'fileOverlay.actions.unpin',

@@ -1,12 +1,14 @@
 import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { CodeEditorDiffHandle } from '../../code-editor-diff-handle';
+import type { CodeEditorDiffOptions } from '../../code-editor-diff-options';
 import type { CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor } from '../../monaco-entry';
 import { useVersionModels, type CodeEditorTextVersions } from '../../useVersionModels';
 import { CodeEditorDocumentPlaceholder } from '../code-editor-document-placeholder/CodeEditorDocumentPlaceholder';
+import { DiffWhitespaceHint } from '../diff-whitespace-hint/DiffWhitespaceHint';
 import styles from './CodeEditorDiffView.module.css';
 import { useDiffEditor, type DiffEditorRuntime } from './useDiffEditor';
 
@@ -22,6 +24,9 @@ interface CodeEditorDiffViewProps {
 	readonly onHandle?: ((handle: CodeEditorDiffHandle | null) => void) | undefined;
 	/** Hears that the diff took `reveal`, by its serial. */
 	readonly onRevealed?: ((serial: number) => void) | undefined;
+	/** Asks for diffs that count the space at the ends of lines as well. */
+	readonly onShowWhitespace: () => void;
+	readonly options: CodeEditorDiffOptions;
 	/** The left side, such as the file at `HEAD` or in the index, or a file compared with another. */
 	readonly original: CodeEditorTextDocument<editor.ITextModel>;
 	/** The first range's first line shows in the middle once both sides show; null or absent for none. */
@@ -47,6 +52,8 @@ export function CodeEditorDiffView({
 	name,
 	onHandle,
 	onRevealed,
+	onShowWhitespace,
+	options,
 	original,
 	reveal = null,
 	runtime,
@@ -63,11 +70,12 @@ export function CodeEditorDiffView({
 			? { modified: modifiedState.model, original: originalState.model }
 			: null;
 	const versionModels = useVersionModels(versions);
-	useDiffEditor({
+	const view = useDiffEditor({
 		host: hostReference,
 		models,
 		onHandle,
 		onRevealed,
+		options,
 		originalEditable: original.writable,
 		readOnly: !modified.writable,
 		reveal,
@@ -85,6 +93,14 @@ export function CodeEditorDiffView({
 	return (
 		<div className={styles['root']} data-slot='code-editor-diff-view'>
 			<div className={styles['editor']} hidden={models === null} ref={hostReference} />
+			{view === null ? null : (
+				<DiffWhitespaceHint
+					differences={view.differences}
+					instance={view.instance}
+					runtime={runtime}
+					onShow={onShowWhitespace}
+				/>
+			)}
 			<CodeEditorDocumentPlaceholder
 				document={refusing.document}
 				name={name}

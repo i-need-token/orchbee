@@ -21,10 +21,10 @@ interface FileOverlayFrameButtons {
 }
 
 interface FileOverlayFrameMenu {
+	/** VS Code's name for the group, such as `1_diff`, whose order the groups stand in. */
+	readonly group: string;
 	/** Reads the group's items as More Actions opens. */
 	readonly items: () => readonly FileOverlayTitleMenuEntry[];
-	/** VS Code's number for the group, such as 1 for `1_diff`. */
-	readonly order: number;
 }
 
 interface FileOverlayFrameState {
@@ -83,20 +83,22 @@ export function useFileOverlayFrameContentButtons(
 	}, [buttons, order, store]);
 }
 
-/** Shows a group of `items`, by `order`, first in More Actions while the calling content is mounted. */
+/** Shows `items` as VS Code's `group`, first in More Actions while the calling content is mounted. */
 export function useFileOverlayFrameContentMenu(
 	items: () => readonly FileOverlayTitleMenuEntry[],
-	order: number,
+	group: string,
 ): void {
 	const store = useFileOverlayFrameStoreApi();
 	useLayoutEffect(() => {
-		const added: FileOverlayFrameMenu = { items, order };
+		const added: FileOverlayFrameMenu = { group, items };
 		store.setState(({ contentMenus }) => ({
-			contentMenus: [...contentMenus, added].sort((one, other) => one.order - other.order),
+			contentMenus: [...contentMenus, added].sort((one, other) =>
+				one.group < other.group ? -1 : Number(one.group > other.group),
+			),
 		}));
 		return () =>
 			store.setState(({ contentMenus }) => ({
 				contentMenus: contentMenus.filter((each) => each !== added),
 			}));
-	}, [items, order, store]);
+	}, [group, items, store]);
 }

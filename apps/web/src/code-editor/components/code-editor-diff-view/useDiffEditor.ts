@@ -1,10 +1,14 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 import type { CodeEditorDiffHandle } from '../../code-editor-diff-handle';
+import type { CodeEditorDiffLayout, CodeEditorDiffOptions } from '../../code-editor-diff-options';
 import type { CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
+import { DIFF_INLINE_BREAKPOINT, diffEditorLayout } from '../../diff-editor-layout';
+import { diffEditorOptions } from '../../diffEditorOptions';
 import { DiffEditorSides } from '../../DiffEditorSides';
+import { followDiffDifferences, type DiffDifferences } from '../../followDiffDifferences';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
 import { NO_QUICK_DIFF_VERSIONS, type QuickDiffVersions } from '../../quick-diff-changes';
@@ -23,7 +27,7 @@ const DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions = {
 	contextmenu: false,
 	maxComputationTime: 5000,
 	readOnly: true,
-	renderSideBySideInlineBreakpoint: 900,
+	renderSideBySideInlineBreakpoint: DIFF_INLINE_BREAKPOINT,
 };
 
 /** The two sides a diff compares. */
@@ -53,6 +57,7 @@ interface DiffEditorOptions {
 	readonly onHandle: ((handle: CodeEditorDiffHandle | null) => void) | undefined;
 	/** Hears that the editor took a reveal, by its serial. */
 	readonly onRevealed: ((serial: number) => void) | undefined;
+	readonly options: CodeEditorDiffOptions;
 	/** Whether the left side takes edits, as a file compared with another does. */
 	readonly originalEditable: boolean;
 	/** Whether the right side refuses edits, as a version in Git does. */
@@ -71,7 +76,9 @@ interface DiffEditorOptions {
 
 /** The view's editor, with the sides it holds and the right one's changes. */
 interface CreatedDiffEditor {
+	readonly differences: DiffDifferences;
 	readonly instance: editor.IStandaloneDiffEditor;
+	readonly layout: CodeEditorDiffLayout;
 	readonly lineChanges: DiffLineChanges;
 	readonly sides: DiffEditorSides;
 }
@@ -99,13 +106,21 @@ function onceLaidOut(instance: editor.IStandaloneDiffEditor, show: () => void): 
  * One Monaco diff editor in `host` for as long as the view is mounted, moving between pairs of
  * models and keeping each pair's view state, as `useTextEditor` does for one model. The sides stay
  * held behind a placeholder, until others or the editor's disposal replace them. A right click in
- * either side reaches the view's owner where `offerEditorContextMenu` lets it.
+ * either side reaches the view's owner where `offerEditorContextMenu` lets it. Returns the editor,
+ * null until it exists.
  */
 export function useDiffEditor({
 	host,
 	models,
 	onHandle,
 	onRevealed,
+	options: {
+		hideUnchangedRegions,
+		ignoreTrimWhitespace,
+		renderSideBySide,
+		showMoves,
+		useInlineViewWhenSpaceIsLimited,
+	},
 	originalEditable,
 	readOnly,
 	reveal,
@@ -114,25 +129,57 @@ export function useDiffEditor({
 	versions: { primary, secondary },
 	viewStateKey,
 	viewStates,
-}: DiffEditorOptions): void {
+}: DiffEditorOptions): CreatedDiffEditor | null {
 	const [view, setView] = useState<CreatedDiffEditor | null>(null);
 	const saveShownReference = useRef<() => void>(() => undefined);
 	const announce = useMemoizedFn((handle: CodeEditorDiffHandle | null): void => onHandle?.(handle));
+	const shownOptions = useMemo(
+		(): editor.IDiffEditorOptions => ({
+			...diffEditorOptions({
+				ignoreTrimWhitespace,
+				renderSideBySide,
+				showMoves,
+				useInlineViewWhenSpaceIsLimited,
+			}),
+			hideUnchangedRegions: { enabled: hideUnchangedRegions },
+		}),
+		[
+			hideUnchangedRegions,
+			ignoreTrimWhitespace,
+			renderSideBySide,
+			showMoves,
+			useInlineViewWhenSpaceIsLimited,
+		],
+	);
+	const createdOptions = useMemoizedFn((): editor.IDiffEditorOptions => shownOptions);
+	const layoutOptions = useMemoizedFn(() => ({
+		renderSideBySide,
+		useInlineViewWhenSpaceIsLimited,
+	}));
 
 	useLayoutEffect(() => {
 		const element = host.current;
 		if (element === null) return undefined;
-		const created = runtime.editor.createDiffEditor(element, DIFF_EDITOR_OPTIONS);
+		const created = runtime.editor.createDiffEditor(element, {
+			...DIFF_EDITOR_OPTIONS,
+			...createdOptions(),
+		});
 		const sides = new DiffEditorSides(created);
+		const differences = followDiffDifferences(created);
+		const layout = diffEditorLayout({ instance: created, options: layoutOptions });
 		const lineChanges = new DiffLineChanges(runtime.editor.createDiffEditor);
-		const { dispose, handle } = diffEditorHandle(created, runtime, {
+		const { dispose, handle } = diffEditorHandle({
+			differences,
+			instance: created,
+			layout,
 			lineChanges,
+			runtime,
 			settled: () => sides.settled(),
 		});
 		const contextMenus = [created.getOriginalEditor(), created.getModifiedEditor()].map((side) =>
 			offerEditorContextMenu(side, runtime.editor),
 		);
-		setView({ instance: created, lineChanges, sides });
+		setView({ differences, instance: created, layout, lineChanges, sides });
 		announce(handle);
 		return () => {
 			announce(null);
@@ -141,13 +188,22 @@ export function useDiffEditor({
 			for (const contextMenu of contextMenus) contextMenu.dispose();
 			dispose();
 			lineChanges.dispose();
+			differences.dispose();
 			created.dispose();
 			sides.release();
 		};
-	}, [announce, host, runtime]);
+	}, [announce, createdOptions, host, layoutOptions, runtime]);
 
 	const original = models?.original ?? null;
 	const modified = models?.modified ?? null;
+	const compares = original !== null && modified !== null;
+	useLayoutEffect(() => {
+		if (view === null || !compares) return;
+		// Monaco takes the width the editor gets as it stops hiding for a resize by the pointer that
+		// is still down on its tab, and would keep the sides inline.
+		view.instance.layout();
+		view.layout.resetTemporaryInline();
+	}, [compares, view]);
 	const revealsFirstChange = useMemoizedFn((): boolean => reveal === null);
 	useLayoutEffect(() => {
 		if (view === null || original === null || modified === null) return undefined;
@@ -185,8 +241,8 @@ export function useDiffEditor({
 	}, [modified, primary, secondary, view]);
 
 	useLayoutEffect(() => {
-		view?.instance.updateOptions({ originalEditable, readOnly });
-	}, [originalEditable, readOnly, view]);
+		view?.instance.updateOptions({ ...shownOptions, originalEditable, readOnly });
+	}, [originalEditable, readOnly, shownOptions, view]);
 
 	const revealed = useMemoizedFn((serial: number): void => onRevealed?.(serial));
 	// After the sides' own effect, so the line wins over the view state it restored.
@@ -204,4 +260,6 @@ export function useDiffEditor({
 			revealed(reveal.serial);
 		});
 	}, [modified, original, reveal, revealed, selectsReveal, view]);
+
+	return view;
 }

@@ -25,6 +25,7 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.commands.unfoldAllExcept': 'Unfold All Except Selected',
 	'codeEditor.commands.unfoldAllRegions': 'Unfold All Regions',
 	'codeEditor.commands.unfoldRecursively': 'Unfold Recursively',
+	'codeEditor.diff.showWhitespaceDifferences': 'Show Whitespace Differences',
 	'codeEditor.imagePreview.label': 'Image Preview: {name}',
 	'codeEditor.imagePreview.loadFailed': 'An error occurred while loading the image.',
 	'codeEditor.imagePreview.openAsText': 'Open in Text Editor',

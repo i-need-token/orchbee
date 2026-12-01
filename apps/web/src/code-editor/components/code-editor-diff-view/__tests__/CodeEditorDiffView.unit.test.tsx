@@ -113,6 +113,18 @@ class FakeDiffEditor {
 		this.disposed = true;
 	}
 
+	public getContainerDomNode(): HTMLElement {
+		return document.createElement('div');
+	}
+
+	public getLineChanges(): null {
+		return null;
+	}
+
+	public getModel(): FakePair | null {
+		return this.model;
+	}
+
 	public getModifiedEditor(): typeof SIDE_EDITOR {
 		return SIDE_EDITOR;
 	}
@@ -121,7 +133,13 @@ class FakeDiffEditor {
 		return SIDE_EDITOR;
 	}
 
+	public layout(): void {}
+
 	public onDidChangeModel(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
+	public onDidUpdateDiff(): { dispose(): void } {
 		return { dispose: () => undefined };
 	}
 
@@ -216,6 +234,14 @@ describe('CodeEditorDiffView', () => {
 						createElement(CodeEditorDiffView, {
 							modified: modified as unknown as CodeEditorTextDocument<editor.ITextModel>,
 							name: key,
+							onShowWhitespace: () => undefined,
+							options: {
+								hideUnchangedRegions: false,
+								ignoreTrimWhitespace: true,
+								renderSideBySide: true,
+								showMoves: false,
+								useInlineViewWhenSpaceIsLimited: true,
+							},
 							original: original as unknown as CodeEditorTextDocument<editor.ITextModel>,
 							runtime,
 							viewStateKey: key,

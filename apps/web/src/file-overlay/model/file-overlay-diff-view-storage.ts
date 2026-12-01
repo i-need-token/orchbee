@@ -12,7 +12,10 @@ const StoredFileOverlayDiffViewSchema = z.strictObject({
 		viewMode: z.enum(['list', 'tree']),
 		width: z.number().int().min(0).max(MAXIMUM_FILE_LIST_WIDTH),
 	}),
+	hideUnchangedRegions: z.boolean(),
+	ignoreTrimWhitespace: z.boolean(),
 	renderSideBySide: z.boolean(),
+	showMoves: z.boolean(),
 	syncSplitView: z.boolean(),
 	useInlineViewWhenSpaceIsLimited: z.boolean(),
 });

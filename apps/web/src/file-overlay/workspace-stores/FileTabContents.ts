@@ -381,6 +381,18 @@ export class FileTabContents {
 	}
 
 	/**
+	 * Puts the diff of the same sides the other way round in a diff's place, as VS Code's Swap Left and
+	 * Right Side does. Unsaved edits on its right that no other tab holds open their file's own tab,
+	 * which asks to save them in the diff's stead.
+	 */
+	public swapSides(tabId: string, swapped: FileTabChange): void {
+		const tab = this.store.state.getState().tabs.tabs.find((each) => each.id === tabId);
+		if (this.disposed || tab === undefined) return;
+		this.keepEdits([tab], [tab]);
+		this.store.dispatch({ id: tabId, input: swapped, type: 'diff-replaced' });
+	}
+
+	/**
 	 * Holds the unsaved edits of a file's document in the file's own tab, which opens in the background
 	 * beside another where it is not open, unless an open tab that stays holds them already.
 	 */

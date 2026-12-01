@@ -55,7 +55,6 @@ const REOPEN_AS_SOURCE: readonly FileTabTitleItem[] = [
 	},
 ];
 
-/** VS Code's group 1_markdown of the editor title. */
 const MENU = [
 	{
 		command: 'refresh',
@@ -141,8 +140,7 @@ export function useFileTabMarkdownPreviewActions({
 			];
 		});
 	});
-	// VS Code's group 1_markdown.
-	useFileOverlayFrameContentMenu(menu, 1);
+	useFileOverlayFrameContentMenu(menu, '1_markdown');
 	return useMemoizedFn((line: number) => {
 		const startLineNumber = line + 1;
 		openSource({ endColumn: 1, endLineNumber: startLineNumber, startColumn: 1, startLineNumber });

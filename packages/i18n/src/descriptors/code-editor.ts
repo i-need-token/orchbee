@@ -212,6 +212,10 @@ export const codeEditorMessages = defineMessages({
 	selectFromAnchorToCursor: command('codeEditor.commands.selectFromAnchorToCursor'),
 	setSelectionAnchor: command('codeEditor.commands.setSelectionAnchor'),
 	showHover: command('codeEditor.commands.showHover'),
+	showWhitespaceDifferences: message(
+		'codeEditor.diff.showWhitespaceDifferences',
+		'Button over a diff that shows no change because only the spaces and tabs that lines start and end with changed. It makes every diff show such changes.',
+	),
 	toggleFold: command('codeEditor.commands.toggleFold'),
 	toggleFoldRecursively: command('codeEditor.commands.toggleFoldRecursively'),
 	tooLarge: message(

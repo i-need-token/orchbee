@@ -8,8 +8,9 @@
  *   the slices that add other kinds of tab add the items VS Code shows for those kinds.
  *
  * The items stand in VS Code's menu order. An item Orchbee offers names its Action and keeps VS
- * Code's `when` and `precondition` over the context keys below; every other item names the reason
- * it is left out or the slice that adds it.
+ * Code's `when` and `precondition` over the context keys below; an item that a tab's content adds
+ * while it shows, as a diff's does, names its Action alone; every other item names the reason it is
+ * left out.
  *
  * MIT License
  *
@@ -61,8 +62,8 @@ export interface VSCodeMenuItem {
 	readonly group: string;
 	readonly orchbee:
 		| { readonly action: string; readonly kind: 'offered' }
-		| { readonly kind: 'excluded'; readonly reason: string }
-		| { readonly kind: 'pending'; readonly slice: string };
+		| { readonly action: string; readonly kind: 'content' }
+		| { readonly kind: 'excluded'; readonly reason: string };
 	readonly order: number;
 	readonly precondition?: VSCodeCondition;
 	readonly title: string;
@@ -397,21 +398,21 @@ export const VSCODE_EDITOR_TITLE: readonly VSCodeMenuItem[] = [
 	{
 		command: 'workbench.action.compareEditor.previousChange',
 		group: 'navigation',
-		orchbee: { kind: 'pending', slice: 'M6' },
+		orchbee: { action: 'file-overlay.diff.go-to-previous-change', kind: 'content' },
 		order: 10,
 		title: 'Previous Change',
 	},
 	{
 		command: 'workbench.action.compareEditor.nextChange',
 		group: 'navigation',
-		orchbee: { kind: 'pending', slice: 'M6' },
+		orchbee: { action: 'file-overlay.diff.go-to-next-change', kind: 'content' },
 		order: 11,
 		title: 'Next Change',
 	},
 	{
 		command: 'workbench.action.compareEditor.swapSides',
 		group: 'navigation',
-		orchbee: { kind: 'excluded', reason: 'Comparing two chosen files' },
+		orchbee: { action: 'file-overlay.diff.swap-sides', kind: 'content' },
 		order: 15,
 		title: 'Swap Left and Right Side',
 	},
@@ -425,7 +426,7 @@ export const VSCODE_EDITOR_TITLE: readonly VSCodeMenuItem[] = [
 	{
 		command: 'toggle.diff.ignoreTrimWhitespace',
 		group: 'navigation',
-		orchbee: { kind: 'pending', slice: 'M6' },
+		orchbee: { action: 'file-overlay.diff.toggle-whitespace', kind: 'content' },
 		order: 20,
 		title: 'Show Leading/Trailing Whitespace Differences',
 	},
@@ -495,7 +496,7 @@ export const VSCODE_EDITOR_TITLE: readonly VSCodeMenuItem[] = [
 	{
 		command: 'submenu:DiffEditorViewSubmenu',
 		group: '1_diff',
-		orchbee: { kind: 'pending', slice: 'M6' },
+		orchbee: { action: 'file-overlay.diff.show-sides', kind: 'content' },
 		order: 10,
 		title: 'Diff View',
 	},

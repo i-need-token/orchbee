@@ -31,6 +31,10 @@
 	composes: codicon-arrow-left from global;
 }
 
+.arrowSwap {
+	composes: codicon-arrow-swap from global;
+}
+
 .arrowUp {
 	composes: codicon-arrow-up from global;
 }
@@ -223,6 +227,10 @@
 	composes: codicon-vm from global;
 }
 
+.map {
+	composes: codicon-map from global;
+}
+
 .moreVertical {
 	composes: codicon-kebab-vertical from global;
 }
@@ -393,6 +401,10 @@
 
 .warning {
 	composes: codicon-warning from global;
+}
+
+.whitespace {
+	composes: codicon-whitespace from global;
 }
 
 .wholeWord {
