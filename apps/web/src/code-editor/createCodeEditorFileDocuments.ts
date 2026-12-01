@@ -6,7 +6,7 @@ import {
 import type { CodeEditorTextContent } from './CodeEditorTextDocument';
 import { codeEditorTextEdit } from './codeEditorTextEdit';
 import { languageIdForPath } from './languageIdForPath';
-import type { editor, languages } from './monaco-entry';
+import type { editor, languages, Uri } from './monaco-entry';
 import {
 	markedSearchMatches,
 	markSearchMatches,
@@ -16,9 +16,10 @@ import { suggestedFileName } from './suggestedFileName';
 
 /** Monaco, from what `loadCodeEditor` resolves to. */
 interface CodeEditorFileMonaco {
-	readonly editor: Pick<typeof editor, 'createModel' | 'EndOfLineSequence'> &
+	readonly editor: Pick<typeof editor, 'createModel' | 'EndOfLineSequence' | 'getModel'> &
 		SearchMatchMarksRuntime;
 	readonly languages: Pick<typeof languages, 'getLanguages'>;
+	readonly Uri: Pick<typeof Uri, 'from'>;
 }
 
 /** The overlay's documents, whose text shows in Monaco's models. */
@@ -63,19 +64,31 @@ function updateTextModel(
 	model.pushStackElement();
 }
 
+/** How many Workspaces' documents there have been, which tells one's files from another's. */
+let documentsCreated = 0;
+
 /** One Workspace's documents for the overlay's tabs, holding its session through `lease`. */
 export function createCodeEditorFileDocuments(
 	monaco: CodeEditorFileMonaco,
 	lease: () => CodeEditorFileSessionLease,
 ): CodeEditorOverlayDocuments {
+	documentsCreated += 1;
+	const authority = String(documentsCreated);
+	// Monaco keeps the undo stack of a model that it takes for a file's by its scheme, as VS Code does
+	// for a closed file, and refuses a second model of the same name.
+	const uriOf = (undoKey: string): Uri | undefined => {
+		const uri = monaco.Uri.from({ authority, path: `/${undoKey}`, scheme: 'file' });
+		return monaco.editor.getModel(uri) === null ? uri : undefined;
+	};
 	return new CodeEditorFileDocuments({
 		lease,
 		models: {
-			create: (content, path, { held, machine }) => {
+			create: (content, path, { held, machine }, undoKey) => {
 				const { EndOfLineSequence } = monaco.editor;
 				const model = monaco.editor.createModel(
 					content.text,
 					languageIdForPath(monaco.languages.getLanguages(), path, content.text),
+					undoKey === undefined ? undefined : uriOf(undoKey),
 				);
 				const end = (lineBreak: 'crlf' | 'lf'): void =>
 					model.setEOL(lineBreak === 'crlf' ? EndOfLineSequence.CRLF : EndOfLineSequence.LF);

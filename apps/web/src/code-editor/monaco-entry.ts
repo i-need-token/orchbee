@@ -119,7 +119,7 @@ import 'monaco-editor/languages/definitions/wgsl/register';
 import 'monaco-editor/languages/definitions/xml/register';
 import 'monaco-editor/languages/definitions/yaml/register';
 
-export { editor, languages } from 'monaco-editor/editor/editor.api';
+export { editor, languages, Uri } from 'monaco-editor/editor/editor.api';
 
 const EDITOR_WORKER_LABEL = 'editorWorkerService';
 

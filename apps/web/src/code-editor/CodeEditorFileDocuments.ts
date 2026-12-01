@@ -87,9 +87,15 @@ interface CodeEditorNewLineBreaks {
 interface CodeEditorFileModels<Model> {
 	/**
 	 * Creates the model for a file's text, in the language its path selects; text without a line break
-	 * takes the held one, or else its language's or the machine's.
+	 * takes the held one, or else its language's or the machine's. With an `undoKey`, its undo stack
+	 * outlives it, and the next model under that key takes it back where its text is the same.
 	 */
-	create(content: CodeEditorTextContent, path: string, lineBreaks: CodeEditorNewLineBreaks): Model;
+	create(
+		content: CodeEditorTextContent,
+		path: string,
+		lineBreaks: CodeEditorNewLineBreaks,
+		undoKey: string | undefined,
+	): Model;
 	/** The name a new file called `name` is saved under, as the model's language suggests it. */
 	fileName(model: Model, name: string): string;
 	/** Marks ranges of the model as matches, in place of those marked before. */
@@ -136,6 +142,8 @@ interface CodeEditorFileCreateOptions {
 	readonly encoding?: string | undefined;
 	/** The entry of the file's local history it shows instead of what the disk holds now. */
 	readonly history?: string;
+	/** What a text document that saves keeps its undo stack under while its file is closed. */
+	readonly undoKey?: string | undefined;
 }
 
 interface CodeEditorFileHoldBase {
@@ -302,6 +310,8 @@ export class CodeEditorFileDocuments<
 				codec,
 				editable: true,
 				encoding: options.encoding,
+				// VS Code keeps none for a search editor's results.
+				undoKey: codec === undefined ? id : undefined,
 			}),
 		);
 		const viewStateKey = codec === undefined ? resource.key : id;
@@ -601,15 +611,18 @@ export class CodeEditorFileDocuments<
 			'codec' | 'exists' | 'guessEncoding' | 'untitled' | 'write'
 		>,
 		encoding?: string,
+		undoKey?: string,
 	): CodeEditorTextDocument<Model> {
 		const { models } = this.options;
 		return new CodeEditorTextDocument<Model>({
 			codec: own?.codec,
 			createModel: (text, held) =>
-				models.create(text, path, {
-					held,
-					machine: this.rules?.os === 'windows' ? 'crlf' : 'lf',
-				}),
+				models.create(
+					text,
+					path,
+					{ held, machine: this.rules?.os === 'windows' ? 'crlf' : 'lf' },
+					undoKey,
+				),
 			encoding,
 			exists: own?.exists,
 			guessEncoding: own?.guessEncoding,
@@ -678,7 +691,13 @@ export class CodeEditorFileDocuments<
 		kind: 'image' | 'text',
 		resource: FileResource,
 		source: FileGrantSource,
-		{ codec, editable = false, encoding: savedEncoding, history }: CodeEditorFileCreateOptions,
+		{
+			codec,
+			editable = false,
+			encoding: savedEncoding,
+			history,
+			undoKey,
+		}: CodeEditorFileCreateOptions,
 	): DocumentEntry<Model> {
 		const lease = this.hold();
 		const file = this.openFile(lease.session, resource, source);
@@ -720,6 +739,7 @@ export class CodeEditorFileDocuments<
 					: {}),
 			},
 			savedEncoding,
+			writable ? undoKey : undefined,
 		);
 		return { current: history === undefined, document, holders: 0, kind, resource };
 	}

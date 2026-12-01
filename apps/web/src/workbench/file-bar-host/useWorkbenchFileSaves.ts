@@ -343,7 +343,8 @@ export function useWorkbenchFileSaves({
 	const revert = useMemoizedFn((tabs: readonly FileTab[]) => {
 		for (const tab of tabs) {
 			const target = targetOf(tab);
-			if (target !== null) void saves.revert(target);
+			if (target === null) contents?.revertClosed(tab);
+			else void saves.revert(target);
 		}
 	});
 

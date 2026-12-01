@@ -10,7 +10,7 @@ import { codeEditorFontZoom } from './code-editor-font-zoom';
 import { followCodeEditorFontZoom } from './followCodeEditorFontZoom';
 import { followCodeEditorTheme } from './followCodeEditorTheme';
 import { registerGitCommitLanguage } from './git-commit-language';
-import { editor, languages } from './monaco-entry';
+import { editor, languages, Uri } from './monaco-entry';
 import { registerFirstLines } from './registerFirstLines';
 import { registerJsonLanguages } from './registerJsonLanguages';
 import { registerMakefileLanguage } from './registerMakefileLanguage';
@@ -24,7 +24,7 @@ registerSearchResultLanguage(languages);
 followCodeEditorTheme(window, { editor });
 followCodeEditorFontZoom(codeEditorFontZoom, { editor });
 
-export { editor, languages };
+export { editor, languages, Uri };
 export { CodeEditorTextDocument } from './CodeEditorTextDocument';
 export { CodeEditorViewStates } from './CodeEditorViewStates';
 export { createCodeEditorFileDocuments } from './createCodeEditorFileDocuments';

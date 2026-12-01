@@ -479,6 +479,19 @@ export class FileTabContents {
 	}
 
 	/**
+	 * Takes a file's text again in place of the edits the person let go as its tab closed, before its
+	 * document goes, as VS Code reverts an editor it closes without saving: Undo in the file's next
+	 * editor brings them back. Asked as the tab closes, while its document is still held.
+	 */
+	public revertClosed({ input }: FileTab): void {
+		const file = input.kind === 'search-file' ? null : fileTabFile(input);
+		if (this.documents === null || file === null) return;
+		const hold = this.documents.open(file.resource, { source: 'restored', text: true });
+		if (hold.kind === 'text') void hold.document.revert().finally(() => hold.release());
+		else hold.release();
+	}
+
+	/**
 	 * A tab's unsaved edits, for the overlay that shows it next to take once this one is gone; null
 	 * without any, or once the person chose not to save them.
 	 */
