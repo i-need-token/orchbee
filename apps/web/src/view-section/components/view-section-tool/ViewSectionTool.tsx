@@ -19,7 +19,10 @@ interface ViewSectionToolProps {
 	readonly text?: string | undefined;
 }
 
-/** One of a section header's title Actions: its icon, its name as the tooltip. */
+/**
+ * One of a section header's title Actions: its icon, its name as the tooltip. One that disables while
+ * its Action runs keeps the focus it holds.
+ */
 export function ViewSectionTool({
 	disabled = false,
 	icon,
@@ -32,12 +35,12 @@ export function ViewSectionTool({
 			<TooltipTrigger
 				render={
 					<button
+						aria-disabled={disabled ? true : undefined}
 						aria-label={label}
 						className={styles['tool']}
 						data-text={text === undefined ? undefined : ''}
-						disabled={disabled}
 						type='button'
-						onClick={onPress}
+						onClick={disabled ? undefined : onPress}
 					/>
 				}
 			>

@@ -43,15 +43,23 @@ function checkoutTooltip(intl: IntlShape, checkout: ScmCheckoutItem, offered: bo
 }
 
 interface ScmRepositoryItemProps {
+	/** Whether a change that runs in the repository holds the item's action back. */
+	readonly disabled: boolean;
 	readonly icon: ProductIconName | null;
 	readonly label: string | null;
+	/** What a press runs; null for an item that only shows. */
 	readonly onPress: (() => void) | null;
 	readonly spinning: boolean;
 	readonly tooltip: string | null;
 }
 
-/** One of the row's status items, VS Code's status bar commands drawn as row Actions. */
+/**
+ * One of the row's status items, VS Code's status bar commands drawn as row Actions. A click leaves
+ * focus where it was, as on a row's other Actions, and an item keeps the focus it holds while the
+ * change it started runs.
+ */
 function ScmRepositoryItem({
+	disabled,
 	icon,
 	label,
 	onPress,
@@ -75,10 +83,12 @@ function ScmRepositoryItem({
 			</span>
 		) : (
 			<button
+				aria-disabled={disabled ? true : undefined}
 				aria-label={tooltip ?? label ?? undefined}
 				className={styles['item']}
 				type='button'
-				onClick={onPress}
+				onClick={disabled ? undefined : onPress}
+				onMouseDown={(event) => event.preventDefault()}
 			>
 				{content}
 			</button>
@@ -106,6 +116,7 @@ export function ScmRepositoryRow({
 	sync,
 }: ScmRepositoryRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const busy = checkout.activity !== 'none';
 	const syncAction = sync?.action ?? null;
 	return (
 		<span
@@ -119,19 +130,27 @@ export function ScmRepositoryRow({
 			{description === null ? null : <span className={styles['description']}>{description}</span>}
 			<span className={styles['items']}>
 				<ScmRepositoryItem
+					disabled={busy}
 					icon={checkout.icon}
 					label={checkout.label}
 					spinning={checkout.icon === 'loading'}
 					tooltip={checkoutTooltip(intl, checkout, onCheckout !== null)}
-					onPress={checkout.activity === 'none' ? onCheckout : null}
+					onPress={onCheckout}
 				/>
 				{sync === null ? null : (
 					<ScmRepositoryItem
+						disabled={syncAction === null}
 						icon={sync.icon === 'syncing' ? 'sync' : sync.icon}
 						label={scmSyncLabelText(intl, sync.label)}
 						spinning={sync.icon === 'syncing'}
 						tooltip={scmSyncTooltipText(intl, sync.tooltip)}
-						onPress={syncAction === null || onSync === null ? null : () => onSync(syncAction)}
+						onPress={
+							onSync === null || (syncAction === null && !busy)
+								? null
+								: () => {
+										if (syncAction !== null) onSync(syncAction);
+									}
+						}
 					/>
 				)}
 			</span>

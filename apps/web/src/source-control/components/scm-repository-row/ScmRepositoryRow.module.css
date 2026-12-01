@@ -58,12 +58,12 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-button.item:hover {
+button.item:hover:not([aria-disabled]) {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-text-primary);
 }
 
-button.item:active {
+button.item:active:not([aria-disabled]) {
 	background: var(--ob-sys-color-surface-pressed);
 }
 

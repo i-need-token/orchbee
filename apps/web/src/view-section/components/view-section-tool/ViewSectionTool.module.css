@@ -35,16 +35,16 @@
 	white-space: nowrap;
 }
 
-.tool:hover:not(:disabled) {
+.tool:hover:not([aria-disabled]) {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-icon-primary);
 }
 
-.tool:active:not(:disabled) {
+.tool:active:not([aria-disabled]) {
 	background: var(--ob-sys-color-surface-pressed);
 }
 
-.tool:disabled {
+.tool[aria-disabled] {
 	color: var(--ob-sys-color-icon-disabled);
 }
 
