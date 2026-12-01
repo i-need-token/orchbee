@@ -1,8 +1,8 @@
 import { escapeRegExp } from './escapeRegExp';
 
 /** Any slash or backslash, which VS Code's globs treat as a path separator on every platform. */
-const PATH = '[/\\]';
-const NO_PATH = '[^/\\]';
+const PATH = '[/\\\\]';
+const NO_PATH = '[^/\\\\]';
 const GLOBSTAR = '**';
 
 /** One star matches within a segment; two match any segments, as VS Code's globs read them. */
