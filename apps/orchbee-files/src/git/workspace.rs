@@ -945,9 +945,13 @@ fn lists(found: &[Found], toplevel: &str) -> bool {
 }
 
 /// A porcelain entry with absolute native paths. A name that is not UTF-8 reads with replacement
-/// characters, as VS Code shows it.
+/// characters, as VS Code shows it. Git ends the path of a repository it does not track, such as a
+/// worktree inside its own repository, with a separator, which no path here has.
 fn page_entry(toplevel: &str, entry: &Entry) -> PageEntry {
-    let text = |bytes: &[u8]| native_paths::join(toplevel, &String::from_utf8_lossy(bytes));
+    let text = |bytes: &[u8]| {
+        let relative = String::from_utf8_lossy(bytes);
+        native_paths::join(toplevel, relative.trim_end_matches('/'))
+    };
     PageEntry {
         x: char::from(entry.x),
         y: char::from(entry.y),
