@@ -14,6 +14,7 @@ import { FILES_OPERATIONS } from './files-contract';
 import type { ServerFileChannel } from './ServerFileChannel';
 import { CANCELLED, fileFailure, type ServerFileRun } from './server-file-exchange';
 import { onServerLane } from './server-file-upload';
+import { splitServerTextQuery } from './splitServerTextQuery';
 
 /**
  * How long a query waits for its list: listing a large tree takes rg a while, and the lane it holds
@@ -22,6 +23,8 @@ import { onServerLane } from './server-file-upload';
 const FIND_DEADLINE_MILLISECONDS = 10 * 60 * 1000;
 /** The most names one page of them holds. */
 const MAXIMUM_PAGE_NAMES = 512;
+/** A search's identity as long as any is. */
+const LONGEST_SEARCH = String(Number.MAX_SAFE_INTEGER);
 
 /** Globs as the contract carries them: absent when there are none. */
 function globs(patterns: readonly string[]): string[] | undefined {
@@ -33,7 +36,8 @@ function globs(patterns: readonly string[]): string[] | undefined {
  * a Server connection. Each list is a `cache` of the connection, made by its first query; each holds a
  * lane of its own, whose closing stops it when the caller gives it up, while the list goes on being
  * made for the next. A text search holds one lane from its start to its last batch, which it takes
- * one at a time; closing the lane ends the search on the Server.
+ * one at a time; closing the lane ends the search on the Server. A text search that names more files
+ * than one request carries runs as several, one after another.
  */
 export class ServerFileSearch implements FileSearchPort {
 	readonly #channel: ServerFileChannel;
@@ -125,17 +129,46 @@ export class ServerFileSearch implements FileSearchPort {
 		};
 	}
 
-	text(
+	async text(
 		query: FileTextQuery,
 		onFiles: (files: readonly FileTextFile[]) => void,
 		signal: AbortSignal,
 	): Promise<FileResult<FileTextSearchEnd>> {
-		const channel = this.#channel;
-		const workspaceId = this.#workspaceId;
-		const search = String(channel.nextSearch());
-		const starting = FILES_OPERATIONS['search.text'];
-		const next = FILES_OPERATIONS['search.next'];
-		const record = starting.encode({
+		const queries = splitServerTextQuery(
+			query,
+			(part) => this.#textRequest(part, LONGEST_SEARCH) !== null,
+		);
+		/** The files the queries before found, which one after them may name too. */
+		const earlier = new Set<string>();
+		const symlinkLoops = new Set<string>();
+		let left = query.maxResults;
+		let limitHit = false;
+		let omittedLongLines = 0;
+		for (const part of queries) {
+			if (left <= 0) limitHit = true;
+			if (limitHit) break;
+			const found = new Set<string>();
+			const take = (files: readonly FileTextFile[]): void => {
+				const others = files.filter(({ path }) => !earlier.has(path));
+				for (const { matches, path } of others) {
+					found.add(path);
+					for (const { ranges } of matches) left -= ranges.length;
+				}
+				if (others.length > 0) onFiles(others);
+			};
+			const ended = await this.#text({ ...part, maxResults: left }, take, signal);
+			if (ended.kind === 'error') return ended;
+			limitHit = ended.value.limitHit;
+			omittedLongLines += ended.value.omittedLongLines;
+			for (const folder of ended.value.symlinkLoops) symlinkLoops.add(folder);
+			for (const path of found) earlier.add(path);
+		}
+		return { kind: 'ok', value: { limitHit, omittedLongLines, symlinkLoops: [...symlinkLoops] } };
+	}
+
+	/** The request that starts a text search; null for one it cannot carry. */
+	#textRequest(query: FileTextQuery, search: string): Uint8Array | null {
+		return FILES_OPERATIONS['search.text'].encode({
 			caseSensitive: query.caseSensitive,
 			context: query.context === 0 ? undefined : query.context,
 			excludes: globs(query.excludes),
@@ -155,9 +188,22 @@ export class ServerFileSearch implements FileSearchPort {
 			useIgnoreFiles: query.useIgnoreFiles,
 			useParentIgnoreFiles: query.useParentIgnoreFiles,
 			wholeWord: query.wholeWord,
-			workspaceId,
+			workspaceId: this.#workspaceId,
 		});
-		const taking = next.encode({ op: 'search.next', search, workspaceId });
+	}
+
+	/** Runs one text search on a lane of its own. */
+	#text(
+		query: FileTextQuery,
+		onFiles: (files: readonly FileTextFile[]) => void,
+		signal: AbortSignal,
+	): Promise<FileResult<FileTextSearchEnd>> {
+		const channel = this.#channel;
+		const search = String(channel.nextSearch());
+		const starting = FILES_OPERATIONS['search.text'];
+		const next = FILES_OPERATIONS['search.next'];
+		const record = this.#textRequest(query, search);
+		const taking = next.encode({ op: 'search.next', search, workspaceId: this.#workspaceId });
 		if (record === null || taking === null) return Promise.resolve(fileFailure('invalid-request'));
 		return this.#run(signal, (combined) =>
 			onServerLane(channel, combined, async (laneId): Promise<FileResult<FileTextSearchEnd>> => {
