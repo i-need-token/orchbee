@@ -36,6 +36,7 @@ import {
 } from '../actions/workbench-action-ids';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
+import { actedFileTabs, namedFileTab } from './file-overlay-tab-targets';
 import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
 import {
 	fileSaveTargetOf,
@@ -425,18 +426,14 @@ export function useWorkbenchFileSaves({
 
 	React.useEffect(() => {
 		if (contents === null || workspaceId === null) return undefined;
-		const { store } = contents;
-		const tabs = (): readonly FileTab[] => store.state.getState().tabs.tabs;
-		const namedTab = (input: WorkbenchFileOverlayTabInput): FileTab | undefined => {
-			if (input !== undefined && input.workspaceId !== workspaceId) return undefined;
-			const id = input?.tabId ?? store.state.getState().tabs.activeId;
-			return tabs().find((tab) => tab.id === id);
-		};
+		const { state } = contents.store;
+		const tabs = (): readonly FileTab[] => state.getState().tabs.tabs;
+		const namedTab = (input: WorkbenchFileOverlayTabInput): FileTab | undefined =>
+			namedFileTab(state.getState().tabs, workspaceId, input);
 		/** The diff that resolves a save conflict, and the file it compares. */
 		const conflictOf = (
-			input: WorkbenchFileOverlayTabInput,
+			diff: FileTab | undefined,
 		): { readonly diff: FileTab; readonly target: WorkbenchFileSaveTarget } | null => {
-			const diff = namedTab(input);
 			const left = diff?.input.kind === 'change' ? diff.input.left : null;
 			if (diff === undefined || left?.kind !== 'disk' || left.purpose !== 'conflict') return null;
 			const target = targetOf(diff);
@@ -483,15 +480,30 @@ export function useWorkbenchFileSaves({
 					getAvailability: (_context, input) => (namedTab(input) === undefined ? HIDDEN : ENABLED),
 					handler: {
 						execute: async (context, input) => {
-							const tab = namedTab(input);
-							if (tab === undefined) return SCOPE_CHANGED;
-							const targets = [targetOf(tab), leftTargetOf(tab)].flatMap((target) => target ?? []);
-							if (targets.length === 0) return UNCHANGED;
+							const named = namedTab(input);
+							if (named === undefined) return SCOPE_CHANGED;
+							// A key saves the active tab alone, and a menu those selected with its own as well.
+							const saving =
+								input === undefined
+									? [named]
+									: actedFileTabs(state.getState().tabs, workspaceId, input);
+							const targets = new Map<
+								WorkbenchFileSaveTarget['document'],
+								{ readonly fromConflict: boolean; readonly target: WorkbenchFileSaveTarget }
+							>();
+							for (const tab of saving) {
+								const fromConflict = conflictOf(tab) !== null;
+								for (const target of [targetOf(tab), leftTargetOf(tab)]) {
+									if (target !== null) targets.set(target.document, { fromConflict, target });
+								}
+							}
+							if (targets.size === 0) return UNCHANGED;
 							context.markCommitted();
 							// A failure says so on its card.
-							const fromConflict = conflictOf(input) !== null;
 							const saved = await Promise.all(
-								targets.map((target) => saves.save(target, { force: true }, fromConflict)),
+								[...targets.values()].map(({ fromConflict, target }) =>
+									saves.save(target, { force: true }, fromConflict),
+								),
 							);
 							return saved.includes(true) ? COMPLETED : UNCHANGED;
 						},
@@ -634,10 +646,11 @@ export function useWorkbenchFileSaves({
 				defineAction({
 					category: FILE_CATEGORY,
 					execution: tabExecution,
-					getAvailability: (_context, input) => (conflictOf(input) === null ? HIDDEN : ENABLED),
+					getAvailability: (_context, input) =>
+						conflictOf(namedTab(input)) === null ? HIDDEN : ENABLED,
 					handler: {
 						execute: async (context, input) => {
-							const conflict = conflictOf(input);
+							const conflict = conflictOf(namedTab(input));
 							if (conflict === null) return SCOPE_CHANGED;
 							context.markCommitted();
 							const { diff, target } = conflict;
@@ -657,10 +670,11 @@ export function useWorkbenchFileSaves({
 				defineAction({
 					category: FILE_CATEGORY,
 					execution: tabExecution,
-					getAvailability: (_context, input) => (conflictOf(input) === null ? HIDDEN : ENABLED),
+					getAvailability: (_context, input) =>
+						conflictOf(namedTab(input)) === null ? HIDDEN : ENABLED,
 					handler: {
 						execute: async (context, input) => {
-							const conflict = conflictOf(input);
+							const conflict = conflictOf(namedTab(input));
 							if (conflict === null) return SCOPE_CHANGED;
 							context.markCommitted();
 							const { diff, target } = conflict;

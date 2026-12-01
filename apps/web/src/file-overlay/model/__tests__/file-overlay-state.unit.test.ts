@@ -22,6 +22,7 @@ interface ReferenceTab {
 	readonly id: string;
 	readonly input: FileTabInput;
 	preview: boolean;
+	selected: boolean;
 	sticky: boolean;
 	unsaved: boolean;
 }
@@ -50,16 +51,19 @@ function referenceId(input: FileTabInput): string {
 }
 
 /**
- * An independent reading of VS Code's single editor group, its close commands and Reopen Closed
- * Editor, with the overlay's modes: each tab carries its own sticky and preview flags, the recent
- * order is a plain list and closed tabs a flat list of batch-numbered entries. A move takes a file's
- * tab to its new path, and Save As a new file's tab to the file it wrote, where the tab stands.
+ * An independent reading of VS Code's single editor group, its close commands, its tab selection and
+ * Reopen Closed Editor, with the overlay's modes: each tab carries its own sticky, preview and selected
+ * flags, the recent order is a plain list and closed tabs a flat list of batch-numbered entries. A move
+ * takes a file's tab to its new path, and Save As a new file's tab to the file it wrote, where the tab
+ * stands.
  */
 class ReferenceOverlay {
 	private active: string | null = null;
 	private batches = 0;
 	private closed: ReferenceClosed[] = [];
 	private kind: 'closed' | 'open' | 'pip' = 'closed';
+	/** The tab Ctrl or Shift selected from last, which counts while it is selected. */
+	private lastSelected: string | null = null;
 	private leftExpandOffered: boolean;
 	private pending: { readonly ids: readonly string[]; saving: boolean } | null = null;
 	private recent: string[] = [];
@@ -114,7 +118,8 @@ class ReferenceOverlay {
 				if (this.row.length === 0) this.kind = 'closed';
 				else if (
 					event.type === 'file-opened' ||
-					(event.type === 'tab-activated' && this.tab(event.id) !== undefined) ||
+					((event.type === 'tab-activated' || event.type === 'tab-selected') &&
+						this.tab(event.id) !== undefined) ||
 					(event.type === 'reopen-requested' && this.row.length > count) ||
 					(event.type === 'close-requested' && !waiting && this.pending !== null)
 				) {
@@ -138,6 +143,7 @@ class ReferenceOverlay {
 		}
 		return {
 			active: this.active,
+			anchor: this.anchor(),
 			closed: [...batches.values()],
 			mode: {
 				kind: this.kind,
@@ -147,10 +153,11 @@ class ReferenceOverlay {
 			},
 			pending: this.pending === null ? null : { ...this.pending },
 			recent: this.recent,
-			row: this.row.map(({ deleted, id, preview, sticky, unsaved }) => ({
+			row: this.row.map(({ deleted, id, preview, selected, sticky, unsaved }) => ({
 				deleted,
 				id,
 				preview,
+				selected,
 				sticky,
 				unsaved,
 			})),
@@ -186,6 +193,19 @@ class ReferenceOverlay {
 			case 'tab-moved': {
 				const tab = this.tab(event.id);
 				if (tab !== undefined && this.moveTo(tab, event.index)) tab.preview = false;
+				return [];
+			}
+			case 'tab-selected': {
+				const tab = this.tab(event.id);
+				if (tab === undefined) return [];
+				if (event.selection === 'extend') this.selectBetween(tab);
+				else if (event.selection === 'keep')
+					this.setSelection(tab.id, tab.selected ? this.others() : []);
+				else if (tab.selected) this.unselect(tab);
+				else {
+					this.setSelection(tab.id, this.others());
+					this.lastSelected = tab.id;
+				}
 				return [];
 			}
 			case 'tab-restored':
@@ -291,6 +311,7 @@ class ReferenceOverlay {
 		this.row[this.row.indexOf(tab)] = { ...tab, id, input };
 		const rename = (each: string): string => (each === from ? id : each);
 		if (this.active === from) this.active = id;
+		if (this.lastSelected === from) this.lastSelected = id;
 		this.recent = this.recent.map(rename);
 		if (this.pending !== null)
 			this.pending = { ...this.pending, ids: this.pending.ids.map(rename) };
@@ -309,8 +330,50 @@ class ReferenceOverlay {
 	}
 
 	private activate(id: string): void {
+		this.setSelection(id, []);
+	}
+
+	/** The ids of every selected tab, left to right. */
+	private others(): string[] {
+		return this.row.filter((tab) => tab.selected).map((tab) => tab.id);
+	}
+
+	/** The active tab and the tabs selected with it, as the group's one setter takes them. */
+	private setSelection(id: string, others: readonly string[]): void {
 		this.active = id;
 		this.recent = [id, ...this.recent.filter((other) => other !== id)];
+		for (const tab of this.row) tab.selected = tab.id === id || others.includes(tab.id);
+	}
+
+	private anchor(): string | null {
+		const last = this.lastSelected;
+		return last !== null && this.tab(last)?.selected === true ? last : this.active;
+	}
+
+	/** Lets go what adjoins the anchor on the side away from the tab, and takes all between the two. */
+	private selectBetween(tab: ReferenceTab): void {
+		const anchor = this.anchor();
+		this.lastSelected = anchor;
+		const from = this.row.findIndex((other) => other.id === anchor);
+		const to = this.row.indexOf(tab);
+		const beyond = from < to ? this.row.slice(0, from).reverse() : this.row.slice(from + 1);
+		const end = beyond.findIndex((other) => !other.selected);
+		const letGo = end < 0 ? beyond : beyond.slice(0, end);
+		const between = this.row.filter(
+			(_other, at) => at >= Math.min(from, to) && at <= Math.max(from, to),
+		);
+		const kept = this.row.filter((other) => other.selected && !letGo.includes(other));
+		this.setSelection(
+			tab.id,
+			[...kept, ...between].map((other) => other.id),
+		);
+	}
+
+	private unselect(tab: ReferenceTab): void {
+		const others = this.others().filter((id) => id !== tab.id);
+		if (others.length === 0) return;
+		const next = this.recent.find((id) => others.includes(id));
+		this.setSelection(this.active === tab.id ? (next ?? tab.id) : (this.active ?? tab.id), others);
 	}
 
 	/** A move makes the tab sticky exactly when it lands inside the sticky prefix it moved within. */
@@ -379,6 +442,7 @@ class ReferenceOverlay {
 			id,
 			input,
 			preview: !pinned,
+			selected: false,
 			sticky,
 			unsaved: false,
 		});
@@ -398,7 +462,15 @@ class ReferenceOverlay {
 			this.closed = this.closed.filter((entry) => entry.id !== id);
 			const before = this.row.filter((tab, at) => tab.sticky === sticky && at < index);
 			const at = sticky ? before.length : this.stickyCount() + before.length;
-			this.row.splice(at, 0, { deleted: false, id, input, preview: false, sticky, unsaved: true });
+			this.row.splice(at, 0, {
+				deleted: false,
+				id,
+				input,
+				preview: false,
+				selected: false,
+				sticky,
+				unsaved: true,
+			});
 			this.recent.splice(1, 0, id);
 		} else {
 			open.preview = false;
@@ -420,7 +492,12 @@ class ReferenceOverlay {
 			if (tab === undefined) continue;
 			this.row.splice(index, 1);
 			this.recent = this.recent.filter((other) => other !== id);
-			if (this.active === id) this.active = this.recent[0] ?? null;
+			if (this.lastSelected === id) this.lastSelected = null;
+			if (this.active === id) {
+				const next = this.recent[0];
+				if (next === undefined) this.active = null;
+				else this.activate(next);
+			}
 			this.closed.push({ batch: this.batches, id, index, input: tab.input, sticky: tab.sticky });
 			if (this.closed.length > 20) this.closed.shift();
 		}
@@ -441,7 +518,8 @@ class ReferenceOverlay {
 					if (next !== undefined) this.activate(next);
 					return [];
 				}
-				ids = [active.id];
+				// The active tab goes first, and the question about unsaved edits with it.
+				ids = [active.id, ...this.others().filter((id) => this.tab(id)?.sticky === false)];
 				break;
 			}
 			case 'others':
@@ -481,7 +559,7 @@ class ReferenceOverlay {
 			this.close(present);
 			return [];
 		}
-		this.activate(firstUnsaved);
+		if (this.active !== firstUnsaved) this.activate(firstUnsaved);
 		this.pending = { ids: present, saving: false };
 		return [];
 	}
@@ -518,6 +596,7 @@ function view(state: FileOverlayState): unknown {
 	const { tabs } = state;
 	return {
 		active: tabs.activeId,
+		anchor: tabs.anchorId ?? tabs.activeId,
 		closed: tabs.closed.map((batch) =>
 			batch.map(({ id, index, sticky }) => ({ id, index, sticky })),
 		),
@@ -531,6 +610,7 @@ function view(state: FileOverlayState): unknown {
 			deleted,
 			id,
 			preview: id === tabs.previewId,
+			selected: tabs.selected.includes(id),
 			sticky: index < tabs.stickyCount,
 			unsaved,
 		})),
@@ -570,6 +650,12 @@ function brokenInvariants(
 		'left-expand appears only while offered':
 			mode.leftExpandOffered || (mode.tier !== 'left-expand' && mode.restoreTier !== 'left-expand'),
 		'sticky tabs fit in the row': tabs.stickyCount >= 0 && tabs.stickyCount <= ids.length,
+		'the active tab and the anchor are selected':
+			(tabs.activeId === null || tabs.selected.includes(tabs.activeId)) &&
+			(tabs.anchorId === null || tabs.selected.includes(tabs.anchorId)),
+		'the selected tabs are open, left to right':
+			JSON.stringify(tabs.selected) ===
+			JSON.stringify(ids.filter((id) => tabs.selected.includes(id))),
 		'tab ids are unique': new Set(ids).size === ids.length,
 		'the active tab leads the recent order': ids.length === 0 || tabs.recent[0] === tabs.activeId,
 		'the preview is an open tab past the sticky ones':
@@ -647,6 +733,12 @@ const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 				type: fc.constantFrom('tab-activated', 'tab-kept', 'tab-stuck', 'tab-unstuck'),
 			})
 			.map((event): FileOverlayEvent => event),
+		weight: 5,
+	},
+	{
+		arbitrary: fc
+			.record({ id: idArbitrary, selection: fc.constantFrom('extend', 'keep', 'toggle') })
+			.map(({ id, selection }): FileOverlayEvent => ({ id, selection, type: 'tab-selected' })),
 		weight: 5,
 	},
 	{
@@ -747,8 +839,12 @@ describe('the file overlay model', () => {
 						expect(effects).toEqual(reference.apply(event));
 						expect(view(next)).toEqual(reference.view());
 						expect(brokenInvariants(state, next, event)).toEqual([]);
-						// A transition that changes nothing keeps the same state, so no subscriber hears it.
-						expect(next === state).toBe(JSON.stringify(view(next)) === JSON.stringify(view(state)));
+						// A transition that changes nothing keeps the same state, so no subscriber hears it. An
+						// anchor may become the active tab's own without another tab leading the range.
+						expect(next === state).toBe(
+							JSON.stringify([view(next), next.tabs.anchorId]) ===
+								JSON.stringify([view(state), state.tabs.anchorId]),
+						);
 						state = next;
 					}
 				},

@@ -47,6 +47,7 @@ import {
 	type FileTabGitOutputInput,
 	type FileTabSearchEditorInput,
 	type FileTabSearchFileInput,
+	type FileTabSelection,
 } from '../../file-overlay';
 import { isInFileBarTogglesRow, type FileBarPosition } from '../../file-bar';
 import type {
@@ -64,6 +65,7 @@ import {
 } from './registerWorkbenchFileOverlayActions';
 import { pickFileTab } from './pickFileTab';
 import { registerWorkbenchFileHistoryActions } from './registerWorkbenchFileHistoryActions';
+import { registerWorkbenchFileTabMoveActions } from './registerWorkbenchFileTabMoveActions';
 import { useWorkbenchFileHistoryButtons } from './useWorkbenchFileHistoryButtons';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 import type { WorkbenchFocusRegion } from '../model/resolveWorkbenchFocusTarget';
@@ -309,7 +311,6 @@ type FileOverlayTabActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer
-	| typeof WORKBENCH_ACTION_IDS.selectFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.unpinFileOverlayTab;
 
 /**
@@ -510,11 +511,28 @@ export function useWorkbenchFileOverlay({
 		);
 	});
 	const invokeTabAction = useMemoizedFn(
-		(actionId: FileOverlayTabActionId, tabId: string, source: FileOverlayCommandSource) => {
+		(
+			actionId: FileOverlayTabActionId,
+			tabId: string,
+			source: FileOverlayCommandSource,
+			withSelected?: boolean,
+		) => {
 			if (workspaceId === null) return;
-			const input = { tabId, workspaceId };
+			const input = { tabId, withSelected, workspaceId };
 			reportActionOutcome(source, () =>
 				typedRuntime.execute(actionId, input, { scope: actionScope, source }),
+			);
+		},
+	);
+	const selectTab = useMemoizedFn(
+		(tabId: string, source: FileOverlayCommandSource, selection?: FileTabSelection) => {
+			if (workspaceId === null) return;
+			const input = { selection, tabId, workspaceId };
+			reportActionOutcome(source, () =>
+				typedRuntime.execute(WORKBENCH_ACTION_IDS.selectFileOverlayTab, input, {
+					scope: actionScope,
+					source,
+				}),
 			);
 		},
 	);
@@ -523,10 +541,10 @@ export function useWorkbenchFileOverlay({
 		if (store?.state.getState().tabs.tabs.length === 1) return;
 		invokeTabAction(WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs, tabId, source);
 	});
-	const moveTab = useMemoizedFn(
-		(tabId: string, index: number, source: FileOverlayCommandSource) => {
+	const moveTabs = useMemoizedFn(
+		(tabIds: readonly string[], before: string | null, source: FileOverlayCommandSource) => {
 			if (workspaceId === null) return;
-			const input = { index, tabId, workspaceId };
+			const input = { before, tabIds, workspaceId };
 			reportActionOutcome(source, () =>
 				typedRuntime.execute(WORKBENCH_ACTION_IDS.moveFileOverlayTab, input, {
 					scope: actionScope,
@@ -545,19 +563,23 @@ export function useWorkbenchFileOverlay({
 		);
 		return (await completion).kind === 'completed';
 	});
-	const menuOptions = (tabId: string | null, shownWorkspaceId: string) => ({
-		formatMessage: (descriptor: MessageDescriptor, values: ActionMessageDescriptor['values']) =>
-			intl.formatMessage(descriptor, values),
-		report: (source: ActionInvocationSource, start: () => ActionExecution<unknown>) => {
-			reportActionOutcome(source, start);
-		},
-		scope: actionScope,
-		shortcutLabelForAction,
-		tabId,
-		typedRuntime,
-		unsaved: store?.state.getState().tabs.tabs.find((tab) => tab.id === tabId)?.unsaved === true,
-		workspaceId: shownWorkspaceId,
-	});
+	const menuOptions = (tabId: string | null, shownWorkspaceId: string) => {
+		const { selected = [], tabs = [] } = store?.state.getState().tabs ?? {};
+		return {
+			formatMessage: (descriptor: MessageDescriptor, values: ActionMessageDescriptor['values']) =>
+				intl.formatMessage(descriptor, values),
+			report: (source: ActionInvocationSource, start: () => ActionExecution<unknown>) => {
+				reportActionOutcome(source, start);
+			},
+			scope: actionScope,
+			severalSelected: selected.length > 1,
+			shortcutLabelForAction,
+			tabId,
+			typedRuntime,
+			unsaved: tabs.find((tab) => tab.id === tabId)?.unsaved === true,
+			workspaceId: shownWorkspaceId,
+		};
+	};
 	const tabMenu = useMemoizedFn((tabId: string): readonly FileOverlayMenuEntry[] =>
 		workspaceId === null ? [] : buildFileTabMenuEntries(menuOptions(tabId, workspaceId)),
 	);
@@ -576,21 +598,22 @@ export function useWorkbenchFileOverlay({
 			closeOverlay: invokeCloseOverlay,
 			closeTab: (tabId, source) =>
 				invokeTabAction(WORKBENCH_ACTION_IDS.closeFileOverlayTab, tabId, source),
+			closeTabWithSelected: (tabId, source) =>
+				invokeTabAction(WORKBENCH_ACTION_IDS.closeFileOverlayTab, tabId, source, true),
 			keepTab: (tabId, source) =>
 				invokeTabAction(WORKBENCH_ACTION_IDS.keepFileOverlayTab, tabId, source),
-			moveTab,
+			moveTabs,
 			newUntitledFile: invokeNewUntitledFile,
 			revealTab: (tabId, source) =>
 				invokeTabAction(WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer, tabId, source),
 			rowMenu,
 			saveTab,
-			selectTab: (tabId, source) =>
-				invokeTabAction(WORKBENCH_ACTION_IDS.selectFileOverlayTab, tabId, source),
+			selectTab,
 			tabMenu,
 			titleActions,
 			toggleFull: invokeToggleFull,
 			unpinTab: (tabId, source) =>
-				invokeTabAction(WORKBENCH_ACTION_IDS.unpinFileOverlayTab, tabId, source),
+				invokeTabAction(WORKBENCH_ACTION_IDS.unpinFileOverlayTab, tabId, source, true),
 		}),
 		[
 			closeOtherTabs,
@@ -598,9 +621,10 @@ export function useWorkbenchFileOverlay({
 			invokeNewUntitledFile,
 			invokeTabAction,
 			invokeToggleFull,
-			moveTab,
+			moveTabs,
 			rowMenu,
 			saveTab,
+			selectTab,
 			tabMenu,
 			titleActions,
 		],
@@ -712,6 +736,13 @@ export function useWorkbenchFileOverlay({
 				tabPicker,
 				typedRuntime,
 				untitledName,
+				workspaceId,
+			}),
+			...registerWorkbenchFileTabMoveActions({
+				dispatch,
+				getState: () => store.state.getState(),
+				scope: actionScope,
+				typedRuntime,
 				workspaceId,
 			}),
 			...registerWorkbenchFileHistoryActions({

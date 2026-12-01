@@ -30,6 +30,7 @@ export {
 	readFileBreadcrumbs,
 	readFileOverlayDiffView,
 	readFileOverlayPipPosition,
+	selectedFileTabs,
 	splitFileTabPath,
 	unsavedFileTabsWithin,
 	writeFileBreadcrumbs,
@@ -56,6 +57,8 @@ export type {
 	FileOverlayPipStorage,
 	FileOverlayState,
 	FileTab,
+	FileTabs,
+	FileTabSelection,
 } from './model';
 export { loadFileOverlay } from './view';
 export type {

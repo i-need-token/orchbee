@@ -14,7 +14,12 @@ import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../code-edit
 import type { FileEntry, FilePathRules, FileResource, FileResult } from '../../file-session';
 import type { PointerDrag, PointerDropTarget } from '../../pointer-drag';
 import type { FileChangeSide, FileTabChange, FileTabStashDiff } from '../file-tab-inputs';
-import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayPipPosition } from '../model';
+import type {
+	FileOverlayDiffView,
+	FileOverlayEvent,
+	FileOverlayPipPosition,
+	FileTabSelection,
+} from '../model';
 import type { FileOverlayStore, FileTabContents } from '../workspace-stores';
 
 /** The Workbench's elements whose boxes place the overlay. */
@@ -120,12 +125,24 @@ export interface FileOverlayCommands {
 	readonly closeOtherTabs: (tabId: string, source: FileOverlayCommandSource) => void;
 	/** Closes the overlay with every tab in it: picture-in-picture's close button. */
 	readonly closeOverlay: () => void;
-	/** Close Editor for one tab: its close button or a middle click. */
+	/** Close Editor for one tab alone, as what it shows or the editor picker asks. */
 	readonly closeTab: (tabId: string, source: FileOverlayCommandSource) => void;
+	/**
+	 * Close Editor for a tab of the row and, where it is selected, the tabs selected with it: its close
+	 * button or a middle click.
+	 */
+	readonly closeTabWithSelected: (tabId: string, source: FileOverlayCommandSource) => void;
 	/** Keep Editor for the preview tab, which a double-click runs. */
 	readonly keepTab: (tabId: string, source: FileOverlayCommandSource) => void;
-	/** Moves one tab to a place in the row, counted from 0: the release of a drag along the row. */
-	readonly moveTab: (tabId: string, index: number, source: FileOverlayCommandSource) => void;
+	/**
+	 * Moves tabs to stand before another one in the row, or last for null: the release of a drag along
+	 * the row.
+	 */
+	readonly moveTabs: (
+		tabIds: readonly string[],
+		before: string | null,
+		source: FileOverlayCommandSource,
+	) => void;
 	/** New Untitled Text File: a double-click on the row's free end, as VS Code's tab bar takes one. */
 	readonly newUntitledFile: (source: FileOverlayCommandSource) => void;
 	/** The menu of the row's free end as it opens: the items VS Code's tab bar menu shows. */
@@ -137,15 +154,22 @@ export interface FileOverlayCommands {
 	 * saved.
 	 */
 	readonly saveTab: (tabId: string) => Promise<boolean>;
-	/** Shows one tab: a press on it, or a key that moves along the row. */
-	readonly selectTab: (tabId: string, source: FileOverlayCommandSource) => void;
+	/**
+	 * Shows one tab: a press on it, or a key that moves along the row. `selection` says what becomes of
+	 * the tabs selected before it, which without one are let go.
+	 */
+	readonly selectTab: (
+		tabId: string,
+		source: FileOverlayCommandSource,
+		selection?: FileTabSelection,
+	) => void;
 	/** One tab's menu as it opens: the items VS Code's tab menu shows for that tab, in its groups. */
 	readonly tabMenu: (tabId: string) => readonly FileOverlayMenuEntry[];
 	/** The title actions VS Code shows while a tab is active. */
 	readonly titleActions: (tabId: string) => FileOverlayTitleActions;
 	/** Expand, or Restore while the tier is full: the Action that `Mod+K Mod+M` runs. */
 	readonly toggleFull: () => void;
-	/** Unpin Editor for one sticky tab: its pin button. */
+	/** Unpin Editor for a sticky tab and, where it is selected, the tabs selected with it: its pin button. */
 	readonly unpinTab: (tabId: string, source: FileOverlayCommandSource) => void;
 }
 

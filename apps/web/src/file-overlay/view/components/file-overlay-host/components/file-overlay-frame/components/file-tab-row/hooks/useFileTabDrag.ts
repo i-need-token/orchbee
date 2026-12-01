@@ -5,15 +5,17 @@ import type { PointerDragCargo } from '../../../../../../../../../pointer-drag';
 import { followFileTabPress, type FileTabGesture } from '../utils/followFileTabPress';
 
 interface FileTabDragOptions {
-	/** What a tab carries to the places outside the row that take it; null for nothing. */
+	/** What a drag of a tab carries to the places outside the row that take it; null for nothing. */
 	readonly carry: (tabId: string) => PointerDragCargo | null;
-	/** Gives a tab's content the keys that the tab holds, as a click on the tab does. */
-	readonly handContentFocus: (tabId: string, tab: HTMLElement) => void;
+	/** Gives the active tab's content the keys, as a click on a tab does. */
+	readonly giveKeys: () => void;
+	/** The ids of the tabs that a drag of one holds, itself included, in the row's order. */
+	readonly heldWith: (tabId: string) => readonly string[];
 	/** The tab list, whose children are the row's tabs in its order. */
 	readonly listReference: RefObject<HTMLElement | null>;
-	/** Moves a tab to a place in the row, counted from 0, as the release of a drag asks. */
-	readonly moveTab: (tabId: string, index: number) => void;
-	/** The tabs' ids in the row's order, as one string; another order ends a drag that holds a tab. */
+	/** Moves tabs to stand before another, or last for null, as the release of a drag asks. */
+	readonly moveTabs: (tabIds: readonly string[], before: string | null) => void;
+	/** The tabs' ids in the row's order, as one string; another order ends a drag that holds tabs. */
 	readonly order: string;
 	readonly platform: KeyboardShortcutPlatform;
 	/** The row, which scrolls the list sideways. */
@@ -23,26 +25,28 @@ interface FileTabDragOptions {
 }
 
 /**
- * Lets the pointer reorder the row's tabs by dragging one along it, with the squeeze motion of the
- * direct reorder vocabulary; the release runs the move. Where something outside the row takes what
- * the tab carries, as a terminal takes its file's path, the release drops it there instead. The press
- * showed the tab, and once any other drag ends its content has the keys, as after a click. A touch
- * scrolls the row instead, and a press on a tab's button or a Control-press on a Mac never drags.
+ * Lets the pointer reorder the row's tabs by dragging one along it, or every selected one as one of
+ * them is dragged, with the squeeze motion of the direct reorder vocabulary; the release runs the
+ * move. Where something outside the row takes what the tabs carry, as a terminal takes their files'
+ * paths, the release drops it there instead. Once any other drag ends, the active tab's content has
+ * the keys, as after a click. A touch scrolls the row instead, and a press on a tab's button or a
+ * Control-press on a Mac never drags.
  */
 export function useFileTabDrag({
 	carry,
-	handContentFocus,
+	giveKeys,
+	heldWith,
 	listReference,
-	moveTab,
+	moveTabs,
 	order,
 	platform,
 	rowReference,
 	tabs,
 }: FileTabDragOptions): void {
 	const gesture = useRef<FileTabGesture | null>(null);
-	const latest = useRef({ carry, handContentFocus, moveTab, platform, tabs });
+	const latest = useRef({ carry, giveKeys, heldWith, moveTabs, platform, tabs });
 	useLayoutEffect(() => {
-		latest.current = { carry, handContentFocus, moveTab, platform, tabs };
+		latest.current = { carry, giveKeys, heldWith, moveTabs, platform, tabs };
 	});
 	useLayoutEffect(() => {
 		gesture.current?.rowChanged();
@@ -67,19 +71,25 @@ export function useFileTabDrag({
 			}
 			const place = [...list.querySelectorAll(':scope > [role="tab"]')].indexOf(pressed);
 			const pressedId = latest.current.tabs[place]?.id;
+			if (pressedId === undefined) return;
 			let started: FileTabGesture | null = null;
 			started = followFileTabPress({
-				carry: () => (pressedId === undefined ? null : latest.current.carry(pressedId)),
-				list,
-				onDragEnd: () => {
-					if (pressedId !== undefined) latest.current.handContentFocus(pressedId, pressed);
+				carry: () => latest.current.carry(pressedId),
+				held: () => {
+					const held = latest.current.heldWith(pressedId);
+					return latest.current.tabs.flatMap(({ id }, index) => (held.includes(id) ? index : []));
 				},
+				list,
+				onDragEnd: () => latest.current.giveKeys(),
 				onEnd: () => {
 					if (gesture.current === started) gesture.current = null;
 				},
-				onRelease: (from, to) => {
-					const tab = latest.current.tabs[from];
-					if (tab !== undefined) latest.current.moveTab(tab.id, to);
+				onRelease: (held, before) => {
+					const ids = latest.current.tabs.map(({ id }) => id);
+					latest.current.moveTabs(
+						held.flatMap((index) => ids[index] ?? []),
+						before === null ? null : (ids[before] ?? null),
+					);
 				},
 				press: event,
 				pressed,

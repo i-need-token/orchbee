@@ -1,6 +1,6 @@
 /* As wide as its label, as VS Code's fit sizing makes a tab: the row scrolls rather than cut a name
    short. Every tab keeps one weight, so showing another tab never shifts the row; the selection
-   surface marks the active one. */
+   surface marks the selected ones, and the active one's text and icon stand out from the others'. */
 .tab {
 	position: relative;
 	display: flex;
@@ -39,13 +39,16 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
-.tab[data-active] {
+.tab[data-selected] {
 	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-primary);
 }
 
-.tab[data-active]:hover {
+.tab[data-selected]:hover {
 	background: var(--ob-sys-color-surface-selected-hover);
+}
+
+.tab[data-active] {
+	color: var(--ob-sys-color-text-primary);
 }
 
 .tab:focus-visible {
@@ -54,14 +57,15 @@
 }
 
 /* While a drag reorders the row, each tab stands its offset away from its slot: the other tabs slide
-   out of the held tab's way, and the held tab follows the pointer, then lands in its slot. */
+   out of the held tabs' way, and the held tabs follow the pointer, then land in their slots. */
 .tab[data-reorder] {
 	transform: translateX(var(--ob-comp-file-tab-reorder-offset));
+	translate: var(--ob-comp-file-tab-reorder-gather);
 	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
 }
 
-/* The held tab passes above the others and paints its selection over the overlay's own surface, so
-   that no tab it passes shows through. */
+/* A held tab passes above the others and paints its selection over the overlay's own surface, so that
+   no tab it passes shows through. */
 .tab[data-reorder]:not([data-reorder='shifted']) {
 	z-index: var(--ob-ref-layer-raised);
 	background:
@@ -71,6 +75,11 @@
 
 .tab[data-reorder='held'] {
 	transition: none;
+}
+
+/* The tabs held with the pressed one slide beside it as the drag starts. */
+.tab[data-reorder='gathered'] {
+	transition: translate var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
 }
 
 .icon {
@@ -183,7 +192,7 @@
 	color: var(--ob-sys-color-icon-hover);
 }
 
-.tab[data-active] .action:hover {
+.tab[data-selected] .action:hover {
 	background: var(--ob-sys-color-surface-pressed);
 }
 

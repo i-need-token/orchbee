@@ -4,47 +4,52 @@ export interface FileTabSlot {
 	readonly start: number;
 }
 
-/** What a drag shows: the place the held tab takes once let go, and how far each tab moves. */
+/** What a drag shows: where the held tabs stand once let go, and how far each tab moves. */
 export interface FileTabSqueeze {
-	/** The held tab's place in the row once it is let go. */
+	/** How many of the other tabs stand before the held ones once those are let go. */
 	readonly index: number;
-	/** How far each tab, the held one included, moves along the row from its slot. */
+	/** How far each tab, the held ones included, moves along the row from its slot. */
 	readonly offsets: readonly number[];
 }
 
 /**
- * The squeeze motion of a drag along the row. The held tab follows `start`, kept within the row, and
- * once its leading edge crosses another tab's midpoint, that tab and every tab between them slide
- * into the place it left; crossing back slides them home.
+ * The squeeze motion of a drag along the row. The held tabs, `held` in the row's order, stand side by
+ * side with the pressed one at `start`, kept within the row. Once their leading edge crosses another
+ * tab's midpoint, that tab and every tab between them slide into the place they left; crossing back
+ * slides them home.
  */
 export function squeezeFileTabs(
 	slots: readonly FileTabSlot[],
-	held: number,
+	held: readonly number[],
+	pressed: number,
 	start: number,
 	gap: number,
 ): FileTabSqueeze {
-	const heldSlot = slots[held];
-	const first = slots[0];
-	const last = slots.at(-1);
-	if (heldSlot === undefined || first === undefined || last === undefined) {
-		return { index: held, offsets: slots.map(() => 0) };
+	// How far each held tab stands from the first, and the room they take with the gap after them.
+	const within = new Map<number, number>();
+	let room = 0;
+	for (const place of held) {
+		within.set(place, room);
+		room += (slots[place]?.size ?? 0) + gap;
 	}
-	const heldStart = Math.min(Math.max(start, first.start), last.start + last.size - heldSlot.size);
-	const heldEnd = heldStart + heldSlot.size;
-	const shift = heldSlot.size + gap;
-	let index = held;
+	const first = slots[0]?.start ?? 0;
+	const last = slots.at(-1) ?? { size: 0, start: first };
+	const size = room - gap;
+	const furthest = last.start + last.size - size;
+	const heldStart = Math.min(Math.max(start - (within.get(pressed) ?? 0), first), furthest);
+	let index = 0;
+	// The room that the held tabs before a place leave there.
+	let left = 0;
 	const offsets = slots.map((slot, place) => {
-		if (place === held) return heldStart - heldSlot.start;
-		const middle = slot.start + slot.size / 2;
-		if (place > held && heldEnd > middle) {
-			index += 1;
-			return -shift;
+		const inside = within.get(place);
+		if (inside !== undefined) {
+			left += slot.size + gap;
+			return heldStart + inside - slot.start;
 		}
-		if (place < held && heldStart < middle) {
-			index -= 1;
-			return shift;
-		}
-		return 0;
+		const middle = slot.start - left + slot.size / 2;
+		const before = place < pressed ? heldStart >= middle : heldStart + size > middle + room;
+		if (before) index += 1;
+		return (before ? 0 : room) - left;
 	});
 	return { index, offsets };
 }

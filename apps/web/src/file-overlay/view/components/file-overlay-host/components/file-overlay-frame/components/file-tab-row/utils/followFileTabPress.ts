@@ -1,7 +1,7 @@
 import { holdDragCursor } from '@orchbee/ui/components';
 
 import { PointerDragCarrier, type PointerDragCargo } from '../../../../../../../../../pointer-drag';
-import { squeezeFileTabs, type FileTabSlot } from './squeezeFileTabs';
+import { squeezeFileTabs, type FileTabSlot, type FileTabSqueeze } from './squeezeFileTabs';
 
 /** The Tab Strip's threshold: a press turns into a drag once the pointer travels farther. */
 const DRAG_THRESHOLD = 10;
@@ -12,30 +12,38 @@ const PRIMARY_BUTTON = 1;
 /** How far a tab stands from its slot while a drag reorders the row. */
 const OFFSET_PROPERTY = '--ob-comp-file-tab-reorder-offset';
 
-/** One press on a tab, from the press until the row shows where its drag put the tab. */
+/** How far a held tab still is from the pressed one it slides beside. */
+const GATHER_PROPERTY = '--ob-comp-file-tab-reorder-gather';
+
+/** One press on a tab, from the press until the row shows where its drag put the held tabs. */
 export interface FileTabGesture {
 	/** Ends the gesture at once and puts every tab in its slot, as when the row goes. */
 	readonly dispose: () => void;
 	/** The row shows other tabs or another order: a drag lets go of them, and a released one lands. */
 	readonly rowChanged: () => void;
-	/** Whether the drag is over and its tab only lands, so that a new press may end it at once. */
+	/** Whether the drag is over and its tabs only land, so that a new press may end it at once. */
 	readonly settling: () => boolean;
 }
 
 interface FileTabPressOptions {
-	/** What the pressed tab carries to the places outside the row that take it; null for nothing. */
+	/** What the held tabs carry to the places outside the row that take it; null for nothing. */
 	readonly carry: () => PointerDragCargo | null;
+	/** The places of the tabs a drag holds, the pressed one's among them, asked as it starts. */
+	readonly held: () => readonly number[];
 	/** The tab list, whose children are the row's tabs in its order. */
 	readonly list: HTMLElement;
 	/**
-	 * Called as the pointer lets go of the tab it dragged, before any move, or the drag is cancelled;
-	 * never as what the tab carries drops elsewhere.
+	 * Called as the pointer lets go of the tabs it dragged, before any move, or the drag is cancelled;
+	 * never as what the tabs carry drops elsewhere.
 	 */
 	readonly onDragEnd: () => void;
 	/** Called once the gesture is over and every tab stands in its slot. */
 	readonly onEnd: () => void;
-	/** Asks to move the tab at `from` to `to`, which the release of a drag does. */
-	readonly onRelease: (from: number, to: number) => void;
+	/**
+	 * Asks to move the tabs at the places `held` to stand before the one at `before`, or last for null,
+	 * which the release of a drag does.
+	 */
+	readonly onRelease: (held: readonly number[], before: number | null) => void;
 	readonly press: PointerEvent;
 	/** The tab pressed, one of the list's children. */
 	readonly pressed: HTMLElement;
@@ -52,15 +60,16 @@ function swallowEvent(event: Event): void {
 /**
  * Follows a press of the primary button on one of the row's tabs, and reorders the row once the
  * pointer travels past the Tab Strip's threshold, with the squeeze motion of the direct reorder
- * vocabulary. The held tab follows the pointer within the row and the others slide out of its way;
- * the row scrolls while the pointer holds one of its ends, and the `grabbing` cursor shows
- * everywhere. Every key belongs to the drag, and Escape puts the tabs back, as the window losing
- * focus or the browser taking the pointer does. A release asks for the move, and the held tab lands
- * in its new place once the row shows it. While the pointer is over a drop target that takes what
- * the tab carries, the tabs stand in their slots, and a release drops it there.
+ * vocabulary. The held tab follows the pointer within the row, those held with it side by side with
+ * it, and the others slide out of their way; the row scrolls while the pointer holds one of its ends,
+ * and the `grabbing` cursor shows everywhere. Every key belongs to the drag, and Escape puts the tabs
+ * back, as the window losing focus or the browser taking the pointer does. A release asks for the
+ * move, and the held tabs land in their new places once the row shows it. While the pointer is over a
+ * drop target that takes what they carry, the tabs stand in their slots, and a release drops it there.
  */
 export function followFileTabPress({
 	carry,
+	held: heldPlaces,
 	list,
 	onDragEnd,
 	onEnd,
@@ -83,15 +92,16 @@ export function followFileTabPress({
 	let grab = 0;
 	let tabs: readonly HTMLElement[] = [];
 	let slots: readonly FileTabSlot[] = [];
-	let held = -1;
+	// The places of the held tabs and of the pressed one among them.
+	let held: readonly number[] = [];
+	let pressedPlace = -1;
 	let gap = 0;
-	let index = -1;
-	// Where the held tab shows in the window, and where the list stood as it did.
-	let heldLeft = 0;
+	// What the row shows, and where the list stood in the window as it did.
+	let shown: FileTabSqueeze = { index: 0, offsets: [] };
 	let shownListLeft = 0;
 	let frame: number | null = null;
 	let carrier: PointerDragCarrier | null = null;
-	// Whether a release now would drop what the tab carries.
+	// Whether a release now would drop what the held tabs carry.
 	let carried = false;
 	let captured = false;
 	let releaseCursor: (() => void) | null = null;
@@ -99,21 +109,49 @@ export function followFileTabPress({
 	const setOffset = (tab: HTMLElement, offset: number): void => {
 		tab.style.setProperty(OFFSET_PROPERTY, `${offset}px`);
 	};
+	/** Takes a tab out of the drag, into its slot at once. */
+	const rest = (tab: HTMLElement): void => {
+		tab.removeAttribute('data-reorder');
+		tab.style.removeProperty(OFFSET_PROPERTY);
+		tab.style.removeProperty(GATHER_PROPERTY);
+	};
 	const cancelFrame = (): void => {
 		if (frame !== null) view.cancelAnimationFrame(frame);
 		frame = null;
 	};
-	/** Moves every tab to where the pointer puts the held one. */
+	/** Marks what the held tabs do now; those held with the pressed one may slide beside it. */
+	const markHeld = (mark: 'held' | 'landing'): void => {
+		for (const place of held) {
+			const beside = place !== pressedPlace && mark === 'held';
+			tabs[place]?.setAttribute('data-reorder', beside ? 'gathered' : mark);
+		}
+	};
+	/** Moves every tab to where the pointer puts the held ones. */
 	const show = (): void => {
 		shownListLeft = list.getBoundingClientRect().left;
-		carried = carrier?.accepts === true;
-		// The held tab slides into its slot, and out of it as the drag returns to the row.
-		pressed.setAttribute('data-reorder', carried ? 'landing' : 'held');
-		const start = carried ? (slots[held]?.start ?? 0) : clientX - grab - shownListLeft;
-		const squeeze = squeezeFileTabs(slots, held, start, gap);
-		index = squeeze.index;
-		heldLeft = shownListLeft + (slots[held]?.start ?? 0) + (squeeze.offsets[held] ?? 0);
-		for (const [place, tab] of tabs.entries()) setOffset(tab, squeeze.offsets[place] ?? 0);
+		const accepted = carrier?.accepts === true;
+		// The held tabs slide into their slots, and go to the pointer as the drag returns to the row.
+		if (accepted !== carried) markHeld(accepted ? 'landing' : 'held');
+		carried = accepted;
+		shown = squeezeFileTabs(slots, held, pressedPlace, clientX - grab - shownListLeft, gap);
+		for (const [place, tab] of tabs.entries()) {
+			setOffset(tab, carried ? 0 : (shown.offsets[place] ?? 0));
+		}
+	};
+	/** Slides the tabs held with the pressed one beside it, from where they stood as the drag started. */
+	const gather = (): void => {
+		const beside = held.filter((place) => place !== pressedPlace);
+		for (const place of beside) {
+			const tab = tabs[place];
+			tab?.setAttribute('data-reorder', 'held');
+			tab?.style.setProperty(GATHER_PROPERTY, `${-(shown.offsets[place] ?? 0)}px`);
+		}
+		// Their motion starts from the styles they have had.
+		void list.offsetWidth;
+		for (const place of beside) {
+			tabs[place]?.setAttribute('data-reorder', 'gathered');
+			tabs[place]?.style.removeProperty(GATHER_PROPERTY);
+		}
 	};
 	/** Scrolls the row while the pointer holds one of its ends, the faster the farther in it goes. */
 	const tick = (): void => {
@@ -128,7 +166,7 @@ export function followFileTabPress({
 			if (before > 0) row.scrollLeft -= Math.ceil(before / 4);
 			else if (after > 0) row.scrollLeft += Math.ceil(after / 4);
 		}
-		// The row scrolled, by this or by the wheel: the held tab stays under the pointer.
+		// The row scrolled, by this or by the wheel: the pressed tab stays under the pointer.
 		const scrolled = list.getBoundingClientRect().left !== shownListLeft;
 		if (scrolled || accepted !== carried) show();
 	};
@@ -154,23 +192,20 @@ export function followFileTabPress({
 		if (phase === 'ended') return;
 		phase = 'ended';
 		cancelFrame();
-		for (const tab of tabs) {
-			tab.removeAttribute('data-reorder');
-			tab.style.removeProperty(OFFSET_PROPERTY);
-		}
+		for (const tab of tabs) rest(tab);
 		onEnd();
 	};
-	/** Slides the held tab from where it shows into its slot, then ends the gesture. */
+	/** Slides the held tabs from where they show into their slots, then ends the gesture. */
 	const land = (): void => {
 		phase = 'landing';
-		const heldTab = tabs[held];
-		if (heldTab === undefined) {
-			finish();
-			return;
+		markHeld('landing');
+		const motion: Promise<unknown>[] = [];
+		for (const place of held) {
+			const tab = tabs[place];
+			if (tab === undefined) continue;
+			setOffset(tab, 0);
+			for (const animation of tab.getAnimations()) motion.push(animation.finished);
 		}
-		heldTab.setAttribute('data-reorder', 'landing');
-		setOffset(heldTab, 0);
-		const motion = heldTab.getAnimations().map((animation) => animation.finished);
 		void Promise.allSettled(motion).then(() => {
 			if (phase === 'landing') finish();
 		});
@@ -217,12 +252,14 @@ export function followFileTabPress({
 		land();
 		swallowReleaseClick();
 	}
-	/** Starts the drag, unless the row has nothing to reorder and the tab nothing to carry. */
+	/** Starts the drag, unless the row has nothing to reorder and the tabs nothing to carry. */
 	const latch = (event: PointerEvent): boolean => {
 		tabs = [...list.querySelectorAll<HTMLElement>(':scope > [role="tab"]')];
-		held = tabs.indexOf(pressed);
-		const cargo = held < 0 ? null : carry();
-		if (held < 0 || (tabs.length < 2 && cargo === null)) return false;
+		held = heldPlaces();
+		pressedPlace = tabs.indexOf(pressed);
+		if (!held.includes(pressedPlace)) return false;
+		const cargo = carry();
+		if (held.length === tabs.length && cargo === null) return false;
 		// Measured now, as the row may have scrolled to show the tab once the press made it active.
 		grab = originX - pressed.getBoundingClientRect().left;
 		const listLeft = list.getBoundingClientRect().left;
@@ -233,9 +270,10 @@ export function followFileTabPress({
 		const columnGap = Number.parseFloat(view.getComputedStyle(list).columnGap);
 		gap = Number.isFinite(columnGap) ? columnGap : 0;
 		for (const tab of tabs) {
-			tab.setAttribute('data-reorder', tab === pressed ? 'held' : 'shifted');
+			tab.setAttribute('data-reorder', 'shifted');
 			setOffset(tab, 0);
 		}
+		markHeld('held');
 		try {
 			list.setPointerCapture(pointerId);
 			captured = true;
@@ -269,7 +307,8 @@ export function followFileTabPress({
 			return;
 		}
 		clientX = event.clientX;
-		if (phase === 'armed') {
+		const starts = phase === 'armed';
+		if (starts) {
 			if (Math.hypot(clientX - originX, event.clientY - originY) <= DRAG_THRESHOLD) return;
 			if (!latch(event)) {
 				cancel();
@@ -280,6 +319,7 @@ export function followFileTabPress({
 		carrier?.move(event);
 		carrier?.follow();
 		show();
+		if (starts && !carried) gather();
 	}
 	function onPointerUp(event: PointerEvent): void {
 		if (event.pointerId !== pointerId) return;
@@ -301,12 +341,14 @@ export function followFileTabPress({
 		}
 		letGo();
 		onDragEnd();
-		if (index === held) {
+		const others = [...tabs.keys()].filter((place) => !held.includes(place));
+		const { index } = shown;
+		if (held.every((place, position) => place === index + position)) {
 			land();
 			return;
 		}
 		phase = 'released';
-		onRelease(held, index);
+		onRelease(held, others[index] ?? null);
 		// The row shows the move before its next frame; when it does not, the move was refused.
 		frame = view.requestAnimationFrame(() => {
 			frame = null;
@@ -353,23 +395,23 @@ export function followFileTabPress({
 				return;
 			}
 			if (phase !== 'released') return;
-			// The row shows the move: the other tabs already stand in their new slots, and the held tab
-			// lands from where it was let go, so nothing replays the squeeze against the new order.
+			// The row shows the move: the other tabs already stand in their new slots, and the held tabs
+			// land from where they were let go, so nothing replays the squeeze against the new order.
 			cancelFrame();
-			const heldTab = tabs[held];
-			for (const tab of tabs) {
-				if (tab === heldTab) continue;
-				tab.removeAttribute('data-reorder');
-				tab.style.removeProperty(OFFSET_PROPERTY);
+			for (const [place, tab] of tabs.entries()) {
+				if (!held.includes(place)) rest(tab);
+				else setOffset(tab, 0);
 			}
-			if (heldTab?.isConnected !== true) {
-				finish();
-				return;
+			const lefts = held.map((place) => tabs[place]?.getBoundingClientRect().left ?? 0);
+			for (const [position, place] of held.entries()) {
+				const tab = tabs[place];
+				const slot = slots[place];
+				if (tab === undefined || slot === undefined) continue;
+				const left = shownListLeft + slot.start + (shown.offsets[place] ?? 0);
+				setOffset(tab, left - (lefts[position] ?? 0));
 			}
-			setOffset(heldTab, 0);
-			setOffset(heldTab, heldLeft - heldTab.getBoundingClientRect().left);
-			// A frame shows the tab where it was let go before it lands, so that its landing starts
-			// there: the first callback runs before that frame's styles, the second after them.
+			// A frame shows the tabs where they were let go before they land, so that their landing
+			// starts there: the first callback runs before that frame's styles, the second after them.
 			frame = view.requestAnimationFrame(() => {
 				frame = view.requestAnimationFrame(() => {
 					frame = null;

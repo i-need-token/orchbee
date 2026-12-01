@@ -76,30 +76,30 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 
 ### State scope
 
-| State                                                 | Scope                                    | Persistence                                                             |
-| ----------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------- |
-| Placement                                             | Global                                   | Setting `appearance.file_bar.position`                                  |
-| Width, docked visibility, active view, hidden toggles | Global                                   | `orchbee:file-bar:layout:v1`                                            |
-| Source Control's view mode, sort, sections and graph  | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                  |
-| The repositories Changes shows and their sort         | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                  |
-| Explorer section sizes and collapsed states           | Global                                   | `orchbee:file-bar:explorer-sections:v1`                                 |
-| Timeline filters                                      | Global                                   | `orchbee:file-timeline:excluded-sources:v1`                             |
-| Search view boxes, what they held, results' layout    | Per Workspace                            | `orchbee:file-search:search-view:v1`                                    |
-| Quick Open history                                    | Per Workspace                            | `orchbee:file-search:quick-open-history:v1`                             |
-| Tree expansion                                        | Per Workspace, keyed by absolute path    | `orchbee:file-explorer:expanded-folders:v1`                             |
-| Tree selection, focus, scroll                         | Per Workspace and root                   | Memory                                                                  |
-| Overlay mode, tier, tabs, active tab                  | Per Workspace                            | `orchbee:file-overlay:tabs:v1`; MRU and the reopen stack stay in memory |
-| Where each tab was left: selections, scroll, zoom     | Per Workspace, by tab                    | `orchbee:file-overlay:tab-positions:v1`                                 |
-| Picture-in-picture position                           | Global                                   | `orchbee:file-overlay:pip-position:v1`                                  |
-| How diffs show                                        | Global                                   | `orchbee:file-overlay:diff-view:v1`                                     |
-| Whether files open in preview                         | Global                                   | `orchbee:file-overlay:preview-tabs:v1`                                  |
-| Whether breadcrumbs show                              | Global                                   | `orchbee:file-overlay:breadcrumbs:v1`                                   |
-| What the editor's display toggles chose               | Global                                   | `orchbee:code-editor:display:v1`                                        |
-| Commit messages and their history                     | Per Workspace and repository             | `orchbee:source-control:commit-inputs:v1`                               |
-| Closed repositories                                   | Per Workspace                            | `orchbee:source-control:view-state:v1`                                  |
-| Prompt-written choices                                | Global                                   | Settings ([settings](#settings))                                        |
-| Dismissed save conflict help                          | Global                                   | `orchbee:file-saves:conflict-help:v1`                                   |
-| Answered autofetch question                           | Global                                   | `orchbee:source-control:autofetch-question:v1`                          |
+| State                                                 | Scope                                    | Persistence                                                                                |
+| ----------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Placement                                             | Global                                   | Setting `appearance.file_bar.position`                                                     |
+| Width, docked visibility, active view, hidden toggles | Global                                   | `orchbee:file-bar:layout:v1`                                                               |
+| Source Control's view mode, sort, sections and graph  | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                                     |
+| The repositories Changes shows and their sort         | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                                     |
+| Explorer section sizes and collapsed states           | Global                                   | `orchbee:file-bar:explorer-sections:v1`                                                    |
+| Timeline filters                                      | Global                                   | `orchbee:file-timeline:excluded-sources:v1`                                                |
+| Search view boxes, what they held, results' layout    | Per Workspace                            | `orchbee:file-search:search-view:v1`                                                       |
+| Quick Open history                                    | Per Workspace                            | `orchbee:file-search:quick-open-history:v1`                                                |
+| Tree expansion                                        | Per Workspace, keyed by absolute path    | `orchbee:file-explorer:expanded-folders:v1`                                                |
+| Tree selection, focus, scroll                         | Per Workspace and root                   | Memory                                                                                     |
+| Overlay mode, tier, tabs, active tab                  | Per Workspace                            | `orchbee:file-overlay:tabs:v1`; MRU, the reopen stack and the selected tabs stay in memory |
+| Where each tab was left: selections, scroll, zoom     | Per Workspace, by tab                    | `orchbee:file-overlay:tab-positions:v1`                                                    |
+| Picture-in-picture position                           | Global                                   | `orchbee:file-overlay:pip-position:v1`                                                     |
+| How diffs show                                        | Global                                   | `orchbee:file-overlay:diff-view:v1`                                                        |
+| Whether files open in preview                         | Global                                   | `orchbee:file-overlay:preview-tabs:v1`                                                     |
+| Whether breadcrumbs show                              | Global                                   | `orchbee:file-overlay:breadcrumbs:v1`                                                      |
+| What the editor's display toggles chose               | Global                                   | `orchbee:code-editor:display:v1`                                                           |
+| Commit messages and their history                     | Per Workspace and repository             | `orchbee:source-control:commit-inputs:v1`                                                  |
+| Closed repositories                                   | Per Workspace                            | `orchbee:source-control:view-state:v1`                                                     |
+| Prompt-written choices                                | Global                                   | Settings ([settings](#settings))                                                           |
+| Dismissed save conflict help                          | Global                                   | `orchbee:file-saves:conflict-help:v1`                                                      |
+| Answered autofetch question                           | Global                                   | `orchbee:source-control:autofetch-question:v1`                                             |
 
 Each record follows [browser storage](../../docs/frontend/browser-storage.md): strict Zod; bounded to 50 Workspaces by least recent use, 200 tabs, 100 tab positions and 2,000 expanded paths per Workspace; local only; never file content; entries of Workspaces that no longer exist are dropped. A Workspace's entry names its Session and machine, outside which its id is not unique.
 
@@ -148,6 +148,7 @@ A terminal-replacing event is one of: the terminal area starts showing another T
 ## File tabs
 
 - The model is VS Code's single editor group: one ordered row; at most one preview tab, italic, replaced by the next preview open and pinned by double-click, by editing, or by Keep Open, and none once Enable Preview Editors is off; sticky tabs as a prefix; MRU order for quick switch; a reopen stack of `20`; every close variant (close, others, to the right, saved, all). Defaults are VS Code's `workbench.editor.*` values.
+- Several tabs are selected as in VS Code: `Mod`+click toggles one, `Shift`+click selects from the last one so chosen, and showing a tab any other way selects it alone. Close, Close Others, Keep Open, Pin, Unpin, Save, Copy Path and the Move Editor commands act on every selected tab, a tab's menu and buttons only where that tab is one of them; a drag moves them together, and Compare Selected compares two. VS Code also lists Compare Selected on a tab outside the pair, where it does nothing; the overlay leaves it out there.
 
 | Kind                       | Content                                                                                                    | Batch |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------- | ----- |
@@ -162,7 +163,7 @@ A terminal-replacing event is one of: the terminal area starts showing another T
 
 - A tab's identity is its kind, its resource keys and any Git reference; a text tab and a diff tab of one file may coexist. Models live in the `code-editor/` registry, one per URI, reference-counted by tabs. A tab is unsaved while the model's `getAlternativeVersionId()` differs from its saved version id.
 - Each Workspace has one store, created on first use by a Provider-scoped registry and disposed with the Workspace. Transitions are a pure reducer over a `FileOverlayEvent` union that returns state and effects (load content, prompt, focus); a controller runs the effects.
-- Invariants: closed exactly when there are no tabs; at most one preview; sticky tabs form a prefix; the active tab is a member; MRU is a permutation of the tabs; the reopen stack holds at most `20` entries and no open tab; an unsaved tab leaves only through a resolved save decision.
+- Invariants: closed exactly when there are no tabs; at most one preview; sticky tabs form a prefix; the active tab is a member and selected; MRU is a permutation of the tabs; the reopen stack holds at most `20` entries and no open tab; an unsaved tab leaves only through a resolved save decision.
 - Restore: when a Workspace first shows after start, its tabs return in order with their states, mode and tier; content loads when a tab activates; a missing file shows VS Code's missing-file state. Commit message and Git Output tabs are not restored. A restored file outside the root is re-validated by the backend as an opened file ([alignment point 6](#alignment-points)).
 
 ### Close flow

@@ -96,6 +96,7 @@ function shows(event: FileTabsEvent, before: FileTabs, after: FileTabs): boolean
 		case 'file-opened':
 			return true;
 		case 'tab-activated':
+		case 'tab-selected':
 			return after.tabs.some((tab) => tab.id === event.id);
 		case 'reopen-requested':
 			return after.tabs.length > before.tabs.length;

@@ -1,12 +1,13 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
+import type { FileTabSelection } from '../../../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
-	useFileOverlayHostHandContentFocus,
 	useFileOverlayHostPlatform,
 } from '../../../../../../contexts/file-overlay-host-store';
 import styles from './FileTab.module.css';
@@ -42,11 +43,15 @@ interface FileTabProps {
 	readonly preview: boolean;
 	/** It shows a version of a file that cannot be edited, which a lock marks. */
 	readonly readonly: boolean;
+	/** The tabs' menus and drags act on it with the others selected; the active one always is. */
+	readonly selected: boolean;
 	readonly sticky: boolean;
 	readonly tabId: string;
 	readonly unsaved: boolean;
 	/** Called as the tab leaves the row while it holds the focus. */
 	readonly onLeaveWithFocus: () => void;
+	/** Called as a click on the tab ends, `alone` without a key that selects several. */
+	readonly onRelease: (alone: boolean) => void;
 }
 
 /** What the tab's button does, by its glyph. */
@@ -63,16 +68,29 @@ function pressedAction(target: EventTarget): boolean {
 	return target instanceof Element && target.closest('[data-slot="file-tab-action"]') !== null;
 }
 
+/** What the keys held with the pointer make of the tabs selected, as VS Code's tabs read them. */
+function pointerSelection(
+	{ ctrlKey, metaKey, shiftKey }: MouseEvent,
+	platform: KeyboardShortcutPlatform,
+): FileTabSelection {
+	if (shiftKey) return 'extend';
+	return (platform === 'apple' ? metaKey : ctrlKey) ? 'toggle' : 'keep';
+}
+
 /**
  * One file tab, which behaves as VS Code's tabs do. A press shows it at once, except a Control-press
  * on a Mac, which asks for its menu, and a touch, which shows it on release so that a swipe can
- * scroll the row. A click gives the content the keys, which a touch leaves where they are. A middle click closes it unless it is sticky, and a double-click keeps a preview
- * tab. Its button closes it, or unpins a sticky tab; while Alt is held with the pointer over the tab,
- * the button closes the others instead. The dot of unsaved edits stands in the button's place until
- * the pointer reaches the button. Its name and a letter after it take the color of its file's change
- * in Git, as the Explorer's row does, and a lock marks a version that cannot be edited. A file gone
- * from disk shows as VS Code decorates an orphaned file: struck through, in the error color unless Git
- * has one. The tooltip says each after the path.
+ * scroll the row. With Control, or Command on a Mac, a press selects it with the tabs selected before
+ * it or lets it go, and with Shift it selects the tabs from the last one so chosen. A press alone on a
+ * selected tab keeps the others selected for a drag, and lets them go on release. A click gives the
+ * active tab's content the keys, which a touch leaves where they are. A middle click closes it unless
+ * it is sticky, and a double-click keeps a preview tab. Its button closes it, or unpins a sticky tab,
+ * each with the tabs selected with it; while Alt is held with the pointer over the tab, the button
+ * closes the others instead. The dot of unsaved edits stands in the button's place until the pointer
+ * reaches the button. Its name and a letter after it take the color of its file's change in Git, as
+ * the Explorer's row does, and a lock marks a version that cannot be edited. A file gone from disk
+ * shows as VS Code decorates an orphaned file: struck through, in the error color unless Git has one.
+ * The tooltip says each after the path.
  */
 export function FileTab({
 	active,
@@ -88,14 +106,15 @@ export function FileTab({
 	path,
 	preview,
 	readonly,
+	selected,
 	sticky,
 	tabId,
 	unsaved,
 	onLeaveWithFocus,
+	onRelease,
 }: FileTabProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const commands = useFileOverlayHostCommands();
-	const handContentFocus = useFileOverlayHostHandContentFocus();
 	const platform = useFileOverlayHostPlatform();
 	const tabReference = useRef<HTMLDivElement>(null);
 	const pointerType = useRef('mouse');
@@ -115,17 +134,18 @@ export function FileTab({
 		if (event.button === 1) event.preventDefault();
 		if (event.button !== 0 || event.pointerType === 'touch') return;
 		if (platform === 'apple' && event.ctrlKey) return;
-		commands.selectTab(tabId, 'pointer');
+		commands.selectTab(tabId, 'pointer', pointerSelection(event, platform));
 	});
 	const onClick = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
-		const tab = tabReference.current;
-		if (tab === null || pressedAction(event.target)) return;
+		if (pressedAction(event.target)) return;
 		if (pointerType.current === 'touch') commands.selectTab(tabId, 'pointer');
-		else if (platform !== 'apple' || !event.ctrlKey) handContentFocus(tabId, tab);
+		else if (platform !== 'apple' || !event.ctrlKey) {
+			onRelease(pointerSelection(event, platform) === 'keep');
+		}
 	});
 	// VS Code keeps a sticky tab from a middle click by default.
 	const onAuxClick = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
-		if (event.button === 1 && !sticky) commands.closeTab(tabId, 'pointer');
+		if (event.button === 1 && !sticky) commands.closeTabWithSelected(tabId, 'pointer');
 	});
 	const onDoubleClick = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
 		if (preview && !pressedAction(event.target)) commands.keepTab(tabId, 'pointer');
@@ -133,7 +153,7 @@ export function FileTab({
 	const onAction = useMemoizedFn(() => {
 		if (sticky) commands.unpinTab(tabId, 'button');
 		else if (closesOthers) commands.closeOtherTabs(tabId, 'button');
-		else commands.closeTab(tabId, 'button');
+		else commands.closeTabWithSelected(tabId, 'button');
 	});
 	const label = description === '' ? name : `${name} ${description}`;
 	let accessibleName = label;
@@ -163,12 +183,13 @@ export function FileTab({
 					<div
 						aria-controls={active ? panelId : undefined}
 						aria-label={accessibleName}
-						aria-selected={active}
+						aria-selected={selected}
 						className={styles['tab']}
 						data-active={active ? '' : undefined}
 						data-deleted={deleted ? '' : undefined}
 						data-git-color={git?.color}
 						data-preview={preview ? '' : undefined}
+						data-selected={selected ? '' : undefined}
 						data-slot='file-tab'
 						data-sticky={sticky ? '' : undefined}
 						data-unsaved={unsaved ? '' : undefined}

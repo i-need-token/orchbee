@@ -49,17 +49,21 @@ interface PendingFileTabClose {
 
 /**
  * One Workspace's file tabs, as VS Code's single editor group keeps them: sticky tabs form a prefix
- * of the row, at most one tab is a preview and it is never sticky, and the active tab leads the
- * recent order, which holds every tab once.
+ * of the row, at most one tab is a preview and it is never sticky, the active tab leads the recent
+ * order, which holds every tab once, and the active tab is always selected, alone or with others.
  */
 export interface FileTabs {
 	readonly activeId: string | null;
+	/** The selected tab that a range of them starts at; null for the active one. */
+	readonly anchorId: string | null;
 	/** Batches of tabs closed together, oldest first: at most 20 tabs in all and none open. */
 	readonly closed: readonly (readonly ClosedFileTab[])[];
 	readonly pendingClose: PendingFileTabClose | null;
 	readonly previewId: string | null;
 	/** Every tab's id from the most to the least recently active. */
 	readonly recent: readonly string[];
+	/** Every selected tab's id, left to right, which a command on one of them acts on together. */
+	readonly selected: readonly string[];
 	/** How many tabs at the start of the row are sticky. */
 	readonly stickyCount: number;
 	/** The row, left to right. */
@@ -68,10 +72,12 @@ export interface FileTabs {
 
 export const EMPTY_FILE_TABS: FileTabs = {
 	activeId: null,
+	anchorId: null,
 	closed: [],
 	pendingClose: null,
 	previewId: null,
 	recent: [],
+	selected: [],
 	stickyCount: 0,
 	tabs: [],
 };
@@ -85,8 +91,8 @@ interface FileTabRetarget {
 /** Which tabs a close takes, as VS Code's close commands choose them. */
 type FileTabCloseTarget =
 	/**
-	 * Close Editor from a key: the active tab, unless it is sticky, when the most recent non-sticky
-	 * tab becomes active instead.
+	 * Close Editor from a key: the selected tabs that are not sticky, unless the active one is sticky,
+	 * when the most recent non-sticky tab becomes active instead.
 	 */
 	| { readonly kind: 'active' }
 	/** Close All: every tab but the sticky ones. */
@@ -101,6 +107,9 @@ type FileTabCloseTarget =
 	| { readonly kind: 'saved' }
 	/** Close from a tab's button or menu: these tabs, sticky or not. */
 	| { readonly ids: readonly string[]; readonly kind: 'tabs' };
+
+/** What a press on a tab makes of the tabs selected before it. */
+export type FileTabSelection = 'extend' | 'keep' | 'toggle';
 
 export type FileTabsEvent =
 	/** The person's answer to the save question: Save All, Don't Save or Cancel. */
@@ -135,11 +144,23 @@ export type FileTabsEvent =
 	| { readonly type: 'reopen-requested' }
 	/** A search editor searches for something else, which its tab keeps. */
 	| { readonly id: string; readonly search: FileTabSearch; readonly type: 'search-changed' }
+	/** A tab shows, and is the only one selected. */
 	| { readonly id: string; readonly type: 'tab-activated' }
 	/** Keep Open, or a double-click, pins a preview tab. */
 	| { readonly id: string; readonly type: 'tab-kept' }
 	/** A drag in the row moves and pins a tab; crossing the sticky boundary changes its stickiness. */
 	| { readonly id: string; readonly index: number; readonly type: 'tab-moved' }
+	/**
+	 * A press on a tab, which shows it: `extend`, with Shift, selects every tab from the anchor to it;
+	 * `toggle`, with Ctrl or Cmd, selects it with the others, or lets a selected one go, which shows the
+	 * most recent other one if it was active; and `keep` leaves the others selected where it is one of
+	 * them, as a press that may start a drag of them does.
+	 */
+	| {
+			readonly id: string;
+			readonly selection: FileTabSelection;
+			readonly type: 'tab-selected';
+	  }
 	/**
 	 * A tab whose unsaved edits outlived the overlay that showed it comes back in the place it had,
 	 * unless it is open, and becomes active only if it was.
@@ -192,10 +213,13 @@ const NO_EFFECTS: readonly FileTabsEffect[] = [];
 /** The state one transition works on; it settles into `FileTabs`, sharing what did not change. */
 interface FileTabsDraft {
 	activeId: string | null;
+	anchorId: string | null;
 	closed: ClosedFileTab[][];
 	pendingClose: PendingFileTabClose | null;
 	previewId: string | null;
 	recent: string[];
+	/** The selected tabs' ids, which settling leaves without those that closed. */
+	selected: Set<string>;
 	stickyCount: number;
 	tabs: FileTab[];
 }
@@ -362,10 +386,12 @@ export function fileTabPath(input: FileTabInput): string {
 function draftOf(tabs: FileTabs): FileTabsDraft {
 	return {
 		activeId: tabs.activeId,
+		anchorId: tabs.anchorId,
 		closed: tabs.closed.map((batch) => [...batch]),
 		pendingClose: tabs.pendingClose,
 		previewId: tabs.previewId,
 		recent: [...tabs.recent],
+		selected: new Set(tabs.selected),
 		stickyCount: tabs.stickyCount,
 		tabs: [...tabs.tabs],
 	};
@@ -379,6 +405,11 @@ function sameItems<Item>(left: readonly Item[], right: readonly Item[]): boolean
 function settle(draft: FileTabsDraft, earlier: FileTabs): FileTabs {
 	const tabs = sameItems(draft.tabs, earlier.tabs) ? earlier.tabs : draft.tabs;
 	const recent = sameItems(draft.recent, earlier.recent) ? earlier.recent : draft.recent;
+	const chosen = draft.tabs.flatMap(({ id }) => (draft.selected.has(id) ? [id] : []));
+	const selected = sameItems(chosen, earlier.selected) ? earlier.selected : chosen;
+	// VS Code's anchor counts only while it is selected.
+	const anchorId =
+		draft.anchorId !== null && chosen.includes(draft.anchorId) ? draft.anchorId : null;
 	const closed =
 		draft.closed.length === earlier.closed.length &&
 		draft.closed.every((batch, index) => sameItems(batch, earlier.closed[index] ?? []))
@@ -387,7 +418,9 @@ function settle(draft: FileTabsDraft, earlier: FileTabs): FileTabs {
 	if (
 		tabs === earlier.tabs &&
 		recent === earlier.recent &&
+		selected === earlier.selected &&
 		closed === earlier.closed &&
+		anchorId === earlier.anchorId &&
 		draft.activeId === earlier.activeId &&
 		draft.pendingClose === earlier.pendingClose &&
 		draft.previewId === earlier.previewId &&
@@ -397,10 +430,12 @@ function settle(draft: FileTabsDraft, earlier: FileTabs): FileTabs {
 	}
 	return {
 		activeId: draft.activeId,
+		anchorId,
 		closed,
 		pendingClose: draft.pendingClose,
 		previewId: draft.previewId,
 		recent,
+		selected,
 		stickyCount: draft.stickyCount,
 		tabs,
 	};
@@ -418,12 +453,64 @@ function pin(draft: FileTabsDraft, id: string): void {
 	if (draft.previewId === id) draft.previewId = null;
 }
 
-function activate(draft: FileTabsDraft, id: string): void {
+/** Shows a tab with the tabs that are selected already. */
+function show(draft: FileTabsDraft, id: string): void {
 	draft.activeId = id;
+	draft.selected.add(id);
 	const at = draft.recent.indexOf(id);
 	if (at <= 0) return;
 	draft.recent.splice(at, 1);
 	draft.recent.unshift(id);
+}
+
+/** Shows a tab, the only one selected from then on, as an editor VS Code opens is. */
+function activate(draft: FileTabsDraft, id: string): void {
+	draft.selected.clear();
+	show(draft, id);
+}
+
+/**
+ * Selects a tab with the others and shows it, or lets a selected one go, as VS Code's Ctrl+click does.
+ * The only selected one stays.
+ */
+function toggleSelected(draft: FileTabsDraft, id: string): void {
+	if (!draft.selected.has(id)) {
+		show(draft, id);
+		draft.anchorId = id;
+		return;
+	}
+	if (draft.selected.size === 1) return;
+	draft.selected.delete(id);
+	if (draft.activeId !== id) return;
+	const next = draft.recent.find((other) => draft.selected.has(other));
+	if (next !== undefined) show(draft, next);
+}
+
+/**
+ * Selects every tab from the anchor to this one and shows it, as VS Code's Shift+click does, which lets
+ * the selected tabs go that adjoin the anchor on its other side.
+ */
+function extendSelection(draft: FileTabsDraft, id: string): void {
+	const anchorId = draft.anchorId ?? draft.activeId;
+	if (anchorId === null) return;
+	const from = indexOfTab(draft, anchorId);
+	const to = indexOfTab(draft, id);
+	const away = from < to ? -1 : 1;
+	for (let at = from + away; ; at += away) {
+		const beyond = draft.tabs[at];
+		if (beyond === undefined || !draft.selected.delete(beyond.id)) break;
+	}
+	const range = draft.tabs.slice(Math.min(from, to), Math.max(from, to) + 1);
+	for (const tab of range) draft.selected.add(tab.id);
+	draft.anchorId = anchorId;
+	show(draft, id);
+}
+
+function select(draft: FileTabsDraft, id: string, selection: FileTabSelection): void {
+	if (selection === 'extend') extendSelection(draft, id);
+	else if (selection === 'toggle') toggleSelected(draft, id);
+	else if (draft.selected.has(id)) show(draft, id);
+	else activate(draft, id);
 }
 
 /** Adds a tab to the row; in the recent order it follows the active tab until it becomes active. */
@@ -616,7 +703,10 @@ function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readon
 		case 'active': {
 			const activeId = draft.activeId;
 			if (activeId === null) return [];
-			if (!isStickyIndex(draft, indexOfTab(draft, activeId))) return [activeId];
+			if (!isStickyIndex(draft, indexOfTab(draft, activeId))) {
+				const others = nonSticky.filter((id) => id !== activeId && draft.selected.has(id));
+				return [activeId, ...others];
+			}
 			const next = draft.recent.find((id) => !isStickyIndex(draft, indexOfTab(draft, id)));
 			if (next !== undefined) activate(draft, next);
 			return [];
@@ -656,8 +746,10 @@ function renew(draft: FileTabsDraft, index: number, id: string, input: FileTabIn
 	const follow = (each: string): string => (each === tab.id ? id : each);
 	draft.tabs[index] = { ...tab, id, input };
 	if (draft.activeId === tab.id) draft.activeId = id;
+	if (draft.anchorId === tab.id) draft.anchorId = id;
 	if (draft.previewId === tab.id) draft.previewId = id;
 	draft.recent = draft.recent.map(follow);
+	draft.selected = new Set([...draft.selected].map(follow));
 	const pending = draft.pendingClose;
 	if (pending?.ids.includes(tab.id) === true) {
 		draft.pendingClose = { ...pending, ids: pending.ids.map(follow) };
@@ -727,6 +819,16 @@ function retarget(draft: FileTabsDraft, moves: readonly FileTabRetarget[]): void
 }
 
 /**
+ * The tabs a command run on a tab acts on, as VS Code's do: that tab, and where it is selected the
+ * others selected with it after it, left to right.
+ */
+export function selectedFileTabs(tabs: FileTabs, id: string): readonly FileTab[] {
+	const ids = tabs.selected.includes(id) ? tabs.selected : [];
+	const others = tabs.tabs.filter((tab) => tab.id !== id && ids.includes(tab.id));
+	return [...tabs.tabs.filter((tab) => tab.id === id), ...others];
+}
+
+/**
  * The tabs a close of `ids` asks about, as VS Code's group asks for its editors: each with unsaved
  * edits, except a change whose file or new file has its own tab open, which asks when it closes, and
  * one more change of a file already asked about.
@@ -749,10 +851,10 @@ export function unsavedFileTabs(
 }
 
 /**
- * A close of tabs without unsaved edits happens at once. Otherwise the first unsaved tab activates
- * so the person sees it behind the save question, and nothing closes until the decision: Cancel
- * keeps every tab, Don't Save closes them all after dropping the edits, and Save All closes the ones
- * that saved. One close waits at a time.
+ * A close of tabs without unsaved edits happens at once. Otherwise the first unsaved tab activates,
+ * unless it is the active one, so the person sees it behind the save question, and nothing closes until
+ * the decision: Cancel keeps every tab, Don't Save closes them all after dropping the edits, and Save
+ * All closes the ones that saved. One close waits at a time.
  */
 function requestClose(draft: FileTabsDraft, target: FileTabCloseTarget): readonly FileTabsEffect[] {
 	const ids = [...new Set(chooseClosing(draft, target))].filter((id) => indexOfTab(draft, id) >= 0);
@@ -763,7 +865,7 @@ function requestClose(draft: FileTabsDraft, target: FileTabCloseTarget): readonl
 		close(draft, ids);
 		return NO_EFFECTS;
 	}
-	activate(draft, first);
+	if (first !== draft.activeId) activate(draft, first);
 	draft.pendingClose = { ids, phase: 'deciding' };
 	return NO_EFFECTS;
 }
@@ -876,6 +978,9 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			break;
 		case 'tab-moved':
 			if (move(draft, event.id, event.index)) pin(draft, event.id);
+			break;
+		case 'tab-selected':
+			if (indexOfTab(draft, event.id) >= 0) select(draft, event.id, event.selection);
 			break;
 		case 'tab-restored':
 			restore(draft, event.input, event);
@@ -1040,10 +1145,12 @@ export function restoreFileTabs(snapshot: FileTabsSnapshot): FileTabs | null {
 	}
 	return {
 		activeId: active.id,
+		anchorId: null,
 		closed: [],
 		pendingClose: null,
 		previewId: preview?.id ?? null,
 		recent: [active.id, ...ids.filter((id) => id !== active.id)],
+		selected: [active.id],
 		stickyCount,
 		tabs,
 	};

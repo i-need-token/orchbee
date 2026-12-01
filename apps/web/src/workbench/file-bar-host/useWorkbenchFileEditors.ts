@@ -32,6 +32,7 @@ interface UseWorkbenchFileEditorsOptions {
 type OpenWith = Parameters<FileBarFileEditors['openWith']>;
 
 const CANCELLED: ActionResult<void> = { kind: 'cancelled' };
+const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 
 /** How an open names the editor that shows its file. */
 function shownIn(editor: NonNullable<Awaited<ReturnType<typeof pickFileEditor>>>['editor']) {
@@ -99,30 +100,42 @@ export function useWorkbenchFileEditors({
 		async (
 			context: ActionExecutionContext,
 			id: string,
-			{ id: tabId, input: { kind, resource } }: WorkbenchReopenedTab,
+			tabs: readonly WorkbenchReopenedTab[],
 			signal: AbortSignal,
 		): Promise<ActionResult<void>> => {
-			const picked = await pickEditor(id, resource, signal);
-			if (picked === null) return CANCELLED;
+			const reopened: {
+				readonly editor: NonNullable<Awaited<ReturnType<typeof pickEditor>>>['editor'];
+				readonly tab: WorkbenchReopenedTab;
+			}[] = [];
+			for (const tab of tabs) {
+				// VS Code asks for each tab in turn, and reopens none once a pick is cancelled.
+				const picked = await pickEditor(id, tab.input.resource, signal);
+				if (picked === null) return CANCELLED;
+				// The first shows in the end, as VS Code shows it.
+				reopened.unshift({ editor: picked.editor, tab });
+			}
 			context.markCommitted();
 			const { dispatch, store } = tabsOf(id);
 			const { activeId, previewId } = store.state.getState().tabs;
-			const { editor } = picked;
-			const result = await openFile(
-				{
-					...shownIn(editor),
-					before: tabId,
-					focus: true,
-					// VS Code keeps the tab unless it was an active preview.
-					preview: tabId === activeId && tabId === previewId,
-					resource,
-					workspaceId: id,
-				},
-				{ scope: actionScope, source: 'programmatic' },
-			).completion;
-			// A search editor is a tab of its own, whose file's other editors share one.
-			if ((editor === 'search-editor') !== (kind === 'search-file')) {
-				dispatch({ target: { ids: [tabId], kind: 'tabs' }, type: 'close-requested' });
+			let result: ActionResult<void> = UNCHANGED;
+			for (const { editor, tab } of reopened) {
+				const { kind, resource } = tab.input;
+				result = await openFile(
+					{
+						...shownIn(editor),
+						before: tab.id,
+						focus: true,
+						// VS Code keeps the tab unless it was an active preview.
+						preview: tab.id === activeId && tab.id === previewId,
+						resource,
+						workspaceId: id,
+					},
+					{ scope: actionScope, source: 'programmatic' },
+				).completion;
+				// A search editor is a tab of its own, whose file's other editors share one.
+				if ((editor === 'search-editor') !== (kind === 'search-file')) {
+					dispatch({ target: { ids: [tab.id], kind: 'tabs' }, type: 'close-requested' });
+				}
 			}
 			return result;
 		},
@@ -133,10 +146,7 @@ export function useWorkbenchFileEditors({
 		const { state } = tabsOf(workspaceId).store;
 		const shown = {
 			scope: actionScope,
-			tabOf: (id: string | undefined) => {
-				const { activeId, tabs } = state.getState().tabs;
-				return tabs.find((tab) => tab.id === (id ?? activeId));
-			},
+			tabs: () => state.getState().tabs,
 			typedRuntime,
 			workspaceId,
 		};
@@ -144,7 +154,7 @@ export function useWorkbenchFileEditors({
 			...registerWorkbenchFileComparisonActions({ ...shown, comparisons }),
 			registerWorkbenchReopenWithAction({
 				...shown,
-				reopen: (context, tab, signal) => reopenWith(context, workspaceId, tab, signal),
+				reopen: (context, tabs, signal) => reopenWith(context, workspaceId, tabs, signal),
 			}),
 		];
 		return () => {

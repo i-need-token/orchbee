@@ -17,7 +17,9 @@ import {
 	fileTabIcon,
 	fileTabPath,
 	isReadonlyFileTab,
+	selectedFileTabs,
 	splitFileTabPath,
+	type FileTab as FileTabRecord,
 } from '../../../../../../../model';
 import {
 	useFileOverlayHostChanges,
@@ -79,10 +81,10 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
  * hidden, so the row stays the height of the Tab bar; the wheel, a sideways swipe and the keys still
  * scroll it, and the active tab always scrolls into view. The keys move along the row and show each
  * tab they reach, and Enter or Space gives the keys to the content of the focused one. Each tab has
- * VS Code's tab menu, and a drag along the row moves a tab while the others slide out of its way; one
- * onto a terminal types its file's path there. Files dragged over the row show a line between the two
- * tabs they would open between. The row's free end has VS Code's tab bar menu, and a double-click
- * there opens a new text file.
+ * VS Code's tab menu, and a drag along the row moves a tab, or every selected one, while the others
+ * slide out of its way; one onto a terminal types its file's path there. Files dragged over the row
+ * show a line between the two tabs they would open between. The row's free end has VS Code's tab bar
+ * menu, and a double-click there opens a new text file.
  */
 export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -103,25 +105,38 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 		() => changes?.place() ?? null,
 	);
 	const descriptions = useMemo(() => fileTabDescriptions(tabs.tabs, place), [place, tabs.tabs]);
+	const giveKeys = useGiveActiveFileTabKeys(rowReference, tabs.activeId);
+	/** The tabs that a drag of one holds, itself included, left to right. */
+	const heldWith = (tabId: string): readonly FileTabRecord[] => {
+		const held = new Set(selectedFileTabs(tabs, tabId));
+		return tabs.tabs.filter((tab) => held.has(tab));
+	};
 	useFileTabDrag({
 		carry: (tabId) => {
-			const tab = tabs.tabs.find(({ id }) => id === tabId);
-			const file = tab === undefined ? null : fileTabFile(tab.input);
-			if (file === null || place === null) return null;
-			const { path } = file.resource;
-			// The overlay that shows it already has nothing to open.
-			const carried = { files: [], paths: [path], rules: place.rules, workspaceId };
-			return FILE_DRAG.carry(carried, splitFileTabPath(path).name);
+			const held = heldWith(tabId);
+			// A file and a diff of it are one path.
+			const paths = new Set(held.flatMap(({ input }) => fileTabFile(input)?.resource.path ?? []));
+			const pressed = held.find(({ id }) => id === tabId);
+			const [first] = paths;
+			if (pressed === undefined || first === undefined || place === null) return null;
+			const { name } = splitFileTabPath(fileTabPath(pressed.input));
+			return FILE_DRAG.carry(
+				// The overlay that shows them already has nothing to open.
+				{ files: [], paths: [...paths], rules: place.rules, workspaceId },
+				held.length === 1
+					? splitFileTabPath(first).name
+					: `${fileTabName(pressed, name, intl)} + ${intl.formatNumber(held.length - 1)}`,
+			);
 		},
-		handContentFocus,
+		giveKeys,
+		heldWith: (tabId) => heldWith(tabId).map(({ id }) => id),
 		listReference,
-		moveTab: (tabId, index) => commands.moveTab(tabId, index, 'pointer'),
+		moveTabs: (tabIds, before) => commands.moveTabs(tabIds, before, 'pointer'),
 		order,
 		platform,
 		rowReference,
 		tabs: tabs.tabs,
 	});
-	const giveKeys = useGiveActiveFileTabKeys(rowReference, tabs.activeId);
 	const handOffFocus = useFileTabFocusHandoff(rowReference, tabs.activeId, giveKeys);
 	useFileTabFocusRequest(rowReference, shown, tabs.activeId, giveKeys);
 	const menu = useFileTabMenu(rowReference, listReference, tabs.tabs, giveKeys);
@@ -154,6 +169,13 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 		if (tabs.activeId === null || !(tab instanceof HTMLElement)) return;
 		if (tab.matches('[role="tab"][data-active]')) handContentFocus(tabs.activeId, tab);
 	});
+	// VS Code's tabs let the others selected go as a press without their keys ends.
+	const onRelease = useMemoizedFn((alone: boolean) => {
+		if (alone && tabs.selected.length > 1 && tabs.activeId !== null) {
+			commands.selectTab(tabs.activeId, 'pointer');
+		}
+		giveKeys();
+	});
 	// VS Code's tab bar opens a new text file on a double-click on its free end, not on a tab.
 	const onDoubleClick = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
 		if (event.target === event.currentTarget) commands.newUntitledFile('pointer');
@@ -169,6 +191,7 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 			>
 				<div
 					aria-label={intl.formatMessage(fileOverlayMessages.tabsLabel)}
+					aria-multiselectable
 					className={styles['list']}
 					data-drop-edge={dropEdge === null ? undefined : ''}
 					ref={listReference}
@@ -200,10 +223,12 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 								path={fileTabTooltip(tab, name, intl)}
 								preview={tab.id === tabs.previewId}
 								readonly={isReadonlyFileTab(input)}
+								selected={tabs.selected.includes(tab.id)}
 								sticky={index < tabs.stickyCount}
 								tabId={tab.id}
 								unsaved={tab.unsaved}
 								onLeaveWithFocus={handOffFocus}
+								onRelease={onRelease}
 							/>
 						);
 					})}

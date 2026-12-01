@@ -29,6 +29,7 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected
+	| typeof WORKBENCH_ACTION_IDS.compareSelectedFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.copyFileOverlayTabPath
 	| typeof WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
@@ -56,6 +57,8 @@ type FileOverlayMenuItem =
 	| {
 			readonly actionId: FileOverlayTabMenuActionId;
 			readonly label: MessageDescriptor;
+			/** Greyed while several tabs are selected, as VS Code greys it in its menu alone. */
+			readonly singleOnly?: true;
 			readonly target: 'tab';
 			/** Shows only for a tab with unsaved edits, whose Action its keys run on any tab. */
 			readonly unsavedOnly?: true;
@@ -78,8 +81,8 @@ type FileOverlayTitleButtonItem = FileOverlayMenuItem & { readonly icon: Product
 /**
  * VS Code's tab menu as Orchbee offers it, `MenuId.EditorTitleContext`, group by group in VS Code's
  * order and labelled with VS Code's menu titles. The compare commands of one file are from the menu of
- * VS Code's Open Editors, which the tab row stands for; VS Code's tab menu compares two selected tabs,
- * in the group they take here.
+ * VS Code's Open Editors, which the tab row stands for, in the group where VS Code's tab menu compares
+ * two selected tabs.
  */
 const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 	{
@@ -98,6 +101,7 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 			{
 				actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight,
 				label: fileOverlayMessages.tabMenuCloseRight,
+				singleOnly: true,
 				target: 'tab',
 			},
 			{
@@ -124,6 +128,7 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 			{
 				actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
 				label: fileOverlayMessages.saveAs,
+				singleOnly: true,
 				target: 'tab',
 				unsavedOnly: true,
 			},
@@ -135,6 +140,11 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 			{
 				actionId: WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected,
 				label: fileExplorerMessages.compareWithSelected,
+				target: 'tab',
+			},
+			{
+				actionId: WORKBENCH_ACTION_IDS.compareSelectedFileOverlayTabs,
+				label: fileExplorerMessages.compareSelected,
 				target: 'tab',
 			},
 			{
@@ -180,11 +190,13 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 			{
 				actionId: WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
 				label: fileExplorerMessages.revealInOS,
+				singleOnly: true,
 				target: 'tab',
 			},
 			{
 				actionId: WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer,
 				label: fileSearchMessages.revealInExplorer,
+				singleOnly: true,
 				target: 'tab',
 			},
 		],
@@ -306,6 +318,8 @@ interface FileOverlayMenuOptions {
 	) => string;
 	/** Runs an item's Action and says a refusal or failure that no surface showed. */
 	readonly report: (source: ActionInvocationSource, start: () => ActionExecution<unknown>) => void;
+	/** Whether several tabs of the row are selected, whichever tab the menu is for. */
+	readonly severalSelected: boolean;
 	/** The Workbench's own scope, where the overlay's Actions resolve. */
 	readonly scope: ActionScope;
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
@@ -324,7 +338,8 @@ interface FileOverlayMenuOptions {
 /**
  * An item as its menu offers it now, greyed where its Action is disabled, as VS Code shows an item
  * whose precondition fails, and checked or not where the Action toggles; null while its Action is
- * hidden or not registered.
+ * hidden or not registered. A tab's item acts on the tabs selected with its own as well, where its
+ * Action acts on several.
  */
 function commandOf(
 	item: FileOverlayMenuItem,
@@ -333,6 +348,7 @@ function commandOf(
 		formatMessage,
 		report,
 		scope,
+		severalSelected,
 		shortcutLabelForAction,
 		tabId,
 		typedRuntime,
@@ -349,12 +365,14 @@ function commandOf(
 	} | null = null;
 	if (item.target === 'tab') {
 		if (tabId === null || (item.unsavedOnly === true && !unsaved)) return null;
-		const input = { tabId, workspaceId };
+		const input = { tabId, withSelected: true, workspaceId };
 		const resolved = typedRuntime.resolveAction(item.actionId, input, invocation);
 		if (resolved !== null && resolved.availability.kind !== 'hidden') {
 			offer = {
 				checked: resolved.availability.checked,
-				disabled: resolved.availability.kind === 'disabled',
+				disabled:
+					resolved.availability.kind === 'disabled' ||
+					(item.singleOnly === true && severalSelected),
 				run: () => report(source, () => typedRuntime.execute(item.actionId, input, invocation)),
 				values: resolved.descriptor.title.values,
 			};

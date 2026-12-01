@@ -33,8 +33,9 @@
  */
 
 /**
- * The context keys the menus read, by VS Code's names. Each is about the tab the menu is for: the
- * tab right-clicked, or the active tab for the title actions.
+ * The context keys the menus read, by VS Code's names. Each is about the tab the menu is for, the tab
+ * right-clicked or the active tab for the title actions, but those of the selected tabs, which are the
+ * row's, and of the selected rows of the Open Editors.
  */
 type VSCodeContextKey =
 	| 'activeEditorAvailableEditorIds'
@@ -47,8 +48,12 @@ type VSCodeContextKey =
 	| 'editorPartModal'
 	| 'editorTabsVisible'
 	| 'isFileSystemResource'
+	| 'listDoubleSelection'
 	| 'multipleEditorsSelectedInGroup'
-	| 'resourceSelectedForCompare';
+	| 'resourceSelectedForCompare'
+	| 'resourceSet'
+	| 'SelectedEditorsInGroupFileOrUntitledResourceContextKey'
+	| 'twoEditorsSelectedInGroup';
 
 export type VSCodeCondition =
 	| { readonly and: readonly VSCodeCondition[] }
@@ -143,9 +148,16 @@ export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'compareSelected',
 		group: '1_compare',
-		orchbee: { kind: 'excluded', reason: 'Selecting several tabs at once' },
+		orchbee: { action: 'file-overlay.tab.compare-selected', kind: 'offered' },
 		order: 30,
 		title: 'Compare Selected',
+		when: {
+			and: [
+				{ key: 'resourceSet' },
+				{ key: 'twoEditorsSelectedInGroup' },
+				{ key: 'SelectedEditorsInGroupFileOrUntitledResourceContextKey' },
+			],
+		},
 	},
 	{
 		command: 'workbench.action.chat.copySessionLink',
@@ -254,6 +266,7 @@ export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
 		group: '2_files',
 		orchbee: { action: 'file-overlay.tab.reveal-in-os', kind: 'offered' },
 		order: 0,
+		precondition: { not: { key: 'multipleEditorsSelectedInGroup' } },
 		title: 'Reveal in File Explorer',
 		when: {
 			or: [

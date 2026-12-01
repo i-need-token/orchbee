@@ -9,7 +9,7 @@ import {
 } from '@orchbee/actions';
 import { fileOverlayMessages } from '@orchbee/i18n';
 
-import { fileTabFile, type FileTab } from '../../file-overlay';
+import { fileTabFile, type FileTab, type FileTabs } from '../../file-overlay';
 import {
 	isFilePathWithin,
 	readFileSnapshot,
@@ -23,15 +23,19 @@ import {
 	type WorkbenchActionCatalog,
 	type WorkbenchFileOverlayTabInput,
 } from '../actions/workbench-action-ids';
+import { actedFileTabs, namedFileTab } from './file-overlay-tab-targets';
 
 interface RegisterWorkbenchFileTabPathActionsOptions {
-	readonly clipboard: Pick<Clipboard, 'writeText'>;
+	readonly clipboard: Pick<Clipboard, 'writeText'> & {
+		/** This computer's line break, which separates several paths. */
+		readonly lineBreak: '\n' | '\r\n';
+	};
 	/** Shows the Explorer with a file selected. */
 	readonly revealInExplorer: (resource: FileResource) => void;
 	readonly scope: ActionScope;
 	readonly sessions: Pick<FileSessionRegistry, 'hold'>;
-	/** The shown overlay's tab of this id, or its active one, now; undefined without such a tab. */
-	readonly tabOf: (id: string | undefined) => FileTab | undefined;
+	/** The shown overlay's tabs now. */
+	readonly tabs: () => FileTabs;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 	/** The Workspace whose overlay shows; a tab named in another one is not offered. */
 	readonly workspaceId: string;
@@ -65,16 +69,17 @@ function namedFile(tab: FileTab | undefined): FileResource | null {
 
 /**
  * VS Code's Copy Path and Copy Relative Path, and its Reveal in Explorer View, on a tab of the shown
- * Workspace's overlay: the one its menu is for, or the active one. The paths below the Workspace's
- * root, as it is when they run, are relative to it; a file outside it keeps its whole path and is not
- * in the Explorer, where VS Code reveals nothing either.
+ * Workspace's overlay: the one its menu is for, or the active one. A menu's Copy Path copies the files
+ * of the tabs selected with its tab too, one to a line. The paths below the Workspace's root, as it is
+ * when they run, are relative to it; a file outside it keeps its whole path and is not in the Explorer,
+ * where VS Code reveals nothing either.
  */
 export function registerWorkbenchFileTabPathActions({
 	clipboard,
 	revealInExplorer,
 	scope,
 	sessions,
-	tabOf,
+	tabs,
 	typedRuntime,
 	workspaceId,
 }: RegisterWorkbenchFileTabPathActionsOptions): readonly ActionDisposable[] {
@@ -85,7 +90,22 @@ export function registerWorkbenchFileTabPathActions({
 		mode: 'foreground',
 	} as const;
 	const tab = (input: WorkbenchFileOverlayTabInput): FileTab | undefined =>
-		input === undefined || input.workspaceId === workspaceId ? tabOf(input?.tabId) : undefined;
+		namedFileTab(tabs(), workspaceId, input);
+	/**
+	 * The files whose paths a copy takes, the named tab's first. VS Code copies a change's alone, leaves
+	 * changes out among several, and takes the active tab's alone from a key.
+	 */
+	const copied = (input: WorkbenchFileOverlayTabInput): readonly FileResource[] => {
+		const named = tab(input);
+		const file = namedFile(named);
+		if (named === undefined || file === null) return [];
+		if (input === undefined || named.input.kind === 'change') return [file];
+		const [, ...others] = actedFileTabs(tabs(), workspaceId, input);
+		return [
+			file,
+			...others.flatMap((other) => (other.input.kind === 'change' ? [] : (namedFile(other) ?? []))),
+		];
+	};
 	const offered = (file: unknown): ActionAvailability => (file === null ? HIDDEN : ENABLED);
 	/** The Workspace's root and path rules now; null once the execution or the wait for them ends. */
 	const snapshot = async (signal: AbortSignal) => {
@@ -98,11 +118,11 @@ export function registerWorkbenchFileTabPathActions({
 	};
 	const copy = async (
 		context: ActionExecutionContext,
-		text: string,
+		paths: readonly string[],
 	): Promise<ActionResult<void>> => {
 		context.markCommitted();
 		try {
-			await clipboard.writeText(text);
+			await clipboard.writeText(paths.join(clipboard.lineBreak));
 		} catch {
 			return { failure: { code: 'clipboard-write-failed' }, kind: 'failed' };
 		}
@@ -117,8 +137,8 @@ export function registerWorkbenchFileTabPathActions({
 				getAvailability: (_context, input) => offered(namedFile(tab(input))),
 				handler: {
 					execute: (context, input) => {
-						const file = namedFile(tab(input));
-						return file === null ? SCOPE_CHANGED : copy(context, file.path);
+						const paths = copied(input).map(({ path }) => path);
+						return paths.length === 0 ? SCOPE_CHANGED : copy(context, paths);
 					},
 				},
 				// VS Code parity: copyFilePath, and workbench.action.files.copyPathOfActiveFile.
@@ -135,14 +155,16 @@ export function registerWorkbenchFileTabPathActions({
 				getAvailability: (_context, input) => offered(namedFile(tab(input))),
 				handler: {
 					execute: async (context, input) => {
-						const file = namedFile(tab(input));
-						if (file === null) return SCOPE_CHANGED;
+						const paths = copied(input).map(({ path }) => path);
+						if (paths.length === 0) return SCOPE_CHANGED;
 						const read = await snapshot(context.signal);
 						if (read === null) return ROOT_UNAVAILABLE;
 						const { root, rules } = read;
 						return copy(
 							context,
-							root.state === 'none' ? file.path : relativeFilePath(file.path, root.path, rules),
+							root.state === 'none'
+								? paths
+								: paths.map((path) => relativeFilePath(path, root.path, rules)),
 						);
 					},
 				},

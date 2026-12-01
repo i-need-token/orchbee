@@ -24,7 +24,9 @@ import {
 	type FileOverlayOpenFile,
 	type FileOverlayRegistry,
 	type FileOverlayState,
+	type FileTab,
 	type FileTabOpenings,
+	type FileTabs,
 } from '../../file-overlay';
 import type { DesktopLocalFileHost, FileResource } from '../../file-session';
 import { isMarkdownPath } from '../../markdown-preview';
@@ -32,13 +34,13 @@ import type { WorkbenchQuickNavigateKeys } from '../components/workbench-search-
 import {
 	WORKBENCH_ACTION_IDS,
 	workbenchFileOverlayTabInput,
-	workbenchFileOverlayTabMoveInput,
-	workbenchFileOverlayTabTargetInput,
+	workbenchFileOverlayTabSelectInput,
 	workbenchNewUntitledFileInput,
 	workbenchTabPositionInput,
 	type WorkbenchActionCatalog,
 	type WorkbenchFileOverlayTabInput,
 } from '../actions/workbench-action-ids';
+import { actedFileTabs, namedFileTab } from './file-overlay-tab-targets';
 
 /** How the tab picker opens: the item active first, and whether held keys keep it open. */
 export interface FileTabPickOptions {
@@ -115,8 +117,6 @@ interface NamedFileTab {
 	readonly preview: boolean;
 	readonly sticky: boolean;
 }
-
-type FileTabs = FileOverlayState['tabs'];
 
 /** The Actions that show a tab they pick from the row by its place. */
 type PickedFileTabActionId =
@@ -204,45 +204,6 @@ const PICKED_FILE_TAB_ACTIONS: readonly PickedFileTabAction[] = [
 	},
 ];
 
-/** VS Code's Move Editor commands, which move the active tab along the row. */
-interface FileTabMove {
-	readonly id:
-		| typeof WORKBENCH_ACTION_IDS.moveFileOverlayTabLeft
-		| typeof WORKBENCH_ACTION_IDS.moveFileOverlayTabRight
-		| typeof WORKBENCH_ACTION_IDS.moveFileOverlayTabToEnd
-		| typeof WORKBENCH_ACTION_IDS.moveFileOverlayTabToStart;
-	/** The place the active tab moves to from its own in a row of `count` tabs; the ends stop it. */
-	readonly to: (index: number, count: number) => number;
-	readonly title: ActionMessageDescriptor;
-}
-
-const FILE_TAB_MOVES: readonly FileTabMove[] = [
-	{
-		// VS Code parity: workbench.action.moveEditorLeftInGroup.
-		id: WORKBENCH_ACTION_IDS.moveFileOverlayTabLeft,
-		to: (index) => index - 1,
-		title: fileOverlayMessages.moveEditorLeft,
-	},
-	{
-		// VS Code parity: workbench.action.moveEditorRightInGroup.
-		id: WORKBENCH_ACTION_IDS.moveFileOverlayTabRight,
-		to: (index) => index + 1,
-		title: fileOverlayMessages.moveEditorRight,
-	},
-	{
-		// VS Code parity: workbench.action.moveEditorToStart.
-		id: WORKBENCH_ACTION_IDS.moveFileOverlayTabToStart,
-		to: () => 0,
-		title: fileOverlayMessages.moveEditorToStart,
-	},
-	{
-		// VS Code parity: workbench.action.moveEditorToEnd.
-		id: WORKBENCH_ACTION_IDS.moveFileOverlayTabToEnd,
-		to: (_index, count) => count - 1,
-		title: fileOverlayMessages.moveEditorToEnd,
-	},
-];
-
 /** The Actions that list the tabs in the tab picker. */
 interface FileTabPickerAction {
 	readonly activation: FileTabPickOptions['activation'];
@@ -327,8 +288,9 @@ const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocke
  * The file overlay's Actions. They exist only in a window that offers the File Bar, for the shown
  * Workspace's overlay. Opening a file names that Workspace as well. A tab Action names its tab with
  * the Workspace that shows it, or without input takes the active tab, as VS Code's editor commands
- * take the active editor. Each is offered only while it has a tab to act on; one that VS Code shows
- * greyed in a tab's menu is disabled where VS Code's precondition fails.
+ * take the active editor; those that act on several tabs take the ones selected with it too. Each is
+ * offered only while it has a tab to act on; one that VS Code shows greyed in a tab's menu is disabled
+ * where VS Code's precondition fails.
  */
 export function registerWorkbenchFileOverlayActions({
 	dispatch,
@@ -347,24 +309,25 @@ export function registerWorkbenchFileOverlayActions({
 }: RegisterWorkbenchFileOverlayActionsOptions): readonly ActionDisposable[] {
 	// Aborts once the Actions go, as when another Workspace shows, so a pick still open ends with them.
 	const registered = new AbortController();
-	const namedTab = (input: WorkbenchFileOverlayTabInput): NamedFileTab | null => {
-		if (input !== undefined && input.workspaceId !== workspaceId) return null;
-		const { tabs } = getState();
-		const id = input?.tabId ?? tabs.activeId;
-		const index = tabs.tabs.findIndex((tab) => tab.id === id);
-		const tab = tabs.tabs[index];
-		return tab === undefined
-			? null
-			: { id: tab.id, preview: tabs.previewId === tab.id, sticky: index < tabs.stickyCount };
+	const factsOf = ({ id }: FileTab): NamedFileTab => {
+		const { previewId, stickyCount, tabs } = getState().tabs;
+		const index = tabs.findIndex((tab) => tab.id === id);
+		return { id, preview: previewId === id, sticky: index < stickyCount };
 	};
+	const namedTab = (input: WorkbenchFileOverlayTabInput): NamedFileTab | null => {
+		const tab = namedFileTab(getState().tabs, workspaceId, input);
+		return tab === undefined ? null : factsOf(tab);
+	};
+	/** Every tab an Action that acts on several takes, the named one first. */
+	const actedTabs = (input: WorkbenchFileOverlayTabInput): readonly NamedFileTab[] =>
+		actedFileTabs(getState().tabs, workspaceId, input).map(factsOf);
 	/**
 	 * The file that a tab shows, as VS Code takes an editor's primary side: a diff's right side. A list
 	 * of changes, a search editor without a file, or a version that only Git, Local History or the disk
 	 * holds, names none.
 	 */
 	const shownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
-		const id = namedTab(input)?.id;
-		const tab = getState().tabs.tabs.find((candidate) => candidate.id === id);
+		const tab = namedFileTab(getState().tabs, workspaceId, input);
 		if (tab === undefined) return null;
 		const shown = tab.input.kind === 'change' ? tab.input.right : tab.input;
 		return shown.kind === 'file' || shown.kind === 'search-file' ? shown.resource : null;
@@ -374,10 +337,10 @@ export function registerWorkbenchFileOverlayActions({
 		const file = shownFile(input);
 		return file !== null && isMarkdownPath(file.path) ? file : null;
 	};
-	/** Applies the event and says whether it changed the overlay. */
-	const apply = (event: FileOverlayEvent): ActionResult<void> => {
+	/** Applies the events and says whether they changed the overlay. */
+	const apply = (...events: readonly FileOverlayEvent[]): ActionResult<void> => {
 		const before = getState();
-		dispatch(event);
+		for (const event of events) dispatch(event);
 		return getState() === before ? { kind: 'unchanged' } : { kind: 'completed' };
 	};
 	const open = (input: Parameters<FileOverlayOpenFile>[0]): ActionResult<void> => {
@@ -555,51 +518,6 @@ export function registerWorkbenchFileOverlayActions({
 				}),
 			),
 		),
-		// A move that would pass an end of the row leaves the tab there, as VS Code's does.
-		...FILE_TAB_MOVES.map(({ id, to, title }) =>
-			typedRuntime.register(
-				scope,
-				defineAction({
-					category: VIEW_CATEGORY,
-					execution: rowExecution,
-					getAvailability: () => (namedTab(undefined) === null ? HIDDEN : ENABLED),
-					handler: {
-						execute: (context) => {
-							const { tabs } = getState();
-							const index = activeIndex(tabs);
-							const tab = tabs.tabs[index];
-							if (tab === undefined) return SCOPE_CHANGED;
-							context.markCommitted();
-							return apply({ id: tab.id, index: to(index, tabs.tabs.length), type: 'tab-moved' });
-						},
-					},
-					id,
-					input: noActionInput,
-					title,
-				}),
-			),
-		),
-		typedRuntime.register(
-			scope,
-			defineAction({
-				category: VIEW_CATEGORY,
-				execution: rowExecution,
-				getAvailability: (_context, input) => (namedTab(input) === null ? HIDDEN : ENABLED),
-				handler: {
-					execute: (context, input) => {
-						const tab = namedTab(input);
-						if (tab === null) return SCOPE_CHANGED;
-						context.markCommitted();
-						return apply({ id: tab.id, index: input.index, type: 'tab-moved' });
-					},
-				},
-				// VS Code parity: dragging a tab along the row, which moves it as its moveActiveEditor
-				// command does with a position.
-				id: WORKBENCH_ACTION_IDS.moveFileOverlayTab,
-				input: workbenchFileOverlayTabMoveInput,
-				title: fileOverlayMessages.moveEditor,
-			}),
-		),
 		typedRuntime.register(
 			scope,
 			defineAction({
@@ -692,12 +610,18 @@ export function registerWorkbenchFileOverlayActions({
 						const tab = namedTab(input);
 						if (tab === null) return SCOPE_CHANGED;
 						context.markCommitted();
-						return apply({ id: tab.id, type: 'tab-activated' });
+						const { id } = tab;
+						const { selection } = input;
+						return apply(
+							selection === undefined
+								? { id, type: 'tab-activated' }
+								: { id, selection, type: 'tab-selected' },
+						);
 					},
 				},
 				// No VS Code command names one editor; the nearest is workbench.action.openEditorAtIndex.
 				id: WORKBENCH_ACTION_IDS.selectFileOverlayTab,
-				input: workbenchFileOverlayTabTargetInput,
+				input: workbenchFileOverlayTabSelectInput,
 				title: fileOverlayMessages.showEditor,
 			}),
 		),
@@ -709,12 +633,12 @@ export function registerWorkbenchFileOverlayActions({
 				getAvailability: (_context, input) => (namedTab(input) === null ? HIDDEN : ENABLED),
 				handler: {
 					execute: (context, input) => {
-						const tab = namedTab(input);
-						if (tab === null) return SCOPE_CHANGED;
+						const ids = actedTabs(input).map((tab) => tab.id);
+						if (ids.length === 0) return SCOPE_CHANGED;
 						context.markCommitted();
-						// Without a named tab it is Close Editor from a key, which spares a sticky tab.
+						// Without a named tab it is Close Editor from a key, which spares sticky tabs.
 						return apply({
-							target: input === undefined ? { kind: 'active' } : { ids: [tab.id], kind: 'tabs' },
+							target: input === undefined ? { kind: 'active' } : { ids, kind: 'tabs' },
 							type: 'close-requested',
 						});
 					},
@@ -737,13 +661,10 @@ export function registerWorkbenchFileOverlayActions({
 				},
 				handler: {
 					execute: (context, input) => {
-						const tab = namedTab(input);
-						if (tab === null) return SCOPE_CHANGED;
+						const keepIds = actedTabs(input).map((tab) => tab.id);
+						if (keepIds.length === 0) return SCOPE_CHANGED;
 						context.markCommitted();
-						return apply({
-							target: { keepIds: [tab.id], kind: 'others' },
-							type: 'close-requested',
-						});
+						return apply({ target: { keepIds, kind: 'others' }, type: 'close-requested' });
 					},
 				},
 				// VS Code parity: workbench.action.closeOtherEditors.
@@ -843,18 +764,19 @@ export function registerWorkbenchFileOverlayActions({
 				category: VIEW_CATEGORY,
 				execution: tabExecution,
 				// VS Code's Keep Open is greyed for a tab that is not in preview, and left out while no file
-				// opens in preview.
+				// opens in preview. Its keys have no such precondition, and keep a selected preview.
 				getAvailability: (_context, input) => {
 					const tab = namedTab(input);
 					if (tab === null || !previews.previewsEnabled()) return HIDDEN;
-					return tab.preview ? ENABLED : DISABLED;
+					const asked = input === undefined ? actedTabs(input) : [tab];
+					return asked.some(({ preview }) => preview) ? ENABLED : DISABLED;
 				},
 				handler: {
 					execute: (context, input) => {
-						const tab = namedTab(input);
-						if (tab?.preview !== true) return SCOPE_CHANGED;
+						const kept = actedTabs(input).find(({ preview }) => preview);
+						if (kept === undefined) return SCOPE_CHANGED;
 						context.markCommitted();
-						return apply({ id: tab.id, type: 'tab-kept' });
+						return apply({ id: kept.id, type: 'tab-kept' });
 					},
 				},
 				// VS Code parity: workbench.action.keepEditor.
@@ -894,10 +816,10 @@ export function registerWorkbenchFileOverlayActions({
 				getAvailability: (_context, input) => (namedTab(input)?.sticky === true ? ENABLED : HIDDEN),
 				handler: {
 					execute: (context, input) => {
-						const tab = namedTab(input);
-						if (tab?.sticky !== true) return SCOPE_CHANGED;
+						const stuck = actedTabs(input).filter(({ sticky }) => sticky);
+						if (stuck.length === 0) return SCOPE_CHANGED;
 						context.markCommitted();
-						return apply({ id: tab.id, type: 'tab-unstuck' });
+						return apply(...stuck.map(({ id }) => ({ id, type: 'tab-unstuck' }) as const));
 					},
 				},
 				// VS Code parity: workbench.action.unpinEditor.
@@ -916,10 +838,10 @@ export function registerWorkbenchFileOverlayActions({
 					namedTab(input)?.sticky === false ? ENABLED : HIDDEN,
 				handler: {
 					execute: (context, input) => {
-						const tab = namedTab(input);
-						if (tab?.sticky !== false) return SCOPE_CHANGED;
+						const loose = actedTabs(input).filter(({ sticky }) => !sticky);
+						if (loose.length === 0) return SCOPE_CHANGED;
 						context.markCommitted();
-						return apply({ id: tab.id, type: 'tab-stuck' });
+						return apply(...loose.map(({ id }) => ({ id, type: 'tab-stuck' }) as const));
 					},
 				},
 				// VS Code parity: workbench.action.pinEditor.

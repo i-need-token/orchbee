@@ -11,7 +11,7 @@ import {
 } from '@orchbee/workbench-client-protocol';
 
 import type { ExplorerCreateActionCatalog } from '../../file-explorer-actions';
-import type { FileOverlayActionCatalog } from '../../file-overlay';
+import type { FileOverlayActionCatalog, FileTabSelection } from '../../file-overlay';
 import type { SearchEditorOpenActionCatalog } from '../../file-search-actions';
 import type { PanelFocusPosition } from '../components/workbench-panel-workspace/model/resolvePanelFocusByPosition';
 import { isWorkbenchWorktreeFailureCause } from '../model/workbench-worktree-failure';
@@ -116,6 +116,7 @@ export const WORKBENCH_ACTION_IDS = {
 	closeSavedFileOverlayTabs: 'file-overlay.tab.close-saved',
 	compareFileOverlayTabWithSaved: 'file-overlay.tab.compare-with-saved',
 	compareFileOverlayTabWithSelected: 'file-overlay.tab.compare-with-selected',
+	compareSelectedFileOverlayTabs: 'file-overlay.tab.compare-selected',
 	copyFileOverlayTabPath: 'file-overlay.tab.copy-path',
 	copyFileOverlayTabRelativePath: 'file-overlay.tab.copy-relative-path',
 	goBackInFileOverlay: 'file-overlay.history.back',
@@ -356,16 +357,29 @@ export interface WorkbenchSearchOpenInput {
 /** One file overlay tab, named with the Workspace whose overlay holds it. */
 export interface WorkbenchFileOverlayTabTargetInput {
 	readonly tabId: string;
+	/**
+	 * Takes the tabs selected with it as well, where it is selected, in an Action that acts on several, as
+	 * a tab's menu and buttons do.
+	 */
+	readonly withSelected?: boolean | undefined;
 	readonly workspaceId: string;
 }
 
 /** A named file overlay tab, or the active one without input. */
 export type WorkbenchFileOverlayTabInput = undefined | WorkbenchFileOverlayTabTargetInput;
 
-/** A file overlay tab and the place in its row that it moves to. */
-export interface WorkbenchFileOverlayTabMoveInput extends WorkbenchFileOverlayTabTargetInput {
-	/** The tab's place in the row once moved, from 0; a place past the row's end is its last. */
-	readonly index: number;
+/** File overlay tabs and the place in their row that they move to. */
+export interface WorkbenchFileOverlayTabMoveInput {
+	/** The tab they stand before once moved; null for the row's end. */
+	readonly before: string | null;
+	readonly tabIds: readonly string[];
+	readonly workspaceId: string;
+}
+
+/** A file overlay tab that shows, and what that makes of the tabs selected before it. */
+export interface WorkbenchFileOverlayTabSelectInput extends WorkbenchFileOverlayTabTargetInput {
+	/** Absent, the tab is the only one selected. */
+	readonly selection?: FileTabSelection | undefined;
 }
 
 /** Where a new file's tab opens: at the row's end, or right of the active tab without input. */
@@ -471,6 +485,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.compareSelectedFileOverlayTabs]: ActionSignature<WorkbenchFileOverlayTabTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyFileOverlayTabPath]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.goBackInFileOverlay]: ActionSignature<void>;
@@ -506,7 +521,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.saveFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.saveFileOverlayTabAs]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.saveFileOverlayTabWithoutFormatting]: ActionSignature<WorkbenchFileOverlayTabInput>;
-	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabTargetInput>;
+	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabSelectInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTabByPosition]: ActionSignature<WorkbenchTabPositionInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectFileOverlayTabForCompare]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.selectLastFileOverlayTab]: ActionSignature<void>;
@@ -584,6 +599,10 @@ export const workbenchAgentNavigateInput: ActionInputValidation<WorkbenchAgentNa
 
 function isRecord(input: unknown): input is Readonly<Record<string, unknown>> {
 	return typeof input === 'object' && input !== null && !Array.isArray(input);
+}
+
+function isId(value: unknown): value is string {
+	return typeof value === 'string' && value.length > 0;
 }
 
 function isWorkbenchSearchFilter(input: unknown): input is WorkbenchSearchFilter {
@@ -723,13 +742,10 @@ export const workbenchTabSetTargetInput: ActionInputValidation<WorkbenchTabSetTa
 
 function fileOverlayTabTarget(input: unknown): WorkbenchFileOverlayTabTargetInput | null {
 	if (!isRecord(input)) return null;
-	const { tabId, workspaceId } = input;
-	return typeof tabId === 'string' &&
-		tabId.length > 0 &&
-		typeof workspaceId === 'string' &&
-		workspaceId.length > 0
-		? { tabId, workspaceId }
-		: null;
+	const { tabId, withSelected, workspaceId } = input;
+	if (!isId(tabId) || !isId(workspaceId)) return null;
+	if (withSelected === undefined) return { tabId, workspaceId };
+	return typeof withSelected === 'boolean' ? { tabId, withSelected, workspaceId } : null;
 }
 
 export const workbenchFileOverlayTabTargetInput: ActionInputValidation<WorkbenchFileOverlayTabTargetInput> =
@@ -747,14 +763,29 @@ export const workbenchFileOverlayTabMoveInput: ActionInputValidation<WorkbenchFi
 	{
 		name: 'WorkbenchFileOverlayTabMoveInput',
 		parse: (input) => {
-			const target = fileOverlayTabTarget(input);
-			const index = isRecord(input) ? input['index'] : undefined;
-			return target !== null &&
-				typeof index === 'number' &&
-				Number.isSafeInteger(index) &&
-				index >= 0
-				? { data: { ...target, index }, success: true }
+			const { before, tabIds, workspaceId } = isRecord(input) ? input : {};
+			return (before === null || isId(before)) &&
+				Array.isArray(tabIds) &&
+				tabIds.every(isId) &&
+				isId(workspaceId)
+				? { data: { before, tabIds, workspaceId }, success: true }
 				: { code: 'expected-workbench-file-overlay-tab-move-input', success: false };
+		},
+	};
+
+export const workbenchFileOverlayTabSelectInput: ActionInputValidation<WorkbenchFileOverlayTabSelectInput> =
+	{
+		name: 'WorkbenchFileOverlayTabSelectInput',
+		parse: (input) => {
+			const target = fileOverlayTabTarget(input);
+			const selection = isRecord(input) ? input['selection'] : undefined;
+			return target !== null &&
+				(selection === undefined ||
+					selection === 'extend' ||
+					selection === 'keep' ||
+					selection === 'toggle')
+				? { data: { ...target, selection }, success: true }
+				: { code: 'expected-workbench-file-overlay-tab-select-input', success: false };
 		},
 	};
 

@@ -21,52 +21,64 @@ function at<Item>(items: readonly Item[], place: number): Item {
 	return item;
 }
 
-/** A row of tabs, the tab a drag holds, and where the pointer puts that tab's start. */
+/** A row of tabs, the tabs a drag holds, the pressed one of them, and where the pointer puts it. */
 const drag = fc
 	.array(fc.integer({ max: 240, min: 24 }), { maxLength: 12, minLength: 2 })
 	.chain((widths) =>
 		fc.record({
-			held: fc.nat({ max: widths.length - 1 }),
+			held: fc.subarray([...widths.keys()], { minLength: 1 }),
+			pressed: fc.nat(),
 			start: fc.integer({ max: 3200, min: -400 }),
 			widths: fc.constant(widths),
 		}),
-	);
+	)
+	.map(({ held, pressed, start, widths }) => ({
+		held,
+		pressed: at(held, pressed % held.length),
+		start,
+		widths,
+	}));
 
 describe('squeezeFileTabs', () => {
-	it('slides every other tab to the slot the shown move gives it, and keeps the held one in the row', () => {
+	it('slides every other tab to the slot the shown move gives it, and keeps the held ones together in the row', () => {
 		fc.assert(
-			fc.property(drag, ({ held, start, widths }) => {
+			fc.property(drag, ({ held, pressed, start, widths }) => {
 				const slots = layOut(widths);
-				const { index, offsets } = squeezeFileTabs(slots, held, start, GAP);
-				const order = widths.map((_width, place) => place).filter((place) => place !== held);
-				order.splice(index, 0, held);
+				const { index, offsets } = squeezeFileTabs(slots, held, pressed, start, GAP);
+				const order = [...widths.keys()].filter((place) => !held.includes(place));
+				order.splice(index, 0, ...held);
 				const moved = layOut(order.map((place) => at(widths, place)));
-				for (const [place, tab] of order.entries()) {
-					if (tab === held) continue;
-					// Released, the row stands where the drag showed it, so nothing jumps.
-					expect(at(slots, tab).start + at(offsets, tab)).toBe(at(moved, place).start);
-				}
-				const shown = at(slots, held).start + at(offsets, held);
+				const shown = (tab: number): number => at(slots, tab).start + at(offsets, tab);
+				const others = order.filter((tab) => !held.includes(tab));
+				// Released, the row stands where the drag showed it, so nothing jumps.
+				expect(others.map(shown)).toEqual(others.map((tab) => at(moved, order.indexOf(tab)).start));
+				const gathered = layOut(held.map((tab) => at(widths, tab)));
+				expect(held.map(shown)).toEqual(gathered.map((slot) => shown(at(held, 0)) + slot.start));
 				const last = at(slots, slots.length - 1);
-				expect(shown).toBeGreaterThanOrEqual(0);
-				expect(shown + at(widths, held)).toBeLessThanOrEqual(last.start + last.size);
+				const end = at(held, held.length - 1);
+				expect(shown(at(held, 0))).toBeGreaterThanOrEqual(0);
+				expect(shown(end) + at(widths, end)).toBeLessThanOrEqual(last.start + last.size);
 			}),
 		);
 	});
 
-	it('moves the held tab no nearer the start as the pointer goes on, and puts it back where it began', () => {
+	it('moves the held tabs no nearer the start as the pointer goes on, and keeps the others on their sides of the pressed one where it began', () => {
 		fc.assert(
-			fc.property(drag, fc.integer({ max: 400, min: 0 }), ({ held, start, widths }, step) => {
-				const slots = layOut(widths);
-				const here = squeezeFileTabs(slots, held, start, GAP);
-				expect(squeezeFileTabs(slots, held, start + step, GAP).index).toBeGreaterThanOrEqual(
-					here.index,
-				);
-				expect(squeezeFileTabs(slots, held, at(slots, held).start, GAP)).toEqual({
-					index: held,
-					offsets: widths.map(() => 0),
-				});
-			}),
+			fc.property(
+				drag,
+				fc.integer({ max: 400, min: 0 }),
+				({ held, pressed, start, widths }, step) => {
+					const slots = layOut(widths);
+					const here = squeezeFileTabs(slots, held, pressed, start, GAP);
+					expect(
+						squeezeFileTabs(slots, held, pressed, start + step, GAP).index,
+					).toBeGreaterThanOrEqual(here.index);
+					const began = squeezeFileTabs(slots, held, pressed, at(slots, pressed).start, GAP);
+					const others = [...widths.keys()].filter((place) => !held.includes(place));
+					expect(began.index).toBe(others.filter((place) => place < pressed).length);
+					expect(at(began.offsets, pressed)).toBe(0);
+				},
+			),
 		);
 	});
 });

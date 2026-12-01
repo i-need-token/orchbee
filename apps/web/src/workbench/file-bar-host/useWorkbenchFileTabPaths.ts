@@ -27,14 +27,14 @@ export function useWorkbenchFileTabPaths({
 		if (sessions === null || workspaceId === null) return undefined;
 		const { state } = workspaceTabs(workspaceId).store;
 		const registrations = registerWorkbenchFileTabPathActions({
-			clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
+			clipboard: {
+				lineBreak: navigator.platform.startsWith('Win') ? '\r\n' : '\n',
+				writeText: (text) => navigator.clipboard.writeText(text),
+			},
 			revealInExplorer,
 			scope: actionScope,
 			sessions,
-			tabOf: (id) => {
-				const { activeId, tabs } = state.getState().tabs;
-				return tabs.find((tab) => tab.id === (id ?? activeId));
-			},
+			tabs: () => state.getState().tabs,
 			typedRuntime,
 			workspaceId,
 		});

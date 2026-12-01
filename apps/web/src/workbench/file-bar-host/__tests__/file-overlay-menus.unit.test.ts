@@ -38,7 +38,8 @@ const CHOSEN = { kind: 'file', resource: { key: '/chosen.ts', path: '/chosen.ts'
 
 /**
  * The items Orchbee adds to VS Code's tab menu, where they stand among VS Code's: the compare commands
- * of VS Code's Open Editors, whose place the tab row has.
+ * of VS Code's Open Editors, whose place the tab row has, and which shows Compare Selected in their
+ * place while two of its rows are selected.
  */
 const ORCHBEE_ADDITIONS: readonly VSCodeMenuItem[] = [
 	{
@@ -47,7 +48,7 @@ const ORCHBEE_ADDITIONS: readonly VSCodeMenuItem[] = [
 		orchbee: { action: 'file-overlay.tab.compare-with-selected', kind: 'offered' },
 		order: 20,
 		title: 'Compare with Selected',
-		when: { key: 'resourceSelectedForCompare' },
+		when: { and: [{ key: 'resourceSelectedForCompare' }, { not: { key: 'listDoubleSelection' } }] },
 	},
 	{
 		command: 'selectForCompare',
@@ -55,6 +56,7 @@ const ORCHBEE_ADDITIONS: readonly VSCodeMenuItem[] = [
 		orchbee: { action: 'file-overlay.tab.select-for-compare', kind: 'offered' },
 		order: 30,
 		title: 'Select for Compare',
+		when: { not: { key: 'listDoubleSelection' } },
 	},
 ];
 
@@ -71,6 +73,9 @@ interface TabFacts {
 	readonly language: 'markdown' | 'typescript';
 	readonly last: boolean;
 	readonly preview: boolean;
+	/** Whether it is among the selected tabs of its row. */
+	readonly selected: boolean;
+	readonly selectedCount: number;
 	readonly sticky: boolean;
 }
 
@@ -113,7 +118,6 @@ function holds(condition: VSCodeCondition | undefined, facts: TabFacts): boolean
 	switch (condition.key) {
 		case 'activeEditorCannotClose':
 		case 'editorPartModal':
-		case 'multipleEditorsSelectedInGroup':
 			return false;
 		case 'activeEditorIsDirty':
 			return facts.dirty;
@@ -127,9 +131,17 @@ function holds(condition: VSCodeCondition | undefined, facts: TabFacts): boolean
 		case 'config.workbench.editor.enablePreview':
 		case 'editorTabsVisible':
 		case 'isFileSystemResource':
+		case 'resourceSet':
+		case 'SelectedEditorsInGroupFileOrUntitledResourceContextKey':
 			return true;
+		case 'listDoubleSelection':
+			return facts.selected && facts.selectedCount === 2;
+		case 'multipleEditorsSelectedInGroup':
+			return facts.selectedCount > 1;
 		case 'resourceSelectedForCompare':
 			return facts.chosen;
+		case 'twoEditorsSelectedInGroup':
+			return facts.selectedCount === 2;
 	}
 }
 
@@ -138,6 +150,8 @@ function expectedGroups(menu: readonly VSCodeMenuItem[], facts: TabFacts): Shown
 	const groups = new Map<string, ShownItem[]>();
 	for (const item of menu) {
 		if (item.orchbee.kind !== 'offered' || !holds(item.when, facts)) continue;
+		// VS Code shows it on a tab not selected as well, where it does nothing.
+		if (item.command === 'compareSelected' && !facts.selected) continue;
 		const shown = {
 			action: item.orchbee.action,
 			disabled: !holds(item.precondition, facts),
@@ -184,21 +198,18 @@ function createHarness() {
 		readIntl: () => intl,
 		tabsOf: () => ({ dispatch: () => undefined, store }),
 	});
-	const tabOf = (id: string | undefined) => {
-		const { activeId, tabs } = store.state.getState().tabs;
-		return tabs.find((tab) => tab.id === (id ?? activeId));
-	};
+	const tabs = () => store.state.getState().tabs;
 	registerWorkbenchFileComparisonActions({
 		comparisons,
 		scope,
-		tabOf,
+		tabs,
 		typedRuntime,
 		workspaceId: WORKSPACE_ID,
 	});
 	registerWorkbenchReopenWithAction({
 		reopen: () => Promise.resolve({ kind: 'cancelled' }),
 		scope,
-		tabOf,
+		tabs,
 		typedRuntime,
 		workspaceId: WORKSPACE_ID,
 	});
@@ -206,6 +217,7 @@ function createHarness() {
 	sessions.setRoot(WORKSPACE_ID, '/work');
 	registerWorkbenchFileTabPathActions({
 		clipboard: {
+			lineBreak: '\n',
 			writeText: (text) => {
 				copied.push(text);
 				return Promise.resolve();
@@ -214,7 +226,7 @@ function createHarness() {
 		revealInExplorer: ({ path }) => revealed.push(`explorer ${path}`),
 		scope,
 		sessions: new FileSessionRegistry(sessions),
-		tabOf,
+		tabs,
 		typedRuntime,
 		workspaceId: WORKSPACE_ID,
 	});
@@ -276,10 +288,11 @@ function createHarness() {
 			runs.push(start().completion);
 		},
 		scope,
+		severalSelected: tabs().selected.length > 1,
 		shortcutLabelForAction: () => undefined,
 		tabId,
 		typedRuntime,
-		unsaved: store.state.getState().tabs.tabs.find((tab) => tab.id === tabId)?.unsaved === true,
+		unsaved: tabs().tabs.find((tab) => tab.id === tabId)?.unsaved === true,
 		workspaceId: WORKSPACE_ID,
 	});
 	return {
@@ -296,8 +309,8 @@ function createHarness() {
 
 /**
  * Every row of up to three tabs, each opened in preview or not and with unsaved edits or not, with any
- * count pinned and a file to compare others with or none, and each tab of the row with what VS Code's
- * menus know of it.
+ * count pinned, any of them selected and a file to compare others with or none, and each tab of the
+ * row with what VS Code's menus know of it.
  */
 function* everyTab(): Generator<{
 	readonly facts: TabFacts;
@@ -327,20 +340,31 @@ function* everyTab(): Generator<{
 				for (const tab of store.state.getState().tabs.tabs.slice(0, stickyCount)) {
 					store.dispatch({ id: tab.id, type: 'tab-stuck' });
 				}
-				const { tabs } = store.state.getState();
 				for (const chosen of [false, true]) {
 					if (chosen) harness.comparisons.choose(WORKSPACE_ID, { side: CHOSEN });
-					for (const [index, tab] of tabs.tabs.entries()) {
-						const facts: TabFacts = {
-							chosen,
-							count: tabs.tabs.length,
-							dirty: tab.unsaved,
-							language: fileTabPath(tab.input).endsWith('.md') ? 'markdown' : 'typescript',
-							last: index === tabs.tabs.length - 1,
-							preview: tab.id === tabs.previewId,
-							sticky: index < tabs.stickyCount,
-						};
-						yield { facts, harness, tabId: tab.id };
+					// A file opened in preview replaced the preview before it.
+					const shown = store.state.getState().tabs.tabs.length;
+					for (let selectedMask = 1; selectedMask < 2 ** shown; selectedMask += 1) {
+						const { tabs } = store.state.getState();
+						const selected = tabs.tabs.filter((_tab, index) => (selectedMask & (1 << index)) !== 0);
+						for (const [index, { id }] of selected.entries()) {
+							if (index === 0) store.dispatch({ id, type: 'tab-activated' });
+							else store.dispatch({ id, selection: 'toggle', type: 'tab-selected' });
+						}
+						for (const [index, tab] of tabs.tabs.entries()) {
+							const facts: TabFacts = {
+								chosen,
+								count: tabs.tabs.length,
+								dirty: tab.unsaved,
+								language: fileTabPath(tab.input).endsWith('.md') ? 'markdown' : 'typescript',
+								last: index === tabs.tabs.length - 1,
+								preview: tab.id === tabs.previewId,
+								selected: selected.includes(tab),
+								selectedCount: selected.length,
+								sticky: index < tabs.stickyCount,
+							};
+							yield { facts, harness, tabId: tab.id };
+						}
 					}
 				}
 			}
@@ -372,7 +396,8 @@ describe('file overlay menus', () => {
 	it('shows VS Code’s title actions for every active tab: buttons, then More Actions by group', () => {
 		const mismatches: string[] = [];
 		for (const { facts, harness, tabId } of everyTab()) {
-			harness.store.dispatch({ id: tabId, type: 'tab-activated' });
+			// VS Code's title actions know nothing of the tabs selected with the active one.
+			if (!facts.selected || facts.selectedCount > 1) continue;
 			const { buttons, more } = harness.titleActions(tabId);
 			const shown = [
 				buttons.map((button) => ({
@@ -440,6 +465,62 @@ describe('file overlay menus', () => {
 			copied: ['/work/src/a.ts', 'src/a.ts', '/b.ts', '/b.ts'],
 			revealed: ['explorer /work/src/a.ts', 'system /work/src/a.ts', 'system /b.ts'],
 			tabs: ['/work/src/a.ts'],
+		});
+	});
+
+	it('acts on the tabs selected with the one right-clicked, that one first, and on no others', async () => {
+		const { copied, menu, opened, runs, store } = createHarness();
+		const open = (path: string) =>
+			store.dispatch({
+				input: { kind: 'file', resource: { key: path, path } },
+				preview: false,
+				type: 'file-opened',
+			});
+		for (const path of ['/work/src/a.ts', '/b.ts', '/work/c.ts', '/d.ts']) open(path);
+		const row = () => store.state.getState().tabs.tabs.map(({ input }) => fileTabPath(input));
+		const choose = async (path: string, id: string) => {
+			const { tabs } = store.state.getState().tabs;
+			const tabId = tabs.find(({ input }) => fileTabPath(input) === path)?.id ?? '';
+			const entry = menu(tabId).find((candidate) => candidate.id === id);
+			if (entry?.kind !== 'command' || entry.disabled) throw new Error(`No ${id} on ${path}.`);
+			entry.run();
+			await Promise.all(runs);
+		};
+		const select = (first: string, second: string) => {
+			open(first);
+			const { tabs } = store.state.getState().tabs;
+			const id = tabs.find(({ input }) => fileTabPath(input) === second)?.id ?? '';
+			store.dispatch({ id, selection: 'toggle', type: 'tab-selected' });
+		};
+		select('/work/src/a.ts', '/work/c.ts');
+		await choose('/work/c.ts', WORKBENCH_ACTION_IDS.copyFileOverlayTabPath);
+		await choose('/work/c.ts', WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath);
+		await choose('/b.ts', WORKBENCH_ACTION_IDS.copyFileOverlayTabPath);
+		await choose('/work/c.ts', WORKBENCH_ACTION_IDS.compareSelectedFileOverlayTabs);
+		await choose('/work/c.ts', WORKBENCH_ACTION_IDS.pinFileOverlayTab);
+		const pinned = row().slice(0, store.state.getState().tabs.stickyCount);
+		await choose('/work/src/a.ts', WORKBENCH_ACTION_IDS.unpinFileOverlayTab);
+		const unpinned = store.state.getState().tabs.stickyCount === 0;
+		await choose('/work/src/a.ts', WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs);
+		const kept = [...row()].sort();
+		for (const path of ['/b.ts', '/d.ts']) open(path);
+		select('/work/src/a.ts', '/work/c.ts');
+		await choose('/b.ts', WORKBENCH_ACTION_IDS.closeFileOverlayTab);
+		await choose('/work/src/a.ts', WORKBENCH_ACTION_IDS.closeFileOverlayTab);
+		expect({
+			compared: opened.map((input) => ('change' in input ? input.change.title : null)),
+			copied,
+			kept,
+			pinned,
+			tabs: row(),
+			unpinned,
+		}).toEqual({
+			compared: ['c.ts ↔ a.ts'],
+			copied: ['/work/c.ts\n/work/src/a.ts', 'c.ts\nsrc/a.ts', '/b.ts'],
+			kept: ['/work/c.ts', '/work/src/a.ts'],
+			pinned: ['/work/c.ts', '/work/src/a.ts'],
+			tabs: ['/d.ts'],
+			unpinned: true,
 		});
 	});
 });
