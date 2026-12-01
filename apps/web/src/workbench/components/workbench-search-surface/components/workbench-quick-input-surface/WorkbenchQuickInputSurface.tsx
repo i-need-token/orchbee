@@ -116,6 +116,11 @@ function QuickInputSession({
 	React.useLayoutEffect(() => {
 		if (selection !== null) field?.setSelectionRange(selection[0], selection[1]);
 	}, [field, selection]);
+	const inputId = session.kind === 'input' ? session.id : null;
+	// An input opens with its whole value selected, as VS Code's input box does.
+	React.useLayoutEffect(() => {
+		if (inputId !== null) field?.select();
+	}, [field, inputId]);
 	// The active item stays in sight as the list opens on it and as the keys move it, through a list
 	// longer than the view, with its section's label while it is the section's first.
 	React.useLayoutEffect(() => {
