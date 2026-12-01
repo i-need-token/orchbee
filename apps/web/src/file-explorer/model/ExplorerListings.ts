@@ -7,12 +7,12 @@ import {
 	type FileTreePort,
 	filePathChild,
 	filePathKey,
+	isExcludedByDefault,
 	isFilePathWithin,
 } from '../../file-session';
 import { ExplorerListError } from './ExplorerListError';
 import type { ExplorerItem } from './explorer-item';
 import { explorerItemComparer } from './explorerItemComparer';
-import { isExcludedByDefault } from './isExcludedByDefault';
 
 /** One folder's children as its latest listing reported them. */
 export interface ExplorerListing {

@@ -11,6 +11,7 @@ import {
 	filePathKey,
 	filePathName,
 	filePathParent,
+	isExcludedByDefault,
 	isFilePathWithin,
 } from '../../file-session';
 import { VirtualTreeModel } from '../../virtual-tree';
@@ -21,7 +22,6 @@ import { ExplorerListings } from './ExplorerListings';
 import { ExplorerTreeSource } from './ExplorerTreeSource';
 import type { ExplorerViewMemory } from './ExplorerViewMemory';
 import type { ExplorerItem } from './explorer-item';
-import { isExcludedByDefault } from './isExcludedByDefault';
 
 /** What the Explorer shows for its Workspace's root. */
 export type ExplorerTreeState =

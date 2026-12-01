@@ -8,7 +8,6 @@ import {
 	readFilePathRules,
 	type FileEntry,
 	type FilePathRules,
-	type FilePicker,
 	type FileResult,
 	type FileWorkspaceSession,
 } from '../../file-session';
@@ -16,6 +15,7 @@ import type {
 	WorkbenchQuickInputSessions,
 	WorkbenchQuickPickAcceptance,
 } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
+import { listPickerFolder } from './listPickerFolder';
 import {
 	saveAsFieldPath,
 	saveAsNameSelection,
@@ -56,22 +56,6 @@ type Kept = Extract<WorkbenchQuickPickAcceptance<SaveAsChoice>, { readonly kind:
 function folderPath(folder: string, rules: FilePathRules): string {
 	const root = rules.os === 'windows' ? 3 : 1;
 	return folder.length > root ? folder.slice(0, -1) : folder;
-}
-
-async function listFolder(
-	picker: FilePicker,
-	path: string,
-	signal: AbortSignal,
-): Promise<FileResult<readonly FileEntry[]>> {
-	const entries: FileEntry[] = [];
-	let cursor: string | null = null;
-	do {
-		const page = await picker.list(path, cursor, signal);
-		if (page.kind === 'error') return page;
-		entries.push(...page.value.entries);
-		cursor = page.value.cursor;
-	} while (cursor !== null);
-	return { kind: 'ok', value: entries };
 }
 
 /**
@@ -189,7 +173,7 @@ export async function pickSaveAsPath(
 		const key = filePathKey(folder, rules);
 		let listing = folders.get(key);
 		if (listing === undefined) {
-			listing = listFolder(picker, folder, signal).then((listed) => {
+			listing = listPickerFolder(picker, folder, signal).then((listed) => {
 				if (listed.kind === 'ok') settled.add(key);
 				else if (listed.error.code === 'cancelled') folders.delete(key);
 				else settled.add(key);

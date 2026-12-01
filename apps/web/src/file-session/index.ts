@@ -20,6 +20,7 @@ export {
 } from './file-record-storage';
 export type { FileRecordStorage, FileSessionScope } from './file-record-storage';
 export { fileRequestId } from './fileRequestId';
+export { isExcludedByDefault } from './isExcludedByDefault';
 export { readFilePathRules } from './readFilePathRules';
 export { readFileSnapshot } from './readFileSnapshot';
 export type {

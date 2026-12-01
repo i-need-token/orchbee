@@ -27,6 +27,7 @@ import {
 	useFileOverlayHostStore,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../contexts/file-overlay-host-store';
+import { useFileOverlayRowWheel } from '../../hooks/useFileOverlayRowWheel';
 import { fileTabDomId } from '../../utils/fileTabDomId';
 import { FileTab } from './components/file-tab/FileTab';
 import { FileTabMenu } from './components/file-tab-menu/FileTabMenu';
@@ -35,7 +36,6 @@ import { useFileTabFocusHandoff } from './hooks/useFileTabFocusHandoff';
 import { useFileTabFocusRequest } from './hooks/useFileTabFocusRequest';
 import { useFileTabMenu } from './hooks/useFileTabMenu';
 import { useFileTabReveal } from './hooks/useFileTabReveal';
-import { useFileTabRowWheel } from './hooks/useFileTabRowWheel';
 import { useGiveActiveFileTabKeys } from './hooks/useGiveActiveFileTabKeys';
 import { fileTabDescriptions, fileTabTooltip } from './utils/file-tab-row-labels';
 import styles from './FileTabRow.module.css';
@@ -94,7 +94,7 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 	const listReference = useRef<HTMLDivElement>(null);
 	// The tabs' ids in the row's order, which changes only as a tab opens, closes or moves.
 	const order = JSON.stringify(tabs.tabs.map((tab) => tab.id));
-	useFileTabRowWheel(rowReference);
+	useFileOverlayRowWheel(rowReference);
 	useFileTabReveal(rowReference, listReference, tabs.activeId, order);
 	const changes = useFileOverlayHostChanges();
 	const workspaceId = useFileOverlayHostWorkspaceId();

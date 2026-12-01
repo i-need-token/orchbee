@@ -1,13 +1,13 @@
 import { useEffect, type RefObject } from 'react';
 
-import { wheelEnvironment, wheelScrollDelta } from '../../../../../../../../../list-scrolling';
+import { wheelEnvironment, wheelScrollDelta } from '../../../../../../../list-scrolling';
 
 /**
- * Scrolls the row sideways by the vertical wheel, as VS Code's tabs turn the wheel's vertical delta
- * into horizontal scrolling. A sideways wheel, a trackpad's sideways swipe and Shift with the wheel
- * scroll the row natively; Control with the wheel is a zoom, which the row leaves alone.
+ * Scrolls a row sideways by the vertical wheel, as VS Code's tabs and breadcrumbs turn the wheel's
+ * vertical delta into horizontal scrolling. A sideways wheel, a trackpad's sideways swipe and Shift
+ * with the wheel scroll the row natively; Control with the wheel is a zoom, which the row leaves alone.
  */
-export function useFileTabRowWheel(rowReference: RefObject<HTMLElement | null>): void {
+export function useFileOverlayRowWheel(rowReference: RefObject<HTMLElement | null>): void {
 	useEffect(() => {
 		const row = rowReference.current;
 		const ownerWindow = row?.ownerDocument.defaultView ?? null;

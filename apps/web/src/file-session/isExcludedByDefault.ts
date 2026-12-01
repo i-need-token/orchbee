@@ -9,8 +9,9 @@ const DEFAULT_EXCLUDED_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether VS Code's default `files.exclude` hides an entry from the Explorer. Its `**` patterns name
- * the entry exactly, case included, on every platform, so `.GIT` and `.gitignore` show.
+ * Whether VS Code's default `files.exclude` hides an entry from the Explorer and from breadcrumbs. Its
+ * `**` patterns name the entry exactly, case included, on every platform, so `.GIT` and `.gitignore`
+ * show.
  */
 export function isExcludedByDefault(name: string): boolean {
 	return DEFAULT_EXCLUDED_NAMES.has(name);
