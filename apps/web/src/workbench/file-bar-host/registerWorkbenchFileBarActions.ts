@@ -16,6 +16,8 @@ import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/wo
 interface RegisterWorkbenchFileBarActionsOptions {
 	/** Shows the Search view with its search box filled from the selected text and focused. */
 	readonly findInFiles: () => void;
+	/** Shows the File Bar and focuses its active view. */
+	readonly focusFileBar: () => void;
 	/**
 	 * Moves to the match after or before the selected one: in the search editor that shows, or in the
 	 * Search view, which then shows and opens it, with the keys.
@@ -39,7 +41,7 @@ interface RegisterWorkbenchFileBarActionsOptions {
 	readonly scope: ActionScope;
 	/** Whether the Search view has results, or a search editor shows, which their matches' moves need. */
 	readonly searchHasResults: () => boolean;
-	/** Shows a view and focuses it, or returns focus to the terminal from that view when focused. */
+	/** Shows a view and focuses it, or returns focus from that view when focused. */
 	readonly showView: (view: FileBarViewId) => void;
 	readonly toggle: () => void;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
@@ -60,6 +62,7 @@ const SEARCH_CATEGORY = {
  */
 export function registerWorkbenchFileBarActions({
 	findInFiles,
+	focusFileBar,
 	focusSearchResult,
 	isVisible,
 	move,
@@ -124,6 +127,25 @@ export function registerWorkbenchFileBarActions({
 				id: WORKBENCH_ACTION_IDS.toggleFileBar,
 				input: noActionInput,
 				title: fileBarMessages.toggle,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: VIEW_CATEGORY,
+				execution,
+				getAvailability: () => ({ kind: 'enabled' }),
+				handler: {
+					execute: (context) => {
+						context.markCommitted();
+						focusFileBar();
+						return { kind: 'completed' };
+					},
+				},
+				// VS Code parity: workbench.action.focusSideBar, on the File Bar.
+				id: WORKBENCH_ACTION_IDS.focusFileBar,
+				input: noActionInput,
+				title: fileBarMessages.focus,
 			}),
 		),
 		typedRuntime.register(

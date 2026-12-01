@@ -1,6 +1,7 @@
 import type { FileBarMessageId } from '../en-US';
 
 export const zhCNFileBarMessages = {
+	'fileBar.actions.focus': '聚焦到文件栏',
 	'fileBar.actions.hide': '隐藏文件栏',
 	'fileBar.actions.moveLeft': '将文件栏向左移动',
 	'fileBar.actions.moveRight': '将文件栏向右移动',

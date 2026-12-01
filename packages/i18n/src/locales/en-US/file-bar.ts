@@ -1,4 +1,5 @@
 export const enUSFileBarMessages = {
+	'fileBar.actions.focus': 'Focus into File Bar',
 	'fileBar.actions.hide': 'Hide File Bar',
 	'fileBar.actions.moveLeft': 'Move File Bar Left',
 	'fileBar.actions.moveRight': 'Move File Bar Right',

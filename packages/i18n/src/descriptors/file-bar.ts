@@ -59,6 +59,10 @@ export const fileBarMessages = defineMessages({
 		'fileBar.tree.find.searchPlaceholder',
 		'Accessible name of a File Bar tree’s find input, and its placeholder while it highlights the matching rows, as VS Code’s tree find widget shows it.',
 	),
+	focus: message(
+		'fileBar.actions.focus',
+		'Action that shows the File Bar column and focuses its active view, as VS Code’s Focus into Primary Side Bar.',
+	),
 	hideFileBar: message(
 		'fileBar.actions.hide',
 		'Label of the button that hides the File Bar column while it shows.',
@@ -85,7 +89,7 @@ export const fileBarMessages = defineMessages({
 	),
 	showExplorer: message(
 		'fileBar.actions.showExplorer',
-		'Action that shows the File Bar’s Explorer view and focuses it, or returns focus to the terminal from the focused view.',
+		'Action that shows the File Bar’s Explorer view and focuses it, or returns focus from the focused view to the open file overlay or the terminal.',
 	),
 	showFileBar: message(
 		'fileBar.actions.show',
@@ -93,11 +97,11 @@ export const fileBarMessages = defineMessages({
 	),
 	showSearch: message(
 		'fileBar.actions.showSearch',
-		'Action that shows the File Bar’s Search view and focuses its search box, or returns focus to the terminal from the focused view.',
+		'Action that shows the File Bar’s Search view and focuses its search box, or returns focus from the focused view to the open file overlay or the terminal.',
 	),
 	showSourceControl: message(
 		'fileBar.actions.showSourceControl',
-		'Action that shows the File Bar’s Source Control view and focuses it, or returns focus to the terminal from the focused view.',
+		'Action that shows the File Bar’s Source Control view and focuses it, or returns focus from the focused view to the open file overlay or the terminal.',
 	),
 	sourceControl: message(
 		'fileBar.views.sourceControl',

@@ -266,6 +266,8 @@ interface UseWorkbenchFileBarOptions {
 	/** The window's modal dialog, where the overlay's staging asks about merge conflicts. */
 	readonly questions: Pick<WorkbenchQuestions, 'ask'>;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
+	/** Gives keyboard focus back to the open file overlay, or to the current terminal without one. */
+	readonly returnFocus: () => void;
 	/** The Workbench root, in which the File Bar opens over the terminal area. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
 	/**
@@ -348,6 +350,7 @@ export function useWorkbenchFileBar({
 	notifications,
 	questions,
 	reportActionOutcome,
+	returnFocus,
 	rootReference,
 	searchHasResults,
 	searchSeed,
@@ -516,28 +519,37 @@ export function useWorkbenchFileBar({
 			commit({ ...current, visible: true });
 			return;
 		}
-		// Focus inside the File Bar would leave with it, so it returns to the terminal first.
-		if (containsFocus(elementReference.current)) focusTerminal();
+		// Focus inside the File Bar would leave with it, so it returns first.
+		if (containsFocus(elementReference.current)) returnFocus();
 		commit({ ...current, visible: false });
 	});
-	// VS Code's Show Explorer, Show Search and Show Source Control: they show the view and focus it,
-	// and from the focused view they return focus to the terminal, as VS Code's return to the editor.
-	const showView = useMemoizedFn((view: FileBarViewId) => {
+	/** Shows a view, or the active one, and focuses it. */
+	const focusView = (activeView: FileBarViewId = layoutReference.current.activeView): void => {
 		const current = layoutReference.current;
-		if (shown && current.activeView === view && containsFocus(elementReference.current)) {
-			focusTerminal();
-			setOverlayOpen(false);
-			return;
-		}
 		if (!dockable) {
-			commit({ ...current, activeView: view });
+			commit({ ...current, activeView });
 			if (overlayShown) setViewFocusRequest((request) => request + 1);
 			else openOverlay();
 			return;
 		}
 		if (!current.visible) prepareShow();
-		commit({ ...current, activeView: view, visible: true });
+		commit({ ...current, activeView, visible: true });
 		setViewFocusRequest((request) => request + 1);
+	};
+	const focusFileBar = useMemoizedFn(() => focusView());
+	// VS Code's Show Explorer, Show Search and Show Source Control: they show the view and focus it,
+	// and from the focused view they return focus, as VS Code's return to the editor.
+	const showView = useMemoizedFn((view: FileBarViewId) => {
+		const focused =
+			shown &&
+			layoutReference.current.activeView === view &&
+			containsFocus(elementReference.current);
+		if (!focused) {
+			focusView(view);
+			return;
+		}
+		returnFocus();
+		setOverlayOpen(false);
 	});
 	/** Shows a view as VS Code's commands open one for an ask it takes, without focusing it first. */
 	const openView = (activeView: FileBarViewId): void => {
@@ -741,6 +753,7 @@ export function useWorkbenchFileBar({
 	React.useEffect(() => {
 		const registration = registerWorkbenchFileBarActions({
 			findInFiles,
+			focusFileBar,
 			focusSearchResult,
 			isVisible: shown,
 			move,
@@ -756,6 +769,7 @@ export function useWorkbenchFileBar({
 	}, [
 		actionScope,
 		findInFiles,
+		focusFileBar,
 		focusSearchResult,
 		move,
 		position,

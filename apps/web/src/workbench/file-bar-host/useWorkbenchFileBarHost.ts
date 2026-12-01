@@ -108,6 +108,7 @@ export function useWorkbenchFileBarHost({
 	// The File Bar's row controls first take the full tier of the overlay below off the File Bar; the
 	// overlay needs the File Bar's side, so it is built after the File Bar.
 	const uncoverFileBarViews = useMemoizedFn(() => fileOverlay.uncoverFileBar());
+	const returnFocus = useMemoizedFn(() => fileOverlay.focusFront());
 	// Find in Files searches for the selected text of the terminal with focus, as VS Code's terminal
 	// Search Workspace does, and otherwise for what the overlay's text editor gives, as VS Code's
 	// Find in Files does from its active editor.
@@ -149,6 +150,7 @@ export function useWorkbenchFileBarHost({
 		notifications,
 		questions,
 		reportActionOutcome: view.reportActionOutcome,
+		returnFocus,
 		rootReference: view.shortcutScopeReference,
 		searchHasResults,
 		searchSeed,

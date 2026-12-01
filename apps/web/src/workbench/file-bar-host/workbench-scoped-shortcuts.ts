@@ -64,6 +64,38 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'workbench.file-bar.toggle.in-file-bar',
 	},
+	// VS Code's keys for its Side Bar and the views in it, which elsewhere split the Panel, start an
+	// Agent or reset the terminal's font size.
+	fileBarFocus: {
+		actionId: WORKBENCH_ACTION_IDS.focusFileBar,
+		defaults: {
+			apple: [chord('Digit0', ['mod'])],
+			standard: [chord('Digit0', ['mod'])],
+		},
+		name: { message: fileBarMessages.focus },
+		scope: 'file-bar',
+		shortcutId: WORKBENCH_ACTION_IDS.focusFileBar,
+	},
+	fileBarShowExplorer: {
+		actionId: WORKBENCH_ACTION_IDS.showExplorer,
+		defaults: {
+			apple: [chord('KeyE', ['mod', 'shift'])],
+			standard: [chord('KeyE', ['mod', 'shift'])],
+		},
+		name: { message: fileBarMessages.showExplorer },
+		scope: 'file-bar',
+		shortcutId: WORKBENCH_ACTION_IDS.showExplorer,
+	},
+	fileBarShowSourceControl: {
+		actionId: WORKBENCH_ACTION_IDS.showSourceControl,
+		defaults: {
+			apple: [chord('KeyG', ['control', 'shift'])],
+			standard: [chord('KeyG', ['mod', 'shift'])],
+		},
+		name: { message: fileBarMessages.showSourceControl },
+		scope: 'file-bar',
+		shortcutId: WORKBENCH_ACTION_IDS.showSourceControl,
+	},
 	// VS Code's Show All Commands key, which opens Action search on Actions in place of Monaco's
 	// command palette.
 	actionsSearchInFileBar: {
