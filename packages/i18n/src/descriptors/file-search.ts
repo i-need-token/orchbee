@@ -11,9 +11,33 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.actions.addCursors',
 		'Action that opens the file of the focused row of the Search view’s results with a cursor at each of the file’s matches, as VS Code names it.',
 	),
+	copy: message(
+		'fileSearch.actions.copy',
+		'Action on a row of the Search view’s results that copies it as text: a match with its line and column, a file with its path and matches, or a folder with its files, as VS Code names it.',
+	),
+	copyAll: message(
+		'fileSearch.actions.copyAll',
+		'Action in the context menu of the Search view’s results that copies all of them as text, as VS Code names it.',
+	),
 	copyPath: message(
 		'fileSearch.actions.copyPath',
 		'Action in the context menu of a file or a folder in the Search view’s results that copies its full path, as VS Code names it.',
+	),
+	dismiss: message(
+		'fileSearch.actions.dismiss',
+		'Action on a row of the Search view’s results that takes it out of them and changes no file, as VS Code names it.',
+	),
+	excludeFileType: message(
+		'fileSearch.actions.excludeFileType',
+		'Action in the context menu of a file in the Search view’s results that adds files of its type to the files to exclude, as VS Code names it.',
+	),
+	excludeFolder: message(
+		'fileSearch.actions.excludeFolder',
+		'Action in the context menu of a folder in the Search view’s results that searches everywhere but in that folder, as VS Code names it.',
+	),
+	expandRecursively: message(
+		'fileSearch.actions.expandRecursively',
+		'Action in the context menu of a folder in the Search view’s results that expands it and everything in it, as VS Code names it.',
 	),
 	fileResults: message(
 		'fileSearch.quickOpen.fileResults',
@@ -43,6 +67,10 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.quickOpen.goToLineWithoutEditor',
 		'Shown in Quick Open after a typed colon, which goes to a line, while no text editor shows a file, as VS Code words it.',
 	),
+	includeFileType: message(
+		'fileSearch.actions.includeFileType',
+		'Action in the context menu of a file in the Search view’s results that adds files of its type to the files to include, worded exactly as VS Code names it.',
+	),
 	noResults: message(
 		'fileSearch.quickOpen.noResults',
 		'Shown in Quick Open when neither the recently opened files nor the Workspace’s files match what was typed, as VS Code words it.',
@@ -70,6 +98,10 @@ export const fileSearchMessages = defineMessages({
 	restrictToFolder: message(
 		'fileSearch.actions.restrictToFolder',
 		'Action in the context menu of a folder in the Search view’s results that searches in that folder alone, as VS Code names it.',
+	),
+	revealInExplorer: message(
+		'fileSearch.actions.revealInExplorer',
+		'Action in the context menu of a file in the Search view’s results that shows the Explorer with that file selected, as VS Code names it.',
 	),
 	searchFailed: message(
 		'fileSearch.quickOpen.searchFailed',

@@ -52,8 +52,9 @@ function noResultsMessage(searched: TextSearchInput): MessageDescriptor {
  * VS Code's messages between the search widgets and the results: how many results the search found
  * while it finds any, and whether it disregarded the exclude settings and ignore files, or, once it
  * ends without any, that it found none or was cancelled, with the link that searches again. A search
- * that ends adds its warnings, and screen readers hear how it ended, as VS Code announces it. After
- * Replace All, what it replaced shows alone until the next search.
+ * that ends adds its warnings, and screen readers hear how it ended, as VS Code announces it. Once
+ * rows are dismissed or replaced, only the count of what is left stays. After Replace All, what it
+ * replaced shows alone until the next search.
  */
 export function SearchMessages({
 	onEnableExcludes,
@@ -62,7 +63,7 @@ export function SearchMessages({
 	state,
 }: SearchMessagesProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { fileCount, phase, replaced, resultCount, searched } = state;
+	const { amended, fileCount, phase, replaced, resultCount, searched } = state;
 	const plain = (chunks: readonly ReactNode[]): ReactNode => chunks;
 	let head: ReactNode = null;
 	let announcement: ReactNode = null;
@@ -99,12 +100,14 @@ export function SearchMessages({
 						),
 					})
 				: count;
-		if (phase === 'complete' || phase === 'cancelled') {
+		if (!amended && (phase === 'complete' || phase === 'cancelled')) {
 			announcement = intl.formatMessage(fileSearchMessages.viewSearchReturned, {
 				files: fileCount,
 				results: resultCount,
 			});
 		}
+	} else if (amended) {
+		// VS Code says nothing more once every result was dismissed or replaced.
 	} else if (phase === 'cancelled') {
 		head = intl.formatMessage(fileSearchMessages.viewCancelled, {
 			again: (chunks: readonly ReactNode[]) => (
@@ -124,7 +127,7 @@ export function SearchMessages({
 		announcement = intl.formatMessage(message, { ...values, again: plain });
 	}
 	const warnings: string[] = [];
-	if (phase === 'complete' && replaced === null) {
+	if (phase === 'complete' && replaced === null && !amended) {
 		if (state.limitHit) warnings.push(intl.formatMessage(fileSearchMessages.viewLimitHit));
 		if (state.omittedLongLines > 0) {
 			warnings.push(

@@ -25,8 +25,9 @@ import {
 	type FileBarRowMenuEntry,
 	type FileBarViewId,
 } from '../../file-bar';
+import type { ExplorerRevealRequest } from '../../file-explorer';
 import type { SearchViewFind, SearchViewFindRequest, TextSearchSeed } from '../../file-search';
-import type { FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
+import type { FileResource, FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
 import type { SourceControlGitSessions } from '../../source-control';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActions';
@@ -94,11 +95,15 @@ interface WorkbenchFileBarContent {
 	readonly attachElement: (element: HTMLElement | null) => (() => void) | undefined;
 	/** The loaded column, or null while its chunk loads or after it failed to. */
 	readonly content: FileBarModule['FileBarColumn'] | null;
+	/** The latest ask to reveal a file in the Explorer; null before the first. */
+	readonly explorerReveal: ExplorerRevealRequest | null;
 	/** What the column says instead of its views when they could not load. */
 	readonly failure: string | null;
 	readonly label: string;
 	/** Selecting a view's toggle in the column. */
 	readonly onSelectView: (view: FileBarViewId) => void;
+	/** Shows the Explorer with a file selected: Reveal in Explorer View. */
+	readonly revealInExplorer: (resource: FileResource) => void;
 	/** The toggles row's menu as it opens. */
 	readonly rowMenu: () => readonly FileBarRowMenuEntry[];
 	/** Shows the Search view searching the folders given as files to include: Find in Folder. */
@@ -524,8 +529,38 @@ export function useWorkbenchFileBar({
 		commit({ ...current, activeView: view, visible: true });
 		setViewFocusRequest((request) => request + 1);
 	});
-	// Find in Files, Find in Folder and Focus Search Result show the Search view as VS Code's open it,
-	// without focusing it first, and leave the view to place the keys as it takes the ask.
+	/** Shows a view as VS Code's commands open one for an ask it takes, without focusing it first. */
+	const openView = (activeView: FileBarViewId): void => {
+		const current = layoutReference.current;
+		if (!dockable) {
+			commit({ ...current, activeView });
+			if (!overlayShown) {
+				closeSurfacesOverContent();
+				prepareShow();
+				setOverlayOpen(true);
+			}
+			return;
+		}
+		if (!current.visible) prepareShow();
+		commit({ ...current, activeView, visible: true });
+	};
+	const pendingReveal = React.useRef<FileResource | null>(null);
+	const [explorerReveal, setExplorerReveal] = React.useState<ExplorerRevealRequest | null>(null);
+	// Reveal in Explorer View leaves the Explorer to take the keys as it selects the file.
+	const revealInExplorer = useMemoizedFn((resource: FileResource) => {
+		pendingReveal.current = resource;
+		setExplorerReveal({
+			pending: () => pendingReveal.current !== null,
+			take: () => {
+				const taken = pendingReveal.current;
+				pendingReveal.current = null;
+				return taken;
+			},
+		});
+		openView('explorer');
+	});
+	// Find in Files, Find in Folder and Focus Search Result leave the Search view to place the keys as
+	// it takes the ask.
 	const pendingFind = React.useRef<SearchViewFind | null>(null);
 	const [searchFind, setSearchFind] = React.useState<SearchViewFindRequest | null>(null);
 	const find = useMemoizedFn((ask: SearchViewFind) => {
@@ -537,18 +572,7 @@ export function useWorkbenchFileBar({
 				return taken;
 			},
 		});
-		const current = layoutReference.current;
-		if (!dockable) {
-			commit({ ...current, activeView: 'search' });
-			if (!overlayShown) {
-				closeSurfacesOverContent();
-				prepareShow();
-				setOverlayOpen(true);
-			}
-			return;
-		}
-		if (!current.visible) prepareShow();
-		commit({ ...current, activeView: 'search', visible: true });
+		openView('search');
 	});
 	// VS Code's seed comes from outside its Search view: from inside, the boxes stay as they are.
 	const findOrReplaceInFiles = (replace: boolean): void => {
@@ -902,10 +926,12 @@ export function useWorkbenchFileBar({
 		activeView: layout.activeView,
 		attachElement,
 		content: load.kind === 'ready' ? load.module.FileBarColumn : null,
+		explorerReveal,
 		failure: load.kind === 'failed' ? intl.formatMessage(fileBarMessages.loadFailed) : null,
 		findInFolders,
 		label: intl.formatMessage(fileBarMessages.label),
 		onSelectView: selectView,
+		revealInExplorer,
 		rowMenu,
 		searchFind,
 		session,

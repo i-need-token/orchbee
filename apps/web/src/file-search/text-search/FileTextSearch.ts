@@ -20,7 +20,7 @@ import {
 	TextSearchReplacement,
 	type TextSearchInput,
 } from '../model';
-import { replaceTextSearch, type TextSearchReplaceTarget } from './replaceTextSearch';
+import { replaceTextSearch } from './replaceTextSearch';
 import { searchOpenTexts, type FileSearchOpenText } from './searchOpenTexts';
 import { textSearchFiles } from './text-search-files';
 import {
@@ -29,6 +29,7 @@ import {
 	type TextSearchFileResult,
 	type TextSearchGroup,
 	type TextSearchMatchRow,
+	type TextSearchTarget,
 } from './text-search-results';
 import { TextSearchReplaceUndo, type TextSearchFileChange } from './TextSearchReplaceUndo';
 
@@ -82,6 +83,11 @@ type TextSearchPhase = 'cancelled' | 'complete' | 'failed' | 'idle' | 'searching
 
 /** What the Search view shows. */
 export interface TextSearchState {
+	/**
+	 * Rows were dismissed or replaced since the last search, after which VS Code's messages only count
+	 * what is left.
+	 */
+	readonly amended: boolean;
 	/** Why the last search failed; null unless its phase is `failed`. */
 	readonly error: FileError | null;
 	readonly fileCount: number;
@@ -254,6 +260,7 @@ export class FileTextSearch {
 		this.#undo = options.session.capabilities.has('files-edit') ? options.undo : null;
 		this.#state = {
 			...NO_RESULTS,
+			amended: false,
 			error: null,
 			input: options.input,
 			invalidRegex: searchRegexError(options.input),
@@ -324,7 +331,7 @@ export class FileTextSearch {
 	 * start: the box hidden, no results, another replace running, or no files to write.
 	 */
 	async replace(
-		targets: readonly TextSearchReplaceTarget[] | 'all',
+		targets: readonly TextSearchTarget[] | 'all',
 		label: string,
 	): Promise<TextSearchReplaceOutcome | null> {
 		const state = this.#state;
@@ -403,6 +410,7 @@ export class FileTextSearch {
 		this.#publish({
 			...current,
 			...(same ? this.#kept(kept) : {}),
+			amended: current.amended || (same && changes.length > 0),
 			// What an earlier Replace All replaced is no longer what the results show.
 			replaced:
 				same && targets === 'all' && changes.length > 0
@@ -411,6 +419,45 @@ export class FileTextSearch {
 			replacing: false,
 		});
 		return outcome;
+	}
+
+	/**
+	 * Takes rows out of the results, as VS Code's Dismiss does. A running search goes on, and what it
+	 * finds later joins, in a dismissed file too.
+	 */
+	dismiss(targets: readonly TextSearchTarget[]): void {
+		if (this.#disposed || targets.length === 0) return;
+		const dropped = new Map(
+			targets.map(({ file, rows }) => [
+				file.key,
+				rows === null ? null : new Set(rows.map((row) => row.key)),
+			]),
+		);
+		const left = (file: TextSearchFileResult): readonly TextSearchMatchRow[] => {
+			const rows = dropped.get(file.key);
+			if (rows === undefined) return file.matches;
+			return rows === null ? [] : file.matches.filter((row) => !rows.has(row.key));
+		};
+		const found = this.#run?.files;
+		for (const key of dropped.keys()) {
+			const entry = found?.get(key);
+			if (found === undefined || entry === undefined) continue;
+			const matches = left(entry.file);
+			if (matches.length === 0) found.delete(key);
+			else found.set(key, { ...entry, file: { ...entry.file, matches } });
+		}
+		const kept = new Map(
+			this.#state.groups
+				.flatMap(({ files }) => files)
+				.filter((file) => dropped.has(file.key))
+				.map((file) => [file.key, left(file)]),
+		);
+		this.#publish({
+			...this.#state,
+			...this.#kept(kept),
+			amended: true,
+			replaced: null,
+		});
 	}
 
 	/**
@@ -557,6 +604,7 @@ export class FileTextSearch {
 		this.#publish({
 			...this.#state,
 			...(run.past ? {} : this.#results(run)),
+			amended: false,
 			error: null,
 			limitHit: false,
 			omittedLongLines: 0,
@@ -669,7 +717,7 @@ export class FileTextSearch {
 		this.#add(run, run.queue.splice(0));
 		this.#shownQuery = run.query;
 		const results = run.past ? { ...NO_RESULTS } : this.#results(run);
-		const base = { ...this.#state, ...results, progress: false, slow: false };
+		const base = { ...this.#state, ...results, amended: false, progress: false, slow: false };
 		if (ended.kind === 'cancelled') {
 			this.#publish({ ...base, error: null, limitHit: run.limitHit, phase: 'cancelled' });
 			return;
@@ -705,6 +753,7 @@ export class FileTextSearch {
 		this.#publish({
 			...this.#state,
 			...NO_RESULTS,
+			amended: false,
 			error: null,
 			input,
 			invalidRegex: searchRegexError(input),

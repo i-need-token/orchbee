@@ -23,6 +23,7 @@ export {
 export { resolveQuickOpenPath } from './resolveQuickOpenPath';
 export { compareSearchPaths } from './compareSearchPaths';
 export { describeFileFolder } from './describeFileFolder';
+export { searchFileTypeGlob, withSearchGlob } from './search-file-types';
 export { searchFolderIncludes } from './searchFolderIncludes';
 export { previewTextMatch, textSearchRowPreview } from './text-search-preview';
 export type { TextSearchRowPreview } from './text-search-preview';

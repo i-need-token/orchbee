@@ -18,6 +18,12 @@ export interface TreeKeyContext<K, T> {
 	 * reports whether it applied, as VS Code's Explorer cancels a cut there.
 	 */
 	readonly escape?: (() => boolean) | undefined;
+	/**
+	 * Whether the selection goes along as a key moves focus, VS Code's `selectionNavigation`: while it
+	 * holds the focused row alone, or nothing is focused or selected, the row focus reaches becomes it
+	 * and opens, and Escape leaves the focused row of several selected.
+	 */
+	readonly selectionNavigation?: boolean | undefined;
 }
 
 /** Whether a key that moves focus may land on a row. */
@@ -41,31 +47,33 @@ const SCROLL_STEP = 10;
 export function runTreeKeyCommand<K, T>(
 	viewport: TreeViewport<K, T>,
 	command: TreeKeyCommand,
-	{ escape, find, open }: TreeKeyContext<K, T>,
+	{ escape, find, open, selectionNavigation }: TreeKeyContext<K, T>,
 ): boolean {
 	const count = viewport.model.rowCount;
 	const allows: FocusFilter<K, T> = find?.allowsFocus ?? anyRow;
+	const along = selectionNavigation === true ? open : null;
+	const go = (index: number): true => navigate(viewport, index, along);
 	switch (command) {
 		case 'focusNext':
-			return navigate(viewport, nextIndex(viewport, allows));
+			return go(nextIndex(viewport, allows));
 		case 'focusPrevious':
-			return navigate(viewport, previousIndex(viewport, allows));
+			return go(previousIndex(viewport, allows));
 		case 'focusAnyDown':
-			return navigate(viewport, nextIndex(viewport, anyRow));
+			return go(nextIndex(viewport, anyRow));
 		case 'focusAnyUp':
-			return navigate(viewport, previousIndex(viewport, anyRow));
+			return go(previousIndex(viewport, anyRow));
 		case 'focusFirst':
-			return navigate(viewport, allowedFrom(viewport, 0, allows));
+			return go(allowedFrom(viewport, 0, allows));
 		case 'focusAnyFirst':
-			return navigate(viewport, count > 0 ? 0 : -1);
+			return go(count > 0 ? 0 : -1);
 		case 'focusLast':
-			return navigate(viewport, allowedBefore(viewport, count - 1, allows));
+			return go(allowedBefore(viewport, count - 1, allows));
 		case 'focusAnyLast':
-			return navigate(viewport, count - 1);
+			return go(count - 1);
 		case 'focusPageDown':
-			return navigate(viewport, pageDownIndex(viewport, allows));
+			return go(pageDownIndex(viewport, allows));
 		case 'focusPageUp':
-			return navigate(viewport, pageUpIndex(viewport, allows));
+			return go(pageUpIndex(viewport, allows));
 		case 'previousSegment':
 			return focusSegment(viewport, (index) => index - 1);
 		case 'nextSegment':
@@ -79,12 +87,12 @@ export function runTreeKeyCommand<K, T>(
 		case 'expandSelectionUp':
 			return expandSelection(viewport, previousIndex(viewport, allows), open);
 		case 'collapse':
-			return collapseOrFocusParent(viewport);
+			return collapseOrFocusParent(viewport, go);
 		case 'collapseAll':
 			viewport.model.collapseAll();
 			return true;
 		case 'expand':
-			return expandOrFocusChild(viewport);
+			return expandOrFocusChild(viewport, go);
 		case 'select':
 			return select(viewport, false, open);
 		case 'toggleExpand':
@@ -94,7 +102,7 @@ export function runTreeKeyCommand<K, T>(
 		case 'toggleSelection':
 			return toggleSelection(viewport);
 		case 'clear':
-			return escape?.() === true || clear(viewport.model);
+			return escape?.() === true || clear(viewport, along);
 		case 'scrollUp':
 			if (viewport.scrollTop === 0) return false;
 			viewport.scrollTo(viewport.scrollTop - SCROLL_STEP);
@@ -163,11 +171,27 @@ function focusSegment<K, T>(
 	return true;
 }
 
-/** VS Code's `navigate`: focuses the row, if any, then scrolls focus into sight and anchors it. */
-function navigate<K, T>(viewport: TreeViewport<K, T>, index: number): true {
+/**
+ * VS Code's `navigate`: focuses the row, if any, then scrolls focus into sight and anchors it. With
+ * `along`, a selection of the focused row alone, or none while nothing is focused, goes along, and
+ * the row focus reaches opens.
+ */
+function navigate<K, T>(
+	viewport: TreeViewport<K, T>,
+	index: number,
+	along: OpenTreeRow<K, T> | null,
+): true {
 	const { model } = viewport;
+	const { focus: from, selection } = model;
+	const follows =
+		along !== null &&
+		(from === null ? selection.size === 0 : selection.size === 1 && selection.has(from));
 	if (index >= 0) model.setFocus(model.rowAt(index).key);
 	const focus = model.focus;
+	if (follows && focus !== null && focus !== from) {
+		model.setSelection([focus]);
+		openSoleSelection(viewport, along);
+	}
 	if (focus !== null) model.reveal(focus);
 	model.setAnchor(focus);
 	return true;
@@ -318,7 +342,10 @@ function openSoleSelection<K, T>(viewport: TreeViewport<K, T>, open: OpenTreeRow
 }
 
 /** VS Code's Left: collapses the focused row, or focuses its parent when it cannot collapse. */
-function collapseOrFocusParent<K, T>(viewport: TreeViewport<K, T>): boolean {
+function collapseOrFocusParent<K, T>(
+	viewport: TreeViewport<K, T>,
+	go: (index: number) => true,
+): boolean {
 	const row = focusedRow(viewport);
 	if (row === null) return false;
 	if (row.collapsible && !row.collapsed) {
@@ -326,11 +353,14 @@ function collapseOrFocusParent<K, T>(viewport: TreeViewport<K, T>): boolean {
 		return true;
 	}
 	if (row.parent === null) return false;
-	return navigate(viewport, viewport.model.indexOf(row.parent.key));
+	return go(viewport.model.indexOf(row.parent.key));
 }
 
 /** VS Code's Right: expands the focused row, or focuses its first child when it is expanded. */
-function expandOrFocusChild<K, T>(viewport: TreeViewport<K, T>): boolean {
+function expandOrFocusChild<K, T>(
+	viewport: TreeViewport<K, T>,
+	go: (index: number) => true,
+): boolean {
 	const row = focusedRow(viewport);
 	if (row === null) return false;
 	if (row.collapsible && row.collapsed) {
@@ -338,7 +368,7 @@ function expandOrFocusChild<K, T>(viewport: TreeViewport<K, T>): boolean {
 		return true;
 	}
 	if (row.visibleDescendantCount === 0) return false;
-	return navigate(viewport, viewport.focusIndex + 1);
+	return go(viewport.focusIndex + 1);
 }
 
 /**
@@ -420,14 +450,23 @@ function toggleSelection<K, T>(viewport: TreeViewport<K, T>): true {
 }
 
 /**
- * VS Code's Escape: clears a selection of several rows, or else the selection and focus, and the
- * anchor; with neither, it leaves the key alone.
+ * VS Code's Escape: clears a selection of several rows, or with `along` leaves the focused one of
+ * them and opens it, or else clears the selection and focus, and the anchor; with neither, it leaves
+ * the key alone.
  */
-function clear<K, T>(model: VirtualTreeModel<K, T>): boolean {
-	if (model.selection.size === 0 && model.focus === null) return false;
-	const several = model.selection.size > 1;
-	model.setSelection([]);
-	if (!several) model.setFocus(null);
+function clear<K, T>(viewport: TreeViewport<K, T>, along: OpenTreeRow<K, T> | null): boolean {
+	const { model } = viewport;
+	const { focus, selection } = model;
+	if (selection.size === 0 && focus === null) return false;
+	if (selection.size <= 1) {
+		model.setSelection([]);
+		model.setFocus(null);
+	} else if (along === null || focus === null) {
+		model.setSelection([]);
+	} else {
+		model.setSelection([focus]);
+		openSoleSelection(viewport, along);
+	}
 	model.setAnchor(null);
 	return true;
 }

@@ -15,8 +15,11 @@ export interface TextSearchMatchRow {
 	readonly context: string;
 	/** Unique within its file. */
 	readonly key: string;
-	/** The whole line the row shows part of, which its accessible name quotes. */
-	readonly line: string;
+	/**
+	 * The whole lines the match lies in, which Copy copies: the first is the one its row shows part of
+	 * and its accessible name quotes.
+	 */
+	readonly lines: readonly string[];
 	/** The matched text as the preview carries it, its lines joined by line feeds. */
 	readonly matched: string;
 	readonly preview: TextSearchRowPreview;
@@ -66,7 +69,7 @@ export function textSearchFileResult(
 			rows.set(key, {
 				context: match.preview,
 				key,
-				line: lines[range.preview[0]] ?? '',
+				lines: lines.slice(range.preview[0], range.preview[2] + 1),
 				matched,
 				preview: textSearchRowPreview(lines, range),
 				range: range.source,
@@ -76,6 +79,13 @@ export function textSearchFileResult(
 		}
 	}
 	return { key: filePathKey(file.path, rules), matches: [...rows.values()], path: file.path };
+}
+
+/** Some of a file's results, which a replace replaces or Dismiss takes out. */
+export interface TextSearchTarget {
+	readonly file: TextSearchFileResult;
+	/** Its rows, in the file's order; null for all of them. */
+	readonly rows: readonly TextSearchMatchRow[] | null;
 }
 
 /** Orders a file's rows by where they start in it. */

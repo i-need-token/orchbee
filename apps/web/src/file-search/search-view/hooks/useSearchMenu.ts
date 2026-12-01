@@ -19,9 +19,19 @@ const SEARCH_MENU = [
 		{ id: FILE_SEARCH_ACTION_IDS.replace, title: fileSearchMessages.viewReplace },
 		{ id: FILE_SEARCH_ACTION_IDS.replaceAllInFile, title: fileSearchMessages.viewReplaceAll },
 		{ id: FILE_SEARCH_ACTION_IDS.replaceAllInFolder, title: fileSearchMessages.viewReplaceAll },
+		{ id: FILE_SEARCH_ACTION_IDS.dismiss, title: fileSearchMessages.dismiss },
 		{ id: FILE_SEARCH_ACTION_IDS.restrictToFolder, title: fileSearchMessages.restrictToFolder },
+		{ id: FILE_SEARCH_ACTION_IDS.excludeFolder, title: fileSearchMessages.excludeFolder },
+		{ id: FILE_SEARCH_ACTION_IDS.expandRecursively, title: fileSearchMessages.expandRecursively },
+		{ id: FILE_SEARCH_ACTION_IDS.excludeFileType, title: fileSearchMessages.excludeFileType },
+		{ id: FILE_SEARCH_ACTION_IDS.includeFileType, title: fileSearchMessages.includeFileType },
 	],
-	[{ id: FILE_SEARCH_ACTION_IDS.copyPath, title: fileSearchMessages.copyPath }],
+	[
+		{ id: FILE_SEARCH_ACTION_IDS.copy, title: fileSearchMessages.copy },
+		{ id: FILE_SEARCH_ACTION_IDS.copyPath, title: fileSearchMessages.copyPath },
+		{ id: FILE_SEARCH_ACTION_IDS.copyAll, title: fileSearchMessages.copyAll },
+	],
+	[{ id: FILE_SEARCH_ACTION_IDS.revealInExplorer, title: fileSearchMessages.revealInExplorer }],
 ] as const;
 
 /** Runs an Action chosen from the menu and says its refusal or failure. */

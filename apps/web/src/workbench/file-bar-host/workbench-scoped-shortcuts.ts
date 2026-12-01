@@ -575,6 +575,26 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'widget:search',
 		shortcutId: FILE_SEARCH_ACTION_IDS.copyPath,
 	},
+	searchCopy: {
+		actionId: FILE_SEARCH_ACTION_IDS.copy,
+		defaults: {
+			apple: [chord('KeyC', ['mod'])],
+			standard: [chord('KeyC', ['mod'])],
+		},
+		name: { message: fileSearchMessages.copy },
+		scope: 'widget:search',
+		shortcutId: FILE_SEARCH_ACTION_IDS.copy,
+	},
+	searchDismiss: {
+		actionId: FILE_SEARCH_ACTION_IDS.dismiss,
+		defaults: {
+			apple: [chord('Backspace', ['mod'])],
+			standard: [chord('Delete', [])],
+		},
+		name: { message: fileSearchMessages.dismiss },
+		scope: 'widget:search',
+		shortcutId: FILE_SEARCH_ACTION_IDS.dismiss,
+	},
 	searchRestrictToFolder: {
 		actionId: FILE_SEARCH_ACTION_IDS.restrictToFolder,
 		defaults: {

@@ -38,6 +38,7 @@ export function FileBarColumn({
 	activeFile,
 	activeView,
 	atWindowEnd,
+	explorerReveal,
 	fileOperations,
 	findInFolders,
 	gitSessions,
@@ -54,6 +55,7 @@ export function FileBarColumn({
 	quickInput,
 	reportActionOutcome,
 	returnToTerminal,
+	revealInExplorer,
 	rowMenu,
 	searchFind,
 	searchViews,
@@ -157,6 +159,7 @@ export function FileBarColumn({
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
 							activeFile={activeFile}
+							explorerReveal={explorerReveal}
 							fileOperations={fileOperations}
 							findInFolders={findInFolders}
 							localFileHost={localFileHost}
@@ -192,6 +195,7 @@ export function FileBarColumn({
 							ref={searchReference}
 							reportActionOutcome={reportActionOutcome}
 							returnToTerminal={returnToTerminal}
+							revealInExplorer={revealInExplorer}
 							session={session}
 							shortcutLabelForAction={shortcutLabelForAction}
 							shown={activeView === 'search'}

@@ -647,6 +647,7 @@ export function Workbench({
 								? fileBarView.fileBar.position === 'right'
 								: fileBarOverlay.atWindowEnd
 						}
+						explorerReveal={fileBarContent.explorerReveal}
 						fileOperations={fileBarView.fileOperations}
 						findInFolders={fileBarContent.findInFolders}
 						gitSessions={fileBarView.gitSessions}
@@ -671,6 +672,7 @@ export function Workbench({
 						quickInput={fileBarView.quickInput}
 						reportActionOutcome={view.reportActionOutcome}
 						returnToTerminal={view.returnToTerminal}
+						revealInExplorer={fileBarContent.revealInExplorer}
 						rowMenu={fileBarContent.rowMenu}
 						searchFind={fileBarContent.searchFind}
 						searchViews={fileBarView.searchViews}

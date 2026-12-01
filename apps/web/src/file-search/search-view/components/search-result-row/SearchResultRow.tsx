@@ -18,19 +18,21 @@ const TITLE_MAXIMUM = 999;
 /** The characters past the match's end that VS Code's match name quotes. */
 const NAME_TRAILING = 150;
 
-/** A row's inline Replace, or Replace All for a file or a folder, while replace is active. */
-interface SearchRowReplace {
+/** One of a row's inline buttons. */
+interface SearchRowAction {
 	/** The button's name, with its key. */
 	readonly label: string;
 	readonly run: () => void;
 }
 
 interface SearchResultRowProps {
-	/** Whether the row has the results' focus, which shows its button as hovering does. */
+	/** Takes the row out of the results. */
+	readonly dismiss: SearchRowAction;
+	/** Whether the row has the results' focus, which shows its buttons as hovering does. */
 	readonly focused: boolean;
 	readonly item: Exclude<SearchTreeItem, { readonly kind: 'input' }>;
-	/** The row's button; null while replace is not active. */
-	readonly replace: SearchRowReplace | null;
+	/** The row's Replace, or a file's or a folder's Replace All; null while replace is not active. */
+	readonly replace: SearchRowAction | null;
 	/** What replaces each match, which match rows then show; null while they show none. */
 	readonly replacement: TextSearchReplacement | null;
 	/** The root the search searched, which file folders are told relative to. */
@@ -40,21 +42,25 @@ interface SearchResultRowProps {
 }
 
 interface RowStateProps {
+	readonly dismiss: SearchRowAction;
 	readonly focused: boolean;
-	readonly replace: SearchRowReplace | null;
+	readonly replace: SearchRowAction | null;
 	readonly selected: boolean;
 }
 
 interface RowActionsProps {
+	readonly dismiss: SearchRowAction;
 	readonly icon: 'replace' | 'replace-all';
-	readonly replace: SearchRowReplace | null;
+	readonly replace: SearchRowAction | null;
 }
 
-function RowActions({ icon, replace }: RowActionsProps): ReactNode {
-	if (replace === null) return null;
+function RowActions({ dismiss, icon, replace }: RowActionsProps): ReactNode {
 	return (
 		<span className={styles['actions']}>
-			<VirtualTreeRowAction icon={icon} label={replace.label} onRun={replace.run} />
+			{replace === null ? null : (
+				<VirtualTreeRowAction icon={icon} label={replace.label} onRun={replace.run} />
+			)}
+			<VirtualTreeRowAction icon='close' label={dismiss.label} onRun={dismiss.run} />
 		</span>
 	);
 }
@@ -93,7 +99,15 @@ interface GroupRowProps extends RowStateProps {
 	readonly rules: FilePathRules;
 }
 
-function GroupRow({ focused, group, replace, root, rules, selected }: GroupRowProps): ReactNode {
+function GroupRow({
+	dismiss,
+	focused,
+	group,
+	replace,
+	root,
+	rules,
+	selected,
+}: GroupRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const count = matchCount(group.files);
 	const { folder } = group;
@@ -107,7 +121,6 @@ function GroupRow({ focused, group, replace, root, rules, selected }: GroupRowPr
 	return (
 		<span
 			className={styles['root']}
-			data-actions={replace === null ? undefined : ''}
 			data-focused={focused ? '' : undefined}
 			data-selected={selected ? '' : undefined}
 			title={folder ?? undefined}
@@ -126,7 +139,7 @@ function GroupRow({ focused, group, replace, root, rules, selected }: GroupRowPr
 				count={count}
 				title={intl.formatMessage(fileSearchMessages.viewFileMatches, { count })}
 			/>
-			<RowActions icon='replace-all' replace={replace} />
+			<RowActions dismiss={dismiss} icon='replace-all' replace={replace} />
 		</span>
 	);
 }
@@ -137,7 +150,15 @@ interface FileRowProps extends RowStateProps {
 	readonly rules: FilePathRules;
 }
 
-function FileRow({ file, focused, replace, root, rules, selected }: FileRowProps): ReactNode {
+function FileRow({
+	dismiss,
+	file,
+	focused,
+	replace,
+	root,
+	rules,
+	selected,
+}: FileRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const name = filePathName(file.path, rules);
 	const description = describeFileFolder(file.path, root, rules);
@@ -145,7 +166,6 @@ function FileRow({ file, focused, replace, root, rules, selected }: FileRowProps
 	return (
 		<span
 			className={styles['root']}
-			data-actions={replace === null ? undefined : ''}
 			data-focused={focused ? '' : undefined}
 			data-selected={selected ? '' : undefined}
 			title={file.path}
@@ -167,7 +187,7 @@ function FileRow({ file, focused, replace, root, rules, selected }: FileRowProps
 				count={count}
 				title={intl.formatMessage(fileSearchMessages.viewFileMatches, { count })}
 			/>
-			<RowActions icon='replace-all' replace={replace} />
+			<RowActions dismiss={dismiss} icon='replace-all' replace={replace} />
 		</span>
 	);
 }
@@ -177,7 +197,14 @@ interface MatchRowProps extends RowStateProps {
 	readonly replacement: TextSearchReplacement | null;
 }
 
-function MatchRow({ focused, match, replace, replacement, selected }: MatchRowProps): ReactNode {
+function MatchRow({
+	dismiss,
+	focused,
+	match,
+	replace,
+	replacement,
+	selected,
+}: MatchRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { preview, range } = match;
 	const [startLine, startColumn, endLine, endColumn] = range;
@@ -186,11 +213,10 @@ function MatchRow({ focused, match, replace, replacement, selected }: MatchRowPr
 	const title = `${preview.fullBefore}${replaced ?? preview.inside}${preview.after}`
 		.trim()
 		.slice(0, TITLE_MAXIMUM);
-	const text = match.line.slice(0, endColumn + 1 + NAME_TRAILING);
+	const text = (match.lines[0] ?? '').slice(0, endColumn + 1 + NAME_TRAILING);
 	return (
 		<span
 			className={styles['root']}
-			data-actions={replace === null ? undefined : ''}
 			data-focused={focused ? '' : undefined}
 			data-selected={selected ? '' : undefined}
 		>
@@ -229,7 +255,7 @@ function MatchRow({ focused, match, replace, replacement, selected }: MatchRowPr
 				)}
 				{preview.after}
 			</span>
-			<RowActions icon='replace' replace={replace} />
+			<RowActions dismiss={dismiss} icon='replace' replace={replace} />
 		</span>
 	);
 }
@@ -238,10 +264,12 @@ function MatchRow({ focused, match, replace, replacement, selected }: MatchRowPr
  * One row of the results as VS Code's Search view draws it: a folder searched or Other files, with
  * the matches below it; a file with its icon, its folder and its matches; or a match's line with the
  * match highlighted, `+N` before it when it spans more lines, and while the replace box holds text,
- * the match struck through before what replaces it. While replace is active, a hovered, focused or
- * selected row shows its Replace or Replace All in place of its count. Each row's name is VS Code's.
+ * the match struck through before what replaces it. A hovered, focused or selected row shows its
+ * Dismiss, and while replace is active its Replace or Replace All before it. Each row's name is VS
+ * Code's.
  */
 export function SearchResultRow({
+	dismiss,
 	focused,
 	item,
 	replace,
@@ -254,6 +282,7 @@ export function SearchResultRow({
 		case 'group':
 			return (
 				<GroupRow
+					dismiss={dismiss}
 					focused={focused}
 					group={item.group}
 					replace={replace}
@@ -265,6 +294,7 @@ export function SearchResultRow({
 		case 'file':
 			return (
 				<FileRow
+					dismiss={dismiss}
 					file={item.file}
 					focused={focused}
 					replace={replace}
@@ -276,6 +306,7 @@ export function SearchResultRow({
 		case 'match':
 			return (
 				<MatchRow
+					dismiss={dismiss}
 					focused={focused}
 					match={item.match}
 					replace={replace}

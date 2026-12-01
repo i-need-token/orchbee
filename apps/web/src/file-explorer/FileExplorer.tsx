@@ -43,6 +43,7 @@ import { useExplorerGitDecorations } from './hooks/useExplorerGitDecorations';
 import { useExplorerMenu } from './hooks/useExplorerMenu';
 import { useExplorerOpen } from './hooks/useExplorerOpen';
 import { useExplorerPaste } from './hooks/useExplorerPaste';
+import { useExplorerReveal } from './hooks/useExplorerReveal';
 import { useExplorerShown } from './hooks/useExplorerShown';
 import { useExplorerTree } from './hooks/useExplorerTree';
 import { useFileExplorerActions } from './hooks/useFileExplorerActions';
@@ -55,6 +56,7 @@ import { ExplorerQuestions } from './model/ExplorerQuestions';
 import type { ExplorerFileOperations } from './types/explorer-file-operations';
 import type { FileExplorerReportActionOutcome } from './types/explorer-menu';
 import type { ExplorerOpenTimeline } from './types/explorer-open-timeline';
+import type { ExplorerRevealRequest } from './types/explorer-reveal';
 import type { ExplorerTerminals } from './types/explorer-terminals';
 import type { FileExplorerFocus } from './types/file-explorer-focus';
 import type { FileExplorerNotifications } from './types/file-explorer-notifications';
@@ -100,6 +102,8 @@ export interface FileExplorerProps {
 	readonly reportActionOutcome: FileExplorerReportActionOutcome;
 	/** Gives the keys back to the current terminal, as Escape does once the tree has nothing to clear. */
 	readonly returnToTerminal: () => void;
+	/** The latest ask to reveal a file, which the Explorer takes once its tree shows; null before the first. */
+	readonly reveal: ExplorerRevealRequest | null;
 	/** The active Workspace's file session; null while there is none to show. */
 	readonly session: FileWorkspaceSession | null;
 	/**
@@ -166,6 +170,7 @@ export function FileExplorer({
 	ref,
 	reportActionOutcome,
 	returnToTerminal,
+	reveal,
 	session,
 	settings,
 	shortcutLabelForAction,
@@ -311,7 +316,15 @@ export function FileExplorer({
 		const { model } = state;
 		if (model.focus !== null) model.reveal(model.focus, { relativeTop: 0.5 });
 	});
-	useExplorerFocus(ref, rootReference, treeReference, state.kind === 'tree', revealFocus);
+	const focus = useExplorerFocus(
+		ref,
+		rootReference,
+		treeReference,
+		state.kind === 'tree',
+		revealFocus,
+	);
+	// Below the active file's, so its reveal comes second and stays.
+	useExplorerReveal(reveal, tree, shown && !collapsed, focus);
 	// VS Code's Escape closes the tree's find, then clears its selection and focus, and the tree takes
 	// the key while it does. Then the key reaches the view, which gives the keys back to the terminal,
 	// as the Sidebar does; a control or a menu inside the view keeps its own Escape.

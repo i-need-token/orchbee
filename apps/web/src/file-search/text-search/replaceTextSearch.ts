@@ -24,15 +24,9 @@ import {
 	withoutCarriageReturns,
 	type TextSearchFileResult,
 	type TextSearchMatchRow,
+	type TextSearchTarget,
 } from './text-search-results';
 import type { TextReplacement, TextSearchFileChange } from './TextSearchReplaceUndo';
-
-/** One file a replace replaces in: the rows to replace, or all its matches. */
-export interface TextSearchReplaceTarget {
-	readonly file: TextSearchFileResult;
-	/** The rows to replace, in the file's order; null for all of its matches, as Replace All does. */
-	readonly rows: readonly TextSearchMatchRow[] | null;
-}
 
 /** How a replace in one file ended. */
 export type TextSearchFileReplace =
@@ -59,7 +53,7 @@ interface TextSearchReplaceRequest {
 	readonly replacement: TextSearchReplacement;
 	readonly rules: FilePathRules;
 	readonly signal: AbortSignal;
-	readonly targets: readonly TextSearchReplaceTarget[];
+	readonly targets: readonly TextSearchTarget[];
 }
 
 /** U+FFFD, what the decoder put where the file's bytes were not text in its encoding. */
@@ -101,7 +95,7 @@ function stillFound(
  * model holds now, one step of the model's own undo, and a save.
  */
 async function replaceInTab(
-	target: TextSearchReplaceTarget,
+	target: TextSearchTarget,
 	text: FileSearchOpenText,
 	request: TextSearchReplaceRequest,
 ): Promise<TextSearchFileReplace> {
@@ -200,7 +194,7 @@ function keptRows(
  * since the search, or while it was read, keeps what it holds.
  */
 async function replaceOnDisk(
-	target: TextSearchReplaceTarget,
+	target: TextSearchTarget,
 	request: TextSearchReplaceRequest,
 ): Promise<TextSearchFileReplace> {
 	const { files, signal } = request;

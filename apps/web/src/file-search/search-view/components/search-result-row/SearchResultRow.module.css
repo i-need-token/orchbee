@@ -82,8 +82,9 @@
 	background: var(--ob-sys-color-status-success-surface-hover);
 }
 
-/* The row's button sits at its end, 12px in, and shows while the row is hovered, focused or
-   selected; it then takes the place of the count, as in VS Code's narrow Search view. */
+/* The row's buttons sit at its end, 12px in, and show while the row is hovered, focused or selected.
+   They take the place of the count while the row is hovered or focused, as in VS Code's narrow
+   Search view. */
 .actions {
 	display: flex;
 	flex: none;
@@ -98,7 +99,7 @@
 	display: none;
 }
 
-.root[data-actions]:is(:hover, [data-focused]) .count {
+.root:is(:hover, [data-focused]) .count {
 	display: none;
 }
 

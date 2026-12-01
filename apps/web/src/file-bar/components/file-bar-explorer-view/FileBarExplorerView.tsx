@@ -19,6 +19,7 @@ interface FileBarExplorerViewProps extends Pick<
 	| 'actionRuntime'
 	| 'actionScope'
 	| 'activeFile'
+	| 'explorerReveal'
 	| 'fileOperations'
 	| 'findInFolders'
 	| 'localFileHost'
@@ -51,6 +52,7 @@ export function FileBarExplorerView({
 	actionRuntime,
 	actionScope,
 	activeFile,
+	explorerReveal,
 	fileOperations,
 	findInFolders,
 	localFileHost,
@@ -85,6 +87,12 @@ export function FileBarExplorerView({
 	});
 	const foldersCollapsed = hasTimeline && sections.foldersCollapsed;
 	const timelineCollapsed = !hasTimeline || sections.timelineCollapsed;
+	// VS Code's Reveal in Explorer View expands the files first.
+	React.useEffect(() => {
+		if (foldersCollapsed && explorerReveal?.pending() === true) {
+			change({ foldersCollapsed: false });
+		}
+	}, [change, explorerReveal, foldersCollapsed]);
 	// VS Code's container gives the keys to its first expanded view, and expands the files where each
 	// is collapsed.
 	React.useImperativeHandle(
@@ -139,6 +147,7 @@ export function FileBarExplorerView({
 					ref={explorerReference}
 					reportActionOutcome={reportActionOutcome}
 					returnToTerminal={returnToTerminal}
+					reveal={explorerReveal}
 					session={session}
 					settings={settings}
 					shortcutLabelForAction={shortcutLabelForAction}

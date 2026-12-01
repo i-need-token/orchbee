@@ -25,9 +25,10 @@ import { SearchInputs } from './components/search-inputs/SearchInputs';
 import { SearchMessages } from './components/search-messages/SearchMessages';
 import { SearchResultRow } from './components/search-result-row/SearchResultRow';
 import { useSearchActions } from './hooks/useSearchActions';
+import { useSearchDismiss } from './hooks/useSearchDismiss';
 import { useSearchFind } from './hooks/useSearchFind';
 import { useSearchFocus } from './hooks/useSearchFocus';
-import { useSearchInFolders } from './hooks/useSearchInFolders';
+import { useSearchGlobs } from './hooks/useSearchGlobs';
 import { useSearchMenu, type SearchReportActionOutcome } from './hooks/useSearchMenu';
 import { useSearchOpen } from './hooks/useSearchOpen';
 import { useSearchReplace } from './hooks/useSearchReplace';
@@ -69,6 +70,8 @@ export interface SearchViewProps {
 	readonly reportActionOutcome: SearchReportActionOutcome;
 	/** Gives the keys back to the current terminal, as Escape does once the view has nothing to stop. */
 	readonly returnToTerminal: () => void;
+	/** Shows the Explorer with a file of the results selected. */
+	readonly revealInExplorer: (resource: FileResource) => void;
 	/** The active Workspace's file session; null while there is none to search. */
 	readonly session: FileWorkspaceSession | null;
 	/** The keys bound to an Action, which its button's tooltip shows; undefined for none. */
@@ -111,8 +114,9 @@ function errorText(intl: IntlShape, state: TextSearchState | null): string | nul
  * box with Preserve Case and Replace All, files to include and exclude behind Toggle Search Details,
  * the messages that count the results, say why there are none or what Replace All replaced, and the
  * results, which stream in as the search finds them, the open tabs' text first, and open a match in
- * the file overlay at its place. While the replace box shows over results, the rows show what
- * replaces each match and offer Replace or Replace All. Escape stops a running search, and once
+ * the file overlay at its place, also as the keys move the selection along. Rows can be dismissed,
+ * copied, and narrow the search from their menu, and while the replace box shows over results, they
+ * show what replaces each match and offer Replace or Replace All. Escape stops a running search, and once
  * nothing runs gives the keys back to the current terminal. VS Code's keys move between the boxes
  * and the results, toggle the options and the details, and replace from the results, Find in Files,
  * Replace in Files and Find in Folder fill the boxes as they show the view, and Focus Next and
@@ -130,6 +134,7 @@ export function SearchView({
 	ref,
 	reportActionOutcome,
 	returnToTerminal,
+	revealInExplorer,
 	session,
 	shortcutLabelForAction,
 	shown,
@@ -193,13 +198,21 @@ export function SearchView({
 		treeReference,
 	});
 	const showDetails = useMemoizedFn(() => setDetailsShown(true));
-	const searchInFolders = useSearchInFolders({ search, searchBoxReference, showDetails });
+	const globs = useSearchGlobs({ search, searchBoxReference, showDetails });
+	const dismiss = useSearchDismiss({
+		model: resultsTree.model,
+		openPreview: open.openDismissed,
+		search,
+		treeReference,
+	});
 	useSearchRowActions({
 		actions,
+		dismiss,
+		globs,
 		model: resultsTree.model,
 		openWithCursors: open.openWithCursors,
+		revealInExplorer,
 		rules,
-		searchInFolders,
 		state,
 	});
 	const menu = useSearchMenu({
@@ -218,8 +231,19 @@ export function SearchView({
 		replaceBoxReference,
 		search,
 		searchBoxReference,
-		searchInFolders,
+		searchInFolders: globs.searchInFolders,
 		session,
+	});
+	const dismissLabel = withKey(
+		intl.formatMessage(fileSearchMessages.dismiss),
+		shortcutLabelForAction(FILE_SEARCH_ACTION_IDS.dismiss),
+	);
+	const dismissRow = useMemoizedFn((key: string) => {
+		actions.runtime.execute(
+			FILE_SEARCH_ACTION_IDS.dismiss,
+			{ row: key },
+			{ scope: actions.scope, source: 'button' },
+		);
 	});
 	const rowLabels = useMemo(
 		() => ({
@@ -247,6 +271,7 @@ export function SearchView({
 				const { kind } = item;
 				return (
 					<SearchResultRow
+						dismiss={{ label: dismissLabel, run: () => dismissRow(row.key) }}
 						focused={rowState.focused}
 						item={item}
 						replace={
@@ -261,7 +286,7 @@ export function SearchView({
 					/>
 				);
 			},
-		[replaceActive, replaceRow, replacement, root, rowLabels, rules],
+		[dismissLabel, dismissRow, replaceActive, replaceRow, replacement, root, rowLabels, rules],
 	);
 	const focusSearchBox = useMemoizedFn(() => {
 		searchBoxReference.current?.focus({ preventScroll: true });
@@ -405,6 +430,7 @@ export function SearchView({
 								platform={platform}
 								renderRow={renderRow}
 								rowHeight={ROW_HEIGHT}
+								selectionNavigation
 								treeReference={treeReference}
 							/>
 						</VirtualTreeMenu>

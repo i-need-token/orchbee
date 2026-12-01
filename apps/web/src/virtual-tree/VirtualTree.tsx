@@ -107,6 +107,11 @@ export interface VirtualTreeProps<K, T> {
 	 */
 	readonly dragAndDrop?: VirtualTreeDragAndDrop<K, T> | undefined;
 	/**
+	 * Whether the selection goes along as keys move focus, and the row they reach opens, as VS Code's
+	 * Search results do through their lists' `selectionNavigation`; the keys leave it otherwise.
+	 */
+	readonly selectionNavigation?: boolean | undefined;
+	/**
 	 * Whether the rows recede while one holds an input, whose own content stays as it is, as VS Code's
 	 * Explorer draws its rows while a name is typed.
 	 */
@@ -141,6 +146,7 @@ export function VirtualTree<K, T>({
 	platform,
 	renderRow,
 	rowHeight,
+	selectionNavigation = false,
 	treeReference,
 }: VirtualTreeProps<K, T>): React.ReactNode {
 	const treeId = React.useId();
@@ -174,7 +180,16 @@ export function VirtualTree<K, T>({
 	});
 	const find = useTreeFind(viewport, rowLabel, findOptions, focusTree);
 	const escape = useMemoizedFn(() => onEscape?.() === true);
-	useTreeKeyboard(frameReference, viewport, platform, open, rowLabel, find, escape);
+	useTreeKeyboard(
+		frameReference,
+		viewport,
+		platform,
+		open,
+		rowLabel,
+		find,
+		escape,
+		selectionNavigation,
+	);
 	useTreePointer(frameReference, scrollbarReference, viewport, platform, open, showContextMenu);
 	const dragItems = useMemoizedFn(
 		(items: readonly VirtualTreeSegment<K, T>[]) => dragAndDrop?.drag?.(items) ?? null,

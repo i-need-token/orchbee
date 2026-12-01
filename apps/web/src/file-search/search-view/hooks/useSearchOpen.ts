@@ -13,8 +13,11 @@ import type { VirtualTreeOpenEvent } from '../../../virtual-tree';
 import type { TextSearchReplacement } from '../../model';
 import type { TextSearchFileResult, TextSearchMatchRow } from '../../text-search';
 import type { SearchTreeItem, SearchTreeMatch } from '../types/search-tree-item';
+import { useDebouncedOpen } from './useDebouncedOpen';
 
 interface SearchOpen {
+	/** Opens the match Dismiss moved to as a preview that leaves the keys in the results. */
+	readonly openDismissed: (item: SearchTreeMatch) => void;
 	/** Opens the match Focus Next or Previous Search Result selected, as a preview with the keys. */
 	readonly openMatch: (item: SearchTreeMatch) => void;
 	/**
@@ -23,7 +26,7 @@ interface SearchOpen {
 	 * and a file at its last match.
 	 */
 	readonly open: (item: SearchTreeItem) => void;
-	/** Opens what the tree asks to open. */
+	/** Opens what the tree asks to open, only the first and the last row of a burst. */
 	readonly onOpen: (event: VirtualTreeOpenEvent<string, SearchTreeItem>) => void;
 	/** Opens a file pinned, with the keys and a cursor at each of its matches. */
 	readonly openWithCursors: (file: TextSearchFileResult) => void;
@@ -134,11 +137,12 @@ export function useSearchOpen({
 		if (replacement === null) openAt(item.file, item.match, focus, preview);
 		else openPreview(item.file, item.match, focus, preview);
 	};
-	const onOpen = useMemoizedFn((event: VirtualTreeOpenEvent<string, SearchTreeItem>) => {
+	const onOpen = useDebouncedOpen((event: VirtualTreeOpenEvent<string, SearchTreeItem>) => {
 		const item = event.row.element;
 		if (item.kind !== 'match') return;
 		openItem(item, event.sideBySide || !event.preserveFocus, !event.sideBySide && !event.pinned);
 	});
+	const openDismissed = useMemoizedFn((item: SearchTreeMatch) => openItem(item, false, true));
 	const openMatch = useMemoizedFn((item: SearchTreeMatch) => openItem(item, true, true));
 	const open = useMemoizedFn((item: SearchTreeItem) => {
 		if (item.kind === 'file') {
@@ -162,5 +166,5 @@ export function useSearchOpen({
 			invocation,
 		);
 	});
-	return { onOpen, open, openMatch, openWithCursors };
+	return { onOpen, open, openDismissed, openMatch, openWithCursors };
 }

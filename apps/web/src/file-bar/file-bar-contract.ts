@@ -64,6 +64,8 @@ export interface FileBarColumnProps {
 	readonly activeFile: FileResource | null;
 	/** The view the column shows. */
 	readonly activeView: FileBarViewId;
+	/** The latest ask to reveal a file in the Explorer, which it takes once; null before the first. */
+	readonly explorerReveal: FileExplorerProps['reveal'];
 	/** What the Explorer's file operations share with the window. */
 	readonly fileOperations: FileBarFileOperations;
 	/** The sessions whose Git asks this window, which Source Control's operations keep. */
@@ -115,6 +117,8 @@ export interface FileBarColumnProps {
 	readonly reportActionOutcome: FileExplorerProps['reportActionOutcome'];
 	/** Gives the keys back to the current terminal, which Escape in the views does. */
 	readonly returnToTerminal: FileExplorerProps['returnToTerminal'];
+	/** Shows the Explorer with a file selected: Reveal in Explorer View. */
+	readonly revealInExplorer: (resource: FileResource) => void;
 	/**
 	 * The toggles row's menu as it opens, VS Code's activity bar menu with File Bar wording: a checkbox
 	 * for each view's toggle, then moving and hiding the File Bar.

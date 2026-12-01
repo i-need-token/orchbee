@@ -50,6 +50,15 @@ export type ExplorerTreeState =
 			readonly root: string;
 	  };
 
+/** A reveal of a file. */
+interface ExplorerReveal {
+	/** Whether it follows the overlay's active tab, which leaves a row that is selected already. */
+	readonly automatic: boolean;
+	readonly path: string;
+	/** Calls the reveal off; null for one that only the next reveal ends. */
+	readonly signal: AbortSignal | null;
+}
+
 interface ExplorerTreeOptions {
 	/** Whether to hide what `.gitignore` files ignore; without it they hide nothing. */
 	readonly excludesGitIgnore?: boolean | undefined;
@@ -223,8 +232,10 @@ export class ExplorerTree implements ExplorerFindTree {
 	readonly #memory: ExplorerViewMemory;
 	/** A new root's tree while it loads. */
 	#pending: RootTree | null = null;
+	/** The reveal asked last, which ends the one before. */
+	#latestReveal: ExplorerReveal | null = null;
 	/** A reveal asked while no tree showed, made once one does unless it was called off first. */
-	#pendingReveal: { readonly path: string; readonly signal: AbortSignal } | null = null;
+	#pendingReveal: ExplorerReveal | null = null;
 	#progress = false;
 	#progressTimer: ReturnType<typeof setTimeout> | null = null;
 	readonly #reportUnreadable: (name: string, error: FileError) => void;
@@ -412,13 +423,19 @@ export class ExplorerTree implements ExplorerFindTree {
 	 * row holds the focus and the only selection already, the folders above it expand one after
 	 * another, the view scrolls the row to its middle unless it shows already, and the row takes the
 	 * focus and the selection. A file at or below a folder `explorer.autoRevealExclude` names stays as
-	 * it is. A reveal asked while no tree shows waits for one; another root ends it.
+	 * it is. A reveal asked while no tree shows waits for one; another root ends it, and so does the
+	 * next reveal.
 	 */
 	revealFile(path: string, signal: AbortSignal): void {
-		this.#pendingReveal = null;
-		const current = this.#current;
-		if (current !== null && this.#state.kind === 'tree') void this.#reveal(current, path, signal);
-		else this.#pendingReveal = { path, signal };
+		this.#askReveal({ automatic: true, path, signal });
+	}
+
+	/**
+	 * Reveals a file below the root as `revealFile` does, wherever it is and also while its row is the
+	 * selected one, as VS Code's forced reveal does.
+	 */
+	selectFile(path: string): void {
+		this.#askReveal({ automatic: false, path, signal: null });
 	}
 
 	/**
@@ -913,25 +930,38 @@ export class ExplorerTree implements ExplorerFindTree {
 		const current = this.#current;
 		if (reveal === null || current === null || state.kind !== 'tree') return;
 		this.#pendingReveal = null;
-		void this.#reveal(current, reveal.path, reveal.signal);
+		void this.#reveal(current, reveal);
 	}
 
-	async #reveal(tree: RootTree, path: string, signal: AbortSignal): Promise<void> {
+	#askReveal(reveal: ExplorerReveal): void {
+		this.#latestReveal = reveal;
+		this.#pendingReveal = null;
+		const current = this.#current;
+		if (current !== null && this.#state.kind === 'tree') void this.#reveal(current, reveal);
+		else this.#pendingReveal = reveal;
+	}
+
+	async #reveal(tree: RootTree, reveal: ExplorerReveal): Promise<void> {
 		const { model, root, rules } = tree;
+		const { automatic, path, signal } = reveal;
 		const key = filePathKey(path, rules);
-		if (signal.aborted || !isBelow(root, path, rules)) return;
-		if (model.focus === key && model.selection.size === 1 && model.selection.has(key)) return;
+		const over = (): boolean =>
+			signal?.aborted === true || this.#latestReveal !== reveal || this.#current !== tree;
+		if (signal?.aborted === true || !isBelow(root, path, rules)) return;
 		const folders = foldersBetween(root, path, rules);
-		if ([...folders, path].some((each) => AUTO_REVEAL_EXCLUDED.has(filePathName(each, rules)))) {
-			return;
+		if (automatic) {
+			if (model.focus === key && model.selection.size === 1 && model.selection.has(key)) return;
+			if ([...folders, path].some((each) => AUTO_REVEAL_EXCLUDED.has(filePathName(each, rules)))) {
+				return;
+			}
 		}
 		// What is hidden on the way shows once the tree has drawn it for this file.
 		await this.#activeRefresh;
 		for (const folder of folders) {
-			if (signal.aborted || this.#current !== tree) return;
+			if (over()) return;
 			await model.expand(filePathKey(folder, rules)).catch(() => undefined);
 		}
-		if (signal.aborted || this.#current !== tree || model.indexOf(key) < 0) return;
+		if (over() || model.indexOf(key) < 0) return;
 		model.reveal(key, { onlyOutOfSight: true, relativeTop: 0.5 });
 		model.setFocus(key);
 		model.setSelection([key]);

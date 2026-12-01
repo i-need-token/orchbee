@@ -11,19 +11,15 @@ import * as React from 'react';
 import { FILE_SEARCH_ACTION_IDS, type FileSearchRowInput } from '../../../file-search-actions';
 import type { VirtualTreeModel } from '../../../virtual-tree';
 import type { TextSearchReplacement } from '../../model';
-import type {
-	FileTextSearch,
-	TextSearchGroup,
-	TextSearchReplaceOutcome,
-	TextSearchReplaceTarget,
-	TextSearchState,
-} from '../../text-search';
+import type { FileTextSearch, TextSearchReplaceOutcome, TextSearchState } from '../../text-search';
 import type { SearchTreeItem } from '../types/search-tree-item';
 import type { SearchViewNotifications, SearchViewQuestions } from '../types/search-view-ports';
+import { focusSearchRow, searchFocusAfter, searchNextFocus } from '../utils/search-row-focus';
 import { searchCommandRow } from '../utils/searchCommandRow';
+import { searchOperatedKeys } from '../utils/searchOperatedKeys';
 import { searchReplaceState } from '../utils/searchReplaceState';
 import { searchRowInput } from '../utils/search-row-input';
-import { searchTreeKey } from '../utils/searchTreeKey';
+import { searchRowTargets } from '../utils/searchRowTargets';
 import { searchTreeOrder, type SearchOrderedRow } from '../utils/searchTreeOrder';
 import type { SearchActions } from './useSearchActions';
 
@@ -46,84 +42,6 @@ const ROW_ACTIONS = {
 	group: FILE_SEARCH_ACTION_IDS.replaceAllInFolder,
 	match: FILE_SEARCH_ACTION_IDS.replace,
 } as const satisfies Record<RowKind, string>;
-
-/**
- * Where the focus goes once a replace removed its rows: a folder or a file by its key, or a match by
- * its place among its file's matches the replace keeps, since the replacements move the rest.
- */
-type NextFocus =
-	| { readonly key: string; readonly kind: 'row' }
-	| { readonly file: string; readonly index: number; readonly kind: 'match' };
-
-/**
- * VS Code's `getElementToFocusAfterRemoved`: the next row of the same kind as `from` that the
- * replace leaves, past collapsed rows too.
- */
-function nextFocus(
-	rows: readonly SearchOrderedRow[],
-	from: SearchOrderedRow,
-	covered: (row: SearchOrderedRow) => boolean,
-): NextFocus | null {
-	const kept = new Map<string, number>();
-	let passed = false;
-	for (const row of rows) {
-		const { item } = row;
-		const left = !covered(row);
-		let index = 0;
-		if (item.kind === 'match' && left) {
-			index = kept.get(item.file.key) ?? 0;
-			kept.set(item.file.key, index + 1);
-		}
-		if (row.key === from.key) {
-			passed = true;
-			continue;
-		}
-		if (!passed || !left || item.kind !== from.item.kind) continue;
-		return item.kind === 'match'
-			? { file: item.file.key, index, kind: 'match' }
-			: { key: row.key, kind: 'row' };
-	}
-	return null;
-}
-
-/** The row `next` names among the results a replace left, else VS Code's last row of the kind. */
-function focusAfter(
-	groups: readonly TextSearchGroup[],
-	next: NextFocus | null,
-	kind: RowKind,
-): SearchOrderedRow | null {
-	let last: SearchOrderedRow | null = null;
-	let fileIndex = 0;
-	for (const row of searchTreeOrder(groups)) {
-		const { item } = row;
-		if (item.kind === 'file') fileIndex = 0;
-		if (next?.kind === 'row' && row.key === next.key) return row;
-		if (next?.kind === 'match' && item.kind === 'match' && item.file.key === next.file) {
-			if (fileIndex === next.index) return row;
-			fileIndex += 1;
-		}
-		if (item.kind === kind) last = row;
-	}
-	return last;
-}
-
-/** What replacing the rows of `keys` replaces: a file whole that it or its folder names. */
-function replaceTargets(rows: readonly SearchOrderedRow[], keys: ReadonlySet<string>) {
-	const targets: TextSearchReplaceTarget[] = [];
-	for (const row of rows) {
-		const { item } = row;
-		if (item.kind !== 'file') continue;
-		if (keys.has(row.key) || row.within.some((key) => keys.has(key))) {
-			targets.push({ file: item.file, rows: null });
-			continue;
-		}
-		const chosen = item.file.matches.filter((match) =>
-			keys.has(searchTreeKey({ file: item.file, kind: 'match', match })),
-		);
-		if (chosen.length > 0) targets.push({ file: item.file, rows: chosen });
-	}
-	return targets;
-}
 
 interface SearchReplaceOptions {
 	readonly actions: SearchActions;
@@ -232,17 +150,15 @@ export function useSearchReplace({
 			const rows = [...searchTreeOrder(before.groups)];
 			const row = rows.find((each) => each.key === key);
 			if (row === undefined) return GONE;
-			// VS Code's `getElementsToOperateOn`: the selection when it holds this row and more.
-			const { selection } = tree;
-			const keys = new Set(selection.size > 1 && selection.has(row.key) ? selection : [row.key]);
+			const keys = searchOperatedKeys(tree, row.key);
 			const covered = (each: SearchOrderedRow): boolean =>
 				keys.has(each.key) || each.within.some((within) => keys.has(within));
 			const focused = rows.find((each) => each.key === tree.focus);
 			const from = focused !== undefined && covered(focused) ? focused : row;
-			const next = nextFocus(rows, from, covered);
+			const next = searchNextFocus(rows, from, covered);
 			commit();
 			const outcome = await replacer.replace(
-				replaceTargets(rows, keys),
+				searchRowTargets(rows, keys),
 				intl.formatMessage(fileSearchMessages.undoLabel),
 			);
 			if (outcome === null) return { kind: 'unchanged' };
@@ -250,14 +166,9 @@ export function useSearchReplace({
 			const after = replacer.state;
 			// A search that started meanwhile has its own rows, and its own focus.
 			if (after.serial !== before.serial) return { kind: 'completed' };
-			const target = focusAfter(after.groups, next, from.item.kind);
+			const target = searchFocusAfter(after.groups, next, from.item.kind);
 			if (target !== null) {
-				// VS Code's walk expands the rows it passes, so a collapsed row's children load first.
-				for (const within of target.within) await tree.expand(within);
-				tree.reveal(target.key);
-				tree.setFocus(target.key);
-				tree.setAnchor(target.key);
-				tree.setSelection([target.key]);
+				await focusSearchRow(tree, target);
 				open(target.item);
 			}
 			treeReference.current?.focus({ preventScroll: true });

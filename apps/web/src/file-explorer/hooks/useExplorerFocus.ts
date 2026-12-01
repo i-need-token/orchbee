@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import type { FileExplorerFocus } from '../types/file-explorer-focus';
@@ -6,6 +7,7 @@ import type { FileExplorerFocus } from '../types/file-explorer-focus';
  * The Explorer's side of a focus request: the tree takes focus, or, while it has not loaded, the
  * Explorer itself does and hands focus to the tree once the tree shows, unless focus has moved.
  * Once the tree has focus, `onTreeFocused` runs, where VS Code's Explorer reveals its focused row.
+ * Returns what gives the Explorer the keys.
  */
 export function useExplorerFocus(
 	reference: React.Ref<FileExplorerFocus> | undefined,
@@ -13,20 +15,15 @@ export function useExplorerFocus(
 	treeReference: React.RefObject<HTMLDivElement | null>,
 	treeShown: boolean,
 	onTreeFocused: () => void,
-): void {
+): () => void {
 	const pendingReference = React.useRef(false);
-	React.useImperativeHandle(
-		reference,
-		() => ({
-			focus: () => {
-				const tree = treeReference.current;
-				pendingReference.current = tree === null;
-				(tree ?? rootReference.current)?.focus({ preventScroll: true });
-				if (tree !== null) onTreeFocused();
-			},
-		}),
-		[onTreeFocused, rootReference, treeReference],
-	);
+	const focus = useMemoizedFn(() => {
+		const tree = treeReference.current;
+		pendingReference.current = tree === null;
+		(tree ?? rootReference.current)?.focus({ preventScroll: true });
+		if (tree !== null) onTreeFocused();
+	});
+	React.useImperativeHandle(reference, () => ({ focus }), [focus]);
 	React.useLayoutEffect(() => {
 		const root = rootReference.current;
 		const tree = treeReference.current;
@@ -36,4 +33,5 @@ export function useExplorerFocus(
 		tree.focus({ preventScroll: true });
 		onTreeFocused();
 	}, [onTreeFocused, rootReference, treeReference, treeShown]);
+	return focus;
 }
