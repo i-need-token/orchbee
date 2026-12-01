@@ -12,6 +12,7 @@ function createBroker(saveAs: DesktopFileHostRuntime['saveAs'] = () => Promise.r
 		editsLeft: vi.fn<DesktopFileHostRuntime['editsLeft']>(),
 		editsTaken: vi.fn<DesktopFileHostRuntime['editsTaken']>(),
 		ended: vi.fn<DesktopFileHostRuntime['ended']>(),
+		focusWindow: vi.fn<DesktopFileHostRuntime['focusWindow']>(),
 		quitAnswered: vi.fn<DesktopFileHostRuntime['quitAnswered']>(),
 		reveal: vi.fn<DesktopFileHostRuntime['reveal']>(),
 		saveAs: vi.fn<DesktopFileHostRuntime['saveAs']>(saveAs),

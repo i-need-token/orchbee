@@ -161,6 +161,10 @@ export function useWorkbenchFileBarHost({
 	const fileBarShortcutBindings =
 		scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform);
 	const localFileHost = desktopFileHost?.local ?? null;
+	const focusWindow = useMemoizedFn(() => {
+		if (desktopFileHost === undefined) window.focus();
+		else desktopFileHost.focusWindow();
+	});
 	const fileOverlay = useWorkbenchFileOverlay({
 		actionRuntime,
 		actionScope: view.actionScope,
@@ -214,8 +218,8 @@ export function useWorkbenchFileBarHost({
 	);
 	const downloads = desktopFileHost?.downloads ?? null;
 	const fileOperations = React.useMemo(
-		() => new WorkbenchFileOperations({ contentsOf, downloads, sessions, tabsOf }),
-		[contentsOf, downloads, sessions, tabsOf],
+		() => new WorkbenchFileOperations({ contentsOf, downloads, focusWindow, sessions, tabsOf }),
+		[contentsOf, downloads, focusWindow, sessions, tabsOf],
 	);
 	// Search reads the text documents the Workspace's tabs hold of its files, in the row's order, as
 	// VS Code searches the models of its open editors; a tab never shown holds none, and its file is

@@ -77,8 +77,9 @@ const DesktopDownloadFailureSchema = z.enum([
  * finished; whether it holds unsaved work, each time that changes; its answers to a question about a
  * quit and to one about a reload; the unsaved edits it leaves to the window's next document as it
  * ends, null without any, which Main keeps in memory alone while the window lives, as VS Code's hot
- * exit keeps them over a reload; and that it took the ones Main handed back. Each later request joins
- * this union under its own `type`.
+ * exit keeps them over a reload; that it took the ones Main handed back; and, whichever Worker's files
+ * they are, to bring the window to the front, as VS Code does for files dropped on it. Each later
+ * request joins this union under its own `type`.
  */
 export const DesktopFileHostRendererMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -126,6 +127,7 @@ export const DesktopFileHostRendererMessageSchema = z.discriminatedUnion('type',
 		downloadId: DesktopDownloadIdSchema,
 		type: z.literal('desktop-file-host-download-cancelled'),
 	}),
+	z.strictObject({ type: z.literal('desktop-file-host-focus-requested') }),
 ]);
 
 /**

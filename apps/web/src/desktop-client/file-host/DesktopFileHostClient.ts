@@ -55,6 +55,9 @@ export class DesktopFileHostClient {
 	/** Edits that wait for a File Bar of their Workspace. */
 	#edits: MachineHeldEdit[] = [];
 	readonly #editsListeners = new Set<() => void>();
+	readonly #focusWindow = (): void => {
+		this.#post({ type: 'desktop-file-host-focus-requested' });
+	};
 	#heldBack = false;
 	readonly #heldBackListeners = new Set<() => void>();
 	/** What reads the edits each File Bar shows. */
@@ -107,6 +110,7 @@ export class DesktopFileHostClient {
 		return {
 			downloads: machine === null ? null : this.#downloads,
 			edits: this.#editsOf(machine),
+			focusWindow: this.#focusWindow,
 			local: machine === null ? this.#local : null,
 			quit: this.#quit,
 		};

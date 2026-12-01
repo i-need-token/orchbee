@@ -69,6 +69,8 @@ export interface ExplorerFileOperations {
 	 */
 	begin(workspaceId: string, label: string): () => void;
 	readonly clipboard: ExplorerFileClipboard;
+	/** Brings the window to the front, as VS Code does before it copies in files dropped on it. */
+	readonly focusWindow: () => void;
 	/** Downloads to this computer; null where the files are on it, or no Desktop reaches it. */
 	readonly downloads: DesktopFileDownloads | null;
 	/**

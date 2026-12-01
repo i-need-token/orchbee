@@ -139,6 +139,7 @@ export class ExplorerFileImports {
 	): Promise<void> {
 		const shown = this.#context.shown();
 		if (shown === null || !this.#context.editable || incoming.length === 0) return;
+		this.#context.operations.focusWindow();
 		const { rules } = shown;
 		const folder = explorerDropFolder(target, shown);
 		const atRoot = filePathKey(folder, rules) === filePathKey(shown.root, rules);

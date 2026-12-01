@@ -34,6 +34,8 @@ interface WorkbenchFileOperationsOptions {
 	readonly contentsOf: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
 	/** Downloads to this computer; null where the files are on it, or no Desktop reaches it. */
 	readonly downloads: DesktopFileDownloads | null;
+	/** Brings the window to the front. */
+	readonly focusWindow: () => void;
 	/** The Client's file sessions, which an undo holds while it runs; null without a file backend. */
 	readonly sessions: FileSessionRegistry | null;
 	/** A Workspace's overlay tabs. */
@@ -78,6 +80,7 @@ function makeWay(
  */
 export class WorkbenchFileOperations implements FileBarFileOperations {
 	readonly downloads: DesktopFileDownloads | null;
+	readonly focusWindow: () => void;
 	#copied: CopiedFiles | null = null;
 	readonly #listeners = new Set<() => void>();
 	readonly #options: WorkbenchFileOperationsOptions;
@@ -139,6 +142,7 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 
 	constructor(options: WorkbenchFileOperationsOptions) {
 		this.downloads = options.downloads;
+		this.focusWindow = options.focusWindow;
 		this.#options = options;
 	}
 

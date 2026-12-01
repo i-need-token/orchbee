@@ -33,6 +33,8 @@ export interface DesktopFileHostRuntime {
 	readonly editsTaken: () => void;
 	/** Hears that the port ended, so the page can no longer answer a question about a quit. */
 	readonly ended: () => void;
+	/** Brings the window to the front, unless it runs hidden. */
+	readonly focusWindow: () => void;
 	/** Hears the page's answer to the question about a quit it was asked under `quitId`. */
 	readonly quitAnswered: (quitId: number, proceed: boolean) => void;
 	/** Shows a file or folder selected in a window of the system's file manager. */
@@ -162,6 +164,9 @@ export class DesktopFileHostBroker {
 			case 'desktop-file-host-download-cancelled':
 				void this.#downloads.get(message.downloadId)?.cancel();
 				this.#downloads.delete(message.downloadId);
+				break;
+			case 'desktop-file-host-focus-requested':
+				this.#runtime.focusWindow();
 				break;
 		}
 	};

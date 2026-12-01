@@ -99,6 +99,8 @@ export interface DesktopFileHostPort {
 	readonly local: DesktopLocalFileHost | null;
 	/** Unsaved edits that wait for the File Bar of their Workspace, whichever machine's files they are. */
 	readonly edits: DesktopHeldEdits;
+	/** Brings the window to the front, as VS Code does once files drop on it from another window. */
+	readonly focusWindow: () => void;
 	/** Desktop's quit, which asks about unsaved work whichever machine's files it is in. */
 	readonly quit: DesktopQuitGuard;
 }

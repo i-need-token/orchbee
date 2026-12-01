@@ -755,6 +755,7 @@ export class DesktopServerClientApplication {
 				this.#editsLeft = null;
 			},
 			ended: () => options.quitVeto?.documentLost(),
+			focusWindow: () => this.focusWindow(),
 			quitAnswered: (quitId, proceed) => options.quitVeto?.answered(quitId, proceed),
 			reveal: (path) => shell.showItemInFolder(path),
 			// VS Code's Save As for a local file: the system's dialog, modal to the window.
