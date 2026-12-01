@@ -1,5 +1,3 @@
-import { fileOverlayMessages, type IntlShape } from '@orchbee/i18n';
-
 import type { FileTabInput } from '../../../../../../../../file-tab-inputs';
 import {
 	fileComparisonDescriptions,
@@ -60,19 +58,4 @@ export function fileTabDescriptions(
 	return tabs.map(
 		(tab, index) => untitledDescription(tab, tabs) ?? comparisons[index] ?? files[index] ?? '',
 	);
-}
-
-/**
- * What a tab's tooltip reads: its file's whole path, both of a comparison's, a new file's words with
- * its number, or else its name.
- */
-export function fileTabTooltip({ input, words }: FileTab, name: string, intl: IntlShape): string {
-	const path = fileTabPath(input);
-	if (path === '') return name;
-	if (input.kind === 'untitled' && words !== undefined) return `${words} • ${path}`;
-	const compared = fileTabComparison(input);
-	const left = compared === null ? path : fileTabPath(compared.left);
-	return left === path
-		? path
-		: intl.formatMessage(fileOverlayMessages.compareTitle, { left, right: path });
 }

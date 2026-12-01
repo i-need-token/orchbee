@@ -356,6 +356,11 @@ export interface WorkbenchSearchOpenInput {
 
 /** One file overlay tab, named with the Workspace whose overlay holds it. */
 export interface WorkbenchFileOverlayTabTargetInput {
+	/**
+	 * More tabs an Action that acts on several takes after it, whether or not they are selected, as a list
+	 * of the tabs names the rows selected in it.
+	 */
+	readonly others?: readonly string[] | undefined;
 	readonly tabId: string;
 	/**
 	 * Takes the tabs selected with it as well, where it is selected, in an Action that acts on several, as
@@ -376,8 +381,18 @@ export interface WorkbenchFileOverlayTabMoveInput {
 	readonly workspaceId: string;
 }
 
+/** How a file overlay tab opens from a list of the tabs, as VS Code opens an editor from one. */
+interface WorkbenchFileOverlayTabOpening {
+	/** Whether the tab takes the keys. */
+	readonly focus: boolean;
+	/** Whether a preview tab stays open from now on. */
+	readonly pinned: boolean;
+}
+
 /** A file overlay tab that shows, and what that makes of the tabs selected before it. */
 export interface WorkbenchFileOverlayTabSelectInput extends WorkbenchFileOverlayTabTargetInput {
+	/** Absent, the tab only shows, and the keys stay where they are. */
+	readonly open?: WorkbenchFileOverlayTabOpening | undefined;
 	/** Absent, the tab is the only one selected. */
 	readonly selection?: FileTabSelection | undefined;
 }
@@ -742,10 +757,17 @@ export const workbenchTabSetTargetInput: ActionInputValidation<WorkbenchTabSetTa
 
 function fileOverlayTabTarget(input: unknown): WorkbenchFileOverlayTabTargetInput | null {
 	if (!isRecord(input)) return null;
-	const { tabId, withSelected, workspaceId } = input;
+	const { others, tabId, withSelected, workspaceId } = input;
 	if (!isId(tabId) || !isId(workspaceId)) return null;
-	if (withSelected === undefined) return { tabId, workspaceId };
-	return typeof withSelected === 'boolean' ? { tabId, withSelected, workspaceId } : null;
+	if (withSelected !== undefined && typeof withSelected !== 'boolean') return null;
+	if (others !== undefined && !(Array.isArray(others) && others.every(isId))) return null;
+	return { others, tabId, withSelected, workspaceId };
+}
+
+function fileOverlayTabOpening(input: unknown): WorkbenchFileOverlayTabOpening | null {
+	if (!isRecord(input)) return null;
+	const { focus, pinned } = input;
+	return typeof focus === 'boolean' && typeof pinned === 'boolean' ? { focus, pinned } : null;
 }
 
 export const workbenchFileOverlayTabTargetInput: ActionInputValidation<WorkbenchFileOverlayTabTargetInput> =
@@ -778,13 +800,15 @@ export const workbenchFileOverlayTabSelectInput: ActionInputValidation<Workbench
 		name: 'WorkbenchFileOverlayTabSelectInput',
 		parse: (input) => {
 			const target = fileOverlayTabTarget(input);
-			const selection = isRecord(input) ? input['selection'] : undefined;
+			const { open: opening, selection } = isRecord(input) ? input : {};
+			const open = opening === undefined ? undefined : fileOverlayTabOpening(opening);
 			return target !== null &&
+				open !== null &&
 				(selection === undefined ||
 					selection === 'extend' ||
 					selection === 'keep' ||
 					selection === 'toggle')
-				? { data: { ...target, selection }, success: true }
+				? { data: { ...target, open, selection }, success: true }
 				: { code: 'expected-workbench-file-overlay-tab-select-input', success: false };
 		},
 	};

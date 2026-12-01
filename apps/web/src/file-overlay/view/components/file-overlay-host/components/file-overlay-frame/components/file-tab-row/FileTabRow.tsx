@@ -12,6 +12,7 @@ import {
 
 import { FILE_DRAG } from '../../../../../../../../file-drag';
 import { fileTabName } from '../../../../../../../fileTabName';
+import { fileTabTooltip } from '../../../../../../../fileTabTooltip';
 import {
 	fileTabFile,
 	fileTabIcon,
@@ -40,7 +41,7 @@ import { useFileTabMenu } from './hooks/useFileTabMenu';
 import { useFileTabReveal } from './hooks/useFileTabReveal';
 import { useGiveActiveFileTabKeys } from './hooks/useGiveActiveFileTabKeys';
 import { useUnsavedFileTabLists } from './hooks/useUnsavedFileTabLists';
-import { fileTabDescriptions, fileTabTooltip } from './utils/file-tab-row-labels';
+import { fileTabDescriptions } from './utils/file-tab-row-labels';
 import styles from './FileTabRow.module.css';
 
 interface FileTabRowProps {

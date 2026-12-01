@@ -614,12 +614,18 @@ export function registerWorkbenchFileOverlayActions({
 						if (tab === null) return SCOPE_CHANGED;
 						context.markCommitted();
 						const { id } = tab;
-						const { selection } = input;
-						return apply(
+						const { open: opening, selection } = input;
+						const result = apply(
 							selection === undefined
 								? { id, type: 'tab-activated' }
 								: { id, selection, type: 'tab-selected' },
+							...(opening?.pinned === true ? [{ id, type: 'tab-kept' } as const] : []),
 						);
+						if (opening !== undefined) {
+							const keysLeftFileBar = fileOpened();
+							focusOverlay(opening.focus || keysLeftFileBar);
+						}
+						return result;
 					},
 				},
 				// No VS Code command names one editor; the nearest is workbench.action.openEditorAtIndex.

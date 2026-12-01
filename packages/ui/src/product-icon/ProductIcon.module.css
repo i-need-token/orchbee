@@ -339,6 +339,10 @@
 	composes: codicon-discard from global;
 }
 
+.saveAll {
+	composes: codicon-save-all from global;
+}
+
 .search {
 	composes: codicon-search from global;
 }

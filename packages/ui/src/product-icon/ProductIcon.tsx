@@ -89,6 +89,7 @@ export type ProductIconName =
 	| 'repo-pull'
 	| 'repo-push'
 	| 'restore'
+	| 'save-all'
 	| 'search'
 	| 'search-fuzzy'
 	| 'search-stop'
@@ -211,6 +212,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'repo-pull' && styles['repoPull'],
 				name === 'repo-push' && styles['repoPush'],
 				name === 'restore' && styles['restore'],
+				name === 'save-all' && styles['saveAll'],
 				name === 'search' && styles['search'],
 				name === 'search-fuzzy' && styles['searchFuzzy'],
 				name === 'search-stop' && styles['searchStop'],

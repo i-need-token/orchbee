@@ -469,6 +469,28 @@ export function useWorkbenchFileSaves({
 				invocation,
 			).completion;
 		};
+		/** Takes a tab's file back to what is saved, and says whether it did. */
+		const canRevert = (tab: FileTab): boolean =>
+			targetOf(tab) !== null || listedTargetsOf(tab).length > 0;
+		const revertTab = async (tab: FileTab): Promise<boolean> => {
+			const target = targetOf(tab);
+			if (target === null) {
+				const listed = await Promise.all(listedTargetsOf(tab).map((each) => saves.revert(each)));
+				return listed.includes(true);
+			}
+			if (!(await saves.revert(target))) return false;
+			// A new file has nothing to go back to, so VS Code closes its editor, and a comparison goes
+			// with it; a new search editor only empties.
+			const reverted = tab.input.kind === 'change' ? tab.input.right : tab.input;
+			if (reverted.kind === 'untitled') {
+				void typedRuntime.execute(
+					WORKBENCH_ACTION_IDS.closeFileOverlayTab,
+					{ tabId: fileTabId(reverted), workspaceId },
+					invocation,
+				).completion;
+			}
+			return true;
+		};
 		const tabExecution = {
 			concurrency: 'parallel',
 			concurrencyKey: (input: WorkbenchFileOverlayTabInput) =>
@@ -603,34 +625,22 @@ export function useWorkbenchFileSaves({
 					execution: tabExecution,
 					getAvailability: (_context, input) => {
 						const tab = namedTab(input);
-						if (tab === undefined) return HIDDEN;
-						return targetOf(tab) === null && listedTargetsOf(tab).length === 0 ? HIDDEN : ENABLED;
+						return tab === undefined || !canRevert(tab) ? HIDDEN : ENABLED;
 					},
 					handler: {
 						execute: async (context, input) => {
-							const tab = namedTab(input);
-							if (tab === undefined) return SCOPE_CHANGED;
-							const target = targetOf(tab);
-							if (target === null) {
-								const listed = listedTargetsOf(tab);
-								if (listed.length === 0) return SCOPE_CHANGED;
-								context.markCommitted();
-								const reverted = await Promise.all(listed.map((each) => saves.revert(each)));
-								return reverted.includes(true) ? COMPLETED : UNCHANGED;
-							}
+							const named = namedTab(input);
+							if (named === undefined || !canRevert(named)) return SCOPE_CHANGED;
+							// VS Code reverts the rows selected in Open Editors together, except new files.
+							const reverting =
+								input?.others === undefined
+									? [named]
+									: actedFileTabs(state.getState().tabs, workspaceId, input).filter(
+											(tab) => targetOf(tab)?.untitled === undefined,
+										);
 							context.markCommitted();
-							if (!(await saves.revert(target))) return UNCHANGED;
-							// A new file has nothing to go back to, so VS Code closes its editor, and a comparison
-							// goes with it; a new search editor only empties.
-							const reverted = tab.input.kind === 'change' ? tab.input.right : tab.input;
-							if (reverted.kind === 'untitled') {
-								void typedRuntime.execute(
-									WORKBENCH_ACTION_IDS.closeFileOverlayTab,
-									{ tabId: fileTabId(reverted), workspaceId },
-									invocation,
-								).completion;
-							}
-							return COMPLETED;
+							const reverted = await Promise.all(reverting.map(revertTab));
+							return reverted.includes(true) ? COMPLETED : UNCHANGED;
 						},
 					},
 					// VS Code parity: workbench.action.files.revert.
