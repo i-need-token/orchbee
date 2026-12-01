@@ -456,7 +456,7 @@ function scopedBinding(
 	actionId: string,
 	scope: WorkbenchScopedShortcutScope,
 	sequence: KeyboardShortcutSequence,
-	rules: Pick<WorkbenchScopedShortcutDefinition, 'browserPastes'> = {},
+	rules: Pick<WorkbenchScopedShortcutDefinition, 'browserPastes' | 'outsideEditors'> = {},
 ): WorkbenchScopedShortcutBinding {
 	return {
 		definition: {
@@ -499,12 +499,23 @@ const PASTE_OWN_KEY = scopedBinding(
 const NEXT_RESULT = scopedBinding('search.result.next', 'file-bar', [
 	{ code: 'F4', modifiers: [] },
 ]);
+/** Reveal in Finder, with the keys for regular expressions of an editor's find and the Search view. */
+const REVEAL = scopedBinding(
+	'file-overlay.reveal',
+	'file-bar',
+	[{ code: 'KeyR', modifiers: ['alt', 'mod'] }],
+	{ outsideEditors: true },
+);
 /** Search actions' window keys, which an open picker takes for its previous item. */
 const PICKER_PREVIOUS = scopedBinding('quick-input.item.previous', 'quick-input', [
 	{ code: 'KeyP', modifiers: ['mod', 'shift'] },
 ]);
 const EXPLORER_ACTION_SCOPE = new ActionRuntime().createScope('explorer');
 const FILE_BAR_SCOPE: WorkbenchKeyboardScope = { kind: 'file-bar' };
+const SEARCH_VIEW_SCOPE: WorkbenchKeyboardScope = {
+	kind: 'file-bar',
+	yields: [{ code: 'KeyR', modifiers: ['alt', 'mod'] }],
+};
 const PICKER_SCOPE: WorkbenchKeyboardScope = { kind: 'quick-input' };
 /** A tree, which handles keys of its own, such as Cmd+Shift+Enter to add a row to the selection. */
 const EXPLORER_SCOPE: WorkbenchKeyboardScope = {
@@ -575,6 +586,11 @@ function ScopedShortcutsHarness({
 				),
 				createElement(
 					ScopedRegion,
+					{ label: 'Search', scope: SEARCH_VIEW_SCOPE },
+					createElement('input', { 'aria-label': 'Search box' }),
+				),
+				createElement(
+					ScopedRegion,
 					{ label: 'Editor', scope: EDITOR_SCOPE },
 					createElement('textarea', { 'aria-label': 'Editor input' }),
 				),
@@ -590,7 +606,16 @@ function renderScopedShortcuts() {
 	);
 	const reportSequence = vi.fn<WorkbenchShortcutScopes['reportSequence']>();
 	const scopes: WorkbenchShortcutScopes = {
-		bindings: [CLOSE_EDITOR, CLOSE_TAB, NEXT_RESULT, PASTE, PASTE_OWN_KEY, PICKER_PREVIOUS, RENAME],
+		bindings: [
+			CLOSE_EDITOR,
+			CLOSE_TAB,
+			NEXT_RESULT,
+			PASTE,
+			PASTE_OWN_KEY,
+			PICKER_PREVIOUS,
+			RENAME,
+			REVEAL,
+		],
 		invoke,
 		registry: new WorkbenchKeyboardScopeRegistry(),
 		reportSequence,
@@ -604,6 +629,7 @@ function renderScopedShortcuts() {
 		renameField: screen.getByRole('textbox', { name: 'Rename field' }),
 		reportSequence,
 		row: screen.getByRole('button', { name: 'Explorer row' }),
+		searchBox: screen.getByRole('textbox', { name: 'Search box' }),
 		terminal: screen.getByRole('textbox', { name: 'Terminal input' }),
 	};
 }
@@ -699,6 +725,17 @@ describe('useWorkbenchShortcuts keyboard scopes', () => {
 			expect.objectContaining({ shortcutId: 'workbench.panel.active.maximization.toggle' }),
 			'keyboard',
 		);
+	});
+
+	it('leaves a File Bar key to the editors it yields to and to the part that has it as well', () => {
+		const { editor, invoke, row, searchBox } = renderScopedShortcuts();
+		const keys = { altKey: true, metaKey: true };
+
+		expect(press(row, 'KeyR', keys).defaultPrevented).toBe(true);
+		expect(invoke).toHaveBeenCalledExactlyOnceWith(REVEAL.definition, undefined);
+		expect(press(editor, 'KeyR', keys).defaultPrevented).toBe(false);
+		expect(press(searchBox, 'KeyR', keys).defaultPrevented).toBe(false);
+		expect(invoke).toHaveBeenCalledOnce();
 	});
 
 	it('never runs the window’s own shortcut on a key the File Bar binds, available or not', () => {

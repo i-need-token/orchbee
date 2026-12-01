@@ -57,6 +57,11 @@ export type WorkbenchKeyboardScope =
 			 */
 			readonly kind: 'file-bar' | 'file-overlay' | 'quick-input';
 			readonly actionScope?: ActionScope | undefined;
+			/**
+			 * The chords that what the element holds handles itself, as the Search view has keys of its own:
+			 * they go to it, its text fields included, which no binding of the region or wider takes from it.
+			 */
+			readonly yields?: readonly KeyboardShortcutChord[] | undefined;
 	  };
 
 /** What holds a scope's element, as a React ref does; it is read at each key press. */

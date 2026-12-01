@@ -7,6 +7,7 @@ import {
 } from '@orchbee/keyboard-shortcuts';
 import type { KeyboardEvent, RefObject } from 'react';
 
+import { useWorkbenchKeyboardScope } from '../../../../../workbench-keyboard-scopes';
 import type { SearchEditorModel } from '../../../model';
 
 type SearchEditorToggle = 'caseSensitive' | 'regex' | 'wholeWord';
@@ -42,6 +43,13 @@ const SEARCH_EDITOR_KEYS: Readonly<
 		apple: { code: 'KeyW', modifiers: ['alt', 'mod'] },
 		standard: { code: 'KeyW', modifiers: ['alt'] },
 	},
+};
+/** The search box's keys that the File Bar around the overlay binds too, which VS Code's box keeps. */
+const SEARCH_BOX_YIELDS: Readonly<
+	Record<KeyboardShortcutPlatform, readonly KeyboardShortcutChord[]>
+> = {
+	apple: [SEARCH_EDITOR_KEYS.regex.apple],
+	standard: [],
 };
 const KEYS: readonly SearchEditorKey[] = [
 	'caseSensitive',
@@ -83,6 +91,10 @@ export function useSearchEditorKeys({
 	platform,
 	searchBoxReference,
 }: SearchEditorKeysOptions): SearchEditorKeys {
+	useWorkbenchKeyboardScope(searchBoxReference, {
+		kind: 'file-overlay',
+		yields: SEARCH_BOX_YIELDS[platform],
+	});
 	const move = (
 		target: EventTarget,
 		direction: 'nextInput' | 'previousInput',

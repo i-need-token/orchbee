@@ -29,8 +29,7 @@ export function useWorkbenchKeyboardScope(
 	const listedTabs = scope?.kind === 'widget' ? scope.listedTabs : undefined;
 	const showHover = scope?.kind === 'widget' ? scope.showHover : undefined;
 	const widget = scope?.kind === 'widget' ? scope.widget : undefined;
-	const yields =
-		scope?.kind === 'code-editor' || scope?.kind === 'widget' ? scope.yields : undefined;
+	const yields = scope?.yields;
 	const contains = scope?.kind === 'code-editor' ? scope.contains : undefined;
 	const hasTextFocus = scope?.kind === 'code-editor' ? scope.hasTextFocus : undefined;
 	React.useEffect(() => {
@@ -79,6 +78,6 @@ function registeredScope(
 		case 'file-bar':
 		case 'file-overlay':
 		case 'quick-input':
-			return { actionScope, kind };
+			return { actionScope, kind, yields };
 	}
 }

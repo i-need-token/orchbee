@@ -14,10 +14,7 @@ import {
 	type VirtualTreeRow,
 	type VirtualTreeRowState,
 } from '../../virtual-tree';
-import {
-	useWorkbenchKeyboardScope,
-	type WorkbenchKeyboardScope,
-} from '../../workbench-keyboard-scopes';
+import { useWorkbenchKeyboardScope } from '../../workbench-keyboard-scopes';
 import type { TextSearchInput } from '../model';
 import { searchErrorText } from '../search-widgets';
 import type { TextSearchReplaceBox, TextSearchTrigger } from '../text-search';
@@ -176,12 +173,6 @@ export function SearchView({
 		state,
 		treeReference,
 	});
-	// The view's keys resolve in its own scope, where its Actions register.
-	const keyboardScope = useMemo(
-		(): WorkbenchKeyboardScope => ({ actionScope: actions.scope, kind: 'file-bar' }),
-		[actions.scope],
-	);
-	useWorkbenchKeyboardScope(rootReference, keyboardScope);
 	const treeKeyboardScope = useMemo(
 		() => ({ actionScope: actions.scope, widget: 'search' }),
 		[actions.scope],
@@ -200,6 +191,12 @@ export function SearchView({
 		searchBoxReference,
 		setDetailsShown,
 		treeReference,
+	});
+	// The view's keys resolve in its own scope, where its Actions register.
+	useWorkbenchKeyboardScope(rootReference, {
+		actionScope: actions.scope,
+		kind: 'file-bar',
+		yields: keys.yields,
 	});
 	const showDetails = useMemoizedFn(() => setDetailsShown(true));
 	const globs = useSearchGlobs({ search, searchBoxReference, showDetails });

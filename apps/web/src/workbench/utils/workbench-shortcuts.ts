@@ -542,6 +542,11 @@ export interface WorkbenchScopedShortcutDefinition {
 	readonly input?: unknown;
 	/** The name Settings lists the shortcut by, which names the action it runs. */
 	readonly name: WorkbenchScopedShortcutName;
+	/**
+	 * Whether the binding of a region applies only while no code editor inside it has the keys, nor one
+	 * of an editor's widgets: VS Code's `!editorFocus`.
+	 */
+	readonly outsideEditors?: boolean;
 	readonly scope: WorkbenchScopedShortcutScope;
 	readonly shortcutId: string;
 	/**

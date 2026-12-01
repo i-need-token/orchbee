@@ -215,7 +215,9 @@ the row's `name` is the message Settings calls it by; typecheck refuses a row wi
 editor registers `{ kind: 'code-editor', yields }`, where `yields` lists the chords the editor binds
 itself. A widget that handles keys itself lists them in the same field, which no wider row takes from
 it once its own rows have passed; a `VirtualTree` registers its list keys there (see [Virtual
-tree](virtual-tree.md)).
+tree](virtual-tree.md)). So does a part of a region, as the Search view of the File Bar, by registering
+the region's kind with `yields`. A region's row marked `outsideEditors` applies only while no code
+editor inside the region has focus.
 
 A widget that pastes what the system clipboard holds sets `browserPastes` on its row, because only
 the browser's `paste` event brings it. The press the browser pastes on, `Cmd+V` or `Ctrl+V`, then

@@ -292,28 +292,28 @@ function scopeFrames(
 	const entries = registry
 		.scopesAt(target)
 		.filter((entry) => !pickersOnly || entry.scope.kind === 'quick-input');
+	let inEditor = false;
 	let listedTabs: (() => unknown) | undefined;
 	const bindingsIn = (
 		scope: WorkbenchScopedShortcutScope,
 		actionScope: ActionScope | undefined,
 	): readonly KeyboardScopeBinding<WorkbenchShortcutTarget>[] =>
-		(groups.get(scope) ?? []).map((binding) =>
-			binding.target.kind === 'scoped' && (actionScope !== undefined || listedTabs !== undefined)
-				? {
-						...binding,
-						target: {
-							...binding.target,
-							actionScope: actionScope ?? binding.target.actionScope,
-							listedTabs,
-						},
-					}
-				: binding,
-		);
+		(groups.get(scope) ?? []).flatMap((binding) => {
+			const { target: bound } = binding;
+			if (bound.kind !== 'scoped') return binding;
+			if (inEditor && bound.definition.outsideEditors === true) return [];
+			if (actionScope === undefined && listedTabs === undefined) return binding;
+			return {
+				...binding,
+				target: { ...bound, actionScope: actionScope ?? bound.actionScope, listedTabs },
+			};
+		});
 	for (const { element, scope } of entries) {
 		switch (scope.kind) {
 			case 'code-editor': {
 				if (target instanceof Node && scope.contains?.(target) === false) break;
 				const textFocus = scope.hasTextFocus?.() === true;
+				inEditor = true;
 				frames.push({
 					bindings: bindingsIn('code-editor', scope.actionScope).filter(
 						({ target: bound }) =>
@@ -336,6 +336,9 @@ function scopeFrames(
 			case 'file-overlay':
 			case 'file-bar':
 			case 'quick-input':
+				if (scope.yields !== undefined) {
+					frames.push({ bindings: [], sequences: false, yields: scope.yields });
+				}
 				frames.push({
 					bindings: bindingsIn(scope.kind, scope.actionScope),
 					sequences: workbenchScopeAdmitsSequences(scope.kind),

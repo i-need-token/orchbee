@@ -333,7 +333,20 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.tab.compare-with-saved',
 	},
-	// VS Code's Reveal Active File in File Explorer keys.
+	// VS Code's Reveal in File Explorer keys while no editor has the keys, as the Explorer has them, and
+	// the keys of Reveal Active File in File Explorer.
+	fileTabRevealInOSOutsideEditors: {
+		actionId: WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
+		actsOnListedTabs: true,
+		defaults: {
+			apple: [chord('KeyR', ['alt', 'mod'])],
+			standard: [chord('KeyR', ['alt', 'shift'])],
+		},
+		name: { message: fileExplorerMessages.openContainingFolder },
+		outsideEditors: true,
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.reveal-in-os.outside-editors',
+	},
 	fileTabRevealInOS: {
 		actionId: WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
 		defaults: {

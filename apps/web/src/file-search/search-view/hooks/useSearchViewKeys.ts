@@ -60,6 +60,11 @@ const SEARCH_VIEW_KEYS: Readonly<
 		standard: { code: 'KeyW', modifiers: ['alt'] },
 	},
 };
+/** The keys of these that the File Bar binds too, which VS Code's view keeps while it has focus. */
+const YIELDS: Readonly<Record<KeyboardShortcutPlatform, readonly KeyboardShortcutChord[]>> = {
+	apple: [SEARCH_VIEW_KEYS.regex.apple],
+	standard: [],
+};
 const KEYS: readonly SearchViewKey[] = [
 	'caseSensitive',
 	'wholeWord',
@@ -92,6 +97,8 @@ interface SearchViewKeys {
 	readonly onKeyDownCapture: (event: React.KeyboardEvent<HTMLElement>) => void;
 	/** VS Code's Toggle Search Details: it shows them with the keys in files to include, or hides them. */
 	readonly toggleDetails: () => void;
+	/** The view's keys that the File Bar around it binds too. */
+	readonly yields: readonly KeyboardShortcutChord[];
 }
 
 function focusBox(box: SearchBoxElement | null): void {
@@ -248,5 +255,6 @@ export function useSearchViewKeys({
 		},
 		onKeyDownCapture,
 		toggleDetails,
+		yields: YIELDS[platform],
 	};
 }
