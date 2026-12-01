@@ -225,9 +225,6 @@ export function useTabStrip(
 	const horizontalAnimationRequestRef = useRef<number | null>(null);
 	const [menu, setMenu] = useState<MenuState | null>(null);
 	const [hover, setHover] = useState<HoverState | null>(null);
-	// Kept as a compatibility hook so a pre-controller Fast Refresh instance
-	// can still run its legacy cleanup closure without referencing a removed hook.
-	const hoverTimer = useRef<number | null>(null);
 	const [drag, setDrag] = useState<DragState | null>(null);
 	const dragStartAnimationRequestRef = useRef<number | null>(null);
 	const verticalGroupPickupFrameRef = useRef<number | null>(null);
@@ -1029,8 +1026,6 @@ export function useTabStrip(
 
 	const clearHover = useMemoizedFn(
 		(updateType: HoverCardUpdateType = HoverCardUpdateType.Hover) => {
-			if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
-			hoverTimer.current = null;
 			hoverCardController.updateHoverCard(null, updateType);
 			setHover(null);
 		},
