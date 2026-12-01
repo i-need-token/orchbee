@@ -1,9 +1,13 @@
+import type { DesktopBackgroundAgentTarget } from '@orchbee/desktop-client-protocol';
+
 import type { DesktopBackgroundState } from './desktop-background-lifecycle';
 
 /** What the person can ask for from the platform's background surface. */
 export interface DesktopBackgroundSurfaceActions {
 	/** The one-time notice reached the person, so later runs need not show it again. */
 	readonly onNoticeShown: () => void;
+	/** Shows and focuses the window and sends this Agent to its Workbench. */
+	readonly onOpenAgent: (target: DesktopBackgroundAgentTarget) => void;
 	/** Quit Orchbee, which keeps the terminals running. */
 	readonly onQuit: () => void;
 	/** Stop Session…, which the code calls Quit All. */

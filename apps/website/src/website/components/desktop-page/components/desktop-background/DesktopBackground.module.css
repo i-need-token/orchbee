@@ -85,9 +85,6 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.menu .disabled {
-	color: var(--ob-sys-color-website-tray-menu-disabled);
-}
 .menu .current {
 	background: var(--ob-sys-color-website-tray-menu-current);
 }

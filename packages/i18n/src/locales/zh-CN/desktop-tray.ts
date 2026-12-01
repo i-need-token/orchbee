@@ -1,6 +1,8 @@
 import type { DesktopTrayMessageId } from '../en-US';
 
 export const zhCNDesktopTrayMessages = {
+	'desktop.tray.agent': '{name} — {status} · {location}',
+	'desktop.tray.attentionCount': '{count, plural, other {# 个智能体需要处理}}',
 	'desktop.tray.notice.body':
 		'{terminals, plural, other {# 个终端继续工作。}}点击右下角的 Orchbee 图标重新打开，右键可停止会话。',
 	'desktop.tray.notice.menuBarBody':
@@ -25,9 +27,7 @@ export const zhCNDesktopTrayMessages = {
 	'desktop.tray.quitAll.stopping': '正在停止会话…',
 	'desktop.tray.quitAll.title': '停止会话并退出 Orchbee？',
 	'desktop.tray.quitKeepRunning': '退出 Orchbee',
-	'desktop.tray.status':
-		'{terminals, plural, =0 {没有终端在运行} other {# 个终端正在运行}}{failed, plural, =0 {} other { · # 个智能体失败}}{attention, plural, =0 {} other { · # 个智能体需要处理}}{done, plural, =0 {} other { · # 个智能体已完成}}',
-	'desktop.tray.status.session': '{session} · {status}',
+	'desktop.tray.status.session': '{status} · {session}',
 	'desktop.tray.stopSession.confirm': '停止',
 	'desktop.tray.stopSession.detail':
 		'{terminals, plural, other {# 个终端将停止}}{agents, plural, =0 {。} other {，其中 # 个智能体正在工作。}}布局和工作目录会保存；屏幕内容和智能体进行中的工作不会保存。',

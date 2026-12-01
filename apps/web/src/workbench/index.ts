@@ -175,4 +175,11 @@ export {
 } from './model/WorkbenchAgentNotificationScheduler';
 export { projectWorkbenchAgentNotification } from './utils/projectWorkbenchAgentNotification';
 export { formatWorkbenchAgentLocation } from './utils/formatWorkbenchAgentLocation';
-export { formatWorkbenchAgentName } from './utils/workbench-agent-names';
+export {
+	formatWorkbenchAgentName,
+	resolveWorkbenchAgentRowName,
+} from './utils/workbench-agent-names';
+export type {
+	WorkbenchAgentNavigationInput,
+	WorkbenchAgentNavigationSubscription,
+} from './model/project-workbench-agent-overview';

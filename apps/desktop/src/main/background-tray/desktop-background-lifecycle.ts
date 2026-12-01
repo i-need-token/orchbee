@@ -13,7 +13,7 @@
  * Session and then quits,
  * but only once the person confirms it, unsaved edits hold it no longer and the stop has completed;
  * a stop that fails shows the window with the reason and nothing quits. Where the build offers the
- * Session switcher, the icon follows the window's Session instead: its status line names that Session
+ * Session switcher, the icon follows the window's Session: its tooltip names that Session
  * while two or more exist, and a completed stop keeps Desktop, the window showing the stopped Session,
  * or, hidden, ending as when its last terminal ends.
  *
@@ -65,7 +65,7 @@ export type DesktopBackgroundRelease = 'close-window' | 'quit';
 
 /**
  * The window's Session as the icon follows it where the build offers the Session switcher: its
- * label, while two or more Sessions exist, or null, when the status line names none.
+ * label, while two or more Sessions exist, or null, when the tooltip names none.
  */
 export interface DesktopBackgroundSwitcher {
 	readonly label: string | null;
@@ -144,23 +144,12 @@ export interface DesktopBackgroundTransition {
 /** The Agent state the icon marks, most urgent first; `none` marks nothing. */
 export type DesktopTrayStatus = 'attention' | 'done' | 'failed' | 'none';
 
-/** The first, inert line of the icon's menu, which its tooltip repeats. */
-export type DesktopBackgroundStatusLine =
-	/** No window's page reports, so nothing is known. */
-	| { readonly kind: 'none' }
-	| { readonly kind: 'stopping' }
-	| {
-			readonly kind: 'summary';
-			/** The window's Session's label, which begins the line while two or more Sessions exist. */
-			readonly label: string | null;
-			readonly summary: DesktopBackgroundStatusSummary;
-	  };
-
 /**
  * What the icon's menu offers besides Open Orchbee, which it always offers; the macOS application
  * menu's Quit All… and Open Orchbee follow it.
  */
 export interface DesktopBackgroundMenuView {
+	readonly agents: Readonly<DesktopBackgroundStatusSummary['attentionAgents']>;
 	/** Whether Quit Orchbee is offered; not while Quit All stops the Session. */
 	readonly quit: boolean;
 	/**
@@ -168,26 +157,21 @@ export interface DesktopBackgroundMenuView {
 	 * is not ending, and no Quit All is under way.
 	 */
 	readonly quitAll: boolean;
-	readonly status: DesktopBackgroundStatusLine;
+	readonly stopping: boolean;
 	/** Whether a window shows; the macOS Window menu offers Open Orchbee only while none does. */
 	readonly windowShown: boolean;
 }
 
 export interface DesktopTrayView {
-	/**
-	 * How many Agents need the person: failed, needing attention, or finished a turn not yet seen;
-	 * none while Quit All stops the Session. The macOS menu-bar item shows it beside the image.
-	 */
-	readonly agents: number;
 	readonly menu: DesktopBackgroundMenuView;
+	readonly sessionLabel: string | null;
 	/** The Agent state the image marks; none while Quit All stops the Session. */
 	readonly status: DesktopTrayStatus;
 }
 
 const EMPTY_SUMMARY: DesktopBackgroundStatusSummary = {
-	attention: 0,
-	doneUnseen: 0,
-	failed: 0,
+	attentionAgents: [],
+	hasUnseenCompletion: false,
 	runningTerminals: 0,
 	workingAgents: 0,
 };
@@ -330,12 +314,13 @@ export function transitionDesktopBackground(
  */
 export function projectDesktopTray(state: DesktopBackgroundState): DesktopTrayView | null {
 	if (state.ending === 'quitting') return null;
-	const stopping = state.quitAll.kind === 'stopping';
-	const { attention, doneUnseen, failed } = state.summary;
+	const menu = projectDesktopBackgroundMenu(state);
+	const hasUnseenCompletion =
+		!menu.stopping && state.window !== 'absent' && state.summary.hasUnseenCompletion;
 	return {
-		agents: stopping ? 0 : failed + attention + doneUnseen,
-		menu: projectDesktopBackgroundMenu(state),
-		status: stopping ? 'none' : agentStatus(state.summary),
+		menu,
+		sessionLabel: state.switcher?.label ?? null,
+		status: agentStatus(menu.agents, hasUnseenCompletion),
 	};
 }
 
@@ -345,28 +330,27 @@ export function projectDesktopBackgroundMenu(
 ): DesktopBackgroundMenuView {
 	const stopping = state.quitAll.kind === 'stopping';
 	const reporting = state.window !== 'absent';
-	let status: DesktopBackgroundStatusLine = { kind: 'none' };
-	if (stopping) status = { kind: 'stopping' };
-	else if (reporting) {
-		status = { kind: 'summary', label: state.switcher?.label ?? null, summary: state.summary };
-	}
 	return {
+		agents: reporting && !stopping ? state.summary.attentionAgents : [],
 		quit: !stopping,
 		quitAll:
 			reporting &&
 			state.ending === 'none' &&
 			state.quitAll.kind === 'idle' &&
 			hasRunningTerminals(state),
-		status,
+		stopping,
 		windowShown: state.window === 'shown',
 	};
 }
 
-/** The most urgent Agent state among those the summary counts. */
-function agentStatus(summary: DesktopBackgroundStatusSummary): DesktopTrayStatus {
-	if (summary.failed > 0) return 'failed';
-	if (summary.attention > 0) return 'attention';
-	return summary.doneUnseen > 0 ? 'done' : 'none';
+/** The status mark follows the most urgent Agent, then a completion awaiting acknowledgement. */
+function agentStatus(
+	agents: DesktopBackgroundMenuView['agents'],
+	hasUnseenCompletion: boolean,
+): DesktopTrayStatus {
+	if (agents.some(({ state }) => state === 'error')) return 'failed';
+	if (agents.length > 0) return 'attention';
+	return hasUnseenCompletion ? 'done' : 'none';
 }
 
 function hasRunningTerminals(state: DesktopBackgroundState): boolean {

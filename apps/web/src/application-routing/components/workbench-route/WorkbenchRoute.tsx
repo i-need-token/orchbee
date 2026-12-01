@@ -34,6 +34,7 @@ export function WorkbenchRoute(): ReactNode {
 		searchOffered,
 		sessions,
 		shortcutPlatform,
+		subscribeAgentNavigation,
 		terminalDefaultSettingsControl,
 		terminalFeedbackSettingsController,
 		terminalInteractionSettingsController,
@@ -71,6 +72,7 @@ export function WorkbenchRoute(): ReactNode {
 			searchOffered={searchOffered}
 			sessions={sessions}
 			shortcutPlatform={shortcutPlatform}
+			subscribeAgentNavigation={subscribeAgentNavigation}
 			terminalDefaultSettingsControl={terminalDefaultSettingsControl}
 			terminalFeedbackSettingsController={terminalFeedbackSettingsController}
 			terminalInteractionSettingsController={terminalInteractionSettingsController}

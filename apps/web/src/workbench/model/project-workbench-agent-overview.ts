@@ -57,6 +57,11 @@ export interface WorkbenchAgentNavigationInput {
 	readonly workspaceId: string;
 }
 
+/** Receives Agent navigation from outside the Workbench, such as the Desktop tray. */
+export type WorkbenchAgentNavigationSubscription = (
+	navigate: (input: WorkbenchAgentNavigationInput) => void,
+) => () => void;
+
 /** The TUI's order: what waits on the person first, then outcomes, then activity. */
 const STATE_URGENCY: Readonly<Record<WorkbenchAgentState, number>> = {
 	blocked: 5,

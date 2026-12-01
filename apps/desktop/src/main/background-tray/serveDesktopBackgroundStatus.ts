@@ -1,5 +1,8 @@
 import { DesktopBackgroundStatusRendererMessageSchema } from '@orchbee/desktop-client-protocol';
-import type { DesktopBackgroundStatusMainMessage } from '@orchbee/desktop-client-protocol';
+import type {
+	DesktopBackgroundAgentTarget,
+	DesktopBackgroundStatusMainMessage,
+} from '@orchbee/desktop-client-protocol';
 import type { MessagePortMain } from 'electron';
 
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
@@ -8,6 +11,7 @@ import type { DesktopBackgroundStatusSink } from './DesktopBackgroundRuntime';
 /** Main's end of one document's background-status port. */
 export interface DesktopBackgroundStatusPort {
 	close(): void;
+	requestAgentNavigation(target: DesktopBackgroundAgentTarget): void;
 	/** Asks the page to stop the Session under `stopId`; false once the port is closed or unserved. */
 	requestSessionStop(stopId: string): boolean;
 }
@@ -24,7 +28,11 @@ export function serveDesktopBackgroundStatus(
 ): DesktopBackgroundStatusPort {
 	if (sink === undefined) {
 		port.close();
-		return { close: () => undefined, requestSessionStop: () => false };
+		return {
+			close: () => undefined,
+			requestAgentNavigation: () => undefined,
+			requestSessionStop: () => false,
+		};
 	}
 	let open = true;
 	let dropRecorded = false;
@@ -54,19 +62,19 @@ export function serveDesktopBackgroundStatus(
 		}
 	});
 	port.start();
+	const send = (message: DesktopBackgroundStatusMainMessage): boolean => {
+		if (!open) return false;
+		port.postMessage(message);
+		return true;
+	};
 	return {
 		close: () => {
 			open = false;
 			port.close();
 		},
-		requestSessionStop: (stopId) => {
-			if (!open) return false;
-			const message: DesktopBackgroundStatusMainMessage = {
-				stopId,
-				type: 'desktop-session-stop-requested',
-			};
-			port.postMessage(message);
-			return true;
+		requestAgentNavigation: (target) => {
+			send({ target, type: 'desktop-background-agent-selected' });
 		},
+		requestSessionStop: (stopId) => send({ stopId, type: 'desktop-session-stop-requested' }),
 	};
 }

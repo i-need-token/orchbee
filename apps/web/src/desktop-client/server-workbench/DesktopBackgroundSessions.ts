@@ -1,19 +1,31 @@
-import type { WorkbenchPanelNode, WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
-import { agentObservationMessages, type IntlShape } from '@orchbee/i18n';
+import type {
+	DesktopBackgroundAgentTarget,
+	DesktopBackgroundStatusSummary,
+} from '@orchbee/desktop-client-protocol';
+import type {
+	WorkbenchPanelNode,
+	WorkbenchPresentation,
+	WorkbenchSnapshot,
+} from '@orchbee/workbench-client-protocol';
+import { agentObservationMessages, createOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 
+import type { ApplicationLocaleSource } from '../../application-locale';
 import type { TerminalSettingsMachines } from '../../terminal-settings-surface';
 import {
 	formatWorkbenchAgentLocation,
 	formatWorkbenchAgentName,
 	projectWorkbenchAgentNotification,
+	resolveWorkbenchAgentDisplayState,
+	resolveWorkbenchAgentRowName,
 	WorkbenchAgentNotificationScheduler,
+	type WorkbenchAgentNameSource,
+	type WorkbenchAgentNavigationInput,
 	type WorkbenchAgentNotificationCandidate,
 	type WorkbenchAgentNotificationObserver,
-	type WorkbenchAgentObservation,
 	type WorkbenchAgentSource,
 	type WorkbenchProjectWorkspaceRuntime,
 } from '../../workbench';
-import { ServerTerminalAgentSource } from '../../workbench-client';
+import type { ServerWorkbenchSession } from '../../workbench-client';
 import type { DesktopRemoteSession, DesktopRemoteSessions } from './DesktopRemoteSessions';
 import { LOCAL_MACHINE } from './local-machine';
 
@@ -21,10 +33,12 @@ import { LOCAL_MACHINE } from './local-machine';
 const STOP_TAKEN_MILLISECONDS = 3000;
 
 interface DesktopBackgroundSessionsOptions {
-	readonly intl: () => IntlShape;
+	readonly locale: ApplicationLocaleSource;
 	readonly local: {
 		readonly agents: WorkbenchAgentSource;
+		readonly names: WorkbenchAgentNameSource;
 		readonly runtime: WorkbenchProjectWorkspaceRuntime;
+		readonly session: ServerWorkbenchSession;
 	};
 	readonly machines: TerminalSettingsMachines;
 	readonly observer: WorkbenchAgentNotificationObserver;
@@ -40,24 +54,16 @@ interface DesktopBackgroundSessionsOptions {
 	readonly shown: () => string | null;
 }
 
-/** What the other machines' connected Sessions hold, for the notification-area icon. */
-export interface DesktopOtherSessionsStatus {
-	readonly observations: readonly WorkbenchAgentObservation[];
-	readonly runningTerminals: number;
-}
-
 interface Watched {
-	readonly agents: ServerTerminalAgentSource;
 	readonly remote: DesktopRemoteSession;
-	readonly scheduler: WorkbenchAgentNotificationScheduler;
 	readonly stop: () => void;
 }
 
 /**
  * The Sessions the window holds but does not show, as the TUI keeps its hidden machines: each one's
  * Agent notifications, scheduled under the shown Workbench's rules and opening its Workspace on its
- * machine, this computer's included while another machine is on screen; the other machines' counts
- * for the notification-area icon; and Quit All's stop of every connected machine's Session.
+ * machine, this computer's included while another machine is on screen; the tray's Agents and
+ * terminal counts across connected Sessions; and Quit All's stop of every such Session.
  */
 export class DesktopBackgroundSessions {
 	readonly #listeners = new Set<() => void>();
@@ -71,9 +77,17 @@ export class DesktopBackgroundSessions {
 		const localScheduler = new WorkbenchAgentNotificationScheduler((candidate) => {
 			if (options.shown() !== null) this.#notifyLocal(candidate);
 		});
-		const observeLocal = (): void => localScheduler.observe(local.agents.getSnapshot());
+		const observeLocal = (): void => {
+			localScheduler.observe(local.agents.getSnapshot());
+			this.#notify();
+		};
+		const notify = (): void => this.#notify();
 		this.#stops.push(
 			local.agents.subscribe(observeLocal),
+			local.names.subscribe(notify),
+			local.runtime.subscribe(notify),
+			local.session.subscribe(notify),
+			options.locale.subscribe(notify),
 			() => localScheduler.reset(),
 			options.remoteSessions.subscribe(() => this.#follow()),
 			options.machines.subscribe(() => this.#follow()),
@@ -82,16 +96,57 @@ export class DesktopBackgroundSessions {
 		this.#follow();
 	}
 
-	/** The other machines' connected Sessions' Agents and running terminals. */
-	status(): DesktopOtherSessionsStatus {
-		const observations: WorkbenchAgentObservation[] = [];
-		let runningTerminals = 0;
-		const rows = this.#options.machines.getSnapshot()?.machines ?? [];
+	/** Terminal counts for Stop Session and the Agents the tray can open across connected Sessions. */
+	status(): DesktopBackgroundStatusSummary {
+		const { local, machines, locale } = this.#options;
+		const intl = createOrchbeeIntl(locale.current());
+		const summary: DesktopBackgroundStatusSummary = {
+			attentionAgents: [],
+			hasUnseenCompletion: false,
+			runningTerminals: local.runtime.countRunningTerminals(),
+			workingAgents: 0,
+		};
+		addAgentStatus(
+			summary,
+			intl,
+			local.session.snapshot,
+			local.agents,
+			null,
+			undefined,
+			local.names,
+		);
+		const rows = machines.getSnapshot()?.machines ?? [];
 		for (const [machine, watched] of this.#watched) {
-			observations.push(...watched.agents.getSnapshot().presentations.values());
-			runningTerminals += rows.find((row) => row.machine === machine)?.terminals ?? 0;
+			const row = rows.find((candidate) => candidate.machine === machine);
+			summary.runningTerminals += row?.terminals ?? 0;
+			addAgentStatus(
+				summary,
+				intl,
+				watched.remote.session.snapshot,
+				watched.remote.agents,
+				machine,
+				row?.label,
+			);
 		}
-		return { observations, runningTerminals };
+		return summary;
+	}
+
+	/** Resolves a tray selection against its current Session and exact terminal incarnation. */
+	resolveAgentNavigation(
+		target: DesktopBackgroundAgentTarget,
+	): WorkbenchAgentNavigationInput | null {
+		const source =
+			target.machine === null
+				? this.#options.local
+				: this.#options.remoteSessions.get(target.machine);
+		if (source === undefined || source.session.ended !== null) return null;
+		const { binding, presentationId } = target;
+		if (source.agents.getSnapshot().presentations.get(presentationId)?.binding !== binding)
+			return null;
+		const destination = findDestination(source.session.snapshot, presentationId);
+		return destination === null
+			? null
+			: { binding, presentationId, workspaceId: destination.workspaceId };
 	}
 
 	subscribe(listener: () => void): () => void {
@@ -162,7 +217,7 @@ export class DesktopBackgroundSessions {
 	}
 
 	#watch(machine: string, remote: DesktopRemoteSession): void {
-		const agents = new ServerTerminalAgentSource(remote.connection, remote.session);
+		const { agents } = remote;
 		const scheduler = new WorkbenchAgentNotificationScheduler((candidate) => {
 			if (this.#options.shown() !== machine) this.#notifyRemote(machine, remote, candidate);
 		});
@@ -173,13 +228,10 @@ export class DesktopBackgroundSessions {
 		const stopAgents = agents.subscribe(observe);
 		observe();
 		this.#watched.set(machine, {
-			agents,
 			remote,
-			scheduler,
 			stop: () => {
 				stopAgents();
 				scheduler.reset();
-				agents.dispose();
 			},
 		});
 	}
@@ -194,10 +246,10 @@ export class DesktopBackgroundSessions {
 	}
 
 	#notifyLocal(candidate: WorkbenchAgentNotificationCandidate): void {
-		const { intl, local, observer, open, session } = this.#options;
+		const { locale, local, observer, open, session } = this.#options;
 		const notification = projectWorkbenchAgentNotification({
 			candidate,
-			intl: intl(),
+			intl: createOrchbeeIntl(locale.current()),
 			navigateAgent: (input) => open(LOCAL_MACHINE, input.workspaceId),
 			runtime: local.runtime,
 			session: session(),
@@ -211,10 +263,10 @@ export class DesktopBackgroundSessions {
 		remote: DesktopRemoteSession,
 		candidate: WorkbenchAgentNotificationCandidate,
 	): void {
-		const { intl: currentIntl, machines, observer, open } = this.#options;
+		const { locale, machines, observer, open } = this.#options;
 		const destination = findDestination(remote.session.snapshot, candidate.presentationId);
 		if (destination === null) return;
-		const intl = currentIntl();
+		const intl = createOrchbeeIntl(locale.current());
 		const label = machines.getSnapshot()?.machines.find((row) => row.machine === machine)?.label;
 		const { agent, binding, sequence } = candidate.observation;
 		observer.observeAgentNotification({
@@ -240,47 +292,84 @@ export class DesktopBackgroundSessions {
 	}
 }
 
-/** Where a Presentation of a Session's snapshot sits: its Workspace, Tab, Panel and terminal. */
-function findDestination(
+function addAgentStatus(
+	summary: DesktopBackgroundStatusSummary,
+	intl: IntlShape,
 	snapshot: WorkbenchSnapshot,
-	presentationId: string,
-):
-	| (Parameters<typeof formatWorkbenchAgentLocation>[1] & {
-			readonly workspaceId: string;
-			readonly workspaceName: string;
-	  })
-	| null {
-	for (const context of snapshot.terminalContexts) {
-		const workspace = snapshot.navigation.workspaces.find(
-			(candidate) => candidate.terminalContextId === context.terminalContextId,
+	agents: WorkbenchAgentSource,
+	machine: string | null,
+	machineLabel: string | undefined,
+	names?: WorkbenchAgentNameSource,
+): void {
+	const observations = agents.getSnapshot().presentations;
+	if (observations.size === 0) return;
+	const namesByPresentation = names?.getSnapshot();
+	for (const destination of destinations(snapshot)) {
+		const { presentation, workspaceName } = destination;
+		const { presentationId } = presentation;
+		const observation = observations.get(presentationId);
+		if (observation === undefined) continue;
+		const state = resolveWorkbenchAgentDisplayState(observation);
+		if (state === 'working') summary.workingAgents += 1;
+		if (state === 'done') summary.hasUnseenCompletion = true;
+		if (state !== 'blocked' && state !== 'error') continue;
+		const { agentLabel, titleLabel } = resolveWorkbenchAgentRowName(
+			intl,
+			{ creationLabel: presentation.label, customTitle: presentation.customLabel ?? undefined },
+			observation,
+			namesByPresentation?.get(presentationId),
 		);
+		const workspace =
+			machineLabel === undefined ? workspaceName : `${workspaceName} @${machineLabel}`;
+		summary.attentionAgents.push({
+			location: `${workspace} · ${formatWorkbenchAgentLocation(intl, destination)}`,
+			name: titleLabel === '' ? agentLabel : `${titleLabel} · ${agentLabel}`,
+			state,
+			target: { binding: observation.binding, machine, presentationId },
+		});
+	}
+}
+
+type AgentDestination = Parameters<typeof formatWorkbenchAgentLocation>[1] & {
+	readonly presentation: WorkbenchPresentation;
+	readonly workspaceId: string;
+	readonly workspaceName: string;
+};
+
+/** A Presentation's Workspace, Tab, Panel and terminal in a connected Session. */
+function* destinations(snapshot: WorkbenchSnapshot): IterableIterator<AgentDestination> {
+	const workspaces = new Map(
+		snapshot.navigation.workspaces.map((workspace) => [workspace.terminalContextId, workspace]),
+	);
+	for (const context of snapshot.terminalContexts) {
+		const workspace = workspaces.get(context.terminalContextId);
 		if (workspace === undefined) continue;
 		for (const tab of context.tabs) {
 			for (const [index, panel] of panelLeaves(tab.root).entries()) {
-				const position =
-					panel.primaryPresentation.presentationId === presentationId
-						? ({ kind: 'primary' } as const)
-						: childPosition(panel.childPresentations, presentationId);
-				if (position === null) continue;
-				return {
-					panelPosition: index + 1,
-					tabTitle: tab.label,
-					terminalPosition: position,
-					workspaceId: workspace.workspaceId,
-					workspaceName: workspace.label,
-				};
+				const terminals = [panel.primaryPresentation, ...panel.childPresentations];
+				for (const [position, presentation] of terminals.entries()) {
+					yield {
+						panelPosition: index + 1,
+						presentation,
+						tabTitle: tab.label,
+						terminalPosition: position === 0 ? { kind: 'primary' } : { kind: 'child', position },
+						workspaceId: workspace.workspaceId,
+						workspaceName: workspace.label,
+					};
+				}
 			}
 		}
 	}
-	return null;
 }
 
-function childPosition(
-	children: readonly { readonly presentationId: string }[],
+function findDestination(
+	snapshot: WorkbenchSnapshot,
 	presentationId: string,
-): { readonly kind: 'child'; readonly position: number } | null {
-	const index = children.findIndex((child) => child.presentationId === presentationId);
-	return index === -1 ? null : { kind: 'child', position: index + 1 };
+): AgentDestination | null {
+	for (const destination of destinations(snapshot)) {
+		if (destination.presentation.presentationId === presentationId) return destination;
+	}
+	return null;
 }
 
 /** A Tab's Panels in reading order. */

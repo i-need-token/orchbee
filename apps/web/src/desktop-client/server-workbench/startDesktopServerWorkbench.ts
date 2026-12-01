@@ -573,11 +573,13 @@ async function run(
 	const remoteSessions = new DesktopRemoteSessions((machine) =>
 		requestMachineSession(targetWindow, machine),
 	);
-	background = new DesktopBackgroundSessions({
-		intl: () => createOrchbeeIntl(applicationLocaleController.current()),
+	const backgroundSessions = new DesktopBackgroundSessions({
+		locale: applicationLocaleController,
 		local: {
 			agents: localRuntime.agentObservationSource,
+			names: localRuntime.agentNameSource,
 			runtime: localRuntime.projectWorkspaceRuntime,
+			session,
 		},
 		machines,
 		observer: terminalFeedbackSettingsController,
@@ -592,15 +594,14 @@ async function run(
 			),
 		shown: () => surfaces?.shown() ?? null,
 	});
+	background = backgroundSessions;
 	// What Main's notification-area or menu-bar icon shows: every connected machine's Session.
 	stopBackgroundStatus = bindDesktopBackgroundStatus({
-		agentObservationSource: localRuntime.agentObservationSource,
 		client: backgroundStatus,
-		others: background,
-		projectWorkspaceRuntime: localRuntime.projectWorkspaceRuntime,
 		session,
+		source: backgroundSessions,
 	});
-	surfaces = new DesktopWorkbenchSurfaces({
+	const workbenchSurfaces = new DesktopWorkbenchSurfaces({
 		// Another machine's surface carries only its Workspaces, Tabs and Panels: this computer's
 		// folder picker, launch profiles, Quit All and window title stay with this computer's.
 		createRemoteRuntime: (machine, remote) =>
@@ -610,6 +611,7 @@ async function run(
 					'acknowledge-agent-completion',
 				),
 				agentConfirmations: serverSessionServes(remote.capabilities, 'follow-agent-confirmations'),
+				agentObservations: remote.agents,
 				applicationLocaleSource: applicationLocaleController,
 				connection: remote.connection,
 				ctrlCCopiesSelection,
@@ -646,7 +648,7 @@ async function run(
 				terminalPresentationConfigurationSource: terminalSettingsController,
 				terminalRuntime: serverSessionServes(remote.capabilities, 'follow-terminal-runtime'),
 			}),
-		createRouting: (shown, machine, otherMachines, history) =>
+		createRouting: (shown, machine, otherMachines, history, subscribeAgentNavigation) =>
 			createWebApplicationRouting(
 				{
 					...sharedRouting,
@@ -659,6 +661,7 @@ async function run(
 					otherMachines,
 					projectFolderAcquisition: machine === null ? projectFolderAcquisition : undefined,
 					projectWorkspaceRuntime: shown.projectWorkspaceRuntime,
+					subscribeAgentNavigation,
 					workspaceLocationSource: shown.workspaceLocationSource,
 				},
 				// A window has no address bar, and a reload needs the URL Main loaded it with. Focus
@@ -687,7 +690,13 @@ async function run(
 				}),
 			),
 	});
-	surfaces.start();
+	surfaces = workbenchSurfaces;
+	workbenchSurfaces.start();
+	backgroundStatus.serveAgentNavigation((target) => {
+		workbenchSurfaces.openAgent(target.machine ?? LOCAL_MACHINE, () =>
+			backgroundSessions.resolveAgentNavigation(target),
+		);
+	});
 
 	if (bootstrap.automaticWorkspaceAllowed) {
 		// A refusal leaves the Session as it is and the empty state offers the same creation; a lost

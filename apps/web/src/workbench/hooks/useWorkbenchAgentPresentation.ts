@@ -23,7 +23,6 @@ import {
 	projectWorkbenchAgentOverview,
 	type WorkbenchAgentNavigationInput,
 } from '../model/project-workbench-agent-overview';
-import { resolveWorkbenchAgentTitle } from '../model/resolveWorkbenchAgentTitle';
 import { WORKBENCH_AGENT_CONFIRMATION_WAITS } from '../model/workbench-agent-confirmation-news';
 import type {
 	WorkbenchAgentConfirmation,
@@ -44,8 +43,7 @@ import { formatWorkbenchAgentLocation } from '../utils/formatWorkbenchAgentLocat
 import {
 	formatWorkbenchAgentGroupName,
 	formatWorkbenchAgentName,
-	listWorkbenchAgentProviderNames,
-	workbenchAgentTitleNamesAgent,
+	resolveWorkbenchAgentRowName,
 } from '../utils/workbench-agent-names';
 import {
 	formatWorkbenchAgentStatus,
@@ -339,19 +337,13 @@ export function useWorkbenchAgentPresentation({
 			const count = workspace.rows.length;
 			const states = workspace.rowsByUrgency.map(({ observation }) => observation.state);
 			// A row's name as its expanded row shows it: its title, then its provider.
-			const rowNames = ({ destination, observation }: (typeof workspace.rows)[number]) => {
-				const agentLabel = formatWorkbenchAgentName(intl, observation.agent);
-				const names = agentNames.get(destination.presentationId);
-				const titleLabel =
-					resolveWorkbenchAgentTitle(
-						destination.terminalNames,
-						// What the Server read for another incarnation names nothing in this one.
-						names?.binding === observation.binding ? names : undefined,
-						listWorkbenchAgentProviderNames(intl, observation.agent),
-						workbenchAgentTitleNamesAgent(observation.agent),
-					) ?? '';
-				return { agentLabel, titleLabel };
-			};
+			const rowNames = ({ destination, observation }: (typeof workspace.rows)[number]) =>
+				resolveWorkbenchAgentRowName(
+					intl,
+					destination.terminalNames,
+					observation,
+					agentNames.get(destination.presentationId),
+				);
 			// What a control that opens the Agent's terminal is named, its row or its folded glyph.
 			const navigationLabel = ({ destination, observation }: (typeof workspace.rows)[number]) =>
 				intl.formatMessage(workbenchMessages.workspaceAgentNavigationLabel, {

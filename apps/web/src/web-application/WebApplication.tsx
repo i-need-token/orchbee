@@ -4,6 +4,7 @@ import {
 	findActiveTerminalFocusTarget,
 	invokeWorkbenchClientUpdate,
 	type WorkbenchAgentNameSource,
+	type WorkbenchAgentNavigationSubscription,
 	type WorkbenchAgentSource,
 	type WorkbenchAuthority,
 	type WorkbenchClientUpdate,
@@ -106,6 +107,7 @@ export interface WebApplicationProps {
 	readonly sessions?: WorkbenchSessions | undefined;
 
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
+	readonly subscribeAgentNavigation?: WorkbenchAgentNavigationSubscription | undefined;
 
 	readonly terminalSettingsController: TerminalSettingsController;
 	readonly terminalInteractionSettingsController?:
@@ -150,6 +152,7 @@ export const WebApplication = React.memo(function WebApplication({
 	searchOffered,
 	sessions,
 	shortcutPlatform,
+	subscribeAgentNavigation,
 	terminalSettingsController,
 	terminalInteractionSettingsController,
 	terminalFeedbackSettingsController,
@@ -251,6 +254,7 @@ export const WebApplication = React.memo(function WebApplication({
 				ref={view.workbenchReference}
 			>
 				<Workbench
+					subscribeAgentNavigation={subscribeAgentNavigation}
 					actionRuntime={actionRuntime}
 					agentNameSource={agentNameSource}
 					agentNotificationObserver={terminalFeedbackSettingsController}

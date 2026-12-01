@@ -46,9 +46,9 @@ export const enUSWebsiteDesktopMessages = {
 	'website.desktop.background.kicker': 'background',
 	'website.desktop.background.title': 'Closing the window is not quitting',
 	'website.desktop.background.body':
-		'Orchbee keeps its icon in the notification area, with or without a window. While terminals are running, closing the window keeps Orchbee running there. The icon shows the most urgent agent state, and its menu says how many terminals are running.',
+		'Orchbee keeps its icon in the notification area, with or without a window. While terminals are running, closing the window keeps Orchbee running there. Open an Agent that needs attention directly from the icon’s menu.',
 	'website.desktop.background.bodyWindows':
-		'On Windows, Orchbee keeps its icon in the notification area, with or without a window. While terminals are running, closing the window keeps Orchbee running there. The icon shows the most urgent agent state, and its menu says how many terminals are running.',
+		'On Windows, Orchbee keeps its icon in the notification area, with or without a window. While terminals are running, closing the window keeps Orchbee running there. Open an Agent that needs attention directly from the icon’s menu.',
 	'website.desktop.background.macos':
 		'On a Mac, the same menu is behind the Orchbee icon in the menu bar, and Orchbee stays in the Dock when you close its window, whether or not terminals are running.',
 	'website.desktop.background.linux':

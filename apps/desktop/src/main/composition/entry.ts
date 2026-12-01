@@ -457,6 +457,7 @@ async function createBackground(): Promise<DesktopBackgroundRuntime | undefined>
 				iconDirectory: resolveTrayIconDirectory(),
 				intl,
 				onNoticeShown: containListenerFault(recordEvent, 'tray', actions.onNoticeShown, undefined),
+				onOpenAgent: containListenerFault(recordEvent, 'tray', actions.onOpenAgent, undefined),
 				onQuit: containListenerFault(recordEvent, 'tray', actions.onQuit, undefined),
 				onQuitAll: containListenerFault(recordEvent, 'tray', actions.onQuitAll, undefined),
 				onReopen: containListenerFault(recordEvent, 'tray', actions.onReopen, undefined),
@@ -470,11 +471,16 @@ async function createBackground(): Promise<DesktopBackgroundRuntime | undefined>
 		record,
 		recordEvent,
 		release: platform === 'darwin' ? 'close-window' : 'quit',
-		reopen: () => {
+		reopen: (target) => {
 			// A menu-bar menu leaves the application that was active before it, so Open Orchbee makes
 			// Orchbee the active one; the window it shows would otherwise open behind.
 			if (platform === 'darwin') app.focus({ steal: true });
-			void application?.openWindow().catch(() => undefined);
+			void application
+				?.openWindow()
+				.then(() => {
+					if (target !== undefined) application?.requestAgentNavigation(target);
+				})
+				.catch(() => undefined);
 		},
 		requestSessionStop: (stopId) => application?.requestSessionStop(stopId) ?? false,
 		showWindow: async () => {

@@ -73,10 +73,9 @@ StatusNotifierItem, so long-running terminals and Agents stay one click away.
 
 On Windows and Linux a close while terminals run hides the window instead of closing it, so Desktop and its
 Client connection keep running with the window's document intact. The page reports a summary over
-its background-status port: running terminals, which exclude ended, failed, and unstarted ones, and
-the Agents that are working, failed, need attention, or finished a turn not yet seen. Main keeps the
-latest summary across a document's replacement and counts nothing itself. A Session that ends
-reports none.
+its background-status port: the running terminal and working Agent counts for Stop Session, whether a
+finished turn still awaits acknowledgement, and the named Agents waiting for attention or in error.
+Main keeps the latest report across document replacement. A Session that ends reports none.
 
 `desktop-background-lifecycle.ts` holds the model: the window as `absent`, `shown`, or `hidden`; the
 application as running, `quitting`, or `session-ending`; Quit All as `idle`, `confirming`,
@@ -103,17 +102,15 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   removed only once the application is quitting. The end of the person's Windows session keeps it,
   so Desktop stays reachable when another program cancels the logoff. A hidden window therefore
   always has an icon to reopen it from.
-- The icon's image marks the most urgent Agent state the page reports, whether or not the window
-  shows, and no state while Quit All stops the Session. Its tooltip names the application and, while
-  a page reports, repeats the menu's status line.
-- The menu's first, inert line counts the running terminals and the Agents that failed, need
-  attention, or finished a turn not yet seen, on this computer and on every saved machine the page
-  holds a connection to, or says that Quit All is stopping them; it is absent
-  while no window's page reports, as before the first document does. Where the build offers the
-  Session switcher and two or more Sessions exist, it begins with the label of the Session the
-  window shows ([Session switching](../README.md#session-switching)). Open Orchbee follows, always,
-  as Docker Desktop's and 1Password's icon menus keep their open entry. Stop Session… and Quit
-  Orchbee follow, in that order, so the menu ends with the quit. Stop Session… is the item this
+- The icon's image marks the most urgent Agent state the page reports while the window is shown or
+  hidden. Its tooltip counts the Agents in the menu, with the window's Session label where two or
+  more Sessions exist ([Session switching](../README.md#session-switching)).
+- The menu lists the Agents waiting for attention or in error on this computer and its connected
+  machines. Selecting one brings the window forward and uses the sidebar's Agent navigation to
+  open its Workspace, Tab, Panel and terminal. The page resolves the target's terminal binding
+  and applies the usual unsaved-edit decision when switching machines. This entry point belongs
+  to Desktop's system tray. The TUI opens Agents through its sidebar. Open Orchbee follows the list,
+  followed by Stop Session… and Quit Orchbee. Stop Session… is the item this
   record and the code call Quit All, and its name matches `orchbee session stop`; it is offered only
   while a page reports running terminals, the application is not ending, and no Quit All is under
   way, and an item that is not offered is left out rather than disabled.
@@ -174,9 +171,8 @@ whether or not terminals run, and never quits by itself.
   template image, which macOS draws in the menu bar's own color: the hive ring and, outside a
   release, the environment's circle or square in its upper-left corner. One color cannot tell the
   states apart, so the image marks none; the item's title beside it counts, in monospaced digits,
-  the Agents that failed, need attention, or finished a turn not yet seen, and is empty while there
-  are none or Quit All stops the Session. The status line names which states; the fixed status
-  colors stay with the Windows icon and the window.
+  the Agents waiting for attention or in error, and is empty while there are none or Quit All stops
+  the Session.
 - The Dock keeps what macOS gives every application: clicking its icon reopens the window, and its
   menu is the system's, with the window list, Options, Hide, and Quit, which keeps the terminals
   running. Orchbee adds no Dock menu items, because they would repeat the menu-bar icon's menu.

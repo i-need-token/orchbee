@@ -1,18 +1,32 @@
+import { TerminalPresentationIdSchema } from '@orchbee/workbench-client-protocol';
 import { z } from 'zod';
+
+import { DesktopMachineSessionRequestSchema } from './desktop-machine-session-contract';
 
 /** A count the page reports, bounded so a malformed message never reaches the tray. */
 const DesktopBackgroundCountSchema = z.number().int().min(0).max(1_000_000);
 
+const DesktopBackgroundAgentTargetSchema = z.strictObject({
+	binding: z.string().min(1).max(512),
+	/** Null names this computer. */
+	machine: DesktopMachineSessionRequestSchema.shape.machine.nullable(),
+	presentationId: TerminalPresentationIdSchema,
+});
+
+const DesktopBackgroundAgentSchema = z.strictObject({
+	location: z.string().min(1).max(4096),
+	name: z.string().min(1).max(4096),
+	state: z.enum(['blocked', 'error']),
+	target: DesktopBackgroundAgentTargetSchema,
+});
+
 /**
- * What the window's terminals and Agents amount to, as the page sees them. Ended and failed
- * terminals are not running; each Agent counts once, under the state it shows.
+ * The window's running terminals, working Agents, and the Agents the tray can open for attention.
+ * The tray's completion mark is a separate display of the Server's acknowledgement state.
  */
 const DesktopBackgroundStatusSummarySchema = z.strictObject({
-	/** Agents waiting for the person. */
-	attention: DesktopBackgroundCountSchema,
-	/** Agents whose finished turn the person has not yet seen. */
-	doneUnseen: DesktopBackgroundCountSchema,
-	failed: DesktopBackgroundCountSchema,
+	attentionAgents: z.array(DesktopBackgroundAgentSchema).max(1_000_000),
+	hasUnseenCompletion: z.boolean(),
 	runningTerminals: DesktopBackgroundCountSchema,
 	workingAgents: DesktopBackgroundCountSchema,
 });
@@ -55,16 +69,21 @@ export const DesktopBackgroundStatusRendererMessageSchema = z.discriminatedUnion
 ]);
 
 /**
- * What Main sends the page over the same port: Quit All's Session stop, which only the page's
- * Server connection can ask for. The page answers each one once.
+ * Main sends the selected tray Agent for Workbench navigation, or a Session stop for the page's
+ * Server connection. The page answers each stop once.
  */
 export const DesktopBackgroundStatusMainMessageSchema = z.discriminatedUnion('type', [
+	z.strictObject({
+		target: DesktopBackgroundAgentTargetSchema,
+		type: z.literal('desktop-background-agent-selected'),
+	}),
 	z.strictObject({
 		stopId: DesktopSessionStopIdSchema,
 		type: z.literal('desktop-session-stop-requested'),
 	}),
 ]);
 
+export type DesktopBackgroundAgentTarget = z.infer<typeof DesktopBackgroundAgentTargetSchema>;
 export type DesktopBackgroundStatusMainMessage = z.infer<
 	typeof DesktopBackgroundStatusMainMessageSchema
 >;

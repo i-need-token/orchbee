@@ -1,4 +1,5 @@
 import type {
+	DesktopBackgroundAgentTarget,
 	DesktopBackgroundStatusSummary,
 	DesktopSessionStopAnswer,
 } from '@orchbee/desktop-client-protocol';
@@ -63,8 +64,8 @@ export interface DesktopBackgroundRuntimeOptions {
 	readonly record: Pick<FileDesktopTrayRecord, 'recordNoticeShown'>;
 	/** What ends a hidden window that nothing is left to reopen for. */
 	readonly release: DesktopBackgroundRelease;
-	/** Opens the window, or shows and focuses the hidden one. */
-	readonly reopen: () => void;
+	/** Opens or focuses the window and navigates to the selected Agent when supplied. */
+	readonly reopen: (target?: DesktopBackgroundAgentTarget) => void;
 	/** Asks the window's page to stop the Session under `stopId`; false when there is none. */
 	readonly requestSessionStop: (stopId: string) => boolean;
 	/** Opens or shows the window and settles with it once it shows, for a report over it. */
@@ -93,6 +94,7 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 		this.#state = createDesktopBackgroundState(options.noticeShown, options.release);
 		this.#surface = options.createSurface({
 			onNoticeShown: () => this.#dispatch({ kind: 'notice-shown' }),
+			onOpenAgent: options.reopen,
 			onQuit: options.quit,
 			onQuitAll: () => this.quitAllRequested(),
 			onReopen: options.reopen,

@@ -342,16 +342,17 @@ the restart, again.
 - On Windows, the notification-area icon, from start until quit. Its image is the Orchbee mark
   with a hexagon for the most urgent Agent state, red for a failure, yellow for one needing
   attention, green for a finished turn not yet seen, and outside a release the Dev circle or Test
-  square; its tooltip and its menu's first line count the running terminals and those Agents. Left
-  click and double-click show and focus the window, hidden, minimized or behind others; the menu
-  holds Open Orchbee, then, while terminals run, Stop Session…, which asks in a native dialog before
+  square. Hovering shows the number of Agents waiting for attention or in error. The menu opens
+  those Agents directly. Left click and double-click show and focus the window, hidden, minimized
+  or behind others. The menu also holds Open Orchbee, then, while terminals run, Stop Session…,
+  which asks in a native dialog before
   it stops every terminal and quits, or keeps Desktop where the
   [Session switcher](#session-switching) is offered, and last Quit Orchbee. The icons are generated
   into `resources/brand/ico/tray/`, which a Windows package carries as `resources/tray`.
 - On macOS, the menu-bar icon, from start until quit, with the same menu, which a click opens. Its
   image is a template image that follows the menu bar's color: the hive ring and, outside a
-  release, the Dev circle or Test square; beside it the item's title counts the Agents that need the
-  person. The icons are generated into `resources/brand/png/tray/`, which a macOS package carries as
+  release, the Dev circle or Test square. The item's title counts the Agents in the menu.
+  The icons are generated into `resources/brand/png/tray/`, which a macOS package carries as
   `resources/tray`. The Dock keeps the system's own menu. The application menu ends with Stop
   Session… and then `Command+Q` Quit Orchbee, and the Window menu holds Open Orchbee while no window
   shows.

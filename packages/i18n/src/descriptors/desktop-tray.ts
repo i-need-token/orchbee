@@ -6,6 +6,14 @@ import { createMessageDescriptorFactory } from './createMessageDescriptorFactory
 const message = createMessageDescriptorFactory(enUSDesktopTrayMessages);
 
 export const desktopTrayMessages = defineMessages({
+	agent: message(
+		'desktop.tray.agent',
+		'Clickable tray item that opens one Agent. {name} is its title or provider, {status} is its attention or failure state, and {location} names its Workspace and terminal.',
+	),
+	attentionCount: message(
+		'desktop.tray.attentionCount',
+		'Status in the tray tooltip. {count} is the number of Agents in the tray menu waiting for attention or in error.',
+	),
 	noticeBody: message(
 		'desktop.tray.notice.body',
 		'Body of the one-time Windows notification shown when closing the window leaves Orchbee running in the notification area. {terminals} is the number of terminals still running.',
@@ -86,13 +94,9 @@ export const desktopTrayMessages = defineMessages({
 		'desktop.tray.quitKeepRunning',
 		'Last menu item of the Windows notification-area icon, the macOS menu-bar icon and the Linux panel icon, just below Stop Session: Orchbee quits while its terminals and Agents keep running in the background.',
 	),
-	status: message(
-		'desktop.tray.status',
-		'First, inert line of the menu of the Windows notification-area icon, the macOS menu-bar icon or the Linux panel icon, also used in the icon tooltip: how many terminals run, none included, and how many Agents failed, need attention, or finished a turn the person has not seen, naming them as Agents.',
-	),
 	statusSession: message(
 		'desktop.tray.status.session',
-		'The status line of the Windows notification-area icon, the macOS menu-bar icon or the Linux panel icon, and of its tooltip, while two or more Sessions exist: {session} is the label of the Session the window shows, which the icon counts; {status} is the status line.',
+		'The tray tooltip status while two or more Sessions exist: {session} is the label of the Session the window shows and {status} is the Agent count text.',
 	),
 	stopSessionConfirm: message(
 		'desktop.tray.stopSession.confirm',

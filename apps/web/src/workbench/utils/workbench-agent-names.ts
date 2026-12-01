@@ -1,5 +1,14 @@
 import { agentObservationMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 
+import {
+	resolveWorkbenchAgentTitle,
+	type WorkbenchAgentTitleSource,
+} from '../model/resolveWorkbenchAgentTitle';
+import type {
+	WorkbenchAgentNames,
+	WorkbenchAgentObservation,
+} from '../types/workbench-agent-observation';
+
 /** Product names for the labels the Server reports for the providers it recognizes. */
 const AGENT_NAMES: ReadonlyMap<string, MessageDescriptor> = new Map<string, MessageDescriptor>([
 	['agy', agentObservationMessages.providerAntigravityCli],
@@ -55,7 +64,7 @@ const PROVIDER_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
 const STATE_TITLE_AGENTS: ReadonlySet<string> = new Set(['gemini']);
 
 /** Whether this Agent's own terminal title can name it, as the TUI decides. */
-export function workbenchAgentTitleNamesAgent(agent: string): boolean {
+function workbenchAgentTitleNamesAgent(agent: string): boolean {
 	return !STATE_TITLE_AGENTS.has(agent);
 }
 
@@ -71,7 +80,7 @@ const PROVIDER_COMMANDS: ReadonlyMap<string, string> = new Map<string, string>([
  * Every name that only names this Agent's provider, as the TUI compares them: its report label,
  * its product name, its provider-registry ID and the command that starts it.
  */
-export function listWorkbenchAgentProviderNames(intl: IntlShape, agent: string): readonly string[] {
+function listWorkbenchAgentProviderNames(intl: IntlShape, agent: string): readonly string[] {
 	const registryIds = [...PROVIDER_LABELS].flatMap(([id, label]) => (label === agent ? [id] : []));
 	const command = PROVIDER_COMMANDS.get(agent);
 	return [
@@ -86,6 +95,25 @@ export function listWorkbenchAgentProviderNames(intl: IntlShape, agent: string):
 export function formatWorkbenchAgentName(intl: IntlShape, agent: string): string {
 	const name = AGENT_NAMES.get(agent);
 	return name === undefined ? agent : intl.formatMessage(name);
+}
+
+/** An Agent's row name, using only reported names from the same terminal incarnation. */
+export function resolveWorkbenchAgentRowName(
+	intl: IntlShape,
+	terminal: WorkbenchAgentTitleSource,
+	observation: WorkbenchAgentObservation,
+	names: WorkbenchAgentNames | undefined,
+): { readonly agentLabel: string; readonly titleLabel: string } {
+	return {
+		agentLabel: formatWorkbenchAgentName(intl, observation.agent),
+		titleLabel:
+			resolveWorkbenchAgentTitle(
+				terminal,
+				names?.binding === observation.binding ? names : undefined,
+				listWorkbenchAgentProviderNames(intl, observation.agent),
+				workbenchAgentTitleNamesAgent(observation.agent),
+			) ?? '',
+	};
 }
 
 /** The product name for a provider-registry ID, such as an Agent session's provider. */

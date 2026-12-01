@@ -2,20 +2,13 @@ import { createOrchbeeIntl } from '@orchbee/i18n';
 import { describe, expect, it } from 'vitest';
 
 import type { WorkbenchAgentNames } from '../../types/workbench-agent-observation';
-import {
-	listWorkbenchAgentProviderNames,
-	workbenchAgentTitleNamesAgent,
-} from '../../utils/workbench-agent-names';
-import {
-	resolveWorkbenchAgentTitle,
-	type WorkbenchAgentTitleSource,
-} from '../resolveWorkbenchAgentTitle';
+import { resolveWorkbenchAgentRowName } from '../../utils/workbench-agent-names';
+import type { WorkbenchAgentTitleSource } from '../resolveWorkbenchAgentTitle';
 
 // The TUI Agent row's rule: the name a person gave the Agent, then a person's Panel name or else a
 // reported title, then the terminal's own title, then the creation label, skipping blank text,
 // automatic numbers and the provider's own names.
-const CLAUDE = listWorkbenchAgentProviderNames(createOrchbeeIntl('en-US'), 'claude');
-const CURSOR = listWorkbenchAgentProviderNames(createOrchbeeIntl('en-US'), 'cursor');
+const intl = createOrchbeeIntl('en-US');
 
 type Reported = Pick<WorkbenchAgentNames, 'name' | 'reportedTitle' | 'terminalTitle'>;
 
@@ -25,9 +18,16 @@ const UNNAMED: Reported = { name: null, reportedTitle: null, terminalTitle: null
 function title(
 	terminal: WorkbenchAgentTitleSource,
 	reported?: Reported,
-	providers = CLAUDE,
+	agent = 'claude',
 ): string | null {
-	return resolveWorkbenchAgentTitle(terminal, reported, providers);
+	const binding = '1:epoch:terminal';
+	const { titleLabel } = resolveWorkbenchAgentRowName(
+		intl,
+		terminal,
+		{ agent, binding, sequence: 1n, state: 'idle' },
+		reported === undefined ? undefined : { ...reported, binding },
+	);
+	return titleLabel === '' ? null : titleLabel;
 }
 
 describe('resolveWorkbenchAgentTitle', () => {
@@ -51,7 +51,7 @@ describe('resolveWorkbenchAgentTitle', () => {
 		expect(
 			title({ customTitle: '  ', creationLabel: 'claude-code', naturalTask: 'CLAUDE' }),
 		).toBeNull();
-		expect(title({ creationLabel: 'agent' }, undefined, CURSOR)).toBeNull();
+		expect(title({ creationLabel: 'agent' }, undefined, 'cursor')).toBeNull();
 		// A terminal's own title is never an automatic number, and a custom name hides the creation label.
 		expect(title({ naturalTask: '42' })).toBe('42');
 		expect(title({ creationLabel: 'review', customTitle: '7' })).toBeNull();
@@ -64,23 +64,10 @@ describe('resolveWorkbenchAgentTitle', () => {
 		).toBe('12');
 		expect(title({}, { ...UNNAMED, reportedTitle: '5' })).toBeNull();
 		// Gemini CLI's own title only reports its state and folder, so it names nothing either.
-		const gemini = listWorkbenchAgentProviderNames(createOrchbeeIntl('en-US'), 'gemini');
 		const ready = { ...UNNAMED, terminalTitle: '◇  Ready (shop-api)' };
+		expect(title({ creationLabel: '1' }, ready, 'gemini')).toBeNull();
 		expect(
-			resolveWorkbenchAgentTitle(
-				{ creationLabel: '1' },
-				ready,
-				gemini,
-				workbenchAgentTitleNamesAgent('gemini'),
-			),
-		).toBeNull();
-		expect(
-			resolveWorkbenchAgentTitle(
-				{ creationLabel: '1', naturalTask: '✦  Working… (shop-api)' },
-				undefined,
-				gemini,
-				workbenchAgentTitleNamesAgent('gemini'),
-			),
+			title({ creationLabel: '1', naturalTask: '✦  Working… (shop-api)' }, undefined, 'gemini'),
 		).toBeNull();
 	});
 });

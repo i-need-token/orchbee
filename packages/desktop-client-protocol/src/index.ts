@@ -26,6 +26,7 @@ export {
 	DesktopBackgroundStatusRendererMessageSchema,
 } from './desktop-background-status-contract';
 export type {
+	DesktopBackgroundAgentTarget,
 	DesktopBackgroundStatusMainMessage,
 	DesktopBackgroundStatusRendererMessage,
 	DesktopBackgroundStatusSummary,

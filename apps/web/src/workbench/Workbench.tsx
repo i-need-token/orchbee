@@ -21,6 +21,8 @@ import {
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import * as React from 'react';
+
+import type { WorkbenchAgentNavigationSubscription } from './model/project-workbench-agent-overview';
 import type { CSSProperties } from 'react';
 
 import type { DesktopFileHostPort, FileSessionPort } from '../file-session';
@@ -115,6 +117,7 @@ interface WorkbenchProps {
 	readonly actionRuntime: ActionRuntime;
 	/** The names the Server reports for Agents, which name Agent rows. */
 	readonly agentNameSource?: WorkbenchAgentNameSource | undefined;
+	readonly subscribeAgentNavigation?: WorkbenchAgentNavigationSubscription | undefined;
 	readonly agentNotificationObserver?: WorkbenchAgentNotificationObserver | undefined;
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
 	/** Decides the shared Workbench structure. */
@@ -211,6 +214,7 @@ export function Workbench({
 	scopedShortcutBindings,
 	shortcutBindings,
 	shortcutPlatform,
+	subscribeAgentNavigation,
 	suppressClientUpdateFailureNotice = false,
 	terminalActionShortcutLabels,
 	terminalSurface,
@@ -268,6 +272,11 @@ export function Workbench({
 		suppressClientUpdateFailureNotice,
 		terminalSurfaceAvailable: terminalSurface !== undefined,
 	});
+	const { navigateAgent } = view;
+	React.useEffect(
+		() => subscribeAgentNavigation?.(navigateAgent),
+		[subscribeAgentNavigation, navigateAgent],
+	);
 	const terminalContext = view.terminalContext;
 	const tabListShown = view.tabListOpen && terminalContext !== null;
 	// The Session switcher follows the sidebar button, from the end of the button's place: in the

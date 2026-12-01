@@ -1,6 +1,10 @@
 import type { DesktopMachineSessionRefusal } from '@orchbee/desktop-client-protocol';
 
-import { ServerConnection, ServerWorkbenchSession } from '../../workbench-client';
+import {
+	ServerConnection,
+	ServerTerminalAgentSource,
+	ServerWorkbenchSession,
+} from '../../workbench-client';
 import { MessagePortServerCarrier } from './MessagePortServerCarrier';
 import type { MachineSessionAnswer } from './requestMachineSession';
 
@@ -18,6 +22,8 @@ const PASSING: ReadonlySet<DesktopMachineSessionRefusal> = new Set([
 
 /** One machine's Session, reached through its relay. */
 export interface DesktopRemoteSession {
+	/** The same observations serve the tray and the Workbench while this Session is shown. */
+	readonly agents: ServerTerminalAgentSource;
 	/** Every capability the Session's handshake answer listed. */
 	readonly capabilities: readonly string[];
 	readonly connection: ServerConnection;
@@ -123,7 +129,15 @@ export class DesktopRemoteSessions {
 			connection.close();
 			return { kind: 'failed', passing: true };
 		}
-		return { kind: 'open', remote: { capabilities: answer.capabilities, connection, session } };
+		return {
+			kind: 'open',
+			remote: {
+				agents: new ServerTerminalAgentSource(connection, session),
+				capabilities: answer.capabilities,
+				connection,
+				session,
+			},
+		};
 	}
 
 	#wait(machine: string): void {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { desktopTrayMessages, type IntlShape } from '@orchbee/i18n';
+import { agentObservationMessages, desktopTrayMessages, type IntlShape } from '@orchbee/i18n';
 import {
 	Menu,
 	Notification,
@@ -15,7 +15,6 @@ import {
 	projectDesktopTray,
 	type DesktopBackgroundMenuView,
 	type DesktopBackgroundState,
-	type DesktopBackgroundStatusLine,
 	type DesktopTrayStatus,
 	type DesktopTrayView,
 } from './desktop-background-lifecycle';
@@ -64,11 +63,9 @@ export interface DesktopBackgroundTrayOptions extends DesktopBackgroundSurfaceAc
  * The icon Desktop shows from start until quit: in the notification area on Windows, in the menu bar
  * on macOS, and on Linux as a StatusNotifierItem, which the panel shows where the desktop hosts
  * them. Its image marks the environment outside a release; on Windows and Linux it also marks the
- * most urgent Agent state, and on macOS the item shows beside it how many Agents need the person.
- * Its tooltip and its menu's first line say how many terminals run, or that Quit All is stopping
- * them. On Windows a click or double-click shows and focuses the window, and on Linux the
- * activation the panel sends, a click on most; on macOS a click opens the menu, as menu-bar icons
- * do.
+ * most urgent Agent state. The menu opens each Agent waiting for attention or in error, and the
+ * tooltip and the macOS title count those rows. On Windows a click or double-click shows and
+ * focuses the window, as does the activation Linux's panel sends; on macOS a click opens the menu.
  */
 export class DesktopBackgroundTray implements DesktopBackgroundSurface {
 	#image: string | undefined;
@@ -158,15 +155,15 @@ export class DesktopBackgroundTray implements DesktopBackgroundSurface {
 			this.#image = image;
 		}
 		const { applicationName, intl, platform } = this.#options;
+		const count = view.menu.agents.length;
 		if (platform === 'darwin') {
-			// A count rather than a mark: the template image has one color, and the menu names the states.
-			const title = view.agents > 0 ? intl.formatNumber(view.agents) : '';
+			const title = count > 0 ? intl.formatNumber(count) : '';
 			if (title !== this.#title) {
 				tray.setTitle(title, { fontType: 'monospacedDigit' });
 				this.#title = title;
 			}
 		}
-		const status = this.#statusLine(view.menu.status);
+		const status = this.#tooltipStatus(view);
 		const toolTip =
 			status === undefined
 				? applicationName
@@ -178,22 +175,42 @@ export class DesktopBackgroundTray implements DesktopBackgroundSurface {
 		// An unchanged menu is kept, so a menu the person has open is not replaced under them.
 		const menuKey = JSON.stringify(view.menu);
 		if (menuKey !== this.#menuKey) {
-			tray.setContextMenu(Menu.buildFromTemplate(this.#template(view.menu, status)));
+			tray.setContextMenu(Menu.buildFromTemplate(this.#template(view.menu)));
 			this.#menuKey = menuKey;
 		}
 	}
 
 	/**
-	 * The status line, open, then the quits that are offered, Stop Session… before Quit Orchbee so the
-	 * menu ends with the quit; one left out is not disabled.
+	 * The Agents, Open Orchbee, then the available stop and quit actions. The stop's progress takes
+	 * the Agents' place while it runs.
 	 */
-	#template(
-		menu: DesktopBackgroundMenuView,
-		status: string | undefined,
-	): MenuItemConstructorOptions[] {
+	#template(menu: DesktopBackgroundMenuView): MenuItemConstructorOptions[] {
 		const { intl } = this.#options;
 		const sections: MenuItemConstructorOptions[][] = [];
-		if (status !== undefined) sections.push([{ enabled: false, label: status }]);
+		if (menu.stopping) {
+			sections.push([
+				{ enabled: false, label: intl.formatMessage(desktopTrayMessages.quitAllStopping) },
+			]);
+		} else if (menu.agents.length > 0) {
+			sections.push(
+				menu.agents.map(({ location, name, state, target }) => ({
+					click: () => this.#options.onOpenAgent(target),
+					label: intl
+						.formatMessage(desktopTrayMessages.agent, {
+							location,
+							name,
+							status: intl.formatMessage(
+								state === 'error'
+									? agentObservationMessages.statusFailed
+									: agentObservationMessages.statusNeedsAttention,
+							),
+						})
+						.replaceAll('\0', ' ')
+						.replaceAll(/\s+/gu, ' ')
+						.replaceAll('&', '&&'),
+				})),
+			);
+		}
 		sections.push([
 			{
 				click: () => this.#options.onReopen(),
@@ -219,25 +236,15 @@ export class DesktopBackgroundTray implements DesktopBackgroundSurface {
 		);
 	}
 
-	#statusLine(line: DesktopBackgroundStatusLine): string | undefined {
+	#tooltipStatus({ menu, sessionLabel }: DesktopTrayView): string | undefined {
 		const { intl } = this.#options;
-		switch (line.kind) {
-			case 'none':
-				return undefined;
-			case 'stopping':
-				return intl.formatMessage(desktopTrayMessages.quitAllStopping);
-			case 'summary': {
-				const status = intl.formatMessage(desktopTrayMessages.status, {
-					attention: line.summary.attention,
-					done: line.summary.doneUnseen,
-					failed: line.summary.failed,
-					terminals: line.summary.runningTerminals,
-				});
-				return line.label === null
-					? status
-					: intl.formatMessage(desktopTrayMessages.statusSession, { session: line.label, status });
-			}
-		}
+		if (menu.stopping) return intl.formatMessage(desktopTrayMessages.quitAllStopping);
+		const count = menu.agents.length;
+		if (count === 0) return undefined;
+		const status = intl.formatMessage(desktopTrayMessages.attentionCount, { count });
+		return sessionLabel === null
+			? status
+			: intl.formatMessage(desktopTrayMessages.statusSession, { session: sessionLabel, status });
 	}
 
 	#create(image: NativeImage | string): Tray {

@@ -6,6 +6,8 @@ import type {
 	TerminalSettingsMachinesView,
 } from '../../terminal-settings-surface';
 import type {
+	WorkbenchAgentNavigationInput,
+	WorkbenchAgentNavigationSubscription,
 	WorkbenchMachineChangeRow,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
@@ -22,6 +24,7 @@ import { LOCAL_MACHINE } from './local-machine';
 
 /** A Session on screen: its runtime, the routing drawn from it, and which machine it is. */
 export interface DesktopWorkbenchSurface {
+	readonly agentNavigation: AgentNavigationRequests;
 	/** Null for this computer. */
 	readonly machine: string | null;
 	readonly routing: WebApplicationRouting;
@@ -40,6 +43,7 @@ interface DesktopWorkbenchSurfacesOptions {
 		machine: string | null,
 		otherMachines: WorkbenchOtherMachines,
 		history: RouterHistory,
+		subscribeAgentNavigation: WorkbenchAgentNavigationSubscription,
 	) => WebApplicationRouting;
 	/** The File Bar's unsaved edits, which the window asks about before it shows another machine. */
 	readonly edits: Pick<DesktopFileHostClient, 'askToLeave' | 'unsaved'>;
@@ -124,15 +128,24 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 	 * Session on screen are asked about before the choice lands, and cancelling that gives it up.
 	 */
 	readonly open = (machine: string, workspaceId: string): void => {
-		const choice: Pending = { dismissed: null, machine, reattach: false, workspaceId };
-		if (this.#connected(machine)) {
+		this.#open({ dismissed: null, machine, reattach: false, workspaceId });
+	};
+
+	/** A tray selection is resolved again if changing machines first asks about unsaved edits. */
+	openAgent(machine: string, resolve: () => WorkbenchAgentNavigationInput | null): void {
+		if (!this.#connected(machine)) return;
+		this.#open({ agent: resolve, dismissed: null, machine, reattach: false, workspaceId: null });
+	}
+
+	#open(choice: Pending): void {
+		if (this.#connected(choice.machine)) {
 			this.#pending = null;
 			if (this.#choose(choice)) return;
 		} else {
 			this.#wait(choice);
 		}
 		this.#refresh();
-	};
+	}
 
 	readonly act = (): void => {
 		const pending = this.#pending;
@@ -207,16 +220,16 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 	 * made another. A machine's own Session keeps them, as its next surface shows them again.
 	 */
 	#choose(choice: Pending): boolean {
-		const { machine, workspaceId } = choice;
+		const { machine } = choice;
 		const { edits } = this.#options;
 		this.#choice = choice;
 		if (!edits.unsaved || machine === (this.#surface?.machine ?? LOCAL_MACHINE)) {
-			return this.#land(machine, workspaceId);
+			return this.#land(choice);
 		}
 		void edits.askToLeave().then((proceed) => {
 			if (!proceed || this.#choice !== choice) return;
 			// Its connection may have ended while the question showed.
-			if (this.#land(machine, workspaceId)) return;
+			if (this.#land(choice)) return;
 			this.#wait(choice);
 			this.#refresh();
 		});
@@ -224,10 +237,26 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 	}
 
 	/** Shows `workspaceId`, or the Session's first location, of `machine` once its surface can. */
-	#land(machine: string, workspaceId: string | null): boolean {
+	#land(choice: Pending): boolean {
 		const { local, remoteSessions } = this.#options;
+		const { machine } = choice;
+		const agent = choice.agent?.();
+		if (agent === null) {
+			this.#refresh();
+			return true;
+		}
+		const current = this.#surface;
+		if (
+			agent !== undefined &&
+			current !== undefined &&
+			machine === (current.machine ?? LOCAL_MACHINE)
+		) {
+			current.agentNavigation.request(agent);
+			return true;
+		}
+		const history = workspaceHistory(agent?.workspaceId ?? choice.workspaceId);
 		if (machine === LOCAL_MACHINE) {
-			this.#mount(null, local.runtime, local.session, workspaceHistory(workspaceId));
+			this.#mount(null, local.runtime, local.session, history, agent);
 			return true;
 		}
 		const remote = remoteSessions.get(machine);
@@ -236,7 +265,8 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 			machine,
 			this.#options.createRemoteRuntime(machine, remote),
 			remote.session,
-			workspaceHistory(workspaceId),
+			history,
+			agent,
 		);
 		return true;
 	}
@@ -246,10 +276,19 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 		runtime: ServerWorkbenchRuntime,
 		session: ServerWorkbenchSession,
 		history: RouterHistory,
+		agent?: WorkbenchAgentNavigationInput,
 	): void {
-		const routing = this.#options.createRouting(runtime, machine, this, history);
+		const agentNavigation = new AgentNavigationRequests();
+		if (agent !== undefined) agentNavigation.request(agent);
+		const routing = this.#options.createRouting(
+			runtime,
+			machine,
+			this,
+			history,
+			agentNavigation.subscribe,
+		);
 		const previous = this.#surface;
-		this.#surface = { machine, routing, runtime, session };
+		this.#surface = { agentNavigation, machine, routing, runtime, session };
 		this.#refresh();
 		this.#options.render(this.#surface);
 		this.#unmount(previous);
@@ -380,10 +419,32 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
  * Not now on it records the state it was given at, and its card stays away while that state holds.
  */
 interface Pending {
+	readonly agent?: () => WorkbenchAgentNavigationInput | null;
 	readonly dismissed: string | null;
 	readonly machine: string;
 	readonly reattach: boolean;
 	readonly workspaceId: string | null;
+}
+
+/** Holds the latest selection while the surface's Workbench is mounting. */
+class AgentNavigationRequests {
+	#navigate: ((input: WorkbenchAgentNavigationInput) => void) | undefined;
+	#pending: WorkbenchAgentNavigationInput | undefined;
+
+	readonly subscribe: WorkbenchAgentNavigationSubscription = (navigate) => {
+		this.#navigate = navigate;
+		const pending = this.#pending;
+		this.#pending = undefined;
+		if (pending !== undefined) navigate(pending);
+		return () => {
+			if (this.#navigate === navigate) this.#navigate = undefined;
+		};
+	};
+
+	request(input: WorkbenchAgentNavigationInput): void {
+		if (this.#navigate === undefined) this.#pending = input;
+		else this.#navigate(input);
+	}
 }
 
 /** A routing history that starts on `workspaceId`, or on the Session's first location. */

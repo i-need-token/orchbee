@@ -1,4 +1,5 @@
 import {
+	agentObservationMessages,
 	desktopTrayMessages,
 	useOrchbeeIntl,
 	websiteDesktopMessages as messages,
@@ -10,11 +11,8 @@ import { Kicker } from '../../../kicker/Kicker';
 import { DetailDuo } from '../../../detail-duo/DetailDuo';
 import styles from './DesktopBackground.module.css';
 
-// What the figure shows: three terminals still running after the window closed, one Agent waiting
-// for an answer and one that finished a turn not yet seen.
+// What the notice shows after the window closed.
 const TERMINALS = 3;
-const ATTENTION = 1;
-const DONE = 1;
 
 // The state badge of the notification-area icon: a pointy-top hexagon in the lower-right corner of
 // the mark, outlined in the mark's ink (TRAY_STATUS_HEXAGON in scripts/brand-assets.mjs, which
@@ -72,16 +70,15 @@ export function DesktopBackground({ release }: { release: Release }): ReactEleme
 					</div>
 					<p className={styles['label']}>{t(messages.trayWhenMenu)}</p>
 					<div className={styles['menu']}>
-						<span className={styles['disabled']}>
-							{t(desktopTrayMessages.status, {
-								terminals: TERMINALS,
-								failed: 0,
-								attention: ATTENTION,
-								done: DONE,
+						<span className={styles['current']}>
+							{t(desktopTrayMessages.agent, {
+								name: t(agentObservationMessages.providerCodex),
+								status: t(agentObservationMessages.statusNeedsAttention),
+								location: 'Orchbee',
 							})}
 						</span>
 						<i className={styles['rule']} />
-						<span className={styles['current']}>{t(desktopTrayMessages.open)}</span>
+						<span>{t(desktopTrayMessages.open)}</span>
 						<i className={styles['rule']} />
 						<span>{t(desktopTrayMessages.quitAll)}</span>
 						<span>{t(desktopTrayMessages.quitKeepRunning)}</span>

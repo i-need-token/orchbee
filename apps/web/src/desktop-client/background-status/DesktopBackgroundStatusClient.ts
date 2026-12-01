@@ -1,5 +1,6 @@
 import {
 	DesktopBackgroundStatusMainMessageSchema,
+	type DesktopBackgroundAgentTarget,
 	type DesktopBackgroundStatusRendererMessage,
 	type DesktopBackgroundStatusSummary,
 	type DesktopSessionStopAnswer,
@@ -14,7 +15,8 @@ type SessionStop = (stopId: string) => Promise<DesktopSessionStopAnswer>;
  */
 export class DesktopBackgroundStatusClient {
 	#disposed = false;
-	#reported: DesktopBackgroundStatusSummary | undefined;
+	#navigateAgent: ((target: DesktopBackgroundAgentTarget) => void) | undefined;
+	#reported: string | undefined;
 	readonly #port: MessagePort;
 	#sessionStop: SessionStop | undefined;
 
@@ -30,12 +32,16 @@ export class DesktopBackgroundStatusClient {
 		this.#sessionStop = stop;
 	}
 
+	serveAgentNavigation(navigate: (target: DesktopBackgroundAgentTarget) => void): void {
+		this.#navigateAgent = navigate;
+	}
+
 	/** Sends `summary` unless it equals the last one sent. */
 	report(summary: DesktopBackgroundStatusSummary): void {
-		if (this.#disposed || (this.#reported !== undefined && sameSummary(this.#reported, summary))) {
-			return;
-		}
-		this.#reported = summary;
+		if (this.#disposed) return;
+		const key = JSON.stringify(summary);
+		if (key === this.#reported) return;
+		this.#reported = key;
 		this.#post({ summary, type: 'desktop-background-status-changed' });
 	}
 
@@ -62,6 +68,10 @@ export class DesktopBackgroundStatusClient {
 	#receive(data: unknown): void {
 		const message = DesktopBackgroundStatusMainMessageSchema.safeParse(data);
 		if (this.#disposed || !message.success) return;
+		if (message.data.type === 'desktop-background-agent-selected') {
+			this.#navigateAgent?.(message.data.target);
+			return;
+		}
 		const { stopId } = message.data;
 		const stop = this.#sessionStop;
 		// A stop that failed to settle may still have been recorded, so its status decides.
@@ -75,17 +85,4 @@ export class DesktopBackgroundStatusClient {
 			}
 		});
 	}
-}
-
-function sameSummary(
-	left: DesktopBackgroundStatusSummary,
-	right: DesktopBackgroundStatusSummary,
-): boolean {
-	return (
-		left.attention === right.attention &&
-		left.doneUnseen === right.doneUnseen &&
-		left.failed === right.failed &&
-		left.runningTerminals === right.runningTerminals &&
-		left.workingAgents === right.workingAgents
-	);
 }

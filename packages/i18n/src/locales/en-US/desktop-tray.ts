@@ -1,4 +1,7 @@
 export const enUSDesktopTrayMessages = {
+	'desktop.tray.agent': '{name} — {status} · {location}',
+	'desktop.tray.attentionCount':
+		'{count, plural, one {# Agent needs attention} other {# Agents need attention}}',
 	'desktop.tray.notice.body':
 		'{terminals, plural, one {# terminal keeps working.} other {# terminals keep working.}} Click the Orchbee icon at the lower right to reopen it, or right-click it to stop the Session.',
 	'desktop.tray.notice.menuBarBody':
@@ -24,9 +27,7 @@ export const enUSDesktopTrayMessages = {
 	'desktop.tray.quitAll.stopping': 'Stopping the Session…',
 	'desktop.tray.quitAll.title': 'Stop the Session and quit Orchbee?',
 	'desktop.tray.quitKeepRunning': 'Quit Orchbee',
-	'desktop.tray.status':
-		'{terminals, plural, =0 {No terminals running} one {# terminal running} other {# terminals running}}{failed, plural, =0 {} one { · # Agent failed} other { · # Agents failed}}{attention, plural, =0 {} one { · # Agent needs attention} other { · # Agents need attention}}{done, plural, =0 {} one { · # Agent finished} other { · # Agents finished}}',
-	'desktop.tray.status.session': '{session} · {status}',
+	'desktop.tray.status.session': '{status} · {session}',
 	'desktop.tray.stopSession.confirm': 'Stop',
 	'desktop.tray.stopSession.detail':
 		'{terminals, plural, one {# terminal will stop} other {# terminals will stop}}{agents, plural, =0 {.} one {, including # working Agent.} other {, including # working Agents.}} The layout and working directories are kept; screen contents and the Agents’ work in progress are not.',

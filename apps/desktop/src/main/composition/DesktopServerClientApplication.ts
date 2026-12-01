@@ -15,6 +15,7 @@ import {
 	DesktopServerConnectionDocumentSchema,
 	DesktopWindowCaptionColorSchema,
 	DesktopWindowFaultSiteSchema,
+	type DesktopBackgroundAgentTarget,
 	type DesktopInstalledShell,
 	type DesktopRelaunchPlace,
 	type DesktopServerConnectionBootstrap,
@@ -375,6 +376,11 @@ export class DesktopServerClientApplication {
 	/** Asks the current document's page to stop the Session under `stopId`; false without one. */
 	requestSessionStop(stopId: string): boolean {
 		return this.#document?.backgroundStatus.requestSessionStop(stopId) ?? false;
+	}
+
+	/** Sends a tray selection to the window's current Workbench. */
+	requestAgentNavigation(target: DesktopBackgroundAgentTarget): void {
+		this.#document?.backgroundStatus.requestAgentNavigation(target);
 	}
 
 	/** Whether the current document's File Bar holds unsaved edits, which a quit asks about first. */

@@ -1,5 +1,10 @@
+import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 import { describe, expect, it, vi } from 'vitest';
 
+import type {
+	WorkbenchAgentNavigationInput,
+	WorkbenchAgentNavigationSubscription,
+} from '../../../workbench';
 import type { DesktopRemoteSession } from '../DesktopRemoteSessions';
 import {
 	DesktopWorkbenchSurfaces,
@@ -13,6 +18,7 @@ type Options = ConstructorParameters<typeof DesktopWorkbenchSurfaces>[0];
 function createSurfaces(machines: readonly string[]) {
 	const answers: ((proceed: boolean) => void)[] = [];
 	const rendered: (string | null)[] = [];
+	const subscriptions = new Map<string | null, WorkbenchAgentNavigationSubscription>();
 	const edits = {
 		askToLeave: vi.fn<() => Promise<boolean>>(
 			() => new Promise((resolve) => answers.push(resolve)),
@@ -28,7 +34,14 @@ function createSurfaces(machines: readonly string[]) {
 	);
 	const options = {
 		createRemoteRuntime: () => ({ dispose: () => undefined }),
-		createRouting: () => ({ dispose: () => undefined }),
+		createRouting: (...[, machine, , , subscribe]: Parameters<Options['createRouting']>) => {
+			subscriptions.set(machine, subscribe);
+			return {
+				dispose: () => {
+					if (subscriptions.get(machine) === subscribe) subscriptions.delete(machine);
+				},
+			};
+		},
 		edits,
 		local: { runtime: {}, session },
 		machines: { getSnapshot: () => null, subscribe: () => () => undefined },
@@ -46,7 +59,7 @@ function createSurfaces(machines: readonly string[]) {
 		answers.shift()?.(proceed);
 		await Promise.resolve();
 	};
-	return { answer, edits, rendered, surfaces };
+	return { answer, edits, rendered, subscriptions, surfaces };
 }
 
 describe('DesktopWorkbenchSurfaces', () => {
@@ -75,5 +88,33 @@ describe('DesktopWorkbenchSurfaces', () => {
 		expect(rendered).toEqual([null]);
 		await answer(true);
 		expect(rendered).toEqual([null, 'linux']);
+	});
+
+	it('opens the exact tray Agent on the current or newly mounted Workbench', async () => {
+		const { answer, rendered, subscriptions, surfaces } = createSurfaces(['mac']);
+		const navigate = vi.fn<(agent: WorkbenchAgentNavigationInput) => void>();
+		const agent = {
+			binding: '1:epoch:terminal',
+			presentationId: terminalPresentationId('agent-child'),
+			workspaceId: 'w1',
+		};
+		subscriptions.get(null)?.(navigate);
+		surfaces.openAgent(LOCAL_MACHINE, () => agent);
+		expect(navigate).toHaveBeenCalledExactlyOnceWith(agent);
+		expect(rendered).toEqual([null]);
+
+		navigate.mockClear();
+		let target: WorkbenchAgentNavigationInput | null = agent;
+		surfaces.openAgent('mac', () => target);
+		target = null;
+		await answer(true);
+		expect(rendered).toEqual([null]);
+		expect(navigate).not.toHaveBeenCalled();
+
+		surfaces.openAgent('mac', () => agent);
+		await answer(true);
+		expect(rendered).toEqual([null, 'mac']);
+		subscriptions.get('mac')?.(navigate);
+		expect(navigate).toHaveBeenCalledExactlyOnceWith(agent);
 	});
 });

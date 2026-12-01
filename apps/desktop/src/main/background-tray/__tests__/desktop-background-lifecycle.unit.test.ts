@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DesktopBackgroundStatusSummary } from '@orchbee/desktop-client-protocol';
+import {
+	DesktopBackgroundStatusMainMessageSchema,
+	type DesktopBackgroundStatusSummary,
+} from '@orchbee/desktop-client-protocol';
 
 import {
 	createDesktopBackgroundState,
@@ -14,7 +17,24 @@ function summary(
 	runningTerminals: number,
 	agents: Partial<DesktopBackgroundStatusSummary> = {},
 ): DesktopBackgroundStatusSummary {
-	return { attention: 0, doneUnseen: 0, failed: 0, workingAgents: 0, ...agents, runningTerminals };
+	return {
+		attentionAgents: [],
+		hasUnseenCompletion: false,
+		workingAgents: 0,
+		...agents,
+		runningTerminals,
+	};
+}
+
+function agent(
+	state: 'blocked' | 'error',
+): DesktopBackgroundStatusSummary['attentionAgents'][number] {
+	const message = DesktopBackgroundStatusMainMessageSchema.parse({
+		target: { binding: '1:epoch:terminal', machine: null, presentationId: state },
+		type: 'desktop-background-agent-selected',
+	});
+	if (message.type !== 'desktop-background-agent-selected') throw new Error('Missing Agent target');
+	return { location: 'Workspace', name: 'Codex', state, target: message.target };
 }
 
 function run(
@@ -100,7 +120,7 @@ describe('Desktop background lifecycle', () => {
 			summary: summary(0),
 		});
 		expect(ended.commands).toEqual([]);
-		expect(projectDesktopTray(ended.state)?.menu.status).toEqual({ kind: 'stopping' });
+		expect(projectDesktopTray(ended.state)?.menu.stopping).toBe(true);
 		const stopped = transitionDesktopBackground(ended.state, { kind: 'quit-all-stopped' });
 		expect(stopped.commands).toEqual([{ kind: 'quit' }]);
 		expect(projectDesktopTray(stopped.state)).toBeNull();
@@ -164,8 +184,11 @@ describe('Desktop background lifecycle', () => {
 			{ kind: 'quit-requested' },
 			{ kind: 'session-ending' },
 			{ kind: 'summary-changed', summary: summary(0) },
-			{ kind: 'summary-changed', summary: summary(1, { attention: 1 }) },
-			{ kind: 'summary-changed', summary: summary(2, { failed: 1, doneUnseen: 1 }) },
+			{ kind: 'summary-changed', summary: summary(1, { attentionAgents: [agent('blocked')] }) },
+			{
+				kind: 'summary-changed',
+				summary: summary(2, { attentionAgents: [agent('error')], hasUnseenCompletion: true }),
+			},
 			{ kind: 'switcher-changed', switcher: { label: null } },
 			{ kind: 'switcher-changed', switcher: null },
 			{ kind: 'window-closed' },
@@ -184,7 +207,18 @@ describe('Desktop background lifecycle', () => {
 			seen.add(key);
 			// The icon shows whatever the window does until the application quits, so a hidden window
 			// always has an icon to reopen it from.
-			if ((projectDesktopTray(state) !== null) !== (state.ending !== 'quitting')) {
+			const tray = projectDesktopTray(state);
+			if ((tray !== null) !== (state.ending !== 'quitting')) {
+				violations.push(state);
+			}
+			const menu = tray?.menu;
+			if (
+				menu !== undefined &&
+				menu.agents.length !==
+					(state.window === 'absent' || state.quitAll.kind === 'stopping'
+						? 0
+						: state.summary.attentionAgents.length)
+			) {
 				violations.push(state);
 			}
 			for (const event of events) {
