@@ -4,6 +4,7 @@ import {
 	KEYBOARD_SHORTCUT_SEQUENCE_LEADER,
 	formatKeyboardShortcutChord,
 	formatKeyboardShortcutPress,
+	matchesKeyboardShortcutChord,
 } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
@@ -68,7 +69,9 @@ const WORKBENCH_TARGET: WorkbenchShortcutTarget = { kind: 'workbench' };
  * registered code editor, widget, file overlay and File Bar, then configured commands, then the
  * window's shortcuts, less those that yield to a terminal while one has focus; the first available
  * match takes the key, and any other key goes on to the focused element, the terminal's own
- * bindings included. `Mod+K` starts a sequence where a registered scope admits one.
+ * bindings included. A key that a registered scope binds means that or nothing there, so it never
+ * runs a configured command or the window's own shortcut, available or not. `Mod+K` starts a sequence
+ * where a registered scope admits one.
  *
  * It listens in the document's capture phase. A window shortcut keeps its key from the focused
  * element; every other key it takes also skips the document's later listeners, as a configured
@@ -127,8 +130,18 @@ export function useWorkbenchShortcuts(
 		if (exclusive && frames.length === 0) return;
 		if (!exclusive) {
 			const windowBindings = scopedBindings.get('shell') ?? [];
+			const ownedByScope = frames.some(({ bindings: held }) =>
+				held.some(
+					({ sequence: [chord, step] }) =>
+						step === undefined && matchesKeyboardShortcutChord(event, chord, platform),
+				),
+			);
 			frames.push(
-				{ bindings: [], fallback: CONFIGURED_COMMAND_TARGET, sequences: false },
+				{
+					bindings: [],
+					fallback: ownedByScope ? undefined : CONFIGURED_COMMAND_TARGET,
+					sequences: false,
+				},
 				{
 					// A window key that yields to a terminal goes on to the terminal while it has focus.
 					bindings: isWorkbenchTerminalTarget(event.target)
@@ -137,7 +150,7 @@ export function useWorkbenchShortcuts(
 									bound.kind !== 'scoped' || bound.definition.yieldsToTerminal !== true,
 							)
 						: windowBindings,
-					fallback: WORKBENCH_TARGET,
+					fallback: ownedByScope ? undefined : WORKBENCH_TARGET,
 					sequences: false,
 				},
 			);

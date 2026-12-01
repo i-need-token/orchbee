@@ -60,7 +60,7 @@ function createHarness(paths: readonly string[]) {
 }
 
 describe('registerWorkbenchFileOverlayActions', () => {
-	it('offers a tab Action only while it has a tab to act on, so its keys otherwise pass on', async () => {
+	it('offers a tab Action only while it has a tab to act on', async () => {
 		const empty = createHarness([]);
 		expect(
 			[
@@ -77,9 +77,6 @@ describe('registerWorkbenchFileOverlayActions', () => {
 		).toBe('hidden');
 
 		const one = createHarness(['/a.ts']);
-		expect(one.availability(WORKBENCH_ACTION_IDS.selectNextFileOverlayTab)).toBe('hidden');
-		expect(one.availability(WORKBENCH_ACTION_IDS.selectPreviousFileOverlayTab)).toBe('hidden');
-		expect(one.availability(WORKBENCH_ACTION_IDS.selectLastFileOverlayTab)).toBe('enabled');
 		expect(
 			one.availability(WORKBENCH_ACTION_IDS.selectFileOverlayTabByPosition, { position: 1 }),
 		).toBe('enabled');

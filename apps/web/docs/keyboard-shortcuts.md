@@ -184,10 +184,12 @@ Where the File Bar is offered, a region that owns keys registers a keyboard scop
 mounted: the File Bar column, the file overlay, a code editor, a tree or list widget, or an open
 picker. The
 listener walks the scopes around focus from narrowest to widest, then configured commands, then the
-window's bindings, and the first available match takes the key. A focused terminal is inside no
-registered scope, so neither File Bar keys nor `Mod+K` sequences reach it. Without the offer no
-scope registers and no scoped binding exists, so the walk is the configured-command and Workbench
-dispatch it always was.
+window's bindings, and the first available match takes the key. A key that one of those scopes binds
+means that or nothing there: while its Action is unavailable the key goes on to the focused element
+and runs no configured command and no window shortcut, so `Ctrl+Shift+T` in an editor with nothing to
+reopen opens no terminal. A focused terminal is inside no registered scope, so neither File Bar keys
+nor `Mod+K` sequences reach it. Without the offer no scope registers and no scoped binding exists, so
+the walk is the configured-command and Workbench dispatch it always was.
 
 A tree or list widget gets keys in three edits. Its component declares the scope once and registers
 the element that holds focus, which a `VirtualTree` does itself when its view passes

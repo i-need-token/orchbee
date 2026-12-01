@@ -334,7 +334,7 @@ Sections stack with `22px` collapsible headers, title actions on hover and focus
 
 ### Scopes and resolution
 
-One listener replaces the capture listeners in `useWorkbenchShortcuts.ts`. It builds the context snapshot, walks the scopes from narrowest to widest, and acts on the first available match. It calls `preventDefault` only for that match and `stopPropagation` only for sequence steps, so neither step of a sequence reaches the focused widget. An unmatched key continues to the focused widget, then to terminal or text input.
+One listener replaces the capture listeners in `useWorkbenchShortcuts.ts`. It builds the context snapshot, walks the scopes from narrowest to widest, and acts on the first available match. A key that a scope on the path binds runs no configured command and no Workbench binding, available or not. It calls `preventDefault` only for that match and `stopPropagation` only for sequence steps, so neither step of a sequence reaches the focused widget. An unmatched key continues to the focused widget, then to terminal or text input.
 
 | Scope                 | Focus                                       | Owns                                                                                                                             |
 | --------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |

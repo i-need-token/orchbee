@@ -474,6 +474,10 @@ const CLOSE_TAB = scopedBinding('file-overlay.close', 'file-bar', [
 	{ code: 'KeyK', modifiers: ['mod'] },
 	{ code: 'KeyW', modifiers: ['mod'] },
 ]);
+/** Close Editor, with the window's keys for Close Active Terminal. */
+const CLOSE_EDITOR = scopedBinding('file-overlay.close-editor', 'file-bar', [
+	{ code: 'KeyW', modifiers: ['mod'] },
+]);
 const RENAME = scopedBinding('file-explorer.rename', 'widget:explorer', [
 	{ code: 'F2', modifiers: [] },
 ]);
@@ -585,7 +589,7 @@ function renderScopedShortcuts() {
 	);
 	const reportSequence = vi.fn<WorkbenchShortcutScopes['reportSequence']>();
 	const scopes: WorkbenchShortcutScopes = {
-		bindings: [CLOSE_TAB, NEXT_RESULT, PASTE, PASTE_OWN_KEY, PICKER_PREVIOUS, RENAME],
+		bindings: [CLOSE_EDITOR, CLOSE_TAB, NEXT_RESULT, PASTE, PASTE_OWN_KEY, PICKER_PREVIOUS, RENAME],
 		invoke,
 		registry: new WorkbenchKeyboardScopeRegistry(),
 		reportSequence,
@@ -692,6 +696,22 @@ describe('useWorkbenchShortcuts keyboard scopes', () => {
 		expect(press(terminal, 'Enter', { metaKey: true, shiftKey: true }).defaultPrevented).toBe(true);
 		expect(invokeShortcut).toHaveBeenCalledWith(
 			expect.objectContaining({ shortcutId: 'workbench.panel.active.maximization.toggle' }),
+			'keyboard',
+		);
+	});
+
+	it('never runs the window’s own shortcut on a key the File Bar binds, available or not', () => {
+		const { editor, invoke, invokeShortcut, row, terminal } = renderScopedShortcuts();
+		invoke.mockReturnValue(false);
+
+		for (const inside of [row, editor]) {
+			expect(press(inside, 'KeyW', { metaKey: true }).defaultPrevented).toBe(false);
+		}
+		expect(invoke).toHaveBeenCalledTimes(2);
+		expect(invokeShortcut).not.toHaveBeenCalled();
+		expect(press(terminal, 'KeyW', { metaKey: true }).defaultPrevented).toBe(true);
+		expect(invokeShortcut).toHaveBeenCalledWith(
+			expect.objectContaining({ shortcutId: 'workbench.terminal.active.close' }),
 			'keyboard',
 		);
 	});

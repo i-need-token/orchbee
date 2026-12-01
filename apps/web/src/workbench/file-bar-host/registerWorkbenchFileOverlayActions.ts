@@ -123,8 +123,6 @@ type PickedFileTabActionId =
 
 interface PickedFileTabAction {
 	readonly id: PickedFileTabActionId;
-	/** How many tabs the row needs before there is a tab to show. */
-	readonly minimum: number;
 	/** The tab to show from the row as it is now. */
 	readonly pick: (tabs: FileTabs) => string | undefined;
 	readonly title: ActionMessageDescriptor;
@@ -183,14 +181,12 @@ const PICKED_FILE_TAB_ACTIONS: readonly PickedFileTabAction[] = [
 	{
 		// VS Code parity: workbench.action.nextEditor.
 		id: WORKBENCH_ACTION_IDS.selectNextFileOverlayTab,
-		minimum: 2,
 		pick: (tabs) => tabs.tabs[(activeIndex(tabs) + 1) % tabs.tabs.length]?.id,
 		title: fileOverlayMessages.nextEditor,
 	},
 	{
 		// VS Code parity: workbench.action.previousEditor.
 		id: WORKBENCH_ACTION_IDS.selectPreviousFileOverlayTab,
-		minimum: 2,
 		pick: (tabs) => {
 			const index = activeIndex(tabs);
 			return tabs.tabs[index <= 0 ? tabs.tabs.length - 1 : index - 1]?.id;
@@ -200,7 +196,6 @@ const PICKED_FILE_TAB_ACTIONS: readonly PickedFileTabAction[] = [
 	{
 		// VS Code parity: workbench.action.lastEditorInGroup.
 		id: WORKBENCH_ACTION_IDS.selectLastFileOverlayTab,
-		minimum: 1,
 		pick: (tabs) => tabs.tabs.at(-1)?.id,
 		title: fileOverlayMessages.lastEditor,
 	},
@@ -329,9 +324,8 @@ const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocke
  * The file overlay's Actions. They exist only in a window that offers the File Bar, for the shown
  * Workspace's overlay. Opening a file names that Workspace as well. A tab Action names its tab with
  * the Workspace that shows it, or without input takes the active tab, as VS Code's editor commands
- * take the active editor. Each is offered only while it has a tab to act on, so that its keys
- * otherwise keep the meaning they have outside the File Bar; one that VS Code shows greyed in a tab's
- * menu is disabled where VS Code's precondition fails, which passes its keys on as well.
+ * take the active editor. Each is offered only while it has a tab to act on; one that VS Code shows
+ * greyed in a tab's menu is disabled where VS Code's precondition fails.
  */
 export function registerWorkbenchFileOverlayActions({
 	dispatch,
@@ -463,13 +457,13 @@ export function registerWorkbenchFileOverlayActions({
 				title: fileOverlayMessages.openFile,
 			}),
 		),
-		...PICKED_FILE_TAB_ACTIONS.map(({ id, minimum, pick, title }) =>
+		...PICKED_FILE_TAB_ACTIONS.map(({ id, pick, title }) =>
 			typedRuntime.register(
 				scope,
 				defineAction({
 					category: VIEW_CATEGORY,
 					execution: selectionExecution,
-					getAvailability: () => (getState().tabs.tabs.length < minimum ? HIDDEN : ENABLED),
+					getAvailability: rowAvailability,
 					handler: {
 						execute: (context) => {
 							const picked = pick(getState().tabs);
