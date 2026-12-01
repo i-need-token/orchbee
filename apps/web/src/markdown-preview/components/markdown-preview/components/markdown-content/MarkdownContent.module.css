@@ -137,3 +137,13 @@
 	overflow: auto;
 	white-space: pre;
 }
+
+/* What the find box's text matches, and over it the match the person is at. */
+.root ::highlight(markdown-find-matches) {
+	background-color: color-mix(in srgb, var(--ob-sys-color-status-warning) 35%, transparent);
+}
+
+.root ::highlight(markdown-find-active) {
+	background-color: var(--ob-sys-color-status-warning);
+	color: var(--ob-sys-color-surface-canvas);
+}

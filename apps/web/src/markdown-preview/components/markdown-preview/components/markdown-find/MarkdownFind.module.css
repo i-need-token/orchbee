@@ -1,0 +1,31 @@
+/* In the corner clear of the preview's scrollbar, as VS Code's. */
+.root {
+	box-sizing: border-box;
+	position: absolute;
+	z-index: var(--ob-ref-layer-overlay);
+	inset-block-start: var(--ob-ref-space-2);
+	inset-inline-end: var(--ob-ref-space-4);
+	display: flex;
+	width: min(var(--ob-ref-size-menu-list), calc(100% - var(--ob-ref-space-8)));
+	padding: var(--ob-ref-space-1);
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.root .input {
+	min-width: var(--ob-ref-space-0);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.root .input:focus-visible {
+	box-shadow: none;
+}
+
+.action {
+	color: var(--ob-sys-color-icon-muted);
+}

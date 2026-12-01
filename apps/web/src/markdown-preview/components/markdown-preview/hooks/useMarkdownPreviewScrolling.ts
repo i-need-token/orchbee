@@ -6,6 +6,7 @@ import type {
 	MarkdownPreviewPosition,
 	MarkdownPreviewStart,
 } from '../../../markdown-preview-ports';
+import { openMarkdownSections } from '../../../openMarkdownSections';
 
 interface MarkdownPreviewScrollingOptions {
 	/** The element that holds what the document shows as. */
@@ -33,15 +34,6 @@ function fragmentElement(content: HTMLElement, fragment: string): HTMLElement | 
 	return null;
 }
 
-/** Opens the collapsed sections that hide an element. */
-function reveal(element: HTMLElement): void {
-	let section = element.closest('details');
-	while (section !== null) {
-		section.open = true;
-		section = section.parentElement?.closest('details') ?? null;
-	}
-}
-
 /** How far `scroller` scrolls to show `place`; null for a place the document has not. */
 function scrollTopOf(
 	place: MarkdownPreviewStart,
@@ -55,7 +47,7 @@ function scrollTopOf(
 	const { fragment } = place;
 	const target = fragmentElement(content, fragment);
 	if (target === null) return fragment === '' || fragment.toLowerCase() === 'top' ? 0 : null;
-	reveal(target);
+	openMarkdownSections(target);
 	const below = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 	return scroller.scrollTop + below / shownScale(scroller);
 }

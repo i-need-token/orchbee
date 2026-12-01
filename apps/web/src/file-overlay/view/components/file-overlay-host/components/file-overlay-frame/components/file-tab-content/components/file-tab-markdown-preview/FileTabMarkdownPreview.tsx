@@ -10,6 +10,7 @@ import type {
 import type { FileTabInput } from '../../../../../../../../../file-tab-inputs';
 import type { FileTabContents } from '../../../../../../../../../workspace-stores';
 import { useFileOverlayHostOfferContentFocus } from '../../../../../../contexts/file-overlay-host-store';
+import { useFileTabFind } from '../../hooks/useFileTabFind';
 import { FileTabContentFailure } from '../file-tab-content-failure/FileTabContentFailure';
 import {
 	FileTabMarkdownDocument,
@@ -63,6 +64,7 @@ export function FileTabMarkdownPreview({
 		tabId,
 		refused || (state.kind === 'text' && handle !== null) ? takeKeys : null,
 	);
+	useFileTabFind(handle === null ? null : { run: () => handle.find(), writable: () => false });
 	const openSource = useFileTabMarkdownPreviewActions({ contents, handle, input, tabId });
 	if (state.kind === 'loading') return null;
 	if (state.kind !== 'text') {

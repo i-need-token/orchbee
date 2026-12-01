@@ -27,10 +27,12 @@ import type {
 	MarkdownPreviewText,
 } from '../../markdown-preview-ports';
 import { MarkdownContent } from './components/markdown-content/MarkdownContent';
+import { MarkdownFind } from './components/markdown-find/MarkdownFind';
 import {
 	MarkdownPreviewPortsContext,
 	type MarkdownPreviewElementPorts,
 } from './contexts/markdown-preview-ports-context';
+import { useMarkdownFind } from './hooks/useMarkdownFind';
 import { useMarkdownPreviewMenu } from './hooks/useMarkdownPreviewMenu';
 import { useMarkdownPreviewScrolling } from './hooks/useMarkdownPreviewScrolling';
 import { useMarkdownPreviewText } from './hooks/useMarkdownPreviewText';
@@ -53,7 +55,7 @@ interface MarkdownPreviewProps {
 
 /**
  * VS Code's Markdown preview of one document: what its text shows as, rendered as it changes, with
- * links, images, copying, scrolling by the lines of the text, and a double click to a line of it.
+ * links, images, copying, find, scrolling by the lines of the text, and a double click to a line of it.
  */
 export function MarkdownPreview({
 	label,
@@ -72,6 +74,8 @@ export function MarkdownPreview({
 	const render = useMemo(() => createMarkdownEngine(frontMatterLabel), [frontMatterLabel]);
 	const shown = useMarkdownPreviewText(text);
 	const { hold, scrollTo } = useMarkdownPreviewScrolling({ content, onScroll, scroller, start });
+	const find = useMarkdownFind({ content, scroller });
+	const { show: showFind } = find;
 	const elementPorts = useMemo(
 		(): MarkdownPreviewElementPorts => ({
 			...ports,
@@ -81,6 +85,7 @@ export function MarkdownPreview({
 	);
 	useLayoutEffect(() => {
 		onHandle({
+			find: showFind,
 			focus: () => scroller.current?.focus({ preventScroll: true }),
 			hasFocus: () => scroller.current?.contains(document.activeElement) === true,
 			refresh: () => {
@@ -90,7 +95,7 @@ export function MarkdownPreview({
 			scrollTo,
 		});
 		return () => onHandle(null);
-	}, [hold, onHandle, scrollTo]);
+	}, [hold, onHandle, scrollTo, showFind]);
 	const menu = useMarkdownPreviewMenu(scroller, ports.openImage);
 	const finalFocus = useMemoizedFn((): HTMLElement | false => {
 		const { activeElement, body } = document;
@@ -107,45 +112,49 @@ export function MarkdownPreview({
 		ports.openSource(Math.floor(lineAt(markdownLineElements(content.current), clientY)));
 	};
 	const onKeyDown = (event: KeyboardEvent): void => {
+		find.onKeyDown(event);
 		const modifier = platform === 'apple' ? event.metaKey : event.ctrlKey;
 		if (!modifier || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'a') return;
 		event.preventDefault();
 		if (content.current !== null) getSelection()?.selectAllChildren(content.current);
 	};
 	return (
-		<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
-			<ContextMenuTrigger
-				aria-label={label}
-				className={styles['root']}
-				data-slot='markdown-preview'
-				ref={scroller}
-				role='document'
-				tabIndex={0}
-				onDoubleClick={onDoubleClick}
-				onKeyDown={onKeyDown}
-			>
-				<MarkdownPreviewPortsContext value={elementPorts}>
-					<MarkdownContent generation={generation} ref={content} render={render} text={shown} />
-				</MarkdownPreviewPortsContext>
-			</ContextMenuTrigger>
-			<ContextMenuContent finalFocus={finalFocus}>
-				{menu.overImage ? (
-					<>
-						<ContextMenuItem onClick={menu.copyImage}>
-							{intl.formatMessage(markdownPreviewMessages.copyImage)}
-						</ContextMenuItem>
-						{menu.openImage === null ? null : (
-							<ContextMenuItem onClick={menu.openImage}>
-								{intl.formatMessage(markdownPreviewMessages.openImage)}
+		<div className={styles['frame']}>
+			<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
+				<ContextMenuTrigger
+					aria-label={label}
+					className={styles['root']}
+					data-slot='markdown-preview'
+					ref={scroller}
+					role='document'
+					tabIndex={0}
+					onDoubleClick={onDoubleClick}
+					onKeyDown={onKeyDown}
+				>
+					<MarkdownPreviewPortsContext value={elementPorts}>
+						<MarkdownContent generation={generation} ref={content} render={render} text={shown} />
+					</MarkdownPreviewPortsContext>
+				</ContextMenuTrigger>
+				<ContextMenuContent finalFocus={finalFocus}>
+					{menu.overImage ? (
+						<>
+							<ContextMenuItem onClick={menu.copyImage}>
+								{intl.formatMessage(markdownPreviewMessages.copyImage)}
 							</ContextMenuItem>
-						)}
-					</>
-				) : (
-					<ContextMenuItem disabled={!menu.selected} onClick={menu.copy}>
-						{intl.formatMessage(markdownPreviewMessages.copy)}
-					</ContextMenuItem>
-				)}
-			</ContextMenuContent>
-		</ContextMenu>
+							{menu.openImage === null ? null : (
+								<ContextMenuItem onClick={menu.openImage}>
+									{intl.formatMessage(markdownPreviewMessages.openImage)}
+								</ContextMenuItem>
+							)}
+						</>
+					) : (
+						<ContextMenuItem disabled={!menu.selected} onClick={menu.copy}>
+							{intl.formatMessage(markdownPreviewMessages.copy)}
+						</ContextMenuItem>
+					)}
+				</ContextMenuContent>
+			</ContextMenu>
+			{find.open ? <MarkdownFind find={find} /> : null}
+		</div>
 	);
 }

@@ -21,9 +21,9 @@ interface FileTabFindTarget {
 
 /**
  * VS Code's Find and Replace over the active tab's text, or over the active file of its list of
- * diffs, while the text can take the keys: Action search runs them, and their keys do from anywhere
- * in the File Bar and the overlay. An editor with the keys takes its own before them. Null while no
- * text shows.
+ * diffs, while the text can take the keys, and Find over its Markdown preview: Action search runs them,
+ * and their keys do from anywhere in the File Bar and the overlay. An editor with the keys takes its own
+ * before them. Null while no text shows.
  */
 export function useFileTabFind(target: FileTabFindTarget | null): void {
 	const { actionRuntime, actionScope } = useFileOverlayHostEditor();

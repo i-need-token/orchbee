@@ -27,6 +27,22 @@ export const markdownPreviewMessages = defineMessages({
 		'markdownPreview.content.disabled',
 		'Note at the top of a preview whose document has images that the preview does not load, because they are not reached over https.',
 	),
+	find: message(
+		'markdownPreview.find.label',
+		'Accessible name and placeholder of the box that finds text in the preview.',
+	),
+	findClose: message(
+		'markdownPreview.find.close',
+		'Button of the preview’s find box that closes it.',
+	),
+	findNext: message(
+		'markdownPreview.find.next',
+		'Button of the preview’s find box that goes to the next match.',
+	),
+	findPrevious: message(
+		'markdownPreview.find.previous',
+		'Button of the preview’s find box that goes to the match before.',
+	),
 	frontMatter: message(
 		'markdownPreview.content.frontMatter',
 		'Tooltip of the table that shows the YAML metadata at the start of a Markdown file.',

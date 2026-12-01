@@ -48,6 +48,8 @@ export type MarkdownPreviewStart =
 
 /** What a preview's owner may do with it while it shows. */
 export interface MarkdownPreviewHandle {
+	/** Opens the preview's find box, which takes the keys. */
+	find(): void;
 	focus(): void;
 	/** Whether the keys are in the preview. */
 	hasFocus(): boolean;
