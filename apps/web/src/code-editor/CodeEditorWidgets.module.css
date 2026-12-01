@@ -1,0 +1,34 @@
+/* The shapes, shadows and surfaces that Monaco's widgets take from the sizes and colors of VS Code's
+   workbench, which Monaco outside VS Code leaves undefined. */
+
+/* The find and replace widget. */
+.widgets :global(.monaco-editor .find-widget) {
+	border-radius: var(--ob-ref-radius-ui-md);
+	box-shadow: var(--ob-sys-shadow-overlay);
+}
+
+/* A hover, whose own frame clips what it says. */
+.widgets :global(.monaco-editor .monaco-resizable-hover) {
+	border-radius: var(--ob-ref-radius-ui-md);
+	box-shadow: var(--ob-sys-shadow-overlay);
+}
+
+/* The buttons of a toolbar. */
+.widgets :global(.monaco-action-bar .action-label) {
+	border-radius: var(--ob-ref-radius-ui-sm);
+}
+
+/* The buttons of a diff's gutter, whose surface hides the line the gutter draws behind them. */
+.widgets
+	:global(
+		.monaco-diff-editor
+			.gutter
+			.gutterItem
+			.buttons
+			.monaco-toolbar
+			.monaco-action-bar
+			.actions-container
+	) {
+	background:
+		linear-gradient(var(--ob-sys-color-surface-selected) 0 0), var(--ob-sys-color-surface-canvas);
+}

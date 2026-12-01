@@ -56,6 +56,7 @@ const EDITOR_COLORS: readonly (readonly [id: string, token: string, use: ColorUs
 	['editorWidget.background', '--ob-sys-color-surface-overlay', 'as-is'],
 	['editorWidget.foreground', '--ob-sys-color-text-primary', 'as-is'],
 	['editorWidget.border', '--ob-sys-color-border-default', 'as-is'],
+	['widget.border', '--ob-sys-color-border-default', 'as-is'],
 	['input.background', '--ob-sys-color-surface-canvas', 'as-is'],
 	['input.foreground', '--ob-sys-color-text-primary', 'as-is'],
 	['input.border', '--ob-sys-color-border-default', 'as-is'],
