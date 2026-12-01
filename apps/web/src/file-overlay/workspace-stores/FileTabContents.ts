@@ -528,6 +528,18 @@ export class FileTabContents {
 	}
 
 	/**
+	 * Closes every tab that holds a document's edits without asking, as the person saved them elsewhere
+	 * or gave them up; a close of them that waited for an answer ends.
+	 */
+	public discard(document: FileTabTextDocument): void {
+		const ids = [...this.holds].flatMap(([id, hold]) =>
+			hold.kind === 'text' && hold.document === document ? [id] : [],
+		);
+		this.store.dispatch({ decision: 'cancel', type: 'close-decided' });
+		this.store.dispatch({ ids, type: 'tabs-discarded' });
+	}
+
+	/**
 	 * A tab's unsaved edits, for the overlay that shows it next to take once this one is gone; null
 	 * without any, or once the person chose not to save them.
 	 */

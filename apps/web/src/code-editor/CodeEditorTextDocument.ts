@@ -80,6 +80,17 @@ export interface CodeEditorSaveOptions {
 	readonly overwrite?: boolean | undefined;
 	/** Writes even without unsaved edits, as an explicit Save does in VS Code. */
 	readonly force?: boolean | undefined;
+	/**
+	 * Writes the file another way where the document's own write was refused, as once the Workspace its
+	 * session is of is gone; answers null where there is none, which leaves the refusal.
+	 */
+	readonly rewrite?:
+		| ((
+				request: Omit<FileWriteRequest, 'path'>,
+				refusal: FileError,
+				signal: AbortSignal,
+		  ) => Promise<FileResult<FileWritten> | null>)
+		| undefined;
 	/** Clears the file's read-only attribute first, as Overwrite does on a read-only file. */
 	readonly unlock?: boolean | undefined;
 }
@@ -698,18 +709,22 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		const { bom, encoding } = shown.content;
 		const edit = model.getVersionId();
 		const alternative = model.getAlternativeVersionId();
-		const result = await write(
-			{
-				bom,
-				encoding,
-				precondition: options.overwrite === true || version === null ? 'none' : version,
-				requestId: fileRequestId(),
-				text: this.encoded(model),
-				unlock: options.unlock,
-			},
-			this.saveController.signal,
-		).catch((): FileResult<FileWritten> => ({ error: FAILED, kind: 'error' }));
+		const request: Omit<FileWriteRequest, 'path'> = {
+			bom,
+			encoding,
+			precondition: options.overwrite === true || version === null ? 'none' : version,
+			requestId: fileRequestId(),
+			text: this.encoded(model),
+			unlock: options.unlock,
+		};
+		const { signal } = this.saveController;
+		const failed = (): FileResult<FileWritten> => ({ error: FAILED, kind: 'error' });
+		let result = await write(request, signal).catch(failed);
 		if (this.disposed) return SKIPPED;
+		if (result.kind === 'error' && options.rewrite !== undefined) {
+			result = (await options.rewrite(request, result.error, signal).catch(failed)) ?? result;
+			if (this.disposed) return SKIPPED;
+		}
 		if (result.kind === 'error') return { error: result.error, kind: 'failed' };
 		this.version = result.value.version;
 		if (this.encoding !== undefined || !FOUND_ENCODINGS.has(encoding)) this.encoding = encoding;

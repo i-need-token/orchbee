@@ -25,6 +25,7 @@ import type {
 	DesktopLocalFileHost,
 	FileContentVersion,
 	FileResult,
+	FileSessionHold,
 	FileSessionRegistry,
 } from '../../file-session';
 import {
@@ -42,9 +43,11 @@ import {
 	type WorkbenchFileSaveTarget,
 } from './file-save-targets';
 import { pickSaveAsPath } from './pickSaveAsPath';
+import { rewriteThroughSession } from './rewriteThroughSession';
 import { saveFileAs, type FileSaveAsContext, type FileSaveAsRequest } from './saveFileAs';
 import { serialAsks } from './serialAsks';
 import { untitledSavePath } from './untitledSavePath';
+import type { WorkbenchShowIn } from './useWorkbenchShowIn';
 import { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 /** What the saves give the overlay and the Workbench. */
@@ -66,6 +69,10 @@ interface UseWorkbenchFileSavesOptions {
 	readonly actionScope: ActionScope;
 	/** The content behind the shown Workspace's tabs; null while no overlay shows them. */
 	readonly contents: FileTabContents | null;
+	/** The content behind any Workspace's tabs, a gone one's too; null without any. */
+	readonly contentsOf: (workspaceId: string) => FileTabContents | null;
+	/** Whether the window lists a Workspace no longer, while tabs of it still hold unsaved edits. */
+	readonly isGone: (workspaceId: string) => boolean;
 	/** Desktop's ways into this computer, whose Save As dialog chooses a file of a local Worker. */
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Takes a file's tabs along as a Save As renames it. */
@@ -77,11 +84,15 @@ interface UseWorkbenchFileSavesOptions {
 	readonly quickInput: WorkbenchQuickInputSessions;
 	/** The Client's file sessions, which write the file a Save As chose; null without a file backend. */
 	readonly sessions: FileSessionRegistry | null;
+	/** Shows the Workspace whose file a card's button acts on. */
+	readonly showIn: WorkbenchShowIn;
 	/** Where Don't Show Again on the save conflict's help stays. */
 	readonly storage: SaveConflictHelpStorage | undefined;
 	/** The overlay's, which its title buttons offer the conflict's Actions through. */
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 	readonly workspaceId: string | null;
+	/** The window's Workspaces. */
+	readonly workspaceIds: ReadonlySet<string>;
 }
 
 /** The overlay's saves and reverts, and the save a replace in a tab's text makes. */
@@ -126,17 +137,28 @@ function showTab({ store }: FileTabContents, tabId: string): boolean {
 export function useWorkbenchFileSaves({
 	actionScope,
 	contents,
+	contentsOf,
+	isGone,
 	localFileHost,
 	moved,
 	notifications,
 	openFile,
 	quickInput,
 	sessions,
+	showIn,
 	storage,
 	typedRuntime,
 	workspaceId,
+	workspaceIds,
 }: UseWorkbenchFileSavesOptions): WorkbenchFileSavesView {
 	const intl = useOrchbeeIntl();
+	/**
+	 * The Workspace whose file session asks for a file and writes it: its own, or once it is gone another
+	 * of the same Session, whose machine is the same, since a gone Workspace admits no file any more.
+	 */
+	const servingWorkspace = useMemoizedFn((id: string): string =>
+		isGone(id) ? (workspaceId ?? [...workspaceIds][0] ?? id) : id,
+	);
 	/**
 	 * The file on disk beside its text in Orchbee, opened pinned with the keys, as VS Code opens the
 	 * diffs of its save conflict and of Compare with Saved.
@@ -171,7 +193,9 @@ export function useWorkbenchFileSaves({
 		},
 	);
 	const compare = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
-		void openDiskDiff(target, 'conflict', { scope: actionScope, source: 'button' });
+		showIn(target.workspaceId, () => {
+			void openDiskDiff(target, 'conflict', { scope: actionScope, source: 'button' });
+		});
 	});
 	const format = useMemoizedFn(
 		(descriptor: Parameters<typeof intl.formatMessage>[0], values: { readonly name: string }) =>
@@ -184,7 +208,7 @@ export function useWorkbenchFileSaves({
 		notifications.notify(request),
 	);
 	/** A card's Save As, of a tab that shows the file, as VS Code's runs on the file's editor. */
-	const saveAs = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
+	const saveShownAs = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
 		if (contents === null || target.workspaceId !== workspaceId) return;
 		const shows = contents.store.state
 			.getState()
@@ -212,7 +236,7 @@ export function useWorkbenchFileSaves({
 			source: WorkbenchFileSaveTarget,
 			signal: AbortSignal,
 		): Promise<FileResult<string | null>> => {
-			const hold = registry.hold(source.workspaceId);
+			const hold = registry.hold(servingWorkspace(source.workspaceId));
 			try {
 				let { path } = source.resource;
 				const suggests = source.searchFile ?? source.untitled;
@@ -263,6 +287,37 @@ export function useWorkbenchFileSaves({
 			{ scope: actionScope, source: 'programmatic' },
 		).completion;
 	});
+	const holdServing = useMemoizedFn((id: string): FileSessionHold => {
+		if (sessions === null) throw new Error('A file was saved without file sessions.');
+		return sessions.hold(servingWorkspace(id));
+	});
+	const saveAsContext = useMemoizedFn(
+		(): FileSaveAsContext => ({ hold: holdServing, isGone, moved, saves, showSaved }),
+	);
+	/** A card's Save As of a file whose Workspace is gone, which no tab shows. */
+	const saveGoneAs = useMemoizedFn(async (target: WorkbenchFileSaveTarget): Promise<void> => {
+		const from = contentsOf(target.workspaceId);
+		if (from === null || sessions === null) return;
+		const { signal } = new AbortController();
+		const chosen = await chooseSaveAs(sessions, target, signal);
+		if (chosen.kind === 'error') {
+			saves.saveAsFailed(target, target.resource.path, chosen.error.code, () => {
+				void saveGoneAs(target);
+			});
+		} else if (chosen.value !== null) {
+			const request = {
+				contents: from,
+				path: chosen.value,
+				source: target,
+				tabId: target.searchFile?.tabId ?? target.resource.key,
+			};
+			await saveFileAs(saveAsContext(), request, signal);
+		}
+	});
+	const saveAs = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
+		if (isGone(target.workspaceId)) void saveGoneAs(target);
+		else showIn(target.workspaceId, () => saveShownAs(target));
+	});
 	/** The new files' Save As, which ask one after another, as VS Code asks each in turn. */
 	const [askUntitled] = React.useState(serialAsks);
 	/**
@@ -292,16 +347,33 @@ export function useWorkbenchFileSaves({
 					path: chosen.value,
 					source: target,
 				};
-				return saveFileAs({ moved, saves, sessions, showSaved }, request, signal);
+				return saveFileAs(saveAsContext(), request, signal);
 			}),
+	);
+	const discard = useMemoizedFn((target: WorkbenchFileSaveTarget) => {
+		contentsOf(target.workspaceId)?.discard(target.document);
+	});
+	const rewrite = useMemoizedFn((target: WorkbenchFileSaveTarget) =>
+		isGone(target.workspaceId)
+			? rewriteThroughSession(target.resource.path, () => {
+					const id = servingWorkspace(target.workspaceId);
+					return id === target.workspaceId || sessions === null ? null : sessions.hold(id);
+				})
+			: undefined,
+	);
+	const isTargetGone = useMemoizedFn((target: WorkbenchFileSaveTarget) =>
+		isGone(target.workspaceId),
 	);
 	const [saves] = React.useState(
 		() =>
 			new WorkbenchFileSaves({
 				compare,
+				discard,
 				format,
 				formatLabel,
+				isGone: isTargetGone,
 				notify,
+				rewrite,
 				saveAs,
 				saveUntitled: (target) => saveUntitled(target, false),
 				storage,
@@ -466,8 +538,8 @@ export function useWorkbenchFileSaves({
 							if (path === null || context.signal.aborted) return CANCELLED;
 							context.markCommitted();
 							const request = { contents, path, source, tabId: tab.id };
-							const saving = { moved, saves, sessions, showSaved };
-							return (await saveFileAs(saving, request, context.signal)) ? COMPLETED : UNCHANGED;
+							const saved = await saveFileAs(saveAsContext(), request, context.signal);
+							return saved ? COMPLETED : UNCHANGED;
 						},
 					},
 					// VS Code parity: workbench.action.files.saveAs.
@@ -612,13 +684,12 @@ export function useWorkbenchFileSaves({
 		chooseSaveAs,
 		contents,
 		leftTargetOf,
-		moved,
 		openDiskDiff,
 		openFile,
+		saveAsContext,
 		saveTabs,
 		saves,
 		sessions,
-		showSaved,
 		targetOf,
 		typedRuntime,
 		workspaceId,

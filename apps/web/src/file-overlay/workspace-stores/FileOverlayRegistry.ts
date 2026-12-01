@@ -165,6 +165,10 @@ export class FileOverlayRegistry {
 		return store;
 	}
 
+	/** A Workspace's overlay once anything asked for it, even of one that is gone; null without one. */
+	public readonly peek = (workspaceId: string): FileOverlayStore | null =>
+		this.stores.get(workspaceId) ?? null;
+
 	/**
 	 * Every overlay's tabs with unsaved edits, Workspace by Workspace, including the overlay of a
 	 * Workspace that is gone but whose unsaved tabs keep it.
@@ -179,7 +183,7 @@ export class FileOverlayRegistry {
 		return unsaved;
 	};
 
-	/** Hears each change to any overlay's tabs; an overlay dropped held no unsaved tab. */
+	/** Hears each change to any overlay's tabs, and each overlay dropped while tabs of it were unsaved. */
 	public readonly subscribeTabs = (listener: () => void): (() => void) => {
 		this.tabListeners.add(listener);
 		return () => {
@@ -232,9 +236,23 @@ export class FileOverlayRegistry {
 			this.stores.delete(workspaceId);
 			gone.add(workspaceId);
 		}
-		forgetFileOverlayTabs(this.storage, [...gone]);
-		if (this.storage !== undefined && gone.size > 0) {
-			forgetFileTabPositions(this.storage, [...gone]);
+		this.forget([...gone]);
+	}
+
+	/**
+	 * Drops the overlay a Workspace that is gone left in memory, with what the device keeps of it, once
+	 * the person saved or discarded what it held. One the window lists stays.
+	 */
+	public readonly drop = (workspaceId: string): void => {
+		if (this.listed.has(workspaceId) || !this.stores.delete(workspaceId)) return;
+		this.forget([workspaceId]);
+		for (const listener of this.tabListeners) listener();
+	};
+
+	private forget(workspaceIds: readonly string[]): void {
+		forgetFileOverlayTabs(this.storage, workspaceIds);
+		if (this.storage !== undefined && workspaceIds.length > 0) {
+			forgetFileTabPositions(this.storage, workspaceIds);
 		}
 	}
 }

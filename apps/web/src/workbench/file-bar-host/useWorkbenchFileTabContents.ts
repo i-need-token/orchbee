@@ -24,6 +24,8 @@ interface UseWorkbenchFileTabContentsOptions {
 }
 
 interface WorkbenchFileTabContentsView {
+	/** Drops the content a Workspace that is gone left, with the file session its documents hold. */
+	readonly drop: (workspaceId: string) => void;
 	/** The content behind a Workspace's tabs in its overlay `store`; null without file sessions. */
 	readonly of: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
 	/** The content behind a Workspace's tabs in its overlay `store`, once anything asked for it. */
@@ -69,10 +71,14 @@ export function useWorkbenchFileTabContents({
 	const contentsOf = useMemoizedFn(
 		(id: string, of: FileOverlayStore) => registry?.of(id, of) ?? null,
 	);
+	const drop = useMemoizedFn((id: string) => registry?.drop(id));
 	const peek = useMemoizedFn((id: string, of: FileOverlayStore) => registry?.peek(id, of) ?? null);
 	const shown =
 		registry === null || store === null || workspaceId === null
 			? null
 			: registry.of(workspaceId, store);
-	return React.useMemo(() => ({ of: contentsOf, peek, shown }), [contentsOf, peek, shown]);
+	return React.useMemo(
+		() => ({ drop, of: contentsOf, peek, shown }),
+		[contentsOf, drop, peek, shown],
+	);
 }

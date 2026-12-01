@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FileContent, FileResult, FileWriteRequest, FileWritten } from '../../file-session';
 import {
 	CodeEditorTextDocument,
+	type CodeEditorSaveOptions,
 	type CodeEditorTextDocumentOptions,
 } from '../CodeEditorTextDocument';
 
@@ -276,6 +277,30 @@ describe('CodeEditorTextDocument saves', () => {
 		expect(writes[1]?.request.precondition).toBe('none');
 		writes[1]?.resolve(WRITTEN);
 		expect(await overwritten).toEqual({ kind: 'saved', version: WRITTEN.value.version });
+		expect(unsaved()).toBe(false);
+	});
+
+	it('writes another way once its own write is refused, and stays unsaved where there is none', async () => {
+		const { document, model, unsaved, writes } = await writable();
+		const denied = { error: { code: 'denied' }, kind: 'error' } as const;
+		const rewrite = vi.fn<NonNullable<CodeEditorSaveOptions['rewrite']>>();
+		model.edit('edited');
+		rewrite.mockResolvedValueOnce(null);
+		const refused = document.save({ rewrite });
+		writes[0]?.resolve(denied);
+		expect(await refused).toEqual({ error: denied.error, kind: 'failed' });
+		expect(unsaved()).toBe(true);
+
+		rewrite.mockResolvedValueOnce(WRITTEN);
+		const saved = document.save({ rewrite });
+		writes[1]?.resolve(denied);
+		expect(await saved).toEqual({ kind: 'saved', version: WRITTEN.value.version });
+		// The other way refuses a file changed since as its own write would have.
+		expect(rewrite).toHaveBeenLastCalledWith(
+			expect.objectContaining({ precondition: READ_VERSION, text: 'edited' }),
+			denied.error,
+			expect.anything(),
+		);
 		expect(unsaved()).toBe(false);
 	});
 

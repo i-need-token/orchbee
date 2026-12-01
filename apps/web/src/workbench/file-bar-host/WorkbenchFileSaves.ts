@@ -14,10 +14,16 @@ import {
 interface WorkbenchFileSavesOptions {
 	/** Opens the diff of the file's content on disk and its text, as VS Code's Compare does. */
 	readonly compare: (target: WorkbenchFileSaveTarget) => void;
+	/** Gives up a file's edits with the tabs that hold them, where no overlay shows its Workspace. */
+	readonly discard: (target: WorkbenchFileSaveTarget) => void;
 	/** Formats a message in the Client's locale as it is when the card shows. */
 	readonly format: (descriptor: MessageDescriptor, values: { readonly name: string }) => string;
 	readonly formatLabel: (descriptor: MessageDescriptor) => string;
+	/** Whether the file's Workspace is gone, whose overlay nothing shows any more. */
+	readonly isGone: (target: WorkbenchFileSaveTarget) => boolean;
 	readonly notify: WorkbenchNotificationQueue['notify'];
+	/** How a save writes the file once its Workspace's own session cannot. */
+	readonly rewrite: (target: WorkbenchFileSaveTarget) => CodeEditorSaveOptions['rewrite'];
 	/** Saves the file's text as a file the person chooses, as VS Code's Save As does. */
 	readonly saveAs: (target: WorkbenchFileSaveTarget) => void;
 	/**
@@ -66,6 +72,8 @@ function saveFailure(code: FileError['code']): MessageDescriptor {
  * nothing, as the document it saved went with its tab.
  * Compare opens the diff with VS Code's card about the diff's title buttons, which a save from that
  * diff that meets the newer file again shows in place of the error, until Don't Show Again.
+ * A file whose Workspace is gone has no overlay to compare in or to go back to its text on disk in, so
+ * its card offers Save As in place of Compare, and Discard in place of Revert.
  */
 export class WorkbenchFileSaves {
 	/** By the Workspace and the file's key, the card about the file's failure. */
@@ -102,7 +110,8 @@ export class WorkbenchFileSaves {
 	): Promise<CodeEditorSaveOutcome> {
 		this.withdraw(target);
 		const overwrite = target.searchFile !== undefined || options.overwrite;
-		const outcome = await target.document.save({ ...options, overwrite });
+		const rewrite = this.options.rewrite(target);
+		const outcome = await target.document.save({ ...options, overwrite, rewrite });
 		if (outcome.kind !== 'failed') return outcome;
 		const { code } = outcome.error;
 		if (fromConflict && code === 'content-newer') this.showConflictHelp(target);
@@ -148,6 +157,17 @@ export class WorkbenchFileSaves {
 		return false;
 	}
 
+	/** Withdraws the cards about a Workspace's files, which went with its tabs or whose buttons did. */
+	public forget(workspaceId: string): void {
+		for (const cards of [this.cards, this.helps]) {
+			for (const [key, card] of cards) {
+				if (!key.startsWith(`${workspaceId}:`)) continue;
+				cards.delete(key);
+				card.abort();
+			}
+		}
+	}
+
 	/** Withdraws every card, as the File Bar goes. */
 	public dispose(): void {
 		for (const card of this.cards.values()) card.abort();
@@ -182,23 +202,23 @@ export class WorkbenchFileSaves {
 	}
 
 	private saveFailed(target: WorkbenchFileSaveTarget, code: FileError['code']): void {
-		const revert: SaveChoice = [
-			fileOverlayMessages.saveErrorRevert,
-			() => void this.revert(target),
-		];
+		const gone = this.options.isGone(target);
+		const revert: SaveChoice = gone
+			? [fileOverlayMessages.unsavedDiscard, () => this.options.discard(target)]
+			: [fileOverlayMessages.saveErrorRevert, () => void this.revert(target)];
 		const saveAs: SaveChoice = [
 			fileOverlayMessages.saveErrorSaveAs,
 			() => this.options.saveAs(target),
 		];
 		let choices: readonly SaveChoice[];
 		if (code === 'content-newer') {
-			choices = [
-				[fileOverlayMessages.saveErrorCompare, () => this.compare(target)],
-				[
-					fileOverlayMessages.saveErrorOverwrite,
-					() => void this.save(target, { force: true, overwrite: true }),
-				],
+			const overwrite: SaveChoice = [
+				fileOverlayMessages.saveErrorOverwrite,
+				() => void this.save(target, { force: true, overwrite: true }),
 			];
+			choices = gone
+				? [overwrite, saveAs, revert]
+				: [[fileOverlayMessages.saveErrorCompare, () => this.compare(target)], overwrite];
 		} else if (code === 'read-only') {
 			choices = [
 				[

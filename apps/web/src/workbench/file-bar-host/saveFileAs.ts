@@ -5,19 +5,21 @@ import {
 	fileRequestId,
 	readFilePathRules,
 	type FileError,
-	type FileSessionRegistry,
+	type FileSessionHold,
 } from '../../file-session';
 import type { WorkbenchFileSaveTarget } from './file-save-targets';
 import type { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 /** What a Save As needs of the Workbench. */
 export interface FileSaveAsContext {
+	/** Holds a file session that grants and writes the new file of the Workspace's machine. */
+	readonly hold: (workspaceId: string) => FileSessionHold;
+	/** Whether a Workspace is gone, whose tabs nothing shows. */
+	readonly isGone: (workspaceId: string) => boolean;
 	/** Takes a file's tabs along as it is renamed. */
 	readonly moved: FileBarFileOperations['tabs']['moved'];
 	/** Saves the file in place when the person chose the file itself, and says why one failed. */
 	readonly saves: WorkbenchFileSaves;
-	/** The Client's file sessions, which grant and write the new file. */
-	readonly sessions: FileSessionRegistry;
 	/** Gives the keys to the tab that shows the new file, as VS Code does as it replaces the editor. */
 	readonly showSaved: (
 		workspaceId: string,
@@ -59,16 +61,16 @@ const UNNAMEABLE: ReadonlySet<FileError['code']> = new Set([
  * chose it asked before replacing a file. The tab then shows the new file in its place, and the
  * saved file goes back to its contents on disk where another tab shows it, or a new file to none
  * before its tab closes, as VS Code replaces the editor and reverts the source. Where a tab showed the
- * replaced file already, its text takes the new one, and Undo brings its unsaved edits back. A failure
- * says why on the saved file's card, whose button writes the new file again. Answers whether the text
- * was saved.
+ * replaced file already, its text takes the new one, and Undo brings its unsaved edits back. The tabs of
+ * a Workspace that is gone only close, once their text is saved elsewhere. A failure says why on the
+ * saved file's card, whose button writes the new file again. Answers whether the text was saved.
  */
 export async function saveFileAs(
 	context: FileSaveAsContext,
 	request: FileSaveAsRequest,
 	signal: AbortSignal,
 ): Promise<boolean> {
-	const { moved, saves, sessions, showSaved } = context;
+	const { hold: holdSession, isGone, moved, saves, showSaved } = context;
 	const { closing, contents, path, source, tabId, unlock } = request;
 	const state = source.document.getState();
 	const text = source.document.fileText();
@@ -80,7 +82,7 @@ export async function saveFileAs(
 		});
 		return false;
 	};
-	const hold = sessions.hold(source.workspaceId);
+	const hold = holdSession(source.workspaceId);
 	const { session } = hold;
 	try {
 		const rules = await readFilePathRules(session, signal);
@@ -115,6 +117,10 @@ export async function saveFileAs(
 				signal,
 			);
 			if (written.kind === 'error') return failed(written.error.code);
+			if (isGone(source.workspaceId)) {
+				contents.discard(source.document);
+				return true;
+			}
 			contents.fileDocument(resource.key)?.reopenWithEncoding(encoding, true);
 			// Before the revert, so that the new file shows where the text was left.
 			const saved = closing === true ? null : contents.savedAs(tabId, resource, encoding);

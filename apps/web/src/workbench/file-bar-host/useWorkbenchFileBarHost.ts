@@ -29,6 +29,7 @@ import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
 import { useWorkbenchFileTabPaths } from './useWorkbenchFileTabPaths';
+import { useWorkbenchGoneWorkspaces } from './useWorkbenchGoneWorkspaces';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
 import { useWorkbenchLocalHistory } from './useWorkbenchLocalHistory';
 import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
@@ -37,6 +38,7 @@ import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
 import { useWorkbenchSearchEditors } from './useWorkbenchSearchEditors';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
+import { useWorkbenchShowIn, type WorkbenchShowIn } from './useWorkbenchShowIn';
 import { useWorkbenchSourceControlNotifications } from './useWorkbenchSourceControlNotifications';
 import { useWorkbenchSourceControlWorktrees } from './useWorkbenchSourceControlWorktrees';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
@@ -44,6 +46,7 @@ import { useWorkbenchTextFiles } from './useWorkbenchTextFiles';
 import { useWorkbenchTimelineFollowing } from './useWorkbenchTimelineFollowing';
 import { useWorkbenchUnsavedFiles } from './useWorkbenchUnsavedFiles';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
+import { listUnsavedFiles } from './listUnsavedFiles';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import { workbenchOpenTexts } from './workbenchOpenTexts';
 import type {
@@ -142,12 +145,13 @@ export function useWorkbenchFileBarHost({
 		fileOverlay.openEditor(...args),
 	);
 	const showSourceControl = useMemoizedFn(() => fileBar.showSourceControl());
+	// A Workspace a card shows has its Actions by then, so its Hook comes after theirs.
+	const showIn: WorkbenchShowIn = useMemoizedFn((...args) => showInWorkspace(...args));
 	const sourceControlNotifications = useWorkbenchSourceControlNotifications({
-		activateWorkspace: view.activateWorkspace,
 		notifications,
 		openEditor,
+		showIn,
 		showSourceControl,
-		workspaceId,
 	});
 	// The overlay, which is built after the File Bar, shows editors that Source Control serves too.
 	const [editorsShown, setEditorsShown] = React.useState(false);
@@ -367,6 +371,11 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 	});
 	const timelineFollowing = useWorkbenchTimelineFollowing(workspaceId, tabsOf);
+	const isGone = useMemoizedFn((id: string) => goneWorkspaces.isGone(id));
+	const contentsIn = useMemoizedFn((id: string) => {
+		const store = fileOverlay.peekWorkspace(id);
+		return store === null ? null : contentsOf(id, store);
+	});
 	const {
 		content: tabContent,
 		saveText,
@@ -374,15 +383,19 @@ export function useWorkbenchFileBarHost({
 	} = useWorkbenchFileSaves({
 		actionScope: view.actionScope,
 		contents: fileTabContents.shown,
+		contentsOf: contentsIn,
+		isGone,
 		localFileHost,
 		moved: fileOperations.tabs.moved,
 		notifications,
 		openFile: fileOverlay.openFile,
 		quickInput,
 		sessions,
+		showIn,
 		storage: layoutStorage,
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,
+		workspaceIds,
 	});
 	const textFiles = useWorkbenchTextFiles({
 		actionScope: view.actionScope,
@@ -398,13 +411,29 @@ export function useWorkbenchFileBarHost({
 		tabsOf,
 		workspaceId,
 	});
+	const listUnsaved = useMemoizedFn(() =>
+		listUnsavedFiles(fileOverlay.unsavedTabs, contentsOf, intl),
+	);
+	const dropWorkspace = useMemoizedFn((id: string) => {
+		fileTabContents.drop(id);
+		fileOverlay.dropWorkspace(id);
+	});
+	const goneWorkspaces = useWorkbenchGoneWorkspaces({
+		drop: dropWorkspace,
+		notifications,
+		saves: fileSaves,
+		subscribeTabs: fileOverlay.subscribeTabs,
+		unsavedFiles: listUnsaved,
+		unsavedTabs: fileOverlay.unsavedTabs,
+		workspaces: view.projectWorkspaceState.workspaces,
+	});
 	const { leaveWorkspaces, question: saveQuestion } = useWorkbenchSaveQuestion({
-		contentsOf,
 		operations: fileOperations,
 		questions,
 		quit: desktopFileHost?.quit,
 		saves: fileSaves,
 		subscribeTabs: fileOverlay.subscribeTabs,
+		unsavedFiles: listUnsaved,
 		unsavedTabs: fileOverlay.unsavedTabs,
 	});
 	useWorkbenchHeldEdits({
@@ -456,6 +485,10 @@ export function useWorkbenchFileBarHost({
 		notifications: sourceControlNotifications,
 		projectWorkspaceRuntime,
 		view,
+	});
+	const showInWorkspace = useWorkbenchShowIn({
+		activateWorkspace: view.activateWorkspace,
+		workspaceId,
 	});
 	return {
 		codeEditor,

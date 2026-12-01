@@ -200,4 +200,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.tabs.previewPath': '{path}（预览）',
 	'fileOverlay.tabs.readonly': '只读',
 	'fileOverlay.tabs.untitledName': 'Untitled-{number}',
+	'fileOverlay.unsaved.discard': '放弃',
+	'fileOverlay.unsaved.goneWorkspace': '工作区“{workspace}”已关闭，{names} 有未保存的更改。',
+	'fileOverlay.unsaved.moreFiles': '{count, plural, other {另外 # 个文件}}',
 } as const satisfies Readonly<Record<FileOverlayMessageId, string>>;

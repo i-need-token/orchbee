@@ -751,4 +751,16 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.tabs.untitledName',
 		'Name of a new file in the file overlay until Save As writes it, the lowest number its open tabs leave free; Save As suggests it as the file’s name. VS Code calls such a file untitled and names it Untitled-1 in every language.',
 	),
+	unsavedDiscard: message(
+		'fileOverlay.unsaved.discard',
+		'Button on the card about unsaved edits whose Workspace is gone, and on the error card of such a file’s failed save, that drops the edits.',
+	),
+	unsavedGoneWorkspace: message(
+		'fileOverlay.unsaved.goneWorkspace',
+		'Warning card shown when a Workspace closes outside this window, as another Client closes it, while files of it have unsaved edits; its buttons save or drop them. {workspace} is the Workspace’s name; {names} lists the files.',
+	),
+	unsavedMoreFiles: message(
+		'fileOverlay.unsaved.moreFiles',
+		'Last entry of the list of files a card about unsaved edits names, when it names only the first few. {count} is how many files it leaves out.',
+	),
 });

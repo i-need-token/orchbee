@@ -57,6 +57,13 @@ export class FileTabContentRegistry {
 		}
 	}
 
+	/** Drops the content a Workspace that is gone left, with the file session its documents hold. */
+	public drop(workspaceId: string): void {
+		const contents = this.contents.get(workspaceId);
+		this.contents.delete(workspaceId);
+		contents?.dispose();
+	}
+
 	/** Keeps where every Workspace's tabs are on this device, as the window may be about to go. */
 	public keepPositions(): void {
 		for (const contents of this.contents.values()) contents.keepPositions();

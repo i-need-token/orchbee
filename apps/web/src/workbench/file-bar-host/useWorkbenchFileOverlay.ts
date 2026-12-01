@@ -197,6 +197,8 @@ export interface WorkbenchFileOverlayView {
 	readonly activeSide: FileChangeSide | null;
 	/** Whether the open overlay lies over an element, which then cannot take the keys without it shrinking. */
 	readonly covers: (element: HTMLElement) => boolean;
+	/** Drops the overlay a Workspace that is gone left in memory, with the tabs of it. */
+	readonly dropWorkspace: FileOverlayRegistry['drop'];
 	/**
 	 * Gives the keys to what shows in front, the open overlay's active tab or else the terminal, as VS
 	 * Code gives them to its editor area.
@@ -220,6 +222,8 @@ export interface WorkbenchFileOverlayView {
 	) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
+	/** A Workspace's overlay once anything asked for it, even of one that is gone; null without one. */
+	readonly peekWorkspace: FileOverlayRegistry['peek'];
 	/**
 	 * VS Code's save question, which a quit and a Workspace's close ask; null until the overlay's chunk
 	 * has loaded.
@@ -820,10 +824,12 @@ export function useWorkbenchFileOverlay({
 		activeFile,
 		activeSide,
 		covers,
+		dropWorkspace: registry.drop,
 		focusFront,
 		host,
 		openEditor,
 		openFile,
+		peekWorkspace: registry.peek,
 		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,
 		searchSeed,
 		sidebarReference,

@@ -2,25 +2,17 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import {
-	fileTabSaveName,
-	type FileOverlayStore,
-	type FileSaveDecision,
-	type FileSaveQuestionProps,
-	type FileTabContents,
-} from '../../file-overlay';
+import type { FileSaveDecision, FileSaveQuestionProps } from '../../file-overlay';
 import type { DesktopQuitGuard } from '../../file-session';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
+import type { WorkbenchUnsavedFile } from './listUnsavedFiles';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
-import { fileSaveTargetOf, type WorkbenchFileSaveTarget } from './file-save-targets';
 import { serialAsks } from './serialAsks';
 import type { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import type { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 interface UseWorkbenchSaveQuestionOptions {
-	/** The content behind a Workspace's tabs, once anything asked for it. */
-	readonly contentsOf: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
 	/** The file operations that run. */
 	readonly operations: Pick<WorkbenchFileOperations, 'running' | 'subscribeRunning'>;
 	/** Asks about a file operation that runs. */
@@ -29,6 +21,8 @@ interface UseWorkbenchSaveQuestionOptions {
 	readonly quit: DesktopQuitGuard | undefined;
 	readonly saves: WorkbenchFileSaves;
 	readonly subscribeTabs: WorkbenchFileOverlayView['subscribeTabs'];
+	/** The window's unsaved files. */
+	readonly unsavedFiles: () => readonly WorkbenchUnsavedFile[];
 	readonly unsavedTabs: WorkbenchFileOverlayView['unsavedTabs'];
 }
 
@@ -40,13 +34,6 @@ interface WorkbenchSaveQuestionView {
 	readonly leaveWorkspaces: WorkbenchLeaveWorkspaces;
 	/** What the question about unsaved files shows. */
 	readonly question: FileSaveQuestionProps;
-}
-
-/** A file the question names, and where its edits are saved. */
-interface UnsavedFile {
-	readonly id: string;
-	readonly name: string;
-	readonly target: WorkbenchFileSaveTarget;
 }
 
 const CLOSED: Pick<FileSaveQuestionProps, 'files' | 'open'> = { files: [], open: false };
@@ -61,12 +48,12 @@ const CLOSED: Pick<FileSaveQuestionProps, 'files' | 'open'> = { files: [], open:
  * shows; closing a Workspace asks about its own.
  */
 export function useWorkbenchSaveQuestion({
-	contentsOf,
 	operations,
 	questions,
 	quit,
 	saves,
 	subscribeTabs,
+	unsavedFiles,
 	unsavedTabs,
 }: UseWorkbenchSaveQuestionOptions): WorkbenchSaveQuestionView {
 	const intl = useOrchbeeIntl();
@@ -83,20 +70,6 @@ export function useWorkbenchSaveQuestion({
 		setShown((question) => ({ ...question, open: false }));
 		resolve(decision);
 	});
-	/** Every Workspace's unsaved files, or those of the Workspaces named. */
-	const unsavedFiles = (workspaceIds: ReadonlySet<string> | null): readonly UnsavedFile[] => {
-		// A file's own tab and the diffs of it ask about the one text they share once.
-		const files = new Map<WorkbenchFileSaveTarget['document'], UnsavedFile>();
-		for (const { store, tab, workspaceId } of unsavedTabs()) {
-			if (workspaceIds?.has(workspaceId) === false) continue;
-			const contents = contentsOf(workspaceId, store);
-			const target = contents === null ? null : fileSaveTargetOf(contents, tab, workspaceId);
-			if (target === null || files.has(target.document)) continue;
-			const id = `${workspaceId}:${tab.id}`;
-			files.set(target.document, { id, name: fileTabSaveName(tab, intl), target });
-		}
-		return [...files.values()];
-	};
 	/** VS Code's question about each operation that runs, and whether every one may end. */
 	const askAboutOperations = async (workspaceIds: ReadonlySet<string> | null): Promise<boolean> => {
 		for (const operation of operations.running(workspaceIds)) {
@@ -124,7 +97,9 @@ export function useWorkbenchSaveQuestion({
 	const ask = useMemoizedFn(async (workspaceIds: ReadonlySet<string> | null): Promise<boolean> => {
 		// First, as the files let go by their question would stay let go after a Cancel here.
 		if (!(await askAboutOperations(workspaceIds))) return false;
-		const files = unsavedFiles(workspaceIds);
+		const files = unsavedFiles().filter(
+			({ target }) => workspaceIds?.has(target.workspaceId) !== false,
+		);
 		if (files.length === 0) return true;
 		if (gone.current) return false;
 		const decision = await new Promise<FileSaveDecision>((resolve) => {

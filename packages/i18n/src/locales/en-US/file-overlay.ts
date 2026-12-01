@@ -204,6 +204,10 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.tabs.previewPath': '{path} (preview)',
 	'fileOverlay.tabs.readonly': 'Read-only',
 	'fileOverlay.tabs.untitledName': 'Untitled-{number}',
+	'fileOverlay.unsaved.discard': 'Discard',
+	'fileOverlay.unsaved.goneWorkspace':
+		'The Workspace “{workspace}” was closed with unsaved changes in {names}.',
+	'fileOverlay.unsaved.moreFiles': '{count, plural, =1 {1 more file} other {# more files}}',
 } as const;
 
 export type FileOverlayMessageId = keyof typeof enUSFileOverlayMessages;
