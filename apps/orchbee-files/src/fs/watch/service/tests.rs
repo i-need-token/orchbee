@@ -457,6 +457,58 @@ fn a_repository_reports_its_working_tree_and_the_first_level_of_its_git_director
 }
 
 #[test]
+fn a_root_reports_a_git_directory_that_may_make_a_repository_where_discovery_looks() {
+    let now = Instant::now();
+    let mut core = Core::new(Timing::VS_CODE, Vec::new());
+    core.interest(workspace(), interest(&[], &[]), 1);
+    core.root(workspace(), present("w", 1), now);
+    assert!(core.effects().discoveries.is_empty());
+    // A repository made before the root's watch took effect had no event.
+    core.native(applied(&[("w", Need::Tree)], &[]), now);
+    assert_eq!(core.effects().discoveries, [workspace()]);
+    let known = Repository {
+        tree: native("w/known"),
+        git_dir: Some(native("w/known/.git")),
+        report: ports::Report::new(|_| {}),
+    };
+    core.watch_repository(workspace(), known);
+    core.effects();
+    for (kind, path, discovers) in [
+        (ChangeKind::Added, "w/.git", true),
+        (ChangeKind::Added, "w/sub/.git", true),
+        (ChangeKind::Added, "w/sub/.git/HEAD", true),
+        (ChangeKind::Deleted, "w/sub/.git", true),
+        (ChangeKind::Changed, "w/sub/.git/HEAD", false),
+        (ChangeKind::Added, "w/sub/.git/index.lock", false),
+        (ChangeKind::Added, "w/known/.git/HEAD", false),
+        (ChangeKind::Added, "w/sub/deep/.git", false),
+        (ChangeKind::Added, "o/.git", false),
+    ] {
+        let change = Change {
+            kind,
+            path: native(path),
+            directory: true,
+        };
+        core.native(Native::Changes(vec![change]), now);
+        let reported = !core.effects().discoveries.is_empty();
+        assert_eq!(reported, discovers, "{kind:?} {path}");
+    }
+    // Lost changes may have made one in the folder they were lost in.
+    for (under, discovers) in [
+        (Some("w"), true),
+        (Some("w/sub"), true),
+        (Some("w/sub/.git"), true),
+        (Some("w/sub/deep"), false),
+        (Some("o"), false),
+        (None, true),
+    ] {
+        core.native(Native::Lost(under.map(native)), now);
+        let reported = !core.effects().discoveries.is_empty();
+        assert_eq!(reported, discovers, "{under:?}");
+    }
+}
+
+#[test]
 fn the_fewest_watches_cover_every_request() {
     let covered = cover(
         [

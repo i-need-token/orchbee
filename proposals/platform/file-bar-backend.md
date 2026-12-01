@@ -485,7 +485,9 @@ a 30 s deadline (`timeout`). With 8 abandoned helpers outstanding, new filesyste
 ### Repositories
 
 - Discovery runs on every root change after a 500 ms debounce: `rev-parse` at the root; one level
-  below, only subdirectories holding `.git` are `rev-parse`d. A repository above the root or above an
+  below, only subdirectories holding `.git` are `rev-parse`d. It runs again, after the same debounce,
+  when the root's watch tells that a `.git` of no displayed repository appeared or went away in one
+  of those folders, as after `git init` or `git clone`. A repository above the root or above an
   opened file becomes a candidate unless consented; the frontend applies
   `git.openRepositoryInParentFolders` and sends `repository.consent`.
 - The display set holds at most 256 repositories per Workspace (`repositoriesTruncated`). Moving

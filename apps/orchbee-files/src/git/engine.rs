@@ -22,7 +22,7 @@ use super::{
     mutations::{self, Cleaned, Commit, Context},
     native_paths,
     output::{GitOutput, Page},
-    ports::{Change, Members, Report, Scope, ShowRead, Trash, Watches},
+    ports::{Change, Members, Report, RootReport, Scope, ShowRead, Trash, Watches},
     reads::{self, CommitTemplate, RefsPage, UserConfig},
     relay::{self, Answer, Ask, Relay, Token},
     remote::{self, Cloning, Fetch, Push, RemoteTag, Upstream},
@@ -771,6 +771,7 @@ enum Message {
     AgentSettled(WorkspaceId),
     ConnectionLost(ConnectionId),
     Changed(WorkspaceId, String, Change),
+    RepositoriesChanged(WorkspaceId),
     Opened(WorkspaceId, String),
     Subscribe {
         workspace: WorkspaceId,
@@ -1095,6 +1096,10 @@ impl Actor {
     }
 
     fn run(mut self, receiver: &Receiver<Message>) {
+        let sender = self.sender.clone();
+        self.watches.follow_roots(RootReport::new(move |workspace| {
+            let _ = sender.send(Message::RepositoriesChanged(workspace));
+        }));
         loop {
             let now = Instant::now();
             let mut wake = self.next_wake();
@@ -1134,6 +1139,12 @@ impl Actor {
             Message::Changed(workspace, repository, change) => {
                 self.with_space(now, workspace, |space, now| {
                     space.workspace.changed(now, &repository, change)
+                });
+            }
+            Message::RepositoriesChanged(workspace) => {
+                self.with_space(now, workspace, |space, now| {
+                    space.workspace.repositories_changed(now);
+                    Vec::new()
                 });
             }
             Message::Opened(workspace, path) => self.probe(workspace, &path),

@@ -78,6 +78,7 @@ enum Input {
         workspace: WorkspaceId,
         tree: NativePath,
     },
+    FollowRoots(ports::RootReport),
     Stop,
 }
 
@@ -230,6 +231,12 @@ impl ports::Watches for RepositoryWatches {
     fn unwatch(&mut self, workspace: WorkspaceId, repository: &str) {
         if let (Some(service), Ok(tree)) = (&self.0, NativePath::parse(repository)) {
             let _ = service.send(Input::UnwatchRepository { workspace, tree });
+        }
+    }
+
+    fn follow_roots(&mut self, report: ports::RootReport) {
+        if let Some(service) = &self.0 {
+            let _ = service.send(Input::FollowRoots(report));
         }
     }
 }

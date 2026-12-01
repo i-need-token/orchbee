@@ -215,6 +215,14 @@ impl Workspace {
         }
     }
 
+    /// A repository may have appeared in the root or left it. Discovery follows after the debounce,
+    /// unless one is due already, which finds it.
+    pub(super) fn repositories_changed(&mut self, now: Instant) {
+        if self.discovery.due.is_none() {
+            self.rediscover(now);
+        }
+    }
+
     pub(super) fn discovered(
         &mut self,
         now: Instant,

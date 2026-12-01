@@ -40,9 +40,26 @@ impl Report {
     }
 }
 
-/// The watches of displayed repositories.
+/// Where it is reported that a Workspace's root may hold other repositories than discovery found.
+/// Clones report to the same place, from any thread.
+#[derive(Clone)]
+pub(crate) struct RootReport(Arc<dyn Fn(WorkspaceId) + Send + Sync>);
+
+impl RootReport {
+    pub(crate) fn new(report: impl Fn(WorkspaceId) + Send + Sync + 'static) -> Self {
+        Self(Arc::new(report))
+    }
+
+    /// Reports that a repository may have appeared in `workspace`'s root or left it. The engine
+    /// waits out a 500 ms debounce of its own, so one report per delivery window is enough.
+    pub(crate) fn repositories_changed(&self, workspace: WorkspaceId) {
+        (self.0)(workspace);
+    }
+}
+
+/// The watches of displayed repositories, and what the watches of roots tell of others.
 ///
-/// The engine calls both methods on its own thread, so neither may block for long: a walk or a
+/// The engine calls every method on its own thread, so none may block for long: a walk or a
 /// retry runs elsewhere. Each `watch` pairs with one later `unwatch` of the same Workspace and
 /// repository; one repository may be watched for several Workspaces at once, each pairing on its
 /// own, so watches are counted per path. When the display set changes, every new `watch` comes
@@ -62,6 +79,12 @@ pub(crate) trait Watches: Send {
 
     /// Stops the watch that `watch` started for the same Workspace and repository.
     fn unwatch(&mut self, workspace: WorkspaceId, repository: &str);
+
+    /// Reports from now on, for each Workspace whose root is watched, that a `.git` which is no
+    /// watched repository's appeared or went away where discovery looks, at the root or in a
+    /// folder directly in it, or that such a change may have gone unreported. The engine calls it
+    /// once, before any other method.
+    fn follow_roots(&mut self, report: RootReport);
 }
 
 /// No watches, for tests of the engine alone.
@@ -72,6 +95,7 @@ pub(crate) struct NoWatches;
 impl Watches for NoWatches {
     fn watch(&mut self, _: WorkspaceId, _: &str, _: &Path, _: Report) {}
     fn unwatch(&mut self, _: WorkspaceId, _: &str) {}
+    fn follow_roots(&mut self, _: RootReport) {}
 }
 
 /// Why the machine's trash did not take a path.

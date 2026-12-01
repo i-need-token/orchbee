@@ -25,6 +25,9 @@
 //!   again.
 //! - A repository watches its working tree as a root is watched and the first level of its Git
 //!   directory, and reports to the Git engine once per batch of changes.
+//! - A root reports to the Git engine that a `.git` which is no watched repository's appeared or
+//!   went away at the root or in a folder directly in it, where the engine looks for repositories,
+//!   or that such a change went unreported, as before its watch takes effect.
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -149,6 +152,8 @@ pub(super) struct Effects {
     pub(super) polls: Vec<(NativePath, Vec<NativePath>)>,
     pub(super) notices: Vec<Notice>,
     pub(super) reports: Vec<(ports::Report, ports::Change)>,
+    /// Workspaces whose root may hold other repositories than the Git engine knows.
+    pub(super) discoveries: Vec<WorkspaceId>,
 }
 
 /// One repository's watch for one Workspace.
@@ -356,10 +361,17 @@ impl Core {
             Native::Applied { started, stopped } => self.applied(started, stopped, now),
             Native::Changes(changes) => self.changes(changes, now),
             Native::Lost(under) => {
-                for workspace in self.workspaces.values_mut() {
+                for (id, workspace) in &mut self.workspaces {
                     workspace
                         .stream
                         .lost(under.as_ref(), &workspace.interest, now);
+                    if let Some(root) = &workspace.interest.root
+                        && under
+                            .as_ref()
+                            .is_none_or(|under| may_hide_repository(root, under))
+                    {
+                        self.out.discoveries.push(*id);
+                    }
                 }
                 for watched in self.repositories.values() {
                     let repository = &watched.repository;
@@ -578,10 +590,12 @@ impl Core {
         if !fresh.is_empty() {
             let before = Coverage::of(self.effective.iter().map(|((_, need), path)| (path, *need)));
             let after = Coverage::of(fresh.iter().map(|(path, need)| (path, *need)));
-            for workspace in self.workspaces.values_mut() {
-                workspace.stream.rescan(&workspace.interest, now, |folder| {
-                    after.covers(folder) && !before.covers(folder)
-                });
+            let uncovered = |folder: &NativePath| after.covers(folder) && !before.covers(folder);
+            for (id, workspace) in &mut self.workspaces {
+                workspace.stream.rescan(&workspace.interest, now, uncovered);
+                if workspace.interest.root.as_ref().is_some_and(uncovered) {
+                    self.out.discoveries.push(*id);
+                }
             }
             for watched in self.repositories.values() {
                 let repository = &watched.repository;
@@ -647,6 +661,17 @@ impl Core {
             if let Some(watched) = self.repositories.get(&id) {
                 let report = watched.repository.report.clone();
                 self.out.reports.push((report, change));
+            }
+        }
+        for (id, workspace) in &self.workspaces {
+            if let Some(root) = &workspace.interest.root
+                && changes.iter().any(|change| {
+                    // A watched repository reports its own.
+                    changed_repository(root, change)
+                        .is_some_and(|folder| !self.repositories.contains_key(&(*id, folder.key())))
+                })
+            {
+                self.out.discoveries.push(*id);
             }
         }
         if replan {
@@ -992,6 +1017,39 @@ fn classify(repository: &Repository, change: &Change) -> Option<ports::Change> {
     }
     let mut below = change.path.below(&repository.tree)?;
     (!below.any(|segment| segment == ".git")).then_some(ports::Change::Content)
+}
+
+/// The folder in which `change` may have made or removed a repository, when it is `root` or lies
+/// directly in it: its `.git` appeared or went away, or came to hold what makes it one.
+fn changed_repository(root: &NativePath, change: &Change) -> Option<NativePath> {
+    let below: Vec<&str> = change.path.below(root)?.take(4).collect();
+    let ([".git", inside @ ..] | [_, ".git", inside @ ..]) = below.as_slice() else {
+        return None;
+    };
+    let changed = match inside {
+        [] => change.kind != ChangeKind::Changed,
+        ["HEAD" | "objects" | "refs"] => change.kind == ChangeKind::Added,
+        _ => false,
+    };
+    if !changed {
+        return None;
+    }
+    let git = if inside.is_empty() {
+        change.path.clone()
+    } else {
+        change.path.parent()?
+    };
+    git.parent()
+}
+
+/// Whether the changes lost at or below `under` may include one that [`changed_repository`] finds
+/// in `root`.
+fn may_hide_repository(root: &NativePath, under: &NativePath) -> bool {
+    root.is_within(under)
+        || under.below(root).is_some_and(|below| {
+            let below: Vec<&str> = below.take(3).collect();
+            matches!(below.as_slice(), [_] | [_, ".git"])
+        })
 }
 
 #[cfg(test)]

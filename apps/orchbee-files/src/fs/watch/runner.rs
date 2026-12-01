@@ -27,6 +27,7 @@ use super::{
 use crate::{
     blocking::Helpers,
     fs::background,
+    git::ports,
     scope::{
         Scopes,
         path::{self, NativePath},
@@ -58,6 +59,7 @@ pub(super) fn start(context: Arc<Context>, timing: Timing) -> Option<Sender<Inpu
 fn run(context: &Context, timing: Timing, received: &Receiver<Input>, inputs: &Sender<Input>) {
     let mut core = Core::new(timing, homes());
     let mut adapter = None;
+    let mut roots: Option<ports::RootReport> = None;
     loop {
         let input = match core.due() {
             Some(due) => {
@@ -108,9 +110,17 @@ fn run(context: &Context, timing: Timing, received: &Receiver<Input>, inputs: &S
             Some(Input::UnwatchRepository { workspace, tree }) => {
                 core.unwatch_repository(workspace, &tree);
             }
+            Some(Input::FollowRoots(report)) => roots = Some(report),
         }
         core.tick(now);
-        carry_out(context, inputs, &mut adapter, core.effects());
+        let mut effects = core.effects();
+        let discoveries = std::mem::take(&mut effects.discoveries);
+        carry_out(context, inputs, &mut adapter, effects);
+        if let Some(roots) = &roots {
+            for workspace in discoveries {
+                roots.repositories_changed(workspace);
+            }
+        }
     }
 }
 
