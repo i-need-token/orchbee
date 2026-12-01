@@ -69,6 +69,33 @@ describe('WorkbenchQuickInputSurface', () => {
 		await expect(outcome).resolves.toEqual({ kind: 'cancelled' });
 	});
 
+	it('answers a question that survives a blur by its buttons, and by Escape on one of them', async () => {
+		const sessions = renderSurface();
+		const ask = (): Promise<unknown> => {
+			let outcome: Promise<unknown> = Promise.resolve();
+			act(() => {
+				outcome = sessions.pick({
+					cancelButton: true,
+					entries: [],
+					ignoreFocusOut: true,
+					okButton: true,
+					onAccept: () => Promise.resolve({ kind: 'accepted', value: true }),
+					title: 'Overwrite it?',
+				});
+			});
+			return outcome;
+		};
+		const agreed = ask();
+		fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+		await expect(agreed).resolves.toEqual({ kind: 'accepted', value: true });
+		const refused = ask();
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		await expect(refused).resolves.toEqual({ kind: 'cancelled' });
+		const left = ask();
+		fireEvent.keyDown(screen.getByRole('button', { name: 'OK' }), { key: 'Escape' });
+		await expect(left).resolves.toEqual({ kind: 'cancelled' });
+	});
+
 	it('gives the keys back to the element that held them unless the focus has moved on', () => {
 		const sessions = renderSurface();
 		const invoker = document.body.appendChild(document.createElement('button'));

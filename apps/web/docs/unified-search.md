@@ -131,13 +131,14 @@ to the engineering caller and never become raw product copy.
 
 Where the File Bar is offered, the Workbench holds one `WorkbenchQuickInputSessions` coordinator and
 renders its current session with the search surface's geometry. A feature requests a pick session
-(items with buttons, separators, descriptions, title, step and busy state, and the part of its
-field's text it selects; it settles with one item's value) or an input session (prompt, value,
-masking, a value check with severity, and surviving blur on request; it settles with the value).
+(items with buttons, separators, descriptions, title, step and busy state, buttons at its field's
+end, and the part of its field's text it selects; it settles with one item's value, or with those of
+the items the person checked) or an input session (prompt, value, masking, a value check with
+severity, and surviving blur on request; it settles with the value).
 
 - One session is current at a time. A new request cancels the current one before it opens, and
-  every request settles exactly once, as accepted or cancelled; Escape, a blur the session does not
-  survive, and unmounting the Workbench cancel it.
+  every request settles exactly once, as accepted or cancelled; Escape, a Cancel button, a blur the
+  session does not survive, and unmounting the Workbench cancel it.
 - An event names its session, so one that arrives after that session ended changes nothing.
 - An input session shows only the current value's check: a change aborts the previous check, and an
   answer for an older value is dropped. Enter accepts only once the current check answered without
@@ -145,9 +146,6 @@ masking, a value check with severity, and surviving blur on request; it settles 
 - An open session registers the `quick-input` keyboard scope, the narrowest, so keys a picker binds
   win over wider bindings while it has focus; see
   [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
-
-Multiple selection, buttons beside a session's title or field, and an input session's value
-selection are not built yet.
 
 ## Maintenance
 

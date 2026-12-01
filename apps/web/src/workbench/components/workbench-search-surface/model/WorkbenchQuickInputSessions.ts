@@ -87,14 +87,17 @@ interface WorkbenchQuickPickUpdate<Value> {
 	readonly placeholder?: string | undefined;
 	/** The part of the field's text to select, as with `text`. */
 	readonly selection?: WorkbenchQuickPickSelection | undefined;
-	/**
-	 * New text for the field, as VS Code's file dialog completes a name; the requester, which chose
-	 * it, is not asked for its rows.
-	 */
+	/** New text for the field; the requester, which chose it, is not asked for its rows. */
 	readonly text?: string | undefined;
 	/** A message under the field about the text, or null for none. */
 	readonly validation?: WorkbenchQuickInputValidation | null | undefined;
 }
+
+/** What of a pick's field a requester changes; what it leaves out stays. */
+type WorkbenchQuickPickFieldChange = Pick<
+	WorkbenchQuickPickUpdate<never>,
+	'selection' | 'text' | 'validation'
+>;
 
 /** A part of the field's text, `[start, end)` in UTF-16 units, selected as VS Code's `valueSelection`. */
 type WorkbenchQuickPickSelection = readonly [start: number, end: number];
@@ -148,6 +151,8 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 	 * none is active.
 	 */
 	readonly activation?: WorkbenchQuickPickActivation | undefined;
+	/** Shows a Cancel button at the field's end, which ends the session as Escape does. */
+	readonly cancelButton?: boolean | undefined;
 	readonly entries: readonly WorkbenchQuickPickEntry<Value>[];
 	/** Shows no field, as VS Code's quick navigate does when held keys open a pick. */
 	readonly hideInput?: boolean | undefined;
@@ -162,6 +167,8 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 		| undefined;
 	/** Filters on the items' descriptions as well as their labels. */
 	readonly matchOnDescription?: boolean | undefined;
+	/** Shows an OK button at the field's end, which does what Enter does. */
+	readonly okButton?: boolean | undefined;
 	/**
 	 * Takes Enter, and a click on an item, in place of accepting the item, as VS Code's quick pick
 	 * hands its accept to the requester: with the item's value, or null while none is active, and the
@@ -180,6 +187,11 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 	 * Without it a pick takes neither.
 	 */
 	readonly onAcceptInBackground?: ((value: Value) => void) | undefined;
+	/**
+	 * Called as the keys make another item active, with its value, or null as none is. What it answers
+	 * shows with the item, as VS Code's file dialog puts the item's name in its field.
+	 */
+	readonly onActive?: ((active: Value | null) => WorkbenchQuickPickFieldChange | null) | undefined;
 	/** A press of an item's or a separator's button, with its value; the pick stays open. */
 	readonly onButton?: ((value: Value, buttonId: string) => void) | undefined;
 	/** A press of a button at the field's end; the pick stays open. */
@@ -286,6 +298,8 @@ export type WorkbenchQuickInputSession =
 	| {
 			/** The shown item that Enter accepts, or null while none is active. */
 			readonly activeId: string | null;
+			/** Whether a Cancel button ends the field. */
+			readonly cancelButton: boolean;
 			/** The items a pick of several has checked, which Enter accepts; null for a pick of one. */
 			readonly checked: readonly string[] | null;
 			/** What the list says while it holds no item; undefined for the default. */
@@ -299,6 +313,8 @@ export type WorkbenchQuickInputSession =
 			readonly ignoreFocusOut: boolean;
 			readonly inputHidden: boolean;
 			readonly kind: 'pick';
+			/** Whether an OK button, which accepts as Enter does, ends the field. */
+			readonly okButton: boolean;
 			/** The rows the filter keeps. */
 			readonly rows: readonly WorkbenchQuickPickRow[];
 			/** The part of the field's text to select, each time a new one is given. */
@@ -343,6 +359,8 @@ type ActiveSession =
 	| {
 			/** The requester's answer to Enter that is still to come. */
 			accepting: AbortController | null;
+			/** Asks what the requester changes of the field for the item the keys make active. */
+			readonly activated: (itemId: string | null) => WorkbenchQuickPickFieldChange | null;
 			/** Asks the requester's answer to Enter on an item, or on none; null without one. */
 			answer: ((itemId: string | null) => void) | null;
 			/** Hands an item to a requester that takes one in the background; null for any other. */
@@ -382,6 +400,19 @@ type ActiveSession =
 type PickSession = Extract<ActiveSession, { readonly kind: 'pick' }>;
 
 const CANCELLED = Object.freeze({ kind: 'cancelled' as const });
+
+/** The part of a pick's snapshot that a requester's change of its field replaces. */
+function changedField({
+	selection,
+	text,
+	validation,
+}: WorkbenchQuickPickFieldChange): Partial<PickSnapshot> {
+	return {
+		...(selection === undefined ? {} : { selection }),
+		...(text === undefined ? {} : { filter: text }),
+		...(validation === undefined ? {} : { validation }),
+	};
+}
 
 /** What a pick shows around its rows: busy while rows are coming or an answer to Enter is. */
 function pickFrame(active: PickSession): WorkbenchQuickInputFrame {
@@ -445,13 +476,17 @@ export class WorkbenchQuickInputSessions {
 			const entries = Object.freeze(request.entries.map(pickRow));
 			const filter = request.value ?? '';
 			const matchOnDescription = request.matchOnDescription === true;
-			const { load, onAccept, onAcceptInBackground, provide } = request;
+			const { load, onAccept, onAcceptInBackground, onActive, provide } = request;
 			const rows =
 				provide === undefined && filter !== ''
 					? shownRows(entries, filter, matchOnDescription)
 					: entries;
 			const active: PickSession = {
 				accepting: null,
+				activated: (itemId) => {
+					const entry = entryOf(itemId);
+					return onActive?.(entry?.kind === 'item' ? entry.value : null) ?? null;
+				},
 				answer: null,
 				background:
 					onAcceptInBackground === undefined
@@ -481,6 +516,7 @@ export class WorkbenchQuickInputSessions {
 				},
 				snapshot: Object.freeze({
 					activeId: activeItemId(rows, filter === '' ? activation : 'first', null),
+					cancelButton: request.cancelButton === true,
 					checked: null,
 					empty: undefined,
 					fieldButtons: NO_BUTTONS,
@@ -490,6 +526,7 @@ export class WorkbenchQuickInputSessions {
 					ignoreFocusOut: request.ignoreFocusOut === true,
 					inputHidden: request.hideInput === true,
 					kind: 'pick',
+					okButton: request.okButton === true,
 					rows,
 					selection: request.valueSelection ?? null,
 					validation: null,
@@ -559,9 +596,7 @@ export class WorkbenchQuickInputSessions {
 									fieldButtons: update.fieldButtons ?? NO_BUTTONS,
 									frame: pickFrame(active),
 									rows: updated,
-									...(update.text === undefined ? {} : { filter: update.text }),
-									...(update.selection === undefined ? {} : { selection: update.selection }),
-									...(update.validation === undefined ? {} : { validation: update.validation }),
+									...changedField(update),
 								});
 								fresh = false;
 								this.#emit();
@@ -618,6 +653,7 @@ export class WorkbenchQuickInputSessions {
 			let entries: readonly WorkbenchQuickPickEntry<Value>[] = [];
 			const active: PickSession = {
 				accepting: null,
+				activated: () => null,
 				answer: null,
 				background: null,
 				entries: [],
@@ -644,6 +680,7 @@ export class WorkbenchQuickInputSessions {
 				settle: () => finish(CANCELLED),
 				snapshot: Object.freeze({
 					activeId: null,
+					cancelButton: false,
 					checked: request.checked,
 					empty: undefined,
 					fieldButtons: NO_BUTTONS,
@@ -653,6 +690,7 @@ export class WorkbenchQuickInputSessions {
 					ignoreFocusOut: false,
 					inputHidden: false,
 					kind: 'pick',
+					okButton: true,
 					rows: [],
 					selection: null,
 					validation: null,
@@ -922,7 +960,8 @@ export class WorkbenchQuickInputSessions {
 
 	#activate(active: PickSession, activeId: string | null): void {
 		if (activeId === active.snapshot.activeId) return;
-		active.snapshot = Object.freeze({ ...active.snapshot, activeId });
+		const change = active.activated(activeId) ?? {};
+		active.snapshot = Object.freeze({ ...active.snapshot, activeId, ...changedField(change) });
 		this.#emit();
 	}
 

@@ -1145,6 +1145,11 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.quickInput.busy'],
 		description: 'Status shown while the feature that opened a quick input is still working.',
 	},
+	quickInputCancel: {
+		id: 'workbench.quickInput.cancel',
+		defaultMessage: enUSWorkbenchMessages['workbench.quickInput.cancel'],
+		description: 'Button that ends a quick pick that asks a question, which then counts as no.',
+	},
 	quickInputLabel: {
 		id: 'workbench.quickInput.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.quickInput.label'],
@@ -1158,7 +1163,8 @@ export const workbenchMessages = defineMessages({
 	quickInputOk: {
 		id: 'workbench.quickInput.ok',
 		defaultMessage: enUSWorkbenchMessages['workbench.quickInput.ok'],
-		description: 'Button that accepts the items checked in a quick pick of several.',
+		description:
+			'Button that does what Enter does in a quick pick: accepts the items checked in one of several, or the path in Save As’s picker.',
 	},
 	quickInputSelectedCount: {
 		id: 'workbench.quickInput.selectedCount',

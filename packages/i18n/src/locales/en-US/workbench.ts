@@ -227,6 +227,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.search.providers.retry': 'Retry',
 	'workbench.notifications.close': 'Close notification',
 	'workbench.quickInput.busy': 'Working…',
+	'workbench.quickInput.cancel': 'Cancel',
 	'workbench.quickInput.label': 'Quick input',
 	'workbench.quickInput.noMatches': 'No matching items',
 	'workbench.quickInput.ok': 'OK',

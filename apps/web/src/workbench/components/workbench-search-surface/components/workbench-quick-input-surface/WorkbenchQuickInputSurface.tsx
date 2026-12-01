@@ -73,6 +73,11 @@ export function WorkbenchQuickInputSurface({
 	);
 }
 
+/** Keeps the keys in the field as the pointer presses something else of a session. */
+function keepFocus(event: React.PointerEvent): void {
+	event.preventDefault();
+}
+
 /** Right with the cursor at the end of a pick's text, which VS Code's accept in the background is. */
 function acceptsInBackground(event: React.KeyboardEvent<HTMLInputElement>): boolean {
 	if (event.key !== 'ArrowRight' || event.shiftKey || event.nativeEvent.isComposing) return false;
@@ -135,9 +140,13 @@ function QuickInputSession({
 	}, [activeId, listId, results]);
 	const onListKey = useQuickPickKeys({ list: results, platform, session, sessions });
 
-	const onOpenChange = useMemoizedFn((open: boolean): void => {
-		if (!open && !session.ignoreFocusOut) sessions.cancel(session.id);
-	});
+	const onOpenChange = useMemoizedFn(
+		(open: boolean, { reason }: { readonly reason: string }): void => {
+			// Escape ends any session, on one of its buttons too, which the field's keys do not reach.
+			if (open || (session.ignoreFocusOut && reason !== 'escape-key')) return;
+			sessions.cancel(session.id);
+		},
+	);
 	const onChange = useMemoizedFn((event: React.ChangeEvent<HTMLInputElement>): void => {
 		if (session.kind === 'input') sessions.changeValue(session.id, event.currentTarget.value);
 		else sessions.changeFilter(session.id, event.currentTarget.value);
@@ -215,17 +224,31 @@ function QuickInputSession({
 							/>
 						))}
 						{checked === null ? null : (
-							<>
-								<span className={styles['count']} role='status'>
-									{intl.formatMessage(workbenchMessages.quickInputSelectedCount, {
-										count: checked.length,
-									})}
-								</span>
-								<Button size='sm' onClick={() => sessions.accept(session.id)}>
-									{intl.formatMessage(workbenchMessages.quickInputOk)}
-								</Button>
-							</>
+							<span className={styles['count']} role='status'>
+								{intl.formatMessage(workbenchMessages.quickInputSelectedCount, {
+									count: checked.length,
+								})}
+							</span>
 						)}
+						{session.kind === 'pick' && session.okButton ? (
+							<Button
+								size='sm'
+								onClick={() => sessions.accept(session.id)}
+								onPointerDown={keepFocus}
+							>
+								{intl.formatMessage(workbenchMessages.quickInputOk)}
+							</Button>
+						) : null}
+						{session.kind === 'pick' && session.cancelButton ? (
+							<Button
+								size='sm'
+								variant='secondary'
+								onClick={() => sessions.cancel(session.id)}
+								onPointerDown={keepFocus}
+							>
+								{intl.formatMessage(workbenchMessages.quickInputCancel)}
+							</Button>
+						) : null}
 					</div>
 					{prompt === undefined && step === undefined && !busy ? null : (
 						<div aria-live='polite' className={styles['frameLine']}>
@@ -292,7 +315,7 @@ function QuickInputSession({
 												if (checked === null) sessions.accept(session.id, row.id);
 												else sessions.toggle(session.id, row.id);
 											}}
-											onPointerDown={(event) => event.preventDefault()}
+											onPointerDown={keepFocus}
 										>
 											<span className={styles['rowIcon']}>
 												{checked === null ? null : (
@@ -436,7 +459,7 @@ function PickButton({
 							event.stopPropagation();
 							onPress();
 						}}
-						onPointerDown={(event) => event.preventDefault()}
+						onPointerDown={keepFocus}
 					/>
 				}
 			>
