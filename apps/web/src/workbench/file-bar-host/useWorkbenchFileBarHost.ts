@@ -53,6 +53,7 @@ import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
 import { useWorkbenchTextFiles } from './useWorkbenchTextFiles';
 import { useWorkbenchTimelineFollowing } from './useWorkbenchTimelineFollowing';
 import { useWorkbenchUnsavedFiles } from './useWorkbenchUnsavedFiles';
+import { useWorkbenchWatchNotices } from './useWorkbenchWatchNotices';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
 import { listUnsavedFiles } from './listUnsavedFiles';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
@@ -287,6 +288,12 @@ export function useWorkbenchFileBarHost({
 		() => (gitSession === null ? undefined : gitSessions.show(gitSession)),
 		[gitSession, gitSessions],
 	);
+	useWorkbenchWatchNotices({
+		notifications,
+		// A hidden File Bar without editors keeps its session for the count badge alone.
+		session: fileBar.toggle.shown || editorsShown ? gitSession : null,
+		storage: recordStorage,
+	});
 	const openTerminalFile = useWorkbenchTerminalFileLinks({
 		actionScope: view.actionScope,
 		openFile: fileOverlay.openFile,

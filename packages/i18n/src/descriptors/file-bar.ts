@@ -152,6 +152,22 @@ export const fileBarMessages = defineMessages({
 		'fileBar.views.moreActions',
 		'Accessible name and tooltip of the button of the Explorer’s title whose menu shows and hides its sections, as VS Code names it.',
 	),
+	watchDegraded: message(
+		'fileBar.watch.degraded',
+		'Warning notification when the operating system’s limit on watches keeps some folders of a Workspace on a Linux machine from being watched for changes, as VS Code warns of it; the setting’s name stays as written.',
+	),
+	watchDontShowAgain: message(
+		'fileBar.watch.dontShowAgain',
+		'Button of the warning that the limit on watches was reached: the Workspace does not show it again, as VS Code words it.',
+	),
+	watchReload: message(
+		'fileBar.watch.reload',
+		'Button of the warnings that files are not all watched for changes: starts watching them again, as VS Code words it.',
+	),
+	watchStopped: message(
+		'fileBar.watch.stopped',
+		'Warning notification when watching a Workspace’s files for changes failed again and again and stopped, as VS Code warns of it.',
+	),
 	workspaceRevealInFileBar: message(
 		'fileBar.workspaceMenu.revealInFileBar',
 		'Sidebar Workspace menu item: makes the Workspace current and focuses the File Bar’s Explorer.',

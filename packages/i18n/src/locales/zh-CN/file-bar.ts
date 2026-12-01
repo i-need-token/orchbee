@@ -38,6 +38,12 @@ export const zhCNFileBarMessages = {
 	'fileBar.views.moreActions': '视图和更多操作…',
 	'fileBar.views.search': '搜索',
 	'fileBar.views.sourceControl': '源代码管理',
+	'fileBar.watch.degraded':
+		'无法监视所有文件夹的文件更改。要监视更多文件夹，请在其所在的机器上调高 fs.inotify.max_user_watches，然后重新加载。',
+	'fileBar.watch.dontShowAgain': '不再显示',
+	'fileBar.watch.reload': '重新加载',
+	'fileBar.watch.stopped':
+		'文件更改监视器意外停止。重新加载可能会再次启用监视器，除非无法监视该文件夹的文件更改。',
 	'fileBar.workspaceMenu.revealInFileBar': '在文件中显示',
 	'fileBar.workspaceMenu.viewChanges': '查看更改',
 } as const satisfies Readonly<Record<FileBarMessageId, string>>;

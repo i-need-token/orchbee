@@ -36,6 +36,12 @@ export const enUSFileBarMessages = {
 	'fileBar.views.moreActions': 'Views and More Actions…',
 	'fileBar.views.search': 'Search',
 	'fileBar.views.sourceControl': 'Source Control',
+	'fileBar.watch.degraded':
+		'Unable to watch for file changes in every folder. To watch more, raise fs.inotify.max_user_watches on the machine that holds them, then reload.',
+	'fileBar.watch.dontShowAgain': 'Don’t Show Again',
+	'fileBar.watch.reload': 'Reload',
+	'fileBar.watch.stopped':
+		'File changes watcher stopped unexpectedly. Reloading may enable the watcher again unless the folder cannot be watched for file changes.',
 	'fileBar.workspaceMenu.revealInFileBar': 'Reveal in File Bar',
 	'fileBar.workspaceMenu.viewChanges': 'View Changes',
 } as const;
