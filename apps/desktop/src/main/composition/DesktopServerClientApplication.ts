@@ -153,6 +153,8 @@ export interface DesktopServerClientApplicationOptions {
 }
 
 const MACOS_TRAFFIC_LIGHT_POSITION = { x: 12, y: 12 } as const;
+/** Matches the Workbench's horizontal Tab row so its controls share the caption buttons' center. */
+const WINDOWS_CAPTION_HEIGHT = 36;
 /**
  * The Windows and Linux caption buttons show the page's chrome beneath them, in whatever theme it
  * has.
@@ -441,7 +443,12 @@ export class DesktopServerClientApplication {
 			show: false,
 			...(options.platform === 'darwin'
 				? { trafficLightPosition: MACOS_TRAFFIC_LIGHT_POSITION }
-				: { titleBarOverlay: { color: CAPTION_BACKGROUND } }),
+				: {
+						titleBarOverlay: {
+							color: CAPTION_BACKGROUND,
+							...(options.platform === 'win32' ? { height: WINDOWS_CAPTION_HEIGHT } : {}),
+						},
+					}),
 			titleBarStyle: 'hidden',
 			...(options.windowIcon === null ? {} : { icon: options.windowIcon }),
 			webPreferences: {
