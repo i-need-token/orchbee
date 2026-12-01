@@ -877,7 +877,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'file-bar',
 			group: 'source-control',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'git.enable_smart_commit',
@@ -949,7 +949,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'file-bar',
 			group: 'source-control',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'git.ignore_missing_git_warning',
@@ -961,7 +961,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'file-bar',
 			group: 'source-control',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'update.channel',

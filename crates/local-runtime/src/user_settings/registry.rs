@@ -1002,6 +1002,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Git repositories in a parent folder of a Workspace's directory: always opened, never, or after asking.",
     )
+    .page()
     .clients(DESKTOP)
     .unreferenced(),
     key(
@@ -1065,6 +1066,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Git stays quiet about a repository with too many changes.",
     )
+    .page()
     .clients(DESKTOP)
     .unreferenced(),
     key(
@@ -1075,6 +1077,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Git missing from the machine raises no warning.",
     )
+    .page()
     .clients(DESKTOP)
     .unreferenced(),
     key(

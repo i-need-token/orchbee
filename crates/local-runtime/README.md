@@ -1568,10 +1568,12 @@ every key's purpose, allowed values and default.
 | `explorer.auto_open_dropped_file`, `enable_undo`                                            | `true`                           | File Bar / Explorer (Desktop)        |
 | `explorer.confirm_undo`                                                                     | `"default"`                      | File Bar / Explorer (Desktop)        |
 | `explorer.exclude_git_ignore`                                                               | `false`                          | File Bar / Explorer (Desktop)        |
-| `git.open_repository_in_parent_folders`                                                     | `"prompt"`                       | file only (Desktop)                  |
-| `git.enable_smart_commit`, `suggest_smart_commit`                                           | `false`, `true`                  | file only (Desktop)                  |
-| `git.confirm_sync`, `confirm_force_push`                                                    | `true`                           | file only (Desktop)                  |
-| `git.autofetch`, `ignore_limit_warning`, `ignore_missing_git_warning`                       | `false`                          | file only (Desktop)                  |
+| `git.open_repository_in_parent_folders`                                                     | `"prompt"`                       | File Bar / Source Control (Desktop)  |
+| `git.enable_smart_commit`, `suggest_smart_commit`                                           | `false`, `true`                  | File Bar / Source Control (Desktop)  |
+| `git.confirm_sync`                                                                          | `true`                           | File Bar / Source Control (Desktop)  |
+| `git.confirm_force_push`                                                                    | `true`                           | file only (Desktop)                  |
+| `git.autofetch`                                                                             | `false`                          | file only (Desktop)                  |
+| `git.ignore_limit_warning`, `ignore_missing_git_warning`                                    | `false`                          | File Bar / Source Control (Desktop)  |
 | `update.channel`                                                                            | `"stable"`                       | file only, not in the reference      |
 | `update.automatic`                                                                          | `true`                           | About / Updates                      |
 
