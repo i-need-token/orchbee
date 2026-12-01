@@ -7,10 +7,12 @@ import type { FileOverlayReplacePreviews } from '../../../../../../../../../file
 type ChangeHold = ReturnType<CodeEditorOverlayDocuments['openVersion']>;
 type ChangeDocument = ChangeHold['document'];
 
-/** The documents of a change's sides: the left side's, null without one, and the right side's. */
-interface FileTabChangeDocuments {
+/** A change's tab with the documents of its sides: the left side's, null without one, and the right's. */
+interface FileTabHeldChange {
+	readonly change: FileTabChange;
 	readonly modified: ChangeDocument;
 	readonly original: ChangeDocument | null;
+	readonly tabId: string;
 }
 
 const NO_CHANGES = (): (() => void) => () => undefined;
@@ -46,25 +48,27 @@ function holdSide(
 /**
  * Holds the documents of a change's sides while its tab shows, as VS Code resolves a diff editor's
  * models as it opens, and null until they are first held. The holds are taken before the next paint
- * and let go of only after the next change's are taken, so another open of the same change, or a
- * side two changes share, keeps its document rather than reading it again.
+ * and let go of only after the next change's are taken, so a side two changes share keeps its document
+ * rather than reading it again. Until a change's are held the last one's stay, with the tab they are
+ * of, so nothing acts on a tab through another's documents.
  */
 export function useFileTabChangeDocuments(
 	documents: CodeEditorOverlayDocuments,
 	change: FileTabChange,
+	tabId: string,
 	previews: FileOverlayReplacePreviews | null,
-): FileTabChangeDocuments | null {
-	const [held, setHeld] = useState<FileTabChangeDocuments | null>(null);
+): FileTabHeldChange | null {
+	const [held, setHeld] = useState<FileTabHeldChange | null>(null);
 	useLayoutEffect(() => {
 		const right = holdSide(documents, change.right, previews);
 		const left = change.left === null ? null : holdSide(documents, change.left, previews);
-		setHeld({ modified: right.document, original: left?.document ?? null });
+		setHeld({ change, modified: right.document, original: left?.document ?? null, tabId });
 		return () => {
 			queueMicrotask(() => {
 				right.release();
 				left?.release();
 			});
 		};
-	}, [change, documents, previews]);
+	}, [change, documents, previews, tabId]);
 	return held;
 }

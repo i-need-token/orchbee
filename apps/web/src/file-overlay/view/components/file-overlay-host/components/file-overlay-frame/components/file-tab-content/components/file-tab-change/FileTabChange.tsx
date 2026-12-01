@@ -99,14 +99,16 @@ function titleItems(
  * open asked for shows in the middle of the diff, as VS Code's replace preview reveals its match.
  */
 export function FileTabChange({
-	change,
+	change: opened,
 	documents,
 	runtime,
-	tabId,
+	tabId: openedId,
 }: FileTabChangeProps): ReactNode {
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const previews = useFileOverlayHostReplacePreviews();
-	const held = useFileTabChangeDocuments(documents, change, previews);
+	const held = useFileTabChangeDocuments(documents, opened, openedId, previews);
+	const change = held?.change ?? opened;
+	const tabId = held?.tabId ?? openedId;
 	const openings = useFileOverlayHostContents()?.store.openings ?? null;
 	const reveal = useSyncExternalStore(
 		openings?.subscribe ?? subscribeToNothing,

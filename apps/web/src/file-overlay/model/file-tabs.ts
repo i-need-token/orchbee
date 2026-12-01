@@ -440,11 +440,11 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	const existing = draft.tabs[index];
 	if (existing !== undefined) {
 		// The tab takes the latest open's input: a change's title, the change a list reveals, or the file
-		// a Markdown preview shows.
+		// a Markdown preview shows. A change opened again as it is keeps its own, and its documents.
 		if (
-			input.kind === 'change' ||
-			input.kind === 'markdown-preview' ||
-			isFileTabChangeList(input)
+			input.kind === 'change'
+				? JSON.stringify(existing.input) !== JSON.stringify(input)
+				: input.kind === 'markdown-preview' || isFileTabChangeList(input)
 		) {
 			draft.tabs[index] = { ...existing, input };
 		}
