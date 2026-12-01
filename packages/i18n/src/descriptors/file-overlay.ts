@@ -11,6 +11,14 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.acceptLocalChanges',
 		'Action, and the title button of the diff that resolves a save conflict, that saves the file’s text in Orchbee over the newer content on disk and closes the diff.',
 	),
+	breadcrumbs: message(
+		'fileOverlay.breadcrumbs.label',
+		'Accessible name of the row of folders and a file under the file overlay’s tabs, and of the list of a folder’s files that a press there opens; also the checked item of a menu that shows or hides that row.',
+	),
+	breadcrumbsListFailed: message(
+		'fileOverlay.breadcrumbs.listFailed',
+		'Shown in place of a folder’s files, opened from the row of folders under the file overlay’s tabs, when the folder cannot be read; name is the folder’s name.',
+	),
 	categoryFile: message(
 		'fileOverlay.actions.categoryFile',
 		'Action category of the file overlay’s file commands, such as Save and Revert File, as VS Code’s File category.',
@@ -162,6 +170,14 @@ export const fileOverlayMessages = defineMessages({
 	fileListStatus: message(
 		'fileOverlay.fileList.status',
 		'Accessible name of the letter that says what happened to a file in the list of a multi-diff tab’s files.',
+	),
+	focusAndSelectBreadcrumbs: message(
+		'fileOverlay.actions.focusAndSelectBreadcrumbs',
+		'Action that gives the keys to the file in the row of folders and a file under the file overlay’s tabs and lists the files of its folder.',
+	),
+	focusBreadcrumbs: message(
+		'fileOverlay.actions.focusBreadcrumbs',
+		'Action that gives the keys to the file in the row of folders and a file under the file overlay’s tabs.',
 	),
 	focusFileList: message(
 		'fileOverlay.actions.focusFileList',
@@ -742,6 +758,10 @@ export const fileOverlayMessages = defineMessages({
 	tabsLabel: message(
 		'fileOverlay.tabs.label',
 		'Accessible name of the row of file tabs at the top of the file overlay. VS Code calls a file open in a tab an editor.',
+	),
+	toggleBreadcrumbs: message(
+		'fileOverlay.actions.toggleBreadcrumbs',
+		'Action that shows or hides the row of folders and a file under the file overlay’s tabs.',
 	),
 	toggleFiles: message(
 		'fileOverlay.actions.toggleFiles',

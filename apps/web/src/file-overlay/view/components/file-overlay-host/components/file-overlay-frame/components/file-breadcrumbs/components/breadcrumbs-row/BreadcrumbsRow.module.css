@@ -1,0 +1,62 @@
+.root {
+	flex: none;
+}
+
+/* VS Code's breadcrumbs: they start where the tabs' labels do, quieter than the tabs, and the row
+   scrolls sideways without a scrollbar while they do not fit. */
+.row {
+	position: relative;
+	display: flex;
+	height: var(--ob-ref-size-control-xs);
+	padding-inline: var(--ob-ref-space-4);
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	user-select: none;
+}
+
+.row:focus-visible,
+.item:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.item {
+	display: flex;
+	max-width: 80%;
+	flex: none;
+	align-items: center;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+	cursor: default;
+	outline: none;
+}
+
+.item:is(:hover, :focus, [data-opened]) {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The file's icon stands a step from its name, as in a tab. */
+.item > :not(.label, .separator) {
+	flex: none;
+	margin-inline-end: var(--ob-ref-space-1-5);
+}
+
+.item:is(:focus, [data-opened]) .label {
+	text-decoration: var(--ob-sys-text-decoration-link-focus);
+}
+
+.separator {
+	display: inline-flex;
+	flex: none;
+	padding-inline: var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-icon-muted);
+}

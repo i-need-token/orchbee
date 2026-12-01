@@ -28,6 +28,7 @@ import { useWorkbenchCommitMessages } from './useWorkbenchCommitMessages';
 import { useWorkbenchEditsElsewhere } from './useWorkbenchEditsElsewhere';
 import { useWorkbenchExplorerCreate } from './useWorkbenchExplorerCreate';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
+import { useWorkbenchFileBreadcrumbs } from './useWorkbenchFileBreadcrumbs';
 import { useWorkbenchFileEditors } from './useWorkbenchFileEditors';
 import { useWorkbenchFileLinks } from './useWorkbenchFileLinks';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
@@ -220,6 +221,7 @@ export function useWorkbenchFileBarHost({
 		if (desktopFileHost === undefined) window.focus();
 		else desktopFileHost.focusWindow();
 	});
+	const place = useMemoizedFn(() => fileBar.gitSession?.changes?.place() ?? null);
 	const fileOverlay = useWorkbenchFileOverlay({
 		actionRuntime,
 		actionScope: view.actionScope,
@@ -232,7 +234,7 @@ export function useWorkbenchFileBarHost({
 		focusWindow,
 		localFileHost,
 		notifications,
-		place: () => fileBar.gitSession?.changes?.place() ?? null,
+		place,
 		quickInputSessions: quickInput,
 		recordStorage,
 		reportActionOutcome: view.reportActionOutcome,
@@ -258,6 +260,16 @@ export function useWorkbenchFileBarHost({
 		fileOverlay,
 		revealInExplorer: fileBar.revealInExplorer,
 		sessions,
+		workspaceId,
+	});
+	const breadcrumbs = useWorkbenchFileBreadcrumbs({
+		actionRuntime,
+		actionScope: view.actionScope,
+		fileOverlay,
+		place,
+		reportActionOutcome: view.reportActionOutcome,
+		sessions,
+		storage: layoutStorage,
 		workspaceId,
 	});
 	const gitSession = fileBar.gitSession?.session ?? null;
@@ -521,6 +533,7 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 	});
 	return {
+		breadcrumbs,
 		codeEditor,
 		fileBar,
 		fileEditors,

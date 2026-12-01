@@ -26,6 +26,17 @@ export const FILE_OVERLAY_ACTION_IDS = {
 } as const;
 
 /**
+ * VS Code's commands of breadcrumbs, the path over the active tab's content. The Workbench registers
+ * them while the window offers the File Bar and binds VS Code's keys to them; the toggle is also in
+ * the menu of the editor's sticky lines.
+ */
+export const FILE_OVERLAY_BREADCRUMBS_ACTION_IDS = {
+	focus: 'file-overlay.breadcrumbs.focus',
+	focusAndSelect: 'file-overlay.breadcrumbs.focus-and-select',
+	toggle: 'file-overlay.breadcrumbs.toggle',
+} as const;
+
+/**
  * VS Code's Git commands on the file of the overlay's editor, which exist while an editor they act
  * on shows; the Workbench binds VS Code's keys to them.
  */
@@ -122,7 +133,8 @@ export interface FileTextRange {
 
 /**
  * A gesture that opens a file outside the Workspace's root: a drop of the system's own files, or a
- * pick in Quick Open, from its history or as a typed path, or of a file open in a tab, to compare.
+ * pick in Quick Open, from its history or as a typed path, in the folder a breadcrumb opens, or of a
+ * file open in a tab, to compare.
  */
 type FileOverlayOpenGrant = 'os-open' | 'quick-open';
 

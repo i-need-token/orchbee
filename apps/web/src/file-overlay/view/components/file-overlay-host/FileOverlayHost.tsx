@@ -31,6 +31,7 @@ import styles from './FileOverlayHost.module.css';
  * question while a close waits on it.
  */
 export function FileOverlayHost({
+	breadcrumbs,
 	changeDiffView,
 	changes,
 	commands,
@@ -57,9 +58,11 @@ export function FileOverlayHost({
 	workspaceId,
 }: FileOverlayHostProps): ReactNode {
 	const [textEditor] = useState(createFileOverlayTextEditorSlot);
-	const focusRequest = useFileOverlayFocusRequest(ref, textEditor.searchSeed);
+	const requests = useFileOverlayFocusRequest(ref, textEditor.searchSeed);
 	return (
 		<FileOverlayHostStoreProvider
+			breadcrumbs={breadcrumbs}
+			breadcrumbsRequest={requests.breadcrumbs}
 			changeDiffView={changeDiffView}
 			changes={changes}
 			commands={commands}
@@ -67,7 +70,7 @@ export function FileOverlayHost({
 			diffView={diffView}
 			dispatch={dispatch}
 			editor={editor}
-			focusRequest={focusRequest}
+			focusRequest={requests.focus}
 			focusTerminal={focusTerminal}
 			gitDecorations={gitDecorations}
 			platform={platform}

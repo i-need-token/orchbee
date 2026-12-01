@@ -14,6 +14,7 @@ import { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from '../../code-ed
 import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
 import {
 	FILE_OVERLAY_ACTION_IDS,
+	FILE_OVERLAY_BREADCRUMBS_ACTION_IDS,
 	FILE_OVERLAY_DIFF_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
 	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
@@ -989,6 +990,38 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: sourceControlMessages.toggleQuickDiffFocus },
 		scope: 'code-editor',
 		shortcutId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.toggleFocus,
+	},
+	// VS Code's keys of breadcrumbs while the overlay has the keys, which its text editor's In-place
+	// Replace also has: breadcrumbs take them where a file's path shows, or would.
+	codeEditorFocusAndSelectBreadcrumbs: {
+		actionId: FILE_OVERLAY_BREADCRUMBS_ACTION_IDS.focusAndSelect,
+		defaults: {
+			apple: [chord('Period', ['mod', 'shift'])],
+			standard: [chord('Period', ['mod', 'shift'])],
+		},
+		name: { message: fileOverlayMessages.focusAndSelectBreadcrumbs },
+		scope: 'code-editor',
+		shortcutId: 'file-overlay.breadcrumbs.focus-and-select.in-editor',
+	},
+	fileOverlayFocusAndSelectBreadcrumbs: {
+		actionId: FILE_OVERLAY_BREADCRUMBS_ACTION_IDS.focusAndSelect,
+		defaults: {
+			apple: [chord('Period', ['mod', 'shift'])],
+			standard: [chord('Period', ['mod', 'shift'])],
+		},
+		name: { message: fileOverlayMessages.focusAndSelectBreadcrumbs },
+		scope: 'file-overlay',
+		shortcutId: FILE_OVERLAY_BREADCRUMBS_ACTION_IDS.focusAndSelect,
+	},
+	fileOverlayFocusBreadcrumbs: {
+		actionId: FILE_OVERLAY_BREADCRUMBS_ACTION_IDS.focus,
+		defaults: {
+			apple: [chord('Semicolon', ['mod', 'shift'])],
+			standard: [chord('Semicolon', ['mod', 'shift'])],
+		},
+		name: { message: fileOverlayMessages.focusBreadcrumbs },
+		scope: 'file-overlay',
+		shortcutId: FILE_OVERLAY_BREADCRUMBS_ACTION_IDS.focus,
 	},
 	// VS Code's Markdown keys: Open Preview to the Side in an editor of Markdown, and Toggle Preview in
 	// one or in the preview that took its place, which a text field of the File Bar's views keeps for

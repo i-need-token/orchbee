@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import { ActionRuntime } from '@orchbee/actions';
-import type {
-	KeyboardShortcutChord,
-	KeyboardShortcutPlatform,
-	KeyboardShortcutSequence,
+import {
+	formatKeyboardShortcutChord,
+	type KeyboardShortcutChord,
+	type KeyboardShortcutPlatform,
+	type KeyboardShortcutSequence,
 } from '@orchbee/keyboard-shortcuts';
 import { cleanup, render, screen } from '@testing-library/react';
 import { createElement, useRef, type ReactNode } from 'react';
@@ -850,11 +851,23 @@ describe.each(OPERATING_SYSTEMS)(
 	'the overlay’s text editor on $name',
 	({ platform, userAgent }) => {
 		it('leaves every key the editor binds to the editor, past the overlay, File Bar and window', () => {
-			const { editor, invoke, invokeShortcut, table } = renderOverlayEditor(platform, userAgent);
+			const { bindings, editor, invoke, invokeShortcut, table } = renderOverlayEditor(
+				platform,
+				userAgent,
+			);
+			// VS Code's own key in an editor that is not the editor's goes ahead of it.
+			const taking = bindings.flatMap(({ definition, sequence: [chord, step] }) =>
+				definition.scope === 'code-editor' && definition.editorTextFocus !== true && !step
+					? [formatKeyboardShortcutChord(chord, platform)]
+					: [],
+			);
+			const left = table.filter(
+				(chord) => !taking.includes(formatKeyboardShortcutChord(chord, platform)),
+			);
 
-			const taken = table.filter((chord) => pressChord(editor, chord, platform).defaultPrevented);
+			const taken = left.filter((chord) => pressChord(editor, chord, platform).defaultPrevented);
 
-			expect(table.length).toBeGreaterThan(0);
+			expect(left.length).toBeGreaterThan(0);
 			expect(taken).toEqual([]);
 			expect(invoke).not.toHaveBeenCalled();
 			expect(invokeShortcut).not.toHaveBeenCalled();

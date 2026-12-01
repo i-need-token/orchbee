@@ -1038,6 +1038,15 @@
 	--ob-comp-code-editor-peek-inline-start: 0px;
 	--ob-comp-code-editor-peek-title-size: 0px;
 	--ob-comp-settings-color-theme-swatch-inline-size: 3.5rem;
+	/* The folder that a breadcrumb opens below it: where it shows in the window, its width, the height of
+	   its rows and the most they may take, and how far along its top edge the arrow at the breadcrumb
+	   starts. */
+	--ob-comp-file-overlay-breadcrumbs-folder-arrow-inline-start: 0px;
+	--ob-comp-file-overlay-breadcrumbs-folder-block-start: 0px;
+	--ob-comp-file-overlay-breadcrumbs-folder-inline-size: 0px;
+	--ob-comp-file-overlay-breadcrumbs-folder-inline-start: 0px;
+	--ob-comp-file-overlay-breadcrumbs-folder-most-rows: 0px;
+	--ob-comp-file-overlay-breadcrumbs-folder-rows: 0px;
 	/* The part of the window the open file overlay's tier covers, measured in the Workbench root. */
 	--ob-comp-file-overlay-cover-inline-start: 0px;
 	--ob-comp-file-overlay-cover-block-start: 0px;

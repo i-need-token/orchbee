@@ -11,7 +11,7 @@ import type { ProductIconName } from '@orchbee/ui/components';
 import type { ComponentType, ReactNode, Ref, RefObject } from 'react';
 
 import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../code-editor';
-import type { FilePathRules, FileResource } from '../../file-session';
+import type { FileEntry, FilePathRules, FileResource, FileResult } from '../../file-session';
 import type { PointerDrag, PointerDropTarget } from '../../pointer-drag';
 import type { FileChangeSide, FileTabChange, FileTabStashDiff } from '../file-tab-inputs';
 import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayPipPosition } from '../model';
@@ -95,6 +95,12 @@ export interface FileOverlayTitleActions {
 
 /** How the Workbench reaches the shown overlay. */
 export interface FileOverlayHandle {
+	/**
+	 * Gives the active tab's last breadcrumb the keys once the overlay shows the change just dispatched,
+	 * and opens its folder for `select`, as VS Code's Focus Breadcrumbs and Focus and Select Breadcrumbs
+	 * do. Nothing happens while no breadcrumbs show.
+	 */
+	focusBreadcrumbs(select: boolean): void;
 	/**
 	 * Gives the overlay the keys once it shows the change just dispatched: the active tab while the
 	 * overlay is open, as VS Code focuses the editor it opens, or picture-in-picture while it stays
@@ -371,9 +377,11 @@ export interface FileOverlayChanges {
 	unstage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>>;
 }
 
-/** How Git decorates a file's tab. */
+/** How Git decorates a file's tab, or a file or folder a breadcrumb lists. */
 export interface FileOverlayGitDecoration {
-	/** The color of the tab's name and letter: one of VS Code's `gitDecoration` colors. */
+	/** Whether a dot, which stands for changes below a folder, takes the letter's place. */
+	readonly below: boolean;
+	/** The color of the name and letter: one of VS Code's `gitDecoration` colors. */
 	readonly color:
 		| 'added'
 		| 'conflicting'
@@ -383,10 +391,11 @@ export interface FileOverlayGitDecoration {
 		| 'renamed'
 		| 'stage-deleted'
 		| 'stage-modified'
+		| 'submodule'
 		| 'untracked';
-	/** Empty for a file Git ignores. */
+	/** Empty for a file Git ignores, and with the dot. */
 	readonly letter: string;
-	/** What the letter stands for; empty for a file Git ignores. */
+	/** What the letter or the dot stands for; empty for a file Git ignores. */
 	readonly tooltip: string;
 }
 
@@ -395,9 +404,9 @@ export interface FileOverlayGitDecoration {
  * do. The status behind them is read while any tab follows it.
  */
 export interface FileOverlayGitDecorations {
-	/** A file's decoration now; null without one. */
-	readonly decorationOf: (path: string) => FileOverlayGitDecoration | null;
-	/** Says that a tab shows the file until the returned call, so Git is asked whether it ignores it. */
+	/** A file's decoration now, or a folder's, which changes below it color too; null without one. */
+	readonly decorationOf: (path: string, folder?: boolean) => FileOverlayGitDecoration | null;
+	/** Says that the path shows until the returned call, so Git is asked whether it ignores it. */
 	readonly show: (path: string) => () => void;
 	/** Calls `listener` after any change; the returned function stops following. */
 	readonly subscribe: (listener: () => void) => () => void;
@@ -414,6 +423,24 @@ export interface FileOverlayReplacePreviews {
 	replaced(key: string, text: string): string | null;
 	/** Calls `listener` after any change; the returned function stops following. */
 	subscribe(listener: () => void): () => void;
+}
+
+/** The folders of the Workspace's machine, inside the Workspace and out, while a breadcrumb lists them. */
+export interface FileOverlayFolders {
+	/** Ends the listing; ending it again does nothing. */
+	close(): void;
+	/** All of a folder's entries. */
+	list(path: string, signal: AbortSignal): Promise<FileResult<readonly FileEntry[]>>;
+}
+
+/** What breadcrumbs, the path over the active tab's content, need of the Workbench around them. */
+export interface FileOverlayBreadcrumbs {
+	/** Whether they show. */
+	readonly enabled: boolean;
+	/** Opens a file picked in a breadcrumb's folder, and gives it the keys. */
+	readonly openFile: (path: string, options: { readonly preview: boolean }) => void;
+	/** Starts to list folders, for the one a breadcrumb opens. */
+	readonly openFolders: (signal: AbortSignal) => Promise<FileResult<FileOverlayFolders>>;
 }
 
 /** The keys bound to the overlay's Actions, each absent while nothing binds it. */
@@ -434,6 +461,7 @@ export type FileOverlayRenderBlame = (editor: FileOverlayBlamedEditor) => ReactN
 
 /** What the Workbench tells the shown Workspace's overlay. */
 export interface FileOverlayHostProps {
+	readonly breadcrumbs: FileOverlayBreadcrumbs;
 	/** Source Control's changes, from the File Bar's chunk; null until it loads a session's. */
 	readonly changes: FileOverlayChanges | null;
 	readonly commands: FileOverlayCommands;

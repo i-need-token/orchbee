@@ -8,6 +8,7 @@ import {
 } from '../../../../../../workbench-keyboard-scopes';
 import { useFileOverlayHostStore } from '../../contexts/file-overlay-host-store';
 import type { FileOverlayFrameDrop } from '../../../../file-overlay-contract';
+import { FileBreadcrumbs } from './components/file-breadcrumbs/FileBreadcrumbs';
 import { FileOverlayInfoRow } from './components/file-overlay-info-row/FileOverlayInfoRow';
 import {
 	FileOverlayPip,
@@ -36,9 +37,10 @@ interface FileOverlayFrameProps {
 /**
  * The overlay's frame: a region landmark, never a dialog, since the rest of the window stays
  * operable. Its row holds the file tabs, then the active tab's title actions, and ends with Expand,
- * or Restore while the tier is full; the tabs control the content below as its tab panel, and the
- * info row under the content shows what VS Code's status bar shows of the active text editor.
- * Picture-in-picture is the same frame at its own box, so the content stays mounted: both rows hide,
+ * or Restore while the tier is full; the tabs control the content below as its tab panel, breadcrumbs
+ * between them show the path of the active tab's file, and the info row under the content shows what
+ * VS Code's status bar shows of the active text editor.
+ * Picture-in-picture is the same frame at its own box, so the content stays mounted: the rows hide,
  * and the content shows beneath picture-in-picture's click shield, out of reach of the keys. Esc that
  * nothing inside took shrinks the open overlay. Files dragged over the frame light it up as they light
  * up VS Code's editor area, and drop on it whole, since the overlay has one group; over the row of
@@ -80,6 +82,7 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 					<FileTabRow dropEdge={edge} idPrefix={idPrefix} panelId={panelId} shown={pip === null} />
 					<FileOverlayTitleActions />
 				</div>
+				<FileBreadcrumbs shown={pip === null} />
 				<div
 					aria-labelledby={activeIndex < 0 ? undefined : fileTabDomId(idPrefix, activeIndex)}
 					className={styles['content']}

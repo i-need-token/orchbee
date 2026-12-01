@@ -22,6 +22,7 @@ import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayState } from '..
 import type { FileOverlayStore, FileTabContents } from '../../../../workspace-stores';
 import type {
 	FileOverlayBlamedEditor,
+	FileOverlayBreadcrumbs,
 	FileOverlayChanges,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
@@ -30,9 +31,14 @@ import type {
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
 } from '../../../file-overlay-contract';
-import type { FileOverlayFocusRequest } from '../hooks/useFileOverlayFocusRequest';
+import type {
+	FileOverlayBreadcrumbsRequest,
+	FileOverlayFocusRequest,
+} from '../hooks/useFileOverlayFocusRequest';
 
 interface FileOverlayHostValue {
+	readonly breadcrumbs: FileOverlayBreadcrumbs;
+	readonly breadcrumbsRequest: FileOverlayBreadcrumbsRequest;
 	readonly changeDiffView: (change: Partial<FileOverlayDiffView>) => void;
 	readonly changes: FileOverlayChanges | null;
 	readonly commands: FileOverlayCommands;
@@ -197,6 +203,8 @@ interface FileOverlayHostStoreProviderProps extends Omit<
  * Actions its controls run, and what they need of the Workbench around them.
  */
 export function FileOverlayHostStoreProvider({
+	breadcrumbs,
+	breadcrumbsRequest,
 	changeDiffView,
 	changes,
 	children,
@@ -221,6 +229,8 @@ export function FileOverlayHostStoreProvider({
 	const [image] = useState(createFileOverlayImageSlot);
 	const value = useMemo(
 		() => ({
+			breadcrumbs,
+			breadcrumbsRequest,
 			changeDiffView,
 			changes,
 			commands,
@@ -243,6 +253,8 @@ export function FileOverlayHostStoreProvider({
 			workspaceId,
 		}),
 		[
+			breadcrumbs,
+			breadcrumbsRequest,
 			changeDiffView,
 			changes,
 			commands,
@@ -292,6 +304,16 @@ export function useFileOverlayHostReadState(): () => FileOverlayState {
 /** Applies an event to the shown overlay and runs the effects it returns. */
 export function useFileOverlayHostDispatch(): (event: FileOverlayEvent) => void {
 	return useFileOverlayHostValue().dispatch;
+}
+
+/** What breadcrumbs need of the Workbench, and whether they show. */
+export function useFileOverlayHostBreadcrumbs(): FileOverlayBreadcrumbs {
+	return useFileOverlayHostValue().breadcrumbs;
+}
+
+/** The Workbench's asks to give the active tab's breadcrumbs the keys. */
+export function useFileOverlayHostBreadcrumbsRequest(): FileOverlayBreadcrumbsRequest {
+	return useFileOverlayHostValue().breadcrumbsRequest;
 }
 
 /** The content behind the shown Workspace's tabs; null where no file session serves it. */

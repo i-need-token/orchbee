@@ -2,6 +2,7 @@ import type { ActionRuntime } from '@orchbee/actions';
 
 import type { FileBarFileEditors, FileBarFileOperations, FileBarTerminals } from '../../file-bar';
 import type {
+	FileOverlayBreadcrumbs,
 	FileOverlayEditorHost,
 	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
@@ -93,6 +94,8 @@ export interface WorkbenchFileBarHostOptions {
 
 /** What the Workbench shows of the File Bar and passes to its terminals, sidebar and overlay. */
 export interface WorkbenchFileBarHostView {
+	/** What the overlay's breadcrumbs need. */
+	readonly breadcrumbs: FileOverlayBreadcrumbs;
 	readonly codeEditor: FileOverlayEditorHost;
 	readonly fileBar: WorkbenchFileBarView;
 	/** Where the Explorer's compare commands and Open With show files. */

@@ -1,3 +1,6 @@
+export { fileBreadcrumbs, fileBreadcrumbsPath } from './file-breadcrumbs';
+export type { FileBreadcrumb } from './file-breadcrumbs';
+export { readFileBreadcrumbs, writeFileBreadcrumbs } from './file-breadcrumbs-storage';
 export { createFileOverlayState, transitionFileOverlay } from './file-overlay-state';
 export type { FileOverlayEffect, FileOverlayEvent, FileOverlayState } from './file-overlay-state';
 export {

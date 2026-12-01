@@ -1,12 +1,14 @@
 export { loadFileOverlay } from './loadFileOverlay';
 export type {
 	FileOverlayBlamedEditor,
+	FileOverlayBreadcrumbs,
 	FileOverlayChange,
 	FileOverlayChanges,
 	FileOverlayCommandSource,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
 	FileOverlayFileChanges,
+	FileOverlayFolders,
 	FileOverlayFrameDrop,
 	FileOverlayGitDecoration,
 	FileOverlayGitDecorations,

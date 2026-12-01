@@ -1,5 +1,6 @@
 export {
 	FILE_OVERLAY_ACTION_IDS,
+	FILE_OVERLAY_BREADCRUMBS_ACTION_IDS,
 	FILE_OVERLAY_DIFF_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
 	FILE_OVERLAY_LOCAL_HISTORY_ACTION_IDS,
@@ -14,6 +15,7 @@ export type {
 	FileOverlayOpenFile,
 } from './file-overlay-actions';
 export {
+	fileBreadcrumbsPath,
 	fileChangesMoved,
 	fileTabDescription,
 	fileTabFile,
@@ -25,10 +27,12 @@ export {
 	fileTabSide,
 	fileTabsWithin,
 	isSearchEditorPath,
+	readFileBreadcrumbs,
 	readFileOverlayDiffView,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
 	unsavedFileTabsWithin,
+	writeFileBreadcrumbs,
 	writeFileOverlayDiffView,
 	writeFileOverlayPipPosition,
 } from './model';
@@ -56,6 +60,8 @@ export type {
 export { loadFileOverlay } from './view';
 export type {
 	FileOverlayBlamedEditor,
+	FileOverlayBreadcrumbs,
+	FileOverlayFolders,
 	FileOverlayChange,
 	FileOverlayChanges,
 	FileOverlayCommandSource,

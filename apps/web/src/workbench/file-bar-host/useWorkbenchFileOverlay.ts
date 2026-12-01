@@ -202,6 +202,11 @@ export interface WorkbenchFileOverlayView {
 	/** Drops the overlay a Workspace that is gone left in memory, with the tabs of it. */
 	readonly dropWorkspace: FileOverlayRegistry['drop'];
 	/**
+	 * Gives the last of the open overlay's breadcrumbs the keys, and opens its folder for `select`, once
+	 * they show; nothing happens while they do not.
+	 */
+	readonly focusBreadcrumbs: (select: boolean) => void;
+	/**
 	 * Gives the keys to what shows in front, the open overlay's active tab or else the terminal, as VS
 	 * Code gives them to its editor area.
 	 */
@@ -652,6 +657,9 @@ export function useWorkbenchFileOverlay({
 		const region = resolveWorkbenchFocusRegionFromTarget(target);
 		return region !== null && coversFocusRegion(mode.tier, region, sidebarDocked, fileBarDocked);
 	});
+	const focusBreadcrumbs = useMemoizedFn((select: boolean) =>
+		overlayReference.current?.focusBreadcrumbs(select),
+	);
 	const searchSeed = useMemoizedFn(() => overlayReference.current?.searchSeed() ?? null);
 	const attachOverlay = useMemoizedFn((overlay: FileOverlayHandle | null) => {
 		overlayReference.current = overlay;
@@ -829,6 +837,7 @@ export function useWorkbenchFileOverlay({
 		activeSide,
 		covers,
 		dropWorkspace: registry.drop,
+		focusBreadcrumbs,
 		focusFront,
 		host,
 		openEditor,

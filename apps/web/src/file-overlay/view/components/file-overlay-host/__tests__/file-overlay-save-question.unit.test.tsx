@@ -13,6 +13,7 @@ import {
 	type FileTabContentPort,
 } from '../../../../workspace-stores';
 import type {
+	FileOverlayBreadcrumbs,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
 	FileOverlayHandle,
@@ -48,6 +49,11 @@ const NO_COMMANDS: FileOverlayCommands = {
 };
 
 const actionRuntime = new ActionRuntime();
+const NO_BREADCRUMBS: FileOverlayBreadcrumbs = {
+	enabled: false,
+	openFile: () => undefined,
+	openFolders: () => Promise.resolve({ error: { code: 'unavailable' }, kind: 'error' }),
+};
 const NO_EDITOR: FileOverlayEditorHost = {
 	actionRuntime,
 	actionScope: actionRuntime.createScope('workbench'),
@@ -96,9 +102,11 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 	const reference = createRef<FileOverlayHandle>();
 	const textEditor = createFileOverlayTextEditorSlot();
 	function Overlay(): ReactNode {
-		const focusRequest = useFileOverlayFocusRequest(reference, () => null);
+		const requests = useFileOverlayFocusRequest(reference, () => null);
 		return (
 			<FileOverlayHostStoreProvider
+				breadcrumbs={NO_BREADCRUMBS}
+				breadcrumbsRequest={requests.breadcrumbs}
 				changeDiffView={() => undefined}
 				changes={null}
 				commands={NO_COMMANDS}
@@ -108,7 +116,7 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 				dispatch={(event) => {
 					dispatchFileOverlayEvent(store, event, ports);
 				}}
-				focusRequest={focusRequest}
+				focusRequest={requests.focus}
 				focusTerminal={() => undefined}
 				gitDecorations={null}
 				platform='standard'

@@ -1,0 +1,63 @@
+/* Below its breadcrumb, over everything the window shows: the frame clips what it holds, and only a
+   fixed box reaches past it. Nothing shows until the folder is read, as in VS Code. */
+.root {
+	position: fixed;
+	z-index: var(--ob-ref-layer-dropdown);
+	top: var(--ob-comp-file-overlay-breadcrumbs-folder-block-start);
+	left: var(--ob-comp-file-overlay-breadcrumbs-folder-inline-start);
+	width: var(--ob-comp-file-overlay-breadcrumbs-folder-inline-size);
+}
+
+.root[data-state='loading'] {
+	visibility: hidden;
+}
+
+/* The arrow that points at the breadcrumb, whose lower half the surface covers. */
+.root::before {
+	position: absolute;
+	top: calc(var(--ob-ref-space-3) / -2);
+	left: calc(
+		var(--ob-comp-file-overlay-breadcrumbs-folder-arrow-inline-start) + var(--ob-ref-space-0-5)
+	);
+	box-sizing: border-box;
+	width: var(--ob-ref-space-3);
+	height: var(--ob-ref-space-3);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	background: var(--ob-sys-color-surface-overlay);
+	content: '';
+	transform: rotate(45deg);
+}
+
+.surface {
+	position: relative;
+	overflow: hidden;
+	padding-block: var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+}
+
+/* As tall as the rows until they would reach past the window, when they scroll. */
+.rows {
+	height: min(
+		var(--ob-comp-file-overlay-breadcrumbs-folder-rows),
+		var(--ob-comp-file-overlay-breadcrumbs-folder-most-rows)
+	);
+}
+
+/* The tree's find takes room of its own above the rows. */
+.rows:has([data-slot='virtual-tree-find']) {
+	height: min(
+		var(--ob-comp-file-overlay-breadcrumbs-folder-rows) + var(--ob-ref-space-10),
+		var(--ob-comp-file-overlay-breadcrumbs-folder-most-rows)
+	);
+}
+
+.message {
+	margin: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+}

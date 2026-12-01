@@ -1,5 +1,10 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	codeEditorMessages,
+	fileOverlayMessages,
+	useOrchbeeIntl,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import {
 	formatKeyboardShortcutChord,
 	type KeyboardShortcutPlatform,
@@ -11,7 +16,10 @@ import {
 	inStickyScroll,
 	type CodeEditorTextHandle,
 } from '../../../../../../../../../../../code-editor';
-import { FILE_OVERLAY_GIT_ACTION_IDS } from '../../../../../../../../../../file-overlay-actions';
+import {
+	FILE_OVERLAY_BREADCRUMBS_ACTION_IDS,
+	FILE_OVERLAY_GIT_ACTION_IDS,
+} from '../../../../../../../../../../file-overlay-actions';
 import type {
 	FileOverlayEditorHost,
 	FileOverlayMenuCommand,
@@ -116,27 +124,44 @@ export function useFileTabEditorMenu({
 		root.addEventListener('contextmenu', onContextMenu, true);
 		return () => root.removeEventListener('contextmenu', onContextMenu, true);
 	}, [rootReference]);
-	const stickyScrollItem = (): FileOverlayMenuCommand | null => {
+	/** What a menu shows of an Action that switches how editors show; null where there is none. */
+	const toggleItem = (
+		actionId: string,
+		id: string,
+		{ off, on }: { readonly off: MessageDescriptor; readonly on: MessageDescriptor },
+	): FileOverlayMenuCommand | null => {
 		const invocation = { scope: host.actionScope, source: 'context-menu' } as const;
-		const actionId = CODE_EDITOR_ACTION_IDS.toggleStickyScroll;
 		const availability = host.actionRuntime.resolveAction(
 			actionId,
 			undefined,
 			invocation,
 		)?.availability;
 		if (availability === undefined || availability.kind === 'hidden') return null;
+		const checked = availability.checked === true;
 		return {
-			checked: availability.checked === true,
+			checked,
 			disabled: availability.kind === 'disabled',
-			id: 'editor.action.toggleStickyScroll',
+			id,
 			kind: 'command',
-			label: intl.formatMessage(codeEditorMessages.stickyScroll),
+			label: intl.formatMessage(checked ? on : off),
 			run: () => {
 				host.actionRuntime.execute(actionId, undefined, invocation);
 			},
 			shortcut: host.shortcutLabelForAction(actionId),
 		};
 	};
+	/** VS Code's menu of the sticky lines, by its commands' names. */
+	const stickyScrollItems = (): readonly FileOverlayMenuCommand[] =>
+		[
+			toggleItem(FILE_OVERLAY_BREADCRUMBS_ACTION_IDS.toggle, 'breadcrumbs.toggle', {
+				off: fileOverlayMessages.toggleBreadcrumbs,
+				on: fileOverlayMessages.breadcrumbs,
+			}),
+			toggleItem(CODE_EDITOR_ACTION_IDS.toggleStickyScroll, 'editor.action.toggleStickyScroll', {
+				off: codeEditorMessages.toggleStickyScroll,
+				on: codeEditorMessages.stickyScroll,
+			}),
+		].filter((entry) => entry !== null);
 	const item = (
 		editor: CodeEditorTextHandle,
 		command: FileTabEditorMenuCommand,
@@ -185,8 +210,8 @@ export function useFileTabEditorMenu({
 			return;
 		}
 		if (details.event === stickyScrollEvent.current) {
-			const entry = stickyScrollItem();
-			if (entry !== null) setMenu({ entries: [entry], open: true });
+			const entries = stickyScrollItems();
+			if (entries.length > 0) setMenu({ entries, open: true });
 			return;
 		}
 		const { target } = details.event;

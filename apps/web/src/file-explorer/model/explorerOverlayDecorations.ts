@@ -1,15 +1,20 @@
-import type { IntlShape } from '@orchbee/i18n';
+import { fileExplorerMessages, type IntlShape } from '@orchbee/i18n';
 
 import type { FileOverlayGitDecoration, FileOverlayGitDecorations } from '../../file-overlay';
 import type { FileWorkspaceSession } from '../../file-session';
 import { SCM_STATUS_MESSAGES } from '../../source-control';
 import { ExplorerGitDecorations } from './ExplorerGitDecorations';
 
-const IGNORED: FileOverlayGitDecoration = { color: 'ignored', letter: '', tooltip: '' };
+const IGNORED: FileOverlayGitDecoration = {
+	below: false,
+	color: 'ignored',
+	letter: '',
+	tooltip: '',
+};
 
 /**
- * The Explorer's Git decorations of files for the overlay's tabs, said in `intl`'s locale. They follow
- * the session while any tab does.
+ * The Explorer's Git decorations for the overlay's tabs and breadcrumbs, said in `intl`'s locale. They
+ * follow the session while any of them does.
  */
 export function explorerOverlayDecorations(
 	session: FileWorkspaceSession,
@@ -30,13 +35,25 @@ export function explorerOverlayDecorations(
 		};
 	};
 	return {
-		decorationOf: (path) => {
-			const decoration = followed?.decorations.decorationOf(path, false);
+		decorationOf: (path, folder = false) => {
+			const decoration = followed?.decorations.decorationOf(path, folder);
 			if (decoration === undefined) return null;
-			const { ignored, own } = decoration;
+			const { descendant, ignored, own } = decoration;
+			if (descendant !== null) {
+				let { color } = descendant;
+				if (own !== null) ({ color } = own);
+				else if (ignored) ({ color } = IGNORED);
+				return {
+					below: true,
+					color,
+					letter: '',
+					tooltip: intl.formatMessage(fileExplorerMessages.containsEmphasizedItems),
+				};
+			}
 			// A submodule is a folder, which no tab shows.
-			if (own === null || own.color === 'submodule') return ignored ? IGNORED : null;
+			if (own === null || (own.color === 'submodule' && !folder)) return ignored ? IGNORED : null;
 			return {
+				below: false,
 				color: own.color,
 				letter: own.letter,
 				tooltip: intl.formatMessage(SCM_STATUS_MESSAGES[own.status]),
