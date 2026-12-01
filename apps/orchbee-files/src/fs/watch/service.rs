@@ -870,8 +870,13 @@ fn requests(
     let mut requests = Vec::new();
     let mut limited = false;
     if let Some(root) = &interest.root {
+        let special = special(root, homes);
         let tree_refused = refused.contains_key(&(root.key(), Need::Tree));
-        if special(root, homes) || tree_refused {
+        if !special {
+            // A refused one stays requested, which keeps its refusal.
+            requests.push((root.clone(), Need::Tree));
+        }
+        if special || tree_refused {
             limited = tree_refused;
             let folders: BTreeMap<String, NativePath> = interest
                 .holders
@@ -885,8 +890,6 @@ fn requests(
                 limited |= refused.contains_key(&(folder.key(), Need::Folder));
                 requests.push((folder, Need::Folder));
             }
-        } else {
-            requests.push((root.clone(), Need::Tree));
         }
     }
     for file in interest.opened.values() {

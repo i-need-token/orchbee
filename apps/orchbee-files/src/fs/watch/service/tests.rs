@@ -139,6 +139,11 @@ fn a_special_root_watches_loaded_folders_and_a_refused_tree_degrades() {
         ]
     );
     assert_eq!(effects.notices, [watch_notice(WatchState::Degraded)]);
+    // A folder that loads later adds its watch, and the refused one is not tried again.
+    core.interest(workspace(), interest(&["w", "w/a", "w/b"], &[]), 2);
+    let effects = core.effects();
+    assert_eq!(effects.orders, [order(&[("w/b", Need::Folder)], &[])]);
+    assert!(effects.notices.is_empty());
 }
 
 #[test]
