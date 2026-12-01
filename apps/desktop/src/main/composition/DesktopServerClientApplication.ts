@@ -72,6 +72,7 @@ import type { DesktopSessionsAttachment, DesktopSessionsProcess } from '../sessi
 import type { DesktopWindowStateAttachment, DesktopWindowStateOwner } from '../window-state';
 import type { DesktopWindowUpdateFocus, DesktopWindowUpdatePort } from '../window-update';
 import { followRendererCrashes } from './followRendererCrashes';
+import { withholdPageCredentials } from './withholdPageCredentials';
 
 /** What the window's Client processes run under, and where its page comes from. */
 export interface DesktopServerClientApplicationOptions {
@@ -480,6 +481,7 @@ export class DesktopServerClientApplication {
 		window.webContents.on('will-navigate', (event, navigationUrl) => {
 			if (!isSameDesktopRendererOrigin(navigationUrl, options.rendererUrl)) event.preventDefault();
 		});
+		withholdPageCredentials(window.webContents);
 		const endDocumentConnection = this.#serveDocuments(window);
 		options.machines?.setWindow(true);
 		followRendererCrashes(window, options.recordEvent, endDocumentConnection);

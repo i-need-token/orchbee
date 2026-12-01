@@ -27,7 +27,8 @@ outside and files in tabs.
 
 Image files show from `data:` URLs, as the [image preview's](code-editor.md#image-preview) do. Images
 on the web load as VS Code's preview loads them by default: over https, which tells their server who
-reads the document and when and lets it keep a cookie, and never over http. A page has one policy,
-which cannot tell the preview's images from others, so its `img-src` admits https images to the whole
-page. Nothing but the preview shows an image from an address that a file holds, and nothing else may
-start to: any other view of text from a repository would tell servers about it as well.
+reads the document and when, and never over http. Desktop's page sends such a server no cookie, keeps
+none of its, and gives it no client certificate; in a browser, the browser decides. A page has one
+policy, which cannot tell the preview's images from others, so its `img-src` admits https images to
+the whole page. Nothing but the preview shows an image from an address that a file holds, and nothing
+else may start to: any other view of text from a repository would tell servers about it as well.
