@@ -76,8 +76,8 @@ function makeWay(
 /**
  * What the views' file operations share with the window: the window's Explorer clipboard, each
  * Workspace's overlay tabs, which follow the files moved, or close where they show a change of one,
- * and close for the files deleted, the operations that run, and each Workspace's undo stack and
- * replace previews, which live while the Workspace does.
+ * and close for the files deleted, as Go Back's places follow and forget them, the operations that
+ * run, and each Workspace's undo stack and replace previews, which live while the Workspace does.
  */
 export class WorkbenchFileOperations implements FileBarFileOperations {
 	readonly downloads: DesktopFileDownloads | null;
@@ -109,6 +109,7 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 		deleted: (workspaceId, paths, rules) => {
 			const tabs = this.#options.tabsOf(workspaceId);
 			const open = tabs.store.state.getState().tabs.tabs;
+			tabs.store.history.deleted(paths, rules);
 			const closing = fileTabsWithin(open, paths, rules);
 			if (closing.length === 0) return;
 			// A comparison that goes with the file on its left leaves the edits of the one on its right.
@@ -124,6 +125,7 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 			const tabs = this.#options.tabsOf(workspaceId);
 			// The content follows the tabs and carries their unsaved edits; without it they hold none.
 			const contents = this.#options.contentsOf(workspaceId, tabs.store);
+			tabs.store.history.moved(moves, rules);
 			for (const move of moves) makeWay(tabs, contents, move, rules);
 			const changes = fileChangesMoved(tabs.store.state.getState().tabs.tabs, moves, rules);
 			if (contents !== null) {

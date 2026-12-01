@@ -22,6 +22,9 @@ export interface TextEditorHandleRuntime {
 	readonly languages: Pick<typeof languages, 'getLanguages'>;
 }
 
+/** What moves a cursor to a place it goes to, by VS Code's `TextEditorSelectionSource`. */
+const NAVIGATION_SOURCES: ReadonlySet<string> = new Set(['code.jump', 'code.navigation']);
+
 /** One editor as its view's owner may use it. */
 export function textEditorHandle(
 	instance: editor.IStandaloneCodeEditor,
@@ -42,8 +45,25 @@ export function textEditorHandle(
 		run: (id) => instance.trigger('orchbee', id, null),
 		searchResults: null,
 		searchSeed: () => textEditorSearchSeed(instance),
+		selection: () => {
+			const selection = instance.getSelection();
+			if (selection === null) return null;
+			const { endColumn, endLineNumber, startColumn, startLineNumber } = selection;
+			return { endColumn, endLineNumber, startColumn, startLineNumber };
+		},
 		showInCorner: (node) => showInEditorCorner(instance, runtime.editor, 'orchbee.corner', node),
 		status,
+		subscribeSelection: (listener) => {
+			const watches = [
+				instance.onDidChangeCursorPosition(({ source }) =>
+					listener(NAVIGATION_SOURCES.has(source) ? 'navigation' : 'other'),
+				),
+				instance.onDidChangeModelContent(() => listener('edit')),
+			];
+			return () => {
+				for (const watch of watches) watch.dispose();
+			};
+		},
 		subscribeStatus,
 		supportedActions: () =>
 			instance.getSupportedActions().map(({ alias, id, label }) => ({ alias, id, label })),

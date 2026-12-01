@@ -24,6 +24,7 @@ import { useFileTabWordWrap } from '../../hooks/useFileTabWordWrap';
 import { FileTabEditorMenu } from './components/file-tab-editor-menu/FileTabEditorMenu';
 import { useFileTabEditorActions } from './hooks/useFileTabEditorActions';
 import { useFileTabEditorMenu } from './hooks/useFileTabEditorMenu';
+import { useFileTabPlaces } from './hooks/useFileTabPlaces';
 import styles from './FileTabEditorFrame.module.css';
 
 type TextViewProps = ComponentProps<
@@ -126,6 +127,7 @@ export function FileTabEditorFrame({
 		else main?.focus();
 	});
 	useFileOverlayHostOfferContentFocus(tabId, handle === null || loading ? null : takeKeys);
+	useFileTabPlaces(main, tabId, !refused && !loading);
 	const actionScope = useFileTabEditorActions(handle, host);
 	useFileTabWordWrap(handle);
 	const longLines = useSyncExternalStore(

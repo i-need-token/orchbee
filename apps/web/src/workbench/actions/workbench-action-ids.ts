@@ -116,6 +116,9 @@ export const WORKBENCH_ACTION_IDS = {
 	compareFileOverlayTabWithSelected: 'file-overlay.tab.compare-with-selected',
 	copyFileOverlayTabPath: 'file-overlay.tab.copy-path',
 	copyFileOverlayTabRelativePath: 'file-overlay.tab.copy-relative-path',
+	goBackInFileOverlay: 'file-overlay.history.back',
+	goForwardInFileOverlay: 'file-overlay.history.forward',
+	goToLastEditInFileOverlay: 'file-overlay.history.last-edit',
 	keepFileOverlayTab: 'file-overlay.tab.keep',
 	moveFileOverlayTab: 'file-overlay.tab.move',
 	moveFileOverlayTabLeft: 'file-overlay.tab.move-left',
@@ -465,6 +468,9 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyFileOverlayTabPath]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.goBackInFileOverlay]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.goForwardInFileOverlay]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.goToLastEditInFileOverlay]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.openFileOverlayTabPreview]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.keepFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabMoveInput>;

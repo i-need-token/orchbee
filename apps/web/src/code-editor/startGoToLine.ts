@@ -63,7 +63,7 @@ export function startGoToLine(
 			}
 			end();
 			const range = rangeAt(position);
-			instance.setSelection(range);
+			instance.setSelection(range, 'code.jump');
 			instance.revealRangeInCenter(range);
 			instance.focus();
 		},

@@ -14,16 +14,26 @@ export interface CodeEditorTextRange {
 /**
  * Ranges, by 1-based lines and columns, for a text editor to select once it shows its model, a cursor
  * at each with the first one's the primary. The first shows in the middle, as VS Code's `selection`
- * editor option has it, or the view stays where it is, as VS Code's `setSelections` leaves it.
+ * editor option has it, or only while the view does not show it, as VS Code's Go Back has it, or the
+ * view stays where it is, as VS Code's `setSelections` leaves it.
  */
 export interface CodeEditorTextReveal {
-	/** Whether the first range shows in the middle. */
-	readonly center: boolean;
 	/** At least one. */
 	readonly ranges: readonly CodeEditorTextRange[];
 	/** Tells one ask from the next, which the editor reports back once it took it. */
 	readonly serial: number;
+	/**
+	 * Whether the first range shows in the middle: `center-outside` only while the view does not show
+	 * it, and `keep` never.
+	 */
+	readonly view: 'center' | 'center-outside' | 'keep';
 }
+
+/**
+ * Why an editor's selection may have moved, as VS Code's editor history tells its changes apart: an
+ * edit, a command that goes to a place such as Go to Line, or anything else.
+ */
+export type CodeEditorSelectionChange = 'edit' | 'navigation' | 'other';
 
 /** One of the editor's own actions, by Monaco's identity, as a command palette lists it. */
 export interface CodeEditorActionEntry {
@@ -189,6 +199,8 @@ export interface CodeEditorTextHandle {
 	 * lines joined by a line feed. Null when neither gives any, which an empty selection does not.
 	 */
 	searchSeed(): CodeEditorSearchSeed | null;
+	/** The primary selection, in a diff its right side's; null while the editor shows no model. */
+	selection(): CodeEditorTextRange | null;
 	/** A search editor's results in the editor's text; null for a diff's, which shows none. */
 	readonly searchResults: CodeEditorSearchResults | null;
 	/**
@@ -207,6 +219,11 @@ export interface CodeEditorTextHandle {
 	 * same object returns until a part of it changes.
 	 */
 	status(): CodeEditorTextStatus | null;
+	/**
+	 * Calls `listener` as the primary cursor moves or the text is edited, and why, until the function
+	 * returned runs.
+	 */
+	subscribeSelection(listener: (change: CodeEditorSelectionChange) => void): () => void;
 	/** Calls `listener` whenever `status` may answer differently, until the function returned runs. */
 	subscribeStatus(listener: () => void): () => void;
 	/**

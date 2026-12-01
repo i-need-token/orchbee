@@ -159,6 +159,18 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.focusFileList',
 		'Action that gives the keys to the list of a multi-diff tab’s files, showing it first.',
 	),
+	goBack: message(
+		'fileOverlay.actions.goBack',
+		'Action that shows the place the person was at before the current one, VS Code Go Back',
+	),
+	goForward: message(
+		'fileOverlay.actions.goForward',
+		'Action that shows the place the person went back from, VS Code Go Forward',
+	),
+	goToLastEdit: message(
+		'fileOverlay.actions.goToLastEdit',
+		'Action that shows the place of the last edit, VS Code Go to Last Edit Location',
+	),
 	goToLine: message(
 		'fileOverlay.actions.goToLine',
 		'Action, and the tooltip of the info row’s cursor position, that moves the cursor to a typed line.',

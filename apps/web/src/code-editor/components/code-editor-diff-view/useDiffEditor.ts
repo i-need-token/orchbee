@@ -263,7 +263,11 @@ export function useDiffEditor({
 			const [first] = reveal.ranges;
 			if (first !== undefined) {
 				if (selectsReveal) instance.getModifiedEditor().setSelection(first);
-				instance.revealLineInCenter(first.startLineNumber);
+				if (reveal.view === 'center-outside') {
+					instance.revealLineInCenterIfOutsideViewport(first.startLineNumber);
+				} else {
+					instance.revealLineInCenter(first.startLineNumber);
+				}
 			}
 			revealed(reveal.serial);
 		});

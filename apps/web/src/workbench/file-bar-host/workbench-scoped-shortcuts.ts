@@ -297,6 +297,38 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.tab.copy-path.p-key',
 	},
+	// VS Code's Go Back and Go Forward keys: its Windows keys on the standard platform.
+	fileHistoryBack: {
+		actionId: WORKBENCH_ACTION_IDS.goBackInFileOverlay,
+		defaults: {
+			apple: [chord('Minus', ['control'])],
+			standard: [chord('ArrowLeft', ['alt'])],
+		},
+		name: { message: fileOverlayMessages.goBack },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.history.back',
+	},
+	fileHistoryForward: {
+		actionId: WORKBENCH_ACTION_IDS.goForwardInFileOverlay,
+		defaults: {
+			apple: [chord('Minus', ['control', 'shift'])],
+			standard: [chord('ArrowRight', ['alt'])],
+		},
+		name: { message: fileOverlayMessages.goForward },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.history.forward',
+	},
+	// VS Code's Go to Last Edit Location keys.
+	fileHistoryLastEdit: {
+		actionId: WORKBENCH_ACTION_IDS.goToLastEditInFileOverlay,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyQ', ['mod'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyQ', ['mod'])],
+		},
+		name: { message: fileOverlayMessages.goToLastEdit },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.history.last-edit',
+	},
 	fileTabClose: {
 		actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTab,
 		defaults: {

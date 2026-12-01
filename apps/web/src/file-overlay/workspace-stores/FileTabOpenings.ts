@@ -12,6 +12,8 @@ interface FileTabAsk {
 	readonly cursors?: readonly FileTextRange[] | undefined;
 	readonly editor?: Exclude<FileTabEditor, 'markdown-preview'> | undefined;
 	readonly grant?: FileGrantSource | undefined;
+	/** Leaves the view where it is while the selection shows in it, as VS Code's Go Back does. */
+	readonly keepView?: boolean | undefined;
 	/** Shows the tab's Markdown preview, from this place of the document on. */
 	readonly markdownPreview?: FileTabMarkdownStart | undefined;
 	readonly selection?: FileTextRange | undefined;
@@ -27,12 +29,15 @@ interface FileTabMarkdownStart {
  * diff shows the first one's first line in the middle.
  */
 export interface FileTabSelection {
-	/** Whether the first range shows in the middle; otherwise the view stays where it is. */
-	readonly center: boolean;
 	/** At least one; the first is the primary. */
 	readonly ranges: readonly FileTextRange[];
 	/** Tells one ask from the next, so the same ranges asked again are gone to again. */
 	readonly serial: number;
+	/**
+	 * Whether the first range shows in the middle: `center-outside` only while the view does not show
+	 * it, and `keep` never.
+	 */
+	readonly view: 'center' | 'center-outside' | 'keep';
 }
 
 /**
@@ -56,7 +61,15 @@ export class FileTabOpenings {
 	/** Notes what an open asks of the tab it opens, before the open reaches the tabs. */
 	note(
 		input: FileTabInput,
-		{ acceptConflicts, cursors, editor, grant, markdownPreview, selection }: FileTabAsk,
+		{
+			acceptConflicts,
+			cursors,
+			editor,
+			grant,
+			keepView = false,
+			markdownPreview,
+			selection,
+		}: FileTabAsk,
 	): void {
 		const tabId = fileTabId(input);
 		if (grant !== undefined) this.#grants.set(tabId, grant);
@@ -68,10 +81,11 @@ export class FileTabOpenings {
 		const ranges = cursors ?? (selection === undefined ? undefined : [selection]);
 		if (ranges !== undefined) {
 			this.#serial += 1;
+			const view = keepView ? 'center-outside' : 'center';
 			this.#selections.set(tabId, {
-				center: cursors === undefined,
 				ranges,
 				serial: this.#serial,
+				view: cursors === undefined ? view : 'keep',
 			});
 		}
 		if (

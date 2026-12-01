@@ -12,12 +12,15 @@ import {
 	type FileOverlayState,
 	type FileTab,
 } from '../model';
+import { FileTabHistory } from './FileTabHistory';
 import { FileTabOpenings } from './FileTabOpenings';
 
 /** One Workspace's overlay: its state to select from and the one way to change it. */
 export interface FileOverlayStore {
 	/** Applies an event and returns the effects for the caller to run; outcomes return as events. */
 	readonly dispatch: (event: FileOverlayEvent) => readonly FileOverlayEffect[];
+	/** Where the person was in the overlay. */
+	readonly history: FileTabHistory;
 	/** What opens asked of the open tabs' content beyond their files. */
 	readonly openings: FileTabOpenings;
 	readonly state: Pick<StoreApi<FileOverlayState>, 'getInitialState' | 'getState' | 'subscribe'>;
@@ -43,7 +46,11 @@ const NO_EFFECTS: readonly FileOverlayEffect[] = [];
 
 function createFileOverlayStore(initial: FileOverlayState): FileOverlayStore {
 	const state = createStore<FileOverlayState>()(() => initial);
+	const history = new FileTabHistory(initial.tabs);
 	const openings = new FileTabOpenings();
+	state.subscribe(({ tabs }, before) => {
+		if (tabs !== before.tabs) history.follow(tabs);
+	});
 	return {
 		dispatch: (event) => {
 			const before = state.getState();
@@ -54,6 +61,7 @@ function createFileOverlayStore(initial: FileOverlayState): FileOverlayStore {
 			}
 			return transition.effects;
 		},
+		history,
 		openings,
 		state,
 	};

@@ -215,7 +215,10 @@ export function useTextEditor({
 				})),
 			);
 			const [first] = reveal.ranges;
-			if (reveal.center && first !== undefined) instance.revealRangeInCenter(first);
+			if (first !== undefined) {
+				if (reveal.view === 'center') instance.revealRangeInCenter(first);
+				if (reveal.view === 'center-outside') instance.revealRangeInCenterIfOutsideViewport(first);
+			}
 			revealed(reveal.serial);
 		};
 		// The commit may have resized the box, as leaving picture-in-picture does, before the editor's

@@ -59,6 +59,8 @@ import {
 	type FileTabPickOptions,
 	type FileTabPicker,
 } from './registerWorkbenchFileOverlayActions';
+import { registerWorkbenchFileHistoryActions } from './registerWorkbenchFileHistoryActions';
+import { useWorkbenchFileHistoryButtons } from './useWorkbenchFileHistoryButtons';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 import type { WorkbenchFocusRegion } from '../model/resolveWorkbenchFocusTarget';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
@@ -681,20 +683,31 @@ export function useWorkbenchFileOverlay({
 	}, [covers, dispatch, rootReference, store]);
 	React.useEffect(() => {
 		if (store === null || workspaceId === null) return undefined;
-		const registrations = registerWorkbenchFileOverlayActions({
-			dispatch,
-			fileOpened,
-			focusOverlay,
-			getState: () => store.state.getState(),
-			localFileHost,
-			openings: store.openings,
-			quickNavigateKeys,
-			scope: actionScope,
-			tabPicker,
-			typedRuntime,
-			untitledName,
-			workspaceId,
-		});
+		const registrations = [
+			...registerWorkbenchFileOverlayActions({
+				dispatch,
+				fileOpened,
+				focusOverlay,
+				getState: () => store.state.getState(),
+				localFileHost,
+				openings: store.openings,
+				quickNavigateKeys,
+				scope: actionScope,
+				tabPicker,
+				typedRuntime,
+				untitledName,
+				workspaceId,
+			}),
+			...registerWorkbenchFileHistoryActions({
+				dispatch,
+				fileOpened,
+				focusOverlay,
+				scope: actionScope,
+				store,
+				typedRuntime,
+				workspaceId,
+			}),
+		];
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
@@ -711,6 +724,16 @@ export function useWorkbenchFileOverlay({
 		untitledName,
 		workspaceId,
 	]);
+	useWorkbenchFileHistoryButtons(rootReference, store !== null, (direction) => {
+		if (store?.history.canGo(direction) !== true) return;
+		const actionId =
+			direction === 'back'
+				? WORKBENCH_ACTION_IDS.goBackInFileOverlay
+				: WORKBENCH_ACTION_IDS.goForwardInFileOverlay;
+		reportActionOutcome('pointer', () =>
+			typedRuntime.execute(actionId, undefined, { scope: actionScope, source: 'pointer' }),
+		);
+	});
 	// A failed load says so on a card, and tries again from its button or the next time an overlay
 	// shows.
 	if (!shown && load.kind === 'failed') setLoad(IDLE_LOAD);

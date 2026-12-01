@@ -80,11 +80,13 @@ export function diffEditorHandle({
 			searchResults: null,
 			searchSeed: () => (original.hasTextFocus() ? original : modified).searchSeed(),
 			showInCorner: modified.showInCorner,
+			selection: modified.selection,
 			// Monaco tells it only by what stands in the viewer, which empties as it closes.
 			showsAccessibleViewer: () =>
 				instance.getContainerDomNode().querySelector('.diff-review-content') !== null,
 			status: modified.status,
 			subscribeDifferences: differences.subscribe,
+			subscribeSelection: modified.subscribeSelection,
 			subscribeStatus: modified.subscribeStatus,
 			supportedActions: () => current.supportedActions(),
 			supports: (id) => current.supports(id),

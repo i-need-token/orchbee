@@ -11,6 +11,7 @@ export type {
 	CodeEditorIndentation,
 	CodeEditorLanguageMode,
 	CodeEditorSearchSeed,
+	CodeEditorSelectionChange,
 	CodeEditorTextHandle,
 	CodeEditorTextRange,
 	CodeEditorTextStatus,

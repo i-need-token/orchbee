@@ -49,7 +49,7 @@ function movedFile(
  * editor follows its file while that keeps a search editor's extension.
  */
 export function fileTabMoves(
-	tabs: readonly FileTab[],
+	tabs: readonly Pick<FileTab, 'id' | 'input'>[],
 	moves: readonly FileTabMove[],
 	rules: FilePathRules,
 ): readonly FileTabMoved[] {
@@ -97,11 +97,11 @@ function isWithin(
  * The tabs that show a file at or below these paths: its text, or a change that has it on a side, as
  * VS Code closes the editors of the files its Explorer deletes.
  */
-export function fileTabsWithin(
-	tabs: readonly FileTab[],
+export function fileTabsWithin<Tab extends Pick<FileTab, 'input'>>(
+	tabs: readonly Tab[],
 	paths: readonly string[],
 	rules: FilePathRules,
-): readonly FileTab[] {
+): readonly Tab[] {
 	return tabs.filter(
 		({ input }) =>
 			isWithin(fileTabFile(input), paths, rules) || isWithin(leftFile(input), paths, rules),
