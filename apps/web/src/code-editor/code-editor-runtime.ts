@@ -1,34 +1,23 @@
 /**
- * What `loadCodeEditor` resolves to: Monaco as `monaco-entry.ts` composes it, with the JSON
- * languages, the commit message's, the log's, the makefile's, VS Code's first lines and the search
- * results' declared, the editor theme following the document's and the editor zoom the page's from
+ * What `loadCodeEditor` resolves to: Monaco as `monaco-entry.ts` composes it, with VS Code's
+ * languages declared, the editor theme following the document's and the editor zoom the page's from
  * the first load on, what find widgets held and links to files going to the page's, and the documents
  * and views that show files in it, which load with the editor rather than in the main bundle. Kept
  * apart from `monaco-entry.ts` so the modules it composes can take Monaco's types from there without
  * an import cycle.
  */
+import { registerCodeEditorLanguages } from '../code-editor-languages';
 import { codeEditorFileLinks, followCodeEditorFileLinks } from './code-editor-file-links';
 import { codeEditorFindHistory } from './code-editor-find-history';
 import { codeEditorFontZoom } from './code-editor-font-zoom';
 import { followCodeEditorFindHistory } from './followCodeEditorFindHistory';
 import { followCodeEditorFontZoom } from './followCodeEditorFontZoom';
 import { followCodeEditorTheme } from './followCodeEditorTheme';
-import { registerGitCommitLanguage } from './git-commit-language';
 import { editor, languages, Uri } from './monaco-entry';
-import { registerFirstLines } from './registerFirstLines';
-import { registerJsonLanguages } from './registerJsonLanguages';
-import { registerLogLanguage } from './registerLogLanguage';
-import { registerMakefileLanguage } from './registerMakefileLanguage';
-import { registerSearchResultLanguage } from './search-result-language';
 
-// Monaco takes the page's storage only before its other calls.
+// Monaco reads what is declared once its services start, and takes the page's storage only then.
+registerCodeEditorLanguages({ editor, languages });
 followCodeEditorFindHistory(codeEditorFindHistory, { editor });
-registerGitCommitLanguage(languages);
-registerJsonLanguages(languages);
-registerLogLanguage(languages);
-registerMakefileLanguage(languages);
-registerFirstLines(languages);
-registerSearchResultLanguage(languages);
 followCodeEditorTheme(window, { editor });
 followCodeEditorFontZoom(codeEditorFontZoom, { editor });
 followCodeEditorFileLinks(codeEditorFileLinks, { editor });
@@ -45,6 +34,6 @@ export { CodeEditorOutputView } from './components/code-editor-output-view/CodeE
 export { CodeEditorTextView } from './components/code-editor-text-view/CodeEditorTextView';
 export { ImagePreview } from './components/image-preview/ImagePreview';
 export { imagePreviewMimeType } from './imagePreviewMimeType';
-export { languageIdForPath } from './languageIdForPath';
 export { tokenizeCode } from './tokenizeCode';
 export { topLineOfViewState, viewStateAtLine } from './view-state-lines';
+export { languageIdForPath } from '../code-editor-languages';

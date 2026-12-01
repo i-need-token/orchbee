@@ -111,8 +111,8 @@ export interface CodeEditorGoToLine {
 
 /** A language a model can take, as Change Language Mode lists it. */
 export interface CodeEditorLanguage {
-	/** The file name endings that select it, such as `.ts`. */
-	readonly extensions: readonly string[];
+	/** The name of a file in it, whose icon is its own, or empty where no name selects it. */
+	readonly fileName: string;
 	readonly id: string;
 	readonly name: string;
 }

@@ -106,21 +106,17 @@ function languageEntries(intl: IntlShape, mode: CodeEditorLanguageMode) {
 	return [
 		...(mode.detectable ? [autoDetect] : []),
 		{ kind: 'separator' as const, label: intl.formatMessage(fileOverlayMessages.infoRowLanguages) },
-		...mode.languages.map(({ extensions, id, name }) => {
-			// VS Code's icon for a language is the one a file of its first extension shows.
-			const sample = extensions[0] === undefined ? '' : `file${extensions[0]}`;
-			return {
-				description: intl.formatMessage(fileOverlayMessages.infoRowLanguageDescription, {
-					configured: name === current ? 'true' : 'false',
-					id,
-				}),
-				icon: { kind: 'file' as const, name: sample, path: sample },
-				id: `language:${id}`,
-				kind: 'item' as const,
-				label: name,
-				value: id,
-			};
-		}),
+		...mode.languages.map(({ fileName, id, name }) => ({
+			description: intl.formatMessage(fileOverlayMessages.infoRowLanguageDescription, {
+				configured: name === current ? 'true' : 'false',
+				id,
+			}),
+			icon: { kind: 'file' as const, name: fileName, path: fileName },
+			id: `language:${id}`,
+			kind: 'item' as const,
+			label: name,
+			value: id,
+		})),
 	];
 }
 

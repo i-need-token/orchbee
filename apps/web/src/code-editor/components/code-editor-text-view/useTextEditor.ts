@@ -1,13 +1,13 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
+import { GIT_COMMIT_LANGUAGE_ID, GIT_REBASE_LANGUAGE_ID } from '../../../code-editor-languages';
 import { codeEditorDisplay } from '../../code-editor-display';
 import type { CodeEditorMergeConflictLens } from '../../code-editor-merge-conflicts';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import { followCodeEditorLanguage } from '../../followCodeEditorLanguage';
-import { GIT_COMMIT_LANGUAGE_ID } from '../../git-commit-language';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
 import { onceLaidOut } from '../../onceLaidOut';
@@ -45,6 +45,9 @@ export interface TextEditorRuntime {
 		QuickDiffRuntime['editor'];
 	readonly languages: MergeConflictsRuntime['languages'] & QuickDiffRuntime['languages'];
 }
+
+/** The languages of the files Git hands its editor, each time with new text. */
+const GIT_MESSAGE_LANGUAGE_IDS = [GIT_COMMIT_LANGUAGE_ID, GIT_REBASE_LANGUAGE_ID];
 
 interface TextEditorOptions {
 	/** What the marks of merge conflicts and the lenses above them say. */
@@ -163,7 +166,7 @@ export function useTextEditor({
 		const disposal = model.onWillDispose(saveShown);
 		instance.setModel(model);
 		const language = followCodeEditorLanguage(model, (options) => instance.updateOptions(options));
-		const restores = model.getLanguageId() !== GIT_COMMIT_LANGUAGE_ID;
+		const restores = !GIT_MESSAGE_LANGUAGE_IDS.includes(model.getLanguageId());
 		const saved = restores ? viewStates.get(viewStateKey) : undefined;
 		if (saved !== undefined) instance.restoreViewState(saved);
 		saveShownReference.current = saveShown;

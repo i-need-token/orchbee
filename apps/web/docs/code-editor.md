@@ -35,14 +35,18 @@ Monaco's defaults for the polarity.
 ## File languages
 
 A file opens in the language its name selects, by VS Code's association rule, or else the one its
-first line does; nothing further of its content decides. Monaco declares JSON only in its language
-service, which the editor leaves out, so `registerJsonLanguages` declares JSON, JSON with Comments
-and JSON Lines with a tokenizer of its own. It has no language for the message of a commit or for
-makefiles either, so `registerGitCommitLanguage` and `registerMakefileLanguage` declare VS Code's, the
-latter without a tokenizer. `registerSearchResultLanguage` declares VS Code's for a search editor's
-results, last, since each result takes the colors of the language its file's name opens in.
-`registerFirstLines` adds the first lines that VS Code's built-in languages declare and Monaco's do
-not.
+first line does; nothing further of its content decides. The editor has the languages of VS Code's
+built-in extensions, by their identities and names, and those of Monaco's that VS Code has none for.
+`BUILT_IN_LANGUAGES` is what those extensions declare, which wins over what Monaco's modules do.
+
+Where Monaco has no grammar for one of VS Code's languages, or has it under another identity,
+`LANGUAGE_GRAMMARS` holds one of Orchbee's, and `monaco-entry.ts` leaves Monaco's module out. A
+language that VS Code colors as another takes the other's grammar. In a search editor's results each
+line takes the colors of the language its file's name opens in.
+
+`LANGUAGE_CONFIGURATIONS` brings a language's configuration to VS Code's. Monaco takes each part of a
+configuration from the last one set, and sets its own once the module with the grammar has loaded, so
+Orchbee's follows the grammar; a part that only Monaco's has is undone by an empty one.
 
 Text shows and indents as VS Code's built-in defaults for its language have it. Monaco's model service
 itself applies those that set the indentation of YAML, Go and makefiles, and no others: the line break

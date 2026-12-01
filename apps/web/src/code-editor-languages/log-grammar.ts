@@ -1,8 +1,4 @@
-import type { languages } from './monaco-entry';
-
-type LanguageRegistration = Pick<typeof languages, 'register' | 'setMonarchTokensProvider'>;
-
-const LOG_LANGUAGE_ID = 'log';
+import type { languages } from 'monaco-editor/editor/editor.api';
 
 /** What gives a line of a log its level, and the token that colors it. */
 interface LogLevel {
@@ -84,7 +80,7 @@ function levelRules({
  * A log as VS Code's grammar reads it: what gives a line its level, dates and times, hashes and other
  * values, quoted text, and the frames of a stack.
  */
-const LOG_TOKENS: languages.IMonarchLanguage = {
+export const LOG_GRAMMAR: languages.IMonarchLanguage = {
 	defaultToken: '',
 	tokenizer: {
 		root: [
@@ -97,7 +93,8 @@ const LOG_TOKENS: languages.IMonarchLanguage = {
 			[/[a-z]+:\/\/\S+/u, 'constant'],
 			// The rest of a path holds no value.
 			[/[\\/][\w.-]*/u, ''],
-			[/(?:[\w-]+\.)+[\w-]+(?![\w\\/])/u, 'constant'],
+			// A part longer than this would be looked for again from each of its characters.
+			[/(?:[\w-]{1,99}\.)+[\w-]+(?![\w\\/])/u, 'constant'],
 			[/(?:[\dA-Fa-f]{40}|[\dA-Fa-f]{10}|[\dA-Fa-f]{7})\b/u, 'constant'],
 			[/(?:0x[\dA-Fa-f]+|\d+|false|null|true)\b/u, 'constant'],
 			[/\w+(?:'\w+)*/u, ''],
@@ -106,9 +103,3 @@ const LOG_TOKENS: languages.IMonarchLanguage = {
 	tokenPostfix: '.log',
 	unicode: true,
 };
-
-/** Declares VS Code's language for logs, which Monaco lists none of. */
-export function registerLogLanguage(target: LanguageRegistration): void {
-	target.register({ aliases: ['Log', LOG_LANGUAGE_ID], extensions: ['.log'], id: LOG_LANGUAGE_ID });
-	target.setMonarchTokensProvider(LOG_LANGUAGE_ID, LOG_TOKENS);
-}

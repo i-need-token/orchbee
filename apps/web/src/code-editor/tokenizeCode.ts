@@ -1,4 +1,5 @@
-import type { editor, languages } from './monaco-entry';
+import { codeLanguageId } from '../code-editor-languages';
+import type { editor, languages, Token } from './monaco-entry';
 import { syntaxRole, type SyntaxRole } from './syntax-roles';
 
 /** A run of a line of code, and the role it has in its language, or null for none. */
@@ -16,32 +17,42 @@ interface TokenizeCodeRuntime {
 	readonly languages: Pick<typeof languages, 'getLanguages'>;
 }
 
-/** The language `name` names: its identity, else one of its names, else a file name ending of its. */
-function languageNamed(runtime: TokenizeCodeRuntime, name: string): string | null {
-	const lowered = name.toLowerCase();
-	const declared = runtime.languages.getLanguages();
-	const found =
-		declared.find(({ id }) => id === lowered) ??
-		declared.find(({ aliases }) => aliases?.some((alias) => alias.toLowerCase() === lowered)) ??
-		declared.find(({ extensions }) => extensions?.includes(`.${lowered}`));
-	return found?.id ?? null;
+/**
+ * Tokenizes code as its language does once the language's grammar has loaded, and those of the
+ * languages that the grammar finds in the code.
+ */
+async function tokenize(
+	code: string,
+	language: string,
+	runtime: TokenizeCodeRuntime,
+): Promise<readonly (readonly Token[])[]> {
+	const loaded = new Set<string>();
+	let lines: readonly (readonly Token[])[] = [];
+	for (let missing = [language]; missing.length > 0;) {
+		// Tokenizing takes no language whose grammar has not loaded, which coloring waits for.
+		await Promise.all(missing.map((id) => runtime.editor.colorize('', id, {})));
+		for (const id of missing) loaded.add(id);
+		lines = runtime.editor.tokenize(code, language);
+		const found = new Set(lines.flatMap((tokens) => tokens.map((token) => token.language)));
+		missing = [...found].filter((id) => !loaded.has(id));
+	}
+	return lines;
 }
 
 /**
  * Splits code into runs by the roles its tokens have in the language `name` names, as an editor
- * colors them, or null where no language has that name. The language's grammar loads first.
+ * colors them, or null where no language has that name.
  */
 export async function tokenizeCode(
 	code: string,
 	name: string,
 	runtime: TokenizeCodeRuntime,
 ): Promise<CodeEditorCodeLines | null> {
-	const language = languageNamed(runtime, name);
+	const language = codeLanguageId(runtime.languages.getLanguages(), name);
 	if (language === null) return null;
-	// Tokenizing takes a language whose grammar has loaded, which coloring waits for.
-	await runtime.editor.colorize('', language, {});
 	const lines = code.split(/\r\n|\r|\n/u);
-	return runtime.editor.tokenize(code, language).map((tokens, index) => {
+	const tokenized = await tokenize(code, language, runtime);
+	return tokenized.map((tokens, index) => {
 		const line = lines[index] ?? '';
 		return tokens.map(({ offset, type }, token) => ({
 			role: syntaxRole(type),

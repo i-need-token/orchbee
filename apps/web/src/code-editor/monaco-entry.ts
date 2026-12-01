@@ -88,7 +88,6 @@ import 'monaco-editor/languages/definitions/postiats/register';
 import 'monaco-editor/languages/definitions/powerquery/register';
 import 'monaco-editor/languages/definitions/powershell/register';
 import 'monaco-editor/languages/definitions/protobuf/register';
-import 'monaco-editor/languages/definitions/pug/register';
 import 'monaco-editor/languages/definitions/python/register';
 import 'monaco-editor/languages/definitions/qsharp/register';
 import 'monaco-editor/languages/definitions/r/register';
@@ -102,7 +101,6 @@ import 'monaco-editor/languages/definitions/sb/register';
 import 'monaco-editor/languages/definitions/scala/register';
 import 'monaco-editor/languages/definitions/scheme/register';
 import 'monaco-editor/languages/definitions/scss/register';
-import 'monaco-editor/languages/definitions/shell/register';
 import 'monaco-editor/languages/definitions/solidity/register';
 import 'monaco-editor/languages/definitions/sophia/register';
 import 'monaco-editor/languages/definitions/sparql/register';
@@ -119,7 +117,7 @@ import 'monaco-editor/languages/definitions/wgsl/register';
 import 'monaco-editor/languages/definitions/xml/register';
 import 'monaco-editor/languages/definitions/yaml/register';
 
-export { editor, languages, Uri } from 'monaco-editor/editor/editor.api';
+export { editor, languages, Uri, type Token } from 'monaco-editor/editor/editor.api';
 
 const EDITOR_WORKER_LABEL = 'editorWorkerService';
 

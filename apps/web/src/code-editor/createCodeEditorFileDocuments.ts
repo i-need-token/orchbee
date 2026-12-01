@@ -1,3 +1,4 @@
+import { languageIdForPath } from '../code-editor-languages';
 import {
 	CodeEditorFileDocuments,
 	type CodeEditorFileHold,
@@ -5,7 +6,6 @@ import {
 } from './CodeEditorFileDocuments';
 import type { CodeEditorTextContent } from './CodeEditorTextDocument';
 import { codeEditorTextEdit } from './codeEditorTextEdit';
-import { languageIdForPath } from './languageIdForPath';
 import type { editor, languages, Uri } from './monaco-entry';
 import {
 	markedSearchMatches,
@@ -41,7 +41,7 @@ export type CodeEditorOverlayHold = CodeEditorFileHold<
 >;
 
 /** The line break VS Code's built-in defaults for a language end its lines with on every machine. */
-const LANGUAGE_LINE_BREAKS: ReadonlyMap<string, 'crlf' | 'lf'> = new Map([['shell', 'lf']]);
+const LANGUAGE_LINE_BREAKS: ReadonlyMap<string, 'crlf' | 'lf'> = new Map([['shellscript', 'lf']]);
 
 /** Every line break Monaco splits text at. */
 const LINE_BREAK = /\r\n|\r|\n/u;

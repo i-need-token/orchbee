@@ -1,5 +1,5 @@
+import { languageIdForPath } from '../code-editor-languages';
 import type { CodeEditorLanguage, CodeEditorLanguageMode } from './code-editor-text-handle';
-import { languageIdForPath } from './languageIdForPath';
 import type { editor, languages } from './monaco-entry';
 
 type DeclaredLanguages = readonly languages.ILanguageExtensionPoint[];
@@ -33,21 +33,29 @@ export function languageName(declared: DeclaredLanguages, id: string): string {
 	return languageNameOf(declared, id) ?? id;
 }
 
+/** The name of a file that `language` claims, or empty where it claims none by its name. */
+function claimedFileName({
+	extensions: [extension] = [],
+	filenamePatterns: [pattern] = [],
+	filenames: [filename] = [],
+}: languages.ILanguageExtensionPoint): string {
+	return extension === undefined ? (filename ?? pattern ?? '') : `file${extension}`;
+}
+
 /**
  * Every named language, sorted by name as VS Code's registry sorts them, ignoring the case of ASCII
- * letters, with the file name endings of all its declarations.
+ * letters, with a file's name from the first of its declarations that has one.
  */
 function namedLanguages(declared: DeclaredLanguages): readonly CodeEditorLanguage[] {
-	const extensions = new Map<string, Set<string>>();
+	const fileNames = new Map<string, string>();
 	for (const language of declared) {
-		const known = extensions.get(language.id) ?? new Set<string>();
-		for (const extension of language.extensions ?? []) known.add(extension);
-		extensions.set(language.id, known);
+		const known = fileNames.get(language.id) ?? '';
+		fileNames.set(language.id, known === '' ? claimedFileName(language) : known);
 	}
 	const named: CodeEditorLanguage[] = [];
-	for (const [id, endings] of extensions) {
+	for (const [id, fileName] of fileNames) {
 		const name = languageNameOf(declared, id);
-		if (name !== null) named.push({ extensions: [...endings], id, name });
+		if (name !== null) named.push({ fileName, id, name });
 	}
 	return named.sort((left, right) => {
 		const a = left.name.toUpperCase();

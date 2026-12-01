@@ -6,7 +6,7 @@ import type { editor } from './monaco-entry';
  * Makes what the find widgets of Monaco's editors offer again `history`'s. Monaco keeps it in its
  * storage service and takes a page's own service only with the first editor, and only before
  * anything else needs its services, so this makes one that never shows and runs before every other
- * call of Monaco's.
+ * call that needs them. Languages register without them.
  */
 export function followCodeEditorFindHistory(
 	history: CodeEditorFindHistory,

@@ -1,6 +1,5 @@
-import { GIT_COMMIT_LANGUAGE_ID } from './git-commit-language';
+import { GIT_COMMIT_LANGUAGE_ID, SEARCH_RESULT_LANGUAGE_ID } from '../code-editor-languages';
 import type { editor } from './monaco-entry';
-import { SEARCH_RESULT_LANGUAGE_ID } from './search-result-language';
 
 const MARKDOWN = 'markdown';
 const PLAIN_TEXT = 'plaintext';
