@@ -13,7 +13,7 @@ import type {
 
 interface FileTabMenuProps {
 	readonly entries: readonly FileOverlayMenuEntry[];
-	readonly finalFocus: () => HTMLElement | false;
+	readonly finalFocus: () => false;
 	readonly onChoose: (entry: FileOverlayMenuCommand) => void;
 }
 

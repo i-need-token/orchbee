@@ -6,7 +6,6 @@ import type {
 	FileOverlayMenuEntry,
 } from '../../../../../../../file-overlay-contract';
 import { useFileOverlayHostCommands } from '../../../../../contexts/file-overlay-host-store';
-import { activeFileTab } from '../utils/activeFileTab';
 
 interface FileTabMenuState {
 	readonly entries: readonly FileOverlayMenuEntry[];
@@ -16,11 +15,11 @@ interface FileTabMenuState {
 const CLOSED: FileTabMenuState = { entries: [], open: false };
 
 interface FileTabMenu {
-	/** Runs a chosen item once the active tab has the keys. */
+	/** Runs a chosen item once the active tab's content has the keys. */
 	readonly choose: (entry: FileOverlayMenuCommand) => void;
 	/** The items of the tab the menu opened on, kept while the menu closes. */
 	readonly entries: readonly FileOverlayMenuEntry[];
-	readonly finalFocus: () => HTMLElement | false;
+	readonly finalFocus: () => false;
 	readonly onOpenChange: (open: boolean, details: { readonly event: Event }) => void;
 	readonly open: boolean;
 }
@@ -29,13 +28,14 @@ interface FileTabMenu {
  * The menu of the tab that a right-click, a long press or the context menu key reaches, as VS
  * Code's tab menu: it takes that tab's items as it opens, and acts on the tab without showing it.
  * On the row's free end it is VS Code's menu of its tab bar. VS Code focuses the active editor once
- * its tab menu closes, so the active tab takes the keys: before a chosen item runs, so that a tab the
- * item closes hands them on as it leaves, or as a dismissed menu returns them.
+ * its tab menu closes, so the active tab's content takes the keys by `giveKeys`: before a chosen item
+ * runs, so that a tab the item closes hands them on as it leaves, or as a dismissed menu returns them.
  */
 export function useFileTabMenu(
 	rowReference: RefObject<HTMLElement | null>,
 	listReference: RefObject<HTMLElement | null>,
 	tabs: readonly { readonly id: string }[],
+	giveKeys: () => void,
 ): FileTabMenu {
 	const commands = useFileOverlayHostCommands();
 	const [menu, setMenu] = useState<FileTabMenuState>(CLOSED);
@@ -56,11 +56,10 @@ export function useFileTabMenu(
 		if (entries.length > 0) setMenu({ entries, open: true });
 	});
 	const choose = useMemoizedFn((entry: FileOverlayMenuCommand) => {
-		const row = rowReference.current;
-		if (row !== null) activeFileTab(row)?.focus({ preventScroll: true });
+		giveKeys();
 		entry.run();
 	});
-	const finalFocus = useMemoizedFn((): HTMLElement | false => {
+	const finalFocus = useMemoizedFn((): false => {
 		const row = rowReference.current;
 		if (row === null) return false;
 		const { activeElement, body } = row.ownerDocument;
@@ -69,7 +68,9 @@ export function useFileTabMenu(
 			activeElement !== null &&
 			activeElement !== body &&
 			activeElement.closest('[role="menu"]') === null;
-		return placed ? false : (activeFileTab(row) ?? false);
+		// The menu asks as React takes it off the page, and React may still move the focus back.
+		if (!placed) queueMicrotask(giveKeys);
+		return false;
 	});
 	return { choose, entries: menu.entries, finalFocus, onOpenChange, open: menu.open };
 }

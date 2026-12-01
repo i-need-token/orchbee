@@ -36,6 +36,7 @@ import { useFileTabFocusRequest } from './hooks/useFileTabFocusRequest';
 import { useFileTabMenu } from './hooks/useFileTabMenu';
 import { useFileTabReveal } from './hooks/useFileTabReveal';
 import { useFileTabRowWheel } from './hooks/useFileTabRowWheel';
+import { useGiveActiveFileTabKeys } from './hooks/useGiveActiveFileTabKeys';
 import { fileTabDescriptions, fileTabTooltip } from './utils/file-tab-row-labels';
 import styles from './FileTabRow.module.css';
 
@@ -117,9 +118,10 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 		rowReference,
 		tabs: tabs.tabs,
 	});
-	const handOffFocus = useFileTabFocusHandoff(rowReference, tabs.activeId);
-	useFileTabFocusRequest(rowReference, shown, tabs.activeId);
-	const menu = useFileTabMenu(rowReference, listReference, tabs.tabs);
+	const giveKeys = useGiveActiveFileTabKeys(rowReference, tabs.activeId);
+	const handOffFocus = useFileTabFocusHandoff(rowReference, tabs.activeId, giveKeys);
+	useFileTabFocusRequest(rowReference, shown, tabs.activeId, giveKeys);
+	const menu = useFileTabMenu(rowReference, listReference, tabs.tabs, giveKeys);
 	const onKeyDown = useMemoizedFn((event: KeyboardEvent<HTMLDivElement>) => {
 		const list = listReference.current;
 		if (list === null || event.nativeEvent.isComposing) return;
