@@ -17,8 +17,11 @@ type FileTabInput = Extract<
 type FileTabFileInput = Extract<FileTabInput, { readonly kind: 'file' }>;
 type FileTabCloseTarget = Extract<FileOverlayEvent, { readonly type: 'close-requested' }>['target'];
 
+type ReferenceEditor = Extract<FileOverlayEvent, { readonly type: 'editor-chosen' }>['editor'];
+
 interface ReferenceTab {
 	deleted: boolean;
+	editor: ReferenceEditor;
 	readonly id: string;
 	readonly input: FileTabInput;
 	preview: boolean;
@@ -29,6 +32,7 @@ interface ReferenceTab {
 
 interface ReferenceClosed {
 	readonly batch: number;
+	readonly editor: ReferenceEditor;
 	readonly id: string;
 	readonly index: number;
 	readonly input: FileTabInput;
@@ -53,9 +57,9 @@ function referenceId(input: FileTabInput): string {
 /**
  * An independent reading of VS Code's single editor group, its close commands, its tab selection and
  * Reopen Closed Editor, with the overlay's modes: each tab carries its own sticky, preview and selected
- * flags, the recent order is a plain list and closed tabs a flat list of batch-numbered entries. A move
- * takes a file's tab to its new path, and Save As a new file's tab to the file it wrote, where the tab
- * stands.
+ * flags and the editor chosen for it, the recent order is a plain list and closed tabs a flat list of
+ * batch-numbered entries. A move takes a file's tab to its new path, and Save As a new file's tab to the
+ * file it wrote, where the tab stands.
  */
 class ReferenceOverlay {
 	private active: string | null = null;
@@ -138,7 +142,8 @@ class ReferenceOverlay {
 		const batches = new Map<number, unknown[]>();
 		for (const entry of this.closed) {
 			const batch = batches.get(entry.batch) ?? [];
-			batch.push({ id: entry.id, index: entry.index, sticky: entry.sticky });
+			const { editor, id, index, sticky } = entry;
+			batch.push({ editor, id, index, sticky });
 			batches.set(entry.batch, batch);
 		}
 		return {
@@ -153,8 +158,9 @@ class ReferenceOverlay {
 			},
 			pending: this.pending === null ? null : { ...this.pending },
 			recent: this.recent,
-			row: this.row.map(({ deleted, id, preview, selected, sticky, unsaved }) => ({
+			row: this.row.map(({ deleted, editor, id, preview, selected, sticky, unsaved }) => ({
 				deleted,
+				editor,
 				id,
 				preview,
 				selected,
@@ -182,6 +188,11 @@ class ReferenceOverlay {
 				// The generated events open no diff, no Markdown preview and no search editor, and type no
 				// text.
 				return [];
+			case 'editor-chosen': {
+				const tab = this.tab(event.id);
+				if (tab !== undefined) tab.editor = event.editor;
+				return [];
+			}
 			case 'tab-activated':
 				if (this.tab(event.id) !== undefined) this.activate(event.id);
 				return [];
@@ -248,8 +259,9 @@ class ReferenceOverlay {
 				if (pending === null || pending.saving) return [];
 				const unsaved = this.row
 					.filter((tab) => tab.unsaved && pending.ids.includes(tab.id))
-					.map(({ deleted, id, input, unsaved: isUnsaved }) => ({
+					.map(({ deleted, editor, id, input, unsaved: isUnsaved }) => ({
 						deleted,
+						editor: editor ?? undefined,
 						id,
 						input,
 						unsaved: isUnsaved,
@@ -292,8 +304,9 @@ class ReferenceOverlay {
 				if (this.pending !== null) return [];
 				const unsaved = this.row
 					.filter((tab) => tab.unsaved && event.ids.includes(tab.id))
-					.map(({ deleted, id, input, unsaved: isUnsaved }) => ({
+					.map(({ deleted, editor, id, input, unsaved: isUnsaved }) => ({
 						deleted,
+						editor: editor ?? undefined,
 						id,
 						input,
 						unsaved: isUnsaved,
@@ -407,7 +420,12 @@ class ReferenceOverlay {
 
 	private open(
 		input: FileTabInput,
-		options: { readonly index: number | null; readonly pinned: boolean; readonly sticky: boolean },
+		options: {
+			readonly editor?: ReferenceEditor;
+			readonly index: number | null;
+			readonly pinned: boolean;
+			readonly sticky: boolean;
+		},
 	): void {
 		const id = referenceId(input);
 		this.closed = this.closed.filter((entry) => entry.id !== id);
@@ -439,6 +457,7 @@ class ReferenceOverlay {
 		}
 		this.row.splice(target, 0, {
 			deleted: false,
+			editor: options.editor ?? null,
 			id,
 			input,
 			preview: !pinned,
@@ -452,6 +471,7 @@ class ReferenceOverlay {
 	/** A tab comes back with its unsaved edits, on its own side of the sticky boundary. */
 	private restore({
 		active,
+		editor,
 		index,
 		input,
 		sticky,
@@ -464,6 +484,7 @@ class ReferenceOverlay {
 			const at = sticky ? before.length : this.stickyCount() + before.length;
 			this.row.splice(at, 0, {
 				deleted: false,
+				editor: editor ?? null,
 				id,
 				input,
 				preview: false,
@@ -473,6 +494,7 @@ class ReferenceOverlay {
 			});
 			this.recent.splice(1, 0, id);
 		} else {
+			open.editor ??= editor ?? null;
 			open.preview = false;
 		}
 		if (active || this.active === null) this.activate(id);
@@ -498,7 +520,8 @@ class ReferenceOverlay {
 				if (next === undefined) this.active = null;
 				else this.activate(next);
 			}
-			this.closed.push({ batch: this.batches, id, index, input: tab.input, sticky: tab.sticky });
+			const { editor, input, sticky } = tab;
+			this.closed.push({ batch: this.batches, editor, id, index, input, sticky });
 			if (this.closed.length > 20) this.closed.shift();
 		}
 	}
@@ -579,6 +602,7 @@ class ReferenceOverlay {
 		for (const entry of batch.reverse()) {
 			const fits = entry.sticky === this.stickyAt(entry.index);
 			this.open(entry.input, {
+				editor: entry.editor,
 				index: fits ? entry.index : null,
 				pinned: true,
 				sticky: entry.sticky,
@@ -604,7 +628,7 @@ function view(state: FileOverlayState): unknown {
 		active: tabs.activeId,
 		anchor: tabs.anchorId ?? tabs.activeId,
 		closed: tabs.closed.map((batch) =>
-			batch.map(({ id, index, sticky }) => ({ id, index, sticky })),
+			batch.map(({ editor = null, id, index, sticky }) => ({ editor, id, index, sticky })),
 		),
 		mode: state.mode,
 		pending:
@@ -612,8 +636,9 @@ function view(state: FileOverlayState): unknown {
 				? null
 				: { ids: tabs.pendingClose.ids, saving: tabs.pendingClose.phase === 'saving' },
 		recent: tabs.recent,
-		row: tabs.tabs.map(({ deleted, id, unsaved }, index) => ({
+		row: tabs.tabs.map(({ deleted, editor = null, id, unsaved }, index) => ({
 			deleted,
+			editor,
 			id,
 			preview: id === tabs.previewId,
 			selected: tabs.selected.includes(id),
@@ -699,6 +724,8 @@ const idArbitrary = fc.constantFrom(
 	...UNTITLED.map((name) => `untitled:${name}`),
 );
 
+const editorArbitrary = fc.constantFrom<ReferenceEditor>('markdown-preview', 'text-editor', null);
+
 const targetArbitrary: fc.Arbitrary<FileTabCloseTarget> = fc.oneof(
 	fc.constantFrom<FileTabCloseTarget>({ kind: 'active' }, { kind: 'all' }, { kind: 'overlay' }),
 	fc
@@ -759,6 +786,12 @@ const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 	},
 	{
 		arbitrary: fc
+			.record({ editor: editorArbitrary, id: idArbitrary })
+			.map((chosen): FileOverlayEvent => ({ ...chosen, type: 'editor-chosen' })),
+		weight: 2,
+	},
+	{
+		arbitrary: fc
 			.record({ deleted: fc.boolean(), id: idArbitrary })
 			.map(({ deleted, id }): FileOverlayEvent => ({ deleted, id, type: 'deleted-changed' })),
 		weight: 1,
@@ -804,6 +837,7 @@ const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 		arbitrary: fc
 			.record({
 				active: fc.boolean(),
+				editor: editorArbitrary.map((editor) => editor ?? undefined),
 				index: fc.nat({ max: 5 }),
 				input: inputArbitrary,
 				sticky: fc.boolean(),

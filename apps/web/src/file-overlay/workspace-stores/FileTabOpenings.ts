@@ -1,10 +1,10 @@
 import type { FileGrantSource } from '../../file-session';
 import type { FileTextRange } from '../file-overlay-actions';
 import type { FileTabInput } from '../file-tab-inputs';
-import { fileTabId } from '../model';
+import { fileTabId, type FileTabChosenEditor } from '../model';
 
 /** An editor that an open chose for a file's tab. */
-export type FileTabEditor = 'image-preview' | 'markdown-preview' | 'text-editor';
+export type FileTabEditor = FileTabChosenEditor | 'image-preview';
 
 /** What an open asks of its tab beyond showing the file, by the open Action's names. */
 interface FileTabAsk {

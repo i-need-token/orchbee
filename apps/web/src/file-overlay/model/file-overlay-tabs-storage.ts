@@ -16,9 +16,9 @@ import {
 
 /**
  * Each Workspace's overlay, kept on this device so that its tabs come back in the next run with their
- * states and its tier. It holds file paths, the versions and groups of changes, their titles, what
- * search editors search for and tab states, never file content, within the bounds below; losing it
- * only starts the overlays closed.
+ * states and its tier. It holds file paths, the editors chosen for files, the versions and groups of
+ * changes, their titles, what search editors search for and tab states, never file content, within the
+ * bounds below; losing it only starts the overlays closed.
  */
 const FILE_OVERLAY_TABS_STORAGE_KEY = 'orchbee:file-overlay:tabs:v1';
 /** The Workspaces the record keeps, most recently changed first. */
@@ -89,7 +89,7 @@ const StoredSearchSchema = z.strictObject({
 });
 
 const StoredTabSchema = z.discriminatedUnion('kind', [
-	StoredFileSchema,
+	StoredFileSchema.extend({ editor: z.enum(['markdown-preview', 'text-editor']).optional() }),
 	z.strictObject({
 		kind: z.literal('change'),
 		left: StoredSideSchema.nullable(),
@@ -161,6 +161,7 @@ const StoredTabsSchema = z.strictObject({
 	workspaces: z.array(StoredWorkspaceSchema).max(MAXIMUM_STORED_WORKSPACES),
 });
 
+type StoredTab = z.output<typeof StoredTabSchema>;
 type StoredTabs = z.output<typeof StoredTabsSchema>;
 type StoredWorkspace = z.output<typeof StoredWorkspaceSchema>;
 
@@ -187,15 +188,21 @@ function writeStored(storage: FileRecordStorage, workspaces: readonly StoredWork
 	}
 }
 
+function tabSnapshotOf(stored: StoredTab): FileOverlaySnapshot['tabs']['tabs'][number] {
+	if (stored.kind !== 'file') return { input: stored };
+	const { editor, ...input } = stored;
+	return { editor, input };
+}
+
 function snapshotOf(stored: StoredWorkspace): FileOverlaySnapshot {
 	return {
 		kind: stored.mode,
 		restoreTier: stored.restoreTier,
 		tabs: {
 			activeIndex: stored.activeIndex,
-			inputs: stored.tabs,
 			previewIndex: stored.previewIndex,
 			stickyCount: stored.stickyCount,
+			tabs: stored.tabs.map(tabSnapshotOf),
 		},
 		tier: stored.tier,
 	};
@@ -216,7 +223,9 @@ function entryOf(
 		previewIndex: snapshot.tabs.previewIndex,
 		restoreTier: snapshot.restoreTier,
 		stickyCount: snapshot.tabs.stickyCount,
-		tabs: snapshot.tabs.inputs,
+		tabs: snapshot.tabs.tabs.map(({ editor, input }) =>
+			input.kind === 'file' ? { ...input, editor } : input,
+		),
 		tier: snapshot.tier,
 	});
 	return result.success ? result.data : null;

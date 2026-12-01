@@ -89,7 +89,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | What the find widgets' boxes held                     | Per Workspace                            | `orchbee:code-editor:find-history:v1`                                                      |
 | Tree expansion                                        | Per Workspace, keyed by absolute path    | `orchbee:file-explorer:expanded-folders:v1`                                                |
 | Tree selection, focus, scroll                         | Per Workspace and root                   | Memory                                                                                     |
-| Overlay mode, tier, tabs, active tab                  | Per Workspace                            | `orchbee:file-overlay:tabs:v1`; MRU, the reopen stack and the selected tabs stay in memory |
+| Overlay mode, tier, tabs, their editors, active tab   | Per Workspace                            | `orchbee:file-overlay:tabs:v1`; MRU, the reopen stack and the selected tabs stay in memory |
 | Where each tab was left: selections, scroll, zoom     | Per Workspace, by tab                    | `orchbee:file-overlay:tab-positions:v1`                                                    |
 | Picture-in-picture position                           | Global                                   | `orchbee:file-overlay:pip-position:v1`                                                     |
 | How diffs show                                        | Global                                   | `orchbee:file-overlay:diff-view:v1`                                                        |

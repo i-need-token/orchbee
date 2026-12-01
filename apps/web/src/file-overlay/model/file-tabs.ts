@@ -16,12 +16,17 @@ import type {
 /** How many closed tabs Reopen Closed Editor remembers, as VS Code's history does. */
 const MAXIMUM_CLOSED_TABS = 20;
 
+/** An editor the person chose for a tab's file in place of the one its name opens in. */
+export type FileTabChosenEditor = 'markdown-preview' | 'text-editor';
+
 export interface FileTab {
 	/**
 	 * Its file is gone from disk while its content keeps the text, as VS Code's orphaned file, which
 	 * only its label shows.
 	 */
 	readonly deleted: boolean;
+	/** The editor the person chose for its file; absent for the one the file's name opens in. */
+	readonly editor?: FileTabChosenEditor | undefined;
 	/** Its kind with its sides' keys and Git references, so a file's text and diff tabs coexist. */
 	readonly id: string;
 	readonly input: FileTabInput;
@@ -33,6 +38,7 @@ export interface FileTab {
 
 /** A closed tab that Reopen Closed Editor brings back pinned, where it was if that still fits. */
 interface ClosedFileTab {
+	readonly editor: FileTabChosenEditor | undefined;
 	readonly id: string;
 	readonly index: number;
 	readonly input: FileTabInput;
@@ -120,6 +126,12 @@ export type FileTabsEvent =
 	 * places. Another tab that shows the same closes.
 	 */
 	| { readonly id: string; readonly input: FileTabChange; readonly type: 'diff-replaced' }
+	/** The person chose the editor that shows a tab's file, or with null the one its name opens in. */
+	| {
+			readonly editor: FileTabChosenEditor | null;
+			readonly id: string;
+			readonly type: 'editor-chosen';
+	  }
 	/** Saving after Save All finished; the tabs that failed to save stay open. */
 	| { readonly failedIds: readonly string[]; readonly type: 'close-saved' }
 	/**
@@ -163,10 +175,11 @@ export type FileTabsEvent =
 	  }
 	/**
 	 * A tab whose unsaved edits outlived the overlay that showed it comes back in the place it had,
-	 * unless it is open, and becomes active only if it was.
+	 * unless it is open, and becomes active only if it was. It takes the editor where it has none.
 	 */
 	| {
 			readonly active: boolean;
+			readonly editor?: FileTabChosenEditor | undefined;
 			readonly index: number;
 			readonly input: Extract<
 				FileTabInput,
@@ -542,7 +555,7 @@ function remove(draft: FileTabsDraft, id: string, pickNext: boolean): ClosedFile
 	if (pending?.ids.includes(id) === true) {
 		draft.pendingClose = { ...pending, ids: pending.ids.filter((other) => other !== id) };
 	}
-	return { id, index, input: tab.input, sticky };
+	return { editor: tab.editor, id, index, input: tab.input, sticky };
 }
 
 /** Moves a tab within the row, which makes it sticky or not by the side of the boundary it lands. */
@@ -596,6 +609,8 @@ function remember(draft: FileTabsDraft, batch: readonly ClosedFileTab[]): void {
 }
 
 interface OpenOptions {
+	/** The editor a tab that is not open shows its file in. */
+	readonly editor?: FileTabChosenEditor | undefined;
 	/** Where the tab goes, or null for right of the active tab. */
 	readonly index: number | null;
 	readonly pinned: boolean;
@@ -655,7 +670,7 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 		draft.stickyCount += 1;
 		if (!isStickyIndex(draft, target)) target = draft.stickyCount - 1;
 	}
-	const tab: FileTab = { deleted: false, id, input, unsaved: false };
+	const tab: FileTab = { deleted: false, editor: options.editor, id, input, unsaved: false };
 	const replaced = pinned ? null : draft.previewId;
 	if (replaced === null) {
 		insert(draft, target, tab);
@@ -875,10 +890,10 @@ function requestClose(draft: FileTabsDraft, target: FileTabCloseTarget): readonl
 }
 
 /**
- * Reopens the last batch of closed tabs pinned, each at its old place when that keeps its
- * stickiness, and activates the tab that closed last, as VS Code's batch reopen ends. They reopen
- * last closed first, so each place is the one recorded when it closed and the row comes back as it
- * was. Opening a tab drops it from the batches, so every remembered tab is closed.
+ * Reopens the last batch of closed tabs pinned, each in the editor the person chose for it and at its
+ * old place when that keeps its stickiness, and activates the tab that closed last, as VS Code's batch
+ * reopen ends. They reopen last closed first, so each place is the one recorded when it closed and the
+ * row comes back as it was. Opening a tab drops it from the batches, so every remembered tab is closed.
  */
 function reopen(draft: FileTabsDraft): void {
 	const batch = draft.closed.pop() ?? [];
@@ -887,6 +902,7 @@ function reopen(draft: FileTabsDraft): void {
 		if (entry === undefined) continue;
 		const fits = entry.sticky === isStickyIndex(draft, entry.index);
 		open(draft, entry.input, {
+			editor: entry.editor,
 			index: fits ? entry.index : null,
 			pinned: true,
 			sticky: entry.sticky,
@@ -899,16 +915,19 @@ function reopen(draft: FileTabsDraft): void {
 /** Brings back a tab with unsaved edits, which are never a preview's. */
 function restore(
 	draft: FileTabsDraft,
-	input: FileTabInput,
-	{ active, index, sticky }: { active: boolean; index: number; sticky: boolean },
+	{ active, editor, index, input, sticky }: Extract<FileTabsEvent, { type: 'tab-restored' }>,
 ): void {
 	const id = fileTabId(input);
-	if (indexOfTab(draft, id) < 0) {
+	const openIndex = indexOfTab(draft, id);
+	const existing = draft.tabs[openIndex];
+	if (existing === undefined) {
 		forget(draft, id);
 		const { stickyCount } = draft;
 		const at = sticky ? Math.min(index, stickyCount) : Math.max(index, stickyCount);
-		insert(draft, at, { deleted: false, id, input, unsaved: true });
+		insert(draft, at, { deleted: false, editor, id, input, unsaved: true });
 		if (sticky) draft.stickyCount += 1;
+	} else if (editor !== undefined && existing.editor === undefined) {
+		draft.tabs[openIndex] = { ...existing, editor };
 	}
 	pin(draft, id);
 	if (active || draft.activeId === null) activate(draft, id);
@@ -965,6 +984,13 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 		case 'diff-replaced':
 			replaceDiff(draft, event.id, event.input);
 			break;
+		case 'editor-chosen': {
+			const index = indexOfTab(draft, event.id);
+			const tab = draft.tabs[index];
+			const editor = event.editor ?? undefined;
+			if (tab !== undefined && tab.editor !== editor) draft.tabs[index] = { ...tab, editor };
+			break;
+		}
 		case 'markdown-preview-changed':
 			changeMarkdownPreview(draft, event.id, event.input);
 			break;
@@ -987,7 +1013,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			if (indexOfTab(draft, event.id) >= 0) select(draft, event.id, event.selection);
 			break;
 		case 'tab-restored':
-			restore(draft, event.input, event);
+			restore(draft, event);
 			break;
 		case 'tab-stuck':
 			stick(draft, event.id);
@@ -1055,16 +1081,23 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 	return { effects, tabs: settle(draft, tabs) };
 }
 
+/** What a later run restores a tab with. */
+interface FileTabSnapshot {
+	/** The editor the person chose for its file; absent for the one the file's name opens in. */
+	readonly editor?: FileTabChosenEditor | undefined;
+	readonly input: FileTabRestorableInput;
+}
+
 /**
  * What a Workspace's tabs keep from one run to the next: the row of restorable tabs with its active,
  * preview and sticky tabs. The recent order, unsaved edits and Reopen Closed Editor stay in memory.
  */
 export interface FileTabsSnapshot {
 	readonly activeIndex: number;
-	/** The row, left to right. */
-	readonly inputs: readonly FileTabRestorableInput[];
 	readonly previewIndex: number | null;
 	readonly stickyCount: number;
+	/** The row, left to right. */
+	readonly tabs: readonly FileTabSnapshot[];
 }
 
 function isRestorableSide(side: FileTabSide): side is FileTabRestorableSide {
@@ -1102,15 +1135,15 @@ function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
  * most recent of them active; null without any.
  */
 export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapshot | null {
-	const inputs = new Map<string, FileTabRestorableInput>();
-	for (const { id, input } of tabs.tabs) {
+	const snapshots = new Map<string, FileTabSnapshot>();
+	for (const { editor, id, input } of tabs.tabs) {
 		const restorable = restorableInput(input);
-		if (restorable !== null) inputs.set(id, restorable);
+		if (restorable !== null) snapshots.set(id, { editor, input: restorable });
 	}
-	const kept = new Set(tabs.recent.filter((id) => inputs.has(id)).slice(0, limit));
+	const kept = new Set(tabs.recent.filter((id) => snapshots.has(id)).slice(0, limit));
 	const row = tabs.tabs.flatMap(({ id }) => {
-		const input = kept.has(id) ? inputs.get(id) : undefined;
-		return input === undefined ? [] : [{ id, input }];
+		const snapshot = kept.has(id) ? snapshots.get(id) : undefined;
+		return snapshot === undefined ? [] : [{ id, snapshot }];
 	});
 	const activeId = tabs.recent.find((id) => kept.has(id));
 	const activeIndex = row.findIndex((tab) => tab.id === activeId);
@@ -1118,9 +1151,9 @@ export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapsho
 	const previewIndex = row.findIndex((tab) => tab.id === tabs.previewId);
 	return {
 		activeIndex,
-		inputs: row.map((tab) => tab.input),
 		previewIndex: previewIndex < 0 ? null : previewIndex,
 		stickyCount: tabs.tabs.slice(0, tabs.stickyCount).filter((tab) => kept.has(tab.id)).length,
+		tabs: row.map((tab) => tab.snapshot),
 	};
 }
 
@@ -1129,8 +1162,14 @@ export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapsho
  * order; null for a snapshot that breaks the row's rules.
  */
 export function restoreFileTabs(snapshot: FileTabsSnapshot): FileTabs | null {
-	const tabs = snapshot.inputs.map(
-		(input): FileTab => ({ deleted: false, id: fileTabId(input), input, unsaved: false }),
+	const tabs = snapshot.tabs.map(
+		({ editor, input }): FileTab => ({
+			deleted: false,
+			editor,
+			id: fileTabId(input),
+			input,
+			unsaved: false,
+		}),
 	);
 	const ids = tabs.map((tab) => tab.id);
 	const { activeIndex, previewIndex, stickyCount } = snapshot;

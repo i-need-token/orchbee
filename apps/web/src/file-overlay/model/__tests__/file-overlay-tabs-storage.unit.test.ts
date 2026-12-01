@@ -171,6 +171,26 @@ describe('file overlay tabs storage', () => {
 		]);
 	});
 
+	it('brings back the editors chosen for files', () => {
+		const { storage } = memoryStorage();
+		const id = workspaceId(1);
+		changed(storage, id, [
+			opened('/w/a.md'),
+			{ editor: 'markdown-preview', id: 'file:/w/a.md', type: 'editor-chosen' },
+			opened('/w/b.svg'),
+			{ editor: 'text-editor', id: 'file:/w/b.svg', type: 'editor-chosen' },
+			opened('/w/c.svg'),
+		]);
+
+		const restored = readFileOverlayTabs(storage, id, true)?.tabs.tabs;
+
+		expect(restored?.map((tab) => tab.editor)).toEqual([
+			'markdown-preview',
+			'text-editor',
+			undefined,
+		]);
+	});
+
 	it('restores a left-expand tier at the default tier in a window that does not offer it', () => {
 		const { storage } = memoryStorage();
 		const id = workspaceId(1);
