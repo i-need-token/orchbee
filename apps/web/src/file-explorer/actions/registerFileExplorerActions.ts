@@ -19,6 +19,7 @@ import { searchFolderIncludes } from '../../file-search';
 import {
 	filePathKey,
 	filePathParent,
+	relativeFilePath,
 	type DesktopLocalFileHost,
 	type FilePathRules,
 	type FileWorkspaceSession,
@@ -27,7 +28,6 @@ import { isMarkdownPath } from '../../markdown-preview';
 import { canOpenExplorerItem } from '../model/canOpenExplorerItem';
 import type { ExplorerItem } from '../model/explorer-item';
 import { explorerContext } from '../model/explorerContext';
-import { explorerRelativePath } from '../model/explorerRelativePath';
 import type { ExplorerTree, ExplorerTreeState } from '../model/ExplorerTree';
 import { hasExpandedFolder } from '../model/hasExpandedFolder';
 import type { ExplorerClipboard } from '../types/explorer-clipboard';
@@ -443,7 +443,7 @@ export function registerFileExplorerActions({
 				getAvailability: rowAvailability,
 				handler: {
 					execute: () =>
-						copy((item, shown) => explorerRelativePath(item.path, shown.root, shown.rules)),
+						copy((item, shown) => relativeFilePath(item.path, shown.root, shown.rules)),
 				},
 				// VS Code parity: copyRelativeFilePath.
 				id: FILE_EXPLORER_ACTION_IDS.copyRelativePath,

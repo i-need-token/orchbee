@@ -8,6 +8,7 @@ import type {
 import {
 	fileExplorerMessages,
 	fileOverlayMessages,
+	fileSearchMessages,
 	markdownPreviewMessages,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
@@ -27,11 +28,16 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
+	| typeof WORKBENCH_ACTION_IDS.copyFileOverlayTabPath
+	| typeof WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.openFileOverlayTabPreview
 	| typeof WORKBENCH_ACTION_IDS.pinFileOverlayTab
+	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer
 	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS
 	| typeof WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges
+	| typeof WORKBENCH_ACTION_IDS.saveFileOverlayTab
+	| typeof WORKBENCH_ACTION_IDS.saveFileOverlayTabAs
 	| typeof WORKBENCH_ACTION_IDS.unpinFileOverlayTab;
 
 /** The menus' Actions that act on the whole row. */
@@ -47,6 +53,8 @@ type FileOverlayMenuItem =
 			readonly actionId: FileOverlayTabMenuActionId;
 			readonly label: MessageDescriptor;
 			readonly target: 'tab';
+			/** Shows only for a tab with unsaved edits, whose Action its keys run on any tab. */
+			readonly unsavedOnly?: true;
 	  }
 	| {
 			readonly actionId: FileOverlayRowMenuActionId;
@@ -99,6 +107,38 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 		],
 	},
 	{
+		id: '1_close_save',
+		items: [
+			{
+				actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTab,
+				label: fileOverlayMessages.save,
+				target: 'tab',
+				unsavedOnly: true,
+			},
+			{
+				actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
+				label: fileOverlayMessages.saveAs,
+				target: 'tab',
+				unsavedOnly: true,
+			},
+		],
+	},
+	{
+		id: '1_cutcopypaste',
+		items: [
+			{
+				actionId: WORKBENCH_ACTION_IDS.copyFileOverlayTabPath,
+				label: fileExplorerMessages.copyPath,
+				target: 'tab',
+			},
+			{
+				actionId: WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath,
+				label: fileExplorerMessages.copyRelativePath,
+				target: 'tab',
+			},
+		],
+	},
+	{
 		id: '1_open',
 		items: [
 			{
@@ -114,6 +154,11 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 			{
 				actionId: WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
 				label: fileExplorerMessages.revealInOS,
+				target: 'tab',
+			},
+			{
+				actionId: WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer,
+				label: fileSearchMessages.revealInExplorer,
 				target: 'tab',
 			},
 		],
@@ -234,6 +279,8 @@ interface FileOverlayMenuOptions {
 	 */
 	readonly tabId: string | null;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
+	/** Whether that tab holds unsaved edits. */
+	readonly unsaved: boolean;
 	/** The Workspace whose overlay shows the tab. */
 	readonly workspaceId: string;
 }
@@ -252,6 +299,7 @@ function commandOf(
 		shortcutLabelForAction,
 		tabId,
 		typedRuntime,
+		unsaved,
 		workspaceId,
 	}: FileOverlayMenuOptions,
 ): FileOverlayMenuCommand | null {
@@ -262,7 +310,7 @@ function commandOf(
 		readonly values: ActionMessageDescriptor['values'];
 	} | null = null;
 	if (item.target === 'tab') {
-		if (tabId === null) return null;
+		if (tabId === null || (item.unsavedOnly === true && !unsaved)) return null;
 		const input = { tabId, workspaceId };
 		const resolved = typedRuntime.resolveAction(item.actionId, input, invocation);
 		if (resolved !== null && resolved.availability.kind !== 'hidden') {

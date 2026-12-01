@@ -32,6 +32,7 @@ const WORKSPACE = 'workspace';
 /** What VS Code's menu knows of the item it is for and of the Explorer's clipboard. */
 type MenuContext = Readonly<Record<VSCodeContextKey, boolean>> & {
 	readonly resourceLangId: 'markdown' | 'plaintext';
+	readonly resourceScheme: 'file';
 };
 
 /** A menu's target, and the row a right click asks for it with. */
@@ -104,6 +105,7 @@ function contextOf({ clicked, target }: MenuRequest): MenuContext {
 		fileCopied: false,
 		isFileSystemResource: true,
 		resourceLangId: clicked?.endsWith('.md') === true ? 'markdown' : 'plaintext',
+		resourceScheme: 'file',
 		resourceSet: true,
 	};
 }

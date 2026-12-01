@@ -504,6 +504,7 @@ export function useWorkbenchFileOverlay({
 		shortcutLabelForAction,
 		tabId,
 		typedRuntime,
+		unsaved: store?.state.getState().tabs.tabs.find((tab) => tab.id === tabId)?.unsaved === true,
 		workspaceId: shownWorkspaceId,
 	});
 	const tabMenu = useMemoizedFn((tabId: string): readonly FileOverlayMenuEntry[] =>

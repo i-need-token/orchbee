@@ -672,7 +672,7 @@ export function Workbench({
 						quickInput={fileBarView.quickInput}
 						reportActionOutcome={view.reportActionOutcome}
 						returnToTerminal={view.returnToTerminal}
-						revealInExplorer={fileBarContent.revealInExplorer}
+						revealInExplorer={fileBarView.fileBar.revealInExplorer}
 						rowMenu={fileBarContent.rowMenu}
 						searchEditors={fileBarView.searchEditors}
 						searchFind={fileBarContent.searchFind}

@@ -102,8 +102,6 @@ interface WorkbenchFileBarContent {
 	readonly label: string;
 	/** Selecting a view's toggle in the column. */
 	readonly onSelectView: (view: FileBarViewId) => void;
-	/** Shows the Explorer with a file selected: Reveal in Explorer View. */
-	readonly revealInExplorer: (resource: FileResource) => void;
 	/** The toggles row's menu as it opens. */
 	readonly rowMenu: () => readonly FileBarRowMenuEntry[];
 	/** Shows the Search view searching the folders given as files to include: Find in Folder. */
@@ -230,6 +228,8 @@ export interface WorkbenchFileBarView {
 	readonly overlay: WorkbenchFileBarOverlay | null;
 	/** The side of the terminal area the File Bar takes, as the user's settings name it. */
 	readonly position: FileBarPosition;
+	/** Shows the Explorer with a file selected: Reveal in Explorer View. */
+	readonly revealInExplorer: (resource: FileResource) => void;
 	/**
 	 * Present from the load of the File Bar's chunk on, shown or hidden, so the Search view keeps what
 	 * it shows while the File Bar hides.
@@ -928,6 +928,7 @@ export function useWorkbenchFileBar({
 		moveCatcher: moveDrag.catcher,
 		onLayoutChanged,
 		position,
+		revealInExplorer,
 		search: loaded === null ? null : { createViews: loaded.createSearchViews, session },
 		toggle: toggleView,
 	};
@@ -940,7 +941,6 @@ export function useWorkbenchFileBar({
 		findInFolders,
 		label: intl.formatMessage(fileBarMessages.label),
 		onSelectView: selectView,
-		revealInExplorer,
 		rowMenu,
 		searchFind,
 		session,

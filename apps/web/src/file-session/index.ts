@@ -1,6 +1,12 @@
 export { FileSessionRegistry, type FileSessionHold } from './FileSessionRegistry';
 export type { FileResource } from './file-resource';
-export { filePathChild, filePathName, filePathParent, isFilePathWithin } from './file-paths';
+export {
+	filePathChild,
+	filePathName,
+	filePathParent,
+	isFilePathWithin,
+	relativeFilePath,
+} from './file-paths';
 export { filePathBatches } from './filePathBatches';
 export { filePathKey } from './filePathKey';
 export {

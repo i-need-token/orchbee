@@ -34,6 +34,16 @@ export function filePathChild(folder: string, name: string, rules: FilePathRules
 		: `${folder}${rules.separator}${name}`;
 }
 
+/**
+ * A path as VS Code's Copy Relative Path writes it in a folder opened on its own: below the root, in
+ * the machine's spelling, empty for the root itself, and whole for a path outside it.
+ */
+export function relativeFilePath(path: string, root: string, rules: FilePathRules): string {
+	if (!isFilePathWithin(path, root, rules)) return path;
+	const below = path.slice(root.length);
+	return below.startsWith(rules.separator) ? below.slice(rules.separator.length) : below;
+}
+
 /** Whether `path` is `ancestor` or lies below it, compared by the machine's rules. */
 export function isFilePathWithin(path: string, ancestor: string, rules: FilePathRules): boolean {
 	const key = filePathKey(path, rules);

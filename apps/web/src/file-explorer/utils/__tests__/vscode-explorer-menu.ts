@@ -7,8 +7,9 @@
  * The items stand in VS Code's menu order. An item Orchbee offers names its Action and keeps VS
  * Code's `when` over the context keys below; every other item names the reason it is left out or
  * the slice that adds it. Reveal in OS shows only for a file on the local disk, as every item here
- * is, in Desktop; it takes its Windows title, which sorts it as on a Mac; on Linux VS Code names it
- * Open Containing Folder, which sorts it before Open With.
+ * is, in Desktop, where Download shows for another machine's; it takes its Windows title, which
+ * sorts it as on a Mac; on Linux VS Code names it Open Containing Folder, which sorts it before Open
+ * With.
  *
  * MIT License
  *
@@ -46,6 +47,7 @@ export type VSCodeContextKey =
 
 export type VSCodeCondition =
 	| { readonly and: readonly VSCodeCondition[] }
+	| { readonly equals: 'file'; readonly key: 'resourceScheme' }
 	| { readonly equals: 'markdown'; readonly key: 'resourceLangId' }
 	| { readonly key: VSCodeContextKey }
 	| { readonly not: VSCodeCondition };
@@ -330,9 +332,11 @@ export const VSCODE_EXPLORER_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'explorer.download',
 		group: '5b_importexport',
-		orchbee: { kind: 'pending', slice: 'W5' },
+		orchbee: { action: 'file-explorer.items.download', kind: 'offered' },
 		order: 10,
 		title: 'Download...',
+		// In Desktop; Web's own conditions are left out.
+		when: { not: { equals: 'file', key: 'resourceScheme' } },
 	},
 	{
 		command: 'explorer.upload',

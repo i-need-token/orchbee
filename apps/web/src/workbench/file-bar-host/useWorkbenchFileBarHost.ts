@@ -28,6 +28,7 @@ import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
+import { useWorkbenchFileTabPaths } from './useWorkbenchFileTabPaths';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
 import { useWorkbenchLocalHistory } from './useWorkbenchLocalHistory';
 import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
@@ -213,6 +214,13 @@ export function useWorkbenchFileBarHost({
 	});
 	if (editorsShown !== (fileOverlay.host !== null)) setEditorsShown(fileOverlay.host !== null);
 	useWorkbenchCommitMessages({ fileOverlay, gitSessions });
+	useWorkbenchFileTabPaths({
+		actionScope: view.actionScope,
+		fileOverlay,
+		revealInExplorer: fileBar.revealInExplorer,
+		sessions,
+		workspaceId,
+	});
 	const gitSession = fileBar.gitSession?.session ?? null;
 	React.useEffect(
 		() => (gitSession === null ? undefined : gitSessions.show(gitSession)),

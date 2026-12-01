@@ -67,6 +67,14 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.tabs.compareWithSavedTitle',
 		'Title of the diff tab that Compare Active File with Saved opens, comparing a file’s content on disk, on the left, with its text in Orchbee, on the right. {name} is the file name.',
 	),
+	copyActivePath: message(
+		'fileOverlay.actions.copyActivePath',
+		'Action that copies the absolute path of the active file tab’s file to the clipboard, as VS Code’s Copy Path of Active File.',
+	),
+	copyActiveRelativePath: message(
+		'fileOverlay.actions.copyActiveRelativePath',
+		'Action that copies the path of the active file tab’s file below the Workspace’s root to the clipboard, as VS Code’s Copy Relative Path of Active File.',
+	),
 	deletedTabPath: message(
 		'fileOverlay.tabs.deletedPath',
 		'Tooltip of a file tab whose file is gone from disk while the tab keeps its text. {title} is the tab’s tooltip otherwise: the file’s full path, or that path marked as a preview.',
@@ -290,6 +298,10 @@ export const fileOverlayMessages = defineMessages({
 	revertErrorFailed: message(
 		'fileOverlay.revertError.failed',
 		'Error card shown when a file’s unsaved edits could not be dropped because its content on disk could not be read. {name} is the file name.',
+	),
+	revealActiveInExplorer: message(
+		'fileOverlay.actions.revealActiveInExplorer',
+		'Action that shows the File Bar’s Explorer with the active file tab’s file selected, as VS Code’s Reveal Active File in Explorer View.',
 	),
 	revertFile: message(
 		'fileOverlay.actions.revertFile',

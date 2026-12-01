@@ -37,12 +37,14 @@
  */
 type VSCodeContextKey =
 	| 'activeEditorCannotClose'
+	| 'activeEditorIsDirty'
 	| 'activeEditorIsLastInGroup'
 	| 'activeEditorIsNotPreview'
 	| 'activeEditorIsPinned'
 	| 'config.workbench.editor.enablePreview'
 	| 'editorPartModal'
 	| 'editorTabsVisible'
+	| 'isFileSystemResource'
 	| 'multipleEditorsSelectedInGroup';
 
 export type VSCodeCondition =
@@ -121,16 +123,19 @@ export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'workbench.action.files.save',
 		group: '1_close_save',
-		orchbee: { kind: 'pending', slice: 'W1' },
+		orchbee: { action: 'file-overlay.tab.save', kind: 'offered' },
 		order: 10,
 		title: 'Save',
+		when: { key: 'activeEditorIsDirty' },
 	},
 	{
 		command: 'workbench.action.files.saveAs',
 		group: '1_close_save',
-		orchbee: { kind: 'pending', slice: 'W3' },
+		orchbee: { action: 'file-overlay.tab.save-as', kind: 'offered' },
 		order: 20,
+		precondition: { not: { key: 'multipleEditorsSelectedInGroup' } },
 		title: 'Save As...',
+		when: { key: 'activeEditorIsDirty' },
 	},
 	{
 		command: 'compareSelected',
@@ -149,16 +154,18 @@ export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'copyFilePath',
 		group: '1_cutcopypaste',
-		orchbee: { kind: 'pending', slice: 'E3' },
+		orchbee: { action: 'file-overlay.tab.copy-path', kind: 'offered' },
 		order: 0,
 		title: 'Copy Path',
+		when: { key: 'isFileSystemResource' },
 	},
 	{
 		command: 'copyRelativeFilePath',
 		group: '1_cutcopypaste',
-		orchbee: { kind: 'pending', slice: 'E3' },
+		orchbee: { action: 'file-overlay.tab.copy-relative-path', kind: 'offered' },
 		order: 0,
 		title: 'Copy Relative Path',
+		when: { key: 'isFileSystemResource' },
 	},
 	{
 		command: 'breadcrumbs.copyPath',
@@ -261,9 +268,11 @@ export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'revealInExplorer',
 		group: '2_files',
-		orchbee: { kind: 'pending', slice: 'E3' },
+		orchbee: { action: 'file-overlay.tab.reveal-in-explorer', kind: 'offered' },
 		order: 1,
+		precondition: { not: { key: 'multipleEditorsSelectedInGroup' } },
 		title: 'Reveal in Explorer View',
+		when: { key: 'isFileSystemResource' },
 	},
 	{
 		command: 'revealInExplorer',

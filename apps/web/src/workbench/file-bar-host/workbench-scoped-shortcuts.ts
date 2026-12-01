@@ -221,6 +221,39 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.tab.reveal-in-os',
 	},
+	// VS Code's Copy Path and Copy Relative Path keys while an editor has the keys, on the standard
+	// platform its Windows ones; the Explorer's and the Search view's rows have their own. Then the
+	// keys of Copy Path of Active File.
+	fileTabCopyPath: {
+		actionId: WORKBENCH_ACTION_IDS.copyFileOverlayTabPath,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyC', ['alt', 'mod'])],
+			standard: [chord('KeyC', ['alt', 'shift'])],
+		},
+		name: { message: fileOverlayMessages.copyActivePath },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.copy-path',
+	},
+	fileTabCopyRelativePath: {
+		actionId: WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyC', ['alt', 'mod', 'shift'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyC', ['mod', 'shift'])],
+		},
+		name: { message: fileOverlayMessages.copyActiveRelativePath },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.copy-relative-path',
+	},
+	fileTabCopyActivePath: {
+		actionId: WORKBENCH_ACTION_IDS.copyFileOverlayTabPath,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyP', [])],
+			standard: [chord('KeyK', ['mod']), chord('KeyP', [])],
+		},
+		name: { message: fileOverlayMessages.copyActivePath },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.copy-path.p-key',
+	},
 	fileTabClose: {
 		actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTab,
 		defaults: {

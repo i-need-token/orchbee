@@ -112,6 +112,8 @@ export const WORKBENCH_ACTION_IDS = {
 	closeOtherFileOverlayTabs: 'file-overlay.tab.close-others',
 	closeSavedFileOverlayTabs: 'file-overlay.tab.close-saved',
 	compareFileOverlayTabWithSaved: 'file-overlay.tab.compare-with-saved',
+	copyFileOverlayTabPath: 'file-overlay.tab.copy-path',
+	copyFileOverlayTabRelativePath: 'file-overlay.tab.copy-relative-path',
 	keepFileOverlayTab: 'file-overlay.tab.keep',
 	moveFileOverlayTab: 'file-overlay.tab.move',
 	moveFileOverlayTabLeft: 'file-overlay.tab.move-left',
@@ -126,6 +128,7 @@ export const WORKBENCH_ACTION_IDS = {
 	quickOpenLeastRecentFileOverlayTab: 'file-overlay.tab.quick-open-least-recent',
 	quickOpenPreviousFileOverlayTab: 'file-overlay.tab.quick-open-previous',
 	reopenFileOverlayTab: 'file-overlay.tab.reopen',
+	revealFileOverlayTabInExplorer: 'file-overlay.tab.reveal-in-explorer',
 	revealFileOverlayTabInOS: 'file-overlay.tab.reveal-in-os',
 	revertFileOverlayTab: 'file-overlay.tab.revert',
 	saveAllFileOverlayTabs: 'file-overlay.tab.save-all',
@@ -444,6 +447,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.copyFileOverlayTabPath]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.openFileOverlayTabPreview]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.keepFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabMoveInput>;
@@ -466,6 +471,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.quickOpenLeastRecentFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.quickOpenPreviousFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.reopenFileOverlayTab]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.revertFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.saveAllFileOverlayTabs]: ActionSignature<void>;

@@ -1,15 +1,19 @@
 import {
 	ActionRuntime,
 	createTypedActionRuntime,
+	defineAction,
 	type ActionMessageDescriptor,
 } from '@orchbee/actions';
-import { createOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
+import { createOrchbeeIntl, fileOverlayMessages, type MessageDescriptor } from '@orchbee/i18n';
 import { describe, expect, it } from 'vitest';
 
 import { FileOverlayRegistry, fileTabPath, type FileOverlayMenuEntry } from '../../../file-overlay';
+import { FileSessionRegistry, MemoryFileSessionPort } from '../../../file-session';
 import { registerWorkbenchFileOverlayActions } from '../registerWorkbenchFileOverlayActions';
+import { registerWorkbenchFileTabPathActions } from '../registerWorkbenchFileTabPathActions';
 import {
 	WORKBENCH_ACTION_IDS,
+	workbenchFileOverlayTabInput,
 	type WorkbenchActionCatalog,
 } from '../../actions/workbench-action-ids';
 import { buildFileOverlayTitleActions, buildFileTabMenuEntries } from '../file-overlay-menus';
@@ -25,6 +29,7 @@ const WORKSPACE_ID = 'workspace-1';
 /** What VS Code's menus know of the tab they are for. */
 interface TabFacts {
 	readonly count: number;
+	readonly dirty: boolean;
 	readonly language: 'markdown' | 'typescript';
 	readonly last: boolean;
 	readonly preview: boolean;
@@ -72,6 +77,8 @@ function holds(condition: VSCodeCondition | undefined, facts: TabFacts): boolean
 		case 'editorPartModal':
 		case 'multipleEditorsSelectedInGroup':
 			return false;
+		case 'activeEditorIsDirty':
+			return facts.dirty;
 		case 'activeEditorIsLastInGroup':
 			return facts.last;
 		case 'activeEditorIsNotPreview':
@@ -80,6 +87,7 @@ function holds(condition: VSCodeCondition | undefined, facts: TabFacts): boolean
 			return facts.sticky;
 		case 'config.workbench.editor.enablePreview':
 		case 'editorTabsVisible':
+		case 'isFileSystemResource':
 			return true;
 	}
 }
@@ -115,7 +123,49 @@ function createHarness() {
 	const runtime = new ActionRuntime();
 	const scope = runtime.createScope('workbench');
 	const typedRuntime = createTypedActionRuntime<WorkbenchActionCatalog>(runtime);
+	const copied: string[] = [];
 	const revealed: string[] = [];
+	const sessions = new MemoryFileSessionPort();
+	sessions.setRoot(WORKSPACE_ID, '/work');
+	registerWorkbenchFileTabPathActions({
+		clipboard: {
+			writeText: (text) => {
+				copied.push(text);
+				return Promise.resolve();
+			},
+		},
+		revealInExplorer: ({ path }) => revealed.push(`explorer ${path}`),
+		scope,
+		sessions: new FileSessionRegistry(sessions),
+		tabOf: (id) => {
+			const { activeId, tabs } = store.state.getState().tabs;
+			return tabs.find((tab) => tab.id === (id ?? activeId));
+		},
+		typedRuntime,
+		workspaceId: WORKSPACE_ID,
+	});
+	// The overlay's saves register these, offered for every tab whose text they can save.
+	for (const id of [
+		WORKBENCH_ACTION_IDS.saveFileOverlayTab,
+		WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
+	] as const) {
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: { id: 'file', title: fileOverlayMessages.categoryFile },
+				execution: {
+					concurrency: 'parallel',
+					concurrencyKey: () => 'save',
+					mode: 'foreground',
+				},
+				getAvailability: () => ({ kind: 'enabled' }),
+				handler: { execute: () => ({ kind: 'completed' }) },
+				id,
+				input: workbenchFileOverlayTabInput,
+				title: fileOverlayMessages.save,
+			}),
+		);
+	}
 	registerWorkbenchFileOverlayActions({
 		dispatch: (event) => {
 			store.dispatch(event);
@@ -126,7 +176,7 @@ function createHarness() {
 		// Desktop's file manager on Windows, whose name VS Code's titles below carry.
 		localFileHost: {
 			arrivingPaths: () => Promise.resolve(null),
-			reveal: (path) => revealed.push(path),
+			reveal: (path) => revealed.push(`system ${path}`),
 			saveAs: () => Promise.resolve(null),
 			system: 'windows',
 		},
@@ -155,9 +205,11 @@ function createHarness() {
 		shortcutLabelForAction: () => undefined,
 		tabId,
 		typedRuntime,
+		unsaved: store.state.getState().tabs.tabs.find((tab) => tab.id === tabId)?.unsaved === true,
 		workspaceId: WORKSPACE_ID,
 	});
 	return {
+		copied,
 		menu: (tabId: string) => buildFileTabMenuEntries(options(tabId)),
 		revealed,
 		runs,
@@ -167,8 +219,8 @@ function createHarness() {
 }
 
 /**
- * Every row of up to three tabs, each opened in preview or not, with any count pinned, and each tab
- * of the row with what VS Code's menus know of it.
+ * Every row of up to three tabs, each opened in preview or not and with unsaved edits or not, with any
+ * count pinned, and each tab of the row with what VS Code's menus know of it.
  */
 function* everyTab(): Generator<{
 	readonly facts: TabFacts;
@@ -176,7 +228,9 @@ function* everyTab(): Generator<{
 	readonly tabId: string;
 }> {
 	for (let count = 1; count <= 3; count += 1) {
-		for (let previewMask = 0; previewMask < 2 ** count; previewMask += 1) {
+		for (let mask = 0; mask < 4 ** count; mask += 1) {
+			const previewMask = mask % 2 ** count;
+			const dirtyMask = Math.floor(mask / 2 ** count);
 			for (let stickyCount = 0; stickyCount <= count; stickyCount += 1) {
 				const harness = createHarness();
 				const { store } = harness;
@@ -188,6 +242,11 @@ function* everyTab(): Generator<{
 						type: 'file-opened',
 					});
 				}
+				for (const [index, tab] of store.state.getState().tabs.tabs.entries()) {
+					if ((dirtyMask & (1 << index)) !== 0) {
+						store.dispatch({ id: tab.id, type: 'unsaved-changed', unsaved: true });
+					}
+				}
 				for (const tab of store.state.getState().tabs.tabs.slice(0, stickyCount)) {
 					store.dispatch({ id: tab.id, type: 'tab-stuck' });
 				}
@@ -195,6 +254,7 @@ function* everyTab(): Generator<{
 				for (const [index, tab] of tabs.tabs.entries()) {
 					const facts: TabFacts = {
 						count: tabs.tabs.length,
+						dirty: tab.unsaved,
 						language: fileTabPath(tab.input).endsWith('.md') ? 'markdown' : 'typescript',
 						last: index === tabs.tabs.length - 1,
 						preview: tab.id === tabs.previewId,
@@ -262,26 +322,39 @@ describe('file overlay menus', () => {
 	});
 
 	it('acts on the tab right-clicked, not the active one', async () => {
-		const { menu, revealed, runs, store } = createHarness();
-		for (const path of ['/a.ts', '/b.ts', '/c.ts']) {
+		const { copied, menu, revealed, runs, store } = createHarness();
+		for (const path of ['/work/src/a.ts', '/b.ts', '/work/c.ts']) {
 			store.dispatch({
 				input: { kind: 'file', resource: { key: path, path } },
 				preview: false,
 				type: 'file-opened',
 			});
 		}
-		const [first] = store.state.getState().tabs.tabs;
-		for (const id of [
-			WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
-			WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs,
-		]) {
-			const entry = menu(first?.id ?? '').find((candidate) => candidate.id === id);
+		const [first, outside] = store.state.getState().tabs.tabs;
+		const choose = async (tabId: string | undefined, id: string) => {
+			const entry = menu(tabId ?? '').find((candidate) => candidate.id === id);
 			if (entry?.kind === 'command') entry.run();
 			await Promise.all(runs);
+		};
+		for (const tab of [first, outside]) {
+			for (const id of [
+				WORKBENCH_ACTION_IDS.copyFileOverlayTabPath,
+				WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath,
+				WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer,
+				WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS,
+			]) {
+				await choose(tab?.id, id);
+			}
 		}
+		await choose(first?.id, WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs);
 		expect({
+			copied,
 			revealed,
 			tabs: store.state.getState().tabs.tabs.map((tab) => fileTabPath(tab.input)),
-		}).toEqual({ revealed: ['/a.ts'], tabs: ['/a.ts'] });
+		}).toEqual({
+			copied: ['/work/src/a.ts', 'src/a.ts', '/b.ts', '/b.ts'],
+			revealed: ['explorer /work/src/a.ts', 'system /work/src/a.ts', 'system /b.ts'],
+			tabs: ['/work/src/a.ts'],
+		});
 	});
 });
