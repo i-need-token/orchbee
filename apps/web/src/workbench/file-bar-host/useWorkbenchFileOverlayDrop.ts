@@ -2,6 +2,7 @@ import type { ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
+import type { FileDragFile } from '../../file-drag';
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import {
 	filePathKey,
@@ -53,10 +54,15 @@ export function useWorkbenchFileOverlayDrop({
 	workspaceId,
 }: UseWorkbenchFileOverlayDropOptions): PointerDropTarget | null {
 	const openPinned = useMemoizedFn(
-		(paths: readonly string[], rules: FilePathRules, droppedIn: string, grant?: 'os-open') => {
-			const [first] = paths;
+		(
+			files: readonly FileDragFile[],
+			rules: FilePathRules,
+			droppedIn: string,
+			grant?: 'os-open',
+		) => {
+			const [first] = files;
 			if (first === undefined) return;
-			const open = (path: string, focus: boolean): void => {
+			const open = ({ path, selection }: FileDragFile, focus: boolean): void => {
 				reportActionOutcome('pointer', () =>
 					openFile(
 						{
@@ -64,13 +70,14 @@ export function useWorkbenchFileOverlayDrop({
 							grant,
 							preview: false,
 							resource: { key: filePathKey(path, rules), path },
+							...(selection === undefined ? {} : { selection }),
 							workspaceId: droppedIn,
 						},
 						{ scope: actionScope, source: 'pointer' },
 					),
 				);
 			};
-			if (paths.length > 1) for (const path of paths) open(path, false);
+			if (files.length > 1) for (const file of files) open(file, false);
 			open(first, true);
 		},
 	);
@@ -79,12 +86,13 @@ export function useWorkbenchFileOverlayDrop({
 		const places = droppedFilePlaces(transfer);
 		const arriving = await localFileHost.arrivingPaths();
 		const paths = places.map((place) => arriving?.[place] ?? '').filter((path) => path !== '');
-		if (paths.length === 0) return;
+		const files = paths.map((path) => ({ path }));
+		if (files.length === 0) return;
 		focusWindow();
 		const hold = sessions.hold(workspaceId);
 		try {
 			const rules = await readFilePathRules(hold.session, new AbortController().signal);
-			if (rules !== null) openPinned(paths, rules, workspaceId, 'os-open');
+			if (rules !== null) openPinned(files, rules, workspaceId, 'os-open');
 		} finally {
 			hold.release();
 		}

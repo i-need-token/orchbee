@@ -27,6 +27,7 @@ import { SearchMessages } from './components/search-messages/SearchMessages';
 import { SearchResultRow } from './components/search-result-row/SearchResultRow';
 import { useSearchActions } from './hooks/useSearchActions';
 import { useSearchDismiss } from './hooks/useSearchDismiss';
+import { useSearchDrag } from './hooks/useSearchDrag';
 import { useSearchFind } from './hooks/useSearchFind';
 import { useSearchFocus } from './hooks/useSearchFocus';
 import { useSearchGlobs } from './hooks/useSearchGlobs';
@@ -106,7 +107,7 @@ function withKey(label: string, key: string | undefined): string {
  * the messages that count the results, say why there are none or what Replace All replaced, and the
  * results, which stream in as the search finds them, the open tabs' text first, and open a match in
  * the file overlay at its place, also as the keys move the selection along. Rows can be dismissed,
- * copied, and narrow the search from their menu, and while the replace box shows over results, they
+ * copied and dragged, and narrow the search from their menu, and while the replace box shows, they
  * show what replaces each match and offer Replace or Replace All. The results open in a search editor
  * too, as does an empty one for the files the boxes name. Escape stops a running search, and once
  * nothing runs gives the keys back to the current terminal. VS Code's keys move between the boxes
@@ -212,6 +213,7 @@ export function SearchView({
 		state,
 		terminals,
 	});
+	const dragAndDrop = useSearchDrag(rules, session?.workspaceId ?? null);
 	const menu = useSearchMenu({
 		actions,
 		report: reportActionOutcome,
@@ -432,6 +434,7 @@ export function SearchView({
 					{resultsTree.model === null ? null : (
 						<VirtualTreeMenu menu={menu}>
 							<VirtualTree
+								dragAndDrop={dragAndDrop}
 								keyboardScope={treeKeyboardScope}
 								label={treeLabel}
 								model={resultsTree.model}

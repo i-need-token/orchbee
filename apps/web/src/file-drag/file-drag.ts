@@ -1,10 +1,24 @@
 import type { FilePathRules } from '../file-session';
 import { PointerDragKind } from '../pointer-drag';
 
+/** A file that a drag carries. */
+export interface FileDragFile {
+	readonly path: string;
+	/** What it opens with selected, its lines and columns from 1, as a match of a search. */
+	readonly selection?:
+		| {
+				readonly endColumn: number;
+				readonly endLineNumber: number;
+				readonly startColumn: number;
+				readonly startLineNumber: number;
+		  }
+		| undefined;
+}
+
 /** What a drag of files and folders from the File Bar's views carries. */
 export interface FileDrag {
 	/** Those of them that are files, which the file overlay opens. */
-	readonly files: readonly string[];
+	readonly files: readonly FileDragFile[];
 	/** The files and folders, as absolute paths in their machine's spelling, in their view's order. */
 	readonly paths: readonly string[];
 	/** How the machine that holds them spells and compares paths. */

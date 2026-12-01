@@ -72,7 +72,7 @@ export function useExplorerDrag({
 			const items = rows.map((row) => row.element);
 			const [first] = items;
 			const carried: FileDrag = {
-				files: items.filter(canOpenExplorerItem).map((item) => item.path),
+				files: items.filter(canOpenExplorerItem).map(({ path }) => ({ path })),
 				paths: items.map((item) => item.path),
 				rules,
 				workspaceId,
