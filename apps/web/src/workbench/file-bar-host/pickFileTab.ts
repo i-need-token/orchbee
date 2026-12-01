@@ -1,10 +1,12 @@
 import { fileOverlayMessages, type IntlShape } from '@orchbee/i18n';
 
 import {
+	fileTabFolder,
 	fileTabIcon,
 	fileTabName,
 	fileTabPath,
 	splitFileTabPath,
+	type FileOverlayPlace,
 	type FileOverlayState,
 	type FileOverlayStore,
 } from '../../file-overlay';
@@ -25,6 +27,8 @@ interface PickFileTabOptions extends FileTabPickOptions {
 	/** Closes a tab as its button does, which may ask about its unsaved edits. */
 	readonly closeTab: (tabId: string) => void;
 	readonly intl: IntlShape;
+	/** Where the Workspace's files are now; null while it is not known. */
+	readonly place: () => FileOverlayPlace | null;
 	readonly quickInput: Pick<WorkbenchQuickInputSessions, 'pick'>;
 	readonly state: FileOverlayStore['state'];
 }
@@ -36,11 +40,19 @@ function tabsInOrder({ recent, tabs }: FileTabs, order: FileTabPickOptions['orde
 	return order === 'recent' ? [...recent] : tabs.map(({ id }) => id);
 }
 
-/** A tab by its file's name, icon and folder, what is no file by its own, the preview in italics. */
-function tabEntry(tab: FileTab, preview: boolean, intl: IntlShape): FileTabEntry {
+/**
+ * A tab by its file's name, icon and folder, or what is no file by its own name and icon, the preview
+ * in italics.
+ */
+function tabEntry(
+	tab: FileTab,
+	preview: boolean,
+	place: FileOverlayPlace | null,
+	intl: IntlShape,
+): FileTabEntry {
 	const { id, input, unsaved } = tab;
 	const path = fileTabPath(input);
-	const { folder, name } = splitFileTabPath(path);
+	const { name } = splitFileTabPath(path);
 	const icon = fileTabIcon(input);
 	return {
 		buttons: [
@@ -50,7 +62,7 @@ function tabEntry(tab: FileTab, preview: boolean, intl: IntlShape): FileTabEntry
 				label: intl.formatMessage(fileOverlayMessages.closeEditor),
 			},
 		],
-		description: folder,
+		description: icon === null ? fileTabFolder(path, place) : '',
 		icon: icon === null ? { kind: 'file', name, path } : { kind: 'product', name: icon },
 		id,
 		italic: preview,
@@ -97,6 +109,7 @@ export async function pickFileTab({
 	inBackground,
 	intl,
 	order,
+	place,
 	quickInput,
 	quickNavigate,
 	signal,
@@ -107,7 +120,7 @@ export async function pickFileTab({
 		const { previewId, tabs } = state.getState().tabs;
 		return ids.flatMap((id) => {
 			const tab = tabs.find((candidate) => candidate.id === id);
-			return tab === undefined ? [] : [tabEntry(tab, id === previewId, intl)];
+			return tab === undefined ? [] : [tabEntry(tab, id === previewId, place(), intl)];
 		});
 	};
 	const outcome = await quickInput.pick<string>({

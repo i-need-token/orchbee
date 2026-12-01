@@ -4,6 +4,7 @@ import type { FileTabInput } from '../../../../../../../../file-tab-inputs';
 import {
 	fileComparisonDescriptions,
 	fileTabComparison,
+	fileTabFolder,
 	fileTabLabels,
 	fileTabPath,
 	isFileTabChangeList,
@@ -11,6 +12,7 @@ import {
 	type FileComparisonTab,
 	type FileTab,
 } from '../../../../../../../../model';
+import type { FileOverlayPlace } from '../../../../../../../file-overlay-contract';
 
 /** Whether a tab's name already tells it from every file's, so that it takes no part in telling files apart. */
 function isNamedApart(input: FileTabInput): boolean {
@@ -23,11 +25,24 @@ function isNamedApart(input: FileTabInput): boolean {
 	);
 }
 
-function comparisonTab(input: FileTabInput): FileComparisonTab | null {
+/** A compared text's name, and its folder as its labels tell it; null for a new file's. */
+function comparedText(
+	input: FileTabInput,
+	place: FileOverlayPlace | null,
+): { readonly folder: string | null; readonly name: string } {
+	const path = fileTabPath(input);
+	const { folder, name } = splitFileTabPath(path);
+	return { folder: folder === '' ? null : fileTabFolder(path, place), name };
+}
+
+function comparisonTab(
+	input: FileTabInput,
+	place: FileOverlayPlace | null,
+): FileComparisonTab | null {
 	const compared = fileTabComparison(input);
 	if (compared === null || input.kind !== 'change') return null;
-	const left = splitFileTabPath(fileTabPath(compared.left));
-	const right = splitFileTabPath(fileTabPath(compared.right));
+	const left = comparedText(compared.left, place);
+	const right = comparedText(compared.right, place);
 	return {
 		folders: [left.folder, right.folder],
 		name: input.title,
@@ -46,10 +61,17 @@ function untitledDescription({ input, words }: FileTab, tabs: readonly FileTab[]
  * The folders that tell the row's tabs apart, or the numbers of new files, each empty where its tab's
  * name does.
  */
-export function fileTabDescriptions(tabs: readonly FileTab[]): readonly string[] {
-	const comparisons = fileComparisonDescriptions(tabs.map(({ input }) => comparisonTab(input)));
+export function fileTabDescriptions(
+	tabs: readonly FileTab[],
+	place: FileOverlayPlace | null,
+): readonly string[] {
+	const comparisons = fileComparisonDescriptions(
+		tabs.map(({ input }) => comparisonTab(input, place)),
+		place,
+	);
 	const files = fileTabLabels(
 		tabs.map(({ input }) => (isNamedApart(input) ? '' : fileTabPath(input))),
+		place,
 	);
 	return tabs.map((tab, index) =>
 		isFileTabChangeList(tab.input)

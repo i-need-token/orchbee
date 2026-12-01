@@ -92,25 +92,25 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 	const platform = useFileOverlayHostPlatform();
 	const rowReference = useRef<HTMLDivElement>(null);
 	const listReference = useRef<HTMLDivElement>(null);
-	const descriptions = useMemo(() => fileTabDescriptions(tabs.tabs), [tabs.tabs]);
 	// The tabs' ids in the row's order, which changes only as a tab opens, closes or moves.
 	const order = JSON.stringify(tabs.tabs.map((tab) => tab.id));
 	useFileTabRowWheel(rowReference);
 	useFileTabReveal(rowReference, listReference, tabs.activeId, order);
 	const changes = useFileOverlayHostChanges();
 	const workspaceId = useFileOverlayHostWorkspaceId();
-	const rules = useSyncExternalStore(
+	const place = useSyncExternalStore(
 		changes?.subscribe ?? subscribeToNothing,
-		() => changes?.place()?.rules ?? null,
+		() => changes?.place() ?? null,
 	);
+	const descriptions = useMemo(() => fileTabDescriptions(tabs.tabs, place), [place, tabs.tabs]);
 	useFileTabDrag({
 		carry: (tabId) => {
 			const tab = tabs.tabs.find(({ id }) => id === tabId);
 			const file = tab === undefined ? null : fileTabFile(tab.input);
-			if (file === null || rules === null) return null;
+			if (file === null || place === null) return null;
 			const { path } = file.resource;
 			// The overlay that shows it already has nothing to open.
-			const carried = { files: [], paths: [path], rules, workspaceId };
+			const carried = { files: [], paths: [path], rules: place.rules, workspaceId };
 			return FILE_DRAG.carry(carried, splitFileTabPath(path).name);
 		},
 		handContentFocus,

@@ -40,7 +40,7 @@ describe('fileTabLabels', () => {
 	it('names each tab by its file and describes exactly the names that several folders share', () => {
 		fc.assert(
 			fc.property(rowArbitrary, (files) => {
-				const labels = fileTabLabels(files.map(pathOf));
+				const labels = fileTabLabels(files.map(pathOf), null);
 				files.forEach((file, index) => {
 					expect(labels[index]?.name).toBe(file.name);
 					const sharing = files.filter((other) => other.name === file.name);
@@ -69,7 +69,7 @@ describe('fileTabLabels', () => {
 			fc.property(rowAndOrder, ([files, reordered]) => {
 				const labelOf = (row: readonly GeneratedFile[]) => {
 					const paths = row.map(pathOf);
-					const labels = fileTabLabels(paths);
+					const labels = fileTabLabels(paths, null);
 					return new Map(paths.map((path, index) => [path, labels[index]]));
 				};
 				expect(labelOf(reordered)).toStrictEqual(labelOf(files));
@@ -134,6 +134,8 @@ describe('fileTabLabels', () => {
 		],
 	])('describes the folders %j as %j', (folders, descriptions) => {
 		const paths = folders.map((folder) => `${folder}${folder.includes('\\') ? '\\' : '/'}x.ts`);
-		expect(fileTabLabels(paths).map((label) => label.description)).toStrictEqual(descriptions);
+		expect(fileTabLabels(paths, null).map((label) => label.description)).toStrictEqual(
+			descriptions,
+		);
 	});
 });

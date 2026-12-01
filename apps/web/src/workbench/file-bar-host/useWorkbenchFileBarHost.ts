@@ -213,6 +213,7 @@ export function useWorkbenchFileBarHost({
 		focusWindow,
 		localFileHost,
 		notifications,
+		place: () => fileBar.gitSession?.changes?.place() ?? null,
 		quickInputSessions: quickInput,
 		recordStorage,
 		reportActionOutcome: view.reportActionOutcome,

@@ -35,6 +35,7 @@ import {
 	type FileOverlayOpenFile,
 	type FileOverlayPipPosition,
 	type FileOverlayPipStorage,
+	type FileOverlayPlace,
 	type FileOverlayRegionElements,
 	type FileOverlayShortcutLabels,
 	type FileOverlayState,
@@ -117,6 +118,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Where a failed load of the overlay's chunk is reported. */
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
+	/** Where the active Workspace's files are now; null while it is not known. */
+	readonly place: () => FileOverlayPlace | null;
 	/** The quick input, where the tab picker lists the tabs. */
 	readonly quickInputSessions: Pick<WorkbenchQuickInputSessions, 'navigate' | 'pick'>;
 	/** Where each Workspace's tabs persist, read as its overlay starts. */
@@ -316,6 +319,7 @@ export function useWorkbenchFileOverlay({
 	focusWindow,
 	localFileHost,
 	notifications,
+	place,
 	quickInputSessions,
 	recordStorage,
 	reportActionOutcome,
@@ -599,6 +603,7 @@ export function useWorkbenchFileOverlay({
 				...options,
 				closeTab: (tabId) => commands.closeTab(tabId, 'button'),
 				intl,
+				place,
 				quickInput: quickInputSessions,
 				state: store.state,
 			});

@@ -1,6 +1,8 @@
-/** A tab that compares two texts: what it reads, and each text's folder, empty for a new file's. */
+import { relativeFilePath, type FilePathRules } from '../../file-session';
+
+/** A tab that compares two texts: what it reads, and each text's folder, null for a new file's. */
 export interface FileComparisonTab {
-	readonly folders: readonly [left: string, right: string];
+	readonly folders: readonly [left: string | null, right: string | null];
 	readonly name: string;
 	/** Whether both texts are called the same. */
 	readonly sameName: boolean;
@@ -13,17 +15,27 @@ export interface FileTabLabel {
 	readonly name: string;
 }
 
+/** Where the Workspace's files are: its root, null without one, and how its machine spells paths. */
+interface FileTabPlace {
+	readonly root: string | null;
+	readonly rules: FilePathRules;
+}
+
 const ELLIPSIS = '\u2026';
 const UNC_PREFIX = '\\\\';
 
-/** Windows paths, drive or UNC, separate with a backslash; every other path with a slash. */
-function separatorOf(path: string): '/' | '\\' {
-	return /^[A-Za-z]:[\\/]/u.test(path) || path.startsWith(UNC_PREFIX) ? '\\' : '/';
+/**
+ * Windows paths, drive or UNC, separate with a backslash and a relative path as its machine's do;
+ * every other path with a slash.
+ */
+function separatorOf(path: string, place: FileTabPlace | null): '/' | '\\' {
+	if (/^[A-Za-z]:[\\/]/u.test(path) || path.startsWith(UNC_PREFIX)) return '\\';
+	return path.startsWith('/') || place === null ? '/' : place.rules.separator;
 }
 
 /** A path's file name, and the folder that holds it. */
 export function splitFileTabPath(path: string): { readonly folder: string; readonly name: string } {
-	const separator = separatorOf(path);
+	const separator = separatorOf(path, null);
 	const end = path.lastIndexOf(separator);
 	if (end < 0) return { folder: '', name: path };
 	const name = path.slice(end + 1);
@@ -34,13 +46,27 @@ export function splitFileTabPath(path: string): { readonly folder: string; reado
 }
 
 /**
+ * A path's folder as VS Code's labels tell it: below the Workspace's root relative to it, empty for
+ * the root itself, and whole elsewhere or while the place is not known.
+ */
+export function fileTabFolder(path: string, place: FileTabPlace | null): string {
+	const { folder } = splitFileTabPath(path);
+	if (place === null || place.root === null) return folder;
+	return relativeFilePath(folder, place.root, place.rules);
+}
+
+/**
  * Labels the row's tabs as VS Code's tabs do by default: each shows its file's name, and tabs that
  * share a name show the shortest part of their folders that no other of those folders contains.
- * Until the overlay knows its Workspace's root, a folder is the file's absolute folder, which VS
- * Code shows only when the relative ones collide.
  */
-export function fileTabLabels(paths: readonly string[]): readonly FileTabLabel[] {
-	const parts = paths.map(splitFileTabPath);
+export function fileTabLabels(
+	paths: readonly string[],
+	place: FileTabPlace | null,
+): readonly FileTabLabel[] {
+	const parts = paths.map((path) => ({
+		folder: fileTabFolder(path, place),
+		name: splitFileTabPath(path).name,
+	}));
 	const labels = parts.map((part) => ({ description: '', name: part.name }));
 	const byName = new Map<string, number[]>();
 	parts.forEach((part, index) => {
@@ -53,7 +79,7 @@ export function fileTabLabels(paths: readonly string[]): readonly FileTabLabel[]
 		const folders = [...new Set(indexes.map((index) => parts[index]?.folder ?? ''))];
 		// Tabs of one name in one folder need no description to tell them apart.
 		if (folders.length < 2) continue;
-		const descriptions = shortenFolders(folders);
+		const descriptions = shortenFolders(folders, place);
 		for (const index of indexes) {
 			const folder = parts[index]?.folder ?? '';
 			labels[index] = {
@@ -72,6 +98,7 @@ export function fileTabLabels(paths: readonly string[]): readonly FileTabLabel[]
  */
 export function fileComparisonDescriptions(
 	tabs: readonly (FileComparisonTab | null)[],
+	place: FileTabPlace | null,
 ): readonly (string | null)[] {
 	const folderPairs = new Map<string, Set<string>>();
 	for (const tab of tabs) {
@@ -84,10 +111,10 @@ export function fileComparisonDescriptions(
 		if (tab === null) return null;
 		const { folders, name, sameName } = tab;
 		const [left, right] = folders;
-		if (left === '' || right === '') return '';
+		if (left === null || right === null) return '';
 		const told = (folderPairs.get(name)?.size ?? 0) === 1;
 		if (told && (!sameName || left === right)) return '';
-		return left === right ? right : shortenFolders(folders).join(' - ');
+		return left === right ? right : shortenFolders([left, right], place).join(' - ');
 	});
 }
 
@@ -96,9 +123,9 @@ export function fileComparisonDescriptions(
  * ellipsis for each side it leaves out and the drive or root kept in front; a folder with no such
  * run shows whole.
  */
-function shortenFolders(folders: readonly string[]): readonly string[] {
+function shortenFolders(folders: readonly string[], place: FileTabPlace | null): readonly string[] {
 	return folders.map((folder, index) => {
-		const separator = separatorOf(folder);
+		const separator = separatorOf(folder, place);
 		if (folder === '') return `.${separator}`;
 		let prefix = '';
 		let rest = folder;
