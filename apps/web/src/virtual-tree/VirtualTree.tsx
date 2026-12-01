@@ -7,6 +7,7 @@ import type { PointerDrag } from '../pointer-drag';
 import { useWorkbenchKeyboardScope } from '../workbench-keyboard-scopes';
 
 import { VirtualTreeContent } from './components/virtual-tree-content/VirtualTreeContent';
+import { VirtualTreeControls } from './components/virtual-tree-controls/VirtualTreeControls';
 import { VirtualTreeFind } from './components/virtual-tree-find/VirtualTreeFind';
 import { VirtualTreeFrame } from './components/virtual-tree-frame/VirtualTreeFrame';
 import { VirtualTreeSlot } from './components/virtual-tree-slot/VirtualTreeSlot';
@@ -21,7 +22,11 @@ import { useVirtualTreeScrollbar } from './hooks/useVirtualTreeScrollbar';
 import { useWheelScrolling } from './hooks/useWheelScrolling';
 import { virtualTreeKeyChords } from './interaction/tree-keys';
 import type { VirtualTreeKeyboardNavigationLabel } from './interaction/type-navigation';
-import { TreeViewport, type VirtualTreeRowHeight } from './layout/TreeViewport';
+import {
+	TreeViewport,
+	type VirtualTreeControlKey,
+	type VirtualTreeRowHeight,
+} from './layout/TreeViewport';
 import type { VirtualTreeModel } from './model/VirtualTreeModel';
 import type { VirtualTreeRow, VirtualTreeSegment } from './model/virtual-tree-types';
 import type { VirtualTreeDragAndDrop } from './types/virtual-tree-drag';
@@ -67,10 +72,12 @@ export interface VirtualTreeProps<K, T> {
 	 */
 	readonly renderLead?: VirtualTreeRowLeadRenderer<K, T> | undefined;
 	/**
-	 * Whether a row holds its own controls, as VS Code's SCM input and action button rows do: it
-	 * draws no twistie and paints no hover or selection.
+	 * Names the element of a row that holds its own controls, as VS Code's SCM input and action button
+	 * rows do, and answers null for any other row. The row keeps that element while it is in sight, so
+	 * its controls keep their focus and state as rows come and go above it, draws no twistie and
+	 * paints no hover or selection. Rows need different names; keep the function stable.
 	 */
-	readonly isControlRow?: ((row: VirtualTreeRow<K, T>) => boolean) | undefined;
+	readonly controlKey?: VirtualTreeControlKey<K, T> | undefined;
 	/**
 	 * Whether a row that cannot expand gives its twistie's room to the icon its content starts with,
 	 * which then lines up with the twisties of the rows beside it, as VS Code's trees align file icons
@@ -145,10 +152,10 @@ export interface VirtualTreeProps<K, T> {
  */
 export function VirtualTree<K, T>({
 	alignIconWithTwistie,
+	controlKey,
 	dimmed = false,
 	dragAndDrop,
 	find: findOptions,
-	isControlRow,
 	keyboardNavigationLabel,
 	keyboardScope,
 	label,
@@ -181,6 +188,9 @@ export function VirtualTree<K, T>({
 	React.useLayoutEffect(() => {
 		viewport.setMaxStickyRows(maxStickyRows);
 	}, [maxStickyRows, viewport]);
+	React.useLayoutEffect(() => {
+		viewport.setControlKey(controlKey);
+	}, [controlKey, viewport]);
 	const slotCount = useSlotCount(viewport);
 	useViewportSize(frameReference, viewport);
 	useWheelScrolling(frameReference, viewport);
@@ -252,7 +262,6 @@ export function VirtualTree<K, T>({
 		slots.push(
 			<VirtualTreeSlot
 				alignIconWithTwistie={alignIconWithTwistie}
-				isControlRow={isControlRow}
 				key={slot}
 				renderLead={renderLead}
 				renderRow={renderRow}
@@ -278,11 +287,16 @@ export function VirtualTree<K, T>({
 					{slots}
 					<VirtualTreeSlot
 						alignIconWithTwistie={alignIconWithTwistie}
-						isControlRow={isControlRow}
 						key='focused'
 						renderLead={renderLead}
 						renderRow={renderRow}
 						slot='focused'
+						treeId={treeId}
+						viewport={viewport}
+					/>
+					<VirtualTreeControls
+						renderLead={renderLead}
+						renderRow={renderRow}
 						treeId={treeId}
 						viewport={viewport}
 					/>

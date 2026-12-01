@@ -50,8 +50,10 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   of indentation and its twistie column, 16 px and 6 px after it. It runs only when a slot shows
   another row or the row's revision, position, focus or selection changes, which includes the
   characters the find highlights in it, so content that depends on other data subscribes to that
-  data itself. A row that `isControlRow` names, such as Source Control's commit input, draws no
-  twistie and paints no hover or selection, as VS Code's `force-no-twistie` and `force-no-hover`.
+  data itself. A row that `controlKey` names an element for, such as Source Control's commit input,
+  draws no twistie and paints no hover or selection, as VS Code's `force-no-twistie` and
+  `force-no-hover`, and keeps that element while it is in sight, so its controls keep their focus
+  and state as rows come and go above it.
 - A row that cannot expand and that `alignIconWithTwistie` names draws no twistie either, so the
   icon its content starts with takes the twistie's place and lines up with the twisties of the
   rows beside it, as VS Code's trees align file icons when the file icon theme has none for
@@ -276,7 +278,8 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   `aria-activedescendant` always names an element. Slot `s` shows the row whose index leaves
   remainder `s`, so a row that scrolls in takes the element of the row that scrolled out, and a
   frame of scrolling renders only the rows it brings in. Keep `renderRow` cheap: a fast scroll calls
-  it for every row in sight.
+  it for every row in sight. A row that `controlKey` names takes no slot: a frame that brings one in
+  or out renders the rows it names and no others.
 - Hand a component the row's `element` and the state it draws, never the row. A row links to its
   parent's children, and React's development build diffs a component's changed props a few levels
   deep on every render, so a row prop walks a large folder's children whenever the component draws

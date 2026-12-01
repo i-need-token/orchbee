@@ -10,6 +10,9 @@ import type {
 /** A row's height in CSS pixels: one height for every row, or a height read from each row. */
 export type VirtualTreeRowHeight<K, T> = number | ((row: VirtualTreeRow<K, T>) => number);
 
+/** Names the element of a row that holds its own controls; null for any other row. */
+export type VirtualTreeControlKey<K, T> = (row: VirtualTreeRow<K, T>) => string | null;
+
 /** What one slot shows. A slot keeps the same object while nothing it shows changes. */
 interface RowSlot<K, T> {
 	readonly index: number;
@@ -89,6 +92,9 @@ const EMPTY_GEOMETRY: ContentGeometry = { height: 0, offset: 0 };
  * once, so visible rows land in different slots, and a row that scrolls in takes the slot of the row
  * that scrolled out: a scroll by one row changes one slot.
  *
+ * A row that holds its own controls shows in no slot. It keeps an element of its own while it is in
+ * sight, so the focus and the state of its controls stay as rows come and go above it.
+ *
  * Rows whose descendants scroll beneath the top of the view stick there, as VS Code's sticky scroll
  * keeps them: each expanded ancestor of the row under the sticky rows, outermost first, until the
  * last descendant of one scrolls out and pushes it up, never more rows than the limit or more than
@@ -110,6 +116,10 @@ export class TreeViewport<K, T> {
 	private slotCountValue = 0;
 	private readonly slots: (RowSlot<K, T> | null)[] = [];
 	private focusedSlot: RowSlot<K, T> | null = null;
+	private controlKey: VirtualTreeControlKey<K, T> | undefined = undefined;
+	/** The rows with an element of their own, by its key. */
+	private controls: ReadonlyMap<string, RowSlot<K, T>> = new Map();
+	private controlKeysValue: readonly string[] = [];
 	private focusIndexValue = -1;
 	private focusedSegmentValue = -1;
 	private geometry: ContentGeometry = EMPTY_GEOMETRY;
@@ -166,14 +176,27 @@ export class TreeViewport<K, T> {
 		return this.width;
 	}
 
-	/** A slot's row, or null when it shows nothing. */
+	/** A slot's row, or null when it shows none. */
 	slot(slot: number): RowSlot<K, T> | null {
-		return this.slots[slot] ?? null;
+		return this.withoutControls(this.slots[slot] ?? null);
 	}
 
 	/** The focused row while it is outside the visible rows, so its element stays for assistive tools. */
 	get focusedRow(): RowSlot<K, T> | null {
-		return this.focusedSlot;
+		return this.withoutControls(this.focusedSlot);
+	}
+
+	/**
+	 * The keys of the rows that have an element of their own, in an order the rows' changes leave
+	 * alone, so an element never moves in the document, which would take its focus.
+	 */
+	get controlKeys(): readonly string[] {
+		return this.controlKeysValue;
+	}
+
+	/** The row with an element of its own under a key, or null once it is out of sight. */
+	control(key: string): RowSlot<K, T> | null {
+		return this.controls.get(key) ?? null;
 	}
 
 	/** How many rows stick at the top of the view. */
@@ -245,6 +268,13 @@ export class TreeViewport<K, T> {
 		if (padding === this.paddingBottomValue) return;
 		this.paddingBottomValue = padding;
 		this.update();
+	}
+
+	/** Tells which rows hold their own controls, each then in the element it names; none by default. */
+	setControlKey(controlKey: VirtualTreeControlKey<K, T> | undefined): void {
+		if (controlKey === this.controlKey) return;
+		this.controlKey = controlKey;
+		this.update(true);
 	}
 
 	/** Limits how many rows stick at the top, VS Code's 7 by default; 0 turns sticky scroll off. */
@@ -467,6 +497,7 @@ export class TreeViewport<K, T> {
 			this.focusedSlot = focused;
 			changed = true;
 		}
+		if (this.updateControls()) changed = true;
 		if (this.updateStickyRows(offset, count)) changed = true;
 
 		if (changed) {
@@ -476,6 +507,38 @@ export class TreeViewport<K, T> {
 		if (offset !== stored && this.disconnect !== null && this.height > 0) {
 			model.setScrollTop(offset);
 		}
+	}
+
+	/** Gathers the rows with an element of their own, and reports whether any changed. */
+	private updateControls(): boolean {
+		if (this.controlKey === undefined && this.controls.size === 0) return false;
+		const controls = new Map<string, RowSlot<K, T>>();
+		let changed = false;
+		const add = (shown: RowSlot<K, T> | null): void => {
+			const key = this.controlKeyOf(shown);
+			if (shown === null || key === null) return;
+			controls.set(key, shown);
+			if (this.controls.get(key) !== shown) changed = true;
+		};
+		// The slots that never showed a row are absent from the array.
+		for (let slot = 0; slot < this.slots.length; slot += 1) add(this.slots[slot] ?? null);
+		add(this.focusedSlot);
+		if (!changed && controls.size === this.controls.size) return false;
+		this.controls = controls;
+		const keys = [...controls.keys()].sort();
+		const previous = this.controlKeysValue;
+		if (keys.length !== previous.length || keys.some((key, index) => key !== previous[index])) {
+			this.controlKeysValue = keys;
+		}
+		return true;
+	}
+
+	private controlKeyOf(shown: RowSlot<K, T> | null): string | null {
+		return shown === null ? null : (this.controlKey?.(shown.row) ?? null);
+	}
+
+	private withoutControls(shown: RowSlot<K, T> | null): RowSlot<K, T> | null {
+		return this.controlKeyOf(shown) === null ? shown : null;
 	}
 
 	/** Where a drop on the item with `key` shows. */

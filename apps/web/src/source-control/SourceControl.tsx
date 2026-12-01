@@ -119,9 +119,9 @@ interface SourceControlProps {
 const COMMIT: ScmGitCommand = { kind: 'commit' };
 const REFRESH: ScmGitCommand = { kind: 'refresh' };
 
-/** VS Code's SCM input and action button rows, which hold their own controls. */
-function isControlRow({ element }: VirtualTreeRow<string, ScmTreeItem>): boolean {
-	return element.kind === 'input' || element.kind === 'button';
+/** VS Code's SCM input and action button rows hold their own controls. */
+function controlKey({ element, key }: VirtualTreeRow<string, ScmTreeItem>): string | null {
+	return element.kind === 'input' || element.kind === 'button' ? key : null;
 }
 
 /** A changed file gives its twistie's room to its icon. */
@@ -494,8 +494,8 @@ export function SourceControl({
 			>
 				<VirtualTree
 					alignIconWithTwistie={startsWithFileIcon}
+					controlKey={controlKey}
 					dragAndDrop={changeDrag}
-					isControlRow={isControlRow}
 					keyboardNavigationLabel={changeNavigationLabel}
 					keyboardScope={{ actionScope: scope, widget: 'source-control-changes' }}
 					label={intl.formatMessage(sourceControlMessages.tree)}
