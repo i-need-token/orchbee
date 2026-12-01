@@ -1,7 +1,13 @@
-import { compareFilePaths, type GitCommitChange, type GitLogCommit } from '../../file-session';
+import {
+	compareFilePaths,
+	fileFolders,
+	type FileFolderEntries,
+	type GitCommitChange,
+	type GitLogCommit,
+} from '../../file-session';
 import type { VirtualTreeSource } from '../../virtual-tree';
-import { scmFolders, scmNameOf, type ScmFolderEntries } from '../model/scm-folders';
 import type { ScmViewMode } from '../model/scm-view-state';
+import { scmNameOf } from '../model/scmNameOf';
 import type { ScmGraphLane, ScmGraphRow } from './scm-graph-lanes';
 import type { ScmGraphDecoration } from './scm-graph-references';
 
@@ -89,7 +95,7 @@ function itemKey(item: ScmGraphItem): string {
 
 /** A folder's rows: its folders, then its files. */
 function folderItems(
-	{ files, folders }: ScmFolderEntries<GitCommitChange>,
+	{ files, folders }: FileFolderEntries<GitCommitChange>,
 	entry: ScmGraphEntry,
 ): ScmGraphItem[] {
 	return [
@@ -115,7 +121,7 @@ function changeItems(
 	if (mode === 'tree') {
 		const pathOf = ({ path }: GitCommitChange): string => path;
 		return folderItems(
-			scmFolders(entry.repository, changes, { compareNames, pathOf, separator }),
+			fileFolders(entry.repository, changes, { compareNames, pathOf, separator }),
 			entry,
 		);
 	}

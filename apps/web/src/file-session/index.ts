@@ -1,4 +1,6 @@
 export { FileSessionRegistry, type FileSessionHold } from './FileSessionRegistry';
+export { fileFolders } from './fileFolders';
+export type { FileFolderEntries } from './fileFolders';
 export type { FileResource } from './file-resource';
 export {
 	filePathChild,

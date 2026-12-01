@@ -1,6 +1,10 @@
-import { compareFilePaths, type FileNameComparer } from '../../file-session';
+import {
+	compareFilePaths,
+	fileFolders,
+	type FileFolderEntries,
+	type FileNameComparer,
+} from '../../file-session';
 import type { VirtualTreeSource } from '../../virtual-tree';
-import { scmFolders, scmNameOf, type ScmFolderEntries } from './scm-folders';
 import {
 	SCM_GROUP_IDS,
 	type ScmGroupId,
@@ -9,6 +13,7 @@ import {
 	type ScmResourceStatus,
 } from './scm-resource';
 import type { ScmViewMode, ScmViewSortKey } from './scm-view-state';
+import { scmNameOf } from './scmNameOf';
 
 /** One repository as the Changes tree shows it. */
 interface ScmTreeRepository {
@@ -97,7 +102,7 @@ function listItems(
 
 /** A folder's rows: its folders, then its files. */
 function folderItems(
-	{ files, folders }: ScmFolderEntries<ScmResource>,
+	{ files, folders }: FileFolderEntries<ScmResource>,
 	repository: string,
 	group: ScmGroupId,
 ): ScmTreeItem[] {
@@ -124,7 +129,7 @@ function treeItems(
 	resources: readonly ScmResource[],
 	{ compareNames, separator }: ScmTreeOptions,
 ): ScmTreeItem[] {
-	const folders = scmFolders(repository, resources, {
+	const folders = fileFolders(repository, resources, {
 		compareNames,
 		pathOf: ({ path }) => path,
 		separator,
