@@ -331,7 +331,14 @@ export function registerWorkbenchFileOverlayActions({
 	 */
 	const fileOf = ({ input }: FileTab): FileResource | null => {
 		const shown = input.kind === 'change' ? input.right : input;
-		return shown.kind === 'file' || shown.kind === 'search-file' ? shown.resource : null;
+		switch (shown.kind) {
+			case 'commit-message':
+			case 'file':
+			case 'search-file':
+				return shown.resource;
+			default:
+				return null;
+		}
 	};
 	const shownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
 		const tab = namedFileTab(getState().tabs, workspaceId, input);
