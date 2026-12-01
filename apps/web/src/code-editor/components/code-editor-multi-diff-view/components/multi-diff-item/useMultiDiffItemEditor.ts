@@ -45,6 +45,18 @@ const ITEM_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions 
 	},
 };
 
+/**
+ * Where the cursor moves that Monaco reveals come from: the keys, the pointer, an undo, a jump and a
+ * command such as Find. An edit of other text moves the cursor along unseen.
+ */
+const REVEALED_MOVES: ReadonlySet<string> = new Set([
+	'api',
+	'code.jump',
+	'keyboard',
+	'modelChange',
+	'mouse',
+]);
+
 /** VS Code's default share of the left side. */
 const DEFAULT_SPLIT_RATIO = 0.5;
 
@@ -96,6 +108,7 @@ export interface MultiDiffEditorRuntime extends TextEditorHandleRuntime {
 	readonly editor: Pick<
 		typeof editor,
 		| 'ContentWidgetPositionPreference'
+		| 'CursorChangeReason'
 		| 'EditorOption'
 		| 'EndOfLineSequence'
 		| 'MouseTargetType'
@@ -251,6 +264,8 @@ export function useMultiDiffItemEditor({
 		// Until the diff is computed, the editor shows every line, and scrolls only as it is told.
 		let computed = false;
 		let placing = false;
+		// The side whose cursor moved while the editor took its place, as an edit that moves it grows it.
+		let movedSide: editor.ICodeEditor | null = null;
 		const measure = (): void => {
 			if (computed) controller.setContentHeight(fileKey, shownEditor.getContentHeight());
 		};
@@ -294,6 +309,25 @@ export function useMultiDiffItemEditor({
 		});
 		const kept = controller.selectionsOf(fileKey);
 		if (kept !== undefined) shownEditor.setSelections(kept);
+		const followCursor = (side: editor.ICodeEditor): void => {
+			const position = side.getPosition();
+			const row = position === null ? null : side.getScrolledVisiblePosition(position);
+			if (row === null) return;
+			controller.followCursor(fileKey, {
+				height: row.height,
+				top: side.getScrollTop() + row.top,
+			});
+		};
+		const { RecoverFromMarkers } = runtime.editor.CursorChangeReason;
+		for (const side of [shownEditor, originalEditor]) {
+			listeners.push(
+				side.onDidChangeCursorPosition(({ reason, source }) => {
+					if (!computed || !REVEALED_MOVES.has(source) || reason === RecoverFromMarkers) return;
+					if (placing) movedSide = side;
+					else followCursor(side);
+				}),
+			);
+		}
 		measureOverflow();
 		controller.setSlotEditor(slot, {
 			focus: () => shownEditor.focus(),
@@ -307,6 +341,10 @@ export function useMultiDiffItemEditor({
 				originalEditor.setScrollTop(scrollTop);
 				leadingSide().setScrollLeft(scrollLeft);
 				placing = false;
+				if (movedSide === null) return;
+				const side = movedSide;
+				movedSide = null;
+				followCursor(side);
 			},
 			selections: () => shownEditor.getSelections(),
 			whole: handles.whole,
@@ -319,7 +357,18 @@ export function useMultiDiffItemEditor({
 			controller.setOverflow(slot, 0);
 			controller.models.release(diff);
 		};
-	}, [controller, created, fileKey, layoutOptions, modified, original, readOnly, slot, split]);
+	}, [
+		controller,
+		created,
+		fileKey,
+		layoutOptions,
+		modified,
+		original,
+		readOnly,
+		runtime,
+		slot,
+		split,
+	]);
 
 	return { editor: created, splitStart };
 }

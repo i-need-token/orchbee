@@ -102,7 +102,7 @@ export function CodeEditorMultiDiffView({
 	const maxScrollLeft = useSyncExternalStore(controller.subscribe, () => controller.maxScrollLeft);
 	const viewportWidth = useSyncExternalStore(controller.subscribe, () => controller.viewportWidth);
 	useLayoutEffect(() => {
-		controller.flushScroll({ contentHeight, scrollWidth: viewportWidth + maxScrollLeft });
+		controller.setRendered({ contentHeight, scrollWidth: viewportWidth + maxScrollLeft });
 	});
 
 	// A slot keeps its place, and its editor, as the files it shows change.

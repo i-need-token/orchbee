@@ -182,15 +182,15 @@ export class MultiDiffController {
 	private inSight: ReadonlySet<string> = new Set();
 	private slotsValue: readonly (MultiDiffSlot | null)[] = [];
 	private viewWidth = 0;
+	private viewHeight = 0;
 	/** How far each slot's diff overflows the view sideways, while it shows one. */
 	private readonly overflows = new Map<number, number>();
 	private maxScrollLeftValue = 0;
 	private scrollLeftValue = 0;
 	/** A restored sideways offset that waits for files wide enough to reach it. */
 	private pendingScrollLeft: number | null = null;
-	/** The sizes the views last heard of. */
-	private announcedHeight = 0;
-	private announcedScrollWidth = 0;
+	/** The sizes the view rendered last. */
+	private rendered = { contentHeight: 0, scrollWidth: 0 };
 	private element: HTMLElement | null = null;
 	private horizontalElement: HTMLElement | null = null;
 	private overflowWidgetsValue: HTMLElement | null = null;
@@ -393,7 +393,8 @@ export class MultiDiffController {
 
 	setViewport(width: number, height: number): void {
 		this.viewWidth = Math.max(0, Math.floor(width));
-		this.layout.setViewportHeight(Math.max(0, Math.floor(height)));
+		this.viewHeight = Math.max(0, Math.floor(height));
+		this.layout.setViewportHeight(this.viewHeight);
 		this.update();
 	}
 
@@ -550,41 +551,41 @@ export class MultiDiffController {
 
 	/**
 	 * Follows a diff editor that scrolled itself, as to reveal its cursor: the view moves so that the
-	 * file sits at its top, scrolled as its editor is.
+	 * file sits at its top, scrolled as its editor is. The editor of a file that its frame shows whole
+	 * scrolls only for content the frame is about to grow for, and goes back.
 	 */
 	followInnerScroll(key: string, scrollTop: number): void {
 		const index = this.indexes.get(key);
 		if (index === undefined) return;
 		const geometry = this.layout.geometry(index);
 		if (Math.abs(scrollTop - geometry.innerScrollTop) < 1) return;
-		this.layout.scrollTo(
+		if (geometry.frameHeight === geometry.height) {
+			const shown = this.editorOf(key);
+			if (shown !== null) this.place(shown);
+			return;
+		}
+		this.scrollView(
 			geometry.top + Math.min(Math.max(0, scrollTop), geometry.height - geometry.frameHeight),
 		);
-		this.scrollPending = true;
-		this.update();
 	}
 
 	/**
-	 * Moves the scrollers to offsets the controller chose, once the content they need has rendered:
-	 * the view passes the content height and the scroll width it rendered last.
+	 * Follows the cursor of a file's diff editor, whose frame may reach out of sight: the view scrolls as
+	 * little as shows the row, below the header that stays at the top of the view.
 	 */
-	flushScroll(rendered: { readonly contentHeight: number; readonly scrollWidth: number }): void {
-		if (
-			this.scrollPending &&
-			this.element !== null &&
-			rendered.contentHeight === this.layout.totalHeight
-		) {
-			this.scrollPending = false;
-			this.element.scrollTop = this.layout.scrollTop;
-		}
-		if (
-			this.scrollLeftPending &&
-			this.horizontalElement !== null &&
-			rendered.scrollWidth === this.viewWidth + this.maxScrollLeftValue
-		) {
-			this.scrollLeftPending = false;
-			this.horizontalElement.scrollLeft = this.scrollLeftValue;
-		}
+	followCursor(key: string, row: { readonly height: number; readonly top: number }): void {
+		const index = this.indexes.get(key);
+		if (index === undefined || this.collapsedKeys.has(key)) return;
+		const highest = this.layout.geometry(index).top + row.top;
+		const lowest = highest + MULTI_DIFF_HEADER_HEIGHT + row.height - this.viewHeight;
+		const offset = Math.min(Math.max(this.layout.scrollTop, lowest), highest);
+		if (offset !== this.layout.scrollTop) this.scrollView(offset);
+	}
+
+	/** Takes the content height and the scroll width that the view rendered last. */
+	setRendered(rendered: { readonly contentHeight: number; readonly scrollWidth: number }): void {
+		this.rendered = rendered;
+		this.flushScroll();
 	}
 
 	/** The view state to keep as the view lets go of its files. */
@@ -723,6 +724,29 @@ export class MultiDiffController {
 		this.arrive();
 	}
 
+	private scrollView(offset: number): void {
+		this.layout.scrollTo(offset);
+		this.scrollPending = true;
+		this.update();
+	}
+
+	/** Moves the scrollers to offsets the controller chose, once the content they need has rendered. */
+	private flushScroll(): void {
+		const { contentHeight, scrollWidth } = this.rendered;
+		if (this.scrollPending && this.element !== null && contentHeight === this.layout.totalHeight) {
+			this.scrollPending = false;
+			this.element.scrollTop = this.layout.scrollTop;
+		}
+		if (
+			this.scrollLeftPending &&
+			this.horizontalElement !== null &&
+			scrollWidth === this.viewWidth + this.maxScrollLeftValue
+		) {
+			this.scrollLeftPending = false;
+			this.horizontalElement.scrollLeft = this.scrollLeftValue;
+		}
+	}
+
 	private expand(key: string): void {
 		const index = this.indexes.get(key);
 		if (index === undefined || !this.collapsedKeys.delete(key)) return;
@@ -840,17 +864,10 @@ export class MultiDiffController {
 			return next;
 		});
 		if (changed) this.slotsValue = slots;
-		const heightChanged = this.layout.totalHeight !== this.announcedHeight;
-		this.announcedHeight = this.layout.totalHeight;
-		const scrollWidth = this.viewWidth + this.maxScrollLeftValue;
-		const widthChanged = scrollWidth !== this.announcedScrollWidth;
-		this.announcedScrollWidth = scrollWidth;
 		for (const slotEditor of this.slotEditors.values()) this.place(slotEditor);
 		this.notify();
 		// Offsets that wait for no new content can move the scrollers now.
-		if (!changed && !heightChanged && !widthChanged) {
-			this.flushScroll({ contentHeight: this.layout.totalHeight, scrollWidth });
-		}
+		if (!changed) this.flushScroll();
 	}
 
 	/**

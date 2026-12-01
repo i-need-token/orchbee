@@ -174,7 +174,8 @@ As in VS Code's multi-diff, the files share one sideways offset, which the files
 the view's scrollbar reaches as far as the widest of them overflows, and in each diff the side that
 overflows further takes the offset while the diff editor scrolls the other with it. Unlike VS Code,
 a diff editor that scrolls itself sideways, as to show its cursor, moves the shared offset, so every
-file follows it rather than the editor jumping back when the view next scrolls.
+file follows it rather than the editor jumping back when the view next scrolls. The view also follows
+a cursor up and down, which VS Code leaves out of sight in the part of a file that the view cuts off.
 
 The wheel scrolls the view up and down as the Sidebar's lists scroll and sideways as VS Code's
 scrollable elements do, and moves the view and the editors in sight in the same frame; a natively
