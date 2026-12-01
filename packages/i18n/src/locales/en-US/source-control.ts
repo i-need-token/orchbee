@@ -298,6 +298,8 @@ export const enUSSourceControlMessages = {
 	'sourceControl.notice.ignoreNo': 'No',
 	'sourceControl.notice.ignoreYes': 'Yes',
 	'sourceControl.notice.learnMore': 'Learn More',
+	'sourceControl.notice.legacyGit':
+		'You seem to have git “{version}” installed. Orchbee works best with git >= 2.',
 	'sourceControl.notice.missingGit': 'Git not found. Install it to use Source Control.',
 	'sourceControl.notice.noChanges': 'The repository does not have any changes.',
 	'sourceControl.notice.ok': 'OK',
@@ -314,6 +316,9 @@ export const enUSSourceControlMessages = {
 		'The Git repository at “{path}” has too many active changes, only a subset of Git features will be enabled. Would you like to add “{folder}” to .gitignore?',
 	'sourceControl.notice.unsafeRepositories':
 		'{count, plural, one {The Git repository in the current folder is potentially unsafe as the folder is owned by someone other than the current user.} other {The Git repositories in the current folder are potentially unsafe as the folders are owned by someone other than the current user.}}',
+	'sourceControl.notice.updateGit': 'Update Git',
+	'sourceControl.notice.windowsGit':
+		'There are known issues with the installed Git “{version}”. Please update to Git >= 2.27 for the git features to work correctly.',
 	'sourceControl.parentRepositories.placeholder': 'Pick a repository to open',
 	'sourceControl.parentRepositories.title': 'Open Repositories In Parent Folders',
 	'sourceControl.progress.label': 'Running Git',

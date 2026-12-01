@@ -730,6 +730,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.notice.learnMore',
 		'Button on the unsafe repositories error that opens Git’s documentation about them in the browser.',
 	),
+	noticeLegacyGit: message(
+		'sourceControl.notice.legacyGit',
+		'Warning that the machine’s Git is older than Git 2; version is what Git reports.',
+	),
 	noticeMissingGit: message(
 		'sourceControl.notice.missingGit',
 		'Warning when the machine holding a Git repository the Workspace opened has no Git.',
@@ -773,6 +777,14 @@ export const sourceControlMessages = defineMessages({
 	noticeUnsafeRepositories: message(
 		'sourceControl.notice.unsafeRepositories',
 		'Error when Git refuses repositories beside the open ones because another user owns their folders; count is how many.',
+	),
+	noticeUpdateGit: message(
+		'sourceControl.notice.updateGit',
+		'Button on the old Git warnings that opens Git’s download page in the browser.',
+	),
+	noticeWindowsGit: message(
+		'sourceControl.notice.windowsGit',
+		'Warning that the Windows machine’s Git has known issues; version is what Git reports.',
 	),
 	openChange: message(
 		'sourceControl.actions.openChange',

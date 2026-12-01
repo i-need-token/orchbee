@@ -2,7 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { FileWorkspaceSession } from '../../file-session';
+import type { FileRecordStorage, FileWorkspaceSession } from '../../file-session';
 import type { UserSettingsControl } from '../../user-settings';
 import { ScmDiscoveryNotices } from '../model/ScmDiscoveryNotices';
 import type {
@@ -19,6 +19,8 @@ interface SourceControlNoticePorts {
 	/** Where the parent repository question's Yes and Manage Unsafe Repositories list repositories. */
 	readonly quickInput: SourceControlQuickInput;
 	readonly settings: UserSettingsControl | undefined;
+	/** Where an answer that ends a warning is kept; without it, only the run remembers it. */
+	readonly storage: FileRecordStorage | undefined;
 	/** The overlay's text editors, where the too-many-changes warning adds to `.gitignore`. */
 	readonly textFiles: SourceControlTextFiles;
 }
@@ -30,7 +32,14 @@ interface SourceControlNoticePorts {
  */
 export function useSourceControlNotices(
 	session: FileWorkspaceSession | null,
-	{ notifications, openExternal, quickInput, settings, textFiles }: SourceControlNoticePorts,
+	{
+		notifications,
+		openExternal,
+		quickInput,
+		settings,
+		storage,
+		textFiles,
+	}: SourceControlNoticePorts,
 ): void {
 	const intl = useOrchbeeIntl();
 	const currentIntl = useMemoizedFn(() => intl);
@@ -47,6 +56,7 @@ export function useSourceControlNotices(
 			quickInput,
 			session,
 			settings,
+			storage,
 			textFiles,
 		});
 		return () => notices.dispose();
@@ -58,6 +68,7 @@ export function useSourceControlNotices(
 		quickInput,
 		session,
 		settings,
+		storage,
 		textFiles,
 	]);
 }

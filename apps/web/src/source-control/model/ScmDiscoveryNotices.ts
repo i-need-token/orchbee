@@ -9,6 +9,7 @@ import {
 	fileNameComparer,
 	filePathChild,
 	type FilePathRules,
+	type FileRecordStorage,
 	type FileRoot,
 	type FileWorkspaceSession,
 	type GitSummary,
@@ -24,13 +25,22 @@ import { ignoreScmPaths } from '../utils/ignoreScmPaths';
 import { markRepositoriesSafe } from '../utils/markRepositoriesSafe';
 import { tellGitFailure } from '../utils/tellGitFailure';
 import { scmRepositoryPickEntries } from './scmRepositoryPickEntries';
+import {
+	isSourceControlQuestionAnswered,
+	keepSourceControlQuestionAnswered,
+	type SourceControlQuestion,
+} from './source-control-questions-storage';
 
 /** What the notices told in the window's run, which outlives each session they follow. */
 interface ScmNoticeMemory {
+	/** The warnings answered Don't Show Again, which the storage may not keep. */
+	readonly answered: Set<SourceControlQuestion>;
 	/** Each Workspace's repositories the run warned had too many changes. */
 	readonly limits: Map<string, Set<string>>;
 	/** Machines whose missing Git the run warned about. */
 	readonly missingGit: Set<string>;
+	/** Machines whose old Git the run warned about. */
+	readonly oldGit: Set<string>;
 	/** Each Workspace's parent repositories the run asked about, or opened for Always. */
 	readonly parents: Map<string, Set<string>>;
 	/** Each Workspace's repositories the run warned had too many submodules. */
@@ -50,8 +60,16 @@ interface ScmDiscoveryNoticesOptions {
 	readonly session: FileWorkspaceSession;
 	/** The user's settings; without them each keeps its default, and an answer lasts for the run. */
 	readonly settings: UserSettingsControl | undefined;
+	/** Where the old Git warnings' Don't Show Again is kept; without it, only the run remembers it. */
+	readonly storage: FileRecordStorage | undefined;
 	/** The overlay's text editors, where the too-many-changes warning adds to `.gitignore`. */
 	readonly textFiles: SourceControlTextFiles;
+}
+
+/** A warning that a machine's Git is too old. */
+interface ScmOldGitWarning {
+	readonly message: MessageDescriptor;
+	readonly question: SourceControlQuestion;
 }
 
 /** A folder that the too-many-changes warning offers to ignore. */
@@ -74,6 +92,17 @@ const HUGE_FOLDER = 'node_modules';
 /** The submodules of a repository that open with it, as VS Code's `git.detectSubmodulesLimit`. */
 const OPENED_SUBMODULES = 10;
 
+/** VS Code's warning of a Git with that version on that system; null where it has none. */
+function oldGitWarning(version: string, os: FilePathRules['os']): ScmOldGitWarning | null {
+	if (/^[01]\./u.test(version)) {
+		return { message: sourceControlMessages.noticeLegacyGit, question: 'legacy-git' };
+	}
+	if (os === 'windows' && /^2\.2[56]\./u.test(version)) {
+		return { message: sourceControlMessages.noticeWindowsGit, question: 'windows-git' };
+	}
+	return null;
+}
+
 function remembered(memory: Map<string, Set<string>>, workspaceId: string): Set<string> {
 	let paths = memory.get(workspaceId);
 	if (paths === undefined) {
@@ -86,19 +115,22 @@ function remembered(memory: Map<string, Set<string>>, workspaceId: string): Set<
 /**
  * What VS Code's Git tells on its own about one session's Workspace: whether to open the Git
  * repositories found above its root, that repositories beside the open ones are unsafe, that a
- * repository has too many changes for a whole status or too many submodules to open each, and that the
- * machine has no Git, which VS Code tells only when an open folder is a Git repository. Each is told once in the window's run, and only
- * once the settings file arrives, so an answer it holds stands: Never and Always answer the question
- * for good, Always also opening every repository found later, and Don't Show Again ends its warning.
- * Yes and Manage Unsafe Repositories list the repositories to pick from, as the welcome's buttons do.
- * Leaving the Workspace withdraws what was not answered, which its next session tells again.
+ * repository has too many changes for a whole status or too many submodules to open each, that the
+ * machine has no Git, which VS Code tells only when an open folder is a Git repository, and that its
+ * Git is old. Each is told once in the window's run, and only once the settings file arrives, so an
+ * answer it holds stands: Never and Always answer the question for good, Always also opening every
+ * repository found later, and Don't Show Again ends its warning. Yes and Manage Unsafe Repositories
+ * list the repositories to pick from, as the welcome's buttons do. Leaving the Workspace withdraws
+ * what was not answered, which its next session tells again.
  */
 export class ScmDiscoveryNotices {
 	/** A run's memory, which every session's notices in the window share. */
 	static createMemory(): ScmNoticeMemory {
 		return {
+			answered: new Set(),
 			limits: new Map(),
 			missingGit: new Set(),
+			oldGit: new Set(),
 			parents: new Map(),
 			submodules: new Map(),
 			unsafe: new Map(),
@@ -118,11 +150,14 @@ export class ScmDiscoveryNotices {
 	readonly #quickInput: SourceControlQuickInput;
 	readonly #session: FileWorkspaceSession;
 	readonly #settings: UserSettingsControl | undefined;
+	readonly #storage: FileRecordStorage | undefined;
 	#summary: GitSummary | null = null;
 	readonly #textFiles: SourceControlTextFiles;
 	/** The unsafe repositories the open card covers, which a withdrawal leaves untold. */
 	#unsafeCard: Set<string> | null = null;
 	readonly #unsubscribe: readonly (() => void)[];
+	/** Whether the version of this session's Git was looked into. */
+	#versionReviewed = false;
 
 	constructor({
 		intl,
@@ -132,6 +167,7 @@ export class ScmDiscoveryNotices {
 		quickInput,
 		session,
 		settings,
+		storage,
 		textFiles,
 	}: ScmDiscoveryNoticesOptions) {
 		this.#intl = intl;
@@ -141,6 +177,7 @@ export class ScmDiscoveryNotices {
 		this.#quickInput = quickInput;
 		this.#session = session;
 		this.#settings = settings;
+		this.#storage = storage;
 		this.#textFiles = textFiles;
 		this.#unsubscribe = [
 			session.git.subscribe((event) => {
@@ -164,6 +201,7 @@ export class ScmDiscoveryNotices {
 		const snapshot = this.#settings?.getSnapshot().snapshot ?? null;
 		if (this.#settings !== undefined && snapshot === null) return;
 		this.#reviewGit(summary, snapshot);
+		this.#reviewVersion(summary);
 		this.#reviewParents(summary, snapshot);
 		this.#reviewUnsafe(summary, snapshot);
 		this.#reviewLimits(summary, snapshot);
@@ -179,36 +217,76 @@ export class ScmDiscoveryNotices {
 
 	async #warnMissingGit(): Promise<void> {
 		const signal = this.#abort.signal;
-		const { machine, tree } = this.#session;
+		const { tree } = this.#session;
 		const place = await this.#rootSnapshot(signal);
 		if (place?.root.state !== 'present') return;
 		const gitPath = filePathChild(place.root.path, '.git', place.rules);
 		const stat = await tree.stat([gitPath], signal);
 		if (stat.kind !== 'ok' || stat.value[0]?.kind !== 'entry') return;
-		if (signal.aborted || this.#memory.missingGit.has(machine)) return;
-		this.#memory.missingGit.add(machine);
+		const ended = await this.#warnGit(this.#memory.missingGit, place.rules.os, {
+			download: sourceControlMessages.noticeDownloadGit,
+			message: this.#intl().formatMessage(sourceControlMessages.noticeMissingGit),
+		});
+		if (ended) void this.#settings?.set('git.ignore_missing_git_warning', true);
+	}
+
+	#reviewVersion({ git: { version } }: GitSummary): void {
+		if (version === null || this.#versionReviewed) return;
+		this.#versionReviewed = true;
+		void this.#warnOldGit(version);
+	}
+
+	async #warnOldGit(version: string): Promise<void> {
+		const place = await this.#rootSnapshot(this.#abort.signal);
+		if (place === null) return;
+		const { os } = place.rules;
+		const warning = oldGitWarning(version, os);
+		if (warning === null) return;
+		const { message, question } = warning;
+		const { answered, oldGit } = this.#memory;
+		if (answered.has(question) || isSourceControlQuestionAnswered(this.#storage, question)) return;
+		const ended = await this.#warnGit(oldGit, os, {
+			download: sourceControlMessages.noticeUpdateGit,
+			message: this.#intl().formatMessage(message, { version }),
+		});
+		if (!ended) return;
+		answered.add(question);
+		keepSourceControlQuestionAnswered(this.#storage, question);
+	}
+
+	/**
+	 * Warns of the machine's Git unless the run did, offering Git's download page for its system;
+	 * whether Don't Show Again ended the warning.
+	 */
+	async #warnGit(
+		warned: Set<string>,
+		os: FilePathRules['os'],
+		{ download, message }: { readonly download: MessageDescriptor; readonly message: string },
+	): Promise<boolean> {
+		const signal = this.#abort.signal;
+		const { machine } = this.#session;
+		if (signal.aborted || warned.has(machine)) return false;
+		warned.add(machine);
 		const intl = this.#intl();
 		const dontShowAgain = intl.formatMessage(sourceControlMessages.noticeDontShowAgain);
 		const buttons =
 			this.#openExternal() === undefined
 				? [dontShowAgain]
-				: [intl.formatMessage(sourceControlMessages.noticeDownloadGit), dontShowAgain];
+				: [intl.formatMessage(download), dontShowAgain];
 		const outcome = await this.#notifications.notify({
 			buttons,
-			message: intl.formatMessage(sourceControlMessages.noticeMissingGit),
+			message,
 			severity: 'warning',
 			signal,
 		});
 		if (signal.aborted) {
-			this.#memory.missingGit.delete(machine);
-			return;
+			warned.delete(machine);
+			return false;
 		}
-		if (outcome.kind !== 'chosen') return;
-		if (outcome.index === buttons.length - 1) {
-			void this.#settings?.set('git.ignore_missing_git_warning', true);
-		} else {
-			this.#openExternal()?.(GIT_DOWNLOADS[place.rules.os]);
-		}
+		if (outcome.kind !== 'chosen') return false;
+		if (outcome.index === buttons.length - 1) return true;
+		this.#openExternal()?.(GIT_DOWNLOADS[os]);
+		return false;
 	}
 
 	#reviewParents(summary: GitSummary, snapshot: ScmSettingsSnapshot): void {

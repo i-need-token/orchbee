@@ -287,6 +287,8 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.notice.ignoreNo': '否',
 	'sourceControl.notice.ignoreYes': '是',
 	'sourceControl.notice.learnMore': '了解更多',
+	'sourceControl.notice.legacyGit':
+		'你安装的 Git 似乎是“{version}”。Orchbee 最适合搭配 Git 2 及以上版本。',
 	'sourceControl.notice.missingGit': '未找到 Git。安装 Git 后才能使用源代码管理。',
 	'sourceControl.notice.noChanges': '仓库没有任何更改。',
 	'sourceControl.notice.ok': '确定',
@@ -303,6 +305,9 @@ export const zhCNSourceControlMessages = {
 		'位于“{path}”的 Git 仓库中活动更改过多，只会启用部分 Git 功能。是否要将“{folder}”添加到 .gitignore？',
 	'sourceControl.notice.unsafeRepositories':
 		'{count, plural, other {当前文件夹中的 Git 仓库可能不安全，因为其文件夹由当前用户以外的其他人所有。}}',
+	'sourceControl.notice.updateGit': '更新 Git',
+	'sourceControl.notice.windowsGit':
+		'已安装的 Git“{version}”存在已知问题。请更新到 Git 2.27 或更高版本，以便 Git 功能正常工作。',
 	'sourceControl.parentRepositories.placeholder': '选择要打开的仓库',
 	'sourceControl.parentRepositories.title': '在父文件夹中打开仓库',
 	'sourceControl.progress.label': '正在运行 Git',

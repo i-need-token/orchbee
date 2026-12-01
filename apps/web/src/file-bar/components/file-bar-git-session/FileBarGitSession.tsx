@@ -31,6 +31,7 @@ export function FileBarGitSession({
 		openExternal,
 		quickInput,
 		settings,
+		storage,
 		textFiles,
 	});
 	return null;

@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { memoryUserSettings } from '../../../__tests__/memoryUserSettings';
 import {
 	MemoryFileSessionPort,
+	type FilePathRules,
+	type FileRecordStorage,
 	type GitRepositorySummary,
 	type GitSummary,
 } from '../../../file-session';
@@ -18,6 +20,8 @@ import { ScmDiscoveryNotices } from '../ScmDiscoveryNotices';
 
 const ROOT = '/work/app';
 const PARENT = '/work';
+const WINDOWS_ROOT = 'C:\\work';
+const WINDOWS: FilePathRules = { caseSensitive: false, os: 'windows', separator: '\\' };
 
 /** Lets every queued answer and stream record land. */
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -126,11 +130,18 @@ function lateSettings(values: Partial<SettingValues>) {
 	return { arrive, control };
 }
 
-/** One window over a Workspace at `/work/app`, whose notices each `follow` starts afresh. */
-function windowOver(settings: UserSettingsControl = memoryUserSettings()) {
-	const port = new MemoryFileSessionPort();
-	port.makeDirectory(ROOT);
-	port.setRoot('w', ROOT);
+/**
+ * One window over a Workspace at `/work/app`, or `C:\work` on Windows, whose notices each `follow`
+ * starts afresh.
+ */
+function windowOver(
+	settings: UserSettingsControl = memoryUserSettings(),
+	{ rules, storage }: { readonly rules?: FilePathRules; readonly storage?: FileRecordStorage } = {},
+) {
+	const port = new MemoryFileSessionPort({ rules });
+	const root = rules === WINDOWS ? WINDOWS_ROOT : ROOT;
+	port.makeDirectory(root);
+	port.setRoot('w', root);
 	const session = port.open('w');
 	const consent = vi.spyOn(session.grants, 'consentRepository');
 	const surfaces = windowSurfaces();
@@ -149,6 +160,7 @@ function windowOver(settings: UserSettingsControl = memoryUserSettings()) {
 			quickInput: surfaces.quickInput,
 			session,
 			settings,
+			storage,
 			textFiles,
 		});
 	return { ...surfaces, consent, follow, opened, port, session };
@@ -303,5 +315,61 @@ describe('the missing-Git warning', () => {
 		await vi.waitFor(() =>
 			expect(opened).toHaveBeenCalledWith('https://git-scm.com/download/linux'),
 		);
+	});
+});
+
+describe('the old Git warnings', () => {
+	it('tell of a Windows Git with known issues once in the run, and never after Don’t Show Again', async () => {
+		const stored = new Map<string, string>();
+		const storage: FileRecordStorage = {
+			getItem: (key) => stored.get(key) ?? null,
+			scope: { machine: 'local', session: 'default' },
+			setItem: (key, value) => void stored.set(key, value),
+		};
+		const old = summary({ git: { state: 'ok', version: '2.26.2.windows.1' } });
+		const { cards, follow, opened, port } = windowOver(undefined, { rules: WINDOWS, storage });
+		port.git.setSummary('w', old);
+		follow();
+		await vi.waitFor(() => expect(cards).toHaveLength(1));
+		expect(cards[0]).toMatchObject({
+			buttons: ['Update Git', 'Don’t Show Again'],
+			message:
+				'There are known issues with the installed Git “2.26.2.windows.1”. Please update to Git >= 2.27 for the git features to work correctly.',
+		});
+		cards[0]?.answer('Update Git');
+		await vi.waitFor(() => expect(opened).toHaveBeenCalledWith('https://git-scm.com/download/win'));
+		follow();
+		await settled();
+		expect(cards).toEqual([]);
+
+		const next = windowOver(undefined, { rules: WINDOWS, storage });
+		next.port.git.setSummary('w', old);
+		next.follow();
+		await vi.waitFor(() => expect(next.cards).toHaveLength(1));
+		next.cards[0]?.answer('Don’t Show Again');
+		await settled();
+
+		const last = windowOver(undefined, { rules: WINDOWS, storage });
+		last.port.git.setSummary('w', old);
+		last.follow();
+		await settled();
+		expect(last.cards).toEqual([]);
+	});
+
+	it.each([
+		[
+			'1.8.3.1',
+			undefined,
+			'You seem to have git “1.8.3.1” installed. Orchbee works best with git >= 2.',
+		],
+		['2.26.2', undefined, undefined],
+		['2.27.0.windows.1', WINDOWS, undefined],
+	])('for Git %s', async (version, rules, message) => {
+		const { cards, follow, port } = windowOver(undefined, rules === undefined ? {} : { rules });
+		const state = message === undefined ? 'ok' : 'too-old';
+		port.git.setSummary('w', summary({ git: { state, version } }));
+		follow();
+		await settled();
+		expect(cards.map((card) => card.message)).toEqual(message === undefined ? [] : [message]);
 	});
 });
