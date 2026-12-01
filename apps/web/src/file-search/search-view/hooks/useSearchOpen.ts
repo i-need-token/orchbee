@@ -1,6 +1,7 @@
 import type { ActionInvocation, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import * as React from 'react';
 
 import type { FileOverlayOpenFile } from '../../../file-overlay';
 import {
@@ -9,7 +10,7 @@ import {
 	type FileResource,
 	type FileWorkspaceSession,
 } from '../../../file-session';
-import type { VirtualTreeOpenEvent } from '../../../virtual-tree';
+import type { VirtualTreeModel, VirtualTreeOpenEvent } from '../../../virtual-tree';
 import { foundFileToOpen, isNewFilePath, type TextSearchReplacement } from '../../model';
 import {
 	textSearchRange,
@@ -43,6 +44,8 @@ interface SearchOpen {
 interface SearchOpenOptions {
 	/** The file the overlay's active tab shows; null for none. */
 	readonly activeFile: FileResource | null;
+	/** The results' tree; null before there are any. */
+	readonly model: VirtualTreeModel<string, SearchTreeItem> | null;
 	readonly openFile: FileOverlayOpenFile;
 	/** What the rows show replaces each match; null while they show none. */
 	readonly replacement: TextSearchReplacement | null;
@@ -76,10 +79,12 @@ function selectionOf(match: TextSearchMatchRow, replacement: TextSearchReplaceme
  * group. While the rows show what replaces each match, the match opens in its file's replace
  * preview, a diff of the file with its text as the replacements would leave it, its line in the
  * middle; otherwise the file opens with the match selected. A file or folder row's open only
- * expands it, which the tree has done.
+ * expands it, which the tree has done. While several rows are selected, a match that takes the focus
+ * opens too, as a preview that leaves the keys in the results.
  */
 export function useSearchOpen({
 	activeFile,
+	model,
 	openFile,
 	replacement,
 	rules,
@@ -138,16 +143,32 @@ export function useSearchOpen({
 			invocation,
 		);
 	};
-	const openItem = (item: SearchTreeMatch, focus: boolean, preview: boolean): void => {
-		search?.opened(item.file, item.match);
+	const show = (item: SearchTreeMatch, focus: boolean, preview: boolean): void => {
 		if (replacement === null) openAt(item.file, item.match, focus, preview);
 		else openPreview(item.file, item.match, focus, preview);
+	};
+	const openItem = (item: SearchTreeMatch, focus: boolean, preview: boolean): void => {
+		search?.opened(item.file, item.match);
+		show(item, focus, preview);
 	};
 	const onOpen = useDebouncedOpen((event: VirtualTreeOpenEvent<string, SearchTreeItem>) => {
 		const item = event.row.element;
 		if (item.kind !== 'match') return;
 		openItem(item, event.sideBySide || !event.preserveFocus, !event.sideBySide && !event.pinned);
 	});
+	// VS Code's results open a match the focus moves to while more than one row is selected.
+	const openFocused = useDebouncedOpen<VirtualTreeModel<string, SearchTreeItem>>((tree) => {
+		const index = tree.focus === null || tree.selection.size < 2 ? -1 : tree.indexOf(tree.focus);
+		const item = index < 0 ? null : tree.rowAt(index).element;
+		if (item?.kind === 'match') show(item, false, true);
+	});
+	React.useEffect(
+		() =>
+			model?.subscribe(({ kind }) => {
+				if (kind === 'focus') openFocused(model);
+			}),
+		[model, openFocused],
+	);
 	const openMatch = useMemoizedFn((item: SearchTreeMatch) => openItem(item, true, true));
 	const openUnfocused = useMemoizedFn((item: SearchTreeMatch) => openItem(item, false, true));
 	const open = useMemoizedFn((item: SearchTreeItem) => {

@@ -154,6 +154,7 @@ export function SearchView({
 	const focus = useSearchFocus(ref, searchBoxReference, treeReference, hasResults);
 	const open = useSearchOpen({
 		activeFile,
+		model: resultsTree.model,
 		openFile,
 		replacement: searchReplaceState(search, state).replacement,
 		rules,
