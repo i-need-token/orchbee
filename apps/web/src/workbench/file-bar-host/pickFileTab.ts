@@ -23,6 +23,12 @@ type FileTabEntry = WorkbenchQuickPickRequest<string>['entries'][number] & {
 	readonly kind: 'item';
 };
 
+/** A tab as the picker lists it, and its file's path, which what is typed may name; empty without one. */
+interface ListedTab {
+	readonly entry: FileTabEntry;
+	readonly path: string;
+}
+
 interface PickFileTabOptions extends FileTabPickOptions {
 	/** Closes a tab as its button does, which may ask about its unsaved edits. */
 	readonly closeTab: (tabId: string) => void;
@@ -41,17 +47,17 @@ function tabsInOrder({ recent, tabs }: FileTabs, order: FileTabPickOptions['orde
 }
 
 /** A tab by its name, its file's icon or its own, and what tells it beside its name, the preview in italics. */
-function tabEntry(
+function listTab(
 	tab: FileTab,
 	preview: boolean,
 	place: FileOverlayPlace | null,
 	intl: IntlShape,
-): FileTabEntry {
+): ListedTab {
 	const { id, input, unsaved } = tab;
 	const path = fileTabPath(input);
 	const { name } = splitFileTabPath(path);
 	const icon = fileTabIcon(input);
-	return {
+	const entry: FileTabEntry = {
 		buttons: [
 			{
 				...(unsaved ? ({ hoverIcon: 'close', icon: 'unsaved' } as const) : { icon: 'close' }),
@@ -67,25 +73,30 @@ function tabEntry(
 		label: fileTabName(tab, name, intl),
 		value: id,
 	};
+	return { entry, path: icon === null ? path : '' };
 }
 
 /**
- * The entries that match the text typed, the best match first, as VS Code scores the names and
- * folders of its editors; without any, every entry in its own order.
+ * The entries that match the text typed, the best match first, as VS Code scores the names, folders
+ * and paths of its editors; without any, every entry in its own order.
  */
 function matchingEntries(
-	entries: readonly FileTabEntry[],
+	listed: readonly ListedTab[],
 	filter: string,
+	place: FileOverlayPlace | null,
 	intl: IntlShape,
 ): readonly FileTabEntry[] {
-	const separator = entries.some(({ description }) => description?.includes('\\')) ? '\\' : '/';
-	const query = prepareFuzzyQuery(filter, separator);
-	if (query.normalized === '') return entries;
+	const rules = place?.rules ?? {
+		caseSensitive: true,
+		separator: listed.some(({ path }) => path.includes('\\')) ? '\\' : '/',
+	};
+	const query = prepareFuzzyQuery(filter, rules.separator);
+	if (query.normalized === '') return listed.map(({ entry }) => entry);
 	const comparer = new FuzzyItemComparer(intl.locale);
-	return entries
-		.flatMap((entry) => {
-			const item = { description: entry.description ?? '', label: entry.label, path: '' };
-			const score = scoreFuzzyItem(item, query, true, { caseSensitive: true, separator });
+	return listed
+		.flatMap(({ entry, path }) => {
+			const item = { description: entry.description ?? '', label: entry.label, path };
+			const score = scoreFuzzyItem(item, query, true, rules);
 			return score.score === 0 ? [] : [{ entry, item, score }];
 		})
 		.sort((one, other) => comparer.compare(one.item, one.score, other.item, other.score, query))
@@ -112,28 +123,28 @@ export async function pickFileTab({
 	signal,
 	state,
 }: PickFileTabOptions): Promise<string | null> {
-	const listed = (): string[] => tabsInOrder(state.getState().tabs, order);
-	const entries = (ids: readonly string[]): readonly FileTabEntry[] => {
+	const ordered = (): string[] => tabsInOrder(state.getState().tabs, order);
+	const listed = (ids: readonly string[]): readonly ListedTab[] => {
 		const { previewId, tabs } = state.getState().tabs;
 		return ids.flatMap((id) => {
 			const tab = tabs.find((candidate) => candidate.id === id);
-			return tab === undefined ? [] : [tabEntry(tab, id === previewId, place(), intl)];
+			return tab === undefined ? [] : [listTab(tab, id === previewId, place(), intl)];
 		});
 	};
 	const outcome = await quickInput.pick<string>({
 		activation,
-		entries: entries(listed()),
+		entries: listed(ordered()).map(({ entry }) => entry),
 		hideInput,
 		onAcceptInBackground: inBackground,
 		onButton: closeTab,
 		placeholder: intl.formatMessage(fileOverlayMessages.tabPickPlaceholder),
 		provide: (filter, show, providing) => {
 			// A tab shown behind the picker becomes the most recent one, and keeps its place in the list.
-			const ids = listed();
+			const ids = ordered();
 			const update = (): void =>
 				show({
 					empty: intl.formatMessage(fileOverlayMessages.tabPickEmpty),
-					entries: matchingEntries(entries(ids), filter, intl),
+					entries: matchingEntries(listed(ids), filter, place(), intl),
 				});
 			update();
 			const stop = state.subscribe((next, before) => {
