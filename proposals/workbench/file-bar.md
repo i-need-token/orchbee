@@ -440,7 +440,7 @@ The TUI counterpart reserves prefix `e` for the File Bar.
 - en-US is VS Code's English with Orchbee nouns: File Bar for Primary Side Bar, Orchbee for the product name. Strings VS Code leaves unlocalized, such as its mixed "{0} files and folders" drag label, are localized here.
 - zh-CN for VS Code-derived copy follows the wording of VS Code's Chinese (Simplified) language pack at the matching version, so commands read as Chinese VS Code users know them, adjusted to [product language](../../packages/i18n/docs/product-language.md): 边栏 only for the Sidebar, 标签页 only for terminal Tabs, 文件标签 for file tabs, 工作区 only for Orchbee Workspaces (owner decision pending on attribution).
 - Monaco's own interface follows the [Monaco messages rule](#monaco-integration); its override map is reviewed against the product-language reference.
-- Raw exceptions and Git stderr never enter copy. Known codes (permission denied, read-only, no space, file busy, disconnected, and VS Code's Git error codes) map to localized messages, and other failures use a localized generic message. A Git failure offers Open Git Log, which shows the raw output in the Git Output tab.
+- Raw exceptions never enter copy. Known codes (permission denied, read-only, no space, file busy, disconnected, and VS Code's Git error codes) map to localized messages, and other failures use a localized generic message. A Git failure that none of VS Code's codes explains carries the first line of Git's stderr, without its `error: ` prefix, in a localized sentence, as VS Code does; the line is data and stays as Git wrote it. A Git failure offers Open Git Log, which shows the raw output in the Git Output tab.
 
 ## Settings
 
