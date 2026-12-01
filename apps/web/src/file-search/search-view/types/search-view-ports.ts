@@ -16,6 +16,14 @@ export interface SearchViewQuestions {
 	readonly ask: (question: SearchViewQuestion, signal: AbortSignal) => Promise<number | null>;
 }
 
+/** Opens search editors from the Search view. */
+export interface SearchViewEditors {
+	/** Opens a new one, which searches the files the view's boxes name. */
+	readonly openNew: () => void;
+	/** Opens one that runs the view's last search again. */
+	readonly openResults: () => void;
+}
+
 /** What the Search view gives a Workspace's replace previews while it shows its results. */
 export interface SearchViewReplacePreviewSource {
 	/** The keys of the files whose matches the view shows. */

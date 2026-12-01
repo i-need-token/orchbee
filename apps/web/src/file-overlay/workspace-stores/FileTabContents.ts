@@ -1,14 +1,18 @@
-import type {
-	CodeEditorHeldText,
-	CodeEditorOverlayDocuments,
-	CodeEditorOverlayHold,
+import {
+	codedViewStateKey,
+	type CodeEditorHeldText,
+	type CodeEditorOverlayDocuments,
+	type CodeEditorOverlayHold,
 } from '../../code-editor';
 import type { FilePathRules, FileResource, FileSessionRegistry } from '../../file-session';
 import { isMarkdownPath, MARKDOWN_LANGUAGE_ID } from '../../markdown-preview';
 import type {
 	FileTabChangeList,
+	FileTabFileInput,
 	FileTabInput,
 	FileTabMarkdownPreviewInput,
+	FileTabSearchEditorInput,
+	FileTabSearchFileInput,
 } from '../file-tab-inputs';
 import {
 	fileChangesMoved,
@@ -16,20 +20,17 @@ import {
 	fileTabId,
 	fileTabMoves,
 	fileTabPath,
+	isSearchEditorPath,
 	type FileTab,
 	type FileTabMove,
 } from '../model';
 import type { FileOverlayStore } from './FileOverlayRegistry';
 import { FileTabEditsSchema, type FileTabEdits } from './file-tab-edits';
+import type { FileTabSearchEditor, FileTabSearchEditorFactory } from './file-tab-search-editor';
+import type { FileTabTextDocument } from './file-tab-text-document';
 
 /** Holds the Workspace's file session for the documents. */
 type FileTabSessionLease = () => ReturnType<FileSessionRegistry['hold']>;
-
-/** A file tab's text document, which saves the file. */
-export type FileTabTextDocument = Extract<
-	CodeEditorOverlayHold,
-	{ readonly kind: 'text' }
->['document'];
 
 /** The active tab's file, its own or a change's right side, and the document the tab holds. */
 export interface FileTabShown {
@@ -51,12 +52,18 @@ export interface FileTabMarkdownPlace {
 }
 
 /**
- * The tab whose unsaved edits outlive the overlay: a new file's, or the own tab of the file a tab
- * writes; null for a commit's message, which its commit does not outlive.
+ * The tab whose unsaved edits outlive the overlay: a new file's, a search editor's, or the own tab of
+ * the file a tab writes; null for a commit's message, which its commit does not outlive.
  */
 function heldInput(input: FileTabInput): FileTabEdits['input'] | null {
-	if (input.kind === 'untitled') return input;
+	if (input.kind === 'untitled' || isSearchInput(input)) return input;
 	return input.kind === 'commit-message' ? null : fileTabFile(input);
+}
+
+function isSearchInput(
+	input: FileTabInput,
+): input is FileTabSearchEditorInput | FileTabSearchFileInput {
+	return input.kind === 'search-editor' || input.kind === 'search-file';
 }
 
 /**
@@ -69,7 +76,9 @@ function heldInput(input: FileTabInput): FileTabEdits['input'] | null {
  * tab holds the working tree's file on its right, whose edits outlast the change's showing. A new
  * file's tab holds a document of its own, which goes with the tab, and a commit message's holds its
  * file's, which Git names while the commit waits. A Markdown preview's tab holds the text of the file
- * it previews, and the unlocked one moves to each Markdown file whose text editor becomes active.
+ * it previews, and the unlocked one moves to each Markdown file whose text editor becomes active. A
+ * search editor's holds the text of its results, apart from any other document of its file, and the
+ * search editor itself, which follows the tab as a file takes its place.
  * Each tab shows whether its text document holds unsaved edits, as VS Code's tab shows its dirty
  * model, and whether its file is gone from disk, as VS Code decorates an orphaned file's tab.
  */
@@ -100,14 +109,22 @@ export class FileTabContents {
 	private readonly restored: Set<string>;
 	/** Opens of a list of changes that has been scrolled to the change they name. */
 	private readonly revealed = new WeakSet<FileTabChangeList>();
+	private readonly searchEditorOf: FileTabSearchEditorFactory;
+	/** Each open search editor, by its tab's id. */
+	private readonly searchEditors = new Map<string, FileTabSearchEditor>();
 	private shown: FileTabShown | null = null;
 	private unfollow: (() => void) | null = null;
 	/** By tab: stops reporting its text document's unsaved edits on it. */
 	private readonly unwatch = new Map<string, () => void>();
 	public readonly store: FileOverlayStore;
 
-	public constructor(store: FileOverlayStore, lease: FileTabSessionLease) {
+	public constructor(
+		store: FileOverlayStore,
+		lease: FileTabSessionLease,
+		searchEditorOf: FileTabSearchEditorFactory,
+	) {
 		this.lease = lease;
+		this.searchEditorOf = searchEditorOf;
 		this.store = store;
 		this.restored = new Set(store.state.getInitialState().tabs.tabs.map((tab) => tab.id));
 	}
@@ -190,20 +207,37 @@ export class FileTabContents {
 		return hold?.kind === 'text' ? hold.document : null;
 	}
 
-	/** The text document that open tabs hold of a file, whichever tab it is; null while none holds it. */
+	/**
+	 * The text document that open tabs hold of a file, whichever tab it is; null while none holds it.
+	 * A search editor's holds its results, not the file's text.
+	 */
 	public fileDocument(key: string): FileTabTextDocument | null {
 		for (const { id, input } of this.store.state.getState().tabs.tabs) {
-			const document = fileTabFile(input)?.resource.key === key ? this.textDocument(id) : null;
+			if (input.kind === 'search-file' || fileTabFile(input)?.resource.key !== key) continue;
+			const document = this.textDocument(id);
 			if (document !== null) return document;
 		}
 		return null;
+	}
+
+	/** An open tab's search editor, made the first time it is asked for; null for any other tab. */
+	public searchEditor(tabId: string): FileTabSearchEditor | null {
+		const existing = this.searchEditors.get(tabId);
+		if (existing !== undefined || this.disposed) return existing ?? null;
+		const { tabs } = this.store.state.getState().tabs;
+		const input = tabs.find((tab) => tab.id === tabId)?.input;
+		if (input === undefined || !isSearchInput(input)) return null;
+		const editor = this.searchEditorOf(input);
+		this.searchEditors.set(tabId, editor);
+		return editor;
 	}
 
 	/**
 	 * Moves the tabs of files moved or renamed from within Orchbee to their new paths, as VS Code's
 	 * editors follow such a move, where each text was left and with its unsaved edits: the moved tab's
 	 * new document takes the old one's text as an edit once it loads, and the old document goes with
-	 * the old tab. Edits that only a moved file's change holds go to the file's own tab, which opens
+	 * the old tab. A search editor goes on in its moved tab, whose new document takes its results
+	 * unsaved. Edits that only a moved file's change holds go to the file's own tab, which opens
 	 * beside the change, as VS Code opens an editor for a file that holds unsaved edits.
 	 */
 	public retarget(moves: readonly FileTabMove[], rules: FilePathRules): void {
@@ -215,7 +249,13 @@ export class FileTabContents {
 		// A rename that changes only case keeps the tab, whose document stays with it.
 		const moved = retargeted.filter(({ id, input }) => fileTabId(input) !== id);
 		const texts = new Map<string, CodeEditorHeldText>();
+		const searches = new Map<string, FileTabEdits>();
 		for (const { id, input } of moved) {
+			if (input.kind === 'search-file') {
+				const edits = this.heldEdits(id);
+				if (edits !== null) searches.set(id, edits);
+				continue;
+			}
 			const text = this.textDocument(id)?.held() ?? null;
 			if (text !== null) texts.set(input.resource.key, text);
 		}
@@ -231,6 +271,12 @@ export class FileTabContents {
 		for (const { id, input } of moved) {
 			const movedId = fileTabId(input);
 			if (open.has(id) || !open.has(movedId)) continue;
+			if (input.kind === 'search-file') {
+				const edits = searches.get(id);
+				if (edits !== undefined) this.edits.set(movedId, { ...edits, input });
+				this.moveSearchEditor(id, movedId);
+				continue;
+			}
 			const text = texts.get(input.resource.key);
 			if (text !== undefined) this.carried.set(input.resource.key, text);
 			if (this.asText.has(id)) this.asText.add(movedId);
@@ -261,24 +307,37 @@ export class FileTabContents {
 
 	/**
 	 * Shows the file a tab's text was saved as in the tab's place, pinned and where the text was left,
-	 * as VS Code replaces the editor after Save As, a new file's tab among them. The backend admits
-	 * that file as the Save As destination, and its text document reads it in the encoding it was
-	 * written in. A diff's tab, or a tab whose place the file's own open tab would take, closes for
-	 * that file's tab instead.
+	 * as VS Code replaces the editor after Save As, a new file's tab and a search editor's among them,
+	 * which shows the file in the same search editor; a text saved as a search editor's file shows in
+	 * one. The backend admits that file as the Save As destination, and its text document reads it in
+	 * the encoding it was written in. A diff's tab, or a tab whose place the file's own open tab would
+	 * take, closes for that file's tab instead. Answers what shows the file; null for a tab that is gone.
 	 */
-	public savedAs(tabId: string, resource: FileResource, encoding: string): void {
-		if (this.disposed) return;
+	public savedAs(
+		tabId: string,
+		resource: FileResource,
+		encoding: string,
+	): FileTabFileInput | FileTabSearchFileInput | null {
+		if (this.disposed) return null;
 		const { openings, state } = this.store;
 		const { tabs } = state.getState().tabs;
 		const tab = tabs.find((each) => each.id === tabId);
-		if (tab === undefined) return;
-		const input = { kind: 'file', resource } as const;
+		if (tab === undefined) return null;
+		const searched = isSearchInput(tab.input);
+		const search = searched || isSearchEditorPath(resource.path);
+		const input = search
+			? ({ kind: 'search-file', resource } as const)
+			: ({ kind: 'file', resource } as const);
 		const id = fileTabId(input);
 		const open = tabs.some((each) => each.id === id);
 		if (!open) openings.noteSavedAs(input, encoding);
 		const held = this.holds.get(tabId);
-		if (held?.kind === 'text') held.viewStates.follow(resource.key, held.viewStateKey);
-		if ((tab.input.kind === 'file' || tab.input.kind === 'untitled') && !open) {
+		if (held?.kind === 'text' && searched === search) {
+			const viewStateKey = search ? codedViewStateKey(resource.key) : resource.key;
+			held.viewStates.follow(viewStateKey, held.viewStateKey);
+		}
+		if ((searched || tab.input.kind === 'file' || tab.input.kind === 'untitled') && !open) {
+			this.moveSearchEditor(tabId, id);
 			if (this.asMarkdownPreview.has(tabId) && isMarkdownPath(resource.path)) {
 				this.asMarkdownPreview.add(id);
 			}
@@ -291,6 +350,7 @@ export class FileTabContents {
 			this.store.dispatch({ ids: [tabId], type: 'tabs-discarded' });
 		}
 		this.store.dispatch({ id, type: 'tab-kept' });
+		return input;
 	}
 
 	/**
@@ -343,7 +403,7 @@ export class FileTabContents {
 			this.takeHold(id)?.release();
 		}
 		// The backend admits its file as it admits a restored tab's.
-		if (!open && input.kind === 'file') this.restored.add(id);
+		if (!open && (input.kind === 'file' || input.kind === 'search-file')) this.restored.add(id);
 		this.store.dispatch({ active, index, input, sticky, type: 'tab-restored' });
 		this.follow();
 	}
@@ -364,6 +424,8 @@ export class FileTabContents {
 		this.unfollow = null;
 		for (const stop of this.unwatch.values()) stop();
 		this.unwatch.clear();
+		for (const editor of this.searchEditors.values()) editor.dispose();
+		this.searchEditors.clear();
 		this.holds.clear();
 		this.documents?.dispose();
 		this.documents = null;
@@ -384,6 +446,11 @@ export class FileTabContents {
 			if (open.has(tabId)) continue;
 			const left = this.takeHold(tabId);
 			setTimeout(() => left?.release(), 0);
+		}
+		for (const [tabId, editor] of this.searchEditors) {
+			if (open.has(tabId)) continue;
+			this.searchEditors.delete(tabId);
+			editor.dispose();
 		}
 		for (const tabIds of [
 			this.asMarkdownPreview,
@@ -472,27 +539,53 @@ export class FileTabContents {
 			held = undefined;
 		}
 		const file = fileTabFile(input);
+		const search = this.searchEditor(id);
 		let hold: CodeEditorOverlayHold;
 		if (held !== undefined) hold = held;
 		else if (input.kind === 'markdown-preview')
-			hold = this.open(documents, id, input.resource, true);
+			hold = this.open(documents, id, input.resource, { text: true });
 		else if (input.kind === 'untitled') hold = documents.openUntitled(input.name);
+		else if (input.kind === 'search-editor')
+			hold = documents.openUntitled(`Search-${input.number}.code-search`, search?.codec);
 		else if (file === null) return null;
+		else if (input.kind === 'search-file')
+			hold = this.open(documents, id, file.resource, { codec: search?.codec, text: true });
 		else if (input.kind === 'file') hold = this.open(documents, id, file.resource);
 		else hold = documents.open(file.resource, { source: 'diff', text: true });
 		this.holds.set(id, hold);
 		const edits = this.edits.get(id);
 		this.edits.delete(id);
 		if (hold.kind !== 'text') return hold;
+		const { document } = hold;
+		if (held === undefined && search !== null) {
+			search.attach({
+				document,
+				mark: (ranges) => documents.markMatches(document, ranges),
+				marked: () => documents.markedMatches(document),
+				searched: (searched) => {
+					this.store.dispatch({ id, search: searched, type: 'search-changed' });
+				},
+			});
+		}
 		if (edits !== undefined) {
 			if (edits.viewState !== null) hold.viewStates.set(hold.viewStateKey, edits.viewState);
-			hold.document.restore(edits.text);
+			document.restore(edits.text);
 		}
 		// A Markdown preview's edits are its file's, as VS Code's preview is no editor of them.
 		if (held === undefined && input.kind !== 'markdown-preview') {
-			this.watch(id, file?.resource.key ?? id, hold.document);
+			// A moved file's text goes to its own tab, not to its search editor's results.
+			const key = search === null ? file?.resource.key : undefined;
+			this.watch(id, key ?? id, document);
 		}
 		return hold;
+	}
+
+	/** A tab's search editor, if it has one, goes on in the tab that took its place. */
+	private moveSearchEditor(from: string, to: string): void {
+		const editor = this.searchEditors.get(from);
+		if (editor === undefined) return;
+		this.searchEditors.delete(from);
+		this.searchEditors.set(to, editor);
 	}
 
 	/** Opens a file tab's document, as the gesture that opened the tab admits its file. */
@@ -500,12 +593,19 @@ export class FileTabContents {
 		documents: CodeEditorOverlayDocuments,
 		tabId: string,
 		resource: FileResource,
-		text = this.asText.has(tabId),
+		{
+			codec,
+			text = this.asText.has(tabId),
+		}: {
+			readonly codec?: FileTabSearchEditor['codec'] | undefined;
+			readonly text?: boolean | undefined;
+		} = {},
 	): CodeEditorOverlayHold {
 		const restored = this.restored.delete(tabId);
 		const { openings } = this.store;
 		const granted = openings.takeGrant(tabId);
 		return documents.open(resource, {
+			codec,
 			encoding: openings.takeEncoding(tabId) ?? undefined,
 			source: restored ? 'restored' : (granted ?? 'tree'),
 			text,

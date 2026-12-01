@@ -20,12 +20,12 @@ interface FileTabProps {
 	readonly domId: string;
 	/** The name of the file whose icon the tab shows. */
 	readonly fileName: string;
-	/** VS Code's icon of a multi-diff or a Markdown preview, in place of the file's. */
-	readonly icon: 'diff-multiple' | 'preview' | null;
+	/** VS Code's icon of a multi-diff, a Markdown preview or a search editor, in place of the file's. */
+	readonly icon: 'diff-multiple' | 'preview' | 'search' | null;
 	readonly name: string;
 	/** The content panel's element id, which the active tab controls. */
 	readonly panelId: string;
-	/** The file's whole path, or a multi-diff's repository's, which the tooltip shows. */
+	/** The file's whole path, a multi-diff's repository's, or a search editor's name, for the tooltip. */
 	readonly path: string;
 	readonly preview: boolean;
 	readonly sticky: boolean;

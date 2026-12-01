@@ -36,6 +36,7 @@ export function textEditorHandle(
 		mergeConflicts: null,
 		quickDiff: null,
 		run: (id) => instance.trigger('orchbee', id, null),
+		searchResults: null,
 		searchSeed: () => textEditorSearchSeed(instance),
 		showInCorner: (node) => {
 			const preference = runtime.editor.OverlayWidgetPositionPreference.BOTTOM_RIGHT_CORNER;

@@ -7,10 +7,16 @@ import type { CodeEditorTextContent } from './CodeEditorTextDocument';
 import { codeEditorTextEdit } from './codeEditorTextEdit';
 import { languageIdForPath } from './languageIdForPath';
 import type { editor, languages } from './monaco-entry';
+import {
+	markedSearchMatches,
+	markSearchMatches,
+	type SearchMatchMarksRuntime,
+} from './search-match-marks';
 
 /** Monaco, from what `loadCodeEditor` resolves to. */
 interface CodeEditorFileMonaco {
-	readonly editor: Pick<typeof editor, 'createModel' | 'EndOfLineSequence'>;
+	readonly editor: Pick<typeof editor, 'createModel' | 'EndOfLineSequence'> &
+		SearchMatchMarksRuntime;
 	readonly languages: Pick<typeof languages, 'getLanguages'>;
 }
 
@@ -73,6 +79,8 @@ export function createCodeEditorFileDocuments(
 				}
 				return model;
 			},
+			mark: (model, ranges) => markSearchMatches(model, ranges, monaco.editor),
+			marked: markedSearchMatches,
 			update: (model, content) => updateTextModel(monaco, model, content),
 		},
 	});

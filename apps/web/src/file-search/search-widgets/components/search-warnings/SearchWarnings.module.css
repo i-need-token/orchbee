@@ -1,0 +1,13 @@
+.root {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+	margin: var(--ob-ref-space-0);
+	user-select: text;
+}
+
+.icon {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-status-warning);
+}

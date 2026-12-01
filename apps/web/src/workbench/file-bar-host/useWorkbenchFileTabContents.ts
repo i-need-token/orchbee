@@ -5,11 +5,14 @@ import {
 	FileTabContentRegistry,
 	type FileOverlayStore,
 	type FileTabContents,
+	type FileTabSearchEditorFactory,
 } from '../../file-overlay';
 import type { FileSessionRegistry } from '../../file-session';
 import type { WorkbenchWorkspace } from '../../project-workspace';
 
 interface UseWorkbenchFileTabContentsOptions {
+	/** Makes the search editors of a Workspace's tabs. */
+	readonly searchEditorsOf: (workspaceId: string) => FileTabSearchEditorFactory;
 	/** The Client's file sessions; without them no tab shows content. */
 	readonly sessions: FileSessionRegistry | null;
 	/** The shown Workspace's overlay while it shows; null otherwise. */
@@ -35,14 +38,15 @@ interface WorkbenchFileTabContentsView {
  * every Workspace's content again.
  */
 export function useWorkbenchFileTabContents({
+	searchEditorsOf,
 	sessions,
 	store,
 	workspaceId,
 	workspaces,
 }: UseWorkbenchFileTabContentsOptions): WorkbenchFileTabContentsView {
 	const registry = React.useMemo(
-		() => (sessions === null ? null : new FileTabContentRegistry(sessions)),
-		[sessions],
+		() => (sessions === null ? null : new FileTabContentRegistry(sessions, searchEditorsOf)),
+		[searchEditorsOf, sessions],
 	);
 	React.useEffect(() => () => registry?.dispose(), [registry]);
 	React.useEffect(() => {

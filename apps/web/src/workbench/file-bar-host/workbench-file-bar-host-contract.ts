@@ -7,7 +7,7 @@ import type {
 	FileSaveQuestionProps,
 	FileTabContents,
 } from '../../file-overlay';
-import type { SearchViews } from '../../file-search';
+import type { SearchViewEditors, SearchViews } from '../../file-search';
 import type {
 	DesktopFileHostPort,
 	DesktopLocalFileHost,
@@ -115,6 +115,8 @@ export interface WorkbenchFileBarHostView {
 	 * `SaveQuestion`.
 	 */
 	readonly saveQuestion: FileSaveQuestionProps;
+	/** Opens search editors from the Search view. */
+	readonly searchEditors: SearchViewEditors;
 	/** The window's Search view; null until the File Bar's chunk loads. */
 	readonly searchViews: SearchViews | null;
 	/** Drops of the File Bar's files on terminals. */

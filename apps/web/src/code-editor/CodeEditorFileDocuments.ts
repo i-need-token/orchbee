@@ -14,12 +14,15 @@ import {
 	type FileWritten,
 	type GitSummaryEvent,
 } from '../file-session';
+import type { CodeEditorTextRange } from './code-editor-text-handle';
 import {
 	CodeEditorTextDocument,
+	type CodeEditorTextCodec,
 	type CodeEditorTextContent,
 	type CodeEditorTextDocumentOptions,
 	type CodeEditorTextModel,
 } from './CodeEditorTextDocument';
+import { codedViewStateKey } from './codedViewStateKey';
 import { CodeEditorViewStates } from './CodeEditorViewStates';
 import type { CodeEditorMultiDiffViewState } from './components/code-editor-multi-diff-view/MultiDiffController';
 import { ImagePreviewDocument } from './ImagePreviewDocument';
@@ -79,6 +82,10 @@ interface CodeEditorFileModels<Model> {
 	 * break takes `lineBreak`, the machine's, as VS Code's `files.eol` `auto` gives it.
 	 */
 	create(content: CodeEditorTextContent, path: string, lineBreak: 'crlf' | 'lf'): Model;
+	/** Marks ranges of the model as matches, in place of those marked before. */
+	mark(model: Model, ranges: readonly CodeEditorTextRange[]): void;
+	/** The ranges marked as matches, where edits have moved them. */
+	marked(model: Model): readonly CodeEditorTextRange[];
 	/** Takes a reload's text into the model. */
 	update(model: Model, content: CodeEditorTextContent): void;
 }
@@ -91,6 +98,11 @@ interface CodeEditorFileDocumentsOptions<Model> {
 
 /** How a file opens. */
 interface CodeEditorFileOpenOptions {
+	/**
+	 * How the file keeps the text shown, as a search editor's does: its document is one of its own,
+	 * apart from the one that shows the file's text as it is.
+	 */
+	readonly codec?: CodeEditorTextCodec | undefined;
 	/**
 	 * The encoding a Save As wrote it in, which a text document that opens with this hold first
 	 * reads it in, as VS Code's Save As gives the new file the encoding of the one saved.
@@ -107,6 +119,8 @@ interface CodeEditorFileOpenOptions {
 
 /** How a file's document is made. */
 interface CodeEditorFileCreateOptions {
+	/** How the file keeps its text, where it holds more than its editor shows. */
+	readonly codec?: CodeEditorTextCodec | undefined;
 	/** A text document saves where this is set and the session has the edit capability. */
 	readonly editable?: boolean;
 	readonly encoding?: string | undefined;
@@ -260,12 +274,18 @@ export class CodeEditorFileDocuments<
 		options: CodeEditorFileOpenOptions,
 	): CodeEditorFileHold<Model, TextViewState> {
 		if (this.disposed) throw new Error('The file documents were disposed of.');
+		const { codec } = options;
 		const kind =
 			options.text || imagePreviewMimeType(resource.path) === undefined ? 'text' : 'image';
-		const { entry: held, release } = this.take(`${kind}:${resource.key}`, () =>
-			this.create(kind, resource, options.source, { editable: true, encoding: options.encoding }),
+		const id = codec === undefined ? `${kind}:${resource.key}` : codedViewStateKey(resource.key);
+		const { entry: held, release } = this.take(id, () =>
+			this.create(kind, resource, options.source, {
+				codec,
+				editable: true,
+				encoding: options.encoding,
+			}),
 		);
-		const viewStateKey = resource.key;
+		const viewStateKey = codec === undefined ? resource.key : id;
 		return held.kind === 'text'
 			? {
 					document: held.document,
@@ -494,16 +514,20 @@ export class CodeEditorFileDocuments<
 	/**
 	 * A new file's text document, which no file holds until Save As writes one, as VS Code's untitled
 	 * text model: it starts empty, in the line ending of the Workspace's machine, and its text is
-	 * unsaved while it holds any. It writes nothing itself; releasing it disposes of it.
+	 * unsaved while it holds any. The file Save As writes keeps the text as `codec` has it. It writes
+	 * nothing itself; releasing it disposes of it.
 	 */
-	public openUntitled(name: string): CodeEditorFileHold<Model, TextViewState> {
+	public openUntitled(
+		name: string,
+		codec?: CodeEditorTextCodec,
+	): CodeEditorFileHold<Model, TextViewState> {
 		if (this.disposed) throw new Error('The file documents were disposed of.');
 		const { session } = this.hold();
 		// The model takes its line ending from the machine's rules, which the session's snapshot gives.
 		const document = this.textDocument(
 			name,
 			(_options, signal) => readFilePathRules(session, signal).then(() => EMPTY),
-			{ untitled: true, write: () => Promise.resolve(UNTITLED_WRITE) },
+			{ codec, untitled: true, write: () => Promise.resolve(UNTITLED_WRITE) },
 		);
 		this.untitled.add(document);
 		let released = false;
@@ -520,6 +544,24 @@ export class CodeEditorFileDocuments<
 			viewStateKey: `untitled:${name}`,
 			viewStates: this.textViewStates,
 		};
+	}
+
+	/**
+	 * Marks ranges of a document's text as a search's matches, in place of those marked before, which
+	 * its editors then show and its edits move; nothing while it shows no text.
+	 */
+	public markMatches(
+		document: CodeEditorTextDocument<Model>,
+		ranges: readonly CodeEditorTextRange[],
+	): void {
+		const state = document.getState();
+		if (state.kind === 'text') this.options.models.mark(state.model, ranges);
+	}
+
+	/** The ranges of a document's text marked as matches, where its edits have moved them. */
+	public markedMatches(document: CodeEditorTextDocument<Model>): readonly CodeEditorTextRange[] {
+		const state = document.getState();
+		return state.kind === 'text' ? this.options.models.marked(state.model) : [];
 	}
 
 	/** Closes every document, gives back every grant and lets go of the session. */
@@ -542,12 +584,13 @@ export class CodeEditorFileDocuments<
 		read: CodeEditorTextDocumentOptions<Model>['read'],
 		own?: Pick<
 			CodeEditorTextDocumentOptions<Model>,
-			'exists' | 'guessEncoding' | 'untitled' | 'write'
+			'codec' | 'exists' | 'guessEncoding' | 'untitled' | 'write'
 		>,
 		encoding?: string,
 	): CodeEditorTextDocument<Model> {
 		const { models } = this.options;
 		return new CodeEditorTextDocument<Model>({
+			codec: own?.codec,
 			createModel: (text, lineBreak) =>
 				models.create(text, path, lineBreak ?? (this.rules?.os === 'windows' ? 'crlf' : 'lf')),
 			encoding,
@@ -601,7 +644,7 @@ export class CodeEditorFileDocuments<
 		kind: 'image' | 'text',
 		resource: FileResource,
 		source: FileGrantSource,
-		{ editable = false, encoding: savedEncoding, history }: CodeEditorFileCreateOptions,
+		{ codec, editable = false, encoding: savedEncoding, history }: CodeEditorFileCreateOptions,
 	): DocumentEntry<Model> {
 		const lease = this.hold();
 		const file = this.openFile(lease.session, resource, source);
@@ -626,6 +669,7 @@ export class CodeEditorFileDocuments<
 					content.read({ encoding, forceText, history, limit, mode: 'text', path }, signal),
 				),
 			{
+				codec,
 				...(history === undefined
 					? {
 							guessEncoding: (signal: AbortSignal) =>

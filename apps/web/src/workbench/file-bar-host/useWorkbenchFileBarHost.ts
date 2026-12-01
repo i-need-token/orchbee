@@ -1,9 +1,19 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileBarTerminals } from '../../file-bar';
-import { fileTabFile, type FileTabContentPort } from '../../file-overlay';
-import type { FileSearchOpenText, TextSearchSeed } from '../../file-search';
+import {
+	fileTabFile,
+	type FileTabContentPort,
+	type FileTabSearchEditorFactory,
+} from '../../file-overlay';
+import {
+	DEFAULT_SEARCH_EDITOR_CONFIG,
+	SearchEditor,
+	type FileSearchOpenText,
+	type TextSearchSeed,
+} from '../../file-search';
 import { FileSessionRegistry, type FileRecordStorage } from '../../file-session';
 import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
 import { useWorkbenchNotificationQueue } from '../components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
@@ -23,6 +33,7 @@ import { useWorkbenchLocalHistory } from './useWorkbenchLocalHistory';
 import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
 import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
+import { useWorkbenchSearchEditors } from './useWorkbenchSearchEditors';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
@@ -60,6 +71,7 @@ export function useWorkbenchFileBarHost({
 	userSettings,
 	view,
 }: WorkbenchFileBarHostOptions): WorkbenchFileBarHostView {
+	const intl = useOrchbeeIntl();
 	const quickInput = useWorkbenchQuickInputSessions();
 	const notifications = useWorkbenchNotificationQueue();
 	const [questions] = React.useState(() => new WorkbenchQuestions());
@@ -100,9 +112,13 @@ export function useWorkbenchFileBarHost({
 		if (selected !== null) return { kind: 'terminal', text: selected };
 		return fileOverlay.searchSeed();
 	});
-	// The window's Search view needs the overlay's tabs, so it is built after the File Bar.
+	// The window's Search view and its search editors need the overlay's tabs, so they are built after
+	// the File Bar.
 	const searchHasResults = useMemoizedFn(
-		() => (searchViews?.current?.search.state.fileCount ?? 0) > 0,
+		() => (searchViews?.current?.search.state.fileCount ?? 0) > 0 || searchEditors.active(),
+	);
+	const goToSearchEditorMatch = useMemoizedFn((direction: 'next' | 'previous') =>
+		searchEditors.goToMatch(direction),
 	);
 	// The overlay's save question saves and reverts through the tabs' content, which needs the overlay.
 	const saveTabs = useMemoizedFn((tabs: Parameters<FileTabContentPort['save']>[0]) =>
@@ -124,6 +140,7 @@ export function useWorkbenchFileBarHost({
 		editorsShown,
 		focusTerminal: view.returnToTerminal,
 		gitSessions,
+		goToSearchEditorMatch,
 		mobile: view.mobileLayout,
 		notifications,
 		questions,
@@ -207,7 +224,25 @@ export function useWorkbenchFileBarHost({
 		sessions,
 		workspaceId,
 	});
+	// A tab's search editor searches as the Search view does, and writes its results in the language
+	// the interface shows by then.
+	const readIntl = useMemoizedFn(() => intl);
+	const searchEditorsOf = useMemoizedFn(
+		(id: string): FileTabSearchEditorFactory =>
+			(input) => {
+				if (sessions === null) throw new Error('A search editor opened without file sessions.');
+				return new SearchEditor({
+					hold: sessions.hold(id),
+					intl: readIntl,
+					openFile: fileOverlay.openFile,
+					openTexts: () => openTexts(id),
+					search: input.kind === 'search-editor' ? input.search : DEFAULT_SEARCH_EDITOR_CONFIG,
+					workspaceId: id,
+				});
+			},
+	);
 	const fileTabContents = useWorkbenchFileTabContents({
+		searchEditorsOf,
 		sessions,
 		store: fileOverlay.host?.store ?? null,
 		workspaceId,
@@ -225,8 +260,8 @@ export function useWorkbenchFileBarHost({
 	);
 	// Search reads the text documents the Workspace's tabs hold of its files, in the row's order, as
 	// VS Code searches the models of its open editors; a tab never shown holds none, and its file is
-	// read from the disk. A replace edits the text of a tab whose file can be written, and saves it as
-	// Save does.
+	// read from the disk, as a search editor's is, which holds its results alone. A replace edits the
+	// text of a tab whose file can be written, and saves it as Save does.
 	const openTexts = useMemoizedFn((id: string): readonly FileSearchOpenText[] => {
 		const { store } = tabsOf(id);
 		const contents = contentsOf(id, store);
@@ -234,7 +269,7 @@ export function useWorkbenchFileBarHost({
 		const texts: FileSearchOpenText[] = [];
 		const read = new Set<string>();
 		for (const { input } of store.state.getState().tabs.tabs) {
-			const resource = fileTabFile(input)?.resource;
+			const resource = input.kind === 'search-file' ? undefined : fileTabFile(input)?.resource;
 			if (resource === undefined || read.has(resource.key)) continue;
 			read.add(resource.key);
 			const document = contents.fileDocument(resource.key);
@@ -253,6 +288,15 @@ export function useWorkbenchFileBarHost({
 		return texts;
 	});
 	const searchViews = useWorkbenchSearchViews(fileBar.search, { fileOperations, openTexts });
+	const searchEditors = useWorkbenchSearchEditors({
+		actionScope: view.actionScope,
+		contentsOf: fileTabContents.of,
+		fileOverlay,
+		reportActionOutcome: view.reportActionOutcome,
+		searchViews,
+		sessions,
+		workspaceId,
+	});
 	React.useEffect(() => () => fileOperations.dispose(), [fileOperations]);
 	const workspaceIds = React.useMemo(
 		() => new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)),
@@ -378,6 +422,7 @@ export function useWorkbenchFileBarHost({
 		recordStorage,
 		replacePreviews,
 		saveQuestion,
+		searchEditors,
 		searchViews,
 		terminalPathDrops,
 		terminals,

@@ -1,17 +1,17 @@
 import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import {
-	Input,
-	Kbd,
-	ProductIcon,
-	Toggle,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-	type ProductIconName,
-} from '@orchbee/ui/components';
-import { useId, useRef, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { Kbd, ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
+import { useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import type { TextSearchInput } from '../../../model';
+import {
+	SearchBox,
+	searchBoxKey,
+	SearchDetailsToggle,
+	SearchError,
+	SearchField,
+	SearchPatternBoxes,
+	SearchToggle,
+} from '../../../search-widgets';
 import type { TextSearchReplaceBox, TextSearchTrigger } from '../../../text-search';
 import styles from './SearchInputs.module.css';
 
@@ -47,63 +47,6 @@ interface SearchInputsProps {
 	readonly onReplaceAll: () => void;
 	/** Enter in a box, which searches at once. */
 	readonly onSubmit: () => void;
-}
-
-interface SearchToggleProps {
-	readonly icon: ProductIconName;
-	/** The toggle's key, which its tooltip shows; none for a toggle without one. */
-	readonly keyLabel?: string | undefined;
-	readonly label: string;
-	readonly onPressedChange: (pressed: boolean, event: Event) => void;
-	readonly pressed: boolean;
-	readonly toggleRef?: Ref<HTMLButtonElement> | undefined;
-}
-
-function SearchToggle({
-	icon,
-	keyLabel,
-	label,
-	onPressedChange,
-	pressed,
-	toggleRef,
-}: SearchToggleProps): ReactNode {
-	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Toggle
-						aria-label={label}
-						className={styles['toggle']}
-						onPressedChange={(next, details) => onPressedChange(next, details.event)}
-						pressed={pressed}
-						ref={toggleRef}
-						size='sm'
-						variant='default'
-					/>
-				}
-			>
-				<ProductIcon name={icon} />
-			</TooltipTrigger>
-			<TooltipContent side='bottom'>
-				{label}
-				{keyLabel === undefined ? null : <Kbd>{keyLabel}</Kbd>}
-			</TooltipContent>
-		</Tooltip>
-	);
-}
-
-/** Enter and Escape without modifiers, which every box answers alike. */
-function boxKey(event: KeyboardEvent<HTMLInputElement>): 'Enter' | 'Escape' | null {
-	if (
-		event.nativeEvent.isComposing ||
-		event.altKey ||
-		event.ctrlKey ||
-		event.metaKey ||
-		event.shiftKey
-	) {
-		return null;
-	}
-	return event.key === 'Enter' || event.key === 'Escape' ? event.key : null;
 }
 
 /**
@@ -142,10 +85,6 @@ export function SearchInputs({
 	const regexReference = useRef<HTMLButtonElement>(null);
 	const preserveCaseReference = useRef<HTMLButtonElement>(null);
 	const replaceAllReference = useRef<HTMLButtonElement>(null);
-	const searchLabel = intl.formatMessage(fileSearchMessages.viewSearchInput);
-	const detailsLabel = intl.formatMessage(fileSearchMessages.viewToggleDetails);
-	const includesLabel = intl.formatMessage(fileSearchMessages.viewIncludes);
-	const excludesLabel = intl.formatMessage(fileSearchMessages.viewExcludes);
 	const replaceLabel = intl.formatMessage(fileSearchMessages.viewReplace);
 	const toggleReplaceLabel = intl.formatMessage(fileSearchMessages.viewToggleReplace);
 	const replaceAllLabel = intl.formatMessage(
@@ -175,7 +114,7 @@ export function SearchInputs({
 		next.focus({ preventScroll: true });
 	};
 	const onBoxKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-		const key = boxKey(event);
+		const key = searchBoxKey(event);
 		if (key === null) return;
 		event.preventDefault();
 		if (key === 'Enter') onSubmit();
@@ -207,84 +146,47 @@ export function SearchInputs({
 						<TooltipContent side='bottom'>{toggleReplaceLabel}</TooltipContent>
 					</Tooltip>
 				) : null}
-				<div className={styles['field']}>
-					<Input
-						aria-describedby={error === null ? undefined : `${id}-error`}
-						aria-invalid={error === null ? undefined : true}
-						aria-label={searchLabel}
-						className={styles['searchBox']}
-						onChange={(event) =>
-							onChange({ ...input, pattern: event.currentTarget.value }, 'pattern-typed')
-						}
-						onKeyDown={onBoxKeyDown}
-						placeholder={searchLabel}
-						ref={searchBoxReference}
-						spellCheck={false}
-						value={input.pattern}
-					/>
-					<div className={styles['toggles']}>
-						<SearchToggle
-							icon='case-sensitive'
-							keyLabel={keyLabels.caseSensitive}
-							label={intl.formatMessage(fileSearchMessages.viewMatchCase)}
-							onPressedChange={(pressed, event) =>
-								toggle({ ...input, caseSensitive: pressed }, event, searchBoxReference.current)
-							}
-							pressed={input.caseSensitive}
-							toggleRef={matchCaseReference}
-						/>
-						<SearchToggle
-							icon='whole-word'
-							keyLabel={keyLabels.wholeWord}
-							label={intl.formatMessage(fileSearchMessages.viewMatchWholeWord)}
-							onPressedChange={(pressed, event) =>
-								toggle({ ...input, wholeWord: pressed }, event, searchBoxReference.current)
-							}
-							pressed={input.wholeWord}
-						/>
-						<SearchToggle
-							icon='regex'
-							keyLabel={keyLabels.regex}
-							label={intl.formatMessage(fileSearchMessages.viewUseRegex)}
-							onPressedChange={(pressed, event) =>
-								toggle({ ...input, regex: pressed }, event, searchBoxReference.current)
-							}
-							pressed={input.regex}
-							toggleRef={regexReference}
-						/>
-					</div>
-				</div>
+				<SearchBox
+					boxReference={searchBoxReference}
+					errorId={error === null ? undefined : `${id}-error`}
+					input={input}
+					keyLabels={keyLabels}
+					matchCaseReference={matchCaseReference}
+					onKeyDown={onBoxKeyDown}
+					onPatternChange={(pattern) => onChange({ ...input, pattern }, 'pattern-typed')}
+					onToggle={(option, pressed, event) =>
+						toggle({ ...input, [option]: pressed }, event, searchBoxReference.current)
+					}
+					regexReference={regexReference}
+				/>
 				{replaceShown ? (
 					<div className={styles['replaceRow']} id={`${id}-replace`}>
-						<div className={styles['field']}>
-							<Input
-								aria-label={replaceLabel}
-								className={styles['replaceBox']}
-								onChange={(event) =>
-									onReplaceChange({ ...replace, pattern: event.currentTarget.value })
-								}
-								onKeyDown={onBoxKeyDown}
-								placeholder={replaceLabel}
-								ref={replaceBoxReference}
-								spellCheck={false}
-								value={replace.pattern}
-							/>
-							<div className={styles['toggles']}>
-								<SearchToggle
-									icon='preserve-case'
-									keyLabel={keyLabels.preserveCase}
-									label={intl.formatMessage(fileSearchMessages.viewPreserveCase)}
-									onPressedChange={(pressed, event) => {
-										onReplaceChange({ ...replace, preserveCase: pressed });
-										if (event instanceof MouseEvent && event.detail > 0) {
-											replaceBoxReference.current?.focus({ preventScroll: true });
-										}
-									}}
-									pressed={replace.preserveCase}
-									toggleRef={preserveCaseReference}
-								/>
-							</div>
-						</div>
+						<SearchField
+							boxReference={replaceBoxReference}
+							label={replaceLabel}
+							onChange={(pattern) => onReplaceChange({ ...replace, pattern })}
+							onKeyDown={onBoxKeyDown}
+							placeholder={replaceLabel}
+							toggles={{
+								content: (
+									<SearchToggle
+										icon='preserve-case'
+										keyLabel={keyLabels.preserveCase}
+										label={intl.formatMessage(fileSearchMessages.viewPreserveCase)}
+										onPressedChange={(pressed, event) => {
+											onReplaceChange({ ...replace, preserveCase: pressed });
+											if (event instanceof MouseEvent && event.detail > 0) {
+												replaceBoxReference.current?.focus({ preventScroll: true });
+											}
+										}}
+										pressed={replace.preserveCase}
+										toggleRef={preserveCaseReference}
+									/>
+								),
+								count: 1,
+							}}
+							value={replace.pattern}
+						/>
 						<Tooltip>
 							<TooltipTrigger
 								render={
@@ -313,77 +215,25 @@ export function SearchInputs({
 					</div>
 				) : null}
 			</div>
-			{error === null ? null : (
-				<p className={styles['error']} id={`${id}-error`}>
-					{error}
-				</p>
-			)}
+			{error === null ? null : <SearchError id={`${id}-error`}>{error}</SearchError>}
 			<div className={styles['detailsBar']}>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<button
-								aria-controls={`${id}-details`}
-								aria-expanded={detailsShown}
-								aria-label={detailsLabel}
-								className={styles['more']}
-								type='button'
-								onClick={onDetailsToggle}
-							/>
-						}
-					>
-						<ProductIcon name='ellipsis' />
-					</TooltipTrigger>
-					<TooltipContent side='bottom'>{detailsLabel}</TooltipContent>
-				</Tooltip>
+				<SearchDetailsToggle
+					controls={`${id}-details`}
+					onToggle={onDetailsToggle}
+					shown={detailsShown}
+				/>
 			</div>
 			<div className={styles['details']} hidden={!detailsShown} id={`${id}-details`}>
-				<label className={styles['label']} htmlFor={`${id}-includes`}>
-					{includesLabel}
-				</label>
-				<Input
-					className={styles['patternBox']}
-					id={`${id}-includes`}
-					onChange={(event) =>
-						onChange({ ...input, includes: event.currentTarget.value }, 'globs-typed')
-					}
+				<SearchPatternBoxes
+					excludesBoxReference={excludesBoxReference}
+					includesBoxReference={includesBoxReference}
+					input={input}
+					onChange={(change) => onChange({ ...input, ...change }, 'globs-typed')}
 					onKeyDown={onBoxKeyDown}
-					placeholder={intl.formatMessage(fileSearchMessages.viewIncludesPlaceholder)}
-					ref={includesBoxReference}
-					spellCheck={false}
-					value={input.includes}
+					onUseExcludeSettingsChange={(useExcludeSettings, event) =>
+						toggle({ ...input, useExcludeSettings }, event, excludesBoxReference.current)
+					}
 				/>
-				<label className={styles['label']} htmlFor={`${id}-excludes`}>
-					{excludesLabel}
-				</label>
-				<div className={styles['field']}>
-					<Input
-						className={styles['excludesBox']}
-						id={`${id}-excludes`}
-						onChange={(event) =>
-							onChange({ ...input, excludes: event.currentTarget.value }, 'globs-typed')
-						}
-						onKeyDown={onBoxKeyDown}
-						placeholder={intl.formatMessage(fileSearchMessages.viewExcludesPlaceholder)}
-						ref={excludesBoxReference}
-						spellCheck={false}
-						value={input.excludes}
-					/>
-					<div className={styles['toggles']}>
-						<SearchToggle
-							icon='exclude'
-							label={intl.formatMessage(fileSearchMessages.viewUseExcludeSettings)}
-							onPressedChange={(pressed, event) =>
-								toggle(
-									{ ...input, useExcludeSettings: pressed },
-									event,
-									excludesBoxReference.current,
-								)
-							}
-							pressed={input.useExcludeSettings}
-						/>
-					</div>
-				</div>
 			</div>
 		</div>
 	);

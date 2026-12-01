@@ -49,6 +49,7 @@ export type {
 	FileListQuery,
 	FileNamesResult,
 	FileSearchPort,
+	FileTextContextLine,
 	FileTextFile,
 	FileTextMatch,
 	FileTextQuery,

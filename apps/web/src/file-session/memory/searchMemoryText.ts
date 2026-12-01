@@ -1,5 +1,10 @@
 import { filePathKey } from '../filePathKey';
-import type { FileTextFile, FileTextMatch, FileTextQuery } from '../file-search-port';
+import type {
+	FileTextContextLine,
+	FileTextFile,
+	FileTextMatch,
+	FileTextQuery,
+} from '../file-search-port';
 import type { MemoryFileSystem } from './MemoryFileSystem';
 
 /** What a text search of the in-memory machine found, file by file, best order first. */
@@ -25,10 +30,26 @@ function expression(query: FileTextQuery): RegExp | null {
 	}
 }
 
+/** The lines within `count` of a matched one that no match lies on. */
+function contextLines(
+	lines: readonly string[],
+	matches: readonly FileTextMatch[],
+	count: number,
+): FileTextContextLine[] {
+	const matched = new Set(matches.flatMap(({ ranges }) => ranges.map(({ source }) => source[0])));
+	return lines.flatMap((text, line) => {
+		if (matched.has(line)) return [];
+		for (let near = line - count; near <= line + count; near += 1) {
+			if (matched.has(near)) return [{ line, text }];
+		}
+		return [];
+	});
+}
+
 /**
  * Searches the text files under the query's folders line by line, every file one result in path
- * order, with each matched line as its whole preview. It reads no globs or ignore files, which the
- * machine has none of, and finds no match across lines.
+ * order, with each matched line as its whole preview and the lines around them the query asked for.
+ * It reads no globs or ignore files, which the machine has none of, and finds no match across lines.
  */
 export function searchMemoryText(
 	files: MemoryFileSystem,
@@ -47,14 +68,20 @@ export function searchMemoryText(
 	for (const node of nodes) {
 		if (node.kind !== 'file' || typeof node.content !== 'string') continue;
 		const matches: FileTextMatch[] = [];
-		for (const [line, text] of node.content.split('\n').entries()) {
+		const lines = node.content.split('\n');
+		const file = (): FileTextFile => ({
+			context: contextLines(lines, matches, query.context),
+			matches,
+			path: node.path,
+		});
+		for (const [line, text] of lines.entries()) {
 			const lineRanges: FileTextMatch['ranges'][number][] = [];
 			for (const match of text.matchAll(pattern)) {
 				if (match[0].length === 0) continue;
 				if (ranges === query.maxResults) {
 					if (matches.length > 0 || lineRanges.length > 0) {
 						if (lineRanges.length > 0) matches.push({ preview: text, ranges: lineRanges });
-						found.push({ matches, path: node.path });
+						found.push(file());
 					}
 					return { files: found, limitHit: true };
 				}
@@ -67,7 +94,7 @@ export function searchMemoryText(
 			}
 			if (lineRanges.length > 0) matches.push({ preview: text, ranges: lineRanges });
 		}
-		if (matches.length > 0) found.push({ matches, path: node.path });
+		if (matches.length > 0) found.push(file());
 	}
 	return { files: found, limitHit: false };
 }

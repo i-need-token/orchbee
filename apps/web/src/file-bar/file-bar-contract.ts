@@ -4,6 +4,7 @@ import type { ComponentType, PointerEvent, ReactElement } from 'react';
 
 import type { FileExplorerProps } from '../file-explorer';
 import type {
+	SearchViewEditors,
 	SearchViewFileOperations,
 	SearchViewFindRequest,
 	SearchViewQuestions,
@@ -104,6 +105,8 @@ export interface FileBarColumnProps {
 	readonly platform: KeyboardShortcutPlatform;
 	/** The window's modal dialog, where the views ask what VS Code asks in one. */
 	readonly questions: SearchViewQuestions & SourceControlQuestions;
+	/** Opens search editors from the Search view. */
+	readonly searchEditors: SearchViewEditors;
 	/**
 	 * The latest ask of a command outside the Search view, such as Find in Files, which the view takes
 	 * once; null before the first.

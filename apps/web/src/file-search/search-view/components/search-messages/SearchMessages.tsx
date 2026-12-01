@@ -1,41 +1,23 @@
 import { fileSearchMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
-import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import type { TextSearchInput } from '../../../model';
+import { SearchLink, SearchWarnings } from '../../../search-widgets';
 import type { TextSearchState } from '../../../text-search';
 import styles from './SearchMessages.module.css';
 
 interface SearchMessagesProps {
 	/** VS Code's enable link, which turns Use Exclude Settings and Ignore Files back on and searches. */
 	readonly onEnableExcludes: () => void;
+	/** VS Code's Open in editor, which runs the search again in a search editor. */
+	readonly onOpenInEditor: () => void;
 	/** VS Code's Search again after a cancelled search. */
 	readonly onSearchAgain: () => void;
 	/** VS Code's Search again in all files, which empties files to include and exclude and searches. */
 	readonly onSearchAgainInAllFiles: () => void;
+	/** The key that opens the results in a search editor; undefined for none. */
+	readonly openInEditorKey: string | undefined;
 	readonly state: TextSearchState;
-}
-
-interface SearchLinkProps {
-	readonly children: ReactNode;
-	readonly onPress: () => void;
-	/** The tooltip VS Code gives a link whose words do not say all it does. */
-	readonly tooltip?: string | undefined;
-}
-
-function SearchLink({ children, onPress, tooltip }: SearchLinkProps): ReactNode {
-	const link = (
-		<button className={styles['link']} type='button' onClick={onPress}>
-			{children}
-		</button>
-	);
-	if (tooltip === undefined) return link;
-	return (
-		<Tooltip>
-			<TooltipTrigger render={link} />
-			<TooltipContent side='bottom'>{tooltip}</TooltipContent>
-		</Tooltip>
-	);
 }
 
 /** Which of VS Code's no-results messages the boxes a search read call for. */
@@ -50,16 +32,18 @@ function noResultsMessage(searched: TextSearchInput): MessageDescriptor {
 
 /**
  * VS Code's messages between the search widgets and the results: how many results the search found
- * while it finds any, and whether it disregarded the exclude settings and ignore files, or, once it
- * ends without any, that it found none or was cancelled, with the link that searches again. A search
- * that ends adds its warnings, and screen readers hear how it ended, as VS Code announces it. Once
- * rows are dismissed or replaced, only the count of what is left stays. After Replace All, what it
- * replaced shows alone until the next search.
+ * while it finds any, whether it disregarded the exclude settings and ignore files, and the link that
+ * opens them in a search editor, or, once it ends without any, that it found none or was cancelled,
+ * with the link that searches again. A search that ends adds its warnings, and screen readers hear how
+ * it ended, as VS Code announces it. Once rows are dismissed or replaced, only the count of what is
+ * left stays. After Replace All, what it replaced shows alone until the next search.
  */
 export function SearchMessages({
 	onEnableExcludes,
+	onOpenInEditor,
 	onSearchAgain,
 	onSearchAgainInAllFiles,
+	openInEditorKey,
 	state,
 }: SearchMessagesProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -86,20 +70,31 @@ export function SearchMessages({
 			files: fileCount,
 			results: resultCount,
 		});
-		head =
-			searched?.useExcludeSettings === false
-				? intl.formatMessage(fileSearchMessages.viewResultCountExcludesDisabled, {
-						count,
-						enable: (chunks: readonly ReactNode[]) => (
-							<SearchLink
-								onPress={onEnableExcludes}
-								tooltip={intl.formatMessage(fileSearchMessages.viewUseExcludeSettings)}
-							>
-								{chunks}
-							</SearchLink>
-						),
-					})
-				: count;
+		head = (
+			<>
+				{searched?.useExcludeSettings === false
+					? intl.formatMessage(fileSearchMessages.viewResultCountExcludesDisabled, {
+							count,
+							enable: (chunks: readonly ReactNode[]) => (
+								<SearchLink
+									onPress={onEnableExcludes}
+									tooltip={intl.formatMessage(fileSearchMessages.viewUseExcludeSettings)}
+								>
+									{chunks}
+								</SearchLink>
+							),
+						})
+					: count}
+				{' - '}
+				<SearchLink
+					keyLabel={openInEditorKey}
+					onPress={onOpenInEditor}
+					tooltip={intl.formatMessage(fileSearchMessages.editorCopyToEditor)}
+				>
+					{intl.formatMessage(fileSearchMessages.editorOpenInEditor)}
+				</SearchLink>
+			</>
+		);
 		if (!amended && (phase === 'complete' || phase === 'cancelled')) {
 			announcement = intl.formatMessage(fileSearchMessages.viewSearchReturned, {
 				files: fileCount,
@@ -126,33 +121,24 @@ export function SearchMessages({
 		});
 		announcement = intl.formatMessage(message, { ...values, again: plain });
 	}
-	const warnings: string[] = [];
-	if (phase === 'complete' && replaced === null && !amended) {
-		if (state.limitHit) warnings.push(intl.formatMessage(fileSearchMessages.viewLimitHit));
-		if (state.omittedLongLines > 0) {
-			warnings.push(
-				intl.formatMessage(fileSearchMessages.viewOmittedLongLines, {
-					count: state.omittedLongLines,
-				}),
-			);
-		}
-		for (const folder of state.symlinkLoops) {
-			warnings.push(intl.formatMessage(fileSearchMessages.viewSymlinkLoops, { folder }));
-		}
-	}
+	// What the last search left out shows until rows are dismissed or replaced.
+	const warned =
+		phase === 'complete' &&
+		replaced === null &&
+		!amended &&
+		(state.limitHit || state.omittedLongLines > 0 || state.symlinkLoops.length > 0);
 	return (
 		<>
-			{head === null && warnings.length === 0 ? null : (
+			{head === null && !warned ? null : (
 				<div className={styles['root']}>
 					{head === null ? null : <p className={styles['head']}>{head}</p>}
-					{warnings.map((warning) => (
-						<p className={styles['warning']} key={warning}>
-							<span className={styles['warningIcon']}>
-								<ProductIcon name='warning' />
-							</span>
-							<span>{warning}</span>
-						</p>
-					))}
+					{warned ? (
+						<SearchWarnings
+							limitHit={state.limitHit}
+							omittedLongLines={state.omittedLongLines}
+							symlinkLoops={state.symlinkLoops}
+						/>
+					) : null}
 				</div>
 			)}
 			<div className={styles['liveRegion']} role='status'>

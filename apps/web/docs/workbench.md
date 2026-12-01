@@ -316,6 +316,13 @@ stay, and F4 steps through its matches. Another session ends the model, except w
 boxes held, the replace box's and the details' too, which the window keeps for the 50 Workspaces
 followed last and searches again once the view shows.
 
+A search editor is a file tab whose text is the results of its own search. The overlay shows and saves
+that text and knows the rest only as the `FileTabSearchEditor` the host makes for the tab from
+`src/file-search/`. Its document's codec keeps the search above the results in a `.code-search` file,
+in VS Code's format, so a save, a revert and a change on disk move both together. A new search editor
+has no file, and its tab keeps its search on this device without the results, so a later run offers to
+run the search again.
+
 A window that offers the File Bar awaits both before it builds anything that lists, opens or shows
 a part of the File Bar, then hands the host's shortcut rows to the shortcut settings and the host to
 the Workbench. Settings' shortcut list, Action search, focus routing and keyboard scopes therefore

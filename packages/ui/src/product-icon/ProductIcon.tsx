@@ -55,6 +55,7 @@ export type ProductIconName =
 	| 'layout'
 	| 'link'
 	| 'list-filter'
+	| 'list-selection'
 	| 'loading'
 	| 'machine'
 	| 'more-vertical'
@@ -160,6 +161,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'layout' && styles['layout'],
 				name === 'link' && styles['link'],
 				name === 'list-filter' && styles['listFilter'],
+				name === 'list-selection' && styles['listSelection'],
 				name === 'loading' && styles['loading'],
 				name === 'machine' && styles['machine'],
 				name === 'more-vertical' && styles['moreVertical'],

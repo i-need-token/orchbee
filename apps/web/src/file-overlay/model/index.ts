@@ -18,6 +18,8 @@ export type { FileTab } from './file-tabs';
 export { fileOverlayCover } from './fileOverlayCover';
 export type { FileOverlayBox, FileOverlayRegions } from './fileOverlayCover';
 export { fileOverlayEdgeTier } from './fileOverlayEdgeTier';
+export { fileTabSaveName } from './fileTabSaveName';
+export { isSearchEditorPath } from './isSearchEditorPath';
 export { fileOverlayPipBox, fileOverlayPipPosition, moveFileOverlayPip } from './file-overlay-pip';
 export type { FileOverlayPipPosition } from './file-overlay-pip';
 export {

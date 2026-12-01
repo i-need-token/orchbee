@@ -1,0 +1,10 @@
+.root {
+	margin: var(--ob-ref-space-1) var(--ob-ref-space-0) var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-danger-border);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-status-danger-surface);
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}

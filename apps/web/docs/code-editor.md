@@ -40,7 +40,8 @@ service, which the editor leaves out, so `registerJsonLanguages` declares JSON, 
 and JSON Lines with a tokenizer of its own. It has no language for the message of a commit either, so
 `registerGitCommitLanguage` declares VS Code's, whose text an editor shows with that language's
 default settings there: rulers at 50 and 72, and no return to the scroll and selection of an earlier
-message. `registerFirstLines` adds the first lines that VS Code's built-in languages declare and
+message. `registerSearchResultLanguage` declares VS Code's for a search editor's results, last, since
+each result takes the colors of the language its file's name opens in. `registerFirstLines` adds the first lines that VS Code's built-in languages declare and
 Monaco's do not.
 
 ## Documents and views
@@ -104,7 +105,8 @@ held then.
 Monaco's public API neither lists its key bindings nor evaluates their conditions. The editor's
 keyboard scope therefore yields the single keys that `codeEditorKeyChords.ts` holds for each
 operating system, as the pinned package's default keybinding registry declares them, so no wider
-scope takes a key Monaco would handle. The table is the module `src/code-editor-keys/` rather than
+scope takes a key Monaco would handle, except that a search editor's results leave out the keys VS
+Code binds to the search editor's own commands. The table is the module `src/code-editor-keys/` rather than
 part of this one, whose index loads with the Workbench's [File Bar host](workbench.md#file-bar-host),
 so it loads with the overlay that yields its keys. `Mod+K` never reaches Monaco, so VS Code's
 `Mod+K` editor keys are Workbench sequences in the same scope, and each runs one of the editor's

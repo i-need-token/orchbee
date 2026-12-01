@@ -27,6 +27,114 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.actions.dismiss',
 		'Action on a row of the Search view’s results that takes it out of them and changes no file, as VS Code names it.',
 	),
+	editorCategory: message(
+		'fileSearch.editor.category',
+		'Action category of the search editor’s commands, and the title of their keys in the keyboard shortcut settings, as VS Code names it.',
+	),
+	editorContextLines: message(
+		'fileSearch.editor.contextLines',
+		'Accessible name of the search editor’s number box for how many lines to show around each match.',
+	),
+	editorCopyToEditor: message(
+		'fileSearch.editor.copyToEditor',
+		'Tooltip of the link after the count of the Search view’s results that opens them in a search editor, as VS Code words it.',
+	),
+	editorDecreaseContextLines: message(
+		'fileSearch.editor.decreaseContextLines',
+		'Action that shows one line fewer around each match in the search editor, as VS Code names it.',
+	),
+	editorDeleteFileResults: message(
+		'fileSearch.editor.deleteFileResults',
+		'Action that deletes the results of the file the cursor is in from a search editor’s results, as VS Code names it.',
+	),
+	editorFocusExcludes: message(
+		'fileSearch.editor.focusExcludes',
+		'Action that moves the keys to the search editor’s box for the files a search leaves out, as VS Code names it.',
+	),
+	editorFocusIncludes: message(
+		'fileSearch.editor.focusIncludes',
+		'Action that moves the keys to the search editor’s box for the files a search reads, as VS Code names it.',
+	),
+	editorFocusInput: message(
+		'fileSearch.editor.focusInput',
+		'Action that moves the keys to the search editor’s search box, as VS Code names it.',
+	),
+	editorIncreaseContextLines: message(
+		'fileSearch.editor.increaseContextLines',
+		'Action that shows one line more around each match in the search editor, as VS Code names it.',
+	),
+	editorMatch: message(
+		'fileSearch.editor.match',
+		'What a screen reader hears as the keys move to a match in a search editor’s results, as VS Code words it. match is the matched text, line the line of the results it is on, and file the path of its file.',
+	),
+	editorNew: message(
+		'fileSearch.editor.new',
+		'Action that opens a new search editor, as VS Code names it.',
+	),
+	editorNoResults: message(
+		'fileSearch.editor.noResults',
+		'First line of a search editor’s results when the search found nothing, as VS Code words it.',
+	),
+	editorOpen: message(
+		'fileSearch.editor.open',
+		'Action that shows the search editor used last, or opens one, as VS Code names it.',
+	),
+	editorOpenInEditor: message(
+		'fileSearch.editor.openInEditor',
+		'Link after the count of the Search view’s results that opens them in a search editor, as VS Code words it.',
+	),
+	editorOpenNew: message(
+		'fileSearch.editor.openNew',
+		'Title Action of the Search view that opens a new search editor with the view’s options, as VS Code names it.',
+	),
+	editorOpenResults: message(
+		'fileSearch.editor.openResults',
+		'Action that opens the Search view’s results in a search editor, as VS Code names it.',
+	),
+	editorOpenToSide: message(
+		'fileSearch.editor.openToSide',
+		'Action that opens a new search editor in a pinned tab, as VS Code names it.',
+	),
+	editorRun: message(
+		'fileSearch.editor.run',
+		'Link in a search editor that holds a search whose results it does not show yet, which runs the search, as VS Code words it.',
+	),
+	editorSearchAgain: message(
+		'fileSearch.editor.searchAgain',
+		'Action that runs a search editor’s search again, as VS Code names it.',
+	),
+	editorSelectAllMatches: message(
+		'fileSearch.editor.selectAllMatches',
+		'Action that selects every match in a search editor’s results, as VS Code names it.',
+	),
+	editorSummary: message(
+		'fileSearch.editor.summary',
+		'First line of a search editor’s results: how many matches the search found, in how many files, as VS Code words it.',
+	),
+	editorTitle: message(
+		'fileSearch.editor.title',
+		'Title of a search editor’s tab. name is what it searches for, or the name of its file without its extension.',
+	),
+	editorToggleCaseSensitive: message(
+		'fileSearch.editor.toggleCaseSensitive',
+		'Action that turns Match Case on or off in a search editor, as VS Code names it.',
+	),
+	editorToggleContextLines: message(
+		'fileSearch.editor.toggleContextLines',
+		'Action and button that show or hide the lines around each match in a search editor, as VS Code names it.',
+	),
+	editorToggleRegex: message(
+		'fileSearch.editor.toggleRegex',
+		'Action that turns Use Regular Expression on or off in a search editor, as VS Code names it.',
+	),
+	editorToggleWholeWord: message(
+		'fileSearch.editor.toggleWholeWord',
+		'Action that turns Match Whole Word on or off in a search editor, as VS Code names it.',
+	),
+	editorUntitled: message(
+		'fileSearch.editor.untitled',
+		'Title of the tab of a search editor that has searched for nothing yet.',
+	),
 	excludeFileType: message(
 		'fileSearch.actions.excludeFileType',
 		'Action in the context menu of a file in the Search view’s results that adds files of its type to the files to exclude, as VS Code names it.',

@@ -93,8 +93,18 @@ export interface FileTextMatch {
 	readonly ranges: readonly FileTextRange[];
 }
 
-/** Matches in one file; a file's matches may span consecutive files of a batch and batches, in order. */
+/** A line near a match that the search asked to see, numbered from 0. */
+export interface FileTextContextLine {
+	readonly line: number;
+	readonly text: string;
+}
+
+/**
+ * Matches in one file, with the lines around them that the query's `context` asked for; both may span
+ * consecutive files of a batch and batches, each in order.
+ */
 export interface FileTextFile {
+	readonly context: readonly FileTextContextLine[];
 	readonly matches: readonly FileTextMatch[];
 	readonly path: string;
 }
@@ -102,6 +112,8 @@ export interface FileTextFile {
 /** A text search, as VS Code's text query names it for the folders it reads. */
 export interface FileTextQuery {
 	readonly caseSensitive: boolean;
+	/** How many lines before and after each match to report, at most 100. */
+	readonly context: number;
 	/** Globs relative to each folder whose files are left out; a `!` glob is an exception. */
 	readonly excludes: readonly string[];
 	/** The folders read, each with globs its files must match beside the query's own. */

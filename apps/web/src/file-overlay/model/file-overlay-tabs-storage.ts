@@ -16,8 +16,9 @@ import {
 
 /**
  * Each Workspace's overlay, kept on this device so that its tabs come back in the next run with their
- * states and its tier. It holds file paths, the versions and groups of changes, their titles and tab
- * states, never file content, within the bounds below; losing it only starts the overlays closed.
+ * states and its tier. It holds file paths, the versions and groups of changes, their titles, what
+ * search editors search for and tab states, never file content, within the bounds below; losing it
+ * only starts the overlays closed.
  */
 const FILE_OVERLAY_TABS_STORAGE_KEY = 'orchbee:file-overlay:tabs:v1';
 /** The Workspaces the record keeps, most recently changed first. */
@@ -30,6 +31,8 @@ const MAXIMUM_PATH_LENGTH = 4096;
 const MAXIMUM_KEY_LENGTH = 2 * MAXIMUM_PATH_LENGTH;
 /** A change's title names its files, or a repository, with a few words. */
 const MAXIMUM_TITLE_LENGTH = MAXIMUM_PATH_LENGTH;
+/** A search editor's boxes hold what one person typed or selected. */
+const MAXIMUM_SEARCH_TEXT_LENGTH = 10_000;
 /**
  * The serialized record's length at most, a small share of the storage every record of the origin
  * shares: past it the least recently changed Workspaces go.
@@ -70,6 +73,20 @@ const StoredSideSchema = z.discriminatedUnion('kind', [
 	}),
 ]);
 
+const StoredSearchTextSchema = z.string().max(MAXIMUM_SEARCH_TEXT_LENGTH);
+
+const StoredSearchSchema = z.strictObject({
+	caseSensitive: z.boolean(),
+	contextLines: z.number().int().min(0),
+	excludes: StoredSearchTextSchema,
+	includes: StoredSearchTextSchema,
+	pattern: StoredSearchTextSchema,
+	regex: z.boolean(),
+	showDetails: z.boolean(),
+	useExcludeSettings: z.boolean(),
+	wholeWord: z.boolean(),
+});
+
 const StoredTabSchema = z.discriminatedUnion('kind', [
 	StoredFileSchema,
 	z.strictObject({
@@ -97,6 +114,15 @@ const StoredTabSchema = z.discriminatedUnion('kind', [
 		repository: StoredPathSchema,
 		reveal: z.null(),
 		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
+	}),
+	z.strictObject({
+		kind: z.literal('search-editor'),
+		number: z.number().int().min(1),
+		search: StoredSearchSchema,
+	}),
+	z.strictObject({
+		kind: z.literal('search-file'),
+		resource: StoredResourceSchema,
 	}),
 	z.strictObject({
 		commit: StoredGitRefSchema,

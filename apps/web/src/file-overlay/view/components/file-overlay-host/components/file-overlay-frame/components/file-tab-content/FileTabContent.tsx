@@ -1,5 +1,7 @@
+import { useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
+import { fileTabName } from '../../../../../../../fileTabName';
 import { isFileTabChangeList, splitFileTabPath } from '../../../../../../../model';
 import {
 	useFileOverlayHostContents,
@@ -12,17 +14,19 @@ import { FileTabImage } from './components/file-tab-image/FileTabImage';
 import { FileTabMarkdown } from './components/file-tab-markdown/FileTabMarkdown';
 import { FileTabMarkdownPreview } from './components/file-tab-markdown-preview/FileTabMarkdownPreview';
 import { FileTabMultiDiff } from './components/file-tab-multi-diff/FileTabMultiDiff';
+import { FileTabSearchEditor } from './components/file-tab-search-editor/FileTabSearchEditor';
 import { FileTabTextEditor } from './components/file-tab-text-editor/FileTabTextEditor';
 import { useFileTabDocuments } from './hooks/useFileTabDocuments';
 
 /**
  * The active tab's content: its file in the text editor or the image preview, each keeping one
  * editor while it shows and moving it from file to file, a commit's message among them, the Markdown
- * preview of a file or in its text's place, or the change or list of changes Source Control or the
- * Timeline opened in it. Nothing shows while the code editor loads, and a chunk that failed to load
- * says so, as VS Code says an editor failed to open, with Try Again.
+ * preview of a file or in its text's place, a search editor, or the change or list of changes Source
+ * Control or the Timeline opened in it. Nothing shows while the code editor loads, and a chunk that
+ * failed to load says so, as VS Code says an editor failed to open, with Try Again.
  */
 export function FileTabContent(): ReactNode {
+	const intl = useOrchbeeIntl();
 	const contents = useFileOverlayHostContents();
 	const active = useFileOverlayHostStore(
 		(state) => state.tabs.tabs.find((tab) => tab.id === state.tabs.activeId) ?? null,
@@ -51,6 +55,21 @@ export function FileTabContent(): ReactNode {
 	if (shown === null) return null;
 	const { hold, tabId } = shown;
 	const { name } = splitFileTabPath(shown.path);
+	const searchEditor = contents.searchEditor(tabId);
+	if (searchEditor !== null) {
+		return hold.kind === 'text' ? (
+			<FileTabSearchEditor
+				document={hold.document}
+				editor={searchEditor}
+				key={tabId}
+				name={fileTabName(input, name, intl)}
+				runtime={runtime}
+				tabId={tabId}
+				viewStateKey={hold.viewStateKey}
+				viewStates={hold.viewStates}
+			/>
+		) : null;
+	}
 	const resource = input.kind === 'file' ? input.resource : null;
 	const git =
 		resource === null ? null : <FileTabGit quickDiff={null} resource={resource} tabId={tabId} />;

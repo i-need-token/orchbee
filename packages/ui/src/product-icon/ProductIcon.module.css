@@ -203,6 +203,10 @@
 	composes: codicon-list-filter from global;
 }
 
+.listSelection {
+	composes: codicon-list-selection from global;
+}
+
 .loading {
 	composes: codicon-loading from global;
 }

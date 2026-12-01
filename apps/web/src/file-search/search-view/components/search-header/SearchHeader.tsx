@@ -23,6 +23,7 @@ interface SearchHeaderProps {
 	readonly onClear: () => void;
 	readonly onCollapseAll: () => void;
 	readonly onExpandAll: () => void;
+	readonly onOpenEditor: () => void;
 	readonly onRefresh: () => void;
 	/** The search has run for two seconds, when Cancel Search takes Refresh's place. */
 	readonly slow: boolean;
@@ -58,8 +59,8 @@ function SearchHeaderTool({ disabled, icon, label, onPress }: SearchHeaderToolPr
 
 /**
  * The Search view's title, which VS Code merges into its container's, and its title Actions in
- * VS Code's order: Cancel Search while a search is slow, else Refresh; Clear Search Results; and
- * Collapse All while a row shows expanded, else Expand All.
+ * VS Code's order: Cancel Search while a search is slow, else Refresh; Clear Search Results; Open New
+ * Search Editor; and Collapse All while a row shows expanded, else Expand All.
  */
 export function SearchHeader({
 	canCollapse,
@@ -70,6 +71,7 @@ export function SearchHeader({
 	onClear,
 	onCollapseAll,
 	onExpandAll,
+	onOpenEditor,
 	onRefresh,
 	slow,
 }: SearchHeaderProps): ReactNode {
@@ -98,6 +100,12 @@ export function SearchHeader({
 					icon='clear-all'
 					label={intl.formatMessage(fileSearchMessages.viewClear)}
 					onPress={onClear}
+				/>
+				<SearchHeaderTool
+					disabled={false}
+					icon='new-file'
+					label={intl.formatMessage(fileSearchMessages.editorOpenNew)}
+					onPress={onOpenEditor}
 				/>
 				{canCollapse ? (
 					<SearchHeaderTool

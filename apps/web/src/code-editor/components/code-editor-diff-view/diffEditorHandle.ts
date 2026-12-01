@@ -46,6 +46,7 @@ export function diffEditorHandle(
 			quickDiff: null,
 			ranges: lineChangeRanges({ instance: modifiedEditor, settled }),
 			run: (id) => current.run(id),
+			searchResults: null,
 			searchSeed: () => (original.hasTextFocus() ? original : modified).searchSeed(),
 			showInCorner: modified.showInCorner,
 			status: modified.status,

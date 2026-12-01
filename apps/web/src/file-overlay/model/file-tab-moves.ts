@@ -4,8 +4,9 @@ import {
 	type FilePathRules,
 	type FileResource,
 } from '../../file-session';
-import type { FileTabFileInput } from '../file-tab-inputs';
+import type { FileTabFileInput, FileTabSearchFileInput } from '../file-tab-inputs';
 import { fileTabFile, type FileTab } from './file-tabs';
+import { isSearchEditorPath } from './isSearchEditorPath';
 
 /** The working tree's file a tab shows: its text, or the side of a change that is that file. */
 function workingTreeFile(input: FileTab['input']): FileTabFileInput | null {
@@ -20,6 +21,12 @@ export interface FileTabMove {
 	readonly to: string;
 }
 
+/** A tab whose file moved, and that file where it went. */
+interface FileTabMoved {
+	readonly id: string;
+	readonly input: FileTabFileInput | FileTabSearchFileInput;
+}
+
 /** A file where moves took it, below the new path of the one it was at or below; null for none. */
 function movedFile(
 	{ path }: FileResource,
@@ -32,15 +39,23 @@ function movedFile(
 	return { kind: 'file', resource: { key: filePathKey(moved, rules), path: moved } };
 }
 
-/** The file tabs that follow moves, as VS Code's editors follow a file moved from within it. */
+/**
+ * The file tabs that follow moves, as VS Code's editors follow a file moved from within it; a search
+ * editor follows its file while that keeps a search editor's extension.
+ */
 export function fileTabMoves(
 	tabs: readonly FileTab[],
 	moves: readonly FileTabMove[],
 	rules: FilePathRules,
-): readonly { readonly id: string; readonly input: FileTabFileInput }[] {
-	return tabs.flatMap(({ id, input }) => {
-		const moved = input.kind === 'file' ? movedFile(input.resource, moves, rules) : null;
-		return moved === null ? [] : [{ id, input: moved }];
+): readonly FileTabMoved[] {
+	return tabs.flatMap(({ id, input }): readonly FileTabMoved[] => {
+		const { kind } = input;
+		if (kind !== 'file' && kind !== 'search-file') return [];
+		const moved = movedFile(input.resource, moves, rules);
+		if (moved === null) return [];
+		const { resource } = moved;
+		if (kind === 'file') return [{ id, input: moved }];
+		return isSearchEditorPath(resource.path) ? [{ id, input: { kind, resource } }] : [];
 	});
 }
 

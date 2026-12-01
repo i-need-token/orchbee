@@ -25,6 +25,7 @@ function followingOf(input: FileTab['input']): TimelineFollowing {
 			return { kind: 'file', resource: input.right.resource };
 		case 'commit-message':
 		case 'file':
+		case 'search-file':
 			return { kind: 'file', resource: input.resource };
 		case 'commit-diff':
 		case 'multi-diff':
@@ -32,6 +33,9 @@ function followingOf(input: FileTab['input']): TimelineFollowing {
 			return { kind: 'keep' };
 		case 'markdown-preview':
 			return { kind: 'unsaved', name: splitFileTabPath(input.resource.path).name };
+		// A search editor without a file has no name here either in VS Code.
+		case 'search-editor':
+			return { kind: 'unsaved', name: '' };
 		case 'untitled':
 			return { kind: 'unsaved', name: input.name };
 	}

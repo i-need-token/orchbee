@@ -157,6 +157,11 @@ type FileOverlayOpenInput = {
 			 */
 			readonly cursors?: readonly FileTextRange[] | undefined;
 			/**
+			 * Shows the file in a search editor whatever its name; otherwise its name says, as VS Code
+			 * opens a `.code-search` file in one.
+			 */
+			readonly editor?: 'search-editor' | undefined;
+			/**
 			 * Admits a file outside the Workspace's root by the gesture that picked it; without it, the
 			 * file must be inside the root or already open.
 			 */
@@ -341,16 +346,18 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		const selection = textRange(input['selection']);
 		if (selection === null) return FAILURE;
 		if (resource !== null) {
-			const { acceptConflicts } = input;
+			const { acceptConflicts, editor } = input;
 			const asMarkdownPreview = markdownStart(input['asMarkdownPreview']);
 			const cursors = textRanges(input['cursors']);
 			if (cursors === null || asMarkdownPreview === null) return FAILURE;
 			if (acceptConflicts !== undefined && !isConflictSide(acceptConflicts)) return FAILURE;
+			if (editor !== undefined && editor !== 'search-editor') return FAILURE;
 			return {
 				data: {
 					acceptConflicts,
 					asMarkdownPreview,
 					cursors,
+					editor,
 					focus,
 					grant,
 					preview,

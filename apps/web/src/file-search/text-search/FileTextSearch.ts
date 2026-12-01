@@ -1,6 +1,5 @@
 import {
 	filePathKey,
-	isFilePathWithin,
 	type FileError,
 	type FilePathRules,
 	type FileRoot,
@@ -18,6 +17,8 @@ import {
 	planTextSearch,
 	searchRegexError,
 	TextSearchReplacement,
+	typedPatternDelay,
+	TYPING_DELAY,
 	type TextSearchInput,
 } from '../model';
 import { replaceTextSearch } from './replaceTextSearch';
@@ -31,6 +32,7 @@ import {
 	type TextSearchMatchRow,
 	type TextSearchTarget,
 } from './text-search-results';
+import { textSearchFolderIndex } from './textSearchFolderIndex';
 import { TextSearchReplaceUndo, type TextSearchFileChange } from './TextSearchReplaceUndo';
 
 /** The replace box, VS Code's replace input with Preserve Case, and whether Toggle Replace shows it. */
@@ -162,8 +164,6 @@ interface TextSearchRun {
 /** How a search ended: with what the backend answered, or cancelled by the person. */
 type TextSearchEnding = FileResult<FileTextSearchEnd> | { readonly kind: 'cancelled' };
 
-/** VS Code's `search.searchOnTypeDebouncePeriod`. */
-const TYPING_DELAY = 300;
 const PROGRESS_DELAY = 300;
 const SLOW_DELAY = 2000;
 /** How long the backend's results wait, so open tabs' alone do not flash first. */
@@ -173,37 +173,11 @@ const REFRESH_INTERVAL = 80;
 /** How long the root stays put before the search follows it. */
 const ROOT_SETTLE = 500;
 
-/** The text VS Code's search box matches a regular expression against to tell how much it matches. */
-const MATCHINESS_SAMPLE = [
-	'',
-	'~!@#$%^&*()_+',
-	'`1234567890-=',
-	'qwertyuiop[]\\',
-	'QWERTYUIOP{}|',
-	"asdfghjkl;'",
-	'ASDFGHJKL:"',
-	'zxcvbnm,./',
-	'ZXCVBNM<>? ',
-].join(`\n${'\t'.repeat(8)}`);
-
 const NO_RESULTS: Pick<TextSearchState, 'fileCount' | 'groups' | 'resultCount'> = {
 	fileCount: 0,
 	groups: [],
 	resultCount: 0,
 };
-
-/** VS Code's delay before a typed regular expression searches, longer the more it would match. */
-function typedPatternDelay(input: TextSearchInput): number | null {
-	if (!input.regex) return TYPING_DELAY;
-	let matches: number;
-	try {
-		matches = [...MATCHINESS_SAMPLE.matchAll(new RegExp(input.pattern, 'gu'))].length;
-	} catch {
-		return null;
-	}
-	if (matches < 50) return TYPING_DELAY;
-	return TYPING_DELAY * (matches < 100 ? 5 : 10);
-}
 
 function sameRoot(one: FileRoot | null, other: FileRoot): boolean {
 	if (one === null || one.state !== other.state) return false;
@@ -672,9 +646,7 @@ export class FileTextSearch {
 		for (const found of files) {
 			const file = textSearchFileResult(found, run.rules);
 			if (file.matches.length === 0) continue;
-			const group = run.folders.findIndex(
-				(folder) => file.path === folder || isFilePathWithin(file.path, folder, run.rules),
-			);
+			const group = textSearchFolderIndex(file.path, run.folders, run.rules);
 			// A file's matches can come in more than one batch, which join as VS Code's results do.
 			const earlier = run.files.get(file.key)?.file;
 			run.files.set(file.key, {

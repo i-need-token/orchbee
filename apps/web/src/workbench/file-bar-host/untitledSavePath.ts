@@ -8,8 +8,8 @@ import {
 } from '../../file-session';
 
 /**
- * Where Save As of a new file starts, as VS Code suggests a path for an untitled file: its name, in
- * the folder of the file whose tab was active last, else in the Workspace's folder, else in the
+ * Where Save As of a new file or a search editor starts, as VS Code suggests a path for one: its name,
+ * in the folder of the file whose tab was active last, else in the Workspace's folder, else in the
  * home directory of the Workspace's machine.
  */
 export async function untitledSavePath(
@@ -27,7 +27,7 @@ export async function untitledSavePath(
 		const input = tabs.tabs.find((tab) => tab.id === id)?.input;
 		// A diff's file is its right side, as VS Code's history takes an editor's primary side.
 		const file = input?.kind === 'change' ? input.right : input;
-		if (file?.kind !== 'file') continue;
+		if (file?.kind !== 'file' && file?.kind !== 'search-file') continue;
 		folder = filePathParent(file.resource.path, rules);
 		break;
 	}

@@ -101,7 +101,8 @@ export class WorkbenchFileSaves {
 		fromConflict = false,
 	): Promise<CodeEditorSaveOutcome> {
 		this.withdraw(target);
-		const outcome = await target.document.save(options);
+		const overwrite = target.searchFile !== undefined || options.overwrite;
+		const outcome = await target.document.save({ ...options, overwrite });
 		if (outcome.kind !== 'failed') return outcome;
 		const { code } = outcome.error;
 		if (fromConflict && code === 'content-newer') this.showConflictHelp(target);

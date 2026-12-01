@@ -1,0 +1,27 @@
+.root {
+	display: inline;
+	margin: var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-0);
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+	text-decoration: var(--ob-sys-text-decoration-link);
+	cursor: pointer;
+}
+
+.root:hover {
+	color: var(--ob-sys-color-text-link-hover);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.root:active {
+	color: var(--ob-sys-color-text-link-pressed);
+}
+
+.root:focus-visible {
+	border-radius: var(--ob-ref-radius-ui-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	color: var(--ob-sys-color-text-link-focus);
+	text-decoration: var(--ob-sys-text-decoration-link-focus);
+}

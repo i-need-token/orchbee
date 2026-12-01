@@ -49,6 +49,7 @@ function textModel(text: string): FileSearchOpenText['model'] {
 			return found.slice(0, limit);
 		},
 		getLineContent: (lineNumber) => lines[lineNumber - 1] ?? '',
+		getLineCount: () => lines.length,
 	};
 }
 

@@ -1,0 +1,9 @@
+/* VS Code's 11px labels over its 25px pattern boxes. */
+.label {
+	padding-block-start: var(--ob-ref-space-1);
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

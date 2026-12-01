@@ -1,12 +1,8 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import { useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import { useState, type ReactNode } from 'react';
 
-import {
-	fileTabPath,
-	splitFileTabPath,
-	unsavedFileTabs,
-	type FileOverlayState,
-} from '../../../../../model';
+import { fileTabSaveName, unsavedFileTabs, type FileOverlayState } from '../../../../../model';
 import type { FileSaveQuestionProps } from '../../../../file-overlay-contract';
 import { FileSaveQuestion } from '../../../file-save-question/FileSaveQuestion';
 import {
@@ -19,16 +15,20 @@ import {
 
 type PendingClose = NonNullable<FileOverlayState['tabs']['pendingClose']>;
 
-/** The question one waiting close asks: about its unsaved tabs, each by its file's name. */
+/** The question one waiting close asks: about its unsaved tabs, each by its name. */
 interface FileOverlaySaveQuestion {
 	readonly files: FileSaveQuestionProps['files'];
 	readonly pendingClose: PendingClose;
 }
 
-function askedAbout(state: FileOverlayState, pendingClose: PendingClose): FileOverlaySaveQuestion {
+function askedAbout(
+	state: FileOverlayState,
+	pendingClose: PendingClose,
+	intl: IntlShape,
+): FileOverlaySaveQuestion {
 	const files = unsavedFileTabs(state.tabs.tabs, pendingClose.ids).map((tab) => ({
 		id: tab.id,
-		name: splitFileTabPath(fileTabPath(tab.input)).name,
+		name: fileTabSaveName(tab.input, intl),
 	}));
 	return { files, pendingClose };
 }
@@ -40,6 +40,7 @@ function askedAbout(state: FileOverlayState, pendingClose: PendingClose): FileOv
  */
 export function FileOverlayCloseDialog(): ReactNode {
 	const dispatch = useFileOverlayHostDispatch();
+	const intl = useOrchbeeIntl();
 	const focusRequest = useFileOverlayHostFocusRequest();
 	const readState = useFileOverlayHostReadState();
 	const returnFocus = useFileOverlayHostReturnFocus();
@@ -48,7 +49,7 @@ export function FileOverlayCloseDialog(): ReactNode {
 	// The question keeps its words while it fades out after the person answered it.
 	const [question, setQuestion] = useState<FileOverlaySaveQuestion | null>(null);
 	if (deciding && pendingClose !== question?.pendingClose) {
-		setQuestion(askedAbout(readState(), pendingClose));
+		setQuestion(askedAbout(readState(), pendingClose, intl));
 	}
 	const giveFocus = useMemoizedFn((): false => {
 		if (readState().mode.kind === 'closed') returnFocus();

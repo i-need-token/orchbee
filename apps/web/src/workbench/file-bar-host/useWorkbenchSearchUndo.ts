@@ -94,7 +94,8 @@ export function useWorkbenchSearchUndo({
 			const { activeId, tabs } = contents.store.state.getState().tabs;
 			const tab = tabs.find((each) => each.id === activeId);
 			const file = tab === undefined ? null : fileTabFile(tab.input);
-			if (file === null) return null;
+			// A search editor's Undo takes back its results, not its file's text.
+			if (file === null || tab?.input.kind === 'search-file') return null;
 			const { key } = file.resource;
 			const state = contents.fileDocument(key)?.getState();
 			if (state?.kind !== 'text') return null;

@@ -1,6 +1,7 @@
 import type { FileBarFileOperations } from '../../file-bar';
 import {
 	fileChangesMoved,
+	fileTabId,
 	fileTabMoves,
 	fileTabPath,
 	fileTabsWithin,
@@ -55,16 +56,15 @@ function makeWay(
 ): void {
 	if (move.replaced === undefined) return;
 	const open = tabs.store.state.getState().tabs.tabs;
-	const moved = fileTabMoves(open, [move], rules).map(({ input }) => input);
+	const moving = new Set(fileTabMoves(open, [move], rules).map(({ input }) => fileTabId(input)));
 	// The unsaved edits of a change go to its file's own tab.
 	for (const { file, tab } of fileChangesMoved(open, [move], rules)) {
-		if (tab.unsaved) moved.push(file);
+		if (tab.unsaved) moving.add(fileTabId(file));
 	}
-	const moving = new Set(moved.map(({ resource }) => resource.key));
 	const closing: string[] = [];
 	for (const tab of fileTabsWithin(open, [move.to], rules)) {
-		if (tab.input.kind !== 'file') continue;
-		if (moving.has(tab.input.resource.key)) closing.push(tab.id);
+		if (tab.input.kind !== 'file' && tab.input.kind !== 'search-file') continue;
+		if (moving.has(tab.id)) closing.push(tab.id);
 		else if (tab.unsaved && move.replaced === 'replace') {
 			void contents?.textDocument(tab.id)?.revert();
 		}

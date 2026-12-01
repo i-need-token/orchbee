@@ -11,8 +11,10 @@ export type {
 	CodeEditorLanguageMode,
 	CodeEditorSearchSeed,
 	CodeEditorTextHandle,
+	CodeEditorTextRange,
 	CodeEditorTextStatus,
 } from './code-editor-text-handle';
+export { codedViewStateKey } from './codedViewStateKey';
 export { codeEditorFontZoom } from './code-editor-font-zoom';
 export {
 	CodeEditorHeldTextSchema,
@@ -25,7 +27,12 @@ export type {
 } from './code-editor-merge-conflicts';
 export type { CodeEditorQuickDiff, CodeEditorQuickDiffKind } from './code-editor-quick-diff';
 export type { CodeEditorRangeEdit, CodeEditorRangeEdits } from './code-editor-range-edits';
-export type { CodeEditorSaveOptions, CodeEditorSaveOutcome } from './CodeEditorTextDocument';
+export type { CodeEditorSearchMatch, CodeEditorTextPlace } from './code-editor-search-results';
+export type {
+	CodeEditorSaveOptions,
+	CodeEditorSaveOutcome,
+	CodeEditorTextCodec,
+} from './CodeEditorTextDocument';
 export type {
 	CodeEditorOverlayDocuments,
 	CodeEditorOverlayHold,

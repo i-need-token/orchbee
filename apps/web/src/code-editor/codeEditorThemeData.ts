@@ -129,6 +129,8 @@ export function codeEditorThemeData(
 	const rules: editor.ITokenThemeRule[] = [
 		{ fontStyle: 'italic', token: 'emphasis' },
 		{ fontStyle: 'bold', token: 'strong' },
+		// VS Code's bold line numbers in a search editor's results.
+		{ fontStyle: 'bold', token: 'number.prefix' },
 	];
 	for (const [token, role] of SYNTAX_ROLES) {
 		const foreground = colors.onCanvas(ROLE_COLORS[role]);

@@ -165,15 +165,51 @@ export interface FileTabMarkdownPreviewInput {
 	readonly resource: FileResource;
 }
 
+/** A search as a search editor's tab keeps it, which a later run offers to run again. */
+export interface FileTabSearch {
+	readonly caseSensitive: boolean;
+	/** How many lines around each match the results show. */
+	readonly contextLines: number;
+	/** The files to exclude box, comma separated. */
+	readonly excludes: string;
+	/** The files to include box, comma separated. */
+	readonly includes: string;
+	readonly pattern: string;
+	readonly regex: boolean;
+	/** Whether files to include and files to exclude show. */
+	readonly showDetails: boolean;
+	/** Use Exclude Settings and Ignore Files. */
+	readonly useExcludeSettings: boolean;
+	readonly wholeWord: boolean;
+}
+
 /**
- * What a tab shows: a file's text, a new file's, a commit's message, a Markdown preview, or a change
- * opened from Source Control or the Timeline.
+ * A search editor whose search and results no file holds until Save As writes one, as VS Code's; its
+ * number is the lowest no other of the Workspace's has.
+ */
+export interface FileTabSearchEditorInput {
+	readonly kind: 'search-editor';
+	readonly number: number;
+	readonly search: FileTabSearch;
+}
+
+/** A `.code-search` file as VS Code's search editor shows it: the search it keeps, and its results. */
+export interface FileTabSearchFileInput {
+	readonly kind: 'search-file';
+	readonly resource: FileResource;
+}
+
+/**
+ * What a tab shows: a file's text, a new file's, a commit's message, a Markdown preview, a search
+ * editor, or a change opened from Source Control or the Timeline.
  */
 export type FileTabInput =
 	| FileTabChangeInput
 	| FileTabCommitMessageInput
 	| FileTabFileInput
 	| FileTabMarkdownPreviewInput
+	| FileTabSearchEditorInput
+	| FileTabSearchFileInput
 	| FileTabUntitledInput;
 
 /** A side that names what it shows, so a later run shows it again. */
@@ -184,10 +220,10 @@ export type FileTabRestorableSide =
 	| FileTabFileInput;
 
 /**
- * What a tab that a later run restores shows: a file's text, a Markdown preview, a group's or a
- * commit's changes, or a change between a file and its versions in Git and its local history. A new
- * file's text is in memory alone, a commit's message is its commit's, and the other changes show what
- * one run made, as a save conflict.
+ * What a tab that a later run restores shows: a file's text, a Markdown preview, a search editor, a
+ * group's or a commit's changes, or a change between a file and its versions in Git and its local
+ * history. A new file's text is in memory alone, a commit's message is its commit's, and the other
+ * changes show what one run made, as a save conflict.
  */
 export type FileTabRestorableInput =
 	| (Omit<FileTabChange, 'left' | 'right'> & {
@@ -196,4 +232,6 @@ export type FileTabRestorableInput =
 	  })
 	| FileTabChangeList
 	| FileTabFileInput
-	| FileTabMarkdownPreviewInput;
+	| FileTabMarkdownPreviewInput
+	| FileTabSearchEditorInput
+	| FileTabSearchFileInput;

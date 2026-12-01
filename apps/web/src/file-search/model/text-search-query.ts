@@ -221,6 +221,7 @@ export function planTextSearch(
 		admits,
 		query: {
 			caseSensitive: input.caseSensitive,
+			context: 0,
 			excludes: [
 				...(input.useExcludeSettings ? FILE_SEARCH_DEFAULT_EXCLUDES : []),
 				...userExcludes,

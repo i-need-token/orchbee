@@ -1,12 +1,12 @@
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileSearchMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
+import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { ViewProgress } from '@orchbee/ui/components';
 import { useMemo, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import type { FileOverlayOpenFile } from '../../file-overlay';
-import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
+import { FILE_SEARCH_ACTION_IDS, SEARCH_EDITOR_OPEN_ACTION_IDS } from '../../file-search-actions';
 import type { FileResource, FileWorkspaceSession } from '../../file-session';
 import {
 	VirtualTree,
@@ -19,7 +19,8 @@ import {
 	type WorkbenchKeyboardScope,
 } from '../../workbench-keyboard-scopes';
 import type { TextSearchInput } from '../model';
-import type { TextSearchReplaceBox, TextSearchState, TextSearchTrigger } from '../text-search';
+import { searchErrorText } from '../search-widgets';
+import type { TextSearchReplaceBox, TextSearchTrigger } from '../text-search';
 import { SearchHeader } from './components/search-header/SearchHeader';
 import { SearchInputs } from './components/search-inputs/SearchInputs';
 import { SearchMessages } from './components/search-messages/SearchMessages';
@@ -40,7 +41,11 @@ import type { SearchViews } from './model/SearchViews';
 import type { SearchTreeItem } from './types/search-tree-item';
 import type { SearchViewFindRequest } from './types/search-view-find';
 import type { SearchViewFocus } from './types/search-view-focus';
-import type { SearchViewNotifications, SearchViewQuestions } from './types/search-view-ports';
+import type {
+	SearchViewEditors,
+	SearchViewNotifications,
+	SearchViewQuestions,
+} from './types/search-view-ports';
 import { searchReplaceState } from './utils/searchReplaceState';
 import styles from './SearchView.module.css';
 
@@ -54,6 +59,8 @@ export interface SearchViewProps {
 	readonly actionScope: ActionScope;
 	/** The file the overlay's active tab shows, which a replace opens its next match in; null for none. */
 	readonly activeFile: FileResource | null;
+	/** Opens search editors. */
+	readonly editors: SearchViewEditors;
 	/** The latest ask of a command outside the view, which the view takes once it can search. */
 	readonly find: SearchViewFindRequest | null;
 	/** Where a replace reports the files it could not replace in. */
@@ -87,27 +94,6 @@ function withKey(label: string, key: string | undefined): string {
 	return key === undefined ? label : `${label} (${key})`;
 }
 
-/** VS Code's message under the search box: why its text could not be searched. */
-function errorText(intl: IntlShape, state: TextSearchState | null): string | null {
-	if (state === null) return null;
-	if (state.invalidRegex !== null) {
-		return intl.formatMessage(fileSearchMessages.viewRegexParseErrorDetail, {
-			detail: state.invalidRegex,
-		});
-	}
-	const { error } = state;
-	if (error === null) return null;
-	if (error.code === 'invalid-regex') {
-		return error.detail === undefined || error.detail === ''
-			? intl.formatMessage(fileSearchMessages.viewRegexParseError)
-			: intl.formatMessage(fileSearchMessages.viewRegexParseErrorDetail, { detail: error.detail });
-	}
-	if (error.code === 'unavailable' && error.reason === 'search-binary') {
-		return intl.formatMessage(fileSearchMessages.viewSearchUnavailable);
-	}
-	return intl.formatMessage(fileSearchMessages.viewSearchFailed);
-}
-
 /**
  * The File Bar's Search view, VS Code's: its title Actions, Toggle Replace where the files can be
  * written, the search box with Match Case, Match Whole Word and Use Regular Expression, the replace
@@ -116,7 +102,8 @@ function errorText(intl: IntlShape, state: TextSearchState | null): string | nul
  * results, which stream in as the search finds them, the open tabs' text first, and open a match in
  * the file overlay at its place, also as the keys move the selection along. Rows can be dismissed,
  * copied, and narrow the search from their menu, and while the replace box shows over results, they
- * show what replaces each match and offer Replace or Replace All. Escape stops a running search, and once
+ * show what replaces each match and offer Replace or Replace All. The results open in a search editor
+ * too, as does an empty one for the files the boxes name. Escape stops a running search, and once
  * nothing runs gives the keys back to the current terminal. VS Code's keys move between the boxes
  * and the results, toggle the options and the details, and replace from the results, Find in Files,
  * Replace in Files and Find in Folder fill the boxes as they show the view, and Focus Next and
@@ -126,6 +113,7 @@ export function SearchView({
 	actionRuntime,
 	actionScope,
 	activeFile,
+	editors,
 	find,
 	notifications,
 	openFile,
@@ -377,6 +365,7 @@ export function SearchView({
 				onClear={clear}
 				onCollapseAll={resultsTree.collapseAll}
 				onExpandAll={resultsTree.expandAll}
+				onOpenEditor={editors.openNew}
 				onRefresh={searchNow}
 				slow={state?.slow === true}
 			/>
@@ -387,7 +376,7 @@ export function SearchView({
 				<div className={styles['widgets']} onFocus={focus.onInputsFocus}>
 					<SearchInputs
 						detailsShown={detailsShown}
-						error={errorText(intl, state)}
+						error={state === null ? null : searchErrorText(intl, state)}
 						excludesBoxReference={excludesBoxReference}
 						includesBoxReference={includesBoxReference}
 						input={input}
@@ -411,8 +400,10 @@ export function SearchView({
 				{state === null ? null : (
 					<SearchMessages
 						onEnableExcludes={enableExcludes}
+						onOpenInEditor={editors.openResults}
 						onSearchAgain={searchAgain}
 						onSearchAgainInAllFiles={searchAgainInAllFiles}
+						openInEditorKey={shortcutLabelForAction(SEARCH_EDITOR_OPEN_ACTION_IDS.openResults)}
 						state={state}
 					/>
 				)}

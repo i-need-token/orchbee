@@ -19,6 +19,7 @@ import {
 import {
 	FILE_OVERLAY_ACTION_IDS,
 	fileOverlayOpenInput,
+	isSearchEditorPath,
 	type FileOverlayEvent,
 	type FileOverlayOpenFile,
 	type FileOverlayState,
@@ -125,10 +126,24 @@ interface PickedFileTabAction {
 	readonly title: ActionMessageDescriptor;
 }
 
+/**
+ * Whether an open shows its file in a search editor: as the open asks, or by the file's name, as VS
+ * Code opens a `.code-search` file in one unless the active editor shows it as text.
+ */
+function opensSearchEditor(
+	{ editor, resource }: Extract<Parameters<FileOverlayOpenFile>[0], { resource: FileResource }>,
+	active: FileTabs['tabs'][number]['input'] | undefined,
+): boolean {
+	if (editor !== undefined) return true;
+	const asText = active?.kind === 'file' && active.resource.key === resource.key;
+	return !asText && isSearchEditorPath(resource.path);
+}
+
 /** What an open shows, once its tab's content is told what it takes as it holds and shows it. */
 function noteOpening(
 	openings: FileTabOpenings,
 	input: Parameters<FileOverlayOpenFile>[0],
+	{ activeId, tabs }: FileTabs,
 ): Extract<FileOverlayEvent, { readonly type: 'file-opened' }>['input'] {
 	if ('change' in input) {
 		openings.note(input.change, { selection: input.selection });
@@ -139,7 +154,14 @@ function noteOpening(
 		openings.note(markdownPreview, { grant, markdownPreview: { fragment } });
 		return markdownPreview;
 	}
-	const opened = { kind: 'file', resource: input.resource } as const;
+	const { grant, resource } = input;
+	if (opensSearchEditor(input, tabs.find((tab) => tab.id === activeId)?.input)) {
+		// A search editor reads its file's search, and goes to no place in its results.
+		const opened = { kind: 'search-file', resource } as const;
+		openings.note(opened, { grant });
+		return opened;
+	}
+	const opened = { kind: 'file', resource } as const;
 	openings.note(opened, { ...input, markdownPreview: input.asMarkdownPreview });
 	return opened;
 }
@@ -321,14 +343,15 @@ export function registerWorkbenchFileOverlayActions({
 	};
 	/**
 	 * The file that a tab shows, as VS Code takes an editor's primary side: a diff's right side. A list
-	 * of changes, or a version that only Git, Local History or the disk holds, names none.
+	 * of changes, a search editor without a file, or a version that only Git, Local History or the disk
+	 * holds, names none.
 	 */
 	const shownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
 		const id = namedTab(input)?.id;
 		const tab = getState().tabs.tabs.find((candidate) => candidate.id === id);
 		if (tab === undefined) return null;
 		const shown = tab.input.kind === 'change' ? tab.input.right : tab.input;
-		return shown.kind === 'file' ? shown.resource : null;
+		return shown.kind === 'file' || shown.kind === 'search-file' ? shown.resource : null;
 	};
 	/** The Markdown file that a tab shows, which its preview shows as well. */
 	const markdownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
@@ -342,7 +365,7 @@ export function registerWorkbenchFileOverlayActions({
 		return getState() === before ? { kind: 'unchanged' } : { kind: 'completed' };
 	};
 	const open = (input: Parameters<FileOverlayOpenFile>[0]): ActionResult<void> => {
-		const opened = noteOpening(openings, input);
+		const opened = noteOpening(openings, input, getState().tabs);
 		const result = apply({ input: opened, preview: input.preview, type: 'file-opened' });
 		const keysLeftFileBar = fileOpened();
 		focusOverlay(input.focus || keysLeftFileBar);

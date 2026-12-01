@@ -56,9 +56,26 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
 }
 
 /** The icon a tab shows for what it is; null for its file's own. */
-function tabIcon(input: FileTabInput): 'diff-multiple' | 'preview' | null {
+function tabIcon(input: FileTabInput): 'diff-multiple' | 'preview' | 'search' | null {
 	if (isFileTabChangeList(input)) return 'diff-multiple';
-	return input.kind === 'markdown-preview' ? 'preview' : null;
+	switch (input.kind) {
+		case 'markdown-preview':
+			return 'preview';
+		case 'search-editor':
+		case 'search-file':
+			return 'search';
+		default:
+			return null;
+	}
+}
+
+/** Whether a tab's name already tells it from every file's, so that it takes no part in telling files apart. */
+function isNamedApart(input: FileTabInput): boolean {
+	return (
+		input.kind === 'markdown-preview' ||
+		input.kind === 'search-editor' ||
+		input.kind === 'search-file'
+	);
 }
 
 /**
@@ -79,13 +96,10 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 	const rowReference = useRef<HTMLDivElement>(null);
 	const listReference = useRef<HTMLDivElement>(null);
 	const paths = useMemo(() => tabs.tabs.map((tab) => fileTabPath(tab.input)), [tabs.tabs]);
-	// A Markdown preview's name tells it from its file's tab, so it takes no part in telling files apart.
 	const labels = useMemo(
 		() =>
 			fileTabLabels(
-				tabs.tabs.map(({ input }, index) =>
-					input.kind === 'markdown-preview' ? '' : (paths[index] ?? ''),
-				),
+				tabs.tabs.map(({ input }, index) => (isNamedApart(input) ? '' : (paths[index] ?? ''))),
 			),
 		[paths, tabs.tabs],
 	);
@@ -159,6 +173,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 						const { input } = tab;
 						const path = paths[index] ?? '';
 						const { name: fileName } = splitFileTabPath(path);
+						const name = fileTabName(input, fileName, intl);
 						return (
 							<FileTab
 								active={tab.id === tabs.activeId}
@@ -168,9 +183,9 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 								fileName={fileName}
 								icon={tabIcon(input)}
 								key={tab.id}
-								name={fileTabName(input, fileName, intl)}
+								name={name}
 								panelId={panelId}
-								path={path}
+								path={path === '' ? name : path}
 								preview={tab.id === tabs.previewId}
 								sticky={index < tabs.stickyCount}
 								tabId={tab.id}

@@ -57,6 +57,7 @@ export function FileBarColumn({
 	returnToTerminal,
 	revealInExplorer,
 	rowMenu,
+	searchEditors,
 	searchFind,
 	searchViews,
 	session,
@@ -187,6 +188,7 @@ export function FileBarColumn({
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
 							activeFile={activeFile}
+							editors={searchEditors}
 							find={searchFind}
 							notifications={notifications}
 							openFile={openFile}

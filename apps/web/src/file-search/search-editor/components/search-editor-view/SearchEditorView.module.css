@@ -1,0 +1,88 @@
+/* VS Code's search editor: its search above its results. */
+.root {
+	position: relative;
+	display: flex;
+	height: 100%;
+	min-height: 0;
+	min-width: 0;
+	flex-direction: column;
+}
+
+/* VS Code's query container: 6px above, 19px before where the results' numbers start, 12px after. */
+.query {
+	flex: none;
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-3) var(--ob-ref-space-3) var(--ob-ref-space-5);
+}
+
+.search {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+}
+
+/* VS Code's 50px number box, 5px from the search box and without the browser's arrows. */
+.search .contextLines {
+	width: calc(2 * var(--ob-ref-size-control-sm));
+	height: var(--ob-ref-size-control-sm);
+	flex: none;
+	margin-inline-start: var(--ob-ref-space-1);
+	appearance: textfield;
+	font: var(--ob-sys-typography-label-md);
+}
+
+.search .contextLines::-webkit-inner-spin-button,
+.search .contextLines::-webkit-outer-spin-button {
+	margin: 0;
+	appearance: none;
+}
+
+.search .contextLines:focus-visible {
+	box-shadow: none;
+}
+
+/* Toggle Search Details stands at the end, beside the first label, as VS Code's does. */
+.details {
+	position: relative;
+	min-height: var(--ob-ref-space-4);
+}
+
+.toggleDetails {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	inset-block-start: 0;
+	inset-inline-end: 0;
+}
+
+.patterns {
+	display: flex;
+	flex-direction: column;
+	padding-block-end: var(--ob-ref-space-2);
+}
+
+.patterns[hidden] {
+	display: none;
+}
+
+.messages {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.results {
+	position: relative;
+	min-height: 0;
+	flex: auto;
+}
+
+.liveRegion {
+	position: absolute;
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

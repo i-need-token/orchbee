@@ -6,6 +6,8 @@ import type {
 	FileTabMarkdownPreviewInput,
 	FileTabRestorableInput,
 	FileTabRestorableSide,
+	FileTabSearch,
+	FileTabSearchFileInput,
 } from '../file-tab-inputs';
 
 /** How many closed tabs Reopen Closed Editor remembers, as VS Code's history does. */
@@ -69,6 +71,12 @@ export const EMPTY_FILE_TABS: FileTabs = {
 	tabs: [],
 };
 
+/** A tab, and the file it shows from now on. */
+interface FileTabRetarget {
+	readonly id: string;
+	readonly input: FileTabFileInput | FileTabSearchFileInput;
+}
+
 /** Which tabs a close takes, as VS Code's close commands choose them. */
 type FileTabCloseTarget =
 	/**
@@ -107,6 +115,8 @@ export type FileTabsEvent =
 			readonly type: 'markdown-preview-changed';
 	  }
 	| { readonly type: 'reopen-requested' }
+	/** A search editor searches for something else, which its tab keeps. */
+	| { readonly id: string; readonly search: FileTabSearch; readonly type: 'search-changed' }
 	| { readonly id: string; readonly type: 'tab-activated' }
 	/** Keep Open, or a double-click, pins a preview tab. */
 	| { readonly id: string; readonly type: 'tab-kept' }
@@ -119,7 +129,10 @@ export type FileTabsEvent =
 	| {
 			readonly active: boolean;
 			readonly index: number;
-			readonly input: Extract<FileTabInput, { readonly kind: 'file' | 'untitled' }>;
+			readonly input: Extract<
+				FileTabInput,
+				{ readonly kind: 'file' | 'search-editor' | 'search-file' | 'untitled' }
+			>;
 			readonly sticky: boolean;
 			readonly type: 'tab-restored';
 	  }
@@ -129,14 +142,11 @@ export type FileTabsEvent =
 	| { readonly deleted: boolean; readonly id: string; readonly type: 'deleted-changed' }
 	/**
 	 * Files moved or renamed from within Orchbee, as VS Code's editors follow such a move, or a file a
-	 * tab's text was saved as: each file tab, or new file's, takes its file's new input in its place,
-	 * staying active, a preview, sticky or unsaved as it was. A tab whose new id another open tab has
-	 * already stays as it was.
+	 * tab's text was saved as: each file tab, search editor or new file's takes its file's new input in
+	 * its place, staying active, a preview, sticky or unsaved as it was. A tab whose new id another open
+	 * tab has already stays as it was.
 	 */
-	| {
-			readonly moves: readonly { readonly id: string; readonly input: FileTabFileInput }[];
-			readonly type: 'tabs-retargeted';
-	  }
+	| { readonly moves: readonly FileTabRetarget[]; readonly type: 'tabs-retargeted' }
 	/**
 	 * Files deleted from within Orchbee, as VS Code closes the editors of a file its Explorer deletes
 	 * once the person agreed to lose their unsaved edits: these tabs close without the save question.
@@ -204,6 +214,10 @@ export function fileTabId(input: FileTabInput): string {
 			return input.locked ? `markdown-preview:${input.resource.key}` : 'markdown-preview';
 		case 'multi-diff':
 			return `multi-diff:${input.group}:${input.repository}`;
+		case 'search-editor':
+			return `search-editor:${input.number}`;
+		case 'search-file':
+			return `search-file:${input.resource.key}`;
 		case 'stash-diff':
 			return `stash-diff:${input.commit}:${input.repository}`;
 		case 'untitled':
@@ -212,20 +226,22 @@ export function fileTabId(input: FileTabInput): string {
 }
 
 /**
- * The file a tab shows in an editor that writes it: its own, a commit message's, or the right side of
- * a change, which VS Code's diff editor saves; null for anything else.
+ * The file a tab shows in an editor that writes it: its own, a search editor's, a commit message's, or
+ * the right side of a change, which VS Code's diff editor saves; null for anything else.
  */
 export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 	switch (input.kind) {
 		case 'change':
 			return input.right.kind === 'file' ? input.right : null;
 		case 'commit-message':
+		case 'search-file':
 			return { kind: 'file', resource: input.resource };
 		case 'file':
 			return input;
 		case 'commit-diff':
 		case 'markdown-preview':
 		case 'multi-diff':
+		case 'search-editor':
 		case 'stash-diff':
 		case 'untitled':
 			return null;
@@ -243,6 +259,8 @@ export function isFileTabChangeList(input: FileTabInput): input is FileTabChange
 		case 'commit-message':
 		case 'file':
 		case 'markdown-preview':
+		case 'search-editor':
+		case 'search-file':
 		case 'untitled':
 			return false;
 	}
@@ -250,7 +268,8 @@ export function isFileTabChangeList(input: FileTabInput): input is FileTabChange
 
 /**
  * The path a tab's tooltip shows and same-named tabs are told apart by: its file's, a change's
- * right side's, as VS Code names a diff by its modified side, or a multi-diff's repository's.
+ * right side's, as VS Code names a diff by its modified side, or a multi-diff's repository's; empty
+ * for a search editor without a file.
  */
 export function fileTabPath(input: FileTabInput): string {
 	switch (input.kind) {
@@ -259,11 +278,14 @@ export function fileTabPath(input: FileTabInput): string {
 		case 'commit-message':
 		case 'file':
 		case 'markdown-preview':
+		case 'search-file':
 			return input.resource.path;
 		case 'commit-diff':
 		case 'multi-diff':
 		case 'stash-diff':
 			return input.repository;
+		case 'search-editor':
+			return '';
 		case 'untitled':
 			return input.name;
 	}
@@ -575,27 +597,37 @@ function changeMarkdownPreview(
 	renew(draft, indexOfTab(draft, id), changedId, input);
 }
 
+/** Whether what a tab shows can take a file's place: a file's text, a search editor, or a new file's. */
+function isRetargetable({ kind }: FileTabInput): boolean {
+	return (
+		kind === 'file' || kind === 'search-editor' || kind === 'search-file' || kind === 'untitled'
+	);
+}
+
+function changeSearch(draft: FileTabsDraft, id: string, search: FileTabSearch): void {
+	const index = indexOfTab(draft, id);
+	const tab = draft.tabs[index];
+	if (tab?.input.kind === 'search-editor') {
+		draft.tabs[index] = { ...tab, input: { ...tab.input, search } };
+	}
+}
+
 /**
  * Gives moved files' tabs their new inputs, each in its place and state. The moves read the tabs as
  * they were, as one file operation moves its files at once: a move from a path no tab had, or to a
  * path whose tab is open or that an earlier move took, leaves its tab as it was.
  */
-function retarget(
-	draft: FileTabsDraft,
-	moves: readonly { readonly id: string; readonly input: FileTabFileInput }[],
-): void {
+function retarget(draft: FileTabsDraft, moves: readonly FileTabRetarget[]): void {
 	const opened = new Set(draft.tabs.map((tab) => tab.id));
 	const taken = new Set(opened);
 	for (const moved of moves) {
 		const index = indexOfTab(draft, moved.id);
 		const tab = draft.tabs[index];
-		const kind = tab?.input.kind;
-		if (!opened.has(moved.id) || tab === undefined || (kind !== 'file' && kind !== 'untitled')) {
-			continue;
-		}
+		if (!opened.has(moved.id) || tab === undefined || !isRetargetable(tab.input)) continue;
 		const id = fileTabId(moved.input);
 		const samePath =
-			tab.input.kind === 'file' && tab.input.resource.path === moved.input.resource.path;
+			(tab.input.kind === 'file' || tab.input.kind === 'search-file') &&
+			tab.input.resource.path === moved.input.resource.path;
 		const unchanged = id === moved.id ? samePath : taken.has(id);
 		if (unchanged) continue;
 		taken.add(id);
@@ -722,6 +754,9 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 		case 'reopen-requested':
 			reopen(draft);
 			break;
+		case 'search-changed':
+			changeSearch(draft, event.id, event.search);
+			break;
 		case 'tab-activated':
 			if (indexOfTab(draft, event.id) >= 0) activate(draft, event.id);
 			break;
@@ -811,9 +846,9 @@ function isRestorableSide(side: FileChangeSide): side is FileTabRestorableSide {
 function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
 	// A list restores where it is left, as VS Code's multi-diff reveals nothing then.
 	if (isFileTabChangeList(input)) return { ...input, reveal: null };
-	if (input.kind === 'file' || input.kind === 'markdown-preview') return input;
 	// A new file's text is in memory alone, and a commit's message is its commit's.
 	if (input.kind === 'untitled' || input.kind === 'commit-message') return null;
+	if (input.kind !== 'change') return input;
 	const { left, right } = input;
 	return (left === null || isRestorableSide(left)) && isRestorableSide(right)
 		? { ...input, left, right }

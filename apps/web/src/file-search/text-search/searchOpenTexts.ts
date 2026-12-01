@@ -4,6 +4,7 @@ import {
 	type FilePathRules,
 	type FileResource,
 	type FileResult,
+	type FileTextContextLine,
 	type FileTextFile,
 	type FileTextMatch,
 	type FileTextQuery,
@@ -34,6 +35,7 @@ interface FileSearchTextModel {
 		limitResultCount?: number,
 	): readonly { readonly range: FileSearchTextRange }[];
 	getLineContent(lineNumber: number): string;
+	getLineCount(): number;
 }
 
 /** One edit of a text model: the range it replaces and the text that takes its place. */
@@ -125,11 +127,36 @@ function matchesOf(
 	});
 }
 
+/** The lines within `count` of the matches in `ranges`, which come in order, that none lies on. */
+function contextOf(
+	model: FileSearchTextModel,
+	ranges: readonly FileSearchTextRange[],
+	count: number,
+): FileTextContextLine[] {
+	if (count === 0) return [];
+	const lines: FileTextContextLine[] = [];
+	const last = model.getLineCount();
+	let shown = 0;
+	const show = (from: number, to: number): void => {
+		for (let line = Math.max(from, shown + 1); line <= to; line += 1) {
+			lines.push({ line: line - 1, text: model.getLineContent(line) });
+			shown = line;
+		}
+	};
+	for (const [index, range] of ranges.entries()) {
+		show(range.startLineNumber - count, range.startLineNumber - 1);
+		shown = Math.max(shown, range.endLineNumber);
+		const next = ranges[index + 1]?.startLineNumber ?? last + 1;
+		show(range.endLineNumber + 1, Math.min(range.endLineNumber + count, next - 1, last));
+	}
+	return lines;
+}
+
 /**
  * Searches the open tabs' models in memory, unsaved edits included, as VS Code's search service
  * searches its open editors before the disk: each file the query admits, up to the most results the
- * query takes in each, and none after one that reached it. Whole words follow VS Code's default word
- * separators, where rg reads `\b`.
+ * query takes in each, and none after one that reached it, with the lines around them the query asks
+ * for. Whole words follow VS Code's default word separators, where rg reads `\b`.
  */
 export function searchOpenTexts(
 	texts: readonly FileSearchOpenText[],
@@ -156,12 +183,10 @@ export function searchOpenTexts(
 		const limitHit = found.length >= asked;
 		if (limitHit) found = found.slice(0, asked - 1);
 		if (found.length > 0) {
+			const ranges = found.map(({ range }) => range);
 			files.push({
-				matches: matchesOf(
-					model,
-					found.map(({ range }) => range),
-					query.preview.charsPerLine,
-				),
+				context: contextOf(model, ranges, query.context),
+				matches: matchesOf(model, ranges, query.preview.charsPerLine),
 				path: resource.path,
 			});
 		}

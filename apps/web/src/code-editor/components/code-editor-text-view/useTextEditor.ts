@@ -7,6 +7,7 @@ import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { GIT_COMMIT_LANGUAGE_ID } from '../../git-commit-language';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
+import { SEARCH_RESULT_LANGUAGE_ID } from '../../search-result-language';
 import { textEditorHandle } from '../../textEditorHandle';
 import {
 	MergeConflictsController,
@@ -17,6 +18,7 @@ import type { QuickDiffMarkLabels } from './quick-diff-decorations';
 import { QuickDiffController, type QuickDiffRuntime } from './QuickDiffController';
 import type { QuickDiffVersions } from './QuickDiffModel';
 import { quickDiffTextHandle } from './quickDiffTextHandle';
+import { SearchResultsController } from './SearchResultsController';
 
 /**
  * The text editor over Monaco's defaults: read only until its document saves, without word-based
@@ -88,8 +90,9 @@ interface CreatedTextEditor {
  * `setModel`, saving the outgoing file's view state and restoring the incoming one's, and keeps no
  * model of its own: models belong to their documents, which outlive it. Layout effects attach the
  * incoming model in the frame that shows its tab. A commit's message shows VS Code's rulers and opens
- * at its start each time, as VS Code's defaults for its language have it. A right click reaches the
- * view's owner where `offerEditorContextMenu` lets it.
+ * at its start each time, and a search editor's results show no line numbers, as VS Code's defaults
+ * for their languages have it. A right click reaches the view's owner where `offerEditorContextMenu`
+ * lets it.
  */
 export function useTextEditor({
 	conflictLabels,
@@ -126,7 +129,11 @@ export function useTextEditor({
 			quickDiff.peekEditorContains(target),
 		);
 		setView({ conflicts, instance: created, quickDiff });
-		const outer = { ...textEditorHandle(created, runtime), mergeConflicts: conflicts };
+		const outer = {
+			...textEditorHandle(created, runtime),
+			mergeConflicts: conflicts,
+			searchResults: new SearchResultsController(created),
+		};
 		announce(quickDiffTextHandle(outer, quickDiff));
 		return () => {
 			announce(null);
@@ -151,11 +158,14 @@ export function useTextEditor({
 		const disposal = model.onWillDispose(saveShown);
 		instance.setModel(model);
 		const isCommitMessage = (): boolean => model.getLanguageId() === GIT_COMMIT_LANGUAGE_ID;
-		const showRulers = (): void => {
-			instance.updateOptions({ rulers: isCommitMessage() ? COMMIT_MESSAGE_RULERS : NO_RULERS });
+		const showLanguageOptions = (): void => {
+			instance.updateOptions({
+				lineNumbers: model.getLanguageId() === SEARCH_RESULT_LANGUAGE_ID ? 'off' : 'on',
+				rulers: isCommitMessage() ? COMMIT_MESSAGE_RULERS : NO_RULERS,
+			});
 		};
-		const language = model.onDidChangeLanguage(showRulers);
-		showRulers();
+		const language = model.onDidChangeLanguage(showLanguageOptions);
+		showLanguageOptions();
 		const saved = isCommitMessage() ? undefined : viewStates.get(viewStateKey);
 		if (saved !== undefined) instance.restoreViewState(saved);
 		saveShownReference.current = saveShown;

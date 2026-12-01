@@ -39,6 +39,8 @@ import {
 	type FileOverlayTitleActions,
 	type FileTabCommitMessageInput,
 	type FileTabContentPort,
+	type FileTabSearchEditorInput,
+	type FileTabSearchFileInput,
 } from '../../file-overlay';
 import { isInFileBarTogglesRow, type FileBarPosition } from '../../file-bar';
 import type {
@@ -188,10 +190,15 @@ export interface WorkbenchFileOverlayView {
 	/** Present while the shown Workspace's overlay is not closed and its chunk has loaded. */
 	readonly host: WorkbenchFileOverlayHost | null;
 	/**
-	 * Opens a commit's message in a Workspace's overlay, pinned and, in the shown one, with the keys, as
-	 * VS Code shows the message Git asks for.
+	 * Opens a commit's message or a search editor in a Workspace's overlay, pinned unless a preview is
+	 * asked for, which leaves an open tab as it is, and with the keys in the shown one, as VS Code shows
+	 * the message Git asks for.
 	 */
-	readonly openCommitMessage: (workspaceId: string, input: FileTabCommitMessageInput) => void;
+	readonly openEditor: (
+		workspaceId: string,
+		input: FileTabCommitMessageInput | FileTabSearchEditorInput | FileTabSearchFileInput,
+		preview?: boolean,
+	) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
 	/**
@@ -544,7 +551,8 @@ export function useWorkbenchFileOverlay({
 	);
 	// How many tab picks wait on the quick input; while one does, its current session is the picker.
 	const tabPicks = React.useRef(0);
-	// VS Code's editor picker: each tab by its file's name, icon and folder, the preview tab in italics.
+	// VS Code's editor picker: each tab by its file's name, icon and folder, a search editor by its own,
+	// and the preview tab in italics.
 	const pickTab = useMemoizedFn(async (options: FileTabPickOptions): Promise<string | null> => {
 		if (store === null) return null;
 		const { tabs } = store.state.getState();
@@ -557,7 +565,10 @@ export function useWorkbenchFileOverlay({
 			return [
 				{
 					description: folder,
-					icon: { kind: 'file', name, path },
+					icon:
+						input.kind === 'search-editor' || input.kind === 'search-file'
+							? ({ kind: 'product', name: 'search' } as const)
+							: ({ kind: 'file', name, path } as const),
 					id,
 					italic: id === tabs.previewId,
 					kind: 'item',
@@ -595,12 +606,18 @@ export function useWorkbenchFileOverlay({
 		focusWaiting.current = focus && overlay === null;
 		if (focus) overlay?.focus();
 	});
-	const openCommitMessage = useMemoizedFn((id: string, input: FileTabCommitMessageInput) => {
-		workspaceTabs(id).dispatch({ input, preview: false, type: 'file-opened' });
-		if (id !== workspaceId) return;
-		fileOpened();
-		focusOverlay(true);
-	});
+	const openEditor = useMemoizedFn(
+		(
+			id: string,
+			input: FileTabCommitMessageInput | FileTabSearchEditorInput | FileTabSearchFileInput,
+			preview?: boolean,
+		) => {
+			workspaceTabs(id).dispatch({ input, preview: preview === true, type: 'file-opened' });
+			if (id !== workspaceId) return;
+			fileOpened();
+			focusOverlay(true);
+		},
+	);
 	const focusFront = useMemoizedFn(() => {
 		if (store?.state.getState().mode.kind === 'open') focusOverlay(true);
 		else returnToTerminal();
@@ -762,7 +779,7 @@ export function useWorkbenchFileOverlay({
 		covers,
 		focusFront,
 		host,
-		openCommitMessage,
+		openEditor,
 		openFile,
 		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,
 		searchSeed,

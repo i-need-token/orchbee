@@ -143,7 +143,9 @@ export function useWorkbenchQuickOpen({
 		const recordActive = (): void => {
 			const { tabs } = state.getState();
 			const input = tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input;
-			if (input?.kind === 'file') quickOpen.record(workspaceId, input.resource);
+			if (input?.kind === 'file' || input?.kind === 'search-file') {
+				quickOpen.record(workspaceId, input.resource);
+			}
 		};
 		recordActive();
 		return state.subscribe(recordActive);

@@ -1,5 +1,6 @@
 import type { FileSessionRegistry } from '../../file-session';
 import type { FileOverlayStore } from './FileOverlayRegistry';
+import type { FileTabSearchEditorFactory } from './file-tab-search-editor';
 import { FileTabContents } from './FileTabContents';
 
 /**
@@ -8,9 +9,15 @@ import { FileTabContents } from './FileTabContents';
  */
 export class FileTabContentRegistry {
 	private readonly contents = new Map<string, FileTabContents>();
+	private readonly searchEditorsOf: (workspaceId: string) => FileTabSearchEditorFactory;
 	private readonly sessions: FileSessionRegistry;
 
-	public constructor(sessions: FileSessionRegistry) {
+	/** `searchEditorsOf` makes the search editors of a Workspace's tabs. */
+	public constructor(
+		sessions: FileSessionRegistry,
+		searchEditorsOf: (workspaceId: string) => FileTabSearchEditorFactory,
+	) {
+		this.searchEditorsOf = searchEditorsOf;
 		this.sessions = sessions;
 	}
 
@@ -22,7 +29,11 @@ export class FileTabContentRegistry {
 		const current = this.contents.get(workspaceId);
 		if (current?.store === store) return current;
 		current?.dispose();
-		const contents = new FileTabContents(store, () => this.sessions.hold(workspaceId));
+		const contents = new FileTabContents(
+			store,
+			() => this.sessions.hold(workspaceId),
+			this.searchEditorsOf(workspaceId),
+		);
 		this.contents.set(workspaceId, contents);
 		return contents;
 	}

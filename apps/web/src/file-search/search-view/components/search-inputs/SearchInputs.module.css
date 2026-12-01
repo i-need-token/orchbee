@@ -52,10 +52,6 @@
 	gap: var(--ob-ref-space-0-5);
 }
 
-.replaceRow .field {
-	flex: 1;
-}
-
 .replaceAll {
 	display: inline-flex;
 	width: var(--ob-ref-size-control-xs);
@@ -81,111 +77,12 @@
 	color: var(--ob-sys-color-icon-disabled);
 }
 
-/* The toggles sit inside a box's end, as in VS Code's find input. */
-.field {
-	position: relative;
-	min-width: var(--ob-ref-space-0);
-}
-
-.field .searchBox,
-.field .replaceBox {
-	min-width: var(--ob-ref-space-0);
-	height: var(--ob-ref-size-control-sm);
-	padding-inline-end: calc(
-		3 * var(--ob-ref-size-control-xs) + 2 * var(--ob-ref-space-0-5) + var(--ob-ref-space-2)
-	);
-	font: var(--ob-sys-typography-label-md);
-}
-
-.field .replaceBox {
-	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-2));
-}
-
-.field .excludesBox {
-	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-2));
-}
-
-.field .searchBox:focus-visible,
-.field .replaceBox:focus-visible,
-.details .patternBox:focus-visible,
-.field .excludesBox:focus-visible {
-	box-shadow: none;
-}
-
-.toggles {
-	position: absolute;
-	inset-block-start: 50%;
-	inset-inline-end: var(--ob-ref-space-1);
-	display: flex;
-	gap: var(--ob-ref-space-0-5);
-	transform: translateY(-50%);
-}
-
-.toggle {
-	width: var(--ob-ref-size-control-xs);
-	height: var(--ob-ref-size-control-xs);
-	min-width: var(--ob-ref-size-control-xs);
-	padding: var(--ob-ref-space-0);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	color: var(--ob-sys-color-text-secondary);
-}
-
-/* The pattern boxes' toggle fits their shorter height. */
-.excludesBox + .toggles .toggle {
-	width: var(--ob-ref-size-control-2xs);
-	height: var(--ob-ref-size-control-2xs);
-	min-width: var(--ob-ref-size-control-2xs);
-}
-
-.toggle[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-primary);
-}
-
-/* VS Code's error under the search box. */
-.error {
-	margin: var(--ob-ref-space-1) var(--ob-ref-space-0) var(--ob-ref-space-0);
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-danger-border);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-status-danger-surface);
-	color: var(--ob-sys-color-status-danger-text);
-	font: var(--ob-sys-typography-label-sm);
-	overflow-wrap: anywhere;
-}
-
-/* VS Code's Toggle Search Details, a 16px high button at the end below the search box. */
+/* VS Code's Toggle Search Details, at the end below the search box. */
 .detailsBar {
 	display: flex;
 	justify-content: flex-end;
 }
 
-.more {
-	display: inline-flex;
-	width: var(--ob-ref-size-control-xs);
-	height: var(--ob-ref-space-4);
-	align-items: center;
-	justify-content: center;
-	margin: 0;
-	padding: 0;
-	border: none;
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: none;
-	color: var(--ob-sys-color-icon-secondary);
-	cursor: default;
-}
-
-.more:hover {
-	background: var(--ob-sys-color-surface-hovered);
-	color: var(--ob-sys-color-icon-primary);
-}
-
-.more:focus-visible {
-	outline: none;
-	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
-}
-
-/* VS Code's 25px pattern boxes under their 11px labels. */
 .details {
 	display: flex;
 	flex-direction: column;
@@ -194,20 +91,4 @@
 
 .details[hidden] {
 	display: none;
-}
-
-.label {
-	padding-block-start: var(--ob-ref-space-1);
-	overflow: hidden;
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-xs);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.details .patternBox,
-.field .excludesBox {
-	min-width: var(--ob-ref-space-0);
-	height: var(--ob-ref-size-control-xs);
-	font: var(--ob-sys-typography-label-sm);
 }

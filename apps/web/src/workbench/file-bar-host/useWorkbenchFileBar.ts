@@ -251,6 +251,11 @@ interface UseWorkbenchFileBarOptions {
 	readonly editorsShown: boolean;
 	/** Gives keyboard focus back to the current terminal. */
 	readonly focusTerminal: () => void;
+	/**
+	 * Moves the search editor that the shown overlay's active tab is to the match after or before the
+	 * one selected, ahead of the Search view, and answers whether there is one.
+	 */
+	readonly goToSearchEditorMatch: (direction: 'next' | 'previous') => boolean;
 	/** The sessions whose Git asks this window, which the overlay's Git commands keep while they run. */
 	readonly gitSessions: SourceControlGitSessions;
 	/** The mobile layout, where the File Bar never docks and fills the window as it opens. */
@@ -262,7 +267,10 @@ interface UseWorkbenchFileBarOptions {
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench root, in which the File Bar opens over the terminal area. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
-	/** Whether the Search view of the session the File Bar holds has results, shown or hidden. */
+	/**
+	 * Whether the Search view of the session the File Bar holds has results, shown or hidden, or the
+	 * shown overlay's active tab is a search editor.
+	 */
 	readonly searchHasResults: () => boolean;
 	/** The Client's file sessions, which the Workbench shares; without them the File Bar opens none. */
 	readonly sessions: FileSessionRegistry | null;
@@ -334,6 +342,7 @@ export function useWorkbenchFileBar({
 	editorsShown,
 	focusTerminal,
 	gitSessions,
+	goToSearchEditorMatch,
 	mobile,
 	notifications,
 	questions,
@@ -585,9 +594,9 @@ export function useWorkbenchFileBar({
 	const findInFiles = useMemoizedFn(() => findOrReplaceInFiles(false));
 	const replaceInFiles = useMemoizedFn(() => findOrReplaceInFiles(true));
 	const findInFolders = useMemoizedFn((includes: string) => find({ includes, kind: 'folders' }));
-	const focusSearchResult = useMemoizedFn((direction: 'next' | 'previous') =>
-		find({ direction, kind: 'result' }),
-	);
+	const focusSearchResult = useMemoizedFn((direction: 'next' | 'previous') => {
+		if (!goToSearchEditorMatch(direction)) find({ direction, kind: 'result' });
+	});
 	// Over the terminal area every tier of the file overlay lies over the File Bar's views, which
 	// shrink it as they take the keys, so only a docked File Bar's row controls take the full tier off.
 	const uncover = (): void => {

@@ -12,7 +12,7 @@ import { fileTabPath } from '../file-tabs';
 
 type FileTabInput = Extract<
 	Extract<FileOverlayEvent, { readonly type: 'file-opened' }>['input'],
-	{ readonly kind: 'file' | 'untitled' }
+	{ readonly kind: 'file' | 'search-editor' | 'search-file' | 'untitled' }
 >;
 type FileTabFileInput = Extract<FileTabInput, { readonly kind: 'file' }>;
 type FileTabCloseTarget = Extract<FileOverlayEvent, { readonly type: 'close-requested' }>['target'];
@@ -38,7 +38,15 @@ type Tier = 'default' | 'full' | 'left-expand';
 
 /** A tab's id: its file's key, or a new file's name, as the overlay names its tabs. */
 function referenceId(input: FileTabInput): string {
-	return input.kind === 'file' ? `file:${input.resource.key}` : `untitled:${input.name}`;
+	switch (input.kind) {
+		case 'file':
+		case 'search-file':
+			return `${input.kind}:${input.resource.key}`;
+		case 'search-editor':
+			return `search-editor:${input.number}`;
+		case 'untitled':
+			return `untitled:${input.name}`;
+	}
 }
 
 /**
@@ -160,7 +168,8 @@ class ReferenceOverlay {
 				}
 				return [];
 			case 'markdown-preview-changed':
-				// The generated events open no Markdown preview.
+			case 'search-changed':
+				// The generated events open no Markdown preview and no search editor.
 				return [];
 			case 'tab-activated':
 				if (this.tab(event.id) !== undefined) this.activate(event.id);

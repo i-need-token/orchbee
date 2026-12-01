@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CodeEditorHeldText, CodeEditorOverlayDocuments } from '../../../code-editor';
 import type { FilePathRules } from '../../../file-session';
+import type { FileTabSearchEditor, FileTabSearchResults } from '../file-tab-search-editor';
 import { FileOverlayRegistry } from '../FileOverlayRegistry';
 import { FileTabContents } from '../FileTabContents';
 
@@ -62,6 +63,40 @@ class FakeDocument {
 	}
 }
 
+const SEARCH_EDITOR = {
+	kind: 'search-editor',
+	number: 1,
+	search: {
+		caseSensitive: false,
+		contextLines: 1,
+		excludes: '',
+		includes: '',
+		pattern: 'a',
+		regex: false,
+		showDetails: false,
+		useExcludeSettings: true,
+		wholeWord: false,
+	},
+} as const;
+
+/** A search editor that notes the results it was given last, and whether it went. */
+class FakeSearchEditor implements FileTabSearchEditor {
+	public disposed = false;
+	public readonly codec = { decode: (text: string) => text, encode: (text: string) => text };
+	public readonly fileName = 'Search.code-search';
+	public readonly focus = () => false;
+	public readonly render = () => null;
+	public results: unknown = null;
+
+	public attach({ document }: FileTabSearchResults): void {
+		this.results = document;
+	}
+
+	public dispose(): void {
+		this.disposed = true;
+	}
+}
+
 const FILE = { kind: 'file', resource: { key: '/w/a', path: '/w/a' } } as const;
 const CHANGE = {
 	kind: 'change',
@@ -71,7 +106,7 @@ const CHANGE = {
 } as const;
 
 /** One overlay's content, whose documents the test attaches as the code editor loads. */
-function createContents() {
+function createContents(searchEditor = new FakeSearchEditor()) {
 	const documents = new Map<string, FakeDocument>();
 	const left = new Map<string, unknown>();
 	const viewStates = {
@@ -85,9 +120,13 @@ function createContents() {
 		return { document, kind: 'text', release: () => undefined, viewStateKey: key, viewStates };
 	};
 	const store = new FileOverlayRegistry(false).store('w');
-	const contents = new FileTabContents(store, () => {
-		throw new Error('The fake documents hold no session.');
-	});
+	const contents = new FileTabContents(
+		store,
+		() => {
+			throw new Error('The fake documents hold no session.');
+		},
+		() => searchEditor,
+	);
 	const attach = (): void =>
 		contents.attach(
 			() =>
@@ -201,5 +240,32 @@ describe('FileTabContents', () => {
 		documents.get('/w/b')?.settle({ kind: 'error' });
 		expect(documents.get('/w/b')?.restored).toEqual([before.edits]);
 		expect(row()).toEqual([{ id: 'file:/w/b', unsaved: true }]);
+	});
+
+	it('keeps a search editor going in the tab of the file it was saved as, and where that file moves', () => {
+		const searchEditor = new FakeSearchEditor();
+		const { attach, contents, documents, row, store } = createContents(searchEditor);
+		attach();
+		store.dispatch({ input: SEARCH_EDITOR, preview: false, type: 'file-opened' });
+		const newResults = searchEditor.results;
+		expect(newResults).not.toBeNull();
+
+		const saved = { key: '/w/a.code-search', path: '/w/a.code-search' };
+		contents.savedAs('search-editor:1', saved, 'utf8');
+		expect(row()).toEqual([{ id: 'search-file:/w/a.code-search', unsaved: false }]);
+		const results = documents.get('/w/a.code-search');
+		if (results === undefined) throw new Error('The tab holds no document.');
+		expect(searchEditor.results).toBe(results);
+		results.edits = heldText('# Query: a');
+		results.settle({ deleted: false, kind: 'text', unsaved: true });
+
+		contents.retarget([{ from: '/w/a.code-search', to: '/w/b.code-search' }], RULES);
+		expect(row()).toEqual([{ id: 'search-file:/w/b.code-search', unsaved: true }]);
+		expect(documents.get('/w/b.code-search')?.restored).toEqual([results.edits]);
+		expect(searchEditor.results).toBe(documents.get('/w/b.code-search'));
+		expect(searchEditor.disposed).toBe(false);
+
+		store.dispatch({ ids: ['search-file:/w/b.code-search'], type: 'tabs-discarded' });
+		expect(searchEditor.disposed).toBe(true);
 	});
 });

@@ -2,8 +2,15 @@ export { FILE_SEARCH_DEFAULT_EXCLUDES, searchFolderIncludes } from './model';
 export type { TextSearchSeed } from './model';
 export { FileQuickOpen } from './quick-open';
 export type { FileQuickOpenChoice } from './quick-open';
+export {
+	DEFAULT_CONTEXT_LINES,
+	DEFAULT_SEARCH_EDITOR_CONFIG,
+	SearchEditor,
+	searchNeedsDetails,
+} from './search-editor';
 export { SearchView, SearchViews } from './search-view';
 export type {
+	SearchViewEditors,
 	SearchViewFileOperations,
 	SearchViewFind,
 	SearchViewFindRequest,

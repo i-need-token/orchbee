@@ -16,7 +16,10 @@ import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/wo
 interface RegisterWorkbenchFileBarActionsOptions {
 	/** Shows the Search view with its search box filled from the selected text and focused. */
 	readonly findInFiles: () => void;
-	/** Shows the Search view, and opens the match after or before the selected one with the keys. */
+	/**
+	 * Moves to the match after or before the selected one: in the search editor that shows, or in the
+	 * Search view, which then shows and opens it, with the keys.
+	 */
 	readonly focusSearchResult: (direction: 'next' | 'previous') => void;
 	/** Whether the File Bar shows now, which Toggle File Bar reports as its checked state. */
 	readonly isVisible: boolean;
@@ -34,7 +37,7 @@ interface RegisterWorkbenchFileBarActionsOptions {
 	 */
 	readonly replaceInFiles: () => void;
 	readonly scope: ActionScope;
-	/** Whether the Search view has results, which its matches' moves need. */
+	/** Whether the Search view has results, or a search editor shows, which their matches' moves need. */
 	readonly searchHasResults: () => boolean;
 	/** Shows a view and focuses it, or returns focus to the terminal from that view when focused. */
 	readonly showView: (view: FileBarViewId) => void;
@@ -80,7 +83,7 @@ export function registerWorkbenchFileBarActions({
 			return { kind: 'completed' };
 		},
 	});
-	// VS Code offers them while its Search view has results, shown or hidden.
+	// VS Code offers them while its Search view has results, shown or hidden, or in a search editor.
 	const searchResultAvailability = (): ActionAvailability =>
 		searchHasResults() ? { kind: 'enabled' } : { kind: 'hidden' };
 	const searchResultHandler = (direction: 'next' | 'previous') => ({

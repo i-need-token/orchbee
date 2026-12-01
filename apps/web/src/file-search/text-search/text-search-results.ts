@@ -55,7 +55,7 @@ function spanText(lines: readonly string[], span: FileTextSpan): string {
 
 /** A file's results as its rows show them, one row for each range, each range once. */
 export function textSearchFileResult(
-	file: FileTextFile,
+	file: Pick<FileTextFile, 'matches' | 'path'>,
 	rules: FilePathRules,
 ): TextSearchFileResult {
 	const rows = new Map<string, TextSearchMatchRow>();

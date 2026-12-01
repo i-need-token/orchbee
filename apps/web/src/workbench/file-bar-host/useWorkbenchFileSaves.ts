@@ -23,7 +23,6 @@ import {
 import type {
 	DesktopLocalFileHost,
 	FileContentVersion,
-	FileResource,
 	FileResult,
 	FileSessionRegistry,
 } from '../../file-session';
@@ -38,7 +37,7 @@ import type { WorkbenchQuickInputSessions } from '../components/workbench-search
 import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
 import { fileSaveTargetOf, type WorkbenchFileSaveTarget } from './fileSaveTargetOf';
 import { pickSaveAsPath } from './pickSaveAsPath';
-import { saveFileAs, type FileSaveAsRequest } from './saveFileAs';
+import { saveFileAs, type FileSaveAsContext, type FileSaveAsRequest } from './saveFileAs';
 import { serialAsks } from './serialAsks';
 import { untitledSavePath } from './untitledSavePath';
 import { WorkbenchFileSaves } from './WorkbenchFileSaves';
@@ -113,7 +112,8 @@ function showTab({ store }: FileTabContents, tabId: string): boolean {
  * A new file's tab has no file until Save As writes one, so its Save, a close's or a quit's among
  * them, runs Save As, one at a time, starting at the name VS Code suggests; the saved file then takes
  * the tab's place, except as a close saves it. Reverting a new file closes its tab, as VS Code does,
- * and it has no saved file to compare with.
+ * and it has no saved file to compare with. A new search editor saves as a new file does, and goes on
+ * as the file's.
  */
 export function useWorkbenchFileSaves({
 	actionScope,
@@ -179,12 +179,17 @@ export function useWorkbenchFileSaves({
 		if (contents === null || target.workspaceId !== workspaceId) return;
 		const shows = contents.store.state
 			.getState()
-			.tabs.tabs.filter((each) => fileTabFile(each.input)?.resource.key === target.resource.key);
+			.tabs.tabs.filter(
+				(each) =>
+					each.input.kind !== 'search-file' &&
+					fileTabFile(each.input)?.resource.key === target.resource.key,
+			);
 		const tab = shows.find((each) => each.input.kind === 'file') ?? shows[0];
-		if (tab === undefined) return;
+		const tabId = target.searchFile?.tabId ?? tab?.id;
+		if (tabId === undefined) return;
 		void typedRuntime.execute(
 			WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
-			{ tabId: tab.id, workspaceId },
+			{ tabId, workspaceId },
 			{ scope: actionScope, source: 'button' },
 		).completion;
 	});
@@ -201,9 +206,11 @@ export function useWorkbenchFileSaves({
 			const hold = registry.hold(source.workspaceId);
 			try {
 				let { path } = source.resource;
-				if (source.untitled !== undefined) {
-					const { tabs } = source.untitled.contents.store.state.getState();
-					const suggested = await untitledSavePath(hold.session, tabs, path, signal);
+				const suggests = source.searchFile ?? source.untitled;
+				if (suggests !== undefined) {
+					const { tabs } = suggests.contents.store.state.getState();
+					const name = source.searchFile?.fileName ?? path;
+					const suggested = await untitledSavePath(hold.session, tabs, name, signal);
 					if (suggested.kind === 'error') return suggested;
 					path = suggested.value;
 				}
@@ -223,11 +230,12 @@ export function useWorkbenchFileSaves({
 		},
 	);
 	/** The tab that shows a file just saved as takes the keys, where the open overlay shows it. */
-	const showSaved = useMemoizedFn((savedIn: string, resource: FileResource) => {
+	const showSaved: FileSaveAsContext['showSaved'] = useMemoizedFn((savedIn, saved) => {
 		if (savedIn !== workspaceId || contents === null) return;
 		if (contents.store.state.getState().mode.kind !== 'open') return;
+		const editor = saved.kind === 'search-file' ? 'search-editor' : undefined;
 		void openFile(
-			{ focus: true, preview: false, resource, workspaceId },
+			{ editor, focus: true, preview: false, resource: saved.resource, workspaceId },
 			{ scope: actionScope, source: 'programmatic' },
 		).completion;
 	});
@@ -477,8 +485,9 @@ export function useWorkbenchFileSaves({
 							if (tab === undefined || target === null) return SCOPE_CHANGED;
 							context.markCommitted();
 							if (!(await saves.revert(target))) return UNCHANGED;
-							// A new file has nothing to go back to, so VS Code closes its editor.
-							if (target.untitled !== undefined) {
+							// A new file has nothing to go back to, so VS Code closes its editor; a new search
+							// editor only empties.
+							if (tab.input.kind === 'untitled') {
 								void typedRuntime.execute(
 									WORKBENCH_ACTION_IDS.closeFileOverlayTab,
 									{ tabId: tab.id, workspaceId },

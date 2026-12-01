@@ -137,6 +137,7 @@ export class ServerFileSearch implements FileSearchPort {
 		const next = FILES_OPERATIONS['search.next'];
 		const record = starting.encode({
 			caseSensitive: query.caseSensitive,
+			context: query.context === 0 ? undefined : query.context,
 			excludes: globs(query.excludes),
 			folders: query.folders.map((folder) => ({
 				includes: globs(folder.includes),

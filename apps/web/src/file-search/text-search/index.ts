@@ -6,6 +6,7 @@ export type {
 	TextSearchTrigger,
 } from './FileTextSearch';
 export { replacedTextPreview } from './replacedTextPreview';
+export { searchOpenTexts } from './searchOpenTexts';
 export type { FileSearchOpenText } from './searchOpenTexts';
 export { compareTextSearchRows } from './text-search-results';
 export type {
@@ -14,5 +15,6 @@ export type {
 	TextSearchMatchRow,
 	TextSearchTarget,
 } from './text-search-results';
+export { textSearchFolderIndex } from './textSearchFolderIndex';
 export { TextSearchReplaceUndo } from './TextSearchReplaceUndo';
 export type { TextSearchUndoPrompt } from './TextSearchReplaceUndo';

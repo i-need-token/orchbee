@@ -1,0 +1,39 @@
+.root {
+	position: relative;
+	min-width: var(--ob-ref-space-0);
+	flex: auto;
+}
+
+.root .box {
+	min-width: var(--ob-ref-space-0);
+	height: var(--ob-ref-size-control-sm);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.root[data-compact] .box {
+	height: var(--ob-ref-size-control-xs);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.root[data-toggles='1'] .box {
+	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-2));
+}
+
+.root[data-toggles='3'] .box {
+	padding-inline-end: calc(
+		3 * var(--ob-ref-size-control-xs) + 2 * var(--ob-ref-space-0-5) + var(--ob-ref-space-2)
+	);
+}
+
+.root .box:focus-visible {
+	box-shadow: none;
+}
+
+.toggles {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-end: var(--ob-ref-space-1);
+	display: flex;
+	gap: var(--ob-ref-space-0-5);
+	transform: translateY(-50%);
+}

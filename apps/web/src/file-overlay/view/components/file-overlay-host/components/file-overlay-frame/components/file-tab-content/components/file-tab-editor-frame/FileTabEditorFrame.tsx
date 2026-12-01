@@ -1,4 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useRef, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 
@@ -34,6 +35,11 @@ interface FileTabEditorFrameProps {
 	readonly diffVersion?: (() => FileTabGitVersion | null) | undefined;
 	/** The text the editor shows, in a diff its right side's. */
 	readonly document: TextViewProps['document'];
+	/**
+	 * Gives the keys an ask meant for the editor to what stands around it instead; false leaves them
+	 * to the editor. Absent where nothing does.
+	 */
+	readonly giveKeys?: (() => boolean) | undefined;
 	readonly handle: CodeEditorTextHandle | null;
 	/**
 	 * The editor the info row shows and changes and the keys its tab opened with go to, a diff's right
@@ -44,6 +50,8 @@ interface FileTabEditorFrameProps {
 	readonly original?: TextViewProps['document'] | undefined;
 	/** The tab the editor shows. */
 	readonly tabId: string;
+	/** The keys the editor keeps from wider scopes; by default every key it binds. */
+	readonly yields?: readonly KeyboardShortcutChord[] | undefined;
 }
 
 const subscribeToNothing = (): (() => void) => () => undefined;
@@ -59,10 +67,12 @@ export function FileTabEditorFrame({
 	children,
 	diffVersion,
 	document,
+	giveKeys,
 	handle,
 	main = handle,
 	original,
 	tabId,
+	yields,
 }: FileTabEditorFrameProps): ReactNode {
 	const platform = useFileOverlayHostPlatform();
 	const host = useFileOverlayHostEditor();
@@ -79,6 +89,7 @@ export function FileTabEditorFrame({
 	const loading = !refused && kinds.includes('loading');
 	useFileOverlayHostPublishTextEditor(main, handle);
 	const takeKeys = useMemoizedFn(() => {
+		if (giveKeys?.() === true) return;
 		if (refused) rootReference.current?.focus({ preventScroll: true });
 		else main?.focus();
 	});
@@ -89,7 +100,7 @@ export function FileTabEditorFrame({
 		actionScope,
 		hasTextFocus,
 		kind: 'code-editor',
-		yields: codeEditorKeyChords(platform, navigator.userAgent),
+		yields: yields ?? codeEditorKeyChords(platform, navigator.userAgent),
 	});
 	const menu = useFileTabEditorMenu(handle, host, platform, diffVersion);
 	return (

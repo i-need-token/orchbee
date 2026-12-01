@@ -18,7 +18,9 @@ export {
 	fileTabId,
 	fileTabMoves,
 	fileTabPath,
+	fileTabSaveName,
 	fileTabsWithin,
+	isSearchEditorPath,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
 	writeFileOverlayPipPosition,
@@ -28,6 +30,9 @@ export type {
 	FileTabChange,
 	FileTabChangeInput,
 	FileTabCommitMessageInput,
+	FileTabSearch,
+	FileTabSearchEditorInput,
+	FileTabSearchFileInput,
 	FileTabStashDiff,
 } from './file-tab-inputs';
 export { fileTabName } from './fileTabName';
@@ -73,5 +78,9 @@ export type {
 	FileTabContentPort,
 	FileTabContents,
 	FileTabOpenings,
+	FileTabSearchEditor,
+	FileTabSearchEditorFactory,
+	FileTabSearchEditorProps,
+	FileTabSearchResults,
 	FileTabTextDocument,
 } from './workspace-stores';

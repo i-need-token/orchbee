@@ -4,7 +4,6 @@ import {
 	fileRequestId,
 	readFilePathRules,
 	type FileError,
-	type FileResource,
 	type FileSessionRegistry,
 } from '../../file-session';
 import type { WorkbenchFileSaveTarget } from './fileSaveTargetOf';
@@ -17,7 +16,10 @@ export interface FileSaveAsContext {
 	/** The Client's file sessions, which grant and write the new file. */
 	readonly sessions: FileSessionRegistry;
 	/** Gives the keys to the tab that shows the new file, as VS Code does as it replaces the editor. */
-	readonly showSaved: (workspaceId: string, resource: FileResource) => void;
+	readonly showSaved: (
+		workspaceId: string,
+		saved: NonNullable<ReturnType<FileTabContents['savedAs']>>,
+	) => void;
 }
 
 /** One Save As, after the person chose where to save. */
@@ -56,9 +58,9 @@ export async function saveFileAs(
 	const { saves, sessions, showSaved } = context;
 	const { closing, contents, path, source, tabId, unlock } = request;
 	const state = source.document.getState();
-	if (state.kind !== 'text') return false;
+	const text = source.document.fileText();
+	if (state.kind !== 'text' || text === null) return false;
 	const { bom, encoding } = state.content;
-	const text = state.model.getValue();
 	const failed = (code: FileError['code']): false => {
 		saves.saveAsFailed(source, path, code, (again) => {
 			void saveFileAs(context, { ...request, unlock: again }, new AbortController().signal);
@@ -92,12 +94,11 @@ export async function saveFileAs(
 			);
 			if (written.kind === 'error') return failed(written.error.code);
 			// Before the revert, so that the new file shows where the text was left.
-			if (closing !== true) {
-				contents.savedAs(tabId, resource, encoding);
-				showSaved(source.workspaceId, resource);
-			}
-			// A failed revert leaves the edits in the saved file's document.
-			await source.document.revert();
+			const saved = closing === true ? null : contents.savedAs(tabId, resource, encoding);
+			if (saved !== null) showSaved(source.workspaceId, saved);
+			// A failed revert leaves the edits in the saved file's document. A search editor's went on as
+			// the new file's, so nothing shows the old results any more.
+			if (source.searchFile === undefined) await source.document.revert();
 			return true;
 		} finally {
 			// The tab that shows the new file holds its own grant from here on.

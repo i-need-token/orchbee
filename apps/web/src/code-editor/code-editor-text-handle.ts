@@ -1,5 +1,14 @@
 import type { CodeEditorMergeConflicts } from './code-editor-merge-conflicts';
 import type { CodeEditorQuickDiff } from './code-editor-quick-diff';
+import type { CodeEditorSearchResults } from './code-editor-search-results';
+
+/** A range of a text, by 1-based lines and columns. */
+export interface CodeEditorTextRange {
+	readonly endColumn: number;
+	readonly endLineNumber: number;
+	readonly startColumn: number;
+	readonly startLineNumber: number;
+}
 
 /**
  * Ranges, by 1-based lines and columns, for a text editor to select once it shows its model, a cursor
@@ -10,12 +19,7 @@ export interface CodeEditorTextReveal {
 	/** Whether the first range shows in the middle. */
 	readonly center: boolean;
 	/** At least one. */
-	readonly ranges: readonly {
-		readonly endColumn: number;
-		readonly endLineNumber: number;
-		readonly startColumn: number;
-		readonly startLineNumber: number;
-	}[];
+	readonly ranges: readonly CodeEditorTextRange[];
 	/** Tells one ask from the next, which the editor reports back once it took it. */
 	readonly serial: number;
 }
@@ -171,6 +175,8 @@ export interface CodeEditorTextHandle {
 	 * lines joined by a line feed. Null when neither gives any, which an empty selection does not.
 	 */
 	searchSeed(): CodeEditorSearchSeed | null;
+	/** A search editor's results in the editor's text; null for a diff's, which shows none. */
+	readonly searchResults: CodeEditorSearchResults | null;
 	/**
 	 * Runs the editor's command `id`, as its key would: one of its actions, or a command such as
 	 * `editor.action.clipboardCopyAction` that acts on the editor with the keys. Nothing happens where

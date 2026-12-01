@@ -24,6 +24,17 @@ export interface CodeEditorTextContent {
 	readonly text: string;
 }
 
+/**
+ * How the text a document shows is kept in its file, where the two differ, as a search editor's file
+ * keeps its search above its results.
+ */
+export interface CodeEditorTextCodec {
+	/** The text to show for the file's. */
+	decode(text: string): string;
+	/** The text the file keeps for the one shown. */
+	encode(text: string): string;
+}
+
 /** What a document needs of the model it shows; Monaco's text models have it. */
 export interface CodeEditorTextModel {
 	dispose(): void;
@@ -79,6 +90,8 @@ export type CodeEditorSaveOutcome =
 	| { readonly kind: 'skipped' };
 
 export interface CodeEditorTextDocumentOptions<Model> {
+	/** How the file keeps the text the document shows; without it, as it shows it. */
+	readonly codec?: CodeEditorTextCodec | undefined;
 	/**
 	 * Creates the model from the text a read decoded; the document disposes of it. Text without a line
 	 * break takes `lineBreak`, or else the machine's.
@@ -344,6 +357,30 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		return result.kind === 'error' ? result : { error: FAILED, kind: 'error' };
 	}
 
+	/**
+	 * Takes text made elsewhere, as a search editor's results are, in the model's line ending and as
+	 * one step of the undo stack. It then counts as saved, as a new file's text that nobody typed does,
+	 * or as unsaved edits.
+	 */
+	public accept(text: string, saved: boolean): void {
+		const shown = this.state;
+		if (this.disposed || shown.kind !== 'text') return;
+		this.applying = true;
+		try {
+			this.options.updateModel(shown.model, { ...shown.content, lineEnding: 'none', text });
+		} finally {
+			this.applying = false;
+		}
+		this.savedAlternative = saved ? shown.model.getAlternativeVersionId() : UNSAVED_ALTERNATIVE;
+		this.update({ ...shown, unsaved: !saved });
+	}
+
+	/** The text its file would keep for the one it shows; null while it shows none. */
+	public fileText(): string | null {
+		const shown = this.state;
+		return shown.kind === 'text' ? this.encoded(shown.model) : null;
+	}
+
 	/** Its unsaved text, for another document of the file to take; null without any. */
 	public held(): CodeEditorHeldText | null {
 		const shown = this.state;
@@ -355,7 +392,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 			deleted: shown.deleted,
 			encoding,
 			lineBreak: shown.model.getEOL() === '\r\n' ? 'crlf' : 'lf',
-			text: shown.model.getValue(),
+			text: this.encoded(shown.model),
 			version: this.version,
 		};
 	}
@@ -370,7 +407,8 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		this.controller?.abort();
 		this.controller = null;
 		this.encoding = held.chosenEncoding ?? undefined;
-		const { bom, deleted, encoding, lineBreak, text } = held;
+		const { bom, deleted, encoding, lineBreak } = held;
+		const text = this.decoded(held.text);
 		const content = { bom, encoding, lineEnding: lineBreak };
 		let model: Model;
 		if (this.state.kind === 'text') {
@@ -408,6 +446,17 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		this.unwatch = null;
 		if (this.state.kind === 'text') this.state.model.dispose();
 		this.listeners.clear();
+	}
+
+	/** The text to show for the file's. */
+	private decoded(text: string): string {
+		return this.options.codec?.decode(text) ?? text;
+	}
+
+	/** The text the file keeps for the model's. */
+	private encoded(model: Model): string {
+		const text = model.getValue();
+		return this.options.codec?.encode(text) ?? text;
 	}
 
 	private load(): void {
@@ -484,7 +533,8 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		if (content.kind === 'binary') return { kind: 'binary' };
 		// A text read never answers with bytes.
 		if (content.kind === 'bytes') return { error: FAILED, kind: 'error' };
-		const { bom, encoding, lineEnding, text, version } = content;
+		const { bom, encoding, lineEnding, version } = content;
+		const text = this.decoded(content.text);
 		const model = this.options.createModel({ bom, encoding, lineEnding, text });
 		this.version = version.sha256 === null ? null : version;
 		this.savedAlternative = model.getAlternativeVersionId();
@@ -520,7 +570,8 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		shown: CodeEditorTextState<Model>,
 		content: Extract<FileContent, { readonly kind: 'text' }>,
 	): CodeEditorTextState<Model> {
-		const { bom, encoding, lineEnding, text, version } = content;
+		const { bom, encoding, lineEnding, version } = content;
+		const text = this.decoded(content.text);
 		this.applying = true;
 		try {
 			this.options.updateModel(shown.model, { bom, encoding, lineEnding, text });
@@ -600,7 +651,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 				encoding,
 				precondition: options.overwrite === true || version === null ? 'none' : version,
 				requestId: fileRequestId(),
-				text: model.getValue(),
+				text: this.encoded(model),
 				unlock: options.unlock,
 			},
 			this.saveController.signal,

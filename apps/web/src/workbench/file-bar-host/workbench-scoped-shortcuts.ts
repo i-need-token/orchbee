@@ -18,7 +18,11 @@ import {
 	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
 	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
 } from '../../file-overlay';
-import { FILE_SEARCH_ACTION_IDS } from '../../file-search-actions';
+import {
+	FILE_SEARCH_ACTION_IDS,
+	SEARCH_EDITOR_ACTION_IDS,
+	SEARCH_EDITOR_OPEN_ACTION_IDS,
+} from '../../file-search-actions';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchTabPositionInput,
@@ -614,6 +618,78 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: fileSearchMessages.addCursors },
 		scope: 'widget:search',
 		shortcutId: FILE_SEARCH_ACTION_IDS.addCursors,
+	},
+	// VS Code's key for the results while its Search view has focus: Open Results in Editor.
+	searchOpenResults: {
+		actionId: SEARCH_EDITOR_OPEN_ACTION_IDS.openResults,
+		defaults: {
+			apple: [chord('Enter', ['mod'])],
+			standard: [chord('Enter', ['alt'])],
+		},
+		name: { message: fileSearchMessages.editorOpenResults },
+		scope: 'file-bar',
+		shortcutId: SEARCH_EDITOR_OPEN_ACTION_IDS.openResults,
+	},
+	// VS Code's keys in a search editor, in its boxes and its results.
+	searchEditorSearchAgain: {
+		actionId: SEARCH_EDITOR_ACTION_IDS.searchAgain,
+		defaults: {
+			apple: [chord('KeyR', ['mod', 'shift'])],
+			standard: [chord('KeyR', ['mod', 'shift'])],
+		},
+		name: { message: fileSearchMessages.editorSearchAgain },
+		scope: 'file-overlay',
+		shortcutId: SEARCH_EDITOR_ACTION_IDS.searchAgain,
+	},
+	searchEditorDeleteFileResults: {
+		actionId: SEARCH_EDITOR_ACTION_IDS.deleteFileResults,
+		defaults: {
+			apple: [chord('Backspace', ['mod', 'shift'])],
+			standard: [chord('Backspace', ['mod', 'shift'])],
+		},
+		name: { message: fileSearchMessages.editorDeleteFileResults },
+		scope: 'file-overlay',
+		shortcutId: SEARCH_EDITOR_ACTION_IDS.deleteFileResults,
+	},
+	searchEditorSelectAllMatches: {
+		actionId: SEARCH_EDITOR_ACTION_IDS.selectAllMatches,
+		defaults: {
+			apple: [chord('KeyL', ['mod', 'shift'])],
+			standard: [chord('KeyL', ['mod', 'shift'])],
+		},
+		name: { message: fileSearchMessages.editorSelectAllMatches },
+		scope: 'file-overlay',
+		shortcutId: SEARCH_EDITOR_ACTION_IDS.selectAllMatches,
+	},
+	searchEditorToggleContextLines: {
+		actionId: SEARCH_EDITOR_ACTION_IDS.toggleContextLines,
+		defaults: {
+			apple: [chord('KeyL', ['alt', 'mod'])],
+			standard: [chord('KeyL', ['alt'])],
+		},
+		name: { message: fileSearchMessages.editorToggleContextLines },
+		scope: 'file-overlay',
+		shortcutId: SEARCH_EDITOR_ACTION_IDS.toggleContextLines,
+	},
+	searchEditorIncreaseContextLines: {
+		actionId: SEARCH_EDITOR_ACTION_IDS.increaseContextLines,
+		defaults: {
+			apple: [chord('Equal', ['alt'])],
+			standard: [chord('Equal', ['alt'])],
+		},
+		name: { message: fileSearchMessages.editorIncreaseContextLines },
+		scope: 'file-overlay',
+		shortcutId: SEARCH_EDITOR_ACTION_IDS.increaseContextLines,
+	},
+	searchEditorDecreaseContextLines: {
+		actionId: SEARCH_EDITOR_ACTION_IDS.decreaseContextLines,
+		defaults: {
+			apple: [chord('Minus', ['alt'])],
+			standard: [chord('Minus', ['alt'])],
+		},
+		name: { message: fileSearchMessages.editorDecreaseContextLines },
+		scope: 'file-overlay',
+		shortcutId: SEARCH_EDITOR_ACTION_IDS.decreaseContextLines,
 	},
 	// The text editor's Undo while a replace made from the Search view is the newest change of its
 	// file: VS Code's undo service then asks before it takes the replace back across files. Otherwise

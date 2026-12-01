@@ -3,7 +3,7 @@ import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import {
-	splitFileTabPath,
+	fileTabSaveName,
 	type FileOverlayStore,
 	type FileSaveDecision,
 	type FileSaveQuestionProps,
@@ -85,15 +85,15 @@ export function useWorkbenchSaveQuestion({
 	});
 	/** Every Workspace's unsaved files, or those of the Workspaces named. */
 	const unsavedFiles = (workspaceIds: ReadonlySet<string> | null): readonly UnsavedFile[] => {
-		const files = new Map<string, UnsavedFile>();
+		// A file's own tab and the diffs of it ask about the one text they share once.
+		const files = new Map<WorkbenchFileSaveTarget['document'], UnsavedFile>();
 		for (const { store, tab, workspaceId } of unsavedTabs()) {
 			if (workspaceIds?.has(workspaceId) === false) continue;
 			const contents = contentsOf(workspaceId, store);
 			const target = contents === null ? null : fileSaveTargetOf(contents, tab, workspaceId);
-			if (target === null) continue;
-			const id = `${workspaceId}:${target.resource.key}`;
-			if (files.has(id)) continue;
-			files.set(id, { id, name: splitFileTabPath(target.resource.path).name, target });
+			if (target === null || files.has(target.document)) continue;
+			const id = `${workspaceId}:${tab.id}`;
+			files.set(target.document, { id, name: fileTabSaveName(tab.input, intl), target });
 		}
 		return [...files.values()];
 	};

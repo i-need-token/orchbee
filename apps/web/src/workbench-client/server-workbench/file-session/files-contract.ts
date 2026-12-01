@@ -793,12 +793,15 @@ const searchMatchSchema = z.strictObject({
 });
 const searchFileSchema = z
 	.strictObject({
-		// Context lines are asked for only by a search with `context`, which this Client never sends.
 		context: z.array(z.strictObject({ line: safeIntegerSchema, text: z.string() })).optional(),
 		matches: z.array(searchMatchSchema).optional(),
 		path: pathSchema,
 	})
-	.transform(({ matches, path }) => ({ matches: matches ?? [], path }));
+	.transform(({ context, matches, path }) => ({
+		context: context ?? [],
+		matches: matches ?? [],
+		path,
+	}));
 const searchNextResultSchema = z
 	.strictObject({
 		done: z.boolean(),
