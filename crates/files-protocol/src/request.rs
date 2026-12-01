@@ -255,6 +255,8 @@ operations! {
     GitShow(GitShow) = "git.show", Files, Request, TerminalCreate, false;
     /// Which paths the repository ignores.
     GitCheckIgnore(GitCheckIgnore) = "git.check-ignore", Files, Request, TerminalCreate, false;
+    /// Whether the current branch looks rebased since what it tracks got its commits.
+    GitCheckRebased(RepositoryRequest) = "git.check-rebased", Files, Request, TerminalCreate, false;
     /// One page of a repository's references, and its remotes.
     GitRefs(GitRefs) = "git.refs", Files, Request, TerminalCreate, false;
     /// The user name and email the repository's configuration sets.

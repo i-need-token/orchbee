@@ -1,15 +1,15 @@
 //! History reads against a fixed repository whose commits are dated, so every run names them the
 //! same: the Graph walks named revisions in topological order with parents, full references and
 //! first-parent statistics, a page says whether more follow, a file's history follows its rename
-//! with the path of each commit, a message keeps its bytes, and changes, merge bases and stashes
-//! read as VS Code reads them.
+//! with the path of each commit, a message keeps its bytes, changes, merge bases and stashes read as
+//! VS Code reads them, and a branch that was rebased looks so.
 
 use super::{
     super::{
         command,
         history::{
-            Change, ChangeKind, ChangesQuery, LogQuery, Statistics, changes, log, merge_base,
-            stashes,
+            Change, ChangeKind, ChangesQuery, LogQuery, Statistics, changes, check_rebased, log,
+            merge_base, stashes,
         },
     },
     fixture::Fixture,
@@ -326,4 +326,32 @@ fn changes_merge_bases_and_stashes_read_as_vs_code_reads_them() {
     assert_eq!(read, [(0, true, "main", 3), (1, false, "main", 2)]);
     assert_eq!(listed[1].description, "keep this");
     assert!(listed[0].description.ends_with(" merge"));
+}
+
+#[test]
+fn a_branch_looks_rebased_while_its_upstream_ends_in_a_commit_it_has_as_another() {
+    let fixture = Fixture::new();
+    fixture.repository("repo");
+    let repository = fixture.found("repo");
+    let rebased = || check_rebased(&repository, &fixture.limits(), &fixture.output).unwrap();
+    let commit = |name: &str| {
+        fixture.write(&format!("repo/{name}"), name);
+        fixture.git("repo", &["add", name]);
+        fixture.git("repo", &["commit", "-q", "-m", name]);
+    };
+    commit("first");
+    commit("second");
+    assert!(!rebased());
+
+    fixture.git("repo", &["branch", "pushed"]);
+    fixture.git("repo", &["branch", "--set-upstream-to=pushed"]);
+    assert!(!rebased());
+
+    fixture.git("repo", &["commit", "-q", "--amend", "-m", "second again"]);
+    assert!(rebased());
+
+    fixture.git("repo", &["checkout", "-q", "pushed"]);
+    commit("third");
+    fixture.git("repo", &["checkout", "-q", "main"]);
+    assert!(!rebased());
 }

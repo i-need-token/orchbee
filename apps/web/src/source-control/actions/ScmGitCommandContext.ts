@@ -29,16 +29,15 @@ import { pickUntilFailed } from '../utils/pickUntilFailed';
 import { tellGitFailure } from '../utils/tellGitFailure';
 import { SCM_GIT_CANCELLED, SCM_GIT_COMPLETED, SCM_GIT_UNCHANGED } from './scm-git-command-run';
 
-/** VS Code's `confirmBranchPublish`, which every Workspace shares. */
-interface ScmBranchPublishQuestion {
-	/** Whether a push without upstream asks before it publishes. */
+/** A question that an answer can keep from being asked again, in every Workspace. */
+interface ScmKeptQuestion {
 	readonly asks: () => boolean;
-	/** Keeps the question from being asked again. */
 	readonly stopAsking: () => void;
 }
 
 interface ScmGitCommandContextOptions {
-	readonly branchPublishQuestion: ScmBranchPublishQuestion;
+	/** Whether a push without upstream publishes: VS Code's `git.confirmBranchPublish`. */
+	readonly branchPublishQuestion: ScmKeptQuestion;
 	/** Discards a repository's changes after VS Code's question; false when they stay. */
 	readonly discardAll: (repository: string) => Promise<boolean>;
 	readonly intl: IntlShape;
@@ -51,6 +50,8 @@ interface ScmGitCommandContextOptions {
 	) => Promise<ActionResult<void>>;
 	readonly questions: SourceControlQuestions;
 	readonly quickInput: SourceControlQuickInput;
+	/** Whether a branch that looks rebased is pulled into: VS Code's `git.ignoreRebaseWarning`. */
+	readonly rebasedBranchQuestion: ScmKeptQuestion;
 	/** Runs another Git command of a repository, which a notice offered. */
 	readonly runCommand: (repository: string, command: ScmGitCommand) => void;
 	readonly session: FileWorkspaceSession;
@@ -110,12 +111,13 @@ type ScmPicked<Value> =
  * they run with what each shows meanwhile, and how they ask and tell.
  */
 export class ScmGitCommandContext {
-	readonly branchPublishQuestion: ScmBranchPublishQuestion;
+	readonly branchPublishQuestion: ScmKeptQuestion;
 	readonly discardAll: (repository: string) => Promise<boolean>;
 	readonly intl: IntlShape;
 	readonly model: SourceControlModel;
 	readonly openChange: ScmGitCommandContextOptions['openChange'];
 	readonly quickInput: SourceControlQuickInput;
+	readonly rebasedBranchQuestion: ScmKeptQuestion;
 	readonly session: FileWorkspaceSession;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
 	readonly worktrees: SourceControlWorktrees | null;
@@ -132,6 +134,7 @@ export class ScmGitCommandContext {
 		this.model = options.model;
 		this.openChange = options.openChange;
 		this.quickInput = options.quickInput;
+		this.rebasedBranchQuestion = options.rebasedBranchQuestion;
 		this.session = options.session;
 		this.unsavedFiles = options.unsavedFiles;
 		this.worktrees = options.worktrees;
@@ -183,6 +186,21 @@ export class ScmGitCommandContext {
 				if (answer.kind === 'chosen') this.#runCommand(repository, command);
 			});
 		return SCM_GIT_UNCHANGED;
+	}
+
+	/** VS Code's warning with answers; the index of the one chosen, or null once it is closed. */
+	async warn(
+		context: ActionExecutionContext,
+		message: string,
+		answers: readonly MessageDescriptor[],
+	): Promise<number | null> {
+		const answer = await this.#notifications.notify({
+			buttons: answers.map((each) => this.intl.formatMessage(each)),
+			message,
+			severity: 'warning',
+			signal: context.signal,
+		});
+		return answer.kind === 'chosen' ? answer.index : null;
 	}
 
 	/**

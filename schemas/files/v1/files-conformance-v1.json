@@ -119,6 +119,13 @@
 			"result": "gitCheckIgnoreResult"
 		},
 		{
+			"op": "git.check-rebased",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitCheckRebasedResult"
+		},
+		{
 			"op": "git.refs",
 			"stream": "request",
 			"grant": "terminal-create",
@@ -891,6 +898,14 @@
 					"workspaceId": "0123456789abcdef0123456789abcdef",
 					"repository": "/home/dev/project",
 					"paths": ["/home/dev/project/target", "/home/dev/project/src/main.rs"]
+				}
+			},
+			{
+				"name": "git-check-rebased",
+				"json": {
+					"op": "git.check-rebased",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project"
 				}
 			},
 			{
@@ -3767,6 +3782,13 @@
 				"op": "git.check-ignore",
 				"json": {
 					"ignored": []
+				}
+			},
+			{
+				"name": "git-check-rebased",
+				"op": "git.check-rebased",
+				"json": {
+					"rebased": true
 				}
 			},
 			{

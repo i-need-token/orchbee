@@ -21,6 +21,7 @@ import type { scmRemoteListCommands } from './scmRemoteListCommands';
 /** Which remotes a fetch reaches. */
 type ScmFetchRemote = Extract<GitMutation, { readonly op: 'fetch' }>['remote'];
 
+type ScmPull = Extract<GitMutation, { readonly op: 'pull' }>;
 type ScmPush = Extract<GitMutation, { readonly op: 'push' }>;
 
 type ScmRemoteCommands = Readonly<
@@ -45,12 +46,21 @@ type ScmPushRemote =
 	| { readonly kind: 'ended'; readonly result: ActionResult<void> }
 	| { readonly kind: 'remote'; readonly name: string };
 
+/** The answers to the warning about a rebased branch, in the order its card shows them. */
+const REBASED_ANSWERS = [
+	sourceControlMessages.remoteRebasedAlways,
+	sourceControlMessages.remoteRebasedPull,
+	sourceControlMessages.remoteRebasedDont,
+] as const;
+const ALWAYS_PULL = 0;
+const DONT_PULL = 2;
+
 /** VS Code's commands that reach a repository's remotes. */
 export function scmRemoteCommands(
 	git: ScmGitCommandContext,
 	addRemote: ReturnType<typeof scmRemoteListCommands>['addRemote'],
 ): ScmRemoteCommands {
-	const { branchPublishQuestion, intl, model, quickInput } = git;
+	const { branchPublishQuestion, intl, model, quickInput, rebasedBranchQuestion, session } = git;
 
 	const pushOf = (
 		repository: string,
@@ -185,6 +195,32 @@ export function scmRemoteCommands(
 	};
 
 	/**
+	 * VS Code's warning before a pull into a branch that looks rebased, unless it was once answered
+	 * Always Pull: what the person would do, or null once the command is cancelled meanwhile. A
+	 * branch Git cannot compare with its upstream is pulled into.
+	 */
+	const settleRebased = async (
+		context: ActionExecutionContext,
+		repository: string,
+	): Promise<'dont-pull' | 'pull' | null> => {
+		const branch = git.summaryOf(repository)?.head.branch ?? null;
+		if (branch === null || !rebasedBranchQuestion.asks()) return 'pull';
+		const { signal } = context;
+		const rebased = await session.git.checkRebased(repository, signal);
+		if (signal.aborted) return null;
+		if (rebased.kind === 'error' || !rebased.value) return 'pull';
+		const answer = await git.warn(
+			context,
+			intl.formatMessage(sourceControlMessages.remoteRebased, { branch }),
+			REBASED_ANSWERS,
+		);
+		if (signal.aborted) return null;
+		if (answer === null || answer === DONT_PULL) return 'dont-pull';
+		if (answer === ALWAYS_PULL) rebasedBranchQuestion.stopAsking();
+		return 'pull';
+	};
+
+	/**
 	 * `git.sync`: pulls from the upstream and pushes what the pull leaves ahead, after VS Code's
 	 * question unless the remote takes no pushes or `git.confirm_sync` is off. A branch without
 	 * upstream pushes instead, which offers to publish it.
@@ -209,9 +245,30 @@ export function scmRemoteCommands(
 			if (answer === null) return SCM_GIT_CANCELLED;
 			if (answer === 'again') model.writeSetting('git.confirm_sync', false);
 		}
-		const mutation = { op: 'sync', rebase: false, repository } as const;
-		return git.completed(await git.run(context, mutation, 'syncing'));
+		return git.during(repository, 'syncing', async () => {
+			const settled = await settleRebased(context, repository);
+			if (settled === null) return SCM_GIT_CANCELLED;
+			if (settled === 'pull') {
+				const mutation = { op: 'sync', rebase: false, repository } as const;
+				return git.completed(await git.run(context, mutation));
+			}
+			// Without its pull, VS Code's sync still pushes what is ahead.
+			const ahead = git.summaryOf(repository)?.upstream?.ahead ?? 0;
+			if (readOnly || ahead === 0) return SCM_GIT_CANCELLED;
+			return git.completed(await git.run(context, pushOf(repository, {})));
+		});
 	};
+
+	/** Pulls, unless VS Code's warning that the branch looks rebased is answered otherwise. */
+	const pullUnlessRebased = (
+		context: ActionExecutionContext,
+		mutation: ScmPull,
+	): Promise<ActionResult<void>> =>
+		git.during(mutation.repository, 'syncing', async () =>
+			(await settleRebased(context, mutation.repository)) === 'pull'
+				? git.completed(await git.run(context, mutation))
+				: SCM_GIT_CANCELLED,
+		);
 
 	/** `git.pull` and `git.pullRebase`: from the branch's upstream, or as Git decides without one. */
 	const pull =
@@ -222,8 +279,7 @@ export function scmRemoteCommands(
 			if (remotes.value.length === 0) {
 				return git.tell(sourceControlMessages.remotePullNoRemotes, 'warning');
 			}
-			const mutation = { op: 'pull', rebase, repository } as const;
-			return git.completed(await git.run(context, mutation, 'syncing'));
+			return pullUnlessRebased(context, { op: 'pull', rebase, repository });
 		};
 
 	/** `git.pullFrom`: a branch of the only remote, or of the one picked. */
@@ -267,8 +323,7 @@ export function scmRemoteCommands(
 		);
 		if (picked.kind === 'ended') return picked.result;
 		const from = { branch: picked.value, remote };
-		const mutation = { from, op: 'pull', rebase: false, repository } as const;
-		return git.completed(await git.run(context, mutation, 'syncing'));
+		return pullUnlessRebased(context, { from, op: 'pull', rebase: false, repository });
 	};
 
 	/** Fetches from the remotes that `choose` picks; null when its question is dismissed. */

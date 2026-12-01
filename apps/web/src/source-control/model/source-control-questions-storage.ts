@@ -4,9 +4,10 @@ import type { FileRecordStorage } from '../../file-session';
 
 const AUTOFETCH_QUESTION_STORAGE_KEY = 'orchbee:source-control:autofetch-question:v1';
 const BRANCH_PUBLISH_QUESTION_STORAGE_KEY = 'orchbee:source-control:branch-publish-question:v1';
+const REBASED_BRANCH_QUESTION_STORAGE_KEY = 'orchbee:source-control:rebased-branch-question:v1';
 
-/** The questions an answer can keep from being asked again, which VS Code keeps outside its settings. */
-type SourceControlQuestion = 'autofetch' | 'branch-publish';
+/** The questions an answer can keep from being asked again. */
+export type SourceControlQuestion = 'autofetch' | 'branch-publish' | 'rebased-branch';
 
 const StoredQuestionSchema = z.strictObject({ answered: z.literal(true) });
 
@@ -16,6 +17,8 @@ function questionKey(question: SourceControlQuestion): string {
 			return AUTOFETCH_QUESTION_STORAGE_KEY;
 		case 'branch-publish':
 			return BRANCH_PUBLISH_QUESTION_STORAGE_KEY;
+		case 'rebased-branch':
+			return REBASED_BRANCH_QUESTION_STORAGE_KEY;
 	}
 }
 

@@ -10,6 +10,9 @@ describe('Git commands that overlap', () => {
 		});
 
 		const first = commands.run(REPOSITORY, { kind: 'sync' }, 'button');
+		// Whether the branch looks rebased is read first, then the sync waits for its answer.
+		await vi.waitFor(() => expect(port.waiting).toBe(1));
+		port.flush();
 		await vi.waitFor(() => expect(port.waiting).toBe(1));
 		const second = await commands.run(REPOSITORY, { kind: 'sync' }, 'button').completion;
 		const pull = await commands.run(REPOSITORY, { kind: 'pull' }, 'menu').completion;
@@ -42,10 +45,13 @@ describe('cancelling a Git command', () => {
 		});
 
 		const pull = commands.run(REPOSITORY, { kind: 'pull' }, 'menu');
-		// The remotes are read first, then the pull waits for its answer.
+		// The remotes, then whether the branch looks rebased are read before the pull waits.
 		await vi.waitFor(() => expect(port.waiting).toBe(1));
 		port.flush();
-		await vi.waitFor(() => expect(model.state.activity.get(REPOSITORY)?.syncing).toBe(true));
+		await vi.waitFor(() => expect(port.waiting).toBe(1));
+		port.flush();
+		await vi.waitFor(() => expect(port.waiting).toBe(1));
+		expect(model.state.activity.get(REPOSITORY)?.syncing).toBe(true);
 		pull.cancel();
 
 		expect(await pull.completion).toEqual({ failure: { code: 'cancelled' }, kind: 'failed' });
@@ -173,6 +179,35 @@ describe('committing', () => {
 		expect(cancelled).toEqual({ kind: 'cancelled' });
 		expect(unsavedFiles.save).not.toHaveBeenCalled();
 		expect(ran()).toEqual([]);
+	});
+});
+
+describe('a branch that looks rebased', () => {
+	it('is pulled into as answered, and without a question after Always Pull', async () => {
+		const { commands, notifications, port, ran, told } = await sourceControl();
+		port.git.setRebased(REPOSITORY);
+		const pull = () => commands.run(REPOSITORY, { kind: 'pull' }, 'menu').completion;
+
+		expect(await pull()).toEqual({ kind: 'cancelled' });
+		expect(ran()).toEqual([]);
+		notifications.notify.mockResolvedValueOnce({ index: 1, kind: 'chosen' });
+		await pull();
+		notifications.notify.mockResolvedValueOnce({ index: 0, kind: 'chosen' });
+		await pull();
+		await pull();
+
+		expect(ran()).toHaveLength(3);
+		expect(told()).toHaveLength(3);
+	});
+
+	it('is still pushed by a sync that is not to pull', async () => {
+		const { commands, notifications, port, ran } = await sourceControl({ pick: () => 'ok' });
+		port.git.setRebased(REPOSITORY);
+		notifications.notify.mockResolvedValueOnce({ index: 2, kind: 'chosen' });
+
+		await commands.run(REPOSITORY, { kind: 'sync' }, 'button').completion;
+
+		expect(ran()).toMatchObject([{ branch: null, op: 'push', remote: null }]);
 	});
 });
 

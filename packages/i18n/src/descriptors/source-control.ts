@@ -1002,6 +1002,22 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.remote.pushNoRemotes',
 		'Warning when a push finds no remote.',
 	),
+	remoteRebased: message(
+		'sourceControl.remote.rebased',
+		'Warning before a pull into a branch that looks rebased; branch is the current branch.',
+	),
+	remoteRebasedAlways: message(
+		'sourceControl.remote.rebasedAlways',
+		'Answer that pulls and stops warning that branches look rebased.',
+	),
+	remoteRebasedDont: message(
+		'sourceControl.remote.rebasedDont',
+		'Answer that leaves a branch that looks rebased without its pull.',
+	),
+	remoteRebasedPull: message(
+		'sourceControl.remote.rebasedPull',
+		'Answer that pulls into a branch that looks rebased.',
+	),
 	remoteRemovePick: message(
 		'sourceControl.remote.removePick',
 		'Placeholder of the Remove Remote picker.',

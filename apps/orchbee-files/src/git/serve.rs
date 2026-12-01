@@ -151,6 +151,20 @@ impl Service {
         );
     }
 
+    /// `git.check-rebased`.
+    pub(crate) fn check_rebased(&self, call: Call, request: &RepositoryRequest) {
+        let Some((git, call)) = self.engine(call) else {
+            return;
+        };
+        let cancel = call.cancellation();
+        git.check_rebased(
+            request.workspace_id,
+            request.repository.as_str().to_owned(),
+            cancel,
+            replying(call, records::check_rebased),
+        );
+    }
+
     /// `git.refs`.
     pub(crate) fn refs(&self, call: Call, request: &GitRefs) {
         let Some((git, call)) = self.engine(call) else {

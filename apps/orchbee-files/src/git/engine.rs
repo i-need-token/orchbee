@@ -376,6 +376,22 @@ impl Git {
         });
     }
 
+    /// `git.check-rebased`.
+    pub(super) fn check_rebased(
+        &self,
+        workspace: WorkspaceId,
+        repository: String,
+        cancel: Arc<AtomicBool>,
+        reply: Reply<bool>,
+    ) {
+        self.read(workspace, repository, move |reading| {
+            reply(reading.and_then(|reading| {
+                let limits = Limits::new("log", history::DEADLINE, cancel);
+                history::check_rebased(&reading.found, &limits, &reading.output)
+            }));
+        });
+    }
+
     /// `git.refs`.
     pub(super) fn refs(
         &self,

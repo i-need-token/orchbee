@@ -471,6 +471,15 @@ pub struct GitCheckIgnoreResult {
     pub ignored: List<FilePath, 0, 1000>,
 }
 
+/// `git.check-rebased`.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GitCheckRebasedResult {
+    /// Whether the newest commit the branch lacks of its upstream is on the branch as another commit
+    /// with the same changes.
+    pub rebased: bool,
+}
+
 /// What a reference is.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -808,6 +817,8 @@ pub enum FilesReply {
     GitStatusPage(GitStatusPageResult),
     /// `git.check-ignore`.
     GitCheckIgnore(GitCheckIgnoreResult),
+    /// `git.check-rebased`.
+    GitCheckRebased(GitCheckRebasedResult),
     /// `git.refs`.
     GitRefs(GitRefsResult),
     /// `git.user-config`.
@@ -942,6 +953,7 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         Operation::FsGuessEncoding => FilesReply::GuessEncoding(read_object(json)?),
         Operation::GitStatusPage => FilesReply::GitStatusPage(read_object(json)?),
         Operation::GitCheckIgnore => FilesReply::GitCheckIgnore(read_object(json)?),
+        Operation::GitCheckRebased => FilesReply::GitCheckRebased(read_object(json)?),
         Operation::GitRefs => FilesReply::GitRefs(read_object(json)?),
         Operation::GitUserConfig => FilesReply::GitUserConfig(read_object(json)?),
         Operation::GitCommitTemplate => FilesReply::GitCommitTemplate(read_object(json)?),
@@ -993,6 +1005,7 @@ pub fn encode_reply(reply: &FilesReply) -> Vec<u8> {
         FilesReply::GuessEncoding(result) => serde_json::to_vec(result),
         FilesReply::GitStatusPage(result) => serde_json::to_vec(result),
         FilesReply::GitCheckIgnore(result) => serde_json::to_vec(result),
+        FilesReply::GitCheckRebased(result) => serde_json::to_vec(result),
         FilesReply::GitRefs(result) => serde_json::to_vec(result),
         FilesReply::GitUserConfig(result) => serde_json::to_vec(result),
         FilesReply::GitCommitTemplate(result) => serde_json::to_vec(result),

@@ -103,6 +103,8 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Hidden dot files in Save As                           | Per Workspace                            | `orchbee:file-saves:hidden-dot-files:v1`                                                   |
 | Ignored limits on file watches                        | Per Workspace                            | `orchbee:file-bar:ignored-watch-limits:v1`                                                 |
 | Answered autofetch question                           | Global                                   | `orchbee:source-control:autofetch-question:v1`                                             |
+| Answered branch publish question                      | Global                                   | `orchbee:source-control:branch-publish-question:v1`                                        |
+| Answered rebased branch question                      | Global                                   | `orchbee:source-control:rebased-branch-question:v1`                                        |
 
 Each record follows [browser storage](../../docs/frontend/browser-storage.md): strict Zod; bounded to 50 Workspaces by least recent use, 200 tabs, 100 tab positions, 100 texts of each find box and 2,000 expanded paths per Workspace; local only; never file content; entries of Workspaces that no longer exist are dropped. A Workspace's entry names its Session and machine, outside which its id is not unique.
 

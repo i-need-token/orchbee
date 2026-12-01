@@ -306,6 +306,15 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		);
 	}
 
+	checkRebased(repository: string, signal: AbortSignal): ReturnType<GitPort['checkRebased']> {
+		const operation = FILES_OPERATIONS['git.check-rebased'];
+		return this.#read(
+			signal,
+			operation.encode({ op: 'git.check-rebased', repository, workspaceId: this.#workspaceId }),
+			(record) => operation.decode(record),
+		);
+	}
+
 	userConfig(repository: string, signal: AbortSignal): ReturnType<GitPort['userConfig']> {
 		const operation = FILES_OPERATIONS['git.user-config'];
 		return this.#read(

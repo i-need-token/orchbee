@@ -364,6 +364,11 @@ export const enUSSourceControlMessages = {
 	'sourceControl.remote.pullNoRemotes': 'Your repository has no remotes configured to pull from.',
 	'sourceControl.remote.pushDetached': 'Please check out a branch to push to a remote.',
 	'sourceControl.remote.pushNoRemotes': 'Your repository has no remotes configured to push to.',
+	'sourceControl.remote.rebased':
+		'It looks like the current branch “{branch}” might have been rebased. Are you sure you still want to pull into it?',
+	'sourceControl.remote.rebasedAlways': 'Always Pull',
+	'sourceControl.remote.rebasedDont': 'Don’t Pull',
+	'sourceControl.remote.rebasedPull': 'Pull',
 	'sourceControl.remote.removePick': 'Pick a remote to remove',
 	'sourceControl.remote.url': 'Provide repository URL',
 	'sourceControl.repositories.label': 'Repositories',

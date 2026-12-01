@@ -1205,6 +1205,14 @@ export const FILES_OPERATIONS = {
 		}),
 		z.strictObject({ ignored: z.array(pathSchema).max(1000) }).transform(({ ignored }) => ignored),
 	),
+	'git.check-rebased': requestOperation(
+		z.strictObject({
+			op: z.literal('git.check-rebased'),
+			repository: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		z.strictObject({ rebased: z.boolean() }).transform(({ rebased }) => rebased),
+	),
 	'git.checkout': requestOperation(
 		z.strictObject({
 			detached: flagSchema,

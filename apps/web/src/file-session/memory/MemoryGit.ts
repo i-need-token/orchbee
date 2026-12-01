@@ -143,6 +143,7 @@ export class MemoryGit {
 	private readonly pageSize: number;
 	private readonly prompts = new Map<string, Map<string, GitPrompt>>();
 	private readonly ran: MemoryGitRun[] = [];
+	private readonly rebased = new Set<string>();
 	private readonly recorded = new Map<string, Map<string, MemoryRecordedRun>>();
 	private readonly references = new Map<
 		string,
@@ -225,6 +226,11 @@ export class MemoryGit {
 	/** Sets the common ancestor of two revisions, as they are named in either order. */
 	public setMergeBase(repository: string, first: string, second: string, commit: string): void {
 		this.mergeBases.set(mergeBaseKey(repository, first, second), commit);
+	}
+
+	/** Makes the repository's branch look rebased since its upstream got its commits. */
+	public setRebased(repository: string): void {
+		this.rebased.add(repository);
 	}
 
 	public setRemoteTags(repository: string, remote: string, tags: readonly GitRemoteTag[]): void {
@@ -352,6 +358,8 @@ export class MemoryGit {
 					const ignored = this.ignored.get(request.repository);
 					return ok(request.paths.filter((path) => ignored?.has(path) === true));
 				}),
+			checkRebased: (repository, signal) =>
+				this.answering.answer(session, signal, () => ok(this.rebased.has(repository))),
 			outcome: (requestId, signal) =>
 				this.answering.answer(session, signal, (): FileResult<GitRequestOutcome> => {
 					const recorded = this.recordedOf(workspaceId).get(requestId);

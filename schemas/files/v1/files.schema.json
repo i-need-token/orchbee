@@ -645,6 +645,22 @@
 			"required": ["op", "workspaceId", "repository", "paths"],
 			"additionalProperties": false
 		},
+		"gitCheckRebasedRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.check-rebased"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				}
+			},
+			"required": ["op", "workspaceId", "repository"],
+			"additionalProperties": false
+		},
 		"gitRefsRequest": {
 			"type": "object",
 			"properties": {
@@ -2777,6 +2793,9 @@
 					"$ref": "#/$defs/gitCheckIgnoreRequest"
 				},
 				{
+					"$ref": "#/$defs/gitCheckRebasedRequest"
+				},
+				{
 					"$ref": "#/$defs/gitRefsRequest"
 				},
 				{
@@ -3175,6 +3194,17 @@
 				}
 			},
 			"required": ["ignored"],
+			"additionalProperties": false
+		},
+		"gitCheckRebasedResult": {
+			"type": "object",
+			"properties": {
+				"rebased": {
+					"description": "Whether the newest commit the branch lacks of its upstream is on the branch as another commit with the same changes.",
+					"type": "boolean"
+				}
+			},
+			"required": ["rebased"],
 			"additionalProperties": false
 		},
 		"gitRef": {

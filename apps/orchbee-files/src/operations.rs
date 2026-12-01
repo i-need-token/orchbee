@@ -287,6 +287,7 @@ impl Services {
             FilesRequest::ScmSubscribe(request) => self.git.subscribe(call, request.workspace_id),
             FilesRequest::GitStatusPage(request) => self.git.status_page(call, &request),
             FilesRequest::GitCheckIgnore(request) => self.git.check_ignore(call, &request),
+            FilesRequest::GitCheckRebased(request) => self.git.check_rebased(call, &request),
             FilesRequest::GitRefs(request) => self.git.refs(call, &request),
             FilesRequest::GitUserConfig(request) => self.git.user_config(call, &request),
             FilesRequest::GitCommitTemplate(request) => self.git.commit_template(call, &request),

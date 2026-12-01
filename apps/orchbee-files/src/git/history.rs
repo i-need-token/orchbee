@@ -594,6 +594,21 @@ pub(super) fn merge_base(
     }
 }
 
+/// `git.check-rebased`: whether the newest commit the current branch lacks of its upstream, merges
+/// apart, is on the branch as another commit with the same changes, as it is once commits the
+/// upstream has were rebased. False where Git cannot compare the two, as without an upstream.
+pub(super) fn check_rebased(
+    found: &Found,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Result<bool, GitError> {
+    let mut command = found.command(Access::Read, None);
+    command.args(["log", "--no-show-signature", "--cherry", "-n1"]);
+    command.args(["--format=%m", "HEAD...@{upstream}", "--"]);
+    let ran = runner::run(command, Vec::new(), limits, output)?;
+    Ok(ran.exited_with(0) && ran.stdout.starts_with(b"="))
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Stash {
     /// `n` of `stash@{n}`.

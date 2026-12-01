@@ -462,6 +462,11 @@ export interface GitPort {
 		request: { readonly paths: readonly string[]; readonly repository: string },
 		signal: AbortSignal,
 	): Promise<FileResult<readonly string[]>>;
+	/**
+	 * Whether the current branch looks rebased since its upstream got its commits: the newest one the
+	 * branch lacks of it is on the branch as another commit with the same changes.
+	 */
+	checkRebased(repository: string, signal: AbortSignal): Promise<FileResult<boolean>>;
 	commitTemplate(repository: string, signal: AbortSignal): Promise<FileResult<GitCommitTemplate>>;
 	/**
 	 * Tells the backend whether the window has focus while it shows this Workspace: automatic status

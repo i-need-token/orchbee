@@ -24,13 +24,13 @@ use crate::requests::Outcome;
 use orchbee_files_protocol::{
     BlameCommit, BlameRange, CommitName, Counter, ErrorCode, FilePath, FilesError, FilesNotice,
     FilesReply, GitBlameResult, GitChange, GitChangeKind, GitChangesResult, GitCheckIgnoreResult,
-    GitCommitResult, GitCommitTemplateResult, GitInitResult, GitLogCommit, GitLogResult,
-    GitMergeBaseResult, GitName, GitOutputResult, GitRef, GitRefsResult, GitRemote, GitRemoteTag,
-    GitRemoteTagsResult, GitStash, GitStashesResult, GitStatistics, GitStatusPageResult,
-    GitUserConfigResult, Head, InvalidValue, List, MAXIMUM_REPLY_BYTES, MAXIMUM_SAFE_INTEGER,
-    MutationState, PageCursor, PathItem, PathItemsResult, RefDetails, RefTracking, RefUpstream,
-    RelaySnapshot, RelayUpdate, RequestOutcomeResult, SafeInteger, ScmRepository, ScmSubmodules,
-    Signed, StatusCode, StatusCounts, StatusEntry, Text, Upstream,
+    GitCheckRebasedResult, GitCommitResult, GitCommitTemplateResult, GitInitResult, GitLogCommit,
+    GitLogResult, GitMergeBaseResult, GitName, GitOutputResult, GitRef, GitRefsResult, GitRemote,
+    GitRemoteTag, GitRemoteTagsResult, GitStash, GitStashesResult, GitStatistics,
+    GitStatusPageResult, GitUserConfigResult, Head, InvalidValue, List, MAXIMUM_REPLY_BYTES,
+    MAXIMUM_SAFE_INTEGER, MutationState, PageCursor, PathItem, PathItemsResult, RefDetails,
+    RefTracking, RefUpstream, RelaySnapshot, RelayUpdate, RequestOutcomeResult, SafeInteger,
+    ScmRepository, ScmSubmodules, Signed, StatusCode, StatusCounts, StatusEntry, Text, Upstream,
 };
 use serde::Serialize;
 use std::{collections::HashSet, io};
@@ -239,6 +239,15 @@ pub(super) fn check_ignore(ignored: Result<Vec<String>, GitError>) -> FilesReply
                     .filter_map(|path| FilePath::new(path).ok())
                     .collect(),
             )?,
+        }))
+    })
+}
+
+/// `git.check-rebased`.
+pub(super) fn check_rebased(rebased: Result<bool, GitError>) -> FilesReply {
+    answered(rebased, |rebased| {
+        Ok(FilesReply::GitCheckRebased(GitCheckRebasedResult {
+            rebased,
         }))
     })
 }

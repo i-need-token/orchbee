@@ -20,6 +20,7 @@ import { scmActivity } from '../model/scmActivity';
 import {
 	isSourceControlQuestionAnswered,
 	keepSourceControlQuestionAnswered,
+	type SourceControlQuestion,
 } from '../model/source-control-questions-storage';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import type {
@@ -122,8 +123,8 @@ function gitStashesStaged(version: string | null): boolean {
 
 /** What lasts while the view does, whichever Workspace it shows. */
 interface ScmGitMemory {
-	/** Whether the question before a publish was answered for good, which the storage may not keep. */
-	publishAnswered: boolean;
+	/** The questions answered for good, which the storage may not keep. */
+	readonly answered: Set<SourceControlQuestion>;
 }
 
 /** The typed adapters the Git Actions are registered and run through, one per catalog. */
@@ -140,16 +141,17 @@ function registerGitActions(
 	options: ScmGitActionsOptions,
 ): ActionDisposable {
 	const { gitSessions, model, session, storage, worktrees } = options;
+	const keptQuestion = (question: SourceControlQuestion) => ({
+		asks: () =>
+			!memory.answered.has(question) && !isSourceControlQuestionAnswered(storage, question),
+		stopAsking: () => {
+			memory.answered.add(question);
+			keepSourceControlQuestionAnswered(storage, question);
+		},
+	});
 	const git = new ScmGitCommandContext({
 		...options,
-		branchPublishQuestion: {
-			asks: () =>
-				!memory.publishAnswered && !isSourceControlQuestionAnswered(storage, 'branch-publish'),
-			stopAsking: () => {
-				memory.publishAnswered = true;
-				keepSourceControlQuestionAnswered(storage, 'branch-publish');
-			},
-		},
+		branchPublishQuestion: keptQuestion('branch-publish'),
 		openChange: (context, change) =>
 			openScmTab(runtime, scope, context, {
 				change,
@@ -157,6 +159,7 @@ function registerGitActions(
 				preview: true,
 				workspaceId: session.workspaceId,
 			}),
+		rebasedBranchQuestion: keptQuestion('rebased-branch'),
 		runCommand: (repository, command) => {
 			typed.execute(scmGitActionId(command.kind), gitInput(repository, command), {
 				scope,
@@ -312,7 +315,7 @@ interface ScmGitActions {
 export function scmGitActions(runtime: ActionRuntime, scope: ActionScope): ScmGitActions {
 	const typed = createTypedActionRuntime<ScmGitActionCatalog>(runtime);
 	const graph = createTypedActionRuntime<ScmGraphGitActionCatalog>(runtime);
-	const memory: ScmGitMemory = { publishAnswered: false };
+	const memory: ScmGitMemory = { answered: new Set() };
 	return {
 		commands: {
 			availability: (repository, command) => {
