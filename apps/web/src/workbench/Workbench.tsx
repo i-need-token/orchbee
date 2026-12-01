@@ -712,6 +712,7 @@ export function Workbench({
 	const fileBarHandle =
 		fileBarColumn === null ? null : (
 			<ResizableHandle
+				aria-label={fileBarColumn.label}
 				className={styles['resizeHandle']}
 				onDoubleClick={fileBarColumn.onDividerDoubleClick}
 				onKeyDown={fileBarColumn.onDividerKeyDown}
