@@ -126,7 +126,8 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   expand, and Shift with an arrow or Select All when it leaves one row selected preview the row and
   keep focus in the tree; Enter, a double click or a middle click opens it for good, and Ctrl, Cmd
   or Alt with a click asks for it beside the current editor. Rows that expand ask too, as in VS
-  Code, so a view that opens only files ignores the others.
+  Code, so a view that opens only files ignores the others. A view whose rows act on a click though
+  they expand, as a repository of Source Control's list selects itself, sets `expandsOnTwistieOnly`.
 - `keyboardNavigationLabel` turns on type navigation, where typing moves focus to the next row whose
   label starts with the typed word, and the find below. Without it, typing does nothing.
 - The view owns the context menu: it wraps the tree in `VirtualTreeMenu` with what
@@ -259,6 +260,17 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
 
 - While a drag is over the tree, the tree scrolls within 35 px of its top or bottom edge, faster
   nearer the edge, as VS Code's lists do, whether or not the view takes the drop there.
+
+## Row hovers
+
+- A row says what VS Code's list shows over it: an element of its content with `data-tree-hover`
+  shows that text below itself, and a row without one shows the card `hoverCard` draws, beside the
+  tree. Rows mount no tooltip of their own, since one set of listeners and one hover serve the tree
+  however many rows it has; a control in a row that is a tooltip's trigger keeps its own.
+- The focused row's shows with `Mod+K Mod+I` and takes the keys: the first text its content says,
+  else its card. Say a row's main text before the texts of its parts for that reason.
+- A press, a drag, a context menu and a scroll hide it, and so does a change that takes the row from
+  under the pointer, so content may change its text at any time without closing anything.
 
 ## Performance constraints
 
