@@ -378,7 +378,8 @@ export function registerWorkbenchFileOverlayActions({
 	};
 	const open = (input: Parameters<FileOverlayOpenFile>[0]): ActionResult<void> => {
 		const opened = noteOpening(openings, input, getState().tabs);
-		const result = apply({ input: opened, preview: input.preview, type: 'file-opened' });
+		const before = 'resource' in input ? input.before : undefined;
+		const result = apply({ before, input: opened, preview: input.preview, type: 'file-opened' });
 		const keysLeftFileBar = fileOpened();
 		focusOverlay(input.focus || keysLeftFileBar);
 		return result;

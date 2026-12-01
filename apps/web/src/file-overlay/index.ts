@@ -60,6 +60,7 @@ export type {
 	FileOverlayCommands,
 	FileOverlayEditorHost,
 	FileOverlayFileChanges,
+	FileOverlayFrameDrop,
 	FileOverlayGitDecoration,
 	FileOverlayGitDecorations,
 	FileOverlayHandle,

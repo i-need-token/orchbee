@@ -248,7 +248,8 @@ failure shows on the floating status notice. The open overlay's scrim covers the
 it returns to and takes such drops for that terminal: it lights up the same way, and a drop shrinks
 the overlay to picture-in-picture before the paths are typed, so the terminal they go to shows. The
 frame lights up under a drag that holds files and opens each in a pinned tab, the first active, as VS
-Code's editor area does; it has one group, so a drop never splits it.
+Code's editor area does; it has one group, so a drop never splits it. Over the row of tabs, a line
+shows between which two they would open instead.
 
 Where the File Bar is offered, the Workbench also holds a `WorkbenchNotificationQueue` and shows
 its cards above the floating status notice, at the toast layer and so above the overlay. A card has

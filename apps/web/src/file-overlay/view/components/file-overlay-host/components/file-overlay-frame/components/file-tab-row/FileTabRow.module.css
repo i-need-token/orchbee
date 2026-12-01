@@ -20,3 +20,15 @@
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 }
+
+/* Where dragged files would open, in the middle of the gap between two tabs. */
+.list[data-drop-edge]::after {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: var(--ob-comp-file-overlay-tab-drop-edge);
+	width: var(--ob-ref-border-width-strong);
+	background: var(--ob-sys-color-border-focus);
+	content: '';
+	pointer-events: none;
+	translate: -50%;
+}

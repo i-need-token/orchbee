@@ -112,8 +112,16 @@ export type FileTabsEvent =
 	| { readonly id: string; readonly input: FileTabChange; readonly type: 'diff-replaced' }
 	/** Saving after Save All finished; the tabs that failed to save stay open. */
 	| { readonly failedIds: readonly string[]; readonly type: 'close-saved' }
-	/** A file opens from any source: a single click opens a preview, everything else a pinned tab. */
-	| { readonly input: FileTabInput; readonly preview: boolean; readonly type: 'file-opened' }
+	/**
+	 * A file opens from any source: a single click opens a preview, everything else a pinned tab. A
+	 * drop on the row puts its tab before the tab with the id `before`, or last for null.
+	 */
+	| {
+			readonly before?: string | null | undefined;
+			readonly input: FileTabInput;
+			readonly preview: boolean;
+			readonly type: 'file-opened';
+	  }
 	/**
 	 * A Markdown preview takes another file, or locks to its own or unlocks, in its place and state.
 	 * Another preview that shows the same closes, as VS Code's does.
@@ -497,6 +505,19 @@ interface OpenOptions {
 	readonly sticky: boolean;
 }
 
+/** The index of the tab `id` once it stands before the tab `before`, or last for null or a tab that is gone. */
+function indexBefore(
+	draft: FileTabsDraft,
+	before: string | null | undefined,
+	id: string,
+): number | null {
+	if (before === undefined) return null;
+	const found = before === null ? -1 : indexOfTab(draft, before);
+	const index = found < 0 ? draft.tabs.length : found;
+	const from = indexOfTab(draft, id);
+	return from >= 0 && from < index ? index - 1 : index;
+}
+
 /**
  * Opens a tab and activates it, as VS Code's group opens an editor with `openPositioning` right: a
  * new tab goes right of the active one and after the sticky tabs, and a new preview replaces the
@@ -819,7 +840,11 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 	let effects = NO_EFFECTS;
 	switch (event.type) {
 		case 'file-opened':
-			open(draft, event.input, { index: null, pinned: !event.preview, sticky: false });
+			open(draft, event.input, {
+				index: indexBefore(draft, event.before, fileTabId(event.input)),
+				pinned: !event.preview,
+				sticky: false,
+			});
 			break;
 		case 'diff-replaced':
 			replaceDiff(draft, event.id, event.input);

@@ -3,7 +3,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import type { FileDragFile } from '../../file-drag';
-import type { FileOverlayOpenFile } from '../../file-overlay';
+import type { FileOverlayFrameDrop, FileOverlayOpenFile } from '../../file-overlay';
 import {
 	filePathKey,
 	readFilePathRules,
@@ -11,7 +11,6 @@ import {
 	type FilePathRules,
 	type FileSessionRegistry,
 } from '../../file-session';
-import type { PointerDropTarget } from '../../pointer-drag';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import { fileOverlayFrameDrop } from './fileOverlayFrameDrop';
 
@@ -40,9 +39,9 @@ function droppedFilePlaces(transfer: DataTransfer): readonly number[] {
 
 /**
  * What the shown Workspace's overlay does with files dropped on its frame, as VS Code's editor area
- * does: it opens them pinned, the first active with the keys. Files dragged in from outside Orchbee
- * open where they are, whether or not they are in the Workspace's root, once the window is in front;
- * folders among them open nothing.
+ * does: it opens them pinned, the first active with the keys, and between two tabs of the row where
+ * they are dropped there. Files dragged in from outside Orchbee open where they are, whether or not
+ * they are in the Workspace's root, once the window is in front; folders among them open nothing.
  */
 export function useWorkbenchFileOverlayDrop({
 	actionScope,
@@ -52,20 +51,26 @@ export function useWorkbenchFileOverlayDrop({
 	reportActionOutcome,
 	sessions,
 	workspaceId,
-}: UseWorkbenchFileOverlayDropOptions): PointerDropTarget | null {
+}: UseWorkbenchFileOverlayDropOptions): FileOverlayFrameDrop | null {
 	const openPinned = useMemoizedFn(
 		(
 			files: readonly FileDragFile[],
 			rules: FilePathRules,
 			droppedIn: string,
+			before: string | null | undefined,
 			grant?: 'os-open',
 		) => {
 			const [first] = files;
 			if (first === undefined) return;
-			const open = ({ path, selection }: FileDragFile, focus: boolean): void => {
+			const open = (
+				{ path, selection }: FileDragFile,
+				focus: boolean,
+				place: string | null | undefined,
+			): void => {
 				reportActionOutcome('pointer', () =>
 					openFile(
 						{
+							before: place,
 							focus,
 							grant,
 							preview: false,
@@ -77,36 +82,43 @@ export function useWorkbenchFileOverlayDrop({
 					),
 				);
 			};
-			if (files.length > 1) for (const file of files) open(file, false);
-			open(first, true);
+			if (files.length === 1) {
+				open(first, true, before);
+				return;
+			}
+			for (const file of files) open(file, false, before);
+			open(first, true, undefined);
 		},
 	);
-	const openArriving = useMemoizedFn(async (transfer: DataTransfer): Promise<void> => {
-		if (localFileHost === null || sessions === null || workspaceId === null) return;
-		const places = droppedFilePlaces(transfer);
-		const arriving = await localFileHost.arrivingPaths();
-		const paths = places.map((place) => arriving?.[place] ?? '').filter((path) => path !== '');
-		const files = paths.map((path) => ({ path }));
-		if (files.length === 0) return;
-		focusWindow();
-		const hold = sessions.hold(workspaceId);
-		try {
-			const rules = await readFilePathRules(hold.session, new AbortController().signal);
-			if (rules !== null) openPinned(files, rules, workspaceId, 'os-open');
-		} finally {
-			hold.release();
-		}
-	});
+	const openArriving = useMemoizedFn(
+		async (transfer: DataTransfer, before: string | null | undefined): Promise<void> => {
+			if (localFileHost === null || sessions === null || workspaceId === null) return;
+			const places = droppedFilePlaces(transfer);
+			const arriving = await localFileHost.arrivingPaths();
+			const paths = places.map((place) => arriving?.[place] ?? '').filter((path) => path !== '');
+			const files = paths.map((path) => ({ path }));
+			if (files.length === 0) return;
+			focusWindow();
+			const hold = sessions.hold(workspaceId);
+			try {
+				const rules = await readFilePathRules(hold.session, new AbortController().signal);
+				if (rules !== null) openPinned(files, rules, workspaceId, before, 'os-open');
+			} finally {
+				hold.release();
+			}
+		},
+	);
 	const takesArriving = localFileHost !== null && sessions !== null;
 	return React.useMemo(
 		() =>
 			workspaceId === null
 				? null
 				: fileOverlayFrameDrop({
-						open: ({ files, rules, workspaceId: droppedIn }) => openPinned(files, rules, droppedIn),
+						open: ({ files, rules, workspaceId: droppedIn }, before) =>
+							openPinned(files, rules, droppedIn, before),
 						openArriving: takesArriving
-							? (transfer) => {
-									void openArriving(transfer);
+							? (transfer, before) => {
+									void openArriving(transfer, before);
 								}
 							: null,
 						workspaceId,

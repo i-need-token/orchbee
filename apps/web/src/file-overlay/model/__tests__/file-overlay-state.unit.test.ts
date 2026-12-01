@@ -164,7 +164,8 @@ class ReferenceOverlay {
 			case 'file-opened':
 				// The generated events open files and new files only.
 				if (event.input.kind === 'file' || event.input.kind === 'untitled') {
-					this.open(event.input, { index: null, pinned: !event.preview, sticky: false });
+					const index = this.indexBefore(event.before, referenceId(event.input));
+					this.open(event.input, { index, pinned: !event.preview, sticky: false });
 				}
 				return [];
 			case 'diff-replaced':
@@ -329,6 +330,16 @@ class ReferenceOverlay {
 		this.row.splice(this.row.indexOf(tab), 1);
 		this.row.splice(stickyCount, 0, tab);
 		tab.sticky = true;
+	}
+
+	/** A drop lands left of the tab it names, the row without the tab that moves, or last. */
+	private indexBefore(before: string | null | undefined, id: string): number | null {
+		if (before === undefined) return null;
+		const own = this.row.findIndex((tab) => tab.id === id);
+		if (before === id && own >= 0) return own;
+		const others = this.row.filter((tab) => tab.id !== id);
+		const index = others.findIndex((tab) => tab.id === before);
+		return index < 0 ? others.length : index;
 	}
 
 	private open(
@@ -617,8 +628,16 @@ const targetArbitrary: fc.Arbitrary<FileTabCloseTarget> = fc.oneof(
 const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 	{
 		arbitrary: fc
-			.record({ input: inputArbitrary, preview: fc.boolean() })
-			.map(({ input, preview }): FileOverlayEvent => ({ input, preview, type: 'file-opened' })),
+			.record({
+				before: fc.oneof(
+					{ arbitrary: fc.constant(undefined), weight: 3 },
+					fc.constant(null),
+					idArbitrary,
+				),
+				input: inputArbitrary,
+				preview: fc.boolean(),
+			})
+			.map((opened): FileOverlayEvent => ({ ...opened, type: 'file-opened' })),
 		weight: 8,
 	},
 	{

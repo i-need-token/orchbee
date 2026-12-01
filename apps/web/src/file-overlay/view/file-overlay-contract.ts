@@ -12,7 +12,7 @@ import type { ComponentType, ReactNode, Ref, RefObject } from 'react';
 
 import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../code-editor';
 import type { FilePathRules, FileResource } from '../../file-session';
-import type { PointerDropTarget } from '../../pointer-drag';
+import type { PointerDrag, PointerDropTarget } from '../../pointer-drag';
 import type { FileChangeSide, FileTabChange, FileTabStashDiff } from '../file-tab-inputs';
 import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayPipPosition } from '../model';
 import type { FileOverlayStore, FileTabContents } from '../workspace-stores';
@@ -25,6 +25,17 @@ export interface FileOverlayRegionElements {
 	readonly sidebar: RefObject<HTMLElement | null>;
 	/** The terminal area, from the 36px row down to the window's bottom. */
 	readonly terminalArea: RefObject<HTMLElement | null>;
+}
+
+/** Opens the files that a drag over the overlay's frame holds. */
+export interface FileOverlayFrameDrop {
+	/** Whether a drop of what `drag` carries would open a file. */
+	readonly accepts: (drag: PointerDrag) => boolean;
+	/**
+	 * Opens what `drag` carries: before the tab with the id `before`, or last for null, where it was
+	 * released on the row, and wherever new tabs go otherwise.
+	 */
+	readonly open: (drag: PointerDrag, before?: string | null) => void;
 }
 
 /** What invoked one of the overlay's controls, as its Action reports the outcome. */
@@ -445,7 +456,7 @@ export interface FileOverlayHostProps {
 	/** Git's decorations of files, from the File Bar's chunk; null until it loads a session's. */
 	readonly gitDecorations: FileOverlayGitDecorations | null;
 	/** Takes files dropped on the overlay's frame, which open in it; null where nothing drops there. */
-	readonly frameDrop: PointerDropTarget | null;
+	readonly frameDrop: FileOverlayFrameDrop | null;
 	/** The platform whose pointer and key conventions the overlay follows. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** Keeps where a drag left picture-in-picture, which every Workspace's overlay shares. */

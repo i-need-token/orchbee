@@ -26,6 +26,7 @@ import {
 	type FileOverlayCommands,
 	type FileOverlayDiffView,
 	type FileOverlayEvent,
+	type FileOverlayFrameDrop,
 	type FileOverlayHandle,
 	type FileOverlayMenuEntry,
 	type FileOverlayModule,
@@ -162,7 +163,7 @@ interface WorkbenchFileOverlayHost {
 	readonly diffView: FileOverlayDiffView;
 	readonly dispatch: (event: FileOverlayEvent) => void;
 	readonly focusTerminal: () => void;
-	readonly frameDrop: PointerDropTarget | null;
+	readonly frameDrop: FileOverlayFrameDrop | null;
 	readonly movePip: (position: FileOverlayPipPosition) => void;
 	readonly pipPosition: FileOverlayPipPosition | null;
 	readonly platform: WorkbenchShortcutPlatform;

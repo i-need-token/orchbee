@@ -95,7 +95,7 @@ export function FileOverlayHost({
 
 interface FileOverlayLayerProps {
 	readonly fileBarPosition: FileOverlayHostProps['fileBarPosition'];
-	readonly frameDrop: PointerDropTarget | null;
+	readonly frameDrop: FileOverlayHostProps['frameDrop'];
 	readonly movePip: (position: FileOverlayPipPosition) => void;
 	readonly pipPosition: FileOverlayPipPosition | null;
 	readonly regions: FileOverlayRegionElements;

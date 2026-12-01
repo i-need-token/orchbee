@@ -2,13 +2,12 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useId, useRef, useState, type ReactNode } from 'react';
 
-import type { PointerDropTarget } from '../../../../../../pointer-drag';
 import {
 	useWorkbenchKeyboardScope,
 	type WorkbenchKeyboardScope,
 } from '../../../../../../workbench-keyboard-scopes';
 import { useFileOverlayHostStore } from '../../contexts/file-overlay-host-store';
-import { useFileOverlayDrop } from '../../hooks/useFileOverlayDrop';
+import type { FileOverlayFrameDrop } from '../../../../file-overlay-contract';
 import { FileOverlayInfoRow } from './components/file-overlay-info-row/FileOverlayInfoRow';
 import {
 	FileOverlayPip,
@@ -20,6 +19,7 @@ import { FileTabRow } from './components/file-tab-row/FileTabRow';
 import { FileOverlayFrameStoreProvider } from './contexts/file-overlay-frame-store';
 import { useFileOverlayEscape } from './hooks/useFileOverlayEscape';
 import { useFileOverlayFocusReturn } from './hooks/useFileOverlayFocusReturn';
+import { useFileOverlayFrameDrop } from './hooks/useFileOverlayFrameDrop';
 import { fileTabDomId } from './utils/fileTabDomId';
 import styles from './FileOverlayFrame.module.css';
 
@@ -28,7 +28,7 @@ const FILE_OVERLAY_KEYBOARD_SCOPE: WorkbenchKeyboardScope = { kind: 'file-overla
 
 interface FileOverlayFrameProps {
 	/** Takes the files dropped on the frame. */
-	readonly drop: PointerDropTarget | null;
+	readonly drop: FileOverlayFrameDrop | null;
 	/** Where picture-in-picture shows while the overlay is shrunk to it; null while it is open. */
 	readonly pip: FileOverlayPipPlacement | null;
 }
@@ -41,7 +41,8 @@ interface FileOverlayFrameProps {
  * Picture-in-picture is the same frame at its own box, so the content stays mounted: both rows hide,
  * and the content shows beneath picture-in-picture's click shield, out of reach of the keys. Esc that
  * nothing inside took shrinks the open overlay. Files dragged over the frame light it up as they light
- * up VS Code's editor area, and drop on it whole, since the overlay has one group.
+ * up VS Code's editor area, and drop on it whole, since the overlay has one group; over the row of
+ * tabs, a line shows between which two they would open instead.
  */
 export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -51,7 +52,7 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 		rootReference.current = element;
 		setRoot(element);
 	});
-	const dropTarget = useFileOverlayDrop(drop, root);
+	const { edge, lit } = useFileOverlayFrameDrop(drop, root);
 	const contentReference = useRef<HTMLDivElement>(null);
 	const idPrefix = useId();
 	const panelId = `${idPrefix}-panel`;
@@ -65,7 +66,7 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 		<section
 			aria-label={intl.formatMessage(fileOverlayMessages.label)}
 			className={styles['root']}
-			data-drop-target={dropTarget || undefined}
+			data-drop-target={lit || undefined}
 			data-pip={pip === null ? undefined : ''}
 			data-slot='file-overlay-frame'
 			ref={attachRoot}
@@ -76,7 +77,7 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 		>
 			<FileOverlayFrameStoreProvider>
 				<div className={styles['row']} data-slot='file-overlay-row' hidden={pip !== null}>
-					<FileTabRow idPrefix={idPrefix} panelId={panelId} shown={pip === null} />
+					<FileTabRow dropEdge={edge} idPrefix={idPrefix} panelId={panelId} shown={pip === null} />
 					<FileOverlayTitleActions />
 				</div>
 				<div

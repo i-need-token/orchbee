@@ -175,6 +175,11 @@ type FileOverlayOpenInput = {
 			 */
 			readonly asMarkdownPreview?: { readonly fragment: string | null } | undefined;
 			/**
+			 * Puts the file's tab before the tab with this id, or last for null, as a drop on the row does;
+			 * absent, a new tab goes right of the active one and an open one stays in its place.
+			 */
+			readonly before?: string | null | undefined;
+			/**
 			 * Puts a cursor at each of these ranges in the tab's text editor once it shows the file,
 			 * the first one's the primary, and leaves the view where it is, as VS Code's Add Cursors at
 			 * Search Results does. They go ahead of `selection`.
@@ -377,16 +382,18 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		const selection = textRange(input['selection']);
 		if (selection === null) return FAILURE;
 		if (resource !== null) {
-			const { acceptConflicts, editor } = input;
+			const { acceptConflicts, before, editor } = input;
 			const asMarkdownPreview = markdownStart(input['asMarkdownPreview']);
 			const cursors = textRanges(input['cursors']);
 			if (cursors === null || asMarkdownPreview === null) return FAILURE;
 			if (acceptConflicts !== undefined && !isConflictSide(acceptConflicts)) return FAILURE;
 			if (editor !== undefined && !isEditor(editor)) return FAILURE;
+			if (before !== undefined && before !== null && !isName(before)) return FAILURE;
 			return {
 				data: {
 					acceptConflicts,
 					asMarkdownPreview,
+					before,
 					cursors,
 					editor,
 					focus,

@@ -1042,6 +1042,8 @@
 	--ob-comp-file-overlay-cover-block-size: 0px;
 	/* The width of the file list beside a multi-diff's diffs, which a drag changes. */
 	--ob-comp-file-overlay-file-list-width: 0px;
+	/* How far along the overlay's tabs a line shows where dragged files would open. */
+	--ob-comp-file-overlay-tab-drop-edge: 0px;
 	/* Where the file overlay shows while shrunk to picture-in-picture, measured in the Workbench
 	   root; a drag moves the frame's own copy of the corner until its release. */
 	--ob-comp-file-overlay-pip-inline-start: 0px;

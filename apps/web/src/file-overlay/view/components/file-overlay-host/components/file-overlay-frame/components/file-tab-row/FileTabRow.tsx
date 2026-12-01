@@ -41,6 +41,8 @@ import { fileTabDescriptions, fileTabTooltip } from './utils/file-tab-row-labels
 import styles from './FileTabRow.module.css';
 
 interface FileTabRowProps {
+	/** How far along the tabs a line shows where dragged files would open; null while none would. */
+	readonly dropEdge: number | null;
 	/** The prefix of the tabs' element ids, by which the content panel names the active tab. */
 	readonly idPrefix: string;
 	/** The content panel's element id, which the active tab controls. */
@@ -78,10 +80,11 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
  * scroll it, and the active tab always scrolls into view. The keys move along the row and show each
  * tab they reach, and Enter or Space gives the keys to the content of the focused one. Each tab has
  * VS Code's tab menu, and a drag along the row moves a tab while the others slide out of its way; one
- * onto a terminal types its file's path there. The row's free end has VS Code's tab bar menu, and a
- * double-click there opens a new text file.
+ * onto a terminal types its file's path there. Files dragged over the row show a line between the two
+ * tabs they would open between. The row's free end has VS Code's tab bar menu, and a double-click
+ * there opens a new text file.
  */
-export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): ReactNode {
+export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const tabs = useFileOverlayHostStore((state) => state.tabs);
 	const commands = useFileOverlayHostCommands();
@@ -167,8 +170,12 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 				<div
 					aria-label={intl.formatMessage(fileOverlayMessages.tabsLabel)}
 					className={styles['list']}
+					data-drop-edge={dropEdge === null ? undefined : ''}
 					ref={listReference}
 					role='tablist'
+					style={{
+						'--ob-comp-file-overlay-tab-drop-edge': dropEdge === null ? undefined : `${dropEdge}px`,
+					}}
 					onKeyDown={onKeyDown}
 					onKeyUp={onKeyUp}
 				>
