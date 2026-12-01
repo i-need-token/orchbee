@@ -67,6 +67,9 @@ export const zhCNFileExplorerMessages = {
 		'{count, plural, =1 {确定要复制“{name}”吗？} other {确定要复制这些文件夹吗？}}',
 	'fileExplorer.import.unreadable':
 		'{count, plural, =1 {无法访问拖入的文件，未能导入。} other {部分或全部拖入的文件无法访问，未能导入。}}',
+	'fileExplorer.leave.confirm': '离开',
+	'fileExplorer.leave.inProgress': '“{label}”正在进行。',
+	'fileExplorer.leave.question': '确定要离开吗？',
 	'fileExplorer.merge.confirm': '合并',
 	'fileExplorer.merge.detail': '合并会将文件夹的内容合在一起，并替换同名文件。此操作不可逆！',
 	'fileExplorer.merge.question':
@@ -126,6 +129,7 @@ export const zhCNFileExplorerMessages = {
 	'fileExplorer.replace.question':
 		'{count, plural, =1 {目标文件夹中已存在名为“{name}”的文件或文件夹。是否要替换它？} other {以下 # 个文件和/或文件夹已存在于目标文件夹中。是否要替换它们？}}',
 	'fileExplorer.root.unresolved': '无法解析工作区文件夹（{reason}）',
+	'fileExplorer.running.download': '下载 {name}',
 	'fileExplorer.section.folders': '文件夹',
 	'fileExplorer.section.label': '资源管理器分区：{name}',
 	'fileExplorer.tree.label': '文件资源管理器',

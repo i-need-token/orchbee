@@ -62,7 +62,10 @@ export class ExplorerFileDownloads {
 				if (failure !== null) download.cancel();
 				return failure;
 			},
-			format(fileExplorerMessages.progressDownloading, { name }),
+			{
+				cancellable: format(fileExplorerMessages.progressDownloading, { name }),
+				label: format(fileExplorerMessages.runningDownload, { name }),
+			},
 		);
 		if (error !== null) {
 			if (error.code !== 'cancelled') {

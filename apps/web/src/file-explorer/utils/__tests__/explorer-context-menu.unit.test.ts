@@ -226,6 +226,7 @@ async function createHarness() {
 		typedRuntime,
 	});
 	const operations: ExplorerFileOperations = {
+		begin: () => () => undefined,
 		clipboard: { get: () => null, set: () => undefined, subscribe: () => () => undefined },
 		downloads: null,
 		hold: () => null,

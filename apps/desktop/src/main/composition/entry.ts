@@ -618,7 +618,7 @@ function installPlatformActions(application: DesktopServerClientApplication): ()
 
 let application: DesktopServerClientApplication | undefined;
 let background: DesktopBackgroundRuntime | undefined;
-/** Holds a quit while the window's File Bar holds unsaved edits; none for a window started hidden. */
+/** Holds a quit while the window's File Bar holds unsaved work; none for a window started hidden. */
 let quitVeto: DesktopQuitVeto | undefined;
 let removePlatformActions: (() => void) | undefined;
 let windowUpdate: DesktopWindowUpdate | undefined;
@@ -869,7 +869,7 @@ if (app.requestSingleInstanceLock()) {
 }
 
 app.on('before-quit', (event) => {
-	// A quit that would drop the File Bar's unsaved edits first waits for the person's answer.
+	// A quit that would drop the File Bar's unsaved work first waits for the person's answer.
 	if (quitVeto?.holdQuit() === true) {
 		event.preventDefault();
 		background?.quitHeld();

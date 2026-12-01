@@ -307,8 +307,10 @@ export class ExplorerFileCommands {
 			directory || value.endsWith('/') || (rules.os === 'windows' && value.endsWith('\\'));
 		const path = typedPath(folder, name, rules);
 		const type = folderAsked ? 'directory' : 'file';
-		const result = await this.#context.run(({ requests, session }) =>
-			session.mutations.create({ path, requestId: mutationRequestId(), type }, requests),
+		const result = await this.#context.run(
+			({ requests, session }) =>
+				session.mutations.create({ path, requestId: mutationRequestId(), type }, requests),
+			{ label: format(fileExplorerMessages.undoCreate, { name }) },
 		);
 		if (result.kind === 'error') {
 			const retry = await this.#context.reportWithRetry(
@@ -338,8 +340,11 @@ export class ExplorerFileCommands {
 		const to = typedPath(folder, name, rules);
 		// Compared as spelled, so a rename in case alone goes ahead on a machine that ignores case.
 		if (to === item.path) return;
-		const result = await this.#context.run(({ requests, session }) =>
-			session.mutations.rename({ from: item.path, requestId: mutationRequestId(), to }, requests),
+		const label = format(fileExplorerMessages.undoRename, { from: item.name, to: name });
+		const result = await this.#context.run(
+			({ requests, session }) =>
+				session.mutations.rename({ from: item.path, requestId: mutationRequestId(), to }, requests),
+			{ label },
 		);
 		if (result.kind === 'error') {
 			this.#context.report(
@@ -352,7 +357,6 @@ export class ExplorerFileCommands {
 		}
 		const moves = [{ from: item.path, to }];
 		operations.tabs.moved(workspaceId, moves, rules);
-		const label = format(fileExplorerMessages.undoRename, { from: item.name, to: name });
 		stack.push(this.#elements.moved(moves, label, rules));
 		await tree.settleRename(item.path, to);
 	}
@@ -390,12 +394,21 @@ export class ExplorerFileCommands {
 					failure ??= transferred.failure;
 				}
 			},
-			copied.paths.length > 1
-				? format(
-						copied.cut ? fileExplorerMessages.progressMoving : fileExplorerMessages.progressCopying,
-						{ count: copied.paths.length, shape: 'files' },
-					)
-				: undefined,
+			{
+				cancellable:
+					copied.paths.length > 1
+						? format(
+								copied.cut
+									? fileExplorerMessages.progressMoving
+									: fileExplorerMessages.progressCopying,
+								{ count: copied.paths.length, shape: 'files' },
+							)
+						: undefined,
+				label: format(copied.cut ? fileExplorerMessages.undoMove : fileExplorerMessages.undoPaste, {
+					count: copied.paths.length,
+					name: filePathName(copied.paths[0] ?? '', copied.rules),
+				}),
+			},
 		);
 		this.#reportPaste(failure, rules);
 		const [first] = pasted;
@@ -514,8 +527,11 @@ export class ExplorerFileCommands {
 			if (!goesAhead) return;
 		}
 		const deletion = { ignoreMissing, mode, paths };
-		const removal = await this.#context.run(({ requests, session }) =>
-			removeFiles(session.mutations, deletion, requests),
+		const removal = await this.#context.run(
+			({ requests, session }) => removeFiles(session.mutations, deletion, requests),
+			{
+				label: format(fileExplorerMessages.undoDelete, { count: paths.length, name: first.name }),
+			},
 		);
 		if (removal.deleted.length > 0) {
 			operations.tabs.deleted(workspaceId, removal.deleted, rules);

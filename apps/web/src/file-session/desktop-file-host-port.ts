@@ -48,7 +48,7 @@ export interface DesktopHeldEdits {
 
 /**
  * Desktop's quit, and a close of its window that would end the document, which ask the File Bar
- * first while it says it holds unsaved edits, as VS Code asks before it quits; so does what leaves
+ * first while it says it holds unsaved work, as VS Code asks before it quits; so does what leaves
  * the Session the window shows.
  */
 export interface DesktopQuitGuard {
@@ -57,7 +57,10 @@ export interface DesktopQuitGuard {
 	 * withdraws it. Without one, a quit goes ahead.
 	 */
 	answer(ask: () => Promise<boolean>): () => void;
-	/** Says whether the File Bar holds unsaved edits now, which decides whether Desktop asks. */
+	/**
+	 * Says whether the File Bar holds unsaved work now, unsaved edits or a file operation that runs,
+	 * which decides whether Desktop asks.
+	 */
 	setUnsaved(unsaved: boolean): void;
 }
 
@@ -96,6 +99,6 @@ export interface DesktopFileHostPort {
 	readonly local: DesktopLocalFileHost | null;
 	/** Unsaved edits that wait for the File Bar of their Workspace, whichever machine's files they are. */
 	readonly edits: DesktopHeldEdits;
-	/** Desktop's quit, which asks about unsaved edits whichever machine's files they are. */
+	/** Desktop's quit, which asks about unsaved work whichever machine's files it is in. */
 	readonly quit: DesktopQuitGuard;
 }

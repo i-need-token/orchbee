@@ -210,10 +210,13 @@ export class ExplorerFileImports {
 			if (others === undefined) targets.set(target, [planned]);
 			else others.push(planned);
 		}
-		const name = items[0]?.name ?? '';
+		const values = { count: items.length, name: items[0]?.name ?? '' };
 		const result = await this.#bring(
 			targets,
-			format(fileExplorerMessages.progressPasting, { count: items.length, name }),
+			{
+				cancellable: format(fileExplorerMessages.progressPasting, values),
+				label: format(fileExplorerMessages.undoPaste, values),
+			},
 			rules,
 		);
 		const [unreadable] = result.unreadable;
@@ -281,10 +284,13 @@ export class ExplorerFileImports {
 		rules: FilePathRules,
 	): Promise<void> {
 		const { format, signal, stack, tree } = this.#context;
-		const name = planned[0]?.item.name ?? '';
+		const values = { count: planned.length, name: planned[0]?.item.name ?? '' };
 		const { failure, paths, unreadable } = await this.#bring(
 			new Map([[folder, planned]]),
-			format(fileExplorerMessages.progressImporting, { count: planned.length, name }),
+			{
+				cancellable: format(fileExplorerMessages.progressImporting, values),
+				label: format(fileExplorerMessages.undoImport, values),
+			},
 			rules,
 		);
 		if (failure !== null) this.#report(failure.name, mutationFailureReason(failure.error));
@@ -309,7 +315,7 @@ export class ExplorerFileImports {
 	/** Copies in what goes to each folder, one folder after the other, until it is called off. */
 	async #bring(
 		targets: ReadonlyMap<string, readonly PlannedImport[]>,
-		progress: string,
+		running: { readonly cancellable: string; readonly label: string },
 		rules: FilePathRules,
 	): Promise<ImportResult> {
 		const result = new ImportResult();
@@ -326,7 +332,7 @@ export class ExplorerFileImports {
 				if (ended.kind !== 'error' || ended.error.code === 'cancelled') continue;
 				result.failure ??= { error: ended.error, name: planned[0]?.item.name ?? '' };
 			}
-		}, progress);
+		}, running);
 		return result;
 	}
 

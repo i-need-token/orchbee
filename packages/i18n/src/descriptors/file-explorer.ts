@@ -167,6 +167,18 @@ export const fileExplorerMessages = defineMessages({
 		'fileExplorer.actions.insertPaths',
 		'Explorer context menu command, an Orchbee addition, that types the paths of the selected files and folders into the current terminal as dropping them there does.',
 	),
+	leaveConfirm: message(
+		'fileExplorer.leave.confirm',
+		'Button in the question asked before the window leaves what a file operation still runs in, which lets it go.',
+	),
+	leaveInProgress: message(
+		'fileExplorer.leave.inProgress',
+		'Detail in the question asked before the window leaves what a file operation still runs in, as VS Code words it; {label} names the operation as its undo does, such as Move 3 files.',
+	),
+	leaveQuestion: message(
+		'fileExplorer.leave.question',
+		'Title of the question asked before a quit, a close of the window, a change of Session or machine, or a close of a Workspace ends a file operation that still runs.',
+	),
 	mergeConfirm: message(
 		'fileExplorer.merge.confirm',
 		'Button in the Explorer’s question about folders that already exist that merges them, as VS Code words it.',
@@ -414,6 +426,10 @@ export const fileExplorerMessages = defineMessages({
 	revealInOS: message(
 		'fileExplorer.actions.revealInOS',
 		'Explorer context menu command, editor tab menu command and Action that show the file or folder selected in this computer’s file manager, named as VS Code names it for each system; {system} is windows, macos or linux.',
+	),
+	runningDownload: message(
+		'fileExplorer.running.download',
+		'How the question asked before the window leaves names a download to this computer that still runs; {name} is the file or folder.',
 	),
 	section: message(
 		'fileExplorer.section.label',

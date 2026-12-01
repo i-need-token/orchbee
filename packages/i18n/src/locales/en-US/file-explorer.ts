@@ -68,6 +68,9 @@ export const enUSFileExplorerMessages = {
 		'{count, plural, =1 {Are you sure you want to copy “{name}”?} other {Are you sure you want to copy folders?}}',
 	'fileExplorer.import.unreadable':
 		'{count, plural, =1 {The dropped file could not be accessed for import.} other {Some or all of the dropped files could not be accessed for import.}}',
+	'fileExplorer.leave.confirm': 'Leave',
+	'fileExplorer.leave.inProgress': '“{label}” is in progress.',
+	'fileExplorer.leave.question': 'Are you sure you want to leave?',
 	'fileExplorer.merge.confirm': 'Merge',
 	'fileExplorer.merge.detail':
 		'Merging combines the contents of the folders and replaces files with the same name. This action is irreversible!',
@@ -130,6 +133,7 @@ export const enUSFileExplorerMessages = {
 	'fileExplorer.replace.question':
 		'{count, plural, =1 {A file or folder with the name “{name}” already exists in the destination folder. Do you want to replace it?} other {The following # files and/or folders already exist in the destination folder. Do you want to replace them?}}',
 	'fileExplorer.root.unresolved': 'Unable to resolve workspace folder ({reason})',
+	'fileExplorer.running.download': 'Download {name}',
 	'fileExplorer.section.folders': 'Folders',
 	'fileExplorer.section.label': 'Explorer Section: {name}',
 	'fileExplorer.tree.label': 'Files Explorer',

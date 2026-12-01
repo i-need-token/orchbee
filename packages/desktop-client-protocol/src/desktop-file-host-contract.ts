@@ -74,7 +74,7 @@ const DesktopDownloadFailureSchema = z.enum([
  * File Explorer does, or to ask for a file to save as in the system's Save As dialog, starting at a
  * path, as VS Code's Save As does for a local file; for files of a Worker elsewhere, to ask where to
  * download one, in the system's save dialog, then each step of the download, or its end before it
- * finished; whether it holds unsaved edits, each time that changes; its answers to a question about a
+ * finished; whether it holds unsaved work, each time that changes; its answers to a question about a
  * quit and to one about a reload; the unsaved edits it leaves to the window's next document as it
  * ends, null without any, which Main keeps in memory alone while the window lives, as VS Code's hot
  * exit keeps them over a reload; and that it took the ones Main handed back. Each later request joins
@@ -130,7 +130,7 @@ export const DesktopFileHostRendererMessageSchema = z.discriminatedUnion('type',
 
 /**
  * What Main sends the page over the same port: a quit, or a close of the window that ends its
- * document, which waits while the page holds unsaved edits, as VS Code asks before it quits, and
+ * document, which waits while the page holds unsaved work, as VS Code asks before it quits, and
  * which the page answers once, saying whether it may go ahead; a reload Main is about to do by
  * itself, which the page answers the same way; the path a Save As dialog chose, null when the person
  * cancelled it or another dialog was open; whether the person chose where a download goes, which Main

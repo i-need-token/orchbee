@@ -53,6 +53,17 @@ export interface ExplorerFileContextOptions {
 	readonly tree: ExplorerTree;
 }
 
+/** What the window knows of an operation while it runs. */
+interface ExplorerFileRunOptions {
+	/** Offers to call the operation off, in a card that says this. */
+	readonly cancellable?: string | undefined;
+	/**
+	 * What an undo would call the operation, by which the window asks before it goes, as VS Code asks
+	 * while a bulk edit runs; absent for what only reads.
+	 */
+	readonly label?: string | undefined;
+}
+
 /** A file operation as it runs. */
 export interface ExplorerFileRun {
 	/** Aborts once the person calls the operation off, which then ends between its requests. */
@@ -155,11 +166,12 @@ export class ExplorerFileContext {
 	 */
 	async run<Value>(
 		work: (run: ExplorerFileRun) => Promise<Value>,
-		cancellable?: string,
+		{ cancellable, label }: ExplorerFileRunOptions = {},
 	): Promise<Value> {
 		const hold = this.operations.hold(this.workspaceId);
 		const cancel = new AbortController();
 		const ended = new AbortController();
+		const end = label === undefined ? null : this.operations.begin(this.workspaceId, label);
 		const endProgress = this.#progress.start(this.workspaceId);
 		const timer =
 			cancellable === undefined
@@ -177,6 +189,7 @@ export class ExplorerFileContext {
 			if (timer !== null) clearTimeout(timer);
 			ended.abort();
 			endProgress();
+			end?.();
 			hold?.release();
 		}
 	}

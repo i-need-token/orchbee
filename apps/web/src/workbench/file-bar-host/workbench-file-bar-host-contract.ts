@@ -90,7 +90,7 @@ export interface WorkbenchFileBarHostView {
 	readonly fileTabContents: FileTabContents | null;
 	/** The sessions whose Git asks this window, which Git operations keep while they run. */
 	readonly gitSessions: SourceControlGitSessions;
-	/** Asks about the Workspaces' unsaved files before they close. */
+	/** Asks about the Workspaces' running file operations and unsaved files before they close. */
 	readonly leaveWorkspaces: WorkbenchLeaveWorkspaces;
 	/** This computer's file manager, which reveals the Workbench's files; null where it cannot. */
 	readonly localFileHost: DesktopLocalFileHost | null;

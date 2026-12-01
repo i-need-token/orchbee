@@ -307,6 +307,8 @@ export function useWorkbenchFileBarHost({
 	});
 	const { leaveWorkspaces, question: saveQuestion } = useWorkbenchSaveQuestion({
 		contentsOf,
+		operations: fileOperations,
+		questions,
 		quit: desktopFileHost?.quit,
 		saves: fileSaves,
 		subscribeTabs: fileOverlay.subscribeTabs,

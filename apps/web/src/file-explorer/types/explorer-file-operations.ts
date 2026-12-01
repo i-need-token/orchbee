@@ -63,6 +63,11 @@ interface ExplorerFileTabs {
 
 /** What the Explorer's file operations share with the rest of the window. */
 export interface ExplorerFileOperations {
+	/**
+	 * Says that an operation runs in a Workspace, by what an undo would call it, until the returned
+	 * function runs; what would end it asks the person first.
+	 */
+	begin(workspaceId: string, label: string): () => void;
 	readonly clipboard: ExplorerFileClipboard;
 	/** Downloads to this computer; null where the files are on it, or no Desktop reaches it. */
 	readonly downloads: DesktopFileDownloads | null;

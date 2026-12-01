@@ -8,7 +8,7 @@ export interface DesktopQuitVetoHost {
 	readonly quit: () => void;
 	/** Shows and focuses the window, whose page asks the person. */
 	readonly showWindow: () => void;
-	/** Whether the current document's File Bar holds unsaved edits. */
+	/** Whether the current document's File Bar holds unsaved work. */
 	readonly unsaved: () => boolean;
 }
 
@@ -23,15 +23,16 @@ interface PendingQuestion {
 
 /**
  * Holds a quit, or a close of the window that would end its document, while the File Bar holds
- * unsaved edits, and asks the page, which shows VS Code's save question about every Workspace's
- * unsaved files; the person's answer lets it go ahead or cancels it, as VS Code asks before it quits
- * with hot exit off. A close that the background lifecycle turns into a hide never reaches it, since
- * the document and its edits stay. What Main does that ends in a quit or a close asks before it
- * starts, such as a stop of the Session, after which nothing could be saved, and takes that leave
- * back when Desktop stays after all. A second quit, close or leave while the question waits joins it.
- * A quit whose page ends, crashes or stops answering goes ahead, since its edits are gone; a close or
- * a leave waiting on such a page is dropped, and the next one asks again. The end of the system's
- * session and the development runtime's restart give way: nothing is held from then on.
+ * unsaved work, and asks the page, which asks about every Workspace's running file operations and,
+ * with VS Code's save question, their unsaved files; the person's answer lets it go ahead or cancels
+ * it, as VS Code asks before it quits with hot exit off. A close that the background lifecycle turns
+ * into a hide never reaches it, since the document and its work stay. What Main does that ends in a
+ * quit or a close asks before it starts, such as a stop of the Session, after which nothing could be
+ * saved, and takes that leave back when Desktop stays after all. A second quit, close or leave while
+ * the question waits joins it. A quit whose page ends, crashes or stops answering goes ahead, since
+ * its work is gone; a close or a leave waiting on such a page is dropped, and the next one asks again.
+ * The end of the system's session and the development runtime's restart give way: nothing is held
+ * from then on.
  */
 export class DesktopQuitVeto {
 	/** A quit the person let go ahead, or a close let go ahead that has yet to happen. */

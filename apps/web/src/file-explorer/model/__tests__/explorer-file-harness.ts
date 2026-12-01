@@ -135,6 +135,7 @@ export async function createExplorerFiles(files: readonly string[]): Promise<Exp
 		undoElement: () => Promise.resolve({ kind: 'none' }),
 	};
 	const operations: ExplorerFileOperations = {
+		begin: () => () => undefined,
 		clipboard: { get: () => null, set: () => undefined, subscribe: () => () => undefined },
 		downloads: null,
 		hold: () => ({ release: () => undefined, session }),

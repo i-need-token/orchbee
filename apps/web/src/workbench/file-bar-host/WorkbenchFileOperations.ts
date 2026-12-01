@@ -22,6 +22,13 @@ type Clipboard = FileBarFileOperations['clipboard'];
 type CopiedFiles = NonNullable<ReturnType<Clipboard['get']>>;
 type MovedFile = Parameters<FileBarFileOperations['tabs']['moved']>[1][number];
 
+/** A file operation that runs. */
+interface RunningFileOperation {
+	/** What an undo would call it. */
+	readonly label: string;
+	readonly workspaceId: string;
+}
+
 interface WorkbenchFileOperationsOptions {
 	/** The content behind a Workspace's tabs in its overlay `store`, once anything asked for it. */
 	readonly contentsOf: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
@@ -66,8 +73,8 @@ function makeWay(
 /**
  * What the views' file operations share with the window: the window's Explorer clipboard, each
  * Workspace's overlay tabs, which follow the files moved, or close where they show a change of one,
- * and close for the files deleted, and each Workspace's undo stack and replace previews, which live
- * while the Workspace does.
+ * and close for the files deleted, the operations that run, and each Workspace's undo stack and
+ * replace previews, which live while the Workspace does.
  */
 export class WorkbenchFileOperations implements FileBarFileOperations {
 	readonly downloads: DesktopFileDownloads | null;
@@ -75,6 +82,8 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 	readonly #listeners = new Set<() => void>();
 	readonly #options: WorkbenchFileOperationsOptions;
 	readonly #previews = new Map<string, WorkbenchReplacePreviews>();
+	readonly #running = new Set<RunningFileOperation>();
+	readonly #runningListeners = new Set<() => void>();
 	readonly #stacks = new Map<string, WorkbenchFileUndo>();
 
 	readonly clipboard: Clipboard = {
@@ -133,6 +142,23 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 		this.#options = options;
 	}
 
+	/** Hears each operation that begins or ends; bound. */
+	readonly subscribeRunning = (listener: () => void): (() => void) => {
+		this.#runningListeners.add(listener);
+		return () => {
+			this.#runningListeners.delete(listener);
+		};
+	};
+
+	begin(workspaceId: string, label: string): () => void {
+		const operation = { label, workspaceId };
+		this.#running.add(operation);
+		this.#runningChanged();
+		return () => {
+			if (this.#running.delete(operation)) this.#runningChanged();
+		};
+	}
+
 	hold(workspaceId: string): FileSessionHold | null {
 		return this.#options.sessions?.hold(workspaceId) ?? null;
 	}
@@ -144,6 +170,11 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 			this.#previews.set(workspaceId, previews);
 		}
 		return previews;
+	}
+
+	/** The operations that run, in the Workspaces named or in all, the oldest first. */
+	running(workspaceIds: ReadonlySet<string> | null): readonly RunningFileOperation[] {
+		return [...this.#running].filter(({ workspaceId }) => workspaceIds?.has(workspaceId) !== false);
 	}
 
 	undo(workspaceId: string): WorkbenchFileUndo {
@@ -176,5 +207,9 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 		this.#previews.clear();
 		this.#listeners.clear();
 		this.#copied = null;
+	}
+
+	#runningChanged(): void {
+		for (const listener of this.#runningListeners) listener();
 	}
 }

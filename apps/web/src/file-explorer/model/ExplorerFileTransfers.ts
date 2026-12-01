@@ -103,6 +103,7 @@ export class ExplorerFileTransfers {
 	async #copy(items: readonly ExplorerItem[], folder: string, rules: FilePathRules): Promise<void> {
 		const { format, signal, stack, tree } = this.#context;
 		const suffix = this.#suffix(items);
+		const label = format(fileExplorerMessages.undoCopy, suffix);
 		const { done, failure } = await this.#context.run(
 			({ cancelled, requests, session }) =>
 				transferFiles(session.mutations, {
@@ -114,13 +115,17 @@ export class ExplorerFileTransfers {
 					sources: items.map((item) => item.path),
 					targetDirectory: folder,
 				}),
-			items.length > 1 ? format(fileExplorerMessages.progressCopying, suffix) : undefined,
+			{
+				cancellable:
+					items.length > 1 ? format(fileExplorerMessages.progressCopying, suffix) : undefined,
+				label,
+			},
 		);
 		if (failure !== null) {
 			this.#context.report(format(fileExplorerMessages.copyFailed, this.#failed(failure, rules)));
 		}
 		if (done.length === 0) return;
-		stack.push(this.#elements.copied(done, format(fileExplorerMessages.undoCopy, suffix), rules));
+		stack.push(this.#elements.copied(done, label, rules));
 		await tree.settle([folder]);
 		if (signal.aborted) return;
 		const files = new Set(
@@ -164,7 +169,11 @@ export class ExplorerFileTransfers {
 			async (run) => {
 				failure = await this.#moveAll(run, moves, folder, overwrite, rules, moved);
 			},
-			items.length > 1 ? format(fileExplorerMessages.progressMoving, suffix) : undefined,
+			{
+				cancellable:
+					items.length > 1 ? format(fileExplorerMessages.progressMoving, suffix) : undefined,
+				label: format(fileExplorerMessages.undoMoveItems, suffix),
+			},
 		);
 		this.#context.settleLater([
 			folder,

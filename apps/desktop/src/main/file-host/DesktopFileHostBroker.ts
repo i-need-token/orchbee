@@ -47,7 +47,7 @@ export interface DesktopFileHostRuntime {
 /**
  * Main's end of one document's file-host port, which carries out what the File Bar asks of this
  * computer's file manager, shows one save dialog at a time, writes the downloads the person chose a
- * place for, which the port's end calls off, keeps whether the File Bar holds unsaved edits, and
+ * place for, which the port's end calls off, keeps whether the File Bar holds unsaved work, and
  * carries the questions about a quit and about a reload, the edits a document leaves as it ends and
  * the ones the document before it left. Only a faulty page sends a message that does not parse or a
  * path that is not absolute, so either ends the port.
@@ -71,7 +71,7 @@ export class DesktopFileHostBroker {
 		this.#runtime = runtime;
 	}
 
-	/** Whether the File Bar holds unsaved edits, as the page last said; never once the port ended. */
+	/** Whether the File Bar holds unsaved work, as the page last said; never once the port ended. */
 	get unsaved(): boolean {
 		return !this.#disposed && this.#unsaved;
 	}
@@ -90,7 +90,7 @@ export class DesktopFileHostBroker {
 	}
 
 	/**
-	 * Settles whether the window may reload by itself: without unsaved edits at once, else as the page
+	 * Settles whether the window may reload by itself: without unsaved work at once, else as the page
 	 * answers, which leaves the edits for the next document where it can; false as the port ends.
 	 */
 	askReload(): Promise<boolean> {

@@ -97,7 +97,7 @@ export class DesktopFileHostClient {
 		port.start();
 	}
 
-	/** Whether the File Bar holds unsaved edits, as it last said. */
+	/** Whether the File Bar holds unsaved work, as it last said. */
 	get unsaved(): boolean {
 		return this.#unsaved;
 	}
@@ -113,8 +113,8 @@ export class DesktopFileHostClient {
 	}
 
 	/**
-	 * Asks the File Bar about its unsaved edits and answers whether what would end them may go ahead.
-	 * Without a File Bar to ask, nothing here holds it; a question that fails keeps the edits.
+	 * Asks the File Bar about its unsaved work and answers whether what would end it may go ahead.
+	 * Without a File Bar to ask, nothing here holds it; a question that fails keeps the work.
 	 */
 	async askToLeave(): Promise<boolean> {
 		const ask = this.#ask;
