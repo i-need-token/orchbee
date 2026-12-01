@@ -101,6 +101,8 @@ export interface VirtualTreeProps<K, T> {
 	 * from a view's `ContextMenu` trigger around the tree, which the same event opens.
 	 */
 	readonly onContextMenu?: ((event: VirtualTreeContextMenuEvent<K, T>) => void) | undefined;
+	/** A double click on the empty space below the rows, where VS Code's Explorer begins a new file. */
+	readonly onDoubleClickEmpty?: (() => void) | undefined;
 	/**
 	 * A row's text for type navigation and the find, such as a file's name; without it, typing does
 	 * nothing and the tree has no find. VS Code's Explorer gives a compact row its items' names joined
@@ -154,6 +156,7 @@ export function VirtualTree<K, T>({
 	model,
 	multipleSelection = true,
 	onContextMenu,
+	onDoubleClickEmpty,
 	onEscape,
 	onOpen,
 	paddingBottom,
@@ -186,6 +189,7 @@ export function VirtualTree<K, T>({
 	const showContextMenu = useMemoizedFn((event: VirtualTreeContextMenuEvent<K, T>) =>
 		onContextMenu?.(event),
 	);
+	const doubleClickEmpty = useMemoizedFn(() => onDoubleClickEmpty?.());
 	const navigationLabel = useMemoizedFn(
 		(row: VirtualTreeRow<K, T>) => keyboardNavigationLabel?.(row) ?? '',
 	);
@@ -214,6 +218,7 @@ export function VirtualTree<K, T>({
 		open,
 		showContextMenu,
 		multipleSelection,
+		doubleClickEmpty,
 	);
 	const dragItems = useMemoizedFn(
 		(items: readonly VirtualTreeSegment<K, T>[]) => dragAndDrop?.drag?.(items) ?? null,

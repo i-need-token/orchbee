@@ -27,7 +27,8 @@ const TEXT_FIELDS = 'input, select, textarea, [contenteditable], .monaco-editor'
  * a click on the twistie only toggles. Shift-click selects a range from the anchor, Ctrl-click, or
  * Cmd-click on macOS, adds or removes one row, where several may be selected, and a click on the
  * empty space clears focus, selection and anchor. A middle click opens the row for good, and a double click selects the
- * focused row and opens it for good, moving focus to it. A click on a sticky row scrolls its row
+ * focused row and opens it for good, moving focus to it, while one on the empty space is the view's.
+ * A click on a sticky row scrolls its row
  * below its ancestors' sticky rows first and toggles the row only from the twistie. A right click,
  * or the keyboard's request, focuses its row before the view's menu opens.
  *
@@ -43,6 +44,7 @@ export function useTreePointer<K, T>(
 	open: OpenTreeRow<K, T>,
 	showContextMenu: (event: VirtualTreeContextMenuEvent<K, T>) => void,
 	multipleSelection: boolean,
+	doubleClickEmpty: () => void,
 ): void {
 	React.useEffect(() => {
 		const frame = frameReference.current;
@@ -118,7 +120,9 @@ export function useTreePointer<K, T>(
 		};
 		const onDoubleClick = (event: MouseEvent) => {
 			const target = targetOf(event);
-			const hit = target === null ? null : hitRow(target);
+			if (target === null) return;
+			const hit = hitRow(target);
+			if (hit === null) doubleClickEmpty();
 			if (hit === null || hit.twistie) return;
 			if (!selectsRange(event) && !addsOne(event)) {
 				const focus = model.focus;
@@ -167,6 +171,7 @@ export function useTreePointer<K, T>(
 			frame.removeEventListener('contextmenu', onContextMenu);
 		};
 	}, [
+		doubleClickEmpty,
 		frameReference,
 		multipleSelection,
 		open,

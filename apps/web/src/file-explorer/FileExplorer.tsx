@@ -46,6 +46,7 @@ import { useExplorerPaste } from './hooks/useExplorerPaste';
 import { useExplorerReveal } from './hooks/useExplorerReveal';
 import { useExplorerShown } from './hooks/useExplorerShown';
 import { useExplorerTree } from './hooks/useExplorerTree';
+import { useExplorerWindowFocus } from './hooks/useExplorerWindowFocus';
 import { useFileExplorerActions } from './hooks/useFileExplorerActions';
 import { useHasExpandedFolder } from './hooks/useHasExpandedFolder';
 import { ExplorerEdit } from './model/ExplorerEdit';
@@ -158,7 +159,8 @@ function hasFileIcon(row: VirtualTreeRow<string, ExplorerItem>): boolean {
  * which its tree takes as VS Code's does: a drop moves them, and copies them with the copy key held.
  * A drop or a paste of files from outside Orchbee copies them in. Its context menu holds the commands
  * of VS Code's that Orchbee offers, among them VS Code's file operations, which name items in their
- * rows, ask VS Code's questions in a dialog and undo through the Workspace's stack. Escape returns the
+ * rows, ask VS Code's questions in a dialog and undo through the Workspace's stack; a double click on
+ * the empty space below the rows begins a new file. Escape returns the
  * keys to the current terminal once VS Code's Escape has nothing left to do in the tree.
  */
 export function FileExplorer({
@@ -318,6 +320,7 @@ export function FileExplorer({
 	const shown = useExplorerShown(rootReference);
 	const collapsed = disclosure?.collapsed === true;
 	useExplorerActiveFile(tree, activeFile, shown && !collapsed);
+	useExplorerWindowFocus(tree, edit, shown && !collapsed);
 	// VS Code's Explorer brings its focused row to the middle when the view takes focus.
 	const revealFocus = useMemoizedFn(() => {
 		if (state.kind !== 'tree') return;
@@ -397,6 +400,7 @@ export function FileExplorer({
 							label={intl.formatMessage(fileExplorerMessages.tree)}
 							model={state.model}
 							onContextMenu={menu.onTreeContextMenu}
+							onDoubleClickEmpty={editableFiles === null ? undefined : fileActions.newFile}
 							onEscape={cancelCut}
 							onOpen={open}
 							paddingBottom={EXPLORER_ROW_HEIGHT}

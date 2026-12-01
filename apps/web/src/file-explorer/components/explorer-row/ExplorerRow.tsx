@@ -97,7 +97,7 @@ function ExplorerRowMark({ badge, color, tooltip }: ExplorerRowMarkProps): React
  * characters the tree's find matched are highlighted in the names, and while it highlights, a
  * collapsed folder counts the matches its search found below it after its name. While an edit names
  * an item of the row, its input stands in the label's place, and a row whose item was cut is dimmed
- * until a paste moves it, as in VS Code.
+ * until a paste moves it, as in VS Code. Its hover gives the whole path and what the decorations mean.
  */
 export function ExplorerRow({
 	clipboard,
@@ -131,8 +131,13 @@ export function ExplorerRow({
 			</span>
 		);
 	}
+	// VS Code's hover over a row.
+	const title =
+		decoration === null || decoration.tooltip === ''
+			? item.path
+			: `${item.path} • ${decoration.tooltip}`;
 	return (
-		<span className={styles['root']} data-cut={cut ? '' : undefined}>
+		<span className={styles['root']} data-cut={cut ? '' : undefined} title={title}>
 			{item.directory ? null : <FileIcon name={item.name} path={item.path} />}
 			<span
 				className={styles['name']}
