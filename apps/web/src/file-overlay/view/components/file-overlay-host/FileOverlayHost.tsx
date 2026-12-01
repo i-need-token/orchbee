@@ -53,8 +53,7 @@ export function FileOverlayHost({
 	workspaceId,
 }: FileOverlayHostProps): ReactNode {
 	const [textEditor] = useState(createFileOverlayTextEditorSlot);
-	const searchSeed = useMemoizedFn(() => textEditor.get()?.searchSeed() ?? null);
-	const focusRequest = useFileOverlayFocusRequest(ref, searchSeed);
+	const focusRequest = useFileOverlayFocusRequest(ref, textEditor.searchSeed);
 	return (
 		<FileOverlayHostStoreProvider
 			changes={changes}

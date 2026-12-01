@@ -77,7 +77,7 @@ export function FileTabEditorFrame({
 	// The view then shows a placeholder that says why it shows no editor.
 	const refused = kinds.some((kind) => kind !== 'loading' && kind !== 'text');
 	const loading = !refused && kinds.includes('loading');
-	useFileOverlayHostPublishTextEditor(main);
+	useFileOverlayHostPublishTextEditor(main, handle);
 	const takeKeys = useMemoizedFn(() => {
 		if (refused) rootReference.current?.focus({ preventScroll: true });
 		else main?.focus();

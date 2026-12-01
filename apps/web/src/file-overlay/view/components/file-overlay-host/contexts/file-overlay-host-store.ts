@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { useStore } from 'zustand';
 
-import type { CodeEditorTextHandle } from '../../../../../code-editor';
+import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../../../../code-editor';
 import type { FileOverlayEvent, FileOverlayState } from '../../../../model';
 import type { FileOverlayStore, FileTabContents } from '../../../../workspace-stores';
 import type {
@@ -42,24 +42,27 @@ interface FileOverlayHostValue {
 	readonly workspaceId: string;
 }
 
-/**
- * The active tab's text editor, which its view publishes and the info row and the Workbench's Find
- * in Files read.
- */
+/** The active tab's text editor, which its view publishes. */
 export interface FileOverlayTextEditorSlot {
+	/** The editor the info row shows, a diff's right side. */
 	readonly get: () => CodeEditorTextHandle | null;
-	readonly set: (handle: CodeEditorTextHandle | null) => void;
+	/** What Find in Files seeds its search from in the whole editor, a diff's side with the keys. */
+	readonly searchSeed: () => CodeEditorSearchSeed | null;
+	readonly set: (main: CodeEditorTextHandle | null, whole: CodeEditorTextHandle | null) => void;
 	readonly subscribe: (listener: () => void) => () => void;
 }
 
 export function createFileOverlayTextEditorSlot(): FileOverlayTextEditorSlot {
-	let handle: CodeEditorTextHandle | null = null;
+	let main: CodeEditorTextHandle | null = null;
+	let whole: CodeEditorTextHandle | null = null;
 	const listeners = new Set<() => void>();
 	return {
-		get: () => handle,
-		set: (next) => {
-			if (next === handle) return;
-			handle = next;
+		get: () => main,
+		searchSeed: () => whole?.searchSeed() ?? null,
+		set: (nextMain, nextWhole) => {
+			whole = nextWhole;
+			if (nextMain === main) return;
+			main = nextMain;
 			for (const listener of listeners) listener();
 		},
 		subscribe: (listener) => {
@@ -279,15 +282,21 @@ export function useFileOverlayHostShortcutLabels(): FileOverlayShortcutLabels {
 	return useFileOverlayHostValue().shortcutLabels;
 }
 
-/** Publishes the active tab's text editor to the info row, until it goes away. */
-export function useFileOverlayHostPublishTextEditor(handle: CodeEditorTextHandle | null): void {
+/**
+ * Publishes the active tab's text editor, until it goes away: the one the info row shows, a diff's
+ * right side, and the whole editor, which Find in Files seeds its search from.
+ */
+export function useFileOverlayHostPublishTextEditor(
+	main: CodeEditorTextHandle | null,
+	whole: CodeEditorTextHandle | null,
+): void {
 	const { textEditor } = useFileOverlayHostValue();
 	useEffect(() => {
-		textEditor.set(handle);
+		textEditor.set(main, whole);
 		return () => {
-			if (textEditor.get() === handle) textEditor.set(null);
+			if (textEditor.get() === main) textEditor.set(null, null);
 		};
-	}, [handle, textEditor]);
+	}, [main, textEditor, whole]);
 }
 
 /** The active tab's text editor; null while an image shows, or before the editor exists. */
