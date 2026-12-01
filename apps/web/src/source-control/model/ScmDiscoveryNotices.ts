@@ -1,4 +1,9 @@
-import { resolveOrchbeeLocale, sourceControlMessages, type IntlShape } from '@orchbee/i18n';
+import {
+	resolveOrchbeeLocale,
+	sourceControlMessages,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 
 import {
 	fileNameComparer,
@@ -9,11 +14,14 @@ import {
 	type GitSummary,
 } from '../../file-session';
 import { readSetting, type UserSettingsControl, type UserSettingsState } from '../../user-settings';
-import { GIT_DOWNLOADS } from '../constants/git-downloads';
+import { GIT_DOWNLOADS, GIT_SAFE_DIRECTORY_HELP } from '../constants/git-pages';
 import type {
 	SourceControlNotifications,
 	SourceControlQuickInput,
+	SourceControlTextFiles,
 } from '../types/source-control-ports';
+import { ignoreScmPaths } from '../utils/ignoreScmPaths';
+import { markRepositoriesSafe } from '../utils/markRepositoriesSafe';
 import { tellGitFailure } from '../utils/tellGitFailure';
 import { scmRepositoryPickEntries } from './scmRepositoryPickEntries';
 
@@ -25,6 +33,8 @@ interface ScmNoticeMemory {
 	readonly missingGit: Set<string>;
 	/** Each Workspace's parent repositories the run asked about, or opened for Always. */
 	readonly parents: Map<string, Set<string>>;
+	/** Each Workspace's unsafe repositories the run told of. */
+	readonly unsafe: Map<string, Set<string>>;
 }
 
 interface ScmDiscoveryNoticesOptions {
@@ -32,12 +42,20 @@ interface ScmDiscoveryNoticesOptions {
 	readonly intl: () => IntlShape;
 	readonly memory: ScmNoticeMemory;
 	readonly notifications: SourceControlNotifications;
-	/** Opens a page in the person's browser; without it the missing-Git warning offers no download. */
+	/** Opens a page in the person's browser; without it no card offers one. */
 	readonly openExternal: () => ((target: string) => void) | undefined;
 	readonly quickInput: SourceControlQuickInput;
 	readonly session: FileWorkspaceSession;
 	/** The user's settings; without them each keeps its default, and an answer lasts for the run. */
 	readonly settings: UserSettingsControl | undefined;
+	/** The overlay's text editors, where the too-many-changes warning adds to `.gitignore`. */
+	readonly textFiles: SourceControlTextFiles;
+}
+
+/** A folder that the too-many-changes warning offers to ignore. */
+interface ScmHugeFolder {
+	readonly path: string;
+	readonly rules: FilePathRules;
 }
 
 /** The root and the rules of the machine holding it. */
@@ -47,6 +65,9 @@ interface ScmRootSnapshot {
 }
 
 type ScmSettingsSnapshot = UserSettingsState['snapshot'];
+
+/** The folder VS Code's Git knows to grow huge. */
+const HUGE_FOLDER = 'node_modules';
 
 function remembered(memory: Map<string, Set<string>>, workspaceId: string): Set<string> {
 	let paths = memory.get(workspaceId);
@@ -59,18 +80,18 @@ function remembered(memory: Map<string, Set<string>>, workspaceId: string): Set<
 
 /**
  * What VS Code's Git tells on its own about one session's Workspace: whether to open the Git
- * repositories found above its root, that a repository has too many changes for a whole status,
- * and that the machine has no Git, which VS Code tells only when an open folder is a Git
- * repository. Each is told once in the window's run, and only once the settings file arrives, so
- * an answer it holds stands: Never and Always answer the question for good, Always also opening
- * every repository found later, and Don't Show Again ends its warning. Yes lists the repositories
- * to pick from, as Open Repositories In Parent Folders does. Leaving the Workspace withdraws what
- * was not answered, which its next session tells again.
+ * repositories found above its root, that repositories beside the open ones are unsafe, that a
+ * repository has too many changes for a whole status, and that the machine has no Git, which VS Code
+ * tells only when an open folder is a Git repository. Each is told once in the window's run, and only
+ * once the settings file arrives, so an answer it holds stands: Never and Always answer the question
+ * for good, Always also opening every repository found later, and Don't Show Again ends its warning.
+ * Yes and Manage Unsafe Repositories list the repositories to pick from, as the welcome's buttons do.
+ * Leaving the Workspace withdraws what was not answered, which its next session tells again.
  */
 export class ScmDiscoveryNotices {
 	/** A run's memory, which every session's notices in the window share. */
 	static createMemory(): ScmNoticeMemory {
-		return { limits: new Map(), missingGit: new Set(), parents: new Map() };
+		return { limits: new Map(), missingGit: new Set(), parents: new Map(), unsafe: new Map() };
 	}
 
 	/** Ends the notices' cards, pick and requests once the presenter ends. */
@@ -87,6 +108,9 @@ export class ScmDiscoveryNotices {
 	readonly #session: FileWorkspaceSession;
 	readonly #settings: UserSettingsControl | undefined;
 	#summary: GitSummary | null = null;
+	readonly #textFiles: SourceControlTextFiles;
+	/** The unsafe repositories the open card covers, which a withdrawal leaves untold. */
+	#unsafeCard: Set<string> | null = null;
 	readonly #unsubscribe: readonly (() => void)[];
 
 	constructor({
@@ -97,6 +121,7 @@ export class ScmDiscoveryNotices {
 		quickInput,
 		session,
 		settings,
+		textFiles,
 	}: ScmDiscoveryNoticesOptions) {
 		this.#intl = intl;
 		this.#memory = memory;
@@ -105,6 +130,7 @@ export class ScmDiscoveryNotices {
 		this.#quickInput = quickInput;
 		this.#session = session;
 		this.#settings = settings;
+		this.#textFiles = textFiles;
 		this.#unsubscribe = [
 			session.git.subscribe((event) => {
 				if (event.kind !== 'summary') return;
@@ -128,6 +154,7 @@ export class ScmDiscoveryNotices {
 		if (this.#settings !== undefined && snapshot === null) return;
 		this.#reviewGit(summary, snapshot);
 		this.#reviewParents(summary, snapshot);
+		this.#reviewUnsafe(summary, snapshot);
 		this.#reviewLimits(summary, snapshot);
 	}
 
@@ -214,7 +241,12 @@ export class ScmDiscoveryNotices {
 		if (outcome.kind !== 'chosen') return;
 		const candidates = this.#summary?.candidates ?? [];
 		if (outcome.index === 0) {
-			await this.#pickParents(candidates);
+			await this.#open(
+				await this.#pick(candidates, {
+					placeholder: sourceControlMessages.parentRepositoriesPlaceholder,
+					title: sourceControlMessages.parentRepositoriesTitle,
+				}),
+			);
 			return;
 		}
 		const always = outcome.index === 1;
@@ -222,22 +254,26 @@ export class ScmDiscoveryNotices {
 		if (always) await this.#open(candidates);
 	}
 
-	async #pickParents(candidates: readonly string[]): Promise<void> {
+	/** VS Code's repository picker, which resolves to the repositories picked; none when dismissed. */
+	async #pick(
+		repositories: readonly string[],
+		words: { readonly placeholder: MessageDescriptor; readonly title: MessageDescriptor },
+	): Promise<readonly string[]> {
 		const signal = this.#abort.signal;
-		const place = candidates.length === 0 ? null : await this.#rootSnapshot(signal);
-		if (place === null) return;
+		const place = repositories.length === 0 ? null : await this.#rootSnapshot(signal);
+		if (place === null) return [];
 		const intl = this.#intl();
 		const outcome = await this.#quickInput.pick({
-			entries: scmRepositoryPickEntries(candidates, {
+			entries: scmRepositoryPickEntries(repositories, {
 				allLabel: intl.formatMessage(sourceControlMessages.repositoryPickerAll),
 				compareNames: fileNameComparer(resolveOrchbeeLocale([intl.locale])),
 				separator: place.rules.separator,
 			}),
-			placeholder: intl.formatMessage(sourceControlMessages.parentRepositoriesPlaceholder),
+			placeholder: intl.formatMessage(words.placeholder),
 			signal,
-			title: intl.formatMessage(sourceControlMessages.parentRepositoriesTitle),
+			title: intl.formatMessage(words.title),
 		});
-		if (outcome.kind === 'accepted') await this.#open(outcome.value);
+		return outcome.kind === 'accepted' ? outcome.value : [];
 	}
 
 	/** Admits each repository's working tree, telling the first refusal as Git's failures are told. */
@@ -249,6 +285,58 @@ export class ScmDiscoveryNotices {
 			const { workspaceId } = this.#session;
 			tellGitFailure(this.#notifications, this.#intl(), workspaceId, result.error);
 			return;
+		}
+	}
+
+	#reviewUnsafe(summary: GitSummary, snapshot: ScmSettingsSnapshot): void {
+		// Without another repository the welcome says it, and the question about parents goes first.
+		if (summary.repositories.length === 0) return;
+		const choice = readSetting(snapshot, 'git.open_repository_in_parent_folders');
+		if (choice === 'prompt' && summary.candidates.length > 0) return;
+		const told = remembered(this.#memory.unsafe, this.#session.workspaceId);
+		const unseen = summary.unsafe.filter((repository) => !told.has(repository));
+		if (unseen.length === 0) return;
+		for (const repository of unseen) told.add(repository);
+		// The open card's Manage lists every unsafe repository, these as well.
+		const card = this.#unsafeCard;
+		if (card === null) void this.#tellUnsafe(new Set(unseen));
+		else for (const repository of unseen) card.add(repository);
+	}
+
+	async #tellUnsafe(covered: Set<string>): Promise<void> {
+		this.#unsafeCard = covered;
+		const signal = this.#abort.signal;
+		const intl = this.#intl();
+		const manage = intl.formatMessage(sourceControlMessages.unsafeRepositoriesTitle);
+		const outcome = await this.#notifications.notify({
+			buttons:
+				this.#openExternal() === undefined
+					? [manage]
+					: [manage, intl.formatMessage(sourceControlMessages.noticeLearnMore)],
+			message: intl.formatMessage(sourceControlMessages.noticeUnsafeRepositories, {
+				count: this.#summary?.unsafe.length ?? covered.size,
+			}),
+			severity: 'error',
+			signal,
+		});
+		this.#unsafeCard = null;
+		if (signal.aborted) {
+			const told = remembered(this.#memory.unsafe, this.#session.workspaceId);
+			for (const repository of covered) told.delete(repository);
+			return;
+		}
+		if (outcome.kind !== 'chosen') return;
+		if (outcome.index > 0) {
+			this.#openExternal()?.(GIT_SAFE_DIRECTORY_HELP);
+			return;
+		}
+		const chosen = await this.#pick(this.#summary?.unsafe ?? [], {
+			placeholder: sourceControlMessages.unsafeRepositoriesPlaceholder,
+			title: sourceControlMessages.unsafeRepositoriesTitle,
+		});
+		const error = await markRepositoriesSafe(this.#session, chosen, signal);
+		if (error !== null) {
+			tellGitFailure(this.#notifications, this.#intl(), this.#session.workspaceId, error);
 		}
 	}
 
@@ -264,15 +352,22 @@ export class ScmDiscoveryNotices {
 
 	async #warnLimit(repository: string): Promise<void> {
 		const signal = this.#abort.signal;
+		const folder = await this.#hugeFolder(repository, signal);
 		const intl = this.#intl();
+		const answers = (
+			folder === null
+				? [sourceControlMessages.noticeOk]
+				: [sourceControlMessages.noticeIgnoreYes, sourceControlMessages.noticeIgnoreNo]
+		).map((answer) => intl.formatMessage(answer));
 		const outcome = await this.#notifications.notify({
-			buttons: [
-				intl.formatMessage(sourceControlMessages.noticeOk),
-				intl.formatMessage(sourceControlMessages.noticeDontShowAgain),
-			],
-			message: intl.formatMessage(sourceControlMessages.noticeTooManyChanges, {
-				path: repository,
-			}),
+			buttons: [...answers, intl.formatMessage(sourceControlMessages.noticeDontShowAgain)],
+			message:
+				folder === null
+					? intl.formatMessage(sourceControlMessages.noticeTooManyChanges, { path: repository })
+					: intl.formatMessage(sourceControlMessages.noticeTooManyChangesIgnore, {
+							folder: HUGE_FOLDER,
+							path: repository,
+						}),
 			severity: 'warning',
 			signal,
 		});
@@ -280,9 +375,36 @@ export class ScmDiscoveryNotices {
 			remembered(this.#memory.limits, this.#session.workspaceId).delete(repository);
 			return;
 		}
-		if (outcome.kind === 'chosen' && outcome.index === 1) {
+		if (outcome.kind !== 'chosen') return;
+		if (outcome.index === answers.length) {
 			void this.#settings?.set('git.ignore_limit_warning', true);
+		} else if (folder !== null && outcome.index === 0) {
+			await this.#ignore(repository, folder);
 		}
+	}
+
+	/** The repository's `node_modules`, where it holds one that it does not ignore. */
+	async #hugeFolder(repository: string, signal: AbortSignal): Promise<ScmHugeFolder | null> {
+		const { git, tree } = this.#session;
+		const place = await this.#rootSnapshot(signal);
+		if (place === null) return null;
+		const path = filePathChild(repository, HUGE_FOLDER, place.rules);
+		const stat = await tree.stat([path], signal);
+		if (stat.kind !== 'ok' || stat.value[0]?.kind !== 'entry') return null;
+		const ignored = await git.checkIgnore({ paths: [path], repository }, signal);
+		return ignored.kind === 'ok' && ignored.value.length === 0
+			? { path, rules: place.rules }
+			: null;
+	}
+
+	async #ignore(repository: string, { path, rules }: ScmHugeFolder): Promise<void> {
+		const written = await ignoreScmPaths(
+			{ signal: this.#abort.signal, source: 'button' },
+			{ paths: [path], repository, rules, session: this.#session, textFiles: this.#textFiles },
+		);
+		if (written.kind === 'ok') return;
+		const { workspaceId } = this.#session;
+		tellGitFailure(this.#notifications, this.#intl(), workspaceId, written.error);
 	}
 
 	/** The root stream's first snapshot, after which the stream ends; null once `signal` aborts. */

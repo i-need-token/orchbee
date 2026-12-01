@@ -181,6 +181,8 @@ export interface FileBarGitSessionProps {
 	readonly settings: UserSettingsControl | undefined;
 	/** Where the autofetch question's answer is kept; absent, only the run remembers it. */
 	readonly storage: FileRecordStorage | undefined;
+	/** The overlay's text editors, where a warning adds to `.gitignore`. */
+	readonly textFiles: SourceControlTextFiles;
 }
 
 /** What the Workbench tells the count badge it places on the File Bar's own button. */

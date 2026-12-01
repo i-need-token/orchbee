@@ -22,9 +22,16 @@ export function FileBarGitSession({
 	session,
 	settings,
 	storage,
+	textFiles,
 }: FileBarGitSessionProps): ReactNode {
 	useSourceControlAutofetch(session, { notifications, settings, storage });
 	useSourceControlPrompts(gitSessions, quickInput);
-	useSourceControlNotices(session, { notifications, openExternal, quickInput, settings });
+	useSourceControlNotices(session, {
+		notifications,
+		openExternal,
+		quickInput,
+		settings,
+		textFiles,
+	});
 	return null;
 }

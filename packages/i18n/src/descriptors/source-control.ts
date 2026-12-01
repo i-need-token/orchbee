@@ -702,6 +702,18 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.notice.headUnavailable',
 		'Warning when Open File (HEAD) finds no version to open; name is the file’s name.',
 	),
+	noticeIgnoreNo: message(
+		'sourceControl.notice.ignoreNo',
+		'Answer to the too-many-changes warning that leaves .gitignore as it is.',
+	),
+	noticeIgnoreYes: message(
+		'sourceControl.notice.ignoreYes',
+		'Answer to the too-many-changes warning that adds the folder it names to .gitignore.',
+	),
+	noticeLearnMore: message(
+		'sourceControl.notice.learnMore',
+		'Button on the unsafe repositories error that opens Git’s documentation about them in the browser.',
+	),
 	noticeMissingGit: message(
 		'sourceControl.notice.missingGit',
 		'Warning when the machine holding a Git repository the Workspace opened has no Git.',
@@ -733,6 +745,14 @@ export const sourceControlMessages = defineMessages({
 	noticeTooManyChanges: message(
 		'sourceControl.notice.tooManyChanges',
 		'Warning when a repository’s status stopped at its limit; path is the repository’s folder.',
+	),
+	noticeTooManyChangesIgnore: message(
+		'sourceControl.notice.tooManyChangesIgnore',
+		'The same warning where the repository holds a large folder it does not ignore, with a question; folder is the folder’s name.',
+	),
+	noticeUnsafeRepositories: message(
+		'sourceControl.notice.unsafeRepositories',
+		'Error when Git refuses repositories beside the open ones because another user owns their folders; count is how many.',
 	),
 	openChange: message(
 		'sourceControl.actions.openChange',

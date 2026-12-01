@@ -12,6 +12,7 @@ import type { UserSettingsControl } from '../../../user-settings';
 import type {
 	SourceControlNotifications,
 	SourceControlQuickInput,
+	SourceControlTextFiles,
 } from '../../types/source-control-ports';
 import { ScmDiscoveryNotices } from '../ScmDiscoveryNotices';
 
@@ -135,6 +136,9 @@ function windowOver(settings: UserSettingsControl = memoryUserSettings()) {
 	const intl = createOrchbeeIntl('en-US');
 	const memory = ScmDiscoveryNotices.createMemory();
 	const opened = vi.fn<(target: string) => void>();
+	const textFiles: SourceControlTextFiles = {
+		appendLines: () => Promise.resolve({ kind: 'ok', value: true }),
+	};
 	const follow = (): ScmDiscoveryNotices =>
 		new ScmDiscoveryNotices({
 			intl: () => intl,
@@ -144,8 +148,9 @@ function windowOver(settings: UserSettingsControl = memoryUserSettings()) {
 			quickInput: surfaces.quickInput,
 			session,
 			settings,
+			textFiles,
 		});
-	return { ...surfaces, consent, follow, opened, port };
+	return { ...surfaces, consent, follow, opened, port, session };
 }
 
 describe('the parent repository question', () => {
@@ -198,6 +203,38 @@ describe('the parent repository question', () => {
 		port.git.setSummary('w', summary({ candidates: ['/other'] }));
 
 		await vi.waitFor(() => expect(consent).toHaveBeenCalledWith('/other', expect.anything()));
+		expect(cards).toEqual([]);
+	});
+});
+
+describe('the unsafe repositories’ error', () => {
+	it('tells of new ones beside an open repository once, and marks safe what its pick names', async () => {
+		const { cards, follow, picks, port, session } = windowOver();
+		const run = vi.spyOn(session.git, 'run');
+		port.git.setSummary('w', summary({ unsafe: ['/shared'] }));
+		follow();
+		await settled();
+		expect(cards).toEqual([]);
+
+		port.git.setSummary('w', summary({ unsafe: ['/shared'] }, {}));
+		await vi.waitFor(() => expect(cards).toHaveLength(1));
+		expect(cards[0]).toMatchObject({
+			buttons: ['Manage Unsafe Repositories', 'Learn More'],
+			severity: 'error',
+		});
+		cards[0]?.answer('Manage Unsafe Repositories');
+		await vi.waitFor(() => expect(picks[0]?.labels).toEqual(['shared']));
+		picks[0]?.accept('shared');
+		await vi.waitFor(() =>
+			expect(run).toHaveBeenCalledWith(
+				expect.anything(),
+				{ op: 'mark-safe', path: '/shared' },
+				expect.anything(),
+			),
+		);
+
+		port.git.setSummary('w', summary({ unsafe: ['/shared'] }, { revision: 2 }));
+		await settled();
 		expect(cards).toEqual([]);
 	});
 });

@@ -26,6 +26,7 @@ import type {
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
+import { markRepositoriesSafe } from '../utils/markRepositoriesSafe';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
 import { tellGitFailure } from '../utils/tellGitFailure';
 
@@ -297,14 +298,8 @@ export function useSourceControlActions({
 							context.markCommitted();
 							// Marked safe in the global Git configuration, discovery opens each one.
 							return runWithSessionKept(gitSessions, session, async () => {
-								for (const path of chosen) {
-									const mutation = { op: 'mark-safe', path } as const;
-									const result = settle(
-										await session.git.run(gitRequestId(), mutation, context.signal),
-									);
-									if (result.kind !== 'completed') return result;
-								}
-								return { kind: 'completed' };
+								const error = await markRepositoriesSafe(session, chosen, context.signal);
+								return error === null ? { kind: 'completed' } : settle({ error, kind: 'error' });
 							});
 						},
 					},

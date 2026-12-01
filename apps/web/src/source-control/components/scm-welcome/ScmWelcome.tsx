@@ -3,7 +3,7 @@ import { Button } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import type { FilePathRules } from '../../../file-session';
-import { GIT_DOWNLOADS } from '../../constants/git-downloads';
+import { GIT_DOWNLOADS } from '../../constants/git-pages';
 import type { ScmWelcomeItem } from '../../model/scmWelcomeItems';
 import styles from './ScmWelcome.module.css';
 

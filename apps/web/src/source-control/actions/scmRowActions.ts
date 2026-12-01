@@ -28,7 +28,6 @@ import { z } from 'zod';
 import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
 import {
 	filePathKey,
-	filePathChild,
 	isFilePathWithin,
 	type DesktopLocalFileHost,
 	type FileError,
@@ -58,7 +57,6 @@ import {
 import type { ScmChangeTarget, ScmRowTarget } from '../model/scm-row-target';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import { pathsByRepository, scmGitRun } from '../model/scm-git-run';
-import { scmIgnoreLine } from '../model/scmIgnoreLine';
 import { scmStaging } from '../model/scmStaging';
 import type {
 	SourceControlGitSessions,
@@ -68,6 +66,7 @@ import type {
 	SourceControlTextFiles,
 } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
+import { ignoreScmPaths } from '../utils/ignoreScmPaths';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
 import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from './scm-action-categories';
 import { openScmTab, type ScmOpenTabInput } from './openScmTab';
@@ -916,17 +915,10 @@ function registerRowActions(
 		return kept(async () => {
 			let written = true;
 			for (const [repository, paths] of pathsByRepository(changes)) {
-				const path = filePathChild(repository, '.gitignore', rules);
-				const result = await textFiles.appendLines(context, {
-					lines: paths.map((each) => scmIgnoreLine(each, repository, rules)),
-					resource: { key: filePathKey(path, rules), path },
-					rules,
-					workspaceId: session.workspaceId,
-				});
+				const ignored = { paths, repository, rules, session, textFiles };
+				const result = await ignoreScmPaths(context, ignored);
 				if (result.kind === 'error') return settle(result.error);
 				written = written && result.value;
-				// VS Code's Git lists the repository's changes again after each of its operations.
-				if (result.value) void session.git.refresh(repository, context.signal);
 			}
 			return written ? COMPLETED : UNCHANGED;
 		});

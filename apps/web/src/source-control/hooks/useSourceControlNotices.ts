@@ -8,6 +8,7 @@ import { ScmDiscoveryNotices } from '../model/ScmDiscoveryNotices';
 import type {
 	SourceControlNotifications,
 	SourceControlQuickInput,
+	SourceControlTextFiles,
 } from '../types/source-control-ports';
 import { useGitClientFocus } from './useGitClientFocus';
 
@@ -15,9 +16,11 @@ interface SourceControlNoticePorts {
 	readonly notifications: SourceControlNotifications;
 	/** Opens a page in the person's browser; absent where the window has none to hand it to. */
 	readonly openExternal: ((target: string) => void) | undefined;
-	/** Where the parent repository question's Yes lists the repositories. */
+	/** Where the parent repository question's Yes and Manage Unsafe Repositories list repositories. */
 	readonly quickInput: SourceControlQuickInput;
 	readonly settings: UserSettingsControl | undefined;
+	/** The overlay's text editors, where the too-many-changes warning adds to `.gitignore`. */
+	readonly textFiles: SourceControlTextFiles;
 }
 
 /**
@@ -27,7 +30,7 @@ interface SourceControlNoticePorts {
  */
 export function useSourceControlNotices(
 	session: FileWorkspaceSession | null,
-	{ notifications, openExternal, quickInput, settings }: SourceControlNoticePorts,
+	{ notifications, openExternal, quickInput, settings, textFiles }: SourceControlNoticePorts,
 ): void {
 	const intl = useOrchbeeIntl();
 	const currentIntl = useMemoizedFn(() => intl);
@@ -44,7 +47,17 @@ export function useSourceControlNotices(
 			quickInput,
 			session,
 			settings,
+			textFiles,
 		});
 		return () => notices.dispose();
-	}, [currentIntl, currentOpenExternal, memory, notifications, quickInput, session, settings]);
+	}, [
+		currentIntl,
+		currentOpenExternal,
+		memory,
+		notifications,
+		quickInput,
+		session,
+		settings,
+		textFiles,
+	]);
 }

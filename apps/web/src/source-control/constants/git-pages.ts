@@ -6,3 +6,7 @@ export const GIT_DOWNLOADS = {
 	macos: 'https://git-scm.com/download/mac',
 	windows: 'https://git-scm.com/download/win',
 } as const satisfies Record<FilePathRules['os'], string>;
+
+/** What Git says of marking a repository safe, which VS Code's warning of unsafe ones links. */
+export const GIT_SAFE_DIRECTORY_HELP =
+	'https://git-scm.com/docs/git-config#Documentation/git-config.txt-safedirectory';
