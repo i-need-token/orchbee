@@ -11,7 +11,7 @@ import type { SearchTreeItem } from '../types/search-tree-item';
 /**
  * Dragging the results, as VS Code's Search view does: a file's row drags the file and a match's row
  * its file at the match, labelled with the file's name, or with how many rows the drag takes. A
- * folder's row drags nothing, nor does a new file's, which has no path to drop.
+ * folder's row starts no drag, nor does a new file's, which has no path to drop.
  */
 export function useSearchDrag(
 	rules: FilePathRules | null,
@@ -21,7 +21,8 @@ export function useSearchDrag(
 	return useMemo(() => {
 		if (rules === null || workspaceId === null) return undefined;
 		return {
-			drag: (rows) => {
+			drag: (rows, { element: { kind } }) => {
+				if (kind !== 'file' && kind !== 'match') return null;
 				const files = new Map<string, FileDragFile>();
 				let count = 0;
 				for (const { element } of rows) {

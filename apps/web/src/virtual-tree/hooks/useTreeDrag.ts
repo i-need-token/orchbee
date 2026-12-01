@@ -18,7 +18,12 @@ import { hitTreeRow, TREE_ROW_CONTROLS, treePointerTarget } from '../utils/tree-
 
 /** The view's drag and drop parts as the tree calls them; null where the view has none. */
 interface TreeDragParts<K, T> {
-	readonly drag: ((items: readonly VirtualTreeSegment<K, T>[]) => PointerDragCargo | null) | null;
+	readonly drag:
+		| ((
+				items: readonly VirtualTreeSegment<K, T>[],
+				pressed: VirtualTreeSegment<K, T>,
+		  ) => PointerDragCargo | null)
+		| null;
 	readonly over:
 		| ((
 				drag: PointerDrag,
@@ -98,7 +103,8 @@ export function useTreeDrag<K, T>(
 			const { row, segment } = hit;
 			startPointerDrag(event, frame, () => {
 				const rows = rowsToDrag(viewport.model, row);
-				return drag(rows.length === 1 && segment !== null ? [segment] : rows);
+				const pressed = rows.length === 1 && segment !== null ? segment : row;
+				return drag(rows.length === 1 ? [pressed] : rows, pressed);
 			});
 		};
 		frame.addEventListener('pointerdown', onPointerDown);

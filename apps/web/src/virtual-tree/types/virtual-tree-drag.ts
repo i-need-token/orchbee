@@ -23,9 +23,13 @@ export interface VirtualTreeDragAndDrop<K, T> {
 	/**
 	 * What dragging `items` carries, or null to leave them where they are: the rows a drag takes, in
 	 * tree order, or, for a drag that takes one compact row alone, the item whose name was pressed.
+	 * `pressed` is the one of them the pointer is on, for a tree some of whose rows start no drag.
 	 */
 	readonly drag?:
-		| ((items: readonly VirtualTreeSegment<K, T>[]) => PointerDragCargo | null)
+		| ((
+				items: readonly VirtualTreeSegment<K, T>[],
+				pressed: VirtualTreeSegment<K, T>,
+		  ) => PointerDragCargo | null)
 		| undefined;
 	/**
 	 * Whether `drag` may drop on `target`, or on the tree itself for null, below the rows or over its

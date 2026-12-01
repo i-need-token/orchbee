@@ -247,7 +247,8 @@ export function VirtualTree<K, T>({
 		doubleClickEmpty,
 	);
 	const dragItems = useMemoizedFn(
-		(items: readonly VirtualTreeSegment<K, T>[]) => dragAndDrop?.drag?.(items) ?? null,
+		(items: readonly VirtualTreeSegment<K, T>[], pressed: VirtualTreeSegment<K, T>) =>
+			dragAndDrop?.drag?.(items, pressed) ?? null,
 	);
 	const dragOver = useMemoizedFn(
 		(drag: PointerDrag, target: VirtualTreeSegment<K, T> | null) =>

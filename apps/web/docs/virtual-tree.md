@@ -226,7 +226,8 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   drags and takes drops for one of its items. `drag` makes the cargo for the rows a press drags: a
   selected row drags the whole selection in tree order, any other row drags alone, and neither
   changes the selection, as in VS Code; one compact row that drags alone carries the item whose name
-  was pressed. A sticky row takes drops for its row but starts no drag.
+  was pressed. `drag` also receives the pressed item, for a tree some of whose rows start no drag. A
+  sticky row takes drops for its row but starts no drag.
 - `over` answers whether the drag may drop on a row, or on the tree for null, and how the tree shows
   it. Answer for a folder with the default `down`, which lights the row and its visible rows, and
   with `autoExpand`, which expands the row once the drag has rested on it for 500 ms; answer for a

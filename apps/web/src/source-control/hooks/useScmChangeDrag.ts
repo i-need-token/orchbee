@@ -10,7 +10,7 @@ import type { SourceControlModel, SourceControlState } from '../model/SourceCont
 /**
  * Drags the changed files of the Changes tree, as VS Code's does: a terminal takes their paths, and
  * the file overlay opens the files themselves. The label is the file's name, or how many rows are
- * dragged. A drag without a changed file does not start, and the tree takes no drop.
+ * dragged. Only a file's row starts a drag, and the tree takes no drop.
  */
 export function useScmChangeDrag(
 	model: SourceControlModel | null,
@@ -22,7 +22,8 @@ export function useScmChangeDrag(
 	return React.useMemo(() => {
 		if (rules === null || workspaceId === null) return undefined;
 		return {
-			drag: (rows) => {
+			drag: (rows, pressed) => {
+				if (pressed.element.kind !== 'resource') return null;
 				// A path changed in the index and in the working tree is one file.
 				const paths = [
 					...new Set(
