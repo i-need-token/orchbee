@@ -88,7 +88,7 @@ fn publishing_pushing_pulling_and_syncing_follow_the_upstream() {
         remotes: FetchRemotes::Remote("origin".to_owned()),
         prune: true,
     };
-    fetch(&one, &fetched, &context).unwrap();
+    fetch(&one, &fetched, None, &context).unwrap();
     assert_eq!(
         head(&fixture, "one", "origin/main"),
         head(&fixture, "two", "HEAD")

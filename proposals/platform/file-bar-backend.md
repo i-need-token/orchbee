@@ -499,8 +499,8 @@ a 30 s deadline (`timeout`). With 8 abandoned helpers outstanding, new filesyste
 
 ### Scheduling
 
-- Per repository one write operation runs at a time and reads may run beside it; no automatic
-  status runs during a write, and a newer status cancels a running one.
+- Per repository one write operation runs at a time, and reads and background fetches may run beside
+  it; no automatic status runs during a write, and a newer status cancels a running one.
 - A file change starts a 1,000 ms debounce, then waits until the repository is idle and a subscribed
   Client is focused (`client.focus`), runs status and cools down for 5,000 ms. A mutation refreshes
   at once. `agent-settled` refreshes every displayed repository of its Workspace at once, skipping
@@ -508,7 +508,8 @@ a 30 s deadline (`timeout`). With 8 abandoned helpers outstanding, new filesyste
 - Status is `git status --porcelain=v2 -z --branch -uall`, killed at entry 10,001 (`truncated`,
   VS Code's 10,000 limit).
 - Autofetch is the Client's: when the user enabled it, `git.fetch {background: true}` every 180 s
-  while focused. A background operation never prompts.
+  while focused. A background fetch never prompts and is never `busy`, joins any fetch queued or
+  running, and leaves `FETCH_HEAD` alone where Git can (2.29); the repository refreshes as it ends.
 - `git show --textconv <ref>:<path>` content is cached per repository, ref and path for 3 minutes
   after its transfer closes, swept every 5 minutes, at most 64 MiB.
 - Git Output is a 1 MiB in-memory ring per Workspace of command lines and output, read with

@@ -1,7 +1,7 @@
 //! The engine on a temporary repository: a subscription follows discovery, status and a write, and
 //! outlives its Workspace closing; a repeated request identity answers its first outcome without
-//! running again; and fetches queued behind a write share one run when they would add nothing to
-//! each other.
+//! running again; fetches queued behind a write share one run when they would add nothing to each
+//! other; and a background fetch with none to join runs beside the write.
 
 use super::{
     super::{
@@ -175,8 +175,8 @@ fn writes_queue_per_repository_answer_once_per_identity_and_share_fetches() {
         Ok(Outcome::Completed(Ok(Done::Empty)))
     );
 
-    // Behind a write that waits out another process's lock, a background fetch joins the
-    // foreground fetch queued before it.
+    // While a write waits out another process's lock, a background fetch runs beside it; behind
+    // it, one joins the foreground fetch queued before it.
     let lock = Path::new(&repository).join(".git").join("index.lock");
     fs::write(&lock, "").unwrap();
     let fetch = |background| Mutation::Fetch {
@@ -187,6 +187,13 @@ fn writes_queue_per_repository_answer_once_per_identity_and_share_fetches() {
         background,
     };
     let staged = mutate(2, stage());
+    assert_eq!(
+        mutate(5, fetch(true)).recv_timeout(WAIT).unwrap(),
+        Ok(Done::Empty)
+    );
+    assert!(staged.try_recv().is_err());
+    let fetch_head = Path::new(&repository).join(".git").join("FETCH_HEAD");
+    assert!(!fetch_head.exists());
     let foreground = mutate(3, fetch(false));
     let background = mutate(4, fetch(true));
     thread::sleep(Duration::from_millis(300));
@@ -197,7 +204,7 @@ fn writes_queue_per_repository_answer_once_per_identity_and_share_fetches() {
     let (answer, answered) = reply();
     git.output(workspace, None, answer);
     let output = answered.recv_timeout(WAIT).unwrap().unwrap();
-    assert_eq!(output.text.matches(" fetch --progress").count(), 1);
+    assert_eq!(output.text.matches(" fetch --progress").count(), 2);
 
     // A closed Workspace's subscription stays open showing no repository, and shows it again
     // once the Workspace opens again.

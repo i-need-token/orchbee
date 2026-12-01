@@ -1,12 +1,12 @@
 //! The Git engine: one thread owns every Workspace's repositories, write queues, request
 //! identities, prompts and subscriptions, and each Git run gets a thread of its own that reports
-//! its end back. Per repository one write runs at a time, in arrival order, while reads run beside
-//! it. A fetch joins one already queued or running when it would add nothing: a background fetch
-//! joins any, a foreground fetch only an identical foreground one, and the shared run stops only
-//! once every caller cancelled. A prompt goes to the Client that started its operation, else to
-//! the most recently focused Client that holds `lifecycle` and subscribes to the Workspace's
-//! relay; a background operation's prompt, or one no Client can answer, gets an empty answer at
-//! once.
+//! its end back. Per repository one write runs at a time, in arrival order, while reads and
+//! background fetches run beside it, so a remote that does not answer holds up no write. A fetch
+//! joins one already queued or running when it would add nothing: a background fetch joins any, a
+//! foreground fetch only an identical foreground one, and the shared run stops only once every
+//! caller cancelled. A prompt goes to the Client that started its operation, else to the most
+//! recently focused Client that holds `lifecycle` and subscribes to the Workspace's relay; a
+//! background operation's prompt, or one no Client can answer, gets an empty answer at once.
 //!
 //! The engine reads no settings: autofetch is the Client's timer, and every request carries the
 //! options VS Code would read from its configuration.
@@ -876,7 +876,8 @@ struct Caller {
     reply: Reply<Done>,
 }
 
-/// A queued or running write, or a running initialization, trust, clone or listing of tags.
+/// A queued or running write, or a running initialization, trust, clone, listing of tags or
+/// background fetch.
 struct Job {
     id: u64,
     /// The repository it runs in; none for a folder's job.
@@ -902,6 +903,17 @@ impl Job {
             .is_some_and(|(running, ran_in_background)| {
                 background || (!ran_in_background && running == fetch)
             })
+    }
+
+    /// Stops a started run that every caller cancelled.
+    fn stop_abandoned(&self) {
+        if self
+            .callers
+            .iter()
+            .all(|caller| caller.cancel.load(Ordering::Acquire))
+        {
+            self.cancel.store(true, Ordering::Release);
+        }
     }
 }
 
@@ -956,7 +968,7 @@ struct Space {
     statuses: HashMap<(String, u64), Arc<AtomicBool>>,
     /// Writes per repository toplevel, the running one first.
     queues: HashMap<String, VecDeque<Job>>,
-    /// Running initializations and trusts.
+    /// What runs beside the writes.
     loose: HashMap<u64, Job>,
     dirty: bool,
     closed: bool,
@@ -979,6 +991,21 @@ impl Space {
             dirty: false,
             closed: false,
         }
+    }
+
+    /// The queued or running fetch of `repository` that the fetch `(fetch, background)` joins.
+    fn joined(&mut self, repository: &str, fetch: &Fetch, background: bool) -> Option<&mut Job> {
+        let beside = self.loose.values_mut().filter(|job| {
+            job.found
+                .as_ref()
+                .is_some_and(|found| found.toplevel == repository)
+        });
+        self.queues
+            .get_mut(repository)
+            .into_iter()
+            .flatten()
+            .chain(beside)
+            .find(|job| job.joins(fetch, background))
     }
 
     /// The relay subscriber a prompt of an operation started by `initiator` goes to; none while
@@ -1605,23 +1632,23 @@ impl Actor {
             return;
         };
         let repository = found.toplevel.clone();
-        let queue = space.queues.entry(repository.clone()).or_default();
-        if let Mutation::Fetch { fetch, background } = &mutation
-            && let Some(job) = queue.iter_mut().find(|job| job.joins(fetch, *background))
-        {
-            job.callers.push(caller);
-            return;
-        }
         let fetch = match &mutation {
             Mutation::Fetch { fetch, background } => Some((fetch.clone(), *background)),
             _ => None,
         };
+        if let Some((fetch, background)) = &fetch
+            && let Some(job) = space.joined(&repository, fetch, *background)
+        {
+            job.callers.push(caller);
+            return;
+        }
+        let beside = matches!(&fetch, Some((_, true)));
         let cancel = if fetch.is_some() {
             Arc::new(AtomicBool::new(false))
         } else {
             call.cancel
         };
-        queue.push_back(Job {
+        let job = Job {
             id,
             found: Some(found),
             connection: call.connection,
@@ -1632,7 +1659,17 @@ impl Actor {
             scope: call.scope,
             started: false,
             token: None,
-        });
+        };
+        if beside {
+            space.loose.insert(id, job);
+            self.start(call.workspace, None, id);
+            return;
+        }
+        space
+            .queues
+            .entry(repository.clone())
+            .or_default()
+            .push_back(job);
         space.workspace.write_queued(&repository);
         self.start(call.workspace, Some(&repository), id);
     }
@@ -1739,10 +1776,13 @@ impl Actor {
                             .and_then(|shown| shown.snapshot.clone())
                     })
                     .flatten();
-                space
-                    .workspace
-                    .write_running(&found.toplevel, mutation.busy());
-                space.dirty = true;
+                // A background fetch, beside the writes, shows nothing.
+                if repository.is_some() {
+                    space
+                        .workspace
+                        .write_running(&found.toplevel, mutation.busy());
+                    space.dirty = true;
+                }
                 let prompts = Arc::new(AtomicUsize::new(0));
                 let operation = Operation {
                     workspace,
@@ -1843,6 +1883,8 @@ impl Actor {
             if space.queues.get(repository).is_some_and(VecDeque::is_empty) {
                 space.queues.remove(repository);
             }
+        } else if let (Some(_), Some(found)) = (&job.fetch, &job.found) {
+            effects = space.workspace.refresh(now, Some(&found.toplevel));
         }
         if let Some(token) = job.token {
             self.revoke(&token);
@@ -1982,13 +2024,7 @@ impl Actor {
                     if job.started {
                         // A started job answers every caller when it ends.
                         job.callers = cancelled.into_iter().chain(waiting).collect();
-                        if job
-                            .callers
-                            .iter()
-                            .all(|caller| caller.cancel.load(Ordering::Acquire))
-                        {
-                            job.cancel.store(true, Ordering::Release);
-                        }
+                        job.stop_abandoned();
                     } else {
                         job.callers = waiting;
                         abandoned.extend(cancelled);
@@ -2001,6 +2037,9 @@ impl Actor {
                 }
             }
             space.queues.retain(|_, queue| !queue.is_empty());
+            for job in space.loose.values() {
+                job.stop_abandoned();
+            }
             for caller in abandoned {
                 finish(space, caller, Err(GitError::new(ErrorCode::Cancelled)), now);
             }
@@ -2066,6 +2105,7 @@ impl Actor {
                 !space.subscribers.is_empty()
                     || !space.relays.is_empty()
                     || !space.queues.is_empty()
+                    || space.loose.values().any(|job| job.fetch.is_some())
             })
     }
 
@@ -2331,8 +2371,9 @@ impl Mutation {
                 found, &paths, mode, trash, scope, context,
             ))),
             Self::Commit(commit) => mutations::commit(found, &commit, context).map(Done::Committed),
-            Self::Fetch { fetch, .. } => {
-                remote::fetch(found, &fetch, context).map(|()| Done::Empty)
+            Self::Fetch { fetch, background } => {
+                let version = background.then_some(version);
+                remote::fetch(found, &fetch, version, context).map(|()| Done::Empty)
             }
             Self::Pull { rebase, from } => {
                 remote::pull(found, rebase, from.as_ref(), version, context).map(|()| Done::Empty)

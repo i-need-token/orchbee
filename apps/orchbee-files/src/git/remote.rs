@@ -21,6 +21,8 @@ use std::{fs, io, path::Path, time::Duration};
 /// waits on the user.
 pub(super) const DEADLINE: Duration = Duration::from_secs(60 * 60);
 pub(super) const IDLE: Duration = Duration::from_secs(5 * 60);
+/// Git 2.29 added `--no-write-fetch-head`.
+const NO_FETCH_HEAD_VERSION: (u32, u32, u32) = (2, 29, 0);
 /// Git 2.30 added `--force-if-includes`.
 const IF_INCLUDES_VERSION: (u32, u32, u32) = (2, 30, 0);
 /// Git 2.16 added `%(upstream:remotename)` and `%(upstream:remoteref)`.
@@ -85,9 +87,18 @@ pub(super) struct Push {
     pub(super) tags: bool,
 }
 
-/// `git.fetch`.
-pub(super) fn fetch(found: &Found, fetch: &Fetch, context: &Context<'_>) -> Result<(), GitError> {
+/// `git.fetch`. One beside the writes, which names Git's version, leaves `FETCH_HEAD` as a pull
+/// running meanwhile wrote it, where that Git can.
+pub(super) fn fetch(
+    found: &Found,
+    fetch: &Fetch,
+    beside: Option<(u32, u32, u32)>,
+    context: &Context<'_>,
+) -> Result<(), GitError> {
     let mut arguments = vec!["fetch".to_owned(), "--progress".to_owned()];
+    if beside.is_some_and(|version| version >= NO_FETCH_HEAD_VERSION) {
+        arguments.push("--no-write-fetch-head".to_owned());
+    }
     match &fetch.remotes {
         FetchRemotes::Default => {}
         FetchRemotes::Remote(remote) => arguments.push(name(remote)?.to_owned()),
