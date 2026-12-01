@@ -9,10 +9,10 @@ import type {
 	VirtualTreeSplice,
 } from '../virtual-tree-types';
 
-// The reference scenarios of the File Bar proposal's performance targets: N = 100,000 rows labelled
-// like `file-123.ts`, and 1,000 folders of 100 files, with compact rows over the same sizes. Each
-// case builds its tree outside the measured region and times one operation, so its median compares
-// with VS Code's model measurements.
+// The reference scenarios of the performance targets in `docs/virtual-tree.md`: N = 100,000 rows
+// labelled like `file-123.ts`, and 1,000 folders of 100 files, with compact rows over the same sizes.
+// Each case builds its tree outside the measured region and times one operation, so its median
+// compares with VS Code's model measurements.
 
 const N = 100_000;
 const FOLDERS = 1_000;

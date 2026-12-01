@@ -26,7 +26,7 @@ const LOADING_INDICATOR_DELAY_MS = 800;
 
 /**
  * How long one slice of a find matches labels before the page gets a task: within a frame, so typing
- * never waits, as the File Bar proposal asks of a find over 100,000 items.
+ * never waits, as the performance targets ask of a find over 100,000 items.
  */
 const FIND_SLICE_MS = 8;
 

@@ -2,9 +2,9 @@ import { bench, type BenchOptions } from 'vitest';
 
 import { HeightIndex } from '../HeightIndex';
 
-// The variable-height scenarios of the File Bar proposal's performance targets: 100,000 rows whose
-// heights alternate, which is VS Code's worst case of one range group per row. Lookups run 1,000 at a
-// time, so a case's time divided by 1,000 is the cost of one lookup.
+// The variable-height scenarios of the performance targets in `docs/virtual-tree.md`: 100,000 rows
+// whose heights alternate, which is VS Code's worst case of one range group per row. Lookups run 1,000
+// at a time, so a case's time divided by 1,000 is the cost of one lookup.
 
 const N = 100_000;
 const LOOKUPS = 1_000;
