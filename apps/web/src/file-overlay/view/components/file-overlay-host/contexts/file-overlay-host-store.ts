@@ -21,6 +21,7 @@ import type {
 	FileOverlayChanges,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
+	FileOverlayGitDecorations,
 	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
@@ -38,6 +39,7 @@ interface FileOverlayHostValue {
 	readonly editor: FileOverlayEditorHost;
 	readonly focusRequest: FileOverlayFocusRequest;
 	readonly focusTerminal: () => void;
+	readonly gitDecorations: FileOverlayGitDecorations | null;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly renderBlame: FileOverlayRenderBlame | null;
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
@@ -165,6 +167,7 @@ export function FileOverlayHostStoreProvider({
 	editor,
 	focusRequest,
 	focusTerminal,
+	gitDecorations,
 	platform,
 	renderBlame,
 	replacePreviews,
@@ -187,6 +190,7 @@ export function FileOverlayHostStoreProvider({
 			editor,
 			focusRequest,
 			focusTerminal,
+			gitDecorations,
 			platform,
 			renderBlame,
 			replacePreviews,
@@ -207,6 +211,7 @@ export function FileOverlayHostStoreProvider({
 			editor,
 			focusRequest,
 			focusTerminal,
+			gitDecorations,
 			platform,
 			renderBlame,
 			replacePreviews,
@@ -254,6 +259,11 @@ export function useFileOverlayHostContents(): FileTabContents | null {
 /** Source Control's changes in the shown Workspace; null until the File Bar's chunk serves them. */
 export function useFileOverlayHostChanges(): FileOverlayChanges | null {
 	return useFileOverlayHostValue().changes;
+}
+
+/** Git's decorations of files; null until the File Bar's chunk serves them. */
+export function useFileOverlayHostGitDecorations(): FileOverlayGitDecorations | null {
+	return useFileOverlayHostValue().gitDecorations;
 }
 
 /** How diffs show. */

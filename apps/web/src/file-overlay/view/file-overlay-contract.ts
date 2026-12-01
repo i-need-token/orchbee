@@ -99,6 +99,8 @@ export interface FileOverlayHandle {
 
 /** The Actions the overlay's controls run; each runs as a press of its control. */
 export interface FileOverlayCommands {
+	/** Close Others for one tab: its close button while Alt is held. */
+	readonly closeOtherTabs: (tabId: string, source: FileOverlayCommandSource) => void;
 	/** Closes the overlay with every tab in it: picture-in-picture's close button. */
 	readonly closeOverlay: () => void;
 	/** Close Editor for one tab: its close button or a middle click. */
@@ -356,6 +358,40 @@ export interface FileOverlayChanges {
 	unstage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>>;
 }
 
+/** How Git decorates a file's tab. */
+export interface FileOverlayGitDecoration {
+	/** The color of the tab's name and letter: one of VS Code's `gitDecoration` colors. */
+	readonly color:
+		| 'added'
+		| 'conflicting'
+		| 'deleted'
+		| 'ignored'
+		| 'modified'
+		| 'renamed'
+		| 'stage-deleted'
+		| 'stage-modified'
+		| 'untracked';
+	/** Empty for a file Git ignores. */
+	readonly letter: string;
+	/** What the letter stands for; empty for a file Git ignores. */
+	readonly tooltip: string;
+}
+
+/**
+ * Git's decorations of the Workspace's files, which the tabs of those files show as VS Code's tabs
+ * do. The status behind them is read while any tab follows it.
+ */
+export interface FileOverlayGitDecorations {
+	/** A file's decoration now; null without one. */
+	readonly decorationOf: (path: string) => FileOverlayGitDecoration | null;
+	/** Says that a tab shows the file until the returned call, so Git is asked whether it ignores it. */
+	readonly show: (path: string) => () => void;
+	/** Calls `listener` after any change; the returned function stops following. */
+	readonly subscribe: (listener: () => void) => () => void;
+	/** Counts the changes. */
+	readonly version: () => number;
+}
+
 /**
  * The Search view's replacements in the shown Workspace's files, which a replace preview shows
  * beside the file, as VS Code's replace preview follows the search model.
@@ -404,6 +440,8 @@ export interface FileOverlayHostProps {
 	readonly diffView: FileOverlayDiffView;
 	/** Gives the keys to the current terminal, as Esc in picture-in-picture does. */
 	readonly focusTerminal: () => void;
+	/** Git's decorations of files, from the File Bar's chunk; null until it loads a session's. */
+	readonly gitDecorations: FileOverlayGitDecorations | null;
 	/** Takes files dropped on the overlay's frame, which open in it; null where nothing drops there. */
 	readonly frameDrop: PointerDropTarget | null;
 	/** The platform whose pointer and key conventions the overlay follows. */

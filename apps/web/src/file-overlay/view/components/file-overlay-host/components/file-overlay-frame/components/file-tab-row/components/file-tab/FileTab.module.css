@@ -101,11 +101,58 @@
 	color: var(--ob-sys-color-text-muted);
 }
 
+/* Git's letter or the lock after the label, quieter than the name unless Git colors it, as the
+   Explorer's mark at a row's end is. */
+.mark {
+	display: flex;
+	flex: none;
+	align-items: center;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
 /* A file gone from disk strikes its label through in the error color, as VS Code decorates an
-   orphaned file's tab. */
+   orphaned file's tab; a Git color below takes over. */
 .tab[data-deleted] :is(.label, .description) {
 	color: var(--ob-sys-color-status-danger-text);
 	text-decoration: var(--ob-sys-text-decoration-deleted);
+}
+
+/* Git colors the label and the letter, as VS Code's gitDecoration colors do on a tab. */
+.tab[data-git-color='added'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-added);
+}
+
+.tab[data-git-color='conflicting'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-conflicting);
+}
+
+.tab[data-git-color='deleted'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-deleted);
+}
+
+.tab[data-git-color='ignored'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-ignored);
+}
+
+.tab[data-git-color='modified'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-modified);
+}
+
+.tab[data-git-color='renamed'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-renamed);
+}
+
+.tab[data-git-color='stage-deleted'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-stage-deleted);
+}
+
+.tab[data-git-color='stage-modified'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-stage-modified);
+}
+
+.tab[data-git-color='untracked'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-untracked);
 }
 
 /* The button keeps its place while hidden, so the pointer reaching a tab never moves its label. A

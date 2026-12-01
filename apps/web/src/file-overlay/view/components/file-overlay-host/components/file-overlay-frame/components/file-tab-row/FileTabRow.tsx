@@ -4,7 +4,13 @@ import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
 import { fileTabName } from '../../../../../../../fileTabName';
-import { fileTabIcon, fileTabPath, splitFileTabPath } from '../../../../../../../model';
+import {
+	fileTabFile,
+	fileTabIcon,
+	fileTabPath,
+	isReadonlyFileTab,
+	splitFileTabPath,
+} from '../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostHandContentFocus,
@@ -150,12 +156,14 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 								domId={fileTabDomId(idPrefix, index)}
 								fileName={fileName}
 								filePath={filePath}
+								gitPath={fileTabFile(input)?.resource.path ?? null}
 								icon={fileTabIcon(input)}
 								key={tab.id}
 								name={name}
 								panelId={panelId}
 								path={fileTabTooltip(input, name, intl)}
 								preview={tab.id === tabs.previewId}
+								readonly={isReadonlyFileTab(input)}
 								sticky={index < tabs.stickyCount}
 								tabId={tab.id}
 								unsaved={tab.unsaved}

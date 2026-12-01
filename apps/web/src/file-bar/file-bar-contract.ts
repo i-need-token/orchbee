@@ -2,7 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import type { ComponentType, PointerEvent, ReactElement } from 'react';
 
-import type { FileExplorerProps } from '../file-explorer';
+import type { explorerOverlayDecorations, FileExplorerProps } from '../file-explorer';
 import type {
 	SearchViewEditors,
 	SearchViewFileOperations,
@@ -205,4 +205,6 @@ export interface FileBarModule {
 	 * overlay's multi-diff and file tabs follow and change.
 	 */
 	readonly overlayChanges: typeof scmOverlayChanges;
+	/** Git's decorations of a session's files, said in `intl`'s locale, which the overlay's tabs show. */
+	readonly overlayGitDecorations: typeof explorerOverlayDecorations;
 }

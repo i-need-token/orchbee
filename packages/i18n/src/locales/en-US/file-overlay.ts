@@ -179,7 +179,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.tabs.compareTitle': '{left} ↔ {right}',
 	'fileOverlay.tabs.compareWithSavedTitle': '{name} (in file) ↔ {name}',
 	'fileOverlay.tabs.comparisonTitle': '{original} ↔ {modified}',
-	'fileOverlay.tabs.deletedPath': '{title} • Deleted',
+	'fileOverlay.tabs.deleted': 'Deleted',
 	'fileOverlay.tabs.label': 'Open Editors',
 	'fileOverlay.tabs.menu.close': 'Close',
 	'fileOverlay.tabs.menu.closeAll': 'Close All',
@@ -197,6 +197,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.tabs.pinnedName': '{name}, pinned',
 	'fileOverlay.tabs.previewName': '{name}, preview',
 	'fileOverlay.tabs.previewPath': '{path} (preview)',
+	'fileOverlay.tabs.readonly': 'Read-only',
 	'fileOverlay.tabs.untitledName': 'Untitled-{number}',
 } as const;
 

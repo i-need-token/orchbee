@@ -169,6 +169,8 @@ interface WorkbenchFileBarGitSession {
 	readonly Blame: FileBarModule['Blame'];
 	/** Source Control's changes in the held session, for the overlay; null while it holds none. */
 	readonly changes: ReturnType<FileBarModule['overlayChanges']> | null;
+	/** Git's decorations of the held session's files, for the overlay; null while it holds none. */
+	readonly decorations: ReturnType<FileBarModule['overlayGitDecorations']> | null;
 	readonly GitSession: FileBarModule['FileBarGitSession'];
 	/** The session the File Bar holds; null while it holds none. */
 	readonly session: FileWorkspaceSession | null;
@@ -934,10 +936,21 @@ export function useWorkbenchFileBar({
 				: loaded.overlayChanges(session, intl, { gitSessions, notifications, questions }),
 		[gitSessions, intl, loaded, notifications, questions, session],
 	);
+	const decorations = React.useMemo(
+		() =>
+			loaded === null || session === null ? null : loaded.overlayGitDecorations(session, intl),
+		[intl, loaded, session],
+	);
 	const gitSession =
 		loaded === null
 			? null
-			: { Blame: loaded.Blame, GitSession: loaded.FileBarGitSession, changes, session };
+			: {
+					Blame: loaded.Blame,
+					GitSession: loaded.FileBarGitSession,
+					changes,
+					decorations,
+					session,
+				};
 	const base = {
 		areaReference,
 		fileOpened,

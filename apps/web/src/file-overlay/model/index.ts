@@ -11,6 +11,7 @@ export {
 	fileTabId,
 	fileTabPath,
 	isFileTabChangeList,
+	isReadonlyFileTab,
 	unsavedFileTabs,
 } from './file-tabs';
 export {

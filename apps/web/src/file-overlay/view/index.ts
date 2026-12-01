@@ -7,6 +7,8 @@ export type {
 	FileOverlayCommands,
 	FileOverlayEditorHost,
 	FileOverlayFileChanges,
+	FileOverlayGitDecoration,
+	FileOverlayGitDecorations,
 	FileOverlayHandle,
 	FileOverlayMarkdownLinks,
 	FileOverlayMarkdownTarget,

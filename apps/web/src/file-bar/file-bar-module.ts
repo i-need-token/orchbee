@@ -1,6 +1,7 @@
 import { FileBarColumn } from './components/file-bar-column/FileBarColumn';
 import { FileBarGitSession } from './components/file-bar-git-session/FileBarGitSession';
 import { FileBarToggleBadge } from './components/file-bar-toggle-badge/FileBarToggleBadge';
+import { explorerOverlayDecorations } from '../file-explorer';
 import { SearchViews } from '../file-search';
 import { ScmBlame, scmOverlayChanges } from '../source-control';
 import type { FileBarModule } from './file-bar-contract';
@@ -13,4 +14,5 @@ export const fileBarModule: FileBarModule = {
 	FileBarGitSession,
 	FileBarToggleBadge,
 	overlayChanges: scmOverlayChanges,
+	overlayGitDecorations: explorerOverlayDecorations,
 };

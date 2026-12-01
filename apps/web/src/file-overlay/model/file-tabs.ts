@@ -256,6 +256,14 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 	}
 }
 
+/**
+ * Whether a tab shows a version of a file that is kept apart from it and cannot be edited, as a commit,
+ * the index or its local history has it, on the side its tab is named by.
+ */
+export function isReadonlyFileTab(input: FileTabInput): boolean {
+	return input.kind === 'change' && (input.right.kind === 'git' || input.right.kind === 'history');
+}
+
 /** A text a tab edits: a file's, or a new file's. */
 type FileTabText = FileTabFileInput | FileTabUntitledInput;
 

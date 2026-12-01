@@ -87,9 +87,9 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.copyActiveRelativePath',
 		'Action that copies the path of the active file tab’s file below the Workspace’s root to the clipboard, as VS Code’s Copy Relative Path of Active File.',
 	),
-	deletedTabPath: message(
-		'fileOverlay.tabs.deletedPath',
-		'Tooltip of a file tab whose file is gone from disk while the tab keeps its text. {title} is the tab’s tooltip otherwise: the file’s full path, or that path marked as a preview.',
+	deletedTab: message(
+		'fileOverlay.tabs.deleted',
+		'Follows a bullet in the tooltip of a file tab whose file is gone from disk while the tab keeps its text.',
 	),
 	diffCategoryAccessible: message(
 		'fileOverlay.diff.accessibleCategory',
@@ -434,6 +434,10 @@ export const fileOverlayMessages = defineMessages({
 	quickOpenPreviousRecentlyUsedEditor: message(
 		'fileOverlay.actions.quickOpenPreviousRecentlyUsedEditor',
 		'Action that lists the file overlay’s file tabs, the most recently shown first, with the one shown before the active tab highlighted; letting go of the keys that ran it shows the highlighted tab. VS Code calls a file open in a tab an editor.',
+	),
+	readonlyTab: message(
+		'fileOverlay.tabs.readonly',
+		'Follows a bullet in the tooltip of a tab that shows a version of a file that cannot be edited, such as a Git commit’s, beside a lock on the tab.',
 	),
 	reopenClosedEditor: message(
 		'fileOverlay.actions.reopenClosedEditor',

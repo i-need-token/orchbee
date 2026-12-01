@@ -1094,6 +1094,7 @@ export function Workbench({
 						editor={fileBarView.codeEditor}
 						focusTerminal={fileOverlayHost.focusTerminal}
 						frameDrop={fileOverlayHost.frameDrop}
+						gitDecorations={fileBarGitSession?.decorations ?? null}
 						movePip={fileOverlayHost.movePip}
 						pipPosition={fileOverlayHost.pipPosition}
 						platform={fileOverlayHost.platform}

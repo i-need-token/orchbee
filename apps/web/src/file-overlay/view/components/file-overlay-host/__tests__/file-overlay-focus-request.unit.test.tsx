@@ -26,6 +26,7 @@ afterEach(() => {
 });
 
 const NO_COMMANDS: FileOverlayCommands = {
+	closeOtherTabs: () => undefined,
 	closeOverlay: () => undefined,
 	closeTab: () => undefined,
 	keepTab: () => undefined,
@@ -94,6 +95,7 @@ function renderOverlay(paths: readonly string[]) {
 				}}
 				focusRequest={focusRequest}
 				focusTerminal={() => undefined}
+				gitDecorations={null}
 				platform='standard'
 				renderBlame={null}
 				replacePreviews={null}

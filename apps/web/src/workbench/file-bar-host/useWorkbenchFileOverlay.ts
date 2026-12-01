@@ -281,6 +281,7 @@ const neverShown = (): boolean => false;
 /** The overlay's Actions that name one tab. */
 type FileOverlayTabActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTab
+	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.selectFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.unpinFileOverlayTab;
@@ -486,6 +487,11 @@ export function useWorkbenchFileOverlay({
 			);
 		},
 	);
+	// VS Code's button is disabled while the tab is the only one.
+	const closeOtherTabs = useMemoizedFn((tabId: string, source: FileOverlayCommandSource) => {
+		if (store?.state.getState().tabs.tabs.length === 1) return;
+		invokeTabAction(WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs, tabId, source);
+	});
 	const moveTab = useMemoizedFn(
 		(tabId: string, index: number, source: FileOverlayCommandSource) => {
 			if (workspaceId === null) return;
@@ -535,6 +541,7 @@ export function useWorkbenchFileOverlay({
 	);
 	const commands = React.useMemo<FileOverlayCommands>(
 		() => ({
+			closeOtherTabs,
 			closeOverlay: invokeCloseOverlay,
 			closeTab: (tabId, source) =>
 				invokeTabAction(WORKBENCH_ACTION_IDS.closeFileOverlayTab, tabId, source),
@@ -553,6 +560,7 @@ export function useWorkbenchFileOverlay({
 				invokeTabAction(WORKBENCH_ACTION_IDS.unpinFileOverlayTab, tabId, source),
 		}),
 		[
+			closeOtherTabs,
 			invokeCloseOverlay,
 			invokeNewUntitledFile,
 			invokeTabAction,

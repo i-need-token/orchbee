@@ -175,7 +175,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.tabs.compareTitle': '{left} ↔ {right}',
 	'fileOverlay.tabs.compareWithSavedTitle': '{name}（文件中）↔ {name}',
 	'fileOverlay.tabs.comparisonTitle': '{original} ↔ {modified}',
-	'fileOverlay.tabs.deletedPath': '{title} • 已删除',
+	'fileOverlay.tabs.deleted': '已删除',
 	'fileOverlay.tabs.label': '打开的编辑器',
 	'fileOverlay.tabs.menu.close': '关闭',
 	'fileOverlay.tabs.menu.closeAll': '全部关闭',
@@ -193,5 +193,6 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.tabs.pinnedName': '{name}，已固定',
 	'fileOverlay.tabs.previewName': '{name}，预览',
 	'fileOverlay.tabs.previewPath': '{path}（预览）',
+	'fileOverlay.tabs.readonly': '只读',
 	'fileOverlay.tabs.untitledName': 'Untitled-{number}',
 } as const satisfies Readonly<Record<FileOverlayMessageId, string>>;

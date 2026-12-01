@@ -10,10 +10,12 @@ import {
 	useFileOverlayHostPlatform,
 } from '../../../../../../contexts/file-overlay-host-store';
 import styles from './FileTab.module.css';
+import { useAltOverFileTab } from './hooks/useAltOverFileTab';
+import { useFileTabGitDecoration } from './hooks/useFileTabGitDecoration';
 
 interface FileTabProps {
 	readonly active: boolean;
-	/** Its file is gone from disk, which strikes the label through in the error color. */
+	/** Its file is gone from disk, which strikes the label through, in the error color unless Git has one. */
 	readonly deleted: boolean;
 	/** The folders that tell the tab from another showing the same name; empty when none do. */
 	readonly description: string;
@@ -22,6 +24,8 @@ interface FileTabProps {
 	readonly fileName: string;
 	/** The whole path of the file whose icon the tab shows. */
 	readonly filePath: string;
+	/** The path of the file the tab edits, which Git decorates; null for none. */
+	readonly gitPath: string | null;
 	/** VS Code's icon of a multi-diff, a Markdown preview or a search editor, in place of the file's. */
 	readonly icon: 'diff-multiple' | 'preview' | 'search' | null;
 	readonly name: string;
@@ -33,12 +37,23 @@ interface FileTabProps {
 	 */
 	readonly path: string;
 	readonly preview: boolean;
+	/** It shows a version of a file that cannot be edited, which a lock marks. */
+	readonly readonly: boolean;
 	readonly sticky: boolean;
 	readonly tabId: string;
 	readonly unsaved: boolean;
 	/** Called as the tab leaves the row while it holds the focus. */
 	readonly onLeaveWithFocus: () => void;
 }
+
+/** What the tab's button does, by its glyph. */
+type FileTabActionKind = 'close' | 'close-all' | 'pin';
+
+const FILE_TAB_ACTION_LABELS = {
+	close: fileOverlayMessages.close,
+	'close-all': fileOverlayMessages.tabMenuCloseOthers,
+	pin: fileOverlayMessages.unpin,
+} as const;
 
 /** Whether a press began on the tab's own button, which handles it instead of the tab. */
 function pressedAction(target: EventTarget): boolean {
@@ -49,9 +64,12 @@ function pressedAction(target: EventTarget): boolean {
  * One file tab, which behaves as VS Code's tabs do. A press shows it at once, except a Control-press
  * on a Mac, which asks for its menu, and a touch, which shows it on release so that a swipe can
  * scroll the row. A click gives the content the keys, which a touch leaves where they are. A middle click closes it unless it is sticky, and a double-click keeps a preview
- * tab. Its button closes it, or unpins a sticky tab; the dot of unsaved edits stands in the button's
- * place until the pointer reaches the button. A file gone from disk shows as VS Code decorates an
- * orphaned file: struck through in the error color, its tooltip adding that it was deleted.
+ * tab. Its button closes it, or unpins a sticky tab; while Alt is held with the pointer over the tab,
+ * the button closes the others instead. The dot of unsaved edits stands in the button's place until
+ * the pointer reaches the button. Its name and a letter after it take the color of its file's change
+ * in Git, as the Explorer's row does, and a lock marks a version that cannot be edited. A file gone
+ * from disk shows as VS Code decorates an orphaned file: struck through, in the error color unless Git
+ * has one. The tooltip says each after the path.
  */
 export function FileTab({
 	active,
@@ -60,11 +78,13 @@ export function FileTab({
 	domId,
 	fileName,
 	filePath,
+	gitPath,
 	icon,
 	name,
 	panelId,
 	path,
 	preview,
+	readonly,
 	sticky,
 	tabId,
 	unsaved,
@@ -76,6 +96,8 @@ export function FileTab({
 	const platform = useFileOverlayHostPlatform();
 	const tabReference = useRef<HTMLDivElement>(null);
 	const pointerType = useRef('mouse');
+	const git = useFileTabGitDecoration(gitPath);
+	const closesOthers = useAltOverFileTab(tabReference) && !sticky;
 	useLayoutEffect(() => {
 		const tab = tabReference.current;
 		// A leaving tab is still in the document while its layout Effects clean up.
@@ -107,6 +129,7 @@ export function FileTab({
 	});
 	const onAction = useMemoizedFn(() => {
 		if (sticky) commands.unpinTab(tabId, 'button');
+		else if (closesOthers) commands.closeOtherTabs(tabId, 'button');
 		else commands.closeTab(tabId, 'button');
 	});
 	const label = description === '' ? name : `${name} ${description}`;
@@ -117,6 +140,13 @@ export function FileTab({
 	} else if (sticky) {
 		accessibleName = intl.formatMessage(fileOverlayMessages.pinnedTabName, { name: label });
 	}
+	let action: FileTabActionKind = 'close';
+	if (sticky) action = 'pin';
+	else if (closesOthers) action = 'close-all';
+	const notes = new Set<string>();
+	if (git !== null && git.tooltip !== '') notes.add(git.tooltip);
+	if (deleted) notes.add(intl.formatMessage(fileOverlayMessages.deletedTab));
+	if (readonly) notes.add(intl.formatMessage(fileOverlayMessages.readonlyTab));
 	const title = preview ? intl.formatMessage(fileOverlayMessages.previewTabPath, { path }) : path;
 	return (
 		// It stands over the content below the tab, so it gives way to the pointer as VS Code's hover
@@ -134,6 +164,7 @@ export function FileTab({
 						className={styles['tab']}
 						data-active={active ? '' : undefined}
 						data-deleted={deleted ? '' : undefined}
+						data-git-color={git?.color}
 						data-preview={preview ? '' : undefined}
 						data-slot='file-tab'
 						data-sticky={sticky ? '' : undefined}
@@ -159,33 +190,41 @@ export function FileTab({
 					<span>{name}</span>
 					{description === '' ? null : <span className={styles['description']}>{description}</span>}
 				</span>
+				{git === null || git.letter === '' ? null : (
+					<span className={styles['mark']}>{git.letter}</span>
+				)}
+				{readonly ? (
+					<span className={styles['mark']}>
+						<ProductIcon name='lock-small' />
+					</span>
+				) : null}
 				<FileTabAction
-					label={intl.formatMessage(sticky ? fileOverlayMessages.unpin : fileOverlayMessages.close)}
-					sticky={sticky}
+					kind={action}
+					label={intl.formatMessage(FILE_TAB_ACTION_LABELS[action])}
 					unsaved={unsaved}
 					onPress={onAction}
 				/>
 			</TooltipTrigger>
 			<TooltipContent align='start' className={styles['path']} side='bottom'>
-				{deleted ? intl.formatMessage(fileOverlayMessages.deletedTabPath, { title }) : title}
+				{[title, ...notes].join(' • ')}
 			</TooltipContent>
 		</Tooltip>
 	);
 }
 
 interface FileTabActionProps {
+	readonly kind: FileTabActionKind;
 	readonly label: string;
-	readonly sticky: boolean;
 	readonly unsaved: boolean;
 	readonly onPress: () => void;
 }
 
 /**
- * The tab's close button, or its unpin button while it is sticky. It never takes the focus, as the
- * Tab Strip's close button does not, so a press leaves the keys where they were.
+ * The tab's close button, its unpin button while it is sticky, or Close Others while Alt is held. It
+ * never takes the focus, as the Tab Strip's close button does not, so a press leaves the keys where
+ * they were.
  */
-function FileTabAction({ label, sticky, unsaved, onPress }: FileTabActionProps): ReactNode {
-	const glyph = sticky ? 'pin' : 'close';
+function FileTabAction({ kind, label, unsaved, onPress }: FileTabActionProps): ReactNode {
 	return (
 		<button
 			aria-label={label}
@@ -199,14 +238,14 @@ function FileTabAction({ label, sticky, unsaved, onPress }: FileTabActionProps):
 			{unsaved ? (
 				<>
 					<span className={styles['restGlyph']}>
-						<ProductIcon name={sticky ? 'pin-unsaved' : 'unsaved'} />
+						<ProductIcon name={kind === 'pin' ? 'pin-unsaved' : 'unsaved'} />
 					</span>
 					<span className={styles['hoverGlyph']}>
-						<ProductIcon name={glyph} />
+						<ProductIcon name={kind} />
 					</span>
 				</>
 			) : (
-				<ProductIcon name={glyph} />
+				<ProductIcon name={kind} />
 			)}
 		</button>
 	);

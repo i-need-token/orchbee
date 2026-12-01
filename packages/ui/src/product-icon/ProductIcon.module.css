@@ -75,6 +75,10 @@
 	composes: codicon-close from global;
 }
 
+.closeAll {
+	composes: codicon-close-all from global;
+}
+
 .cloud {
 	composes: codicon-cloud from global;
 }
@@ -221,6 +225,10 @@
 
 .loading {
 	composes: codicon-loading from global;
+}
+
+.lockSmall {
+	composes: codicon-lock-small from global;
 }
 
 .machine {

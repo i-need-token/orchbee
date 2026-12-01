@@ -41,6 +41,7 @@ export function FileOverlayHost({
 	fileBarPosition,
 	focusTerminal,
 	frameDrop,
+	gitDecorations,
 	movePip,
 	pipPosition,
 	platform,
@@ -68,6 +69,7 @@ export function FileOverlayHost({
 			editor={editor}
 			focusRequest={focusRequest}
 			focusTerminal={focusTerminal}
+			gitDecorations={gitDecorations}
 			platform={platform}
 			renderBlame={renderBlame}
 			replacePreviews={replacePreviews}

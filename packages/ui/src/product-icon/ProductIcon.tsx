@@ -23,6 +23,7 @@ export type ProductIconName =
 	| 'circle-outline'
 	| 'clear-all'
 	| 'close'
+	| 'close-all'
 	| 'cloud'
 	| 'cloud-upload'
 	| 'collapse-all'
@@ -60,6 +61,7 @@ export type ProductIconName =
 	| 'list-flat'
 	| 'list-selection'
 	| 'loading'
+	| 'lock-small'
 	| 'machine'
 	| 'map'
 	| 'more-vertical'
@@ -138,6 +140,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'circle-outline' && styles['circleOutline'],
 				name === 'clear-all' && styles['clearAll'],
 				name === 'close' && styles['close'],
+				name === 'close-all' && styles['closeAll'],
 				name === 'cloud' && styles['cloud'],
 				name === 'cloud-upload' && styles['cloudUpload'],
 				name === 'collapse-all' && styles['collapseAll'],
@@ -175,6 +178,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'list-flat' && styles['listFlat'],
 				name === 'list-selection' && styles['listSelection'],
 				name === 'loading' && styles['loading'],
+				name === 'lock-small' && styles['lockSmall'],
 				name === 'machine' && styles['machine'],
 				name === 'map' && styles['map'],
 				name === 'more-vertical' && styles['moreVertical'],
