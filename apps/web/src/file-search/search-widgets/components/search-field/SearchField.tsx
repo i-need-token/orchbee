@@ -28,8 +28,8 @@ interface SearchFieldBaseProps {
 	readonly placeholder: string;
 	/** The placeholder shows only while the box has focus. */
 	readonly placeholderOnFocus?: boolean | undefined;
-	/** The toggles inside the box's end, one of them or three. */
-	readonly toggles?: { readonly content: ReactNode; readonly count: 1 | 3 } | undefined;
+	/** The toggles inside the box's end, up to three of them. */
+	readonly toggles?: { readonly content: ReactNode; readonly count: 1 | 2 | 3 } | undefined;
 	readonly value: string;
 }
 

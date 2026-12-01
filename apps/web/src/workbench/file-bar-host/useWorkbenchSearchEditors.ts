@@ -64,6 +64,8 @@ interface WorkbenchSearchEditorsView {
 
 type SearchEditorOpenCommand = keyof typeof SEARCH_EDITOR_OPEN_ACTION_IDS;
 
+type SearchViewState = NonNullable<SearchViews['current']>['search']['state'];
+
 // VS Code parity: search.action.openNewEditor, search.action.openNewEditorFromView,
 // search.action.openEditor, search.action.openInEditor and search.action.openNewEditorToSide.
 const COMMANDS: readonly {
@@ -158,6 +160,9 @@ export function useWorkbenchSearchEditors({
 		pattern,
 	});
 	const searchOfView = () => searchViews?.current?.search.state ?? null;
+	/** What a search editor takes of what the view keeps its search to: it cannot keep to changed files. */
+	const onlyOfView = ({ input: { only } }: SearchViewState): FileTabSearch['only'] =>
+		only === 'open-editors' ? only : null;
 	const run = useMemoizedFn((command: SearchEditorOpenCommand): void => {
 		if (workspaceId === null) return;
 		const selected = searchSeed()?.text ?? '';
@@ -172,7 +177,12 @@ export function useWorkbenchSearchEditors({
 					...newSearch(selected),
 					...(view === null
 						? {}
-						: { ...view.input, pattern: selected, showDetails: searchNeedsDetails(view.input) }),
+						: {
+								...view.input,
+								only: onlyOfView(view),
+								pattern: selected,
+								showDetails: searchNeedsDetails(view.input),
+							}),
 				});
 				break;
 			case 'open':
@@ -181,7 +191,7 @@ export function useWorkbenchSearchEditors({
 			case 'openResults': {
 				if (view === null || view.searched === null) return;
 				const { excludes, includes } = view.input;
-				const search = { ...view.searched, excludes, includes };
+				const search = { ...view.searched, excludes, includes, only: onlyOfView(view) };
 				openNew(workspaceId, {
 					...search,
 					contextLines: DEFAULT_CONTEXT_LINES,

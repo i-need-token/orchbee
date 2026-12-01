@@ -17,3 +17,8 @@
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-text-primary);
 }
+
+.root[aria-disabled='true'] {
+	background: none;
+	color: var(--ob-sys-color-icon-disabled);
+}

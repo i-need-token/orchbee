@@ -11,6 +11,11 @@ function stars(count: 1 | 2, last = false): string {
 	return `(?:${PATH}|${NO_PATH}+${PATH}${last ? `|${PATH}${NO_PATH}+` : ''})*?`;
 }
 
+/** VS Code's `escapeGlobPattern`: a glob that matches the path's own characters. */
+export function escapeSearchGlob(path: string): string {
+	return path.replaceAll(/[?*[\]]/gu, '[$&]');
+}
+
 /** Splits a glob at `separator`, except inside braces and brackets, dropping an empty end. */
 export function splitSearchGlobs(pattern: string, separator: string): string[] {
 	const parts: string[] = [];

@@ -18,6 +18,7 @@ export const EMPTY_SEARCH_VIEW_BOXES: SearchViewBoxes = {
 		caseSensitive: false,
 		excludes: '',
 		includes: '',
+		only: null,
 		pattern: '',
 		regex: false,
 		useExcludeSettings: true,

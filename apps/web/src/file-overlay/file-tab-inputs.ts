@@ -186,6 +186,8 @@ export interface FileTabSearch {
 	readonly excludes: string;
 	/** The files to include box, comma separated. */
 	readonly includes: string;
+	/** Search only in Open Editors. */
+	readonly only: 'open-editors' | null;
 	readonly pattern: string;
 	readonly regex: boolean;
 	/** Whether files to include and files to exclude show. */

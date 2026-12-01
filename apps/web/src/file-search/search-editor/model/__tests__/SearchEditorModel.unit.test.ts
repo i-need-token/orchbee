@@ -22,7 +22,7 @@ function searchEditor(pattern: string) {
 	const model = new SearchEditorModel({
 		histories: searchBoxHistories(),
 		hold: { release: () => undefined, session },
-		openTexts: () => [],
+		openTexts: () => ({ files: () => [], list: () => [], subscribe: () => () => undefined }),
 		search: { ...DEFAULT_SEARCH_EDITOR_CONFIG, pattern },
 		texts: () => ({
 			limitHit: 'limit',

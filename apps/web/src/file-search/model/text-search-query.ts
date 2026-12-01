@@ -1,11 +1,13 @@
 import {
 	filePathKey,
+	filePathParent,
 	isFilePathWithin,
+	relativeFilePath,
 	type FilePathRules,
 	type FileTextQuery,
 } from '../../file-session';
 import { FILE_SEARCH_DEFAULT_EXCLUDES } from './file-search-excludes';
-import { compileSearchGlobs, splitSearchGlobs } from './search-globs';
+import { compileSearchGlobs, escapeSearchGlob, splitSearchGlobs } from './search-globs';
 
 /** What the Search view's boxes and toggles hold. */
 export interface TextSearchInput {
@@ -14,6 +16,11 @@ export interface TextSearchInput {
 	readonly excludes: string;
 	/** The files to include box, comma separated. */
 	readonly includes: string;
+	/**
+	 * What Search only in Changed Files and Search only in Open Editors, of which one at most is on,
+	 * keep the search to, among the files the boxes name; null for all of those.
+	 */
+	readonly only: 'changed-files' | 'open-editors' | null;
 	readonly pattern: string;
 	readonly regex: boolean;
 	/** Use Exclude Settings and Ignore Files. */
@@ -25,7 +32,10 @@ export interface TextSearchInput {
 export interface TextSearchPlan {
 	/** Whether a file the backend does not search for it, such as an open tab, belongs to it. */
 	readonly admits: (path: string) => boolean;
-	/** The backend's query, whose folders an exclude may leave empty, so only open files are searched. */
+	/**
+	 * The backend's query, whose folders an exclude or the files searched only may leave empty, so only
+	 * open files are searched.
+	 */
 	readonly query: FileTextQuery;
 }
 
@@ -154,6 +164,29 @@ function relativePath(folder: string, path: string): string {
 }
 
 /**
+ * The folders to search for files alone, as VS Code's query builder finds them: the root for those
+ * below it, and otherwise each file's own, with a glob for each file. No glob escapes a brace, so any
+ * character takes its place.
+ */
+function foldersOf(
+	files: readonly string[],
+	root: string,
+	rules: FilePathRules,
+): FileTextQuery['folders'] {
+	const folders = new Map<string, { readonly includes: string[]; readonly path: string }>();
+	for (const file of files) {
+		const path = isFilePathWithin(file, root, rules) ? root : filePathParent(file, rules);
+		if (path === null) continue;
+		const key = filePathKey(path, rules);
+		const folder = folders.get(key) ?? { includes: [], path };
+		folders.set(key, folder);
+		const relative = relativeFilePath(file, path, rules).split(rules.separator).join('/');
+		folder.includes.push(escapeSearchGlob(relative).replaceAll(/[{}]/gu, '?'));
+	}
+	return [...folders.values()];
+}
+
+/**
  * Whether the pattern spans lines, as VS Code's query builder decides: it holds a line break, or as a
  * regular expression an `\n`, `\r` or `\W`.
  */
@@ -174,12 +207,15 @@ function spansLines(pattern: string, regex: boolean): boolean {
  * settings: the includes' and excludes' globs widened to match anywhere, their folders searched in
  * place of the root, the default excludes and ignore files while Use Exclude Settings and Ignore
  * Files is on, links followed, a 20,000 result bound and one-line previews. Ignore files above the
- * root are left to the backend, which reads those up to the top of the Git working tree.
+ * root are left to the backend, which reads those up to the top of the Git working tree. With `files`
+ * the search reads only those of them the boxes name, whatever the exclude settings and ignore files
+ * say, as VS Code searches only changed files or open editors.
  */
 export function planTextSearch(
 	input: TextSearchInput,
 	root: string,
 	rules: FilePathRules,
+	files: readonly string[] | null,
 ): TextSearchPlan {
 	const include = parseBox(input.includes, root, rules);
 	const exclude = parseBox(input.excludes, root, rules);
@@ -217,27 +253,37 @@ export function planTextSearch(
 				(matches === null || matches(relativePath(folder, path))),
 		);
 	};
+	const query: FileTextQuery = {
+		caseSensitive: input.caseSensitive,
+		context: 0,
+		excludes: [
+			...(input.useExcludeSettings ? FILE_SEARCH_DEFAULT_EXCLUDES : []),
+			...userExcludes,
+			...folderExcludes,
+		],
+		folders,
+		followSymlinks: true,
+		includes: include.globs,
+		maxResults: MAXIMUM_RESULTS,
+		multiline: spansLines(input.pattern, input.regex),
+		pattern: input.pattern,
+		preview: { charsPerLine: input.regex ? 10_000 : 1000, matchLines: 1 },
+		regex: input.regex,
+		useIgnoreFiles: input.useExcludeSettings,
+		useParentIgnoreFiles: false,
+		wholeWord: input.wholeWord,
+	};
+	if (files === null) return { admits, query };
+	const searched = files.filter(admits);
+	const keys = new Set(searched.map((file) => filePathKey(file, rules)));
 	return {
-		admits,
+		admits: (path) => keys.has(filePathKey(path, rules)),
 		query: {
-			caseSensitive: input.caseSensitive,
-			context: 0,
-			excludes: [
-				...(input.useExcludeSettings ? FILE_SEARCH_DEFAULT_EXCLUDES : []),
-				...userExcludes,
-				...folderExcludes,
-			],
-			folders,
-			followSymlinks: true,
-			includes: include.globs,
-			maxResults: MAXIMUM_RESULTS,
-			multiline: spansLines(input.pattern, input.regex),
-			pattern: input.pattern,
-			preview: { charsPerLine: input.regex ? 10_000 : 1000, matchLines: 1 },
-			regex: input.regex,
-			useIgnoreFiles: input.useExcludeSettings,
-			useParentIgnoreFiles: false,
-			wholeWord: input.wholeWord,
+			...query,
+			excludes: [],
+			folders: foldersOf(searched, root, rules),
+			includes: [],
+			useIgnoreFiles: false,
 		},
 	};
 }

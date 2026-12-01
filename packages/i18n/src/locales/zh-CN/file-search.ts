@@ -82,6 +82,14 @@ export const zhCNFileSearchMessages = {
 	'fileSearch.view.matchRow': '“{text}”在第 {column} 列找到 {match}',
 	'fileSearch.view.matchWholeWord': '全字匹配',
 	'fileSearch.view.moreLines': '+ 另外 {count} 行',
+	'fileSearch.view.noOpenEditorResults':
+		'在打开的编辑器中未找到结果。请检查配置的排除项和 gitignore 文件',
+	'fileSearch.view.noOpenEditorResultsExcludes':
+		'在打开的编辑器中排除“{excludes}”后未找到结果 - <again>在所有文件中再次搜索</again>',
+	'fileSearch.view.noOpenEditorResultsIncludes':
+		'在匹配“{includes}”的打开的编辑器中未找到结果 - <again>在所有文件中再次搜索</again>',
+	'fileSearch.view.noOpenEditorResultsIncludesExcludes':
+		'在匹配“{includes}”的打开的编辑器中未找到结果（已排除“{excludes}”） - <again>在所有文件中再次搜索</again>',
 	'fileSearch.view.noResults': '未找到结果。请检查配置的排除项和 gitignore 文件',
 	'fileSearch.view.noResultsExcludes':
 		'排除“{excludes}”后未找到结果 - <again>在所有文件中再次搜索</again>',
@@ -90,6 +98,8 @@ export const zhCNFileSearchMessages = {
 	'fileSearch.view.noResultsIncludesExcludes':
 		'在“{includes}”中未找到结果（已排除“{excludes}”） - <again>在所有文件中再次搜索</again>',
 	'fileSearch.view.omittedLongLines': '有 {count} 个匹配行太长，未显示。',
+	'fileSearch.view.onlyChangedFiles': '仅在已更改的文件中搜索（源代码管理）',
+	'fileSearch.view.onlyOpenEditors': '仅在打开的编辑器中搜索',
 	'fileSearch.view.otherFiles': '其他文件',
 	'fileSearch.view.otherFilesRow': '搜索的文件夹以外有 {count} 个匹配项，搜索结果',
 	'fileSearch.view.preserveCase': '保留大小写',
@@ -114,7 +124,10 @@ export const zhCNFileSearchMessages = {
 	'fileSearch.view.resultCount': '{files} 个文件中有 {results} 个结果',
 	'fileSearch.view.resultCountExcludesDisabled':
 		'{count} - 已停用排除设置和忽略文件（<enable>启用</enable>）',
+	'fileSearch.view.resultCountOnlyOpenEditors':
+		'{count} - 仅在打开的文件中搜索（<disable>停用</disable>）',
 	'fileSearch.view.searchFailed': '无法搜索文件。',
+	'fileSearch.view.searchInWorkspace': '在整个工作区中搜索',
 	'fileSearch.view.searchInput': '搜索',
 	'fileSearch.view.searchReturned': '搜索返回了 {files} 个文件中的 {results} 个结果',
 	'fileSearch.view.searchUnavailable': '无法搜索：这台机器上 Orchbee 自带的搜索工具缺失或已损坏。',

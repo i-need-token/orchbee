@@ -198,6 +198,7 @@ export function FileBarColumn({
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
 							activeFile={activeFile}
+							changes={changes !== null && changes > 0}
 							editors={searchEditors}
 							find={searchFind}
 							gitDecorations={gitDecorations}

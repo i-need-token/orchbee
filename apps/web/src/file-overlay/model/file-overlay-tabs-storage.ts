@@ -80,6 +80,7 @@ const StoredSearchSchema = z.strictObject({
 	contextLines: z.number().int().min(0),
 	excludes: StoredSearchTextSchema,
 	includes: StoredSearchTextSchema,
+	only: z.literal('open-editors').nullable().default(null),
 	pattern: StoredSearchTextSchema,
 	regex: z.boolean(),
 	showDetails: z.boolean(),

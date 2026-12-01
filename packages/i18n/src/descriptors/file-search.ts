@@ -331,6 +331,22 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.view.moreLines',
 		"Tooltip of the mark after a match in the Search view's results that spans lines: how many lines it reaches past its first, as VS Code words it.",
 	),
+	viewNoOpenEditorResults: message(
+		'fileSearch.view.noOpenEditorResults',
+		'Shown in the Search view when a search kept to the open editors found nothing; the default exclusions and ignore files such as .gitignore may have left files out. Editors are the tabs that show files.',
+	),
+	viewNoOpenEditorResultsExcludes: message(
+		'fileSearch.view.noOpenEditorResultsExcludes',
+		'Shown in the Search view when a search kept to the open editors left files out and found nothing. The tagged words are a link that searches every file; keep the tags around their translation.',
+	),
+	viewNoOpenEditorResultsIncludes: message(
+		'fileSearch.view.noOpenEditorResultsIncludes',
+		'Shown in the Search view when a search kept to some of the open editors and found nothing. The tagged words are a link that searches every file; keep the tags around their translation.',
+	),
+	viewNoOpenEditorResultsIncludesExcludes: message(
+		'fileSearch.view.noOpenEditorResultsIncludesExcludes',
+		'Shown in the Search view when a search kept to some of the open editors, left others out and found nothing. The tagged words are a link that searches every file; keep the tags around their translation.',
+	),
 	viewNoResults: message(
 		'fileSearch.view.noResults',
 		'Shown in the Search view when a search with no files to include or exclude found nothing; ignore files such as .gitignore and the default exclusions may have left files out.',
@@ -350,6 +366,14 @@ export const fileSearchMessages = defineMessages({
 	viewOmittedLongLines: message(
 		'fileSearch.view.omittedLongLines',
 		'Warning in the Search view when matched lines were too long for the search to carry, so their matches do not show.',
+	),
+	viewOnlyChangedFiles: message(
+		'fileSearch.view.onlyChangedFiles',
+		'Toggle in the Search view box for included files that keeps the search to the files Source Control lists changes of, as VS Code names it.',
+	),
+	viewOnlyOpenEditors: message(
+		'fileSearch.view.onlyOpenEditors',
+		'Toggle in the Search view box for included files that keeps the search to the files open in tabs, as VS Code names it.',
 	),
 	viewOtherFiles: message(
 		'fileSearch.view.otherFiles',
@@ -435,6 +459,10 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.view.resultCountExcludesDisabled',
 		"The Search view's count of what a search found, while it uses no exclude settings or ignore files such as .gitignore. The tagged word is a link that turns them back on; keep the tags around its translation.",
 	),
+	viewResultCountOnlyOpenEditors: message(
+		'fileSearch.view.resultCountOnlyOpenEditors',
+		'The count of what a search found, as the Search view shows it while the search is kept to the open editors. The tagged word is a link that searches every file again; keep the tags around its translation.',
+	),
 	viewSearchFailed: message(
 		'fileSearch.view.searchFailed',
 		'Shown in the Search view when a search failed, as when the machine holding the files cannot be reached.',
@@ -442,6 +470,10 @@ export const fileSearchMessages = defineMessages({
 	viewSearchInput: message(
 		'fileSearch.view.searchInput',
 		"Placeholder and accessible name of the Search view's box for the text to find, as VS Code words it.",
+	),
+	viewSearchInWorkspace: message(
+		'fileSearch.view.searchInWorkspace',
+		'Tooltip of the link in the Search view that stops keeping the search to the open editors, as VS Code words it.',
 	),
 	viewSearchReturned: message(
 		'fileSearch.view.searchReturned',

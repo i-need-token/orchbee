@@ -23,7 +23,7 @@ import {
 	typedPatternDelay,
 	type SearchedBoxHistories,
 } from '../../model';
-import { searchOpenTexts, type FileSearchOpenText } from '../../text-search';
+import { searchOpenTexts, type FileSearchOpenTexts } from '../../text-search';
 import {
 	sameSearchEditorConfig,
 	searchEditorBoxes,
@@ -85,8 +85,8 @@ interface SearchEditorModelOptions {
 	readonly histories: SearchedBoxHistories;
 	/** Holds the Workspace's file session while the editor is open. */
 	readonly hold: FileSessionHold;
-	/** The open tabs' text of the Workspace, read as each search starts. */
-	readonly openTexts: () => readonly FileSearchOpenText[];
+	/** The open tabs of the Workspace and their text, read as each search starts. */
+	readonly openTexts: () => FileSearchOpenTexts;
 	/** What the editor searches for as it opens. */
 	readonly search: FileTabSearch;
 	/** The words of its results, in the interface's language. */
@@ -133,7 +133,7 @@ export class SearchEditorModel {
 	readonly histories: SearchedBoxHistories;
 	readonly #hold: FileSessionHold;
 	readonly #listeners = new Set<() => void>();
-	readonly #openTexts: () => readonly FileSearchOpenText[];
+	readonly #openTexts: () => FileSearchOpenTexts;
 	readonly #texts: () => SearchEditorTexts;
 	readonly #unfollow: () => void;
 	readonly #waiting = new Set<() => void>();
@@ -472,7 +472,9 @@ export class SearchEditorModel {
 		const root = await this.#until(run, () => this.#root);
 		if (root === null) return null;
 		const { path, rules } = root;
-		const plan = planTextSearch(run.config, path ?? '', rules);
+		const openTexts = this.#openTexts();
+		const only = run.config.only === 'open-editors' ? openTexts.files() : null;
+		const plan = planTextSearch(run.config, path ?? '', rules, only);
 		const query: FileTextQuery = {
 			...plan.query,
 			context: Math.min(run.config.contextLines, MAXIMUM_CONTEXT_LINES),
@@ -480,7 +482,7 @@ export class SearchEditorModel {
 			preview: { charsPerLine: PREVIEW_LENGTH, matchLines: 1 },
 		};
 		const matches = new SearchEditorMatches(rules);
-		const open = searchOpenTexts(this.#openTexts(), query, plan.admits, rules);
+		const open = searchOpenTexts(openTexts.list(), query, plan.admits, rules);
 		matches.add(open.files);
 		let end = NOTHING_LEFT_OUT;
 		if (query.folders.length > 0) {

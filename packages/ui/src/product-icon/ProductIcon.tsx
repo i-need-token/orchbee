@@ -15,6 +15,7 @@ export type ProductIconName =
 	| 'arrow-swap'
 	| 'arrow-up'
 	| 'bell'
+	| 'book'
 	| 'case-sensitive'
 	| 'clipboard'
 	| 'chevron-down'
@@ -35,6 +36,7 @@ export type ProductIconName =
 	| 'diff-multiple'
 	| 'discard'
 	| 'edit'
+	| 'edit-code'
 	| 'ellipsis'
 	| 'exclude'
 	| 'expand-all'
@@ -133,6 +135,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'arrow-swap' && styles['arrowSwap'],
 				name === 'arrow-up' && styles['arrowUp'],
 				name === 'bell' && styles['bell'],
+				name === 'book' && styles['book'],
 				name === 'case-sensitive' && styles['caseSensitive'],
 				name === 'clipboard' && styles['clipboard'],
 				name === 'chevron-down' && styles['chevronDown'],
@@ -153,6 +156,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'diff-multiple' && styles['diffMultiple'],
 				name === 'discard' && styles['discard'],
 				name === 'edit' && styles['edit'],
+				name === 'edit-code' && styles['editCode'],
 				name === 'ellipsis' && styles['ellipsis'],
 				name === 'exclude' && styles['exclude'],
 				name === 'expand-all' && styles['expandAll'],

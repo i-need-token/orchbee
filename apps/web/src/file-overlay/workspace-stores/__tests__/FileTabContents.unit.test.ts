@@ -82,6 +82,7 @@ const SEARCH_EDITOR = {
 		contextLines: 1,
 		excludes: '',
 		includes: '',
+		only: null,
 		pattern: 'a',
 		regex: false,
 		showDetails: false,

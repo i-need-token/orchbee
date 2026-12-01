@@ -84,6 +84,14 @@ export const enUSFileSearchMessages = {
 	'fileSearch.view.matchRow': '“{text}” at column {column} found {match}',
 	'fileSearch.view.matchWholeWord': 'Match Whole Word',
 	'fileSearch.view.moreLines': '+ {count} more lines',
+	'fileSearch.view.noOpenEditorResults':
+		'No results found in open editors. Review your configured exclusions and check your gitignore files',
+	'fileSearch.view.noOpenEditorResultsExcludes':
+		'No results found in open editors excluding “{excludes}” - <again>Search again in all files</again>',
+	'fileSearch.view.noOpenEditorResultsIncludes':
+		'No results found in open editors matching “{includes}” - <again>Search again in all files</again>',
+	'fileSearch.view.noOpenEditorResultsIncludesExcludes':
+		'No results found in open editors matching “{includes}” excluding “{excludes}” - <again>Search again in all files</again>',
 	'fileSearch.view.noResults':
 		'No results found. Review your configured exclusions and check your gitignore files',
 	'fileSearch.view.noResultsExcludes':
@@ -94,6 +102,8 @@ export const enUSFileSearchMessages = {
 		'No results found in “{includes}” excluding “{excludes}” - <again>Search again in all files</again>',
 	'fileSearch.view.omittedLongLines':
 		'{count, plural, one {# matched line was} other {# matched lines were}} too long to show and left out.',
+	'fileSearch.view.onlyChangedFiles': 'Search only in Changed Files (Source Control)',
+	'fileSearch.view.onlyOpenEditors': 'Search only in Open Editors',
 	'fileSearch.view.otherFiles': 'Other files',
 	'fileSearch.view.otherFilesRow': '{count} matches outside the searched folders, Search result',
 	'fileSearch.view.preserveCase': 'Preserve Case',
@@ -122,7 +132,10 @@ export const enUSFileSearchMessages = {
 		'{results, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}',
 	'fileSearch.view.resultCountExcludesDisabled':
 		'{count} - exclude settings and ignore files are disabled (<enable>enable</enable>)',
+	'fileSearch.view.resultCountOnlyOpenEditors':
+		'{count} - searching only in open files (<disable>disable</disable>)',
 	'fileSearch.view.searchFailed': 'The files could not be searched.',
+	'fileSearch.view.searchInWorkspace': 'Search in entire workspace',
 	'fileSearch.view.searchInput': 'Search',
 	'fileSearch.view.searchReturned': 'Search returned {results} results in {files} files',
 	'fileSearch.view.searchUnavailable':

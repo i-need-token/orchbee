@@ -23,6 +23,7 @@ export const FileTabEditsSchema = z.strictObject({
 				contextLines: z.number().int().min(0),
 				excludes: z.string(),
 				includes: z.string(),
+				only: z.literal('open-editors').nullable().default(null),
 				pattern: z.string(),
 				regex: z.boolean(),
 				showDetails: z.boolean(),

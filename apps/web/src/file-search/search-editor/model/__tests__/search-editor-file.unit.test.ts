@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { FileTabSearch } from '../../../../file-overlay';
 import { DEFAULT_SEARCH_EDITOR_CONFIG } from '../search-editor-config';
 import { readSearchEditorFile, writeSearchEditorFile } from '../search-editor-file';
 
@@ -7,11 +8,12 @@ const RESULTS = '1 result - 1 file\n\na.ts:\n  1: # Query: not a head\n';
 
 describe("a search editor's file", () => {
 	it("keeps the search above the results in VS Code's format", () => {
-		const config = {
+		const config: FileTabSearch = {
 			caseSensitive: true,
 			contextLines: 2,
 			excludes: '*.md',
 			includes: './src',
+			only: 'open-editors',
 			pattern: 'a\\b\nc',
 			regex: true,
 			showDetails: true,
@@ -21,7 +23,7 @@ describe("a search editor's file", () => {
 		const text = writeSearchEditorFile(config, RESULTS);
 		expect(text.split('\n').slice(0, 6)).toEqual([
 			String.raw`# Query: a\\b\nc`,
-			'# Flags: CaseSensitive WordMatch RegExp IgnoreExcludeSettings',
+			'# Flags: CaseSensitive WordMatch RegExp OpenEditors IgnoreExcludeSettings',
 			'# Including: ./src',
 			'# Excluding: *.md',
 			'# ContextLines: 2',

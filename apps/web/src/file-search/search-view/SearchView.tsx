@@ -61,6 +61,8 @@ export interface SearchViewProps {
 	readonly actionScope: ActionScope;
 	/** The file the overlay's active tab shows, which a replace opens its next match in; null for none. */
 	readonly activeFile: FileResource | null;
+	/** Whether Source Control lists changed files. */
+	readonly changes: boolean;
 	/** Opens search editors. */
 	readonly editors: SearchViewEditors;
 	/** The latest ask of a command outside the view, which the view takes once it can search. */
@@ -119,6 +121,7 @@ export function SearchView({
 	actionRuntime,
 	actionScope,
 	activeFile,
+	changes,
 	editors,
 	find,
 	gitDecorations,
@@ -323,11 +326,17 @@ export function SearchView({
 		focusSearchBox();
 	});
 	const searchAgainInAllFiles = useMemoizedFn(() => {
-		search?.update({ ...input, excludes: '', includes: '' }, 'now');
+		search?.update({ ...input, excludes: '', includes: '', only: null }, 'now');
 		focusSearchBox();
 	});
 	const enableExcludes = useMemoizedFn(() => {
+		setDetailsShown(true);
 		search?.update({ ...input, useExcludeSettings: true }, 'now');
+		focusSearchBox();
+	});
+	const searchInWorkspace = useMemoizedFn(() => {
+		setDetailsShown(true);
+		search?.update({ ...input, only: null }, 'now');
 		focusSearchBox();
 	});
 	// Escape in a box stops the running search, as VS Code's does, and otherwise returns the keys.
@@ -397,6 +406,7 @@ export function SearchView({
 				) : null}
 				<div className={styles['widgets']} onFocus={focus.onInputsFocus}>
 					<SearchInputs
+						changes={changes}
 						detailsShown={detailsShown}
 						error={state === null ? null : searchErrorText(intl, state)}
 						excludesBoxReference={excludesBoxReference}
@@ -426,6 +436,7 @@ export function SearchView({
 						onOpenInEditor={editors.openResults}
 						onSearchAgain={searchAgain}
 						onSearchAgainInAllFiles={searchAgainInAllFiles}
+						onSearchInWorkspace={searchInWorkspace}
 						openInEditorKey={shortcutLabelForAction(SEARCH_EDITOR_OPEN_ACTION_IDS.openResults)}
 						state={state}
 					/>

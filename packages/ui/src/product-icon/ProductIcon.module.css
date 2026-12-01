@@ -43,6 +43,10 @@
 	composes: codicon-bell from global;
 }
 
+.book {
+	composes: codicon-book from global;
+}
+
 .caseSensitive {
 	composes: codicon-case-sensitive from global;
 }
@@ -121,6 +125,10 @@
 
 .edit {
 	composes: codicon-edit from global;
+}
+
+.editCode {
+	composes: codicon-edit-code from global;
 }
 
 .ellipsis {

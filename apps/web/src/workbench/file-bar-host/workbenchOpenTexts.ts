@@ -35,6 +35,12 @@ export function workbenchOpenTexts({
 }: WorkbenchOpenTextsOptions): FileSearchOpenTexts {
 	const tabs = () => store.state.getState().tabs.tabs;
 	return {
+		// A comparison names no file, as VS Code's diff editor has no resource of its own.
+		files: () =>
+			tabs().flatMap(({ input }) => {
+				const file = input.kind === 'change' ? null : fileTabFile(input);
+				return file === null ? [] : [file.resource.path];
+			}),
 		list: () => {
 			const contents = peek();
 			if (contents === null) return [];

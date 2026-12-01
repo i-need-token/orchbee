@@ -70,6 +70,14 @@
 	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-2));
 }
 
+.root[data-toggles='2'] .box,
+.root[data-toggles='2'] .text,
+.root[data-toggles='2'] .growing::after {
+	padding-inline-end: calc(
+		2 * var(--ob-ref-size-control-xs) + var(--ob-ref-space-0-5) + var(--ob-ref-space-2)
+	);
+}
+
 .root[data-toggles='3'] .box,
 .root[data-toggles='3'] .text,
 .root[data-toggles='3'] .growing::after {

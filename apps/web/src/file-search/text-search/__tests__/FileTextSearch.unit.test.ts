@@ -9,6 +9,7 @@ import {
 	type FileWorkspaceSession,
 } from '../../../file-session';
 import type { TextSearchInput } from '../../model';
+import type { FileSearchChangedFiles } from '../file-search-changed-files';
 import { FileTextSearch, type TextSearchState, type TextSearchUndo } from '../FileTextSearch';
 import type { FileSearchOpenText } from '../searchOpenTexts';
 import { TextSearchReplaceUndo, type TextSearchUndoPrompt } from '../TextSearchReplaceUndo';
@@ -20,6 +21,7 @@ const INPUT: TextSearchInput = {
 	caseSensitive: false,
 	excludes: '',
 	includes: '',
+	only: null,
 	pattern: '',
 	regex: false,
 	useExcludeSettings: true,
@@ -106,11 +108,17 @@ function textSearch(
 	session: FileWorkspaceSession,
 	openTexts: readonly FileSearchOpenText[] = [],
 	undo: TextSearchUndo | null = null,
+	changedFiles: FileSearchChangedFiles = { list: () => [], subscribe: () => () => undefined },
 ): FileTextSearch {
 	const search = new FileTextSearch({
+		changedFiles,
 		dormant: false,
 		input: INPUT,
-		openTexts: { list: () => openTexts, subscribe: () => () => undefined },
+		openTexts: {
+			files: () => openTexts.map(({ resource }) => resource.path),
+			list: () => openTexts,
+			subscribe: () => () => undefined,
+		},
 		replace: { pattern: '', preserveCase: false, shown: false },
 		session,
 		undo,
@@ -291,6 +299,44 @@ describe('FileTextSearch', () => {
 		await settle(250);
 		expect(Object.keys(shown(search.state))).toEqual(['/repo/a.ts', '/repo/lib/b.ts']);
 		expect(search.state).toMatchObject({ fileCount: 2, resultCount: 2 });
+		search.dispose();
+	});
+
+	it('searches the changed files once they are read and again as others change, until none is', async () => {
+		const { session } = machine();
+		const text = vi.spyOn(session.search, 'text');
+		const searched = () =>
+			text.mock.calls.map(([{ folders }]) => folders.flatMap(({ includes }) => includes));
+		let files: readonly string[] | null = null;
+		let changed: (() => void) | null = null;
+		const list = (next: readonly string[]): void => {
+			files = next;
+			changed?.();
+		};
+		const search = textSearch(session, [], null, {
+			list: () => files,
+			subscribe: (listener) => {
+				changed = listener;
+				return () => {
+					changed = null;
+				};
+			},
+		});
+		search.update({ ...INPUT, only: 'changed-files', pattern: 'alpha' }, 'now');
+		await settle(1000);
+		expect(searched()).toEqual([]);
+		list(['/repo/lib/b.ts', '/repo/c.ts']);
+		await settle(1000);
+		list(['/repo/lib/b.ts', '/repo/c.ts']);
+		list(['/repo/a.ts']);
+		await settle(1000);
+		expect(searched()).toEqual([['lib/b.ts', 'c.ts'], ['a.ts']]);
+		const { groups } = search.state;
+		list([]);
+		await settle(1000);
+		expect(search.state).toMatchObject({ groups, input: { only: null } });
+		expect(changed).toBeNull();
+		expect(text).toHaveBeenCalledTimes(2);
 		search.dispose();
 	});
 

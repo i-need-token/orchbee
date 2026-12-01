@@ -9,6 +9,7 @@ import {
 import {
 	FileTextSearch,
 	replacedTextPreview,
+	type FileSearchChangedFiles,
 	type FileSearchOpenTexts,
 	type TextSearchGroup,
 	type TextSearchState,
@@ -31,6 +32,8 @@ export interface SearchViewMemory {
 export interface SearchViewModelOptions {
 	/** Hears that the boxes changed. */
 	readonly changed: () => void;
+	/** The files Source Control lists changes of, which Search only in Changed Files searches. */
+	readonly changedFiles: FileSearchChangedFiles;
 	readonly fileOperations: SearchViewFileOperations;
 	/** What the view opens with. */
 	readonly memory: SearchViewMemory;
@@ -94,7 +97,14 @@ export class SearchViewModel {
 	#replaced: ReturnType<typeof setTimeout> | undefined;
 	#searched: ReturnType<typeof setTimeout> | undefined;
 
-	constructor({ changed, fileOperations, memory, openTexts, session }: SearchViewModelOptions) {
+	constructor({
+		changed,
+		changedFiles,
+		fileOperations,
+		memory,
+		openTexts,
+		session,
+	}: SearchViewModelOptions) {
 		const { workspaceId } = session;
 		const { boxes, dormant, histories } = memory;
 		this.histories = histories;
@@ -102,6 +112,7 @@ export class SearchViewModel {
 		this.#changed = changed;
 		this.#detailsShown = boxes.detailsShown;
 		this.search = new FileTextSearch({
+			changedFiles,
 			dormant,
 			input: boxes.input,
 			openTexts: openTexts(workspaceId),

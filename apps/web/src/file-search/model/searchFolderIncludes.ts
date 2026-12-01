@@ -1,9 +1,5 @@
 import type { FilePathRules } from '../../file-session';
-
-/** VS Code's `escapeGlobPattern`: a glob that matches the path's own characters. */
-function escapeGlob(path: string): string {
-	return path.replaceAll(/[?*[\]]/gu, '[$&]');
-}
+import { escapeSearchGlob } from './search-globs';
 
 /**
  * Files to include for a search in some folders, as VS Code names them in a folder opened on its
@@ -20,7 +16,7 @@ export function searchFolderIncludes(
 	for (const folder of folders) {
 		if (!folder.startsWith(prefix)) continue;
 		const relative = folder.slice(prefix.length).split(rules.separator).join('/');
-		if (relative !== '') includes.add(escapeGlob(`./${relative}`));
+		if (relative !== '') includes.add(escapeSearchGlob(`./${relative}`));
 	}
 	return [...includes].join(', ');
 }

@@ -22,6 +22,7 @@ import {
 	type TextSearchInput,
 	type TextSearchPlan,
 } from '../model';
+import type { FileSearchChangedFiles } from './file-search-changed-files';
 import { FoundFiles, type FoundResults } from './FoundFiles';
 import { OpenTextFollower } from './OpenTextFollower';
 import { replaceTextSearch } from './replaceTextSearch';
@@ -131,6 +132,8 @@ export interface TextSearchState extends FoundResults {
 }
 
 export interface FileTextSearchOptions {
+	/** The files Source Control lists changes of. */
+	readonly changedFiles: FileSearchChangedFiles;
 	/**
 	 * The boxes hold what an earlier run of the window left, which searches only once asked to, as VS
 	 * Code's view comes back without results.
@@ -183,6 +186,10 @@ function sameRoot(one: FileRoot | null, other: FileRoot): boolean {
 	return one.state === 'none' || other.state === 'none' || one.path === other.path;
 }
 
+function sameFiles(one: readonly string[], other: readonly string[]): boolean {
+	return one.length === other.length && one.every((file, index) => file === other[index]);
+}
+
 function rootPath(root: FileRoot | null): string | null {
 	return root === null || root.state === 'none' ? null : root.path;
 }
@@ -195,10 +202,12 @@ function rootPath(root: FileRoot | null): string | null {
  * results until the next search adds its first, shows what arrived every 80 ms, and searches again
  * when the root moves, at once while the view shows and once it shows otherwise. The results follow
  * the open tabs' edits and the files that are deleted, and while the view shows, the tabs highlight
- * them. It replaces as VS Code's Replace and Replace All do, and keeps each replace's change on the
- * Workspace's undo stack.
+ * them. While it searches only changed files, it searches again as other files are changed, and once
+ * none is, it no longer searches only those. It replaces as VS Code's Replace and Replace All do, and
+ * keeps each replace's change on the Workspace's undo stack.
  */
 export class FileTextSearch {
+	readonly #changedFiles: FileSearchChangedFiles;
 	readonly #follower: OpenTextFollower;
 	readonly #listeners = new Set<() => void>();
 	readonly #openTexts: FileSearchOpenTexts;
@@ -228,14 +237,19 @@ export class FileTextSearch {
 	#rootSettling: ReturnType<typeof setTimeout> | null = null;
 	#rules: FilePathRules | null = null;
 	#run: TextSearchRun | null = null;
+	/** The changed files the last search searched only; null where it searched others. */
+	#searchedChanges: readonly string[] | null = null;
 	/** The root the last search searched; undefined before the first. */
 	#searchedRoot: string | null | undefined = undefined;
 	#shown = false;
 	#state: TextSearchState;
-	/** A search asked before the root came, and whether it was typed. */
+	/** Stops following the changed files; null while they are not followed. */
+	#stopChanges: (() => void) | null = null;
+	/** A search asked before the root or the changed files came, and whether it was typed. */
 	#waiting: { readonly typed: boolean } | null = null;
 
 	constructor(options: FileTextSearchOptions) {
+		this.#changedFiles = options.changedFiles;
 		this.#openTexts = options.openTexts;
 		this.#session = options.session;
 		this.#undo = options.session.capabilities.has('files-edit') ? options.undo : null;
@@ -302,6 +316,7 @@ export class FileTextSearch {
 	update(input: TextSearchInput, trigger: TextSearchTrigger): void {
 		if (this.#disposed) return;
 		this.#publish({ ...this.#state, input, invalidRegex: searchRegexError(input) });
+		this.#followChanges();
 		this.#ask(trigger);
 	}
 
@@ -470,15 +485,18 @@ export class FileTextSearch {
 		if (this.#shown === shown) return;
 		this.#shown = shown;
 		this.#follower.highlight();
-		if (!shown || !this.#rerunWhenShown) return;
-		this.#rerunWhenShown = false;
-		this.#search(false);
+		this.#followChanges();
+		if (shown && this.#rerunWhenShown) {
+			this.#rerunWhenShown = false;
+			this.#search(false);
+		}
 	}
 
 	/** Stops searching, replacing and following the root. */
 	dispose(): void {
 		this.#disposed = true;
 		this.#unsubscribe();
+		this.#followChanges();
 		this.#cancelAsked();
 		if (this.#rootSettling !== null) clearTimeout(this.#rootSettling);
 		this.#stop();
@@ -551,6 +569,38 @@ export class FileTextSearch {
 		this.#rerunWhenShown = true;
 	}
 
+	/** Follows the changed files while the view shows and searches only those. */
+	#followChanges(): void {
+		const follows = !this.#disposed && this.#shown && this.#state.input.only === 'changed-files';
+		if (follows === (this.#stopChanges !== null)) return;
+		if (!follows) {
+			this.#stopChanges?.();
+			this.#stopChanges = null;
+			return;
+		}
+		this.#stopChanges = this.#changedFiles.subscribe(() => this.#followChanged());
+		this.#followChanged();
+	}
+
+	/**
+	 * Searches again once other files are changed. With none, VS Code's button turns itself off, and
+	 * what it found stays.
+	 */
+	#followChanged(): void {
+		if (this.#stopChanges === null) return;
+		const files = this.#changedFiles.list();
+		if (files === null) return;
+		if (files.length === 0) {
+			this.#waiting = null;
+			this.#publish({ ...this.#state, input: { ...this.#state.input, only: null } });
+			this.#followChanges();
+			return;
+		}
+		const searched = this.#searchedChanges;
+		if (this.#waiting !== null) this.#search(this.#waiting.typed);
+		else if (searched !== null && !sameFiles(files, searched)) this.#search(false);
+	}
+
 	/** The results without the files deleted, as VS Code's view drops them. */
 	#followDeleted(changes: readonly FileChange[]): void {
 		const deleted = changes.flatMap(({ path, type }) => (type === 'deleted' ? [path] : []));
@@ -606,14 +656,22 @@ export class FileTextSearch {
 			return;
 		}
 		if (searchRegexError(input) !== null) return;
-		if (rules === null || this.#root === null) {
+		const changes = input.only === 'changed-files' ? this.#changedFiles.list() : null;
+		if (
+			rules === null ||
+			this.#root === null ||
+			(input.only === 'changed-files' && changes === null)
+		) {
 			this.#waiting = { typed };
 			return;
 		}
+		this.#waiting = null;
+		this.#searchedChanges = changes;
 		const root = rootPath(this.#root);
 		this.#searchedRoot = root;
 		this.#rerunWhenShown = false;
-		const plan = planTextSearch(input, root ?? '', rules);
+		const files = input.only === 'open-editors' ? this.#openTexts.files() : changes;
+		const plan = planTextSearch(input, root ?? '', rules, files);
 		const start = (folders: FileTextQuery['folders']): void => {
 			this.#start(input, root, { ...plan, query: { ...plan.query, folders } }, typed, rules);
 		};
@@ -799,6 +857,8 @@ export class FileTextSearch {
 		this.#cancelAsked();
 		this.#stop();
 		this.#take(null);
+		this.#searchedChanges = null;
+		this.#waiting = null;
 		this.#publish({
 			...this.#state,
 			...NO_RESULTS,

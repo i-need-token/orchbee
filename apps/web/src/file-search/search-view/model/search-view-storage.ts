@@ -38,6 +38,7 @@ const StoredSearchViewsSchema = z.strictObject({
 					caseSensitive: z.boolean(),
 					excludes: StoredTextSchema,
 					includes: StoredTextSchema,
+					only: z.literal('open-editors').nullable().default(null),
 					pattern: StoredTextSchema,
 					regex: z.boolean(),
 					useExcludeSettings: z.boolean(),
@@ -162,6 +163,8 @@ export function writeSearchView(
 			caseSensitive: input.caseSensitive,
 			excludes: kept(input.excludes.trim()),
 			includes: kept(input.includes.trim()),
+			// VS Code keeps Search only in Open Editors alone.
+			only: input.only === 'open-editors' ? input.only : null,
 			pattern: kept(input.pattern),
 			regex: input.regex,
 			useExcludeSettings: input.useExcludeSettings,

@@ -11,7 +11,7 @@ import type {
 } from '../../file-overlay';
 import type { FileSessionHold } from '../../file-session';
 import type { SearchedBoxHistories } from '../model';
-import type { FileSearchOpenText } from '../text-search';
+import type { FileSearchOpenTexts } from '../text-search';
 import { SearchEditorView } from './components/search-editor-view/SearchEditorView';
 import { SearchEditorModel, searchEditorFileName } from './model';
 
@@ -24,8 +24,8 @@ interface SearchEditorOptions {
 	readonly intl: () => IntlShape;
 	/** Opens the file a place in the results shows. */
 	readonly openFile: FileOverlayOpenFile;
-	/** The open tabs' text of the Workspace, read as each search starts. */
-	readonly openTexts: () => readonly FileSearchOpenText[];
+	/** The open tabs of the Workspace and their text, read as each search starts. */
+	readonly openTexts: () => FileSearchOpenTexts;
 	/** What the editor searches for as it opens. */
 	readonly search: FileTabSearch;
 	/** The Workspace the editor searches. */

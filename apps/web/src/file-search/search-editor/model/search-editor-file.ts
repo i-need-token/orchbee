@@ -22,6 +22,7 @@ function headLines(config: FileTabSearch): string[] {
 		config.caseSensitive ? 'CaseSensitive' : null,
 		config.wholeWord ? 'WordMatch' : null,
 		config.regex ? 'RegExp' : null,
+		config.only === 'open-editors' ? 'OpenEditors' : null,
 		config.useExcludeSettings ? null : 'IgnoreExcludeSettings',
 	].filter((flag) => flag !== null);
 	if (flags.length > 0) lines.push(`# Flags: ${flags.join(' ')}`);
@@ -47,6 +48,7 @@ function readHead(lines: readonly string[]): FileTabSearch {
 				break;
 			case 'Flags':
 				config.caseSensitive = value.includes('CaseSensitive');
+				config.only = value.includes('OpenEditors') ? 'open-editors' : null;
 				config.regex = value.includes('RegExp');
 				config.useExcludeSettings = !value.includes('IgnoreExcludeSettings');
 				config.wholeWord = value.includes('WordMatch');

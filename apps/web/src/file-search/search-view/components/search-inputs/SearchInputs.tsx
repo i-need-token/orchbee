@@ -19,6 +19,8 @@ import styles from './SearchInputs.module.css';
 type SearchInputKey = 'caseSensitive' | 'preserveCase' | 'regex' | 'replaceAll' | 'wholeWord';
 
 interface SearchInputsProps {
+	/** Whether Source Control lists changed files, which Search only in Changed Files takes. */
+	readonly changes: boolean;
 	/** Whether files to include and files to exclude show, as Toggle Search Details turns them. */
 	readonly detailsShown: boolean;
 	/** Holds files to exclude, which the view's keys move to. */
@@ -56,15 +58,15 @@ interface SearchInputsProps {
  * VS Code's search widgets: Toggle Replace before the boxes, where the files can be written; the
  * search box with Match Case, Match Whole Word and Use Regular Expression inside its end; the replace
  * box it shows, with Preserve Case inside its end and Replace All after it; then Toggle Search
- * Details, which shows files to include and files to exclude, the latter with Use Exclude Settings
- * and Ignore Files inside it. Typing searches after VS Code's delay, a toggle at once, Enter in any
- * box at once, and Escape cancels a running search, except in the replace box, which it hides. Up and
- * Down go through what a box held before. A toggle the pointer pressed gives the keys back to its box,
- * as VS Code's find input does. While the replace box shows, Tab moves as VS Code's widget moves it:
- * from the search box to the replace box, from there to the search box's toggles, and from Use Regular
- * Expression to Preserve Case, and Shift+Tab back.
+ * Details, which shows files to include and files to exclude with their toggles. Typing searches after
+ * VS Code's delay, a toggle at once, Enter in any box at once, and Escape cancels a running search,
+ * except in the replace box, which it hides. Up and Down go through what a box held before. A toggle
+ * the pointer pressed gives the keys back to its box, as VS Code's find input does. While the replace
+ * box shows, Tab moves as VS Code's widget moves it: from the search box to the replace box, from there
+ * to the search box's toggles, and from Use Regular Expression to Preserve Case, and Shift+Tab back.
  */
 export function SearchInputs({
+	changes,
 	detailsShown,
 	error,
 	excludesBoxReference,
@@ -243,12 +245,16 @@ export function SearchInputs({
 			</div>
 			<div className={styles['details']} hidden={!detailsShown} id={`${id}-details`}>
 				<SearchPatternBoxes
+					changes={changes}
 					excludesBoxReference={excludesBoxReference}
 					histories={histories}
 					includesBoxReference={includesBoxReference}
 					input={input}
 					onChange={(change) => onChange({ ...input, ...change }, 'globs-typed')}
 					onKeyDown={onBoxKeyDown}
+					onOnlyChange={(only, event) =>
+						toggle({ ...input, only }, event, includesBoxReference.current)
+					}
 					onUseExcludeSettingsChange={(useExcludeSettings, event) =>
 						toggle({ ...input, useExcludeSettings }, event, excludesBoxReference.current)
 					}

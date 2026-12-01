@@ -13,36 +13,54 @@ interface SearchMessagesProps {
 	readonly onOpenInEditor: () => void;
 	/** VS Code's Search again after a cancelled search. */
 	readonly onSearchAgain: () => void;
-	/** VS Code's Search again in all files, which empties files to include and exclude and searches. */
+	/**
+	 * VS Code's Search again in all files, which empties files to include and exclude, no longer keeps to
+	 * changed files or open editors, and searches.
+	 */
 	readonly onSearchAgainInAllFiles: () => void;
+	/** VS Code's disable link, which no longer keeps to open editors and searches. */
+	readonly onSearchInWorkspace: () => void;
 	/** The key that opens the results in a search editor; undefined for none. */
 	readonly openInEditorKey: string | undefined;
 	readonly state: TextSearchState;
 }
 
 /** Which of VS Code's no-results messages the boxes a search read call for. */
-function noResultsMessage(searched: TextSearchInput): MessageDescriptor {
-	if (searched.includes !== '' && searched.excludes !== '') {
-		return fileSearchMessages.viewNoResultsIncludesExcludes;
+function noResultsMessage({ excludes, includes, only }: TextSearchInput): MessageDescriptor {
+	const open = only === 'open-editors';
+	if (includes !== '' && excludes !== '') {
+		return open
+			? fileSearchMessages.viewNoOpenEditorResultsIncludesExcludes
+			: fileSearchMessages.viewNoResultsIncludesExcludes;
 	}
-	if (searched.includes !== '') return fileSearchMessages.viewNoResultsIncludes;
-	if (searched.excludes !== '') return fileSearchMessages.viewNoResultsExcludes;
-	return fileSearchMessages.viewNoResults;
+	if (includes !== '') {
+		return open
+			? fileSearchMessages.viewNoOpenEditorResultsIncludes
+			: fileSearchMessages.viewNoResultsIncludes;
+	}
+	if (excludes !== '') {
+		return open
+			? fileSearchMessages.viewNoOpenEditorResultsExcludes
+			: fileSearchMessages.viewNoResultsExcludes;
+	}
+	return open ? fileSearchMessages.viewNoOpenEditorResults : fileSearchMessages.viewNoResults;
 }
 
 /**
  * VS Code's messages between the search widgets and the results: how many results the search found
- * while it finds any, whether it disregarded the exclude settings and ignore files, and the link that
- * opens them in a search editor, or, once it ends without any, that it found none or was cancelled,
- * with the link that searches again. A search that ends adds its warnings, and screen readers hear how
- * it ended, as VS Code announces it. Once rows are dismissed or replaced, only the count of what is
- * left stays. After Replace All, what it replaced shows alone until the next search.
+ * while it finds any, whether it disregarded the exclude settings and ignore files or kept to open
+ * editors, and the link that opens them in a search editor, or, once it ends without any, that it
+ * found none or was cancelled, with the link that searches again. A search that ends adds its warnings,
+ * and screen readers hear how it ended, as VS Code announces it. Once rows are dismissed or replaced,
+ * only the count of what is left stays. After Replace All, what it replaced shows alone until the next
+ * search.
  */
 export function SearchMessages({
 	onEnableExcludes,
 	onOpenInEditor,
 	onSearchAgain,
 	onSearchAgainInAllFiles,
+	onSearchInWorkspace,
 	openInEditorKey,
 	state,
 }: SearchMessagesProps): ReactNode {
@@ -66,25 +84,39 @@ export function SearchMessages({
 		);
 		announcement = head;
 	} else if (fileCount > 0) {
-		const count = intl.formatMessage(fileSearchMessages.viewResultCount, {
+		let count: ReactNode = intl.formatMessage(fileSearchMessages.viewResultCount, {
 			files: fileCount,
 			results: resultCount,
 		});
+		if (searched?.useExcludeSettings === false) {
+			count = intl.formatMessage(fileSearchMessages.viewResultCountExcludesDisabled, {
+				count,
+				enable: (chunks: readonly ReactNode[]) => (
+					<SearchLink
+						onPress={onEnableExcludes}
+						tooltip={intl.formatMessage(fileSearchMessages.viewUseExcludeSettings)}
+					>
+						{chunks}
+					</SearchLink>
+				),
+			});
+		}
+		if (searched?.only === 'open-editors') {
+			count = intl.formatMessage(fileSearchMessages.viewResultCountOnlyOpenEditors, {
+				count,
+				disable: (chunks: readonly ReactNode[]) => (
+					<SearchLink
+						onPress={onSearchInWorkspace}
+						tooltip={intl.formatMessage(fileSearchMessages.viewSearchInWorkspace)}
+					>
+						{chunks}
+					</SearchLink>
+				),
+			});
+		}
 		head = (
 			<>
-				{searched?.useExcludeSettings === false
-					? intl.formatMessage(fileSearchMessages.viewResultCountExcludesDisabled, {
-							count,
-							enable: (chunks: readonly ReactNode[]) => (
-								<SearchLink
-									onPress={onEnableExcludes}
-									tooltip={intl.formatMessage(fileSearchMessages.viewUseExcludeSettings)}
-								>
-									{chunks}
-								</SearchLink>
-							),
-						})
-					: count}
+				{count}
 				{' - '}
 				<SearchLink
 					keyLabel={openInEditorKey}

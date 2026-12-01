@@ -5,6 +5,7 @@ import type { TextSearchInput } from '../../model';
 export interface SearchEditorBoxes extends TextSearchInput {
 	/** The context lines box, as typed. */
 	readonly contextLines: string;
+	readonly only: FileTabSearch['only'];
 	/** Toggle Context Lines: whether the results show the lines around each match. */
 	readonly showContext: boolean;
 	/** Whether files to include and files to exclude show. */
@@ -16,6 +17,7 @@ export const DEFAULT_SEARCH_EDITOR_CONFIG: FileTabSearch = {
 	contextLines: 0,
 	excludes: '',
 	includes: '',
+	only: null,
 	pattern: '',
 	regex: false,
 	showDetails: false,
@@ -59,6 +61,7 @@ export function sameSearchEditorConfig(one: FileTabSearch, other: FileTabSearch)
 		one.contextLines === other.contextLines &&
 		one.excludes === other.excludes &&
 		one.includes === other.includes &&
+		one.only === other.only &&
 		one.pattern === other.pattern &&
 		one.regex === other.regex &&
 		one.showDetails === other.showDetails &&

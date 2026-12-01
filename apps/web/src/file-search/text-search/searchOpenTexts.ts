@@ -109,6 +109,11 @@ export interface FileSearchOpenText {
 
 /** The texts of a Workspace's open tabs. */
 export interface FileSearchOpenTexts {
+	/**
+	 * The paths of the files the tabs show, in the row's order, shown yet or not, which Search only in
+	 * Open Editors searches.
+	 */
+	files(): readonly string[];
 	/** The texts now, in the row's order. */
 	list(): readonly FileSearchOpenText[];
 	/** Calls `listener` after the list may have changed; the returned function stops following. */

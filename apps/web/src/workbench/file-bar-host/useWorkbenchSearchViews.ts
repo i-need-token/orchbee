@@ -4,7 +4,7 @@ import type { FileBarModule } from '../../file-bar';
 import type { SearchViews, SearchViewsOptions } from '../../file-search';
 import type { WorkbenchFileBarView } from './useWorkbenchFileBar';
 
-interface UseWorkbenchSearchViewsOptions extends SearchViewsOptions {
+interface UseWorkbenchSearchViewsOptions extends Omit<SearchViewsOptions, 'changedFiles'> {
 	readonly workspaceIds: ReadonlySet<string>;
 }
 

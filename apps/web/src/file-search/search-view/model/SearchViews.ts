@@ -1,5 +1,6 @@
 import type { FileRecordStorage, FileWorkspaceSession } from '../../../file-session';
 import { searchBoxHistories, type SearchBoxTexts } from '../../model';
+import type { FileSearchChangedFiles } from '../../text-search';
 import { EMPTY_SEARCH_VIEW_BOXES } from './search-view-boxes';
 import { forgetSearchViews, readSearchView, writeSearchView } from './search-view-storage';
 import {
@@ -16,8 +17,10 @@ const SAVE_DELAY = 500;
 /** What a window's Search views take from it. */
 export interface SearchViewsOptions extends Omit<
 	SearchViewModelOptions,
-	'changed' | 'memory' | 'session'
+	'changed' | 'changedFiles' | 'memory' | 'session'
 > {
+	/** The files Source Control lists changes of, for a session. */
+	readonly changedFiles: (session: FileWorkspaceSession) => FileSearchChangedFiles;
 	/** Where each Workspace's boxes and their histories persist; undefined for nowhere. */
 	readonly storage: FileRecordStorage | undefined;
 }
@@ -54,12 +57,13 @@ export class SearchViews {
 			this.#remember(previous.session.workspaceId, previous.memory);
 			previous.dispose();
 		}
-		const { fileOperations, openTexts } = this.#options;
+		const { changedFiles, fileOperations, openTexts } = this.#options;
 		this.#current =
 			session === null
 				? null
 				: new SearchViewModel({
 						changed: () => this.#saveLater(),
+						changedFiles: changedFiles(session),
 						fileOperations,
 						memory: this.#memories.get(session.workspaceId) ?? this.#stored(session.workspaceId),
 						openTexts,

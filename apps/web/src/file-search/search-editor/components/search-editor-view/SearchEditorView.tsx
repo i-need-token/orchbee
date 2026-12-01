@@ -190,6 +190,11 @@ export function SearchEditorView({
 								void model.search({ delay: TYPING_DELAY, showStart: false });
 							}}
 							onKeyDown={onBoxKeyDown}
+							onOnlyChange={(only, event) => {
+								model.update({ only: only === 'open-editors' ? only : null });
+								void model.search();
+								giveBack(event, includesBoxReference.current);
+							}}
 							onUseExcludeSettingsChange={(useExcludeSettings, event) => {
 								model.update({ useExcludeSettings });
 								void model.search();

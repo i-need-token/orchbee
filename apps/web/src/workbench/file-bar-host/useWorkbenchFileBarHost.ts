@@ -276,7 +276,7 @@ export function useWorkbenchFileBarHost({
 				hold: sessions.hold(id),
 				intl: readIntl,
 				openFile: fileOverlay.openFile,
-				openTexts: () => openTexts(id).list(),
+				openTexts: () => openTexts(id),
 				search: input.kind === 'search-editor' ? input.search : DEFAULT_SEARCH_EDITOR_CONFIG,
 				workspaceId: id,
 			});

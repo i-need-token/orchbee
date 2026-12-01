@@ -193,7 +193,7 @@ export interface FileBarModule {
 	/** What Git's blame says of an editor's current line, which the overlay's info row starts with. */
 	readonly Blame: typeof ScmBlame;
 	/** A window's Search view, which the Workbench has follow the session the File Bar holds. */
-	readonly createSearchViews: (options: SearchViewsOptions) => SearchViews;
+	readonly createSearchViews: (options: Omit<SearchViewsOptions, 'changedFiles'>) => SearchViews;
 	/** The column's content inside the Workbench's File Bar landmark, from its 36px row down. */
 	readonly FileBarColumn: ComponentType<FileBarColumnProps>;
 	/**
