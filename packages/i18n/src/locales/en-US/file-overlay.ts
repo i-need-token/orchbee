@@ -182,6 +182,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.tabs.compareWithSavedTitle': '{name} (in file) ↔ {name}',
 	'fileOverlay.tabs.comparisonTitle': '{original} ↔ {modified}',
 	'fileOverlay.tabs.deleted': 'Deleted',
+	'fileOverlay.tabs.gitOutput': 'Git Output',
 	'fileOverlay.tabs.label': 'Open Editors',
 	'fileOverlay.tabs.menu.close': 'Close',
 	'fileOverlay.tabs.menu.closeAll': 'Close All',

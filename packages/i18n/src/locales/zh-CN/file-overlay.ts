@@ -178,6 +178,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.tabs.compareWithSavedTitle': '{name}（文件中）↔ {name}',
 	'fileOverlay.tabs.comparisonTitle': '{original} ↔ {modified}',
 	'fileOverlay.tabs.deleted': '已删除',
+	'fileOverlay.tabs.gitOutput': 'Git 输出',
 	'fileOverlay.tabs.label': '打开的编辑器',
 	'fileOverlay.tabs.menu.close': '关闭',
 	'fileOverlay.tabs.menu.closeAll': '全部关闭',

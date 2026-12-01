@@ -167,7 +167,10 @@ export interface SourceControlTerminals {
 	): Promise<ActionResult<void>>;
 }
 
-/** The Workbench's notification cards, where Source Control tells what VS Code's Git tells there. */
+/**
+ * The Workbench's notification cards, where Source Control tells what VS Code's Git tells there, and
+ * what their buttons show.
+ */
 export interface SourceControlNotifications {
 	notify(request: {
 		readonly buttons?: readonly string[] | undefined;
@@ -176,4 +179,8 @@ export interface SourceControlNotifications {
 		/** Withdraws the card as dismissed once it aborts, as when its Workspace is left. */
 		readonly signal?: AbortSignal | undefined;
 	}): Promise<{ readonly index: number; readonly kind: 'chosen' } | { readonly kind: 'dismissed' }>;
+	/** Shows a Workspace's Source Control, with the keys. */
+	showChanges(workspaceId: string): void;
+	/** Opens what a Workspace's Git ran and wrote in the overlay, with the keys. */
+	showGitOutput(workspaceId: string): void;
 }

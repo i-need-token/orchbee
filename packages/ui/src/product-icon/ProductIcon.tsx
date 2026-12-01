@@ -68,6 +68,7 @@ export type ProductIconName =
 	| 'new-file'
 	| 'new-folder'
 	| 'open-preview'
+	| 'output'
 	| 'panels'
 	| 'pin'
 	| 'pin-outline'
@@ -185,6 +186,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'new-file' && styles['newFile'],
 				name === 'new-folder' && styles['newFolder'],
 				name === 'open-preview' && styles['openPreview'],
+				name === 'output' && styles['output'],
 				name === 'panels' && styles['panels'],
 				name === 'pin' && styles['pin'],
 				name === 'pin-outline' && styles['pinOutline'],

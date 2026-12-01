@@ -10,6 +10,7 @@ import { followCodeEditorLanguage } from '../../followCodeEditorLanguage';
 import { GIT_COMMIT_LANGUAGE_ID } from '../../git-commit-language';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
+import { onceLaidOut } from '../../onceLaidOut';
 import { NO_QUICK_DIFF_VERSIONS, type QuickDiffVersions } from '../../quick-diff-changes';
 import { textEditorHandle } from '../../textEditorHandle';
 import { followWordWrap } from '../../word-wrap';
@@ -209,20 +210,7 @@ export function useTextEditor({
 			}
 			revealed(reveal.serial);
 		};
-		// The commit may have resized the box, as leaving picture-in-picture does, before the editor's
-		// own observer measures it.
-		instance.layout();
-		if (instance.getLayoutInfo().height > 0) {
-			apply();
-			return undefined;
-		}
-		// An editor that just stopped hiding has no height to center in until its next layout.
-		const layout = instance.onDidLayoutChange((info) => {
-			if (info.height <= 0) return;
-			layout.dispose();
-			apply();
-		});
-		return () => layout.dispose();
+		return onceLaidOut(instance, () => instance.layout(), apply);
 	}, [model, reveal, revealed, view]);
 
 	useLayoutEffect(() => {

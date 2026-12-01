@@ -672,7 +672,7 @@ export function Workbench({
 								? sidebarTogglePlace
 								: null
 						}
-						notifications={fileBarView.notifications}
+						notifications={fileBarView.sourceControlNotifications}
 						onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
 						onSelectView={fileBarContent.onSelectView}
 						openExternal={openExternal}
@@ -1143,7 +1143,7 @@ export function Workbench({
 			{fileBarView === null || fileBarGitSession === null || FileBarGitSession === null ? null : (
 				<FileBarGitSession
 					gitSessions={fileBarView.gitSessions}
-					notifications={fileBarView.notifications}
+					notifications={fileBarView.sourceControlNotifications}
 					openExternal={openExternal}
 					quickInput={fileBarView.quickInput}
 					session={fileBarGitSession.session}

@@ -6,7 +6,7 @@ import type { FileError, FileRecordStorage } from '../../../../file-session';
 import { ScmGraphModel, type ScmGraphState } from '../../../graph/ScmGraphModel';
 import type { SourceControlModel } from '../../../model/SourceControlModel';
 import type { SourceControlNotifications } from '../../../types/source-control-ports';
-import { gitFailureNotice } from '../../../utils/gitFailureNotice';
+import { tellGitFailure } from '../../../utils/tellGitFailure';
 
 function subscribeToNothing(): () => void {
 	return () => undefined;
@@ -40,7 +40,7 @@ export function useScmGraphModel({
 	const [model, setModel] = React.useState<ScmGraphModel | null>(null);
 	const active = React.useRef(activeRepository);
 	const onFailed = useMemoizedFn((error: FileError) => {
-		void notifications.notify(gitFailureNotice(intl, error));
+		tellGitFailure(notifications, intl, sourceControl.session.workspaceId, error);
 	});
 	React.useEffect(() => {
 		active.current = activeRepository;

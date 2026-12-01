@@ -30,6 +30,7 @@ import type {
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
 import { gitFailureNotice } from '../utils/gitFailureNotice';
+import { tellGitFailure } from '../utils/tellGitFailure';
 import { pickUntilFailed } from '../utils/pickUntilFailed';
 import { SCM_NO_REFS_SKIPPED, scmRefEntries, scmShortCommit } from '../utils/scm-ref-entries';
 import { openScmTab, type ScmOpenTabInput } from './openScmTab';
@@ -120,7 +121,7 @@ export function registerScmGraphActions(
 	/** What a pick that ended without one reports: the failure that ended it, told. */
 	const ended = (error: FileError | null): ActionResult<void> => {
 		if (error === null || error.code === 'cancelled') return CANCELLED;
-		void notifications.notify(gitFailureNotice(intl, error));
+		tellGitFailure(notifications, intl, session.workspaceId, error);
 		return { failure: { code: error.code }, kind: 'failed' };
 	};
 

@@ -48,7 +48,7 @@ interface ScmAutofetchOptions {
 	/** The window's current locale, read as the question shows. */
 	readonly intl: () => IntlShape;
 	readonly memory: ScmAutofetchMemory;
-	readonly notifications: SourceControlNotifications;
+	readonly notifications: Pick<SourceControlNotifications, 'notify'>;
 	readonly session: FileWorkspaceSession;
 	readonly settings: UserSettingsControl;
 	readonly storage: FileRecordStorage | undefined;

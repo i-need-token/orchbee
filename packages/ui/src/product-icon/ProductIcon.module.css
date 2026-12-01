@@ -255,6 +255,10 @@
 	composes: codicon-open-preview from global;
 }
 
+.output {
+	composes: codicon-output from global;
+}
+
 .panels {
 	composes: codicon-split-horizontal from global;
 }

@@ -24,9 +24,9 @@ import type {
 	SourceControlUnsavedFiles,
 	SourceControlWorktrees,
 } from '../types/source-control-ports';
-import { gitFailureNotice } from '../utils/gitFailureNotice';
 import { gitRequestId } from '../utils/gitRequestId';
 import { pickUntilFailed } from '../utils/pickUntilFailed';
+import { tellGitFailure } from '../utils/tellGitFailure';
 import { SCM_GIT_CANCELLED, SCM_GIT_COMPLETED, SCM_GIT_UNCHANGED } from './scm-git-command-run';
 
 /** What lasts while the view does, whichever Workspace it shows, as VS Code's global state lasts. */
@@ -181,9 +181,7 @@ export class ScmGitCommandContext {
 	 * and nobody is told.
 	 */
 	settle(error: FileError): ActionResult<void> {
-		if (error.code !== 'cancelled') {
-			void this.#notifications.notify(gitFailureNotice(this.intl, error));
-		}
+		tellGitFailure(this.#notifications, this.intl, this.session.workspaceId, error);
 		return { failure: { code: error.code }, kind: 'failed' };
 	}
 

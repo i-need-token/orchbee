@@ -14,6 +14,7 @@ import { followCodeEditorLanguage } from '../../followCodeEditorLanguage';
 import { followDiffDifferences, type DiffDifferences } from '../../followDiffDifferences';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
+import { onceLaidOut } from '../../onceLaidOut';
 import { NO_QUICK_DIFF_VERSIONS, type QuickDiffVersions } from '../../quick-diff-changes';
 import type { TextEditorHandleRuntime } from '../../textEditorHandle';
 import { diffEditorHandle } from './diffEditorHandle';
@@ -88,23 +89,9 @@ interface CreatedDiffEditor {
 	readonly sides: DiffEditorSides;
 }
 
-/** Runs `show` once the editor has a height to center a line in. Returns what gives up on that. */
-function onceLaidOut(instance: editor.IStandaloneDiffEditor, show: () => void): () => void {
-	// The commit may have resized the box, as leaving picture-in-picture does, before the editor's
-	// own observer measures it.
-	instance.layout();
-	const shown = instance.getModifiedEditor();
-	if (shown.getLayoutInfo().height > 0) {
-		show();
-		return () => undefined;
-	}
-	// An editor that just stopped hiding has no height until its next layout.
-	const layout = shown.onDidLayoutChange((info) => {
-		if (info.height <= 0) return;
-		layout.dispose();
-		show();
-	});
-	return () => layout.dispose();
+/** Runs `show` once the diff's right side has a height to center a line in. */
+function onceDiffLaidOut(instance: editor.IStandaloneDiffEditor, show: () => void): () => void {
+	return onceLaidOut(instance.getModifiedEditor(), () => instance.layout(), show);
 }
 
 /**
@@ -234,7 +221,7 @@ export function useDiffEditor({
 			// A diff computed once the editor compares others is not theirs to show.
 			void sides.settled().then((settled) => {
 				if (shows && settled !== null) {
-					giveUp = onceLaidOut(instance, () => instance.revealFirstDiff());
+					giveUp = onceDiffLaidOut(instance, () => instance.revealFirstDiff());
 				}
 			});
 		}
@@ -265,7 +252,7 @@ export function useDiffEditor({
 			return undefined;
 		}
 		const { instance } = view;
-		return onceLaidOut(instance, () => {
+		return onceDiffLaidOut(instance, () => {
 			const [first] = reveal.ranges;
 			if (first !== undefined) {
 				if (selectsReveal) instance.getModifiedEditor().setSelection(first);

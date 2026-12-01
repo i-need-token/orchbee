@@ -160,6 +160,14 @@ export interface FileTabCommitMessageInput {
 }
 
 /**
+ * What the Workspace's Git ran and wrote, as VS Code's Git output: a log no file holds, which a later
+ * run starts again.
+ */
+export interface FileTabGitOutputInput {
+	readonly kind: 'git-output';
+}
+
+/**
  * A Markdown file as VS Code's preview shows it, in a tab of its own: the one unlocked preview shows
  * the Markdown file whose editor was active last, and a locked one keeps to its file.
  */
@@ -204,13 +212,14 @@ export interface FileTabSearchFileInput {
 }
 
 /**
- * What a tab shows: a file's text, a new file's, a commit's message, a Markdown preview, a search
- * editor, a change opened from Source Control or the Timeline, or two files compared.
+ * What a tab shows: a file's text, a new file's, a commit's message, Git's output, a Markdown preview, a
+ * search editor, a change opened from Source Control or the Timeline, or two files compared.
  */
 export type FileTabInput =
 	| FileTabChangeInput
 	| FileTabCommitMessageInput
 	| FileTabFileInput
+	| FileTabGitOutputInput
 	| FileTabMarkdownPreviewInput
 	| FileTabSearchEditorInput
 	| FileTabSearchFileInput
@@ -226,8 +235,8 @@ export type FileTabRestorableSide =
 /**
  * What a tab that a later run restores shows: a file's text, a Markdown preview, a search editor, a
  * group's or a commit's changes, or a change between a file and its versions in Git and its local
- * history. A new file's text is in memory alone, a commit's message is its commit's, and the other
- * changes show what one run made, as a save conflict.
+ * history. A new file's text is in memory alone, as Git's output is, a commit's message is its
+ * commit's, and the other changes show what one run made, as a save conflict.
  */
 export type FileTabRestorableInput =
 	| (Omit<FileTabChange, 'left' | 'right'> & {

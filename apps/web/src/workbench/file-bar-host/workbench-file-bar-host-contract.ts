@@ -18,6 +18,7 @@ import type {
 import type { LocalHistoryCommands, TimelineFollowing } from '../../file-timeline';
 import type {
 	SourceControlGitSessions,
+	SourceControlNotifications,
 	SourceControlUnsavedFiles,
 	SourceControlWorktrees,
 } from '../../source-control';
@@ -130,6 +131,8 @@ export interface WorkbenchFileBarHostView {
 	readonly searchEditors: SearchViewEditors;
 	/** The window's Search view; null until the File Bar's chunk loads. */
 	readonly searchViews: SearchViews | null;
+	/** The cards, with what the buttons of Source Control's show. */
+	readonly sourceControlNotifications: SourceControlNotifications;
 	/** Drops of the File Bar's files on terminals. */
 	readonly terminalPathDrops: WorkbenchTerminalPathDrops;
 	/** The terminals' selected text, which Find in Files searches for from a focused one. */

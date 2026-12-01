@@ -15,6 +15,7 @@ import {
 /** Whether a tab's name already tells it from every file's, so that it takes no part in telling files apart. */
 function isNamedApart(input: FileTabInput): boolean {
 	return (
+		input.kind === 'git-output' ||
 		input.kind === 'markdown-preview' ||
 		input.kind === 'search-editor' ||
 		input.kind === 'search-file' ||

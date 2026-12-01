@@ -224,6 +224,8 @@ export function fileTabId(input: FileTabInput): string {
 			return `commit-diff:${input.parent ?? ''}:${input.commit}:${input.repository}`;
 		case 'commit-message':
 			return `commit-message:${input.resource.key}`;
+		case 'git-output':
+			return 'git-output';
 		case 'markdown-preview':
 			return input.locked ? `markdown-preview:${input.resource.key}` : 'markdown-preview';
 		case 'multi-diff':
@@ -251,6 +253,7 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 		case 'file':
 			return input;
 		case 'commit-diff':
+		case 'git-output':
 		case 'markdown-preview':
 		case 'multi-diff':
 		case 'search-editor':
@@ -303,6 +306,7 @@ export function isFileTabChangeList(input: FileTabInput): input is FileTabChange
 		case 'change':
 		case 'commit-message':
 		case 'file':
+		case 'git-output':
 		case 'markdown-preview':
 		case 'search-editor':
 		case 'search-file':
@@ -314,7 +318,7 @@ export function isFileTabChangeList(input: FileTabInput): input is FileTabChange
 /**
  * The path a tab's tooltip shows and same-named tabs are told apart by: its file's, a change's
  * right side's, as VS Code names a diff by its modified side, or a multi-diff's repository's; empty
- * for a search editor without a file.
+ * for a search editor without a file and for Git's output.
  */
 export function fileTabPath(input: FileTabInput): string {
 	switch (input.kind) {
@@ -329,6 +333,7 @@ export function fileTabPath(input: FileTabInput): string {
 		case 'multi-diff':
 		case 'stash-diff':
 			return input.repository;
+		case 'git-output':
 		case 'search-editor':
 			return '';
 		case 'untitled':
@@ -937,8 +942,10 @@ function isRestorableSide(side: FileTabSide): side is FileTabRestorableSide {
 function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
 	// A list restores where it is left, as VS Code's multi-diff reveals nothing then.
 	if (isFileTabChangeList(input)) return { ...input, reveal: null };
-	// A new file's text is in memory alone, and a commit's message is its commit's.
-	if (input.kind === 'untitled' || input.kind === 'commit-message') return null;
+	// A new file's text and Git's output are in memory alone, and a commit's message is its commit's.
+	if (input.kind === 'untitled' || input.kind === 'git-output' || input.kind === 'commit-message') {
+		return null;
+	}
 	if (input.kind !== 'change') return input;
 	const { left, right } = input;
 	return (left === null || isRestorableSide(left)) && isRestorableSide(right)

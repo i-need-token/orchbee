@@ -35,6 +35,7 @@ export type {
 	FileTabChange,
 	FileTabChangeInput,
 	FileTabCommitMessageInput,
+	FileTabGitOutputInput,
 	FileTabSearch,
 	FileTabSearchEditorInput,
 	FileTabSearchFileInput,

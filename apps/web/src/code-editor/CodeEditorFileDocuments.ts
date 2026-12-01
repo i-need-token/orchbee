@@ -26,6 +26,7 @@ import {
 import { codedViewStateKey } from './codedViewStateKey';
 import { CodeEditorViewStates } from './CodeEditorViewStates';
 import type { CodeEditorMultiDiffViewState } from './components/code-editor-multi-diff-view/MultiDiffController';
+import { GitOutputLog } from './GitOutputLog';
 import { ImagePreviewDocument } from './ImagePreviewDocument';
 import type { ImageViewerViewState } from './ImageViewer';
 import { imagePreviewMimeType } from './imagePreviewMimeType';
@@ -49,6 +50,11 @@ const REMOTE_LIMIT = 10 * MEBIBYTE;
 
 /** The image preview reads the whole file, as VS Code's does; the backend keeps its own ceiling. */
 const IMAGE_LIMIT = Number.MAX_SAFE_INTEGER;
+
+/** What names the document of Git's output, and VS Code's language for a log with it. */
+const GIT_OUTPUT_PATH = 'Git Output.log';
+/** How long after a read of Git's output ends the next one starts. */
+const GIT_OUTPUT_INTERVAL_MS = 1000;
 
 /** The content of a side a change does not have, as VS Code's multi-diff shows an added file's. */
 const EMPTY: FileResult<FileContent> = {
@@ -220,6 +226,13 @@ interface SharedEntry {
 	holders: number;
 }
 
+/** The document of Git's output and the holds on it. */
+interface GitOutputEntry<Model extends CodeEditorTextModel> extends SharedEntry {
+	readonly document: CodeEditorTextDocument<Model>;
+	/** Reads the log on, and shows what it holds that the document does not. */
+	readonly follow: (signal: AbortSignal) => Promise<void>;
+}
+
 /** A new file's document and the holds on it. */
 interface UntitledEntry<Model extends CodeEditorTextModel> extends SharedEntry {
 	readonly document: CodeEditorTextDocument<Model>;
@@ -281,6 +294,8 @@ export class CodeEditorFileDocuments<
 	private readonly documents = new Map<string, DocumentEntry<Model>>();
 	/** By the file's key. */
 	private readonly files = new Map<string, OpenedFile>();
+	/** Git's output, by the one name it has. */
+	private readonly gitOutputs = new Map<string, GitOutputEntry<Model>>();
 	private lease: CodeEditorFileSessionLease | null = null;
 	private readonly options: CodeEditorFileDocumentsOptions<Model>;
 	/** Each repository's status revision the versions were last read at. */
@@ -386,6 +401,48 @@ export class CodeEditorFileDocuments<
 			({ document }) => this.closeText(document),
 		);
 		return { document: entry.document, release };
+	}
+
+	/**
+	 * Holds what the Workspace's Git ran and wrote as a read-only text document, opening it with the
+	 * first hold, as VS Code shows Git's output; disposed documents open nothing.
+	 */
+	public openGitOutput(): CodeEditorFileHold<Model, TextViewState> {
+		if (this.disposed) throw new Error('The file documents were disposed of.');
+		const { entry, release } = this.take(
+			this.gitOutputs,
+			GIT_OUTPUT_PATH,
+			() => this.createGitOutput(),
+			({ document }) => this.closeText(document),
+		);
+		return {
+			document: entry.document,
+			kind: 'text',
+			release,
+			viewStateKey: GIT_OUTPUT_PATH,
+			viewStates: this.textViewStates,
+		};
+	}
+
+	/**
+	 * Keeps the document of Git's output up with it, reading on a second after each read ends; the
+	 * returned call stops. Nothing while no one holds the document.
+	 */
+	public followGitOutput(): () => void {
+		const entry = this.gitOutputs.get(GIT_OUTPUT_PATH);
+		if (entry === undefined) return () => undefined;
+		const controller = new AbortController();
+		const { signal } = controller;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const readOn = async (): Promise<void> => {
+			await entry.follow(signal);
+			if (!signal.aborted) timer = setTimeout(() => void readOn(), GIT_OUTPUT_INTERVAL_MS);
+		};
+		void readOn();
+		return () => {
+			controller.abort();
+			clearTimeout(timer);
+		};
 	}
 
 	/**
@@ -616,7 +673,31 @@ export class CodeEditorFileDocuments<
 		const untitled = [...this.untitled.values()];
 		this.untitled.clear();
 		for (const { document } of untitled) document.dispose();
+		const gitOutputs = [...this.gitOutputs.values()];
+		this.gitOutputs.clear();
+		for (const { document } of gitOutputs) document.dispose();
 		this.letGoWhenUnused();
+	}
+
+	private createGitOutput(): GitOutputEntry<Model> {
+		const { git } = this.hold().session;
+		const log = new GitOutputLog((cursor, signal) => git.output(cursor, signal));
+		let shown: string | null = null;
+		const document = this.textDocument(GIT_OUTPUT_PATH, async (_options, signal) => {
+			const read = await log.read(signal);
+			if (read.kind === 'error') return read;
+			shown = log.text;
+			return { kind: 'ok', value: { ...DERIVED, lineEnding: 'lf', text: shown } };
+		});
+		const follow = async (signal: AbortSignal): Promise<void> => {
+			const read = await log.read(signal).catch(() => null);
+			if (signal.aborted || read?.kind !== 'ok') return;
+			const { kind } = document.getState();
+			// A document that is still loading reads the log itself.
+			if (kind === 'text' && log.text !== shown) document.reload();
+			else document.retry();
+		};
+		return { document, follow, holders: 0 };
 	}
 
 	private textDocument(
@@ -809,9 +890,10 @@ export class CodeEditorFileDocuments<
 		this.letGoWhenUnused();
 	}
 
-	/** Lets go of the session once no file and no version is open. */
+	/** Lets go of the session once no document is open. */
 	private letGoWhenUnused(): void {
-		if (this.files.size === 0 && this.versions.size === 0 && this.untitled.size === 0) this.letGo();
+		const open = [this.files, this.gitOutputs, this.untitled, this.versions];
+		if (open.every(({ size }) => size === 0)) this.letGo();
 	}
 
 	/** The session, held from the first open file on and followed for changes to the files. */

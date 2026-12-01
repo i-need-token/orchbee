@@ -103,6 +103,8 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 		notify: vi.fn<SourceControlNotifications['notify']>(() =>
 			Promise.resolve({ kind: 'dismissed' }),
 		),
+		showChanges: () => undefined,
+		showGitOutput: () => undefined,
 	};
 	const actions = scmRowActions(runtime, scope);
 	const questions = { ask: () => Promise.resolve(null) };

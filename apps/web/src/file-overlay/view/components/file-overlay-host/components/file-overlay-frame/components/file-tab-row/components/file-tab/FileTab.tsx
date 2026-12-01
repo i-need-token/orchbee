@@ -26,14 +26,17 @@ interface FileTabProps {
 	readonly filePath: string;
 	/** The path of the file the tab edits, which Git decorates; null for none. */
 	readonly gitPath: string | null;
-	/** VS Code's icon of a multi-diff, a Markdown preview or a search editor, in place of the file's. */
-	readonly icon: 'diff-multiple' | 'preview' | 'search' | null;
+	/**
+	 * VS Code's icon of a multi-diff, Git's output, a Markdown preview or a search editor, in place of
+	 * the file's.
+	 */
+	readonly icon: 'diff-multiple' | 'output' | 'preview' | 'search' | null;
 	readonly name: string;
 	/** The content panel's element id, which the active tab controls. */
 	readonly panelId: string;
 	/**
-	 * The file's whole path, both paths of a comparison, a multi-diff's repository's, or a search
-	 * editor's name, for the tooltip.
+	 * The file's whole path, both paths of a comparison, a multi-diff's repository's, or the name of a
+	 * search editor or Git's output, for the tooltip.
 	 */
 	readonly path: string;
 	readonly preview: boolean;

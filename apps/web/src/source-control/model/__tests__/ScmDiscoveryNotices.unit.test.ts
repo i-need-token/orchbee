@@ -54,6 +54,8 @@ function windowSurfaces() {
 				signal?.addEventListener('abort', () => close({ kind: 'dismissed' }), { once: true });
 				cards.push(card);
 			}),
+		showChanges: () => undefined,
+		showGitOutput: () => undefined,
 	};
 	const picks: { readonly labels: readonly string[]; readonly accept: (label: string) => void }[] =
 		[];

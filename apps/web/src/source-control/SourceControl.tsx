@@ -245,7 +245,10 @@ export function SourceControl({
 		const repositories = state.repositories.flatMap(({ summary }) =>
 			summary.repository === repository ? [summary] : [],
 		);
-		return scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, rowCommands, state });
+		return [
+			...scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, rowCommands, state }),
+			commands.gitOutput(),
+		];
 	});
 	const menus = useScmMenuGroups({ commands, gitMenu, model, rowCommands });
 	const repositoriesMenu = useScmTreeMenu(repositoriesTree);
@@ -278,7 +281,7 @@ export function SourceControl({
 		rowCommands,
 		state,
 	});
-	// VS Code's `...` of the Changes title: View & Sort, then Git's rows.
+	// VS Code's `...` of the Changes title: View & Sort, then Git's rows, which end with its output.
 	const titleMenu = useMemoizedFn((): readonly SourceControlMenuGroup[] => {
 		if (state === null) return [];
 		const viewAndSort = {
@@ -290,6 +293,7 @@ export function SourceControl({
 		return [
 			{ kind: 'rows', rows: [viewAndSort] },
 			...scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, rowCommands, state }),
+			commands.gitOutput(),
 		];
 	});
 	// VS Code's `open` of a change runs the change's command with the tree's pinned and preserveFocus,

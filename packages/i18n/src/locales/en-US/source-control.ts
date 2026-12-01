@@ -63,6 +63,7 @@ export const enUSSourceControlMessages = {
 	'sourceControl.actions.restoreCommitTemplate': 'Restore Commit Template',
 	'sourceControl.actions.revertChange': 'Revert Change',
 	'sourceControl.actions.revertSelectedRanges': 'Revert Selected Ranges',
+	'sourceControl.actions.showGitOutput': 'Show Git Output',
 	'sourceControl.actions.showNextChange': 'Show Next Change',
 	'sourceControl.actions.showPreviousChange': 'Show Previous Change',
 	'sourceControl.actions.sortByName': 'Sort Changes by Name',
@@ -220,9 +221,11 @@ export const enUSSourceControlMessages = {
 	'sourceControl.error.git': 'Git: {hint}',
 	'sourceControl.error.noUserConfigured':
 		'Make sure you configure your “user.name” and “user.email” in git.',
+	'sourceControl.error.openGitLog': 'Open Git Log',
 	'sourceControl.error.permissionDenied': 'Permission denied.',
 	'sourceControl.error.pushRejected':
 		'Can’t push refs to remote. Try running “Pull” first to integrate your changes.',
+	'sourceControl.error.showChanges': 'Show Changes',
 	'sourceControl.error.stashConflict':
 		'There are merge conflicts while applying the stash. Please resolve them before committing your changes.',
 	'sourceControl.error.timeout': 'Git took too long to respond.',

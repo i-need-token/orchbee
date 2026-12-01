@@ -109,10 +109,10 @@ function isSearchInput(
  * except that its tab holds the files as they are in their folders and the new files on either side,
  * whose edits outlast the diff's showing. A new file's tab holds its document, which goes with the
  * last tab that shows it, and a commit message's holds its file's, which Git names while the commit
- * waits. A Markdown preview's tab holds the text of the file it previews, and the unlocked one moves
- * to each Markdown file whose text editor becomes active. A search editor's holds the text of its
- * results, apart from any other document of its file, and the search editor itself, which follows the
- * tab as a file takes its place.
+ * waits. Git's output holds its log, and a Markdown preview's tab the text of the file it previews,
+ * the unlocked one moving to each Markdown file whose text editor becomes active. A search editor's
+ * holds the text of its results, apart from any other document of its file, and the search editor
+ * itself, which follows the tab as a file takes its place.
  * Each tab shows whether its text document holds unsaved edits, as VS Code's tab shows its dirty
  * model, and whether its file is gone from disk, as VS Code decorates an orphaned file's tab. A diff
  * shows its right side's; edits to a file on its left that no tab shows open the file's own tab.
@@ -768,6 +768,8 @@ export class FileTabContents {
 				return documents.open(input.resource, { source: 'diff', text: true });
 			case 'file':
 				return this.open(documents, id, input.resource);
+			case 'git-output':
+				return documents.openGitOutput();
 			case 'markdown-preview':
 				return this.open(documents, id, input.resource, { text: true });
 			case 'search-editor':

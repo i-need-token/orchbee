@@ -3,8 +3,8 @@ import type { IntlShape } from '@orchbee/i18n';
 
 import type { FileError, FileWorkspaceSession } from '../../file-session';
 import type { SourceControlNotifications } from '../types/source-control-ports';
-import { gitFailureNotice } from '../utils/gitFailureNotice';
 import { gitRequestId } from '../utils/gitRequestId';
+import { tellGitFailure } from '../utils/tellGitFailure';
 import type { ScmCurrentChange } from './scm-discard';
 
 interface ScmGitRunOptions {
@@ -52,7 +52,7 @@ export function scmGitRun({ intl, notifications, session }: ScmGitRunOptions): S
 		},
 		settle: (error) => {
 			if (error === null) return { kind: 'completed' };
-			if (error.code !== 'cancelled') void notifications.notify(gitFailureNotice(intl, error));
+			tellGitFailure(notifications, intl, session.workspaceId, error);
 			return { failure: { code: error.code }, kind: 'failed' };
 		},
 	};

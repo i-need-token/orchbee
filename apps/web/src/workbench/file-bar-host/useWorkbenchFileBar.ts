@@ -28,11 +28,10 @@ import {
 import type { ExplorerRevealRequest } from '../../file-explorer';
 import type { SearchViewFind, SearchViewFindRequest, TextSearchSeed } from '../../file-search';
 import type { FileResource, FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
-import type { SourceControlGitSessions } from '../../source-control';
+import type { SourceControlGitSessions, SourceControlNotifications } from '../../source-control';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
-import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
@@ -238,6 +237,8 @@ export interface WorkbenchFileBarView {
 	 * it shows while the File Bar hides.
 	 */
 	readonly search: WorkbenchFileBarSearch | null;
+	/** Shows Source Control with the keys, as a card's Show Changes does. */
+	readonly showSourceControl: () => void;
 	readonly toggle: WorkbenchFileBarToggle;
 }
 
@@ -264,7 +265,7 @@ interface UseWorkbenchFileBarOptions {
 	/** The mobile layout, where the File Bar never docks and fills the window as it opens. */
 	readonly mobile: boolean;
 	/** The window's notification cards, where the overlay's Git commands tell a failure. */
-	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
+	readonly notifications: SourceControlNotifications;
 	/** The window's modal dialog, where the overlay's staging asks about merge conflicts. */
 	readonly questions: Pick<WorkbenchQuestions, 'ask'>;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -539,6 +540,7 @@ export function useWorkbenchFileBar({
 		setViewFocusRequest((request) => request + 1);
 	};
 	const focusFileBar = useMemoizedFn(() => focusView());
+	const showSourceControl = useMemoizedFn(() => focusView('source-control'));
 	// VS Code's Show Explorer, Show Search and Show Source Control: they show the view and focus it,
 	// and from the focused view they return focus, as VS Code's return to the editor.
 	const showView = useMemoizedFn((view: FileBarViewId) => {
@@ -960,6 +962,7 @@ export function useWorkbenchFileBar({
 		position,
 		revealInExplorer,
 		search: loaded === null ? null : { createViews: loaded.createSearchViews, session },
+		showSourceControl,
 		toggle: toggleView,
 	};
 	const content = (): WorkbenchFileBarContent => ({

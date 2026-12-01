@@ -16,8 +16,8 @@ function noFollowing(): TimelineFollowing {
 
 /**
  * What a tab is of to the timeline: a file, or a change's right side, as VS Code takes an editor's
- * primary side. A list of changes leaves the timeline as it was, and what is no file on a disk, as a
- * new file or a Markdown preview, has none.
+ * primary side. A list of changes leaves the timeline as it was, as Git's output does, which VS Code
+ * shows in no editor, and what is no file on a disk, as a new file or a Markdown preview, has none.
  */
 function followingOf(input: FileTab['input']): TimelineFollowing {
 	switch (input.kind) {
@@ -30,6 +30,7 @@ function followingOf(input: FileTab['input']): TimelineFollowing {
 		case 'search-file':
 			return { kind: 'file', resource: input.resource };
 		case 'commit-diff':
+		case 'git-output':
 		case 'multi-diff':
 		case 'stash-diff':
 			return { kind: 'keep' };

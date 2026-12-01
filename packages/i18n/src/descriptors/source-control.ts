@@ -462,6 +462,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.error.noUserConfigured',
 		'Error when a commit finds no Git identity.',
 	),
+	errorOpenGitLog: message(
+		'sourceControl.error.openGitLog',
+		'Button of a card that tells of a Git failure, which opens the Git Output tab, as VS Code’s Open Git Log shows Git’s output.',
+	),
 	errorPermissionDenied: message(
 		'sourceControl.error.permissionDenied',
 		'Git failed because the person may not change these files.',
@@ -469,6 +473,10 @@ export const sourceControlMessages = defineMessages({
 	errorPushRejected: message(
 		'sourceControl.error.pushRejected',
 		'Error when the remote rejects a push.',
+	),
+	errorShowChanges: message(
+		'sourceControl.error.showChanges',
+		'Button of a card that tells of conflicts a Git command left, which shows the Source Control view.',
 	),
 	errorStashConflict: message(
 		'sourceControl.error.stashConflict',
@@ -999,6 +1007,10 @@ export const sourceControlMessages = defineMessages({
 	section: message(
 		'sourceControl.section.label',
 		'Accessible name of a section header. {name} is the section title.',
+	),
+	showGitOutput: message(
+		'sourceControl.actions.showGitOutput',
+		'Last row of Git’s menus, which opens the Git Output tab, as VS Code’s Show Git Output.',
 	),
 	showNextChange: message(
 		'sourceControl.actions.showNextChange',

@@ -227,6 +227,8 @@ export async function sourceControl(
 		notify: vi.fn<SourceControlNotifications['notify']>(() =>
 			Promise.resolve({ kind: 'dismissed' }),
 		),
+		showChanges: () => undefined,
+		showGitOutput: () => undefined,
 	};
 	const questions = {
 		ask: vi.fn<SourceControlQuestions['ask']>(() => Promise.resolve(options.ask ?? null)),

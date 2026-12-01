@@ -1,10 +1,10 @@
 /**
  * What `loadCodeEditor` resolves to: Monaco as `monaco-entry.ts` composes it, with the JSON
- * languages, the commit message's, the makefile's, VS Code's first lines and the search results'
- * declared, the editor theme following the document's and the editor zoom the page's from the first
- * load on, links to files going to the page's, and the documents and views that show files in it, which load with the editor rather than
- * in the main bundle. Kept apart from `monaco-entry.ts` so the modules it composes can take Monaco's
- * types from there without an import cycle.
+ * languages, the commit message's, the log's, the makefile's, VS Code's first lines and the search
+ * results' declared, the editor theme following the document's and the editor zoom the page's from
+ * the first load on, links to files going to the page's, and the documents and views that show files
+ * in it, which load with the editor rather than in the main bundle. Kept apart from `monaco-entry.ts`
+ * so the modules it composes can take Monaco's types from there without an import cycle.
  */
 import { codeEditorFileLinks, followCodeEditorFileLinks } from './code-editor-file-links';
 import { codeEditorFontZoom } from './code-editor-font-zoom';
@@ -14,11 +14,13 @@ import { registerGitCommitLanguage } from './git-commit-language';
 import { editor, languages, Uri } from './monaco-entry';
 import { registerFirstLines } from './registerFirstLines';
 import { registerJsonLanguages } from './registerJsonLanguages';
+import { registerLogLanguage } from './registerLogLanguage';
 import { registerMakefileLanguage } from './registerMakefileLanguage';
 import { registerSearchResultLanguage } from './search-result-language';
 
 registerGitCommitLanguage(languages);
 registerJsonLanguages(languages);
+registerLogLanguage(languages);
 registerMakefileLanguage(languages);
 registerFirstLines(languages);
 registerSearchResultLanguage(languages);
@@ -34,6 +36,7 @@ export { ImagePreviewDocument } from './ImagePreviewDocument';
 export { CodeEditorDiffView } from './components/code-editor-diff-view/CodeEditorDiffView';
 export { CodeEditorDocumentPlaceholder } from './components/code-editor-document-placeholder/CodeEditorDocumentPlaceholder';
 export { CodeEditorMultiDiffView } from './components/code-editor-multi-diff-view/CodeEditorMultiDiffView';
+export { CodeEditorOutputView } from './components/code-editor-output-view/CodeEditorOutputView';
 export { CodeEditorTextView } from './components/code-editor-text-view/CodeEditorTextView';
 export { ImagePreview } from './components/image-preview/ImagePreview';
 export { imagePreviewMimeType } from './imagePreviewMimeType';

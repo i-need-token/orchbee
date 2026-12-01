@@ -14,7 +14,7 @@ import type {
 	SourceControlNotifications,
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
-import { gitFailureNotice } from '../utils/gitFailureNotice';
+import { tellGitFailure } from '../utils/tellGitFailure';
 import { scmRepositoryPickEntries } from './scmRepositoryPickEntries';
 
 /** What the notices told in the window's run, which outlives each session they follow. */
@@ -246,9 +246,8 @@ export class ScmDiscoveryNotices {
 		for (const repository of repositories) {
 			const result = await this.#session.grants.consentRepository(repository, signal);
 			if (result.kind === 'ok') continue;
-			if (result.error.code !== 'cancelled') {
-				void this.#notifications.notify(gitFailureNotice(this.#intl(), result.error));
-			}
+			const { workspaceId } = this.#session;
+			tellGitFailure(this.#notifications, this.#intl(), workspaceId, result.error);
 			return;
 		}
 	}

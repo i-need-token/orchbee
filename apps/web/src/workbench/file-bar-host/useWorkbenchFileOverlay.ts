@@ -39,6 +39,7 @@ import {
 	type FileOverlayTitleActions,
 	type FileTabCommitMessageInput,
 	type FileTabContentPort,
+	type FileTabGitOutputInput,
 	type FileTabSearchEditorInput,
 	type FileTabSearchFileInput,
 } from '../../file-overlay';
@@ -195,13 +196,17 @@ export interface WorkbenchFileOverlayView {
 	/** Present while the shown Workspace's overlay is not closed and its chunk has loaded. */
 	readonly host: WorkbenchFileOverlayHost | null;
 	/**
-	 * Opens a commit's message or a search editor in a Workspace's overlay, pinned unless a preview is
-	 * asked for, which leaves an open tab as it is, and with the keys in the shown one, as VS Code shows
-	 * the message Git asks for.
+	 * Opens a commit's message, what Git ran and wrote, or a search editor in a Workspace's overlay,
+	 * pinned unless a preview is asked for, which leaves an open tab as it is, and with the keys in the
+	 * shown one, as VS Code shows the message Git asks for.
 	 */
 	readonly openEditor: (
 		workspaceId: string,
-		input: FileTabCommitMessageInput | FileTabSearchEditorInput | FileTabSearchFileInput,
+		input:
+			| FileTabCommitMessageInput
+			| FileTabGitOutputInput
+			| FileTabSearchEditorInput
+			| FileTabSearchFileInput,
 		preview?: boolean,
 	) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
@@ -609,11 +614,7 @@ export function useWorkbenchFileOverlay({
 		if (focus) overlay?.focus();
 	});
 	const openEditor = useMemoizedFn(
-		(
-			id: string,
-			input: FileTabCommitMessageInput | FileTabSearchEditorInput | FileTabSearchFileInput,
-			preview?: boolean,
-		) => {
+		(...[id, input, preview]: Parameters<WorkbenchFileOverlayView['openEditor']>) => {
 			workspaceTabs(id).dispatch({ input, preview: preview === true, type: 'file-opened' });
 			if (id !== workspaceId) return;
 			fileOpened();

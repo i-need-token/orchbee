@@ -25,15 +25,16 @@ import type {
 	SourceControlNotifications,
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
-import { gitFailureNotice } from '../utils/gitFailureNotice';
 import { gitRequestId } from '../utils/gitRequestId';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
+import { tellGitFailure } from '../utils/tellGitFailure';
 
 const SOURCE_CONTROL_ACTION_IDS = {
 	initializeRepository: 'source-control.repository.initialize',
 	manageUnsafeRepositories: 'source-control.unsafe-repositories.manage',
 	openParentRepositories: 'source-control.parent-repositories.open',
 	reopenClosedRepositories: 'source-control.closed-repositories.reopen',
+	showGitOutput: 'source-control.git-output.show',
 	sortByName: 'source-control.changes.sort-by-name',
 	sortByPath: 'source-control.changes.sort-by-path',
 	sortByStatus: 'source-control.changes.sort-by-status',
@@ -96,8 +97,13 @@ interface UseSourceControlActionsOptions {
 	readonly session: FileWorkspaceSession | null;
 }
 
-/** What the view's controls run: the welcome's buttons and the View & Sort submenu's rows. */
+/**
+ * What the view's controls run: the welcome's buttons, the View & Sort submenu's rows and the last
+ * row of Git's menus.
+ */
 export interface SourceControlCommands {
+	/** Git's menus end with Show Git Output, resolved now. */
+	readonly gitOutput: () => SourceControlMenuGroup;
 	readonly initializeRepository: () => void;
 	readonly manageUnsafeRepositories: () => void;
 	readonly openParentRepositories: () => void;
@@ -112,15 +118,21 @@ const EXECUTION = {
 	mode: 'foreground',
 } as const;
 
+const SHOW = {
+	concurrency: 'parallel',
+	concurrencyKey: () => 'source-control.show',
+	mode: 'foreground',
+} as const;
+
 function enabledWhen(condition: boolean, checked?: boolean): ActionAvailability {
 	return { checked, kind: condition ? 'enabled' : 'disabled' };
 }
 
 /**
- * Source Control's Actions while the view shows: VS Code's View & Sort commands, and the Git
- * commands its welcome offers, Initialize Repository, Open Repositories In Parent Folders, Manage
- * Unsafe Repositories and Reopen Closed Repositories. A Git failure shows as an error card in VS
- * Code's words.
+ * Source Control's Actions while the view shows: VS Code's View & Sort commands; the Git commands its
+ * welcome offers, Initialize Repository, Open Repositories In Parent Folders, Manage Unsafe
+ * Repositories and Reopen Closed Repositories; and Show Git Output. A Git failure shows as an error
+ * card in VS Code's words.
  */
 export function useSourceControlActions({
 	gitSessions,
@@ -141,8 +153,8 @@ export function useSourceControlActions({
 		// it did unknown: the Action fails rather than cancels, and nobody is told.
 		const settle = (result: FileResult<unknown>): ActionResult<void> => {
 			if (result.kind === 'ok') return { kind: 'completed' };
-			if (result.error.code !== 'cancelled') {
-				void notifications.notify(gitFailureNotice(intl, result.error));
+			if (session !== null) {
+				tellGitFailure(notifications, intl, session.workspaceId, result.error);
 			}
 			return { failure: { code: result.error.code }, kind: 'failed' };
 		};
@@ -329,6 +341,26 @@ export function useSourceControlActions({
 					title: sourceControlMessages.closedRepositoriesTitle,
 				}),
 			),
+			typedRuntime.register(
+				scope,
+				defineAction({
+					category: SCM_GIT_CATEGORY,
+					execution: SHOW,
+					getAvailability: () => enabledWhen(session !== null),
+					handler: {
+						execute: (context): ActionResult<void> => {
+							if (session === null) return { kind: 'unsupported' };
+							context.markCommitted();
+							notifications.showGitOutput(session.workspaceId);
+							return { kind: 'completed' };
+						},
+					},
+					// VS Code parity: git.showOutput.
+					id: SOURCE_CONTROL_ACTION_IDS.showGitOutput,
+					input: noActionInput,
+					title: sourceControlMessages.showGitOutput,
+				}),
+			),
 		];
 		return () => {
 			for (const registration of registrations) registration.dispose();
@@ -353,6 +385,12 @@ export function useSourceControlActions({
 			};
 		};
 		return {
+			gitOutput: () => ({
+				kind: 'rows',
+				rows: [
+					menuCommand(SOURCE_CONTROL_ACTION_IDS.showGitOutput, sourceControlMessages.showGitOutput),
+				],
+			}),
 			initializeRepository: () => run(SOURCE_CONTROL_ACTION_IDS.initializeRepository, 'button'),
 			manageUnsafeRepositories: () =>
 				run(SOURCE_CONTROL_ACTION_IDS.manageUnsafeRepositories, 'button'),

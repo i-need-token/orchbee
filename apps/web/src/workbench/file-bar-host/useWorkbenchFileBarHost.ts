@@ -36,6 +36,7 @@ import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
 import { useWorkbenchSearchEditors } from './useWorkbenchSearchEditors';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
+import { useWorkbenchSourceControlNotifications } from './useWorkbenchSourceControlNotifications';
 import { useWorkbenchSourceControlWorktrees } from './useWorkbenchSourceControlWorktrees';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
 import { useWorkbenchTimelineFollowing } from './useWorkbenchTimelineFollowing';
@@ -134,6 +135,18 @@ export function useWorkbenchFileBarHost({
 		() => ({ revert: revertTabs, save: saveTabs }),
 		[revertTabs, saveTabs],
 	);
+	// What Source Control's cards show needs the File Bar and the overlay, which are built after it.
+	const openEditor = useMemoizedFn((...args: Parameters<typeof fileOverlay.openEditor>) =>
+		fileOverlay.openEditor(...args),
+	);
+	const showSourceControl = useMemoizedFn(() => fileBar.showSourceControl());
+	const sourceControlNotifications = useWorkbenchSourceControlNotifications({
+		activateWorkspace: view.activateWorkspace,
+		notifications,
+		openEditor,
+		showSourceControl,
+		workspaceId,
+	});
 	// The overlay, which is built after the File Bar, shows editors that Source Control serves too.
 	const [editorsShown, setEditorsShown] = React.useState(false);
 	const fileBar = useWorkbenchFileBar({
@@ -145,7 +158,7 @@ export function useWorkbenchFileBarHost({
 		gitSessions,
 		goToSearchEditorMatch,
 		mobile: view.mobileLayout,
-		notifications,
+		notifications: sourceControlNotifications,
 		questions,
 		reportActionOutcome: view.reportActionOutcome,
 		returnFocus,
@@ -421,7 +434,7 @@ export function useWorkbenchFileBarHost({
 	});
 	const replacePreviews = useMemoizedFn((id: string) => fileOperations.previews(id));
 	const worktrees = useWorkbenchSourceControlWorktrees({
-		notifications,
+		notifications: sourceControlNotifications,
 		projectWorkspaceRuntime,
 		view,
 	});
@@ -449,6 +462,7 @@ export function useWorkbenchFileBarHost({
 		saveQuestion,
 		searchEditors,
 		searchViews,
+		sourceControlNotifications,
 		terminalPathDrops,
 		terminals,
 		terminalSelections,

@@ -163,6 +163,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.focusFileList',
 		'Action that gives the keys to the list of a multi-diff tab’s files, showing it first.',
 	),
+	gitOutput: message(
+		'fileOverlay.tabs.gitOutput',
+		'Name of the file overlay’s tab that shows the Git commands that ran in the Workspace and what they wrote, as VS Code’s Output panel shows them under Git.',
+	),
 	goBack: message(
 		'fileOverlay.actions.goBack',
 		'Action that shows the place the person was at before the current one, VS Code Go Back',

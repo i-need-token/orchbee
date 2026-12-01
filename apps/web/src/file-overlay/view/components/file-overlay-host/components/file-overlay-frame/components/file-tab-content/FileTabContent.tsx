@@ -10,6 +10,7 @@ import {
 import { FileTabContentFailure } from './components/file-tab-content-failure/FileTabContentFailure';
 import { FileTabChange } from './components/file-tab-change/FileTabChange';
 import { FileTabGit } from './components/file-tab-git/FileTabGit';
+import { FileTabGitOutput } from './components/file-tab-git-output/FileTabGitOutput';
 import { FileTabImage } from './components/file-tab-image/FileTabImage';
 import { FileTabMarkdown } from './components/file-tab-markdown/FileTabMarkdown';
 import { FileTabMarkdownPreview } from './components/file-tab-markdown-preview/FileTabMarkdownPreview';
@@ -22,9 +23,9 @@ import { isSvgPath } from './utils/isSvgPath';
 
 /**
  * The active tab's content: its file in the text editor or the image preview, each keeping one
- * editor while it shows and moving it from file to file, a commit's message among them, the Markdown
- * preview of a file or in its text's place, a search editor, or the change or list of changes Source
- * Control or the Timeline opened in it. Nothing shows while the code editor loads, and a chunk that
+ * editor while it shows and moving it from file to file, a commit's message among them, Git's output,
+ * the Markdown preview of a file or in its text's place, a search editor, or the change or list of
+ * changes Source Control or the Timeline opened in it. Nothing shows while the code editor loads, and a chunk that
  * failed to load says so, as VS Code says an editor failed to open, with Try Again.
  */
 export function FileTabContent(): ReactNode {
@@ -57,6 +58,17 @@ export function FileTabContent(): ReactNode {
 	if (shown === null) return null;
 	const { hold, tabId } = shown;
 	const { name } = splitFileTabPath(shown.path);
+	if (input.kind === 'git-output') {
+		return hold.kind === 'text' && documents !== null ? (
+			<FileTabGitOutput
+				document={hold.document}
+				documents={documents}
+				name={fileTabName(active, name, intl)}
+				runtime={runtime}
+				tabId={tabId}
+			/>
+		) : null;
+	}
 	const searchEditor = contents.searchEditor(tabId);
 	if (searchEditor !== null) {
 		return hold.kind === 'text' ? (
