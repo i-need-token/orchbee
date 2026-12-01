@@ -1,3 +1,4 @@
+import { ProductIcon } from '@orchbee/ui/components';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import type { ReactNode } from 'react';
 
@@ -6,11 +7,12 @@ import type { ScmFileHighlights } from '../../model/scm-navigation-text';
 import type { ScmStatusColor } from '../../model/scm-resource';
 import styles from './ScmChangeRow.module.css';
 
-/** The letters at a file's far end. */
-interface ScmChangeMark {
+/** What sits at a row's far end: a file's letters, or the dot of a folder with changes below it. */
+export interface ScmChangeMark {
 	readonly color: ScmStatusColor;
-	readonly letters: string;
-	/** What the letters stand for, which the row's hover says after the path. */
+	/** Null for the dot. */
+	readonly letters: string | null;
+	/** What the mark stands for, which the row's hover says after the path. */
 	readonly text: string;
 }
 
@@ -27,7 +29,6 @@ interface ScmChangeRowProps {
 	readonly count: string | null;
 	/** The file whose icon the row starts with; null on rows without one. */
 	readonly icon: { readonly name: string; readonly path: string } | null;
-	/** A file's status; null on other rows. */
 	readonly mark: ScmChangeMark | null;
 	/** Whether the name is struck through, as a deleted file's is among the changes. */
 	readonly struckThrough: boolean;
@@ -38,9 +39,10 @@ interface ScmChangeRowProps {
 }
 
 /**
- * One row of the Changes or of a commit's: a group with its count, a folder in tree view, or a file
- * with its icon, its folder in list view and its status letters, colored as VS Code colors only the
- * letters. Its buttons take the room before the count or letters while the row is hovered or focused.
+ * One row of the Changes or of a commit's: a group with its count, a folder in tree view with the dot
+ * for changes below it, or a file with its icon, its folder in list view and its status letters,
+ * colored as VS Code colors only the dot or the letters. Its buttons take the room before the count or
+ * the mark while the row is hovered or focused.
  */
 export function ScmChangeRow({
 	actions,
@@ -75,10 +77,11 @@ export function ScmChangeRow({
 				<span
 					aria-label={mark.text}
 					className={styles['mark']}
+					data-descendants={mark.letters === null ? '' : undefined}
 					data-git-color={mark.color}
 					role='img'
 				>
-					{mark.letters}
+					{mark.letters ?? <ProductIcon name='contains-emphasized' />}
 				</span>
 			)}
 		</span>

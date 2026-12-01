@@ -1,5 +1,5 @@
 /* VS Code's resource label: the name, its quieter folder 6px after it, the inline buttons, and the
-   status letter at the far end, 16px before the edge as the Explorer's marks. */
+   status letter or dot at the far end, 16px before the edge as the Explorer's marks. */
 .root {
 	display: flex;
 	min-width: 0;
@@ -49,10 +49,17 @@
 }
 
 .mark {
+	display: flex;
 	flex: none;
+	align-items: center;
 	margin-inline-end: var(--ob-ref-space-4);
 	padding-inline-start: var(--ob-ref-space-1);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+/* The dot for changes below a folder, as the Explorer draws it. */
+.mark[data-descendants] {
+	opacity: var(--ob-sys-opacity-muted);
 }
 
 .mark[data-git-color='added'] {

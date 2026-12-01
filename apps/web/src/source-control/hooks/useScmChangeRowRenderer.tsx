@@ -4,6 +4,7 @@ import * as React from 'react';
 import type { VirtualTreeRow, VirtualTreeRowState } from '../../virtual-tree';
 import type { ScmRowCommands } from '../actions/scmRowActions';
 import { ScmChangeRow } from '../components/scm-change-row/ScmChangeRow';
+import { ScmFolderRow } from '../components/scm-folder-row/ScmFolderRow';
 import { ScmRowActions, type ScmRowAction } from '../components/scm-row-actions/ScmRowActions';
 import { SCM_GROUP_MESSAGES } from '../constants/scm-group-messages';
 import { SCM_INCOMING_MARKS } from '../constants/scm-incoming-marks';
@@ -17,6 +18,7 @@ import { scmRelativeFolder } from '../utils/scmRelativeFolder';
 import { selectedTreeElements } from '../utils/selectedTreeElements';
 import type { ScmControlItem } from './useScmControlRenderer';
 import { useScmIncomingPaths } from './useScmIncomingPaths';
+import { useScmPathDecorations } from './useScmPathDecorations';
 
 interface UseScmChangeRowRendererOptions {
 	readonly model: SourceControlModel | null;
@@ -47,8 +49,9 @@ export function useScmChangeRowRenderer({
 }: UseScmChangeRowRendererOptions): ScmChangeRowRenderer {
 	const intl = useOrchbeeIntl();
 	const incomingPaths = useScmIncomingPaths(model?.session.git ?? null);
+	const mode = state?.view.mode ?? 'list';
+	const decorations = useScmPathDecorations(mode === 'tree' ? (model?.session ?? null) : null);
 	return React.useMemo(() => {
-		const mode = state?.view.mode ?? 'list';
 		const separator = state?.rules?.separator ?? '/';
 		const repositories = state?.repositories.map(({ summary }) => summary) ?? [];
 		return (row, { focused, highlightedLabel, highlights }) => {
@@ -87,17 +90,13 @@ export function useScmChangeRowRenderer({
 					);
 				case 'folder':
 					return (
-						<ScmChangeRow
+						<ScmFolderRow
 							actions={buttons}
-							count={null}
-							description=''
+							decorations={decorations}
 							focused={focused}
-							highlights={{ description: [], name: highlights }}
-							icon={null}
+							highlights={highlights}
 							label={item.names.join(separator)}
-							mark={null}
 							path={item.path}
-							struckThrough={false}
 						/>
 					);
 				case 'resource': {
@@ -132,5 +131,15 @@ export function useScmChangeRowRenderer({
 				}
 			}
 		};
-	}, [incomingPaths, intl, model, renderControl, renderRepository, rowCommands, state]);
+	}, [
+		decorations,
+		incomingPaths,
+		intl,
+		mode,
+		model,
+		renderControl,
+		renderRepository,
+		rowCommands,
+		state,
+	]);
 }

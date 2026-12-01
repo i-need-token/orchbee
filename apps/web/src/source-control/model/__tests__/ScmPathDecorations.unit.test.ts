@@ -7,7 +7,7 @@ import {
 	type GitSummary,
 	MemoryFileSessionPort,
 } from '../../../file-session';
-import { ExplorerGitDecorations } from '../ExplorerGitDecorations';
+import { ScmPathDecorations } from '../ScmPathDecorations';
 
 const WORKSPACE = 'workspace';
 
@@ -52,20 +52,20 @@ async function decorated(
 	root: string,
 	entries: readonly GitStatusEntry[],
 	rules?: FilePathRules,
-): Promise<ExplorerGitDecorations> {
+): Promise<ScmPathDecorations> {
 	const port = new MemoryFileSessionPort(rules === undefined ? {} : { rules });
 	port.writeFile(`${root}${rules?.separator ?? '/'}a.txt`, 'a');
 	port.setRoot(WORKSPACE, root);
 	port.git.setStatus(root, 1, entries);
 	port.git.setSummary(WORKSPACE, summary(root));
-	const decorations = new ExplorerGitDecorations(port.open(WORKSPACE));
+	const decorations = new ScmPathDecorations(port.open(WORKSPACE));
 	await settle();
 	return decorations;
 }
 
 /** The statuses a row shows: its own and, for a folder, the one it takes from below. */
 function shown(
-	decorations: ExplorerGitDecorations,
+	decorations: ScmPathDecorations,
 	path: string,
 	directory: boolean,
 ): { readonly descendant: string | null; readonly own: string | null } {
@@ -77,7 +77,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-describe('ExplorerGitDecorations', () => {
+describe('ScmPathDecorations', () => {
 	it('colors a folder by the first change below it in VS Code’s path order, never by a deletion', async () => {
 		const decorations = await decorated('/w', [
 			entry('/w/src-x/m.ts', '.', 'M'),
@@ -118,7 +118,7 @@ describe('ExplorerGitDecorations', () => {
 		const submodules = { count: 1, paths: ['/w/libs/x'] };
 		const repositories = [{ ...repository('/w'), submodules }];
 		port.git.setSummary(WORKSPACE, { ...summary('/w'), repositories });
-		const decorations = new ExplorerGitDecorations(port.open(WORKSPACE));
+		const decorations = new ScmPathDecorations(port.open(WORKSPACE));
 		await settle();
 
 		expect(shown(decorations, '/w/libs/x', true)).toEqual({ descendant: null, own: 'submodule' });
@@ -148,7 +148,7 @@ describe('ExplorerGitDecorations', () => {
 		port.git.setSummary(WORKSPACE, summary('/w', '/w/vendor/lib'));
 		const session = port.open(WORKSPACE);
 		const asked: { readonly paths: readonly string[]; readonly repository: string }[] = [];
-		const decorations = new ExplorerGitDecorations({
+		const decorations = new ScmPathDecorations({
 			...session,
 			git: {
 				...session.git,

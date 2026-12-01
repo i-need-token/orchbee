@@ -1,8 +1,7 @@
 import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { ScmStatusColor } from '../../../../source-control';
-import type { ExplorerGitDecorations } from '../../../model/ExplorerGitDecorations';
+import type { ScmPathDecorations, ScmStatusColor } from '../../../../source-control';
 import {
 	explorerChangePart,
 	explorerGitParts,
@@ -36,7 +35,7 @@ function subscribeToNothing(): () => void {
  * Changes below a folder turn its letters into a dot that says so.
  */
 export function useExplorerRowDecoration(
-	decorations: ExplorerGitDecorations | null,
+	decorations: ScmPathDecorations | null,
 	item: ExplorerItem,
 ): ExplorerRowDecoration | null {
 	const intl = useOrchbeeIntl();

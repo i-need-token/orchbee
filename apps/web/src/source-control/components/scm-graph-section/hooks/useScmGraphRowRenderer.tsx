@@ -13,8 +13,10 @@ import { scmGraphSubject } from '../../../graph/scm-graph-row-text';
 import type { ScmGraphEntry, ScmGraphItem } from '../../../graph/scm-graph-tree';
 import { SCM_STATUS_FACTS, type ScmResourceStatus } from '../../../model/scm-resource';
 import type { ScmViewMode } from '../../../model/scm-view-state';
+import type { ScmPathDecorations } from '../../../model/ScmPathDecorations';
 import { scmRelativeFolder } from '../../../utils/scmRelativeFolder';
 import { ScmChangeRow } from '../../scm-change-row/ScmChangeRow';
+import { ScmFolderRow } from '../../scm-folder-row/ScmFolderRow';
 import { ScmGraphEntryRow } from '../components/scm-graph-entry-row/ScmGraphEntryRow';
 import { ScmGraphLead } from '../components/scm-graph-lead/ScmGraphLead';
 import { ScmGraphMoreRow } from '../components/scm-graph-more-row/ScmGraphMoreRow';
@@ -32,6 +34,8 @@ type ScmGraphChange = Extract<ScmGraphItem, { readonly kind: 'change' }>;
 
 interface UseScmGraphRowRendererOptions {
 	readonly commands: ScmGraphCommands;
+	/** The session's Git decorations, for the folders; null while there are none to draw. */
+	readonly decorations: ScmPathDecorations | null;
 	/** Loads the next commits. */
 	readonly loadMore: () => void;
 	readonly mode: ScmViewMode;
@@ -49,6 +53,7 @@ type ScmGraphRowRenderer = (
 /** Draws a row of the graph: a commit or a node, a file or folder below one, or what loads more. */
 export function useScmGraphRowRenderer({
 	commands,
+	decorations,
 	loadMore,
 	mode,
 	openVersion,
@@ -89,17 +94,13 @@ export function useScmGraphRowRenderer({
 				}
 				case 'folder':
 					return (
-						<ScmChangeRow
+						<ScmFolderRow
 							actions={null}
-							count={null}
-							description=''
+							decorations={decorations}
 							focused={focused}
-							highlights={{ description: [], name: highlights }}
-							icon={null}
+							highlights={highlights}
 							label={element.names.join(separator)}
-							mark={null}
 							path={element.path}
-							struckThrough={false}
 						/>
 					);
 				case 'change': {
@@ -140,5 +141,5 @@ export function useScmGraphRowRenderer({
 					return <ScmGraphMoreRow item={element} onLoad={loadMore} />;
 			}
 		};
-	}, [commands, intl, loadMore, mode, openVersion, separator]);
+	}, [commands, decorations, intl, loadMore, mode, openVersion, separator]);
 }

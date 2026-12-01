@@ -18,6 +18,7 @@ import { scmGraphChangeTab, scmGraphVersionTab } from '../../../../graph/scm-gra
 import { scmGraphNavigationLabel } from '../../../../graph/scm-graph-row-text';
 import type { ScmGraphItem } from '../../../../graph/scm-graph-tree';
 import type { ScmGraphModel } from '../../../../graph/ScmGraphModel';
+import type { ScmPathDecorations } from '../../../../model/ScmPathDecorations';
 import type { ScmViewMode } from '../../../../model/scm-view-state';
 import type { ScmTreeMenu } from '../../../../hooks/useScmTreeMenu';
 import type { SourceControlMenuGroup } from '../../../../types/source-control-menu';
@@ -31,6 +32,8 @@ interface ScmGraphTreeProps {
 	/** Where the list's keys run Actions. */
 	readonly actionScope: ActionScope;
 	readonly commands: ScmGraphCommands;
+	/** The session's Git decorations, for the folders; null while there are none to draw. */
+	readonly decorations: ScmPathDecorations | null;
 	readonly gitCommands: Parameters<typeof scmGraphMenuGroups>[0]['gitCommands'];
 	/** The repository's page on GitHub, where pages open; null without one. */
 	readonly gitHub: string | null;
@@ -101,6 +104,7 @@ function navigationLabel({ element }: VirtualTreeRow<string, ScmGraphItem>): Vir
 export function ScmGraphTree({
 	actionScope,
 	commands,
+	decorations,
 	gitCommands,
 	gitHub,
 	menu,
@@ -123,6 +127,7 @@ export function ScmGraphTree({
 	});
 	const renderRow = useScmGraphRowRenderer({
 		commands,
+		decorations,
 		loadMore,
 		mode,
 		openVersion,

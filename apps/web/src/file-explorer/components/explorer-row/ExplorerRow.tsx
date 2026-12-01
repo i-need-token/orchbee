@@ -3,6 +3,7 @@ import { ProductIcon } from '@orchbee/ui/components';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import { useSyncExternalStore, type ReactNode } from 'react';
 
+import type { ScmPathDecorations } from '../../../source-control';
 import {
 	VirtualTreeLabel,
 	VirtualTreeSegments,
@@ -12,7 +13,6 @@ import {
 import type { ExplorerEdit } from '../../model/ExplorerEdit';
 import type { ExplorerFind } from '../../model/ExplorerFind';
 import { explorerCutKeys } from '../../model/explorerCutKeys';
-import type { ExplorerGitDecorations } from '../../model/ExplorerGitDecorations';
 import type { ExplorerItem } from '../../model/explorer-item';
 import type { ExplorerFileClipboard } from '../../types/explorer-file-operations';
 import { ExplorerNameInput } from '../explorer-name-input/ExplorerNameInput';
@@ -26,7 +26,7 @@ interface ExplorerRowProps {
 	/** The window's Explorer clipboard, whose cut rows dim. */
 	readonly clipboard: ExplorerFileClipboard;
 	/** The session's Git decorations; null while there are none to draw. */
-	readonly decorations: ExplorerGitDecorations | null;
+	readonly decorations: ScmPathDecorations | null;
 	/** The inline name edit, whose input takes the place of its row's label. */
 	readonly edit: ExplorerEdit;
 	/** The find through the session's file lists, which counts its matches below folders; or none. */

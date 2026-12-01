@@ -4,9 +4,9 @@ import {
 	SCM_INCOMING_MARKS,
 	SCM_STATUS_MESSAGES,
 	type ScmFileDecoration,
+	type ScmPathDecoration,
 	type ScmStatusColor,
 } from '../../source-control';
-import type { ExplorerGitDecoration } from './ExplorerGitDecorations';
 
 /** One decoration of a path, of the several that VS Code's decorations service merges. */
 export interface ExplorerDecorationPart {
@@ -31,7 +31,7 @@ export function explorerChangePart(
  * and that Git ignores it.
  */
 export function explorerGitParts(
-	{ ignored, incoming, own }: ExplorerGitDecoration,
+	{ ignored, incoming, own }: ScmPathDecoration,
 	intl: IntlShape,
 ): readonly ExplorerDecorationPart[] {
 	const parts: ExplorerDecorationPart[] = [];

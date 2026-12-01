@@ -20,6 +20,7 @@ import type {
 	FileResource,
 	FileWorkspaceSession,
 } from '../file-session';
+import { useScmPathDecorations } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
 import type { ViewSectionDisclosure, ViewSectionViews } from '../view-section';
 import {
@@ -39,7 +40,6 @@ import { useExplorerFind } from './hooks/useExplorerFind';
 import { useExplorerFileActions } from './hooks/useExplorerFileActions';
 import { useExplorerFileCommands } from './hooks/useExplorerFileCommands';
 import { useExplorerFocus } from './hooks/useExplorerFocus';
-import { useExplorerGitDecorations } from './hooks/useExplorerGitDecorations';
 import { useExplorerMenu } from './hooks/useExplorerMenu';
 import { useExplorerOpen } from './hooks/useExplorerOpen';
 import { useExplorerPaste } from './hooks/useExplorerPaste';
@@ -211,7 +211,7 @@ export function FileExplorer({
 		() => find?.progress === true,
 	);
 	const naming = useSyncExternalStore(edit.subscribe, () => edit.key !== null);
-	const decorations = useExplorerGitDecorations(session);
+	const decorations = useScmPathDecorations(session);
 	const { clipboard } = fileOperations;
 	const machine = session?.machine ?? '';
 	// Rows follow the decorations, the edit, the clipboard and the find themselves, so the renderer

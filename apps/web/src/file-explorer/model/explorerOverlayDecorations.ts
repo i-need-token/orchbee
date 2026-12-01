@@ -2,7 +2,7 @@ import { fileExplorerMessages, type IntlShape } from '@orchbee/i18n';
 
 import type { FileOverlayGitDecorations } from '../../file-overlay';
 import type { FileWorkspaceSession } from '../../file-session';
-import { ExplorerGitDecorations } from './ExplorerGitDecorations';
+import { followScmPathDecorations, type ScmPathDecorations } from '../../source-control';
 import {
 	explorerChangePart,
 	explorerGitParts,
@@ -17,9 +17,13 @@ export function explorerOverlayDecorations(
 	session: FileWorkspaceSession,
 	intl: IntlShape,
 ): FileOverlayGitDecorations {
-	let followed: { readonly decorations: ExplorerGitDecorations; uses: number } | null = null;
-	const follow = (start: (decorations: ExplorerGitDecorations) => () => void): (() => void) => {
-		followed ??= { decorations: new ExplorerGitDecorations(session), uses: 0 };
+	let followed: {
+		readonly decorations: ScmPathDecorations;
+		readonly release: () => void;
+		uses: number;
+	} | null = null;
+	const follow = (start: (decorations: ScmPathDecorations) => () => void): (() => void) => {
+		followed ??= { ...followScmPathDecorations(session), uses: 0 };
 		const following = followed;
 		following.uses += 1;
 		const stop = start(following.decorations);
@@ -27,7 +31,7 @@ export function explorerOverlayDecorations(
 			stop();
 			following.uses -= 1;
 			if (following.uses > 0) return;
-			following.decorations.dispose();
+			following.release();
 			followed = null;
 		};
 	};

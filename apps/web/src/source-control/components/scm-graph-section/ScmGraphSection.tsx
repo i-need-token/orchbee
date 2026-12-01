@@ -9,6 +9,7 @@ import { FILE_OVERLAY_ACTION_IDS } from '../../../file-overlay';
 import type { FileRecordStorage } from '../../../file-session';
 import type { ScmOpenTabInput } from '../../actions/openScmTab';
 import type { ScmGitCommands } from '../../actions/scmGitActions';
+import { useScmPathDecorations } from '../../hooks/useScmPathDecorations';
 import { useScmTreeMenu } from '../../hooks/useScmTreeMenu';
 import type { SourceControlModel, SourceControlState } from '../../model/SourceControlModel';
 import type {
@@ -91,6 +92,7 @@ export function ScmGraphSection({
 		scope,
 		sourceControl,
 	});
+	const decorations = useScmPathDecorations(state?.mode === 'tree' ? sourceControl.session : null);
 	const menu = useScmTreeMenu(treeReference);
 	const openTab = useMemoizedFn((input: ScmOpenTabInput) => {
 		// The tree turned a click or a key into the open, so the section runs the Action itself.
@@ -135,6 +137,7 @@ export function ScmGraphSection({
 				<ScmGraphTree
 					actionScope={scope}
 					commands={commands}
+					decorations={decorations}
 					gitCommands={gitCommands.graph}
 					gitHub={opensPages ? state.gitHub : null}
 					menu={menu}

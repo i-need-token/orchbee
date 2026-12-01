@@ -7,17 +7,14 @@ import {
 	type FileWorkspaceSession,
 	type GitPort,
 } from '../../file-session';
-import {
-	scmFileDecorations,
-	scmIncomingChangesOf,
-	scmWorkspaceOf,
-	type ScmFileDecoration,
-	type ScmIncomingStatus,
-	type ScmRepositoryState,
-} from '../../source-control';
+import { scmFileDecorations, type ScmFileDecoration } from './scmFileDecorations';
+import type { ScmIncomingStatus } from './ScmIncomingChanges';
+import { scmIncomingChangesOf } from './scmIncomingChangesOf';
+import type { ScmRepositoryState } from './ScmWorkspace';
+import { scmWorkspaceOf } from './scmWorkspaceOf';
 
-/** What Git decorates on one row. */
-export interface ExplorerGitDecoration {
+/** What Git decorates on the row of one path. */
+export interface ScmPathDecoration {
 	/** For a folder, the change below it that VS Code bubbles up first, whose color it takes. */
 	readonly descendant: ScmFileDecoration | null;
 	/** Git ignores the path, which grays its name. */
@@ -34,7 +31,7 @@ interface DecoratedRepository {
 	readonly submodules: readonly string[];
 }
 
-const UNDECORATED: ExplorerGitDecoration = {
+const UNDECORATED: ScmPathDecoration = {
 	descendant: null,
 	ignored: false,
 	incoming: null,
@@ -78,12 +75,12 @@ function firstAtOrAfter(orders: readonly string[], order: string): number {
 }
 
 /**
- * The Explorer's Git decorations over one session, as VS Code's Git extension gives them and its
- * decorations service bubbles them up: each changed path keeps its own decoration from Source
- * Control's status, which the Source Control view shares, and a folder takes the color of the first
- * change below it in VS Code's path order, apart from a deletion, which stays on its own path. Each
- * status builds the table once, and a folder finds its change by a binary search rather than a walk
- * over what lies below it. What an upstream changed marks only its own paths.
+ * The Git decorations of one session's paths, as VS Code's Git extension gives them and its
+ * decorations service bubbles them up: each changed path keeps its own decoration from the status,
+ * and a folder takes the color of the first change below it in VS Code's path order, apart from a
+ * deletion, which stays on its own path. Each status builds the table once, and a folder finds its
+ * change by a binary search rather than a walk over what lies below it. What an upstream changed
+ * marks only its own paths.
  *
  * Which paths Git ignores, it asks only for the rows that show, as VS Code asks for the paths it
  * draws: it gathers them until none has come for 500 ms, then asks each path's innermost repository
@@ -91,7 +88,7 @@ function firstAtOrAfter(orders: readonly string[], order: string): number {
  * the repositories change, when it asks again about the rows that show, which keep their color
  * until the new answer.
  */
-export class ExplorerGitDecorations {
+export class ScmPathDecorations {
 	readonly #listeners = new Set<() => void>();
 	/** The changes that color their folders, in tree order, beside their decorations. */
 	#bubbling: readonly string[] = [];
@@ -156,7 +153,7 @@ export class ExplorerGitDecorations {
 	};
 
 	/** What Git decorates on the row of `path`; only a folder takes a change from below. */
-	decorationOf(path: string, directory: boolean): ExplorerGitDecoration {
+	decorationOf(path: string, directory: boolean): ScmPathDecoration {
 		const rules = this.#rules;
 		if (rules === null) return UNDECORATED;
 		const key = filePathKey(path, rules);
