@@ -47,23 +47,28 @@ export function scmRemoteListCommands(git: ScmGitCommandContext): ScmRemoteListC
 		const url = typed.kind === 'accepted' ? typed.value.trim() : '';
 		if (url === '') return { kind: 'ended', result: SCM_GIT_CANCELLED };
 		const taken = new Set(remotes.value.map(({ name }) => name));
-		const named = await quickInput.input({
-			ignoreFocusOut: true,
-			placeholder: intl.formatMessage(sourceControlMessages.remoteName),
-			prompt: intl.formatMessage(sourceControlMessages.remoteNamePrompt),
-			signal,
-			validate: async (value) => {
-				if (scmRefName(value) === '') {
-					const message = intl.formatMessage(sourceControlMessages.remoteNameInvalid);
+		const ask = (refused: boolean) =>
+			quickInput.input({
+				ignoreFocusOut: true,
+				placeholder: intl.formatMessage(sourceControlMessages.remoteName),
+				prompt: intl.formatMessage(sourceControlMessages.remoteNamePrompt),
+				signal,
+				validate: async (value) => {
+					if (value === '' && !refused) return null;
+					if (scmRefName(value) === '') {
+						const message = intl.formatMessage(sourceControlMessages.remoteNameInvalid);
+						return { message, severity: 'error' };
+					}
+					if (!taken.has(value)) return null;
+					const message = intl.formatMessage(sourceControlMessages.remoteNameExists, {
+						remote: value,
+					});
 					return { message, severity: 'error' };
-				}
-				if (!taken.has(value)) return null;
-				const message = intl.formatMessage(sourceControlMessages.remoteNameExists, {
-					remote: value,
-				});
-				return { message, severity: 'error' };
-			},
-		});
+				},
+			});
+		// VS Code finds no fault with a name nobody typed until Enter.
+		let named = await ask(false);
+		if (named.kind === 'accepted' && named.value === '') named = await ask(true);
 		const name = named.kind === 'accepted' ? scmRefName(named.value) : '';
 		if (name === '') return { kind: 'ended', result: SCM_GIT_CANCELLED };
 		const adding = { name, op: 'remote-add', repository, url } as const;
