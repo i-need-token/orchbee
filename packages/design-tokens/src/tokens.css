@@ -913,7 +913,6 @@
 	--ob-sys-motion-duration-spin: var(--ob-ref-motion-duration-1250);
 	--ob-sys-motion-duration-agent-breath: var(--ob-ref-motion-duration-2000);
 	--ob-sys-motion-easing-agent-breath: var(--ob-ref-motion-easing-breath);
-	--ob-sys-motion-duration-tab-strip-brief: var(--ob-ref-motion-duration-50);
 	--ob-sys-motion-duration-fast: var(--ob-ref-motion-duration-fast);
 	--ob-sys-motion-duration-tab-strip-hover: var(--ob-ref-motion-duration-120);
 	--ob-sys-motion-duration-tab-strip-fade: var(--ob-ref-motion-duration-160);
@@ -921,7 +920,6 @@
 	--ob-sys-motion-duration-tab-strip-layout: var(--ob-ref-motion-duration-200);
 	--ob-sys-motion-duration-tab-strip-icon: var(--ob-ref-motion-duration-250);
 	--ob-sys-motion-duration-slow: var(--ob-ref-motion-duration-slow);
-	--ob-sys-motion-duration-tab-strip-control: var(--ob-ref-motion-duration-300);
 	--ob-sys-motion-duration-tab-strip-crash: var(--ob-ref-motion-duration-500);
 	--ob-sys-motion-duration-tab-strip-long: var(--ob-ref-motion-duration-1000);
 	--ob-sys-motion-duration-tab-strip-spinner: var(--ob-ref-motion-duration-1568);
@@ -933,7 +931,6 @@
 	--ob-sys-motion-easing-agent-frame: var(--ob-ref-motion-easing-step-end);
 	--ob-sys-motion-easing-spin: var(--ob-ref-motion-easing-spin);
 	--ob-sys-focus-ring-width: var(--ob-ref-border-width-strong);
-	--ob-sys-focus-ring-offset: var(--ob-ref-space-1);
 	--ob-sys-opacity-disabled: var(--ob-ref-opacity-50);
 	--ob-sys-opacity-muted: var(--ob-ref-opacity-72);
 	--ob-sys-shadow-raised: var(--ob-ref-shadow-sm);
@@ -1034,7 +1031,6 @@
 	--ob-comp-code-editor-peek-inline-size: 0px;
 	--ob-comp-code-editor-peek-inline-start: 0px;
 	--ob-comp-code-editor-peek-title-size: 0px;
-	--ob-comp-settings-color-theme-swatch-inline-size: 3.5rem;
 	/* The part of the window the open file overlay's tier covers, measured in the Workbench root. */
 	--ob-comp-file-overlay-cover-inline-start: 0px;
 	--ob-comp-file-overlay-cover-block-start: 0px;
@@ -1053,14 +1049,11 @@
 	/* The height a Markdown document gives an image. */
 	--ob-comp-markdown-preview-image-height: 0px;
 
-	--ob-comp-tab-strip-length-negative-14: -14px;
-	--ob-comp-tab-strip-length-negative-12: -12px;
 	--ob-comp-tab-strip-length-negative-6: -6px;
 	--ob-comp-tab-strip-length-negative-3: -3px;
 	--ob-comp-tab-strip-length-negative-2: -2px;
 	--ob-comp-tab-strip-length-negative-1: -1px;
 	--ob-comp-tab-strip-length-1: 1px;
-	--ob-comp-tab-strip-length-1-5: 1.5px;
 	--ob-comp-tab-strip-length-2: 2px;
 	--ob-comp-tab-strip-length-3: 3px;
 	--ob-comp-tab-strip-length-4: 4px;
@@ -1070,14 +1063,11 @@
 	--ob-comp-tab-strip-length-8: 8px;
 	--ob-comp-tab-strip-length-9: 9px;
 	--ob-comp-tab-strip-length-10: 10px;
-	--ob-comp-tab-strip-length-11: 11px;
 	--ob-comp-tab-strip-length-12: 12px;
 	--ob-comp-tab-strip-length-13: 13px;
 	--ob-comp-tab-strip-length-14: 14px;
-	--ob-comp-tab-strip-length-15: 15px;
 	--ob-comp-tab-strip-length-16: 16px;
 	--ob-comp-tab-strip-length-17: 17px;
-	--ob-comp-tab-strip-length-18: 18px;
 	--ob-comp-tab-strip-length-20: 20px;
 	--ob-comp-tab-strip-length-24: 24px;
 	--ob-comp-tab-strip-length-26: 26px;
@@ -1087,40 +1077,29 @@
 	--ob-comp-tab-strip-length-34: 34px;
 	--ob-comp-tab-strip-length-35: 35px;
 	--ob-comp-tab-strip-length-36: 36px;
-	--ob-comp-tab-strip-length-40: 40px;
-	--ob-comp-tab-strip-length-41: 41px;
 	--ob-comp-tab-strip-length-56: 56px;
 	--ob-comp-tab-strip-length-143: 143px;
 	--ob-comp-tab-strip-length-240: 240px;
 	--ob-comp-tab-strip-length-260: 260px;
 	--ob-comp-tab-strip-length-320: 320px;
 	--ob-comp-tab-strip-length-999: 999px;
-	--ob-comp-tab-strip-viewport-block-size: 100vh;
 	--ob-comp-tab-strip-opacity-visible: 1;
-	--ob-comp-tab-strip-opacity-dimmed: 0.45;
 	--ob-comp-tab-strip-layer-1: 1;
 	--ob-comp-tab-strip-layer-2: 2;
 	--ob-comp-tab-strip-layer-3: 3;
 	--ob-comp-tab-strip-layer-40: 40;
-	--ob-comp-tab-strip-layer-100: 100;
 	--ob-comp-tab-strip-layer-10000: 10000;
 	--ob-comp-tab-strip-layer-10500: 10500;
-	--ob-comp-tab-strip-layer-11000: 11000;
-	--ob-comp-tab-strip-layer-11001: 11001;
 	--ob-comp-tab-strip-shadow-icon-ring: 0 0 0 1.5px var(--ob-sys-color-surface-raised);
-	--ob-comp-tab-strip-shadow-drag: 8px 0 20px
-		color-mix(in srgb, var(--ob-sys-color-text-primary) 25%, transparent);
 	--ob-comp-tab-strip-shadow-scroll-leading: inset 0 12px 12px -14px
 		color-mix(in srgb, var(--ob-sys-color-text-primary) 80%, transparent);
 	--ob-comp-tab-strip-shadow-scroll-trailing: inset 0 -12px 12px -14px
 		color-mix(in srgb, var(--ob-sys-color-text-primary) 80%, transparent);
-	--ob-comp-tab-strip-shadow-focus: 0 0 0 1px var(--ob-sys-color-border-focus);
 	--ob-comp-tab-strip-shadow-card: 0 6px 20px
 		color-mix(in srgb, var(--ob-sys-color-text-primary) 26%, transparent);
 	--ob-comp-tab-strip-group-color: var(--ob-sys-color-data-3);
 	--ob-comp-tab-strip-group-foreground: var(--ob-sys-color-text-inverse);
 	--ob-comp-tab-strip-group-option-color: var(--ob-sys-color-data-3);
-	--ob-comp-tab-strip-tab-icon-surface: var(--ob-sys-color-surface-raised);
 	--ob-comp-tab-strip-alert-fade-duration: var(--ob-sys-motion-duration-tab-strip-layout);
 	--ob-comp-tab-strip-bottom-inset-block: var(--ob-ref-space-0);
 	--ob-comp-tab-strip-bottom-inset-inline: var(--ob-ref-space-0);
@@ -1515,7 +1494,6 @@
 	--ob-sys-color-website-tray-backdrop-bottom: var(--ob-ref-color-website-tray-backdrop-bottom);
 	--ob-sys-color-website-tray-backdrop-top: var(--ob-ref-color-website-tray-backdrop-top);
 	--ob-sys-color-website-tray-menu-current: var(--ob-ref-color-website-tray-menu-current);
-	--ob-sys-color-website-tray-menu-disabled: var(--ob-ref-color-website-tray-menu-disabled);
 	--ob-sys-color-website-tray-menu-rule: var(--ob-ref-color-website-tray-menu-rule);
 	--ob-sys-color-website-tray-menu-text: var(--ob-ref-color-website-tray-menu-text);
 	--ob-sys-color-website-tray-notice-text: var(--ob-ref-color-website-tray-notice-text);
