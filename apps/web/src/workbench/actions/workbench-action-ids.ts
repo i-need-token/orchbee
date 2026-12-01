@@ -146,6 +146,7 @@ export const WORKBENCH_ACTION_IDS = {
 	selectLastFileOverlayTab: 'file-overlay.tab.select-last',
 	selectNextFileOverlayTab: 'file-overlay.tab.select-next',
 	selectPreviousFileOverlayTab: 'file-overlay.tab.select-previous',
+	showAllFileOverlayTabs: 'file-overlay.tab.show-all',
 	showRecentFileOverlayTabs: 'file-overlay.tab.show-recent',
 	unpinFileOverlayTab: 'file-overlay.tab.unpin',
 	findInFiles: 'file-search.find-in-files',
@@ -506,6 +507,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.selectLastFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectNextFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectPreviousFileOverlayTab]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.showAllFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.unpinFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleProjectExpansion]: ActionSignature<WorkbenchProjectInput>;

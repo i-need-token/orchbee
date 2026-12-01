@@ -172,6 +172,23 @@
 	color: var(--ob-sys-color-icon-secondary);
 }
 
+.rowButton[data-rests] {
+	visibility: visible;
+}
+
+.restIcon {
+	display: contents;
+}
+
+.hoverIcon,
+.row:hover .restIcon {
+	display: none;
+}
+
+.row:hover .hoverIcon {
+	display: contents;
+}
+
 /* VS Code sets an item in italics, label and description alike, as it does an editor in preview. */
 .rowContent[data-italic] .rowLabel,
 .rowContent[data-italic] .rowDescription {

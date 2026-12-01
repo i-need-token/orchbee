@@ -3,9 +3,8 @@ import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
-import type { FileTabInput } from '../../../../../../../file-tab-inputs';
 import { fileTabName } from '../../../../../../../fileTabName';
-import { fileTabPath, isFileTabChangeList, splitFileTabPath } from '../../../../../../../model';
+import { fileTabIcon, fileTabPath, splitFileTabPath } from '../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostHandContentFocus,
@@ -46,20 +45,6 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
 			return 0;
 		case 'End':
 			return count - 1;
-		default:
-			return null;
-	}
-}
-
-/** The icon a tab shows for what it is; null for its file's own. */
-function tabIcon(input: FileTabInput): 'diff-multiple' | 'preview' | 'search' | null {
-	if (isFileTabChangeList(input)) return 'diff-multiple';
-	switch (input.kind) {
-		case 'markdown-preview':
-			return 'preview';
-		case 'search-editor':
-		case 'search-file':
-			return 'search';
 		default:
 			return null;
 	}
@@ -165,7 +150,7 @@ export function FileTabRow({ idPrefix, panelId, shown }: FileTabRowProps): React
 								domId={fileTabDomId(idPrefix, index)}
 								fileName={fileName}
 								filePath={filePath}
-								icon={tabIcon(input)}
+								icon={fileTabIcon(input)}
 								key={tab.id}
 								name={name}
 								panelId={panelId}

@@ -18,6 +18,11 @@ interface WorkbenchQuickPickHighlights {
 
 /** A button at an item's end, as VS Code's Remove from Recently Opened; pressing it keeps the pick. */
 interface WorkbenchQuickPickButton {
+	/**
+	 * The icon in `icon`'s place while the pointer is over the item, as VS Code's editor picker turns
+	 * the dot of unsaved edits into a cross. The button then shows at all times.
+	 */
+	readonly hoverIcon?: ProductIconName | undefined;
 	readonly icon: ProductIconName;
 	readonly id: string;
 	/** The button's accessible name and tooltip. */

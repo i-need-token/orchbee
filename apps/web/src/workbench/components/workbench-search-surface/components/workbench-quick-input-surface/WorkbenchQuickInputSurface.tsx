@@ -305,6 +305,7 @@ function QuickInputSession({
 												<span className={styles['rowButtons']}>
 													{row.buttons.map((button) => (
 														<RowButton
+															hoverIcon={button.hoverIcon}
 															icon={button.icon}
 															key={button.id}
 															label={button.label}
@@ -361,14 +362,16 @@ function HighlightedText({
 }
 
 /**
- * A button at a row's end, shown while the row is active or under the pointer. Pressing it keeps the
- * keys in the field and does not choose the row.
+ * A button at a row's end, shown while the row is active or under the pointer, or always where the
+ * pointer changes its icon. Pressing it keeps the keys in the field and does not choose the row.
  */
 function RowButton({
+	hoverIcon,
 	icon,
 	label,
 	onPress,
 }: {
+	readonly hoverIcon: ProductIconName | undefined;
 	readonly icon: ProductIconName;
 	readonly label: string;
 	readonly onPress: () => void;
@@ -380,6 +383,7 @@ function RowButton({
 					<Button
 						aria-label={label}
 						className={styles['rowButton']}
+						data-rests={hoverIcon === undefined ? undefined : ''}
 						size='icon-xs'
 						tabIndex={-1}
 						variant='ghost'
@@ -391,7 +395,18 @@ function RowButton({
 					/>
 				}
 			>
-				<ProductIcon name={icon} />
+				{hoverIcon === undefined ? (
+					<ProductIcon name={icon} />
+				) : (
+					<>
+						<span className={styles['restIcon']}>
+							<ProductIcon name={icon} />
+						</span>
+						<span className={styles['hoverIcon']}>
+							<ProductIcon name={hoverIcon} />
+						</span>
+					</>
+				)}
 			</TooltipTrigger>
 			<TooltipContent side='bottom'>{label}</TooltipContent>
 		</Tooltip>

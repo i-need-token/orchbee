@@ -17,12 +17,9 @@ import {
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
 	fileTabFile,
-	fileTabName,
-	fileTabPath,
 	loadFileOverlay,
 	readFileOverlayDiffView,
 	readFileOverlayPipPosition,
-	splitFileTabPath,
 	writeFileOverlayDiffView,
 	writeFileOverlayPipPosition,
 	type FileOverlayCommandSource,
@@ -59,6 +56,7 @@ import {
 	type FileTabPickOptions,
 	type FileTabPicker,
 } from './registerWorkbenchFileOverlayActions';
+import { pickFileTab } from './pickFileTab';
 import { registerWorkbenchFileHistoryActions } from './registerWorkbenchFileHistoryActions';
 import { useWorkbenchFileHistoryButtons } from './useWorkbenchFileHistoryButtons';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
@@ -568,41 +566,17 @@ export function useWorkbenchFileOverlay({
 	);
 	// How many tab picks wait on the quick input; while one does, its current session is the picker.
 	const tabPicks = React.useRef(0);
-	// VS Code's editor picker: each tab by its file's name, icon and folder, a search editor by its own,
-	// and the preview tab in italics.
 	const pickTab = useMemoizedFn(async (options: FileTabPickOptions): Promise<string | null> => {
 		if (store === null) return null;
-		const { tabs } = store.state.getState();
-		const entries = tabs.recent.flatMap((id) => {
-			const tab = tabs.tabs.find((candidate) => candidate.id === id);
-			if (tab === undefined) return [];
-			const { input } = tab;
-			const path = fileTabPath(input);
-			const { folder, name } = splitFileTabPath(path);
-			return [
-				{
-					description: folder,
-					icon:
-						input.kind === 'search-editor' || input.kind === 'search-file'
-							? ({ kind: 'product', name: 'search' } as const)
-							: ({ kind: 'file', name, path } as const),
-					id,
-					italic: id === tabs.previewId,
-					kind: 'item',
-					label: fileTabName(input, name, intl),
-					value: id,
-				} as const,
-			];
-		});
 		tabPicks.current += 1;
 		try {
-			const outcome = await quickInputSessions.pick({
+			return await pickFileTab({
 				...options,
-				entries,
-				matchOnDescription: true,
-				placeholder: intl.formatMessage(fileOverlayMessages.tabPickPlaceholder),
+				closeTab: (tabId) => commands.closeTab(tabId, 'button'),
+				intl,
+				quickInput: quickInputSessions,
+				state: store.state,
 			});
-			return outcome.kind === 'accepted' ? outcome.value : null;
 		} finally {
 			tabPicks.current -= 1;
 		}

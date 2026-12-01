@@ -1,4 +1,10 @@
-export { FILE_SEARCH_DEFAULT_EXCLUDES, searchFolderIncludes } from './model';
+export {
+	FILE_SEARCH_DEFAULT_EXCLUDES,
+	FuzzyItemComparer,
+	prepareFuzzyQuery,
+	scoreFuzzyItem,
+	searchFolderIncludes,
+} from './model';
 export type { TextSearchSeed } from './model';
 export { FileQuickOpen } from './quick-open';
 export type { FileQuickOpenChoice } from './quick-open';

@@ -42,6 +42,10 @@ import {
 /** How the tab picker opens: the item active first, and whether held keys keep it open. */
 export interface FileTabPickOptions {
 	readonly activation: 'first' | 'last' | 'second';
+	/** Shows a tab behind the picker, which keeps the keys, as VS Code's accept in the background. */
+	readonly inBackground: (tabId: string) => void;
+	/** The tabs' order: the most recently active first, or the row's. */
+	readonly order: 'recent' | 'row';
 	/** Shows no field, as VS Code's quick navigate does when held keys open the picker. */
 	readonly hideInput: boolean;
 	/** The chords that opened the picker; letting go of one of their modifier keys picks. */
@@ -61,8 +65,8 @@ export interface FileTabPicker {
 		quickNavigate: readonly WorkbenchQuickNavigateKeys[],
 	) => boolean;
 	/**
-	 * Lists the tabs, the most recently active first, for the person to pick one; answers its id, or
-	 * null once the pick is cancelled or the signal aborts.
+	 * Lists the tabs for the person to pick one; answers its id, or null once the pick is cancelled or
+	 * the signal aborts.
 	 */
 	readonly pick: (options: FileTabPickOptions) => Promise<string | null>;
 	/** Whether the picker shows now. */
@@ -247,7 +251,9 @@ interface FileTabPickerAction {
 	readonly id:
 		| typeof WORKBENCH_ACTION_IDS.quickOpenLeastRecentFileOverlayTab
 		| typeof WORKBENCH_ACTION_IDS.quickOpenPreviousFileOverlayTab
+		| typeof WORKBENCH_ACTION_IDS.showAllFileOverlayTabs
 		| typeof WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs;
+	readonly order: FileTabPickOptions['order'];
 	/** Whether the keys that run it hold the picker open until they are let go: quick navigate. */
 	readonly quickNavigate: boolean;
 	readonly title: ActionMessageDescriptor;
@@ -259,14 +265,24 @@ const FILE_TAB_PICKER_ACTIONS: readonly FileTabPickerAction[] = [
 		// VS Code parity: workbench.action.showEditorsInActiveGroup, and Show Opened Editors in the
 		// editor title's menu, workbench.action.showEditorsInGroup.
 		id: WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs,
+		order: 'recent',
 		quickNavigate: false,
 		title: fileOverlayMessages.showEditorsByMostRecentlyUsed,
+	},
+	{
+		activation: 'first',
+		// VS Code parity: workbench.action.showAllEditors.
+		id: WORKBENCH_ACTION_IDS.showAllFileOverlayTabs,
+		order: 'row',
+		quickNavigate: false,
+		title: fileOverlayMessages.showAllEditorsByAppearance,
 	},
 	{
 		// The tab shown before the active one; VS Code's quick navigate starts on the second item.
 		activation: 'second',
 		// VS Code parity: workbench.action.quickOpenPreviousRecentlyUsedEditorInGroup.
 		id: WORKBENCH_ACTION_IDS.quickOpenPreviousFileOverlayTab,
+		order: 'recent',
 		quickNavigate: true,
 		title: fileOverlayMessages.quickOpenPreviousRecentlyUsedEditor,
 	},
@@ -274,6 +290,7 @@ const FILE_TAB_PICKER_ACTIONS: readonly FileTabPickerAction[] = [
 		activation: 'last',
 		// VS Code parity: workbench.action.quickOpenLeastRecentlyUsedEditorInGroup.
 		id: WORKBENCH_ACTION_IDS.quickOpenLeastRecentFileOverlayTab,
+		order: 'recent',
 		quickNavigate: true,
 		title: fileOverlayMessages.quickOpenLeastRecentlyUsedEditor,
 	},
@@ -394,7 +411,7 @@ export function registerWorkbenchFileOverlayActions({
 	/** Lets the person pick a tab and shows it. */
 	const pickTab = async (
 		context: ActionExecutionContext,
-		start: Omit<FileTabPickOptions, 'signal'>,
+		start: Omit<FileTabPickOptions, 'inBackground' | 'signal'>,
 	): Promise<ActionResult<void>> => {
 		if (getState().tabs.tabs.length === 0) return SCOPE_CHANGED;
 		const picking = new AbortController();
@@ -403,7 +420,14 @@ export function registerWorkbenchFileOverlayActions({
 		registered.signal.addEventListener('abort', stop, { once: true });
 		let picked: string | null;
 		try {
-			picked = await tabPicker.pick({ ...start, signal: picking.signal });
+			picked = await tabPicker.pick({
+				...start,
+				inBackground: (id) => {
+					context.markCommitted();
+					dispatch({ id, type: 'tab-activated' });
+				},
+				signal: picking.signal,
+			});
 		} finally {
 			context.signal.removeEventListener('abort', stop);
 			registered.signal.removeEventListener('abort', stop);
@@ -481,7 +505,7 @@ export function registerWorkbenchFileOverlayActions({
 				title: fileOverlayMessages.positionEditor,
 			}),
 		),
-		...FILE_TAB_PICKER_ACTIONS.map(({ activation, id, quickNavigate, title }) =>
+		...FILE_TAB_PICKER_ACTIONS.map(({ activation, id, order, quickNavigate, title }) =>
 			typedRuntime.register(
 				scope,
 				defineAction({
@@ -496,6 +520,7 @@ export function registerWorkbenchFileOverlayActions({
 							return pickTab(context, {
 								activation,
 								hideInput: held,
+								order,
 								quickNavigate: held ? quickNavigateKeys(id) : [],
 							});
 						},

@@ -1,0 +1,141 @@
+import { fileOverlayMessages, type IntlShape } from '@orchbee/i18n';
+
+import {
+	fileTabIcon,
+	fileTabName,
+	fileTabPath,
+	splitFileTabPath,
+	type FileOverlayState,
+	type FileOverlayStore,
+} from '../../file-overlay';
+import { FuzzyItemComparer, prepareFuzzyQuery, scoreFuzzyItem } from '../../file-search';
+import type {
+	WorkbenchQuickInputSessions,
+	WorkbenchQuickPickRequest,
+} from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
+import type { FileTabPickOptions } from './registerWorkbenchFileOverlayActions';
+
+type FileTabs = FileOverlayState['tabs'];
+type FileTab = FileTabs['tabs'][number];
+type FileTabEntry = WorkbenchQuickPickRequest<string>['entries'][number] & {
+	readonly kind: 'item';
+};
+
+interface PickFileTabOptions extends FileTabPickOptions {
+	/** Closes a tab as its button does, which may ask about its unsaved edits. */
+	readonly closeTab: (tabId: string) => void;
+	readonly intl: IntlShape;
+	readonly quickInput: Pick<WorkbenchQuickInputSessions, 'pick'>;
+	readonly state: FileOverlayStore['state'];
+}
+
+const CLOSE_BUTTON = 'close';
+
+/** The ids of the tabs that a list of them begins with. */
+function tabsInOrder({ recent, tabs }: FileTabs, order: FileTabPickOptions['order']): string[] {
+	return order === 'recent' ? [...recent] : tabs.map(({ id }) => id);
+}
+
+/** A tab by its file's name, icon and folder, what is no file by its own, the preview in italics. */
+function tabEntry(
+	{ id, input, unsaved }: FileTab,
+	preview: boolean,
+	intl: IntlShape,
+): FileTabEntry {
+	const path = fileTabPath(input);
+	const { folder, name } = splitFileTabPath(path);
+	const icon = fileTabIcon(input);
+	return {
+		buttons: [
+			{
+				...(unsaved ? ({ hoverIcon: 'close', icon: 'unsaved' } as const) : { icon: 'close' }),
+				id: CLOSE_BUTTON,
+				label: intl.formatMessage(fileOverlayMessages.closeEditor),
+			},
+		],
+		description: folder,
+		icon: icon === null ? { kind: 'file', name, path } : { kind: 'product', name: icon },
+		id,
+		italic: preview,
+		kind: 'item',
+		label: fileTabName(input, name, intl),
+		value: id,
+	};
+}
+
+/**
+ * The entries that match the text typed, the best match first, as VS Code scores the names and
+ * folders of its editors; without any, every entry in its own order.
+ */
+function matchingEntries(
+	entries: readonly FileTabEntry[],
+	filter: string,
+	intl: IntlShape,
+): readonly FileTabEntry[] {
+	const separator = entries.some(({ description }) => description?.includes('\\')) ? '\\' : '/';
+	const query = prepareFuzzyQuery(filter, separator);
+	if (query.normalized === '') return entries;
+	const comparer = new FuzzyItemComparer(intl.locale);
+	return entries
+		.flatMap((entry) => {
+			const item = { description: entry.description ?? '', label: entry.label, path: '' };
+			const score = scoreFuzzyItem(item, query, true, { caseSensitive: true, separator });
+			return score.score === 0 ? [] : [{ entry, item, score }];
+		})
+		.sort((one, other) => comparer.compare(one.item, one.score, other.item, other.score, query))
+		.map(({ entry, score: { descriptionMatches, labelMatches } }) => ({
+			...entry,
+			highlights: { description: descriptionMatches, label: labelMatches },
+		}));
+}
+
+/**
+ * VS Code's editor picker over an overlay's tabs, whose buttons close them. It follows the tabs while
+ * it shows, so a tab leaves it as it closes. Answers the picked tab's id, or null.
+ */
+export async function pickFileTab({
+	activation,
+	closeTab,
+	hideInput,
+	inBackground,
+	intl,
+	order,
+	quickInput,
+	quickNavigate,
+	signal,
+	state,
+}: PickFileTabOptions): Promise<string | null> {
+	const listed = (): string[] => tabsInOrder(state.getState().tabs, order);
+	const entries = (ids: readonly string[]): readonly FileTabEntry[] => {
+		const { previewId, tabs } = state.getState().tabs;
+		return ids.flatMap((id) => {
+			const tab = tabs.find((candidate) => candidate.id === id);
+			return tab === undefined ? [] : [tabEntry(tab, id === previewId, intl)];
+		});
+	};
+	const outcome = await quickInput.pick<string>({
+		activation,
+		entries: entries(listed()),
+		hideInput,
+		onAcceptInBackground: inBackground,
+		onButton: closeTab,
+		placeholder: intl.formatMessage(fileOverlayMessages.tabPickPlaceholder),
+		provide: (filter, show, providing) => {
+			// A tab shown behind the picker becomes the most recent one, and keeps its place in the list.
+			const ids = listed();
+			const update = (): void =>
+				show({
+					empty: intl.formatMessage(fileOverlayMessages.tabPickEmpty),
+					entries: matchingEntries(entries(ids), filter, intl),
+				});
+			update();
+			const stop = state.subscribe((next, before) => {
+				if (next.tabs !== before.tabs) update();
+			});
+			providing.addEventListener('abort', stop, { once: true });
+		},
+		quickNavigate,
+		signal,
+	});
+	return outcome.kind === 'accepted' ? outcome.value : null;
+}

@@ -16,6 +16,7 @@ export type {
 export {
 	fileChangesMoved,
 	fileTabFile,
+	fileTabIcon,
 	fileTabId,
 	fileTabMoves,
 	fileTabPath,

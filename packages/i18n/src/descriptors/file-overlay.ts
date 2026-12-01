@@ -611,6 +611,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.selectIndentation',
 		'Tooltip of the info row’s indentation.',
 	),
+	showAllEditorsByAppearance: message(
+		'fileOverlay.actions.showAllEditorsByAppearance',
+		'Action that lists the tabs in the order of the row, VS Code Show All Editors By Appearance',
+	),
 	showAllUnchangedRegions: message(
 		'fileOverlay.actions.showAllUnchangedRegions',
 		'Action that unfolds the unchanged lines between the changes of the active file tab’s diff.',
@@ -686,6 +690,10 @@ export const fileOverlayMessages = defineMessages({
 	tabMenuUnpin: message(
 		'fileOverlay.tabs.menu.unpin',
 		'Item in a pinned file tab’s context menu in the file overlay that unpins that tab.',
+	),
+	tabPickEmpty: message(
+		'fileOverlay.tabs.pickEmpty',
+		'What the quick input that lists the file tabs says while none matches the text typed. VS Code calls a file open in a tab an editor.',
 	),
 	tabPickPlaceholder: message(
 		'fileOverlay.tabs.pickPlaceholder',

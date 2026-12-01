@@ -413,6 +413,17 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.tab.select-next.bracket',
 	},
+	// VS Code's keys of Open Next Editor in Group, which one group of editors does the same as.
+	fileTabSelectNextInGroup: {
+		actionId: WORKBENCH_ACTION_IDS.selectNextFileOverlayTab,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('ArrowRight', ['alt', 'mod'])],
+			standard: [chord('KeyK', ['mod']), chord('PageDown', ['mod'])],
+		},
+		name: { message: fileOverlayMessages.nextEditor },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.select-next.in-group',
+	},
 	fileTabSelectPrevious: {
 		actionId: WORKBENCH_ACTION_IDS.selectPreviousFileOverlayTab,
 		defaults: {
@@ -429,6 +440,17 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: fileOverlayMessages.previousEditor },
 		scope: 'file-bar',
 		shortcutId: 'file-overlay.tab.select-previous.bracket',
+	},
+	// VS Code's keys of Open Previous Editor in Group.
+	fileTabSelectPreviousInGroup: {
+		actionId: WORKBENCH_ACTION_IDS.selectPreviousFileOverlayTab,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('ArrowLeft', ['alt', 'mod'])],
+			standard: [chord('KeyK', ['mod']), chord('PageUp', ['mod'])],
+		},
+		name: { message: fileOverlayMessages.previousEditor },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.select-previous.in-group',
 	},
 	fileTabSelect1: fileTabPositionShortcut(1),
 	fileTabSelect2: fileTabPositionShortcut(2),
@@ -514,6 +536,17 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	},
 	// VS Code's quick switch holds the Control key on a Mac as well: Quick Open Previous Recently
 	// Used Editor in Group, and Least Recently Used.
+	// VS Code's Show All Editors By Appearance keys; its Mac key, with Tab, is none a binding can hold.
+	fileTabShowAll: {
+		actionId: WORKBENCH_ACTION_IDS.showAllFileOverlayTabs,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyP', ['mod'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyP', ['mod'])],
+		},
+		name: { message: fileOverlayMessages.showAllEditorsByAppearance },
+		scope: 'file-bar',
+		shortcutId: 'file-overlay.tab.show-all',
+	},
 	fileTabQuickOpenPrevious: {
 		actionId: WORKBENCH_ACTION_IDS.quickOpenPreviousFileOverlayTab,
 		defaults: {
