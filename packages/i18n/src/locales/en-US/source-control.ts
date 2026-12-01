@@ -341,7 +341,6 @@ export const enUSSourceControlMessages = {
 	'sourceControl.remote.removePick': 'Pick a remote to remove',
 	'sourceControl.remote.url': 'Provide repository URL',
 	'sourceControl.repositories.label': 'Repositories',
-	'sourceControl.repository.label': '{name} Git',
 	'sourceControl.repositoryPicker.all': 'All Repositories',
 	'sourceControl.repositoryPicker.placeholder': 'Choose a repository',
 	'sourceControl.repository.title': 'Git: {path}',

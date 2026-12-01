@@ -326,7 +326,6 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.remote.removePick': '选择要删除的远程',
 	'sourceControl.remote.url': '提供仓库 URL',
 	'sourceControl.repositories.label': '仓库',
-	'sourceControl.repository.label': '{name} Git',
 	'sourceControl.repositoryPicker.all': '所有仓库',
 	'sourceControl.repositoryPicker.placeholder': '选择仓库',
 	'sourceControl.repository.title': 'Git：{path}',

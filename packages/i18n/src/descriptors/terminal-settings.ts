@@ -207,7 +207,6 @@ export const terminalSettingsMessages = defineMessages({
 	),
 	pageFilterNoMatches: message('terminal.settings.page.filter.noMatches'),
 	pageFilterProfiles: message('terminal.settings.page.filter.profiles'),
-	pageFilterAgents: message('terminal.settings.page.filter.agents'),
 	pageFilterLightThemes: message('terminal.settings.page.filter.lightThemes'),
 	pageFilterDarkThemes: message('terminal.settings.page.filter.darkThemes'),
 	pageThemesInUse: message('terminal.settings.page.themes.inUse'),

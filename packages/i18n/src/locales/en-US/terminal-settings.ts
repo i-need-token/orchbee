@@ -198,7 +198,6 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.filter.count': '{shown, number}/{total, number}',
 	'terminal.settings.page.filter.noMatches': 'Nothing matches the filter.',
 	'terminal.settings.page.filter.profiles': 'Filter profiles',
-	'terminal.settings.page.filter.agents': 'Filter Agents',
 	'terminal.settings.page.filter.lightThemes': 'Filter light themes',
 	'terminal.settings.page.filter.darkThemes': 'Filter dark themes',
 	'terminal.settings.page.themes.inUse': 'In use now',

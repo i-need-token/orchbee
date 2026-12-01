@@ -190,7 +190,6 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.filter.count': '{shown, number}/{total, number}',
 	'terminal.settings.page.filter.noMatches': '没有符合筛选的项。',
 	'terminal.settings.page.filter.profiles': '筛选启动配置',
-	'terminal.settings.page.filter.agents': '筛选智能体',
 	'terminal.settings.page.filter.lightThemes': '筛选浅色主题',
 	'terminal.settings.page.filter.darkThemes': '筛选深色主题',
 	'terminal.settings.page.themes.inUse': '正在使用',

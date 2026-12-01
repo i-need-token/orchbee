@@ -956,10 +956,6 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.repositories.label',
 		'Title of the section that lists the Workspace’s Git repositories with their branches.',
 	),
-	repositoryLabel: message(
-		'sourceControl.repository.label',
-		'Accessible name of a repository row. {name} is the repository folder’s name; Git is the provider.',
-	),
 	repositoryPickerAll: message(
 		'sourceControl.repositoryPicker.all',
 		'Quick pick item that chooses every repository listed above it.',
