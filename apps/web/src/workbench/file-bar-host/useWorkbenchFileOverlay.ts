@@ -20,11 +20,14 @@ import {
 	fileTabName,
 	fileTabPath,
 	loadFileOverlay,
+	readFileOverlayDiffView,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
+	writeFileOverlayDiffView,
 	writeFileOverlayPipPosition,
 	type FileOverlayCommandSource,
 	type FileOverlayCommands,
+	type FileOverlayDiffView,
 	type FileOverlayEvent,
 	type FileOverlayHandle,
 	type FileOverlayMenuEntry,
@@ -131,7 +134,7 @@ interface UseWorkbenchFileOverlayOptions {
 	 * terminal area, where left-expand would cover it, so left-expand is not offered.
 	 */
 	readonly fileBarPosition: FileBarPosition;
-	/** Where picture-in-picture's position persists, read once as the Workbench starts. */
+	/** Where picture-in-picture's position and how diffs show persist, read once as the Workbench starts. */
 	readonly storage: FileOverlayPipStorage | undefined;
 	/** Adds the shown overlay to the region cycle. */
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
@@ -152,8 +155,10 @@ interface UseWorkbenchFileOverlayOptions {
 
 /** The shown Workspace's overlay, once its chunk has loaded. */
 interface WorkbenchFileOverlayHost {
+	readonly changeDiffView: (change: Partial<FileOverlayDiffView>) => void;
 	readonly commands: FileOverlayCommands;
 	readonly content: FileOverlayModule['FileOverlayHost'];
+	readonly diffView: FileOverlayDiffView;
 	readonly dispatch: (event: FileOverlayEvent) => void;
 	readonly focusTerminal: () => void;
 	readonly frameDrop: PointerDropTarget | null;
@@ -327,6 +332,15 @@ export function useWorkbenchFileOverlay({
 	const movePip = useMemoizedFn((position: FileOverlayPipPosition) => {
 		setPipPosition(position);
 		writeFileOverlayPipPosition(storage, position);
+	});
+	// Every Workspace's diffs show as the person last chose.
+	const [diffView, setDiffView] = React.useState<FileOverlayDiffView>(() =>
+		readFileOverlayDiffView(storage),
+	);
+	const changeDiffView = useMemoizedFn((change: Partial<FileOverlayDiffView>) => {
+		const next = { ...diffView, ...change };
+		setDiffView(next);
+		writeFileOverlayDiffView(storage, next);
 	});
 	const sidebarReference = React.useRef<HTMLDivElement>(null);
 	const terminalAreaReference = React.useRef<HTMLDivElement>(null);
@@ -759,8 +773,10 @@ export function useWorkbenchFileOverlay({
 		store === null || workspaceId === null || !shown || load.kind !== 'ready'
 			? null
 			: {
+					changeDiffView,
 					commands,
 					content: load.module.FileOverlayHost,
+					diffView,
 					dispatch,
 					focusTerminal: returnToTerminal,
 					frameDrop,

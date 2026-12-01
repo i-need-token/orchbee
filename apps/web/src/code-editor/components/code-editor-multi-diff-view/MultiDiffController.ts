@@ -1,4 +1,6 @@
+import type { CodeEditorDiffLayout } from '../../code-editor-diff-options';
 import type { CodeEditorSelection } from '../../code-editor-multi-diff-handle';
+import type { CodeEditorSearchSeed } from '../../code-editor-text-handle';
 import { CodeEditorMultiDiffLayout } from '../../CodeEditorMultiDiffLayout';
 import { CodeEditorMultiDiffModels } from '../../CodeEditorMultiDiffModels';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
@@ -20,8 +22,21 @@ export interface MultiDiffEntry {
 	readonly name: string;
 	/** Where the file is, such as its folder, which its header shows after the name. */
 	readonly description: string;
+	/** The file's path, which picks its icon. */
+	readonly path: string;
+	/** Where a renamed file was; null for any other. */
+	readonly renamedFrom: MultiDiffRenamedFrom | null;
+	/** Whether the file has both sides, and at one path. */
+	readonly status: 'added' | 'deleted' | 'modified' | 'renamed';
 	readonly original: CodeEditorTextDocument<editor.ITextModel>;
 	readonly modified: CodeEditorTextDocument<editor.ITextModel>;
+}
+
+/** Where a renamed file was, as its header shows it. */
+interface MultiDiffRenamedFrom {
+	readonly description: string;
+	readonly name: string;
+	readonly path: string;
 }
 
 /** What one slot of the pool shows. A slot keeps the same object while nothing it shows changes. */
@@ -32,6 +47,8 @@ export interface MultiDiffSlot {
 	readonly top: number;
 	readonly height: number;
 	readonly frameHeight: number;
+	/** The left side's share of the width, while the sides show beside each other; VS Code's half. */
+	readonly splitRatio: number | undefined;
 	/** The width of the view, which every diff editor takes. */
 	readonly width: number;
 }
@@ -42,6 +59,7 @@ interface MultiDiffFileState {
 	/** The measured height of the file's diff or placeholder, which places the files below it. */
 	readonly contentHeight: number | undefined;
 	readonly selections: MultiDiffSelections | undefined;
+	readonly splitRatio: number | undefined;
 }
 
 /**
@@ -67,10 +85,33 @@ interface MultiDiffFocusTarget {
 	focus(): void;
 }
 
+/** What takes the keys for a file that shows no diff. */
+interface MultiDiffSlotHeader extends MultiDiffFocusTarget {
+	/** Whether the file is collapsed, and not refused as a diff. */
+	readonly collapsed: boolean;
+}
+
+/** A change of a file: its first or last, or the one after or before its cursor. */
+type MultiDiffChange = 'first' | 'last' | 'next' | 'previous';
+
+/** What the view is on its way to, once the file can show it. */
+interface MultiDiffArrival {
+	/** The change that takes the cursor; null leaves the cursor where it is. */
+	readonly change: MultiDiffChange | null;
+	/** Whether the file takes the keys. */
+	readonly focus: boolean;
+	/** The file; null for the first one listed. */
+	readonly key: string | null;
+}
+
 /** The part of a slot's diff editor that the controller drives. */
 export interface MultiDiffSlotEditor extends MultiDiffFocusTarget {
+	readonly layout: CodeEditorDiffLayout;
+	/** Goes to a change of the file, if it has it and its diff is computed. */
+	goTo(change: MultiDiffChange): 'gone' | 'none' | 'uncomputed';
 	/** Scrolls the editor to the part of its file the view's offsets reach. */
 	scrollTo(scrollTop: number, scrollLeft: number): void;
+	searchSeed(): CodeEditorSearchSeed | null;
 	selections(): MultiDiffSelections | null;
 }
 
@@ -99,8 +140,13 @@ export class MultiDiffController {
 	private readonly keptSelections = new Map<string, MultiDiffSelections>();
 	/** The file last revealed or focused, VS Code's active item. */
 	private activeKey: string | null = null;
-	/** Whether a list shown from the start has yet to place the cursor in its first file. */
-	private firstChangePending = false;
+	private arrival: MultiDiffArrival | null = null;
+	/** Whether every file's divider moves together, VS Code's Resize All Diffs Together. */
+	private syncSplit = true;
+	/** Where a drag of any file's divider last left it. */
+	private sharedRatio: number | undefined;
+	/** Where each file's divider is while they move apart. */
+	private readonly splitRatios = new Map<string, number>();
 	private readonly slotKeys: (string | null)[] = [];
 	private slotsValue: readonly (MultiDiffSlot | null)[] = [];
 	private viewWidth = 0;
@@ -122,7 +168,7 @@ export class MultiDiffController {
 	private readonly listeners = new Set<() => void>();
 	private readonly slotEditors = new Map<number, MultiDiffSlotEditor>();
 	/** The headers of the slots whose file shows no diff to take the keys. */
-	private readonly slotHeaders = new Map<number, MultiDiffFocusTarget>();
+	private readonly slotHeaders = new Map<number, MultiDiffSlotHeader>();
 
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.listeners.add(listener);
@@ -176,21 +222,78 @@ export class MultiDiffController {
 		this.focusTarget()?.focus();
 	}
 
-	/** Records that a file's diff took the keys. */
+	/** Records that a file's diff or header took the keys. */
 	focused(key: string): void {
+		if (this.arrivalKey() !== key) this.arrival = null;
+		if (this.activeKey === key) return;
 		this.activeKey = key;
-		this.firstChangePending = false;
+		this.notify();
 	}
 
 	/**
-	 * Whether a file whose diff is computed goes to its first change, which the first file does once
-	 * as a list shows from the start, as VS Code's multi-diff selects the first change once it loads.
+	 * A file's diff is computed. The file the view is on its way to goes to its change now, as the
+	 * first file does when a list shows from the start: VS Code's multi-diff selects the first change
+	 * once it loads.
 	 */
-	takeFirstChange(key: string): boolean {
-		if (!this.firstChangePending || this.entries[0]?.key !== key) return false;
-		this.firstChangePending = false;
-		this.activeKey = key;
-		return true;
+	computed(key: string): void {
+		if (this.arrivalKey() === key) this.arrive();
+	}
+
+	/** The file a list of the files selects. */
+	get currentKey(): string | null {
+		if (this.activeKey !== null && this.slotKeys.includes(this.activeKey)) return this.activeKey;
+		const anchor = this.layout.anchor();
+		return (anchor === null ? undefined : this.entries[anchor.index]?.key) ?? this.activeKey;
+	}
+
+	/** The active file's editor, VS Code's active control; null while none shows it. */
+	get activeEditor(): MultiDiffSlotEditor | null {
+		return this.activeKey === null ? null : this.editorOf(this.activeKey);
+	}
+
+	/** Every editor that shows a file. */
+	get shownEditors(): Iterable<MultiDiffSlotEditor> {
+		return this.slotEditors.values();
+	}
+
+	goToChange(direction: 'next' | 'previous'): void {
+		const { activeKey } = this;
+		if (activeKey === null || !this.indexes.has(activeKey)) {
+			this.goToFile(0, 'first');
+			return;
+		}
+		this.expand(activeKey);
+		if (this.slotKeys.includes(activeKey)) {
+			this.arrival = { change: direction, focus: false, key: activeKey };
+			this.arrive();
+		} else this.goPast(activeKey, direction);
+	}
+
+	/** Opens a listed file as a list of the files does; one that takes the keys expands first. */
+	open(key: string, focus: boolean): void {
+		if (!this.indexes.has(key)) return;
+		if (focus) this.expand(key);
+		this.reveal(key);
+		if (!focus) return;
+		this.arrival = { change: null, focus, key };
+		this.arrive();
+	}
+
+	/** Moves every file's divider together, or each one's apart from where they are. */
+	setSyncSplit(syncSplit: boolean): void {
+		if (syncSplit === this.syncSplit) return;
+		if (!syncSplit) {
+			for (const { key } of this.entries) this.keepSplitRatio(key, this.sharedRatio);
+		}
+		this.syncSplit = syncSplit;
+		this.update();
+	}
+
+	/** Follows a drag of a file's divider, or its reset with undefined. */
+	setSplitRatio(key: string, ratio: number | undefined): void {
+		this.sharedRatio = ratio;
+		this.keepSplitRatio(key, ratio);
+		this.update();
 	}
 
 	clampScrollTop(offset: number): number {
@@ -237,6 +340,9 @@ export class MultiDiffController {
 		for (const key of this.keptSelections.keys()) {
 			if (!this.indexes.has(key)) this.keptSelections.delete(key);
 		}
+		for (const key of this.splitRatios.keys()) {
+			if (!this.indexes.has(key)) this.splitRatios.delete(key);
+		}
 		this.models.retain(new Set(this.indexes.keys()));
 		this.layout.reset(entries.map((entry) => this.fileHeight(entry.key)));
 		this.update();
@@ -253,7 +359,7 @@ export class MultiDiffController {
 		// The list's own echo of an offset the controller chose leaves what still waits to show waiting.
 		if (Math.abs(offset - this.layout.scrollTop) >= 1) {
 			this.pendingScrollLeft = null;
-			this.firstChangePending = false;
+			this.arrival = null;
 		}
 		this.layout.scrollTo(offset);
 		this.update();
@@ -291,7 +397,7 @@ export class MultiDiffController {
 		const index = this.indexes.get(key);
 		if (index === undefined) return;
 		this.activeKey = key;
-		this.firstChangePending = false;
+		this.arrival = null;
 		this.placeAnchor(index, 0);
 		this.scrollPending = true;
 		this.update();
@@ -348,17 +454,17 @@ export class MultiDiffController {
 		}
 		this.slotEditors.set(slot, slotEditor);
 		slotEditor.scrollTo(this.innerScrollTop(slotEditor.key), this.scrollLeftValue);
+		if (this.arrivalKey() === slotEditor.key) this.arrive();
 		this.notify();
 	}
 
 	/** Lends the controller the header of a slot whose file shows no diff, or takes it back with null. */
-	setSlotHeader(slot: number, header: MultiDiffFocusTarget | null): void {
+	setSlotHeader(slot: number, header: MultiDiffSlotHeader | null): void {
 		if (header === null) {
 			this.slotHeaders.delete(slot);
 		} else {
 			this.slotHeaders.set(slot, header);
-			// A first file without a diff has no change to go to.
-			if (header.key === this.entries[0]?.key) this.firstChangePending = false;
+			if (this.arrivalKey() === header.key) this.arrive();
 		}
 		this.notify();
 	}
@@ -370,8 +476,8 @@ export class MultiDiffController {
 
 	/** The main selection a file has in the editor that shows it, else had in the one it last left. */
 	currentSelection(key: string): CodeEditorSelection | null {
-		const shown = [...this.slotEditors.values()].find((each) => each.key === key);
-		const main = (shown === undefined ? this.keptSelections.get(key) : shown.selections())?.[0];
+		const shown = this.editorOf(key);
+		const main = (shown === null ? this.keptSelections.get(key) : shown.selections())?.[0];
 		if (main === undefined) return null;
 		const { positionColumn, positionLineNumber, selectionStartColumn, selectionStartLineNumber } =
 			main;
@@ -441,6 +547,7 @@ export class MultiDiffController {
 				collapsed: this.collapsedKeys.has(key),
 				contentHeight: this.contentHeights.get(key),
 				selections: this.keptSelections.get(key),
+				splitRatio: this.splitRatioOf(key),
 			});
 		}
 		const anchor = this.layout.anchor();
@@ -463,13 +570,15 @@ export class MultiDiffController {
 	 */
 	restore(state: CodeEditorMultiDiffViewState | undefined): void {
 		this.activeKey = state?.activeKey ?? null;
-		this.firstChangePending = state === undefined;
+		this.arrival = state === undefined ? { change: 'first', focus: false, key: null } : null;
 		this.collapsedKeys.clear();
 		this.keptSelections.clear();
+		this.splitRatios.clear();
 		for (const [key, file] of state?.files ?? []) {
 			if (!this.indexes.has(key)) continue;
 			if (file.collapsed) this.collapsedKeys.add(key);
 			if (file.selections !== undefined) this.keptSelections.set(key, file.selections);
+			this.keepSplitRatio(key, file.splitRatio);
 			// A height measured since stays: it is the file's diff as it is now.
 			if (file.contentHeight !== undefined && !this.contentHeights.has(key)) {
 				this.contentHeights.set(key, file.contentHeight);
@@ -494,13 +603,86 @@ export class MultiDiffController {
 	}
 
 	private focusTarget(): MultiDiffFocusTarget | null {
-		const anchor = this.layout.anchor();
-		const top = anchor === null ? undefined : this.entries[anchor.index]?.key;
-		const key = this.slotKeys.includes(this.activeKey) ? this.activeKey : top;
-		for (const target of [...this.slotEditors.values(), ...this.slotHeaders.values()]) {
-			if (target.key === key) return target;
+		const key = this.currentKey;
+		return key === null ? null : this.focusTargetOf(key);
+	}
+
+	/** What takes the keys for a file: its diff, or its header while it shows none. */
+	private focusTargetOf(key: string): MultiDiffFocusTarget | null {
+		const collapsed = this.collapsedKeys.has(key);
+		for (const header of this.slotHeaders.values()) {
+			// The header of a file that just expanded waits for its diff.
+			if (header.key === key && header.collapsed === collapsed) return header;
+		}
+		return this.editorOf(key);
+	}
+
+	private editorOf(key: string): MultiDiffSlotEditor | null {
+		for (const slotEditor of this.slotEditors.values()) {
+			if (slotEditor.key === key) return slotEditor;
 		}
 		return null;
+	}
+
+	/** The file the view is on its way to. */
+	private arrivalKey(): string | null {
+		return this.arrival === null ? null : (this.arrival.key ?? this.entries[0]?.key ?? null);
+	}
+
+	/** Ends the way to a file once the file can show what it leads to. */
+	private arrive(): void {
+		const key = this.arrivalKey();
+		if (this.arrival === null || key === null) return;
+		const { change, focus } = this.arrival;
+		const target = this.focusTargetOf(key);
+		if (target === null) return;
+		const shown = this.editorOf(key);
+		// A file without a diff has no change to go to.
+		const outcome = change === null || shown !== target ? 'none' : shown.goTo(change);
+		if (outcome === 'uncomputed') return;
+		this.arrival = null;
+		if (outcome === 'none' && (change === 'next' || change === 'previous')) {
+			this.goPast(key, change);
+			return;
+		}
+		this.activeKey = key;
+		if (focus) target.focus();
+		this.notify();
+	}
+
+	/** Goes to the file after or before another, around the list's end. */
+	private goPast(key: string, direction: 'next' | 'previous'): void {
+		const index = this.indexes.get(key);
+		const { length } = this.entries;
+		if (index === undefined) return;
+		const step = direction === 'next' ? 1 : -1;
+		this.goToFile((index + step + length) % length, direction === 'next' ? 'first' : 'last');
+	}
+
+	/** Reveals a file and goes to its first or last change, with the keys. */
+	private goToFile(index: number, change: 'first' | 'last'): void {
+		const key = this.entries[index]?.key;
+		if (key === undefined) return;
+		this.expand(key);
+		this.reveal(key);
+		this.arrival = { change, focus: true, key };
+		this.arrive();
+	}
+
+	private expand(key: string): void {
+		const index = this.indexes.get(key);
+		if (index === undefined || !this.collapsedKeys.delete(key)) return;
+		this.layout.setHeight(index, this.fileHeight(key));
+		this.update();
+	}
+
+	private splitRatioOf(key: string): number | undefined {
+		return this.syncSplit ? this.sharedRatio : this.splitRatios.get(key);
+	}
+
+	private keepSplitRatio(key: string, ratio: number | undefined): void {
+		if (ratio === undefined) this.splitRatios.delete(key);
+		else this.splitRatios.set(key, ratio);
 	}
 
 	private notify(): void {
@@ -609,16 +791,18 @@ export class MultiDiffController {
 		if (index === undefined || entry === undefined) return null;
 		const { frameHeight, height, top } = this.layout.geometry(index);
 		const collapsed = this.collapsedKeys.has(key);
+		const splitRatio = this.splitRatioOf(key);
 		if (
 			previous?.entry === entry &&
 			previous.collapsed === collapsed &&
 			previous.top === top &&
 			previous.height === height &&
 			previous.frameHeight === frameHeight &&
+			previous.splitRatio === splitRatio &&
 			previous.width === this.viewWidth
 		) {
 			return previous;
 		}
-		return { collapsed, entry, frameHeight, height, top, width: this.viewWidth };
+		return { collapsed, entry, frameHeight, height, splitRatio, top, width: this.viewWidth };
 	}
 }

@@ -20,8 +20,13 @@ import type {
 	CodeEditorMultiDiffAction,
 	CodeEditorMultiDiffHandle,
 } from '../../../../../../../../../../../code-editor';
-import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../../../file-overlay-actions';
+import { filePathName } from '../../../../../../../../../../../file-session';
+import {
+	FILE_OVERLAY_ACTION_IDS,
+	FILE_OVERLAY_DIFF_ACTION_IDS,
+} from '../../../../../../../../../../file-overlay-actions';
 import type {
+	FileChangeSide,
 	FileTabChangeList,
 	FileTabMultiDiff,
 } from '../../../../../../../../../../file-tab-inputs';
@@ -31,18 +36,8 @@ import {
 	useFileOverlayHostEditor,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../../contexts/file-overlay-host-store';
-import {
-	useFileTabTitleButtons,
-	type FileTabTitleItem,
-} from '../../../hooks/useFileTabTitleButtons';
+import { MULTI_DIFF_ACTION_IDS } from '../constants/multi-diff-action-ids';
 import { listedChanges } from '../utils/listedChanges';
-
-const MULTI_DIFF_ACTION_IDS = {
-	collapseAll: 'file-overlay.multi-diff.collapse-all',
-	expandAll: 'file-overlay.multi-diff.expand-all',
-	stageFile: 'file-overlay.multi-diff.stage-file',
-	unstageFile: 'file-overlay.multi-diff.unstage-file',
-} as const;
 
 const GIT_CATEGORY = { id: 'git', title: sourceControlMessages.actionCategory };
 
@@ -53,6 +48,7 @@ const VIEW_CATEGORY = {
 
 const ENABLED: ActionAvailability = { kind: 'enabled' };
 const HIDDEN: ActionAvailability = { kind: 'hidden' };
+const COMPLETED: ActionResult<void> = { kind: 'completed' };
 const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 
 /** A listed file, by its path in the list. */
@@ -96,40 +92,27 @@ const FILE_COMMANDS: Readonly<Record<FileTabMultiDiff['group'], MultiDiffFileCom
 	},
 };
 
-/** The place of Collapse All Diffs and Expand All Diffs in VS Code's `navigation` group. */
-const TITLE_ORDER = 100;
-
-/** VS Code's title shows one of them. */
-const TITLE_ITEMS: readonly FileTabTitleItem[] = [
-	{
-		actionId: MULTI_DIFF_ACTION_IDS.collapseAll,
-		icon: 'collapse-all',
-		id: 'multiDiffEditor.collapseAll',
-		input: undefined,
-		label: fileOverlayMessages.collapseAllDiffs,
-	},
-	{
-		actionId: MULTI_DIFF_ACTION_IDS.expandAll,
-		icon: 'expand-all',
-		id: 'multiDiffEditor.expandAll',
-		input: undefined,
-		label: fileOverlayMessages.expandAllDiffs,
-	},
-];
+/** What the shown multi-diff offers on its files. */
+interface MultiDiffFileActions {
+	/** The buttons of each file's header. */
+	readonly actions: readonly CodeEditorMultiDiffAction[];
+	/** Opens the diff of the file listed under a key in a tab of its own. */
+	readonly openDiff: (key: string) => void;
+}
 
 /**
- * VS Code's Collapse All Diffs and Expand All Diffs for the shown multi-diff, as Actions in the
- * Workbench's scope while it shows, as VS Code offers them while a multi-diff is the active editor,
- * and as its title button: Collapse All Diffs until every file is collapsed, then Expand All Diffs,
- * which a list without files shows, as all its files count as collapsed. Returns the buttons of each
- * file's header: the group's Stage or Unstage Changes of VS Code's Git, then Open File, which opens
- * the file at the selection its diff has, as a preview with the keys. A commit's files open as the
- * commit has them, as VS Code opens the side the header names.
+ * VS Code's Collapse All Diffs and Expand All Diffs, and Go to Next and Previous Change, for the shown
+ * multi-diff, as Actions in the Workbench's scope while it shows, as VS Code offers them while a
+ * multi-diff is the active editor: Collapse All Diffs until every file is collapsed, then Expand All
+ * Diffs, which a list without files offers, as all its files count as collapsed. Returns the buttons
+ * of each file's header: the group's Stage or Unstage Changes of VS Code's Git, then Open File, which
+ * opens the file at the selection its diff has, as a preview with the keys. A commit's files open as
+ * the commit has them, as VS Code opens the side the header names.
  */
 export function useMultiDiffActions(
 	handle: CodeEditorMultiDiffHandle | null,
 	list: FileTabChangeList,
-): readonly CodeEditorMultiDiffAction[] {
+): MultiDiffFileActions {
 	const intl = useOrchbeeIntl();
 	const changes = useFileOverlayHostChanges();
 	const workspaceId = useFileOverlayHostWorkspaceId();
@@ -192,7 +175,7 @@ export function useMultiDiffActions(
 							context.markCommitted();
 							if (collapse) handle.collapseAll();
 							else handle.expandAll();
-							return { kind: 'completed' };
+							return COMPLETED;
 						},
 					},
 					// VS Code parity: multiDiffEditor.collapseAll and multiDiffEditor.expandAll.
@@ -203,7 +186,42 @@ export function useMultiDiffActions(
 						: fileOverlayMessages.expandAllDiffs,
 				}),
 			);
-		const registrations = [register(true), register(false)];
+		const registerChange = (direction: 'next' | 'previous') =>
+			actionRuntime.register(
+				actionScope,
+				defineAction({
+					category: VIEW_CATEGORY,
+					execution: {
+						concurrency: 'parallel',
+						concurrencyKey: () => 'multi-diff',
+						mode: 'foreground',
+					},
+					getAvailability: () => ENABLED,
+					handler: {
+						execute: (context) => {
+							context.markCommitted();
+							handle.goToChange(direction);
+							return COMPLETED;
+						},
+					},
+					// VS Code parity: multiDiffEditor.goToNextChange and multiDiffEditor.goToPreviousChange.
+					id:
+						direction === 'next'
+							? FILE_OVERLAY_DIFF_ACTION_IDS.goToNextChange
+							: FILE_OVERLAY_DIFF_ACTION_IDS.goToPreviousChange,
+					input: noActionInput,
+					title:
+						direction === 'next'
+							? sourceControlMessages.goToNextChange
+							: sourceControlMessages.goToPreviousChange,
+				}),
+			);
+		const registrations = [
+			register(true),
+			register(false),
+			registerChange('next'),
+			registerChange('previous'),
+		];
 		// The list reports every change, scrolling too, so the Actions are told only when one turns.
 		let collapsed = handle.allCollapsed();
 		const unsubscribe = handle.subscribe(() => {
@@ -217,8 +235,34 @@ export function useMultiDiffActions(
 			for (const registration of registrations) registration.dispose();
 		};
 	}, [actionRuntime, actionScope, handle]);
-	useFileTabTitleButtons(TITLE_ITEMS, TITLE_ORDER);
-	return useMemo((): readonly CodeEditorMultiDiffAction[] => {
+	const openDiff = useMemoizedFn((path: string) => {
+		const change = listed(path);
+		const place = changes?.place() ?? null;
+		if (change === null || place === null) return;
+		const { modified, original } = change;
+		if (modified === null || original === null) return;
+		const nameOf = ({ resource }: FileChangeSide): string =>
+			filePathName(resource.path, place.rules);
+		const input = {
+			change: {
+				kind: 'change',
+				left: original,
+				right: modified,
+				title: intl.formatMessage(fileOverlayMessages.comparisonTitle, {
+					modified: nameOf(modified),
+					original: nameOf(original),
+				}),
+			},
+			focus: true,
+			preview: false,
+			workspaceId,
+		};
+		const invocation = { scope: actionScope, source: 'button' } as const;
+		reportActionOutcome('button', () =>
+			actionRuntime.execute(FILE_OVERLAY_ACTION_IDS.openFile, input, invocation),
+		);
+	});
+	const actions = useMemo((): readonly CodeEditorMultiDiffAction[] => {
 		const invocation = { scope: actionScope, source: 'button' } as const;
 		const openFile: CodeEditorMultiDiffAction = {
 			icon: 'go-to-file',
@@ -259,4 +303,5 @@ export function useMultiDiffActions(
 			openFile,
 		];
 	}, [actionRuntime, actionScope, command, group, intl, listed, reportActionOutcome, workspaceId]);
+	return { actions, openDiff };
 }

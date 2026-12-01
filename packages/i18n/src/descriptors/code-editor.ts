@@ -20,6 +20,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.placeholder.binary',
 		'Shown in place of a file the text editor does not show because it looks binary, above an Open Anyway button.',
 	),
+	binaryFileChanged: message(
+		'codeEditor.multiDiff.binaryFileChanged',
+		'Shown in a multi-diff tab in place of the diff of a file that is not text, above an Open Diff button where both sides exist.',
+	),
 	changeAll: message(
 		'codeEditor.menu.changeAll',
 		'Item of the text editor’s context menu that selects every occurrence of the word to change them together.',
@@ -174,6 +178,10 @@ export const codeEditorMessages = defineMessages({
 	openAsText: message(
 		'codeEditor.imagePreview.openAsText',
 		'Button under an image that failed to load; reopens the file in the text editor.',
+	),
+	openDiff: message(
+		'codeEditor.multiDiff.openDiff',
+		'Button in a multi-diff tab, under a file that is not text, that opens the file’s diff in a tab of its own.',
 	),
 	paste: message(
 		'codeEditor.menu.paste',

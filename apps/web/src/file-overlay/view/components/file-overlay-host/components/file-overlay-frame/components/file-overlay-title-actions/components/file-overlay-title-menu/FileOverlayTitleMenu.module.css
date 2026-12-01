@@ -1,0 +1,13 @@
+.trigger {
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.trigger:is(:hover, :focus-visible, [data-popup-open]) {
+	color: var(--ob-sys-color-icon-hover);
+}
+
+/* A split button's dropdown stands narrow against the button it belongs to. */
+.trigger[data-kind='dropdown'] {
+	inline-size: var(--ob-ref-space-4);
+	margin-inline-start: calc(var(--ob-ref-space-1) * -1);
+}

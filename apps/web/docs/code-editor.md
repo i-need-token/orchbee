@@ -162,11 +162,17 @@ scrollable elements do, and moves the view and the editors in sight in the same 
 scrolled view would show a pinned file's editor a frame behind. Hovers and other widgets that
 overflow an editor render in one layer over the view, outside every file's frame.
 
-The tab's owner draws Collapse All Diffs and Expand All Diffs from a handle the view gives it; both
-keep the file at the top of the view at the top. It also gives the buttons of each file's header and
-names the key the view state is kept under. The view state places the view by the file at its top, so
-a tab returns to the same file after files are added above it, and keeps each file's collapse,
-selections and measured height. VS Code keeps those heights in a view model that outlives the view;
+Monaco tells nobody when its own divider moves, so each file draws its divider itself and sets the
+editor's default ratio, which every update of the editor's options repeats, as Monaco keeps the last
+one given. Together the files share one ratio; apart, each keeps its own. Monaco computes a diff by the
+options of the editor that made its view model, so every pooled editor takes the same options.
+
+The tab's owner drives the view through a handle the view gives it: Collapse All Diffs and Expand All
+Diffs, which keep the file at the top of the view at the top, going from change to change across the
+files, and the file its list of the files selects and opens. It also gives the buttons of each file's
+header and names the key the view state is kept under. The view state places the view by the file at
+its top, so a tab returns to the same file after files are added above it, and keeps each file's
+collapse, selections, divider and measured height. VS Code keeps those heights in a view model that outlives the view;
 here the view state carries them, so a returning tab measures no file above the view again. A
 sideways offset waits until a file in sight is wide enough to reach it, and scrolling first gives it
 up, as VS Code gives up a scroll restore that the person overtakes.

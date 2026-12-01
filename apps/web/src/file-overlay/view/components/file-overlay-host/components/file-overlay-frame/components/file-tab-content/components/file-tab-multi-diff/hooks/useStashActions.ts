@@ -16,45 +16,19 @@ import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostEditor,
 } from '../../../../../../../contexts/file-overlay-host-store';
-import {
-	useFileTabTitleButtons,
-	type FileTabTitleItem,
-} from '../../../hooks/useFileTabTitleButtons';
+import { STASH_TITLE_ITEMS } from '../constants/multi-diff-title-items';
 
 const GIT_CATEGORY = { id: 'git', title: sourceControlMessages.actionCategory };
 
 const ENABLED: ActionAvailability = { kind: 'enabled' };
 const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 
-/** VS Code's buttons of a shown stash, the first of its `navigation` group. */
-const COMMANDS = {
-	apply: {
-		actionId: 'file-overlay.stash.apply',
-		icon: 'git-stash-apply',
-		id: 'git.stashApplyEditor',
-		input: undefined,
-		label: sourceControlMessages.stashApplyEditor,
-	},
-	drop: {
-		actionId: 'file-overlay.stash.drop',
-		icon: 'trash',
-		id: 'git.stashDropEditor',
-		input: undefined,
-		label: sourceControlMessages.stashDropEditor,
-	},
-} as const satisfies Readonly<Record<FileOverlayStashCommand, FileTabTitleItem>>;
-
 const STASH_COMMANDS: readonly FileOverlayStashCommand[] = ['apply', 'drop'];
-const ITEMS: readonly FileTabTitleItem[] = [COMMANDS.apply, COMMANDS.drop];
-const NO_ITEMS: readonly FileTabTitleItem[] = [];
-
-/** Their place in VS Code's `navigation` group. */
-const TITLE_ORDER = 1;
 
 /**
- * VS Code's Apply Stash and Drop Stash for the shown stash, as Actions in the Workbench's scope and as
- * its title buttons while it shows, as VS Code offers them while a stash is the active editor: each
- * closes the stash's tab with it. Null offers none.
+ * VS Code's Apply Stash and Drop Stash for the shown stash, as Actions in the Workbench's scope while
+ * it shows, as VS Code offers them while a stash is the active editor: each closes the stash's tab
+ * with it. Null offers none.
  */
 export function useStashActions(stash: FileTabStashDiff | null, tabId: string): void {
 	const changes = useFileOverlayHostChanges();
@@ -88,9 +62,9 @@ export function useStashActions(stash: FileTabStashDiff | null, tabId: string): 
 					getAvailability: () => ENABLED,
 					handler: { execute: (context) => execute(command, context) },
 					// VS Code parity: git.stashApplyEditor and git.stashDropEditor.
-					id: COMMANDS[command].actionId,
+					id: STASH_TITLE_ITEMS[command].actionId,
 					input: noActionInput,
-					title: COMMANDS[command].label,
+					title: STASH_TITLE_ITEMS[command].label,
 				}),
 			),
 		);
@@ -98,5 +72,4 @@ export function useStashActions(stash: FileTabStashDiff | null, tabId: string): 
 			for (const registration of registrations) registration.dispose();
 		};
 	}, [actionRuntime, actionScope, execute, shown]);
-	useFileTabTitleButtons(shown ? ITEMS : NO_ITEMS, TITLE_ORDER);
 }

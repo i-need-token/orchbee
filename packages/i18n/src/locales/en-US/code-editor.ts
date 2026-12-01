@@ -57,6 +57,8 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.mergeConflicts.noOther': 'No other merge conflicts within this file',
 	'codeEditor.mergeConflicts.outside': 'Editor cursor is not within a merge conflict',
 	'codeEditor.mergeConflicts.previous': 'Previous Conflict',
+	'codeEditor.multiDiff.binaryFileChanged': 'Binary file changed',
+	'codeEditor.multiDiff.openDiff': 'Open Diff',
 	'codeEditor.placeholder.binary':
 		'The file is not displayed in the text editor because it is either binary or uses an unsupported text encoding.',
 	'codeEditor.placeholder.directory':

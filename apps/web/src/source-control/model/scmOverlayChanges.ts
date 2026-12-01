@@ -1,10 +1,11 @@
 import type { ActionResult } from '@orchbee/actions';
-import { resolveOrchbeeLocale, type IntlShape } from '@orchbee/i18n';
+import type { IntlShape } from '@orchbee/i18n';
 
 import type {
 	FileOverlayChange,
 	FileOverlayChanges,
 	FileOverlayFileChanges,
+	FileOverlayPlace,
 	FileOverlayQuickDiffVersions,
 	FileOverlayStagedText,
 	FileOverlayStashCommand,
@@ -15,10 +16,9 @@ import {
 	filePathChild,
 	filePathKey,
 	isFilePathWithin,
-	compareFilePaths,
-	fileNameComparer,
 	type FilePathRules,
 	type FileResource,
+	type FileRoot,
 	type FileWorkspaceSession,
 	type GitCommitChange,
 } from '../../file-session';
@@ -29,7 +29,6 @@ import type {
 } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
-import { scmRelativeFolder } from '../utils/scmRelativeFolder';
 import { scmChangeOpening, scmChangeSides } from './scm-change-sides';
 import type { ScmCurrentChange } from './scm-discard';
 import type { ScmGroupId, ScmResource } from './scm-resource';
@@ -133,17 +132,16 @@ function quickDiffVersions(
 class ScmOverlayChanges implements FileOverlayChanges {
 	readonly #commits: ScmCommitChanges;
 	readonly #commitLists = new Map<string, ListedCommit>();
-	readonly #compareNames: (one: string, other: string) => number;
 	#files: FileChanges | null = null;
 	readonly #groups = new Map<string, ListedGroup>();
 	readonly #git: ReturnType<typeof scmGitRun>;
 	readonly #gitSessions: SourceControlGitSessions;
 	readonly #intl: IntlShape;
 	readonly #listeners = new Set<() => void>();
+	#place: FileOverlayPlace | null = null;
 	/** The last answer, which a file's tab asks for again each time it renders. */
 	#quickDiff: FileQuickDiffVersions | null = null;
 	readonly #questions: SourceControlQuestions;
-	#rules: FilePathRules | null = null;
 	readonly #session: FileWorkspaceSession;
 	readonly #stashes = new Map<string, ListedStash>();
 	readonly #staging: ReturnType<typeof scmStaging>;
@@ -151,7 +149,6 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	readonly #workspace: ScmWorkspace;
 
 	constructor(session: FileWorkspaceSession, intl: IntlShape, ports: ScmOverlayPorts) {
-		this.#compareNames = fileNameComparer(resolveOrchbeeLocale([intl.locale]));
 		this.#git = scmGitRun({ ...ports, intl, session });
 		this.#commits = new ScmCommitChanges({
 			git: session.git,
@@ -207,7 +204,6 @@ class ScmOverlayChanges implements FileOverlayChanges {
 			const { path } = change;
 			return {
 				...scmCommitChangeSides(change, { commit, parent, repository }, rules),
-				description: scmRelativeFolder(path, repository, separator),
 				name: path.slice(path.lastIndexOf(separator) + 1),
 				resource: { key: filePathKey(path, rules), path },
 			};
@@ -239,24 +235,20 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		const known = this.#groups.get(id);
 		if (known?.resources === resources && known.rules === rules) return known.value;
 		const { separator } = rules;
-		// VS Code's multi-diff lists a group's resources by `comparePaths` of their paths; a change
-		// with neither side, as one both branches deleted, has nothing to compare.
-		const value = [...resources]
-			.sort((one, other) => compareFilePaths(one.path, other.path, separator, this.#compareNames))
-			.flatMap((resource): FileOverlayChange[] => {
-				const { path } = resource;
-				const { modified, original } = scmChangeSides(resource, repository, rules);
-				if (modified === null && original === null) return [];
-				return [
-					{
-						description: scmRelativeFolder(path, repository, separator),
-						modified,
-						name: path.slice(path.lastIndexOf(separator) + 1),
-						original,
-						resource: { key: filePathKey(path, rules), path },
-					},
-				];
-			});
+		const value = resources.flatMap((resource): FileOverlayChange[] => {
+			const { path } = resource;
+			const { modified, original } = scmChangeSides(resource, repository, rules);
+			// A change with neither side, as one both branches deleted, has nothing to compare.
+			if (modified === null && original === null) return [];
+			return [
+				{
+					modified,
+					name: path.slice(path.lastIndexOf(separator) + 1),
+					original,
+					resource: { key: filePathKey(path, rules), path },
+				},
+			];
+		});
 		this.#groups.set(id, { resources, rules, value });
 		return value;
 	}
@@ -280,6 +272,10 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		const stated = await this.#session.tree.stat([path], signal);
 		const [item] = stated.kind === 'ok' ? stated.value : [];
 		return item?.kind === 'entry' && item.entry.symlink;
+	}
+
+	place(): FileOverlayPlace | null {
+		return this.#place;
 	}
 
 	quickDiff(resource: FileResource): FileOverlayQuickDiffVersions | null {
@@ -359,9 +355,10 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		if (this.#stop === null) {
 			const unobserve = this.#workspace.observe(() => this.#notify(), { status: true });
 			const unfollow = this.#session.subscribe((event) => {
-				if (event.kind !== 'snapshot' || event.rules === this.#rules) return;
-				this.#rules = event.rules;
-				this.#notify();
+				if (event.kind === 'gap') return;
+				const { root } = event;
+				const rules = event.kind === 'snapshot' ? event.rules : this.#rules;
+				if (root !== null && rules !== null) this.#follow(root, rules);
 			});
 			this.#stop = () => {
 				unobserve();
@@ -377,6 +374,17 @@ class ScmOverlayChanges implements FileOverlayChanges {
 			this.#stop = null;
 		};
 	};
+
+	get #rules(): FilePathRules | null {
+		return this.#place?.rules ?? null;
+	}
+
+	#follow(root: FileRoot, rules: FilePathRules): void {
+		const path = root.state === 'none' ? null : root.path;
+		if (this.#place?.rules === rules && this.#place.root === path) return;
+		this.#place = { root: path, rules };
+		this.#notify();
+	}
 
 	#notify(): void {
 		for (const each of this.#listeners) each();

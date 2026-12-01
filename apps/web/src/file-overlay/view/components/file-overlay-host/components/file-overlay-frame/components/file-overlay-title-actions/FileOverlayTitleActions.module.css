@@ -9,6 +9,11 @@
 	color: var(--ob-sys-color-icon-secondary);
 }
 
-.action:is(:hover, :focus-visible, [data-popup-open]) {
+.action:is(:hover, :focus-visible) {
+	color: var(--ob-sys-color-icon-hover);
+}
+
+.action[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-icon-hover);
 }

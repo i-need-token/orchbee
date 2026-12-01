@@ -1,6 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { fileOverlayMessages, resolveOrchbeeLocale, useOrchbeeIntl } from '@orchbee/i18n';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type {
 	CodeEditorMultiDiffHandle,
@@ -8,19 +8,27 @@ import type {
 	loadCodeEditor,
 } from '../../../../../../../../../../code-editor';
 import { codeEditorKeyChords } from '../../../../../../../../../../code-editor-keys';
+import { fileNameComparer } from '../../../../../../../../../../file-session';
 import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workbench-keyboard-scopes';
 import type { FileTabChangeList } from '../../../../../../../../../file-tab-inputs';
 import { fileTabId } from '../../../../../../../../../model';
 import {
 	useFileOverlayHostChanges,
 	useFileOverlayHostContents,
+	useFileOverlayHostDiffView,
 	useFileOverlayHostOfferContentFocus,
 	useFileOverlayHostPlatform,
+	useFileOverlayHostPublishTextEditor,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { MultiDiffColumn } from './components/multi-diff-column/MultiDiffColumn';
+import { MultiDiffFileList } from './components/multi-diff-file-list/MultiDiffFileList';
+import styles from './FileTabMultiDiff.module.css';
 import { useMultiDiffActions } from './hooks/useMultiDiffActions';
 import { useMultiDiffEntries } from './hooks/useMultiDiffEntries';
+import { useMultiDiffFileList } from './hooks/useMultiDiffFileList';
+import { useMultiDiffTitle } from './hooks/useMultiDiffTitle';
 import { useStashActions } from './hooks/useStashActions';
-import styles from './FileTabMultiDiff.module.css';
+import { multiDiffFileRows, multiDiffFilesOf } from './utils/multi-diff-file-rows';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 
@@ -36,9 +44,10 @@ interface FileTabMultiDiffProps {
 /**
  * A multi-diff tab, as VS Code's multi-diff editor follows a Source Control group or shows a commit or
  * a stash: every change of it in one list, which follows the group as it changes, keeps its view under
- * the tab, and scrolls to the change an open names, once for that open. Its title adds VS Code's
- * Collapse All Diffs or Expand All Diffs and a stash's actions, and each file's header VS Code's
- * actions of the group and Open File. An empty list says so, and one not read yet that it loads.
+ * the tab, and scrolls to the change an open names, once for that open. A list of the files stands
+ * beside the diffs, whose order it gives. The title adds VS Code's actions of a multi-diff and of a
+ * stash, and each file's header those of the group and Open File. An empty list says so, and one not
+ * read yet that it loads.
  */
 export function FileTabMultiDiff({
 	documents,
@@ -49,12 +58,26 @@ export function FileTabMultiDiff({
 	const intl = useOrchbeeIntl();
 	const changes = useFileOverlayHostChanges();
 	const contents = useFileOverlayHostContents();
+	const diffView = useFileOverlayHostDiffView();
 	const platform = useFileOverlayHostPlatform();
-	const rootReference = useRef<HTMLDivElement>(null);
+	const diffsReference = useRef<HTMLDivElement>(null);
 	// Another open of the same list may only name another change to reveal.
 	const [list, setList] = useState(multiDiff);
 	if (list !== multiDiff && fileTabId(list) !== fileTabId(multiDiff)) setList(multiDiff);
-	const entries = useMultiDiffEntries(documents, changes, list);
+	const listing = useMultiDiffEntries(documents, changes, list);
+	const compareNames = useMemo(
+		() => fileNameComparer(resolveOrchbeeLocale([intl.locale])),
+		[intl.locale],
+	);
+	const { hidden, position, viewMode } = diffView.fileList;
+	const rows = useMemo(
+		() =>
+			listing === null
+				? null
+				: multiDiffFileRows(listing.entries, viewMode, listing.place, compareNames),
+		[compareNames, listing, viewMode],
+	);
+	const entries = useMemo(() => (rows === null ? null : multiDiffFilesOf(rows)), [rows]);
 	// The view moves from list to list, and a handle is its tab's alone.
 	const [held, setHeld] = useState<{
 		readonly handle: CodeEditorMultiDiffHandle;
@@ -64,15 +87,18 @@ export function FileTabMultiDiff({
 		setHeld(next === null ? null : { handle: next, tabId });
 	});
 	const handle = held?.tabId === tabId ? held.handle : null;
-	const actions = useMultiDiffActions(handle, list);
+	const { actions, openDiff } = useMultiDiffActions(handle, list);
 	useStashActions(list.kind === 'stash-diff' ? list : null, tabId);
+	const fileListReference = useMultiDiffFileList(handle);
+	useMultiDiffTitle(handle);
+	useFileOverlayHostPublishTextEditor(null, handle);
 	const focusable = useSyncExternalStore(
 		handle?.subscribe ?? subscribeToNothing,
 		() => handle?.focusable() === true,
 	);
 	const takeKeys = useMemoizedFn(() => handle?.focus());
 	useFileOverlayHostOfferContentFocus(tabId, focusable ? takeKeys : null);
-	useWorkbenchKeyboardScope(rootReference, {
+	useWorkbenchKeyboardScope(diffsReference, {
 		kind: 'code-editor',
 		yields: codeEditorKeyChords(platform, navigator.userAgent),
 	});
@@ -85,26 +111,43 @@ export function FileTabMultiDiff({
 		}
 	}, [contents, entries, handle, multiDiff]);
 	return (
-		<div className={styles['root']} ref={rootReference}>
-			{entries === null ? null : (
-				<runtime.CodeEditorMultiDiffView
-					actions={actions}
-					entries={entries}
-					onHandle={onHandle}
-					runtime={runtime}
-					viewStateKey={tabId}
-					viewStates={documents.multiDiffViewStates}
-				/>
+		<div className={styles['root']} data-file-list={position}>
+			<div className={styles['diffs']} ref={diffsReference}>
+				{entries === null ? null : (
+					<runtime.CodeEditorMultiDiffView
+						actions={actions}
+						entries={entries}
+						onHandle={onHandle}
+						onOpenDiff={openDiff}
+						options={diffView}
+						runtime={runtime}
+						syncSplitView={diffView.syncSplitView}
+						viewStateKey={tabId}
+						viewStates={documents.multiDiffViewStates}
+					/>
+				)}
+				{entries === null || entries.length === 0 ? (
+					<p className={styles['empty']}>
+						{intl.formatMessage(
+							entries === null
+								? fileOverlayMessages.multiDiffLoading
+								: fileOverlayMessages.noChangedFiles,
+						)}
+					</p>
+				) : null}
+			</div>
+			{hidden || listing === null || rows === null ? null : (
+				<MultiDiffColumn>
+					<MultiDiffFileList
+						handle={handle}
+						place={listing.place}
+						platform={platform}
+						ref={fileListReference}
+						rows={rows}
+						showsFolders={viewMode === 'list'}
+					/>
+				</MultiDiffColumn>
 			)}
-			{entries === null || entries.length === 0 ? (
-				<p className={styles['empty']}>
-					{intl.formatMessage(
-						entries === null
-							? fileOverlayMessages.multiDiffLoading
-							: fileOverlayMessages.noChangedFiles,
-					)}
-				</p>
-			) : null}
 		</div>
 	);
 }

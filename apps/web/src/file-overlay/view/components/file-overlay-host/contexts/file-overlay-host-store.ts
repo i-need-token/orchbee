@@ -13,7 +13,7 @@ import {
 import { useStore } from 'zustand';
 
 import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../../../../code-editor';
-import type { FileOverlayEvent, FileOverlayState } from '../../../../model';
+import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayState } from '../../../../model';
 import type { FileOverlayStore, FileTabContents } from '../../../../workspace-stores';
 import type {
 	FileOverlayChanges,
@@ -25,10 +25,12 @@ import type {
 import type { FileOverlayFocusRequest } from '../hooks/useFileOverlayFocusRequest';
 
 interface FileOverlayHostValue {
+	readonly changeDiffView: (change: Partial<FileOverlayDiffView>) => void;
 	readonly changes: FileOverlayChanges | null;
 	readonly commands: FileOverlayCommands;
 	readonly contents: FileTabContents | null;
 	readonly contentFocus: FileTabContentFocus;
+	readonly diffView: FileOverlayDiffView;
 	readonly dispatch: (event: FileOverlayEvent) => void;
 	readonly editor: FileOverlayEditorHost;
 	readonly focusRequest: FileOverlayFocusRequest;
@@ -42,29 +44,45 @@ interface FileOverlayHostValue {
 	readonly workspaceId: string;
 }
 
+/** What Find in Files seeds its search from: a text editor, or one of several. */
+type FileOverlaySeedEditor = Pick<CodeEditorTextHandle, 'searchSeed'>;
+
 /** The active tab's text editor, which its view publishes. */
 export interface FileOverlayTextEditorSlot {
 	/** The editor the info row shows, a diff's right side. */
 	readonly get: () => CodeEditorTextHandle | null;
+	/** Publishes the editors until the returned call, which takes back none published since. */
+	readonly publish: (
+		main: CodeEditorTextHandle | null,
+		whole: FileOverlaySeedEditor | null,
+	) => () => void;
 	/** What Find in Files seeds its search from in the whole editor, a diff's side with the keys. */
 	readonly searchSeed: () => CodeEditorSearchSeed | null;
-	readonly set: (main: CodeEditorTextHandle | null, whole: CodeEditorTextHandle | null) => void;
 	readonly subscribe: (listener: () => void) => () => void;
 }
 
 export function createFileOverlayTextEditorSlot(): FileOverlayTextEditorSlot {
 	let main: CodeEditorTextHandle | null = null;
-	let whole: CodeEditorTextHandle | null = null;
+	let whole: FileOverlaySeedEditor | null = null;
 	const listeners = new Set<() => void>();
+	const set = (
+		nextMain: CodeEditorTextHandle | null,
+		nextWhole: FileOverlaySeedEditor | null,
+	): void => {
+		whole = nextWhole;
+		if (nextMain === main) return;
+		main = nextMain;
+		for (const listener of listeners) listener();
+	};
 	return {
 		get: () => main,
-		searchSeed: () => whole?.searchSeed() ?? null,
-		set: (nextMain, nextWhole) => {
-			whole = nextWhole;
-			if (nextMain === main) return;
-			main = nextMain;
-			for (const listener of listeners) listener();
+		publish: (nextMain, nextWhole) => {
+			set(nextMain, nextWhole);
+			return () => {
+				if (main === nextMain && whole === nextWhole) set(null, null);
+			};
 		},
+		searchSeed: () => whole?.searchSeed() ?? null,
 		subscribe: (listener) => {
 			listeners.add(listener);
 			return () => {
@@ -122,10 +140,12 @@ interface FileOverlayHostStoreProviderProps extends Omit<FileOverlayHostValue, '
  * Actions its controls run, and what they need of the Workbench around them.
  */
 export function FileOverlayHostStoreProvider({
+	changeDiffView,
 	changes,
 	children,
 	commands,
 	contents,
+	diffView,
 	dispatch,
 	editor,
 	focusRequest,
@@ -141,10 +161,12 @@ export function FileOverlayHostStoreProvider({
 	const [contentFocus] = useState(createFileTabContentFocus);
 	const value = useMemo(
 		() => ({
+			changeDiffView,
 			changes,
 			commands,
 			contentFocus,
 			contents,
+			diffView,
 			dispatch,
 			editor,
 			focusRequest,
@@ -158,10 +180,12 @@ export function FileOverlayHostStoreProvider({
 			workspaceId,
 		}),
 		[
+			changeDiffView,
 			changes,
 			commands,
 			contentFocus,
 			contents,
+			diffView,
 			dispatch,
 			editor,
 			focusRequest,
@@ -212,6 +236,16 @@ export function useFileOverlayHostContents(): FileTabContents | null {
 /** Source Control's changes in the shown Workspace; null until the File Bar's chunk serves them. */
 export function useFileOverlayHostChanges(): FileOverlayChanges | null {
 	return useFileOverlayHostValue().changes;
+}
+
+/** How diffs show. */
+export function useFileOverlayHostDiffView(): FileOverlayDiffView {
+	return useFileOverlayHostValue().diffView;
+}
+
+/** Changes how diffs show, for every one of them, and keeps it. */
+export function useFileOverlayHostChangeDiffView(): (change: Partial<FileOverlayDiffView>) => void {
+	return useFileOverlayHostValue().changeDiffView;
 }
 
 /** The Search view's replacements, which a replace preview shows; null without the File Bar's. */
@@ -284,19 +318,15 @@ export function useFileOverlayHostShortcutLabels(): FileOverlayShortcutLabels {
 
 /**
  * Publishes the active tab's text editor, until it goes away: the one the info row shows, a diff's
- * right side, and the whole editor, which Find in Files seeds its search from.
+ * right side and none of a multi-diff's, and the whole editor, which Find in Files seeds its search
+ * from.
  */
 export function useFileOverlayHostPublishTextEditor(
 	main: CodeEditorTextHandle | null,
-	whole: CodeEditorTextHandle | null,
+	whole: FileOverlaySeedEditor | null,
 ): void {
 	const { textEditor } = useFileOverlayHostValue();
-	useEffect(() => {
-		textEditor.set(main, whole);
-		return () => {
-			if (textEditor.get() === main) textEditor.set(null, null);
-		};
-	}, [main, textEditor, whole]);
+	useEffect(() => textEditor.publish(main, whole), [main, textEditor, whole]);
 }
 
 /** The active tab's text editor; null while an image shows, or before the editor exists. */

@@ -5,8 +5,11 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '@orchbee/ui/components';
+import { FileIcon } from '@orchbee/ui/file-icon';
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
+import { ColumnSash } from '../../../../../column-sash';
+import type { CodeEditorDiffOptions } from '../../../../code-editor-diff-options';
 import type { CodeEditorMultiDiffAction } from '../../../../code-editor-multi-diff-handle';
 import type {
 	CodeEditorTextDocument,
@@ -19,7 +22,8 @@ import {
 	MULTI_DIFF_HEADER_HEIGHT,
 	MULTI_DIFF_PLACEHOLDER_HEIGHT,
 } from '../../constants/multi-diff-geometry';
-import type { MultiDiffController } from '../../MultiDiffController';
+import type { MultiDiffController, MultiDiffEntry } from '../../MultiDiffController';
+import { MultiDiffBinaryFile } from './components/multi-diff-binary-file/MultiDiffBinaryFile';
 import styles from './MultiDiffItem.module.css';
 import { useMultiDiffItemEditor } from './useMultiDiffItemEditor';
 
@@ -33,9 +37,20 @@ interface MultiDiffSide {
 interface MultiDiffItemProps {
 	readonly actions: readonly CodeEditorMultiDiffAction[];
 	readonly controller: MultiDiffController;
+	/** Opens the diff of the file listed under `key` by itself. */
+	readonly onOpenDiff: (key: string) => void;
+	readonly options: CodeEditorDiffOptions;
 	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
 	readonly slot: number;
 }
+
+/** The letters VS Code's header gives a file; one that changed in place has none. */
+const STATUS_LETTERS: Readonly<Record<MultiDiffEntry['status'], string | null>> = {
+	added: 'A',
+	deleted: 'D',
+	modified: null,
+	renamed: 'R',
+};
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 const readNothing = (): null => null;
@@ -59,11 +74,15 @@ function refusingSide(
 export function MultiDiffItem({
 	actions,
 	controller,
+	onOpenDiff,
+	options,
 	runtime,
 	slot,
 }: MultiDiffItemProps): ReactNode {
 	const shown = useSyncExternalStore(controller.subscribe, () => controller.slot(slot));
 	const headerReference = useRef<HTMLButtonElement>(null);
+	const binaryReference = useRef<HTMLElement | null>(null);
+	const splitOrigin = useRef(0);
 	const bodyReference = useRef<HTMLDivElement>(null);
 	const hostReference = useRef<HTMLDivElement>(null);
 	const entry = shown?.entry ?? null;
@@ -105,14 +124,16 @@ export function MultiDiffItem({
 			}
 		};
 	}, [collapsed, controller, fileKey, slot]);
-	useMultiDiffItemEditor({
+	const splitStart = useMultiDiffItemEditor({
 		controller,
 		editorHeight: (shown?.frameHeight ?? 0) - MULTI_DIFF_HEADER_HEIGHT - MULTI_DIFF_BOTTOM_PADDING,
 		fileKey,
 		host: hostReference,
+		options,
 		runtime,
 		sides,
 		slot,
+		splitRatio: shown?.splitRatio,
 		width: shown?.width ?? 0,
 	});
 	// A placeholder has its fixed height; a loading file keeps its estimate until it reads.
@@ -126,11 +147,17 @@ export function MultiDiffItem({
 	useLayoutEffect(() => {
 		if (fileKey === null || !diffless) return undefined;
 		controller.setSlotHeader(slot, {
-			focus: () => headerReference.current?.focus({ preventScroll: true }),
+			collapsed,
+			focus: () => {
+				const target = collapsed ? null : binaryReference.current;
+				(target ?? headerReference.current)?.focus({ preventScroll: true });
+			},
 			key: fileKey,
 		});
 		return () => controller.setSlotHeader(slot, null);
-	}, [controller, diffless, fileKey, slot]);
+	}, [collapsed, controller, diffless, fileKey, slot]);
+	const status = entry === null ? null : STATUS_LETTERS[entry.status];
+	const renamedFrom = entry?.renamedFrom ?? null;
 
 	return (
 		<div
@@ -149,7 +176,12 @@ export function MultiDiffItem({
 						aria-expanded={!collapsed}
 						className={styles['toggle']}
 						onClick={() => {
-							if (fileKey !== null) controller.toggle(fileKey);
+							if (fileKey === null) return;
+							controller.focused(fileKey);
+							controller.toggle(fileKey);
+						}}
+						onFocus={() => {
+							if (fileKey !== null) controller.focused(fileKey);
 						}}
 						ref={headerReference}
 						type='button'
@@ -157,8 +189,32 @@ export function MultiDiffItem({
 						<span className={styles['twistie']} data-open={collapsed ? undefined : ''}>
 							<ProductIcon name='chevron-right' size='disclosure' />
 						</span>
-						<span className={styles['name']}>{entry?.name}</span>
-						<span className={styles['description']}>{entry?.description}</span>
+						{entry === null ? null : (
+							<>
+								<FileIcon name={entry.name} path={entry.path} />
+								<span
+									className={styles['name']}
+									data-struck-through={entry.status === 'deleted' ? '' : undefined}
+								>
+									{entry.name}
+								</span>
+								<span className={styles['description']}>{entry.description}</span>
+								{status === null ? null : (
+									<span className={styles['status']} data-status={entry.status}>
+										{status}
+									</span>
+								)}
+							</>
+						)}
+						{renamedFrom === null ? null : (
+							<>
+								<FileIcon name={renamedFrom.name} path={renamedFrom.path} />
+								<span className={styles['name']} data-struck-through=''>
+									{renamedFrom.name}
+								</span>
+								<span className={styles['description']}>{renamedFrom.description}</span>
+							</>
+						)}
 					</button>
 					<div className={styles['actions']}>
 						{actions.map(({ icon, id, label, run }) => (
@@ -187,12 +243,44 @@ export function MultiDiffItem({
 				</div>
 				<div className={styles['body']} hidden={collapsed} ref={bodyReference}>
 					<div className={styles['editor']} hidden={sides === null} ref={hostReference} />
+					{sides === null || splitStart === null || shown === null ? null : (
+						<div
+							className={styles['split']}
+							style={{ '--ob-comp-code-editor-multi-diff-split-start': `${splitStart}px` }}
+						>
+							<ColumnSash
+								onDrag={(offset) => {
+									if (shown.width <= 0) return;
+									const start = splitOrigin.current + offset;
+									controller.setSplitRatio(shown.entry.key, start / shown.width);
+								}}
+								onDragStart={() => {
+									splitOrigin.current = splitStart;
+								}}
+								onReset={() => controller.setSplitRatio(shown.entry.key, undefined)}
+							/>
+						</div>
+					)}
 					{placeholder && refusing !== null && entry !== null ? (
-						<CodeEditorDocumentPlaceholder
-							document={refusing.document}
-							name={entry.name}
-							state={refusing.state}
-						/>
+						refusing.state.kind === 'binary' ? (
+							<MultiDiffBinaryFile
+								key={entry.key}
+								ref={(element) => {
+									binaryReference.current = element;
+								}}
+								onOpenDiff={
+									entry.status === 'modified' || entry.status === 'renamed'
+										? () => onOpenDiff(entry.key)
+										: null
+								}
+							/>
+						) : (
+							<CodeEditorDocumentPlaceholder
+								document={refusing.document}
+								name={entry.name}
+								state={refusing.state}
+							/>
+						)
 					) : null}
 				</div>
 			</div>

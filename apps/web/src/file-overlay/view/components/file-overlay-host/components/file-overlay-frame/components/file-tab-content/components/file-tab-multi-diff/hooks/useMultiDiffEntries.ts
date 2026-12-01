@@ -1,9 +1,12 @@
-import { useMemo, useSyncExternalStore, type ComponentProps } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
-import type {
-	CodeEditorOverlayDocuments,
-	loadCodeEditor,
-} from '../../../../../../../../../../../code-editor';
+import type { CodeEditorOverlayDocuments } from '../../../../../../../../../../../code-editor';
+import {
+	filePathName,
+	filePathParent,
+	relativeFilePath,
+	type FileResource,
+} from '../../../../../../../../../../../file-session';
 import type {
 	FileChangeSide,
 	FileTabChangeList,
@@ -11,13 +14,11 @@ import type {
 import type {
 	FileOverlayChange,
 	FileOverlayChanges,
+	FileOverlayPlace,
 } from '../../../../../../../../../file-overlay-contract';
+import type { MultiDiffEntry } from '../types/multi-diff-entry';
 import { listedChanges } from '../utils/listedChanges';
 
-type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
-type MultiDiffEntry = ComponentProps<
-	CodeEditorRuntime['CodeEditorMultiDiffView']
->['entries'][number];
 type SideHold = ReturnType<CodeEditorOverlayDocuments['openVersion']>;
 
 /** A side's document identity: the same file, version or missing side holds one document. */
@@ -28,6 +29,45 @@ function sideId(side: FileChangeSide | null, path: string): string {
 		: `${side.kind}:${side.resource.key}`;
 }
 
+/** A file's name, and its folder as VS Code's labels tell it, relative to the Workspace's root. */
+function described(
+	path: string,
+	{ root, rules }: FileOverlayPlace,
+): { readonly description: string; readonly name: string } {
+	const folder = filePathParent(path, rules) ?? '';
+	return {
+		description: root === null ? folder : relativeFilePath(folder, root, rules),
+		name: filePathName(path, rules),
+	};
+}
+
+function statusOf(
+	original: FileResource | undefined,
+	modified: FileResource | undefined,
+): MultiDiffEntry['status'] {
+	if (modified === undefined) return 'deleted';
+	if (original === undefined) return 'added';
+	return original.path === modified.path ? 'modified' : 'renamed';
+}
+
+function sameEntry(one: MultiDiffEntry, other: MultiDiffEntry): boolean {
+	return (
+		one.description === other.description &&
+		one.modified === other.modified &&
+		one.name === other.name &&
+		one.original === other.original &&
+		one.renamedFrom?.description === other.renamedFrom?.description &&
+		one.renamedFrom?.path === other.renamedFrom?.path &&
+		one.status === other.status
+	);
+}
+
+/** A multi-diff's list, in the order Git tells it, and where the Workspace's files are. */
+export interface MultiDiffListing {
+	readonly entries: readonly MultiDiffEntry[];
+	readonly place: FileOverlayPlace;
+}
+
 /**
  * A group's or a commit's changes as the multi-diff lists them, each with the documents of its
  * sides, held while the list is followed, as VS Code's multi-diff resolves every listed file's
@@ -36,7 +76,7 @@ function sideId(side: FileChangeSide | null, path: string): string {
  * changes.
  */
 class MultiDiffEntries {
-	private entries: readonly MultiDiffEntry[] | null = null;
+	private listing: MultiDiffListing | null = null;
 	private holds = new Map<string, SideHold>();
 	private list: readonly FileOverlayChange[] | null = null;
 	private readonly listeners = new Set<() => void>();
@@ -56,7 +96,7 @@ class MultiDiffEntries {
 	}
 
 	/** The listed changes; null until they are read while the list is followed. */
-	public readonly getEntries = (): readonly MultiDiffEntry[] | null => this.entries;
+	public readonly getListing = (): MultiDiffListing | null => this.listing;
 
 	public readonly subscribe = (listener: () => void): (() => void) => {
 		this.listeners.add(listener);
@@ -70,7 +110,7 @@ class MultiDiffEntries {
 			this.stop = null;
 			const holds = [...this.holds.values()];
 			this.holds = new Map();
-			this.entries = null;
+			this.listing = null;
 			this.list = null;
 			// After whatever shows next takes its holds, so a document it shares is kept, not read again.
 			queueMicrotask(() => {
@@ -81,10 +121,13 @@ class MultiDiffEntries {
 
 	private update(): void {
 		const list = listedChanges(this.changes, this.listed);
+		const place = this.changes.place();
 		// A list once read stays until the next one is.
-		if (list === null || list === this.list) return;
+		if (list === null || place === null) return;
+		if (list === this.list && place === this.listing?.place) return;
 		this.list = list;
-		const previous = new Map((this.entries ?? []).map((entry) => [entry.key, entry]));
+		const shown = this.listing;
+		const previous = new Map((shown?.entries ?? []).map((entry) => [entry.key, entry]));
 		const holds = new Map<string, SideHold>();
 		const take = (side: FileChangeSide | null, path: string): SideHold['document'] => {
 			const id = sideId(side, path);
@@ -93,31 +136,29 @@ class MultiDiffEntries {
 			holds.set(id, hold);
 			return hold.document;
 		};
-		const entries = list.map(({ description, modified, name, original, resource: { path } }) => {
+		const entries = list.map(({ modified, original, resource: { path } }): MultiDiffEntry => {
+			const status = statusOf(original?.resource, modified?.resource);
+			const from = status === 'renamed' ? (original?.resource.path ?? null) : null;
 			const entry = {
-				description,
+				...described(path, place),
 				key: path,
 				modified: take(modified, path),
-				name,
 				original: take(original, path),
+				path,
+				renamedFrom: from === null ? null : { ...described(from, place), path: from },
+				status,
 			};
 			const kept = previous.get(path);
-			return kept !== undefined &&
-				kept.description === entry.description &&
-				kept.modified === entry.modified &&
-				kept.name === entry.name &&
-				kept.original === entry.original
-				? kept
-				: entry;
+			return kept !== undefined && sameEntry(kept, entry) ? kept : entry;
 		});
 		for (const [id, hold] of this.holds) if (!holds.has(id)) hold.release();
 		this.holds = holds;
 		const unchanged =
-			this.entries !== null &&
-			this.entries.length === entries.length &&
-			entries.every((entry, index) => entry === this.entries?.[index]);
-		if (unchanged) return;
-		this.entries = entries;
+			shown !== null &&
+			shown.entries.length === entries.length &&
+			entries.every((entry, index) => entry === shown.entries[index]);
+		if (unchanged && place === shown.place) return;
+		this.listing = { entries: unchanged ? shown.entries : entries, place };
 		for (const listener of this.listeners) listener();
 	}
 
@@ -144,14 +185,14 @@ export function useMultiDiffEntries(
 	documents: CodeEditorOverlayDocuments,
 	changes: FileOverlayChanges | null,
 	listed: FileTabChangeList,
-): readonly MultiDiffEntry[] | null {
+): MultiDiffListing | null {
 	const entries = useMemo(
 		() => (changes === null ? null : new MultiDiffEntries(documents, changes, listed)),
 		[changes, documents, listed],
 	);
 	return useSyncExternalStore(
 		entries?.subscribe ?? subscribeToNothing,
-		entries?.getEntries ?? nothingListed,
-		entries?.getEntries ?? nothingListed,
+		entries?.getListing ?? nothingListed,
+		entries?.getListing ?? nothingListed,
 	);
 }

@@ -1,5 +1,6 @@
 export {
 	FILE_OVERLAY_ACTION_IDS,
+	FILE_OVERLAY_DIFF_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
 	FILE_OVERLAY_LOCAL_HISTORY_ACTION_IDS,
 	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
@@ -21,9 +22,11 @@ export {
 	fileTabSaveName,
 	fileTabsWithin,
 	isSearchEditorPath,
+	readFileOverlayDiffView,
 	readFileOverlayPipPosition,
 	splitFileTabPath,
 	unsavedFileTabsWithin,
+	writeFileOverlayDiffView,
 	writeFileOverlayPipPosition,
 } from './model';
 export type {
@@ -39,6 +42,7 @@ export type {
 } from './file-tab-inputs';
 export { fileTabName } from './fileTabName';
 export type {
+	FileOverlayDiffView,
 	FileOverlayEvent,
 	FileOverlayPipPosition,
 	FileOverlayPipStorage,
@@ -59,6 +63,7 @@ export type {
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 	FileOverlayModule,
+	FileOverlayPlace,
 	FileOverlayQuickDiffVersions,
 	FileOverlayRegionElements,
 	FileOverlayReplacePreviews,

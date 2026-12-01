@@ -69,6 +69,15 @@ export const FILE_OVERLAY_QUICK_DIFF_ACTION_IDS = {
 } as const;
 
 /**
+ * VS Code's commands of a diff, which exist while the overlay's active tab shows one or a list of
+ * them; the Workbench binds VS Code's keys to them.
+ */
+export const FILE_OVERLAY_DIFF_ACTION_IDS = {
+	goToNextChange: 'file-overlay.diff.go-to-next-change',
+	goToPreviousChange: 'file-overlay.diff.go-to-previous-change',
+} as const;
+
+/**
  * VS Code's Markdown commands, which exist while the overlay's active tab shows Markdown text or a
  * Markdown preview; the Workbench binds VS Code's keys to them.
  */

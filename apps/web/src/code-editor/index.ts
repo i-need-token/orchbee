@@ -1,5 +1,6 @@
 export { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from './code-editor-actions';
 export type { CodeEditorDiffHandle } from './code-editor-diff-handle';
+export type { CodeEditorDiffLayout } from './code-editor-diff-options';
 export type {
 	CodeEditorMultiDiffAction,
 	CodeEditorMultiDiffHandle,

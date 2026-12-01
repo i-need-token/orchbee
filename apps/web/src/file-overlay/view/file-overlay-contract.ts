@@ -11,10 +11,10 @@ import type { ProductIconName } from '@orchbee/ui/components';
 import type { ComponentType, Ref, RefObject } from 'react';
 
 import type { CodeEditorSearchSeed } from '../../code-editor';
-import type { FileResource } from '../../file-session';
+import type { FilePathRules, FileResource } from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
 import type { FileChangeSide, FileTabChange, FileTabStashDiff } from '../file-tab-inputs';
-import type { FileOverlayEvent, FileOverlayPipPosition } from '../model';
+import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayPipPosition } from '../model';
 import type { FileOverlayStore, FileTabContents } from '../workspace-stores';
 
 /** The Workbench's elements whose boxes place the overlay. */
@@ -32,6 +32,8 @@ export type FileOverlayCommandSource = 'button' | 'keyboard' | 'pointer';
 
 /** An item of one of the overlay's menus. */
 export interface FileOverlayMenuCommand {
+	/** Whether VS Code's check stands by the item; absent for an item that shows none. */
+	readonly checked?: boolean | undefined;
 	readonly disabled: boolean;
 	readonly id: string;
 	readonly kind: 'command';
@@ -47,9 +49,27 @@ export type FileOverlayMenuEntry =
 	| FileOverlayMenuCommand
 	| { readonly id: string; readonly kind: 'separator' };
 
+/** One row of a title menu, which can be a submenu of such rows. */
+export type FileOverlayTitleMenuEntry =
+	| FileOverlayMenuEntry
+	| {
+			readonly entries: readonly FileOverlayMenuEntry[];
+			readonly id: string;
+			readonly kind: 'submenu';
+			readonly label: string;
+	  };
+
 /** A title action that VS Code shows as a button, one of its `navigation` group. */
 export interface FileOverlayTitleButton extends FileOverlayMenuCommand {
 	readonly icon: ProductIconName;
+	/** The dropdown of a split button, VS Code's beside the button itself. */
+	readonly menu?:
+		| {
+				/** Reads its rows as it opens. */
+				readonly entries: () => readonly FileOverlayMenuEntry[];
+				readonly label: string;
+		  }
+		| undefined;
 }
 
 /**
@@ -219,11 +239,8 @@ export interface FileOverlayEditorHost {
 
 /** One change a multi-diff tab lists, with the sides its diff compares, as VS Code's multi-diff does. */
 export interface FileOverlayChange {
-	/** Where the file is, its folder relative to the repository, which its header shows after the name. */
-	readonly description: string;
 	/** The side the change ends with; null for a deletion. */
 	readonly modified: FileChangeSide | null;
-	/** The file's name, which its header shows. */
 	readonly name: string;
 	/** The side the change starts from; null for an addition. */
 	readonly original: FileChangeSide | null;
@@ -239,6 +256,12 @@ export interface FileOverlayFileChanges {
 	readonly staged: boolean;
 	/** Whether Changes lists it, as it lists an untracked file. */
 	readonly unstaged: boolean;
+}
+
+/** Where the Workspace's files are: its root, null without one, and how its machine spells paths. */
+export interface FileOverlayPlace {
+	readonly root: string | null;
+	readonly rules: FilePathRules;
 }
 
 /** The versions of a file that VS Code's Git gives its Quick Diff to compare the file's text with. */
@@ -294,13 +317,15 @@ export interface FileOverlayChanges {
 	): readonly FileOverlayChange[] | null;
 	/** Where the repository that holds the file lists it; null outside every listed repository. */
 	file(resource: FileResource): FileOverlayFileChanges | null;
-	/** A group's changes in VS Code's multi-diff order; null until its rows are read. */
+	/** A group's changes; null until its rows are read. */
 	group(
 		repository: string,
 		group: 'index' | 'merge' | 'workingTree',
 	): readonly FileOverlayChange[] | null;
 	/** Whether the file is a link, which VS Code's Git gives its Quick Diff no versions for. */
 	isLink(resource: FileResource, signal: AbortSignal): Promise<boolean>;
+	/** Where the Workspace's files are, as its session last told; null before it has. */
+	place(): FileOverlayPlace | null;
 	/**
 	 * The versions Quick Diff compares the file's text with, as the rows tell it; null outside every
 	 * listed repository and until its rows are read.
@@ -363,6 +388,10 @@ export interface FileOverlayHostProps {
 	 * it, so the overlay measures what it lies over again.
 	 */
 	readonly fileBarPosition: 'left' | 'right';
+	/** Changes how diffs show, which every Workspace's overlay shares, and keeps it. */
+	readonly changeDiffView: (change: Partial<FileOverlayDiffView>) => void;
+	/** How diffs show. */
+	readonly diffView: FileOverlayDiffView;
 	/** Gives the keys to the current terminal, as Esc in picture-in-picture does. */
 	readonly focusTerminal: () => void;
 	/** Takes files dropped on the overlay's frame, which open in it; null where nothing drops there. */

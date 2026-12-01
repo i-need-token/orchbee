@@ -2,12 +2,6 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	Button,
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuShortcut,
-	DropdownMenuTrigger,
 	Kbd,
 	ProductIcon,
 	Tooltip,
@@ -15,18 +9,16 @@ import {
 	TooltipTrigger,
 	type ProductIconName,
 } from '@orchbee/ui/components';
-import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
-import type {
-	FileOverlayMenuCommand,
-	FileOverlayMenuEntry,
-} from '../../../../../../file-overlay-contract';
+import type { FileOverlayTitleMenuEntry } from '../../../../../../file-overlay-contract';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostShortcutLabels,
 	useFileOverlayHostStore,
 } from '../../../../contexts/file-overlay-host-store';
 import { useFileOverlayFrameStore } from '../../contexts/file-overlay-frame-store';
+import { FileOverlayTitleMenu } from './components/file-overlay-title-menu/FileOverlayTitleMenu';
 import styles from './FileOverlayTitleActions.module.css';
 
 /**
@@ -43,6 +35,7 @@ export function FileOverlayTitleActions(): ReactNode {
 	const tabs = useFileOverlayHostStore((state) => state.tabs);
 	const actions = tabs.activeId === null ? null : commands.titleActions(tabs.activeId);
 	const contentButtons = useFileOverlayFrameStore((state) => state.contentButtons);
+	const contentMenus = useFileOverlayFrameStore((state) => state.contentMenus);
 	const buttons = [
 		...contentButtons.flatMap((added) => added.buttons),
 		...(actions?.buttons ?? []),
@@ -57,17 +50,42 @@ export function FileOverlayTitleActions(): ReactNode {
 				icon={button.icon}
 				key={place}
 				label={button.label}
+				pressed={button.checked}
 				shortcut={button.shortcut}
 				onPress={button.run}
 			/>,
 		);
+		if (button.menu !== undefined) {
+			const { entries, label } = button.menu;
+			places.push(
+				<FileOverlayTitleMenu
+					entries={entries}
+					icon='chevron-down'
+					key={`${String(place)}-menu`}
+					kind='dropdown'
+					label={label}
+				/>,
+			);
+		}
 	}
+	const moreActions = useMemoizedFn((): readonly FileOverlayTitleMenuEntry[] =>
+		titleMenuGroups([
+			...contentMenus.map(({ items }) => items()),
+			tabs.activeId === null ? [] : commands.titleActions(tabs.activeId).more,
+		]),
+	);
+	const offersMore = actions !== null && (actions.more.length > 0 || contentMenus.length > 0);
 	return (
 		<div className={styles['root']} data-slot='file-overlay-title-actions'>
 			{places}
-			{actions === null || actions.more.length === 0 || tabs.activeId === null ? null : (
-				<MoreActions tabId={tabs.activeId} />
-			)}
+			{offersMore ? (
+				<FileOverlayTitleMenu
+					entries={moreActions}
+					icon='ellipsis'
+					kind='more-actions'
+					label={intl.formatMessage(fileOverlayMessages.moreActions)}
+				/>
+			) : null}
 			<TitleActionButton
 				icon={full ? 'screen-normal' : 'screen-full'}
 				label={intl.formatMessage(full ? fileOverlayMessages.restore : fileOverlayMessages.expand)}
@@ -83,9 +101,24 @@ interface TitleActionButtonProps {
 	readonly disabled?: boolean | undefined;
 	readonly icon: ProductIconName;
 	readonly label: string;
+	/** Whether a button that toggles is on; absent for one that does not. */
+	readonly pressed?: boolean | undefined;
 	readonly shortcut: string | undefined;
 	readonly slot?: string | undefined;
 	readonly onPress: () => void;
+}
+
+/** Groups of a title menu's rows, with VS Code's line between each two. */
+function titleMenuGroups(
+	groups: readonly (readonly FileOverlayTitleMenuEntry[])[],
+): readonly FileOverlayTitleMenuEntry[] {
+	return groups
+		.filter((group) => group.length > 0)
+		.flatMap((group, index): readonly FileOverlayTitleMenuEntry[] =>
+			index === 0
+				? group
+				: [{ id: `group-separator-${String(index)}`, kind: 'separator' }, ...group],
+		);
 }
 
 /** A press leaves the keys inside the overlay where they are, as VS Code's title actions do. */
@@ -100,6 +133,7 @@ function TitleActionButton({
 	disabled,
 	icon,
 	label,
+	pressed,
 	shortcut,
 	slot,
 	onPress,
@@ -110,6 +144,7 @@ function TitleActionButton({
 				render={
 					<Button
 						aria-label={label}
+						aria-pressed={pressed}
 						className={styles['action']}
 						data-slot={slot}
 						disabled={disabled}
@@ -125,107 +160,6 @@ function TitleActionButton({
 			<TooltipContent align='end' side='bottom'>
 				{label}
 				{shortcut === undefined ? null : <Kbd>{shortcut}</Kbd>}
-			</TooltipContent>
-		</Tooltip>
-	);
-}
-
-interface MoreActionsMenu {
-	readonly entries: readonly FileOverlayMenuEntry[];
-	readonly open: boolean;
-}
-
-const CLOSED: MoreActionsMenu = { entries: [], open: false };
-
-/** The groups the active tab's content adds, whose VS Code groups come first, then the Workbench's. */
-function moreActionsEntries(
-	contentGroups: readonly (readonly FileOverlayMenuCommand[])[],
-	items: readonly FileOverlayMenuEntry[],
-): readonly FileOverlayMenuEntry[] {
-	const added = contentGroups.flatMap((group, index): readonly FileOverlayMenuEntry[] =>
-		group.length === 0
-			? []
-			: [...group, { id: `content-separator-${String(index)}`, kind: 'separator' }],
-	);
-	return [...added, ...items];
-}
-
-/**
- * More Actions, VS Code's `…` at the end of the editor title. It takes the active tab's items as it
- * opens and keeps them while it closes. VS Code's menus give the keys back before a chosen item runs,
- * so the item finds them on this button, where a quick input it opens returns them.
- */
-function MoreActions({ tabId }: { readonly tabId: string }): ReactNode {
-	const intl = useOrchbeeIntl();
-	const commands = useFileOverlayHostCommands();
-	const contentMenus = useFileOverlayFrameStore((state) => state.contentMenus);
-	const triggerReference = useRef<HTMLButtonElement>(null);
-	const [menu, setMenu] = useState<MoreActionsMenu>(CLOSED);
-	const label = intl.formatMessage(fileOverlayMessages.moreActions);
-	const onOpenChange = useMemoizedFn((open: boolean) => {
-		if (open) {
-			const { more } = commands.titleActions(tabId);
-			const groups = contentMenus.map(({ items }) => items());
-			setMenu({ entries: moreActionsEntries(groups, more), open: true });
-		} else setMenu((current) => ({ ...current, open: false }));
-	});
-	const choose = useMemoizedFn((entry: FileOverlayMenuCommand) => {
-		triggerReference.current?.focus({ preventScroll: true });
-		entry.run();
-	});
-	const finalFocus = useMemoizedFn((): HTMLElement | false => {
-		const trigger = triggerReference.current;
-		if (trigger === null) return false;
-		const { activeElement, body } = trigger.ownerDocument;
-		// A chosen item or a press outside has placed the keys already; Base UI would take them back.
-		const placed =
-			activeElement !== null &&
-			activeElement !== body &&
-			activeElement.closest('[role="menu"]') === null;
-		return placed ? false : trigger;
-	});
-	return (
-		<Tooltip>
-			<DropdownMenu open={menu.open} onOpenChange={onOpenChange}>
-				<DropdownMenuTrigger
-					render={
-						<TooltipTrigger
-							render={
-								<Button
-									aria-label={label}
-									className={styles['action']}
-									data-slot='file-overlay-more-actions'
-									ref={triggerReference}
-									size='icon-sm'
-									variant='ghost'
-								/>
-							}
-						/>
-					}
-				>
-					<ProductIcon name='ellipsis' />
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align='end' finalFocus={finalFocus}>
-					{menu.entries.map((entry) =>
-						entry.kind === 'separator' ? (
-							<DropdownMenuSeparator key={entry.id} />
-						) : (
-							<DropdownMenuItem
-								disabled={entry.disabled}
-								key={entry.id}
-								onClick={() => choose(entry)}
-							>
-								{entry.label}
-								{entry.shortcut === undefined ? null : (
-									<DropdownMenuShortcut>{entry.shortcut}</DropdownMenuShortcut>
-								)}
-							</DropdownMenuItem>
-						),
-					)}
-				</DropdownMenuContent>
-			</DropdownMenu>
-			<TooltipContent align='end' side='bottom'>
-				{label}
 			</TooltipContent>
 		</Tooltip>
 	);

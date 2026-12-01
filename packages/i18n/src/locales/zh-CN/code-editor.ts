@@ -58,6 +58,8 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.mergeConflicts.noOther': '此文件中没有其他合并冲突',
 	'codeEditor.mergeConflicts.outside': '编辑器光标不在合并冲突内',
 	'codeEditor.mergeConflicts.previous': '上一个冲突',
+	'codeEditor.multiDiff.binaryFileChanged': '二进制文件已更改',
+	'codeEditor.multiDiff.openDiff': '打开差异',
 	'codeEditor.placeholder.binary':
 		'这个文件是二进制文件，或者用了不支持的文本编码，所以没有在文本编辑器中显示。',
 	'codeEditor.placeholder.directory': '这是一个文件夹，所以没有在文本编辑器中显示。',

@@ -31,9 +31,11 @@ import styles from './FileOverlayHost.module.css';
  * question while a close waits on it.
  */
 export function FileOverlayHost({
+	changeDiffView,
 	changes,
 	commands,
 	contents,
+	diffView,
 	dispatch,
 	editor,
 	fileBarPosition,
@@ -56,9 +58,11 @@ export function FileOverlayHost({
 	const focusRequest = useFileOverlayFocusRequest(ref, textEditor.searchSeed);
 	return (
 		<FileOverlayHostStoreProvider
+			changeDiffView={changeDiffView}
 			changes={changes}
 			commands={commands}
 			contents={contents}
+			diffView={diffView}
 			dispatch={dispatch}
 			editor={editor}
 			focusRequest={focusRequest}

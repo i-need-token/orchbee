@@ -1018,12 +1018,13 @@
 	--ob-comp-source-control-welcome-button-max-width: 300px;
 	/* The code editor's multi-diff runtime geometry: each file sits at its own offset in the content,
 	   and its frame renders no taller than the view. The sideways scrollbar spans the view and reaches
-	   as far as the widest file in sight overflows it. */
+	   as far as the widest file in sight overflows it. A file's divider stands between its sides. */
 	--ob-comp-code-editor-multi-diff-content-height: 0px;
 	--ob-comp-code-editor-multi-diff-frame-height: 0px;
 	--ob-comp-code-editor-multi-diff-item-height: 0px;
 	--ob-comp-code-editor-multi-diff-item-start: 0px;
 	--ob-comp-code-editor-multi-diff-scroll-width: 0px;
+	--ob-comp-code-editor-multi-diff-split-start: 0px;
 	--ob-comp-code-editor-multi-diff-view-width: 0px;
 	/* The geometry of the code editor's peek at a change, which the editor lays out: the space below a
 	   line, the arrow that points at the line from its start, and the title bar. */
@@ -1039,6 +1040,8 @@
 	--ob-comp-file-overlay-cover-block-start: 0px;
 	--ob-comp-file-overlay-cover-inline-size: 0px;
 	--ob-comp-file-overlay-cover-block-size: 0px;
+	/* The width of the file list beside a multi-diff's diffs, which a drag changes. */
+	--ob-comp-file-overlay-file-list-width: 0px;
 	/* Where the file overlay shows while shrunk to picture-in-picture, measured in the Workbench
 	   root; a drag moves the frame's own copy of the corner until its release. */
 	--ob-comp-file-overlay-pip-inline-start: 0px;

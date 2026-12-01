@@ -1085,9 +1085,11 @@ export function Workbench({
 			{fileBarView === null || fileOverlayHost === null || FileOverlayHost === null ? null : (
 				<div className={styles['fileOverlayRegion']} data-workbench-focus-region='file-overlay'>
 					<FileOverlayHost
+						changeDiffView={fileOverlayHost.changeDiffView}
 						changes={fileBarGitSession?.changes ?? null}
 						commands={fileOverlayHost.commands}
 						contents={fileBarView.fileTabContents}
+						diffView={fileOverlayHost.diffView}
 						dispatch={fileOverlayHost.dispatch}
 						editor={fileBarView.codeEditor}
 						focusTerminal={fileOverlayHost.focusTerminal}

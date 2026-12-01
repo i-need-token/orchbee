@@ -1,0 +1,15 @@
+.root {
+	box-sizing: border-box;
+	min-height: 0;
+	flex: none;
+	inline-size: var(--ob-comp-file-overlay-file-list-width);
+}
+
+/* VS Code's line between the list and the diffs. */
+.root[data-position='left'] {
+	border-inline-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.root[data-position='right'] {
+	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}

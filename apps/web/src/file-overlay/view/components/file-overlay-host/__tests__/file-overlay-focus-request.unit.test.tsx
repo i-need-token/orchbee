@@ -6,7 +6,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fileTabPath } from '../../../../model';
+import { DEFAULT_FILE_OVERLAY_DIFF_VIEW, fileTabPath } from '../../../../model';
 import { FileOverlayRegistry } from '../../../../workspace-stores';
 import type {
 	FileOverlayCommands,
@@ -83,9 +83,11 @@ function renderOverlay(paths: readonly string[]) {
 		const focusRequest = useFileOverlayFocusRequest(reference, () => null);
 		return (
 			<FileOverlayHostStoreProvider
+				changeDiffView={() => undefined}
 				changes={null}
 				commands={NO_COMMANDS}
 				contents={null}
+				diffView={DEFAULT_FILE_OVERLAY_DIFF_VIEW}
 				editor={NO_EDITOR}
 				dispatch={(event) => {
 					store.dispatch(event);

@@ -26,6 +26,7 @@ import {
 	useFileOverlayHostEditor,
 } from '../../../../../contexts/file-overlay-host-store';
 import { useFileOverlayFrameContentMenu } from '../../../contexts/file-overlay-frame-store';
+import { useFileTabMenuCommands } from './useFileTabMenuCommands';
 
 type FileTabGitCommand = keyof typeof FILE_OVERLAY_GIT_ACTION_IDS;
 
@@ -126,7 +127,8 @@ export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 	const intl = useOrchbeeIntl();
 	const changes = useFileOverlayHostChanges();
 	const commands = useFileOverlayHostCommands();
-	const { actionRuntime, actionScope, inform, shortcutLabelForAction } = useFileOverlayHostEditor();
+	const { actionRuntime, actionScope, inform } = useFileOverlayHostEditor();
+	const menuCommands = useFileTabMenuCommands();
 	const availability = useMemoizedFn(
 		(command: FileTabGitCommand): ActionAvailability =>
 			editor === null || changes === null ? HIDDEN : availabilityOf(command, editor, changes),
@@ -212,34 +214,18 @@ export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 	useEffect(() => changes?.subscribe(() => undefined), [changes]);
 	const menu = useMemoizedFn((): readonly FileOverlayMenuCommand[] => {
 		if (editor === null) return [];
-		const invocation = { scope: actionScope, source: 'menu' } as const;
-		return (editor.diff ? DIFF_MENU : FILE_MENU).flatMap((command): FileOverlayMenuCommand[] => {
-			// VS Code lists Stage Changes for a file in Changes, not for one Merge Changes lists.
-			if (
-				command === 'stage' &&
-				!editor.diff &&
-				changes?.file(editor.resource)?.unstaged !== true
-			) {
-				return [];
-			}
-			const actionId = FILE_OVERLAY_GIT_ACTION_IDS[command];
-			const resolved = actionRuntime.resolveAction(actionId, undefined, invocation);
-			if (resolved === null || resolved.availability.kind === 'hidden') return [];
-			const { id, title } = COMMANDS[command];
-			return [
-				{
-					disabled: resolved.availability.kind === 'disabled',
-					id,
-					kind: 'command',
-					label: intl.formatMessage(title),
-					// A failure says so on its own card.
-					run: () => {
-						actionRuntime.execute(actionId, undefined, invocation);
-					},
-					shortcut: shortcutLabelForAction(actionId),
-				},
-			];
-		});
+		// VS Code lists Stage Changes for a file in Changes, not for one Merge Changes lists.
+		const stages = editor.diff || changes?.file(editor.resource)?.unstaged === true;
+		return menuCommands(
+			(editor.diff ? DIFF_MENU : FILE_MENU)
+				.filter((command) => command !== 'stage' || stages)
+				.map((command) => ({
+					actionId: FILE_OVERLAY_GIT_ACTION_IDS[command],
+					id: COMMANDS[command].id,
+					input: undefined,
+					label: COMMANDS[command].title,
+				})),
+		);
 	});
 	// VS Code's group 2_git.
 	useFileOverlayFrameContentMenu(menu, 2);

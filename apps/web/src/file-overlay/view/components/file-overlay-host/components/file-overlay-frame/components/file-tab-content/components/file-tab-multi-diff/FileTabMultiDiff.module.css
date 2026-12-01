@@ -1,9 +1,20 @@
-/* The list fills the tab's content area. */
+/* The diffs fill the tab's content area beside their file list. */
 .root {
-	position: relative;
+	display: flex;
 	height: 100%;
 	min-height: 0;
 	min-width: 0;
+}
+
+.root[data-file-list='left'] {
+	flex-direction: row-reverse;
+}
+
+.diffs {
+	position: relative;
+	min-height: 0;
+	min-width: 0;
+	flex: 1;
 }
 
 /* VS Code's multi-diff says so in the middle of an empty list, in the editor's text color. */

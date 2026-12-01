@@ -1,0 +1,51 @@
+/* VS Code's label of a listed file, whose icon stands 8px in where its folder's twistie would, and the
+   letter at the row's end. */
+.root {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	padding-inline: var(--ob-ref-space-2);
+}
+
+.name {
+	min-width: 0;
+	flex: 0 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.name[data-struck-through] {
+	text-decoration: var(--ob-sys-text-decoration-deleted);
+}
+
+/* The folder gives up its room long before the name does. */
+.description {
+	min-width: 0;
+	flex: 0 100 auto;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.letter {
+	flex: none;
+	margin-inline-start: auto;
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
+.letter[data-status='added'] {
+	color: var(--ob-sys-color-git-added);
+}
+
+.letter[data-status='deleted'] {
+	color: var(--ob-sys-color-git-deleted);
+}
+
+.letter:is([data-status='modified'], [data-status='renamed']) {
+	color: var(--ob-sys-color-git-modified);
+}

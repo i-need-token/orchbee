@@ -21,6 +21,12 @@ export {
 } from './file-tab-moves';
 export type { FileTabMove } from './file-tab-moves';
 export type { FileTab } from './file-tabs';
+export { DEFAULT_FILE_OVERLAY_DIFF_VIEW } from './file-overlay-diff-view';
+export type { FileOverlayDiffFileList, FileOverlayDiffView } from './file-overlay-diff-view';
+export {
+	readFileOverlayDiffView,
+	writeFileOverlayDiffView,
+} from './file-overlay-diff-view-storage';
 export { fileOverlayCover } from './fileOverlayCover';
 export type { FileOverlayBox, FileOverlayRegions } from './fileOverlayCover';
 export { fileOverlayEdgeTier } from './fileOverlayEdgeTier';

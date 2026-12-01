@@ -14,6 +14,7 @@ import { CODE_EDITOR_ACTION_IDS, codeEditorCommandActionId } from '../../code-ed
 import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
 import {
 	FILE_OVERLAY_ACTION_IDS,
+	FILE_OVERLAY_DIFF_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
 	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
 	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
@@ -817,6 +818,28 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: sourceControlMessages.goToPreviousChange },
 		scope: 'code-editor',
 		shortcutId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.goToPrevious,
+	},
+	// The same keys move among a diff's changes, from the File Bar too, as VS Code's do while its active
+	// editor is a diff; an editor of a file's own text, whose changes are Quick Diff's, has none of these.
+	fileOverlayGoToNextChange: {
+		actionId: FILE_OVERLAY_DIFF_ACTION_IDS.goToNextChange,
+		defaults: {
+			apple: [chord('F5', ['alt'])],
+			standard: [chord('F5', ['alt'])],
+		},
+		name: { message: sourceControlMessages.goToNextChange },
+		scope: 'file-bar',
+		shortcutId: FILE_OVERLAY_DIFF_ACTION_IDS.goToNextChange,
+	},
+	fileOverlayGoToPreviousChange: {
+		actionId: FILE_OVERLAY_DIFF_ACTION_IDS.goToPreviousChange,
+		defaults: {
+			apple: [chord('F5', ['alt', 'shift'])],
+			standard: [chord('F5', ['alt', 'shift'])],
+		},
+		name: { message: sourceControlMessages.goToPreviousChange },
+		scope: 'file-bar',
+		shortcutId: FILE_OVERLAY_DIFF_ACTION_IDS.goToPreviousChange,
 	},
 	codeEditorToggleQuickDiffFocus: {
 		actionId: FILE_OVERLAY_QUICK_DIFF_ACTION_IDS.toggleFocus,

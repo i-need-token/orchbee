@@ -71,6 +71,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.tabs.compareWithSavedTitle',
 		'Title of the diff tab that Compare Active File with Saved opens, comparing a file’s content on disk, on the left, with its text in Orchbee, on the right. {name} is the file name.',
 	),
+	comparisonTitle: message(
+		'fileOverlay.tabs.comparisonTitle',
+		'Title of a diff tab that compares two files or versions by their names, the left side’s first.',
+	),
 	copyActivePath: message(
 		'fileOverlay.actions.copyActivePath',
 		'Action that copies the absolute path of the active file tab’s file to the clipboard, as VS Code’s Copy Path of Active File.',
@@ -83,6 +87,26 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.tabs.deletedPath',
 		'Tooltip of a file tab whose file is gone from disk while the tab keeps its text. {title} is the tab’s tooltip otherwise: the file’s full path, or that path marked as a preview.',
 	),
+	diffView: message(
+		'fileOverlay.diffView.label',
+		'Submenu of a diff’s More Actions that chooses how the diff shows its two sides.',
+	),
+	diffViewAutomatic: message(
+		'fileOverlay.diffView.automatic',
+		'Item of the Diff View submenu: a wide diff shows its sides beside each other and a narrow one shows them inline; {layout} is how the diff shows them now.',
+	),
+	diffViewInline: message(
+		'fileOverlay.diffView.inline',
+		'Item of the Diff View submenu: the diff shows removed and added lines one below the other.',
+	),
+	diffViewInlineTemporary: message(
+		'fileOverlay.diffView.inlineTemporary',
+		'Item of the Diff View submenu, checked and greyed, while a diff that was resized keeps showing its sides inline although it is wide enough to show them beside each other.',
+	),
+	diffViewSideBySide: message(
+		'fileOverlay.diffView.sideBySide',
+		'Item of the Diff View submenu: the diff shows its two sides beside each other.',
+	),
 	expand: message(
 		'fileOverlay.actions.expand',
 		'Label of the button at the end of the file overlay’s tab row that widens the overlay to the whole window.',
@@ -90,6 +114,34 @@ export const fileOverlayMessages = defineMessages({
 	expandAllDiffs: message(
 		'fileOverlay.actions.expandAllDiffs',
 		'Action and title button that expands every file of a multi-diff tab.',
+	),
+	fileList: message(
+		'fileOverlay.fileList.label',
+		'Accessible name of the list of a multi-diff tab’s files.',
+	),
+	fileListLeft: message(
+		'fileOverlay.fileList.left',
+		'Menu item that shows the list of a multi-diff tab’s files to the left of the diffs.',
+	),
+	fileListMenu: message(
+		'fileOverlay.fileList.menu',
+		'Dropdown beside the Toggle Files button that chooses how and where a multi-diff tab’s list of files shows.',
+	),
+	fileListRenamed: message(
+		'fileOverlay.fileList.renamed',
+		'Tooltip of a renamed file in the list of a multi-diff tab’s files: where it is, and where it was.',
+	),
+	fileListRight: message(
+		'fileOverlay.fileList.right',
+		'Menu item that shows the list of a multi-diff tab’s files to the right of the diffs.',
+	),
+	fileListStatus: message(
+		'fileOverlay.fileList.status',
+		'Accessible name of the letter that says what happened to a file in the list of a multi-diff tab’s files.',
+	),
+	focusFileList: message(
+		'fileOverlay.actions.focusFileList',
+		'Action that gives the keys to the list of a multi-diff tab’s files, showing it first.',
 	),
 	goToLine: message(
 		'fileOverlay.actions.goToLine',
@@ -319,6 +371,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.reopenClosedEditor',
 		'Action that opens again the file overlay tabs closed last, together if they closed together. VS Code calls a file open in a tab an editor.',
 	),
+	resizeAllDiffs: message(
+		'fileOverlay.actions.resizeAllDiffs',
+		'Checked item of a multi-diff tab’s More Actions: dragging the divider between one file’s sides moves every file’s.',
+	),
 	restore: message(
 		'fileOverlay.actions.restore',
 		'Label of the button at the end of the file overlay’s tab row that returns the widened overlay to its size before.',
@@ -542,6 +598,10 @@ export const fileOverlayMessages = defineMessages({
 	tabsLabel: message(
 		'fileOverlay.tabs.label',
 		'Accessible name of the row of file tabs at the top of the file overlay. VS Code calls a file open in a tab an editor.',
+	),
+	toggleFiles: message(
+		'fileOverlay.actions.toggleFiles',
+		'Action and title button that shows or hides the list of a multi-diff tab’s files.',
 	),
 	toggleFull: message(
 		'fileOverlay.actions.toggleFull',

@@ -10,8 +10,8 @@ import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type {
-	FileOverlayMenuCommand,
 	FileOverlayTitleButton,
+	FileOverlayTitleMenuEntry,
 } from '../../../../../file-overlay-contract';
 
 interface FileOverlayFrameButtons {
@@ -22,8 +22,8 @@ interface FileOverlayFrameButtons {
 
 interface FileOverlayFrameMenu {
 	/** Reads the group's items as More Actions opens. */
-	readonly items: () => readonly FileOverlayMenuCommand[];
-	/** Where VS Code's group stands among the editor title's. */
+	readonly items: () => readonly FileOverlayTitleMenuEntry[];
+	/** VS Code's number for the group, such as 1 for `1_diff`. */
 	readonly order: number;
 }
 
@@ -85,7 +85,7 @@ export function useFileOverlayFrameContentButtons(
 
 /** Shows a group of `items`, by `order`, first in More Actions while the calling content is mounted. */
 export function useFileOverlayFrameContentMenu(
-	items: () => readonly FileOverlayMenuCommand[],
+	items: () => readonly FileOverlayTitleMenuEntry[],
 	order: number,
 ): void {
 	const store = useFileOverlayFrameStoreApi();

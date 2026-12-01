@@ -32,6 +32,9 @@ function listed(keys: readonly string[]): MultiDiffEntry[] {
 		modified: unreadSide(),
 		name: key,
 		original: unreadSide(),
+		path: key,
+		renamedFrom: null,
+		status: 'modified',
 	}));
 }
 
@@ -78,8 +81,15 @@ describe('MultiDiffController', () => {
 		];
 		left.setSlotEditor(slotOf(left, 'f10'), {
 			focus: () => undefined,
+			goTo: () => 'none',
 			key: 'f10',
+			layout: {
+				automaticSideBySide: () => true,
+				resetTemporaryInline: () => undefined,
+				temporaryInline: () => false,
+			},
 			scrollTo: () => undefined,
+			searchSeed: () => null,
 			selections: () => selections,
 		});
 		left.setOverflow(slotOf(left, 'f10'), 400);

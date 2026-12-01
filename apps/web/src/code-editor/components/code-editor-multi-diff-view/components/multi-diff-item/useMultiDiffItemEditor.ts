@@ -1,7 +1,15 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
+import type { CodeEditorDiffOptions } from '../../../../code-editor-diff-options';
+import {
+	DIFF_INLINE_BREAKPOINT,
+	diffEditorLayout,
+	showsSideBySide,
+} from '../../../../diff-editor-layout';
 import type { editor } from '../../../../monaco-entry';
-import type { MultiDiffController } from '../../MultiDiffController';
+import { textEditorSearchSeed } from '../../../../textEditorSearchSeed';
+import type { MultiDiffController, MultiDiffSlotEditor } from '../../MultiDiffController';
 
 /**
  * A file's diff editor as VS Code's multi-diff configures it, over the diff view's settings:
@@ -11,13 +19,15 @@ import type { MultiDiffController } from '../../MultiDiffController';
  */
 const ITEM_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions = {
 	contextmenu: false,
+	// The item's own divider resizes the sides, as Monaco keeps where its own is to itself.
+	enableSplitViewResizing: false,
 	fixedOverflowWidgets: true,
 	hideUnchangedRegions: { enabled: true },
 	maxComputationTime: 5000,
 	overviewRulerBorder: false,
 	readOnly: true,
 	renderOverviewRuler: false,
-	renderSideBySideInlineBreakpoint: 900,
+	renderSideBySideInlineBreakpoint: DIFF_INLINE_BREAKPOINT,
 	scrollBeyondLastLine: false,
 	scrollbar: {
 		handleMouseWheel: false,
@@ -27,6 +37,52 @@ const ITEM_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions 
 	},
 };
 
+/** VS Code's default share of the left side. */
+const DEFAULT_SPLIT_RATIO = 0.5;
+
+/** Where a change stands among the modified side's lines: its first line, and the one after it. */
+function modifiedLines({ modifiedEndLineNumber, modifiedStartLineNumber }: editor.ILineChange): {
+	readonly end: number;
+	readonly start: number;
+} {
+	// Monaco tells lines that only went by the line above them.
+	return modifiedEndLineNumber === 0
+		? { end: modifiedStartLineNumber + 1, start: modifiedStartLineNumber + 1 }
+		: { end: modifiedEndLineNumber + 1, start: modifiedStartLineNumber };
+}
+
+/**
+ * VS Code's way between the changes of a multi-diff's file: one past the cursor's line, as
+ * `goToDiff` finds it, or the file's first or last.
+ */
+function goToChange(
+	instance: editor.IStandaloneDiffEditor,
+	change: Parameters<MultiDiffSlotEditor['goTo']>[0],
+): 'gone' | 'none' {
+	const modified = instance.getModifiedEditor();
+	const changes = (instance.getLineChanges() ?? []).map(modifiedLines);
+	const line = modified.getPosition()?.lineNumber ?? 1;
+	const last = changes.at(-1);
+	if (last === undefined) return 'none';
+	switch (change) {
+		case 'first':
+			instance.revealFirstDiff();
+			return 'gone';
+		case 'last':
+			modified.setPosition({ column: 1, lineNumber: last.start });
+			modified.revealLineInCenter(last.start);
+			return 'gone';
+		case 'next':
+			if (!changes.some(({ start }) => start > line)) return 'none';
+			break;
+		case 'previous':
+			if (!changes.some(({ end }) => end <= line)) return 'none';
+			break;
+	}
+	instance.goToDiff(change);
+	return 'gone';
+}
+
 interface MultiDiffItemEditorOptions {
 	readonly controller: MultiDiffController;
 	/** The editor's height, what the file's frame leaves below its header. */
@@ -34,6 +90,7 @@ interface MultiDiffItemEditorOptions {
 	/** The shown file's key, or null while the slot shows no file. */
 	readonly fileKey: string | null;
 	readonly host: RefObject<HTMLDivElement | null>;
+	readonly options: CodeEditorDiffOptions;
 	readonly runtime: { readonly editor: Pick<typeof editor, 'createDiffEditor'> };
 	/** The sides to compare, or null while the file is collapsed or shows a placeholder. */
 	readonly sides: {
@@ -41,43 +98,55 @@ interface MultiDiffItemEditorOptions {
 		readonly original: editor.ITextModel;
 	} | null;
 	readonly slot: number;
+	/** The left side's share of the width; VS Code's half without one. */
+	readonly splitRatio: number | undefined;
 	readonly width: number;
 }
 
 /**
  * The slot's diff editor, created when the slot first shows a diff and kept while the view is
  * mounted, as the pool's share. It shows each file's diff from the controller's view models,
- * measures the diff once it is computed, so a file counts its estimated height until then, goes to
- * the first change of the list's first file, and scrolls as the controller says while the list
- * scrolls through the file. It tells the controller how far the diff overflows sideways, and hands a
- * file's selections back as the file leaves it.
+ * measures the diff once it is computed, so a file counts its estimated height until then, and
+ * scrolls as the controller says while the list scrolls through the file. It tells the controller how
+ * far the diff overflows sideways, and hands a file's selections back as the file leaves it. Returns
+ * where the right side starts while the sides show beside each other.
  */
 export function useMultiDiffItemEditor({
 	controller,
 	editorHeight,
 	fileKey,
 	host,
+	options: { renderSideBySide, useInlineViewWhenSpaceIsLimited },
 	runtime,
 	sides,
 	slot,
+	splitRatio,
 	width,
-}: MultiDiffItemEditorOptions): void {
+}: MultiDiffItemEditorOptions): number | null {
 	const [instance, setInstance] = useState<editor.IStandaloneDiffEditor | null>(null);
+	const [splitStart, setSplitStart] = useState<number | null>(null);
 	const wanted = sides !== null;
+	// Monaco takes a ratio it is not given again as its default.
+	const split = useMemoizedFn((): editor.IDiffEditorOptions => {
+		return { splitViewDefaultRatio: splitRatio ?? DEFAULT_SPLIT_RATIO };
+	});
+	const shownOptions = useMemoizedFn((): CodeEditorDiffOptions => {
+		return { renderSideBySide, useInlineViewWhenSpaceIsLimited };
+	});
 
 	useLayoutEffect(() => {
 		const element = host.current;
 		if (!wanted || instance !== null || element === null) return;
 		const overflowWidgetsDomNode = controller.overflowWidgets;
 		setInstance(
-			runtime.editor.createDiffEditor(
-				element,
-				overflowWidgetsDomNode === null
-					? ITEM_DIFF_EDITOR_OPTIONS
-					: { ...ITEM_DIFF_EDITOR_OPTIONS, overflowWidgetsDomNode },
-			),
+			runtime.editor.createDiffEditor(element, {
+				...ITEM_DIFF_EDITOR_OPTIONS,
+				...shownOptions(),
+				...split(),
+				...(overflowWidgetsDomNode === null ? null : { overflowWidgetsDomNode }),
+			}),
 		);
-	}, [controller, host, instance, runtime, wanted]);
+	}, [controller, host, instance, runtime, shownOptions, split, wanted]);
 
 	useLayoutEffect(() => {
 		if (instance === null) return undefined;
@@ -88,8 +157,31 @@ export function useMultiDiffItemEditor({
 	}, [controller, instance]);
 
 	useLayoutEffect(() => {
+		instance?.updateOptions({
+			renderSideBySide,
+			splitViewDefaultRatio: splitRatio ?? DEFAULT_SPLIT_RATIO,
+			useInlineViewWhenSpaceIsLimited,
+		});
+	}, [instance, renderSideBySide, splitRatio, useInlineViewWhenSpaceIsLimited]);
+
+	useLayoutEffect(() => {
 		if (instance !== null) instance.layout({ height: Math.max(0, editorHeight), width });
 	}, [editorHeight, instance, width]);
+
+	useLayoutEffect(() => {
+		if (instance === null) return undefined;
+		const modifiedSide = instance.getModifiedEditor();
+		const measure = (): void => {
+			setSplitStart(
+				showsSideBySide(instance)
+					? controller.viewportWidth - modifiedSide.getLayoutInfo().width
+					: null,
+			);
+		};
+		const listener = modifiedSide.onDidLayoutChange(measure);
+		measure();
+		return () => listener.dispose();
+	}, [controller, instance]);
 
 	const original = sides?.original ?? null;
 	const modified = sides?.modified ?? null;
@@ -140,20 +232,24 @@ export function useMultiDiffItemEditor({
 			if (!current) return;
 			computed = true;
 			measure();
-			if (controller.takeFirstChange(fileKey)) instance.revealFirstDiff();
+			controller.computed(fileKey);
 		});
 		const kept = controller.selectionsOf(fileKey);
 		if (kept !== undefined) shownEditor.setSelections(kept);
 		measureOverflow();
 		controller.setSlotEditor(slot, {
 			focus: () => shownEditor.focus(),
+			goTo: (change) => (computed ? goToChange(instance, change) : 'uncomputed'),
 			key: fileKey,
+			layout: diffEditorLayout({ instance, options: shownOptions, repeated: split }),
 			scrollTo: (scrollTop, scrollLeft) => {
 				applying = true;
 				originalEditor.setScrollTop(scrollTop);
 				leadingSide().setScrollLeft(scrollLeft);
 				applying = false;
 			},
+			searchSeed: () =>
+				textEditorSearchSeed(originalEditor.hasTextFocus() ? originalEditor : shownEditor),
 			selections: () => shownEditor.getSelections(),
 		});
 		return () => {
@@ -164,5 +260,7 @@ export function useMultiDiffItemEditor({
 			controller.setOverflow(slot, 0);
 			controller.models.release(instance);
 		};
-	}, [controller, fileKey, instance, modified, original, slot]);
+	}, [controller, fileKey, instance, modified, original, shownOptions, slot, split]);
+
+	return splitStart;
 }

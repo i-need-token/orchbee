@@ -33,8 +33,16 @@
 	background: var(--ob-sys-color-surface-raised);
 }
 
+/* Both lie over the surface, since the header may stand over the file's diff. */
 .header:hover {
-	background: var(--ob-sys-color-surface-hovered);
+	background:
+		linear-gradient(var(--ob-sys-color-surface-hovered) 0 0), var(--ob-sys-color-surface-raised);
+}
+
+/* The active file's header, while the keys are in the file. */
+.item:focus-within .header {
+	background:
+		linear-gradient(var(--ob-sys-color-surface-selected) 0 0), var(--ob-sys-color-surface-raised);
 }
 
 .toggle {
@@ -92,6 +100,31 @@
 	text-overflow: ellipsis;
 }
 
+.name[data-struck-through] {
+	text-decoration: var(--ob-sys-text-decoration-deleted);
+}
+
+/* VS Code's letter of what happened to the file, in the color the Git marks have. */
+.status {
+	flex: none;
+	inline-size: var(--ob-ref-space-4);
+	margin-inline: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-label-sm-strong);
+	text-align: center;
+}
+
+.status[data-status='added'] {
+	color: var(--ob-sys-color-git-added);
+}
+
+.status[data-status='deleted'] {
+	color: var(--ob-sys-color-git-deleted);
+}
+
+.status[data-status='renamed'] {
+	color: var(--ob-sys-color-git-modified);
+}
+
 .description {
 	min-width: 0;
 	overflow: hidden;
@@ -102,6 +135,7 @@
 /* Below the header, the diff or the placeholder fills what the frame leaves, above VS Code's compact
    padding, `MULTI_DIFF_BOTTOM_PADDING`. */
 .body {
+	position: relative;
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -112,4 +146,12 @@
 .editor {
 	flex: 1;
 	min-height: 0;
+}
+
+/* The divider between the sides, over the diff. */
+.split {
+	position: absolute;
+	inset-block: var(--ob-ref-space-0) var(--ob-ref-space-2);
+	inset-inline-start: var(--ob-comp-code-editor-multi-diff-split-start);
+	display: flex;
 }
