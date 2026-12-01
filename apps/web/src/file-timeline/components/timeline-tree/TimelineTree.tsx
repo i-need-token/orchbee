@@ -74,7 +74,7 @@ export function TimelineTree({
 		() =>
 			(
 				row: VirtualTreeRow<string, TimelineTreeItem>,
-				{ focused, selected, sticky }: VirtualTreeRowState,
+				{ focused, hovered, selected, sticky }: VirtualTreeRowState,
 			): React.ReactNode => {
 				const { element } = row;
 				if (element.kind === 'root') return null;
@@ -82,16 +82,16 @@ export function TimelineTree({
 				const { item } = element;
 				// The buttons act on one item, so the rows of several selected show none.
 				const several = selected && severalSelected;
+				const showsButtons = (hovered || focused) && !several;
 				return (
 					<TimelineItemRow
-						focused={focused}
 						inline={
-							several
-								? []
-								: item.inline().filter((command) => commands.offered(command, 'button') !== null)
+							showsButtons
+								? item.inline().filter((command) => commands.offered(command, 'button') !== null)
+								: []
 						}
 						row={element}
-						selected={selected}
+						standsOut={hovered || focused || selected}
 						onRename={
 							editing === element.key && !sticky ? (name) => finishRename(item, name) : null
 						}

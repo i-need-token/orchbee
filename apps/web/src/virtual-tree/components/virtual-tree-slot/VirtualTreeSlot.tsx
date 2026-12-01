@@ -87,6 +87,7 @@ export function VirtualTreeSlot<K, T>({
 				focused,
 				highlightedLabel: match.label,
 				highlights: match.highlights,
+				hovered: shown.hovered,
 				selected,
 				sticky: false,
 			})}

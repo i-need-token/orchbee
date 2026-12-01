@@ -23,38 +23,37 @@ interface SearchRowAction {
 	readonly run: () => void;
 }
 
-interface SearchResultRowProps {
+/** A row's inline buttons. */
+interface SearchRowActions {
 	/** Takes the row out of the results. */
 	readonly dismiss: SearchRowAction;
-	/** Whether the row has the results' focus, which shows its buttons as hovering does. */
-	readonly focused: boolean;
+	/** The row's Replace, or a file's or a folder's Replace All; null while replace is not active. */
+	readonly replace: SearchRowAction | null;
+}
+
+interface SearchResultRowProps {
+	/** The row's buttons, which show while it is hovered, focused or selected; null otherwise. */
+	readonly actions: SearchRowActions | null;
 	/** Git's decorations, which file rows show; null while there are none. */
 	readonly gitDecorations: FileOverlayGitDecorations | null;
 	readonly item: SearchTreeRow;
-	/** The row's Replace, or a file's or a folder's Replace All; null while replace is not active. */
-	readonly replace: SearchRowAction | null;
 	/** What replaces each match, which match rows then show; null while they show none. */
 	readonly replacement: TextSearchReplacement | null;
 	/** The root the search searched, which file folders are told relative to. */
 	readonly root: string | null;
 	readonly rules: FilePathRules;
-	readonly selected: boolean;
-}
-
-interface RowStateProps {
-	readonly dismiss: SearchRowAction;
-	readonly focused: boolean;
-	readonly replace: SearchRowAction | null;
-	readonly selected: boolean;
+	/** Whether a folder or a file shows its count, which gives up its place while the row is hovered or focused. */
+	readonly showsCount: boolean;
 }
 
 interface RowActionsProps {
-	readonly dismiss: SearchRowAction;
+	readonly actions: SearchRowActions | null;
 	readonly icon: 'replace' | 'replace-all';
-	readonly replace: SearchRowAction | null;
 }
 
-function RowActions({ dismiss, icon, replace }: RowActionsProps): ReactNode {
+function RowActions({ actions, icon }: RowActionsProps): ReactNode {
+	if (actions === null) return null;
+	const { dismiss, replace } = actions;
 	return (
 		<span className={styles['actions']}>
 			{replace === null ? null : (
@@ -90,21 +89,14 @@ function CountBadge({ count }: CountBadgeProps): ReactNode {
 	);
 }
 
-interface FolderRowProps extends RowStateProps {
+interface FolderRowProps extends Pick<
+	SearchResultRowProps,
+	'actions' | 'root' | 'rules' | 'showsCount'
+> {
 	readonly item: SearchTreeFolder;
-	readonly root: string | null;
-	readonly rules: FilePathRules;
 }
 
-function FolderRow({
-	dismiss,
-	focused,
-	item,
-	replace,
-	root,
-	rules,
-	selected,
-}: FolderRowProps): ReactNode {
+function FolderRow({ actions, item, root, rules, showsCount }: FolderRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { described, names, path } = item;
 	let count = 0;
@@ -118,12 +110,7 @@ function FolderRow({
 	const description =
 		path === null || isRoot || !described ? '' : describeFileFolder(path, root, rules);
 	return (
-		<span
-			className={styles['root']}
-			data-focused={focused ? '' : undefined}
-			data-selected={selected ? '' : undefined}
-			data-tree-hover={path}
-		>
+		<span className={styles['root']} data-tree-hover={path}>
 			<SpokenName>
 				{path === null
 					? intl.formatMessage(fileSearchMessages.viewOtherFilesRow, { count })
@@ -136,28 +123,26 @@ function FolderRow({
 				{description === '' ? null : <span className={styles['description']}>{description}</span>}
 			</span>
 			{/* VS Code's folder badge counts the matches below it, as its file badges do. */}
-			<CountBadge count={count} />
-			<RowActions dismiss={dismiss} icon='replace-all' replace={replace} />
+			{showsCount ? <CountBadge count={count} /> : null}
+			<RowActions actions={actions} icon='replace-all' />
 		</span>
 	);
 }
 
-interface FileRowProps extends RowStateProps {
-	readonly gitDecorations: FileOverlayGitDecorations | null;
+interface FileRowProps extends Pick<
+	SearchResultRowProps,
+	'actions' | 'gitDecorations' | 'root' | 'rules' | 'showsCount'
+> {
 	readonly item: SearchTreeFile;
-	readonly root: string | null;
-	readonly rules: FilePathRules;
 }
 
 function FileRow({
-	dismiss,
-	focused,
+	actions,
 	gitDecorations,
 	item,
-	replace,
 	root,
 	rules,
-	selected,
+	showsCount,
 }: FileRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { described, file } = item;
@@ -168,9 +153,7 @@ function FileRow({
 	return (
 		<span
 			className={styles['root']}
-			data-focused={focused ? '' : undefined}
 			data-git-color={git?.color ?? undefined}
-			data-selected={selected ? '' : undefined}
 			data-tree-hover={
 				git === null || git.tooltip === '' ? file.path : `${file.path} • ${git.tooltip}`
 			}
@@ -195,25 +178,17 @@ function FileRow({
 					{git.letter}
 				</span>
 			)}
-			<CountBadge count={count} />
-			<RowActions dismiss={dismiss} icon='replace-all' replace={replace} />
+			{showsCount ? <CountBadge count={count} /> : null}
+			<RowActions actions={actions} icon='replace-all' />
 		</span>
 	);
 }
 
-interface MatchRowProps extends RowStateProps {
+interface MatchRowProps extends Pick<SearchResultRowProps, 'actions' | 'replacement'> {
 	readonly match: TextSearchMatchRow;
-	readonly replacement: TextSearchReplacement | null;
 }
 
-function MatchRow({
-	dismiss,
-	focused,
-	match,
-	replace,
-	replacement,
-	selected,
-}: MatchRowProps): ReactNode {
+function MatchRow({ actions, match, replacement }: MatchRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { preview, range } = match;
 	const [startLine, startColumn, endLine, endColumn] = range;
@@ -224,12 +199,7 @@ function MatchRow({
 		.slice(0, HOVER_MAXIMUM);
 	const text = (match.lines[0] ?? '').slice(0, endColumn + 1 + NAME_TRAILING);
 	return (
-		<span
-			className={styles['root']}
-			data-focused={focused ? '' : undefined}
-			data-selected={selected ? '' : undefined}
-			data-tree-hover={line}
-		>
+		<span className={styles['root']} data-tree-hover={line}>
 			<SpokenName>
 				{replaced === null
 					? intl.formatMessage(fileSearchMessages.viewMatchRow, {
@@ -267,7 +237,7 @@ function MatchRow({
 				)}
 				{preview.after}
 			</span>
-			<RowActions dismiss={dismiss} icon='replace' replace={replace} />
+			<RowActions actions={actions} icon='replace' />
 		</span>
 	);
 }
@@ -276,57 +246,42 @@ function MatchRow({
  * One row of the results as VS Code's Search view draws it: a folder searched, one of the tree or Other
  * files, with the matches below it; a file with its icon, in the list its folder, Git's color and
  * letter, and its matches; or a match's line with the match highlighted, `+N` before it when it spans
- * more lines, and while the replace box holds text, the match struck through before what replaces it. A
- * hovered, focused or selected row shows its Dismiss, and while replace is active its Replace or Replace
- * All before it. Each row's name is VS Code's.
+ * more lines, and while the replace box holds text, the match struck through before what replaces it. Its
+ * buttons are its Dismiss, and while replace is active its Replace or Replace All before it. Each row's
+ * name is VS Code's.
  */
 export function SearchResultRow({
-	dismiss,
-	focused,
+	actions,
 	gitDecorations,
 	item,
-	replace,
 	replacement,
 	root,
 	rules,
-	selected,
+	showsCount,
 }: SearchResultRowProps): ReactNode {
 	switch (item.kind) {
 		case 'folder':
 			return (
 				<FolderRow
-					dismiss={dismiss}
-					focused={focused}
+					actions={actions}
 					item={item}
-					replace={replace}
 					root={root}
 					rules={rules}
-					selected={selected}
+					showsCount={showsCount}
 				/>
 			);
 		case 'file':
 			return (
 				<FileRow
-					dismiss={dismiss}
-					focused={focused}
+					actions={actions}
 					gitDecorations={gitDecorations}
 					item={item}
-					replace={replace}
 					root={root}
 					rules={rules}
-					selected={selected}
+					showsCount={showsCount}
 				/>
 			);
 		case 'match':
-			return (
-				<MatchRow
-					dismiss={dismiss}
-					focused={focused}
-					match={item.match}
-					replace={replace}
-					replacement={replacement}
-					selected={selected}
-				/>
-			);
+			return <MatchRow actions={actions} match={item.match} replacement={replacement} />;
 	}
 }

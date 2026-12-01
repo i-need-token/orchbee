@@ -15,8 +15,6 @@ interface ScmGraphEntryRowProps {
 	/** Who made a commit, or the branch a node's changes lead to. */
 	readonly author: string;
 	readonly entry: ScmGraphEntry;
-	/** Whether the row holds the tree's focus, which shows its button as a hover does. */
-	readonly focused: boolean;
 	/** The entry's lanes. */
 	readonly lead: ReactNode;
 	/** Where the find matched the row's label. */
@@ -24,6 +22,8 @@ interface ScmGraphEntryRowProps {
 	readonly onOpenChanges: () => void;
 	/** The name of the button that opens the entry's changes. */
 	readonly openChanges: string;
+	/** Whether the row is hovered or focused, which shows its button. */
+	readonly showsButton: boolean;
 	/** The first line of a commit's message, or what a node stands for. */
 	readonly subject: string;
 }
@@ -35,18 +35,18 @@ interface ScmGraphEntryRowProps {
 export function ScmGraphEntryRow({
 	author,
 	entry,
-	focused,
 	lead,
 	match,
 	onOpenChanges,
 	openChanges,
+	showsButton,
 	subject,
 }: ScmGraphEntryRowProps): ReactNode {
 	const { commit, row } = entry;
 	const labels = scmGraphLabels(row.references);
 	const matched = scmGraphHighlights(match, { message: commit?.message ?? '', subject });
 	return (
-		<span className={styles['root']} data-focused={focused ? '' : undefined}>
+		<span className={styles['root']}>
 			{lead}
 			<span className={styles['label']} data-current={row.kind === 'head' ? '' : undefined}>
 				<span className={styles['subject']}>
@@ -58,9 +58,11 @@ export function ScmGraphEntryRow({
 					</span>
 				)}
 			</span>
-			<span className={styles['actions']}>
-				<VirtualTreeRowAction icon='diff-multiple' label={openChanges} onRun={onOpenChanges} />
-			</span>
+			{showsButton ? (
+				<span className={styles['actions']}>
+					<VirtualTreeRowAction icon='diff-multiple' label={openChanges} onRun={onOpenChanges} />
+				</span>
+			) : null}
 			{labels.length === 0 ? null : (
 				<span className={styles['badges']}>
 					{labels.map((label) => (

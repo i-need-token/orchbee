@@ -45,10 +45,23 @@ function globExpression(glob: string): RegExp {
 	return new RegExp(`^${source}$`, 'i');
 }
 
+/** The text a name or path a glob matches ends with: that after the last wildcard of its last segment. */
+function globEnd(glob: string): string {
+	return /[^/*?]*$/.exec(glob)?.[0].toLowerCase() ?? '';
+}
+
+/** The text a name a glob of one segment matches starts with; a path can have folders before it. */
+function globStart(glob: string): string {
+	return glob.includes('/') ? '' : (/^[^*?]*/.exec(glob)?.[0].toLowerCase() ?? '');
+}
+
+/** The globs, with the ends of what each matches, which rule most names out at once. */
 const languageGlobs = languageIconsByGlob.map(([glob, icon]) => ({
+	end: globEnd(glob),
 	expression: globExpression(glob),
 	icon,
 	onPath: glob.includes('/'),
+	start: globStart(glob),
 }));
 
 /**
@@ -59,7 +72,8 @@ const languageGlobs = languageIconsByGlob.map(([glob, icon]) => ({
 function languageIcon(name: string, path: string): number | null | undefined {
 	const byName = languageIconsByFileName.get(name);
 	if (byName !== undefined) return byName;
-	for (const { expression, icon, onPath } of languageGlobs) {
+	for (const { end, expression, icon, onPath, start } of languageGlobs) {
+		if (!name.endsWith(end) || !name.startsWith(start)) continue;
 		if (expression.test(onPath ? path : name)) return icon;
 	}
 	let found: number | null | undefined;

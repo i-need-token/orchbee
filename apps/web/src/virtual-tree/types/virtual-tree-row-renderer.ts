@@ -23,6 +23,8 @@ interface VirtualTreeCompactRowState {
 export interface VirtualTreeRowState {
 	readonly focused: boolean;
 	readonly selected: boolean;
+	/** Whether the pointer is over the row, which draws its inline buttons only when they show. */
+	readonly hovered: boolean;
 	/**
 	 * For a row that shows several items, what `VirtualTreeSegments` needs to draw them, so the
 	 * renderer passes this state on to it whole; null for a row of one item.

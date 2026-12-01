@@ -13,6 +13,7 @@ import { VirtualTreeFrame } from './components/virtual-tree-frame/VirtualTreeFra
 import { VirtualTreeHover } from './components/virtual-tree-hover/VirtualTreeHover';
 import { VirtualTreeSlot } from './components/virtual-tree-slot/VirtualTreeSlot';
 import { VirtualTreeStickyRows } from './components/virtual-tree-sticky-rows/VirtualTreeStickyRows';
+import { useHoveredRow } from './hooks/useHoveredRow';
 import { useSlotCount } from './hooks/useSlotCount';
 import { useTreeDrag } from './hooks/useTreeDrag';
 import { useTreeFind } from './hooks/useTreeFind';
@@ -217,6 +218,7 @@ export function VirtualTree<K, T>({
 	const slotCount = useSlotCount(viewport);
 	useViewportSize(frameReference, viewport);
 	useWheelScrolling(frameReference, viewport);
+	useHoveredRow(frameReference, viewport);
 	useVirtualTreeScrollbar(frameReference, scrollbarReference, viewport);
 	const open = useMemoizedFn((event: VirtualTreeOpenEvent<K, T>) => onOpen?.(event));
 	const showContextMenu = useMemoizedFn((event: VirtualTreeContextMenuEvent<K, T>) =>

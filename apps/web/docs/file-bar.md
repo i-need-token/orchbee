@@ -124,11 +124,11 @@ is 4 ms.
 | Select All in it; a find keystroke                            | 20–31 ms to paint; 10–16 ms                                                      |
 | A refresh of it with every tenth renamed                      | One task of 106–167 ms                                                           |
 | 5,000 changes after a switch of Workspace                     | 330–374 ms to the first rows                                                     |
-| Their scroll frames at 22, 220 and 1,100 px                   | 2.0, 4.3 and 6.2 ms, 8 ms at most                                                |
+| Their scroll frames at 22, 220 and 1,100 px                   | 1.7, 2.4 and 2.8 ms, 4.6 ms at most                                              |
 | Their refresh with every tenth changed                        | 1.0 s to the rows, no task over 68 ms                                            |
-| 10,000 changes, the most listed                               | 0.5 s to the first rows; frames of 2.1, 4.4 and 6.8 ms                           |
+| 10,000 changes, the most listed                               | 0.5 s to the first rows; frames of 1.4, 2.0 and 2.6 ms                           |
 | 20,000 search results                                         | 0.2–0.4 s to the first rows, 0.4–0.7 s to the end                                |
-| Their scroll frames at 22, 220 and 1,100 px                   | 2.8, 4.3 and 9.1 ms as a list; 2.7, 4.3 and 8.6 ms as a tree                     |
+| Their scroll frames at 22, 220 and 1,100 px                   | 2.2, 2.6 and 4.1 ms as a list; 2.3, 2.7 and 4.1 ms as a tree                     |
 | Quick Open over 110,000 files                                 | 57–90 ms to open; 16–32 ms a key; results 31–112 ms after it, no task over 50 ms |
 | A file of 1, 10 and 20 MB                                     | 137–160, 455–710 and 436–464 ms to paint                                         |
 | Typing in one                                                 | 24–32 ms to paint, 48 ms at most                                                 |
@@ -137,9 +137,8 @@ is 4 ms.
 | Its scroll frames at 22, 110 and 440 px                       | 1.4, 2.1 and 7.9 ms, 33 ms at most as editors appear                             |
 | Typing in it                                                  | 24–32 ms to paint, 80 ms at most                                                 |
 
-- Scrolling a tree of any of these forces no layout and starts no task over 50 ms. What a fast one
-  brings in are rows with actions: the tooltips of the hidden buttons take 29% of a change row's
-  script and the pattern that picks its icon 8%.
+- Scrolling a tree of any of these forces no layout and starts no task over 50 ms. A frame takes
+  0.5 ms more while the pointer rests over the rows.
 - While a terminal prints without a pause, a switch of views, a file opened in the overlay and typing
   there resize no terminal; hiding or showing the File Bar resizes it once.
 - A `git.show` that the Client gave up still starts its process, so what a multi-diff shows after a

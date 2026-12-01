@@ -278,21 +278,25 @@ export function SearchView({
 				const item = row.element;
 				if (item.kind === 'input' || rules === null) return null;
 				const { kind } = item;
+				const { focused, hovered, selected } = rowState;
 				return (
 					<SearchResultRow
-						dismiss={{ label: dismissLabel, run: () => dismissRow(row.key) }}
-						focused={rowState.focused}
-						gitDecorations={gitDecorations}
-						item={item}
-						replace={
-							replaceActive
-								? { label: rowLabels[kind], run: () => replaceRow(row.key, kind) }
+						actions={
+							hovered || focused || selected
+								? {
+										dismiss: { label: dismissLabel, run: () => dismissRow(row.key) },
+										replace: replaceActive
+											? { label: rowLabels[kind], run: () => replaceRow(row.key, kind) }
+											: null,
+									}
 								: null
 						}
+						gitDecorations={gitDecorations}
+						item={item}
 						replacement={replacement}
 						root={root}
 						rules={rules}
-						selected={rowState.selected}
+						showsCount={!hovered && !focused}
 					/>
 				);
 			},

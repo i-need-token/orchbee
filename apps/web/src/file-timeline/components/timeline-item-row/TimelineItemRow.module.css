@@ -46,9 +46,8 @@
 	white-space: nowrap;
 }
 
-/* A time that reads as the one above's is a line down the list instead, until its row is hovered,
-   focused or selected. */
-.root:not(:hover, [data-focused], [data-selected]) .time[data-same]::before {
+/* A time that reads as the one above's is a line down the list instead. */
+.time[data-same]::before {
 	position: absolute;
 	inset-block: 0;
 	inset-inline-end: var(--ob-ref-space-2);
@@ -56,15 +55,11 @@
 	content: '';
 }
 
-.root:not(:hover, [data-focused], [data-selected]) .time[data-same] .timeText {
+.time[data-same] .timeText {
 	display: none;
 }
 
 .actions {
 	display: flex;
 	flex: none;
-}
-
-.root:not(:hover, [data-focused]) .actions {
-	display: none;
 }

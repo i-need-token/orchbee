@@ -32,13 +32,14 @@ interface UseScmChangeRowRendererOptions {
 
 type ScmChangeRowRenderer = (
 	row: VirtualTreeRow<string, ScmTreeItem>,
-	state: Pick<VirtualTreeRowState, 'focused' | 'highlightedLabel' | 'highlights'>,
+	state: Pick<VirtualTreeRowState, 'focused' | 'highlightedLabel' | 'highlights' | 'hovered'>,
 ) => React.ReactNode;
 
 /**
  * Draws a Changes row from plain values: a group, a folder or a file, with the inline buttons VS
- * Code's Git gives it, a repository's commit input and action button, or its row among several. A
- * button acts on the row, or on every selected row when the row is selected.
+ * Code's Git gives it while it is hovered or focused, a repository's commit input and action button,
+ * or its row among several. A button acts on the row, or on every selected row when the row is
+ * selected.
  */
 export function useScmChangeRowRenderer({
 	model,
@@ -54,24 +55,32 @@ export function useScmChangeRowRenderer({
 	return React.useMemo(() => {
 		const separator = state?.rules?.separator ?? '/';
 		const repositories = state?.repositories.map(({ summary }) => summary) ?? [];
-		return (row, { focused, highlightedLabel, highlights }) => {
-			const item = row.element;
-			if (item.kind === 'repository') return renderRepository(item.repository);
-			if (item.kind === 'input' || item.kind === 'button') return renderControl(item);
+		const buttonsOf = (
+			{ changes }: SourceControlModel,
+			key: string,
+			item: ScmTreeItem,
+		): React.ReactNode => {
 			const menuTarget = scmItemMenuTarget(item, mode, repositories);
-			if (model === null || menuTarget === null) return null;
+			if (menuTarget === null) return null;
 			const actions = scmRowMenus(menuTarget, false).inline.flatMap((command): ScmRowAction[] => {
 				const title = rowCommands.title(command);
 				return title === null ? [] : [{ command, label: intl.formatMessage(title) }];
 			});
-			const { key } = row;
+			if (actions.length === 0) return null;
 			const run = (command: ScmRowCommand): void => {
-				const target = scmChangesRowTarget(item, model.changes.selection.has(key), () =>
-					selectedTreeElements(model.changes),
+				const target = scmChangesRowTarget(item, changes.selection.has(key), () =>
+					selectedTreeElements(changes),
 				);
 				if (target !== null) rowCommands.run(command, target, 'button');
 			};
-			const buttons = actions.length === 0 ? null : <ScmRowActions actions={actions} onRun={run} />;
+			return <ScmRowActions actions={actions} onRun={run} />;
+		};
+		return (row, { focused, highlightedLabel, highlights, hovered }) => {
+			const item = row.element;
+			if (item.kind === 'repository') return renderRepository(item.repository);
+			if (item.kind === 'input' || item.kind === 'button') return renderControl(item);
+			if (model === null || item.kind === 'workspace') return null;
+			const buttons = hovered || focused ? buttonsOf(model, row.key, item) : null;
 			switch (item.kind) {
 				case 'group':
 					return (
@@ -79,7 +88,6 @@ export function useScmChangeRowRenderer({
 							actions={buttons}
 							count={intl.formatNumber(item.resources.length)}
 							description=''
-							focused={focused}
 							highlights={{ description: [], name: highlights }}
 							icon={null}
 							label={intl.formatMessage(SCM_GROUP_MESSAGES[item.group])}
@@ -93,7 +101,6 @@ export function useScmChangeRowRenderer({
 						<ScmFolderRow
 							actions={buttons}
 							decorations={decorations}
-							focused={focused}
 							highlights={highlights}
 							label={item.names.join(separator)}
 							path={item.path}
@@ -119,7 +126,6 @@ export function useScmChangeRowRenderer({
 							actions={buttons}
 							count={null}
 							description={folder}
-							focused={focused}
 							highlights={scmFileHighlights({ highlightedLabel, highlights }, item.name, folder)}
 							icon={{ name: item.name, path }}
 							label={item.name}

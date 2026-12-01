@@ -48,9 +48,11 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   in the frame that resized it.
 - `renderRow` draws a row's content; the tree draws the row around it, with VS Code's 8 px a level
   of indentation and its twistie column, 16 px and 6 px after it. It runs only when a slot shows
-  another row or the row's revision, position, focus or selection changes, which includes the
+  another row or the row's revision, position, focus, selection or hover changes, which includes the
   characters the find highlights in it, so content that depends on other data subscribes to that
-  data itself. A row that `controlKey` names an element for, such as Source Control's commit input,
+  data itself. Draw a row's inline buttons only while they show, which the row's state tells: hidden
+  ones cost every row that scrolls in. No row counts as hovered while the tree scrolls, so the rows
+  that pass under a resting pointer draw none. A row that `controlKey` names an element for, such as Source Control's commit input,
   draws no twistie and paints no hover or selection, as VS Code's `force-no-twistie` and
   `force-no-hover`, and keeps that element while it is in sight, so its controls keep their focus
   and state as rows come and go above it.

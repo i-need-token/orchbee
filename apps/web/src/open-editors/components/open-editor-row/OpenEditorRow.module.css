@@ -8,16 +8,11 @@
 	padding-inline-start: var(--ob-ref-space-2);
 }
 
+/* The button's room, whether or not it shows. */
 .action {
 	display: flex;
+	width: var(--ob-ref-size-control-2xs);
 	flex: none;
-	visibility: hidden;
-}
-
-/* A sticky tab always shows its pin, and an unsaved one its dot. */
-[role='treeitem']:hover .action,
-.root:is([data-focused], [data-sticky], [data-unsaved]) .action {
-	visibility: visible;
 }
 
 .label {

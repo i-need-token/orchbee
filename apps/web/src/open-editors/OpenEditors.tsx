@@ -153,12 +153,13 @@ export function OpenEditors({
 	const keys = host?.keys;
 	const renderRow = React.useMemo(
 		() =>
-			({ element }: OpenEditorRow, { focused }: VirtualTreeRowState): React.ReactNode =>
+			({ element }: OpenEditorRow, { focused, hovered }: VirtualTreeRowState): React.ReactNode =>
 				element.kind === 'root' || keys === undefined ? null : (
 					<OpenEditorRowView
 						decorations={gitDecorations}
 						editor={element}
 						focused={focused}
+						hovered={hovered}
 						keys={keys}
 						place={place}
 						unsaved={element.tab.unsaved || unsavedLists.has(element.key)}

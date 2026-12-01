@@ -32,8 +32,8 @@
 	white-space: nowrap;
 }
 
-/* The buttons fill the room up to the count or letter, at its far side, and show only while the row
-   is hovered or focused: hidden, they leave the text all the room, as VS Code's do. */
+/* The buttons fill the room up to the count or letter, at its far side; without them the text has all
+   the room, as in VS Code. */
 .actions {
 	display: flex;
 	flex: 1 0 auto;
@@ -42,10 +42,6 @@
 
 .actions:last-child {
 	margin-inline-end: var(--ob-ref-space-2);
-}
-
-.root:not(:hover, [data-focused]) .actions > * {
-	display: none;
 }
 
 .mark {

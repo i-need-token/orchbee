@@ -37,10 +37,6 @@
 	margin-inline-start: var(--ob-ref-space-1);
 }
 
-.root:not(:hover, [data-focused]) .actions {
-	display: none;
-}
-
 .badges {
 	display: flex;
 	flex: none;

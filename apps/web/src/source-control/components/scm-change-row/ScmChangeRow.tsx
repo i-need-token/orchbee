@@ -32,9 +32,7 @@ interface ScmChangeRowProps {
 	readonly mark: ScmChangeMark | null;
 	/** Whether the name is struck through, as a deleted file's is among the changes. */
 	readonly struckThrough: boolean;
-	/** Whether the row holds the tree's focus, which shows its buttons as a hover does. */
-	readonly focused: boolean;
-	/** The row's inline buttons. */
+	/** The row's inline buttons, which show while the row is hovered or focused; null otherwise. */
 	readonly actions: ReactNode;
 }
 
@@ -42,13 +40,12 @@ interface ScmChangeRowProps {
  * One row of the Changes or of a commit's: a group with its count, a folder in tree view with the dot
  * for changes below it, or a file with its icon, its folder in list view and its status letters,
  * colored as VS Code colors only the dot or the letters. Its buttons take the room before the count or
- * the mark while the row is hovered or focused.
+ * the mark.
  */
 export function ScmChangeRow({
 	actions,
 	count,
 	description,
-	focused,
 	highlights,
 	icon,
 	label,
@@ -59,7 +56,6 @@ export function ScmChangeRow({
 	return (
 		<span
 			className={styles['root']}
-			data-focused={focused ? '' : undefined}
 			data-tree-hover={path === null || mark === null ? path : `${path} • ${mark.text}`}
 		>
 			{icon === null ? null : <FileIcon name={icon.name} path={icon.path} />}

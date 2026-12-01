@@ -132,9 +132,8 @@
 	background: var(--ob-sys-color-status-success-surface-hover);
 }
 
-/* The row's buttons sit at its end, 12px in, and show while the row is hovered, focused or selected.
-   They take the place of the count while the row is hovered or focused, as in VS Code's narrow
-   Search view. Git's letter or a count before them leaves them no room to take up. */
+/* The row's buttons sit at its end, 12px in, as in VS Code's narrow Search view. Git's letter or a
+   count before them leaves them no room to take up. */
 .actions {
 	display: flex;
 	flex: none;
@@ -142,16 +141,8 @@
 }
 
 .mark ~ .actions,
-.root:not(:hover, [data-focused]) .count + .actions {
+.count + .actions {
 	margin-inline-start: var(--ob-ref-space-0);
-}
-
-.root:not(:hover, [data-focused], [data-selected]) .actions {
-	display: none;
-}
-
-.root:is(:hover, [data-focused]) .count {
-	display: none;
 }
 
 .spoken {

@@ -28,6 +28,8 @@ interface OpenEditorRowProps {
 	readonly editor: OpenEditor;
 	/** Whether the row has the list's focus, which shows its button as hovering does. */
 	readonly focused: boolean;
+	/** Whether the pointer is over the row. */
+	readonly hovered: boolean;
 	readonly keys: OpenEditorsHost['keys'];
 	/** Where the Workspace's files are; null while it is not known. */
 	readonly place: FileOverlayPlace | null;
@@ -53,6 +55,7 @@ export function OpenEditorRow({
 	decorations,
 	editor,
 	focused,
+	hovered,
 	keys,
 	place,
 	unsaved,
@@ -76,23 +79,23 @@ export function OpenEditorRow({
 		<span
 			className={styles['root']}
 			data-deleted={deleted ? '' : undefined}
-			data-focused={focused ? '' : undefined}
 			data-git-color={git?.color ?? undefined}
 			data-preview={preview ? '' : undefined}
-			data-sticky={sticky ? '' : undefined}
-			data-unsaved={unsaved ? '' : undefined}
 		>
 			{/* VS Code's name of the row, which the screen reader reads in place of what shows. */}
 			<span className={styles['spoken']}>
 				{description === '' ? name : `${name}, ${description}`}
 			</span>
 			<span className={styles['action']}>
-				<VirtualTreeRowAction
-					icon={sticky ? 'pin' : 'close'}
-					label={key === undefined ? action : `${action} (${key})`}
-					restIcon={restIconOf(sticky, unsaved)}
-					onRun={() => onAct(editor)}
-				/>
+				{/* A sticky tab always shows its pin, and an unsaved one its dot. */}
+				{hovered || focused || sticky || unsaved ? (
+					<VirtualTreeRowAction
+						icon={sticky ? 'pin' : 'close'}
+						label={key === undefined ? action : `${action} (${key})`}
+						restIcon={restIconOf(sticky, unsaved)}
+						onRun={() => onAct(editor)}
+					/>
+				) : null}
 			</span>
 			<span
 				aria-hidden='true'

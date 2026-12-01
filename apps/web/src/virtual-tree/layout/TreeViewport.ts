@@ -30,6 +30,8 @@ interface RowSlot<K, T> {
 	/** The index among the row's segments of the focused one while the row has focus; -1 otherwise. */
 	readonly focusedSegment: number;
 	readonly selected: boolean;
+	/** Whether the pointer is over the slot's element. */
+	readonly hovered: boolean;
 	/** Whether a drag would drop into this row or the row it belongs to. */
 	readonly dropTarget: boolean;
 	/** The index of the joined item a drag would drop on, in a compact row; -1 otherwise. */
@@ -84,7 +86,12 @@ interface StickyRow<K, T> {
 	/** Its top edge in the view, in CSS pixels; negative while its last descendant pushes it out. */
 	readonly top: number;
 	readonly height: number;
+	/** Whether the pointer is over the sticky row's element. */
+	readonly hovered: boolean;
 }
+
+/** An element the pointer can be over: the one showing the row at an index, or a sticky row's. */
+export type TreeRowElement = { readonly row: number } | { readonly sticky: number };
 
 /** VS Code's tree row height, in CSS pixels. */
 const DEFAULT_ROW_HEIGHT = 22;
@@ -149,6 +156,9 @@ export class TreeViewport<K, T> {
 	private dropTargetValue: TreeDropTarget<K> = null;
 	private dropOnTreeValue = false;
 	private everyRow = false;
+	/** The slot and the sticky row whose element the pointer is over; -1 for none. */
+	private hoveredSlot = -1;
+	private hoveredSticky = -1;
 
 	constructor(model: VirtualTreeModel<K, T>) {
 		this.model = model;
@@ -380,6 +390,20 @@ export class TreeViewport<K, T> {
 		this.update();
 	}
 
+	/**
+	 * Tells which row's element the pointer is over. It stays with the element as other rows come into
+	 * it, as `:hover` does, until a scroll moves the rows under the pointer.
+	 */
+	setHovered(element: TreeRowElement | null): void {
+		const slots = this.slotCountValue;
+		const slot = element !== null && 'row' in element && slots > 0 ? element.row % slots : -1;
+		const sticky = element !== null && 'sticky' in element ? element.sticky : -1;
+		if (slot === this.hoveredSlot && sticky === this.hoveredSticky) return;
+		this.hoveredSlot = slot;
+		this.hoveredSticky = sticky;
+		this.update();
+	}
+
 	private readonly hear = (event: VirtualTreeEvent<K>): void => {
 		switch (event.kind) {
 			case 'rows':
@@ -469,6 +493,10 @@ export class TreeViewport<K, T> {
 		const offset = Math.min(stored, Math.max(0, contentHeight - this.height));
 		let changed = force;
 		if (this.geometry.height !== contentHeight || this.geometry.offset !== offset) {
+			if (this.geometry.offset !== offset) {
+				this.hoveredSlot = -1;
+				this.hoveredSticky = -1;
+			}
 			this.geometry = { height: contentHeight, offset };
 			changed = true;
 		}
@@ -518,7 +546,15 @@ export class TreeViewport<K, T> {
 			const previous = this.slots[slot] ?? null;
 			const next =
 				index < end
-					? this.slotFor(index, previous, focusIndex, focusSegment, selection, dropRows)
+					? this.slotFor(
+							index,
+							previous,
+							focusIndex,
+							focusSegment,
+							selection,
+							dropRows,
+							slot === this.hoveredSlot,
+						)
 					: null;
 			if (next === previous) continue;
 			this.slots[slot] = next;
@@ -526,7 +562,15 @@ export class TreeViewport<K, T> {
 		}
 		const focusOutside = focusIndex >= 0 && (focusIndex < start || focusIndex >= end);
 		const focused = focusOutside
-			? this.slotFor(focusIndex, this.focusedSlot, focusIndex, focusSegment, selection, dropRows)
+			? this.slotFor(
+					focusIndex,
+					this.focusedSlot,
+					focusIndex,
+					focusSegment,
+					selection,
+					dropRows,
+					false,
+				)
 			: null;
 		if (focused !== this.focusedSlot) {
 			this.focusedSlot = focused;
@@ -597,6 +641,7 @@ export class TreeViewport<K, T> {
 		focusSegment: number,
 		selection: ReadonlySet<K>,
 		dropRows: DropRows,
+		hovered: boolean,
 	): RowSlot<K, T> {
 		const row = this.model.rowAt(index);
 		const { depth, positionInSet, revision, setSize } = row;
@@ -621,6 +666,7 @@ export class TreeViewport<K, T> {
 			previous.focused === focused &&
 			previous.focusedSegment === focusedSegment &&
 			previous.selected === selected &&
+			previous.hovered === hovered &&
 			previous.dropTarget === dropTarget &&
 			previous.dropSegment === dropSegment &&
 			previous.dropSide === dropSide
@@ -635,6 +681,7 @@ export class TreeViewport<K, T> {
 			focused,
 			focusedSegment,
 			height,
+			hovered,
 			index,
 			positionInSet,
 			revision,
@@ -679,15 +726,17 @@ export class TreeViewport<K, T> {
 			if (top + height > maxHeight) break;
 			const entry = sticky[depth];
 			const rowDepth = row.depth;
+			const hovered = depth === this.hoveredSticky;
 			if (
 				entry === undefined ||
 				entry.row !== row ||
 				entry.revision !== row.revision ||
 				entry.depth !== rowDepth ||
 				entry.top !== top ||
-				entry.height !== height
+				entry.height !== height ||
+				entry.hovered !== hovered
 			) {
-				sticky[depth] = { depth: rowDepth, height, revision: row.revision, row, top };
+				sticky[depth] = { depth: rowDepth, height, hovered, revision: row.revision, row, top };
 				changed = true;
 			}
 			depth += 1;

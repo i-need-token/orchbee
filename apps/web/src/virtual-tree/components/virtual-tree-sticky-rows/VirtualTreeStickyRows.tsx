@@ -104,6 +104,7 @@ function StickySlot<K, T>({
 				focused: false,
 				highlightedLabel: match.label,
 				highlights: match.highlights,
+				hovered: sticky.hovered,
 				selected: false,
 				sticky: true,
 			})}

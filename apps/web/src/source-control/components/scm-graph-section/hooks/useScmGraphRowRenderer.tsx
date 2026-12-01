@@ -47,7 +47,7 @@ interface UseScmGraphRowRendererOptions {
 
 type ScmGraphRowRenderer = (
 	row: VirtualTreeRow<string, ScmGraphItem>,
-	state: Pick<VirtualTreeRowState, 'focused' | 'highlightedLabel' | 'highlights'>,
+	state: Pick<VirtualTreeRowState, 'focused' | 'highlightedLabel' | 'highlights' | 'hovered'>,
 ) => React.ReactNode;
 
 /** Draws a row of the graph: a commit or a node, a file or folder below one, or what loads more. */
@@ -71,7 +71,8 @@ export function useScmGraphRowRenderer({
 					: sourceControlMessages.graphOutgoing,
 			);
 		};
-		return ({ collapsed, element }, { focused, highlightedLabel, highlights }) => {
+		return ({ collapsed, element }, { focused, highlightedLabel, highlights, hovered }) => {
+			const showsButton = hovered || focused;
 			switch (element.kind) {
 				case 'graph':
 					return null;
@@ -81,10 +82,10 @@ export function useScmGraphRowRenderer({
 						<ScmGraphEntryRow
 							author={entry.commit?.authorName ?? entry.names?.to ?? ''}
 							entry={entry}
-							focused={focused}
 							lead={<ScmGraphLead expanded={!collapsed} item={element} />}
 							match={{ highlightedLabel, highlights }}
 							openChanges={openChanges}
+							showsButton={showsButton}
 							subject={subjectOf(entry)}
 							onOpenChanges={() =>
 								commands.runOn(SCM_GRAPH_ACTION_IDS.openChanges, entry, 'button')
@@ -97,7 +98,6 @@ export function useScmGraphRowRenderer({
 						<ScmFolderRow
 							actions={null}
 							decorations={decorations}
-							focused={focused}
 							highlights={highlights}
 							label={element.names.join(separator)}
 							path={element.path}
@@ -111,7 +111,7 @@ export function useScmGraphRowRenderer({
 						<ScmChangeRow
 							// A deleted file has no version to open.
 							actions={
-								type === 'deleted' ? null : (
+								type === 'deleted' || !showsButton ? null : (
 									<VirtualTreeRowAction
 										icon='go-to-file'
 										label={openFile}
@@ -123,7 +123,6 @@ export function useScmGraphRowRenderer({
 							description={
 								mode === 'list' ? scmRelativeFolder(path, entry.repository, separator) : ''
 							}
-							focused={focused}
 							highlights={{ description: [], name: highlights }}
 							icon={{ name, path }}
 							label={name}
