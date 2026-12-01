@@ -368,6 +368,7 @@ export function useWorkbenchFileBarHost({
 		actionScope: view.actionScope,
 		contents: fileTabContents.shown,
 		localFileHost,
+		moved: fileOperations.tabs.moved,
 		notifications,
 		openFile: fileOverlay.openFile,
 		quickInput,

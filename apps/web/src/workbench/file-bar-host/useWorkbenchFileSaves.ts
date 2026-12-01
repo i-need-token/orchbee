@@ -68,6 +68,8 @@ interface UseWorkbenchFileSavesOptions {
 	readonly contents: FileTabContents | null;
 	/** Desktop's ways into this computer, whose Save As dialog chooses a file of a local Worker. */
 	readonly localFileHost: DesktopLocalFileHost | null;
+	/** Takes a file's tabs along as a Save As renames it. */
+	readonly moved: FileSaveAsContext['moved'];
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	/** Opens a file or a diff in the shown Workspace's overlay. */
 	readonly openFile: FileOverlayOpenFile;
@@ -125,6 +127,7 @@ export function useWorkbenchFileSaves({
 	actionScope,
 	contents,
 	localFileHost,
+	moved,
 	notifications,
 	openFile,
 	quickInput,
@@ -289,7 +292,7 @@ export function useWorkbenchFileSaves({
 					path: chosen.value,
 					source: target,
 				};
-				return saveFileAs({ saves, sessions, showSaved }, request, signal);
+				return saveFileAs({ moved, saves, sessions, showSaved }, request, signal);
 			}),
 	);
 	const [saves] = React.useState(
@@ -463,9 +466,8 @@ export function useWorkbenchFileSaves({
 							if (path === null || context.signal.aborted) return CANCELLED;
 							context.markCommitted();
 							const request = { contents, path, source, tabId: tab.id };
-							return (await saveFileAs({ saves, sessions, showSaved }, request, context.signal))
-								? COMPLETED
-								: UNCHANGED;
+							const saving = { moved, saves, sessions, showSaved };
+							return (await saveFileAs(saving, request, context.signal)) ? COMPLETED : UNCHANGED;
 						},
 					},
 					// VS Code parity: workbench.action.files.saveAs.
@@ -610,6 +612,7 @@ export function useWorkbenchFileSaves({
 		chooseSaveAs,
 		contents,
 		leftTargetOf,
+		moved,
 		openDiskDiff,
 		openFile,
 		saveTabs,

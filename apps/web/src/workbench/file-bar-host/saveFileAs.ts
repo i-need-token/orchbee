@@ -1,3 +1,4 @@
+import type { FileBarFileOperations } from '../../file-bar';
 import type { FileTabContents } from '../../file-overlay';
 import {
 	filePathKey,
@@ -11,6 +12,8 @@ import type { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 /** What a Save As needs of the Workbench. */
 export interface FileSaveAsContext {
+	/** Takes a file's tabs along as it is renamed. */
+	readonly moved: FileBarFileOperations['tabs']['moved'];
 	/** Saves the file in place when the person chose the file itself, and says why one failed. */
 	readonly saves: WorkbenchFileSaves;
 	/** The Client's file sessions, which grant and write the new file. */
@@ -41,21 +44,31 @@ export interface FileSaveAsRequest {
 	readonly unlock?: boolean | undefined;
 }
 
+/** Why a file outside the Workspace's root, or one that is gone, takes no new name. */
+const UNNAMEABLE: ReadonlySet<FileError['code']> = new Set([
+	'link-target-outside',
+	'not-found',
+	'outside-scope',
+]);
+
 /**
  * VS Code's Save As once the person chose a file: the file itself saves in place, even without
- * unsaved edits; any other file, anywhere on the Workspace's machine, takes the text in the encoding,
+ * unsaved edits, renamed first where the person spelled it in another case, since the machine cannot
+ * hold both; any other file, anywhere on the Workspace's machine, takes the text in the encoding,
  * byte order mark and line ending it was read with, replacing what is there, since the dialog that
  * chose it asked before replacing a file. The tab then shows the new file in its place, and the
  * saved file goes back to its contents on disk where another tab shows it, or a new file to none
- * before its tab closes, as VS Code replaces the editor and reverts the source. A failure says why on
- * the saved file's card, whose button writes the new file again. Answers whether the text was saved.
+ * before its tab closes, as VS Code replaces the editor and reverts the source. Where a tab showed the
+ * replaced file already, its text takes the new one, and Undo brings its unsaved edits back. A failure
+ * says why on the saved file's card, whose button writes the new file again. Answers whether the text
+ * was saved.
  */
 export async function saveFileAs(
 	context: FileSaveAsContext,
 	request: FileSaveAsRequest,
 	signal: AbortSignal,
 ): Promise<boolean> {
-	const { saves, sessions, showSaved } = context;
+	const { moved, saves, sessions, showSaved } = context;
 	const { closing, contents, path, source, tabId, unlock } = request;
 	const state = source.document.getState();
 	const text = source.document.fileText();
@@ -75,6 +88,15 @@ export async function saveFileAs(
 		if (rules === null) return failed('failed');
 		const resource = { key: filePathKey(path, rules), path };
 		if (resource.key === source.resource.key) {
+			const from = source.resource.path;
+			if (path !== from) {
+				const renamed = await session.mutations.rename(
+					{ from, requestId: fileRequestId(), to: path },
+					signal,
+				);
+				if (renamed.kind === 'ok') moved(source.workspaceId, [{ from, to: path }], rules);
+				else if (!UNNAMEABLE.has(renamed.error.code)) return failed(renamed.error.code);
+			}
 			return await saves.save(source, { force: true, unlock });
 		}
 		const granted = await session.grants.grant(path, 'save-as', signal);
@@ -93,6 +115,7 @@ export async function saveFileAs(
 				signal,
 			);
 			if (written.kind === 'error') return failed(written.error.code);
+			contents.fileDocument(resource.key)?.reopenWithEncoding(encoding, true);
 			// Before the revert, so that the new file shows where the text was left.
 			const saved = closing === true ? null : contents.savedAs(tabId, resource, encoding);
 			if (saved !== null) showSaved(source.workspaceId, saved);
