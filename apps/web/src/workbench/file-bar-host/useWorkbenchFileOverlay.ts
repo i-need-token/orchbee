@@ -480,6 +480,7 @@ export function useWorkbenchFileOverlay({
 		openFile,
 		reportActionOutcome,
 		sessions,
+		store,
 		workspaceId,
 	});
 	const invokeCloseOverlay = useMemoizedFn(() => {

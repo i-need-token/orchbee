@@ -3,7 +3,13 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import type { FileDragFile } from '../../file-drag';
-import type { FileOverlayFrameDrop, FileOverlayOpenFile } from '../../file-overlay';
+import {
+	fileTabFile,
+	type FileOverlayFrameDrop,
+	type FileOverlayOpenFile,
+	type FileOverlayStore,
+	type FileTab,
+} from '../../file-overlay';
 import {
 	filePathKey,
 	readFilePathRules,
@@ -26,6 +32,8 @@ interface UseWorkbenchFileOverlayDropOptions {
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Client's file sessions, which tell how a Workspace's machine writes paths. */
 	readonly sessions: FileSessionRegistry | null;
+	/** The active Workspace's overlay; null outside a Workspace. */
+	readonly store: FileOverlayStore | null;
 	/** The active Workspace; null outside a Workspace. */
 	readonly workspaceId: string | null;
 }
@@ -35,6 +43,24 @@ function droppedFilePlaces(transfer: DataTransfer): readonly number[] {
 	return Array.from(transfer.items)
 		.filter((item) => item.kind === 'file')
 		.flatMap((item, place) => (item.webkitGetAsEntry()?.isDirectory === true ? [] : [place]));
+}
+
+/**
+ * The tab that files dropped before `place` go before, one after another, or null for last: the first
+ * from there on that is none of theirs, since theirs move there as well.
+ */
+function tabAfterDrop(
+	tabs: readonly FileTab[],
+	place: string | null,
+	dropped: ReadonlySet<string>,
+): string | null {
+	const from = tabs.findIndex((tab) => tab.id === place);
+	if (from < 0) return null;
+	const moves = ({ input }: FileTab): boolean => {
+		const file = input.kind === 'change' ? null : fileTabFile(input);
+		return file !== null && dropped.has(file.resource.key);
+	};
+	return tabs.slice(from).find((tab) => !moves(tab))?.id ?? null;
 }
 
 /**
@@ -50,6 +76,7 @@ export function useWorkbenchFileOverlayDrop({
 	openFile,
 	reportActionOutcome,
 	sessions,
+	store,
 	workspaceId,
 }: UseWorkbenchFileOverlayDropOptions): FileOverlayFrameDrop | null {
 	const openPinned = useMemoizedFn(
@@ -86,7 +113,10 @@ export function useWorkbenchFileOverlayDrop({
 				open(first, true, before);
 				return;
 			}
-			for (const file of files) open(file, false, before);
+			const dropped = new Set(files.map(({ path }) => filePathKey(path, rules)));
+			const tabs = store?.state.getState().tabs.tabs ?? [];
+			const place = before === undefined ? undefined : tabAfterDrop(tabs, before, dropped);
+			for (const file of files) open(file, false, place);
 			open(first, true, undefined);
 		},
 	);
