@@ -256,3 +256,17 @@
 .message[data-severity='warning'] {
 	color: var(--ob-sys-color-status-warning-text);
 }
+
+@media (max-width: 40rem) {
+	.surface {
+		inset-block-start: var(--ob-ref-space-4);
+		max-height: calc(100% - var(--ob-ref-space-8));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.surface {
+		animation: none;
+		transition: none;
+	}
+}

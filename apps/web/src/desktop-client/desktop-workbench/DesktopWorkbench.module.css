@@ -192,14 +192,14 @@
 
 /* The window's own controls sit in the top chrome: the macOS traffic lights at its start, the Windows
    caption buttons at its end. A dialog or sheet that can reach the window's top keeps that band
-   clear. Settings, which fills a narrow window, starts below it; Search starts no higher than its
-   end; and a dialog centered over the window never grows into it. */
+   clear. Settings, which fills a narrow window, starts below it; Search and a quick input start no
+   higher than its end; and a dialog centered over the window never grows into it. */
 .root[data-window-controls] :global([data-slot='terminal-settings-surface']) {
 	padding-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 
 :global(body:has([data-slot='desktop-workbench'][data-window-controls]))
-	:global([data-slot='workbench-search-surface']) {
+	:global(:is([data-slot='workbench-search-surface'], [data-slot='workbench-quick-input'])) {
 	inset-block-start: max(
 		var(--ob-comp-workbench-search-block-start),
 		var(--ob-comp-workbench-horizontal-chrome-height)
@@ -218,7 +218,8 @@
 	:global(
 		:is([role='dialog'], [role='alertdialog'])[data-open]:not(
 			[data-slot='desktop-workbench'] *,
-			[data-slot='workbench-search-surface']
+			[data-slot='workbench-search-surface'],
+			[data-slot='workbench-quick-input']
 		)
 	) {
 	max-height: calc(100% - 2 * var(--ob-comp-workbench-horizontal-chrome-height));
