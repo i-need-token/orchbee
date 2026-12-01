@@ -74,7 +74,8 @@ export function expectedGroups<Key extends string>(
 		const shown = {
 			action: item.orchbee.action,
 			disabled: !holds(item.precondition, context),
-			label: item.title,
+			// Where VS Code writes three dots, Orchbee writes an ellipsis.
+			label: item.title.replace(/\.\.\.$/u, '…'),
 		};
 		groups.set(item.group, [...(groups.get(item.group) ?? []), shown]);
 	}
