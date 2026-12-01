@@ -16,11 +16,13 @@ import type { FileOverlayEditorHost } from '../../../../../../../../../file-over
 import { asksTabSize, changeTabSize } from '../../../../../utils/tab-size-commands';
 
 /**
- * Monaco's own font size actions, which the Workbench's page-wide ones stand in for, and the one that
- * lists a line's lenses in Monaco's own quick input, which are Actions themselves.
+ * Monaco's own font size actions, which the Workbench's page-wide ones stand in for, and those that
+ * ask in Monaco's own quick input: for one of a line's lenses, which are Actions themselves, and for
+ * the number of a match to go to.
  */
 const LEFT_OUT: ReadonlySet<string> = new Set([
 	'codelens.showLensesInCurrentLine',
+	'editor.action.goToMatchFindAction',
 	'editor.action.fontZoomIn',
 	'editor.action.fontZoomOut',
 	'editor.action.fontZoomReset',

@@ -75,13 +75,21 @@ export interface CodeEditorFileSessionLease {
 	release(): void;
 }
 
+/** How lines typed into text without a break end. */
+interface CodeEditorNewLineBreaks {
+	/** The line break the text was held with, where it was. */
+	readonly held: 'crlf' | 'lf' | undefined;
+	/** The machine's, as VS Code's `files.eol` `auto` gives it. */
+	readonly machine: 'crlf' | 'lf';
+}
+
 /** How the documents make and refresh the models of the text they read. */
 interface CodeEditorFileModels<Model> {
 	/**
-	 * Creates the model for a file's text, in the language its path selects; text without a line
-	 * break takes `lineBreak`, the machine's, as VS Code's `files.eol` `auto` gives it.
+	 * Creates the model for a file's text, in the language its path selects; text without a line break
+	 * takes the held one, or else its language's or the machine's.
 	 */
-	create(content: CodeEditorTextContent, path: string, lineBreak: 'crlf' | 'lf'): Model;
+	create(content: CodeEditorTextContent, path: string, lineBreaks: CodeEditorNewLineBreaks): Model;
 	/** The name a new file called `name` is saved under, as the model's language suggests it. */
 	fileName(model: Model, name: string): string;
 	/** Marks ranges of the model as matches, in place of those marked before. */
@@ -597,8 +605,11 @@ export class CodeEditorFileDocuments<
 		const { models } = this.options;
 		return new CodeEditorTextDocument<Model>({
 			codec: own?.codec,
-			createModel: (text, lineBreak) =>
-				models.create(text, path, lineBreak ?? (this.rules?.os === 'windows' ? 'crlf' : 'lf')),
+			createModel: (text, held) =>
+				models.create(text, path, {
+					held,
+					machine: this.rules?.os === 'windows' ? 'crlf' : 'lf',
+				}),
 			encoding,
 			exists: own?.exists,
 			guessEncoding: own?.guessEncoding,

@@ -37,12 +37,18 @@ Monaco's defaults for the polarity.
 A file opens in the language its name selects, by VS Code's association rule, or else the one its
 first line does; nothing further of its content decides. Monaco declares JSON only in its language
 service, which the editor leaves out, so `registerJsonLanguages` declares JSON, JSON with Comments
-and JSON Lines with a tokenizer of its own. It has no language for the message of a commit either, so
-`registerGitCommitLanguage` declares VS Code's, whose text an editor shows with that language's
-default settings there: rulers at 50 and 72, and no return to the scroll and selection of an earlier
-message. `registerSearchResultLanguage` declares VS Code's for a search editor's results, last, since
-each result takes the colors of the language its file's name opens in. `registerFirstLines` adds the first lines that VS Code's built-in languages declare and
-Monaco's do not.
+and JSON Lines with a tokenizer of its own. It has no language for the message of a commit or for
+makefiles either, so `registerGitCommitLanguage` and `registerMakefileLanguage` declare VS Code's, the
+latter without a tokenizer. `registerSearchResultLanguage` declares VS Code's for a search editor's
+results, last, since each result takes the colors of the language its file's name opens in.
+`registerFirstLines` adds the first lines that VS Code's built-in languages declare and Monaco's do
+not.
+
+Text shows and indents as VS Code's built-in defaults for its language have it. Monaco's model service
+itself applies those that set the indentation of YAML, Go and makefiles, and no others: the line break
+of new shell scripts comes from `createCodeEditorFileDocuments`, and an editor's options from
+`codeEditorLanguageOptions`. The shorter line limit for coloring JavaScript and C# is left out, since
+Monaco has one limit for every language.
 
 ## Documents and views
 

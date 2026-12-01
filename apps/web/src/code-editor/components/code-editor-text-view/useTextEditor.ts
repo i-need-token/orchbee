@@ -4,13 +4,13 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { codeEditorDisplay } from '../../code-editor-display';
 import type { CodeEditorMergeConflictLens } from '../../code-editor-merge-conflicts';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
+import { codeEditorLanguageOptions } from '../../codeEditorLanguageOptions';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import { GIT_COMMIT_LANGUAGE_ID } from '../../git-commit-language';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
 import { NO_QUICK_DIFF_VERSIONS, type QuickDiffVersions } from '../../quick-diff-changes';
-import { SEARCH_RESULT_LANGUAGE_ID } from '../../search-result-language';
 import { textEditorHandle } from '../../textEditorHandle';
 import { followWordWrap } from '../../word-wrap';
 import {
@@ -36,10 +36,6 @@ const TEXT_EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
 	readOnly: true,
 	wordBasedSuggestions: 'off',
 };
-
-/** Where VS Code rules a commit message: the ends of its subject and of its other lines. */
-const COMMIT_MESSAGE_RULERS: number[] = [50, 72];
-const NO_RULERS: number[] = [];
 
 /** What the hook needs of Monaco, from what `loadCodeEditor` resolves to. */
 export interface TextEditorRuntime {
@@ -90,10 +86,9 @@ interface CreatedTextEditor {
  * One Monaco editor in `host` for as long as the view is mounted. It moves between models with
  * `setModel`, saving the outgoing file's view state and restoring the incoming one's, and keeps no
  * model of its own: models belong to their documents, which outlive it. Layout effects attach the
- * incoming model in the frame that shows its tab. A commit's message shows VS Code's rulers and opens
- * at its start each time, and a search editor's results show no line numbers, as VS Code's defaults
- * for their languages have it. A right click reaches the view's owner where `offerEditorContextMenu`
- * lets it.
+ * incoming model in the frame that shows its tab. The text shows as VS Code's defaults for its language
+ * have it, and a commit's message opens at its start each time. A right click reaches the view's owner
+ * where `offerEditorContextMenu` lets it.
  */
 export function useTextEditor({
 	conflictLabels,
@@ -166,16 +161,12 @@ export function useTextEditor({
 		// Monaco detaches a model it sees disposed of; a listener added before that saves first.
 		const disposal = model.onWillDispose(saveShown);
 		instance.setModel(model);
-		const isCommitMessage = (): boolean => model.getLanguageId() === GIT_COMMIT_LANGUAGE_ID;
-		const showLanguageOptions = (): void => {
-			instance.updateOptions({
-				lineNumbers: model.getLanguageId() === SEARCH_RESULT_LANGUAGE_ID ? 'off' : 'on',
-				rulers: isCommitMessage() ? COMMIT_MESSAGE_RULERS : NO_RULERS,
-			});
-		};
+		const showLanguageOptions = (): void =>
+			instance.updateOptions(codeEditorLanguageOptions(model.getLanguageId()));
 		const language = model.onDidChangeLanguage(showLanguageOptions);
 		showLanguageOptions();
-		const saved = isCommitMessage() ? undefined : viewStates.get(viewStateKey);
+		const restores = model.getLanguageId() !== GIT_COMMIT_LANGUAGE_ID;
+		const saved = restores ? viewStates.get(viewStateKey) : undefined;
 		if (saved !== undefined) instance.restoreViewState(saved);
 		saveShownReference.current = saveShown;
 		const stopShowing = viewStates.show(viewStateKey, () => instance.saveViewState());

@@ -34,6 +34,9 @@ export type CodeEditorOverlayHold = CodeEditorFileHold<
 	editor.ICodeEditorViewState
 >;
 
+/** The line break VS Code's built-in defaults for a language end its lines with on every machine. */
+const LANGUAGE_LINE_BREAKS: ReadonlyMap<string, 'crlf' | 'lf'> = new Map([['shell', 'lf']]);
+
 /** Every line break Monaco splits text at. */
 const LINE_BREAK = /\r\n|\r|\n/u;
 
@@ -68,16 +71,22 @@ export function createCodeEditorFileDocuments(
 	return new CodeEditorFileDocuments({
 		lease,
 		models: {
-			create: (content, path, lineBreak) => {
+			create: (content, path, { held, machine }) => {
+				const { EndOfLineSequence } = monaco.editor;
 				const model = monaco.editor.createModel(
 					content.text,
 					languageIdForPath(monaco.languages.getLanguages(), path, content.text),
 				);
-				// Lines typed into text without a break end as the machine's do, before any edit counts.
-				if (content.lineEnding === 'none') {
-					const { EndOfLineSequence } = monaco.editor;
+				const end = (lineBreak: 'crlf' | 'lf'): void =>
 					model.setEOL(lineBreak === 'crlf' ? EndOfLineSequence.CRLF : EndOfLineSequence.LF);
-				}
+				const lineBreakOf = (languageId: string): 'crlf' | 'lf' =>
+					LANGUAGE_LINE_BREAKS.get(languageId) ?? machine;
+				// Lines typed into text without a break end so, before any edit counts.
+				if (content.lineEnding === 'none') end(held ?? lineBreakOf(model.getLanguageId()));
+				model.onDidChangeLanguage(({ newLanguage, oldLanguage }) => {
+					const lineBreak = lineBreakOf(newLanguage);
+					if (model.getLineCount() === 1 && lineBreak !== lineBreakOf(oldLanguage)) end(lineBreak);
+				});
 				return model;
 			},
 			fileName: (model, name) =>
