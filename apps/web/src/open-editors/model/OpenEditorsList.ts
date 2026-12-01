@@ -92,6 +92,12 @@ export class OpenEditorsList {
 		return { others: this.#othersWith(tabId), tabId };
 	}
 
+	/** What a command's keys act on while the list has them, as its focused row's button would; or null. */
+	keyTarget(): OpenEditorsTarget | null {
+		const { focus } = this.tree;
+		return focus === null || focus === ROOT.key ? null : this.targetOf(focus, true);
+	}
+
 	/** What the menu of a row acts on: the list's selection, its own tab first, where it holds the tab. */
 	menuTargets(tabId: string): readonly string[] {
 		return [tabId, ...this.#othersWith(tabId)];

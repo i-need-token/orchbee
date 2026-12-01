@@ -26,6 +26,8 @@ export interface OpenEditorsHost {
 	readonly closeAll: () => void;
 	/** What the tabs do with files dropped among them; null where there is none. */
 	readonly frameDrop: FileOverlayFrameDrop | null;
+	/** What names a target to a tab's Action that its keys run while the list has them. */
+	readonly keyInput: (target: OpenEditorsTarget) => unknown;
 	/** The keys that run the rows' own commands now. */
 	readonly keys: { readonly close: string | undefined; readonly unpin: string | undefined };
 	/** The menu of the first tab named, which acts on the others named with it. */

@@ -90,11 +90,17 @@ export interface VirtualTreeProps<K, T> {
 	/**
 	 * The tree's widget in the shortcut catalog, such as `{ widget: 'explorer' }`. While the tree has
 	 * focus, the bindings declared with the scope `widget:explorer` apply first, resolved in
-	 * `actionScope` when given, and then the tree's own keys, which no wider binding takes. Without it
-	 * the tree registers no keyboard scope, and a wider binding takes a key it shares with the tree.
+	 * `actionScope` when given, and then the tree's own keys, which no wider binding takes. A list of
+	 * tabs names those it selects for the Actions of wider bindings through `listedTabs`, one function
+	 * across renders. Without it the tree registers no keyboard scope, and a wider binding takes a key it
+	 * shares with the tree.
 	 */
 	readonly keyboardScope?:
-		| { readonly widget: string; readonly actionScope?: ActionScope | undefined }
+		| {
+				readonly widget: string;
+				readonly actionScope?: ActionScope | undefined;
+				readonly listedTabs?: (() => unknown) | undefined;
+		  }
 		| undefined;
 	/**
 	 * The view's own Escape, between closing the find and clearing the selection, which reports
@@ -252,6 +258,7 @@ export function VirtualTree<K, T>({
 			: {
 					actionScope: keyboardScope.actionScope,
 					kind: 'widget',
+					listedTabs: keyboardScope.listedTabs,
 					widget: keyboardScope.widget,
 					yields: virtualTreeKeyChords(platform, find !== null),
 				},

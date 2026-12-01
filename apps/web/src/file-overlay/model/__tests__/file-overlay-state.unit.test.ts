@@ -519,7 +519,9 @@ class ReferenceOverlay {
 					return [];
 				}
 				// The active tab goes first, and the question about unsaved edits with it.
-				ids = [active.id, ...this.others().filter((id) => this.tab(id)?.sticky === false)];
+				ids = (target.ids ?? [active.id, ...this.others()]).filter(
+					(id) => this.tab(id)?.sticky === false,
+				);
 				break;
 			}
 			case 'others':
@@ -709,8 +711,8 @@ const targetArbitrary: fc.Arbitrary<FileTabCloseTarget> = fc.oneof(
 		.uniqueArray(idArbitrary, { maxLength: 2 })
 		.map((keepIds): FileTabCloseTarget => ({ keepIds, kind: 'saved' })),
 	fc
-		.uniqueArray(idArbitrary, { maxLength: 3 })
-		.map((ids): FileTabCloseTarget => ({ ids, kind: 'tabs' })),
+		.record({ ids: fc.uniqueArray(idArbitrary, { maxLength: 3 }), keys: fc.boolean() })
+		.map(({ ids, keys }): FileTabCloseTarget => ({ ids, kind: keys ? 'active' : 'tabs' })),
 );
 
 const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(

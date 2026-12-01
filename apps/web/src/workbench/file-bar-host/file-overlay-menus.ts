@@ -376,7 +376,7 @@ function commandOf(
 		const input =
 			others === undefined
 				? { tabId, withSelected: true, workspaceId }
-				: { others, tabId, workspaceId };
+				: { list: 'pointer' as const, others, tabId, workspaceId };
 		const resolved = typedRuntime.resolveAction(item.actionId, input, invocation);
 		if (item.unsavedOnly === 'enabled' && !unsaved) {
 			offer = { checked: undefined, disabled: true, run: () => undefined, values: undefined };

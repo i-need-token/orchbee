@@ -358,6 +358,11 @@ export interface WorkbenchSearchOpenInput {
 /** One file overlay tab, named with the Workspace whose overlay holds it. */
 export interface WorkbenchFileOverlayTabTargetInput {
 	/**
+	 * What in a list of the tabs names it: the keys, from which Close Editor spares the sticky tabs, or a
+	 * button or menu. Where that closes the active tab, the one shown next takes the keys.
+	 */
+	readonly list?: 'keys' | 'pointer' | undefined;
+	/**
 	 * More tabs an Action that acts on several takes after it, whether or not they are selected, as a list
 	 * of the tabs names the rows selected in it.
 	 */
@@ -759,11 +764,12 @@ export const workbenchTabSetTargetInput: ActionInputValidation<WorkbenchTabSetTa
 
 function fileOverlayTabTarget(input: unknown): WorkbenchFileOverlayTabTargetInput | null {
 	if (!isRecord(input)) return null;
-	const { others, tabId, withSelected, workspaceId } = input;
+	const { list, others, tabId, withSelected, workspaceId } = input;
 	if (!isId(tabId) || !isId(workspaceId)) return null;
+	if (list !== undefined && list !== 'keys' && list !== 'pointer') return null;
 	if (withSelected !== undefined && typeof withSelected !== 'boolean') return null;
 	if (others !== undefined && !(Array.isArray(others) && others.every(isId))) return null;
-	return { others, tabId, withSelected, workspaceId };
+	return { list, others, tabId, withSelected, workspaceId };
 }
 
 function fileOverlayTabOpening(input: unknown): WorkbenchFileOverlayTabOpening | null {

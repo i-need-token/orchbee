@@ -354,7 +354,7 @@ One listener replaces the capture listeners in `useWorkbenchShortcuts.ts`. It bu
 | Shell and application | Window                                      | Existing Workbench bindings                                                                                                      |
 
 - The editor key table lists the keys Monaco binds by default. It makes the binding set enumerable, feeds the conflict table, and tells the resolver what to yield.
-- The chain follows focus. Focus in the overlay walks code editor, file overlay, File Bar, then shell; focus in the File Bar walks its widget, File Bar, then shell; a focused terminal never passes through the File Bar or overlay scopes.
+- The chain follows focus. Focus in the overlay walks code editor, file overlay, File Bar, then shell; focus in the File Bar walks its widget, File Bar, then shell; a focused terminal never passes through the File Bar or overlay scopes. While the Open Editors list has focus, the tab commands act on its focused row, with the selection that holds it, instead of the active tab.
 - The resolver owns `Mod+K` sequences wherever they are valid, the editor included: `Mod+K` never reaches Monaco, and a second step that names a Monaco action runs it with `trigger`.
 
 ### Model extension

@@ -59,6 +59,8 @@ type WorkbenchShortcutTarget =
 			readonly actionScope: ActionScope | undefined;
 			readonly definition: WorkbenchScopedShortcutDefinition;
 			readonly kind: 'scoped';
+			/** Names the tabs of the list that has the keys; undefined where none does. */
+			readonly listedTabs?: (() => unknown) | undefined;
 	  };
 
 const CONFIGURED_COMMAND_TARGET: WorkbenchShortcutTarget = { kind: 'configured-command' };
@@ -171,7 +173,7 @@ export function useWorkbenchShortcuts(
 						return invokeConfiguredCommandKey(event);
 					case 'scoped':
 						if (pastes && target.definition.browserPastes === true) return true;
-						return scopes?.invoke(target.definition, target.actionScope) ?? false;
+						return scopes?.invoke(shortcutOnTabs(target), target.actionScope) ?? false;
 					case 'workbench': {
 						const binding = resolveWorkbenchShortcut(event, platform, bindings);
 						return binding !== null && invokeShortcut(binding, 'keyboard');
@@ -234,6 +236,18 @@ export function useWorkbenchShortcuts(
 	return rootReference;
 }
 
+/** A scoped shortcut as it runs now: on the tabs a list with the keys names, if it acts on such tabs. */
+function shortcutOnTabs({
+	definition,
+	listedTabs,
+}: Extract<
+	WorkbenchShortcutTarget,
+	{ readonly kind: 'scoped' }
+>): WorkbenchScopedShortcutDefinition {
+	const input = definition.actsOnListedTabs === true ? listedTabs?.() : undefined;
+	return input === undefined ? definition : { ...definition, input };
+}
+
 /** Whether a widget's shortcut leaves the press the browser pastes on to the browser. */
 function browserPastes({ target }: { readonly target: WorkbenchShortcutTarget }): boolean {
 	return target.kind === 'scoped' && target.definition.browserPastes === true;
@@ -265,7 +279,7 @@ function groupScopedBindings(
  * follows the file overlay's, since the overlay counts as inside the File Bar; a widget's frame is
  * left out while focus is in a text field inside it, a code editor's while focus is on something
  * among the editors, and its bindings for its text while one of its widgets, such as its find box,
- * has the keys.
+ * has the keys. A widget that lists tabs names them for the wider scopes' Actions.
  */
 function scopeFrames(
 	target: EventTarget | null,
@@ -278,13 +292,21 @@ function scopeFrames(
 	const entries = registry
 		.scopesAt(target)
 		.filter((entry) => !pickersOnly || entry.scope.kind === 'quick-input');
+	let listedTabs: (() => unknown) | undefined;
 	const bindingsIn = (
 		scope: WorkbenchScopedShortcutScope,
 		actionScope: ActionScope | undefined,
 	): readonly KeyboardScopeBinding<WorkbenchShortcutTarget>[] =>
 		(groups.get(scope) ?? []).map((binding) =>
-			binding.target.kind === 'scoped' && actionScope !== undefined
-				? { ...binding, target: { ...binding.target, actionScope } }
+			binding.target.kind === 'scoped' && (actionScope !== undefined || listedTabs !== undefined)
+				? {
+						...binding,
+						target: {
+							...binding.target,
+							actionScope: actionScope ?? binding.target.actionScope,
+							listedTabs,
+						},
+					}
 				: binding,
 		);
 	for (const { element, scope } of entries) {
@@ -309,6 +331,7 @@ function scopeFrames(
 					sequences: true,
 					yields: scope.yields,
 				});
+				listedTabs ??= scope.listedTabs;
 				break;
 			case 'file-overlay':
 			case 'file-bar':

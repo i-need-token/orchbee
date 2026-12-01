@@ -16,7 +16,10 @@ import type {
 } from '../../file-overlay';
 import type { OpenEditorsHost, OpenEditorsTarget } from '../../open-editors';
 import type { VirtualTreeMenuGroup } from '../../virtual-tree';
-import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
+import {
+	WORKBENCH_ACTION_IDS,
+	type WorkbenchFileOverlayTabTargetInput,
+} from '../actions/workbench-action-ids';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import { buildOpenEditorsMenu } from './buildOpenEditorsMenu';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
@@ -64,7 +67,8 @@ export function useWorkbenchOpenEditors({
 			source: FileOverlayCommandSource,
 		) => {
 			if (workspaceId === null) return;
-			const input = { ...target, workspaceId };
+			const list = source === 'button' ? ('pointer' as const) : undefined;
+			const input = { ...target, list, workspaceId };
 			reportActionOutcome(source, () =>
 				typedRuntime.execute(actionId, input, { scope: actionScope, source }),
 			);
@@ -108,6 +112,10 @@ export function useWorkbenchOpenEditors({
 			},
 		);
 	});
+	const keyInput = useMemoizedFn(
+		(target: OpenEditorsTarget): WorkbenchFileOverlayTabTargetInput | undefined =>
+			workspaceId === null ? undefined : { ...target, list: 'keys', workspaceId },
+	);
 	const closeKeys = shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeFileOverlayTab);
 	const unpinKeys = shortcutLabelForAction(WORKBENCH_ACTION_IDS.unpinFileOverlayTab);
 	const state = workspaceId === null ? null : workspaceTabs(workspaceId).store.state;
@@ -121,6 +129,7 @@ export function useWorkbenchOpenEditors({
 							runTabAction(WORKBENCH_ACTION_IDS.closeFileOverlayTab, target, source),
 						closeAll: () => runRowAction(WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs),
 						frameDrop,
+						keyInput,
 						keys: { close: closeKeys, unpin: unpinKeys },
 						menu,
 						newUntitledFile: () => runRowAction(WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab),
@@ -130,6 +139,17 @@ export function useWorkbenchOpenEditors({
 						unpin: (target, source) =>
 							runTabAction(WORKBENCH_ACTION_IDS.unpinFileOverlayTab, target, source),
 					},
-		[changes, closeKeys, frameDrop, menu, open, runRowAction, runTabAction, state, unpinKeys],
+		[
+			changes,
+			closeKeys,
+			frameDrop,
+			keyInput,
+			menu,
+			open,
+			runRowAction,
+			runTabAction,
+			state,
+			unpinKeys,
+		],
 	);
 }

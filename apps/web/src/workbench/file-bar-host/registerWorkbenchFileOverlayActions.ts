@@ -348,6 +348,18 @@ export function registerWorkbenchFileOverlayActions({
 		for (const event of events) dispatch(event);
 		return getState() === before ? { kind: 'unchanged' } : { kind: 'completed' };
 	};
+	/** Asks for a close; VS Code's group gives the keys to what it shows next, and a list's close too. */
+	const close = (
+		target: Extract<FileOverlayEvent, { readonly type: 'close-requested' }>['target'],
+		input: WorkbenchFileOverlayTabInput,
+	): ActionResult<void> => {
+		const { activeId } = getState().tabs;
+		const result = apply({ target, type: 'close-requested' });
+		const { mode, tabs } = getState();
+		const shown = tabs.activeId !== null && tabs.activeId !== activeId && mode.kind === 'open';
+		if (shown && input?.list !== undefined) focusOverlay(true);
+		return result;
+	};
 	const open = (input: Parameters<FileOverlayOpenFile>[0]): ActionResult<void> => {
 		const opened = noteOpening(openings, input, getState().tabs);
 		const before = 'resource' in input ? input.before : undefined;
@@ -648,10 +660,8 @@ export function registerWorkbenchFileOverlayActions({
 						if (ids.length === 0) return SCOPE_CHANGED;
 						context.markCommitted();
 						// Without a named tab it is Close Editor from a key, which spares sticky tabs.
-						return apply({
-							target: input === undefined ? { kind: 'active' } : { ids, kind: 'tabs' },
-							type: 'close-requested',
-						});
+						const named = { ids, kind: input?.list === 'keys' ? 'active' : 'tabs' } as const;
+						return close(input === undefined ? { kind: 'active' } : named, input);
 					},
 				},
 				// VS Code parity: workbench.action.closeActiveEditor, or a tab's close button.
@@ -675,7 +685,7 @@ export function registerWorkbenchFileOverlayActions({
 						const keepIds = actedTabs(input).map((tab) => tab.id);
 						if (keepIds.length === 0) return SCOPE_CHANGED;
 						context.markCommitted();
-						return apply({ target: { keepIds, kind: 'others' }, type: 'close-requested' });
+						return close({ keepIds, kind: 'others' }, input);
 					},
 				},
 				// VS Code parity: workbench.action.closeOtherEditors.

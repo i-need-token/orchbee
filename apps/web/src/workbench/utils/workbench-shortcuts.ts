@@ -517,6 +517,11 @@ export interface WorkbenchScopedShortcutName {
 export interface WorkbenchScopedShortcutDefinition {
 	readonly actionId: string;
 	/**
+	 * Whether the Action acts on the file tabs that a list of them selects while the list has the keys,
+	 * as VS Code's editor commands act on the rows of its Open Editors.
+	 */
+	readonly actsOnListedTabs?: boolean;
+	/**
 	 * Whether the widget pastes on the browser's `paste` event, which alone brings what the clipboard
 	 * holds. The press the browser pastes on then goes on to the browser and runs no Action, while keys
 	 * a person chose instead run it.

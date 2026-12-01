@@ -33,6 +33,11 @@ export type WorkbenchKeyboardScope =
 			readonly kind: 'widget';
 			readonly actionScope?: ActionScope | undefined;
 			/**
+			 * The input that names the tabs a list of them selects, for the Action of a wider binding that
+			 * acts on such tabs; undefined leaves the Action its binding's own input.
+			 */
+			readonly listedTabs?: (() => unknown) | undefined;
+			/**
 			 * The widget's name in the shortcut catalog, such as `explorer`: the bindings declared with
 			 * the scope `widget:explorer` apply while focus is on it, but not in a text field inside it.
 			 */

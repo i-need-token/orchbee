@@ -141,6 +141,10 @@ export function OpenEditors({
 		const first = tabs.find((tab) => tab.unsaved || unsavedLists.has(tab.id));
 		if (first !== undefined) host?.open(first.id, { focus: true, pinned: true });
 	});
+	const listedTabs = useMemoizedFn((): unknown => {
+		const target = list?.keyTarget() ?? null;
+		return target === null ? undefined : host?.keyInput(target);
+	});
 	const menu = useVirtualTreeMenu<string, OpenEditorItem>(treeReference, ({ row }) =>
 		host === null || list === null || row === null ? [] : host.menu(list.menuTargets(row.key)),
 	);
@@ -215,7 +219,7 @@ export function OpenEditors({
 				<div className={styles['body']}>
 					<VirtualTreeMenu menu={menu}>
 						<VirtualTree
-							keyboardScope={{ widget: 'open-editors' }}
+							keyboardScope={{ listedTabs, widget: 'open-editors' }}
 							label={title}
 							maxStickyRows={0}
 							model={list.tree}

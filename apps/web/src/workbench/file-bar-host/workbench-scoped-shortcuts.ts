@@ -253,6 +253,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	// VS Code's Save keys, which save the file even without unsaved edits.
 	fileTabSave: {
 		actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTab,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyS', ['mod'])],
 			standard: [chord('KeyS', ['mod'])],
@@ -276,6 +277,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	// VS Code's Save As keys.
 	fileTabSaveAs: {
 		actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTabAs,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyS', ['mod', 'shift'])],
 			standard: [chord('KeyS', ['mod', 'shift'])],
@@ -298,6 +300,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	// VS Code's Save without Formatting keys: its Windows keys on the standard platform, as Save All's.
 	fileTabSaveWithoutFormatting: {
 		actionId: WORKBENCH_ACTION_IDS.saveFileOverlayTabWithoutFormatting,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyK', ['mod']), chord('KeyS', [])],
 			standard: [chord('KeyK', ['mod']), chord('KeyS', ['mod', 'shift'])],
@@ -309,6 +312,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	// VS Code's Compare Active File with Saved keys.
 	fileTabCompareWithSaved: {
 		actionId: WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyK', ['mod']), chord('KeyD', [])],
 			standard: [chord('KeyK', ['mod']), chord('KeyD', [])],
@@ -333,6 +337,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	// keys of Copy Path of Active File.
 	fileTabCopyPath: {
 		actionId: WORKBENCH_ACTION_IDS.copyFileOverlayTabPath,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyK', ['mod']), chord('KeyC', ['alt', 'mod'])],
 			standard: [chord('KeyC', ['alt', 'shift'])],
@@ -343,6 +348,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	},
 	fileTabCopyRelativePath: {
 		actionId: WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyK', ['mod']), chord('KeyC', ['alt', 'mod', 'shift'])],
 			standard: [chord('KeyK', ['mod']), chord('KeyC', ['mod', 'shift'])],
@@ -395,6 +401,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	},
 	fileTabClose: {
 		actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTab,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyW', ['mod'])],
 			standard: [chord('KeyW', ['mod'])],
@@ -406,6 +413,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	// Close Editor's Windows key in VS Code.
 	fileTabCloseFunctionKey: {
 		actionId: WORKBENCH_ACTION_IDS.closeFileOverlayTab,
+		actsOnListedTabs: true,
 		defaults: { standard: [chord('F4', ['mod'])] },
 		name: { message: fileOverlayMessages.closeEditor },
 		scope: 'file-bar',
@@ -414,6 +422,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	// VS Code binds Close Other Editors on a Mac only.
 	fileTabCloseOthers: {
 		actionId: WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs,
+		actsOnListedTabs: true,
 		defaults: { apple: [chord('KeyT', ['alt', 'mod'])] },
 		name: { message: fileOverlayMessages.closeOtherEditors },
 		scope: 'file-bar',
@@ -547,6 +556,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	},
 	fileTabKeep: {
 		actionId: WORKBENCH_ACTION_IDS.keepFileOverlayTab,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyK', ['mod']), chord('Enter', [])],
 			standard: [chord('KeyK', ['mod']), chord('Enter', [])],
@@ -557,6 +567,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	},
 	fileTabPin: {
 		actionId: WORKBENCH_ACTION_IDS.pinFileOverlayTab,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyK', ['mod']), chord('Enter', ['shift'])],
 			standard: [chord('KeyK', ['mod']), chord('Enter', ['shift'])],
@@ -568,6 +579,7 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 	},
 	fileTabUnpin: {
 		actionId: WORKBENCH_ACTION_IDS.unpinFileOverlayTab,
+		actsOnListedTabs: true,
 		defaults: {
 			apple: [chord('KeyK', ['mod']), chord('Enter', ['shift'])],
 			standard: [chord('KeyK', ['mod']), chord('Enter', ['shift'])],

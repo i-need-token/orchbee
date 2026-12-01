@@ -91,10 +91,10 @@ interface FileTabRetarget {
 /** Which tabs a close takes, as VS Code's close commands choose them. */
 type FileTabCloseTarget =
 	/**
-	 * Close Editor from a key: the selected tabs that are not sticky, unless the active one is sticky,
-	 * when the most recent non-sticky tab becomes active instead.
+	 * Close Editor from a key: the selected tabs, or those a list of the tabs names, that are not sticky,
+	 * unless the active one is sticky, when the most recent non-sticky tab becomes active instead.
 	 */
-	| { readonly kind: 'active' }
+	| { readonly ids?: readonly string[]; readonly kind: 'active' }
 	/** Close All: every tab but the sticky ones. */
 	| { readonly kind: 'all' }
 	/** Close Editors to the Left or to the Right of a tab, sticky ones excepted. */
@@ -704,6 +704,7 @@ function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readon
 			const activeId = draft.activeId;
 			if (activeId === null) return [];
 			if (!isStickyIndex(draft, indexOfTab(draft, activeId))) {
+				if (target.ids !== undefined) return target.ids.filter((id) => nonSticky.includes(id));
 				const others = nonSticky.filter((id) => id !== activeId && draft.selected.has(id));
 				return [activeId, ...others];
 			}
