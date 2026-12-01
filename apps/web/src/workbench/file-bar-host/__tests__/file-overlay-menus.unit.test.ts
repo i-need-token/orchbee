@@ -255,6 +255,7 @@ function createHarness() {
 			system: 'windows',
 		},
 		openings: store.openings,
+		previews: registry,
 		quickNavigateKeys: () => [],
 		scope,
 		tabPicker: {

@@ -22,6 +22,7 @@ import {
 	isSearchEditorPath,
 	type FileOverlayEvent,
 	type FileOverlayOpenFile,
+	type FileOverlayRegistry,
 	type FileOverlayState,
 	type FileTabOpenings,
 } from '../../file-overlay';
@@ -95,6 +96,8 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** What opens ask of the shown overlay's tabs beyond their files. */
 	readonly openings: FileTabOpenings;
+	/** Whether files can open in preview, which Enable Preview Editors turns on and off. */
+	readonly previews: Pick<FileOverlayRegistry, 'previewsEnabled' | 'setPreviewsEnabled'>;
 	/** The modifier keys of each chord bound to an Action now, which quick navigate waits on. */
 	readonly quickNavigateKeys: (actionId: string) => readonly WorkbenchQuickNavigateKeys[];
 	readonly scope: ActionScope;
@@ -334,6 +337,7 @@ export function registerWorkbenchFileOverlayActions({
 	getState,
 	localFileHost,
 	openings,
+	previews,
 	quickNavigateKeys,
 	scope,
 	tabPicker,
@@ -838,10 +842,11 @@ export function registerWorkbenchFileOverlayActions({
 			defineAction({
 				category: VIEW_CATEGORY,
 				execution: tabExecution,
-				// VS Code's Keep Open is greyed for a tab that is not in preview.
+				// VS Code's Keep Open is greyed for a tab that is not in preview, and left out while no file
+				// opens in preview.
 				getAvailability: (_context, input) => {
 					const tab = namedTab(input);
-					if (tab === null) return HIDDEN;
+					if (tab === null || !previews.previewsEnabled()) return HIDDEN;
 					return tab.preview ? ENABLED : DISABLED;
 				},
 				handler: {
@@ -856,6 +861,29 @@ export function registerWorkbenchFileOverlayActions({
 				id: WORKBENCH_ACTION_IDS.keepFileOverlayTab,
 				input: workbenchFileOverlayTabInput,
 				title: fileOverlayMessages.keepEditor,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: VIEW_CATEGORY,
+				execution: rowExecution,
+				// VS Code offers it in the editor title's menu only.
+				getAvailability: ({ source }) =>
+					source === 'command-surface'
+						? HIDDEN
+						: { checked: previews.previewsEnabled(), kind: 'enabled' },
+				handler: {
+					execute: (context) => {
+						context.markCommitted();
+						previews.setPreviewsEnabled(!previews.previewsEnabled());
+						return { kind: 'completed' };
+					},
+				},
+				// VS Code parity: workbench.action.toggleKeepEditors.
+				id: WORKBENCH_ACTION_IDS.toggleFileOverlayPreviewTabs,
+				input: noActionInput,
+				title: fileOverlayMessages.enablePreviewEditors,
 			}),
 		),
 		typedRuntime.register(

@@ -32,6 +32,7 @@ function createHarness(paths: readonly string[]) {
 		getState: () => store.state.getState(),
 		localFileHost: null,
 		openings: store.openings,
+		previews: registry,
 		quickNavigateKeys: () => [],
 		scope,
 		tabPicker: {

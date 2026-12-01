@@ -91,6 +91,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Where each tab was left: selections, scroll, zoom     | Per Workspace, by tab                    | `orchbee:file-overlay:tab-positions:v1`                                 |
 | Picture-in-picture position                           | Global                                   | `orchbee:file-overlay:pip-position:v1`                                  |
 | How diffs show                                        | Global                                   | `orchbee:file-overlay:diff-view:v1`                                     |
+| Whether files open in preview                         | Global                                   | `orchbee:file-overlay:preview-tabs:v1`                                  |
 | What the editor's display toggles chose               | Global                                   | `orchbee:code-editor:display:v1`                                        |
 | Commit messages and their history                     | Per Workspace and repository             | `orchbee:source-control:commit-inputs:v1`                               |
 | Closed repositories                                   | Per Workspace                            | `orchbee:source-control:view-state:v1`                                  |
@@ -144,7 +145,7 @@ A terminal-replacing event is one of: the terminal area starts showing another T
 
 ## File tabs
 
-- The model is VS Code's single editor group: one ordered row; at most one preview tab, italic, replaced by the next preview open and pinned by double-click, by editing, or by Keep Open; sticky tabs as a prefix; MRU order for quick switch; a reopen stack of `20`; every close variant (close, others, to the right, saved, all). Defaults are VS Code's `workbench.editor.*` values.
+- The model is VS Code's single editor group: one ordered row; at most one preview tab, italic, replaced by the next preview open and pinned by double-click, by editing, or by Keep Open, and none once Enable Preview Editors is off; sticky tabs as a prefix; MRU order for quick switch; a reopen stack of `20`; every close variant (close, others, to the right, saved, all). Defaults are VS Code's `workbench.editor.*` values.
 
 | Kind                       | Content                                                                                                    | Batch |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------- | ----- |

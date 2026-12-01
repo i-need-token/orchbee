@@ -18,6 +18,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.actions.compareWithSaved': '将活动文件与已保存的文件进行比较',
 	'fileOverlay.actions.copyActivePath': '复制活动文件的路径',
 	'fileOverlay.actions.copyActiveRelativePath': '复制活动文件的相对路径',
+	'fileOverlay.actions.enablePreviewEditors': '启用预览编辑器',
 	'fileOverlay.actions.expand': '展开',
 	'fileOverlay.actions.expandAllDiffs': '展开所有差异',
 	'fileOverlay.actions.focusFileList': '聚焦文件列表',

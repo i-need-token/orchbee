@@ -49,7 +49,8 @@ type FileOverlayRowMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.goToFile
 	| typeof WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab
-	| typeof WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs;
+	| typeof WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs
+	| typeof WORKBENCH_ACTION_IDS.toggleFileOverlayPreviewTabs;
 
 type FileOverlayMenuItem =
 	| {
@@ -284,6 +285,16 @@ const FILE_OVERLAY_TITLE_MENU: {
 				},
 			],
 		},
+		{
+			id: '7_settings',
+			items: [
+				{
+					actionId: WORKBENCH_ACTION_IDS.toggleFileOverlayPreviewTabs,
+					label: fileOverlayMessages.enablePreviewEditors,
+					target: 'row',
+				},
+			],
+		},
 	],
 };
 
@@ -312,7 +323,8 @@ interface FileOverlayMenuOptions {
 
 /**
  * An item as its menu offers it now, greyed where its Action is disabled, as VS Code shows an item
- * whose precondition fails; null while its Action is hidden or not registered.
+ * whose precondition fails, and checked or not where the Action toggles; null while its Action is
+ * hidden or not registered.
  */
 function commandOf(
 	item: FileOverlayMenuItem,
@@ -330,6 +342,7 @@ function commandOf(
 ): FileOverlayMenuCommand | null {
 	const invocation = { scope, source };
 	let offer: {
+		readonly checked: boolean | undefined;
 		readonly disabled: boolean;
 		readonly run: () => void;
 		readonly values: ActionMessageDescriptor['values'];
@@ -340,6 +353,7 @@ function commandOf(
 		const resolved = typedRuntime.resolveAction(item.actionId, input, invocation);
 		if (resolved !== null && resolved.availability.kind !== 'hidden') {
 			offer = {
+				checked: resolved.availability.checked,
 				disabled: resolved.availability.kind === 'disabled',
 				run: () => report(source, () => typedRuntime.execute(item.actionId, input, invocation)),
 				values: resolved.descriptor.title.values,
@@ -349,6 +363,7 @@ function commandOf(
 		const resolved = typedRuntime.resolveAction(item.actionId, undefined, invocation);
 		if (resolved !== null && resolved.availability.kind !== 'hidden') {
 			offer = {
+				checked: resolved.availability.checked,
 				disabled: resolved.availability.kind === 'disabled',
 				run: () => report(source, () => typedRuntime.execute(item.actionId, undefined, invocation)),
 				values: resolved.descriptor.title.values,
@@ -358,6 +373,7 @@ function commandOf(
 	return offer === null
 		? null
 		: {
+				checked: offer.checked,
 				disabled: offer.disabled,
 				id: item.actionId,
 				kind: 'command',

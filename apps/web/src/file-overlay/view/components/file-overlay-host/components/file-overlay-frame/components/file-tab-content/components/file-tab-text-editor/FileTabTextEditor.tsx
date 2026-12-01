@@ -19,6 +19,7 @@ import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostContents,
 	useFileOverlayHostFocusRequest,
+	useFileOverlayHostStore,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabQuickDiffVersions } from '../../hooks/useFileTabQuickDiffVersions';
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
@@ -78,11 +79,12 @@ export function FileTabTextEditor({
 	const changes = useFileOverlayHostChanges();
 	const commands = useFileOverlayHostCommands();
 	const focusRequest = useFileOverlayHostFocusRequest();
+	const preview = useFileOverlayHostStore((state) => state.tabs.previewId === tabId);
 	// VS Code opens the file it created as a tab that stays, with the keys.
 	const createFile = useMemoizedFn(() => {
 		void document.createFile().then((there) => {
 			if (!there) return;
-			commands.keepTab(tabId, 'button');
+			if (preview) commands.keepTab(tabId, 'button');
 			focusRequest.ask();
 		});
 	});

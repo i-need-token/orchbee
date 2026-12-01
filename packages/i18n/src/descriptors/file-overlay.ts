@@ -127,6 +127,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.emptyHint',
 		'Hint in a new file that is empty plain text. Keep the tags: language starts Change Language Mode, whose keys follow it, and dismiss never shows the hint again',
 	),
+	enablePreviewEditors: message(
+		'fileOverlay.actions.enablePreviewEditors',
+		'Action, and its checked item in the file overlay’s More Actions, that lets a file open in preview, in a tab that the next file opened in preview replaces; while it is off every file keeps its tab. VS Code calls a file open in a tab an editor.',
+	),
 	expand: message(
 		'fileOverlay.actions.expand',
 		'Label of the button at the end of the file overlay’s tab row that widens the overlay to the whole window.',

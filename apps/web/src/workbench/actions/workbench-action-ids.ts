@@ -105,6 +105,7 @@ export const WORKBENCH_ACTION_IDS = {
 	toggleFileBar: 'workbench.file-bar.toggle',
 	toggleFileBarPosition: 'workbench.file-bar.toggle-position',
 	toggleFileOverlayFull: 'file-overlay.tier.toggle-full',
+	toggleFileOverlayPreviewTabs: 'file-overlay.preview-tabs.toggle',
 	acceptFileOverlayLocalChanges: 'file-overlay.conflict.accept-local',
 	revertFileOverlayLocalChanges: 'file-overlay.conflict.revert-local',
 	closeFileOverlay: 'file-overlay.overlay.close',
@@ -459,6 +460,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.toggleFileBar]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.toggleFileBarPosition]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.toggleFileOverlayFull]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.toggleFileOverlayPreviewTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.acceptFileOverlayLocalChanges]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeFileOverlay]: ActionSignature<void>;

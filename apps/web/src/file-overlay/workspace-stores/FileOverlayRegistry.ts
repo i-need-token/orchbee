@@ -5,8 +5,10 @@ import type { FileRecordStorage } from '../../file-session';
 import {
 	createFileOverlayState,
 	forgetFileOverlayTabs,
+	readFileOverlayPreviews,
 	readFileOverlayTabs,
 	transitionFileOverlay,
+	writeFileOverlayPreviews,
 	writeFileOverlayTabs,
 	type FileOverlayEffect,
 	type FileOverlayEvent,
@@ -61,6 +63,7 @@ const NO_EFFECTS: readonly FileOverlayEffect[] = [];
 function createFileOverlayStore(
 	initial: FileOverlayState,
 	positions: FileTabPositions | null,
+	previewsEnabled: () => boolean,
 ): FileOverlayStore {
 	const state = createStore<FileOverlayState>()(() => initial);
 	const history = new FileTabHistory(initial.tabs);
@@ -71,7 +74,12 @@ function createFileOverlayStore(
 	return {
 		dispatch: (event) => {
 			const before = state.getState();
-			const transition = transitionFileOverlay(before, event);
+			const transition = transitionFileOverlay(
+				before,
+				event.type === 'file-opened' && event.preview && !previewsEnabled()
+					? { ...event, preview: false }
+					: event,
+			);
 			state.setState(transition.state, true);
 			if (transition.state.tabs.tabs !== before.tabs.tabs) {
 				openings.retain(new Set(transition.state.tabs.tabs.map((tab) => tab.id)));
@@ -83,6 +91,12 @@ function createFileOverlayStore(
 		positions,
 		state,
 	};
+}
+
+/** Keeps the tab in preview open, if there is one. */
+function keepPreviewTab(store: FileOverlayStore): void {
+	const { previewId } = store.state.getState().tabs;
+	if (previewId !== null) store.dispatch({ id: previewId, type: 'tab-kept' });
 }
 
 function filePositionsOf(
@@ -105,6 +119,7 @@ export class FileOverlayRegistry {
 	/** The Workspaces the window listed last, whose disappearance drops what the device keeps. */
 	private listed: ReadonlySet<string> = new Set();
 	private leftExpandOffered: boolean;
+	private previews: boolean;
 	private shown: FileOverlayTerminalView | null = null;
 	private readonly storage: FileRecordStorage | undefined;
 	private readonly stores = new Map<string, FileOverlayStore>();
@@ -112,8 +127,23 @@ export class FileOverlayRegistry {
 
 	public constructor(leftExpandOffered: boolean, storage?: FileRecordStorage) {
 		this.leftExpandOffered = leftExpandOffered;
+		this.previews = readFileOverlayPreviews(storage);
 		this.storage = storage;
 	}
+
+	/** Whether files can open in preview, VS Code's Enable Preview Editors. */
+	public readonly previewsEnabled = (): boolean => this.previews;
+
+	/**
+	 * Lets files open in preview or not, which this device keeps. Once they do not, every open keeps
+	 * its tab, and the tabs in preview stay too, as VS Code pins its preview editors.
+	 */
+	public readonly setPreviewsEnabled = (enabled: boolean): void => {
+		this.previews = enabled;
+		writeFileOverlayPreviews(this.storage, enabled);
+		if (enabled) return;
+		for (const store of this.stores.values()) keepPreviewTab(store);
+	};
 
 	public store(workspaceId: string): FileOverlayStore {
 		let store = this.stores.get(workspaceId);
@@ -122,7 +152,9 @@ export class FileOverlayRegistry {
 			store = createFileOverlayStore(
 				restored ?? createFileOverlayState(this.leftExpandOffered),
 				filePositionsOf(this.storage, workspaceId),
+				this.previewsEnabled,
 			);
+			if (!this.previews) keepPreviewTab(store);
 			store.state.subscribe((state, previous) => {
 				writeFileOverlayTabs(this.storage, workspaceId, state, previous);
 				if (state.tabs.tabs === previous.tabs.tabs) return;

@@ -43,6 +43,7 @@ export {
 	writeFileOverlayPipPosition,
 } from './file-overlay-pip-storage';
 export type { FileOverlayPipStorage } from './file-overlay-pip-storage';
+export { readFileOverlayPreviews, writeFileOverlayPreviews } from './file-overlay-preview-storage';
 export type { FileOverlayNarrowTier } from './overlay-mode';
 export { fileComparisonDescriptions, fileTabLabels, splitFileTabPath } from './file-tab-labels';
 export type { FileComparisonTab } from './file-tab-labels';

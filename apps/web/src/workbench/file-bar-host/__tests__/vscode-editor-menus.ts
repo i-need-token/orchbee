@@ -550,9 +550,10 @@ export const VSCODE_EDITOR_TITLE: readonly VSCodeMenuItem[] = [
 	{
 		command: 'workbench.action.toggleKeepEditors',
 		group: '7_settings',
-		orchbee: { kind: 'excluded', reason: 'Editor settings' },
+		orchbee: { action: 'file-overlay.preview-tabs.toggle', kind: 'offered' },
 		order: 10,
 		title: 'Enable Preview Editors',
+		when: { not: { key: 'editorPartModal' } },
 	},
 	{
 		command: 'workbench.action.toggleMaximizeEditorGroup',

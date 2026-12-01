@@ -16,6 +16,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.compareWithSaved': 'Compare Active File with Saved',
 	'fileOverlay.actions.copyActivePath': 'Copy Path of Active File',
 	'fileOverlay.actions.copyActiveRelativePath': 'Copy Relative Path of Active File',
+	'fileOverlay.actions.enablePreviewEditors': 'Enable Preview Editors',
 	'fileOverlay.actions.expand': 'Expand',
 	'fileOverlay.actions.expandAllDiffs': 'Expand All Diffs',
 	'fileOverlay.actions.focusFileList': 'Focus File List',
