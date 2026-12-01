@@ -579,11 +579,7 @@ const STATUS_KIND: &str = if cfg!(windows) {
 
 fn completed(frame: &TerminalTextFrame, run_id: &str) -> Option<TerminalObservedCommand> {
     let command = frame.command_observation?.command?;
-    let text = command
-        .id
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+    let text = crate::hex::encode(&command.id);
     (command.completed && text == run_id).then_some(command)
 }
 

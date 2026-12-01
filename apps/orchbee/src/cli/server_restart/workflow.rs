@@ -227,11 +227,7 @@ impl Start {
             configuration: settings.device,
             explicit: settings.explicit,
             reservation,
-            ticket: reservation
-                .ticket
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect(),
+            ticket: crate::hex::encode(&reservation.ticket),
         })
     }
 

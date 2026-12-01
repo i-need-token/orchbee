@@ -2221,12 +2221,7 @@ fn classify_read(error: SnapshotReadError) -> Failure {
 fn fresh_request_id() -> Result<String, Failure> {
     let mut bytes = [0_u8; 16];
     getrandom::fill(&mut bytes).map_err(|_| Failure::new(FailureKind::InternalFailure))?;
-    let mut text = String::with_capacity(32);
-    for byte in bytes {
-        use std::fmt::Write;
-        let _ = write!(text, "{byte:02x}");
-    }
-    Ok(text)
+    Ok(crate::hex::encode(&bytes))
 }
 
 pub(crate) fn request_id() -> Result<orchbee_workbench_protocol::WorkbenchRequestId, Failure> {

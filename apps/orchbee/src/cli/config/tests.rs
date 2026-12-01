@@ -144,11 +144,7 @@ fn non_utf8_paths_encode_as_path_bytes_hex() {
     let raw = std::ffi::OsStr::from_bytes(b"/tmp/\xff\xfe");
     let (key, value) = crate::native_path::detail(Path::new(raw));
     assert_eq!(key, "pathBytesHex");
-    let hex: String = raw
-        .as_bytes()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let hex = crate::hex::encode(raw.as_bytes());
     assert_eq!(value, json!(hex));
 
     // The same field lands in check details when the base itself is

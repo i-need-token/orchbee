@@ -84,7 +84,7 @@ fn connect(
         std::fs::set_permissions(&endpoint, std::fs::Permissions::from_mode(0o600))
             .map_err(|error| ("endpoint", error))?;
     }
-    let ticket = hex(ticket);
+    let ticket = crate::hex::encode(&ticket);
     let arguments = [
         OsStr::new("--runtime-directory"),
         session.runtime_directory().as_os_str(),
@@ -140,9 +140,4 @@ fn fresh() -> io::Result<[u8; 16]> {
         return Err(io::ErrorKind::Other.into());
     }
     Ok(bytes)
-}
-
-/// `bytes` as lowercase hexadecimal digits, as a Worker reads its ticket.
-fn hex(bytes: [u8; 16]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

@@ -136,10 +136,7 @@ impl Raise {
     }
 }
 
-/// Lowercase hexadecimal digits of `bytes`.
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
+pub(crate) use crate::hex::encode as hex;
 
 /// The 16 bytes 32 lowercase hexadecimal digits spell.
 pub(crate) fn unhex(text: &str) -> Option<[u8; TICKET_BYTES]> {

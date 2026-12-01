@@ -12,15 +12,7 @@ pub(super) fn detail(path: &Path) -> (String, Value) {
         Some(text) => ("path".to_owned(), json!(text)),
         None => {
             use std::os::unix::ffi::OsStrExt;
-            let hex: String =
-                path.as_os_str()
-                    .as_bytes()
-                    .iter()
-                    .fold(String::new(), |mut output, byte| {
-                        use std::fmt::Write;
-                        let _ = write!(output, "{byte:02x}");
-                        output
-                    });
+            let hex = crate::hex::encode(path.as_os_str().as_bytes());
             ("pathBytesHex".to_owned(), json!(hex))
         }
     }

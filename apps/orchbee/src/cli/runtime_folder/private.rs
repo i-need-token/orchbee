@@ -170,11 +170,10 @@ fn collect_at(
                         json!(if stopped { "stopped" } else { "active" }),
                     );
                     if let ActivationState::Stopped { request_id } = state {
-                        let identity: String = request_id
-                            .iter()
-                            .map(|byte| format!("{byte:02x}"))
-                            .collect();
-                        result.insert("stopRequestId".to_owned(), json!(identity));
+                        result.insert(
+                            "stopRequestId".to_owned(),
+                            json!(crate::hex::encode(&request_id)),
+                        );
                     }
                     result
                 }

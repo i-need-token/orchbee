@@ -57,10 +57,7 @@ pub(crate) fn run(command: &ServerStopCommand, format: OutputFormat, locale: Loc
 }
 
 fn id_text(id: StopId) -> String {
-    id.bytes()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    crate::hex::encode(&id.bytes())
 }
 
 fn emit(
