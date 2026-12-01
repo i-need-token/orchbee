@@ -9,6 +9,7 @@ const WORKSPACE = 'workspace-1';
 const LIMIT = 1024 * 1024;
 const COMMIT: GitMutation = {
 	all: 'none',
+	allowEmpty: false,
 	amend: false,
 	message: { kind: 'text', text: 'Fix' },
 	noVerify: false,

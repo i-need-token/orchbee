@@ -1242,7 +1242,8 @@ function registerRowActions(
 							changes.some(({ group }) => group === 'workingTree'),
 					),
 				handler: {
-					execute: (context, { changes }) => ignore(context, currentChanges(changes, 'workingTree')),
+					execute: (context, { changes }) =>
+						ignore(context, currentChanges(changes, 'workingTree')),
 				},
 				// VS Code parity: git.ignore.
 				id: SCM_ROW_ACTION_IDS.ignore,

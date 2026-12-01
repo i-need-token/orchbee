@@ -70,7 +70,8 @@ export function scmRemoteCommands(
 	const tellNoPushRemote = (repository: string): ActionResult<void> =>
 		git.offer(repository, sourceControlMessages.remotePushNoRemotes, {
 			button: sourceControlMessages.remoteAddButton,
-			kind: 'add-remote',
+			command: { kind: 'add-remote' },
+			severity: 'warning',
 		});
 
 	/** VS Code's pick of where a branch goes, which can add a remote for it. */

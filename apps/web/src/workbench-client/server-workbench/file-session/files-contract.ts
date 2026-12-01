@@ -747,6 +747,7 @@ const otherFormSchema = z
 	.transform(() => undefined);
 const commitFields = {
 	all: z.enum(['all', 'none', 'tracked']),
+	allowEmpty: flagSchema,
 	amend: z.boolean(),
 	noVerify: z.boolean(),
 	op: z.literal('git.commit'),

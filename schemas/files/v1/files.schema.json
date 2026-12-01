@@ -818,6 +818,10 @@
 						"noVerify": {
 							"type": "boolean"
 						},
+						"allowEmpty": {
+							"description": "Commit without a change too; absent means false.",
+							"type": "boolean"
+						},
 						"message": {
 							"type": "string",
 							"maxLength": 16384,
@@ -865,6 +869,10 @@
 							"enum": ["none", "tracked", "all"]
 						},
 						"noVerify": {
+							"type": "boolean"
+						},
+						"allowEmpty": {
+							"description": "Commit without a change too; absent means false.",
 							"type": "boolean"
 						},
 						"editor": {

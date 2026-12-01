@@ -163,6 +163,7 @@ export const enUSSourceControlMessages = {
 	'sourceControl.checkout.tooltip': '{head}, Checkout Branch/Tag…',
 	'sourceControl.closedRepositories.placeholder': 'Pick a repository to reopen',
 	'sourceControl.closedRepositories.title': 'Reopen Closed Repositories',
+	'sourceControl.commit.empty': 'Create Empty Commit',
 	'sourceControl.commit.messageAccept': 'Commit',
 	'sourceControl.commit.messageDiscard': 'Cancel',
 	'sourceControl.commit.noChanges': 'There are no changes to commit.',

@@ -58,6 +58,7 @@ pub(super) struct Commit {
     pub(super) signoff: bool,
     pub(super) all: CommitAll,
     pub(super) no_verify: bool,
+    pub(super) allow_empty: bool,
 }
 
 /// One `git.clean` answer: the path, and why it stayed when it did.
@@ -370,6 +371,9 @@ fn commit_arguments(commit: &Commit) -> (Vec<&'static str>, Vec<u8>) {
     }
     if commit.signoff {
         arguments.push("--signoff");
+    }
+    if commit.allow_empty {
+        arguments.push("--allow-empty");
     }
     if commit.no_verify {
         arguments.push("--no-verify");

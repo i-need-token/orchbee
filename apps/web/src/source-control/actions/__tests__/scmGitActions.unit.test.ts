@@ -69,6 +69,7 @@ describe('committing', () => {
 		expect(ran()).toEqual([
 			{
 				all: 'none',
+				allowEmpty: false,
 				amend: false,
 				message: { kind: 'text', text: 'feat: x' },
 				noVerify: false,

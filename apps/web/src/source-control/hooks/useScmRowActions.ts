@@ -2,11 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type {
-	DesktopLocalFileHost,
-	FileResource,
-	FileWorkspaceSession,
-} from '../../file-session';
+import type { DesktopLocalFileHost, FileResource, FileWorkspaceSession } from '../../file-session';
 import { scmRowActions, type ScmRowCommands } from '../actions/scmRowActions';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import type {

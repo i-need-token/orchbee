@@ -12,7 +12,7 @@ import {
 	type GitRepositorySummary,
 } from '../../file-session';
 import { readGitRefs, type GitRefs } from '../model/readGitRefs';
-import type { ScmGitCommandKind } from '../model/scm-git-command';
+import type { ScmGitCommand } from '../model/scm-git-command';
 import { scmRemoteOperationsOf } from '../model/scmRemoteOperationsOf';
 import type { ScmLocalActivity, SourceControlModel } from '../model/SourceControlModel';
 import type {
@@ -50,7 +50,7 @@ interface ScmGitCommandContextOptions {
 	readonly questions: SourceControlQuestions;
 	readonly quickInput: SourceControlQuickInput;
 	/** Runs another Git command of a repository, which a notice offered. */
-	readonly runCommand: (repository: string, kind: ScmGitCommandKind) => void;
+	readonly runCommand: (repository: string, command: ScmGitCommand) => void;
 	readonly session: FileWorkspaceSession;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
 	/** Null where the Workspace's machine has no worktree flows. */
@@ -119,7 +119,7 @@ export class ScmGitCommandContext {
 	readonly worktrees: SourceControlWorktrees | null;
 	readonly #notifications: SourceControlNotifications;
 	readonly #questions: SourceControlQuestions;
-	readonly #runCommand: (repository: string, kind: ScmGitCommandKind) => void;
+	readonly #runCommand: (repository: string, command: ScmGitCommand) => void;
 	/** How many of each activity this window runs in each repository, which its controls show. */
 	readonly #running = new Map<string, Record<ScmCountedActivity, number>>();
 
@@ -157,20 +157,28 @@ export class ScmGitCommandContext {
 		return SCM_GIT_UNCHANGED;
 	}
 
-	/** Warns, with a button that runs another command of the repository. */
+	/** Tells something, with a button that runs another command of the repository. */
 	offer(
 		repository: string,
 		message: MessageDescriptor,
-		{ button, kind }: { readonly button: MessageDescriptor; readonly kind: ScmGitCommandKind },
+		{
+			button,
+			command,
+			severity,
+		}: {
+			readonly button: MessageDescriptor;
+			readonly command: ScmGitCommand;
+			readonly severity: 'info' | 'warning';
+		},
 	): ActionResult<void> {
 		void this.#notifications
 			.notify({
 				buttons: [this.intl.formatMessage(button)],
 				message: this.intl.formatMessage(message),
-				severity: 'warning',
+				severity,
 			})
 			.then((answer) => {
-				if (answer.kind === 'chosen') this.#runCommand(repository, kind);
+				if (answer.kind === 'chosen') this.#runCommand(repository, command);
 			});
 		return SCM_GIT_UNCHANGED;
 	}

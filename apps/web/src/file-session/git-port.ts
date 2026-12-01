@@ -243,6 +243,8 @@ export type GitMutation =
 	  }
 	| {
 			readonly all: 'all' | 'none' | 'tracked';
+			/** Commits without a change too. */
+			readonly allowEmpty: boolean;
 			readonly amend: boolean;
 			/** The message, or `editor` to write it in a `COMMIT_EDITMSG` tab through the relay. */
 			readonly message:

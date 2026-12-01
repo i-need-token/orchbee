@@ -358,6 +358,7 @@ impl Service {
             signoff: request.signoff,
             all: request.all,
             no_verify: request.no_verify,
+            allow_empty: request.allow_empty,
         });
         self.mutate(
             call,

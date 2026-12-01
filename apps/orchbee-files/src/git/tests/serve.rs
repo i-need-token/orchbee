@@ -409,6 +409,7 @@ fn an_editor_prompt_opens_only_for_a_file_in_its_repository_git_directories() {
             signoff: false,
             all: CommitAll::None,
             no_verify: false,
+            allow_empty: false,
         },
     );
     let deadline = Instant::now() + WAIT;

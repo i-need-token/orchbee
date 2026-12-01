@@ -274,6 +274,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.actions.commitAllSigned',
 		'Action that stages every change and commits with a Signed-off-by line.',
 	),
+	commitEmpty: message(
+		'sourceControl.commit.empty',
+		'Button of the notice that nothing changed, and its Action, that commits anyway.',
+	),
 	commitMenu: message(
 		'sourceControl.menu.commit',
 		'Submenu of More Actions with the commands that commit.',

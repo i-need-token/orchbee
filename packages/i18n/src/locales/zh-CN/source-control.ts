@@ -162,6 +162,7 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.checkout.tooltip': '{head}，签出分支/标签…',
 	'sourceControl.closedRepositories.placeholder': '选择要重新打开的仓库',
 	'sourceControl.closedRepositories.title': '重新打开已关闭的仓库',
+	'sourceControl.commit.empty': '创建空提交',
 	'sourceControl.commit.messageAccept': '提交',
 	'sourceControl.commit.messageDiscard': '取消',
 	'sourceControl.commit.noChanges': '没有要提交的更改。',

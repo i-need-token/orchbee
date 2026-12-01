@@ -501,6 +501,7 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 				const operation = FILES_OPERATIONS['git.commit'];
 				const request = {
 					all: mutation.all,
+					allowEmpty: mutation.allowEmpty,
 					amend: mutation.amend,
 					noVerify: mutation.noVerify,
 					op: 'git.commit',

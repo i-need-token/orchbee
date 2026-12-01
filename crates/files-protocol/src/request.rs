@@ -1015,6 +1015,8 @@ pub struct GitCommit {
     pub all: CommitAll,
     /// Skip the commit hooks.
     pub no_verify: bool,
+    /// Commit without a change too.
+    pub allow_empty: bool,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -1035,6 +1037,8 @@ struct WireGitCommit {
     signoff: bool,
     all: CommitAll,
     no_verify: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    allow_empty: bool,
 }
 
 impl TryFrom<WireGitCommit> for GitCommit {
@@ -1055,6 +1059,7 @@ impl TryFrom<WireGitCommit> for GitCommit {
             signoff: wire.signoff,
             all: wire.all,
             no_verify: wire.no_verify,
+            allow_empty: wire.allow_empty,
         })
     }
 }
@@ -1075,6 +1080,7 @@ impl From<GitCommit> for WireGitCommit {
             signoff: commit.signoff,
             all: commit.all,
             no_verify: commit.no_verify,
+            allow_empty: commit.allow_empty,
         }
     }
 }

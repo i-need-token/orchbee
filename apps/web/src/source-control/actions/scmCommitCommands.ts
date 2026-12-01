@@ -24,6 +24,8 @@ const UNSAVED = {
 interface ScmCommitOptions {
 	readonly all?: boolean | undefined;
 	readonly amend?: boolean | undefined;
+	/** Commits though nothing changed, without the questions that decide what to commit. */
+	readonly empty?: boolean | undefined;
 	readonly post?: ScmPostCommit | undefined;
 	readonly signoff?: boolean | undefined;
 }
@@ -39,13 +41,18 @@ type ScmCommitCommandKind =
 	| 'commit-staged-signed'
 	| 'restore-commit-template';
 
-interface ScmCommitCommands extends Readonly<Record<ScmCommitCommandKind, ScmGitCommandRun>> {
-	readonly commit: (
-		context: ActionExecutionContext,
-		repository: string,
-		post: ScmPostCommit | undefined,
-	) => Promise<ActionResult<void>>;
-}
+/** The commits that a button chooses more of: what runs after, and for an empty one its sign-off. */
+type ScmChosenCommitKind = 'commit' | 'commit-empty';
+
+type ScmChosenCommitRun = (
+	context: ActionExecutionContext,
+	repository: string,
+	chosen: Pick<ScmCommitOptions, 'post' | 'signoff'>,
+) => Promise<ActionResult<void>>;
+
+type ScmCommitCommands = Readonly<
+	Record<ScmChosenCommitKind, ScmChosenCommitRun> & Record<ScmCommitCommandKind, ScmGitCommandRun>
+>;
 
 /** VS Code's commands that commit and that fill the commit input. */
 export function scmCommitCommands(
@@ -95,8 +102,9 @@ export function scmCommitCommands(
 	 * VS Code's `commitWithAnyInput` with its default settings: it asks about files with unsaved
 	 * text, and stages again what it saved of the staged ones; with nothing staged, smart commit
 	 * stages every change, after its question unless `git.enable_smart_commit` is on; with nothing to
-	 * commit it says so; an empty input leaves the message to Git's editor, a tab of the overlay,
-	 * which an amend starts with the last one, apart from a rebase, which keeps the commit's own.
+	 * commit it says so and offers to commit that; an empty input leaves the message to Git's editor,
+	 * a tab of the overlay, which an amend starts with the last one, apart from a rebase, which keeps
+	 * the commit's own.
 	 * After the commit the input starts over, and the post-commit command runs: the one asked for,
 	 * else the one the button remembers. A rebase continues without one, as VS Code's `rebaseCommit`
 	 * does.
@@ -104,7 +112,7 @@ export function scmCommitCommands(
 	const commit = async (
 		context: ActionExecutionContext,
 		repository: string,
-		{ all = false, amend = false, post, signoff = false }: ScmCommitOptions,
+		{ all = false, amend = false, empty = false, post, signoff = false }: ScmCommitOptions,
 	): Promise<ActionResult<void>> => {
 		const summary = git.summaryOf(repository);
 		if (summary === null) return SCM_GIT_UNCHANGED;
@@ -116,13 +124,16 @@ export function scmCommitCommands(
 		const noUnstaged = counts.workingTree + counts.untracked === 0;
 		// A merge or rebase continues as it is when its only unstaged changes are untracked files.
 		const continuesUnstaged = (merging || rebasing) && counts.workingTree === 0;
-		const unsaved = await git.settleUnsaved(context, repository, UNSAVED);
+		const unsaved = empty
+			? ({ kind: 'kept' } as const)
+			: await git.settleUnsaved(context, repository, UNSAVED);
 		if (unsaved.kind === 'stopped') return SCM_GIT_CANCELLED;
 		const saved = unsaved.kind === 'saved' ? unsaved.paths : [];
 		// With nothing staged, VS Code stages every change once it saved the files.
 		const savedAll = noStaged && saved.length > 0;
-		let smartCommit = settings.enableSmartCommit || savedAll;
-		if (!noUnstaged && noStaged && !smartCommit && !all && !amend && !continuesUnstaged) {
+		let smartCommit = !empty && (settings.enableSmartCommit || savedAll);
+		const asksSmartCommit = !noUnstaged && noStaged && !smartCommit && !all && !amend && !empty;
+		if (asksSmartCommit && !continuesUnstaged) {
 			if (!settings.suggestSmartCommit) return SCM_GIT_UNCHANGED;
 			const staged = await askSmartCommit(context.signal);
 			if (staged === null) return SCM_GIT_CANCELLED;
@@ -130,8 +141,12 @@ export function scmCommitCommands(
 		}
 		const stageAll = all || (smartCommit && noStaged);
 		const nothing = (noStaged && noUnstaged && !savedAll) || (!stageAll && noStaged);
-		if (nothing && !amend && !merging && !rebasing) {
-			return git.tell(sourceControlMessages.commitNoChanges, 'info');
+		if (nothing && !amend && !empty && !merging && !rebasing) {
+			return git.offer(repository, sourceControlMessages.commitNoChanges, {
+				button: sourceControlMessages.commitEmpty,
+				command: { kind: 'commit-empty', post, signoff },
+				severity: 'info',
+			});
 		}
 		const input = model.input(repository);
 		const text = input.value;
@@ -141,6 +156,7 @@ export function scmCommitCommands(
 		context.markCommitted();
 		const mutation = {
 			all: stageAll ? 'all' : 'none',
+			allowEmpty: empty,
 			amend,
 			message: editor ? ({ kind: 'editor' } as const) : ({ kind: 'text', text } as const),
 			noVerify: false,
@@ -189,11 +205,13 @@ export function scmCommitCommands(
 	};
 
 	return {
-		commit: (context, repository, post) => commit(context, repository, { post }),
+		commit,
 		'commit-all': committing({ all: true }),
 		'commit-all-amend': committing({ all: true, amend: true }),
 		'commit-all-signed': committing({ all: true, signoff: true }),
 		'commit-amend': committing({ amend: true }),
+		'commit-empty': (context, repository, chosen) =>
+			commit(context, repository, { ...chosen, empty: true }),
 		'commit-signed': committing({ signoff: true }),
 		// As in VS Code, with nothing staged Commit Staged asks and stages as Commit does.
 		'commit-staged': committing({}),

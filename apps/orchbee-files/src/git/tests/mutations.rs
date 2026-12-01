@@ -164,6 +164,7 @@ fn commit_stages_what_all_asks_amends_and_continues_a_waiting_rebase() {
         signoff: false,
         all,
         no_verify: false,
+        allow_empty: false,
     };
     fixture.write("repo/tracked", "one");
     let first = commit(&repository, &text("first", CommitAll::All), &context).unwrap();

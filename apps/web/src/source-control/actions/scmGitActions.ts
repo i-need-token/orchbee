@@ -59,6 +59,7 @@ interface ScmGitActionInput {
 	/** What runs after a commit; absent, what the action button remembers, as for Accept Input. */
 	readonly post?: ScmPostCommit | undefined;
 	readonly repository: string;
+	readonly signoff?: boolean | undefined;
 }
 
 /** Every Git command takes the same input, so one signature stands for all of them. */
@@ -72,8 +73,13 @@ const GIT_INPUT = scmActionInput<ScmGitActionInput>(
 	z.object({
 		post: z.enum(['push', 'sync']).nullable().optional(),
 		repository: z.string().min(1),
+		signoff: z.boolean().optional(),
 	}),
 );
+
+function gitInput(repository: string, { post, signoff }: ScmGitCommand): ScmGitActionInput {
+	return { post, repository, signoff };
+}
 
 // A second press of the same command in a repository is turned away while the first runs, as VS
 // Code's button disables meanwhile; different commands queue in the backend, one write at a time.
@@ -133,8 +139,11 @@ function registerGitActions(
 				preview: true,
 				workspaceId: session.workspaceId,
 			}),
-		runCommand: (repository, kind) => {
-			typed.execute(scmGitActionId(kind), { repository }, { scope, source: 'button' });
+		runCommand: (repository, command) => {
+			typed.execute(scmGitActionId(command.kind), gitInput(repository, command), {
+				scope,
+				source: 'button',
+			});
 		},
 	});
 	const remotes = scmRemoteListCommands(git);
@@ -147,11 +156,14 @@ function registerGitActions(
 	const branches = scmBranchCommands(git);
 	const tags = scmTagCommands(git);
 	const worktreeRuns = scmWorktreeCommands(git);
-	const { commit, ...committing } = scmCommitCommands(git, remote);
+	const { commit, 'commit-empty': commitEmpty, ...committing } = scmCommitCommands(git, remote);
 	const refresh: ScmGitCommandRun = async (context, repository) =>
 		git.completed(await session.git.refresh(repository, context.signal));
 	const runs: Readonly<
-		Record<Exclude<ScmGitCommandKind, 'commit' | ScmWorktreeCommandKind>, ScmGitCommandRun>
+		Record<
+			Exclude<ScmGitCommandKind, 'commit' | 'commit-empty' | ScmWorktreeCommandKind>,
+			ScmGitCommandRun
+		>
 	> = {
 		...branches.runs,
 		...checkouts.runs,
@@ -221,8 +233,11 @@ function registerGitActions(
 			}),
 		);
 	const registrations = [
-		register('commit', (context, { post, repository }) =>
-			kept(() => commit(context, repository, post)),
+		register('commit', (context, { repository, ...chosen }) =>
+			kept(() => commit(context, repository, chosen)),
+		),
+		register('commit-empty', (context, { repository, ...chosen }) =>
+			kept(() => commitEmpty(context, repository, chosen)),
 		),
 	];
 	let kind: keyof typeof runs;
@@ -280,16 +295,12 @@ export function scmGitActions(runtime: ActionRuntime, scope: ActionScope): ScmGi
 	const typed = createTypedActionRuntime<ScmGitActionCatalog>(runtime);
 	const graph = createTypedActionRuntime<ScmGraphGitActionCatalog>(runtime);
 	const memory: ScmGitMemory = { confirmBranchPublish: true };
-	const input = (repository: string, { post }: ScmGitCommand): ScmGitActionInput => ({
-		post,
-		repository,
-	});
 	return {
 		commands: {
 			availability: (repository, command) => {
 				const resolved = typed.resolveAction(
 					scmGitActionId(command.kind),
-					input(repository, command),
+					gitInput(repository, command),
 					{ scope, source: 'menu' },
 				);
 				const kind = resolved?.availability.kind ?? 'hidden';
@@ -297,7 +308,10 @@ export function scmGitActions(runtime: ActionRuntime, scope: ActionScope): ScmGi
 			},
 			graph: scmGraphGitCommands(graph, scope),
 			run: (repository, command, source) =>
-				typed.execute(scmGitActionId(command.kind), input(repository, command), { scope, source }),
+				typed.execute(scmGitActionId(command.kind), gitInput(repository, command), {
+					scope,
+					source,
+				}),
 			title: (command) => SCM_GIT_COMMAND_TITLES[command.kind],
 		},
 		register: (options) => registerGitActions(runtime, { graph, typed }, scope, memory, options),

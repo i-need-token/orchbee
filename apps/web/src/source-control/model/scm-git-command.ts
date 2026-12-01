@@ -16,6 +16,7 @@ export const SCM_GIT_COMMAND_TITLES = {
 	'commit-all-amend': sourceControlMessages.commitAllAmend,
 	'commit-all-signed': sourceControlMessages.commitAllSigned,
 	'commit-amend': sourceControlMessages.buttonCommitAmend,
+	'commit-empty': sourceControlMessages.commitEmpty,
 	'commit-signed': sourceControlMessages.commitSigned,
 	'commit-staged': sourceControlMessages.commitStaged,
 	'commit-staged-amend': sourceControlMessages.commitStagedAmend,
@@ -97,6 +98,8 @@ export const SCM_GIT_HISTORY_COMMANDS: ReadonlySet<ScmGitCommandKind> = new Set(
 /** A Git command of a repository as the view's controls run it. */
 export interface ScmGitCommand {
 	readonly kind: ScmGitCommandKind;
-	/** What runs after a `commit`; absent, what the action button remembers. */
+	/** What runs after a `commit` or `commit-empty`; absent, what the action button remembers. */
 	readonly post?: ScmPostCommit | undefined;
+	/** Whether a `commit-empty` signs off. */
+	readonly signoff?: boolean | undefined;
 }

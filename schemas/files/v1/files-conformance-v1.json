@@ -1032,6 +1032,21 @@
 				}
 			},
 			{
+				"name": "git-commit-allow-empty",
+				"json": {
+					"op": "git.commit",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"message": "Rerun the checks",
+					"amend": false,
+					"signoff": false,
+					"all": "none",
+					"noVerify": false,
+					"allowEmpty": true
+				}
+			},
+			{
 				"name": "git-fetch-default",
 				"json": {
 					"op": "git.fetch",
