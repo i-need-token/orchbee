@@ -9,9 +9,9 @@ interface SearchFindOptions {
 	readonly find: SearchViewFindRequest | null;
 	/** Selects the next or previous match and opens it. */
 	readonly openMatch: (direction: 'next' | 'previous') => void;
-	readonly replaceBoxReference: React.RefObject<HTMLInputElement | null>;
+	readonly replaceBoxReference: React.RefObject<HTMLTextAreaElement | null>;
 	readonly search: FileTextSearch | null;
-	readonly searchBoxReference: React.RefObject<HTMLInputElement | null>;
+	readonly searchBoxReference: React.RefObject<HTMLTextAreaElement | null>;
 	/** Searches in the folders given as files to include, as Find in Folder asks. */
 	readonly searchInFolders: (includes: string) => void;
 	readonly session: FileWorkspaceSession | null;

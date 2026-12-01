@@ -15,7 +15,14 @@ import {
 	type FileTextQuery,
 	type FileTextSearchEnd,
 } from '../../../file-session';
-import { planTextSearch, searchRegexError, typedPatternDelay } from '../../model';
+import {
+	addSearched,
+	planTextSearch,
+	SEARCH_HISTORY_DELAY,
+	searchRegexError,
+	typedPatternDelay,
+	type SearchedBoxHistories,
+} from '../../model';
 import { searchOpenTexts, type FileSearchOpenText } from '../../text-search';
 import {
 	sameSearchEditorConfig,
@@ -56,7 +63,9 @@ interface SearchEditorState {
 /** A search editor while it shows. */
 interface SearchEditorShown {
 	/** The box that takes the keys; null while it does not show. */
-	readonly box: (target: Exclude<SearchEditorFocus, 'results'>) => HTMLInputElement | null;
+	readonly box: (
+		target: Exclude<SearchEditorFocus, 'results'>,
+	) => HTMLInputElement | HTMLTextAreaElement | null;
 	/** The editor of its results; null until it shows. */
 	readonly results: CodeEditorTextHandle | null;
 }
@@ -72,6 +81,8 @@ interface SearchEditorSearchOptions {
 }
 
 interface SearchEditorModelOptions {
+	/** What the boxes of the Workspace's search editors held before. */
+	readonly histories: SearchedBoxHistories;
 	/** Holds the Workspace's file session while the editor is open. */
 	readonly hold: FileSessionHold;
 	/** The open tabs' text of the Workspace, read as each search starts. */
@@ -119,6 +130,7 @@ const NOTHING_LEFT_OUT: FileTextSearchEnd = {
  * once it has them all, unless the boxes have changed by then.
  */
 export class SearchEditorModel {
+	readonly histories: SearchedBoxHistories;
 	readonly #hold: FileSessionHold;
 	readonly #listeners = new Set<() => void>();
 	readonly #openTexts: () => readonly FileSearchOpenText[];
@@ -136,6 +148,7 @@ export class SearchEditorModel {
 	#results: FileTabSearchResults | null = null;
 	#root: SearchEditorRoot | null = null;
 	#run: SearchEditorRun | null = null;
+	#searched: ReturnType<typeof setTimeout> | undefined;
 	#shown: SearchEditorShown | null = null;
 	#state: SearchEditorState;
 	#unwatch: (() => void) | null = null;
@@ -146,7 +159,8 @@ export class SearchEditorModel {
 		encode: (text) => writeSearchEditorFile(this.#config, text),
 	};
 
-	constructor({ hold, openTexts, search, texts }: SearchEditorModelOptions) {
+	constructor({ histories, hold, openTexts, search, texts }: SearchEditorModelOptions) {
+		this.histories = histories;
 		this.#config = search;
 		this.#hold = hold;
 		this.#openTexts = openTexts;
@@ -317,6 +331,7 @@ export class SearchEditorModel {
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
+		clearTimeout(this.#searched);
 		this.#dropAsked();
 		this.#stop();
 		this.#unwatch?.();
@@ -425,6 +440,10 @@ export class SearchEditorModel {
 	/** Runs one search, and answers whether its results show. */
 	async #search(): Promise<boolean> {
 		this.#stop();
+		clearTimeout(this.#searched);
+		this.#searched = setTimeout(() => {
+			addSearched(this.histories, this.#state.boxes);
+		}, SEARCH_HISTORY_DELAY);
 		this.#publish({ offersRun: false, progress: false });
 		const config = searchEditorConfig(this.#state.boxes);
 		if (this.#disposed || config.pattern === '') return false;

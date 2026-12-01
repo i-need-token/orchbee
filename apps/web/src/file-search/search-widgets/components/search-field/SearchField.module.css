@@ -7,6 +7,7 @@
 .root .box {
 	min-width: var(--ob-ref-space-0);
 	height: var(--ob-ref-size-control-sm);
+	background: none;
 	font: var(--ob-sys-typography-label-md);
 }
 
@@ -15,11 +16,63 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-.root[data-toggles='1'] .box {
+/* The text behind a box of several lines gives it its height: VS Code's 134px at most, seven lines,
+   past which it scrolls. */
+.growing {
+	display: grid;
+}
+
+.growing::after,
+.text {
+	box-sizing: border-box;
+	min-width: var(--ob-ref-space-0);
+	max-height: calc(7lh + 2 * var(--ob-ref-space-1));
+	grid-area: 1 / 1;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	font: var(--ob-sys-typography-label-md);
+	overflow-wrap: break-word;
+	white-space: pre-wrap;
+}
+
+.growing::after {
+	content: attr(data-value) ' ';
+	overflow: hidden;
+	visibility: hidden;
+}
+
+.text {
+	width: 100%;
+	margin: 0;
+	border-radius: var(--ob-ref-radius-ui-lg);
+	outline: none;
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	resize: none;
+	scrollbar-width: none;
+}
+
+.text::placeholder {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.text:focus-visible {
+	border-color: var(--ob-sys-color-border-focus);
+}
+
+.text[aria-invalid='true'] {
+	border-color: var(--ob-sys-color-status-danger);
+}
+
+.root[data-toggles='1'] .box,
+.root[data-toggles='1'] .text,
+.root[data-toggles='1'] .growing::after {
 	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-2));
 }
 
-.root[data-toggles='3'] .box {
+.root[data-toggles='3'] .box,
+.root[data-toggles='3'] .text,
+.root[data-toggles='3'] .growing::after {
 	padding-inline-end: calc(
 		3 * var(--ob-ref-size-control-xs) + 2 * var(--ob-ref-space-0-5) + var(--ob-ref-space-2)
 	);
@@ -36,4 +89,20 @@
 	display: flex;
 	gap: var(--ob-ref-space-0-5);
 	transform: translateY(-50%);
+}
+
+/* The toggles of a box of several lines stay on its first. */
+.root[data-multiline] .toggles {
+	inset-block-start: calc((var(--ob-ref-size-control-sm) - var(--ob-ref-size-control-xs)) / 2);
+	transform: none;
+}
+
+.liveRegion {
+	position: absolute;
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }

@@ -10,6 +10,7 @@ import { flushSync } from 'react-dom';
 
 import type { VirtualTreeModel } from '../../../virtual-tree';
 import type { TextSearchInput } from '../../model';
+import type { SearchBoxElement } from '../../search-widgets';
 import type { FileTextSearch, TextSearchReplaceBox } from '../../text-search';
 import type { SearchTreeItem } from '../types/search-tree-item';
 
@@ -77,9 +78,9 @@ interface SearchViewKeysOptions {
 	readonly model: VirtualTreeModel<string, SearchTreeItem> | null;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly replace: TextSearchReplaceBox;
-	readonly replaceBoxReference: React.RefObject<HTMLInputElement | null>;
+	readonly replaceBoxReference: React.RefObject<HTMLTextAreaElement | null>;
 	readonly search: FileTextSearch | null;
-	readonly searchBoxReference: React.RefObject<HTMLInputElement | null>;
+	readonly searchBoxReference: React.RefObject<HTMLTextAreaElement | null>;
 	readonly setDetailsShown: (shown: boolean) => void;
 	readonly treeReference: React.RefObject<HTMLDivElement | null>;
 }
@@ -93,7 +94,7 @@ interface SearchViewKeys {
 	readonly toggleDetails: () => void;
 }
 
-function focusBox(box: HTMLInputElement | null): void {
+function focusBox(box: SearchBoxElement | null): void {
 	box?.focus({ preventScroll: true });
 	box?.select();
 }

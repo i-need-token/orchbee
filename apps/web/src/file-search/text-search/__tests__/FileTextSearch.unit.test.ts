@@ -97,6 +97,7 @@ function textSearch(
 	undo: TextSearchUndo | null = null,
 ): FileTextSearch {
 	const search = new FileTextSearch({
+		dormant: false,
 		input: INPUT,
 		openTexts: () => openTexts,
 		replace: { pattern: '', preserveCase: false, shown: false },

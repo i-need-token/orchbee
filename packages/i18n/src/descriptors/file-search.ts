@@ -255,6 +255,10 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.view.clear',
 		'Title Action of the Search view that clears the results and the search text, as VS Code names it.',
 	),
+	viewClearedInput: message(
+		'fileSearch.view.clearedInput',
+		'What a screen reader hears as a key empties one of the search boxes.',
+	),
 	viewCollapseAll: message(
 		'fileSearch.view.collapseAll',
 		'Title Action of the Search view that collapses every file of the results, as VS Code names it.',
@@ -286,6 +290,10 @@ export const fileSearchMessages = defineMessages({
 	viewFolderRow: message(
 		'fileSearch.view.folderRow',
 		"Accessible name of a searched folder in the Search view's results, shown when matches also lie outside it, as VS Code words it.",
+	),
+	viewHistoryHint: message(
+		'fileSearch.view.historyHint',
+		'The placeholder of a search box that has focus, saying that the Up and Down keys go through what the box held before. {placeholder} is the placeholder it has otherwise.',
 	),
 	viewIncludes: message(
 		'fileSearch.view.includes',

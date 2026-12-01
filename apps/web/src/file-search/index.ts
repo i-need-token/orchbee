@@ -3,6 +3,7 @@ export {
 	FuzzyItemComparer,
 	prepareFuzzyQuery,
 	scoreFuzzyItem,
+	searchBoxHistories,
 	searchFolderIncludes,
 } from './model';
 export type { TextSearchSeed } from './model';

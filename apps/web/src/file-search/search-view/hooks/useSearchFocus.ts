@@ -16,7 +16,7 @@ interface SearchFocus {
  */
 export function useSearchFocus(
 	reference: React.Ref<SearchViewFocus> | undefined,
-	inputReference: React.RefObject<HTMLInputElement | null>,
+	inputReference: React.RefObject<HTMLTextAreaElement | null>,
 	treeReference: React.RefObject<HTMLDivElement | null>,
 	hasResults: boolean,
 ): SearchFocus {

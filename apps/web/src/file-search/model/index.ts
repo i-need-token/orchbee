@@ -21,6 +21,20 @@ export {
 	writeQuickOpenHistory,
 } from './quick-open-history-storage';
 export { resolveQuickOpenPath } from './resolveQuickOpenPath';
+export {
+	addSearched,
+	REPLACE_HISTORY_DELAY,
+	SEARCH_BOX_HISTORY_LIMIT,
+	SEARCH_HISTORY_DELAY,
+	searchBoxHistories,
+} from './search-box-history';
+export type {
+	SearchBoxHistories,
+	SearchBoxHistory,
+	SearchBoxTexts,
+	SearchedBoxHistories,
+	SearchHistoryBox,
+} from './search-box-history';
 export { compareSearchPaths } from './compareSearchPaths';
 export { describeFileFolder } from './describeFileFolder';
 export { searchFileTypeGlob, withSearchGlob } from './search-file-types';

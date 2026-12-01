@@ -57,7 +57,7 @@ interface SearchEditorKeysOptions {
 	readonly includesBoxReference: RefObject<HTMLInputElement | null>;
 	readonly model: SearchEditorModel;
 	readonly platform: KeyboardShortcutPlatform;
-	readonly searchBoxReference: RefObject<HTMLInputElement | null>;
+	readonly searchBoxReference: RefObject<HTMLTextAreaElement | null>;
 }
 
 interface SearchEditorKeys {

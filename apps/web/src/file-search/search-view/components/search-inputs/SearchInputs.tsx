@@ -2,7 +2,7 @@ import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Kbd, ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import { useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
-import type { TextSearchInput } from '../../../model';
+import type { SearchBoxHistories, SearchHistoryBox, TextSearchInput } from '../../../model';
 import {
 	SearchBox,
 	searchBoxKey,
@@ -11,6 +11,7 @@ import {
 	SearchField,
 	SearchPatternBoxes,
 	SearchToggle,
+	type SearchBoxElement,
 } from '../../../search-widgets';
 import type { TextSearchReplaceBox, TextSearchTrigger } from '../../../text-search';
 import styles from './SearchInputs.module.css';
@@ -22,6 +23,8 @@ interface SearchInputsProps {
 	readonly detailsShown: boolean;
 	/** Holds files to exclude, which the view's keys move to. */
 	readonly excludesBoxReference: RefObject<HTMLInputElement | null>;
+	/** What the boxes held before; undefined without a session, which keeps it. */
+	readonly histories: SearchBoxHistories | undefined;
 	/** Holds files to include, which the view's keys move to. */
 	readonly includesBoxReference: RefObject<HTMLInputElement | null>;
 	readonly input: TextSearchInput;
@@ -31,16 +34,16 @@ interface SearchInputsProps {
 	/** Whether Replace All replaces now: the replace box shows over results. */
 	readonly replaceAllEnabled: boolean;
 	/** Holds the replace box, which the view's keys move to. */
-	readonly replaceBoxReference: RefObject<HTMLInputElement | null>;
+	readonly replaceBoxReference: RefObject<HTMLTextAreaElement | null>;
 	/** Whether Toggle Replace shows: the Workspace's files can be written. */
 	readonly replaces: boolean;
 	/** Holds the search box, which a focus request selects. */
-	readonly searchBoxReference: RefObject<HTMLInputElement | null>;
+	readonly searchBoxReference: RefObject<HTMLTextAreaElement | null>;
 	/** VS Code's error under the search box: why its text could not be searched; null for none. */
 	readonly error: string | null;
 	readonly onChange: (input: TextSearchInput, trigger: TextSearchTrigger) => void;
 	readonly onDetailsToggle: () => void;
-	/** Escape in a box, which cancels a running search. */
+	/** Escape in a box other than the replace box, which cancels a running search. */
 	readonly onEscape: () => void;
 	/** The replace box or Preserve Case changed. */
 	readonly onReplaceChange: (replace: TextSearchReplaceBox) => void;
@@ -55,15 +58,17 @@ interface SearchInputsProps {
  * box it shows, with Preserve Case inside its end and Replace All after it; then Toggle Search
  * Details, which shows files to include and files to exclude, the latter with Use Exclude Settings
  * and Ignore Files inside it. Typing searches after VS Code's delay, a toggle at once, Enter in any
- * box at once, and Escape cancels a running search. A toggle the pointer pressed gives the keys back
- * to its box, as VS Code's find input does. While the replace box shows, Tab moves as VS Code's
- * widget moves it: from the search box to the replace box, from there to the search box's toggles,
- * and from Use Regular Expression to Preserve Case, and Shift+Tab back.
+ * box at once, and Escape cancels a running search, except in the replace box, which it hides. Up and
+ * Down go through what a box held before. A toggle the pointer pressed gives the keys back to its box,
+ * as VS Code's find input does. While the replace box shows, Tab moves as VS Code's widget moves it:
+ * from the search box to the replace box, from there to the search box's toggles, and from Use Regular
+ * Expression to Preserve Case, and Shift+Tab back.
  */
 export function SearchInputs({
 	detailsShown,
 	error,
 	excludesBoxReference,
+	histories,
 	includesBoxReference,
 	input,
 	keyLabels,
@@ -113,14 +118,24 @@ export function SearchInputs({
 		event.preventDefault();
 		next.focus({ preventScroll: true });
 	};
-	const onBoxKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+	const hideReplace = (): void => {
+		const box = searchBoxReference.current;
+		box?.focus({ preventScroll: true });
+		box?.select();
+		onReplaceChange({ ...replace, shown: false });
+	};
+	const onBoxKeyDown = (box: SearchHistoryBox, event: KeyboardEvent<SearchBoxElement>): void => {
 		const key = searchBoxKey(event);
 		if (key === null) return;
 		event.preventDefault();
-		if (key === 'Enter') onSubmit();
+		if (key === 'Enter') {
+			// VS Code's replace box leaves its history to the delay after typing.
+			if (box !== 'replace') histories?.[box].add(input[box]);
+			onSubmit();
+		} else if (box === 'replace') hideReplace();
 		else onEscape();
 	};
-	const toggle = (next: TextSearchInput, event: Event, box: HTMLInputElement | null): void => {
+	const toggle = (next: TextSearchInput, event: Event, box: SearchBoxElement | null): void => {
 		onChange(next, 'now');
 		if (event instanceof MouseEvent && event.detail > 0) box?.focus({ preventScroll: true });
 	};
@@ -149,10 +164,11 @@ export function SearchInputs({
 				<SearchBox
 					boxReference={searchBoxReference}
 					errorId={error === null ? undefined : `${id}-error`}
+					history={histories?.pattern}
 					input={input}
 					keyLabels={keyLabels}
 					matchCaseReference={matchCaseReference}
-					onKeyDown={onBoxKeyDown}
+					onKeyDown={(event) => onBoxKeyDown('pattern', event)}
 					onPatternChange={(pattern) => onChange({ ...input, pattern }, 'pattern-typed')}
 					onToggle={(option, pressed, event) =>
 						toggle({ ...input, [option]: pressed }, event, searchBoxReference.current)
@@ -163,9 +179,11 @@ export function SearchInputs({
 					<div className={styles['replaceRow']} id={`${id}-replace`}>
 						<SearchField
 							boxReference={replaceBoxReference}
+							history={histories?.replace}
 							label={replaceLabel}
+							multiline
 							onChange={(pattern) => onReplaceChange({ ...replace, pattern })}
-							onKeyDown={onBoxKeyDown}
+							onKeyDown={(event) => onBoxKeyDown('replace', event)}
 							placeholder={replaceLabel}
 							toggles={{
 								content: (
@@ -226,6 +244,7 @@ export function SearchInputs({
 			<div className={styles['details']} hidden={!detailsShown} id={`${id}-details`}>
 				<SearchPatternBoxes
 					excludesBoxReference={excludesBoxReference}
+					histories={histories}
 					includesBoxReference={includesBoxReference}
 					input={input}
 					onChange={(change) => onChange({ ...input, ...change }, 'globs-typed')}

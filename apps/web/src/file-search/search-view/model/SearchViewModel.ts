@@ -1,10 +1,17 @@
 import type { FileWorkspaceSession } from '../../../file-session';
-import type { TextSearchReplacement } from '../../model';
+import {
+	addSearched,
+	REPLACE_HISTORY_DELAY,
+	SEARCH_HISTORY_DELAY,
+	type SearchBoxHistories,
+	type TextSearchReplacement,
+} from '../../model';
 import {
 	FileTextSearch,
 	replacedTextPreview,
 	type FileSearchOpenText,
 	type TextSearchGroup,
+	type TextSearchState,
 } from '../../text-search';
 import type {
 	SearchViewFileOperations,
@@ -13,10 +20,20 @@ import type {
 import type { SearchViewBoxes } from './search-view-boxes';
 import { SearchResultsTree } from './SearchResultsTree';
 
-export interface SearchViewModelOptions {
-	/** The boxes as the view opens with them. */
+/** What a Workspace's view keeps of its boxes while the window follows another. */
+export interface SearchViewMemory {
 	readonly boxes: SearchViewBoxes;
+	/** The boxes hold what an earlier run of the window left, not searched for since. */
+	readonly dormant: boolean;
+	readonly histories: SearchBoxHistories;
+}
+
+export interface SearchViewModelOptions {
+	/** Hears that the boxes changed. */
+	readonly changed: () => void;
 	readonly fileOperations: SearchViewFileOperations;
+	/** What the view opens with. */
+	readonly memory: SearchViewMemory;
 	/** The text a Workspace's open tabs hold, unsaved edits included, which each search reads first. */
 	readonly openTexts: (workspaceId: string) => readonly FileSearchOpenText[];
 	readonly session: FileWorkspaceSession;
@@ -57,23 +74,35 @@ function provideReplacePreviews(
 }
 
 /**
- * What the Search view shows of one Workspace's session: its search, the results' tree and whether
- * the details show, with the replace previews its replacements reach. It lives as long as the File
- * Bar holds the session, so hiding the File Bar keeps all of it, as VS Code keeps its view.
+ * What the Search view shows of one Workspace's session: its search, the results' tree, whether the
+ * details show and what its boxes held before, with the replace previews its replacements reach. It
+ * lives as long as the File Bar holds the session, so hiding the File Bar keeps all of it, as VS Code
+ * keeps its view. What the boxes hold joins their histories as VS Code's does: the replace box's once
+ * it stays as it is, the others' once no search has started for a while.
  */
 export class SearchViewModel {
+	readonly histories: SearchBoxHistories;
 	readonly search: FileTextSearch;
 	readonly session: FileWorkspaceSession;
 	readonly tree: SearchResultsTree;
+	readonly #changed: () => void;
 	readonly #listeners = new Set<() => void>();
 	readonly #stopPreviews: (() => void) | null;
 	#detailsShown: boolean;
+	/** The search as it was last followed. */
+	#followed: TextSearchState;
+	#replaced: ReturnType<typeof setTimeout> | undefined;
+	#searched: ReturnType<typeof setTimeout> | undefined;
 
-	constructor({ boxes, fileOperations, openTexts, session }: SearchViewModelOptions) {
+	constructor({ changed, fileOperations, memory, openTexts, session }: SearchViewModelOptions) {
 		const { workspaceId } = session;
+		const { boxes, dormant, histories } = memory;
+		this.histories = histories;
 		this.session = session;
+		this.#changed = changed;
 		this.#detailsShown = boxes.detailsShown;
 		this.search = new FileTextSearch({
+			dormant,
 			input: boxes.input,
 			openTexts: () => openTexts(workspaceId),
 			replace: boxes.replace,
@@ -83,6 +112,8 @@ export class SearchViewModel {
 				stack: fileOperations.undo(workspaceId),
 			},
 		});
+		this.#followed = this.search.state;
+		this.search.subscribe(() => this.#follow());
 		this.tree = new SearchResultsTree(this.search);
 		this.#stopPreviews = this.search.replaces
 			? provideReplacePreviews(this.search, fileOperations.previews(workspaceId))
@@ -94,6 +125,10 @@ export class SearchViewModel {
 		return { detailsShown: this.#detailsShown, input, replace };
 	}
 
+	get memory(): SearchViewMemory {
+		return { boxes: this.boxes, dormant: this.search.dormant, histories: this.histories };
+	}
+
 	/** Whether the view shows files to include and exclude, VS Code's search details. */
 	get detailsShown(): boolean {
 		return this.#detailsShown;
@@ -103,6 +138,7 @@ export class SearchViewModel {
 		if (shown === this.#detailsShown) return;
 		this.#detailsShown = shown;
 		for (const listener of this.#listeners) listener();
+		this.#changed();
 	}
 
 	/** Calls `listener` as the details show or hide; the returned function stops following. */
@@ -114,9 +150,30 @@ export class SearchViewModel {
 	};
 
 	dispose(): void {
+		clearTimeout(this.#replaced);
+		clearTimeout(this.#searched);
 		this.#stopPreviews?.();
 		this.tree.dispose();
 		this.search.dispose();
 		this.#listeners.clear();
+	}
+
+	#follow(): void {
+		const before = this.#followed;
+		const now = this.search.state;
+		this.#followed = now;
+		if (now.serial !== before.serial) {
+			clearTimeout(this.#searched);
+			this.#searched = setTimeout(() => {
+				addSearched(this.histories, this.search.state.input);
+			}, SEARCH_HISTORY_DELAY);
+		}
+		if (now.replace.pattern !== before.replace.pattern) {
+			clearTimeout(this.#replaced);
+			this.#replaced = setTimeout(() => {
+				this.histories.replace.add(this.search.state.replace.pattern);
+			}, REPLACE_HISTORY_DELAY);
+		}
+		if (now.input !== before.input || now.replace !== before.replace) this.#changed();
 	}
 }

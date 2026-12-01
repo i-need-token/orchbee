@@ -6,5 +6,6 @@ export { SearchLink } from './components/search-link/SearchLink';
 export { SearchPatternBoxes } from './components/search-pattern-boxes/SearchPatternBoxes';
 export { SearchToggle } from './components/search-toggle/SearchToggle';
 export { SearchWarnings } from './components/search-warnings/SearchWarnings';
+export type { SearchBoxElement } from './search-box-element';
 export { searchBoxKey } from './searchBoxKey';
 export { searchErrorText } from './searchErrorText';

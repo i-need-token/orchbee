@@ -134,8 +134,8 @@ export function SearchView({
 }: SearchViewProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const rootReference = useRef<HTMLDivElement>(null);
-	const searchBoxReference = useRef<HTMLInputElement>(null);
-	const replaceBoxReference = useRef<HTMLInputElement>(null);
+	const searchBoxReference = useRef<HTMLTextAreaElement>(null);
+	const replaceBoxReference = useRef<HTMLTextAreaElement>(null);
 	const includesBoxReference = useRef<HTMLInputElement>(null);
 	const excludesBoxReference = useRef<HTMLInputElement>(null);
 	const treeReference = useRef<HTMLDivElement>(null);
@@ -383,6 +383,7 @@ export function SearchView({
 						detailsShown={detailsShown}
 						error={state === null ? null : searchErrorText(intl, state)}
 						excludesBoxReference={excludesBoxReference}
+						histories={model?.histories}
 						includesBoxReference={includesBoxReference}
 						input={input}
 						keyLabels={{

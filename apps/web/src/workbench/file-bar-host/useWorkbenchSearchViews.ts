@@ -4,19 +4,23 @@ import type { FileBarModule } from '../../file-bar';
 import type { SearchViews, SearchViewsOptions } from '../../file-search';
 import type { WorkbenchFileBarView } from './useWorkbenchFileBar';
 
+interface UseWorkbenchSearchViewsOptions extends SearchViewsOptions {
+	readonly workspaceIds: ReadonlySet<string>;
+}
+
 /**
  * The window's Search view from the load of the File Bar's chunk on, following the session the File
  * Bar holds whether or not it shows, as VS Code keeps its Search view while its side bar hides.
  */
 export function useWorkbenchSearchViews(
 	search: WorkbenchFileBarView['search'],
-	{ fileOperations, openTexts }: SearchViewsOptions,
+	{ fileOperations, openTexts, storage, workspaceIds }: UseWorkbenchSearchViewsOptions,
 ): SearchViews | null {
 	const create: FileBarModule['createSearchViews'] | null = search?.createViews ?? null;
 	const session = search?.session ?? null;
 	const views = React.useMemo(
-		() => (create === null ? null : create({ fileOperations, openTexts })),
-		[create, fileOperations, openTexts],
+		() => (create === null ? null : create({ fileOperations, openTexts, storage })),
+		[create, fileOperations, openTexts, storage],
 	);
 	// Before the paint, so the view never shows without its session's boxes.
 	React.useLayoutEffect(() => {
@@ -24,5 +28,8 @@ export function useWorkbenchSearchViews(
 		views.follow(session);
 		return () => views.follow(null);
 	}, [session, views]);
+	React.useEffect(() => {
+		views?.retain(workspaceIds);
+	}, [views, workspaceIds]);
 	return views;
 }

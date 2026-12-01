@@ -129,6 +129,11 @@ export interface TextSearchState {
 }
 
 export interface FileTextSearchOptions {
+	/**
+	 * The boxes hold what an earlier run of the window left, which searches only once asked to, as VS
+	 * Code's view comes back without results.
+	 */
+	readonly dormant: boolean;
 	/** The boxes as the view opens with them. */
 	readonly input: TextSearchInput;
 	/** The open tabs' text of the session's Workspace, read as each search and replace starts. */
@@ -205,6 +210,7 @@ export class FileTextSearch {
 	readonly #unsubscribe: () => void;
 	#asked: ReturnType<typeof setTimeout> | null = null;
 	#disposed = false;
+	#dormant: boolean;
 	/** The replacement last read, kept while the box and the query it was read for stay. */
 	#read: {
 		readonly box: TextSearchReplaceBox;
@@ -253,12 +259,18 @@ export class FileTextSearch {
 			symlinkLoops: [],
 		};
 		// The boxes it opens with search as the view first shows it, as they did when it last did.
-		this.#rerunWhenShown = options.input.pattern !== '';
+		this.#dormant = options.dormant;
+		this.#rerunWhenShown = !options.dormant && options.input.pattern !== '';
 		this.#unsubscribe = options.session.subscribe((event) => this.#follow(event));
 	}
 
 	get state(): TextSearchState {
 		return this.#state;
+	}
+
+	/** Whether the boxes still hold what an earlier run of the window left, not searched for since. */
+	get dormant(): boolean {
+		return this.#dormant;
 	}
 
 	/** The Workspace's path rules, once its root stream has told them. */
@@ -482,6 +494,7 @@ export class FileTextSearch {
 
 	#ask(trigger: TextSearchTrigger): void {
 		this.#cancelAsked();
+		this.#dormant = false;
 		const { input } = this.#state;
 		let delay: number | null = 0;
 		if (trigger === 'globs-typed') delay = TYPING_DELAY;

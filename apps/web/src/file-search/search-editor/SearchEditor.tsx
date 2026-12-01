@@ -10,11 +10,14 @@ import type {
 	FileTabSearchResults,
 } from '../../file-overlay';
 import type { FileSessionHold } from '../../file-session';
+import type { SearchedBoxHistories } from '../model';
 import type { FileSearchOpenText } from '../text-search';
 import { SearchEditorView } from './components/search-editor-view/SearchEditorView';
 import { SearchEditorModel, searchEditorFileName } from './model';
 
 interface SearchEditorOptions {
+	/** What the boxes of the Workspace's search editors held before, which they share. */
+	readonly histories: SearchedBoxHistories;
 	/** Holds the Workspace's file session while the editor is open. */
 	readonly hold: FileSessionHold;
 	/** The interface's language, read as the results are written. */
@@ -35,10 +38,19 @@ export class SearchEditor implements FileTabSearchEditor {
 	readonly #openFile: FileOverlayOpenFile;
 	readonly #workspaceId: string;
 
-	constructor({ hold, intl, openFile, openTexts, search, workspaceId }: SearchEditorOptions) {
+	constructor({
+		histories,
+		hold,
+		intl,
+		openFile,
+		openTexts,
+		search,
+		workspaceId,
+	}: SearchEditorOptions) {
 		this.#openFile = openFile;
 		this.#workspaceId = workspaceId;
 		this.model = new SearchEditorModel({
+			histories,
 			hold,
 			openTexts,
 			search,

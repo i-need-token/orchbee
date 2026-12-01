@@ -1,7 +1,9 @@
 import type { KeyboardEvent } from 'react';
 
+import type { SearchBoxElement } from './search-box-element';
+
 /** Enter and Escape without modifiers, which every box of VS Code's search widgets answers alike. */
-export function searchBoxKey(event: KeyboardEvent<HTMLInputElement>): 'Enter' | 'Escape' | null {
+export function searchBoxKey(event: KeyboardEvent<SearchBoxElement>): 'Enter' | 'Escape' | null {
 	if (
 		event.nativeEvent.isComposing ||
 		event.altKey ||

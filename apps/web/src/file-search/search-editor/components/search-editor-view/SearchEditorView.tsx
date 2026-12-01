@@ -12,7 +12,7 @@ import {
 
 import type { FileOverlayOpenFile, FileTabSearchEditorProps } from '../../../../file-overlay';
 import { SEARCH_EDITOR_ACTION_IDS } from '../../../../file-search-actions';
-import { TYPING_DELAY } from '../../../model';
+import { TYPING_DELAY, type SearchedBoxHistories } from '../../../model';
 import {
 	SearchBox,
 	searchBoxKey,
@@ -23,6 +23,7 @@ import {
 	SearchPatternBoxes,
 	SearchToggle,
 	SearchWarnings,
+	type SearchBoxElement,
 } from '../../../search-widgets';
 import type { SearchEditorModel } from '../../model';
 import { useSearchEditorActions } from './hooks/useSearchEditorActions';
@@ -56,7 +57,7 @@ export function SearchEditorView({
 }: SearchEditorViewProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const id = useId();
-	const searchBoxReference = useRef<HTMLInputElement>(null);
+	const searchBoxReference = useRef<HTMLTextAreaElement>(null);
 	const includesBoxReference = useRef<HTMLInputElement>(null);
 	const excludesBoxReference = useRef<HTMLInputElement>(null);
 	const state = useSyncExternalStore(model.subscribe, model.getState);
@@ -114,18 +115,17 @@ export function SearchEditorView({
 	const error = searchErrorText(intl, state);
 	const contextLabel = intl.formatMessage(fileSearchMessages.editorToggleContextLines);
 	/** A toggle the pointer pressed gives the keys back to its box, as VS Code's find input does. */
-	const giveBack = (event: Event, box: HTMLInputElement | null): void => {
+	const giveBack = (event: Event, box: SearchBoxElement | null): void => {
 		if (event instanceof MouseEvent && event.detail > 0) box?.focus({ preventScroll: true });
 	};
-	const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+	const onBoxKeyDown = (
+		box: keyof SearchedBoxHistories,
+		event: KeyboardEvent<SearchBoxElement>,
+	): void => {
 		if (searchBoxKey(event) !== 'Enter') return;
 		event.preventDefault();
-		void model.search();
-	};
-	const onPatternKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-		if (searchBoxKey(event) !== 'Enter') return;
-		event.preventDefault();
-		void model.search({ showStart: false });
+		model.histories[box].add(boxes[box]);
+		void model.search({ showStart: box === 'pattern' });
 	};
 	return (
 		<div
@@ -142,9 +142,10 @@ export function SearchEditorView({
 					<SearchBox
 						boxReference={searchBoxReference}
 						errorId={error === null ? undefined : `${id}-error`}
+						history={model.histories.pattern}
 						input={boxes}
 						keyLabels={keys.labels}
-						onKeyDown={onSearchKeyDown}
+						onKeyDown={(event) => onBoxKeyDown('pattern', event)}
 						onPatternChange={(pattern) => model.typePattern(pattern)}
 						onToggle={(option, pressed, event) => {
 							model.toggle(option, pressed);
@@ -158,13 +159,15 @@ export function SearchEditorView({
 						type='number'
 						value={boxes.contextLines}
 					/>
-					<SearchToggle
-						icon='list-selection'
-						keyLabel={shortcutLabelForAction(SEARCH_EDITOR_ACTION_IDS.toggleContextLines)}
-						label={contextLabel}
-						onPressedChange={(pressed) => model.toggle('showContext', pressed)}
-						pressed={boxes.showContext}
-					/>
+					<div className={styles['toggleContext']}>
+						<SearchToggle
+							icon='list-selection'
+							keyLabel={shortcutLabelForAction(SEARCH_EDITOR_ACTION_IDS.toggleContextLines)}
+							label={contextLabel}
+							onPressedChange={(pressed) => model.toggle('showContext', pressed)}
+							pressed={boxes.showContext}
+						/>
+					</div>
 				</div>
 				{error === null ? null : <SearchError id={`${id}-error`}>{error}</SearchError>}
 				<div className={styles['details']}>
@@ -179,13 +182,14 @@ export function SearchEditorView({
 					<div className={styles['patterns']} hidden={!showDetails} id={`${id}-details`}>
 						<SearchPatternBoxes
 							excludesBoxReference={excludesBoxReference}
+							histories={model.histories}
 							includesBoxReference={includesBoxReference}
 							input={boxes}
 							onChange={(change) => {
 								model.update(change);
 								void model.search({ delay: TYPING_DELAY, showStart: false });
 							}}
-							onKeyDown={onPatternKeyDown}
+							onKeyDown={onBoxKeyDown}
 							onUseExcludeSettingsChange={(useExcludeSettings, event) => {
 								model.update({ useExcludeSettings });
 								void model.search();

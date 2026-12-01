@@ -1,23 +1,40 @@
-import type { FileWorkspaceSession } from '../../../file-session';
-import { EMPTY_SEARCH_VIEW_BOXES, type SearchViewBoxes } from './search-view-boxes';
-import { SearchViewModel, type SearchViewModelOptions } from './SearchViewModel';
+import type { FileRecordStorage, FileWorkspaceSession } from '../../../file-session';
+import { searchBoxHistories, type SearchBoxTexts } from '../../model';
+import { EMPTY_SEARCH_VIEW_BOXES } from './search-view-boxes';
+import { forgetSearchViews, readSearchView, writeSearchView } from './search-view-storage';
+import {
+	SearchViewModel,
+	type SearchViewMemory,
+	type SearchViewModelOptions,
+} from './SearchViewModel';
 
 /** Workspaces whose boxes are remembered, least recently followed going. */
 const REMEMBERED_WORKSPACES = 50;
+/** How long the boxes stay as they are before this device saves them. */
+const SAVE_DELAY = 500;
 
 /** What a window's Search views take from it. */
-export type SearchViewsOptions = Omit<SearchViewModelOptions, 'boxes' | 'session'>;
+export interface SearchViewsOptions extends Omit<
+	SearchViewModelOptions,
+	'changed' | 'memory' | 'session'
+> {
+	/** Where each Workspace's boxes and their histories persist; undefined for nowhere. */
+	readonly storage: FileRecordStorage | undefined;
+}
 
 /**
  * A window's Search view: the model of the session the File Bar holds, whether or not the File Bar
- * shows. Another session starts another model, with what its Workspace's boxes held last, and the
- * one before ends with what it runs.
+ * shows. Another session starts another model, with what its Workspace's boxes held last in this
+ * window, or else on this device, and the one before ends with what it runs.
  */
 export class SearchViews {
-	readonly #boxes = new Map<string, SearchViewBoxes>();
 	readonly #listeners = new Set<() => void>();
+	readonly #memories = new Map<string, SearchViewMemory>();
 	readonly #options: SearchViewsOptions;
 	#current: SearchViewModel | null = null;
+	#listed: ReadonlySet<string> = new Set();
+	/** The current model's boxes wait to be saved. */
+	#saving: ReturnType<typeof setTimeout> | null = null;
 
 	constructor(options: SearchViewsOptions) {
 		this.#options = options;
@@ -33,18 +50,34 @@ export class SearchViews {
 		const previous = this.#current;
 		if ((previous?.session ?? null) === session) return;
 		if (previous !== null) {
-			this.#remember(previous.session.workspaceId, previous.boxes);
+			this.#save();
+			this.#remember(previous.session.workspaceId, previous.memory);
 			previous.dispose();
 		}
+		const { fileOperations, openTexts } = this.#options;
 		this.#current =
 			session === null
 				? null
 				: new SearchViewModel({
-						...this.#options,
-						boxes: this.#boxes.get(session.workspaceId) ?? EMPTY_SEARCH_VIEW_BOXES,
+						changed: () => this.#saveLater(),
+						fileOperations,
+						memory: this.#memories.get(session.workspaceId) ?? this.#stored(session.workspaceId),
+						openTexts,
 						session,
 					});
 		for (const listener of this.#listeners) listener();
+	}
+
+	/** Keeps what is remembered of the Workspaces the window lists, and forgets what was saved of others. */
+	retain(workspaceIds: ReadonlySet<string>): void {
+		const gone = new Set([...this.#listed].filter((workspaceId) => !workspaceIds.has(workspaceId)));
+		this.#listed = new Set(workspaceIds);
+		for (const workspaceId of this.#memories.keys()) {
+			if (workspaceIds.has(workspaceId)) continue;
+			this.#memories.delete(workspaceId);
+			gone.add(workspaceId);
+		}
+		forgetSearchViews(this.#options.storage, [...gone]);
 	}
 
 	/** Calls `listener` as another session is followed; the returned function stops following. */
@@ -55,12 +88,46 @@ export class SearchViews {
 		};
 	};
 
-	#remember(workspaceId: string, boxes: SearchViewBoxes): void {
-		this.#boxes.delete(workspaceId);
-		this.#boxes.set(workspaceId, boxes);
-		for (const remembered of this.#boxes.keys()) {
-			if (this.#boxes.size <= REMEMBERED_WORKSPACES) break;
-			this.#boxes.delete(remembered);
+	/** What a Workspace's view opens with the first time in this window. */
+	#stored(workspaceId: string): SearchViewMemory {
+		const stored = readSearchView(this.#options.storage, workspaceId);
+		return {
+			boxes: stored?.boxes ?? EMPTY_SEARCH_VIEW_BOXES,
+			dormant: stored !== null,
+			histories: searchBoxHistories(stored?.texts, () => this.#saveLater()),
+		};
+	}
+
+	#remember(workspaceId: string, memory: SearchViewMemory): void {
+		this.#memories.delete(workspaceId);
+		this.#memories.set(workspaceId, memory);
+		for (const remembered of this.#memories.keys()) {
+			if (this.#memories.size <= REMEMBERED_WORKSPACES) break;
+			this.#memories.delete(remembered);
 		}
+	}
+
+	#saveLater(): void {
+		if (this.#saving !== null) clearTimeout(this.#saving);
+		this.#saving = setTimeout(() => this.#save(), SAVE_DELAY);
+	}
+
+	/** Saves the current model's boxes, where they wait to be. */
+	#save(): void {
+		const model = this.#current;
+		if (this.#saving === null || model === null) return;
+		clearTimeout(this.#saving);
+		this.#saving = null;
+		const { excludes, includes, pattern, replace } = model.histories;
+		const texts: SearchBoxTexts = {
+			excludes: excludes.texts,
+			includes: includes.texts,
+			pattern: pattern.texts,
+			replace: replace.texts,
+		};
+		writeSearchView(this.#options.storage, model.session.workspaceId, {
+			boxes: model.boxes,
+			texts,
+		});
 	}
 }

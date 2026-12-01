@@ -64,6 +64,7 @@ export const enUSFileSearchMessages = {
 	'fileSearch.view.cancelled':
 		'Search was canceled before any results could be found - <again>Search again</again>',
 	'fileSearch.view.clear': 'Clear Search Results',
+	'fileSearch.view.clearedInput': 'Cleared Input',
 	'fileSearch.view.collapseAll': 'Collapse All',
 	'fileSearch.view.emptySearch': 'Empty Search',
 	'fileSearch.view.excludes': 'files to exclude',
@@ -72,6 +73,7 @@ export const enUSFileSearchMessages = {
 	'fileSearch.view.fileMatches': '{count, plural, one {# match found} other {# matches found}}',
 	'fileSearch.view.fileRow': '{count} matches in file {name} of folder {folder}, Search result',
 	'fileSearch.view.folderRow': '{count} matches in folder root {name}, Search result',
+	'fileSearch.view.historyHint': '{placeholder} (⇅ for history)',
 	'fileSearch.view.includes': 'files to include',
 	'fileSearch.view.includesPlaceholder': 'e.g. *.ts, src/**/include',
 	'fileSearch.view.limitHit':

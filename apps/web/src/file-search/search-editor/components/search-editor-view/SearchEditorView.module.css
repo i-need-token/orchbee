@@ -16,7 +16,7 @@
 
 .search {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	gap: var(--ob-ref-space-0-5);
 }
 
@@ -27,6 +27,7 @@
 	flex: none;
 	margin-inline-start: var(--ob-ref-space-1);
 	appearance: textfield;
+	background: none;
 	font: var(--ob-sys-typography-label-md);
 }
 
@@ -38,6 +39,12 @@
 
 .search .contextLines:focus-visible {
 	box-shadow: none;
+}
+
+/* Toggle Context Lines stays beside the first line of the search box, as the box beside it does. */
+.toggleContext {
+	display: flex;
+	margin-block: calc((var(--ob-ref-size-control-sm) - var(--ob-ref-size-control-xs)) / 2);
 }
 
 /* Toggle Search Details stands at the end, beside the first label, as VS Code's does. */

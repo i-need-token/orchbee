@@ -10,6 +10,7 @@ import {
 } from '../../file-overlay';
 import {
 	DEFAULT_SEARCH_EDITOR_CONFIG,
+	searchBoxHistories,
 	SearchEditor,
 	type FileSearchOpenText,
 	type TextSearchSeed,
@@ -238,22 +239,23 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 	});
 	// A tab's search editor searches as the Search view does, and writes its results in the language
-	// the interface shows by then.
+	// the interface shows by then. A Workspace's search editors share what their boxes held before.
 	const readIntl = useMemoizedFn(() => intl);
-	const searchEditorsOf = useMemoizedFn(
-		(id: string): FileTabSearchEditorFactory =>
-			(input) => {
-				if (sessions === null) throw new Error('A search editor opened without file sessions.');
-				return new SearchEditor({
-					hold: sessions.hold(id),
-					intl: readIntl,
-					openFile: fileOverlay.openFile,
-					openTexts: () => openTexts(id),
-					search: input.kind === 'search-editor' ? input.search : DEFAULT_SEARCH_EDITOR_CONFIG,
-					workspaceId: id,
-				});
-			},
-	);
+	const searchEditorsOf = useMemoizedFn((id: string): FileTabSearchEditorFactory => {
+		const histories = searchBoxHistories();
+		return (input) => {
+			if (sessions === null) throw new Error('A search editor opened without file sessions.');
+			return new SearchEditor({
+				histories,
+				hold: sessions.hold(id),
+				intl: readIntl,
+				openFile: fileOverlay.openFile,
+				openTexts: () => openTexts(id),
+				search: input.kind === 'search-editor' ? input.search : DEFAULT_SEARCH_EDITOR_CONFIG,
+				workspaceId: id,
+			});
+		};
+	});
 	const fileTabContents = useWorkbenchFileTabContents({
 		searchEditorsOf,
 		sessions,
@@ -307,7 +309,16 @@ export function useWorkbenchFileBarHost({
 		}
 		return texts;
 	});
-	const searchViews = useWorkbenchSearchViews(fileBar.search, { fileOperations, openTexts });
+	const workspaceIds = React.useMemo(
+		() => new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)),
+		[view.projectWorkspaceState.workspaces],
+	);
+	const searchViews = useWorkbenchSearchViews(fileBar.search, {
+		fileOperations,
+		openTexts,
+		storage: recordStorage,
+		workspaceIds,
+	});
 	const searchEditors = useWorkbenchSearchEditors({
 		actionScope: view.actionScope,
 		contentsOf: fileTabContents.of,
@@ -318,10 +329,6 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 	});
 	React.useEffect(() => () => fileOperations.dispose(), [fileOperations]);
-	const workspaceIds = React.useMemo(
-		() => new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)),
-		[view.projectWorkspaceState.workspaces],
-	);
 	React.useEffect(() => {
 		fileOperations.retain(workspaceIds);
 	}, [fileOperations, workspaceIds]);

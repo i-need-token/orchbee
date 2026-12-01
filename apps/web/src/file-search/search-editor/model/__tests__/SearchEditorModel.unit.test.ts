@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FileTabSearchResults } from '../../../../file-overlay';
 import { MemoryFileSessionPort } from '../../../../file-session';
+import { searchBoxHistories } from '../../../model';
 import { DEFAULT_SEARCH_EDITOR_CONFIG } from '../search-editor-config';
 import { writeSearchEditorFile } from '../search-editor-file';
 import { SearchEditorModel } from '../SearchEditorModel';
@@ -19,6 +20,7 @@ function searchEditor(pattern: string) {
 	port.setRoot(WORKSPACE, '/repo');
 	const session = port.open(WORKSPACE);
 	const model = new SearchEditorModel({
+		histories: searchBoxHistories(),
 		hold: { release: () => undefined, session },
 		openTexts: () => [],
 		search: { ...DEFAULT_SEARCH_EDITOR_CONFIG, pattern },

@@ -1,19 +1,24 @@
 import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useId, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
-import type { TextSearchInput } from '../../../model';
+import type { SearchedBoxHistories, TextSearchInput } from '../../../model';
+import type { SearchBoxElement } from '../../search-box-element';
 import { SearchField } from '../search-field/SearchField';
 import { SearchToggle } from '../search-toggle/SearchToggle';
 import styles from './SearchPatternBoxes.module.css';
 
+type SearchPatternBox = 'excludes' | 'includes';
+
 interface SearchPatternBoxesProps {
 	/** Holds files to exclude, which the keys move to. */
 	readonly excludesBoxReference: RefObject<HTMLInputElement | null>;
+	/** What the boxes held before; undefined where nothing keeps it. */
+	readonly histories: Pick<SearchedBoxHistories, SearchPatternBox> | undefined;
 	/** Holds files to include, which the keys move to. */
 	readonly includesBoxReference: RefObject<HTMLInputElement | null>;
-	readonly input: Pick<TextSearchInput, 'excludes' | 'includes' | 'useExcludeSettings'>;
-	readonly onChange: (change: Partial<Pick<TextSearchInput, 'excludes' | 'includes'>>) => void;
-	readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+	readonly input: Pick<TextSearchInput, SearchPatternBox | 'useExcludeSettings'>;
+	readonly onChange: (change: Partial<Pick<TextSearchInput, SearchPatternBox>>) => void;
+	readonly onKeyDown: (box: SearchPatternBox, event: KeyboardEvent<SearchBoxElement>) => void;
 	readonly onUseExcludeSettingsChange: (use: boolean, event: Event) => void;
 }
 
@@ -23,6 +28,7 @@ interface SearchPatternBoxesProps {
  */
 export function SearchPatternBoxes({
 	excludesBoxReference,
+	histories,
 	includesBoxReference,
 	input,
 	onChange,
@@ -39,10 +45,12 @@ export function SearchPatternBoxes({
 			<SearchField
 				boxReference={includesBoxReference}
 				compact
+				history={histories?.includes}
 				id={`${id}-includes`}
 				onChange={(includes) => onChange({ includes })}
-				onKeyDown={onKeyDown}
+				onKeyDown={(event) => onKeyDown('includes', event)}
 				placeholder={intl.formatMessage(fileSearchMessages.viewIncludesPlaceholder)}
+				placeholderOnFocus
 				value={input.includes}
 			/>
 			<label className={styles['label']} htmlFor={`${id}-excludes`}>
@@ -51,10 +59,12 @@ export function SearchPatternBoxes({
 			<SearchField
 				boxReference={excludesBoxReference}
 				compact
+				history={histories?.excludes}
 				id={`${id}-excludes`}
 				onChange={(excludes) => onChange({ excludes })}
-				onKeyDown={onKeyDown}
+				onKeyDown={(event) => onKeyDown('excludes', event)}
 				placeholder={intl.formatMessage(fileSearchMessages.viewExcludesPlaceholder)}
+				placeholderOnFocus
 				toggles={{
 					content: (
 						<SearchToggle

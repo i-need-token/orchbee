@@ -8,7 +8,10 @@ export interface SearchViewBoxes {
 	readonly replace: TextSearchReplaceBox;
 }
 
-/** The boxes as VS Code's Search view first opens: all empty, the exclude settings in use. */
+/**
+ * The boxes as VS Code's Search view first opens: all empty, the exclude settings in use and the
+ * replace box shown.
+ */
 export const EMPTY_SEARCH_VIEW_BOXES: SearchViewBoxes = {
 	detailsShown: false,
 	input: {
@@ -20,5 +23,5 @@ export const EMPTY_SEARCH_VIEW_BOXES: SearchViewBoxes = {
 		useExcludeSettings: true,
 		wholeWord: false,
 	},
-	replace: { pattern: '', preserveCase: false, shown: false },
+	replace: { pattern: '', preserveCase: false, shown: true },
 };

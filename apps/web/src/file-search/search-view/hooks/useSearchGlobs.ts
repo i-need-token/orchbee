@@ -6,7 +6,7 @@ import type { FileTextSearch } from '../../text-search';
 
 interface SearchGlobsOptions {
 	readonly search: FileTextSearch | null;
-	readonly searchBoxReference: RefObject<HTMLInputElement | null>;
+	readonly searchBoxReference: RefObject<HTMLTextAreaElement | null>;
 	/** Shows files to include and files to exclude. */
 	readonly showDetails: () => void;
 }

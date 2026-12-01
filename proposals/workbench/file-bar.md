@@ -83,6 +83,8 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Remembered menu states (view as tree or list, sort)   | VS Code's scope: per Workspace or global | `orchbee:file-bar:view-state:v1`                                        |
 | Explorer section sizes and collapsed states           | Global                                   | `orchbee:file-bar:explorer-sections:v1`                                 |
 | Timeline filters                                      | Global                                   | `orchbee:file-timeline:excluded-sources:v1`                             |
+| Search view boxes and what they held before           | Per Workspace                            | `orchbee:file-search:search-view:v1`                                    |
+| Quick Open history                                    | Per Workspace                            | `orchbee:file-search:quick-open-history:v1`                             |
 | Tree expansion                                        | Per Workspace, keyed by absolute path    | `orchbee:file-explorer:expanded-folders:v1`                             |
 | Tree selection, focus, scroll                         | Per Workspace and root                   | Memory                                                                  |
 | Overlay mode, tier, tabs, active tab                  | Per Workspace                            | `orchbee:file-overlay:tabs:v1`; MRU and the reopen stack stay in memory |
