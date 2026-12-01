@@ -1,8 +1,8 @@
 # Markdown preview
 
 `src/markdown-preview/` shows a Markdown text as VS Code's Markdown preview does. It reads, opens and
-navigates to nothing by itself: the file overlay, its one owner, gives it the text, holds the images
-the text names and opens what its links name. It loads as a chunk of its own, the first time a
+navigates to nothing by itself: the file overlay, its one owner, gives it the text, holds the image
+files the text names and opens what its links name. It loads as a chunk of its own, the first time a
 preview shows.
 
 ## From text to elements
@@ -25,6 +25,9 @@ A link carries no `href`, whatever it names. The page would follow one by ways t
 such as a drag onto the window, so choosing a link asks the owner, which opens web and mail addresses
 outside and files in tabs.
 
-Images show from `data:` URLs, as the [image preview's](code-editor.md#image-preview) do. An image on
-the web shows its description instead: the production policy loads none, and loading one would tell
-its server who reads the document and when.
+Image files show from `data:` URLs, as the [image preview's](code-editor.md#image-preview) do. Images
+on the web load as VS Code's preview loads them by default: over https, which tells their server who
+reads the document and when and lets it keep a cookie, and never over http. A page has one policy,
+which cannot tell the preview's images from others, so its `img-src` admits https images to the whole
+page. Nothing but the preview shows an image from an address that a file holds, and nothing else may
+start to: any other view of text from a repository would tell servers about it as well.

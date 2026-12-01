@@ -1,0 +1,24 @@
+/* At the top of the view, over the content, which it takes no room from. */
+.root {
+	position: sticky;
+	z-index: var(--ob-ref-layer-sticky);
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	height: 0;
+}
+
+.notice {
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-4);
+	inset-inline-end: var(--ob-ref-space-4);
+	margin-inline-start: var(--ob-ref-space-4);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	pointer-events: none;
+	user-select: none;
+}

@@ -85,7 +85,7 @@ const HOSTILE = [
 ].join('\n\n');
 
 describe('MarkdownPreview', () => {
-	it('shows nothing that runs, styles, loads, navigates or names the page', () => {
+	it('shows nothing that runs, styles, navigates, names the page, or loads but an image over https', () => {
 		const { content } = preview(HOSTILE);
 
 		const forbidden =
@@ -107,7 +107,7 @@ describe('MarkdownPreview', () => {
 			),
 		).toEqual([]);
 		for (const image of content.querySelectorAll('img')) {
-			expect(image.getAttribute('src') ?? 'data:image/').toMatch(/^data:image\//u);
+			expect(image.getAttribute('src') ?? 'data:image/').toMatch(/^(?:data:image\/|https:)/u);
 		}
 		expect(document.querySelectorAll('[id="root"], [name="location"]')).toHaveLength(0);
 		expect('ran' in window).toBe(false);
@@ -163,6 +163,43 @@ describe('MarkdownPreview', () => {
 			'16',
 			'17',
 		]);
+	});
+
+	it('loads an image from the web over https alone, and tells of one that does not show', () => {
+		const { content } = preview(
+			[
+				'![described](https://example.com/a.png)',
+				'![](https://example.com/b.png)',
+				'![described](http://example.com/c.png)',
+				'<img src="HTTP://example.com/d.png">',
+				'<img src="ftp://example.com/e.png" alt="described">',
+			].join('\n\n'),
+		);
+		const images = [...content.querySelectorAll('img')];
+		const shown = () => images.map((image) => [image.getAttribute('src'), image.alt]);
+		const unloaded = [
+			[null, 'described'],
+			[null, 'HTTP://example.com/d.png'],
+			[null, 'described'],
+		];
+
+		expect(shown()).toEqual([
+			['https://example.com/a.png', 'described'],
+			['https://example.com/b.png', ''],
+			...unloaded,
+		]);
+		for (const image of images) expect(image.getAttribute('referrerpolicy')).toBe('no-referrer');
+		expect(content.querySelector('[role="note"]')).not.toBeNull();
+
+		for (const image of images.slice(0, 2)) fireEvent.error(image);
+		expect(shown()).toEqual([
+			[null, 'described'],
+			[null, 'https://example.com/b.png'],
+			...unloaded,
+		]);
+		expect(preview('![](https://example.com/a.png)').content.querySelector('[role="note"]')).toBe(
+			null,
+		);
 	});
 
 	it('asks the application to open what a link names, and scrolls to its own places itself', () => {

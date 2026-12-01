@@ -23,6 +23,10 @@ export const markdownPreviewMessages = defineMessages({
 		'markdownPreview.menu.copyImage',
 		'Item of an image’s context menu in the preview that copies the image.',
 	),
+	disabled: message(
+		'markdownPreview.content.disabled',
+		'Note at the top of a preview whose document has images that the preview does not load, because they are not reached over https.',
+	),
 	frontMatter: message(
 		'markdownPreview.content.frontMatter',
 		'Tooltip of the table that shows the YAML metadata at the start of a Markdown file.',

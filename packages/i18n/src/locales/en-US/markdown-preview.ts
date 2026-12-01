@@ -9,6 +9,7 @@ export const enUSMarkdownPreviewMessages = {
 	'markdownPreview.actions.togglePreview': 'Toggle Preview',
 	'markdownPreview.actions.togglePreviewLocking': 'Toggle Preview Locking',
 	'markdownPreview.content.copyCodeBlock': 'Copy code block',
+	'markdownPreview.content.disabled': 'Some content has been disabled in this document',
 	'markdownPreview.content.frontMatter': 'Frontmatter',
 	'markdownPreview.content.label': 'Preview of {name}',
 	'markdownPreview.content.notFound': '{name} cannot be found',

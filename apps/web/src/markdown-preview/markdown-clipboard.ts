@@ -28,8 +28,24 @@ function imagePng(image: HTMLImageElement): Promise<Blob> {
 	});
 }
 
-/** Copies an image the preview shows. */
+/** An image on the web as the element that shows it, and as its address. */
+function imageOnWeb({ alt, src }: HTMLImageElement): ClipboardItem {
+	// An element of a document that loads nothing.
+	const copied = document.implementation.createHTMLDocument('').createElement('img');
+	copied.src = src;
+	copied.alt = alt;
+	return new ClipboardItem({
+		'text/html': new Blob([copied.outerHTML], { type: 'text/html' }),
+		'text/plain': new Blob([src], { type: 'text/plain' }),
+	});
+}
+
+/** Copies an image the preview shows, without its pixels where the page may not read them. */
 export function copyImage(image: HTMLImageElement): void {
-	const item = new ClipboardItem({ 'image/png': imagePng(image) });
-	navigator.clipboard.write([item]).catch(() => undefined);
+	const { clipboard } = navigator;
+	const onWeb = image.src.startsWith('https:');
+	clipboard
+		.write([new ClipboardItem({ 'image/png': imagePng(image) })])
+		.catch(() => (onWeb ? clipboard.write([imageOnWeb(image)]) : undefined))
+		.catch(() => undefined);
 }

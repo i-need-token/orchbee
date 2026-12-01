@@ -11,6 +11,7 @@ export const zhCNMarkdownPreviewMessages = {
 	'markdownPreview.actions.togglePreview': '切换预览',
 	'markdownPreview.actions.togglePreviewLocking': '切换预览锁定',
 	'markdownPreview.content.copyCodeBlock': '复制代码块',
+	'markdownPreview.content.disabled': '已禁用此文档中的部分内容',
 	'markdownPreview.content.frontMatter': '文档头信息',
 	'markdownPreview.content.label': '{name} 的预览',
 	'markdownPreview.content.notFound': '找不到 {name}',

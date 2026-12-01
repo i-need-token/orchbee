@@ -53,11 +53,12 @@ export default defineConfig(({ command }) => ({
 	html: {
 		meta: {
 			charset: { charset: 'utf-8' },
+			// The page loads images from the web for the Markdown preview alone, and only over https.
 			'content-security-policy': {
 				content:
 					command === 'dev'
-						? "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: http:"
-						: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws:",
+						? "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws: http:"
+						: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws:",
 				'http-equiv': 'Content-Security-Policy',
 			},
 			viewport:

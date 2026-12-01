@@ -7,8 +7,8 @@ import {
 	type ReactNode,
 } from 'react';
 
-import { markdownLinkTarget } from '../../../../markdown-links';
 import type { MarkdownPreviewImage } from '../../../../markdown-preview-ports';
+import { markdownImageSource } from '../../../../markdownImageSource';
 import { useMarkdownPreviewPorts } from '../../contexts/markdown-preview-ports-context';
 import type { MarkdownElementProperties } from '../../utils/markdownElementProperties';
 import styles from './MarkdownImage.module.css';
@@ -24,17 +24,6 @@ interface MarkdownImageProps {
 
 const NO_CHANGES = (): (() => void) => () => undefined;
 
-/** The address an image shows from as it stands: its own content, when the document holds it. */
-function ownContent(source: string): string | null {
-	return /^data:image\//iu.test(source) ? source : null;
-}
-
-/** The path of the image file that the document names; null for an address. */
-function filePath(source: string): string | null {
-	const target = markdownLinkTarget(source);
-	return target.kind === 'path' ? target.path : null;
-}
-
 /** A height as CSS takes it; null for one that is no length. */
 function cssHeight(height: string | null): string | null {
 	const match = /^\s*(\d+(?:\.\d+)?)(px|%)?\s*$/u.exec(height ?? '');
@@ -42,12 +31,15 @@ function cssHeight(height: string | null): string | null {
 }
 
 /**
- * An image of the document, from a file or from the document's own data, and its description in its
- * place while it has none to show, as for an image on the web, which the window does not load.
+ * An image of the document, from a file, from the document's own data or from the web over https, as
+ * VS Code's preview loads them by default, and its description in its place while it has none to
+ * show. An image on the web that does not show stands for itself by its address where the document
+ * does not describe it.
  */
 export function MarkdownImage({ alt, height, properties, source }: MarkdownImageProps): ReactNode {
 	const { holdImage } = useMarkdownPreviewPorts();
-	const path = filePath(source);
+	const named = markdownImageSource(source);
+	const path = named.kind === 'file' ? named.path : null;
 	const [held, setHeld] = useState<MarkdownPreviewImage | null>(null);
 	useLayoutEffect(() => {
 		const image = path === null ? null : holdImage(path);
@@ -56,18 +48,25 @@ export function MarkdownImage({ alt, height, properties, source }: MarkdownImage
 		return () => queueMicrotask(() => image?.release());
 	}, [holdImage, path]);
 	const state = useSyncExternalStore(held?.subscribe ?? NO_CHANGES, () => held?.getState() ?? null);
-	const shown = state?.kind === 'image' ? state.source : ownContent(source);
+	/** The source on the web that did not load. */
+	const [failed, setFailed] = useState<string | null>(null);
+	const onWeb = named.kind === 'insecure' || named.kind === 'web';
+	const showsItself = named.kind === 'content' || (named.kind === 'web' && failed !== source);
+	const fileContent = state?.kind === 'image' ? state.source : undefined;
 	const heightValue = cssHeight(height);
 	const style: CSSProperties | undefined =
 		heightValue === null ? undefined : { '--ob-comp-markdown-preview-image-height': heightValue };
 	return createElement('img', {
 		...properties,
-		alt,
+		alt: alt === '' && onWeb && !showsItself ? source : alt,
 		className: styles['image'],
 		'data-image-path': path ?? undefined,
 		'data-sized': heightValue === null ? undefined : '',
 		draggable: false,
-		src: shown ?? undefined,
+		onError: onWeb ? () => setFailed(source) : undefined,
+		// A site is not told which page loads its image.
+		referrerPolicy: 'no-referrer',
+		src: showsItself ? source : fileContent,
 		style,
 	});
 }

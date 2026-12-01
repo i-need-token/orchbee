@@ -2,9 +2,11 @@ import { createElement, Fragment, useMemo, type ReactNode, type Ref } from 'reac
 
 import type { RenderMarkdown } from '../../../../createMarkdownEngine';
 import { MARKDOWN_ELEMENTS } from '../../../../markdown-markup';
+import { markdownImageSource } from '../../../../markdownImageSource';
 import { sanitizeMarkdown } from '../../../../sanitizeMarkdown';
 import { markdownElementProperties } from '../../utils/markdownElementProperties';
 import { MarkdownCodeBlock } from '../markdown-code-block/MarkdownCodeBlock';
+import { MarkdownDisabledNotice } from '../markdown-disabled-notice/MarkdownDisabledNotice';
 import { MarkdownImage } from '../markdown-image/MarkdownImage';
 import { MarkdownLink } from '../markdown-link/MarkdownLink';
 import styles from './MarkdownContent.module.css';
@@ -78,6 +80,13 @@ function renderElement(element: Element, key: number): ReactNode {
 	return createElement(name, { ...properties, key }, children);
 }
 
+/** Whether what the sanitizer kept of a document has an image that the preview does not load. */
+function hasDisabledImage(kept: DocumentFragment): boolean {
+	return Array.from(kept.querySelectorAll('img')).some(
+		(image) => markdownImageSource(image.getAttribute('src') ?? '').kind === 'insecure',
+	);
+}
+
 /** The elements a Markdown document shows as, each built from what the sanitizer kept of it. */
 export function MarkdownContent({
 	generation,
@@ -85,11 +94,17 @@ export function MarkdownContent({
 	render,
 	text,
 }: MarkdownContentProps): ReactNode {
-	const children = useMemo(() => renderChildren(sanitizeMarkdown(render(text))), [render, text]);
+	const { children, disabled } = useMemo(() => {
+		const kept = sanitizeMarkdown(render(text));
+		return { children: renderChildren(kept), disabled: hasDisabledImage(kept) };
+	}, [render, text]);
 	return (
-		<div className={styles['root']} dir='auto' ref={ref}>
-			<Fragment key={generation}>{children}</Fragment>
-			<div data-line={text.split('\n').length} />
-		</div>
+		<>
+			{disabled ? <MarkdownDisabledNotice /> : null}
+			<div className={styles['root']} dir='auto' ref={ref}>
+				<Fragment key={generation}>{children}</Fragment>
+				<div data-line={text.split('\n').length} />
+			</div>
+		</>
 	);
 }
