@@ -131,6 +131,28 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'code-editor.font-zoom-out',
 	},
+	// VS Code's Find and Replace keys, which open the active editor's find from outside it; in an editor
+	// they are Monaco's own.
+	codeEditorFind: {
+		actionId: CODE_EDITOR_ACTION_IDS.find,
+		defaults: {
+			apple: [chord('KeyF', ['mod'])],
+			standard: [chord('KeyF', ['mod'])],
+		},
+		name: { message: codeEditorMessages.find },
+		scope: 'file-bar',
+		shortcutId: CODE_EDITOR_ACTION_IDS.find,
+	},
+	codeEditorReplace: {
+		actionId: CODE_EDITOR_ACTION_IDS.replace,
+		defaults: {
+			apple: [chord('KeyF', ['alt', 'mod'])],
+			standard: [chord('KeyH', ['mod'])],
+		},
+		name: { message: codeEditorMessages.replace },
+		scope: 'file-bar',
+		shortcutId: CODE_EDITOR_ACTION_IDS.replace,
+	},
 	codeEditorToggleWordWrap: {
 		actionId: CODE_EDITOR_ACTION_IDS.toggleWordWrap,
 		defaults: {

@@ -109,6 +109,8 @@ export interface MultiDiffSlotEditor extends MultiDiffFocusTarget {
 	readonly layout: CodeEditorDiffLayout;
 	/** Goes to a change of the file, if it has it and its diff is computed. */
 	goTo(change: MultiDiffChange): 'gone' | 'none' | 'uncomputed';
+	/** Runs one of the editor's own actions in the side with the keys, or the right, which takes them. */
+	run(id: string): void;
 	/** Scrolls the editor to the part of its file the view's offsets reach. */
 	scrollTo(scrollTop: number, scrollLeft: number): void;
 	searchSeed(): CodeEditorSearchSeed | null;

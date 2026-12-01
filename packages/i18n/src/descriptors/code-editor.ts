@@ -57,6 +57,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.fileSize',
 		'A file’s size, as VS Code writes it; {size} is the number in the unit {unit} names.',
 	),
+	find: message(
+		'codeEditor.actions.find',
+		'Action that opens the box that finds text in the file or diff the editor shows.',
+	),
 	foldAll: command('codeEditor.commands.foldAll'),
 	foldAllBlockComments: command('codeEditor.commands.foldAllBlockComments'),
 	foldAllExcept: command('codeEditor.commands.foldAllExcept'),
@@ -240,6 +244,10 @@ export const codeEditorMessages = defineMessages({
 	),
 	removeLineComment: command('codeEditor.commands.removeLineComment'),
 	removeManualFoldingRanges: command('codeEditor.commands.removeManualFoldingRanges'),
+	replace: message(
+		'codeEditor.actions.replace',
+		'Action that opens the box that finds and replaces text in the file or diff the editor shows.',
+	),
 	retry: message(
 		'codeEditor.placeholder.retry',
 		'Button that reads the file again after a failure.',

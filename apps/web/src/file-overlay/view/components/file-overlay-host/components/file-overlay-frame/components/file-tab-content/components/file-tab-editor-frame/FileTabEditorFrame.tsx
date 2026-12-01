@@ -18,6 +18,7 @@ import {
 	useFileOverlayHostPlatform,
 	useFileOverlayHostPublishTextEditor,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { useFileTabFind } from '../../hooks/useFileTabFind';
 import type { FileTabGitVersion } from '../../hooks/useFileTabGitActions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
 import { useFileTabWordWrap } from '../../hooks/useFileTabWordWrap';
@@ -139,6 +140,18 @@ export function FileTabEditorFrame({
 		1,
 	);
 	const hasTextFocus = useMemoizedFn(() => handle?.hasTextFocus() === true);
+	useFileTabFind(
+		refused || loading || main === null
+			? null
+			: {
+					run: (id) => {
+						const editor = hasTextFocus() ? (handle ?? main) : main;
+						editor.focus();
+						editor.run(id);
+					},
+					writable: () => main.writable(),
+				},
+	);
 	useWorkbenchKeyboardScope(rootReference, {
 		actionScope,
 		hasTextFocus,

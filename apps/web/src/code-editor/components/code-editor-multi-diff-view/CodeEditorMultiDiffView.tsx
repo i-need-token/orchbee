@@ -92,6 +92,7 @@ export function CodeEditorMultiDiffView({
 				for (const { layout } of controller.shownEditors) layout.resetTemporaryInline();
 			},
 			reveal: (key) => controller.reveal(key),
+			run: (id) => controller.activeEditor?.run(id),
 			searchSeed: () => controller.activeEditor?.searchSeed() ?? null,
 			subscribe: controller.subscribe,
 			temporaryInline: () => controller.activeEditor?.layout.temporaryInline() ?? false,

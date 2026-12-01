@@ -1,11 +1,13 @@
 /**
- * The Actions over every editor of the page, which the Workbench registers once, and Toggle Word
- * Wrap, which the overlay's text tab registers over its own.
+ * The Actions over every editor of the page, which the Workbench registers once, and Find, Replace
+ * and Toggle Word Wrap, which the overlay's active tab registers over its own.
  */
 export const CODE_EDITOR_ACTION_IDS = {
+	find: 'code-editor.find',
 	fontZoomIn: 'code-editor.font-zoom-in',
 	fontZoomOut: 'code-editor.font-zoom-out',
 	fontZoomReset: 'code-editor.font-zoom-reset',
+	replace: 'code-editor.replace',
 	setRenderWhitespaceAll: 'code-editor.render-whitespace.set-all',
 	setRenderWhitespaceBoundary: 'code-editor.render-whitespace.set-boundary',
 	setRenderWhitespaceNone: 'code-editor.render-whitespace.set-none',

@@ -140,7 +140,10 @@ Monaco keeps one font zoom for every editor on the page, so Increase, Decrease a
 Size are Workbench Actions that exist once, and Monaco's own zoom actions stay out of Action search.
 So are the toggles that VS Code's View and Selection menus write to its settings, such as Toggle
 Minimap: what they choose is this device's, for every editor of a file's text. Toggle Word Wrap
-keeps its choice with the text alone, as VS Code's does.
+keeps its choice with the text alone, as VS Code's does. VS Code's Find and Replace open in the
+active editor without the keys in it, where Monaco's need them, so both are the overlay's Actions
+over its active tab, and Monaco's own stay out of Action search too. An editor with the keys still
+takes its own find keys.
 
 Monaco's context menu stays off, so the editor's menu looks and behaves as the product's other
 menus do. The overlay shows VS Code's editor context menu with the items the editor offers; a parity

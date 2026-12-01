@@ -88,6 +88,7 @@ describe('MultiDiffController', () => {
 				resetTemporaryInline: () => undefined,
 				temporaryInline: () => false,
 			},
+			run: () => undefined,
 			scrollTo: () => undefined,
 			searchSeed: () => null,
 			selections: () => selections,

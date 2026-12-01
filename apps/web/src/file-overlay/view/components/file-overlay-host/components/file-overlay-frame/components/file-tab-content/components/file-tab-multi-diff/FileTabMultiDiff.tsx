@@ -21,6 +21,7 @@ import {
 	useFileOverlayHostPlatform,
 	useFileOverlayHostPublishTextEditor,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { useFileTabFind } from '../../hooks/useFileTabFind';
 import { useFileTabWordWrap } from '../../hooks/useFileTabWordWrap';
 import { MultiDiffColumn } from './components/multi-diff-column/MultiDiffColumn';
 import { MultiDiffFileList } from './components/multi-diff-file-list/MultiDiffFileList';
@@ -96,6 +97,7 @@ export function FileTabMultiDiff({
 	const fileListReference = useMultiDiffFileList(handle);
 	useMultiDiffTitle(handle);
 	useFileTabWordWrap(handle);
+	useFileTabFind(handle === null ? null : { run: (id) => handle.run(id), writable: () => false });
 	useFileOverlayHostPublishTextEditor({ main: null, side: null, whole: handle });
 	const focusable = useSyncExternalStore(
 		handle?.subscribe ?? subscribeToNothing,

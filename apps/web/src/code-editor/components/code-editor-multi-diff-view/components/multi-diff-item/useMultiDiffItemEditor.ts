@@ -281,6 +281,11 @@ export function useMultiDiffItemEditor({
 			goTo: (change) => (computed ? goToChange(instance, change) : 'uncomputed'),
 			key: fileKey,
 			layout: diffEditorLayout({ instance, options: layoutOptions, repeated: split }),
+			run: (id) => {
+				const side = originalEditor.hasTextFocus() ? originalEditor : shownEditor;
+				side.focus();
+				side.trigger('orchbee', id, null);
+			},
 			scrollTo: (scrollTop, scrollLeft) => {
 				applying = true;
 				originalEditor.setScrollTop(scrollTop);

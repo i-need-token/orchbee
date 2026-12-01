@@ -57,6 +57,11 @@ export interface CodeEditorMultiDiffHandle extends CodeEditorDiffLayout {
 	open(key: string, options: { readonly focus: boolean }): void;
 	/** Scrolls the file listed under `key` to the top, as VS Code reveals a multi-diff's resource. */
 	reveal(key: string): void;
+	/**
+	 * Runs one of the editor's own actions, by Monaco's identity, in the active file's side with the
+	 * keys, or its right, which takes the keys.
+	 */
+	run(id: string): void;
 	/** What Find in Files seeds its search from: the active file's side with the keys, or its right. */
 	searchSeed(): CodeEditorSearchSeed | null;
 	/** Calls back after any change to the list, such as one to `allCollapsed`. */
