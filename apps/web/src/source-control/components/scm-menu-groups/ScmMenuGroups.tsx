@@ -1,4 +1,5 @@
 import {
+	ContextMenuCheckboxItem,
 	ContextMenuGroup,
 	ContextMenuItem,
 	ContextMenuRadioGroup,
@@ -7,6 +8,7 @@ import {
 	ContextMenuSub,
 	ContextMenuSubContent,
 	ContextMenuSubTrigger,
+	DropdownMenuCheckboxItem,
 	DropdownMenuGroup,
 	DropdownMenuItem,
 	DropdownMenuRadioGroup,
@@ -23,6 +25,7 @@ import type { SourceControlMenuGroup } from '../../types/source-control-menu';
 
 const PARTS = {
 	context: {
+		CheckboxItem: ContextMenuCheckboxItem,
 		Group: ContextMenuGroup,
 		Item: ContextMenuItem,
 		RadioGroup: ContextMenuRadioGroup,
@@ -33,6 +36,7 @@ const PARTS = {
 		SubTrigger: ContextMenuSubTrigger,
 	},
 	dropdown: {
+		CheckboxItem: DropdownMenuCheckboxItem,
 		Group: DropdownMenuGroup,
 		Item: DropdownMenuItem,
 		RadioGroup: DropdownMenuRadioGroup,
@@ -54,11 +58,21 @@ interface ScmMenuGroupsProps {
 
 /**
  * A Source Control menu's rows as VS Code draws them: text without icons, in groups with a separator
- * between each two, a choice group's choice in force checked, and submenus of the same.
+ * between each two, a choice group's choice in force and the toggles that are on checked, and submenus
+ * of the same.
  */
 export function ScmMenuGroups({ choose, groups, menu }: ScmMenuGroupsProps): React.ReactNode {
-	const { Group, Item, RadioGroup, RadioItem, Separator, Sub, SubContent, SubTrigger } =
-		PARTS[menu];
+	const {
+		CheckboxItem,
+		Group,
+		Item,
+		RadioGroup,
+		RadioItem,
+		Separator,
+		Sub,
+		SubContent,
+		SubTrigger,
+	} = PARTS[menu];
 	return groups.map((group, index) => (
 		<React.Fragment key={group.rows[0]?.id ?? index}>
 			{index > 0 ? <Separator /> : null}
@@ -78,20 +92,34 @@ export function ScmMenuGroups({ choose, groups, menu }: ScmMenuGroupsProps): Rea
 				</RadioGroup>
 			) : (
 				<Group>
-					{group.rows.map((row) =>
-						'groups' in row ? (
-							<Sub key={row.id}>
-								<SubTrigger>{row.label}</SubTrigger>
-								<SubContent>
-									<ScmMenuGroups choose={choose} groups={row.groups} menu={menu} />
-								</SubContent>
-							</Sub>
+					{group.rows.map((row) => {
+						if ('groups' in row) {
+							return (
+								<Sub key={row.id}>
+									<SubTrigger>{row.label}</SubTrigger>
+									<SubContent>
+										<ScmMenuGroups choose={choose} groups={row.groups} menu={menu} />
+									</SubContent>
+								</Sub>
+							);
+						}
+						const { checked, disabled, id, label, onSelect } = row;
+						return group.kind === 'toggles' ? (
+							<CheckboxItem
+								key={id}
+								checked={checked}
+								closeOnClick
+								disabled={disabled}
+								onClick={() => choose(onSelect)}
+							>
+								{label}
+							</CheckboxItem>
 						) : (
-							<Item key={row.id} disabled={row.disabled} onClick={() => choose(row.onSelect)}>
-								{row.label}
+							<Item key={id} disabled={disabled} onClick={() => choose(onSelect)}>
+								{label}
 							</Item>
-						),
-					)}
+						);
+					})}
 				</Group>
 			)}
 		</React.Fragment>

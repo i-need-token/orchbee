@@ -89,6 +89,7 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 		memory: {
 			changes: null,
 			closed: new Set(),
+			discovered: [],
 			inputs: new ScmCommitInputs(undefined, WORKSPACE),
 		},
 		session,

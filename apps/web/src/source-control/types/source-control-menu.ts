@@ -1,4 +1,4 @@
-/** One menu row: a command, or one choice of a group that checks the choice in force. */
+/** One menu row: a command, a toggle, or one choice of a group that checks the choice in force. */
 export interface SourceControlMenuCommand {
 	readonly checked: boolean;
 	readonly disabled: boolean;
@@ -16,7 +16,7 @@ interface SourceControlSubmenu {
 
 export type SourceControlMenuRow = SourceControlMenuCommand | SourceControlSubmenu;
 
-/** The rows between two separators: the choices of one setting, or commands and submenus. */
+/** The rows between two separators: the choices of one setting, toggles, or commands and submenus. */
 export type SourceControlMenuGroup =
-	| { readonly kind: 'choice'; readonly rows: readonly SourceControlMenuCommand[] }
+	| { readonly kind: 'choice' | 'toggles'; readonly rows: readonly SourceControlMenuCommand[] }
 	| { readonly kind: 'rows'; readonly rows: readonly SourceControlMenuRow[] };

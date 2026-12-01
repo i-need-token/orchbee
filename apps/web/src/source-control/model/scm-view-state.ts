@@ -21,6 +21,41 @@ export interface ScmViewState {
 /** A fresh VS Code's `scm.defaultViewMode` and `scm.defaultViewSortKey`. */
 export const DEFAULT_SCM_VIEW_STATE: ScmViewState = { mode: 'list', sortKey: 'path' };
 
+/** The repositories' order: VS Code's Sort by Discovery Time, Name and Path. */
+export type ScmRepositorySortKey = 'discovery-time' | 'name' | 'path';
+
+/** How many repositories Changes shows: VS Code's Select Single Repository and Multiple Repositories. */
+export type ScmRepositorySelectionMode = 'multiple' | 'single';
+
+export const SCM_REPOSITORY_SORT_KEYS = [
+	'discovery-time',
+	'name',
+	'path',
+] as const satisfies readonly ScmRepositorySortKey[];
+
+export const SCM_REPOSITORY_SELECTION_MODES = [
+	'multiple',
+	'single',
+] as const satisfies readonly ScmRepositorySelectionMode[];
+
+/** A fresh VS Code's `scm.repositories.selectionMode`, which holds in every Workspace. */
+export const DEFAULT_SCM_REPOSITORY_SELECTION_MODE: ScmRepositorySelectionMode = 'multiple';
+
+/** Which of a Workspace's repositories Changes shows, and how the list of them is sorted. */
+export interface ScmRepositoriesViewState {
+	/** The repositories hidden while Changes shows several; a new one shows. */
+	readonly hidden: readonly string[];
+	/** The repositories chosen for Changes, as they were chosen, those of another root after. */
+	readonly order: readonly string[];
+	readonly sortKey: ScmRepositorySortKey;
+}
+
+export const DEFAULT_SCM_REPOSITORIES_VIEW_STATE: ScmRepositoriesViewState = {
+	hidden: [],
+	order: [],
+	sortKey: 'discovery-time',
+};
+
 /** Every reference, or those with these full names. */
 export type ScmGraphFilter = 'all' | readonly string[];
 

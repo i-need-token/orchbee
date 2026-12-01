@@ -323,7 +323,7 @@ export function SourceControl({
 			id: 'view-and-sort',
 			label: intl.formatMessage(sourceControlMessages.viewAndSort),
 		};
-		const repositories = state.repositories.map(({ summary }) => summary);
+		const repositories = state.visible.map(({ summary }) => summary);
 		return [
 			{ kind: 'rows', rows: [viewAndSort] },
 			...scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, rowCommands, state }),
@@ -358,7 +358,7 @@ export function SourceControl({
 	const focusInput = useMemoizedFn((): boolean => {
 		if (model === null || state === null || sections.changesCollapsed) return false;
 		if (model.changes.focus !== null) return false;
-		return state.repositories.some(({ summary }) =>
+		return state.visible.some(({ summary }) =>
 			controls.focus({ kind: 'input', repository: summary.repository }),
 		);
 	});
@@ -417,7 +417,7 @@ export function SourceControl({
 	const graphExpanded = graphOffered && !graphCollapsed;
 	const listsExpanded = !changesCollapsed || graphExpanded;
 	const fitted = Math.min(state.repositories.length, SCM_VISIBLE_REPOSITORIES) * SCM_ROW_HEIGHT;
-	const [onlyRepository] = state.repositories.length === 1 ? state.repositories : [];
+	const [onlyRepository] = state.visible.length === 1 ? state.visible : [];
 	const singleRepository = onlyRepository?.summary.repository ?? null;
 	return (
 		<div className={styles['root']} data-slot='source-control' ref={rootReference} tabIndex={-1}>
@@ -428,13 +428,18 @@ export function SourceControl({
 				menu={repositoriesMenu}
 				title={intl.formatMessage(sourceControlMessages.repositories)}
 				tools={
-					state.closed === 0 ? null : (
-						<ViewSectionTool
-							icon='repo'
-							label={intl.formatMessage(sourceControlMessages.closedRepositoriesTitle)}
-							onPress={commands.reopenClosedRepositories}
-						/>
-					)
+					<>
+						{state.closed === 0 ? null : (
+							<ViewSectionTool
+								icon='repo'
+								label={intl.formatMessage(sourceControlMessages.closedRepositoriesTitle)}
+								onPress={commands.reopenClosedRepositories}
+							/>
+						)}
+						{state.repositories.length > 1 ? (
+							<ScmChangesMenu groups={commands.sortAndSelectRepositories} />
+						) : null}
+					</>
 				}
 				onFocus={focusTracking.onRepositoriesFocus}
 				onToggle={() => toggle('repositories')}
@@ -444,6 +449,7 @@ export function SourceControl({
 					label={intl.formatMessage(sourceControlMessages.repositories)}
 					maxStickyRows={0}
 					model={model.repositories}
+					multipleSelection={state.selectionMode === 'multiple'}
 					platform={platform}
 					renderRow={renderRepositoryRow}
 					rowHeight={SCM_ROW_HEIGHT}

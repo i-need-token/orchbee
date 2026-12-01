@@ -91,6 +91,7 @@ function modelOf(session: FileWorkspaceSession): SourceControlModel {
 		memory: {
 			changes: null,
 			closed: new Set(),
+			discovered: [],
 			inputs: new ScmCommitInputs(undefined, WORKSPACE),
 		},
 		session,

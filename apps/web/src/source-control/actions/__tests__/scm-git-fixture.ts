@@ -214,6 +214,7 @@ export async function sourceControl(
 		memory: {
 			changes: null,
 			closed: new Set(),
+			discovered: [],
 			inputs: new ScmCommitInputs(undefined, WORKSPACE),
 		},
 		session,

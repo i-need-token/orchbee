@@ -8,11 +8,17 @@ import {
 } from '../../file-session';
 import {
 	DEFAULT_SCM_GRAPH_VIEW_STATE,
+	DEFAULT_SCM_REPOSITORIES_VIEW_STATE,
+	DEFAULT_SCM_REPOSITORY_SELECTION_MODE,
 	DEFAULT_SCM_SECTIONS_STATE,
 	DEFAULT_SCM_VIEW_STATE,
+	SCM_REPOSITORY_SELECTION_MODES,
+	SCM_REPOSITORY_SORT_KEYS,
 	SCM_VIEW_MODES,
 	SCM_VIEW_SORT_KEYS,
 	type ScmGraphViewState,
+	type ScmRepositoriesViewState,
+	type ScmRepositorySelectionMode,
 	type ScmSectionsState,
 	type ScmViewState,
 } from './scm-view-state';
@@ -25,6 +31,8 @@ const MAXIMUM_STORED_FILTERS = 50;
 const MAXIMUM_STORED_REFERENCES = 1000;
 /** The repositories of one Workspace that the person closed. */
 const MAXIMUM_STORED_CLOSED = 50;
+/** The repositories of one Workspace that are hidden from Changes, and those chosen for it. */
+const MAXIMUM_STORED_REPOSITORIES = 256;
 /** No column is this tall; a larger stored height is not one the person dragged. */
 const MAXIMUM_SECTION_SIZE = 10_000;
 
@@ -45,7 +53,17 @@ const StoredGraphSchema = z.strictObject({
 	mode: z.enum(SCM_VIEW_MODES),
 });
 
+const StoredRepositoriesSchema = z.strictObject({
+	hidden: z.array(z.string().min(1)).max(MAXIMUM_STORED_REPOSITORIES),
+	order: z.array(z.string().min(1)).max(MAXIMUM_STORED_REPOSITORIES),
+	sortKey: z.enum(SCM_REPOSITORY_SORT_KEYS),
+});
+
 const StoredViewStateSchema = z.strictObject({
+	/** How many repositories every Workspace's Changes shows. */
+	selectionMode: z
+		.enum(SCM_REPOSITORY_SELECTION_MODES)
+		.default(DEFAULT_SCM_REPOSITORY_SELECTION_MODE),
 	sections: z.strictObject({
 		changesCollapsed: z.boolean(),
 		graphCollapsed: z.boolean().default(DEFAULT_SCM_SECTIONS_STATE.graphCollapsed),
@@ -60,6 +78,7 @@ const StoredViewStateSchema = z.strictObject({
 				closed: z.array(z.string().min(1)).max(MAXIMUM_STORED_CLOSED).optional(),
 				graph: StoredGraphSchema.optional(),
 				mode: z.enum(SCM_VIEW_MODES),
+				repositories: StoredRepositoriesSchema.optional(),
 				sortKey: z.enum(SCM_VIEW_SORT_KEYS),
 			}),
 		)
@@ -67,6 +86,13 @@ const StoredViewStateSchema = z.strictObject({
 });
 
 type StoredViewState = z.output<typeof StoredViewStateSchema>;
+
+/** The record before anything changed. */
+const DEFAULT_STORED_VIEW_STATE: StoredViewState = {
+	sections: DEFAULT_SCM_SECTIONS_STATE,
+	selectionMode: DEFAULT_SCM_REPOSITORY_SELECTION_MODE,
+	workspaces: [],
+};
 
 function readStored(storage: FileRecordStorage): StoredViewState | null {
 	try {
@@ -96,18 +122,18 @@ type StoredWorkspace = StoredViewState['workspaces'][number];
 function changeStored(
 	storage: FileRecordStorage | undefined,
 	workspaceId: string,
-	change: Partial<Pick<StoredWorkspace, 'closed' | 'graph' | 'mode' | 'sortKey'>>,
+	change: Partial<Pick<StoredWorkspace, 'closed' | 'graph' | 'mode' | 'repositories' | 'sortKey'>>,
 ): void {
 	if (storage === undefined) return;
-	const stored = readStored(storage);
-	const workspaces = stored?.workspaces ?? [];
+	const stored = readStored(storage) ?? DEFAULT_STORED_VIEW_STATE;
+	const { workspaces } = stored;
 	const known = workspaces.find((entry) => isFileRecordOf(storage, workspaceId, entry));
 	const changed = {
 		...(known ?? { ...fileRecordWorkspace(storage, workspaceId), ...DEFAULT_SCM_VIEW_STATE }),
 		...change,
 	};
 	writeStored(storage, {
-		sections: stored?.sections ?? DEFAULT_SCM_SECTIONS_STATE,
+		...stored,
 		workspaces: [changed, ...workspaces.filter((entry) => entry !== known)].slice(
 			0,
 			MAXIMUM_STORED_WORKSPACES,
@@ -159,6 +185,48 @@ export function writeSourceControlClosed(
 	changeStored(storage, workspaceId, { closed: closed.slice(-MAXIMUM_STORED_CLOSED) });
 }
 
+/** Which repositories a Workspace's Changes last showed and how they were sorted, or VS Code's defaults. */
+export function readSourceControlRepositories(
+	storage: FileRecordStorage | undefined,
+	workspaceId: string,
+): ScmRepositoriesViewState {
+	if (storage === undefined) return DEFAULT_SCM_REPOSITORIES_VIEW_STATE;
+	const stored = readStored(storage)?.workspaces.find((entry) =>
+		isFileRecordOf(storage, workspaceId, entry),
+	);
+	return stored?.repositories ?? DEFAULT_SCM_REPOSITORIES_VIEW_STATE;
+}
+
+/** Keeps which repositories a Workspace's Changes shows and how they are sorted. */
+export function writeSourceControlRepositories(
+	storage: FileRecordStorage | undefined,
+	workspaceId: string,
+	{ hidden, order, sortKey }: ScmRepositoriesViewState,
+): void {
+	const repositories = {
+		hidden: hidden.slice(0, MAXIMUM_STORED_REPOSITORIES),
+		order: order.slice(0, MAXIMUM_STORED_REPOSITORIES),
+		sortKey,
+	};
+	changeStored(storage, workspaceId, { repositories });
+}
+
+/** How many repositories Changes shows, which every Workspace shares. */
+export function readSourceControlSelectionMode(
+	storage: FileRecordStorage | undefined,
+): ScmRepositorySelectionMode {
+	if (storage === undefined) return DEFAULT_SCM_REPOSITORY_SELECTION_MODE;
+	return (readStored(storage) ?? DEFAULT_STORED_VIEW_STATE).selectionMode;
+}
+
+export function writeSourceControlSelectionMode(
+	storage: FileRecordStorage | undefined,
+	selectionMode: ScmRepositorySelectionMode,
+): void {
+	if (storage === undefined) return;
+	writeStored(storage, { ...(readStored(storage) ?? DEFAULT_STORED_VIEW_STATE), selectionMode });
+}
+
 /** What a Workspace's Graph last showed, or VS Code's defaults. */
 export function readSourceControlGraphState(
 	storage: FileRecordStorage | undefined,
@@ -201,5 +269,5 @@ export function writeSourceControlSections(
 	sections: ScmSectionsState,
 ): void {
 	if (storage === undefined) return;
-	writeStored(storage, { sections, workspaces: readStored(storage)?.workspaces ?? [] });
+	writeStored(storage, { ...(readStored(storage) ?? DEFAULT_STORED_VIEW_STATE), sections });
 }

@@ -1040,6 +1040,14 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.section.label',
 		'Accessible name of a section header. {name} is the section title.',
 	),
+	selectMultipleRepositories: message(
+		'sourceControl.actions.selectMultipleRepositories',
+		'Repositories menu item that has Changes show as many repositories as the list selects.',
+	),
+	selectSingleRepository: message(
+		'sourceControl.actions.selectSingleRepository',
+		'Repositories menu item that has Changes show one repository at a time.',
+	),
 	showGitOutput: message(
 		'sourceControl.actions.showGitOutput',
 		'Last row of Git’s menus, which opens the Git Output tab, as VS Code’s Show Git Output.',
@@ -1083,6 +1091,18 @@ export const sourceControlMessages = defineMessages({
 	sortByStatus: message(
 		'sourceControl.actions.sortByStatus',
 		'View & Sort menu item that lists changes by status.',
+	),
+	sortRepositoriesByDiscoveryTime: message(
+		'sourceControl.actions.sortRepositoriesByDiscoveryTime',
+		'Repositories menu item that lists repositories in the order they were found.',
+	),
+	sortRepositoriesByName: message(
+		'sourceControl.actions.sortRepositoriesByName',
+		'Repositories menu item that lists repositories by the name of their folder.',
+	),
+	sortRepositoriesByPath: message(
+		'sourceControl.actions.sortRepositoriesByPath',
+		'Repositories menu item that lists repositories by path.',
 	),
 	stage: message(
 		'sourceControl.actions.stage',
@@ -1303,6 +1323,10 @@ export const sourceControlMessages = defineMessages({
 	toggleQuickDiffFocus: message(
 		'sourceControl.actions.toggleQuickDiffFocus',
 		'Action that moves the keys between a file’s editor and the peek at a change in it.',
+	),
+	toggleRepository: message(
+		'sourceControl.actions.toggleRepository',
+		'Title of the Action that shows a repository in the Changes section or hides it there.',
 	),
 	timelineCommitTitle: message(
 		'sourceControl.timeline.commitTitle',

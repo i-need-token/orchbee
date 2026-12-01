@@ -27,14 +27,30 @@ import {
 	type ScmTreeSnapshot,
 	type ScmTreeSource,
 } from './scm-tree';
-import type { ScmViewMode, ScmViewSortKey, ScmViewState } from './scm-view-state';
+import type {
+	ScmRepositoriesViewState,
+	ScmRepositorySelectionMode,
+	ScmRepositorySortKey,
+	ScmViewMode,
+	ScmViewSortKey,
+	ScmViewState,
+} from './scm-view-state';
+import {
+	showScmRepositories,
+	sortScmRepositories,
+	visibleScmRepositories,
+} from './scm-visible-repositories';
 import type { ScmCommitInput } from './ScmCommitInput';
 import type { ScmCommitInputs } from './ScmCommitInputs';
 import type { ScmRepositoryState, ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
 import { scmWorkspaceOf } from './scmWorkspaceOf';
 import {
+	readSourceControlRepositories,
+	readSourceControlSelectionMode,
 	readSourceControlViewState,
 	writeSourceControlClosed,
+	writeSourceControlRepositories,
+	writeSourceControlSelectionMode,
 	writeSourceControlViewState,
 } from './source-control-view-state-storage';
 
@@ -46,6 +62,8 @@ export interface ScmViewMemory {
 	changes: ChangesViewState | null;
 	/** Repositories closed in the Workspace, which discovery no longer displays. */
 	readonly closed: Set<string>;
+	/** The repositories displayed, the ones discovered later after those before them. */
+	discovered: readonly string[];
 	/** Each repository's commit input. */
 	readonly inputs: ScmCommitInputs;
 }
@@ -94,13 +112,18 @@ export interface SourceControlState {
 	readonly closed: number;
 	/** Each displayed repository's remotes, once read; a repository not read yet has none. */
 	readonly remotes: ReadonlyMap<string, readonly GitRemote[]>;
-	/** The repositories the view shows: those discovery found, apart from the ones closed here. */
+	/** The repositories the view lists, sorted: those discovery found, apart from the ones closed here. */
 	readonly repositories: readonly ScmRepositoryState[];
+	readonly repositoriesView: ScmRepositoriesViewState;
 	/** The Workspace's root; null before the root stream describes it. */
 	readonly root: FileRoot | null;
 	readonly rules: FilePathRules | null;
+	/** How many of the repositories Changes shows. */
+	readonly selectionMode: ScmRepositorySelectionMode;
 	readonly settings: ScmGitSettings;
 	readonly view: ScmViewState;
+	/** The repositories Changes shows, in its order; the Repositories list selects the same. */
+	readonly visible: readonly ScmRepositoryState[];
 	readonly workspace: ScmWorkspaceState;
 }
 
@@ -138,6 +161,14 @@ function sameSettings(one: ScmGitSettings, other: ScmGitSettings): boolean {
 	);
 }
 
+function repositoryPath({ summary }: ScmRepositoryState): string {
+	return summary.repository;
+}
+
+function sameItems<Item>(one: readonly Item[], other: readonly Item[]): boolean {
+	return one.length === other.length && one.every((item, index) => item === other[index]);
+}
+
 /** What a repository's remotes were read for: a new branch or upstream reads them again. */
 function remotesKey({ head, upstream }: GitRepositorySummary): string {
 	return `${head.branch ?? ''}\n${upstream?.name ?? ''}`;
@@ -147,7 +178,8 @@ function remotesKey({ head, upstream }: GitRepositorySummary): string {
  * Source Control for one Workspace's session while its view shows: the root and its path rules,
  * the summary with each displayed repository's rows, each repository's remotes for its sync
  * control and what its commit input starts with, the view mode and sort the Workspace remembers,
- * and the Changes and Repositories trees, which refresh in the task their data changes.
+ * which repositories it has Changes show, and the Changes and Repositories trees, which refresh in
+ * the task their data changes. Changes shows the repositories the Repositories tree selects.
  */
 export class SourceControlModel {
 	readonly changes: VirtualTreeModel<string, ScmTreeItem>;
@@ -173,11 +205,16 @@ export class SourceControlModel {
 	>();
 	readonly #workspace: ScmWorkspace;
 	#disposed = false;
-	/** Which repositories had an action button when the Changes tree last refreshed. */
+	/** Whether the Repositories tree changes its selection because of the model, not the person. */
+	#selecting = false;
+	/** Which visible repositories had an action button when the Changes tree last refreshed. */
 	#shownButtons: readonly boolean[] = [];
 	/** The groups the Changes tree last refreshed with, to refresh only when they change. */
 	#shownGroups: readonly (ScmResourceGroups | null)[] = [];
+	/** The repositories the Repositories tree last refreshed with. */
 	#shownRepositories: readonly string[] = [];
+	/** The repositories the Changes tree last refreshed with. */
+	#shownVisible: readonly string[] = [];
 	#state: SourceControlState;
 	readonly #unobserve: () => void;
 	readonly #unsubscribeRoot: () => void;
@@ -196,10 +233,13 @@ export class SourceControlModel {
 			closed: this.#memory.closed.size,
 			remotes: new Map(),
 			repositories: [],
+			repositoriesView: readSourceControlRepositories(options.storage, options.session.workspaceId),
 			root: null,
 			rules: null,
+			selectionMode: readSourceControlSelectionMode(options.storage),
 			settings: gitSettings(options.settings),
 			view: readSourceControlViewState(options.storage, options.session.workspaceId),
+			visible: [],
 			workspace: this.#workspace.state,
 		};
 		this.#source = scmTreeSource(() => this.#snapshot());
@@ -218,6 +258,9 @@ export class SourceControlModel {
 				hasChildren: (item) => item === REPOSITORIES_INPUT,
 				key: (item) => item,
 			},
+		});
+		this.repositories.subscribe((event) => {
+			if (event.kind === 'selection' && !this.#selecting) this.#onSelection();
 		});
 		const remembered = this.#memory.changes;
 		if (remembered !== null) void this.changes.restoreViewState(remembered);
@@ -239,7 +282,7 @@ export class SourceControlModel {
 		const input = this.input(repository);
 		if (input.height === height) return;
 		input.height = height;
-		const single = this.#state.repositories.length === 1;
+		const single = this.#state.visible.length === 1;
 		void this.changes.refresh(single ? null : this.#source.key({ kind: 'repository', repository }));
 	}
 
@@ -318,7 +361,7 @@ export class SourceControlModel {
 	 * expanded. Nothing moves while the focused and selected rows are of it already.
 	 */
 	async revealChange(side: FileChangeSide, signal: AbortSignal): Promise<void> {
-		const { repositories, rules } = this.#state;
+		const { rules, visible } = this.#state;
 		if (rules === null) return;
 		const shows = (repository: string, resource: ScmResource): boolean =>
 			showsScmChange(side, resource, repository, rules);
@@ -329,7 +372,7 @@ export class SourceControlModel {
 		};
 		const { focus, selection } = this.changes;
 		if (focus !== null && isOfIt(focus) && [...selection].some(isOfIt)) return;
-		for (const { groups, summary } of repositories) {
+		for (const { groups, summary } of visible) {
 			if (groups === null) continue;
 			for (const group of [...SCM_GROUP_IDS].reverse()) {
 				const resource = groups[group].find((each) => shows(summary.repository, each));
@@ -347,6 +390,35 @@ export class SourceControlModel {
 				return;
 			}
 		}
+	}
+
+	/** Has Changes show a repository, after those it shows, or no longer show it; one always shows. */
+	toggleRepository(repository: string): void {
+		const { selectionMode, visible } = this.#state;
+		const shown = visible.map(repositoryPath);
+		if (!shown.includes(repository)) {
+			this.#setVisible(selectionMode === 'single' ? [repository] : [...shown, repository]);
+		} else if (shown.length > 1) {
+			this.#setVisible(shown.filter((each) => each !== repository));
+		}
+	}
+
+	/** Sort by Discovery Time, Name or Path, which the Workspace remembers. */
+	setRepositorySortKey(sortKey: ScmRepositorySortKey): void {
+		this.#setRepositoriesView({ ...this.#state.repositoriesView, sortKey });
+	}
+
+	/**
+	 * Select Single Repository, which leaves Changes the first one it shows, or Select Multiple
+	 * Repositories, which has it show all; every Workspace remembers it.
+	 */
+	setSelectionMode(selectionMode: ScmRepositorySelectionMode): void {
+		const { repositories, selectionMode: previous, visible } = this.#state;
+		if (selectionMode === previous) return;
+		writeSourceControlSelectionMode(this.#storage, selectionMode);
+		this.#state = { ...this.#state, selectionMode };
+		const shown = selectionMode === 'single' ? visible.slice(0, 1) : repositories;
+		this.#setVisible(shown.map(repositoryPath));
 	}
 
 	/** View as List or View as Tree, which the Workspace remembers. */
@@ -388,8 +460,34 @@ export class SourceControlModel {
 		void this.changes.refresh(null, { recursive: true });
 	}
 
+	/** The person selected rows of the Repositories tree: Changes shows those, and none selected nothing. */
+	#onSelection(): void {
+		const { repositories, visible } = this.#state;
+		const { selection } = this.repositories;
+		const selected = repositories.map(repositoryPath).filter((each) => selection.has(each));
+		const kept = visible.map(repositoryPath).filter((each) => selection.has(each));
+		const added = selected.filter((each) => !kept.includes(each));
+		// One more repository comes after those shown, as VS Code's selection lists it; several, as a
+		// range or everything, are in the list's order.
+		const next = added.length > 1 ? selected : [...kept, ...added];
+		if (next.length > 0) this.#setVisible(next);
+	}
+
+	#setVisible(visible: readonly string[]): void {
+		const { repositories, repositoriesView, selectionMode } = this.#state;
+		const listed = repositories.map(repositoryPath);
+		this.#setRepositoriesView(
+			showScmRepositories(repositoriesView, listed, visible, selectionMode),
+		);
+	}
+
+	#setRepositoriesView(repositoriesView: ScmRepositoriesViewState): void {
+		writeSourceControlRepositories(this.#storage, this.session.workspaceId, repositoriesView);
+		this.#showRepositories({ ...this.#state, repositoriesView });
+	}
+
 	#snapshot(): ScmTreeSnapshot {
-		const { repositories, rules, view } = this.#state;
+		const { rules, view, visible } = this.#state;
 		return {
 			options: {
 				compareNames: this.compareNames,
@@ -398,7 +496,7 @@ export class SourceControlModel {
 				sortKey: view.sortKey,
 				statusText: this.statusText,
 			},
-			repositories: repositories.map(({ groups, summary }) => ({
+			repositories: visible.map(({ groups, summary }) => ({
 				button: scmActionButtonShown(summary),
 				groups,
 				inputHeight: this.input(summary.repository).height,
@@ -414,8 +512,13 @@ export class SourceControlModel {
 		if (root === null) return;
 		const rules = event.kind === 'snapshot' ? event.rules : this.#state.rules;
 		const separatorChanged = rules?.separator !== this.#state.rules?.separator;
-		this.#publish({ ...this.#state, root, rules });
-		if (separatorChanged) void this.changes.refresh(null, { recursive: true });
+		const state = { ...this.#state, root, rules };
+		if (!separatorChanged) {
+			this.#publish(state);
+			return;
+		}
+		this.#showRepositories(state);
+		void this.changes.refresh(null, { recursive: true });
 	}
 
 	#onWorkspace(): void {
@@ -424,25 +527,55 @@ export class SourceControlModel {
 		const displayed = workspace.repositories.filter(
 			({ summary }) => !closed.has(summary.repository),
 		);
+		const listed = displayed.map(repositoryPath);
+		const known = this.#memory.discovered.filter((each) => listed.includes(each));
+		this.#memory.discovered = [...known, ...listed.filter((each) => !known.includes(each))];
 		this.#readRemotes(displayed);
 		this.#clearRebased(displayed);
 		this.#readTemplates(displayed);
-		this.#publish({ ...this.#state, closed: closed.size, repositories: displayed, workspace });
-		const repositories = displayed.map(({ summary }) => summary.repository);
-		const groups = displayed.map((repository) => repository.groups);
-		const buttons = displayed.map(({ summary }) => scmActionButtonShown(summary));
-		const repositoriesChanged =
-			repositories.length !== this.#shownRepositories.length ||
-			repositories.some((repository, index) => repository !== this.#shownRepositories[index]);
-		const groupsChanged = groups.some((group, index) => group !== this.#shownGroups[index]);
-		const buttonsChanged = buttons.some((button, index) => button !== this.#shownButtons[index]);
-		this.#shownRepositories = repositories;
+		this.#showRepositories({
+			...this.#state,
+			closed: closed.size,
+			repositories: displayed,
+			workspace,
+		});
+	}
+
+	/**
+	 * Publishes a state with its repositories sorted and those Changes shows, which both trees follow:
+	 * the Repositories tree selects what Changes shows whenever that or its rows change.
+	 */
+	#showRepositories(state: SourceControlState): void {
+		const { repositoriesView, rules, selectionMode } = state;
+		const states = new Map(state.repositories.map((each) => [repositoryPath(each), each]));
+		const statesOf = (paths: readonly string[]): readonly ScmRepositoryState[] =>
+			paths.flatMap((path) => states.get(path) ?? []);
+		const discovered = this.#memory.discovered.filter((each) => states.has(each));
+		const sorted = sortScmRepositories(discovered, {
+			compareNames: this.compareNames,
+			separator: rules?.separator ?? '/',
+			sortKey: repositoriesView.sortKey,
+		});
+		const shown = visibleScmRepositories(sorted, repositoriesView, selectionMode);
+		const visible = statesOf(shown);
+		this.#publish({ ...state, repositories: statesOf(sorted), visible });
+		const groups = visible.map((repository) => repository.groups);
+		const buttons = visible.map(({ summary }) => scmActionButtonShown(summary));
+		const listChanged = !sameItems(sorted, this.#shownRepositories);
+		const visibleChanged = !sameItems(shown, this.#shownVisible);
+		const rowsChanged =
+			!sameItems(groups, this.#shownGroups) || !sameItems(buttons, this.#shownButtons);
+		this.#shownRepositories = sorted;
+		this.#shownVisible = shown;
 		this.#shownGroups = groups;
 		this.#shownButtons = buttons;
-		if (repositoriesChanged) void this.repositories.refresh(null);
-		if (repositoriesChanged || groupsChanged || buttonsChanged) {
-			void this.changes.refresh(null, { recursive: true });
+		if (listChanged || visibleChanged) {
+			this.#selecting = true;
+			if (listChanged) void this.repositories.refresh(null);
+			this.repositories.setSelection(shown);
+			this.#selecting = false;
 		}
+		if (visibleChanged || rowsChanged) void this.changes.refresh(null, { recursive: true });
 	}
 
 	#onSettings(): void {

@@ -81,6 +81,7 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Placement                                             | Global                                   | Setting `appearance.file_bar.position`                                  |
 | Width, docked visibility, active view, hidden toggles | Global                                   | `orchbee:file-bar:layout:v1`                                            |
 | Source Control's view mode, sort, sections and graph  | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                  |
+| The repositories Changes shows and their sort         | VS Code's scope: per Workspace or global | `orchbee:source-control:view-state:v1`                                  |
 | Explorer section sizes and collapsed states           | Global                                   | `orchbee:file-bar:explorer-sections:v1`                                 |
 | Timeline filters                                      | Global                                   | `orchbee:file-timeline:excluded-sources:v1`                             |
 | Search view boxes, what they held, results' layout    | Per Workspace                            | `orchbee:file-search:search-view:v1`                                    |

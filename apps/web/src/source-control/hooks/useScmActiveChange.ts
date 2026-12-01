@@ -25,7 +25,7 @@ export function useScmActiveChange({
 	state,
 }: UseScmActiveChangeOptions): void {
 	const mode = state?.view.mode ?? null;
-	const listed = (state?.repositories ?? [])
+	const listed = (state?.visible ?? [])
 		.flatMap(({ groups, summary }) => (groups === null ? [] : [summary.repository]))
 		.join('\n');
 	React.useEffect(() => {

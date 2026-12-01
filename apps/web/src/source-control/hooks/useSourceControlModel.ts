@@ -61,6 +61,7 @@ export function useSourceControlModel({
 		const memory = memories.get(workspaceId) ?? {
 			changes: null,
 			closed: new Set(readSourceControlClosed(storage, workspaceId)),
+			discovered: [],
 			inputs: new ScmCommitInputs(storage, workspaceId),
 		};
 		memories.delete(workspaceId);

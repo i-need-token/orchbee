@@ -13,7 +13,8 @@ interface UseScmActiveRepositoryOptions {
 
 /**
  * The repository last used, as VS Code's active repository: that of the file the overlay shows, or of
- * the row focused in Source Control, whichever changed last.
+ * the row focused in Source Control, whichever changed last. Focus counts only in a repository that
+ * Changes shows, and goes to the first of those once it shows that one no longer.
  */
 export function useScmActiveRepository({
 	activeFile,
@@ -32,13 +33,20 @@ export function useScmActiveRepository({
 	React.useEffect(() => {
 		if (model === null) return undefined;
 		let focused: string | null = null;
-		const follow = (repository: string | null): void => {
-			if (repository === focused) return;
+		const shows = (repository: string): boolean =>
+			model.state.visible.some(({ summary }) => summary.repository === repository);
+		const follow = (repository: string): void => {
+			if (repository === focused || !shows(repository)) return;
 			focused = repository;
-			if (repository !== null) setActive(repository);
+			setActive(repository);
 		};
 		const { changes, repositories } = model;
 		const unsubscribes = [
+			model.subscribe(() => {
+				const [first] = model.state.visible;
+				if (focused === null || shows(focused) || first === undefined) return;
+				follow(first.summary.repository);
+			}),
 			changes.subscribe(() => {
 				const index = changes.focus === null ? -1 : changes.indexOf(changes.focus);
 				if (index < 0) return;

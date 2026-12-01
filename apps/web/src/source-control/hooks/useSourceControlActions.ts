@@ -10,12 +10,20 @@ import {
 } from '@orchbee/actions';
 import { sourceControlMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import * as React from 'react';
+import { z } from 'zod';
 
 import type { FileResult, FileWorkspaceSession } from '../../file-session';
 import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from '../actions/scm-action-categories';
+import { scmActionInput } from '../actions/scmActionInput';
+import { scmRepositoryNames } from '../model/scm-repository-row';
 import { scmRepositoryPickEntries } from '../model/scmRepositoryPickEntries';
 import type { SourceControlModel } from '../model/SourceControlModel';
-import type { ScmViewMode, ScmViewSortKey } from '../model/scm-view-state';
+import type {
+	ScmRepositorySelectionMode,
+	ScmRepositorySortKey,
+	ScmViewMode,
+	ScmViewSortKey,
+} from '../model/scm-view-state';
 import type {
 	SourceControlMenuCommand,
 	SourceControlMenuGroup,
@@ -35,18 +43,38 @@ const SOURCE_CONTROL_ACTION_IDS = {
 	manageUnsafeRepositories: 'source-control.unsafe-repositories.manage',
 	openParentRepositories: 'source-control.parent-repositories.open',
 	reopenClosedRepositories: 'source-control.closed-repositories.reopen',
+	selectMultipleRepositories: 'source-control.repositories.select-multiple',
+	selectSingleRepository: 'source-control.repositories.select-single',
 	showGitOutput: 'source-control.git-output.show',
 	sortByName: 'source-control.changes.sort-by-name',
 	sortByPath: 'source-control.changes.sort-by-path',
 	sortByStatus: 'source-control.changes.sort-by-status',
+	sortRepositoriesByDiscoveryTime: 'source-control.repositories.sort-by-discovery-time',
+	sortRepositoriesByName: 'source-control.repositories.sort-by-name',
+	sortRepositoriesByPath: 'source-control.repositories.sort-by-path',
 	viewAsList: 'source-control.changes.view-as-list',
 	viewAsTree: 'source-control.changes.view-as-tree',
 } as const;
 
+/** Shows a repository in Changes, or no longer. */
+const TOGGLE_REPOSITORY_ID = 'source-control.repositories.toggle';
+
+interface SourceControlRepositoryInput {
+	readonly repository: string;
+}
+
 type SourceControlActionId =
 	(typeof SOURCE_CONTROL_ACTION_IDS)[keyof typeof SOURCE_CONTROL_ACTION_IDS];
 
-type SourceControlActionCatalog = { readonly [Id in SourceControlActionId]: ActionSignature<void> };
+type SourceControlActionCatalog = {
+	readonly [Id in SourceControlActionId]: ActionSignature<void>;
+} & { readonly [TOGGLE_REPOSITORY_ID]: ActionSignature<SourceControlRepositoryInput> };
+
+const REPOSITORY_INPUT = scmActionInput<SourceControlRepositoryInput>(
+	'SourceControlRepositoryInput',
+	'expected-source-control-repository-input',
+	z.object({ repository: z.string().min(1) }),
+);
 
 const VIEW_MODE_ACTIONS = [
 	{
@@ -87,6 +115,45 @@ const SORT_ACTIONS = [
 	readonly title: MessageDescriptor;
 }[];
 
+const REPOSITORY_SORT_ACTIONS = [
+	{
+		id: SOURCE_CONTROL_ACTION_IDS.sortRepositoriesByDiscoveryTime,
+		sortKey: 'discovery-time',
+		title: sourceControlMessages.sortRepositoriesByDiscoveryTime,
+	},
+	{
+		id: SOURCE_CONTROL_ACTION_IDS.sortRepositoriesByName,
+		sortKey: 'name',
+		title: sourceControlMessages.sortRepositoriesByName,
+	},
+	{
+		id: SOURCE_CONTROL_ACTION_IDS.sortRepositoriesByPath,
+		sortKey: 'path',
+		title: sourceControlMessages.sortRepositoriesByPath,
+	},
+] as const satisfies readonly {
+	readonly id: SourceControlActionId;
+	readonly sortKey: ScmRepositorySortKey;
+	readonly title: MessageDescriptor;
+}[];
+
+const SELECTION_MODE_ACTIONS = [
+	{
+		id: SOURCE_CONTROL_ACTION_IDS.selectSingleRepository,
+		mode: 'single',
+		title: sourceControlMessages.selectSingleRepository,
+	},
+	{
+		id: SOURCE_CONTROL_ACTION_IDS.selectMultipleRepositories,
+		mode: 'multiple',
+		title: sourceControlMessages.selectMultipleRepositories,
+	},
+] as const satisfies readonly {
+	readonly id: SourceControlActionId;
+	readonly mode: ScmRepositorySelectionMode;
+	readonly title: MessageDescriptor;
+}[];
+
 interface UseSourceControlActionsOptions {
 	readonly gitSessions: SourceControlGitSessions;
 	readonly model: SourceControlModel | null;
@@ -109,7 +176,12 @@ export interface SourceControlCommands {
 	readonly manageUnsafeRepositories: () => void;
 	readonly openParentRepositories: () => void;
 	readonly reopenClosedRepositories: () => void;
-	/** The submenu's two groups, View as List or Tree, then the three sorts, resolved now. */
+	/** How the repositories are sorted, then whether Changes shows one or several, resolved now. */
+	readonly sortAndSelectRepositories: () => readonly SourceControlMenuGroup[];
+	/**
+	 * The submenu's groups, View as List or Tree, then the three sorts, resolved now. Where there are
+	 * several repositories they follow a Repositories submenu, which starts with those Changes can show.
+	 */
 	readonly viewAndSort: () => readonly SourceControlMenuGroup[];
 }
 
@@ -130,10 +202,10 @@ function enabledWhen(condition: boolean, checked?: boolean): ActionAvailability 
 }
 
 /**
- * Source Control's Actions while the view shows: VS Code's View & Sort commands; the Git commands its
- * welcome offers, Initialize Repository, Open Repositories In Parent Folders, Manage Unsafe
- * Repositories and Reopen Closed Repositories; and Show Git Output. A Git failure shows as an error
- * card in VS Code's words.
+ * Source Control's Actions while the view shows: VS Code's View & Sort commands, which include those
+ * that choose and sort the repositories; the Git commands its welcome offers, Initialize Repository,
+ * Open Repositories In Parent Folders, Manage Unsafe Repositories and Reopen Closed Repositories; and
+ * Show Git Output. A Git failure shows as an error card in VS Code's words.
  */
 export function useSourceControlActions({
 	gitSessions,
@@ -220,6 +292,78 @@ export function useSourceControlActions({
 						title,
 					}),
 				),
+			),
+			...REPOSITORY_SORT_ACTIONS.map(({ id, sortKey, title }) =>
+				typedRuntime.register(
+					scope,
+					defineAction({
+						category: SCM_VIEW_CATEGORY,
+						execution: EXECUTION,
+						getAvailability: () =>
+							enabledWhen(model !== null, model?.state.repositoriesView.sortKey === sortKey),
+						handler: {
+							execute: (context) => {
+								if (model === null) return { kind: 'unsupported' };
+								context.markCommitted();
+								model.setRepositorySortKey(sortKey);
+								return { kind: 'completed' };
+							},
+						},
+						// VS Code parity: workbench.scm.action.repositories.setSortKey.{discoveryTime,name,path}.
+						id,
+						input: noActionInput,
+						title,
+					}),
+				),
+			),
+			...SELECTION_MODE_ACTIONS.map(({ id, mode, title }) =>
+				typedRuntime.register(
+					scope,
+					defineAction({
+						category: SCM_VIEW_CATEGORY,
+						execution: EXECUTION,
+						getAvailability: () => enabledWhen(model !== null, model?.state.selectionMode === mode),
+						handler: {
+							execute: (context) => {
+								if (model === null) return { kind: 'unsupported' };
+								context.markCommitted();
+								model.setSelectionMode(mode);
+								return { kind: 'completed' };
+							},
+						},
+						// VS Code parity: workbench.scm.action.repositories.setSelectionMode.{single,multiple}.
+						id,
+						input: noActionInput,
+						title,
+					}),
+				),
+			),
+			typedRuntime.register(
+				scope,
+				defineAction({
+					category: SCM_VIEW_CATEGORY,
+					execution: EXECUTION,
+					getAvailability: (_context, { repository }) => {
+						const visible = model?.state.visible ?? [];
+						const shown = visible.some(({ summary }) => summary.repository === repository);
+						// The only repository Changes shows stays, as VS Code's does.
+						return enabledWhen(model !== null && !(shown && visible.length === 1), shown);
+					},
+					// The row of VS Code's Repositories submenu names a repository, which its palette cannot.
+					getDiscoveryAvailability: () => ({ kind: 'hidden' }),
+					handler: {
+						execute: (context, { repository }) => {
+							if (model === null) return { kind: 'unsupported' };
+							context.markCommitted();
+							model.toggleRepository(repository);
+							return { kind: 'completed' };
+						},
+					},
+					// VS Code parity: workbench.scm.action.toggleRepositoryVisibility.
+					id: TOGGLE_REPOSITORY_ID,
+					input: REPOSITORY_INPUT,
+					title: sourceControlMessages.toggleRepository,
+				}),
 			),
 			typedRuntime.register(
 				scope,
@@ -379,6 +523,44 @@ export function useSourceControlActions({
 				onSelect: () => run(id, 'menu'),
 			};
 		};
+		const sortAndSelectRepositories = (): readonly SourceControlMenuGroup[] => [
+			{
+				kind: 'choice',
+				rows: REPOSITORY_SORT_ACTIONS.map(({ id, title }) => menuCommand(id, title)),
+			},
+			{
+				kind: 'choice',
+				rows: SELECTION_MODE_ACTIONS.map(({ id, title }) => menuCommand(id, title)),
+			},
+		];
+		const repositoriesSubmenu = (): readonly SourceControlMenuGroup[] => {
+			const { repositories = [], rules } = model?.state ?? {};
+			if (repositories.length < 2) return [];
+			const paths = repositories.map(({ summary }) => summary.repository);
+			const names = scmRepositoryNames(paths, rules?.separator ?? '/', null);
+			const toggles = paths.map((repository): SourceControlMenuCommand => {
+				const input = { repository };
+				const availability = typedRuntime.resolveAction(TOGGLE_REPOSITORY_ID, input, {
+					scope,
+					source: 'menu',
+				})?.availability;
+				return {
+					checked: availability?.kind !== 'hidden' && availability?.checked === true,
+					disabled: availability?.kind !== 'enabled',
+					id: repository,
+					label: names.get(repository)?.name ?? repository,
+					onSelect: () => {
+						typedRuntime.execute(TOGGLE_REPOSITORY_ID, input, { scope, source: 'menu' });
+					},
+				};
+			});
+			const submenu = {
+				groups: [{ kind: 'toggles', rows: toggles } as const, ...sortAndSelectRepositories()],
+				id: 'repositories',
+				label: intl.formatMessage(sourceControlMessages.repositories),
+			};
+			return [{ kind: 'rows', rows: [submenu] }];
+		};
 		return {
 			gitOutput: () => ({
 				kind: 'rows',
@@ -392,10 +574,12 @@ export function useSourceControlActions({
 			openParentRepositories: () => run(SOURCE_CONTROL_ACTION_IDS.openParentRepositories, 'button'),
 			reopenClosedRepositories: () =>
 				run(SOURCE_CONTROL_ACTION_IDS.reopenClosedRepositories, 'button'),
+			sortAndSelectRepositories,
 			viewAndSort: () => [
+				...repositoriesSubmenu(),
 				{ kind: 'choice', rows: VIEW_MODE_ACTIONS.map(({ id, title }) => menuCommand(id, title)) },
 				{ kind: 'choice', rows: SORT_ACTIONS.map(({ id, title }) => menuCommand(id, title)) },
 			],
 		};
-	}, [intl, scope, typedRuntime]);
+	}, [intl, model, scope, typedRuntime]);
 }
