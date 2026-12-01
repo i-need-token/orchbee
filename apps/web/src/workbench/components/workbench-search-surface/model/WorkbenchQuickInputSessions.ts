@@ -32,6 +32,8 @@ interface WorkbenchQuickPickButton {
 /** A row of a pick session: an item to choose, or a separator with an optional label. */
 type WorkbenchQuickPickEntry<Value> =
 	| {
+			/** What a screen reader reads in place of the label and the description. */
+			readonly accessibleName?: string | undefined;
 			readonly buttons?: readonly WorkbenchQuickPickButton[] | undefined;
 			readonly description?: string | undefined;
 			readonly highlights?: WorkbenchQuickPickHighlights | undefined;
@@ -230,6 +232,7 @@ export type WorkbenchQuickInputOutcome<Value> =
 
 type WorkbenchQuickPickRow =
 	| {
+			readonly accessibleName?: string | undefined;
 			readonly buttons: readonly WorkbenchQuickPickButton[];
 			readonly description?: string | undefined;
 			readonly highlights: WorkbenchQuickPickHighlights;
@@ -979,6 +982,7 @@ function pickRow<Value>(entry: WorkbenchQuickPickEntry<Value>): WorkbenchQuickPi
 	return entry.kind === 'separator'
 		? Object.freeze({ kind: 'separator', label: entry.label })
 		: Object.freeze({
+				accessibleName: entry.accessibleName,
 				buttons: entry.buttons ?? NO_BUTTONS,
 				description: entry.description,
 				highlights: entry.highlights ?? NO_HIGHLIGHTS,

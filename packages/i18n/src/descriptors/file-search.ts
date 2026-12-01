@@ -243,6 +243,10 @@ export const fileSearchMessages = defineMessages({
 		'fileSearch.undo.thisFile',
 		'Button of the question before an editor’s Undo takes back a replace made in several files: undo it in the current file alone, as VS Code words it.',
 	),
+	unsavedEntry: message(
+		'fileSearch.unsavedEntry',
+		'Accessible name of a file Quick Open lists whose tab has unsaved edits, as VS Code words it. {name} is the file and its folder.',
+	),
 	viewCancel: message(
 		'fileSearch.view.cancel',
 		'Title Action of the Search view, shown while a search has run for two seconds, that stops it, as VS Code names it.',

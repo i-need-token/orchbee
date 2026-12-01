@@ -69,6 +69,8 @@ interface QuickOpenRunOptions {
 	readonly searchActions: () => void;
 	readonly session: FileWorkspaceSession;
 	readonly texts: QuickOpenTexts;
+	/** Whether a tab of the Workspace holds unsaved edits of a file. */
+	readonly unsaved: (resource: FileResource) => boolean;
 	readonly workspace: QuickOpenWorkspace;
 }
 
@@ -145,12 +147,15 @@ function waited(milliseconds: number, signal: AbortSignal): Promise<boolean> {
  * root and finds the text's rows again, keeping the rows shown until they come.
  */
 export class QuickOpenRun {
+	readonly #ended = new AbortController();
 	readonly #options: QuickOpenRunOptions;
 	#ask: QuickOpenAsk | null = null;
 	/** Set once the text named another session, which the pick no longer finds rows for. */
 	#handedOff = false;
 	/** The current pass's recently opened files, which a press of a row's button changes. */
 	#history: readonly QuickOpenPick[] = [];
+	/** The home directory of the Workspace's machine, once a typed `~` needs it. */
+	#home: Promise<string | null> | null = null;
 	/** The rows shown last, which a removal and a slow search keep. */
 	#lastUpdate: QuickOpenUpdate | null = null;
 	#pass: QuickOpenPass | null = null;
@@ -171,6 +176,7 @@ export class QuickOpenRun {
 
 	/** Stops following the root and finding rows. */
 	dispose(): void {
+		this.#ended.abort();
 		this.#unsubscribe();
 		this.#pass?.controller.abort();
 		this.#pass = null;
@@ -309,7 +315,7 @@ export class QuickOpenRun {
 		const rules = this.#rules;
 		const root = this.#root;
 		if (rules === null || root === null) return;
-		const { comparer, session, texts, workspace } = this.#options;
+		const { comparer, session, texts, unsaved, workspace } = this.#options;
 		const context: QuickOpenPickContext = {
 			comparer,
 			root: root.state === 'none' ? null : root.path,
@@ -322,7 +328,7 @@ export class QuickOpenRun {
 			pass.complete = true;
 			this.#present(ask, {
 				empty: query.normalized === '' ? '' : texts.noResults,
-				entries: quickOpenEntries(history, [], texts),
+				entries: quickOpenEntries(history, [], texts, unsaved),
 				keepActive: again,
 			});
 			return;
@@ -338,7 +344,7 @@ export class QuickOpenRun {
 					this.#present(ask, {
 						busy: true,
 						empty: texts.noResults,
-						entries: quickOpenEntries(this.#history, [], texts),
+						entries: quickOpenEntries(this.#history, [], texts, unsaved),
 						keepActive: false,
 					});
 				} else if (last !== null) {
@@ -359,7 +365,7 @@ export class QuickOpenRun {
 		if (found.failure !== null && found.failure.code !== 'cancelled') empty = texts.searchFailed;
 		this.#present(ask, {
 			empty,
-			entries: quickOpenEntries(this.#history, found.files, rowTexts),
+			entries: quickOpenEntries(this.#history, found.files, rowTexts, unsaved),
 			keepActive: again || fastShown,
 		});
 	}
@@ -379,7 +385,7 @@ export class QuickOpenRun {
 		const { rules } = context;
 		const root = this.#root?.state === 'present' ? this.#root.path : null;
 		const typed = query.containsPathSeparator
-			? resolveQuickOpenPath(query.original, rules, root)
+			? resolveQuickOpenPath(await this.#untildify(query.original), rules, root)
 			: null;
 		if (typed?.absolute === true) {
 			const resource = await this.#stat(typed.path, rules, signal);
@@ -446,6 +452,23 @@ export class QuickOpenRun {
 			truncated ||= whole.value.truncated;
 		}
 		return { failure: null, resources: [...found.values()], truncated };
+	}
+
+	/** A typed path with the home directory in place of a leading `~`, as VS Code takes one. */
+	async #untildify(typed: string): Promise<string> {
+		if (!/^~[/\\]/u.test(typed)) return typed;
+		this.#home ??= this.#findHome();
+		const home = await this.#home;
+		return home === null ? typed : home + typed.slice(1);
+	}
+
+	async #findHome(): Promise<string | null> {
+		const { session } = this.#options;
+		if (!session.capabilities.has('files-edit')) return null;
+		const opened = await session.pickers.open(this.#ended.signal);
+		if (opened.kind === 'error') return null;
+		opened.value.close();
+		return opened.value.home;
 	}
 
 	/** The file a typed path names, stated alone; null where it names no file. */

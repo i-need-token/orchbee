@@ -142,6 +142,7 @@ function quickOpen(
 		searchActions: () => undefined,
 		sessions,
 		storage: undefined,
+		unsaved: () => false,
 		...overrides,
 	});
 }

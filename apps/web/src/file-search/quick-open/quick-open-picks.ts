@@ -36,8 +36,14 @@ interface QuickOpenHighlights {
 /** One row of Quick Open, as the Workbench's quick pick takes it. */
 export type QuickOpenEntry =
 	| {
+			readonly accessibleName?: string | undefined;
 			readonly buttons?:
-				| readonly { readonly icon: 'close'; readonly id: string; readonly label: string }[]
+				| readonly {
+						readonly hoverIcon?: 'close' | undefined;
+						readonly icon: 'close' | 'unsaved';
+						readonly id: string;
+						readonly label: string;
+				  }[]
 				| undefined;
 			readonly description?: string | undefined;
 			readonly highlights?: QuickOpenHighlights | undefined;
@@ -74,11 +80,12 @@ export interface QuickOpenPickContext {
 	readonly rules: FilePathRules;
 }
 
-/** The separators' labels and the history button's name, in the person's language. */
+/** The separators' labels, the history button's name and an unsaved file's, in the person's language. */
 export interface QuickOpenRowTexts {
 	readonly fileResults: string;
 	readonly recentlyOpened: string;
 	readonly removeFromHistory: string;
+	readonly unsaved: (name: string) => string;
 }
 
 interface ScoredPick {
@@ -207,12 +214,19 @@ function rowId(key: string): string {
 	return key.replaceAll(/[%\s]/gu, (unit) => `%${unit.codePointAt(0)?.toString(16) ?? ''};`);
 }
 
-function entryOf(pick: QuickOpenPick, removeLabel: string | null): QuickOpenEntry {
+function entryOf(pick: QuickOpenPick, texts: QuickOpenRowTexts, unsaved: boolean): QuickOpenEntry {
+	const button = { id: QUICK_OPEN_REMOVE_BUTTON, label: texts.removeFromHistory };
+	const name = pick.description === '' ? pick.label : `${pick.label} ${pick.description}`;
 	return {
+		accessibleName: unsaved ? texts.unsaved(name) : undefined,
 		buttons:
-			removeLabel === null
-				? undefined
-				: [{ icon: 'close', id: QUICK_OPEN_REMOVE_BUTTON, label: removeLabel }],
+			pick.source === 'history'
+				? [
+						unsaved
+							? { ...button, hoverIcon: 'close', icon: 'unsaved' }
+							: { ...button, icon: 'close' },
+					]
+				: undefined,
 		description: pick.description === '' ? undefined : pick.description,
 		highlights: pick.highlights,
 		icon: { kind: 'file', name: pick.label, path: pick.resource.path },
@@ -225,21 +239,23 @@ function entryOf(pick: QuickOpenPick, removeLabel: string | null): QuickOpenEntr
 
 /**
  * The rows of Quick Open: the recently opened files under their separator, each with its button,
- * then the file results under theirs, as VS Code lists them.
+ * then the file results under theirs, as VS Code lists them. A file whose tab has unsaved edits says
+ * so, with a dot in place of its button's cross.
  */
 export function quickOpenEntries(
 	history: readonly QuickOpenPick[],
 	files: readonly QuickOpenPick[],
 	texts: QuickOpenRowTexts,
+	unsaved: (resource: FileResource) => boolean,
 ): QuickOpenEntry[] {
 	const entries: QuickOpenEntry[] = [];
 	if (history.length > 0) {
 		entries.push({ kind: 'separator', label: texts.recentlyOpened });
-		for (const pick of history) entries.push(entryOf(pick, texts.removeFromHistory));
+		for (const pick of history) entries.push(entryOf(pick, texts, unsaved(pick.resource)));
 	}
 	if (files.length > 0) {
 		entries.push({ kind: 'separator', label: texts.fileResults });
-		for (const pick of files) entries.push(entryOf(pick, null));
+		for (const pick of files) entries.push(entryOf(pick, texts, unsaved(pick.resource)));
 	}
 	return entries;
 }

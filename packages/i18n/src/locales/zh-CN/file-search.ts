@@ -60,6 +60,7 @@ export const zhCNFileSearchMessages = {
 	'fileSearch.undo.question': '是否要在所有文件中撤消“{label}”？',
 	'fileSearch.undo.shortcut': '撤消',
 	'fileSearch.undo.thisFile': '撤消此文件',
+	'fileSearch.unsavedEntry': '{name}，有未保存的更改',
 	'fileSearch.view.cancel': '取消搜索',
 	'fileSearch.view.cancelled': '在找到任何结果之前已取消搜索 - <again>再次搜索</again>',
 	'fileSearch.view.clear': '清除搜索结果',

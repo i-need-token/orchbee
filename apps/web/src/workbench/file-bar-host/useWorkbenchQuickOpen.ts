@@ -15,7 +15,7 @@ import {
 } from '@orchbee/i18n';
 import * as React from 'react';
 
-import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
+import { FILE_OVERLAY_ACTION_IDS, fileTabFile } from '../../file-overlay';
 import { FileQuickOpen, type FileQuickOpenChoice } from '../../file-search';
 import type { FileRecordStorage, FileResource, FileSessionRegistry } from '../../file-session';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
@@ -117,6 +117,13 @@ export function useWorkbenchQuickOpen({
 			actionRuntime.execute(FILE_OVERLAY_ACTION_IDS.goToLine, undefined, goToLineInvocation),
 		);
 	});
+	const unsaved = useMemoizedFn((id: string, resource: FileResource) =>
+		workspaceTabs(id)
+			.store.state.getState()
+			.tabs.tabs.some(
+				(tab) => tab.unsaved && fileTabFile(tab.input)?.resource.key === resource.key,
+			),
+	);
 	const quickOpen = React.useMemo(
 		() =>
 			sessions === null
@@ -128,8 +135,9 @@ export function useWorkbenchQuickOpen({
 						searchActions,
 						sessions,
 						storage: recordStorage,
+						unsaved,
 					}),
-		[canGoToLine, goToLine, quickInput, recordStorage, searchActions, sessions],
+		[canGoToLine, goToLine, quickInput, recordStorage, searchActions, sessions, unsaved],
 	);
 	React.useEffect(() => () => quickOpen?.dispose(), [quickOpen]);
 	React.useEffect(() => {

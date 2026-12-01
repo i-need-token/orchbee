@@ -54,6 +54,8 @@ interface FileQuickOpenOptions {
 	readonly searchActions: () => void;
 	readonly sessions: FileSessionRegistry;
 	readonly storage: FileRecordStorage | undefined;
+	/** Whether a tab of a Workspace holds unsaved edits of a file. */
+	readonly unsaved: (workspaceId: string, resource: FileResource) => boolean;
 }
 
 /** What Quick Open keeps of one Workspace between its opens. */
@@ -95,7 +97,7 @@ export class FileQuickOpen {
 		signal?: AbortSignal,
 	): Promise<FileQuickOpenChoice | null> {
 		if (signal?.aborted === true) return null;
-		const { canGoToLine, goToLine, picker, searchActions, sessions } = this.#options;
+		const { canGoToLine, goToLine, picker, searchActions, sessions, unsaved } = this.#options;
 		const record = this.#record(workspaceId);
 		const hold = sessions.hold(workspaceId);
 		const ended = new AbortController();
@@ -109,6 +111,7 @@ export class FileQuickOpen {
 			searchActions,
 			session: hold.session,
 			texts: quickOpenTexts(intl),
+			unsaved: (resource) => unsaved(workspaceId, resource),
 			workspace: {
 				history: () => record.history,
 				keep: (history) => {
@@ -203,5 +206,6 @@ function quickOpenTexts(intl: IntlShape): QuickOpenTexts {
 		recentlyOpened: intl.formatMessage(fileSearchMessages.recentlyOpened),
 		removeFromHistory: intl.formatMessage(fileSearchMessages.removeFromHistory),
 		searchFailed: intl.formatMessage(fileSearchMessages.searchFailed),
+		unsaved: (name) => intl.formatMessage(fileSearchMessages.unsavedEntry, { name }),
 	};
 }

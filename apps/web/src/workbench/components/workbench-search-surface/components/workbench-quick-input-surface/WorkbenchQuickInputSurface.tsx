@@ -257,6 +257,7 @@ function QuickInputSession({
 										</div>
 									) : (
 										<div
+											aria-label={row.accessibleName}
 											aria-selected={checked?.includes(row.id) ?? row.id === activeId}
 											className={styles['row']}
 											data-checks={checked === null ? undefined : ''}
