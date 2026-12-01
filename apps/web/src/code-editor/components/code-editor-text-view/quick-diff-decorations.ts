@@ -5,7 +5,7 @@ import {
 	quickDiffTouches,
 	type QuickDiffChange,
 	type QuickDiffChangeType,
-} from './quick-diff-changes';
+} from '../../quick-diff-changes';
 import styles from './QuickDiffMarks.module.css';
 
 /** The colors a kind of change marks the minimap and the overview ruler in, by VS Code's names. */

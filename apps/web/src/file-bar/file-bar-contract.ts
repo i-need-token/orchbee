@@ -14,6 +14,7 @@ import type {
 import type { FileRecordStorage, FileResource, FileWorkspaceSession } from '../file-session';
 import type { LocalHistoryCommands, TimelineFollowing } from '../file-timeline';
 import type {
+	ScmBlame,
 	scmOverlayChanges,
 	SourceControlGitSessions,
 	SourceControlNotifications,
@@ -186,6 +187,8 @@ export interface FileBarToggleBadgeProps {
 
 /** What the File Bar's chunk gives the Workbench, which places it and decides when it shows. */
 export interface FileBarModule {
+	/** What Git's blame says of an editor's current line, which the overlay's info row starts with. */
+	readonly Blame: typeof ScmBlame;
 	/** A window's Search view, which the Workbench has follow the session the File Bar holds. */
 	readonly createSearchViews: (options: SearchViewsOptions) => SearchViews;
 	/** The column's content inside the Workbench's File Bar landmark, from its 36px row down. */

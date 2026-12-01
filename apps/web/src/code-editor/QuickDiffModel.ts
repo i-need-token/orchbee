@@ -1,12 +1,14 @@
-import type { CodeEditorQuickDiffKind } from '../../code-editor-quick-diff';
-import { DiffEditorSides } from '../../DiffEditorSides';
-import type { CodeEditorLineChange } from '../../line-change-edits';
-import type { LineChangeDiff } from '../../lineChangeRanges';
-import type { editor } from '../../monaco-entry';
+import type { CodeEditorQuickDiffKind } from './code-editor-quick-diff';
+import { DiffEditorSides } from './DiffEditorSides';
+import type { CodeEditorLineChange } from './line-change-edits';
+import type { LineChangeDiff } from './lineChangeRanges';
+import type { editor } from './monaco-entry';
 import {
 	combineQuickDiffChanges,
+	NO_QUICK_DIFF_VERSIONS,
 	QUICK_DIFF_KINDS,
 	type QuickDiffChange,
+	type QuickDiffVersions,
 } from './quick-diff-changes';
 
 /**
@@ -32,9 +34,6 @@ const HIDDEN_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOption
 	unicodeHighlight: { ambiguousCharacters: false, invisibleCharacters: false },
 	useInlineViewWhenSpaceIsLimited: false,
 };
-
-/** The versions a text may be compared with. */
-export type QuickDiffVersions = Readonly<Record<CodeEditorQuickDiffKind, editor.ITextModel | null>>;
 
 /** What compares the text with one version. */
 interface VersionDiff {
@@ -64,7 +63,7 @@ function sideOf(diff: LineChangeDiff | null): Parameters<typeof combineQuickDiff
  * them only in a diff editor, which each version keeps out of sight.
  */
 export class QuickDiffModel {
-	private compared: QuickDiffVersions = { primary: null, secondary: null };
+	private compared = NO_QUICK_DIFF_VERSIONS;
 	private readonly createDiffEditor: typeof editor.createDiffEditor;
 	private readonly diffs = new Map<CodeEditorQuickDiffKind, VersionDiff>();
 	private list: readonly QuickDiffChange[] = [];

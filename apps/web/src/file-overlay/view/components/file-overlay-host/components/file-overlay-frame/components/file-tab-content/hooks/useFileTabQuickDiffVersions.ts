@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
-import type { CodeEditorOverlayDocuments } from '../../../../../../../../../../../code-editor';
-import type { FileResource } from '../../../../../../../../../../../file-session';
-import { useFileOverlayHostChanges } from '../../../../../../../contexts/file-overlay-host-store';
+import type { CodeEditorOverlayDocuments } from '../../../../../../../../../code-editor';
+import type { FileResource } from '../../../../../../../../../file-session';
+import { useFileOverlayHostChanges } from '../../../../../contexts/file-overlay-host-store';
 
 type VersionHold = ReturnType<CodeEditorOverlayDocuments['openVersion']>;
 type VersionDocument = VersionHold['document'];
@@ -26,11 +26,11 @@ const subscribeToNothing = (): (() => void) => () => undefined;
 /**
  * Holds the versions of a file that VS Code's Quick Diff compares its text with, while its tab shows,
  * read in the encoding its text has. Null for a file without them, as outside a repository, and for a
- * null `resource`.
+ * null `document` or `resource`.
  */
 export function useFileTabQuickDiffVersions(
 	documents: CodeEditorOverlayDocuments | null,
-	document: VersionDocument,
+	document: VersionDocument | null,
 	resource: FileResource | null,
 ): FileTabQuickDiffVersions | null {
 	const changes = useFileOverlayHostChanges();
@@ -39,9 +39,9 @@ export function useFileTabQuickDiffVersions(
 	const repository = useSyncExternalStore(subscribe, () => compared()?.repository ?? null);
 	const index = useSyncExternalStore(subscribe, () => compared()?.index === true);
 	const head = useSyncExternalStore(subscribe, () => compared()?.head === true);
-	const encoding = useSyncExternalStore(document.subscribe, () => {
-		const state = document.getState();
-		return state.kind === 'text' ? state.content.encoding : null;
+	const encoding = useSyncExternalStore(document?.subscribe ?? subscribeToNothing, () => {
+		const state = document?.getState();
+		return state?.kind === 'text' ? state.content.encoding : null;
 	});
 	const [link, setLink] = useState<ByFile<boolean> | null>(null);
 	useEffect(() => {

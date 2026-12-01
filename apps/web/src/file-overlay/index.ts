@@ -51,6 +51,7 @@ export type {
 } from './model';
 export { loadFileOverlay } from './view';
 export type {
+	FileOverlayBlamedEditor,
 	FileOverlayChange,
 	FileOverlayChanges,
 	FileOverlayCommandSource,
@@ -66,6 +67,7 @@ export type {
 	FileOverlayPlace,
 	FileOverlayQuickDiffVersions,
 	FileOverlayRegionElements,
+	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
 	FileOverlayStagedText,

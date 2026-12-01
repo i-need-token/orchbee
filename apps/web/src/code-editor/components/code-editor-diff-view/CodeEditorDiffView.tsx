@@ -5,6 +5,7 @@ import type { CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor } from '../../monaco-entry';
+import { useVersionModels, type CodeEditorTextVersions } from '../../useVersionModels';
 import { CodeEditorDocumentPlaceholder } from '../code-editor-document-placeholder/CodeEditorDocumentPlaceholder';
 import styles from './CodeEditorDiffView.module.css';
 import { useDiffEditor, type DiffEditorRuntime } from './useDiffEditor';
@@ -29,6 +30,8 @@ interface CodeEditorDiffViewProps {
 	readonly runtime: DiffEditorRuntime;
 	/** Whether the right side selects `reveal`'s first range as well, as a text editor does. */
 	readonly selectsReveal?: boolean | undefined;
+	/** Its file's versions that the right side is compared with as well; null or absent for none. */
+	readonly versions?: CodeEditorTextVersions | null | undefined;
 	/** The key the diff's view state is kept under. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<editor.IDiffEditorViewState>;
@@ -48,6 +51,7 @@ export function CodeEditorDiffView({
 	reveal = null,
 	runtime,
 	selectsReveal = false,
+	versions = null,
 	viewStateKey,
 	viewStates,
 }: CodeEditorDiffViewProps): ReactNode {
@@ -58,6 +62,7 @@ export function CodeEditorDiffView({
 		originalState.kind === 'text' && modifiedState.kind === 'text'
 			? { modified: modifiedState.model, original: originalState.model }
 			: null;
+	const versionModels = useVersionModels(versions);
 	useDiffEditor({
 		host: hostReference,
 		models,
@@ -68,6 +73,7 @@ export function CodeEditorDiffView({
 		reveal,
 		runtime,
 		selectsReveal,
+		versions: versionModels,
 		viewStateKey,
 		viewStates,
 	});

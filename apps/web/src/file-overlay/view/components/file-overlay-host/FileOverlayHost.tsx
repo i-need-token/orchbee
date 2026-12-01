@@ -46,6 +46,7 @@ export function FileOverlayHost({
 	platform,
 	ref,
 	regions,
+	renderBlame,
 	replacePreviews,
 	returnFocus,
 	scrimDrop,
@@ -68,6 +69,7 @@ export function FileOverlayHost({
 			focusRequest={focusRequest}
 			focusTerminal={focusTerminal}
 			platform={platform}
+			renderBlame={renderBlame}
 			replacePreviews={replacePreviews}
 			returnFocus={returnFocus}
 			shortcutLabels={shortcutLabels}

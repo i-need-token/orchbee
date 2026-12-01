@@ -91,7 +91,7 @@ export function FileTabMultiDiff({
 	useStashActions(list.kind === 'stash-diff' ? list : null, tabId);
 	const fileListReference = useMultiDiffFileList(handle);
 	useMultiDiffTitle(handle);
-	useFileOverlayHostPublishTextEditor(null, handle);
+	useFileOverlayHostPublishTextEditor({ main: null, side: null, whole: handle });
 	const focusable = useSyncExternalStore(
 		handle?.subscribe ?? subscribeToNothing,
 		() => handle?.focusable() === true,

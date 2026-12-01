@@ -16,6 +16,22 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.badge',
 		'Hover text of the count on the Source Control toggle: every change of every shown repository.',
 	),
+	blameNotCommitted: message(
+		'sourceControl.blame.notCommitted',
+		'Blame of a line whose change is in no commit yet.',
+	),
+	blameNotCommittedStaged: message(
+		'sourceControl.blame.notCommittedStaged',
+		'Blame of a line whose change is staged and in no commit yet.',
+	),
+	blameStatus: message(
+		'sourceControl.blame.status',
+		'Blame of a line: who last changed it, and how long ago.',
+	),
+	blameTitle: message(
+		'sourceControl.blame.title',
+		'Tooltip of the blame of a line in no commit yet.',
+	),
 	branch: message('sourceControl.actions.branch', 'Title of the Create Branch Action.'),
 	branchDeleteActive: message(
 		'sourceControl.branch.deleteActive',

@@ -1,8 +1,15 @@
-import type { CodeEditorQuickDiffKind } from '../../code-editor-quick-diff';
-import type { CodeEditorLineChange } from '../../line-change-edits';
+import type { CodeEditorQuickDiffKind } from './code-editor-quick-diff';
+import type { CodeEditorLineChange } from './line-change-edits';
+import type { editor } from './monaco-entry';
 
 /** The versions a text is compared with, in VS Code's order. */
 export const QUICK_DIFF_KINDS: readonly CodeEditorQuickDiffKind[] = ['primary', 'secondary'];
+
+/** The versions a text may be compared with. */
+export type QuickDiffVersions = Readonly<Record<CodeEditorQuickDiffKind, editor.ITextModel | null>>;
+
+/** What a text without versions is compared with. */
+export const NO_QUICK_DIFF_VERSIONS: QuickDiffVersions = { primary: null, secondary: null };
 
 /** What a change did to the lines it changed. */
 export type QuickDiffChangeType = 'added' | 'deleted' | 'modified';

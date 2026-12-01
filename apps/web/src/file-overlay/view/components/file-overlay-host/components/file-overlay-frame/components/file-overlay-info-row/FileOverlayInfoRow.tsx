@@ -3,9 +3,11 @@ import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/com
 import { useSyncExternalStore, type ReactNode } from 'react';
 
 import {
+	useFileOverlayHostBlamedEditor,
 	useFileOverlayHostCommands,
 	useFileOverlayHostContents,
 	useFileOverlayHostEditor,
+	useFileOverlayHostRenderBlame,
 	useFileOverlayHostTextEditor,
 } from '../../../../contexts/file-overlay-host-store';
 import {
@@ -30,9 +32,10 @@ interface FileOverlayInfoRowProps {
 
 /**
  * The overlay's info row, under the content: what VS Code's status bar shows of the active text
- * editor, in its order: the cursor's position, the indentation, the encoding, the line ending and the
- * language. Each item runs the Action VS Code's runs, which asks in the window's quick input; the row
- * stays while no text shows, empty, so the content keeps its height from tab to tab.
+ * editor, in its order: who last changed the line, the cursor's position, the indentation, the
+ * encoding, the line ending and the language. Each of the editor's items runs the Action VS Code's
+ * runs, which asks in the window's quick input; the row stays while no text shows, empty, so the
+ * content keeps its height from tab to tab.
  */
 export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -40,6 +43,8 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 	const commands = useFileOverlayHostCommands();
 	const contents = useFileOverlayHostContents();
 	const handle = useFileOverlayHostTextEditor();
+	const blamed = useFileOverlayHostBlamedEditor();
+	const renderBlame = useFileOverlayHostRenderBlame();
 	const active = useSyncExternalStore(
 		contents?.subscribe ?? NO_SUBSCRIPTION,
 		contents?.getShown ?? NOTHING,
@@ -81,6 +86,8 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 		<div className={styles['root']} data-slot='file-overlay-info-row' hidden={!shown}>
 			{status === null ? null : (
 				<>
+					{/* Picture-in-picture shows no row, whose blame Git then need not read. */}
+					{!shown || blamed === null ? null : renderBlame?.(blamed)}
 					<InfoRowItem actions={actions} command='goToLine' value={positionText(intl, status)} />
 					<InfoRowItem
 						actions={actions}

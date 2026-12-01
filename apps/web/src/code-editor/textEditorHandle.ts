@@ -33,6 +33,7 @@ export function textEditorHandle(
 		focus: () => instance.focus(),
 		hasTextFocus: () => instance.hasTextFocus(),
 		goToLine: () => startGoToLine(instance, runtime.editor),
+		lineChanges: null,
 		mergeConflicts: null,
 		quickDiff: null,
 		run: (id) => instance.trigger('orchbee', id, null),

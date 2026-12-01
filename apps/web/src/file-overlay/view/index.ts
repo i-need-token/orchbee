@@ -1,5 +1,6 @@
 export { loadFileOverlay } from './loadFileOverlay';
 export type {
+	FileOverlayBlamedEditor,
 	FileOverlayChange,
 	FileOverlayChanges,
 	FileOverlayCommandSource,
@@ -15,6 +16,7 @@ export type {
 	FileOverlayPlace,
 	FileOverlayQuickDiffVersions,
 	FileOverlayRegionElements,
+	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
 	FileOverlayStagedText,

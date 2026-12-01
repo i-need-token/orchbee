@@ -7,6 +7,7 @@ import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { GIT_COMMIT_LANGUAGE_ID } from '../../git-commit-language';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
+import { NO_QUICK_DIFF_VERSIONS, type QuickDiffVersions } from '../../quick-diff-changes';
 import { SEARCH_RESULT_LANGUAGE_ID } from '../../search-result-language';
 import { textEditorHandle } from '../../textEditorHandle';
 import {
@@ -16,7 +17,6 @@ import {
 } from './MergeConflictsController';
 import type { QuickDiffMarkLabels } from './quick-diff-decorations';
 import { QuickDiffController, type QuickDiffRuntime } from './QuickDiffController';
-import type { QuickDiffVersions } from './QuickDiffModel';
 import { quickDiffTextHandle } from './quickDiffTextHandle';
 import { SearchResultsController } from './SearchResultsController';
 
@@ -37,8 +37,6 @@ const TEXT_EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
 /** Where VS Code rules a commit message: the ends of its subject and of its other lines. */
 const COMMIT_MESSAGE_RULERS: number[] = [50, 72];
 const NO_RULERS: number[] = [];
-
-const NO_VERSIONS: QuickDiffVersions = { primary: null, secondary: null };
 
 /** What the hook needs of Monaco, from what `loadCodeEditor` resolves to. */
 export interface TextEditorRuntime {
@@ -185,7 +183,7 @@ export function useTextEditor({
 
 	// After the model's own effect, so Quick Diff compares the model the editor shows.
 	useLayoutEffect(() => {
-		view?.quickDiff.compare(model === null ? NO_VERSIONS : { primary, secondary });
+		view?.quickDiff.compare(model === null ? NO_QUICK_DIFF_VERSIONS : { primary, secondary });
 	}, [model, primary, secondary, view]);
 
 	useLayoutEffect(() => {

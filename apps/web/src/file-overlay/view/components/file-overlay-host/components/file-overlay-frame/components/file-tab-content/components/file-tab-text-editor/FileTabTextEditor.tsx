@@ -1,5 +1,11 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import {
+	useMemo,
+	useState,
+	useSyncExternalStore,
+	type ComponentProps,
+	type ReactNode,
+} from 'react';
 
 import type {
 	CodeEditorOverlayDocuments,
@@ -7,14 +13,15 @@ import type {
 	loadCodeEditor,
 } from '../../../../../../../../../../code-editor';
 import type { FileResource } from '../../../../../../../../../../file-session';
+import type { FileChangeSide } from '../../../../../../../../../file-tab-inputs';
 import { useFileOverlayHostContents } from '../../../../../../contexts/file-overlay-host-store';
+import { useFileTabQuickDiffVersions } from '../../hooks/useFileTabQuickDiffVersions';
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabGit } from '../file-tab-git/FileTabGit';
 import { FileTabCommitMessage } from './components/file-tab-commit-message/FileTabCommitMessage';
 import { FileTabMergeConflicts } from './components/file-tab-merge-conflicts/FileTabMergeConflicts';
 import { FileTabQuickDiff } from './components/file-tab-quick-diff/FileTabQuickDiff';
 import { useFileTabConflictLenses } from './hooks/useFileTabConflictLenses';
-import { useFileTabQuickDiffVersions } from './hooks/useFileTabQuickDiffVersions';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 type TextViewProps = ComponentProps<CodeEditorRuntime['CodeEditorTextView']>;
@@ -31,6 +38,8 @@ interface FileTabTextEditorProps {
 	readonly runtime: CodeEditorRuntime;
 	/** The tab the editor shows, whose open may have asked for a range to select. */
 	readonly tabId: string;
+	/** The version of a file the text is, where it is no file's own; null or absent for none. */
+	readonly version?: FileChangeSide | null | undefined;
 	readonly viewStateKey: string;
 	readonly viewStates: TextViewProps['viewStates'];
 }
@@ -48,6 +57,7 @@ export function FileTabTextEditor({
 	resource,
 	runtime,
 	tabId,
+	version = null,
 	viewStateKey,
 	viewStates,
 }: FileTabTextEditorProps): ReactNode {
@@ -60,10 +70,14 @@ export function FileTabTextEditor({
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
 	const versions = useFileTabQuickDiffVersions(documents, document, resource);
 	const { conflictLenses, onConflictLens } = useFileTabConflictLenses(document, resource);
+	const side = useMemo(
+		(): FileChangeSide | null => (resource === null ? version : { kind: 'file', resource }),
+		[resource, version],
+	);
 	const mergeConflicts = handle?.mergeConflicts ?? null;
 	const quickDiff = handle?.quickDiff ?? null;
 	return (
-		<FileTabEditorFrame document={document} handle={handle} tabId={tabId}>
+		<FileTabEditorFrame document={document} handle={handle} side={side} tabId={tabId}>
 			<runtime.CodeEditorTextView
 				conflictLenses={conflictLenses}
 				document={document}

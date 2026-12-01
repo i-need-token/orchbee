@@ -19,6 +19,7 @@ import {
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabGitActions, type FileTabGitVersion } from '../../hooks/useFileTabGitActions';
+import { useFileTabQuickDiffVersions } from '../../hooks/useFileTabQuickDiffVersions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabMarkdown } from '../file-tab-markdown/FileTabMarkdown';
@@ -118,7 +119,8 @@ export function FileTabChange({
 	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
 	const [handle, setHandle] = useState<CodeEditorDiffHandle | null>(null);
 	const { right } = change;
-	const resource = right.kind === 'untitled' ? null : right.resource;
+	const side = right.kind === 'untitled' ? null : right;
+	const resource = side?.resource ?? null;
 	const items = useMemo(() => titleItems(change, workspaceId), [change, workspaceId]);
 	useFileTabTitleButtons(items);
 	const original = held?.original ?? null;
@@ -126,6 +128,16 @@ export function FileTabChange({
 	const version = diffVersionOf(change);
 	const ranges = version === null || !comparesRanges(change, version) ? null : version;
 	const modifiedIsCurrent = (): boolean => handle?.modifiedIsCurrent() === true;
+	// VS Code's Git tells what a line comes from where the left side is the version before it.
+	const fileVersions = useFileTabQuickDiffVersions(
+		documents,
+		modified,
+		ranges === 'workingTree' ? resource : null,
+	);
+	const versions = useMemo(
+		() => (ranges === 'index' ? { primary: null, secondary: original } : fileVersions),
+		[fileVersions, original, ranges],
+	);
 	useFileTabGitActions(
 		version === null || modified === null || resource === null
 			? null
@@ -156,6 +168,7 @@ export function FileTabChange({
 				resource={null}
 				runtime={runtime}
 				tabId={tabId}
+				version={side}
 				viewStateKey={tabId}
 				viewStates={documents.textViewStates}
 			/>
@@ -168,6 +181,7 @@ export function FileTabChange({
 			handle={handle}
 			main={handle?.modified ?? null}
 			original={original}
+			side={side}
 			tabId={tabId}
 		>
 			<runtime.CodeEditorDiffView
@@ -180,6 +194,7 @@ export function FileTabChange({
 				runtime={runtime}
 				// VS Code's replace preview only scrolls to its line.
 				selectsReveal={right.kind !== 'replace'}
+				versions={versions}
 				viewStateKey={tabId}
 				viewStates={documents.diffViewStates}
 			/>

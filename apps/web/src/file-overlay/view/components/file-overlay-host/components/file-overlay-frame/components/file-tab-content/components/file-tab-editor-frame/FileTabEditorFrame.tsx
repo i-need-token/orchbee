@@ -9,6 +9,7 @@ import type {
 } from '../../../../../../../../../../code-editor';
 import { codeEditorKeyChords } from '../../../../../../../../../../code-editor-keys';
 import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workbench-keyboard-scopes';
+import type { FileChangeSide } from '../../../../../../../../../file-tab-inputs';
 import {
 	useFileOverlayHostEditor,
 	useFileOverlayHostOfferContentFocus,
@@ -48,6 +49,8 @@ interface FileTabEditorFrameProps {
 	readonly main?: CodeEditorTextHandle | null | undefined;
 	/** The text on the left of a diff; absent outside one. */
 	readonly original?: TextViewProps['document'] | undefined;
+	/** The version of a file the editor shows, a diff's right side's; null or absent for none. */
+	readonly side?: FileChangeSide | null | undefined;
 	/** The tab the editor shows. */
 	readonly tabId: string;
 	/** The keys the editor keeps from wider scopes; by default every key it binds. */
@@ -71,6 +74,7 @@ export function FileTabEditorFrame({
 	handle,
 	main = handle,
 	original,
+	side = null,
 	tabId,
 	yields,
 }: FileTabEditorFrameProps): ReactNode {
@@ -87,7 +91,7 @@ export function FileTabEditorFrame({
 	// The view then shows a placeholder that says why it shows no editor.
 	const refused = kinds.some((kind) => kind !== 'loading' && kind !== 'text');
 	const loading = !refused && kinds.includes('loading');
-	useFileOverlayHostPublishTextEditor(main, handle);
+	useFileOverlayHostPublishTextEditor({ main, side, whole: handle });
 	const takeKeys = useMemoizedFn(() => {
 		if (giveKeys?.() === true) return;
 		if (refused) rootReference.current?.focus({ preventScroll: true });

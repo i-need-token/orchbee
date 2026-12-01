@@ -2,14 +2,13 @@ import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { CodeEditorMergeConflictLens } from '../../code-editor-merge-conflicts';
-import type { CodeEditorQuickDiffKind } from '../../code-editor-quick-diff';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorTextDocument } from '../../CodeEditorTextDocument';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import type { editor } from '../../monaco-entry';
+import { useVersionModels, type CodeEditorTextVersions } from '../../useVersionModels';
 import { CodeEditorDocumentPlaceholder } from '../code-editor-document-placeholder/CodeEditorDocumentPlaceholder';
 import styles from './CodeEditorTextView.module.css';
-import { useDocumentModel } from './useDocumentModel';
 import { useTextEditor, type TextEditorRuntime } from './useTextEditor';
 
 interface CodeEditorTextViewProps {
@@ -38,11 +37,6 @@ interface CodeEditorTextViewProps {
 	readonly viewStates: CodeEditorViewStates<editor.ICodeEditorViewState>;
 }
 
-/** The documents of a file's versions, which need not have their text yet. */
-type CodeEditorTextVersions = Readonly<
-	Record<CodeEditorQuickDiffKind, CodeEditorTextDocument<editor.ITextModel> | null>
->;
-
 const NO_LENSES: readonly CodeEditorMergeConflictLens[] = [];
 
 /**
@@ -66,8 +60,7 @@ export function CodeEditorTextView({
 	const hostReference = useRef<HTMLDivElement>(null);
 	const state = useSyncExternalStore(document.subscribe, document.getState);
 	const model = state.kind === 'text' ? state.model : null;
-	const primary = useDocumentModel(versions?.primary ?? null);
-	const secondary = useDocumentModel(versions?.secondary ?? null);
+	const versionModels = useVersionModels(versions);
 	const conflictLabels = useMemo(
 		() => ({
 			acceptBoth: intl.formatMessage(codeEditorMessages.mergeConflictLensAcceptBoth),
@@ -96,7 +89,7 @@ export function CodeEditorTextView({
 		readOnly: !document.writable,
 		reveal,
 		runtime,
-		versions: { primary, secondary },
+		versions: versionModels,
 		viewStateKey,
 		viewStates,
 	});

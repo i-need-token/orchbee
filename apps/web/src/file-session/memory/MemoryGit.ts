@@ -1,5 +1,7 @@
 import type { FileError, FileResult } from '../file-error';
 import type {
+	GitBlameCommit,
+	GitBlameRange,
 	GitCommitTemplate,
 	GitMutation,
 	GitMutationOutput,
@@ -56,6 +58,11 @@ interface MemoryStatusCursor {
 interface MemoryRecordedRun {
 	readonly promise: Promise<FileResult<GitMutationOutput>>;
 	result: FileResult<GitMutationOutput> | null;
+}
+
+interface MemoryGitBlame {
+	readonly commits: readonly GitBlameCommit[];
+	readonly ranges: readonly GitBlameRange[];
 }
 
 interface MemoryGitUser {
@@ -123,6 +130,7 @@ function followRun<Value>(
 export class MemoryGit {
 	private readonly answering: MemoryAnswering;
 	private readonly answered: MemoryGitAnswer[] = [];
+	private readonly blames = new Map<string, MemoryGitBlame>();
 	private commits = 0;
 	private readonly commitTemplates = new Map<string, GitCommitTemplate>();
 	private readonly commitLogs = new Map<string, readonly GitLogCommit[]>();
@@ -223,6 +231,11 @@ export class MemoryGit {
 		this.remoteTagLists.set(remoteKey(repository, remote), tags);
 	}
 
+	/** Sets what each line of a path comes from, as a commit holds the path. */
+	public setBlame(repository: string, commit: string, path: string, blame: MemoryGitBlame): void {
+		this.blames.set(showKey(repository, commit, path), blame);
+	}
+
 	public setStashes(repository: string, stashes: readonly GitStash[]): void {
 		this.stashLists.set(repository, stashes);
 	}
@@ -313,6 +326,11 @@ export class MemoryGit {
 				if (!session.closed) this.focuses.set(workspaceId, focused);
 			},
 			// No repository here holds commits' contents.
+			blame: ({ commit, path, repository }, signal) =>
+				this.answering.answer(session, signal, () => {
+					const blame = this.blames.get(showKey(repository, commit, path));
+					return blame === undefined ? failure('not-found') : ok({ ...blame, cursor: null });
+				}),
 			changes: (_request, signal) =>
 				this.answering.answer(session, signal, () => ok({ changes: [], cursor: null })),
 			log: (request, signal) =>

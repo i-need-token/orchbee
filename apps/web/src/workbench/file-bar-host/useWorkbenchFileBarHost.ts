@@ -22,6 +22,7 @@ import { WorkbenchQuestionDialog } from '../components/workbench-question-dialog
 import { WorkbenchQuickInputSurface } from '../components/workbench-search-surface/components/workbench-quick-input-surface/WorkbenchQuickInputSurface';
 import { useWorkbenchQuickInputSessions } from '../components/workbench-search-surface/hooks/useWorkbenchQuickInputSessions';
 import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
+import { useWorkbenchBlame } from './useWorkbenchBlame';
 import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
 import { useWorkbenchCommitMessages } from './useWorkbenchCommitMessages';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
@@ -418,6 +419,12 @@ export function useWorkbenchFileBarHost({
 		fileBarSession: (fileBar.column ?? fileBar.overlay)?.session ?? null,
 		reportActionOutcome: view.reportActionOutcome,
 	});
+	const renderBlame = useWorkbenchBlame({
+		actionRuntime,
+		gitSession: fileBar.gitSession,
+		openExternal,
+		view,
+	});
 	const replacePreviews = useMemoizedFn((id: string) => fileOperations.previews(id));
 	const worktrees = useWorkbenchSourceControlWorktrees({
 		notifications,
@@ -443,6 +450,7 @@ export function useWorkbenchFileBarHost({
 		quickInput,
 		QuickInputSurface: WorkbenchQuickInputSurface,
 		recordStorage,
+		renderBlame,
 		replacePreviews,
 		saveQuestion,
 		searchEditors,

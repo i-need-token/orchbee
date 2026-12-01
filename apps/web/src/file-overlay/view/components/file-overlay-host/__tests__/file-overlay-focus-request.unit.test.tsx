@@ -95,6 +95,7 @@ function renderOverlay(paths: readonly string[]) {
 				focusRequest={focusRequest}
 				focusTerminal={() => undefined}
 				platform='standard'
+				renderBlame={null}
 				replacePreviews={null}
 				returnFocus={() => undefined}
 				shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}

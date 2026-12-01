@@ -2,7 +2,7 @@ import { DiffEditorSides } from '../../DiffEditorSides';
 import type { CodeEditorLineChange } from '../../line-change-edits';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
-import { quickDiffChangeType, quickDiffEndLine, quickDiffHeight } from './quick-diff-changes';
+import { quickDiffChangeType, quickDiffEndLine, quickDiffHeight } from '../../quick-diff-changes';
 import styles from './QuickDiffPeek.module.css';
 
 /** VS Code's peek editor: the change inline, over the diff editor's defaults. */

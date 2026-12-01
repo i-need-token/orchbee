@@ -3,6 +3,7 @@ import type { ActionRuntime } from '@orchbee/actions';
 import type { FileBarFileEditors, FileBarFileOperations, FileBarTerminals } from '../../file-bar';
 import type {
 	FileOverlayEditorHost,
+	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
 	FileSaveQuestionProps,
 	FileTabContents,
@@ -116,6 +117,8 @@ export interface WorkbenchFileBarHostView {
 	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
 	/** Where the File Bar's views keep what they remember of a Workspace; absent while nothing is kept. */
 	readonly recordStorage: FileRecordStorage | undefined;
+	/** Git's blame, which the overlay's info row starts with; null while the File Bar holds no session. */
+	readonly renderBlame: FileOverlayRenderBlame | null;
 	/** A Workspace's replace previews, which follow its Search view's replacements. */
 	readonly replacePreviews: (workspaceId: string) => FileOverlayReplacePreviews;
 	/**

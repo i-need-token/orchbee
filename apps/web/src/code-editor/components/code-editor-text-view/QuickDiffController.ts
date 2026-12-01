@@ -4,13 +4,12 @@ import type {
 	CodeEditorQuickDiffKind,
 	CodeEditorQuickDiffPeek,
 } from '../../code-editor-quick-diff';
+import type { CodeEditorLineChanges } from '../../code-editor-line-changes';
 import type { CodeEditorRangeEdits } from '../../code-editor-range-edits';
 import type { CodeEditorTextHandle } from '../../code-editor-text-handle';
-import { applyChanges } from '../../line-change-edits';
+import { applyChanges, type CodeEditorLineChange } from '../../line-change-edits';
 import { lineChangeRanges } from '../../lineChangeRanges';
 import type { editor } from '../../monaco-entry';
-import { replaceShownText } from '../../replaceShownText';
-import { textEditorHandle, type TextEditorHandleRuntime } from '../../textEditorHandle';
 import {
 	nextQuickDiffChange,
 	previousQuickDiffChange,
@@ -20,13 +19,16 @@ import {
 	QUICK_DIFF_KINDS,
 	sameQuickDiffChange,
 	type QuickDiffChange,
-} from './quick-diff-changes';
+	type QuickDiffVersions,
+} from '../../quick-diff-changes';
+import { QuickDiffModel } from '../../QuickDiffModel';
+import { replaceShownText } from '../../replaceShownText';
+import { textEditorHandle, type TextEditorHandleRuntime } from '../../textEditorHandle';
 import {
 	QUICK_DIFF_MARK_CLASS,
 	quickDiffDecorations,
 	type QuickDiffMarkLabels,
 } from './quick-diff-decorations';
-import { QuickDiffModel, type QuickDiffVersions } from './QuickDiffModel';
 import { QuickDiffPeek, type QuickDiffPeekRuntime } from './QuickDiffPeek';
 
 /** What Quick Diff needs of Monaco, from what `loadCodeEditor` resolves to. */
@@ -70,7 +72,7 @@ function firstDifference(
  * in VS Code, unless the peek's own text has the keys. The editor takes the keys then only where it
  * had them, so a file that changes on disk does not take them from the rest of the Workbench.
  */
-export class QuickDiffController implements CodeEditorQuickDiff {
+export class QuickDiffController implements CodeEditorLineChanges, CodeEditorQuickDiff {
 	/** The peek's side that has the keys, or had them last; null for the editor itself. */
 	private current: CodeEditorTextHandle | null = null;
 	private decorations: editor.IEditorDecorationsCollection | null = null;
@@ -87,6 +89,12 @@ export class QuickDiffController implements CodeEditorQuickDiff {
 	public constructor(instance: editor.IStandaloneCodeEditor, runtime: QuickDiffRuntime) {
 		this.instance = instance;
 		this.runtime = runtime;
+	}
+
+	public async against(
+		kind: CodeEditorQuickDiffKind,
+	): Promise<readonly CodeEditorLineChange[] | null> {
+		return (await this.model?.settled(kind))?.changes ?? null;
 	}
 
 	public async change(): Promise<CodeEditorPeekedChange | null> {

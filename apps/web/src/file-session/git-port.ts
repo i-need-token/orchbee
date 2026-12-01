@@ -166,6 +166,30 @@ interface GitChangesPage {
 	readonly cursor: string | null;
 }
 
+/** Lines that one commit last changed, numbered from 1 in the blamed version, both ends included. */
+export interface GitBlameRange {
+	readonly commit: string;
+	readonly end: number;
+	readonly start: number;
+}
+
+/** A commit that blamed lines come from. */
+export interface GitBlameCommit {
+	readonly authorEmail: string;
+	readonly authorName: string;
+	readonly authorTimeMs: number;
+	readonly commit: string;
+	/** The first line of its message. */
+	readonly summary: string;
+}
+
+interface GitBlamePage {
+	/** Each commit the page's ranges name, once. */
+	readonly commits: readonly GitBlameCommit[];
+	readonly cursor: string | null;
+	readonly ranges: readonly GitBlameRange[];
+}
+
 /** A stash, which its index names only while the list stays as it is. */
 export interface GitStash {
 	/** The branch it was made on; empty when its message names none. */
@@ -399,6 +423,16 @@ export type GitPromptAnswer =
 /** Source Control for one Workspace: its summary, status, contents at a reference and changes. */
 export interface GitPort {
 	answer(promptId: string, answer: GitPromptAnswer, signal: AbortSignal): Promise<FileResult<null>>;
+	/** The commit that last changed each line of a file as `commit` holds it; only with `files-history`. */
+	blame(
+		request: {
+			readonly commit: string;
+			readonly cursor?: string | undefined;
+			readonly path: string;
+			readonly repository: string;
+		},
+		signal: AbortSignal,
+	): Promise<FileResult<GitBlamePage>>;
 	/**
 	 * The paths that changed from a commit's merge base with a later one to that one, or every path
 	 * the later one holds without an earlier one; only with `files-history`.

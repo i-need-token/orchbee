@@ -129,6 +129,25 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		);
 	}
 
+	blame(
+		request: Parameters<GitPort['blame']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['blame']> {
+		const operation = FILES_OPERATIONS['git.blame'];
+		return this.#read(
+			signal,
+			operation.encode({
+				commit: request.commit,
+				cursor: request.cursor,
+				op: 'git.blame',
+				path: request.path,
+				repository: request.repository,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
 	changes(
 		request: Parameters<GitPort['changes']>[0],
 		signal: AbortSignal,

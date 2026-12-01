@@ -7,8 +7,10 @@ import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { DiffEditorSides } from '../../DiffEditorSides';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
+import { NO_QUICK_DIFF_VERSIONS, type QuickDiffVersions } from '../../quick-diff-changes';
 import type { TextEditorHandleRuntime } from '../../textEditorHandle';
 import { diffEditorHandle } from './diffEditorHandle';
+import { DiffLineChanges } from './DiffLineChanges';
 
 /**
  * The diff editor over Monaco's defaults: either side read only until its document saves, without
@@ -60,14 +62,17 @@ interface DiffEditorOptions {
 	readonly runtime: DiffEditorRuntime;
 	/** Whether the right side selects the range it reveals. */
 	readonly selectsReveal: boolean;
+	/** The versions of its file that the right side's text is compared with besides the left side. */
+	readonly versions: QuickDiffVersions;
 	/** The key the shown diff's view state is kept under. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<editor.IDiffEditorViewState>;
 }
 
-/** The view's editor, with the sides it holds. */
+/** The view's editor, with the sides it holds and the right one's changes. */
 interface CreatedDiffEditor {
 	readonly instance: editor.IStandaloneDiffEditor;
+	readonly lineChanges: DiffLineChanges;
 	readonly sides: DiffEditorSides;
 }
 
@@ -106,6 +111,7 @@ export function useDiffEditor({
 	reveal,
 	runtime,
 	selectsReveal,
+	versions: { primary, secondary },
 	viewStateKey,
 	viewStates,
 }: DiffEditorOptions): void {
@@ -118,11 +124,15 @@ export function useDiffEditor({
 		if (element === null) return undefined;
 		const created = runtime.editor.createDiffEditor(element, DIFF_EDITOR_OPTIONS);
 		const sides = new DiffEditorSides(created);
-		const { dispose, handle } = diffEditorHandle(created, runtime, () => sides.settled());
+		const lineChanges = new DiffLineChanges(runtime.editor.createDiffEditor);
+		const { dispose, handle } = diffEditorHandle(created, runtime, {
+			lineChanges,
+			settled: () => sides.settled(),
+		});
 		const contextMenus = [created.getOriginalEditor(), created.getModifiedEditor()].map((side) =>
 			offerEditorContextMenu(side, runtime.editor),
 		);
-		setView({ instance: created, sides });
+		setView({ instance: created, lineChanges, sides });
 		announce(handle);
 		return () => {
 			announce(null);
@@ -130,6 +140,7 @@ export function useDiffEditor({
 			saveShownReference.current();
 			for (const contextMenu of contextMenus) contextMenu.dispose();
 			dispose();
+			lineChanges.dispose();
 			created.dispose();
 			sides.release();
 		};
@@ -166,6 +177,12 @@ export function useDiffEditor({
 			if (sides.shows({ modified, original })) saveShown();
 		};
 	}, [modified, original, revealsFirstChange, view, viewStateKey, viewStates]);
+
+	// After the sides' own effect, so the changes are of the text the right side shows.
+	useLayoutEffect(() => {
+		const versions = modified === null ? NO_QUICK_DIFF_VERSIONS : { primary, secondary };
+		view?.lineChanges.compare(modified, versions);
+	}, [modified, primary, secondary, view]);
 
 	useLayoutEffect(() => {
 		view?.instance.updateOptions({ originalEditable, readOnly });

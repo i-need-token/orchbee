@@ -8,9 +8,9 @@ import type {
 } from '@orchbee/actions';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import type { ProductIconName } from '@orchbee/ui/components';
-import type { ComponentType, Ref, RefObject } from 'react';
+import type { ComponentType, ReactNode, Ref, RefObject } from 'react';
 
-import type { CodeEditorSearchSeed } from '../../code-editor';
+import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../code-editor';
 import type { FilePathRules, FileResource } from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
 import type { FileChangeSide, FileTabChange, FileTabStashDiff } from '../file-tab-inputs';
@@ -373,6 +373,16 @@ export interface FileOverlayShortcutLabels {
 	readonly toggleFull: string | undefined;
 }
 
+/** The text editor the info row is about, a diff's right side, as blame reads its current line. */
+export interface FileOverlayBlamedEditor {
+	readonly handle: Pick<CodeEditorTextHandle, 'lineChanges' | 'status' | 'subscribeStatus'>;
+	/** The version of a file the editor shows. */
+	readonly side: FileChangeSide;
+}
+
+/** Renders what Git's blame says of an editor's current line. */
+export type FileOverlayRenderBlame = (editor: FileOverlayBlamedEditor) => ReactNode;
+
 /** What the Workbench tells the shown Workspace's overlay. */
 export interface FileOverlayHostProps {
 	/** Source Control's changes, from the File Bar's chunk; null until it loads a session's. */
@@ -405,6 +415,8 @@ export interface FileOverlayHostProps {
 	/** Receives how the Workbench gives the keys to the overlay. */
 	readonly ref?: Ref<FileOverlayHandle> | undefined;
 	readonly regions: FileOverlayRegionElements;
+	/** Git's blame, which the info row starts with; null until the File Bar serves a session. */
+	readonly renderBlame: FileOverlayRenderBlame | null;
 	/** The Search view's replacements, which replace previews show; null without the File Bar's. */
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
 	/**

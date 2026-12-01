@@ -13,12 +13,15 @@ import {
 import { useStore } from 'zustand';
 
 import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../../../../code-editor';
+import type { FileChangeSide } from '../../../../file-tab-inputs';
 import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayState } from '../../../../model';
 import type { FileOverlayStore, FileTabContents } from '../../../../workspace-stores';
 import type {
+	FileOverlayBlamedEditor,
 	FileOverlayChanges,
 	FileOverlayCommands,
 	FileOverlayEditorHost,
+	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
 } from '../../../file-overlay-contract';
@@ -36,6 +39,7 @@ interface FileOverlayHostValue {
 	readonly focusRequest: FileOverlayFocusRequest;
 	readonly focusTerminal: () => void;
 	readonly platform: KeyboardShortcutPlatform;
+	readonly renderBlame: FileOverlayRenderBlame | null;
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
 	readonly returnFocus: () => void;
 	readonly shortcutLabels: FileOverlayShortcutLabels;
@@ -47,42 +51,53 @@ interface FileOverlayHostValue {
 /** What Find in Files seeds its search from: a text editor, or one of several. */
 type FileOverlaySeedEditor = Pick<CodeEditorTextHandle, 'searchSeed'>;
 
+/** What a view publishes of its text editor. */
+interface PublishedTextEditor {
+	/** The editor the info row shows, a diff's right side and none of a multi-diff's. */
+	readonly main: CodeEditorTextHandle | null;
+	/** The version of a file that editor shows; null for a text that is none. */
+	readonly side: FileChangeSide | null;
+	/** The whole editor, which Find in Files seeds its search from. */
+	readonly whole: FileOverlaySeedEditor | null;
+}
+
+const NO_TEXT_EDITOR: PublishedTextEditor = { main: null, side: null, whole: null };
+
 /** The active tab's text editor, which its view publishes. */
 export interface FileOverlayTextEditorSlot {
+	/** The editor the info row shows as blame reads it; null where it shows no version of a file. */
+	readonly blamed: () => FileOverlayBlamedEditor | null;
 	/** The editor the info row shows, a diff's right side. */
 	readonly get: () => CodeEditorTextHandle | null;
 	/** Publishes the editors until the returned call, which takes back none published since. */
-	readonly publish: (
-		main: CodeEditorTextHandle | null,
-		whole: FileOverlaySeedEditor | null,
-	) => () => void;
+	readonly publish: (editor: PublishedTextEditor) => () => void;
 	/** What Find in Files seeds its search from in the whole editor, a diff's side with the keys. */
 	readonly searchSeed: () => CodeEditorSearchSeed | null;
 	readonly subscribe: (listener: () => void) => () => void;
 }
 
 export function createFileOverlayTextEditorSlot(): FileOverlayTextEditorSlot {
-	let main: CodeEditorTextHandle | null = null;
-	let whole: FileOverlaySeedEditor | null = null;
+	let blamed: FileOverlayBlamedEditor | null = null;
+	let published = NO_TEXT_EDITOR;
 	const listeners = new Set<() => void>();
-	const set = (
-		nextMain: CodeEditorTextHandle | null,
-		nextWhole: FileOverlaySeedEditor | null,
-	): void => {
-		whole = nextWhole;
-		if (nextMain === main) return;
-		main = nextMain;
+	const set = (editor: PublishedTextEditor): void => {
+		const before = published;
+		const { main, side } = editor;
+		published = editor;
+		if (main === before.main && side === before.side) return;
+		blamed = main === null || side === null ? null : { handle: main, side };
 		for (const listener of listeners) listener();
 	};
 	return {
-		get: () => main,
-		publish: (nextMain, nextWhole) => {
-			set(nextMain, nextWhole);
+		blamed: () => blamed,
+		get: () => published.main,
+		publish: (editor) => {
+			set(editor);
 			return () => {
-				if (main === nextMain && whole === nextWhole) set(null, null);
+				if (published === editor) set(NO_TEXT_EDITOR);
 			};
 		},
-		searchSeed: () => whole?.searchSeed() ?? null,
+		searchSeed: () => published.whole?.searchSeed() ?? null,
 		subscribe: (listener) => {
 			listeners.add(listener);
 			return () => {
@@ -151,6 +166,7 @@ export function FileOverlayHostStoreProvider({
 	focusRequest,
 	focusTerminal,
 	platform,
+	renderBlame,
 	replacePreviews,
 	returnFocus,
 	shortcutLabels,
@@ -172,6 +188,7 @@ export function FileOverlayHostStoreProvider({
 			focusRequest,
 			focusTerminal,
 			platform,
+			renderBlame,
 			replacePreviews,
 			returnFocus,
 			shortcutLabels,
@@ -191,6 +208,7 @@ export function FileOverlayHostStoreProvider({
 			focusRequest,
 			focusTerminal,
 			platform,
+			renderBlame,
 			replacePreviews,
 			returnFocus,
 			shortcutLabels,
@@ -251,6 +269,11 @@ export function useFileOverlayHostChangeDiffView(): (change: Partial<FileOverlay
 /** The Search view's replacements, which a replace preview shows; null without the File Bar's. */
 export function useFileOverlayHostReplacePreviews(): FileOverlayReplacePreviews | null {
 	return useFileOverlayHostValue().replacePreviews;
+}
+
+/** Git's blame, which the info row starts with; null until the File Bar serves a session. */
+export function useFileOverlayHostRenderBlame(): FileOverlayHostValue['renderBlame'] {
+	return useFileOverlayHostValue().renderBlame;
 }
 
 /** The shown Workspace, which the overlay's open Action names. */
@@ -318,19 +341,26 @@ export function useFileOverlayHostShortcutLabels(): FileOverlayShortcutLabels {
 
 /**
  * Publishes the active tab's text editor, until it goes away: the one the info row shows, a diff's
- * right side and none of a multi-diff's, and the whole editor, which Find in Files seeds its search
- * from.
+ * right side and none of a multi-diff's, with the version of a file it shows, and the whole editor,
+ * which Find in Files seeds its search from.
  */
-export function useFileOverlayHostPublishTextEditor(
-	main: CodeEditorTextHandle | null,
-	whole: FileOverlaySeedEditor | null,
-): void {
+export function useFileOverlayHostPublishTextEditor({
+	main,
+	side,
+	whole,
+}: PublishedTextEditor): void {
 	const { textEditor } = useFileOverlayHostValue();
-	useEffect(() => textEditor.publish(main, whole), [main, textEditor, whole]);
+	useEffect(() => textEditor.publish({ main, side, whole }), [main, side, textEditor, whole]);
 }
 
 /** The active tab's text editor; null while an image shows, or before the editor exists. */
 export function useFileOverlayHostTextEditor(): CodeEditorTextHandle | null {
 	const { textEditor } = useFileOverlayHostValue();
 	return useSyncExternalStore(textEditor.subscribe, textEditor.get, textEditor.get);
+}
+
+/** The active tab's text editor as blame reads it; null where it shows no version of a file. */
+export function useFileOverlayHostBlamedEditor(): FileOverlayBlamedEditor | null {
+	const { textEditor } = useFileOverlayHostValue();
+	return useSyncExternalStore(textEditor.subscribe, textEditor.blamed, textEditor.blamed);
 }

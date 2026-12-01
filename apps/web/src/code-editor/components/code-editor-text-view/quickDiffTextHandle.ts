@@ -14,6 +14,7 @@ export function quickDiffTextHandle(
 		...outer,
 		focus: () => current().focus(),
 		hasTextFocus: () => outer.hasTextFocus() || quickDiff.hasTextFocus(),
+		lineChanges: quickDiff,
 		quickDiff,
 		run: (id) => current().run(id),
 		searchSeed: () => current().searchSeed(),

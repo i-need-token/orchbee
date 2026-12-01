@@ -1,22 +1,28 @@
 import type { CodeEditorDiffHandle } from '../../code-editor-diff-handle';
+import type { CodeEditorLineChanges } from '../../code-editor-line-changes';
+import type { CodeEditorTextHandle } from '../../code-editor-text-handle';
 import { lineChangeRanges, type LineChangeDiff } from '../../lineChangeRanges';
 import type { editor } from '../../monaco-entry';
 import { textEditorHandle, type TextEditorHandleRuntime } from '../../textEditorHandle';
 
-/**
- * A diff editor as its view's owner may use it, with what ends its watch of which side is current.
- * `settled` answers the diff it shows once it is computed for the sides' texts as they stand.
- */
+interface DiffEditorHandleOptions {
+	/** The right side's changes against its file's versions. */
+	readonly lineChanges: CodeEditorLineChanges;
+	/** The diff the editor shows, once it is computed for the sides' texts as they stand. */
+	readonly settled: () => Promise<LineChangeDiff | null>;
+}
+
+/** A diff editor as its view's owner may use it, with what ends its watch of which side is current. */
 export function diffEditorHandle(
 	instance: editor.IStandaloneDiffEditor,
 	runtime: TextEditorHandleRuntime,
-	settled: () => Promise<LineChangeDiff | null>,
+	{ lineChanges, settled }: DiffEditorHandleOptions,
 ): { readonly dispose: () => void; readonly handle: CodeEditorDiffHandle } {
 	const modifiedEditor = instance.getModifiedEditor();
 	const originalEditor = instance.getOriginalEditor();
-	const modified = textEditorHandle(modifiedEditor, runtime);
+	const modified = { ...textEditorHandle(modifiedEditor, runtime), lineChanges };
 	const original = textEditorHandle(originalEditor, runtime);
-	let current = modified;
+	let current: CodeEditorTextHandle = modified;
 	const watches = [
 		originalEditor.onDidFocusEditorWidget(() => {
 			current = original;
@@ -40,6 +46,7 @@ export function diffEditorHandle(
 			focus: () => current.focus(),
 			goToLine: modified.goToLine,
 			hasTextFocus: () => modified.hasTextFocus() || original.hasTextFocus(),
+			lineChanges,
 			mergeConflicts: null,
 			modified,
 			modifiedIsCurrent: () => current === modified,

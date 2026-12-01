@@ -1,4 +1,5 @@
 export { SourceControl } from './SourceControl';
+export { ScmBlame } from './components/scm-blame/ScmBlame';
 export { SCM_STATUS_MESSAGES } from './constants/scm-status-messages';
 export type { ScmStatusColor } from './model/scm-resource';
 export { scmFileDecorations, type ScmFileDecoration } from './model/scmFileDecorations';

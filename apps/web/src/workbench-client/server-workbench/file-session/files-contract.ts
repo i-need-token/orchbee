@@ -518,6 +518,27 @@ const gitChangesResultSchema = z
 		cursor: pageCursorSchema.optional(),
 	})
 	.transform(({ changes, cursor }) => ({ changes, cursor: cursor ?? null }));
+const gitBlameResultSchema = z
+	.strictObject({
+		commits: z
+			.array(
+				z.strictObject({
+					authorEmail: textSchema(MAXIMUM_NAME_BYTES, 0),
+					authorName: textSchema(MAXIMUM_NAME_BYTES, 0),
+					authorTimeMs: z.int(),
+					commit: commitSchema,
+					summary: textSchema(MAXIMUM_LOG_MESSAGE_BYTES, 0),
+				}),
+			)
+			.max(10_000),
+		cursor: pageCursorSchema.optional(),
+		ranges: z
+			.array(
+				z.strictObject({ commit: commitSchema, end: safeIntegerSchema, start: safeIntegerSchema }),
+			)
+			.max(10_000),
+	})
+	.transform(({ commits, cursor, ranges }) => ({ commits, cursor: cursor ?? null, ranges }));
 const historyEntrySchema = z
 	.strictObject({
 		id: identitySchema,
@@ -1102,6 +1123,18 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		fsWriteResultSchema,
+	),
+	'git.blame': requestOperation(
+		z.strictObject({
+			commit: commitSchema.optional(),
+			cursor: pageCursorSchema.optional(),
+			ignoreWhitespace: flagSchema,
+			op: z.literal('git.blame'),
+			path: pathSchema,
+			repository: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		gitBlameResultSchema,
 	),
 	'git.changes': requestOperation(
 		z.strictObject({

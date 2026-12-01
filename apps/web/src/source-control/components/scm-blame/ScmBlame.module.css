@@ -1,0 +1,27 @@
+/* The info row's one item of any length, which gives way to the others. */
+.item,
+.value {
+	min-width: 0;
+	flex: 0 1 auto;
+	color: var(--ob-sys-color-text-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+.item:is(:hover, :focus-visible) {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.value {
+	display: flex;
+	align-items: center;
+	padding-inline: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-1);
+}
+
+.text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

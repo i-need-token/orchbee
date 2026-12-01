@@ -1,3 +1,4 @@
+import type { CodeEditorLineChanges } from './code-editor-line-changes';
 import type { CodeEditorMergeConflicts } from './code-editor-merge-conflicts';
 import type { CodeEditorQuickDiff } from './code-editor-quick-diff';
 import type { CodeEditorSearchResults } from './code-editor-search-results';
@@ -165,6 +166,8 @@ export interface CodeEditorTextHandle {
 	hasTextFocus(): boolean;
 	/** Starts Go to Line on the model the editor shows; null while it shows none. */
 	goToLine(): CodeEditorGoToLine | null;
+	/** How the text differs from its file's versions, a diff's right side's; null on a left side. */
+	readonly lineChanges: CodeEditorLineChanges | null;
 	/** The conflicts in the editor's text; null for a diff's, which marks none. */
 	readonly mergeConflicts: CodeEditorMergeConflicts | null;
 	/** The editor's Quick Diff; null for a diff's, which shows its changes itself. */
