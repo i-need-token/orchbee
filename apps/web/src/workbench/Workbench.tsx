@@ -835,7 +835,11 @@ export function Workbench({
 				statusNotice
 			) : (
 				<div className={styles['noticeColumn']}>
-					<fileBarView.NotificationCards queue={fileBarView.notifications} />
+					<fileBarView.NotificationCards
+						isCovered={fileBarView.fileOverlay.covers}
+						queue={fileBarView.notifications}
+						returnFocus={fileBarView.fileOverlay.focusFront}
+					/>
 					<fileBarView.QuestionDialog questions={fileBarView.questions} />
 					{statusNotice}
 				</div>

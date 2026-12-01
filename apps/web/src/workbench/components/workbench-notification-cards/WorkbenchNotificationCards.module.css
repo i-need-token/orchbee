@@ -19,6 +19,11 @@
 	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
+.card:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
 .card[data-severity='error'] {
 	border-color: var(--ob-sys-color-status-danger-border);
 }
