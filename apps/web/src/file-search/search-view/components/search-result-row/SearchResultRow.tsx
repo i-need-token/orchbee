@@ -2,6 +2,7 @@ import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import type { ReactNode } from 'react';
 
+import type { FileOverlayGitDecorations } from '../../../../file-overlay';
 import { filePathKey, filePathName, type FilePathRules } from '../../../../file-session';
 import { VirtualTreeRowAction } from '../../../../virtual-tree';
 import { describeFileFolder, type TextSearchReplacement } from '../../../model';
@@ -11,6 +12,7 @@ import type {
 	TextSearchMatchRow,
 } from '../../../text-search';
 import type { SearchTreeItem } from '../../types/search-tree-item';
+import { useSearchFileDecoration } from './hooks/useSearchFileDecoration';
 import styles from './SearchResultRow.module.css';
 
 /** VS Code's longest match tooltip. */
@@ -30,6 +32,8 @@ interface SearchResultRowProps {
 	readonly dismiss: SearchRowAction;
 	/** Whether the row has the results' focus, which shows its buttons as hovering does. */
 	readonly focused: boolean;
+	/** Git's decorations, which file rows show; null while there are none. */
+	readonly gitDecorations: FileOverlayGitDecorations | null;
 	readonly item: Exclude<SearchTreeItem, { readonly kind: 'input' }>;
 	/** The row's Replace, or a file's or a folder's Replace All; null while replace is not active. */
 	readonly replace: SearchRowAction | null;
@@ -146,6 +150,7 @@ function GroupRow({
 
 interface FileRowProps extends RowStateProps {
 	readonly file: TextSearchFileResult;
+	readonly gitDecorations: FileOverlayGitDecorations | null;
 	readonly root: string | null;
 	readonly rules: FilePathRules;
 }
@@ -154,6 +159,7 @@ function FileRow({
 	dismiss,
 	file,
 	focused,
+	gitDecorations,
 	replace,
 	root,
 	rules,
@@ -163,12 +169,14 @@ function FileRow({
 	const name = filePathName(file.path, rules);
 	const description = describeFileFolder(file.path, root, rules);
 	const count = file.matches.length;
+	const git = useSearchFileDecoration(gitDecorations, file.path);
 	return (
 		<span
 			className={styles['root']}
 			data-focused={focused ? '' : undefined}
+			data-git-color={git?.color}
 			data-selected={selected ? '' : undefined}
-			title={file.path}
+			title={git === null || git.tooltip === '' ? file.path : `${file.path} • ${git.tooltip}`}
 		>
 			<SpokenName>
 				{intl.formatMessage(fileSearchMessages.viewFileRow, {
@@ -183,6 +191,11 @@ function FileRow({
 				<span className={styles['name']}>{name}</span>
 				{description === '' ? null : <span className={styles['description']}>{description}</span>}
 			</span>
+			{git === null || git.letter === '' ? null : (
+				<span aria-hidden='true' className={styles['mark']}>
+					{git.letter}
+				</span>
+			)}
 			<CountBadge
 				count={count}
 				title={intl.formatMessage(fileSearchMessages.viewFileMatches, { count })}
@@ -262,15 +275,16 @@ function MatchRow({
 
 /**
  * One row of the results as VS Code's Search view draws it: a folder searched or Other files, with
- * the matches below it; a file with its icon, its folder and its matches; or a match's line with the
- * match highlighted, `+N` before it when it spans more lines, and while the replace box holds text,
- * the match struck through before what replaces it. A hovered, focused or selected row shows its
+ * the matches below it; a file with its icon, its folder, Git's color and letter, and its matches; or
+ * a match's line with the match highlighted, `+N` before it when it spans more lines, and while the
+ * replace box holds text, the match struck through before what replaces it. A hovered, focused or selected row shows its
  * Dismiss, and while replace is active its Replace or Replace All before it. Each row's name is VS
  * Code's.
  */
 export function SearchResultRow({
 	dismiss,
 	focused,
+	gitDecorations,
 	item,
 	replace,
 	replacement,
@@ -297,6 +311,7 @@ export function SearchResultRow({
 					dismiss={dismiss}
 					file={item.file}
 					focused={focused}
+					gitDecorations={gitDecorations}
 					replace={replace}
 					root={root}
 					rules={rules}

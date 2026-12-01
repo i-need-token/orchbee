@@ -35,6 +35,55 @@
 	white-space: nowrap;
 }
 
+/* Git's letter, 16px before the count badge, as VS Code's label ends with it. */
+.mark {
+	flex: none;
+	margin-inline: auto calc(var(--ob-ref-space-4) - var(--ob-ref-space-1-5));
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.mark + .count {
+	margin-inline-start: var(--ob-ref-space-0);
+}
+
+/* Git colors the file's label, as VS Code's gitDecoration colors do. */
+.root[data-git-color='added'] :is(.name, .description, .mark) {
+	color: var(--ob-sys-color-git-added);
+}
+
+.root[data-git-color='conflicting'] :is(.name, .description, .mark) {
+	color: var(--ob-sys-color-git-conflicting);
+}
+
+.root[data-git-color='deleted'] :is(.name, .description, .mark) {
+	color: var(--ob-sys-color-git-deleted);
+}
+
+.root[data-git-color='ignored'] :is(.name, .description, .mark) {
+	color: var(--ob-sys-color-git-ignored);
+}
+
+.root[data-git-color='modified'] :is(.name, .description, .mark) {
+	color: var(--ob-sys-color-git-modified);
+}
+
+.root[data-git-color='renamed'] :is(.name, .description, .mark) {
+	color: var(--ob-sys-color-git-renamed);
+}
+
+.root[data-git-color='stage-deleted'] :is(.name, .description, .mark) {
+	color: var(--ob-sys-color-git-stage-deleted);
+}
+
+.root[data-git-color='stage-modified'] :is(.name, .description, .mark) {
+	color: var(--ob-sys-color-git-stage-modified);
+}
+
+.root[data-git-color='untracked'] :is(.name, .description, .mark) {
+	color: var(--ob-sys-color-git-untracked);
+}
+
 /* VS Code's count badge at the row's end. */
 .count {
 	box-sizing: border-box;
@@ -84,14 +133,15 @@
 
 /* The row's buttons sit at its end, 12px in, and show while the row is hovered, focused or selected.
    They take the place of the count while the row is hovered or focused, as in VS Code's narrow
-   Search view. */
+   Search view. Git's letter or a count before them leaves them no room to take up. */
 .actions {
 	display: flex;
 	flex: none;
 	margin-inline: auto var(--ob-ref-space-3);
 }
 
-.count + .actions {
+.mark ~ .actions,
+.root:not(:hover, [data-focused]) .count + .actions {
 	margin-inline-start: var(--ob-ref-space-0);
 }
 

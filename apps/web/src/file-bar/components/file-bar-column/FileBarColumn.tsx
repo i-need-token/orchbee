@@ -4,7 +4,7 @@ import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { prefetchCodeEditor } from '../../../code-editor';
-import type { FileExplorerFocus } from '../../../file-explorer';
+import { explorerOverlayDecorations, type FileExplorerFocus } from '../../../file-explorer';
 import { SearchView, type SearchViewFocus } from '../../../file-search';
 import {
 	SourceControl,
@@ -76,7 +76,8 @@ export function FileBarColumn({
 	const rowReference = useRef<HTMLDivElement>(null);
 	const menu = useFileBarRowMenu(rowReference, rowMenu);
 	useWorkbenchKeyboardScope(rootReference, FILE_BAR_KEYBOARD_SCOPE);
-	const locale = resolveOrchbeeLocale([useOrchbeeIntl().locale]);
+	const intl = useOrchbeeIntl();
+	const locale = resolveOrchbeeLocale([intl.locale]);
 	// The editor loads at idle once the column shows, so the first file opened does not wait for it.
 	useEffect(() => prefetchCodeEditor(locale), [locale]);
 	const idPrefix = useId();
@@ -109,6 +110,11 @@ export function FileBarColumn({
 		return view !== null;
 	});
 	const changes = useSourceControlCount(session?.git ?? null);
+	// The Search view's results show the Explorer's Git decorations.
+	const gitDecorations = useMemo(
+		() => (session === null ? null : explorerOverlayDecorations(session, intl)),
+		[intl, session],
+	);
 	const viewReference = useFileBarViewFocusRequest(viewFocusRequest, focusView);
 	return (
 		<div className={styles['root']} ref={rootReference}>
@@ -193,6 +199,7 @@ export function FileBarColumn({
 							activeFile={activeFile}
 							editors={searchEditors}
 							find={searchFind}
+							gitDecorations={gitDecorations}
 							notifications={notifications}
 							openFile={openFile}
 							platform={platform}

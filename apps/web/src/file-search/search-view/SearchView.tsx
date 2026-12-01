@@ -5,7 +5,7 @@ import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { ViewProgress } from '@orchbee/ui/components';
 import { useMemo, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
-import type { FileOverlayOpenFile } from '../../file-overlay';
+import type { FileOverlayGitDecorations, FileOverlayOpenFile } from '../../file-overlay';
 import { FILE_SEARCH_ACTION_IDS, SEARCH_EDITOR_OPEN_ACTION_IDS } from '../../file-search-actions';
 import type { FileResource, FileWorkspaceSession } from '../../file-session';
 import {
@@ -64,6 +64,8 @@ export interface SearchViewProps {
 	readonly editors: SearchViewEditors;
 	/** The latest ask of a command outside the view, which the view takes once it can search. */
 	readonly find: SearchViewFindRequest | null;
+	/** Git's decorations of the Workspace's files, which the results show; null while there are none. */
+	readonly gitDecorations: FileOverlayGitDecorations | null;
 	/** Where a replace reports the files it could not replace in. */
 	readonly notifications: SearchViewNotifications;
 	/** Opens a match in the file overlay. */
@@ -118,6 +120,7 @@ export function SearchView({
 	activeFile,
 	editors,
 	find,
+	gitDecorations,
 	notifications,
 	openFile,
 	platform,
@@ -266,6 +269,7 @@ export function SearchView({
 					<SearchResultRow
 						dismiss={{ label: dismissLabel, run: () => dismissRow(row.key) }}
 						focused={rowState.focused}
+						gitDecorations={gitDecorations}
 						item={item}
 						replace={
 							replaceActive
@@ -279,7 +283,17 @@ export function SearchView({
 					/>
 				);
 			},
-		[dismissLabel, dismissRow, replaceActive, replaceRow, replacement, root, rowLabels, rules],
+		[
+			dismissLabel,
+			dismissRow,
+			gitDecorations,
+			replaceActive,
+			replaceRow,
+			replacement,
+			root,
+			rowLabels,
+			rules,
+		],
 	);
 	const focusSearchBox = useMemoizedFn(() => {
 		searchBoxReference.current?.focus({ preventScroll: true });
