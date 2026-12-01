@@ -1,7 +1,7 @@
 //! The display set, the warm pool, re-rooting, consent and status pages, driven with a fake clock
 //! and fake Git: each test feeds discoveries and status ends as Git would, and checks the effects.
 
-use super::*;
+use super::{super::gitmodules::Submodules, *};
 use std::{path::PathBuf, sync::OnceLock};
 
 /// The one Client connection these tests subscribe from.
@@ -103,6 +103,7 @@ fn snapshot(entries: usize) -> Snapshot {
         operation: RepositoryOperation::None,
         counts: Counts::default(),
         truncated: false,
+        submodules: Submodules::default(),
     }
 }
 
@@ -268,6 +269,80 @@ fn outside_repositories_need_consent_and_closed_ones_stay_out_until_it() {
     assert!(workspace.consentable(&path("p/root/n")));
     workspace.consent(at(3000), &path("p/root/n"));
     assert!(workspace.displays(&path("p/root/n")));
+}
+
+#[test]
+fn submodules_and_repositories_of_opened_files_are_displayed_below_the_root() {
+    let mut workspace = Workspace::new();
+    workspace.subscribe(at(0), 1, client());
+    let effects = reroot(&mut workspace, 0, "a", discovered(Some("a"), &[], None));
+    let declaring = || Snapshot {
+        submodules: Submodules {
+            declared: ["a/libs/x", "a/libs/y"].map(path).into(),
+            opening: vec![path("a/libs/x")],
+        },
+        ..snapshot(0)
+    };
+    let names = |workspace: &Workspace| {
+        workspace
+            .summary()
+            .repositories
+            .into_iter()
+            .map(|shown| (shown.repository, shown.kind))
+            .collect::<Vec<_>>()
+    };
+    let root = (path("a"), RepositoryKind::Root);
+    let nested = |name: &str| (path(name), RepositoryKind::Nested);
+
+    // A status's first submodules are probed once, whatever comes of it, and displayed when found.
+    let started = statuses(&effects);
+    let probe = Effect::Probe {
+        folders: vec![path("a/libs/x")],
+    };
+    let effects = workspace.status_ended(at(600), &path("a"), started[0].1, Ok(declaring()));
+    assert!(effects.contains(&probe), "{effects:?}");
+    assert_eq!(workspace.summary().repositories[0].submodules.len(), 2);
+    let again = statuses(&workspace.refresh(at(700), None));
+    let effects = workspace.status_ended(at(800), &path("a"), again[0].1, Ok(declaring()));
+    assert!(!effects.contains(&probe), "{effects:?}");
+    let x = path("a/libs/x");
+    let effects = workspace.submodule_probed(at(900), &x, Probe::Repository(found("a/libs/x")));
+    let status_of_x = statuses(&effects);
+    assert_eq!(names(&workspace), [root.clone(), nested("a/libs/x")]);
+
+    // A file that a displayed repository holds brings no other, unless in one of its submodules.
+    assert!(!workspace.unheld(&path("a/src/file")) && !workspace.unheld(&path("a/libs/x/file")));
+    let y = path("a/libs/y/file");
+    assert!(workspace.unheld(&y));
+    workspace.file_opened(at(1000), &y, found("a/libs/y"));
+    let all = [root.clone(), nested("a/libs/x"), nested("a/libs/y")];
+    assert_eq!(names(&workspace), all);
+    workspace.file_opened(at(1000), &y, found("a"));
+    assert_eq!(names(&workspace), all);
+    assert!(workspace.summary().candidates.is_empty());
+
+    // One that is no repository any more leaves at the next discovery; a closed one is not probed.
+    let lost = GitError::git(GitErrorCode::NotAGitRepository);
+    workspace.status_ended(at(1200), &x, status_of_x[0].1, Err(lost));
+    let rediscover = |workspace: &mut Workspace, now: u64| {
+        let effects = workspace.wake(at(now));
+        let Some(Effect::Discover { generation, .. }) = effects.first() else {
+            panic!("{effects:?}");
+        };
+        workspace.discovered(at(now), *generation, discovered(Some("a"), &[], None))
+    };
+    let effects = rediscover(&mut workspace, 2000);
+    assert_eq!(names(&workspace), [root.clone(), nested("a/libs/y")]);
+    assert!(effects.contains(&probe), "{effects:?}");
+    workspace.close(at(2100), &x);
+    workspace.rediscover(at(2100));
+    let effects = rediscover(&mut workspace, 3000);
+    assert!(!effects.contains(&probe), "{effects:?}");
+
+    // They leave with the root they are in, and none becomes a candidate.
+    reroot(&mut workspace, 4000, "b", discovered(Some("b"), &[], None));
+    assert_eq!(names(&workspace), [(path("b"), RepositoryKind::Root)]);
+    assert!(workspace.summary().candidates.is_empty());
 }
 
 #[test]

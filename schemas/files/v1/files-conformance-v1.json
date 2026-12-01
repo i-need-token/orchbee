@@ -831,6 +831,19 @@
 				}
 			},
 			{
+				"name": "git-show-submodule",
+				"json": {
+					"op": "git.show",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"ref": "submodule-worktree",
+					"path": "/home/dev/project/vendor/lib",
+					"mode": "text",
+					"limit": 1048576
+				}
+			},
+			{
 				"name": "git-show-commit",
 				"json": {
 					"op": "git.show",
@@ -4546,7 +4559,11 @@
 							"revision": "7",
 							"busy": "push",
 							"warm": true,
-							"stale": false
+							"stale": false,
+							"submodules": {
+								"count": 257,
+								"paths": ["/home/dev/project/vendor/lib"]
+							}
 						},
 						{
 							"repository": "/home/dev/project/vendor/lib",

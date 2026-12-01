@@ -38,6 +38,7 @@ function summaryOf(path: string, change: Partial<GitRepositorySummary>): GitRepo
 		repository: path,
 		revision: 1,
 		stale: false,
+		submodules: null,
 		truncated: false,
 		upstream: null,
 		warm: true,

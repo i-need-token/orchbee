@@ -4,8 +4,9 @@
 
 use super::{
     command::Access,
-    discovery::Found,
-    errors::{Classifier, GitError},
+    discovery::{self, Found},
+    errors::{Classifier, GitError, GitErrorCode},
+    gitmodules::{self, Submodules},
     output::GitOutput,
     porcelain::{Entry, EntryKind, Progress, StatusReader},
     runner::{self, Flow, Limits},
@@ -53,15 +54,24 @@ pub(super) struct Snapshot {
     pub(super) counts: Counts,
     pub(super) entries: Vec<Entry>,
     pub(super) truncated: bool,
+    pub(super) submodules: Submodules,
 }
 
 /// Runs status in `repository`, keeping at most `limit` entries.
+///
+/// # Errors
+///
+/// `NotAGitRepository` for a working tree that lost its `.git`, where Git would answer for the
+/// repository around it, or how Git failed.
 pub(super) fn status(
     repository: &Found,
     limit: usize,
     limits: &Limits,
     output: &Mutex<GitOutput>,
 ) -> Result<Snapshot, GitError> {
+    if !discovery::holds_git(Path::new(&repository.toplevel)) {
+        return Err(GitError::git(GitErrorCode::NotAGitRepository));
+    }
     let mut command = repository.command(Access::Read, None);
     command.args(["status", "--porcelain=v2", "-z", "--branch", "-uall"]);
     let mut reader = StatusReader::new(limit);
@@ -94,6 +104,7 @@ pub(super) fn status(
         counts: counts(&status.entries),
         entries: status.entries,
         truncated: status.truncated,
+        submodules: gitmodules::read(&repository.toplevel),
     })
 }
 

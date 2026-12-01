@@ -353,6 +353,9 @@ const scmRepositorySchema = z
 		repository: pathSchema,
 		revision: countSchema,
 		stale: z.boolean(),
+		submodules: z
+			.strictObject({ count: safeIntegerSchema, paths: z.array(pathSchema).max(256) })
+			.optional(),
 		truncated: z.boolean(),
 		upstream: z
 			.strictObject({
@@ -363,7 +366,7 @@ const scmRepositorySchema = z
 			.optional(),
 		warm: z.boolean(),
 	})
-	.transform(({ busy, commonDirectory, head, upstream, ...repository }) => ({
+	.transform(({ busy, commonDirectory, head, submodules, upstream, ...repository }) => ({
 		...repository,
 		busy: busy ?? null,
 		commonDirectory: commonDirectory ?? null,
@@ -373,6 +376,7 @@ const scmRepositorySchema = z
 			detached: head.detached,
 			unborn: head.unborn,
 		},
+		submodules: submodules ?? null,
 		upstream: upstream ?? null,
 	}));
 const scmSummarySchema = z.strictObject({
@@ -1351,7 +1355,11 @@ export const FILES_OPERATIONS = {
 			mode: z.enum(['bytes', 'text']),
 			op: z.literal('git.show'),
 			path: pathSchema,
-			ref: z.string().regex(/^(?:HEAD|index|base|ours|theirs|[0-9a-f]{40}|[0-9a-f]{64})$/),
+			ref: z
+				.string()
+				.regex(
+					/^(?:HEAD|index|base|ours|theirs|submodule-index|submodule-worktree|[0-9a-f]{40}|[0-9a-f]{64})$/,
+				),
 			repository: pathSchema,
 			transfer: transferSchema,
 			workspaceId: identitySchema,

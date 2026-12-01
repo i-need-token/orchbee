@@ -5,6 +5,9 @@
 //! that blob, so a reference that moved never answers with its old content. Content stays for 3
 //! minutes after its last read ends, swept every 5 minutes, and at most 64 MiB stays in all.
 //! Content past the Client's limit is `too-large`, and a version without the path is `not-found`.
+//!
+//! A version that has a submodule at the path reads as the line `git diff` prints for the commit it
+//! names. A submodule's change reads as the text of its diff, which no blob holds, so none is kept.
 
 use super::{
     command::{self, Access},
@@ -17,6 +20,7 @@ use super::{
 use orchbee_files_protocol::ErrorCode;
 use std::{
     collections::HashMap,
+    process::Command,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
@@ -40,20 +44,35 @@ pub(super) enum Reference {
     Theirs,
     /// A full object name.
     Commit(String),
+    /// A submodule's staged change.
+    SubmoduleIndex,
+    /// A submodule's change that is not staged.
+    SubmoduleWorktree,
+}
+
+/// Where Git finds a version of a path.
+enum Place<'a> {
+    Tree(&'a str),
+    /// A stage of the index, always named, so a path that starts with a digit and a colon is never
+    /// read as one.
+    Stage(u8),
+    /// The diff of a submodule's change.
+    Diff {
+        staged: bool,
+    },
 }
 
 impl Reference {
-    /// Git's name for the object at `relative`, a path below the repository spelled with `/`.
-    fn object(&self, relative: &str) -> String {
+    fn place(&self) -> Place<'_> {
         match self {
-            Self::Head => format!("HEAD:{relative}"),
-            // The stage is always named, so a path that starts with a digit and a colon is never
-            // read as one.
-            Self::Index => format!(":0:{relative}"),
-            Self::Base => format!(":1:{relative}"),
-            Self::Ours => format!(":2:{relative}"),
-            Self::Theirs => format!(":3:{relative}"),
-            Self::Commit(commit) => format!("{commit}:{relative}"),
+            Self::Head => Place::Tree("HEAD"),
+            Self::Index => Place::Stage(0),
+            Self::Base => Place::Stage(1),
+            Self::Ours => Place::Stage(2),
+            Self::Theirs => Place::Stage(3),
+            Self::Commit(commit) => Place::Tree(commit),
+            Self::SubmoduleIndex => Place::Diff { staged: true },
+            Self::SubmoduleWorktree => Place::Diff { staged: false },
         }
     }
 }
@@ -95,10 +114,18 @@ pub(super) fn content(
     output: &Mutex<GitOutput>,
 ) -> Result<Content, GitError> {
     let relative = found.relative(path)?;
+    let place = reference.place();
+    let object = match place {
+        Place::Tree(tree) => format!("{tree}:{relative}"),
+        Place::Stage(stage) => format!(":{stage}:{relative}"),
+        Place::Diff { staged } => {
+            return submodule_diff(found, staged, &relative, limit, limits, output);
+        }
+    };
     let mut command = found.command(Access::Read, None);
     command
         .args(["rev-parse", "--verify", "--quiet"])
-        .arg(reference.object(&relative));
+        .arg(object);
     let named = runner::run(command, Vec::new(), limits, output)?;
     // `--quiet` turns a name that resolves to nothing into exit status 1 without a message.
     if named.exited_with(1) {
@@ -127,6 +154,21 @@ pub(super) fn content(
         .args(["cat-file", "--textconv"])
         .arg(format!("--path={}", key.path))
         .arg(&key.blob);
+    let bytes = match bounded(command, limit, limits, output) {
+        Ok(bytes) => bytes,
+        // A submodule's commit is an object of its own repository, not of this one.
+        Err(error) => submodule_commit(found, &place, &key, limits, output).ok_or(error)?,
+    };
+    Ok(lock(shows).insert(key, bytes))
+}
+
+/// What `command` wrote, at most `limit` bytes of it.
+fn bounded(
+    command: Command,
+    limit: u64,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Result<Vec<u8>, GitError> {
     let mut bytes = Vec::new();
     let mut over = false;
     let ran = runner::stream(command, Vec::new(), limits, output, |piece| {
@@ -141,7 +183,48 @@ pub(super) fn content(
         return Err(GitError::new(ErrorCode::TooLarge));
     }
     ran.checked(Classifier::General)?;
-    Ok(lock(shows).insert(key, bytes))
+    Ok(bytes)
+}
+
+/// The line `git diff` prints for the commit a submodule is at, where `key`'s object is one.
+fn submodule_commit(
+    found: &Found,
+    place: &Place<'_>,
+    key: &Key,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Option<Vec<u8>> {
+    let mut command = found.command(Access::Read, None);
+    command.arg("--literal-pathspecs");
+    match place {
+        Place::Tree(tree) => command.args(["ls-tree", tree]),
+        Place::Stage(_) | Place::Diff { .. } => command.args(["ls-files", "--stage"]),
+    };
+    command.arg("--").arg(&key.path);
+    let listed = runner::run(command, Vec::new(), limits, output).ok()?;
+    String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .any(|entry| entry.starts_with("160000 ") && entry.contains(&key.blob))
+        .then(|| format!("Subproject commit {}\n", key.blob).into_bytes())
+}
+
+/// The diff of a submodule's change as Git prints it, as VS Code's Git extension reads it.
+fn submodule_diff(
+    found: &Found,
+    staged: bool,
+    relative: &str,
+    limit: u64,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Result<Content, GitError> {
+    let mut command = found.command(Access::Read, None);
+    command.args(["--literal-pathspecs", "diff", "--no-ext-diff", "--no-color"]);
+    if staged {
+        command.arg("--cached");
+    }
+    command.arg("--").arg(relative);
+    let bytes = bounded(command, limit, limits, output)?;
+    Ok(Arc::new(bytes))
 }
 
 /// Content is kept by repository, path below it and the blob a reference named.

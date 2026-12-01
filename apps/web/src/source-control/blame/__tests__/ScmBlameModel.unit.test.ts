@@ -32,6 +32,7 @@ function summary(head: string): GitSummary {
 				repository: REPOSITORY,
 				revision: 1,
 				stale: false,
+				submodules: null,
 				truncated: false,
 				upstream: null,
 				warm: true,

@@ -242,9 +242,7 @@ fn real(path: PathBuf) -> PathBuf {
 /// The `safe.directory` value of the nearest folder at or above `root` that holds `.git`, in
 /// Git's canonical spelling.
 fn holder(root: &Path) -> Option<String> {
-    let folder = root
-        .ancestors()
-        .find(|folder| folder.join(".git").symlink_metadata().is_ok())?;
+    let folder = root.ancestors().find(|folder| holds_git(folder))?;
     let canonical = canonical_path(folder).ok()?;
     Some(canonical.git_spelling().into_owned())
 }
@@ -264,10 +262,15 @@ fn holding_git(root: &Path) -> Vec<PathBuf> {
                 .is_some_and(|name| !IGNORED_FOLDERS.contains(&name))
         })
         .map(|entry| entry.path())
-        .filter(|folder| folder.join(".git").symlink_metadata().is_ok())
+        .filter(|folder| holds_git(folder))
         .collect::<Vec<_>>();
     folders.sort();
     folders
+}
+
+/// Whether `folder` holds `.git`, as a working tree's toplevel does.
+pub(super) fn holds_git(folder: &Path) -> bool {
+    folder.join(".git").symlink_metadata().is_ok()
 }
 
 /// The repository Git names in its dubious-ownership refusal, in native spelling.

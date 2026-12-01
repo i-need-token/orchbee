@@ -29,8 +29,8 @@ pub use link::{
 pub use notice::{
     BusyOperation, Change, ChangeKind, FilesNotice, FsSnapshot, FsUpdate, GitProgram, GitState,
     Head, NoticeKind, OperatingSystem, Prompt, PromptKind, RelaySnapshot, RelayUpdate,
-    RepositoryKind, RepositoryOperation, Root, ScmRepository, ScmSummary, Separator, StatusCounts,
-    Upstream, WatchState, encode_notice, parse_notice,
+    RepositoryKind, RepositoryOperation, Root, ScmRepository, ScmSubmodules, ScmSummary, Separator,
+    StatusCounts, Upstream, WatchState, encode_notice, parse_notice,
 };
 pub use record::{
     Chunk, ChunkEnd, FilesRecord, LineEnding, MAXIMUM_DATA_BYTES, MAXIMUM_REPLY_BYTES,

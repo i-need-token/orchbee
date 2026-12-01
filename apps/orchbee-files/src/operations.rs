@@ -227,13 +227,10 @@ impl Services {
             }
             FilesRequest::FsGrant(request) => match view.grantable(&request.path, request.source) {
                 Ok(path) => {
-                    // A file granted beyond the root brings its repository to source control.
-                    let beyond = view.read(&request.path).is_err();
                     self.detach(call, move |services, call| {
                         let (scopes, helpers) = (&services.scopes, &services.helpers);
-                        if grants::grant(scopes, helpers, &view, call, path, request.source)
-                            && beyond
-                        {
+                        // A granted file brings its repository to source control.
+                        if grants::grant(scopes, helpers, &view, call, path, request.source) {
                             services.git.opened(request.workspace_id, &request.path);
                         }
                         services.files.interest_changed(Some(request.workspace_id));

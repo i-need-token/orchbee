@@ -1,8 +1,10 @@
 //! Status reads every kind of change a repository can hold, in Git's order, counts each in the
-//! group VS Code shows it in, and stops at its entry limit.
+//! group VS Code shows it in, and stops at its entry limit. It reads the submodules declared beside
+//! it, and answers for no repository but the working tree's own.
 
 use super::{
     super::{
+        errors::GitErrorCode,
         porcelain::EntryKind,
         status::{Counts, status},
     },
@@ -102,4 +104,47 @@ fn status_reads_each_kind_of_change_and_counts_it_in_its_group() {
     let truncated = read(3).unwrap();
     assert!(truncated.truncated);
     assert_eq!(truncated.entries, snapshot.entries[..3]);
+}
+
+#[test]
+fn status_reads_the_submodules_inside_the_working_tree_and_the_first_ones_checked_out() {
+    let fixture = Fixture::new();
+    fixture.repository("root");
+    let declared = |name: &str| format!("[submodule \"{name}\"]\n\tpath = {name}\n\turl = ../x\n");
+    let names = (0..12)
+        .map(|index| format!("libs/{index}"))
+        .collect::<Vec<_>>();
+    let mut text =
+        "[core]\n\tpath = other\n\turl = ../x\n[submodule \"a\"]\n\tpath = a\n".to_owned();
+    text.push_str(&declared("../outside"));
+    for name in &names {
+        text.push_str(&declared(name));
+    }
+    fixture.write("root/.gitmodules", &text);
+    for name in ["libs/1", "libs/11"] {
+        fixture.repository(&format!("root/{name}"));
+    }
+
+    let found = fixture.found("root");
+    let snapshot = status(&found, 100, &fixture.limits(), &fixture.output).unwrap();
+    let path = |name: &str| fixture.path(&format!("root/{name}"));
+    assert_eq!(
+        snapshot.submodules.declared.to_vec(),
+        names.iter().map(|name| path(name)).collect::<Vec<_>>()
+    );
+    assert_eq!(snapshot.submodules.opening, [path("libs/1")]);
+}
+
+#[test]
+fn a_working_tree_without_its_git_directory_is_no_repository() {
+    let fixture = Fixture::new();
+    fixture.repository("root");
+    fixture.repository("root/nested");
+    let nested = fixture.found("root/nested");
+    std::fs::remove_dir_all(fixture.path("root/nested/.git")).unwrap();
+    let refused = status(&nested, 100, &fixture.limits(), &fixture.output).unwrap_err();
+    assert_eq!(
+        refused.git_error_code,
+        Some(GitErrorCode::NotAGitRepository)
+    );
 }

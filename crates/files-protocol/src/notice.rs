@@ -352,6 +352,23 @@ pub struct ScmRepository {
     pub warm: bool,
     /// A newer status is being read.
     pub stale: bool,
+    /// The submodules it declares, when it declares any.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub submodules: Option<ScmSubmodules>,
+}
+
+/// The submodules a repository declares in `.gitmodules`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ScmSubmodules {
+    /// How many there are.
+    pub count: SafeInteger,
+    /// The paths of the first 256, in the file's order.
+    pub paths: List<FilePath, 0, 256>,
 }
 
 /// Whether Git can serve.

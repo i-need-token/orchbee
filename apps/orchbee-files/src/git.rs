@@ -8,6 +8,7 @@ mod consents;
 mod discovery;
 mod engine;
 mod errors;
+mod gitmodules;
 mod helper;
 mod history;
 mod json;

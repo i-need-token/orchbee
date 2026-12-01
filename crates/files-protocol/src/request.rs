@@ -809,6 +809,10 @@ pub enum ShowRef {
     Theirs,
     /// A commit.
     Commit(CommitName),
+    /// The diff of a submodule's staged change.
+    SubmoduleIndex,
+    /// The diff of a submodule's change that is not staged.
+    SubmoduleWorktree,
 }
 
 impl Serialize for ShowRef {
@@ -820,6 +824,8 @@ impl Serialize for ShowRef {
             Self::Ours => "ours",
             Self::Theirs => "theirs",
             Self::Commit(commit) => commit.as_str(),
+            Self::SubmoduleIndex => "submodule-index",
+            Self::SubmoduleWorktree => "submodule-worktree",
         })
     }
 }
@@ -833,8 +839,12 @@ impl<'de> Deserialize<'de> for ShowRef {
             "base" => Ok(Self::Base),
             "ours" => Ok(Self::Ours),
             "theirs" => Ok(Self::Theirs),
+            "submodule-index" => Ok(Self::SubmoduleIndex),
+            "submodule-worktree" => Ok(Self::SubmoduleWorktree),
             _ => CommitName::new(text).map(Self::Commit).map_err(|_| {
-                serde::de::Error::custom("HEAD, index, a side of a conflict or a full commit name")
+                serde::de::Error::custom(
+                    "HEAD, index, a side of a conflict, a full commit name or a submodule's change",
+                )
             }),
         }
     }

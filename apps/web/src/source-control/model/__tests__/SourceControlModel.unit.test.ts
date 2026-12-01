@@ -23,6 +23,7 @@ function repository(path: string, revision: number): GitRepositorySummary {
 		repository: path,
 		revision,
 		stale: false,
+		submodules: null,
 		truncated: false,
 		upstream: null,
 		warm: true,

@@ -187,6 +187,8 @@ impl Service {
             ShowRef::Ours => Reference::Ours,
             ShowRef::Theirs => Reference::Theirs,
             ShowRef::Commit(commit) => Reference::Commit(commit.as_str().to_owned()),
+            ShowRef::SubmoduleIndex => Reference::SubmoduleIndex,
+            ShowRef::SubmoduleWorktree => Reference::SubmoduleWorktree,
         };
         git.show(
             request.workspace_id,

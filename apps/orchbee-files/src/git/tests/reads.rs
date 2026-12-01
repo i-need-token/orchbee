@@ -3,7 +3,8 @@
 //! their first URLs, references with details list the newest commits first, and reference pages
 //! stay within their bounds. A commit's message starts with
 //! what Git left for a merge or a squash, or else the template. A show reads each version
-//! through the repository's textconv filter, and a reference that moved reads its new content.
+//! through the repository's textconv filter, and a reference that moved reads its new content; of a
+//! submodule it reads the commit a version is at, and the diff of its change.
 
 use super::{
     super::{
@@ -339,4 +340,48 @@ fn a_show_reads_each_version_through_textconv_and_follows_its_reference() {
     fixture.git("repo", &["commit", "-q", "-m", "second"]);
     assert_eq!(show(Reference::Head, "file.txt", 64).unwrap(), b"STAGED\n");
     assert_eq!(show(at_first, "file.txt", 64).unwrap(), b"COMMITTED\n");
+}
+
+#[test]
+fn a_show_reads_the_commit_a_submodule_is_at_and_the_diff_of_its_change() {
+    let fixture = Fixture::new();
+    fixture.repository("repo");
+    fixture.repository("repo/libs/sub");
+    let commit = |content: &str| {
+        fixture.write("repo/libs/sub/file", content);
+        fixture.git("repo/libs/sub", &["add", "."]);
+        fixture.git("repo/libs/sub", &["commit", "-q", "-m", content]);
+        let named = fixture.git("repo/libs/sub", &["rev-parse", "HEAD"]);
+        format!("Subproject commit {named}")
+    };
+    let first = commit("one");
+    fixture.git("repo", &["add", "libs/sub"]);
+    fixture.git("repo", &["commit", "-q", "-m", "add"]);
+    let second = commit("two");
+
+    let repository = fixture.found("repo");
+    let shows = Mutex::new(Shows::new());
+    let show = |reference: Reference| {
+        let path = fixture.path("repo/libs/sub");
+        let limits = fixture.limits();
+        let content = show::content(
+            &repository,
+            &reference,
+            &path,
+            &shows,
+            1024,
+            &limits,
+            &fixture.output,
+        )
+        .unwrap();
+        String::from_utf8((*content).as_ref().to_vec()).unwrap()
+    };
+    let change = format!("-{first}+{second}");
+    assert_eq!(show(Reference::Head), first);
+    assert_eq!(show(Reference::SubmoduleIndex), "");
+    assert!(show(Reference::SubmoduleWorktree).ends_with(&change));
+    fixture.git("repo", &["add", "libs/sub"]);
+    assert_eq!(show(Reference::Index), second);
+    assert!(show(Reference::SubmoduleIndex).ends_with(&change));
+    assert_eq!(show(Reference::SubmoduleWorktree), "");
 }

@@ -159,7 +159,7 @@ Every request names `workspaceId`. Paths are absolute in the machine's native fo
 | `transfer.close`                          | `transfer`                                                                                                               | —                                                                                                                                                                                                                                                  |
 | `scm.subscribe` (Events)                  | —                                                                                                                        | Snapshot and Updates: the whole summary below                                                                                                                                                                                                      |
 | `git.status-page`                         | `repository`, `revision`, `cursor?`                                                                                      | `entries` `[{x, y, path, original?, submodule}]` in porcelain order, `cursor?`; `stale-revision` after a newer status                                                                                                                              |
-| `git.show`                                | `transfer`, `repository`, `ref` (`HEAD`, `index`, a conflict's side or a commit), `path`, `mode`, `encoding?`, `limit`   | As `fs.read`                                                                                                                                                                                                                                       |
+| `git.show`                                | `transfer`, `repository`, `ref` (`HEAD`, `index`, a stage, a commit, a submodule), `path`, `mode`, `encoding?`, `limit`  | As `fs.read`                                                                                                                                                                                                                                       |
 | `git.check-ignore`                        | `repository`, `paths`                                                                                                    | `ignored` paths                                                                                                                                                                                                                                    |
 | `git.refs`                                | `repository`, `details?`, `cursor?`                                                                                      | `refs` `[{name, type, commit, upstream?, details?, tracking?}]`, `remotes` `[{name, fetchUrl, pushUrl}]`, `cursor?`                                                                                                                                |
 | `git.user-config`                         | `repository`                                                                                                             | `name?`, `email?`                                                                                                                                                                                                                                  |
@@ -184,10 +184,11 @@ Every request names `workspaceId`. Paths are absolute in the machine's native fo
 The SCM summary: `git` `{state, version?}` (`ok`, `missing`, `too-old`); `repositories`
 `[{repository, kind, commonDirectory?, head {branch?, commit?, detached, unborn}, upstream? {name,
 ahead, behind}, operation, counts {merge, index, workingTree, untracked}, truncated, revision, busy?,
-warm, stale}]` where `kind` is `root`, `nested`, `parent` or `file` and `operation` is `none`,
-`merge`, `rebase`, `cherry-pick` or `revert`; `candidates` and `unsafe` paths;
-`repositoriesTruncated`. `repository` is the canonical toplevel path, and `commonDirectory` the Git
-directory a linked worktree shares with its main working tree.
+warm, stale, submodules? {count, paths}}]` where `kind` is `root`, `nested`, `parent` or `file` and
+`operation` is `none`, `merge`, `rebase`, `cherry-pick` or `revert`; `candidates` and `unsafe` paths;
+`repositoriesTruncated`. `repository` is the canonical toplevel path, `commonDirectory` the Git
+directory a linked worktree shares with its main working tree, and `submodules` those `.gitmodules`
+declares, of which a summary lists at most 256.
 
 `files-edit`, batch ②:
 
@@ -490,6 +491,9 @@ a 30 s deadline (`timeout`). With 8 abandoned helpers outstanding, new filesyste
   of those folders, as after `git init` or `git clone`. A repository above the root or above an
   opened file becomes a candidate unless consented; the frontend applies
   `git.openRepositoryInParentFolders` and sends `repository.consent`.
+- Deeper in the root, a displayed repository's first 10 submodules that are checked out are displayed
+  as its status reads them, and so is the repository of an opened file that no displayed one holds or
+  that lies in a submodule of the one that does.
 - The display set holds at most 256 repositories per Workspace (`repositoriesTruncated`). Moving
   inside one repository rebuilds nothing. A repository left behind joins the warm pool, at most 3
   per Workspace, least recently used out: it keeps its last state, stops watching and refreshes once

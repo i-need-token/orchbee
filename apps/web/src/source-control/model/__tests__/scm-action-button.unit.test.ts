@@ -32,6 +32,7 @@ function button(
 			repository: '/r',
 			revision: 1,
 			stale: false,
+			submodules: null,
 			truncated: false,
 			upstream: { ahead: 0, behind: 0, name: 'origin/main' },
 			warm: true,

@@ -14,6 +14,12 @@ type GitBusyOperation =
 	| 'sync'
 	| 'unstage';
 
+/** The submodules a repository declares: how many there are, and the paths of the first of them. */
+interface GitSubmodules {
+	readonly count: number;
+	readonly paths: readonly string[];
+}
+
 /** A repository the Workspace's discovery found, as the SCM summary reports it. */
 export interface GitRepositorySummary {
 	/** The Git change of this repository that runs now, from any window; null while none does. */
@@ -41,6 +47,8 @@ export interface GitRepositorySummary {
 	readonly revision: number;
 	/** The status is older than the working tree, while a refresh is due. */
 	readonly stale: boolean;
+	/** The submodules it declares; null for none. */
+	readonly submodules: GitSubmodules | null;
 	/** The status stopped at its bound, so the counts are lower bounds. */
 	readonly truncated: boolean;
 	readonly upstream: {

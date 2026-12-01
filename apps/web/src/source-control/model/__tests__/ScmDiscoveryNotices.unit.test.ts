@@ -94,6 +94,7 @@ function summary(change: Partial<GitSummary>, ...repositories: Partial<GitReposi
 			repository: ROOT,
 			revision: 1,
 			stale: false,
+			submodules: null,
 			truncated: false,
 			upstream: null,
 			warm: true,

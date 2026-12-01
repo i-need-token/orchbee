@@ -2,8 +2,9 @@
 //! protocol states as it is built: the engine bounds what it reads from Git, so a value that still
 //! falls outside them is one the Client could not name back, and it is left out rather than sent
 //! altered. A summary or a relay snapshot keeps whole entries in order while their JSON fits one
-//! Notice record, and a summary that leaves repositories out says it is truncated. A branch whose
-//! upstream is gone has no upstream here, so the Client offers to publish it again.
+//! Notice record, and a summary that leaves repositories out says it is truncated; a repository that
+//! fits only without its submodules goes without them. A branch whose upstream is gone has no upstream
+//! here, so the Client offers to publish it again.
 //!
 //! A history page keeps whole values in order while their JSON fits one Result record, and its
 //! cursor names the first value it left for the next page; a value too large for any page is left
@@ -28,8 +29,8 @@ use orchbee_files_protocol::{
     GitRemoteTagsResult, GitStash, GitStashesResult, GitStatistics, GitStatusPageResult,
     GitUserConfigResult, Head, InvalidValue, List, MAXIMUM_REPLY_BYTES, MAXIMUM_SAFE_INTEGER,
     MutationState, PageCursor, PathItem, PathItemsResult, RefDetails, RefTracking, RefUpstream,
-    RelaySnapshot, RelayUpdate, RequestOutcomeResult, SafeInteger, ScmRepository, Signed,
-    StatusCode, StatusCounts, StatusEntry, Text, Upstream,
+    RelaySnapshot, RelayUpdate, RequestOutcomeResult, SafeInteger, ScmRepository, ScmSubmodules,
+    Signed, StatusCode, StatusCounts, StatusEntry, Text, Upstream,
 };
 use serde::Serialize;
 use std::{collections::HashSet, io};
@@ -53,8 +54,11 @@ pub(super) fn summary(summary: &ScmSummary) -> Option<FilesNotice> {
     let mut budget = ENTRY_BUDGET;
     let mut truncated = summary.summary.repositories_truncated;
     let mut repositories = Vec::new();
-    for record in summary.summary.repositories.iter().filter_map(repository) {
-        if repositories.len() == SUMMARY_LIST || !admit(&mut budget, &record) {
+    for mut record in summary.summary.repositories.iter().filter_map(repository) {
+        let admitted = repositories.len() < SUMMARY_LIST
+            && (admit(&mut budget, &record)
+                || (record.submodules.take().is_some() && admit(&mut budget, &record)));
+        if !admitted {
             truncated = true;
             break;
         }
@@ -115,6 +119,19 @@ fn repository(shown: &RepositorySummary) -> Option<ScmRepository> {
         busy: shown.busy,
         warm: shown.warm,
         stale: shown.stale,
+        submodules: submodules(&shown.submodules),
+    })
+}
+
+fn submodules(declared: &[String]) -> Option<ScmSubmodules> {
+    let paths = declared
+        .iter()
+        .filter_map(|path| FilePath::new(path.as_str()).ok())
+        .take(SUMMARY_LIST)
+        .collect::<Vec<_>>();
+    (!paths.is_empty()).then_some(ScmSubmodules {
+        count: safe(count(declared.len())),
+        paths: List::new(paths).ok()?,
     })
 }
 

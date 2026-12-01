@@ -47,6 +47,7 @@ function summary(revision: number, commonDirectory: string | null = null): GitSu
 				repository: REPOSITORY,
 				revision,
 				stale: false,
+				submodules: null,
 				truncated: false,
 				upstream: null,
 				warm: true,

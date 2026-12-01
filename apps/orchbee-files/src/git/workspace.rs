@@ -8,11 +8,13 @@
 //!
 //! Discovery follows a root change after 500 ms. A repository above the root, or holding a file
 //! opened outside it, is displayed only with consent and is otherwise a candidate; one the user
-//! closed is neither until consented again. Watches and automatic refreshes run only while a Client
+//! closed is neither until consented again. Deeper in the root than discovery looks, a repository is
+//! displayed once a displayed one declares it among its first submodules, or once a file that no
+//! displayed one holds is opened in it. Watches and automatic refreshes run only while a Client
 //! subscribes, and a new display set's watches start before the old set's stop.
 
 use super::{
-    discovery::{Discovered, Found},
+    discovery::{Discovered, Found, Probe},
     errors::{GitError, GitErrorCode},
     json::escaped_len,
     native_paths,
@@ -58,6 +60,11 @@ pub(super) enum Effect {
     CancelStatus {
         repository: String,
         generation: u64,
+    },
+    /// Probe these submodules' folders; each result returns through
+    /// [`Workspace::submodule_probed`].
+    Probe {
+        folders: Vec<String>,
     },
     /// Watch the repository's working tree and the first level of its Git directory.
     Watch {
@@ -129,6 +136,8 @@ pub(super) struct RepositorySummary {
     pub(super) busy: Option<BusyOperation>,
     pub(super) warm: bool,
     pub(super) stale: bool,
+    /// The submodules it declares.
+    pub(super) submodules: Arc<[String]>,
 }
 
 /// One status entry as a page carries it: absolute native paths.
@@ -163,6 +172,10 @@ pub(super) struct Workspace {
     last: Discovered,
     /// Repositories of files opened outside the root.
     files: Vec<Found>,
+    /// Submodules and repositories of opened files, inside the root.
+    deeper: Vec<Found>,
+    /// Submodules probed since the last discovery.
+    probed: HashSet<String>,
     consents: HashSet<String>,
     closed: HashSet<String>,
     repositories: Vec<Repository>,
@@ -197,6 +210,7 @@ impl Workspace {
             return Vec::new();
         }
         self.root = root;
+        self.deeper.clear();
         if self.root.is_some() {
             self.rediscover(now);
             return Vec::new();
@@ -237,27 +251,69 @@ impl Workspace {
             self.discovery.due = Some(now);
         }
         self.last = discovered;
+        self.probed.clear();
         let mut effects = self.recompute(now);
+        effects.extend(self.probe_submodules());
         effects.extend(self.wake(now));
         effects
     }
 
-    /// The repository that holds a file opened outside the root, found by probing its folder.
-    pub(super) fn file_opened(&mut self, now: Instant, found: Found) -> Vec<Effect> {
-        let inside_root = self
+    /// Whether a file opened at `path` is to be probed for its repository: no displayed one holds
+    /// it, or the innermost that does declares a submodule around it.
+    pub(super) fn unheld(&self, path: &str) -> bool {
+        let holder = self
+            .displayed
+            .iter()
+            .filter(|toplevel| native_paths::relative(toplevel, path).is_some())
+            .max_by_key(|toplevel| toplevel.len())
+            .and_then(|toplevel| self.repository(toplevel));
+        holder.is_none_or(|holder| {
+            holder.snapshot.as_deref().is_some_and(|snapshot| {
+                let mut declared = snapshot.submodules.declared.iter();
+                declared.any(|submodule| native_paths::relative(submodule, path).is_some())
+            })
+        })
+    }
+
+    /// The repository of a file opened at `path`, found by probing its folder.
+    pub(super) fn file_opened(&mut self, now: Instant, path: &str, found: Found) -> Vec<Effect> {
+        if self.below_root(&found.toplevel) {
+            return self.found_deeper(now, found);
+        }
+        // The repository at the root, or around a file inside it, is discovery's to find.
+        let at_root = self
             .root
             .as_deref()
-            .is_some_and(|root| native_paths::relative(root, &found.toplevel).is_some());
-        if inside_root
-            || self
-                .files
-                .iter()
-                .any(|file| native_paths::same(&file.toplevel, &found.toplevel))
-        {
+            .is_some_and(|root| native_paths::same(root, &found.toplevel));
+        if at_root || self.below_root(path) || lists(&self.files, &found.toplevel) {
             return Vec::new();
         }
         self.files.push(found);
         self.recompute(now)
+    }
+
+    /// What a probe of a submodule's `folder` found.
+    pub(super) fn submodule_probed(
+        &mut self,
+        now: Instant,
+        folder: &str,
+        probe: Probe,
+    ) -> Vec<Effect> {
+        if !self.below_root(folder) {
+            return Vec::new();
+        }
+        match probe {
+            Probe::Repository(found) if native_paths::same(&found.toplevel, folder) => {
+                self.found_deeper(now, found)
+            }
+            Probe::Unsafe(path) if !self.lists_unsafe(&path) => {
+                self.last.unsafe_paths.push(path);
+                vec![Effect::Publish]
+            }
+            Probe::Repository(_) | Probe::Unsafe(_) | Probe::Outside | Probe::Failed(_) => {
+                Vec::new()
+            }
+        }
     }
 
     /// The persisted consents changed, here or in another process.
@@ -436,11 +492,15 @@ impl Workspace {
                 entry.revision += 1;
                 entry.stale = false;
                 effects.push(Effect::Publish);
+                effects.extend(self.probe_submodules());
             }
             Err(error)
                 if error.git_error_code == Some(GitErrorCode::NotAGitRepository)
                     || error.code == ErrorCode::UnsafeRepository =>
             {
+                for found in [&mut self.files, &mut self.deeper] {
+                    found.retain(|found| !native_paths::same(&found.toplevel, repository));
+                }
                 self.rediscover(now);
             }
             Err(_) => {}
@@ -552,6 +612,9 @@ impl Workspace {
                 busy: repository.busy,
                 warm: snapshot.is_some(),
                 stale: repository.stale || repository.refresh.running().is_some(),
+                submodules: snapshot
+                    .map(|snapshot| Arc::clone(&snapshot.submodules.declared))
+                    .unwrap_or_default(),
             }
         };
         let repositories = self
@@ -646,14 +709,53 @@ impl Workspace {
         effects
     }
 
-    /// Rebuilds the display set and the candidates from the last discovery, the repositories of
-    /// opened files, the consents and the closed repositories.
+    /// Whether `path` is inside the root, and not the root itself.
+    fn below_root(&self, path: &str) -> bool {
+        self.root
+            .as_deref()
+            .and_then(|root| native_paths::relative(root, path))
+            .is_some_and(|below| !below.is_empty())
+    }
+
+    /// Whether the user closed the repository at `path`.
+    fn closed(&self, path: &str) -> bool {
+        self.closed
+            .iter()
+            .any(|closed| native_paths::same(closed, path))
+    }
+
+    fn found_deeper(&mut self, now: Instant, found: Found) -> Vec<Effect> {
+        if self.displays(&found.toplevel) || lists(&self.deeper, &found.toplevel) {
+            return Vec::new();
+        }
+        self.deeper.push(found);
+        self.recompute(now)
+    }
+
+    /// Probes the submodules that open with a displayed repository and are not displayed, each once
+    /// until the next discovery.
+    fn probe_submodules(&mut self) -> Vec<Effect> {
+        let mut folders = self
+            .displayed
+            .iter()
+            .filter_map(|path| self.repository(path)?.snapshot.as_deref())
+            .flat_map(|snapshot| &snapshot.submodules.opening)
+            .filter(|folder| {
+                self.below_root(folder) && !self.displays(folder) && !self.closed(folder)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        folders.retain(|folder| self.probed.insert(folder.clone()));
+        if folders.is_empty() {
+            return Vec::new();
+        }
+        vec![Effect::Probe { folders }]
+    }
+
+    /// Rebuilds the display set and the candidates from the last discovery, what was found deeper,
+    /// the repositories of opened files, the consents and the closed repositories.
     fn recompute(&mut self, now: Instant) -> Vec<Effect> {
-        let closed = |path: &str| {
-            self.closed
-                .iter()
-                .any(|closed| native_paths::same(closed, path))
-        };
+        let closed = |path: &str| self.closed(path);
         let consented = |path: &str| {
             self.consents
                 .iter()
@@ -681,6 +783,14 @@ impl Workspace {
         for (kind, found) in local {
             if !closed(&found.toplevel) {
                 next.push((kind, found.clone()));
+            }
+        }
+        for found in &self.deeper {
+            let listed = next
+                .iter()
+                .any(|(_, shown)| native_paths::same(&shown.toplevel, &found.toplevel));
+            if !listed && !closed(&found.toplevel) {
+                next.push((RepositoryKind::Nested, found.clone()));
             }
         }
         for (kind, found) in outside {
@@ -825,6 +935,13 @@ impl Workspace {
             .filter(|index| !self.repositories[*index].warm)
             .collect()
     }
+}
+
+/// Whether `found` holds the repository at `toplevel`.
+fn lists(found: &[Found], toplevel: &str) -> bool {
+    found
+        .iter()
+        .any(|found| native_paths::same(&found.toplevel, toplevel))
 }
 
 /// A porcelain entry with absolute native paths. A name that is not UTF-8 reads with replacement

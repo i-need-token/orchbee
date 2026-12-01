@@ -588,9 +588,9 @@
 					"$ref": "#/$defs/path"
 				},
 				"ref": {
-					"description": "`HEAD`, `index`, a conflict's `base`, `ours` or `theirs`, or a full commit name.",
+					"description": "`HEAD`, `index`, a conflict's `base`, `ours` or `theirs`, a full commit name, or `submodule-index` or `submodule-worktree` for the diff of a submodule's staged or unstaged change.",
 					"type": "string",
-					"pattern": "^(?:HEAD|index|base|ours|theirs|[0-9a-f]{40}|[0-9a-f]{64})$"
+					"pattern": "^(?:HEAD|index|base|ours|theirs|submodule-index|submodule-worktree|[0-9a-f]{40}|[0-9a-f]{64})$"
 				},
 				"path": {
 					"$ref": "#/$defs/path"
@@ -4546,6 +4546,24 @@
 				},
 				"stale": {
 					"type": "boolean"
+				},
+				"submodules": {
+					"description": "The submodules it declares, when it declares any: how many, and the first 256 paths.",
+					"type": "object",
+					"properties": {
+						"count": {
+							"$ref": "#/$defs/safeInteger"
+						},
+						"paths": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/path"
+							},
+							"maxItems": 256
+						}
+					},
+					"required": ["count", "paths"],
+					"additionalProperties": false
 				}
 			},
 			"required": [

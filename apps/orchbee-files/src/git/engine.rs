@@ -285,7 +285,8 @@ impl Git {
         self.send(Message::ConnectionLost(connection));
     }
 
-    /// A Client opened `path`, a file outside the root, whose repository becomes a candidate.
+    /// A Client opened the file at `path`, whose repository is displayed, or becomes a candidate
+    /// outside the root.
     pub(super) fn opened(&self, workspace: WorkspaceId, path: String) {
         self.send(Message::Opened(workspace, path));
     }
@@ -841,9 +842,16 @@ enum Message {
         generation: u64,
         discovered: Discovered,
     },
-    Probed {
+    /// The repository of a file opened at `path`.
+    FileFound {
         workspace: WorkspaceId,
+        path: String,
         found: Found,
+    },
+    SubmoduleProbed {
+        workspace: WorkspaceId,
+        folder: String,
+        probe: Probe,
     },
     StatusEnded {
         workspace: WorkspaceId,
@@ -1147,10 +1155,23 @@ impl Actor {
                     Vec::new()
                 });
             }
-            Message::Opened(workspace, path) => self.probe(workspace, &path),
-            Message::Probed { workspace, found } => {
+            Message::Opened(workspace, path) => self.opened(workspace, path),
+            Message::FileFound {
+                workspace,
+                path,
+                found,
+            } => {
                 self.with_space(now, workspace, |space, now| {
-                    space.workspace.file_opened(now, found)
+                    space.workspace.file_opened(now, &path, found)
+                });
+            }
+            Message::SubmoduleProbed {
+                workspace,
+                folder,
+                probe,
+            } => {
+                self.with_space(now, workspace, |space, now| {
+                    space.workspace.submodule_probed(now, &folder, probe)
                 });
             }
             Message::Subscribe {
@@ -1501,18 +1522,35 @@ impl Actor {
         Ok(())
     }
 
-    fn probe(&self, workspace: WorkspaceId, path: &str) {
+    /// Finds the repository of the file a Client opened at `path`, unless a displayed one holds it.
+    fn opened(&self, workspace: WorkspaceId, path: String) {
         let Some(space) = self.spaces.get(&workspace).filter(|space| !space.closed) else {
             return;
         };
-        if self.program.state != GitState::Ok || !native_paths::well_formed(path) {
+        if !native_paths::well_formed(&path) || !space.workspace.unheld(&path) {
             return;
         }
-        let Some(folder) = Path::new(path).parent().map(Path::to_path_buf) else {
+        let Some(folder) = Path::new(&path).parent().map(Path::to_path_buf) else {
             return;
         };
-        let output = Arc::clone(&space.output);
         let sender = self.sender.clone();
+        self.probing(space, move |probe| {
+            if let Probe::Repository(found) = probe(&folder) {
+                let _ = sender.send(Message::FileFound {
+                    workspace,
+                    path,
+                    found,
+                });
+            }
+        });
+    }
+
+    /// Runs `run` apart with what probes a folder for its repository.
+    fn probing(&self, space: &Space, run: impl FnOnce(&dyn Fn(&Path) -> Probe) + Send + 'static) {
+        if self.program.state != GitState::Ok {
+            return;
+        }
+        let output = Arc::clone(&space.output);
         let _ = thread::Builder::new()
             .name("orchbee-files-git-run".into())
             .spawn(move || {
@@ -1521,10 +1559,7 @@ impl Actor {
                     discovery::DEADLINE,
                     Arc::new(AtomicBool::new(false)),
                 );
-                if let Probe::Repository(found) = discovery::probe(&folder, None, &limits, &output)
-                {
-                    let _ = sender.send(Message::Probed { workspace, found });
-                }
+                run(&|folder| discovery::probe(folder, None, &limits, &output));
             });
     }
 
@@ -1982,6 +2017,22 @@ impl Actor {
                     if let Some(cancel) = space.statuses.remove(&(repository, generation)) {
                         cancel.store(true, Ordering::Release);
                     }
+                }
+                Effect::Probe { folders } => {
+                    let sender = self.sender.clone();
+                    let Some(space) = self.spaces.get(&workspace) else {
+                        return;
+                    };
+                    self.probing(space, move |probe| {
+                        for folder in folders {
+                            let probe = probe(Path::new(&folder));
+                            let _ = sender.send(Message::SubmoduleProbed {
+                                workspace,
+                                folder,
+                                probe,
+                            });
+                        }
+                    });
                 }
                 Effect::Watch { repository } => {
                     if let Some(shown) = space.workspace.repository(&repository) {

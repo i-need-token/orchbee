@@ -70,6 +70,7 @@ function summary(repository: Partial<GitRepositorySummary>): GitSummary {
 				repository: REPOSITORY,
 				revision: 1,
 				stale: false,
+				submodules: null,
 				truncated: false,
 				upstream: { ahead: 1, behind: 1, name: 'origin/main' },
 				warm: true,
