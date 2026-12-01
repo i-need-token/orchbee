@@ -67,7 +67,6 @@
 //
 // Exit codes: 0 written or intact; 1 a missing, changed or unexpected file; 2 malformed arguments.
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import {
 	copyFileSync,
 	cpSync,
@@ -138,10 +137,6 @@ const usage =
 	'       node scripts/release-artifacts.mjs join --output <absolute new directory> <directory>...';
 
 class UsageError extends Error {}
-
-function fileDigest(filename) {
-	return createHash('sha256').update(readFileSync(filename)).digest('hex');
-}
 
 function byName(left, right) {
 	if (left === right) return 0;
@@ -334,7 +329,9 @@ function writeChecksums(directory) {
 		)
 		.map((entry) => entry.name)
 		.toSorted(byName);
-	const lines = names.map((name) => `${fileDigest(path.join(directory, name))}  ${name}\n`);
+	const lines = names.map(
+		(name) => `${sha256(readFileSync(path.join(directory, name)))}  ${name}\n`,
+	);
 	writeFileSync(path.join(directory, checksumsName), lines.join(''), { flag: 'wx' });
 }
 
@@ -607,7 +604,7 @@ export function checkArtifacts(directory) {
 			// Nor the gate copy, which the feed job writes after it too; checkFeed checks it.
 			if (!entry.name.endsWith(GATE_FEED_SUFFIX))
 				problems.push(`${entry.name} is not in ${checksumsName}`);
-		} else if (fileDigest(filename) !== listed.get(entry.name))
+		} else if (sha256(readFileSync(filename)) !== listed.get(entry.name))
 			problems.push(`${entry.name} does not match ${checksumsName}`);
 		if (entry.isFile() && entry.name.endsWith('.feed.json'))
 			problems.push(...checkFeed(directory, entry.name));
@@ -630,7 +627,7 @@ function checkReleaseDirectory(directory) {
 			const filename = path.join(directory, ...file.path.split('/'));
 			const metadata = lstatSync(filename, { throwIfNoEntry: false });
 			if (metadata === undefined || !metadata.isFile()) problems.push(`${file.path} is missing`);
-			else if (metadata.size !== file.size || fileDigest(filename) !== file.sha256)
+			else if (metadata.size !== file.size || sha256(readFileSync(filename)) !== file.sha256)
 				problems.push(`${file.path} does not match release.json`);
 		}
 		return problems.map((problem) => `${path.basename(directory)}: ${problem}`);
