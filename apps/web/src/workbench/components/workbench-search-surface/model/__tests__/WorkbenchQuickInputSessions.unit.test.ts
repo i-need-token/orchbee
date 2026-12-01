@@ -14,6 +14,12 @@ const ITEMS = Object.freeze([
 	{ id: 'crlf', kind: 'item', label: 'CRLF', value: '\r\n' },
 ] as const);
 
+const BRANCHES = Object.freeze([
+	{ id: 'all', kind: 'item', label: 'All', value: 'all' },
+	{ id: 'main', kind: 'item', label: 'main', value: 'main' },
+	{ id: 'topic', kind: 'item', label: 'topic', value: 'topic' },
+] as const);
+
 interface PendingCheck {
 	readonly resolve: (validation: Validation | null) => void;
 	readonly signal: AbortSignal;
@@ -231,6 +237,35 @@ describe('WorkbenchQuickInputSessions', () => {
 		expect(activeId(sessions)).toBe('lf');
 		sessions.close();
 		await expect(searched).resolves.toEqual({ kind: 'cancelled' });
+	});
+
+	it("accepts what a pick of several has checked in the list's order, by the requester's rule", async () => {
+		const sessions = new WorkbenchQuickInputSessions();
+		const loaded = deferred<typeof BRANCHES>();
+		const picked = sessions.pickMany({
+			// All stands alone, as an item that excludes the others does.
+			change: (checked, itemId) =>
+				itemId === 'all'
+					? checked.filter((id) => id === 'all')
+					: checked.filter((id) => id !== 'all'),
+			checked: ['all'],
+			load: () => loaded.promise,
+		});
+		const id = currentId(sessions);
+		expect(sessions.accept(id)).toBe(false);
+		loaded.resolve(BRANCHES);
+		await Promise.resolve();
+
+		// Nothing is active until the keys move into the list, so Space types.
+		expect(activeId(sessions)).toBeNull();
+		expect(sessions.toggle(id)).toBe(false);
+		sessions.toggle(id, 'topic');
+		sessions.changeFilter(id, 'ma');
+		expect(sessions.toggle(id, 'topic')).toBe(false);
+		sessions.moveActive(id, 'next');
+		expect(sessions.toggle(id)).toBe(true);
+		expect(sessions.accept(id, 'all')).toBe(true);
+		await expect(picked).resolves.toEqual({ kind: 'accepted', value: ['main', 'topic'] });
 	});
 
 	it('settles every request but the current one, whatever the order of events', async () => {

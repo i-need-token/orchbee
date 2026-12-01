@@ -1155,6 +1155,16 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.quickInput.noMatches'],
 		description: 'Shown when the typed filter matches none of a quick pick’s items.',
 	},
+	quickInputOk: {
+		id: 'workbench.quickInput.ok',
+		defaultMessage: enUSWorkbenchMessages['workbench.quickInput.ok'],
+		description: 'Button that accepts the items checked in a quick pick of several.',
+	},
+	quickInputSelectedCount: {
+		id: 'workbench.quickInput.selectedCount',
+		defaultMessage: enUSWorkbenchMessages['workbench.quickInput.selectedCount'],
+		description: 'How many items are checked in a quick pick of several.',
+	},
 	quickInputStep: {
 		id: 'workbench.quickInput.step',
 		defaultMessage: enUSWorkbenchMessages['workbench.quickInput.step'],

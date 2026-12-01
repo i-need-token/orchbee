@@ -211,6 +211,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.quickInput.busy': '正在处理…',
 	'workbench.quickInput.label': '快速输入',
 	'workbench.quickInput.noMatches': '没有匹配的项目',
+	'workbench.quickInput.ok': '确定',
+	'workbench.quickInput.selectedCount': '已选 {count} 项',
 	'workbench.quickInput.step': '第 {current} 步，共 {total} 步',
 	'workbench.search.actions.needsContext': '请先打开相关项目，再运行此操作。',
 	'workbench.search.arguments.prompt': '为“{action}”选择一个选项',

@@ -3,6 +3,7 @@ import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import {
 	Button,
+	Checkbox,
 	Dialog,
 	DialogContent,
 	ProductIcon,
@@ -96,6 +97,7 @@ function QuickInputSession({
 	const listId = React.useId();
 	const shown = session.kind === 'pick' ? session.rows : [];
 	const activeId = session.kind === 'pick' ? session.activeId : null;
+	const checked = session.kind === 'pick' ? session.checked : null;
 	const hasChoices = shown.some((row) => row.kind === 'item');
 	const empty =
 		(session.kind === 'pick' ? session.empty : undefined) ??
@@ -143,6 +145,9 @@ function QuickInputSession({
 			case 'Enter':
 				if (event.nativeEvent.isComposing) return;
 				sessions.accept(session.id);
+				break;
+			case ' ':
+				if (event.nativeEvent.isComposing || !sessions.toggle(session.id)) return;
 				break;
 			case 'ArrowRight':
 				if (!acceptsInBackground(event) || !sessions.acceptInBackground(session.id)) return;
@@ -193,6 +198,18 @@ function QuickInputSession({
 							onKeyDown={onKeyDown}
 							onKeyUp={onKeyUp}
 						/>
+						{checked === null ? null : (
+							<>
+								<span className={styles['count']} role='status'>
+									{intl.formatMessage(workbenchMessages.quickInputSelectedCount, {
+										count: checked.length,
+									})}
+								</span>
+								<Button size='sm' onClick={() => sessions.accept(session.id)}>
+									{intl.formatMessage(workbenchMessages.quickInputOk)}
+								</Button>
+							</>
+						)}
 					</div>
 					{prompt === undefined && step === undefined && !busy ? null : (
 						<div aria-live='polite' className={styles['frameLine']}>
@@ -215,6 +232,7 @@ function QuickInputSession({
 					{session.kind === 'pick' ? (
 						<div
 							aria-label={label}
+							aria-multiselectable={checked === null ? undefined : true}
 							className={styles['results']}
 							id={listId}
 							ref={setResults}
@@ -234,8 +252,9 @@ function QuickInputSession({
 										</div>
 									) : (
 										<div
-											aria-selected={row.id === activeId}
+											aria-selected={checked?.includes(row.id) ?? row.id === activeId}
 											className={styles['row']}
+											data-checks={checked === null ? undefined : ''}
 											data-highlighted={row.id === activeId}
 											id={`${listId}-${row.id}`}
 											key={row.id}
@@ -243,10 +262,22 @@ function QuickInputSession({
 											onAuxClick={(event) => {
 												if (event.button === 1) sessions.acceptInBackground(session.id, row.id);
 											}}
-											onClick={() => sessions.accept(session.id, row.id)}
+											onClick={() => {
+												if (checked === null) sessions.accept(session.id, row.id);
+												else sessions.toggle(session.id, row.id);
+											}}
 											onPointerDown={(event) => event.preventDefault()}
 										>
 											<span className={styles['rowIcon']}>
+												{checked === null ? null : (
+													<Checkbox
+														aria-hidden
+														checked={checked.includes(row.id)}
+														className={styles['check']}
+														readOnly
+														tabIndex={-1}
+													/>
+												)}
 												<RowIcon icon={row.icon} />
 											</span>
 											<span

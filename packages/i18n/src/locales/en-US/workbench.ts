@@ -229,6 +229,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.quickInput.busy': 'Working…',
 	'workbench.quickInput.label': 'Quick input',
 	'workbench.quickInput.noMatches': 'No matching items',
+	'workbench.quickInput.ok': 'OK',
+	'workbench.quickInput.selectedCount': '{count} Selected',
 	'workbench.quickInput.step': 'Step {current} of {total}',
 	'workbench.search.actions.needsContext': 'Open the relevant item before running this action.',
 	'workbench.search.arguments.prompt': 'Choose an option for {action}',
