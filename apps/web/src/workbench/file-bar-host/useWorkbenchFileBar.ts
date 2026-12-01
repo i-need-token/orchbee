@@ -25,7 +25,7 @@ import {
 	type FileBarRowMenuEntry,
 	type FileBarViewId,
 } from '../../file-bar';
-import type { ExplorerRevealRequest } from '../../file-explorer';
+import type { ExplorerAsk, ExplorerRequest } from '../../file-explorer';
 import type { SearchViewFind, SearchViewFindRequest, TextSearchSeed } from '../../file-search';
 import type { FileResource, FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
 import type { SourceControlGitSessions, SourceControlNotifications } from '../../source-control';
@@ -94,8 +94,8 @@ interface WorkbenchFileBarContent {
 	readonly attachElement: (element: HTMLElement | null) => (() => void) | undefined;
 	/** The loaded column, or null while its chunk loads or after it failed to. */
 	readonly content: FileBarModule['FileBarColumn'] | null;
-	/** The latest ask to reveal a file in the Explorer; null before the first. */
-	readonly explorerReveal: ExplorerRevealRequest | null;
+	/** The latest ask of the Explorer, such as Reveal in Explorer View; null before the first. */
+	readonly explorerRequest: ExplorerRequest | null;
 	/** What the column says instead of its views when they could not load. */
 	readonly failure: string | null;
 	readonly label: string;
@@ -203,6 +203,8 @@ interface WorkbenchFileBarToggle {
 export interface WorkbenchFileBarView {
 	/** The panel group the File Bar shares with the terminal area, whose width decides the dock. */
 	readonly areaReference: React.RefObject<HTMLDivElement | null>;
+	/** Shows the Explorer, which the ask then reaches. */
+	readonly askExplorer: (ask: ExplorerAsk) => void;
 	/** Present while it shows docked. */
 	readonly column: WorkbenchFileBarColumn | null;
 	/**
@@ -570,21 +572,22 @@ export function useWorkbenchFileBar({
 		if (!current.visible) prepareShow();
 		commit({ ...current, activeView, visible: true });
 	};
-	const pendingReveal = React.useRef<FileResource | null>(null);
-	const [explorerReveal, setExplorerReveal] = React.useState<ExplorerRevealRequest | null>(null);
-	// Reveal in Explorer View leaves the Explorer to take the keys as it selects the file.
-	const revealInExplorer = useMemoizedFn((resource: FileResource) => {
-		pendingReveal.current = resource;
-		setExplorerReveal({
-			pending: () => pendingReveal.current !== null,
+	const pendingExplorerAsk = React.useRef<ExplorerAsk | null>(null);
+	const [explorerRequest, setExplorerRequest] = React.useState<ExplorerRequest | null>(null);
+	// The Explorer takes the keys as it takes the ask.
+	const askExplorer = useMemoizedFn((ask: ExplorerAsk) => {
+		pendingExplorerAsk.current = ask;
+		setExplorerRequest({
+			pending: () => pendingExplorerAsk.current,
 			take: () => {
-				const taken = pendingReveal.current;
-				pendingReveal.current = null;
-				return taken;
+				pendingExplorerAsk.current = null;
 			},
 		});
 		openView('explorer');
 	});
+	const revealInExplorer = useMemoizedFn((resource: FileResource) =>
+		askExplorer({ kind: 'reveal', resource }),
+	);
 	// Find in Files, Find in Folder and Focus Search Result leave the Search view to place the keys as
 	// it takes the ask.
 	const pendingFind = React.useRef<SearchViewFind | null>(null);
@@ -955,6 +958,7 @@ export function useWorkbenchFileBar({
 				};
 	const base = {
 		areaReference,
+		askExplorer,
 		fileOpened,
 		gitSession,
 		moveCatcher: moveDrag.catcher,
@@ -969,7 +973,7 @@ export function useWorkbenchFileBar({
 		activeView: layout.activeView,
 		attachElement,
 		content: load.kind === 'ready' ? load.module.FileBarColumn : null,
-		explorerReveal,
+		explorerRequest,
 		failure: load.kind === 'failed' ? intl.formatMessage(fileBarMessages.loadFailed) : null,
 		findInFolders,
 		label: intl.formatMessage(fileBarMessages.label),

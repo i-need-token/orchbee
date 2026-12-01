@@ -10,6 +10,7 @@ import {
 	type WorkbenchAgentStartProvider,
 } from '@orchbee/workbench-client-protocol';
 
+import type { ExplorerCreateActionCatalog } from '../../file-explorer-actions';
 import type { FileOverlayActionCatalog } from '../../file-overlay';
 import type { SearchEditorOpenActionCatalog } from '../../file-search-actions';
 import type { PanelFocusPosition } from '../components/workbench-panel-workspace/model/resolvePanelFocusByPosition';
@@ -369,11 +370,11 @@ export interface WorkbenchFileOverlayTabMoveInput extends WorkbenchFileOverlayTa
 export type WorkbenchNewUntitledFileInput = void | { readonly at: 'end' };
 
 /**
- * The Workbench's Actions, with the file overlay's and those that open a search editor, which it
- * registers for the shown Workspace.
+ * The Workbench's Actions, with the file overlay's, those that open a search editor and the
+ * Explorer's New File and New Folder, which it registers for the shown Workspace.
  */
 export interface WorkbenchActionCatalog
-	extends FileOverlayActionCatalog, SearchEditorOpenActionCatalog {
+	extends ExplorerCreateActionCatalog, FileOverlayActionCatalog, SearchEditorOpenActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.setWorkspaceProject]: ActionSignature<WorkbenchWorkspaceProjectInput>;
 	readonly [WORKBENCH_ACTION_IDS.createWorkspaceProject]: ActionSignature<WorkbenchWorkspaceProjectCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeProjectWorkspaces]: ActionSignature<WorkbenchProjectInput>;

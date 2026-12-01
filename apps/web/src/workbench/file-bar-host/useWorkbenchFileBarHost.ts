@@ -21,6 +21,7 @@ import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTermi
 import { useWorkbenchBlame } from './useWorkbenchBlame';
 import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
 import { useWorkbenchCommitMessages } from './useWorkbenchCommitMessages';
+import { useWorkbenchExplorerCreate } from './useWorkbenchExplorerCreate';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileEditors } from './useWorkbenchFileEditors';
 import { useWorkbenchFileLinks } from './useWorkbenchFileLinks';
@@ -239,6 +240,14 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 	});
 	const gitSession = fileBar.gitSession?.session ?? null;
+	useWorkbenchExplorerCreate({
+		actionScope: view.actionScope,
+		askExplorer: fileBar.askExplorer,
+		fileOverlay,
+		session: gitSession,
+		sessions,
+		workspaceId,
+	});
 	React.useEffect(
 		() => (gitSession === null ? undefined : gitSessions.show(gitSession)),
 		[gitSession, gitSessions],

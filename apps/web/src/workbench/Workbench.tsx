@@ -656,7 +656,7 @@ export function Workbench({
 								? fileBarView.fileBar.position === 'right'
 								: fileBarOverlay.atWindowEnd
 						}
-						explorerReveal={fileBarContent.explorerReveal}
+						explorerRequest={fileBarContent.explorerRequest}
 						fileEditors={fileBarView.fileEditors}
 						fileOperations={fileBarView.fileOperations}
 						findInFolders={fileBarContent.findInFolders}

@@ -62,9 +62,9 @@ function enabledWhen(condition: boolean): ActionAvailability {
 }
 
 /**
- * The Explorer's file operations as Actions: New File and New Folder, which Action search offers
- * as VS Code's command palette does, and the rows' Rename, Delete, Delete Permanently, Cut, Copy,
- * Paste and Download with the Explorer's Undo and Redo, which it does not. Each is offered where VS
+ * The Explorer's file operations as Actions: New File and New Folder, and the rows' Rename, Delete,
+ * Delete Permanently, Cut, Copy, Paste and Download with the Explorer's Undo and Redo. Action search
+ * offers the Workbench's own New File and New Folder instead of these. Each is offered where VS
  * Code's Explorer offers its command and greyed where VS Code's precondition fails; a session that may
  * not change files greys the ones that change them but the deletions, which ask about read-only items
  * and then fail, hides Cut, as VS Code hides it for a read-only folder, and hides Download, which the
@@ -81,7 +81,10 @@ export function registerExplorerFileActions({
 		concurrencyKey: () => 'file-explorer',
 		mode: 'foreground',
 	} as const;
-	/** A row command, which stays out of Action search as VS Code's palette leaves it out. */
+	/**
+	 * A command Action search leaves out: VS Code's palette leaves out the rows' commands, and the
+	 * Workbench offers New File and New Folder there itself.
+	 */
 	const onRows = (
 		context: ActionAvailabilityContext,
 		availability: (shown: ExplorerFileCommands) => ActionAvailability,
@@ -124,7 +127,7 @@ export function registerExplorerFileActions({
 		register(
 			FILE_EXPLORER_ACTION_IDS.newFile,
 			fileExplorerMessages.newFile,
-			() => (commands === null ? HIDDEN : enabledWhen(commands.editable)),
+			(context) => onRows(context, (shown) => enabledWhen(shown.editable)),
 			startNew(false),
 			FILE_CATEGORY,
 		),
@@ -132,7 +135,7 @@ export function registerExplorerFileActions({
 		register(
 			FILE_EXPLORER_ACTION_IDS.newFolder,
 			fileExplorerMessages.newFolder,
-			() => (commands === null ? HIDDEN : enabledWhen(commands.editable)),
+			(context) => onRows(context, (shown) => enabledWhen(shown.editable)),
 			startNew(true),
 			FILE_CATEGORY,
 		),

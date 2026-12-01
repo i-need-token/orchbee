@@ -63,3 +63,9 @@ export interface FileExplorerActionCatalog {
 	readonly [FILE_EXPLORER_ACTION_IDS.trash]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.undo]: ActionSignature<void>;
 }
+
+/** VS Code's New File and New Folder, which the Workbench registers too for the shown Workspace. */
+export type ExplorerCreateActionCatalog = Pick<
+	FileExplorerActionCatalog,
+	(typeof FILE_EXPLORER_ACTION_IDS)['newFile' | 'newFolder']
+>;

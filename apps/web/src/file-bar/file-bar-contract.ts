@@ -71,8 +71,8 @@ export interface FileBarColumnProps {
 	readonly activeFile: FileResource | null;
 	/** The view the column shows. */
 	readonly activeView: FileBarViewId;
-	/** The latest ask to reveal a file in the Explorer, which it takes once; null before the first. */
-	readonly explorerReveal: FileExplorerProps['reveal'];
+	/** The latest ask of a command outside the Explorer, which takes it once; null before the first. */
+	readonly explorerRequest: FileExplorerProps['request'];
 	/** Where the Explorer's compare commands and Open With show files. */
 	readonly fileEditors: FileBarFileEditors;
 	/** What the Explorer's file operations share with the window. */

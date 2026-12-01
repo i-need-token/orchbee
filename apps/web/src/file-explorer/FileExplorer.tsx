@@ -43,7 +43,7 @@ import { useExplorerGitDecorations } from './hooks/useExplorerGitDecorations';
 import { useExplorerMenu } from './hooks/useExplorerMenu';
 import { useExplorerOpen } from './hooks/useExplorerOpen';
 import { useExplorerPaste } from './hooks/useExplorerPaste';
-import { useExplorerReveal } from './hooks/useExplorerReveal';
+import { useExplorerRequest } from './hooks/useExplorerRequest';
 import { useExplorerShown } from './hooks/useExplorerShown';
 import { useExplorerTree } from './hooks/useExplorerTree';
 import { useExplorerWindowFocus } from './hooks/useExplorerWindowFocus';
@@ -58,7 +58,7 @@ import type { ExplorerFileEditors } from './types/explorer-file-editors';
 import type { ExplorerFileOperations } from './types/explorer-file-operations';
 import type { FileExplorerReportActionOutcome } from './types/explorer-menu';
 import type { ExplorerOpenTimeline } from './types/explorer-open-timeline';
-import type { ExplorerRevealRequest } from './types/explorer-reveal';
+import type { ExplorerRequest } from './types/explorer-request';
 import type { ExplorerTerminals } from './types/explorer-terminals';
 import type { FileExplorerFocus } from './types/file-explorer-focus';
 import type { FileExplorerNotifications } from './types/file-explorer-notifications';
@@ -109,8 +109,8 @@ export interface FileExplorerProps {
 	readonly reportActionOutcome: FileExplorerReportActionOutcome;
 	/** Gives the keys back to the current terminal, as Escape does once the tree has nothing to clear. */
 	readonly returnToTerminal: () => void;
-	/** The latest ask to reveal a file, which the Explorer takes once its tree shows; null before the first. */
-	readonly reveal: ExplorerRevealRequest | null;
+	/** The latest ask of a command outside the Explorer, which takes it once; null before the first. */
+	readonly request: ExplorerRequest | null;
 	/** The active Workspace's file session; null while there is none to show. */
 	readonly session: FileWorkspaceSession | null;
 	/**
@@ -178,8 +178,8 @@ export function FileExplorer({
 	platform,
 	ref,
 	reportActionOutcome,
+	request,
 	returnToTerminal,
-	reveal,
 	session,
 	settings,
 	shortcutLabelForAction,
@@ -335,7 +335,13 @@ export function FileExplorer({
 		revealFocus,
 	);
 	// Below the active file's, so its reveal comes second and stays.
-	useExplorerReveal(reveal, tree, shown && !collapsed, focus);
+	useExplorerRequest(request, {
+		commands: fileCommands,
+		focus,
+		shown: shown && !collapsed,
+		state,
+		tree,
+	});
 	// VS Code's Escape closes the tree's find, then clears its selection and focus, and the tree takes
 	// the key while it does. Then the key reaches the view, which gives the keys back to the terminal,
 	// as the Sidebar does; a control or a menu inside the view keeps its own Escape.
