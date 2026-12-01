@@ -14,9 +14,13 @@ import {
 import type { IntlShape, MessageDescriptor } from '@orchbee/i18n';
 import { z } from 'zod';
 
-import type { FileWorkspaceSession } from '../../file-session';
+import type { FileRecordStorage, FileWorkspaceSession } from '../../file-session';
 import type { ScmPostCommit } from '../model/scm-action-button';
 import { scmActivity } from '../model/scmActivity';
+import {
+	isSourceControlQuestionAnswered,
+	keepSourceControlQuestionAnswered,
+} from '../model/source-control-questions-storage';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import type {
 	SourceControlGitSessions,
@@ -41,7 +45,7 @@ import { scmCheckoutCommands } from './scmCheckoutCommands';
 import { scmCommitCommands } from './scmCommitCommands';
 import type { ScmGitCommandRun } from './scm-git-command-run';
 import { openScmTab } from './openScmTab';
-import { ScmGitCommandContext, type ScmGitMemory } from './ScmGitCommandContext';
+import { ScmGitCommandContext } from './ScmGitCommandContext';
 import {
 	registerScmGraphGitActions,
 	scmGraphGitCommands,
@@ -104,6 +108,7 @@ interface ScmGitActionsOptions {
 	readonly questions: SourceControlQuestions;
 	readonly quickInput: SourceControlQuickInput;
 	readonly session: FileWorkspaceSession;
+	readonly storage: FileRecordStorage | undefined;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
 	/** Orchbee's worktree flows; null where the Workspace's machine has none. */
 	readonly worktrees: SourceControlWorktrees | null;
@@ -113,6 +118,12 @@ interface ScmGitActionsOptions {
 function gitStashesStaged(version: string | null): boolean {
 	const [major = 0, minor = 0] = (version ?? '').split('.').map(Number);
 	return major > 2 || (major === 2 && minor >= 35);
+}
+
+/** What lasts while the view does, whichever Workspace it shows. */
+interface ScmGitMemory {
+	/** Whether the question before a publish was answered for good, which the storage may not keep. */
+	publishAnswered: boolean;
 }
 
 /** The typed adapters the Git Actions are registered and run through, one per catalog. */
@@ -128,10 +139,17 @@ function registerGitActions(
 	memory: ScmGitMemory,
 	options: ScmGitActionsOptions,
 ): ActionDisposable {
-	const { gitSessions, model, session, worktrees } = options;
+	const { gitSessions, model, session, storage, worktrees } = options;
 	const git = new ScmGitCommandContext({
 		...options,
-		memory,
+		branchPublishQuestion: {
+			asks: () =>
+				!memory.publishAnswered && !isSourceControlQuestionAnswered(storage, 'branch-publish'),
+			stopAsking: () => {
+				memory.publishAnswered = true;
+				keepSourceControlQuestionAnswered(storage, 'branch-publish');
+			},
+		},
 		openChange: (context, change) =>
 			openScmTab(runtime, scope, context, {
 				change,
@@ -294,7 +312,7 @@ interface ScmGitActions {
 export function scmGitActions(runtime: ActionRuntime, scope: ActionScope): ScmGitActions {
 	const typed = createTypedActionRuntime<ScmGitActionCatalog>(runtime);
 	const graph = createTypedActionRuntime<ScmGraphGitActionCatalog>(runtime);
-	const memory: ScmGitMemory = { confirmBranchPublish: true };
+	const memory: ScmGitMemory = { publishAnswered: false };
 	return {
 		commands: {
 			availability: (repository, command) => {

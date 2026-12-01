@@ -1,4 +1,5 @@
 import type { GitCommitTemplate } from '../../file-session';
+import { SCM_COMMIT_HISTORY_CAPACITY } from '../constants/scm-commit-history';
 import { SCM_COMMIT_INPUT_MIN_HEIGHT } from '../constants/scm-rows';
 import type { ScmPostCommit } from './scm-action-button';
 
@@ -13,15 +14,19 @@ export interface ScmCommitInputSelection {
 	readonly selectionStartLineNumber: number;
 }
 
-/** VS Code's SCM input history holds 100 messages. */
-const HISTORY_CAPACITY = 100;
-
 const NO_TEMPLATE: GitCommitTemplate = { message: '', template: '' };
 
+interface ScmCommitInputOptions {
+	/** The messages an earlier run left, oldest first, the draft last; null for none. */
+	readonly messages: readonly string[] | null;
+	/** Runs when the message or the history changed, other than by what the message starts with. */
+	readonly onChange: () => void;
+}
+
 /**
- * One repository's commit input for the run, whether or not its row shows: the message, what it
- * starts with, VS Code's message history, the selections and height its editor last had, and the
- * post-commit command the action button remembers. The history is VS Code's `HistoryNavigator2`: unique messages, oldest
+ * One repository's commit input, whether or not its row shows: the message, what it starts with, VS
+ * Code's message history, the selections and height its editor last had, and the post-commit command
+ * the action button remembers. The history is VS Code's `HistoryNavigator2`: unique messages, oldest
  * first, whose last entry is the draft and where the cursor rests until Up walks back.
  */
 export class ScmCommitInput {
@@ -30,11 +35,18 @@ export class ScmCommitInput {
 	/** VS Code's stored post-commit command: set by a press of the button, cleared after its commit. */
 	remembered: ScmPostCommit | undefined = undefined;
 	selections: readonly ScmCommitInputSelection[] | null = null;
-	readonly #history: string[] = [''];
+	readonly #history: string[] = [];
 	#cursor = 0;
 	readonly #listeners = new Set<(change: ScmCommitInputChange) => void>();
+	readonly #onChange: () => void;
 	#template = NO_TEMPLATE;
 	#value = '';
+
+	constructor({ messages, onChange }: ScmCommitInputOptions) {
+		for (const message of messages ?? ['']) this.#add(message);
+		this.#value = this.#history[this.#cursor] ?? '';
+		this.#onChange = onChange;
+	}
 
 	/** The text of the file `commit.template` names, as last read; empty for none. */
 	get commitTemplate(): string {
@@ -43,6 +55,15 @@ export class ScmCommitInput {
 
 	get value(): string {
 		return this.#value;
+	}
+
+	/**
+	 * What another run starts with, as VS Code keeps it: the history, with the message as its draft
+	 * unless an earlier one shows.
+	 */
+	messages(): readonly string[] {
+		if (this.#atEnd()) this.#replaceLast(this.#value);
+		return [...this.#history];
 	}
 
 	/** Hears each change made other than by typing, which the shown editor applies. */
@@ -55,7 +76,9 @@ export class ScmCommitInput {
 
 	/** What typing leaves in the input, which stays out of the history until something replaces it. */
 	type(value: string): void {
+		if (value === this.#value) return;
 		this.#value = value;
+		this.#onChange();
 	}
 
 	/** A message set other than by typing, such as a restored template, which the history keeps. */
@@ -64,6 +87,7 @@ export class ScmCommitInput {
 		this.#replaceLast(this.#value);
 		this.#add(value);
 		this.#change(value, 'set');
+		this.#onChange();
 	}
 
 	/**
@@ -86,6 +110,7 @@ export class ScmCommitInput {
 	/** VS Code's Clear Input on Escape: empties the input as typing would, leaving the history alone. */
 	clear(): void {
 		this.#change('', 'set');
+		this.#onChange();
 	}
 
 	/** VS Code's Previous Commit Message, which keeps the draft as the history's last entry. */
@@ -96,6 +121,7 @@ export class ScmCommitInput {
 		}
 		if (this.#cursor > 0) this.#cursor -= 1;
 		this.#change(this.#history[this.#cursor] ?? '', 'history-previous');
+		this.#onChange();
 	}
 
 	/** VS Code's Next Commit Message, which stops at the draft. */
@@ -107,6 +133,7 @@ export class ScmCommitInput {
 		}
 		if (this.#cursor < this.#history.length - 1) this.#cursor += 1;
 		this.#change(this.#history[this.#cursor] ?? '', 'history-next');
+		this.#onChange();
 	}
 
 	#change(value: string, change: ScmCommitInputChange): void {
@@ -122,7 +149,7 @@ export class ScmCommitInput {
 	#add(value: string): void {
 		this.#history.push(value);
 		this.#removeEarlier(value);
-		if (this.#history.length > HISTORY_CAPACITY) this.#history.shift();
+		if (this.#history.length > SCM_COMMIT_HISTORY_CAPACITY) this.#history.shift();
 		this.#cursor = this.#history.length - 1;
 	}
 

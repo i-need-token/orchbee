@@ -251,6 +251,7 @@ export function SourceControl({
 		runtime: actionRuntime,
 		scope,
 		session,
+		storage,
 		unsavedFiles,
 		worktrees,
 	});

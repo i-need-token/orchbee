@@ -2,7 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { FileWorkspaceSession } from '../../file-session';
+import type { FileRecordStorage, FileWorkspaceSession } from '../../file-session';
 import { scmGitActions, type ScmGitCommands } from '../actions/scmGitActions';
 import type { ScmRowCommands } from '../actions/scmRowActions';
 import type { SourceControlModel } from '../model/SourceControlModel';
@@ -27,6 +27,7 @@ interface UseScmGitActionsOptions {
 	/** Source Control's own scope, which the Git Actions register in. */
 	readonly scope: ActionScope;
 	readonly session: FileWorkspaceSession | null;
+	readonly storage: FileRecordStorage | undefined;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
 	readonly worktrees: SourceControlWorktrees | null;
 }
@@ -46,6 +47,7 @@ export function useScmGitActions({
 	runtime,
 	scope,
 	session,
+	storage,
 	unsavedFiles,
 	worktrees,
 }: UseScmGitActionsOptions): ScmGitCommands {
@@ -66,6 +68,7 @@ export function useScmGitActions({
 			questions,
 			quickInput,
 			session,
+			storage,
 			unsavedFiles,
 			worktrees,
 		});
@@ -80,6 +83,7 @@ export function useScmGitActions({
 		quickInput,
 		rowCommands,
 		session,
+		storage,
 		unsavedFiles,
 		worktrees,
 	]);

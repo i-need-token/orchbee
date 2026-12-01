@@ -7,9 +7,9 @@ import { gitRequestId } from '../utils/gitRequestId';
 import { scmRemoteOperationsOf } from './scmRemoteOperationsOf';
 import type { ScmRemoteOperations } from './ScmRemoteOperations';
 import {
-	isAutofetchQuestionAnswered,
-	keepAutofetchQuestionAnswered,
-} from './source-control-autofetch-storage';
+	isSourceControlQuestionAnswered,
+	keepSourceControlQuestionAnswered,
+} from './source-control-questions-storage';
 
 /** VS Code's `git.autofetchPeriod`, in milliseconds. */
 const PERIOD_MS = 180_000;
@@ -178,7 +178,8 @@ export class ScmAutofetch {
 		const key = this.#key(repository);
 		if (enabled === null || memory.operated.has(key)) return;
 		memory.operated.add(key);
-		if (memory.question !== 'unasked' || isAutofetchQuestionAnswered(storage)) return;
+		if (memory.question !== 'unasked') return;
+		if (isSourceControlQuestionAnswered(storage, 'autofetch')) return;
 		if (enabled) this.#answered();
 		else void this.#ask(key);
 	}
@@ -186,7 +187,7 @@ export class ScmAutofetch {
 	#answered(): void {
 		const { memory, storage } = this.#options;
 		memory.question = 'answered';
-		keepAutofetchQuestionAnswered(storage);
+		keepSourceControlQuestionAnswered(storage, 'autofetch');
 	}
 
 	async #ask(key: string): Promise<void> {

@@ -89,6 +89,8 @@ All code starts in `apps/web/src/`. No package is created until a second workspa
 | Tree selection, focus, scroll                         | Per Workspace and root                   | Memory                                                                  |
 | Overlay mode, tier, tabs, active tab                  | Per Workspace                            | `orchbee:file-overlay:tabs:v1`; MRU and the reopen stack stay in memory |
 | Picture-in-picture position                           | Global                                   | `orchbee:file-overlay:pip-position:v1`                                  |
+| Commit messages and their history                     | Per Workspace and repository             | `orchbee:source-control:commit-inputs:v1`                               |
+| Closed repositories                                   | Per Workspace                            | `orchbee:source-control:view-state:v1`                                  |
 | Prompt-written choices                                | Global                                   | Settings ([settings](#settings))                                        |
 | Dismissals VS Code keeps outside its settings         | Global                                   | `orchbee:file-bar:dismissed-notices:v1`                                 |
 

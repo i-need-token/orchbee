@@ -19,24 +19,26 @@ import {
 	type ScmTreeSource,
 } from './scm-tree';
 import type { ScmViewMode, ScmViewSortKey, ScmViewState } from './scm-view-state';
-import { ScmCommitInput } from './ScmCommitInput';
+import type { ScmCommitInput } from './ScmCommitInput';
+import type { ScmCommitInputs } from './ScmCommitInputs';
 import type { ScmRepositoryState, ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
 import { scmWorkspaceOf } from './scmWorkspaceOf';
 import {
 	readSourceControlViewState,
+	writeSourceControlClosed,
 	writeSourceControlViewState,
 } from './source-control-view-state-storage';
 
 type ChangesViewState = ReturnType<VirtualTreeModel<string, ScmTreeItem>['viewState']>;
 
-/** What one Workspace's Source Control keeps while the view is away, for the run. */
+/** What one Workspace's Source Control keeps while the view is away. */
 export interface ScmViewMemory {
 	/** Where the Changes tree was: expansion, focus, selection and scroll. */
 	changes: ChangesViewState | null;
-	/** Repositories this window closed in the Workspace, which discovery no longer displays. */
+	/** Repositories closed in the Workspace, which discovery no longer displays. */
 	readonly closed: Set<string>;
-	/** Each repository's commit input, kept for the run as VS Code keeps its SCM input's value. */
-	readonly inputs: Map<string, ScmCommitInput>;
+	/** Each repository's commit input. */
+	readonly inputs: ScmCommitInputs;
 }
 
 /** The Git settings Source Control reads, each at its default until the settings arrive. */
@@ -79,7 +81,7 @@ const IDLE: ScmLocalActivity = {
 export interface SourceControlState {
 	/** What this window runs in each repository; a repository missing here runs nothing. */
 	readonly activity: ReadonlyMap<string, ScmLocalActivity>;
-	/** How many repositories this window closed in the Workspace. */
+	/** How many repositories are closed in the Workspace. */
 	readonly closed: number;
 	/** Each displayed repository's remotes, once read; a repository not read yet has none. */
 	readonly remotes: ReadonlyMap<string, readonly GitRemote[]>;
@@ -218,14 +220,9 @@ export class SourceControlModel {
 		this.#onWorkspace();
 	}
 
-	/** The repository's commit input, which lasts for the run. */
+	/** The repository's commit input, which outlasts the view. */
 	input(repository: string): ScmCommitInput {
-		let input = this.#memory.inputs.get(repository);
-		if (input === undefined) {
-			input = new ScmCommitInput();
-			this.#memory.inputs.set(repository, input);
-		}
-		return input;
+		return this.#memory.inputs.of(repository);
 	}
 
 	/** The commit input's editor measured its content anew; its row follows. */
@@ -280,18 +277,18 @@ export class SourceControlModel {
 	}
 
 	/**
-	 * Close Repository: the view stops showing these repositories for the rest of the run, as VS
-	 * Code's closed repositories stay closed, until Reopen Closed Repositories.
+	 * Close Repository: the view stops showing these repositories until Reopen Closed Repositories,
+	 * which the Workspace remembers, as VS Code's does.
 	 */
 	close(repositories: readonly string[]): void {
 		for (const repository of repositories) this.#memory.closed.add(repository);
-		this.#onWorkspace();
+		this.#onClosed();
 	}
 
 	/** Reopen Closed Repositories: the view shows these again once discovery finds them. */
 	reopen(repositories: readonly string[]): void {
 		for (const repository of repositories) this.#memory.closed.delete(repository);
-		this.#onWorkspace();
+		this.#onClosed();
 	}
 
 	/** VS Code's Collapse All on a group: each row below it collapses with everything under it. */
@@ -330,6 +327,11 @@ export class SourceControlModel {
 		this.changes.dispose();
 		this.repositories.dispose();
 		this.#listeners.clear();
+	}
+
+	#onClosed(): void {
+		writeSourceControlClosed(this.#storage, this.session.workspaceId, this.closedRepositories);
+		this.#onWorkspace();
 	}
 
 	#setView(view: ScmViewState): void {

@@ -50,7 +50,7 @@ export function scmRemoteCommands(
 	git: ScmGitCommandContext,
 	addRemote: ReturnType<typeof scmRemoteListCommands>['addRemote'],
 ): ScmRemoteCommands {
-	const { intl, memory, model, quickInput } = git;
+	const { branchPublishQuestion, intl, model, quickInput } = git;
 
 	const pushOf = (
 		repository: string,
@@ -138,7 +138,7 @@ export function scmRemoteCommands(
 
 	/**
 	 * `git.push`: the branch to its upstream. A branch without one offers to publish instead, after
-	 * VS Code's question unless it was answered OK, Don’t Ask Again in this run.
+	 * VS Code's question unless it was once answered OK, Don’t Ask Again.
 	 */
 	const push: ScmGitCommandRun = async (context, repository) => {
 		const remotes = await git.readRemotes(repository, context.signal);
@@ -149,7 +149,7 @@ export function scmRemoteCommands(
 		const result = await git.run(context, pushOf(repository, {}), 'syncing');
 		if (result.kind === 'ok') return SCM_GIT_COMPLETED;
 		if (result.error.gitErrorCode !== 'no-upstream-branch') return git.settle(result.error);
-		if (memory.confirmBranchPublish) {
+		if (branchPublishQuestion.asks()) {
 			const answer = await git.confirm(
 				intl.formatMessage(sourceControlMessages.remotePublishQuestion, { branch }),
 				sourceControlMessages.remoteOkDontAskAgain,
@@ -157,7 +157,7 @@ export function scmRemoteCommands(
 			);
 			// The push already ran and changed nothing, so declining leaves the repository as it was.
 			if (answer === null) return SCM_GIT_UNCHANGED;
-			if (answer === 'again') memory.confirmBranchPublish = false;
+			if (answer === 'again') branchPublishQuestion.stopAsking();
 		}
 		return publish(context, repository, true);
 	};

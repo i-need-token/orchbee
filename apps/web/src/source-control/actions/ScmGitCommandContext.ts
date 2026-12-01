@@ -29,17 +29,19 @@ import { pickUntilFailed } from '../utils/pickUntilFailed';
 import { tellGitFailure } from '../utils/tellGitFailure';
 import { SCM_GIT_CANCELLED, SCM_GIT_COMPLETED, SCM_GIT_UNCHANGED } from './scm-git-command-run';
 
-/** What lasts while the view does, whichever Workspace it shows, as VS Code's global state lasts. */
-export interface ScmGitMemory {
-	/** VS Code's `confirmBranchPublish`: a push without upstream asks before it publishes. */
-	confirmBranchPublish: boolean;
+/** VS Code's `confirmBranchPublish`, which every Workspace shares. */
+interface ScmBranchPublishQuestion {
+	/** Whether a push without upstream asks before it publishes. */
+	readonly asks: () => boolean;
+	/** Keeps the question from being asked again. */
+	readonly stopAsking: () => void;
 }
 
 interface ScmGitCommandContextOptions {
+	readonly branchPublishQuestion: ScmBranchPublishQuestion;
 	/** Discards a repository's changes after VS Code's question; false when they stay. */
 	readonly discardAll: (repository: string) => Promise<boolean>;
 	readonly intl: IntlShape;
-	readonly memory: ScmGitMemory;
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
 	/** Opens what a command shows as a preview tab, with the keys. */
@@ -108,9 +110,9 @@ type ScmPicked<Value> =
  * they run with what each shows meanwhile, and how they ask and tell.
  */
 export class ScmGitCommandContext {
+	readonly branchPublishQuestion: ScmBranchPublishQuestion;
 	readonly discardAll: (repository: string) => Promise<boolean>;
 	readonly intl: IntlShape;
-	readonly memory: ScmGitMemory;
 	readonly model: SourceControlModel;
 	readonly openChange: ScmGitCommandContextOptions['openChange'];
 	readonly quickInput: SourceControlQuickInput;
@@ -124,9 +126,9 @@ export class ScmGitCommandContext {
 	readonly #running = new Map<string, Record<ScmCountedActivity, number>>();
 
 	constructor(options: ScmGitCommandContextOptions) {
+		this.branchPublishQuestion = options.branchPublishQuestion;
 		this.discardAll = options.discardAll;
 		this.intl = options.intl;
-		this.memory = options.memory;
 		this.model = options.model;
 		this.openChange = options.openChange;
 		this.quickInput = options.quickInput;

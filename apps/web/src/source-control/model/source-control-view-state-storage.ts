@@ -23,6 +23,8 @@ const MAXIMUM_STORED_WORKSPACES = 50;
 /** The repositories of one Workspace whose graph shows references the person chose, and how many. */
 const MAXIMUM_STORED_FILTERS = 50;
 const MAXIMUM_STORED_REFERENCES = 1000;
+/** The repositories of one Workspace that the person closed. */
+const MAXIMUM_STORED_CLOSED = 50;
 /** No column is this tall; a larger stored height is not one the person dragged. */
 const MAXIMUM_SECTION_SIZE = 10_000;
 
@@ -55,6 +57,7 @@ const StoredViewStateSchema = z.strictObject({
 		.array(
 			z.strictObject({
 				...FILE_RECORD_WORKSPACE_SHAPE,
+				closed: z.array(z.string().min(1)).max(MAXIMUM_STORED_CLOSED).optional(),
 				graph: StoredGraphSchema.optional(),
 				mode: z.enum(SCM_VIEW_MODES),
 				sortKey: z.enum(SCM_VIEW_SORT_KEYS),
@@ -93,7 +96,7 @@ type StoredWorkspace = StoredViewState['workspaces'][number];
 function changeStored(
 	storage: FileRecordStorage | undefined,
 	workspaceId: string,
-	change: Partial<Pick<StoredWorkspace, 'graph' | 'mode' | 'sortKey'>>,
+	change: Partial<Pick<StoredWorkspace, 'closed' | 'graph' | 'mode' | 'sortKey'>>,
 ): void {
 	if (storage === undefined) return;
 	const stored = readStored(storage);
@@ -133,6 +136,27 @@ export function writeSourceControlViewState(
 	{ mode, sortKey }: ScmViewState,
 ): void {
 	changeStored(storage, workspaceId, { mode, sortKey });
+}
+
+/** The repositories closed in a Workspace, in closing order. */
+export function readSourceControlClosed(
+	storage: FileRecordStorage | undefined,
+	workspaceId: string,
+): readonly string[] {
+	if (storage === undefined) return [];
+	const stored = readStored(storage)?.workspaces.find((entry) =>
+		isFileRecordOf(storage, workspaceId, entry),
+	);
+	return stored?.closed ?? [];
+}
+
+/** Keeps which repositories are closed in a Workspace, the last closed of more than it keeps. */
+export function writeSourceControlClosed(
+	storage: FileRecordStorage | undefined,
+	workspaceId: string,
+	closed: readonly string[],
+): void {
+	changeStored(storage, workspaceId, { closed: closed.slice(-MAXIMUM_STORED_CLOSED) });
 }
 
 /** What a Workspace's Graph last showed, or VS Code's defaults. */

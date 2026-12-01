@@ -10,6 +10,8 @@ import {
 import type { UserSettingsControl } from '../../user-settings';
 import { SCM_STATUS_MESSAGES } from '../constants/scm-status-messages';
 import type { ScmResourceStatus } from '../model/scm-resource';
+import { ScmCommitInputs } from '../model/ScmCommitInputs';
+import { readSourceControlClosed } from '../model/source-control-view-state-storage';
 import {
 	SourceControlModel,
 	type ScmViewMemory,
@@ -39,8 +41,7 @@ interface SourceControlModelView {
 /**
  * Source Control over the session it is given. Another session or locale builds another model, and
  * the one it replaces is disposed, ending its subscriptions and reads; what each Workspace's view
- * remembers for the run, its tree's place, the repositories closed here and the commit inputs, stays
- * for its next one.
+ * remembers, its tree's place, the repositories closed and the commit inputs, stays for its next one.
  */
 export function useSourceControlModel({
 	session,
@@ -56,16 +57,17 @@ export function useSourceControlModel({
 	);
 	React.useEffect(() => {
 		if (session === null) return undefined;
-		const memory = memories.get(session.workspaceId) ?? {
+		const { workspaceId } = session;
+		const memory = memories.get(workspaceId) ?? {
 			changes: null,
-			closed: new Set(),
-			inputs: new Map(),
+			closed: new Set(readSourceControlClosed(storage, workspaceId)),
+			inputs: new ScmCommitInputs(storage, workspaceId),
 		};
-		memories.delete(session.workspaceId);
-		memories.set(session.workspaceId, memory);
-		for (const workspaceId of memories.keys()) {
+		memories.delete(workspaceId);
+		memories.set(workspaceId, memory);
+		for (const remembered of memories.keys()) {
 			if (memories.size <= REMEMBERED_WORKSPACES) break;
-			memories.delete(workspaceId);
+			memories.delete(remembered);
 		}
 		const built = new SourceControlModel({
 			compareNames: fileNameComparer(locale),
@@ -76,7 +78,12 @@ export function useSourceControlModel({
 			storage,
 		});
 		setModel(built);
+		// What the inputs hold outlasts the window only once it is kept.
+		const save = (): void => memory.inputs.save();
+		window.addEventListener('pagehide', save);
 		return () => {
+			window.removeEventListener('pagehide', save);
+			save();
 			setModel(null);
 			built.dispose();
 		};

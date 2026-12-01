@@ -13,6 +13,7 @@ import {
 	type GitSummary,
 } from '../../../file-session';
 import type { UserSettingsControl, UserSettingsResult } from '../../../user-settings';
+import { ScmCommitInputs } from '../../model/ScmCommitInputs';
 import { SourceControlModel } from '../../model/SourceControlModel';
 import type {
 	SourceControlNotifications,
@@ -210,7 +211,11 @@ export async function sourceControl(
 	} satisfies UserSettingsControl;
 	const model = new SourceControlModel({
 		compareNames: (one, other) => one.localeCompare(other),
-		memory: { changes: null, closed: new Set(), inputs: new Map() },
+		memory: {
+			changes: null,
+			closed: new Set(),
+			inputs: new ScmCommitInputs(undefined, WORKSPACE),
+		},
 		session,
 		settings,
 		statusText: (status) => status,
@@ -249,6 +254,7 @@ export async function sourceControl(
 		questions,
 		quickInput,
 		session,
+		storage: undefined,
 		unsavedFiles,
 		worktrees: options.worktrees ?? null,
 	});
