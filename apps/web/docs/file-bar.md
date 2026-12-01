@@ -106,6 +106,46 @@ Action IDs (2,793 B), the names and conflict rules that Settings gives the File 
 (754 B), the File Bar's settings page (718 B), and settings keys and wiring under 300 B a group
 (1,242 B). Each group is measured alone. The main stylesheet grew from 72,512 B to 76,488 B gzip.
 
+## Measured performance
+
+Measured up to `4348cad87` in a Desktop development window of 1600×1000 with the production web build
+at 60 Hz, on a Ryzen AI 9 HX 470 under Windows 11. The backend is a development build, so what waits
+for it takes longer than in a release. A scroll frame is one frame's script, at the median of a run
+at each of the speeds its row names; the trees' [target](virtual-tree.md#performance-targets) for it
+is 4 ms.
+
+| What                                                          | Measured                                                                                |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| The File Bar, the first time in a window; later               | 149–190 ms; 100–118 ms                                                                  |
+| A small file, the first time, with Monaco; later              | 109–126 ms to paint; 86–97 ms                                                           |
+| A folder of 10,000, listed; expanded again                    | 156–169 ms; 8–15 ms                                                                     |
+| A folder of 100,000, listed; expanded again                   | 1.25 s, its last task 280–290 ms; 13–16 ms                                              |
+| Its scroll frames at 22, 220 and 1,100 px                     | 2.0, 2.4 and 3.1 ms, 3.6 ms at most                                                     |
+| Select All in it; a find keystroke                            | 20–31 ms to paint; 10–16 ms                                                             |
+| A refresh of it with every tenth renamed                      | One task of 106–167 ms                                                                  |
+| 5,000 changes after a switch of Workspace                     | 330–374 ms to the first rows                                                            |
+| Their scroll frames at 22, 220 and 1,100 px                   | 2.0, 4.3 and 6.2 ms, 8 ms at most                                                       |
+| Their refresh with every tenth changed                        | 1.0 s to the rows, no task over 68 ms                                                   |
+| 10,000 changes, the most listed                               | 0.5 s to the first rows; frames of 2.1, 4.4 and 6.8 ms                                  |
+| 20,000 search results                                         | 0.2–0.4 s to the first rows, 0.4–0.7 s to the end                                       |
+| Their scroll frames at 22, 220 and 1,100 px                   | 2.8, 4.3 and 9.1 ms as a list; 2.7, 4.3 and 8.6 ms as a tree                            |
+| Quick Open over 110,000 files                                 | 40–45 ms to open; 31–37 ms a key; results 148–168 ms after it, with a task of 90–124 ms |
+| A file of 1, 10 and 20 MB                                     | 137–160, 455–710 and 436–464 ms to paint                                                |
+| Typing in one                                                 | 24–32 ms to paint, 48 ms at most                                                        |
+| A switch among 50 file tabs                                   | 37–45 ms to paint                                                                       |
+| A multi-diff of 300 files, the first time, with Monaco; later | 1.5–1.7 s; 0.4–0.5 s to paint                                                           |
+| Its scroll frames at 22, 110 and 440 px                       | 1.4, 2.1 and 7.9 ms, 33 ms at most as editors appear                                    |
+| Typing in it                                                  | 24–32 ms to paint, 80 ms at most                                                        |
+
+- Scrolling a tree of any of these forces no layout and starts no task over 50 ms. What a fast one
+  brings in are rows with actions: the tooltips of the hidden buttons take 29% of a change row's
+  script and the pattern that picks its icon 8%.
+- Quick Open's task renders its rows, up to 512, at once.
+- While a terminal prints without a pause, a switch of views, a file opened in the overlay and typing
+  there resize no terminal; hiding or showing the File Bar resizes it once.
+- A `git.show` that the Client gave up still starts its process, so what a multi-diff shows after a
+  fast scroll waits for those before it: 2–9 s where a process takes 0.1–0.3 s to start.
+
 ## Workspaces and sessions
 
 - A Workspace whose files nothing has shown in this run costs nothing: no session, Git read or
@@ -129,9 +169,9 @@ Action IDs (2,793 B), the names and conflict rules that Settings gives the File 
 ## Place in the window
 
 - The File Bar docks on the side of the terminal area that `appearance.file_bar.position` names; the
-  Sidebar never moves. Its width commits on release, so terminals and their PTYs resize once per
-  gesture. Where there is no room it steps aside as the Sidebar does, and only a docked choice
-  persists, so regained room docks it as it was left.
+  Sidebar never moves. Its width commits on release, while the terminals follow its divider as it
+  moves, a resize per column, as they follow the Sidebar's. Where there is no room it steps aside as
+  the Sidebar does, and only a docked choice persists, so regained room docks it as it was left.
 - The File Bar button is one element in every state rather than one per row, so it keeps focus as it
   toggles. It follows the layout and the File Bar over it in the document because Electron folds app
   regions in document order and its no-drag region must come after the toggles row's drag region.

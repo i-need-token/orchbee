@@ -332,22 +332,28 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
 The model runs in Node over 100,000 rows with labels like `file-123.ts`, or 1,000 folders of 100 files,
 with 2 warm-up runs and the median of 7; rendering runs in a Desktop development build, with long-task
 observation and frame intervals under fixed-speed scroll. VS Code's numbers are its model's at the
-[pinned commit](file-bar.md#what-specifies-the-behavior), on the same scenarios.
+[pinned commit](file-bar.md#what-specifies-the-behavior), on the same scenarios. Ours are from
+`a9af9d20e` on a Ryzen AI 9 HX 470 under Windows 11: the model's in Node 22.23.3, the rendering's on
+the render benchmark's page, built for production, at 60 Hz, where a painted frame includes the wait
+for the display. [The File Bar](file-bar.md#measured-performance) has those of its views' rows.
 
-| Metric                                                    | Target                                           | VS Code                        |
-| --------------------------------------------------------- | ------------------------------------------------ | ------------------------------ |
-| Expand a node with 100,000 children, model                | ≤5 ms, one splice                                | 1.6 ms                         |
-| Same, to the first painted frame                          | ≤1 frame (16.7 ms)                               | Not measured                   |
-| Collapse any node, model                                  | ≤1 ms                                            | 0.02 ms                        |
-| Insert 100,000 nodes, model                               | ≤25 ms, one splice                               | 13.6–19.2 ms                   |
-| Script per scroll frame                                   | ≤4 ms, no forced layout, no long task over 50 ms | Not measured                   |
-| Live row elements                                         | Visible rows and the focused row                 | Visible rows                   |
-| Variable-height lookup at 100,000 rows                    | O(log n), ≤2 µs                                  | 77 µs                          |
-| Select all of 100,000 siblings, with the painted frame    | ≤50 ms, O(n)                                     | 34.8 s for index mapping alone |
-| Identity refresh, 100,000 children, 10% scattered changes | ≤100 ms, merged splices                          | 11.9 s, 10,000 splices         |
-| Identity refresh, 100,000 unchanged                       | No splice, ≤30 ms                                | 26.7 ms                        |
-| Find keystroke over 100,000 nodes                         | ≤16 ms per slice; input never blocks             | 13–42 ms                       |
-| Concurrent loads of one node                              | One request; no indicator before 800 ms          | Same                           |
+| Metric                                                    | Target                                           | VS Code                        | Measured                                   |
+| --------------------------------------------------------- | ------------------------------------------------ | ------------------------------ | ------------------------------------------ |
+| Expand a node with 100,000 children, model                | ≤5 ms, one splice                                | 1.6 ms                         | 1.5 ms                                     |
+| Same, to the first painted frame                          | ≤1 frame (16.7 ms)                               | Not measured                   | 6.4 ms of work, painted at 19 ms           |
+| Collapse any node, model                                  | ≤1 ms                                            | 0.02 ms                        | 0.04 ms                                    |
+| Insert 100,000 nodes, model                               | ≤25 ms, one splice                               | 13.6–19.2 ms                   | 40–43 ms                                   |
+| Script per scroll frame                                   | ≤4 ms, no forced layout, no long task over 50 ms | Not measured                   | 1.2 ms at 1,100 px a frame, 1.8 ms at most |
+| Live row elements                                         | Visible rows and the focused row                 | Visible rows                   | As the target                              |
+| Variable-height lookup at 100,000 rows                    | O(log n), ≤2 µs                                  | 77 µs                          | 0.13 µs                                    |
+| Select all of 100,000 siblings, with the painted frame    | ≤50 ms, O(n)                                     | 34.8 s for index mapping alone | 18 ms                                      |
+| Identity refresh, 100,000 children, 10% scattered changes | ≤100 ms, merged splices                          | 11.9 s, 10,000 splices         | 31 ms                                      |
+| Identity refresh, 100,000 unchanged                       | No splice, ≤30 ms                                | 26.7 ms                        | 8–19 ms                                    |
+| Find keystroke over 100,000 nodes                         | ≤16 ms per slice; input never blocks             | 13–42 ms                       | 10 ms, 14 ms at most                       |
+| Concurrent loads of one node                              | One request; no indicator before 800 ms          | Same                           | As the target                              |
+
+An insertion misses its target: hashing the new keys takes most of it. VS Code's numbers there are of
+the model without identities; the one its trees use takes 88 ms for 100,000 leaves.
 
 ## Decisions
 
