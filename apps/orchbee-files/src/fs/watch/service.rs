@@ -21,8 +21,9 @@
 //!   the opened files in it as added, as VS Code reports a resumed watch.
 //! - A failed watch restarts the watches of each Workspace and repository requesting an
 //!   overlapping path after 800 ms; past 5 restarts a Workspace reports `stopped` and watches
-//!   nothing until the process restarts, and a repository stays unwatched until it is watched
-//!   again.
+//!   nothing, and a repository stays unwatched until it is watched again.
+//! - A Client may ask to watch its Workspace again: the restarts of the Workspace and of its
+//!   repositories count from none, and the watches refused to them for a limit are tried again.
 //! - A repository watches its working tree as a root is watched and the first level of its Git
 //!   directory, and reports to the Git engine once per batch of changes.
 //! - A root reports to the Git engine that a `.git` which is no watched repository's appeared or
@@ -215,23 +216,23 @@ struct Restarts {
 }
 
 impl Restarts {
-    /// Whether the requester's watches wait for a restart or ended for good under `timing`.
-    fn waiting(&self, timing: Timing) -> bool {
-        self.at.is_some() || self.count > timing.restarts
+    /// Whether the requester's watches ended past the last restart `timing` allows.
+    fn ended(&self, timing: Timing) -> bool {
+        self.count > timing.restarts
     }
 
-    /// Counts a failure at `now`; `true` when it is one past the limit, which ends the watches.
-    fn fail(&mut self, timing: Timing, now: Instant) -> bool {
-        if self.count > timing.restarts {
-            return false;
+    /// Whether the requester's watches wait for a restart or ended.
+    fn waiting(&self, timing: Timing) -> bool {
+        self.at.is_some() || self.ended(timing)
+    }
+
+    /// Counts a failure at `now`, which restarts the watches or, one past the limit, ends them.
+    fn fail(&mut self, timing: Timing, now: Instant) {
+        if self.ended(timing) {
+            return;
         }
         self.count += 1;
-        if self.count > timing.restarts {
-            self.at = None;
-            return true;
-        }
-        self.at = Some(now + timing.restart);
-        false
+        self.at = (!self.ended(timing)).then(|| now + timing.restart);
     }
 
     /// Clears a restart due at `now`; `true` when one was.
@@ -352,6 +353,26 @@ impl Core {
             }
         }
         root_path(entry);
+        self.plan();
+    }
+
+    /// Starts the watching of `workspace` and of its repositories again, as if none of its watches
+    /// had failed or been refused.
+    pub(super) fn rewatch(&mut self, workspace: WorkspaceId) {
+        let mut tried = Vec::new();
+        if let Some(entry) = self.workspaces.get_mut(&workspace) {
+            entry.restarts = Restarts::default();
+            tried.extend(requests(entry, &self.refused, &self.homes, self.timing).0);
+        }
+        for ((owner, _), watched) in &mut self.repositories {
+            if *owner == workspace {
+                watched.restarts = Restarts::default();
+                tried.extend(repository_requests(watched, &self.homes, self.timing));
+            }
+        }
+        for (path, need) in tried {
+            self.refused.remove(&(path.key(), need));
+        }
         self.plan();
     }
 
@@ -737,15 +758,9 @@ impl Core {
                         .any(|(requested, _)| overlaps(requested, path))
                 })
         };
-        for (id, workspace) in &mut self.workspaces {
-            if touches(&requests(workspace, &self.refused, &self.homes, self.timing).0)
-                && workspace.restarts.fail(self.timing, now)
-            {
-                workspace.state = WatchState::Stopped;
-                self.out.notices.push(Notice::Watch {
-                    workspace: *id,
-                    state: WatchState::Stopped,
-                });
+        for workspace in self.workspaces.values_mut() {
+            if touches(&requests(workspace, &self.refused, &self.homes, self.timing).0) {
+                workspace.restarts.fail(self.timing, now);
             }
         }
         for watched in self.repositories.values_mut() {
@@ -817,11 +832,9 @@ impl Core {
             self.out.orders.push(order);
         }
         for (id, workspace) in &mut self.workspaces {
-            // Stopped lasts until the process restarts.
-            if workspace.state == WatchState::Stopped {
-                continue;
-            }
-            let state = if degraded.get(id).copied().unwrap_or(false) {
+            let state = if workspace.restarts.ended(self.timing) {
+                WatchState::Stopped
+            } else if degraded.get(id).copied().unwrap_or(false) {
                 WatchState::Degraded
             } else {
                 WatchState::Full

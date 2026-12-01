@@ -210,9 +210,58 @@ fn a_failed_watch_restarts_and_past_five_restarts_its_workspace_stops() {
     assert_eq!(effects.orders, [order(&[], &[("w", Need::Tree)])]);
     assert_eq!(effects.notices, [watch_notice(WatchState::Stopped)]);
     assert_eq!(core.due(), None);
-    // Stopped stays: a new subscriber watches nothing.
+    // Stopped stays: a new subscriber watches nothing by itself.
     core.interest(workspace(), interest(&["w"], &[]), 1);
     assert!(core.effects().orders.is_empty());
+}
+
+#[test]
+fn watching_again_tries_what_a_limit_refused_and_starts_what_stopped() {
+    let mut now = Instant::now();
+    let mut core = Core::new(Timing::VS_CODE, Vec::new());
+    core.interest(workspace(), interest(&["w", "w/a"], &[]), 1);
+    core.root(workspace(), present("w", 1), now);
+    let refused = Native::Refused {
+        path: native("w"),
+        need: Need::Tree,
+        why: Why::Limit,
+    };
+    core.native(refused, now);
+    core.effects();
+    core.rewatch(workspace());
+    let effects = core.effects();
+    assert_eq!(
+        effects.orders,
+        [
+            order(&[], &[("w", Need::Folder)]),
+            order(&[("w", Need::Tree)], &[("w/a", Need::Folder)]),
+        ]
+    );
+    assert_eq!(effects.notices, [watch_notice(WatchState::Full)]);
+
+    let repository = Repository {
+        tree: native("r"),
+        git_dir: None,
+        report: ports::Report::new(|_| {}),
+    };
+    core.watch_repository(workspace(), repository);
+    for _ in 0..=Timing::VS_CODE.restarts {
+        core.native(Native::Failed(None), now);
+        now += Timing::VS_CODE.restart;
+        core.tick(now);
+    }
+    assert_eq!(core.effects().notices, [watch_notice(WatchState::Stopped)]);
+    core.rewatch(workspace());
+    let effects = core.effects();
+    assert_eq!(
+        effects.orders,
+        [order(&[("r", Need::Tree), ("w", Need::Tree)], &[])]
+    );
+    assert_eq!(effects.notices, [watch_notice(WatchState::Full)]);
+    // The restarts count from none, so the next failure restarts the watches.
+    core.native(Native::Failed(None), now);
+    core.tick(now + Timing::VS_CODE.restart);
+    assert!(core.effects().notices.is_empty());
 }
 
 #[test]

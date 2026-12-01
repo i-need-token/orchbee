@@ -256,13 +256,16 @@ impl Watches {
         let mut started = Vec::new();
         for (path, need) in requests {
             let folders = match need {
-                Need::Tree => match linux::directories(&path, self.trees.budget()) {
-                    Some(folders) => folders,
-                    None => {
-                        self.refuse(path, need, Why::Limit);
-                        continue;
+                Need::Tree => {
+                    self.trees.renew_budget();
+                    match linux::directories(&path, self.trees.budget()) {
+                        Some(folders) => folders,
+                        None => {
+                            self.refuse(path, need, Why::Limit);
+                            continue;
+                        }
                     }
-                },
+                }
                 Need::Folder => vec![path.clone()],
             };
             match self.watch_folders(&folders) {

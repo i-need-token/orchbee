@@ -888,6 +888,7 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         | Operation::RelaySubscribe
         | Operation::FsReadChunk => return Err(InvalidValue),
         Operation::FsRelease
+        | Operation::FsRewatch
         | Operation::FsUngrant
         | Operation::TransferClose
         | Operation::GitStage

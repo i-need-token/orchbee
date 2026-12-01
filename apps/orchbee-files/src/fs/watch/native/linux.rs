@@ -2,7 +2,8 @@
 //! Code's default `files.watcherExclude` excludes and following no link, and each folder gets its
 //! own inotify watch. A folder appearing in a tree is walked and watched; one vanishing drops the
 //! watches at and below it. Every watch of the process counts against one budget: a quarter of
-//! `max_user_watches`, at most 131,072, or 2,048 when the limit cannot be read. Watches are held
+//! `max_user_watches`, at most 131,072, or 2,048 when the limit cannot be read. The limit is read
+//! as each recursive request starts, so raising it lets the next one watch more. Watches are held
 //! per request, so folders two requests share keep their watch until both end.
 
 use std::{collections::HashMap, fs};
@@ -21,18 +22,28 @@ pub(super) struct Trees {
 
 impl Default for Trees {
     fn default() -> Self {
-        let limit = fs::read_to_string("/proc/sys/fs/inotify/max_user_watches")
-            .ok()
-            .and_then(|limit| limit.trim().parse::<usize>().ok());
         Self {
-            budget: limit.map_or(2_048, |limit| (limit / 4).min(131_072)),
+            budget: current_budget(),
             folders: HashMap::new(),
             trees: HashMap::new(),
         }
     }
 }
 
+/// The budget under the machine's limit as it is now.
+fn current_budget() -> usize {
+    let limit = fs::read_to_string("/proc/sys/fs/inotify/max_user_watches")
+        .ok()
+        .and_then(|limit| limit.trim().parse::<usize>().ok());
+    limit.map_or(2_048, |limit| (limit / 4).min(131_072))
+}
+
 impl Trees {
+    /// Takes the budget the machine's limit gives now.
+    pub(super) fn renew_budget(&mut self) {
+        self.budget = current_budget();
+    }
+
     /// The watches the process may hold.
     pub(super) const fn budget(&self) -> usize {
         self.budget

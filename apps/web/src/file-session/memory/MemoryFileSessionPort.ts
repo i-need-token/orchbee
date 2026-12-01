@@ -8,6 +8,7 @@ import type {
 	FileRoot,
 	FileRootEvent,
 	FileSessionPort,
+	FileWatchState,
 	FileWorkspaceSession,
 } from '../file-session-port';
 import type { FileFindResult, FileNamesResult, FileTextSearchEnd } from '../file-search-port';
@@ -23,7 +24,6 @@ import { filePathChild, filePathParent, isFilePathWithin } from '../file-paths';
 import type { MemoryRootStream, MemorySessionState } from './memory-session-state';
 
 type FileRootUpdate = Extract<FileRootEvent, { readonly kind: 'update' }>;
-type FileWatchState = NonNullable<FileRootUpdate['watch']>;
 type FileListing = FileListPage['descendants'][number];
 
 /** How the in-memory machine behaves. */
@@ -512,6 +512,11 @@ export class MemoryFileSessionPort implements FileSessionPort {
 				release: (paths) => {
 					for (const path of paths) session.loaded.delete(filePathKey(path, rules));
 				},
+				rewatch: (signal) =>
+					this.answering.answer(session, signal, () => {
+						this.setWatch(workspaceId, 'full');
+						return ok(null);
+					}),
 				stat: (paths, signal) =>
 					this.answering.answer(session, signal, () =>
 						paths.length > PATHS_PER_REQUEST

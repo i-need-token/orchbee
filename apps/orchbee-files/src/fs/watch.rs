@@ -51,6 +51,8 @@ enum Input {
     /// The subscribers, loaded folders, opened files or scope of one Workspace, or of every one the
     /// service knows, may have changed.
     Changed(Option<WorkspaceId>),
+    /// A Client asked to watch the Workspace again.
+    Rewatch(WorkspaceId),
     Native(Native),
     /// A Workspace's root fact; `None` when it could not be read.
     Root {
@@ -164,6 +166,13 @@ impl Watching {
     pub(crate) fn changed(&self, workspace: Option<WorkspaceId>) {
         if let Some(Some(service)) = self.service.get() {
             let _ = service.send(Input::Changed(workspace));
+        }
+    }
+
+    /// Starts `workspace`'s watching again. Before the first subscription nothing is watched.
+    pub(crate) fn rewatch(&self, workspace: WorkspaceId) {
+        if let Some(Some(service)) = self.service.get() {
+            let _ = service.send(Input::Rewatch(workspace));
         }
     }
 

@@ -231,6 +231,8 @@ operations! {
     FsList(FsList) = "fs.list", Files, Request, TerminalCreate, false;
     /// Unloads directories.
     FsRelease(PathsRequest) = "fs.release", Files, Request, TerminalCreate, false;
+    /// Starts the Workspace's watching again, as if nothing had failed or been refused.
+    FsRewatch(WorkspaceRequest) = "fs.rewatch", Files, Request, TerminalCreate, false;
     /// The entries of paths, or why each has none.
     FsStat(FsStat) = "fs.stat", Files, Request, TerminalCreate, true;
     /// Grants the connection one opened file.

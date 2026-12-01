@@ -29,6 +29,7 @@ export type {
 	FileRoot,
 	FileRootEvent,
 	FileSessionPort,
+	FileWatchState,
 	FileWorkspaceSession,
 } from './file-session-port';
 export type {

@@ -150,6 +150,7 @@ Every request names `workspaceId`. Paths are absolute in the machine's native fo
 | `fs.subscribe` (Events)                   | —                                                                                                                        | Snapshot: root `{path, state}` (`present`, `missing`, `none`), `os`, `separator`, `caseSensitive`. Updates: `changes` `[{type, path, directory}]` (`added`, `changed`, `deleted`), `rescan` paths, `root`, `watch` (`full`, `degraded`, `stopped`) |
 | `fs.list`                                 | `path`, `cursor?`, `singleChild?`, `ignoreRoot?`                                                                         | `entries`, `cursor?`, `descendants?` `[{path, entries}]`; loads `path` for watch delivery                                                                                                                                                          |
 | `fs.release`                              | `paths`                                                                                                                  | Unloads them                                                                                                                                                                                                                                       |
+| `fs.rewatch`                              | —                                                                                                                        | —                                                                                                                                                                                                                                                  |
 | `fs.stat`                                 | `paths`; with `source: quick-open`, one path, which may lie outside every member                                         | `items` `[{path, entry or error}]`                                                                                                                                                                                                                 |
 | `fs.grant`                                | `path`, `source`: `tree`, `terminal-link`, `restored`, `os-open`, `save-as`, `diff`, `quick-open`                        | `entry`                                                                                                                                                                                                                                            |
 | `fs.ungrant`                              | `paths`                                                                                                                  | —                                                                                                                                                                                                                                                  |
@@ -391,7 +392,7 @@ a 30 s deadline (`timeout`). With 8 abandoned helpers outstanding, new filesyste
   Linux a walker adds non-recursive inotify watches, skipping VS Code's default
   `files.watcherExclude` (`.git/objects`, `.git/subtree-cache` and `.hg/store`, at the root and one
   level down), within min(¼ of `max_user_watches`, 131,072) watches. Past that budget or on `ENOSPC`
-  the root falls back to loaded folders and reports `watch: degraded`.
+  the root falls back to loaded folders and reports `watch: degraded` until `fs.rewatch`.
 - A filesystem root, a drive root or the home directory gets no recursive watch: loaded folders
   only.
 - An opened file outside the root is watched through a non-recursive watch of its parent.
@@ -401,8 +402,11 @@ a 30 s deadline (`timeout`). With 8 abandoned helpers outstanding, new filesyste
 - A deletion of an opened file is held 100 ms and reported as `changed` if the file exists again;
   the frontend adds no delay of its own.
 - A missing root is polled every 5,007 ms; `root` Updates report `missing` and `present`.
-- A failed watcher restarts; after 5 restarts the Workspace reports `watch: stopped` until the
-  process restarts, which the Explorer's Reload requests.
+- A failed watcher restarts; after 5 restarts the Workspace reports `watch: stopped`.
+- `fs.rewatch`, which Reload in the Client's [watch warnings](../workbench/file-bar.md#explorer)
+  sends, starts a Workspace's watching again as if nothing had failed or reached a limit. Each
+  recursive watch reads `max_user_watches` as it starts. Restarting the process instead would end
+  other Workspaces' saves, searches and Git commands.
 - Each Client receives events for its loaded folders and opened files only.
 
 ## Search and Quick Open

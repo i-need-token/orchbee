@@ -32,6 +32,13 @@
 			"result": "emptyResult"
 		},
 		{
+			"op": "fs.rewatch",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
 			"op": "fs.stat",
 			"stream": "request",
 			"grant": "terminal-create",
@@ -667,6 +674,13 @@
 					"op": "fs.release",
 					"workspaceId": "0123456789abcdef0123456789abcdef",
 					"paths": ["/home/dev/project/src", "/home/dev/project/docs"]
+				}
+			},
+			{
+				"name": "fs-rewatch",
+				"json": {
+					"op": "fs.rewatch",
+					"workspaceId": "0123456789abcdef0123456789abcdef"
 				}
 			},
 			{
@@ -3623,6 +3637,11 @@
 			{
 				"name": "fs-release",
 				"op": "fs.release",
+				"json": {}
+			},
+			{
+				"name": "fs-rewatch",
+				"op": "fs.rewatch",
 				"json": {}
 			},
 			{

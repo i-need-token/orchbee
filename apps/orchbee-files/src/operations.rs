@@ -243,6 +243,7 @@ impl Services {
                 self.files.interest_changed(Some(request.workspace_id));
             }
             FilesRequest::FsRelease(request) => self.files.release(call, &request),
+            FilesRequest::FsRewatch(request) => self.files.rewatch(call, request.workspace_id),
             FilesRequest::FsList(request) => match listed(&view, &request) {
                 Ok((path, ignore_root)) => self.files.list(call, path, ignore_root, &request),
                 Err(refused) => call.reply(&FilesReply::Error(refused)),

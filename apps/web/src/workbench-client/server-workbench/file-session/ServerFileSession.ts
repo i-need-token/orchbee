@@ -151,6 +151,17 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.tree = {
 			list: (request, signal) => this.#run(signal, (combined) => this.#list(request, combined)),
 			release: (paths) => this.#release(paths),
+			rewatch: (signal) =>
+				this.#run(signal, (combined) =>
+					this.#channel.request(
+						FILES_OPERATIONS['fs.rewatch'].encode({
+							op: 'fs.rewatch',
+							workspaceId: this.workspaceId,
+						}),
+						(answer) => FILES_OPERATIONS['fs.rewatch'].decode(answer),
+						{ signal: combined },
+					),
+				),
 			stat: (paths, signal) => this.#run(signal, (combined) => this.#stat(paths, combined)),
 		};
 		this.#unfollow = options.channel.follow(this);

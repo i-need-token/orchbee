@@ -182,6 +182,12 @@ impl Engine {
         call.reply(&FilesReply::Empty);
     }
 
+    /// `fs.rewatch`: starts `workspace`'s watching again; a new watch state follows as an Update.
+    pub(crate) fn rewatch(&self, call: Call, workspace: WorkspaceId) {
+        self.watching.rewatch(workspace);
+        call.reply(&FilesReply::Empty);
+    }
+
     /// A subscription joined `workspace`.
     pub(crate) fn subscribed(&self, workspace: WorkspaceId) {
         self.watching.subscribed(workspace);

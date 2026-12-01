@@ -19,7 +19,7 @@ export type FileRoot =
 	| { readonly state: 'none' };
 
 /** How fully the root is watched: degraded watches loaded folders only; stopped watches nothing. */
-type FileWatchState = 'degraded' | 'full' | 'stopped';
+export type FileWatchState = 'degraded' | 'full' | 'stopped';
 
 /** One coalesced change to a loaded folder or an opened file. */
 export interface FileChange {

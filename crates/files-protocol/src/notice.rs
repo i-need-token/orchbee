@@ -108,7 +108,7 @@ pub enum WatchState {
     /// Some are not, such as after the operating system's watch limit; the Client refreshes on
     /// focus.
     Degraded,
-    /// Nothing is watched.
+    /// Nothing is watched, until a Client asks to watch again.
     Stopped,
 }
 

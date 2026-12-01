@@ -356,6 +356,19 @@
 			"required": ["op", "workspaceId", "path"],
 			"additionalProperties": false
 		},
+		"fsRewatchRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "fs.rewatch"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				}
+			},
+			"required": ["op", "workspaceId"],
+			"additionalProperties": false
+		},
 		"fsPathsRequest": {
 			"type": "object",
 			"properties": {
@@ -2729,6 +2742,9 @@
 				},
 				{
 					"$ref": "#/$defs/fsPathsRequest"
+				},
+				{
+					"$ref": "#/$defs/fsRewatchRequest"
 				},
 				{
 					"$ref": "#/$defs/fsStatRequest"

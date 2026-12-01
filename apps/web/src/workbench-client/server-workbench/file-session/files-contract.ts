@@ -1099,6 +1099,10 @@ export const FILES_OPERATIONS = {
 		}),
 		fsRestoreResultSchema,
 	),
+	'fs.rewatch': requestOperation(
+		z.strictObject({ op: z.literal('fs.rewatch'), workspaceId: identitySchema }),
+		emptyResultSchema,
+	),
 	'fs.stat': requestOperation(
 		z
 			.strictObject({

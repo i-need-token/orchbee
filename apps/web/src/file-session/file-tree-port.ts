@@ -62,6 +62,11 @@ export interface FileTreePort {
 	list(request: FileListRequest, signal: AbortSignal): Promise<FileResult<FileListPage>>;
 	/** Unloads folders, so the root stream stops reporting their changes. */
 	release(paths: readonly string[]): void;
+	/**
+	 * Starts watching the Workspace's files again, as if no watch had failed or reached a limit; the
+	 * root stream reports the watch state that follows.
+	 */
+	rewatch(signal: AbortSignal): Promise<FileResult<null>>;
 	/** Stats each path on its own, such as a terminal file link before it opens. */
 	stat(paths: readonly string[], signal: AbortSignal): Promise<FileResult<readonly FileStatItem[]>>;
 }

@@ -86,6 +86,7 @@ fn run(context: &Context, timing: Timing, received: &Receiver<Input>, inputs: &S
                     core.interest(workspace, interest(context, workspace), generation);
                 }
             }
+            Some(Input::Rewatch(workspace)) => core.rewatch(workspace),
             Some(Input::Native(native)) => core.native(native, now),
             Some(Input::Root { workspace, fact }) => core.root(workspace, fact, now),
             Some(Input::Resolved { workspace, files }) => core.resolved(workspace, files, now),
