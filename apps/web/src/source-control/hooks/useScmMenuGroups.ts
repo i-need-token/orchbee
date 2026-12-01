@@ -3,7 +3,12 @@ import * as React from 'react';
 
 import type { VirtualTreeRow } from '../../virtual-tree';
 import type { ScmRowCommands } from '../actions/scmRowActions';
-import { scmItemMenuTarget, scmRowMenus, type ScmMenuTarget } from '../model/scm-menus';
+import {
+	scmItemMenuTarget,
+	scmRowMenus,
+	type ScmMenuTarget,
+	type ScmRowCommand,
+} from '../model/scm-menus';
 import {
 	scmChangesRowTarget,
 	scmRepositoriesRowTarget,
@@ -20,6 +25,8 @@ interface UseScmMenuGroupsOptions {
 	/** Git's menu for one repository, which its row offers before the commands of the row itself. */
 	readonly gitMenu: (repository: string) => readonly SourceControlMenuGroup[];
 	readonly model: SourceControlModel | null;
+	/** Whether this computer's file manager can show the Workspace's files. */
+	readonly revealsInOS: boolean;
 	readonly rowCommands: ScmRowCommands;
 }
 
@@ -35,17 +42,19 @@ interface ScmMenuGroups {
 	) => readonly SourceControlMenuGroup[];
 }
 
-// No desktop bridge reveals a file in the system's file manager yet, so no menu offers it.
-const REVEALS_LOCAL_FILES = false;
+/** Orchbee's own group of a file's row, after VS Code's. */
+const FILE_ROW_COMMANDS: readonly ScmRowCommand[] = ['insert-paths'];
 
 /**
  * Builds the menus when they open, as VS Code does: each row's Actions resolved for what the row
- * stands for, every selected row when it is selected, with the rows that hide left out.
+ * stands for, every selected row when it is selected, with the rows that hide left out. A file's row
+ * ends with Insert Path into Terminal.
  */
 export function useScmMenuGroups({
 	commands,
 	gitMenu,
 	model,
+	revealsInOS,
 	rowCommands,
 }: UseScmMenuGroupsOptions): ScmMenuGroups {
 	const intl = useOrchbeeIntl();
@@ -53,8 +62,10 @@ export function useScmMenuGroups({
 		const rowGroups = (
 			menuTarget: ScmMenuTarget,
 			target: ScmRowTarget,
-		): readonly SourceControlMenuGroup[] =>
-			scmRowMenus(menuTarget, REVEALS_LOCAL_FILES).context.flatMap((group) => {
+		): readonly SourceControlMenuGroup[] => {
+			const { context } = scmRowMenus(menuTarget, revealsInOS);
+			const groups = menuTarget.kind === 'resource' ? [...context, FILE_ROW_COMMANDS] : context;
+			return groups.flatMap((group) => {
 				const rows = group.flatMap((command) => {
 					const resolved = rowCommands.resolve(command, target, 'context-menu');
 					if (resolved === null) return [];
@@ -63,7 +74,7 @@ export function useScmMenuGroups({
 							checked: false,
 							disabled: resolved.disabled,
 							id: command,
-							label: intl.formatMessage(resolved.title),
+							label: intl.formatMessage(resolved.title, resolved.title.values),
 							onSelect: () => {
 								rowCommands.run(command, target, 'context-menu');
 							},
@@ -72,6 +83,7 @@ export function useScmMenuGroups({
 				});
 				return rows.length === 0 ? [] : [{ kind: 'rows', rows }];
 			});
+		};
 		return {
 			changes: (row) => {
 				if (model === null) return [];
@@ -109,5 +121,5 @@ export function useScmMenuGroups({
 				return [...gitMenu(row.element), ...rowGroups(menuTarget, target)];
 			},
 		};
-	}, [commands, gitMenu, intl, model, rowCommands]);
+	}, [commands, gitMenu, intl, model, revealsInOS, rowCommands]);
 }

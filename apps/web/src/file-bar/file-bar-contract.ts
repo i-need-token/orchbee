@@ -20,6 +20,7 @@ import type {
 	SourceControlNotifications,
 	SourceControlQuestions,
 	SourceControlQuickInput,
+	SourceControlTextFiles,
 	SourceControlUnsavedFiles,
 	SourceControlWorktrees,
 } from '../source-control';
@@ -147,6 +148,8 @@ export interface FileBarColumnProps {
 	readonly storage: FileRecordStorage | undefined;
 	/** Where the views' terminal commands open Tabs and type paths. */
 	readonly terminals: FileBarTerminals;
+	/** The overlay's text editors, where Source Control's Add to .gitignore writes. */
+	readonly textFiles: SourceControlTextFiles;
 	/** What the overlay's active tab is of, whose timeline the Explorer's timeline shows. */
 	readonly timelineFollowing: TimelineFollowing;
 	/** The view toggles the row shows, in its order. */

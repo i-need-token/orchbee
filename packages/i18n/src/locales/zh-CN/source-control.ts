@@ -44,6 +44,7 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.actions.graphReferencePicker': '历史记录项引用选取器',
 	'sourceControl.actions.graphRepositoryPicker': '仓库选取器',
 	'sourceControl.actions.graphRevealCurrent': '转到当前历史记录项',
+	'sourceControl.actions.ignore': '添加到 .gitignore',
 	'sourceControl.actions.merge': '合并…',
 	'sourceControl.actions.more': '更多操作…',
 	'sourceControl.actions.openChange': '打开更改',

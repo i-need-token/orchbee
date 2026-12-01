@@ -111,12 +111,18 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 	actions.register({
 		gitSessions: { each: () => () => undefined, keep: () => () => undefined },
 		intl: createOrchbeeIntl('en-US'),
+		localFileHost: null,
 		model,
 		notifications,
 		questions,
 		revealInExplorer: () => undefined,
 		session,
-		terminals: { openTab: () => Promise.resolve({ kind: 'completed' }) },
+		terminals: {
+			insertPaths: () => Promise.resolve({ kind: 'completed' }),
+			insertPathsAvailability: () => ({ kind: 'hidden' }),
+			openTab: () => Promise.resolve({ kind: 'completed' }),
+		},
+		textFiles: { appendLines: () => Promise.resolve({ kind: 'ok', value: true }) },
 	});
 	const ran = (): readonly GitMutation[] => port.git.runs().map(({ mutation }) => mutation);
 	return { commands: actions.commands, notifications, port, ran, runtime, workbench };

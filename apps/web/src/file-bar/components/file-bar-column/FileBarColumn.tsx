@@ -66,6 +66,7 @@ export function FileBarColumn({
 	shortcutLabelForAction,
 	storage,
 	terminals,
+	textFiles,
 	timelineFollowing,
 	toggles,
 	unsavedFiles,
@@ -223,6 +224,7 @@ export function FileBarColumn({
 							actionScope={actionScope}
 							activeFile={activeFile}
 							gitSessions={gitSessions}
+							localFileHost={localFileHost}
 							notifications={notifications}
 							openExternal={openExternal}
 							platform={platform}
@@ -235,6 +237,7 @@ export function FileBarColumn({
 							shown={activeView === 'source-control'}
 							storage={storage}
 							terminals={terminals}
+							textFiles={textFiles}
 							unsavedFiles={unsavedFiles}
 							worktrees={worktrees}
 						/>

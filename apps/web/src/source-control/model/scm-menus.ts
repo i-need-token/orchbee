@@ -18,6 +18,7 @@ export type ScmRowCommand =
 	| 'compare-with-workspace'
 	| 'delete-worktree'
 	| 'ignore'
+	| 'insert-paths'
 	| 'open-change'
 	| 'open-file'
 	| 'open-head-file'

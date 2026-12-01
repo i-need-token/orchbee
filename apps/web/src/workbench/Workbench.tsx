@@ -692,6 +692,7 @@ export function Workbench({
 						shortcutLabelForAction={shortcutLabelForAction}
 						storage={fileBarView.recordStorage}
 						terminals={fileBarView.terminals}
+						textFiles={fileBarView.textFiles}
 						timelineFollowing={fileBarView.timelineFollowing}
 						toggles={fileBarContent.toggles}
 						unsavedFiles={fileBarView.unsavedFiles}

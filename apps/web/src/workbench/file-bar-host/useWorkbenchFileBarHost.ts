@@ -39,6 +39,7 @@ import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
 import { useWorkbenchSourceControlNotifications } from './useWorkbenchSourceControlNotifications';
 import { useWorkbenchSourceControlWorktrees } from './useWorkbenchSourceControlWorktrees';
 import { useWorkbenchTerminalFileLinks } from './useWorkbenchTerminalFileLinks';
+import { useWorkbenchTextFiles } from './useWorkbenchTextFiles';
 import { useWorkbenchTimelineFollowing } from './useWorkbenchTimelineFollowing';
 import { useWorkbenchUnsavedFiles } from './useWorkbenchUnsavedFiles';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
@@ -373,6 +374,14 @@ export function useWorkbenchFileBarHost({
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,
 	});
+	const textFiles = useWorkbenchTextFiles({
+		actionScope: view.actionScope,
+		contentsOf: fileTabContents.of,
+		openFile: fileOverlay.openFile,
+		saveText,
+		sessions,
+		tabsOf,
+	});
 	const unsavedFiles = useWorkbenchUnsavedFiles({
 		fileOperations,
 		save: tabContent.save,
@@ -466,6 +475,7 @@ export function useWorkbenchFileBarHost({
 		terminalPathDrops,
 		terminals,
 		terminalSelections,
+		textFiles,
 		timelineFollowing,
 		unsavedFiles,
 		workspaceMenu,

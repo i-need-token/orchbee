@@ -19,6 +19,7 @@ import type { LocalHistoryCommands, TimelineFollowing } from '../../file-timelin
 import type {
 	SourceControlGitSessions,
 	SourceControlNotifications,
+	SourceControlTextFiles,
 	SourceControlUnsavedFiles,
 	SourceControlWorktrees,
 } from '../../source-control';
@@ -139,6 +140,8 @@ export interface WorkbenchFileBarHostView {
 	readonly terminalSelections: WorkbenchTerminalSelections;
 	/** The Explorer's terminal commands. */
 	readonly terminals: FileBarTerminals;
+	/** The overlay's text editors, where Source Control's Add to .gitignore writes. */
+	readonly textFiles: SourceControlTextFiles;
 	/** What the shown overlay's active tab is of, whose timeline the Explorer's timeline shows. */
 	readonly timelineFollowing: TimelineFollowing;
 	/** The files whose text is not on disk, which Source Control asks about. */

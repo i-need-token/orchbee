@@ -1,7 +1,13 @@
-import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
+import type { ActionAvailability, ActionExecutionContext, ActionResult } from '@orchbee/actions';
+import type { DroppedPathPlatform } from '@orchbee/terminal/dropped-paths';
 import type { ProductIconName } from '@orchbee/ui/components';
 
-import type { FilePathRules, FileWorkspaceSession } from '../../file-session';
+import type {
+	FilePathRules,
+	FileResource,
+	FileResult,
+	FileWorkspaceSession,
+} from '../../file-session';
 
 /** The sessions whose Git asks this window: the one it shows, and each one an operation keeps. */
 export interface SourceControlGitSessions {
@@ -139,6 +145,24 @@ export interface SourceControlUnsavedFiles {
 	save(workspaceId: string, paths: readonly string[], rules: FilePathRules): Promise<void>;
 }
 
+/** The overlay's text editors, where Add to .gitignore writes, as VS Code's Git edits the document it shows. */
+export interface SourceControlTextFiles {
+	/**
+	 * Adds lines after a file's text in its tab, which shows with the keys, and saves it with what the
+	 * tab held unsaved; a file that is not there is created with them. False where the tab could not
+	 * take or save them, which it tells itself.
+	 */
+	appendLines(
+		context: Pick<ActionExecutionContext, 'signal' | 'source'>,
+		file: {
+			readonly lines: readonly string[];
+			readonly resource: FileResource;
+			readonly rules: FilePathRules;
+			readonly workspaceId: string;
+		},
+	): Promise<FileResult<boolean>>;
+}
+
 /** Orchbee's worktree flows, which tell their own progress and failures. */
 export interface SourceControlWorktrees {
 	/** Asks for a worktree of this repository, creates it and opens it in a Workspace. */
@@ -158,8 +182,24 @@ export interface SourceControlWorktrees {
 	remove(path: string, rules: FilePathRules): Promise<ActionResult<void>>;
 }
 
-/** The Workbench's terminals, where a repository's Open in Integrated Terminal opens a Tab. */
+/** Paths of changed files, typed into a terminal for the shell of the machine that holds them. */
+interface SourceControlTerminalPaths {
+	readonly paths: readonly string[];
+	readonly platform: DroppedPathPlatform;
+}
+
+/**
+ * The Workbench's terminals, where a repository's Open in Integrated Terminal opens a Tab, and
+ * Orchbee's Insert Path into Terminal types into the current one.
+ */
 export interface SourceControlTerminals {
+	/** Types the paths as a drop on the current terminal does, which gives it the keys. */
+	insertPaths(
+		context: ActionExecutionContext,
+		paths: SourceControlTerminalPaths,
+	): Promise<ActionResult<void>>;
+	/** Whether the current terminal takes the paths now; hidden while there is none. */
+	insertPathsAvailability(paths: SourceControlTerminalPaths): ActionAvailability;
 	/** Opens a Tab at the directory as New Tab opens one, which selects it and gives it the keys. */
 	openTab(
 		context: ActionExecutionContext,

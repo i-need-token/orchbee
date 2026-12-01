@@ -28,7 +28,9 @@ import { z } from 'zod';
 import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
 import {
 	filePathKey,
+	filePathChild,
 	isFilePathWithin,
+	type DesktopLocalFileHost,
 	type FileError,
 	type FileResource,
 	type FileWorkspaceSession,
@@ -56,12 +58,14 @@ import {
 import type { ScmChangeTarget, ScmRowTarget } from '../model/scm-row-target';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import { pathsByRepository, scmGitRun } from '../model/scm-git-run';
+import { scmIgnoreLine } from '../model/scmIgnoreLine';
 import { scmStaging } from '../model/scmStaging';
 import type {
 	SourceControlGitSessions,
 	SourceControlNotifications,
 	SourceControlQuestions,
 	SourceControlTerminals,
+	SourceControlTextFiles,
 } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
@@ -79,9 +83,12 @@ const SCM_ROW_ACTION_IDS = {
 	deletePermanently: 'source-control.changes.delete-permanently',
 	discard: 'source-control.changes.discard',
 	discardAll: 'source-control.group.discard-all',
+	ignore: 'source-control.changes.ignore',
+	insertPaths: 'source-control.changes.insert-paths',
 	openHeadFile: 'source-control.changes.open-head-file',
 	openInTerminal: 'source-control.repository.open-in-terminal',
 	revealInExplorer: 'source-control.changes.reveal-in-explorer',
+	revealInOS: 'source-control.changes.reveal-in-os',
 	stage: 'source-control.changes.stage',
 	stageAll: 'source-control.group.stage-all',
 	stageAllMerge: 'source-control.group.stage-all-merge',
@@ -112,9 +119,12 @@ interface ScmRowActionCatalog {
 	readonly [SCM_ROW_ACTION_IDS.deletePermanently]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.discard]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.discardAll]: ActionSignature<ScmGroupInput>;
+	readonly [SCM_ROW_ACTION_IDS.ignore]: ActionSignature<ScmChangesInput>;
+	readonly [SCM_ROW_ACTION_IDS.insertPaths]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.openHeadFile]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.openInTerminal]: ActionSignature<ScmRepositoriesInput>;
 	readonly [SCM_ROW_ACTION_IDS.revealInExplorer]: ActionSignature<ScmChangesInput>;
+	readonly [SCM_ROW_ACTION_IDS.revealInOS]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stage]: ActionSignature<ScmChangesInput>;
 	readonly [SCM_ROW_ACTION_IDS.stageAll]: ActionSignature<ScmGroupInput>;
 	readonly [SCM_ROW_ACTION_IDS.stageAllMerge]: ActionSignature<ScmGroupInput>;
@@ -135,9 +145,12 @@ const SCM_ROW_ACTION_TITLES = {
 	[SCM_ROW_ACTION_IDS.deletePermanently]: sourceControlMessages.deletePermanently,
 	[SCM_ROW_ACTION_IDS.discard]: sourceControlMessages.discard,
 	[SCM_ROW_ACTION_IDS.discardAll]: sourceControlMessages.discardAll,
+	[SCM_ROW_ACTION_IDS.ignore]: sourceControlMessages.ignore,
+	[SCM_ROW_ACTION_IDS.insertPaths]: fileExplorerMessages.insertPaths,
 	[SCM_ROW_ACTION_IDS.openHeadFile]: sourceControlMessages.openHeadFile,
 	[SCM_ROW_ACTION_IDS.openInTerminal]: fileExplorerMessages.openInTerminal,
 	[SCM_ROW_ACTION_IDS.revealInExplorer]: fileSearchMessages.revealInExplorer,
+	[SCM_ROW_ACTION_IDS.revealInOS]: fileExplorerMessages.revealInOS,
 	[SCM_ROW_ACTION_IDS.stage]: sourceControlMessages.stage,
 	[SCM_ROW_ACTION_IDS.stageAll]: sourceControlMessages.stageAll,
 	[SCM_ROW_ACTION_IDS.stageAllMerge]: sourceControlMessages.stageAllMerge,
@@ -146,6 +159,16 @@ const SCM_ROW_ACTION_TITLES = {
 	[SCM_ROW_ACTION_IDS.viewChanges]: sourceControlMessages.viewChanges,
 	[SCM_ROW_ACTION_IDS.viewStagedChanges]: sourceControlMessages.viewStagedChanges,
 } as const satisfies Record<ScmRowActionId, MessageDescriptor>;
+
+/** A title with the values its message takes. */
+type ScmRowTitle = MessageDescriptor & {
+	readonly values?: Readonly<Record<string, string>> | undefined;
+};
+
+/** Reveal in File Explorer, as the computer's system calls it. */
+function revealInOSTitle({ system }: DesktopLocalFileHost) {
+	return { ...fileExplorerMessages.revealInOS, values: { system } };
+}
 
 const PATH = z.string().min(1);
 const GROUP = z.enum(SCM_GROUP_IDS);
@@ -270,11 +293,13 @@ function cleanFailure(
 interface ScmBoundCommand {
 	readonly execute: (source: ActionInvocationSource) => ActionExecution;
 	readonly resolve: (source: ActionInvocationSource) => ActionAvailability;
-	readonly title: MessageDescriptor;
+	readonly title: ScmRowTitle;
 }
 
 const CHANGE_ACTIONS = {
 	clean: SCM_ROW_ACTION_IDS.discard,
+	ignore: SCM_ROW_ACTION_IDS.ignore,
+	'insert-paths': SCM_ROW_ACTION_IDS.insertPaths,
 	stage: SCM_ROW_ACTION_IDS.stage,
 	unstage: SCM_ROW_ACTION_IDS.unstage,
 } as const;
@@ -309,13 +334,13 @@ const REPOSITORY_ACTIONS = {
 
 /**
  * The Source Control Action a row command runs. Open File, Open Changes and Accept All run the file
- * overlay's open Action instead, and a worktree's commands the Git menu's. Reveal in File Explorer
- * waits for a desktop bridge and Add to .gitignore for a backend write: until then they have none, so
- * they hide.
+ * overlay's open Action instead, and a worktree's commands the Git menu's.
  */
 function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 	switch (command) {
 		case 'clean':
+		case 'ignore':
+		case 'insert-paths':
 		case 'stage':
 		case 'unstage':
 			return CHANGE_ACTIONS[command];
@@ -337,14 +362,14 @@ function commandActionId(command: ScmRowCommand): ScmRowActionId | null {
 			return SCM_ROW_ACTION_IDS.openHeadFile;
 		case 'reveal-in-explorer':
 			return SCM_ROW_ACTION_IDS.revealInExplorer;
+		case 'reveal-in-os':
+			return SCM_ROW_ACTION_IDS.revealInOS;
 		case 'accept-all-current':
 		case 'accept-all-incoming':
 		case 'delete-worktree':
-		case 'ignore':
 		case 'open-change':
 		case 'open-file':
 		case 'open-worktree':
-		case 'reveal-in-os':
 			return null;
 	}
 }
@@ -486,6 +511,8 @@ function bindRowCommand(
 			return bindOpenFiles(opening, scope, conflicted, title, side);
 		}
 		case 'clean':
+		case 'ignore':
+		case 'insert-paths':
 		case 'stage':
 		case 'unstage':
 			return target.kind === 'changes' && target.changes.length > 0
@@ -557,15 +584,23 @@ function bindRowCommand(
 				? null
 				: bound(SCM_ROW_ACTION_IDS.revealInExplorer, { changes: [first] });
 		}
-		default:
-			return null;
+		case 'reveal-in-os': {
+			const [first] = target.kind === 'changes' ? target.changes : [];
+			const localFileHost = opening.shown()?.localFileHost ?? null;
+			return first === undefined || localFileHost === null
+				? null
+				: {
+						...bound(SCM_ROW_ACTION_IDS.revealInOS, { changes: [first] }),
+						title: revealInOSTitle(localFileHost),
+					};
+		}
 	}
 }
 
 /** A row command as a button or menu row shows it. */
 interface ScmResolvedRowCommand {
 	readonly disabled: boolean;
-	readonly title: MessageDescriptor;
+	readonly title: ScmRowTitle;
 }
 
 /** What the view's rows run: their inline buttons and context menu rows. */
@@ -642,6 +677,8 @@ function rowCommands(
 interface ScmRowActionsOptions {
 	readonly gitSessions: SourceControlGitSessions;
 	readonly intl: IntlShape;
+	/** This computer's file manager; null where it cannot show the Workspace's files. */
+	readonly localFileHost: DesktopLocalFileHost | null;
 	readonly model: SourceControlModel;
 	readonly notifications: SourceControlNotifications;
 	readonly questions: SourceControlQuestions;
@@ -649,6 +686,7 @@ interface ScmRowActionsOptions {
 	readonly revealInExplorer: (resource: FileResource) => void;
 	readonly session: FileWorkspaceSession;
 	readonly terminals: SourceControlTerminals;
+	readonly textFiles: SourceControlTextFiles;
 }
 
 function registerRowActions(
@@ -657,7 +695,8 @@ function registerRowActions(
 	scope: ActionScope,
 	options: ScmRowActionsOptions,
 ): ActionDisposable {
-	const { gitSessions, intl, model, notifications, session, terminals } = options;
+	const { gitSessions, intl, localFileHost, model, notifications, session, terminals, textFiles } =
+		options;
 	const { paths: runPaths, settle } = scmGitRun(options);
 	let registered = true;
 	/** What each open or answered question asked about, by its execution's input. */
@@ -864,6 +903,44 @@ function registerRowActions(
 		return isFilePathWithin(path, root.path, rules)
 			? { key: filePathKey(path, rules), path }
 			: null;
+	};
+
+	/** Adds a line for each file to its repository's `.gitignore`, whose tab shows it. */
+	const ignore = (
+		context: ActionExecutionContext,
+		changes: readonly ScmCurrentChange[],
+	): Promise<ActionResult<void>> | ActionResult<void> => {
+		const { rules } = model.state;
+		if (changes.length === 0 || rules === null) return UNCHANGED;
+		context.markCommitted();
+		return kept(async () => {
+			let written = true;
+			for (const [repository, paths] of pathsByRepository(changes)) {
+				const path = filePathChild(repository, '.gitignore', rules);
+				const result = await textFiles.appendLines(context, {
+					lines: paths.map((each) => scmIgnoreLine(each, repository, rules)),
+					resource: { key: filePathKey(path, rules), path },
+					rules,
+					workspaceId: session.workspaceId,
+				});
+				if (result.kind === 'error') return settle(result.error);
+				written = written && result.value;
+				// VS Code's Git lists the repository's changes again after each of its operations.
+				if (result.value) void session.git.refresh(repository, context.signal);
+			}
+			return written ? COMPLETED : UNCHANGED;
+		});
+	};
+
+	/** The changes' paths, for the shell of the machine that holds them; null before its rules come. */
+	const terminalPaths = ({ changes }: ScmChangesInput) => {
+		const { rules } = model.state;
+		if (rules === null) return null;
+		const paths = changes.flatMap((change) => currentResource(options, change)?.path ?? []);
+		return {
+			paths: [...new Set(paths)],
+			platform: rules.os === 'windows' ? 'windows' : 'posix',
+		} as const;
 	};
 
 	const discardPlan = ({ changes }: ScmChangesInput) => currentChanges(changes, 'workingTree');
@@ -1102,6 +1179,77 @@ function registerRowActions(
 				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.revealInExplorer],
 			}),
 		),
+		...(localFileHost === null
+			? []
+			: [
+					typed.register(
+						scope,
+						defineAction({
+							category: SCM_VIEW_CATEGORY,
+							execution: OPEN_EXECUTION,
+							getAvailability: () => ENABLED,
+							handler: {
+								execute: (context, { changes: [first] }) => {
+									const path =
+										first === undefined ? undefined : currentResource(options, first)?.path;
+									if (path === undefined) return STALE;
+									context.markCommitted();
+									localFileHost.reveal(path);
+									return COMPLETED;
+								},
+							},
+							// VS Code parity: git.revealFileInOS, which acts on the row its menu is for.
+							id: SCM_ROW_ACTION_IDS.revealInOS,
+							input: CHANGES_INPUT,
+							title: revealInOSTitle(localFileHost),
+						}),
+					),
+				]),
+		typed.register(
+			scope,
+			defineAction({
+				category: SCM_VIEW_CATEGORY,
+				execution: OPEN_EXECUTION,
+				getAvailability: (_context, input) => {
+					const paths = terminalPaths(input);
+					return paths === null || paths.paths.length === 0
+						? HIDDEN
+						: terminals.insertPathsAvailability(paths);
+				},
+				handler: {
+					// As a drop of the rows on the current terminal types their paths.
+					execute: (context, input) => {
+						const paths = terminalPaths(input);
+						if (paths === null || paths.paths.length === 0) return STALE;
+						context.markCommitted();
+						return terminals.insertPaths(context, paths);
+					},
+				},
+				// Orchbee's own, as the Explorer's and Search's.
+				id: SCM_ROW_ACTION_IDS.insertPaths,
+				input: CHANGES_INPUT,
+				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.insertPaths],
+			}),
+		),
+		typed.register(
+			scope,
+			defineAction({
+				category: SCM_GIT_CATEGORY,
+				execution: CHANGES_EXECUTION,
+				getAvailability: (_context, { changes }) =>
+					shownWhen(
+						session.capabilities.has('files-edit') &&
+							changes.some(({ group }) => group === 'workingTree'),
+					),
+				handler: {
+					execute: (context, { changes }) => ignore(context, currentChanges(changes, 'workingTree')),
+				},
+				// VS Code parity: git.ignore.
+				id: SCM_ROW_ACTION_IDS.ignore,
+				input: CHANGES_INPUT,
+				title: SCM_ROW_ACTION_TITLES[SCM_ROW_ACTION_IDS.ignore],
+			}),
+		),
 		typed.register(
 			scope,
 			defineAction({
@@ -1221,7 +1369,9 @@ interface ScmRowActions {
 /**
  * The Actions behind the rows' inline buttons and context menus: VS Code's Stage, Unstage and
  * Discard Changes for files, their All variants for a group, View Changes and View Staged Changes,
- * Open File (HEAD), Collapse All in tree view, and Close Repository with Close Other Repositories.
+ * Open File (HEAD), Add to .gitignore, Reveal in File Explorer and Reveal in Explorer View, Collapse
+ * All in tree view, and Close Repository with Close Other Repositories; and Orchbee's Insert Path
+ * into Terminal.
  * Discarding asks VS Code's question first; its untracked files go to the trash of the machine
  * holding them, and those the trash refuses are offered for permanent deletion, as VS Code Git
  * offers. Each Action runs on the changes as they stand when it runs, and a question runs only on

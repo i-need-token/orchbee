@@ -6,7 +6,12 @@ import { ViewProgress } from '@orchbee/ui/components';
 import * as React from 'react';
 import type { Ref } from 'react';
 
-import type { FileRecordStorage, FileResource, FileWorkspaceSession } from '../file-session';
+import type {
+	DesktopLocalFileHost,
+	FileRecordStorage,
+	FileResource,
+	FileWorkspaceSession,
+} from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
 import { ViewSectionSash, ViewSectionTool } from '../view-section';
 import { VirtualTree, type VirtualTreeOpenEvent, type VirtualTreeRow } from '../virtual-tree';
@@ -53,6 +58,7 @@ import type {
 	SourceControlQuestions,
 	SourceControlQuickInput,
 	SourceControlTerminals,
+	SourceControlTextFiles,
 	SourceControlUnsavedFiles,
 	SourceControlWorktrees,
 } from './types/source-control-ports';
@@ -68,6 +74,8 @@ interface SourceControlProps {
 	readonly actionScope: ActionScope;
 	/** The sessions whose Git asks this window, which operations keep while they run. */
 	readonly gitSessions: SourceControlGitSessions;
+	/** This computer's file manager, where a file's row reveals it; null where it cannot. */
+	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Where Git failures and VS Code's other Git messages are told. */
 	readonly notifications: SourceControlNotifications;
 	/** Opens a page in the person's browser; absent where no external browser port is wired. */
@@ -90,8 +98,10 @@ interface SourceControlProps {
 	readonly shown: boolean;
 	/** Where the view mode, sort and sections are saved between runs; without it they are not. */
 	readonly storage?: FileRecordStorage | undefined;
-	/** Where a repository's Open in Integrated Terminal opens a Tab. */
+	/** Where a repository's Open in Integrated Terminal opens a Tab, and a file's row types its path. */
 	readonly terminals: SourceControlTerminals;
+	/** Where Add to .gitignore writes. */
+	readonly textFiles: SourceControlTextFiles;
 	/** The files whose text is not on disk, which a stash and a commit ask about. */
 	readonly unsavedFiles: SourceControlUnsavedFiles;
 	/** Orchbee's worktree flows; null where the Workspace's machine has none. */
@@ -181,6 +191,7 @@ export function SourceControl({
 	actionScope,
 	activeFile,
 	gitSessions,
+	localFileHost,
 	notifications,
 	openExternal,
 	platform,
@@ -193,6 +204,7 @@ export function SourceControl({
 	shown,
 	storage,
 	terminals,
+	textFiles,
 	unsavedFiles,
 	worktrees,
 }: SourceControlProps): React.ReactNode {
@@ -218,6 +230,7 @@ export function SourceControl({
 	});
 	const rowCommands = useScmRowActions({
 		gitSessions,
+		localFileHost,
 		model,
 		notifications,
 		questions,
@@ -226,6 +239,7 @@ export function SourceControl({
 		scope,
 		session,
 		terminals,
+		textFiles,
 	});
 	const gitCommands = useScmGitActions({
 		gitSessions,
@@ -250,7 +264,13 @@ export function SourceControl({
 			commands.gitOutput(),
 		];
 	});
-	const menus = useScmMenuGroups({ commands, gitMenu, model, rowCommands });
+	const menus = useScmMenuGroups({
+		commands,
+		gitMenu,
+		model,
+		revealsInOS: localFileHost !== null,
+		rowCommands,
+	});
 	const repositoriesMenu = useScmTreeMenu(repositoriesTree);
 	const changesMenu = useScmTreeMenu(changesTree);
 	const { resize, sections, toggle } = useScmSections(storage);

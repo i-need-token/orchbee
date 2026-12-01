@@ -636,6 +636,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.group.workingTree',
 		'Group of changes in the working tree, untracked files included.',
 	),
+	ignore: message(
+		'sourceControl.actions.ignore',
+		'Action that adds changed files to their repository’s .gitignore, as VS Code’s Add to .gitignore.',
+	),
 	inputPlaceholder: message(
 		'sourceControl.input.placeholder',
 		"Placeholder of a repository's commit input, as VS Code words it; key is the Accept Input shortcut, branch the current branch or commit.",

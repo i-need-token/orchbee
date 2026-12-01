@@ -42,6 +42,7 @@ export const enUSSourceControlMessages = {
 	'sourceControl.actions.graphReferencePicker': 'History Item Reference Picker',
 	'sourceControl.actions.graphRepositoryPicker': 'Repository Picker',
 	'sourceControl.actions.graphRevealCurrent': 'Go to Current History Item',
+	'sourceControl.actions.ignore': 'Add to .gitignore',
 	'sourceControl.actions.merge': 'Merge…',
 	'sourceControl.actions.more': 'More Actions…',
 	'sourceControl.actions.openChange': 'Open Changes',
