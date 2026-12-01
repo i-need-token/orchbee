@@ -84,6 +84,7 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.multiDiff.openDiff': 'Open Diff',
 	'codeEditor.placeholder.binary':
 		'The file is not displayed in the text editor because it is either binary or uses an unsupported text encoding.',
+	'codeEditor.placeholder.createFile': 'Create File',
 	'codeEditor.placeholder.directory':
 		'The file is not displayed in the text editor because it is a directory.',
 	'codeEditor.placeholder.failed': 'The editor could not be opened due to an unexpected error.',
@@ -91,8 +92,11 @@ export const enUSCodeEditorMessages = {
 		'The editor could not be opened because the file was not found.',
 	'codeEditor.placeholder.openAnyway': 'Open Anyway',
 	'codeEditor.placeholder.retry': 'Try Again',
+	'codeEditor.placeholder.revealFolder': 'Reveal Folder',
 	'codeEditor.placeholder.tooLarge':
 		'The file is not displayed in the text editor because it is very large.',
+	'codeEditor.placeholder.tooLargeSize':
+		'The file is not displayed in the text editor because it is very large ({size}).',
 	'codeEditor.placeholder.unreadable': 'Unable to read file “{name}” that is too large to open.',
 	'codeEditor.quickDiff.added': 'Added lines',
 	'codeEditor.quickDiff.deleted': 'Removed lines',

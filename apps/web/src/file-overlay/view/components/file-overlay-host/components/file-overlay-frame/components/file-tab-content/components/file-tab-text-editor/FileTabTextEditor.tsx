@@ -12,9 +12,14 @@ import type {
 	CodeEditorTextHandle,
 	loadCodeEditor,
 } from '../../../../../../../../../../code-editor';
-import type { FileResource } from '../../../../../../../../../../file-session';
+import { isFilePathWithin, type FileResource } from '../../../../../../../../../../file-session';
 import type { FileChangeSide } from '../../../../../../../../../file-tab-inputs';
-import { useFileOverlayHostContents } from '../../../../../../contexts/file-overlay-host-store';
+import {
+	useFileOverlayHostChanges,
+	useFileOverlayHostCommands,
+	useFileOverlayHostContents,
+	useFileOverlayHostFocusRequest,
+} from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabQuickDiffVersions } from '../../hooks/useFileTabQuickDiffVersions';
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabGit } from '../file-tab-git/FileTabGit';
@@ -70,6 +75,28 @@ export function FileTabTextEditor({
 		openings?.subscribe ?? subscribeToNothing,
 		() => openings?.selection(tabId) ?? null,
 	);
+	const changes = useFileOverlayHostChanges();
+	const commands = useFileOverlayHostCommands();
+	const focusRequest = useFileOverlayHostFocusRequest();
+	// VS Code opens the file it created as a tab that stays, with the keys.
+	const createFile = useMemoizedFn(() => {
+		void document.createFile().then((there) => {
+			if (!there) return;
+			commands.keepTab(tabId, 'button');
+			focusRequest.ask();
+		});
+	});
+	const place = useSyncExternalStore(
+		changes?.subscribe ?? subscribeToNothing,
+		() => changes?.place() ?? null,
+	);
+	const root = place?.root ?? null;
+	const inExplorer =
+		resource !== null &&
+		place !== null &&
+		root !== null &&
+		isFilePathWithin(resource.path, root, place.rules);
+	const revealFolder = useMemoizedFn(() => commands.revealTab(tabId, 'button'));
 	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
 	const versions = useFileTabQuickDiffVersions(documents, document, resource);
@@ -87,8 +114,10 @@ export function FileTabTextEditor({
 				document={document}
 				name={name}
 				onConflictLens={onConflictLens}
+				onCreateFile={createFile}
 				onHandle={setHandle}
 				onRevealed={onRevealed}
+				onRevealFolder={inExplorer ? revealFolder : undefined}
 				reveal={reveal}
 				runtime={runtime}
 				versions={versions}

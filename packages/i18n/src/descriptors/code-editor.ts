@@ -36,6 +36,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.menu.copy',
 		'Item of the text editor’s context menu that copies the selection.',
 	),
+	createFile: message(
+		'codeEditor.placeholder.createFile',
+		'Button under the message that a file was not found; creates it, empty.',
+	),
 	createFoldingRangeFromSelection: command('codeEditor.commands.createFoldingRangeFromSelection'),
 	cut: message(
 		'codeEditor.menu.cut',
@@ -240,6 +244,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.placeholder.retry',
 		'Button that reads the file again after a failure.',
 	),
+	revealFolder: message(
+		'codeEditor.placeholder.revealFolder',
+		'Button under the message that the path is a directory; selects it in the Explorer.',
+	),
 	searchActions: message(
 		'codeEditor.menu.searchActions',
 		'Last item of the text editor’s context menu, where VS Code shows Command Palette; opens Action search on Actions.',
@@ -292,6 +300,10 @@ export const codeEditorMessages = defineMessages({
 	tooLarge: message(
 		'codeEditor.placeholder.tooLarge',
 		'Shown in place of a file the text editor does not show because it is very large, above an Open Anyway button.',
+	),
+	tooLargeSize: message(
+		'codeEditor.placeholder.tooLargeSize',
+		'Shown in place of the editor for a file larger than the Client opens unasked, above an Open Anyway button; size is the size of the file, such as 62.50MB.',
 	),
 	trimTrailingWhitespace: command('codeEditor.commands.trimTrailingWhitespace'),
 	unfoldAll: command('codeEditor.commands.unfoldAll'),

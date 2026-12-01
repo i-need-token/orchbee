@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { FileContent, FileResult, FileWriteRequest, FileWritten } from '../../file-session';
-import { CodeEditorTextDocument } from '../CodeEditorTextDocument';
+import {
+	CodeEditorTextDocument,
+	type CodeEditorTextDocumentOptions,
+} from '../CodeEditorTextDocument';
 
 class FakeModel {
 	public disposals = 0;
@@ -68,6 +71,7 @@ function textResult(text: string): FileResult<FileContent> {
 
 const TEXT = textResult('hello');
 const BINARY: FileResult<FileContent> = { kind: 'ok', value: { kind: 'binary', version: VERSION } };
+const MISSING: FileResult<FileContent> = { error: { code: 'not-found' }, kind: 'error' };
 const TOO_LARGE: FileResult<FileContent> = { error: { code: 'too-large' }, kind: 'error' };
 
 interface PendingRead {
@@ -77,7 +81,7 @@ interface PendingRead {
 }
 
 /** A document over a read whose answers the test gives, one pending read at a time. */
-function harness() {
+function harness(own?: Pick<CodeEditorTextDocumentOptions<FakeModel>, 'createFile'>) {
 	const reads: PendingRead[] = [];
 	const createModel = vi.fn<(content: { readonly text: string }) => FakeModel>(
 		(content) => new FakeModel(content),
@@ -93,6 +97,7 @@ function harness() {
 				reads.push({ options, resolve, signal });
 			}),
 		updateModel,
+		...own,
 	});
 	return {
 		async answer(result: FileResult<FileContent>): Promise<PendingRead> {
@@ -139,15 +144,34 @@ describe('CodeEditorTextDocument', () => {
 		document.openAnyway();
 		expect(reads.at(-1)?.options).toEqual({ forceText: true, limit: 10 });
 		await answer(TOO_LARGE);
-		expect(document.getState()).toEqual({ kind: 'too-large', lifted: false });
+		expect(document.getState()).toMatchObject({ kind: 'too-large', lifted: false });
 
 		document.openAnyway();
 		expect(reads.at(-1)?.options.limit).toBeGreaterThan(10);
 		await answer(TOO_LARGE);
-		expect(document.getState()).toEqual({ kind: 'too-large', lifted: true });
+		expect(document.getState()).toMatchObject({ kind: 'too-large', lifted: true });
 
 		document.openAnyway();
 		expect(reads).toHaveLength(3);
+	});
+
+	it('creates a missing file once, and reads it unless a change on disk already did', async () => {
+		const created: ((result: FileResult<unknown>) => void)[] = [];
+		const { answer, document, reads } = harness({
+			createFile: () => new Promise((resolve) => created.push(resolve)),
+		});
+		await answer(MISSING);
+		expect(document.creatable).toBe(true);
+
+		const there = document.createFile();
+		expect(await document.createFile()).toBe(false);
+		expect(created).toHaveLength(1);
+		document.reload();
+		await answer(textResult(''));
+		created[0]?.({ kind: 'ok', value: null });
+		expect(await there).toBe(true);
+		expect(reads).toHaveLength(2);
+		expect(document.getState().kind).toBe('text');
 	});
 
 	it('takes a reload into the shown model past every refusal, and keeps the text when it fails', async () => {

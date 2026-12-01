@@ -68,8 +68,11 @@ export type CodeEditorTextDocumentState<Model> =
 	| { readonly error: FileError; readonly kind: 'error' }
 	| { readonly kind: 'loading' }
 	| CodeEditorTextState<Model>
-	/** `lifted` once Open Anyway read past the Client's ceiling and the backend still refused. */
-	| { readonly kind: 'too-large'; readonly lifted: boolean };
+	/**
+	 * `lifted` once Open Anyway read past the Client's ceiling and the backend still refused, and the
+	 * file's size in bytes where it is known.
+	 */
+	| { readonly kind: 'too-large'; readonly lifted: boolean; readonly size: number | null };
 
 /** How a save treats the file on disk. */
 export interface CodeEditorSaveOptions {
@@ -92,6 +95,8 @@ export type CodeEditorSaveOutcome =
 export interface CodeEditorTextDocumentOptions<Model> {
 	/** How the file keeps the text the document shows; without it, as it shows it. */
 	readonly codec?: CodeEditorTextCodec | undefined;
+	/** Creates the file, empty; without it a file that is not found cannot be created. */
+	readonly createFile?: ((signal: AbortSignal) => Promise<FileResult<unknown>>) | undefined;
 	/**
 	 * Creates the model from the text a read decoded; the document disposes of it. Text without a line
 	 * break takes `lineBreak`, or else the machine's.
@@ -126,6 +131,8 @@ export interface CodeEditorTextDocumentOptions<Model> {
 		},
 		signal: AbortSignal,
 	) => Promise<FileResult<FileContent>>;
+	/** The file's size in bytes, null when it cannot tell, for a file too large to read. */
+	readonly size?: ((signal: AbortSignal) => Promise<number | null>) | undefined;
 	/**
 	 * Whether no file holds the text yet, as none holds a new file's until Save As writes one: it is
 	 * never read again, and the encoding chosen for it waits for that file.
@@ -172,6 +179,8 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 	/** The model's edit a disk update is applying, which marks nothing unsaved. */
 	private applying = false;
 	private controller: AbortController | null = null;
+	/** The file is being created. */
+	private creating = false;
 	private disposed = false;
 	/**
 	 * The encoding Reopen with Encoding chose, or Save with Encoding wrote, for content without a byte
@@ -230,6 +239,35 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 	/** Try Again: reads the file again after a failed read. */
 	public retry(): void {
 		if (this.state.kind === 'error') this.load();
+	}
+
+	/** Whether the file was not found and can be created. */
+	public get creatable(): boolean {
+		const { options, state } = this;
+		return (
+			options.createFile !== undefined && state.kind === 'error' && state.error.code === 'not-found'
+		);
+	}
+
+	/**
+	 * Create File: creates the file that was not found, empty, and reads it unless a change on disk
+	 * already did; resolves with whether the file is there. A failure takes the place of the missing
+	 * file's.
+	 */
+	public async createFile(): Promise<boolean> {
+		const { createFile } = this.options;
+		if (createFile === undefined || this.creating || !this.creatable) return false;
+		this.creating = true;
+		const result = await createFile(this.saveController.signal).catch(
+			(): FileResult<unknown> => FAILED_STATE,
+		);
+		this.creating = false;
+		if (this.disposed) return false;
+		const there = result.kind === 'ok' || result.error.code === 'exists';
+		if (this.state.kind !== 'error') return there;
+		if (there) this.load();
+		else this.update(result);
+		return there;
 	}
 
 	/**
@@ -491,13 +529,25 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 			shown === null
 				? { encoding, forceText: this.forceText, limit: this.limit }
 				: { encoding, forceText: true, limit: LIFTED_LIMIT };
+		const answer = (result: FileResult<FileContent>, size: number | null): void =>
+			settle(() => {
+				if (shown === null) return this.settled(result, size);
+				if (this.state !== shown || shown.model.getVersionId() !== edit) return null;
+				return this.reloaded(shown, result);
+			});
 		void this.options.read(options, controller.signal).then(
-			(result) =>
-				settle(() => {
-					if (shown === null) return this.settled(result);
-					if (this.state !== shown || shown.model.getVersionId() !== edit) return null;
-					return this.reloaded(shown, result);
-				}),
+			(result) => {
+				const { size } = this.options;
+				const tooLarge = result.kind === 'error' && result.error.code === 'too-large';
+				if (shown !== null || size === undefined || !tooLarge) {
+					answer(result, null);
+					return;
+				}
+				void size(controller.signal).then(
+					(bytes) => answer(result, bytes),
+					() => answer(result, null),
+				);
+			},
 			() => settle(() => failed),
 		);
 	}
@@ -523,10 +573,13 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		void exists(controller.signal).then(settle, () => settle(null));
 	}
 
-	private settled(result: FileResult<FileContent>): CodeEditorTextDocumentState<Model> {
+	private settled(
+		result: FileResult<FileContent>,
+		size: number | null,
+	): CodeEditorTextDocumentState<Model> {
 		if (result.kind === 'error') {
 			return result.error.code === 'too-large'
-				? { kind: 'too-large', lifted: this.limit === LIFTED_LIMIT }
+				? { kind: 'too-large', lifted: this.limit === LIFTED_LIMIT, size }
 				: { error: result.error, kind: 'error' };
 		}
 		const content = result.value;

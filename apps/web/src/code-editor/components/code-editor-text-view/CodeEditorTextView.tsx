@@ -17,6 +17,8 @@ interface CodeEditorTextViewProps {
 	readonly document: CodeEditorTextDocument<editor.ITextModel>;
 	/** The file's name: the editor's accessible name, and the name a refusal quotes. */
 	readonly name: string;
+	/** Creates the file once it was not found; absent where the view creates none. */
+	readonly onCreateFile?: (() => void) | undefined;
 	/** Hears a press on a lens, by the line its conflict starts on. */
 	readonly onConflictLens?: ((lens: CodeEditorMergeConflictLens, line: number) => void) | undefined;
 	/**
@@ -24,6 +26,8 @@ interface CodeEditorTextViewProps {
 	 * menu on the `contextmenu` events the view lets through.
 	 */
 	readonly onHandle?: ((handle: CodeEditorTextHandle | null) => void) | undefined;
+	/** Shows the path in the Explorer where it turned out a directory; absent where it is not there. */
+	readonly onRevealFolder?: (() => void) | undefined;
 	/** Hears that the editor took `reveal`, by its serial. */
 	readonly onRevealed?: ((serial: number) => void) | undefined;
 	/** Ranges to select once the file shows; null or absent for none. */
@@ -48,8 +52,10 @@ export function CodeEditorTextView({
 	document,
 	name,
 	onConflictLens,
+	onCreateFile,
 	onHandle,
 	onRevealed,
+	onRevealFolder,
 	reveal = null,
 	runtime,
 	versions = null,
@@ -97,7 +103,13 @@ export function CodeEditorTextView({
 	return (
 		<div className={styles['root']} data-slot='code-editor-text-view'>
 			<div className={styles['editor']} hidden={model === null} ref={hostReference} />
-			<CodeEditorDocumentPlaceholder document={document} name={name} state={state} />
+			<CodeEditorDocumentPlaceholder
+				document={document}
+				name={name}
+				onCreateFile={onCreateFile}
+				onRevealFolder={onRevealFolder}
+				state={state}
+			/>
 		</div>
 	);
 }

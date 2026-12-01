@@ -1,5 +1,6 @@
 import {
 	filePathKey,
+	fileRequestId,
 	isFilePathWithin,
 	readFilePathRules,
 	type FileChange,
@@ -608,7 +609,7 @@ export class CodeEditorFileDocuments<
 		read: CodeEditorTextDocumentOptions<Model>['read'],
 		own?: Pick<
 			CodeEditorTextDocumentOptions<Model>,
-			'codec' | 'exists' | 'guessEncoding' | 'untitled' | 'write'
+			'codec' | 'createFile' | 'exists' | 'guessEncoding' | 'size' | 'untitled' | 'write'
 		>,
 		encoding?: string,
 		undoKey?: string,
@@ -616,6 +617,7 @@ export class CodeEditorFileDocuments<
 		const { models } = this.options;
 		return new CodeEditorTextDocument<Model>({
 			codec: own?.codec,
+			createFile: own?.createFile,
 			createModel: (text, held) =>
 				models.create(
 					text,
@@ -628,6 +630,7 @@ export class CodeEditorFileDocuments<
 			guessEncoding: own?.guessEncoding,
 			limit: this.lease?.session.remote === true ? REMOTE_LIMIT : LOCAL_LIMIT,
 			read,
+			size: own?.size,
 			untitled: own?.untitled,
 			updateModel: (model, text) => models.update(model, text),
 			write: own?.write,
@@ -701,7 +704,7 @@ export class CodeEditorFileDocuments<
 	): DocumentEntry<Model> {
 		const lease = this.hold();
 		const file = this.openFile(lease.session, resource, source);
-		const { content, tree } = lease.session;
+		const { content, mutations, tree } = lease.session;
 		const { path } = resource;
 		if (kind === 'image') {
 			const document = new ImagePreviewDocument({
@@ -727,10 +730,13 @@ export class CodeEditorFileDocuments<
 					? {
 							guessEncoding: (signal: AbortSignal) =>
 								file.granted.then(() => content.guessEncoding(path, signal)),
+							size: (signal: AbortSignal) => fileSize(tree, path, signal),
 						}
 					: {}),
 				...(writable
 					? {
+							createFile: (signal: AbortSignal) =>
+								mutations.create({ path, requestId: fileRequestId(), type: 'file' }, signal),
 							exists: (signal: AbortSignal) =>
 								file.granted.then(() => fileExists(tree, path, signal)),
 							write: (request, signal) =>
@@ -873,6 +879,17 @@ async function fileExists(
 	if (item === undefined) return null;
 	if (item.kind === 'entry') return true;
 	return item.error.code === 'not-found' ? false : null;
+}
+
+/** The size of the file at `path`, by its stat; null when the stat cannot tell. */
+async function fileSize(
+	tree: FileTreePort,
+	path: string,
+	signal: AbortSignal,
+): Promise<number | null> {
+	const result = await tree.stat([path], signal);
+	const item = result.kind === 'ok' ? result.value[0] : undefined;
+	return item?.kind === 'entry' ? item.entry.size : null;
 }
 
 /**

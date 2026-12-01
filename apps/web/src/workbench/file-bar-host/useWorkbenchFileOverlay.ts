@@ -283,6 +283,7 @@ type FileOverlayTabActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
+	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer
 	| typeof WORKBENCH_ACTION_IDS.selectFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.unpinFileOverlayTab;
 
@@ -549,6 +550,8 @@ export function useWorkbenchFileOverlay({
 				invokeTabAction(WORKBENCH_ACTION_IDS.keepFileOverlayTab, tabId, source),
 			moveTab,
 			newUntitledFile: invokeNewUntitledFile,
+			revealTab: (tabId, source) =>
+				invokeTabAction(WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer, tabId, source),
 			rowMenu,
 			saveTab,
 			selectTab: (tabId, source) =>

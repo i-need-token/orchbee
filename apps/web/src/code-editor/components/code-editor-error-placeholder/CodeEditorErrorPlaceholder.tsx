@@ -1,4 +1,4 @@
-import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { codeEditorMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
 import type { FileError } from '../../../file-session';
@@ -6,22 +6,30 @@ import { CodeEditorPlaceholder } from '../code-editor-placeholder/CodeEditorPlac
 
 interface CodeEditorErrorPlaceholderProps {
 	readonly error: FileError;
+	/** Creates a file that was not found; absent where it cannot be created. */
+	readonly onCreateFile?: (() => void) | undefined;
 	readonly onRetry: () => void;
+	/** Shows a directory in the Explorer; absent where the Explorer does not show it. */
+	readonly onRevealFolder?: (() => void) | undefined;
 }
 
 /**
- * VS Code's placeholder for a file that failed to open: a missing file or a directory says so, and
- * any other failure offers Try Again.
+ * VS Code's placeholder for a file that failed to open: a missing file offers Create File, a
+ * directory Reveal Folder, and any other failure Try Again.
  */
 export function CodeEditorErrorPlaceholder({
 	error,
+	onCreateFile,
 	onRetry,
+	onRevealFolder,
 }: CodeEditorErrorPlaceholderProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const offered = (run: (() => void) | undefined, label: MessageDescriptor) =>
+		run === undefined ? [] : [{ label: intl.formatMessage(label), run }];
 	if (error.code === 'not-found') {
 		return (
 			<CodeEditorPlaceholder
-				actions={[]}
+				actions={offered(onCreateFile, codeEditorMessages.createFile)}
 				message={intl.formatMessage(codeEditorMessages.notFound)}
 			/>
 		);
@@ -29,7 +37,7 @@ export function CodeEditorErrorPlaceholder({
 	if (error.code === 'is-directory') {
 		return (
 			<CodeEditorPlaceholder
-				actions={[]}
+				actions={offered(onRevealFolder, codeEditorMessages.revealFolder)}
 				message={intl.formatMessage(codeEditorMessages.directory)}
 			/>
 		);

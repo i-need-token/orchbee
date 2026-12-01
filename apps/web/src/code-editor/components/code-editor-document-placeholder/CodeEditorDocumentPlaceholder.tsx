@@ -2,14 +2,19 @@ import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
 import type { CodeEditorTextDocumentState } from '../../CodeEditorTextDocument';
+import { fileSizeText } from '../../fileSizeText';
 import { CodeEditorErrorPlaceholder } from '../code-editor-error-placeholder/CodeEditorErrorPlaceholder';
 import { CodeEditorPlaceholder } from '../code-editor-placeholder/CodeEditorPlaceholder';
 
 interface CodeEditorDocumentPlaceholderProps {
 	/** The document's own recoveries, which the placeholder's buttons run. */
-	readonly document: { openAnyway(): void; retry(): void };
+	readonly document: { readonly creatable: boolean; openAnyway(): void; retry(): void };
 	/** The file's name, which a refusal quotes. */
 	readonly name: string;
+	/** Creates a file that was not found; absent where the view creates none. */
+	readonly onCreateFile?: (() => void) | undefined;
+	/** Shows a directory in the Explorer; absent where the Explorer does not show it. */
+	readonly onRevealFolder?: (() => void) | undefined;
 	readonly state: CodeEditorTextDocumentState<unknown>;
 }
 
@@ -20,6 +25,8 @@ interface CodeEditorDocumentPlaceholderProps {
 export function CodeEditorDocumentPlaceholder({
 	document,
 	name,
+	onCreateFile,
+	onRevealFolder,
 	state,
 }: CodeEditorDocumentPlaceholderProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -47,10 +54,23 @@ export function CodeEditorDocumentPlaceholder({
 			) : (
 				<CodeEditorPlaceholder
 					actions={[openAnyway]}
-					message={intl.formatMessage(codeEditorMessages.tooLarge)}
+					message={
+						state.size === null
+							? intl.formatMessage(codeEditorMessages.tooLarge)
+							: intl.formatMessage(codeEditorMessages.tooLargeSize, {
+									size: fileSizeText(intl, state.size),
+								})
+					}
 				/>
 			);
 		case 'error':
-			return <CodeEditorErrorPlaceholder error={state.error} onRetry={() => document.retry()} />;
+			return (
+				<CodeEditorErrorPlaceholder
+					error={state.error}
+					onCreateFile={document.creatable ? onCreateFile : undefined}
+					onRetry={() => document.retry()}
+					onRevealFolder={onRevealFolder}
+				/>
+			);
 	}
 }
