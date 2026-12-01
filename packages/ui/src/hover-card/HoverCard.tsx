@@ -1,7 +1,8 @@
 import { PreviewCard } from '@base-ui/react/preview-card';
-import { useRef, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
+import { useRef, type FocusEvent, type ReactNode } from 'react';
 
 import type { HoverCardHandle } from './createHoverCardHandle';
+import { keepFocusFromButtons } from './utils/keepFocusFromButtons';
 import styles from './HoverCard.module.css';
 
 /** The space between the card and its trigger, in pixels. */
@@ -14,13 +15,6 @@ interface HoverCardProps<Payload> {
 	readonly handle: HoverCardHandle<Payload>;
 	/** The side of the trigger the card shows on while there is room. */
 	readonly side: 'bottom' | 'left' | 'right' | 'top';
-}
-
-/** A press on one of the card's buttons leaves the keys, which would go with the button. */
-function keepFocus(event: MouseEvent): void {
-	if (event.target instanceof Element && event.target.closest('button') !== null) {
-		event.preventDefault();
-	}
 }
 
 /**
@@ -57,7 +51,7 @@ export function HoverCard<Payload>({ children, handle, side }: HoverCardProps<Pa
 								className={styles['popup']}
 								data-slot='hover-card'
 								onFocus={onFocus}
-								onMouseDown={keepFocus}
+								onMouseDown={keepFocusFromButtons}
 								ref={popupReference}
 							>
 								{children(payload)}

@@ -1,0 +1,17 @@
+.positioner {
+	composes: positioner from '../hover-card/HoverCard.module.css';
+}
+
+.popup {
+	composes: popup from '../hover-card/HoverCard.module.css';
+}
+
+/* Text keeps the pointer on the rows beneath it, as VS Code's hover over a label goes when left. */
+.positioner[data-kind='text'] {
+	pointer-events: none;
+}
+
+.popup[data-kind='text'] {
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	white-space: pre-wrap;
+}

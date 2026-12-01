@@ -1,6 +1,7 @@
+export { AnchoredHoverCard } from '../anchored-hover-card';
+export type { HoverCardAnchor } from '../anchored-hover-card';
 export { holdDragCursor } from '../drag-cursor';
 export { createHoverCardHandle, HoverCard } from '../hover-card';
-export type { HoverCardHandle } from '../hover-card';
 export { HoverCardTrigger } from '../hover-card-trigger';
 export { MenuSearch } from '../menu-search';
 export { ProductIcon } from '../product-icon';
