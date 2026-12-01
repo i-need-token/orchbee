@@ -37,6 +37,7 @@
  * tab right-clicked, or the active tab for the title actions.
  */
 type VSCodeContextKey =
+	| 'activeEditorAvailableEditorIds'
 	| 'activeEditorCannotClose'
 	| 'activeEditorIsDirty'
 	| 'activeEditorIsLastInGroup'
@@ -194,9 +195,10 @@ export const VSCODE_EDITOR_TITLE_CONTEXT: readonly VSCodeMenuItem[] = [
 	{
 		command: 'workbench.action.reopenWithEditor',
 		group: '1_open',
-		orchbee: { kind: 'excluded', reason: 'A file opens in one editor only' },
+		orchbee: { action: 'file-overlay.tab.reopen-with', kind: 'offered' },
 		order: 10,
 		title: 'Reopen Editor With...',
+		when: { key: 'activeEditorAvailableEditorIds' },
 	},
 	{
 		command: 'workbench.action.browser.duplicateTab',

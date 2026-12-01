@@ -451,6 +451,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.reopenClosedEditor',
 		'Action that opens again the file overlay tabs closed last, together if they closed together. VS Code calls a file open in a tab an editor.',
 	),
+	reopenWith: message(
+		'fileOverlay.actions.reopenWith',
+		'Action and tab menu item that asks which editor shows the tab’s file from then on, as VS Code names it.',
+	),
 	resizeAllDiffs: message(
 		'fileOverlay.actions.resizeAllDiffs',
 		'Checked item of a multi-diff tab’s More Actions: dragging the divider between one file’s sides moves every file’s.',

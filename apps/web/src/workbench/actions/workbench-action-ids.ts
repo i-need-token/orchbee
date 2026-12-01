@@ -134,6 +134,7 @@ export const WORKBENCH_ACTION_IDS = {
 	quickOpenLeastRecentFileOverlayTab: 'file-overlay.tab.quick-open-least-recent',
 	quickOpenPreviousFileOverlayTab: 'file-overlay.tab.quick-open-previous',
 	reopenFileOverlayTab: 'file-overlay.tab.reopen',
+	reopenFileOverlayTabWith: 'file-overlay.tab.reopen-with',
 	revealFileOverlayTabInExplorer: 'file-overlay.tab.reveal-in-explorer',
 	revealFileOverlayTabInOS: 'file-overlay.tab.reveal-in-os',
 	revertFileOverlayTab: 'file-overlay.tab.revert',
@@ -495,6 +496,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.quickOpenLeastRecentFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.quickOpenPreviousFileOverlayTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.reopenFileOverlayTab]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.reopenFileOverlayTabWith]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.revertFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;

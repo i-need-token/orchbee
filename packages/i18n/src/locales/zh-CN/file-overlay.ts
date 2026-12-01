@@ -48,6 +48,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.actions.quickOpenLeastRecentlyUsedEditor': '快速打开最近使用频率最低的编辑器',
 	'fileOverlay.actions.quickOpenPreviousRecentlyUsedEditor': '快速打开上一个最近使用过的编辑器',
 	'fileOverlay.actions.reopenClosedEditor': '重新打开已关闭的编辑器',
+	'fileOverlay.actions.reopenWith': '重新打开编辑器的方式...',
 	'fileOverlay.actions.resizeAllDiffs': '一起调整所有差异的大小',
 	'fileOverlay.actions.restore': '还原',
 	'fileOverlay.actions.retry': '重试',

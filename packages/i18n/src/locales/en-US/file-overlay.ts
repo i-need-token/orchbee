@@ -47,6 +47,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.actions.quickOpenPreviousRecentlyUsedEditor':
 		'Quick Open Previous Recently Used Editor',
 	'fileOverlay.actions.reopenClosedEditor': 'Reopen Closed Editor',
+	'fileOverlay.actions.reopenWith': 'Reopen Editor With...',
 	'fileOverlay.actions.resizeAllDiffs': 'Resize All Diffs Together',
 	'fileOverlay.actions.restore': 'Restore',
 	'fileOverlay.actions.retry': 'Try Again',

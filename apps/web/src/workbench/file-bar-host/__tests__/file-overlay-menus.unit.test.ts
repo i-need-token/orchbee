@@ -17,6 +17,7 @@ import { FileSessionRegistry, MemoryFileSessionPort } from '../../../file-sessio
 import { registerWorkbenchFileComparisonActions } from '../registerWorkbenchFileComparisonActions';
 import { registerWorkbenchFileOverlayActions } from '../registerWorkbenchFileOverlayActions';
 import { registerWorkbenchFileTabPathActions } from '../registerWorkbenchFileTabPathActions';
+import { registerWorkbenchReopenWithAction } from '../registerWorkbenchReopenWithAction';
 import {
 	WORKBENCH_ACTION_IDS,
 	workbenchFileOverlayTabInput,
@@ -122,6 +123,7 @@ function holds(condition: VSCodeCondition | undefined, facts: TabFacts): boolean
 			return !facts.preview;
 		case 'activeEditorIsPinned':
 			return facts.sticky;
+		case 'activeEditorAvailableEditorIds':
 		case 'config.workbench.editor.enablePreview':
 		case 'editorTabsVisible':
 		case 'isFileSystemResource':
@@ -188,6 +190,13 @@ function createHarness() {
 	};
 	registerWorkbenchFileComparisonActions({
 		comparisons,
+		scope,
+		tabOf,
+		typedRuntime,
+		workspaceId: WORKSPACE_ID,
+	});
+	registerWorkbenchReopenWithAction({
+		reopen: () => Promise.resolve({ kind: 'cancelled' }),
 		scope,
 		tabOf,
 		typedRuntime,

@@ -1,13 +1,18 @@
-import type { ActionResult, ActionScope } from '@orchbee/actions';
+import type { ActionExecutionContext, ActionResult, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileBarFileEditors } from '../../file-bar';
 import type { FileOverlayStore, FileTabContents } from '../../file-overlay';
+import type { FileResource } from '../../file-session';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import { pickFileEditor } from './pickFileEditor';
 import { registerWorkbenchFileComparisonActions } from './registerWorkbenchFileComparisonActions';
+import {
+	registerWorkbenchReopenWithAction,
+	type WorkbenchReopenedTab,
+} from './registerWorkbenchReopenWithAction';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import { WorkbenchFileComparisons } from './WorkbenchFileComparisons';
 
@@ -19,7 +24,7 @@ interface UseWorkbenchFileEditorsOptions {
 		WorkbenchFileOverlayView,
 		'openFile' | 'typedRuntime' | 'workspaceTabs'
 	>;
-	/** Where Open With lists the editors. */
+	/** Where Open With and Reopen Editor With list the editors. */
 	readonly quickInput: WorkbenchQuickInputSessions;
 	readonly workspaceId: string | null;
 }
@@ -28,9 +33,17 @@ type OpenWith = Parameters<FileBarFileEditors['openWith']>;
 
 const CANCELLED: ActionResult<void> = { kind: 'cancelled' };
 
+/** How an open names the editor that shows its file. */
+function shownIn(editor: NonNullable<Awaited<ReturnType<typeof pickFileEditor>>>['editor']) {
+	return editor === 'markdown-preview'
+		? ({ asMarkdownPreview: { fragment: null } } as const)
+		: ({ editor } as const);
+}
+
 /**
- * The window's comparisons of two files, which the Explorer and the shown overlay's tabs open, and
- * Open With, which the Explorer opens a file in an editor of the person's choice with.
+ * The window's comparisons of two files, which the Explorer and the shown overlay's tabs open, and Open
+ * With and Reopen Editor With, which the Explorer opens a file and a tab shows its own in an editor of
+ * the person's choice with.
  */
 export function useWorkbenchFileEditors({
 	actionScope,
@@ -48,27 +61,8 @@ export function useWorkbenchFileEditors({
 	const [comparisons] = React.useState(
 		() => new WorkbenchFileComparisons({ openFile, readIntl, tabsOf }),
 	);
-	const { typedRuntime } = fileOverlay;
-	React.useEffect(() => {
-		if (workspaceId === null) return undefined;
-		const { state } = tabsOf(workspaceId).store;
-		const registrations = registerWorkbenchFileComparisonActions({
-			comparisons,
-			scope: actionScope,
-			tabOf: (id) => {
-				const { activeId, tabs } = state.getState().tabs;
-				return tabs.find((tab) => tab.id === (id ?? activeId));
-			},
-			typedRuntime,
-			workspaceId,
-		});
-		return () => {
-			for (const registration of registrations) registration.dispose();
-		};
-	}, [actionScope, comparisons, tabsOf, typedRuntime, workspaceId]);
-	const openWith = useMemoizedFn(async (...[context, id, resource]: OpenWith) => {
+	const pickEditor = useMemoizedFn((id: string, resource: FileResource, signal: AbortSignal) => {
 		const { store } = tabsOf(id);
-		const contents = contentsOf(id, store);
 		// VS Code's active editor of a file is the first of its group that shows the file itself.
 		const shown = store.state
 			.getState()
@@ -77,19 +71,22 @@ export function useWorkbenchFileEditors({
 					(input.kind === 'file' || input.kind === 'search-file') &&
 					input.resource.key === resource.key,
 			);
-		const picked = await pickFileEditor({
-			activeEditor: shown === undefined ? null : (contents?.editorOf(shown) ?? null),
+		return pickFileEditor({
+			activeEditor: shown === undefined ? null : (contentsOf(id, store)?.editorOf(shown) ?? null),
 			intl,
 			path: resource.path,
 			quickInput,
-			signal: context.signal,
+			signal,
 		});
+	});
+	const openWith = useMemoizedFn(async (...[context, id, resource]: OpenWith) => {
+		const picked = await pickEditor(id, resource, context.signal);
 		if (picked === null) return CANCELLED;
 		context.markCommitted();
 		const { editor, inBackground } = picked;
 		return openFile(
 			{
-				...(editor === 'markdown-preview' ? { asMarkdownPreview: { fragment: null } } : { editor }),
+				...shownIn(editor),
 				focus: !inBackground,
 				preview: true,
 				resource,
@@ -98,6 +95,62 @@ export function useWorkbenchFileEditors({
 			{ scope: actionScope, source: 'programmatic' },
 		).completion;
 	});
+	const reopenWith = useMemoizedFn(
+		async (
+			context: ActionExecutionContext,
+			id: string,
+			{ id: tabId, input: { kind, resource } }: WorkbenchReopenedTab,
+			signal: AbortSignal,
+		): Promise<ActionResult<void>> => {
+			const picked = await pickEditor(id, resource, signal);
+			if (picked === null) return CANCELLED;
+			context.markCommitted();
+			const { dispatch, store } = tabsOf(id);
+			const { activeId, previewId } = store.state.getState().tabs;
+			const { editor } = picked;
+			const result = await openFile(
+				{
+					...shownIn(editor),
+					before: tabId,
+					focus: true,
+					// VS Code keeps the tab unless it was an active preview.
+					preview: tabId === activeId && tabId === previewId,
+					resource,
+					workspaceId: id,
+				},
+				{ scope: actionScope, source: 'programmatic' },
+			).completion;
+			// A search editor is a tab of its own, whose file's other editors share one.
+			if ((editor === 'search-editor') !== (kind === 'search-file')) {
+				dispatch({ target: { ids: [tabId], kind: 'tabs' }, type: 'close-requested' });
+			}
+			return result;
+		},
+	);
+	const { typedRuntime } = fileOverlay;
+	React.useEffect(() => {
+		if (workspaceId === null) return undefined;
+		const { state } = tabsOf(workspaceId).store;
+		const shown = {
+			scope: actionScope,
+			tabOf: (id: string | undefined) => {
+				const { activeId, tabs } = state.getState().tabs;
+				return tabs.find((tab) => tab.id === (id ?? activeId));
+			},
+			typedRuntime,
+			workspaceId,
+		};
+		const registrations = [
+			...registerWorkbenchFileComparisonActions({ ...shown, comparisons }),
+			registerWorkbenchReopenWithAction({
+				...shown,
+				reopen: (context, tab, signal) => reopenWith(context, workspaceId, tab, signal),
+			}),
+		];
+		return () => {
+			for (const registration of registrations) registration.dispose();
+		};
+	}, [actionScope, comparisons, reopenWith, tabsOf, typedRuntime, workspaceId]);
 	return React.useMemo<FileBarFileEditors>(() => {
 		const invocation = { scope: actionScope, source: 'programmatic' } as const;
 		return {

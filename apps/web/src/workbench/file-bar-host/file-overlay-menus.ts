@@ -34,6 +34,7 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.openFileOverlayTabPreview
 	| typeof WORKBENCH_ACTION_IDS.pinFileOverlayTab
+	| typeof WORKBENCH_ACTION_IDS.reopenFileOverlayTabWith
 	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInExplorer
 	| typeof WORKBENCH_ACTION_IDS.revealFileOverlayTabInOS
 	| typeof WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges
@@ -163,6 +164,11 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 			{
 				actionId: WORKBENCH_ACTION_IDS.openFileOverlayTabPreview,
 				label: markdownPreviewMessages.openPreview,
+				target: 'tab',
+			},
+			{
+				actionId: WORKBENCH_ACTION_IDS.reopenFileOverlayTabWith,
+				label: fileOverlayMessages.reopenWith,
 				target: 'tab',
 			},
 		],
