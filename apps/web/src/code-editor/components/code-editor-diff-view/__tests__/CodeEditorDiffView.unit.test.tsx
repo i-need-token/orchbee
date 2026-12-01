@@ -5,6 +5,7 @@ import { act, createElement, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { MonacoEmitter } from '../../../__tests__/MonacoEmitter';
 import { CodeEditorTextDocument } from '../../../CodeEditorTextDocument';
 import { CodeEditorViewStates } from '../../../CodeEditorViewStates';
 import type { editor } from '../../../monaco-entry';
@@ -25,6 +26,8 @@ afterAll(() => {
 });
 
 class FakeModel {
+	private readonly disposal = new MonacoEmitter();
+
 	public getAlternativeVersionId(): number {
 		return 1;
 	}
@@ -45,17 +48,8 @@ class FakeModel {
 		return { dispose: () => undefined };
 	}
 
-	/**
-	 * The listeners in the order they were added, delivered as Monaco's emitters deliver them: from
-	 * the list as it stood, skipping one removed meanwhile, except that removing the only one left
-	 * forgets the list without clearing its place, so a delivery under way still calls it.
-	 */
-	private listeners: ((() => void) | null)[] = [];
-	private size = 0;
-
 	public dispose(): void {
-		const delivered = this.listeners;
-		for (const listener of delivered) listener?.();
+		this.disposal.fire();
 	}
 
 	public getLanguageId(): string {
@@ -67,22 +61,7 @@ class FakeModel {
 	}
 
 	public onWillDispose(listener: () => void): { dispose(): void } {
-		const entry = (): void => listener();
-		this.listeners.push(entry);
-		this.size += 1;
-		let removed = false;
-		return {
-			dispose: () => {
-				if (removed) return;
-				removed = true;
-				this.size -= 1;
-				if (this.size === 0) {
-					this.listeners = [];
-					return;
-				}
-				this.listeners[this.listeners.indexOf(entry)] = null;
-			},
-		};
+		return this.disposal.subscribe(listener);
 	}
 }
 

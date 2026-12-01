@@ -87,8 +87,10 @@ export class CodeEditorMultiDiffModels {
 		const diff = this.held.get(key);
 		if (diff === undefined) return;
 		this.held.delete(key);
-		for (const watch of diff.watches) watch.dispose();
+		// The editor lets go first: Monaco's emitter still calls the only listener left once it is removed
+		// while the emitter delivers, which without these watches is the editor's own.
 		if (diff.shownIn !== null) this.release(diff.shownIn);
+		for (const watch of diff.watches) watch.dispose();
 		diff.viewModel.dispose();
 	}
 }
