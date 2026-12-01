@@ -36,7 +36,13 @@ would leave Client streams open; the Server restarts it on the next demand.
 
 ## Scope and grants
 
-These rules are the contract a Client builds on; no single declaration holds them.
+A connection that may use the File Bar may also create terminals, so it can already run any command
+as the person. These rules keep the service narrow and explicit and are no sandbox against such a
+Client: its operations are a closed, typed set, none lets a Client add arguments to Git or rg, and
+only Clients reach it, no CLI command, plugin or Agent, while the Worker gains no file or Git
+authority.
+
+They are the contract a Client builds on; no single declaration holds them.
 
 - A path is in scope when it lies lexically inside its Workspace's root, spelled as the Workbench
   reported it or as the real location `fs.subscribe` reports; inside the working tree of a
@@ -66,19 +72,47 @@ These rules are the contract a Client builds on; no single declaration holds the
   include, for that search alone; `fs.stat` with source `quick-open` states the one path typed in
   Quick Open wherever it lies and admits nothing more; and `fs.grant` from a Quick Open pick may
   name any path, as a terminal link may.
+- Links inside are followed for reading, as VS Code follows them. A change also needs the real
+  location it touches inside, and is `link-target-outside` otherwise.
+
+## Saves
+
+A save checks the SHA-256 of the content the Client read, at the cost of reading the file again,
+where VS Code compares its modification time and size: Agents edit files under open editors, and VS
+Code's rule silently overwrites a change that keeps the length or comes within one tick of that time.
+It rewrites the file in place and without fsync, as VS Code does, since a new file in its place would
+lose its hidden attribute, alternate data streams, ownership, hard links and the target of a link.
+
+## Watching
+
+Linux's `max_user_watches` bounds all of a person's programs together, so this process takes a part
+of it, and past that part a root reports the changes of loaded folders alone. `fs.rewatch` starts
+one Workspace's watching again, as after the person raised the limit, because restarting the process
+would end other Workspaces' saves, searches and Git commands.
+
+## Git
+
+- The person's configuration, fsmonitor and untracked cache apply, and their credential helpers run
+  before any prompt of the relay.
+- A Git that is killed can leave `index.lock` behind, so the repository's next change may fail as
+  locked.
+- A secret typed into a prompt lives in memory until it is written to the helper; that memory is not
+  zeroed. On a remote machine the relay and ssh run there, with that machine's `SSH_AUTH_SOCK`,
+  because machine connections set `ForwardAgent=no`.
 
 ## Local History
 
 Local History keeps copies of the files the File Bar saves, as VS Code does, in the data root's
 `internal/local-history/`, which every Session sharing the data root reads and changes under one
-lock; a default uninstall keeps it, and without a data root nothing is recorded.
+lock; a default uninstall keeps it, and without a data root nothing is recorded. The copies hold
+whatever was saved, a `.env` file's secrets included.
 
 - It records a save whose `fs.write` names a `history` reason and each `history.restore`. A rename
   or a move takes the history of each file it moves along and records the file at its new path. A
   file larger than 256 KiB records nothing.
 - A file keeps VS Code's default 50 entries. A save of the same reason within ten seconds of the
   newest entry replaces it, unless `history.rename` named that entry. All files together keep at
-  most 1 GiB, and the oldest entries of any file go first.
+  most 1 GiB, where VS Code caps nothing, and the oldest entries of any file go first.
 - An entry is recorded after the operation that caused it answers, so a list asked at once may not
   show it yet. Recording never fails that operation; a failure is logged.
 - `history.restore` writes the entry's bytes over its file after any File Bar write of that file
@@ -146,12 +180,16 @@ the bindings of `pcre2-sys` 0.2.10 still carry that number, while the library co
 10.46 source the crate bundles. Every program loads only system libraries. A new archive
 regenerates the notices from that ripgrep's `Cargo.lock`, taking each crate it links on some
 platform and the license files that crate ships, and changes the ripgrep entry of
-[`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md#ripgrep) with them.
+[`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md#ripgrep) with them. The archive's own
+license covers its npm wrapper alone, and VS Code's notices still name rg 13.0.0 without PCRE2, so
+neither is evidence for rg's license.
 
 The service runs only the file beside its executable, never an rg on `PATH`, and only while its
 SHA-256 equals the pin for its platform; otherwise every search answers
 `unavailable{search-binary}`. Staging and the service therefore read the same pin, and a cohort
-whose rg is not those bytes has no search.
+whose rg is not those bytes has no search. Defender scans rg as it first starts, and SmartScreen does
+not apply to a child process; the notarized macOS programs carry no
+`com.apple.security.cs.allow-jit`, so PCRE2 matches there without its compiler.
 
 ## Search
 
@@ -170,6 +208,14 @@ traversal, ignore files and matching, as it does in VS Code; an in-process walke
 - rg's globs match more than VS Code's (`**.js` matches at any depth), so every file rg reports is
   matched again against the request's includes and excludes with VS Code's glob semantics, as VS
   Code's `TextSearchManager` does.
+
+## Dependencies
+
+Git is the program the person installed, with its configuration, hooks and credential helpers, so
+neither `git2` nor `gix` is used, and the process runs on threads without `tokio`, both by the owner's
+decision. `notify` comes without a debouncer, because events coalesce by VS Code's rules. `chardetng`
+only guesses an encoding a Client asks about; opening a file follows VS Code's detection with guessing
+off.
 
 ## Adding a service
 

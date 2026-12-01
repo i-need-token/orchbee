@@ -1582,7 +1582,7 @@ whose builds run automatic updates.
 
 The File Bar's keys stay out of the reference while releases withhold the File Bar, and none of
 them reaches the page before the behavior it governs
-([File Bar settings](../../proposals/workbench/file-bar.md#settings)). Only a window that offers
+([File Bar settings](../../apps/web/docs/file-bar.md#settings)). Only a window that offers
 the File Bar reads them; the Server and the TUI never do.
 
 The old `[ui]` names are gone without migration or aliases: `[ui]` is one unknown key. The keys

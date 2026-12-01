@@ -15,7 +15,6 @@ OBFB, the record OBWP stream frames carry, and the JSON of every operation they 
 | [`v1/files-history-conformance-v1.json`](v1/files-history-conformance-v1.json)                                   | The same for what `files-history` adds                                 |
 | [`v1/files-search-conformance-v1.json`](v1/files-search-conformance-v1.json)                                     | The same for what `files-search` adds                                  |
 | [`workbench-multiplex-files-conformance-v1.json`](../workbench/v1/workbench-multiplex-files-conformance-v1.json) | OBWP stream messages that carry OBFB records, valid only under `files` |
-| [Backend proposal](../../proposals/platform/file-bar-backend.md)                                                 | The accepted design and its reserved decisions                         |
 
 `crates/files-protocol` is the Rust binding, which `orchbee-server`, `orchbee-files` and the Rust
 OBWP multiplex use. The web Client's binding has two parts. Its OBWP stream codec in

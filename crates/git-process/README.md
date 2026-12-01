@@ -2,11 +2,10 @@
 
 Private, experimental Rust library for starting Git from Orchbee's native owners: the Git program a
 command names, the repository paths a command may be given, and one run per command under a
-process-tree owner with bounded output. The Worker's worktree discovery and mutation owners use it,
-and `orchbee-files` takes it up under the
-[File Bar backend proposal](../../proposals/platform/file-bar-backend.md#git). Each consumer keeps
-its own environment policy, which inherited variables a command drops and sets and whether it trusts
-a repository, and its own deadlines and error vocabulary.
+process-tree owner with bounded output. The Worker's worktree discovery and mutation owners and
+[`orchbee-files`](../../apps/orchbee-files/README.md#git) use it. Each consumer keeps its own
+environment policy, which inherited variables a command drops and sets and whether it trusts a
+repository, and its own deadlines and error vocabulary.
 
 ## Program
 
