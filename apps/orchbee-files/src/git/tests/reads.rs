@@ -4,7 +4,8 @@
 //! stay within their bounds. A commit's message starts with
 //! what Git left for a merge or a squash, or else the template. A show reads each version
 //! through the repository's textconv filter, and a reference that moved reads its new content; of a
-//! submodule it reads the commit a version is at, and the diff of its change.
+//! submodule it reads the commit a version is at, and the diff of its change. A show its Client gave
+//! up while it waited starts no command.
 
 use super::{
     super::{
@@ -18,7 +19,11 @@ use super::{
     fixture::Fixture,
 };
 use orchbee_files_protocol::{ErrorCode, RefKind};
-use std::{collections::HashSet, fs, sync::Mutex};
+use std::{
+    collections::HashSet,
+    fs,
+    sync::{Mutex, atomic::Ordering},
+};
 
 fn version(fixture: &Fixture) -> (u32, u32, u32) {
     command::version(fixture.git("", &["--version"]).as_bytes()).unwrap()
@@ -304,6 +309,7 @@ fn a_show_reads_each_version_through_textconv_and_follows_its_reference() {
     fixture.git("repo", &["config", "diff.upper.textconv", "tr a-z A-Z <"]);
     fixture.write("repo/.gitattributes", "*.txt diff=upper\n");
     fixture.write("repo/file.txt", "committed\n");
+    fixture.write("repo/a name.txt", "spaced");
     fixture.git("repo", &["add", "."]);
     fixture.git("repo", &["commit", "-q", "-m", "first"]);
     let first = fixture
@@ -338,6 +344,7 @@ fn a_show_reads_each_version_through_textconv_and_follows_its_reference() {
         Err(ErrorCode::TooLarge)
     );
     assert_eq!(show(Reference::Index, "file.txt", 64).unwrap(), b"STAGED\n");
+    assert_eq!(show(Reference::Head, "a name.txt", 64).unwrap(), b"SPACED");
     let at_first = Reference::Commit(first);
     assert_eq!(
         show(at_first.clone(), "file.txt", 64).unwrap(),
@@ -351,6 +358,28 @@ fn a_show_reads_each_version_through_textconv_and_follows_its_reference() {
     fixture.git("repo", &["commit", "-q", "-m", "second"]);
     assert_eq!(show(Reference::Head, "file.txt", 64).unwrap(), b"STAGED\n");
     assert_eq!(show(at_first, "file.txt", 64).unwrap(), b"COMMITTED\n");
+}
+
+#[test]
+fn a_show_its_client_gave_up_before_its_turn_starts_no_command() {
+    let fixture = Fixture::new();
+    fixture.repository("repo");
+    let ran = || fixture.output.lock().unwrap().read(None).text;
+    let before = ran();
+    let limits = fixture.limits();
+    limits.cancel.store(true, Ordering::Release);
+    let shown = show::content(
+        &fixture.found("repo"),
+        &Reference::Head,
+        &fixture.path("repo/file.txt"),
+        &Mutex::new(Shows::new()),
+        64,
+        &limits,
+        &fixture.output,
+    );
+    assert_eq!(shown.err().unwrap().code, ErrorCode::Cancelled);
+    // Git Output names each command that started, a cancelled one too.
+    assert_eq!(ran(), before);
 }
 
 #[test]

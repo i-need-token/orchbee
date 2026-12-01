@@ -1,7 +1,8 @@
 //! One Git command run under its deadline, its cancellation and, for a command that talks to a
 //! remote, a watchdog that fails it once it has written nothing for five minutes while no prompt
-//! waits on the user. Every run leaves its command line and standard error in the Workspace's Git
-//! Output; neither reaches the diagnostic log.
+//! waits on the user. Commands start one at a time, and one cancelled before its turn never starts.
+//! Every run leaves its command line and standard error in the Workspace's Git Output; neither
+//! reaches the diagnostic log.
 
 use super::{
     errors::{Classifier, GitError, GitErrorCode},
@@ -9,12 +10,12 @@ use super::{
 };
 use orchbee_files_protocol::ErrorCode;
 use orchbee_git_process::{ObserveError, Observer, Run};
-use orchbee_local_runtime::{LogLevel, LogValue, log_event};
+use orchbee_local_runtime::{CommandChild, LogLevel, LogValue, log_event};
 use std::{
     io,
     process::{Command, ExitStatus},
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
@@ -24,6 +25,11 @@ use std::{
 const STDOUT_LIMIT: usize = 16 * 1024 * 1024;
 /// What a run keeps of standard error: enough for the 4 KiB detail and for Git Output.
 const STDERR_TAIL: usize = 64 * 1024;
+
+/// Held while a command starts. Windows takes tens of milliseconds to start a program and starts one
+/// at a time for each process, so a burst of commands queues either way, and here the ones that
+/// nobody waits for any more leave the queue unstarted.
+static STARTING: Mutex<()> = Mutex::new(());
 
 /// What may stop a run besides its own end.
 #[derive(Clone, Debug)]
@@ -119,9 +125,14 @@ pub(super) fn stream(
         .get_args()
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect::<Vec<_>>();
+    let starting = STARTING.lock().unwrap_or_else(PoisonError::into_inner);
+    if limits.cancel.load(Ordering::Acquire) {
+        return Err(GitError::new(ErrorCode::Cancelled));
+    }
     let started = Instant::now();
     let mut watch = Watch {
         limits,
+        starting: Some(starting),
         deadline: started + limits.deadline,
         last_output: started,
         consume,
@@ -130,7 +141,11 @@ pub(super) fn stream(
         reported: None,
     };
     let result = Run::new(command).input(input).observe(&mut watch);
-    let stderr = watch.stderr;
+    let Watch {
+        starting, stderr, ..
+    } = watch;
+    // A command that could not start never said that it did.
+    drop(starting);
     let cancelled = matches!(result, Err(ObserveError::Stopped(Stop::Cancelled)));
     record(output, &arguments, started.elapsed(), cancelled, &stderr);
     let stop = match result {
@@ -214,6 +229,8 @@ enum Stop {
 
 struct Watch<'a, F> {
     limits: &'a Limits,
+    /// The command's turn to start, until it has.
+    starting: Option<MutexGuard<'static, ()>>,
     deadline: Instant,
     last_output: Instant,
     consume: F,
@@ -267,8 +284,13 @@ impl<F: FnMut(&[u8]) -> Flow> Observer for Watch<'_, F> {
         self.stderr.drain(..excess);
     }
 
-    #[cfg(unix)]
-    fn started(&mut self, child: &orchbee_local_runtime::CommandChild) {
-        self.reported = crate::groups::report(child);
+    fn started(&mut self, child: &CommandChild) {
+        self.starting = None;
+        #[cfg(unix)]
+        {
+            self.reported = crate::groups::report(child);
+        }
+        #[cfg(not(unix))]
+        let _ = child;
     }
 }

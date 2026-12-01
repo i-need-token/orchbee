@@ -24,6 +24,11 @@ export interface MultiDiffSides {
 	readonly release: () => void;
 }
 
+/** Whether a side's first read has yet to land. */
+function isUnread({ modified, original }: MultiDiffSides): boolean {
+	return [modified, original].some((side) => side.getState().kind === 'loading');
+}
+
 /** One file of a multi-diff. */
 export interface MultiDiffEntry {
 	/** The file's identity in the list: unique within it, and stable as the list changes. */
@@ -872,7 +877,8 @@ export class MultiDiffController {
 
 	/**
 	 * Holds the sides of the files whose diffs the slots show, and lets go of those out of sight the
-	 * longest, past the few kept for the way back to them.
+	 * longest, past the few kept for the way back to them. A file that left before it was read is let
+	 * go of at once, as its reads would only keep the files in sight waiting for theirs.
 	 */
 	private holdShown(): void {
 		if (this.disposed) return;
@@ -891,6 +897,11 @@ export class MultiDiffController {
 				this.holds.set(key, { entry, sides: entry.hold() });
 				held?.sides.release();
 			}
+		}
+		for (const [key, { sides }] of this.holds) {
+			if (shown.has(key) || !isUnread(sides)) continue;
+			this.holds.delete(key);
+			sides.release();
 		}
 		let kept = this.holds.size - shown.size;
 		for (const [key, { sides }] of this.holds) {

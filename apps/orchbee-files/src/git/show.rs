@@ -1,9 +1,10 @@
 //! `git.show`: a file's content at `HEAD`, in the index, on a side of a conflict or at a commit, as
 //! VS Code's Git extension reads it with `git show --textconv`, served through the read transfer the
 //! file engine opened.
-//! Each show first asks which blob the reference names and keeps content by repository, path and
-//! that blob, so a reference that moved never answers with its old content. Content stays for 3
-//! minutes after its last read ends, swept every 5 minutes, and at most 64 MiB stays in all.
+//! Each show asks which blob the reference names and keeps content by repository, path and that
+//! blob, so a reference that moved never answers with its old content. One command names the blob
+//! and reads it, since starting a command takes most of a show. Content stays for 3 minutes after
+//! its last read ends, swept every 5 minutes, and at most 64 MiB stays in all.
 //! Content past the Client's limit is `too-large`, and a version without the path is `not-found`.
 //!
 //! A version that has a submodule at the path reads as the line `git diff` prints for the commit it
@@ -31,8 +32,10 @@ const KEPT_BYTES: usize = 64 * 1024 * 1024;
 const KEPT_FOR: Duration = Duration::from_secs(3 * 60);
 /// How often content that outlived its stay is dropped.
 pub(super) const SWEEP_EVERY: Duration = Duration::from_secs(5 * 60);
-/// The deadline of each of a show's two commands.
+/// The deadline of each of a show's commands.
 const DEADLINE: Duration = Duration::from_secs(30);
+/// The most the line takes in which Git tells the object it read: its name, its type and its size.
+const OBJECT_LINE: usize = 256;
 
 /// The version of a file a show reads.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -122,6 +125,9 @@ pub(super) fn content(
             return submodule_diff(found, staged, &relative, limit, limits, output);
         }
     };
+    if let Some(content) = blob(found, &object, &relative, shows, limit, limits, output)? {
+        return Ok(content);
+    }
     let mut command = found.command(Access::Read, None);
     command
         .args(["rev-parse", "--verify", "--quiet"])
@@ -142,10 +148,7 @@ pub(super) fn content(
         blob,
     };
     if let Some(kept) = lock(shows).get(&key) {
-        if (*kept).as_ref().len() as u64 > limit {
-            return Err(GitError::new(ErrorCode::TooLarge));
-        }
-        return Ok(kept);
+        return within(kept, limit);
     }
     // The blob is read by its name with the path beside it, as `git show --textconv` reads
     // `<ref>:<path>`, so a reference that moves meanwhile cannot change what is kept for it.
@@ -160,6 +163,90 @@ pub(super) fn content(
         Err(error) => submodule_commit(found, &place, &key, limits, output).ok_or(error)?,
     };
     Ok(lock(shows).insert(key, bytes))
+}
+
+/// The content of the blob `object` names, which is at `relative`, or what is kept of it; none where
+/// the commands that take it apart can tell more: a name of no blob, a path that `--batch` would end
+/// at its whitespace, and a command that failed.
+fn blob(
+    found: &Found,
+    object: &str,
+    relative: &str,
+    shows: &Mutex<Shows>,
+    limit: u64,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Result<Option<Content>, GitError> {
+    if relative.contains(char::is_whitespace) {
+        return Ok(None);
+    }
+    let mut command = found.command(Access::Read, None);
+    command.args(["cat-file", "--batch", "--textconv"]);
+    let input = format!("{object} {relative}\n").into_bytes();
+    let mut line = Vec::new();
+    let mut key = None;
+    let mut kept = None;
+    let mut bytes = Vec::new();
+    let mut over = false;
+    let ran = runner::stream(command, input, limits, output, |mut piece| {
+        if key.is_none() {
+            let end = piece.iter().position(|byte| *byte == b'\n');
+            let (told, rest) = piece.split_at(end.unwrap_or(piece.len()));
+            line.extend_from_slice(told);
+            if end.is_none() && line.len() <= OBJECT_LINE {
+                return Flow::More;
+            }
+            let Some(name) = blob_name(&line) else {
+                return Flow::Enough;
+            };
+            let named = Key {
+                repository: found.toplevel.clone(),
+                path: relative.to_owned(),
+                blob: name,
+            };
+            kept = lock(shows).get(&named);
+            key = Some(named);
+            if kept.is_some() {
+                return Flow::Enough;
+            }
+            piece = rest.get(1..).unwrap_or_default();
+        }
+        // Git ends the content with a line feed of its own.
+        if (bytes.len() + piece.len()) as u64 > limit.saturating_add(1) {
+            over = true;
+            return Flow::Enough;
+        }
+        bytes.extend_from_slice(piece);
+        Flow::More
+    })?;
+    if let Some(kept) = kept {
+        return within(kept, limit).map(Some);
+    }
+    let Some(key) = key else {
+        return Ok(None);
+    };
+    if over {
+        return Err(GitError::new(ErrorCode::TooLarge));
+    }
+    if ran.checked(Classifier::General).is_err() || bytes.pop() != Some(b'\n') {
+        return Ok(None);
+    }
+    Ok(Some(lock(shows).insert(key, bytes)))
+}
+
+/// The name of the blob that `line` tells of; none where it tells of anything else.
+fn blob_name(line: &[u8]) -> Option<String> {
+    let mut words = std::str::from_utf8(line).ok()?.split(' ');
+    let name = words.next().filter(|name| command::is_object_name(name))?;
+    (words.next() == Some("blob")).then(|| name.to_owned())
+}
+
+/// `content`, unless it is larger than `limit`.
+fn within(content: Content, limit: u64) -> Result<Content, GitError> {
+    if (*content).as_ref().len() as u64 > limit {
+        return Err(GitError::new(ErrorCode::TooLarge));
+    }
+    Ok(content)
 }
 
 /// What `command` wrote, at most `limit` bytes of it.

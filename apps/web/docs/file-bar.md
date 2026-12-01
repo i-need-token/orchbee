@@ -135,14 +135,13 @@ is 4 ms.
 | A switch among 50 file tabs                                   | 37–45 ms to paint                                                                |
 | A multi-diff of 300 files, the first time, with Monaco; later | 1.5–1.7 s; 0.4–0.5 s to paint                                                    |
 | Its scroll frames at 22, 110 and 440 px                       | 1.4, 2.1 and 7.9 ms, 33 ms at most as editors appear                             |
+| What it shows once a fast scroll ends                         | 0.3–1.2 s to fill, where Git takes 0.1–0.2 s to start and answer                 |
 | Typing in it                                                  | 24–32 ms to paint, 80 ms at most                                                 |
 
 - Scrolling a tree of any of these forces no layout and starts no task over 50 ms. A frame takes
   0.5 ms more while the pointer rests over the rows.
 - While a terminal prints without a pause, a switch of views, a file opened in the overlay and typing
   there resize no terminal; hiding or showing the File Bar resizes it once.
-- A `git.show` that the Client gave up still starts its process, so what a multi-diff shows after a
-  fast scroll waits for those before it: 2–9 s where a process takes 0.1–0.3 s to start.
 
 ## Workspaces and sessions
 
