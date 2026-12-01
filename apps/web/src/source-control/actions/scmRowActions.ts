@@ -1068,7 +1068,16 @@ function registerRowActions(
 				execution: GROUP_EXECUTION,
 				getAvailability: (_context, { group }) => shownWhen(group === 'index'),
 				handler: {
-					execute: (context, { repository }) => unstage(groupChanges(repository, 'index'), context),
+					execute: (context, { repository }) => {
+						const staged = groupChanges(repository, 'index');
+						// VS Code resets the whole index, and with it the old name of each staged rename.
+						const oldNames = staged.flatMap(({ resource }) =>
+							resource.status === 'index-renamed' && resource.original !== null
+								? [{ repository, resource: { ...resource, path: resource.original } }]
+								: [],
+						);
+						return unstage([...staged, ...oldNames], context);
+					},
 				},
 				// VS Code parity: git.unstageAll.
 				id: SCM_ROW_ACTION_IDS.unstageAll,

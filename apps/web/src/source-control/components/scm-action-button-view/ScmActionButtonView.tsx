@@ -101,7 +101,8 @@ interface ScmActionButtonViewProps {
 /**
  * VS Code's SCM action button below a repository's commit input: the primary command across the
  * row, with its title after its icon, and the dropdown of its other commands beside it when it has
- * them. Each shows the command's tooltip, and the whole button disables at once.
+ * them. Each shows the command's tooltip, and the whole button disables at once, keeping the focus
+ * it holds while its command runs.
  */
 export function ScmActionButtonView({
 	button,
@@ -119,6 +120,7 @@ export function ScmActionButtonView({
 		onFocusTarget(element === null ? null : () => element.focus());
 	});
 	const { title } = primary;
+	const disabled = enabled ? undefined : true;
 	return (
 		<div
 			className={styles['root']}
@@ -129,12 +131,14 @@ export function ScmActionButtonView({
 				<TooltipTrigger
 					render={
 						<button
+							aria-disabled={disabled}
 							aria-label={tooltip}
 							className={styles['primary']}
-							disabled={!enabled}
 							ref={focusReference}
 							type='button'
-							onClick={() => onRun(primary.command)}
+							onClick={() => {
+								if (enabled) onRun(primary.command);
+							}}
 						/>
 					}
 				>
@@ -163,16 +167,16 @@ export function ScmActionButtonView({
 			{secondary.length === 0 ? null : (
 				<>
 					<span className={styles['separator']} />
-					<DropdownMenu open={open} onOpenChange={setOpen}>
+					<DropdownMenu open={open} onOpenChange={(next) => setOpen(next && enabled)}>
 						<Tooltip>
 							<TooltipTrigger
 								render={
 									<DropdownMenuTrigger
 										render={
 											<button
+												aria-disabled={disabled}
 												aria-label={moreActions}
 												className={styles['dropdown']}
-												disabled={!enabled}
 												ref={dropdownReference}
 												type='button'
 											/>

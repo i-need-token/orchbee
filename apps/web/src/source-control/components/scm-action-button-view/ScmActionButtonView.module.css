@@ -51,14 +51,14 @@
 	border-start-end-radius: var(--ob-ref-radius-ui-sm);
 }
 
-.primary:hover:enabled,
-.dropdown:hover:enabled,
+.primary:hover:not([aria-disabled]),
+.dropdown:hover:not([aria-disabled]),
 .dropdown[data-popup-open] {
 	background: var(--ob-sys-color-action-primary-hover);
 }
 
-.primary:active:enabled,
-.dropdown:active:enabled {
+.primary:active:not([aria-disabled]),
+.dropdown:active:not([aria-disabled]) {
 	background: var(--ob-sys-color-action-primary-pressed);
 }
 
