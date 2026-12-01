@@ -1,4 +1,5 @@
 import type { VirtualTreeSource } from '../../virtual-tree';
+import { scmFolders, scmNameOf, type ScmFolderEntries } from './scm-folders';
 import {
 	SCM_GROUP_IDS,
 	type ScmGroupId,
@@ -70,11 +71,6 @@ interface ScmTreeOptions {
 /** The tree's input, whose children are the top-level rows. */
 export const SCM_TREE_INPUT: ScmTreeItem = { kind: 'workspace' };
 
-/** The last segment of a path. */
-function nameOf(path: string, separator: string): string {
-	return path.slice(path.lastIndexOf(separator) + 1);
-}
-
 /** VS Code's `comparePaths`: folders by lowercased code units, the last segment by name. */
 export function comparePaths(
 	one: string,
@@ -106,7 +102,7 @@ function listItems(
 	const { compareNames, separator, sortKey, statusText } = options;
 	const items = resources.map((resource) => ({
 		kind: 'resource' as const,
-		name: nameOf(resource.path, separator),
+		name: scmNameOf(resource.path, separator),
 		repository,
 		resource,
 	}));
@@ -121,82 +117,41 @@ function listItems(
 	});
 }
 
-interface FolderNode {
-	readonly files: ScmResource[];
-	readonly folders: Map<string, FolderNode>;
-	readonly path: string;
-}
-
-function folderNode(path: string): FolderNode {
-	return { files: [], folders: new Map(), path };
-}
-
-/** The items of one folder: folders first, then files, each by name; single-folder chains merge. */
+/** A folder's rows: its folders, then its files. */
 function folderItems(
-	node: FolderNode,
+	{ files, folders }: ScmFolderEntries<ScmResource>,
 	repository: string,
 	group: ScmGroupId,
-	options: ScmTreeOptions,
 ): ScmTreeItem[] {
-	const { compareNames, separator } = options;
-	const folders = [...node.folders.entries()].sort(([one], [other]) => compareNames(one, other));
-	const items: ScmTreeItem[] = folders.map(([name, child]) => {
-		const names = [name];
-		let innermost = child;
-		// A folder whose only entry is a folder merges with it, as `scm.compactFolders` does.
-		while (innermost.files.length === 0 && innermost.folders.size === 1) {
-			const only = innermost.folders.entries().next();
-			if (only.done === true) break;
-			const [nextName, next] = only.value;
-			names.push(nextName);
-			innermost = next;
-		}
-		return {
-			children: folderItems(innermost, repository, group, options),
-			group,
-			kind: 'folder',
-			names,
-			path: innermost.path,
-			repository,
-		};
-	});
-	const files = node.files
-		.map((resource) => ({ name: nameOf(resource.path, separator), resource }))
-		.sort((one, other) => compareNames(one.name, other.name));
-	for (const { name, resource } of files)
-		items.push({ kind: 'resource', name, repository, resource });
-	return items;
+	return [
+		...folders.map(
+			(folder): ScmTreeItem => ({
+				children: folderItems(folder, repository, group),
+				group,
+				kind: 'folder',
+				names: folder.names,
+				path: folder.path,
+				repository,
+			}),
+		),
+		...files.map(
+			({ file, name }): ScmTreeItem => ({ kind: 'resource', name, repository, resource: file }),
+		),
+	];
 }
 
 function treeItems(
 	repository: string,
 	group: ScmGroupId,
 	resources: readonly ScmResource[],
-	options: ScmTreeOptions,
+	{ compareNames, separator }: ScmTreeOptions,
 ): ScmTreeItem[] {
-	const { separator } = options;
-	const root = folderNode(repository);
-	const prefix = repository.endsWith(separator) ? repository : `${repository}${separator}`;
-	for (const resource of resources) {
-		const relative = resource.path.startsWith(prefix)
-			? resource.path.slice(prefix.length)
-			: nameOf(resource.path, separator);
-		const segments = relative.split(separator);
-		segments.pop();
-		let node = root;
-		for (const segment of segments) {
-			let child = node.folders.get(segment);
-			if (child === undefined) {
-				child = folderNode(
-					`${node === root ? prefix.slice(0, -1) : node.path}${separator}${segment}`,
-				);
-				node.folders.set(segment, child);
-			}
-			node = child;
-		}
-		node.files.push(resource);
-	}
-	return folderItems(root, repository, group, options);
+	const folders = scmFolders(repository, resources, {
+		compareNames,
+		pathOf: ({ path }) => path,
+		separator,
+	});
+	return folderItems(folders, repository, group);
 }
 
 /** A row's identity: unique across the tree, so one path can show in two groups. */

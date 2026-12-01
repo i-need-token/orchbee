@@ -1,0 +1,2253 @@
+{
+	"source": "https://github.com/microsoft/vscode/tree/ef5ca45a6e545e4767e0117905ee9d6120b86e11",
+	"reference": "toISCMHistoryItemViewModelArray, getHistoryItemIndex and renderSCMHistoryItemGraph from src/vs/workbench/contrib/scm/browser/scmHistory.ts over the histories of its unit tests and more; a color is named by its role, current, remote, base or lane-1 to lane-5, and the incoming and outgoing nodes by theirs. A commit is its id, its parents and its references; a lane is the row it leads to and its color; a path is its color, width and commands; a circle is its center, radius, stroke width, fill and the color of its dashed stroke",
+	"runtime": "Node 22.23.3",
+	"graphs": [
+		{
+			"name": "no history",
+			"commits": [],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": []
+		},
+		{
+			"name": "single commit",
+			"commits": [["a", "", ""]],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": [],
+					"input": [],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["circle 11 5 2 current -"]
+				}
+			]
+		},
+		{
+			"name": "linear history",
+			"commits": [
+				["a", "b", ""],
+				["b", "c", ""],
+				["c", "d", ""],
+				["d", "e", ""],
+				["e", "", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["c"],
+					"input": ["b lane-1"],
+					"output": ["c lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 0 V 11", "lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["c lane-1"],
+					"output": ["d lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 0 V 11", "lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["d lane-1"],
+					"output": ["e lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 0 V 11", "lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": [],
+					"input": ["e lane-1"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 0 V 11", "circle 11 5 2 lane-1 -"]
+				}
+			]
+		},
+		{
+			"name": "merge of one commit",
+			"commits": [
+				["a", "b", ""],
+				["b", "c d", ""],
+				["d", "c", ""],
+				["c", "e", ""],
+				["e", "f", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["c", "d"],
+					"input": ["b lane-1"],
+					"output": ["c lane-1", "d lane-2"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 11 11 A 11 11 0 0 1 22 22 M 11 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 6 2 lane-1 -",
+						"circle 11 3 2 lane-1 -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["c"],
+					"input": ["c lane-1", "d lane-2"],
+					"output": ["c lane-1", "c lane-2"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 11",
+						"lane-2 1 M 22 11 V 22",
+						"circle 22 5 2 lane-2 -"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["c lane-1", "c lane-2"],
+					"output": ["e lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["f"],
+					"input": ["e lane-1"],
+					"output": ["f lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 0 V 11", "lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				}
+			]
+		},
+		{
+			"name": "merge of several commits",
+			"commits": [
+				["a", "b c", ""],
+				["c", "d", ""],
+				["b", "e", ""],
+				["e", "f", ""],
+				["f", "d", ""],
+				["d", "g", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b", "c"],
+					"input": [],
+					"output": ["b lane-1", "c lane-2"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 11 11 A 11 11 0 0 1 22 22 M 11 11 H 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 6 2 lane-1 -",
+						"circle 11 3 2 lane-1 -"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["b lane-1", "c lane-2"],
+					"output": ["b lane-1", "d lane-2"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 11",
+						"lane-2 1 M 22 11 V 22",
+						"circle 22 5 2 lane-2 -"
+					]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["b lane-1", "d lane-2"],
+					"output": ["e lane-1", "d lane-2"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["f"],
+					"input": ["e lane-1", "d lane-2"],
+					"output": ["f lane-1", "d lane-2"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "f",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["f lane-1", "d lane-2"],
+					"output": ["d lane-1", "d lane-2"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["g"],
+					"input": ["d lane-1", "d lane-2"],
+					"output": ["g lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				}
+			]
+		},
+		{
+			"name": "branch from a merge",
+			"commits": [
+				["a", "b c", ""],
+				["c", "b", ""],
+				["b", "d e", ""],
+				["e", "f", ""],
+				["f", "g", ""],
+				["d", "h", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b", "c"],
+					"input": [],
+					"output": ["b lane-1", "c lane-2"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 11 11 A 11 11 0 0 1 22 22 M 11 11 H 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 6 2 lane-1 -",
+						"circle 11 3 2 lane-1 -"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": ["b lane-1", "c lane-2"],
+					"output": ["b lane-1", "b lane-2"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 11",
+						"lane-2 1 M 22 11 V 22",
+						"circle 22 5 2 lane-2 -"
+					]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["d", "e"],
+					"input": ["b lane-1", "b lane-2"],
+					"output": ["d lane-1", "e lane-3"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-3 1 M 11 11 A 11 11 0 0 1 22 22 M 11 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 6 2 lane-1 -",
+						"circle 11 3 2 lane-1 -"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["f"],
+					"input": ["d lane-1", "e lane-3"],
+					"output": ["d lane-1", "f lane-3"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-3 1 M 22 0 V 11",
+						"lane-3 1 M 22 11 V 22",
+						"circle 22 5 2 lane-3 -"
+					]
+				},
+				{
+					"id": "f",
+					"kind": "commit",
+					"parents": ["g"],
+					"input": ["d lane-1", "f lane-3"],
+					"output": ["d lane-1", "g lane-3"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-3 1 M 22 0 V 11",
+						"lane-3 1 M 22 11 V 22",
+						"circle 22 5 2 lane-3 -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["h"],
+					"input": ["d lane-1", "g lane-3"],
+					"output": ["h lane-1", "g lane-3"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-3 1 M 22 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				}
+			]
+		},
+		{
+			"name": "several branches from one commit",
+			"commits": [
+				["a", "b c", ""],
+				["c", "d", ""],
+				["b", "e", ""],
+				["e", "f g", ""],
+				["g", "h", ""],
+				["f", "i j", ""],
+				["j", "d", ""],
+				["i", "k", ""],
+				["h", "d", ""],
+				["k", "d", ""],
+				["d", "l", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b", "c"],
+					"input": [],
+					"output": ["b lane-1", "c lane-2"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 11 11 A 11 11 0 0 1 22 22 M 11 11 H 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 6 2 lane-1 -",
+						"circle 11 3 2 lane-1 -"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["b lane-1", "c lane-2"],
+					"output": ["b lane-1", "d lane-2"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 11",
+						"lane-2 1 M 22 11 V 22",
+						"circle 22 5 2 lane-2 -"
+					]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["b lane-1", "d lane-2"],
+					"output": ["e lane-1", "d lane-2"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["f", "g"],
+					"input": ["e lane-1", "d lane-2"],
+					"output": ["f lane-1", "d lane-2", "g lane-3"],
+					"references": [],
+					"column": 0,
+					"width": 44,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 22 11 A 11 11 0 0 1 33 22 M 22 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 6 2 lane-1 -",
+						"circle 11 3 2 lane-1 -"
+					]
+				},
+				{
+					"id": "g",
+					"kind": "commit",
+					"parents": ["h"],
+					"input": ["f lane-1", "d lane-2", "g lane-3"],
+					"output": ["f lane-1", "d lane-2", "h lane-3"],
+					"references": [],
+					"column": 2,
+					"width": 44,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 11",
+						"lane-3 1 M 33 11 V 22",
+						"circle 33 5 2 lane-3 -"
+					]
+				},
+				{
+					"id": "f",
+					"kind": "commit",
+					"parents": ["i", "j"],
+					"input": ["f lane-1", "d lane-2", "h lane-3"],
+					"output": ["i lane-1", "d lane-2", "h lane-3", "j lane-4"],
+					"references": [],
+					"column": 0,
+					"width": 55,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 33 11 A 11 11 0 0 1 44 22 M 33 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 6 2 lane-1 -",
+						"circle 11 3 2 lane-1 -"
+					]
+				},
+				{
+					"id": "j",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["i lane-1", "d lane-2", "h lane-3", "j lane-4"],
+					"output": ["i lane-1", "d lane-2", "h lane-3", "d lane-4"],
+					"references": [],
+					"column": 3,
+					"width": 55,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 0 V 11",
+						"lane-4 1 M 44 11 V 22",
+						"circle 44 5 2 lane-4 -"
+					]
+				},
+				{
+					"id": "i",
+					"kind": "commit",
+					"parents": ["k"],
+					"input": ["i lane-1", "d lane-2", "h lane-3", "d lane-4"],
+					"output": ["k lane-1", "d lane-2", "h lane-3", "d lane-4"],
+					"references": [],
+					"column": 0,
+					"width": 55,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "h",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["k lane-1", "d lane-2", "h lane-3", "d lane-4"],
+					"output": ["k lane-1", "d lane-2", "d lane-3", "d lane-4"],
+					"references": [],
+					"column": 2,
+					"width": 55,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-4 1 M 44 0 V 22",
+						"lane-3 1 M 33 0 V 11",
+						"lane-3 1 M 33 11 V 22",
+						"circle 33 5 2 lane-3 -"
+					]
+				},
+				{
+					"id": "k",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["k lane-1", "d lane-2", "d lane-3", "d lane-4"],
+					"output": ["d lane-1", "d lane-2", "d lane-3", "d lane-4"],
+					"references": [],
+					"column": 0,
+					"width": 55,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["l"],
+					"input": ["d lane-1", "d lane-2", "d lane-3", "d lane-4"],
+					"output": ["l lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 55,
+					"shapes": [
+						"lane-2 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-3 1 M 33 0 A 11 11 0 0 1 22 11 H 11",
+						"lane-4 1 M 44 0 A 11 11 0 0 1 33 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				}
+			]
+		},
+		{
+			"name": "colored references",
+			"commits": [
+				["a", "b", "topic"],
+				["b", "c", ""],
+				["c", "d", "origin/topic"],
+				["d", "e", ""],
+				["e", "f g", ""],
+				["g", "h", "origin/main"]
+			],
+			"colors": {
+				"topic": "current",
+				"origin/topic": "remote",
+				"origin/main": "base"
+			},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b current"],
+					"references": ["topic current"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 11 V 22", "circle 11 5 2 current -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["c"],
+					"input": ["b current"],
+					"output": ["c current"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "current 1 M 11 11 V 22", "circle 11 5 2 current -"]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["c current"],
+					"output": ["d remote"],
+					"references": ["origin/topic remote"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["d remote"],
+					"output": ["e remote"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 0 V 11", "remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["f", "g"],
+					"input": ["e remote"],
+					"output": ["f remote", "g base"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"base 1 M 11 11 A 11 11 0 0 1 22 22 M 11 11 H 11",
+						"remote 1 M 11 0 V 11",
+						"remote 1 M 11 11 V 22",
+						"circle 11 6 2 remote -",
+						"circle 11 3 2 remote -"
+					]
+				},
+				{
+					"id": "g",
+					"kind": "commit",
+					"parents": ["h"],
+					"input": ["f remote", "g base"],
+					"output": ["f remote", "h base"],
+					"references": ["origin/main base"],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"remote 1 M 11 0 V 22",
+						"base 1 M 22 0 V 11",
+						"base 1 M 22 11 V 22",
+						"circle 22 5 2 base -"
+					]
+				}
+			]
+		},
+		{
+			"name": "incoming and outgoing changes, the remote first",
+			"commits": [
+				["a", "b", "origin/main"],
+				["b", "e", ""],
+				["c", "d", "main"],
+				["d", "e", ""],
+				["e", "f", ""],
+				["f", "g", ""]
+			],
+			"colors": {
+				"main": "current",
+				"origin/main": "remote"
+			},
+			"current": ["main", "c"],
+			"remote": ["origin/main", "a"],
+			"base": null,
+			"incoming": true,
+			"outgoing": true,
+			"mergeBase": "e",
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b remote"],
+					"references": ["origin/main remote"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["b remote"],
+					"output": ["e remote"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 0 V 11", "remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "outgoing",
+					"kind": "outgoing",
+					"parents": ["c"],
+					"input": ["e remote"],
+					"output": ["e remote", "c current"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"remote 1 M 11 0 V 22",
+						"current 1 M 22 11 V 22",
+						"circle 22 7 2 current -",
+						"circle 22 5 3 - -",
+						"circle 22 5 1 - current"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "head",
+					"parents": ["d"],
+					"input": ["e remote", "c current"],
+					"output": ["e remote", "d current"],
+					"references": ["main current"],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"remote 1 M 11 0 V 22",
+						"current 1 M 22 0 V 11",
+						"current 1 M 22 11 V 22",
+						"circle 22 7 2 current -",
+						"circle 22 2 4 - -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["incoming remote", "d current"],
+					"output": ["incoming remote", "e current"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"remote 1 M 11 0 V 22",
+						"current 1 M 22 0 V 11",
+						"current 1 M 22 11 V 22",
+						"circle 22 5 2 current -"
+					]
+				},
+				{
+					"id": "incoming",
+					"kind": "incoming",
+					"parents": ["e"],
+					"input": ["incoming remote", "e current"],
+					"output": ["e remote", "e current"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"current 1 M 22 0 V 22",
+						"remote 1 M 11 0 V 11",
+						"remote 1 M 11 11 V 22",
+						"circle 11 7 2 remote -",
+						"circle 11 5 3 - -",
+						"circle 11 5 1 - remote"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["f"],
+					"input": ["e remote", "e current"],
+					"output": ["f remote"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"current 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"remote 1 M 11 0 V 11",
+						"remote 1 M 11 11 V 22",
+						"circle 11 5 2 remote -"
+					]
+				},
+				{
+					"id": "f",
+					"kind": "commit",
+					"parents": ["g"],
+					"input": ["f remote"],
+					"output": ["g remote"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 0 V 11", "remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				}
+			]
+		},
+		{
+			"name": "incoming and outgoing changes, the branch first",
+			"commits": [
+				["a", "b", "main"],
+				["b", "e", ""],
+				["c", "d", "origin/main"],
+				["d", "e", ""],
+				["e", "f", ""],
+				["f", "g", ""]
+			],
+			"colors": {
+				"main": "current",
+				"origin/main": "remote"
+			},
+			"current": ["main", "a"],
+			"remote": ["origin/main", "c"],
+			"base": null,
+			"incoming": true,
+			"outgoing": true,
+			"mergeBase": "e",
+			"rows": [
+				{
+					"id": "outgoing",
+					"kind": "outgoing",
+					"parents": ["a"],
+					"input": [],
+					"output": ["a current"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": [
+						"current 1 M 11 11 V 22",
+						"circle 11 7 2 current -",
+						"circle 11 5 3 - -",
+						"circle 11 5 1 - current"
+					]
+				},
+				{
+					"id": "a",
+					"kind": "head",
+					"parents": ["b"],
+					"input": ["a current"],
+					"output": ["b current"],
+					"references": ["main current"],
+					"column": 0,
+					"width": 22,
+					"shapes": [
+						"current 1 M 11 0 V 11",
+						"current 1 M 11 11 V 22",
+						"circle 11 7 2 current -",
+						"circle 11 2 4 - -"
+					]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["b current"],
+					"output": ["e current"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "current 1 M 11 11 V 22", "circle 11 5 2 current -"]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["e current"],
+					"output": ["e current", "d remote"],
+					"references": ["origin/main remote"],
+					"column": 1,
+					"width": 33,
+					"shapes": ["current 1 M 11 0 V 22", "remote 1 M 22 11 V 22", "circle 22 5 2 remote -"]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["e current", "d remote"],
+					"output": ["e current", "incoming remote"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"current 1 M 11 0 V 22",
+						"remote 1 M 22 0 V 11",
+						"remote 1 M 22 11 V 22",
+						"circle 22 5 2 remote -"
+					]
+				},
+				{
+					"id": "incoming",
+					"kind": "incoming",
+					"parents": ["e"],
+					"input": ["e current", "incoming remote"],
+					"output": ["e current", "e remote"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"current 1 M 11 0 V 22",
+						"remote 1 M 22 0 V 11",
+						"remote 1 M 22 11 V 22",
+						"circle 22 7 2 remote -",
+						"circle 22 5 3 - -",
+						"circle 22 5 1 - remote"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["f"],
+					"input": ["e current", "e remote"],
+					"output": ["f current"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"remote 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"current 1 M 11 0 V 11",
+						"current 1 M 11 11 V 22",
+						"circle 11 5 2 current -"
+					]
+				},
+				{
+					"id": "f",
+					"kind": "commit",
+					"parents": ["g"],
+					"input": ["f current"],
+					"output": ["g current"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "current 1 M 11 11 V 22", "circle 11 5 2 current -"]
+				}
+			]
+		},
+		{
+			"name": "merged incoming changes",
+			"commits": [
+				["a", "b", "origin/main"],
+				["b", "c d", ""],
+				["c", "e", "main"],
+				["d", "e", ""],
+				["e", "f", ""],
+				["f", "g", ""]
+			],
+			"colors": {
+				"main": "current",
+				"origin/main": "remote"
+			},
+			"current": ["main", "c"],
+			"remote": ["origin/main", "a"],
+			"base": null,
+			"incoming": true,
+			"outgoing": true,
+			"mergeBase": "c",
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b remote"],
+					"references": ["origin/main remote"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["c", "d"],
+					"input": ["b remote"],
+					"output": ["c remote", "d lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 11 A 11 11 0 0 1 22 22 M 11 11 H 11",
+						"remote 1 M 11 0 V 11",
+						"remote 1 M 11 11 V 22",
+						"circle 11 6 2 remote -",
+						"circle 11 3 2 remote -"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "head",
+					"parents": ["e"],
+					"input": ["c remote", "d lane-1"],
+					"output": ["e current", "d lane-1"],
+					"references": ["main current"],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 22 0 V 22",
+						"remote 1 M 11 0 V 11",
+						"current 1 M 11 11 V 22",
+						"circle 11 7 2 current -",
+						"circle 11 2 4 - -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["e current", "d lane-1"],
+					"output": ["e current", "e lane-1"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"current 1 M 11 0 V 22",
+						"lane-1 1 M 22 0 V 11",
+						"lane-1 1 M 22 11 V 22",
+						"circle 22 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["f"],
+					"input": ["e current", "e lane-1"],
+					"output": ["f current"],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"current 1 M 11 0 V 11",
+						"current 1 M 11 11 V 22",
+						"circle 11 5 2 current -"
+					]
+				},
+				{
+					"id": "f",
+					"kind": "commit",
+					"parents": ["g"],
+					"input": ["f current"],
+					"output": ["g current"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "current 1 M 11 11 V 22", "circle 11 5 2 current -"]
+				}
+			]
+		},
+		{
+			"name": "incoming changes only",
+			"commits": [
+				["a", "b", "origin/main"],
+				["b", "c", ""],
+				["c", "d", "main"],
+				["d", "", ""]
+			],
+			"colors": {
+				"main": "current",
+				"origin/main": "remote"
+			},
+			"current": ["main", "c"],
+			"remote": ["origin/main", "a"],
+			"base": null,
+			"incoming": true,
+			"outgoing": true,
+			"mergeBase": "c",
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b remote"],
+					"references": ["origin/main remote"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["c"],
+					"input": ["b remote"],
+					"output": ["incoming remote"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 0 V 11", "remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "incoming",
+					"kind": "incoming",
+					"parents": ["c"],
+					"input": ["incoming remote"],
+					"output": ["c remote"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": [
+						"remote 1 M 11 0 V 11",
+						"remote 1 M 11 11 V 22",
+						"circle 11 7 2 remote -",
+						"circle 11 5 3 - -",
+						"circle 11 5 1 - remote"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "head",
+					"parents": ["d"],
+					"input": ["c remote"],
+					"output": ["d current"],
+					"references": ["main current"],
+					"column": 0,
+					"width": 22,
+					"shapes": [
+						"remote 1 M 11 0 V 11",
+						"current 1 M 11 11 V 22",
+						"circle 11 7 2 current -",
+						"circle 11 2 4 - -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": [],
+					"input": ["d current"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "circle 11 5 2 current -"]
+				}
+			]
+		},
+		{
+			"name": "outgoing changes only",
+			"commits": [
+				["a", "b", "main"],
+				["b", "c", ""],
+				["c", "d", "origin/main"],
+				["d", "", ""]
+			],
+			"colors": {
+				"main": "current",
+				"origin/main": "remote"
+			},
+			"current": ["main", "a"],
+			"remote": ["origin/main", "c"],
+			"base": null,
+			"incoming": true,
+			"outgoing": true,
+			"mergeBase": "c",
+			"rows": [
+				{
+					"id": "outgoing",
+					"kind": "outgoing",
+					"parents": ["a"],
+					"input": [],
+					"output": ["a current"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": [
+						"current 1 M 11 11 V 22",
+						"circle 11 7 2 current -",
+						"circle 11 5 3 - -",
+						"circle 11 5 1 - current"
+					]
+				},
+				{
+					"id": "a",
+					"kind": "head",
+					"parents": ["b"],
+					"input": ["a current"],
+					"output": ["b current"],
+					"references": ["main current"],
+					"column": 0,
+					"width": 22,
+					"shapes": [
+						"current 1 M 11 0 V 11",
+						"current 1 M 11 11 V 22",
+						"circle 11 7 2 current -",
+						"circle 11 2 4 - -"
+					]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["c"],
+					"input": ["b current"],
+					"output": ["c current"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "current 1 M 11 11 V 22", "circle 11 5 2 current -"]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["c current"],
+					"output": ["d remote"],
+					"references": ["origin/main remote"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": [],
+					"input": ["d remote"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 0 V 11", "circle 11 5 2 remote -"]
+				}
+			]
+		},
+		{
+			"name": "incoming changes whose merge base is not loaded",
+			"commits": [
+				["a", "b", "origin/main"],
+				["b", "x", ""],
+				["c", "d", "main"],
+				["d", "x", ""]
+			],
+			"colors": {
+				"main": "current",
+				"origin/main": "remote"
+			},
+			"current": ["main", "c"],
+			"remote": ["origin/main", "a"],
+			"base": null,
+			"incoming": true,
+			"outgoing": true,
+			"mergeBase": "x",
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b remote"],
+					"references": ["origin/main remote"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["x"],
+					"input": ["b remote"],
+					"output": ["x remote"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["remote 1 M 11 0 V 11", "remote 1 M 11 11 V 22", "circle 11 5 2 remote -"]
+				},
+				{
+					"id": "outgoing",
+					"kind": "outgoing",
+					"parents": ["c"],
+					"input": ["x remote"],
+					"output": ["x remote", "c current"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"remote 1 M 11 0 V 22",
+						"current 1 M 22 11 V 22",
+						"circle 22 7 2 current -",
+						"circle 22 5 3 - -",
+						"circle 22 5 1 - current"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "head",
+					"parents": ["d"],
+					"input": ["x remote", "c current"],
+					"output": ["x remote", "d current"],
+					"references": ["main current"],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"remote 1 M 11 0 V 22",
+						"current 1 M 22 0 V 11",
+						"current 1 M 22 11 V 22",
+						"circle 22 7 2 current -",
+						"circle 22 2 4 - -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["x"],
+					"input": ["x remote", "d current"],
+					"output": ["x remote", "x current"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"remote 1 M 11 0 V 22",
+						"current 1 M 22 0 V 11",
+						"current 1 M 22 11 V 22",
+						"circle 22 5 2 current -"
+					]
+				}
+			]
+		},
+		{
+			"name": "nodes whose references the filter leaves out",
+			"commits": [
+				["a", "b", "origin/main"],
+				["b", "e", ""],
+				["c", "e", "main"],
+				["e", "", ""]
+			],
+			"colors": {
+				"main": "current"
+			},
+			"current": ["main", "c"],
+			"remote": ["origin/main", "a"],
+			"base": null,
+			"incoming": false,
+			"outgoing": true,
+			"mergeBase": "e",
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b lane-1"],
+					"references": ["origin/main -"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["b lane-1"],
+					"output": ["e lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 0 V 11", "lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "outgoing",
+					"kind": "outgoing",
+					"parents": ["c"],
+					"input": ["e lane-1"],
+					"output": ["e lane-1", "c current"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"current 1 M 22 11 V 22",
+						"circle 22 7 2 current -",
+						"circle 22 5 3 - -",
+						"circle 22 5 1 - current"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "head",
+					"parents": ["e"],
+					"input": ["e lane-1", "c current"],
+					"output": ["e lane-1", "e current"],
+					"references": ["main current"],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"current 1 M 22 0 V 11",
+						"current 1 M 22 11 V 22",
+						"circle 22 7 2 current -",
+						"circle 22 2 4 - -"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": [],
+					"input": ["e lane-1", "e current"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"current 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"circle 11 5 2 lane-1 -"
+					]
+				}
+			]
+		},
+		{
+			"name": "branch and remote together",
+			"commits": [
+				["a", "b", "main origin/main v1"],
+				["b", "c", "other"],
+				["c", "", ""]
+			],
+			"colors": {
+				"main": "current",
+				"origin/main": "remote"
+			},
+			"current": ["main", "a"],
+			"remote": ["origin/main", "a"],
+			"base": null,
+			"incoming": true,
+			"outgoing": true,
+			"mergeBase": "a",
+			"rows": [
+				{
+					"id": "a",
+					"kind": "head",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b current"],
+					"references": ["main current", "origin/main remote", "v1 -"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 11 V 22", "circle 11 7 2 current -", "circle 11 2 4 - -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["c"],
+					"input": ["b current"],
+					"output": ["c current"],
+					"references": ["other -"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "current 1 M 11 11 V 22", "circle 11 5 2 current -"]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": [],
+					"input": ["c current"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["current 1 M 11 0 V 11", "circle 11 5 2 current -"]
+				}
+			]
+		},
+		{
+			"name": "references colored by the commit they are on",
+			"commits": [
+				["a", "b", "topic v2"],
+				["c", "b", "v1 other main"],
+				["b", "d", "base"],
+				["d", "", ""]
+			],
+			"colors": {
+				"main": "current",
+				"base": "base",
+				"topic": null,
+				"other": null,
+				"v1": null
+			},
+			"current": ["main", "c"],
+			"remote": null,
+			"base": ["base", "b"],
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b lane-1"],
+					"references": ["topic lane-1", "v2 -"],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "c",
+					"kind": "head",
+					"parents": ["b"],
+					"input": ["b lane-1"],
+					"output": ["b lane-1", "b current"],
+					"references": ["main current", "v1 current", "other current"],
+					"column": 1,
+					"width": 33,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"current 1 M 22 11 V 22",
+						"circle 22 7 2 current -",
+						"circle 22 2 4 - -"
+					]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["b lane-1", "b current"],
+					"output": ["d base"],
+					"references": ["base base"],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"current 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"base 1 M 11 11 V 22",
+						"circle 11 5 2 base -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": [],
+					"input": ["d base"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["base 1 M 11 0 V 11", "circle 11 5 2 base -"]
+				}
+			]
+		},
+		{
+			"name": "octopus merge",
+			"commits": [
+				["a", "b c d", ""],
+				["d", "e", ""],
+				["c", "e", ""],
+				["b", "e", ""],
+				["e", "", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b", "c", "d"],
+					"input": [],
+					"output": ["b lane-1", "c lane-2", "d lane-3"],
+					"references": [],
+					"column": 0,
+					"width": 44,
+					"shapes": [
+						"lane-2 1 M 11 11 A 11 11 0 0 1 22 22 M 11 11 H 11",
+						"lane-3 1 M 22 11 A 11 11 0 0 1 33 22 M 22 11 H 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 6 2 lane-1 -",
+						"circle 11 3 2 lane-1 -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["b lane-1", "c lane-2", "d lane-3"],
+					"output": ["b lane-1", "c lane-2", "e lane-3"],
+					"references": [],
+					"column": 2,
+					"width": 44,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 11",
+						"lane-3 1 M 33 11 V 22",
+						"circle 33 5 2 lane-3 -"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["b lane-1", "c lane-2", "e lane-3"],
+					"output": ["b lane-1", "e lane-2", "e lane-3"],
+					"references": [],
+					"column": 1,
+					"width": 44,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-2 1 M 22 0 V 11",
+						"lane-2 1 M 22 11 V 22",
+						"circle 22 5 2 lane-2 -"
+					]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["b lane-1", "e lane-2", "e lane-3"],
+					"output": ["e lane-1", "e lane-2", "e lane-3"],
+					"references": [],
+					"column": 0,
+					"width": 44,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": [],
+					"input": ["e lane-1", "e lane-2", "e lane-3"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 44,
+					"shapes": [
+						"lane-2 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-3 1 M 33 0 A 11 11 0 0 1 22 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"circle 11 5 2 lane-1 -"
+					]
+				}
+			]
+		},
+		{
+			"name": "a merge of a branch already shown",
+			"commits": [
+				["a", "b", ""],
+				["x", "y", ""],
+				["b", "c y", ""],
+				["c", "y", ""],
+				["y", "z", ""],
+				["z", "", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "x",
+					"kind": "commit",
+					"parents": ["y"],
+					"input": ["b lane-1"],
+					"output": ["b lane-1", "y lane-2"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": ["lane-1 1 M 11 0 V 22", "lane-2 1 M 22 11 V 22", "circle 22 5 2 lane-2 -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["c", "y"],
+					"input": ["b lane-1", "y lane-2"],
+					"output": ["c lane-1", "y lane-2", "y lane-3"],
+					"references": [],
+					"column": 0,
+					"width": 44,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 22 11 A 11 11 0 0 1 33 22 M 22 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 6 2 lane-1 -",
+						"circle 11 3 2 lane-1 -"
+					]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["y"],
+					"input": ["c lane-1", "y lane-2", "y lane-3"],
+					"output": ["y lane-1", "y lane-2", "y lane-3"],
+					"references": [],
+					"column": 0,
+					"width": 44,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "y",
+					"kind": "commit",
+					"parents": ["z"],
+					"input": ["y lane-1", "y lane-2", "y lane-3"],
+					"output": ["z lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 44,
+					"shapes": [
+						"lane-2 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-3 1 M 33 0 A 11 11 0 0 1 22 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "z",
+					"kind": "commit",
+					"parents": [],
+					"input": ["z lane-1"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 0 V 11", "circle 11 5 2 lane-1 -"]
+				}
+			]
+		},
+		{
+			"name": "lanes that move left",
+			"commits": [
+				["a", "d", ""],
+				["b", "e", ""],
+				["c", "f", ""],
+				["g", "h", ""],
+				["d", "f", ""],
+				["e", "f", ""],
+				["h", "i", ""],
+				["f", "i", ""],
+				["i", "", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": [],
+					"output": ["d lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": ["d lane-1"],
+					"output": ["d lane-1", "e lane-2"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": ["lane-1 1 M 11 0 V 22", "lane-2 1 M 22 11 V 22", "circle 22 5 2 lane-2 -"]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["f"],
+					"input": ["d lane-1", "e lane-2"],
+					"output": ["d lane-1", "e lane-2", "f lane-3"],
+					"references": [],
+					"column": 2,
+					"width": 44,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 11 V 22",
+						"circle 33 5 2 lane-3 -"
+					]
+				},
+				{
+					"id": "g",
+					"kind": "commit",
+					"parents": ["h"],
+					"input": ["d lane-1", "e lane-2", "f lane-3"],
+					"output": ["d lane-1", "e lane-2", "f lane-3", "h lane-4"],
+					"references": [],
+					"column": 3,
+					"width": 55,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 11 V 22",
+						"circle 44 5 2 lane-4 -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["f"],
+					"input": ["d lane-1", "e lane-2", "f lane-3", "h lane-4"],
+					"output": ["f lane-1", "e lane-2", "f lane-3", "h lane-4"],
+					"references": [],
+					"column": 0,
+					"width": 55,
+					"shapes": [
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 0 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["f"],
+					"input": ["f lane-1", "e lane-2", "f lane-3", "h lane-4"],
+					"output": ["f lane-1", "f lane-2", "f lane-3", "h lane-4"],
+					"references": [],
+					"column": 1,
+					"width": 55,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 0 V 22",
+						"lane-2 1 M 22 0 V 11",
+						"lane-2 1 M 22 11 V 22",
+						"circle 22 5 2 lane-2 -"
+					]
+				},
+				{
+					"id": "h",
+					"kind": "commit",
+					"parents": ["i"],
+					"input": ["f lane-1", "f lane-2", "f lane-3", "h lane-4"],
+					"output": ["f lane-1", "f lane-2", "f lane-3", "i lane-4"],
+					"references": [],
+					"column": 3,
+					"width": 55,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 0 V 11",
+						"lane-4 1 M 44 11 V 22",
+						"circle 44 5 2 lane-4 -"
+					]
+				},
+				{
+					"id": "f",
+					"kind": "commit",
+					"parents": ["i"],
+					"input": ["f lane-1", "f lane-2", "f lane-3", "i lane-4"],
+					"output": ["i lane-1", "i lane-4"],
+					"references": [],
+					"column": 0,
+					"width": 55,
+					"shapes": [
+						"lane-2 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-3 1 M 33 0 A 11 11 0 0 1 22 11 H 11",
+						"lane-4 1 M 44 0 V 6 A 5 5 0 0 1 39 11 H 27 A 5 5 0 0 0 22 16 V 22",
+						"lane-1 1 M 11 0 V 11",
+						"lane-1 1 M 11 11 V 22",
+						"circle 11 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "i",
+					"kind": "commit",
+					"parents": [],
+					"input": ["i lane-1", "i lane-4"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": [
+						"lane-4 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"circle 11 5 2 lane-1 -"
+					]
+				}
+			]
+		},
+		{
+			"name": "a root beside other lanes",
+			"commits": [
+				["a", "b", ""],
+				["c", "d", ""],
+				["b", "", ""],
+				["d", "e", ""],
+				["e", "", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["b"],
+					"input": [],
+					"output": ["b lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["d"],
+					"input": ["b lane-1"],
+					"output": ["b lane-1", "d lane-2"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": ["lane-1 1 M 11 0 V 22", "lane-2 1 M 22 11 V 22", "circle 22 5 2 lane-2 -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": [],
+					"input": ["b lane-1", "d lane-2"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 33,
+					"shapes": ["lane-1 1 M 11 0 V 11", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["e"],
+					"input": [],
+					"output": ["e lane-3"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-3 1 M 11 11 V 22", "circle 11 5 2 lane-3 -"]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": [],
+					"input": ["e lane-3"],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-3 1 M 11 0 V 11", "circle 11 5 2 lane-3 -"]
+				}
+			]
+		},
+		{
+			"name": "more lanes than colors",
+			"commits": [
+				["a", "p", ""],
+				["b", "p", ""],
+				["c", "p", ""],
+				["d", "p", ""],
+				["e", "p", ""],
+				["f", "p", ""],
+				["g", "p", ""],
+				["p", "", ""]
+			],
+			"colors": {},
+			"current": null,
+			"remote": null,
+			"base": null,
+			"incoming": false,
+			"outgoing": false,
+			"mergeBase": null,
+			"rows": [
+				{
+					"id": "a",
+					"kind": "commit",
+					"parents": ["p"],
+					"input": [],
+					"output": ["p lane-1"],
+					"references": [],
+					"column": 0,
+					"width": 22,
+					"shapes": ["lane-1 1 M 11 11 V 22", "circle 11 5 2 lane-1 -"]
+				},
+				{
+					"id": "b",
+					"kind": "commit",
+					"parents": ["p"],
+					"input": ["p lane-1"],
+					"output": ["p lane-1", "p lane-2"],
+					"references": [],
+					"column": 1,
+					"width": 33,
+					"shapes": ["lane-1 1 M 11 0 V 22", "lane-2 1 M 22 11 V 22", "circle 22 5 2 lane-2 -"]
+				},
+				{
+					"id": "c",
+					"kind": "commit",
+					"parents": ["p"],
+					"input": ["p lane-1", "p lane-2"],
+					"output": ["p lane-1", "p lane-2", "p lane-3"],
+					"references": [],
+					"column": 2,
+					"width": 44,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 11 V 22",
+						"circle 33 5 2 lane-3 -"
+					]
+				},
+				{
+					"id": "d",
+					"kind": "commit",
+					"parents": ["p"],
+					"input": ["p lane-1", "p lane-2", "p lane-3"],
+					"output": ["p lane-1", "p lane-2", "p lane-3", "p lane-4"],
+					"references": [],
+					"column": 3,
+					"width": 55,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 11 V 22",
+						"circle 44 5 2 lane-4 -"
+					]
+				},
+				{
+					"id": "e",
+					"kind": "commit",
+					"parents": ["p"],
+					"input": ["p lane-1", "p lane-2", "p lane-3", "p lane-4"],
+					"output": ["p lane-1", "p lane-2", "p lane-3", "p lane-4", "p lane-5"],
+					"references": [],
+					"column": 4,
+					"width": 66,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 0 V 22",
+						"lane-5 1 M 55 11 V 22",
+						"circle 55 5 2 lane-5 -"
+					]
+				},
+				{
+					"id": "f",
+					"kind": "commit",
+					"parents": ["p"],
+					"input": ["p lane-1", "p lane-2", "p lane-3", "p lane-4", "p lane-5"],
+					"output": ["p lane-1", "p lane-2", "p lane-3", "p lane-4", "p lane-5", "p lane-1"],
+					"references": [],
+					"column": 5,
+					"width": 77,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 0 V 22",
+						"lane-5 1 M 55 0 V 22",
+						"lane-1 1 M 66 11 V 22",
+						"circle 66 5 2 lane-1 -"
+					]
+				},
+				{
+					"id": "g",
+					"kind": "commit",
+					"parents": ["p"],
+					"input": ["p lane-1", "p lane-2", "p lane-3", "p lane-4", "p lane-5", "p lane-1"],
+					"output": [
+						"p lane-1",
+						"p lane-2",
+						"p lane-3",
+						"p lane-4",
+						"p lane-5",
+						"p lane-1",
+						"p lane-2"
+					],
+					"references": [],
+					"column": 6,
+					"width": 88,
+					"shapes": [
+						"lane-1 1 M 11 0 V 22",
+						"lane-2 1 M 22 0 V 22",
+						"lane-3 1 M 33 0 V 22",
+						"lane-4 1 M 44 0 V 22",
+						"lane-5 1 M 55 0 V 22",
+						"lane-1 1 M 66 0 V 22",
+						"lane-2 1 M 77 11 V 22",
+						"circle 77 5 2 lane-2 -"
+					]
+				},
+				{
+					"id": "p",
+					"kind": "commit",
+					"parents": [],
+					"input": [
+						"p lane-1",
+						"p lane-2",
+						"p lane-3",
+						"p lane-4",
+						"p lane-5",
+						"p lane-1",
+						"p lane-2"
+					],
+					"output": [],
+					"references": [],
+					"column": 0,
+					"width": 88,
+					"shapes": [
+						"lane-2 1 M 22 0 A 11 11 0 0 1 11 11 H 11",
+						"lane-3 1 M 33 0 A 11 11 0 0 1 22 11 H 11",
+						"lane-4 1 M 44 0 A 11 11 0 0 1 33 11 H 11",
+						"lane-5 1 M 55 0 A 11 11 0 0 1 44 11 H 11",
+						"lane-1 1 M 66 0 A 11 11 0 0 1 55 11 H 11",
+						"lane-2 1 M 77 0 A 11 11 0 0 1 66 11 H 11",
+						"lane-1 1 M 11 0 V 11",
+						"circle 11 5 2 lane-1 -"
+					]
+				}
+			]
+		}
+	]
+}

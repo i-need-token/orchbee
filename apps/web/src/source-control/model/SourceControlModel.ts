@@ -143,6 +143,8 @@ export class SourceControlModel {
 	/** VS Code's `compareFileNames` for the locale, which the view's pickers sort by as well. */
 	readonly compareNames: SourceControlModelOptions['compareNames'];
 	readonly repositories: VirtualTreeModel<string, string>;
+	/** The Workspace's session, which the Graph reads its history with as well. */
+	readonly session: FileWorkspaceSession;
 	/** A status's localized hover text, the one Sort by Status compares. */
 	readonly statusText: SourceControlModelOptions['statusText'];
 	readonly #listeners = new Set<() => void>();
@@ -151,7 +153,6 @@ export class SourceControlModel {
 		string,
 		{ readonly abort: AbortController; readonly key: string }
 	>();
-	readonly #session: FileWorkspaceSession;
 	readonly #settings: UserSettingsControl | undefined;
 	readonly #source: ScmTreeSource;
 	readonly #storage: FileRecordStorage | undefined;
@@ -174,7 +175,7 @@ export class SourceControlModel {
 	constructor(options: SourceControlModelOptions) {
 		this.compareNames = options.compareNames;
 		this.#memory = options.memory;
-		this.#session = options.session;
+		this.session = options.session;
 		this.#settings = options.settings;
 		this.statusText = options.statusText;
 		this.#storage = options.storage;
@@ -334,7 +335,7 @@ export class SourceControlModel {
 	#setView(view: ScmViewState): void {
 		const previous = this.#state.view;
 		if (previous.mode === view.mode && previous.sortKey === view.sortKey) return;
-		writeSourceControlViewState(this.#storage, this.#session.workspaceId, view);
+		writeSourceControlViewState(this.#storage, this.session.workspaceId, view);
 		this.#publish({ ...this.#state, view });
 		void this.changes.refresh(null, { recursive: true });
 	}
@@ -412,7 +413,7 @@ export class SourceControlModel {
 			this.#remoteReads.get(summary.repository)?.abort.abort();
 			const abort = new AbortController();
 			this.#remoteReads.set(summary.repository, { abort, key });
-			void this.#session.git
+			void this.session.git
 				.refs({ repository: summary.repository }, abort.signal)
 				.then((result) => {
 					if (abort.signal.aborted || result.kind === 'error') return;
@@ -438,7 +439,7 @@ export class SourceControlModel {
 			this.#templateReads.get(repository)?.abort.abort();
 			const abort = new AbortController();
 			this.#templateReads.set(repository, { abort, revision });
-			void this.#session.git.commitTemplate(repository, abort.signal).then((result) => {
+			void this.session.git.commitTemplate(repository, abort.signal).then((result) => {
 				if (abort.signal.aborted || result.kind === 'error') return;
 				this.input(repository).follow(result.value);
 			});

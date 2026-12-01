@@ -15,6 +15,26 @@
 	cursor: default;
 }
 
+/* Beside its icon a tool says what it picked, in as much room as there is. */
+.tool[data-text] {
+	width: auto;
+	min-width: var(--ob-ref-size-control-2xs);
+	flex: 0 1 auto;
+	justify-content: flex-start;
+	gap: var(--ob-ref-space-0-5);
+	overflow: hidden;
+	padding-inline: var(--ob-ref-space-0-5);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.text {
+	min-width: 0;
+	max-width: calc(var(--ob-ref-space-24) + var(--ob-ref-space-1));
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .tool:hover:not(:disabled) {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-icon-primary);

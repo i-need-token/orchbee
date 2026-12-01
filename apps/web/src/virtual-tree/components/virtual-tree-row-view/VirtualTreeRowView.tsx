@@ -1,6 +1,7 @@
 import { ProductIcon } from '@orchbee/ui/components';
 import type * as React from 'react';
 
+import type { VirtualTreeRowLead } from '../../types/virtual-tree-row-renderer';
 import styles from './VirtualTreeRowView.module.css';
 
 /** What a row element stands for: an item of the tree, or a sticky row repeating one. */
@@ -40,6 +41,8 @@ interface VirtualTreeRowViewProps {
 	readonly control?: boolean | undefined;
 	/** Whether the icon the content starts with takes the twistie's place, which draws no twistie. */
 	readonly alignIcon?: boolean | undefined;
+	/** What the row starts with in place of its indentation; null for a row that indents by its depth. */
+	readonly lead: VirtualTreeRowLead | null;
 	/** Whether the row is expanded; false for a row that cannot be. */
 	readonly expanded: boolean;
 	/** Whether the row shows that its children are loading. */
@@ -56,8 +59,8 @@ interface VirtualTreeRowViewProps {
 }
 
 /**
- * One row as the tree draws it: the indentation, the twistie, which turns into a spinner while the
- * row shows that its children are loading, and the view's content. An item row carries the tree
+ * One row as the tree draws it: its lead or indentation, the twistie, which turns into a spinner while
+ * the row shows that its children are loading, and the view's content. An item row carries the tree
  * item's semantics; a sticky row repeats a row the tree already names, so it carries none.
  */
 export function VirtualTreeRowView({
@@ -70,12 +73,14 @@ export function VirtualTreeRowView({
 	expanded,
 	focused,
 	height,
+	lead,
 	loading,
 	place,
 	selected,
 	top,
 }: VirtualTreeRowViewProps): React.ReactNode {
 	const item = place.kind === 'item' ? place : null;
+	const twistie = !control && !alignIcon && (lead === null || lead.twistie);
 	return (
 		<div
 			aria-expanded={item !== null && collapsible ? expanded : undefined}
@@ -88,17 +93,19 @@ export function VirtualTreeRowView({
 			data-control={control ? '' : undefined}
 			data-drop-target={dropTarget ? '' : undefined}
 			data-focused={focused ? '' : undefined}
+			data-lead={lead === null ? undefined : ''}
 			data-row-index={item?.index}
 			data-sticky-index={place.kind === 'sticky' ? place.index : undefined}
 			id={item?.id}
 			role={item === null ? undefined : 'treeitem'}
 			style={{
-				'--ob-comp-virtual-tree-row-depth': depth,
+				'--ob-comp-virtual-tree-row-depth': lead?.depth ?? depth,
 				'--ob-comp-virtual-tree-row-height': `${height}px`,
 				'--ob-comp-virtual-tree-row-start': `${top}px`,
 			}}
 		>
-			{control || alignIcon ? null : (
+			{lead === null ? null : <span className={styles['lead']}>{lead.content}</span>}
+			{twistie ? (
 				<span
 					className={styles['twistie']}
 					data-loading={loading ? '' : undefined}
@@ -109,7 +116,7 @@ export function VirtualTreeRowView({
 						<ProductIcon name={loading ? 'loading' : 'chevron-right'} size='disclosure' />
 					) : null}
 				</span>
-			)}
+			) : null}
 			<div className={styles['content']}>{children}</div>
 		</div>
 	);

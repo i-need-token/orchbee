@@ -41,6 +41,23 @@ export interface VirtualTreeRowState {
 }
 
 /**
+ * What a row starts with in place of its indentation, as VS Code's source control graph starts its
+ * rows with their lanes.
+ */
+export interface VirtualTreeRowLead {
+	readonly content: React.ReactNode;
+	/** How many levels the row indents after its lead. */
+	readonly depth: number;
+	/** Whether the twistie keeps its room. */
+	readonly twistie: boolean;
+}
+
+/** A row's lead, or null for a row that indents by its depth. */
+export type VirtualTreeRowLeadRenderer<K, T> = (
+	row: VirtualTreeRow<K, T>,
+) => VirtualTreeRowLead | null;
+
+/**
  * Draws a row's content; the tree draws the row around it, with its indentation and twistie. It runs
  * when the row's slot shows another row, or when the row's revision, position or state changes;
  * content that depends on other data subscribes to that data itself. A compact row's content draws

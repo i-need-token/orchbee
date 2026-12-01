@@ -153,13 +153,33 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		return this.#read(
 			signal,
 			operation.encode({
+				all: request.all,
 				cursor: request.cursor,
 				follow: request.follow,
 				limit: request.limit,
 				op: 'git.log',
 				path: request.path,
 				repository: request.repository,
+				revisions: request.revisions === undefined ? undefined : [...request.revisions],
 				statistics: request.statistics,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
+	mergeBase(
+		request: Parameters<GitPort['mergeBase']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['mergeBase']> {
+		const operation = FILES_OPERATIONS['git.merge-base'];
+		return this.#read(
+			signal,
+			operation.encode({
+				first: request.first,
+				op: 'git.merge-base',
+				repository: request.repository,
+				second: request.second,
 				workspaceId: this.#workspaceId,
 			}),
 			(record) => operation.decode(record),

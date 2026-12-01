@@ -3,45 +3,52 @@ import * as React from 'react';
 
 import type { SourceControlFocus } from '../types/source-control-focus';
 
+type ScmSectionId = 'changes' | 'graph' | 'repositories';
+
 interface UseSourceControlFocusOptions {
-	readonly changesTree: React.RefObject<HTMLDivElement | null>;
 	/** Moves focus into a commit input when the Changes section would take it; false when it did not. */
 	readonly focusInput: () => boolean;
 	readonly reference: React.Ref<SourceControlFocus> | undefined;
-	readonly repositoriesTree: React.RefObject<HTMLDivElement | null>;
 	readonly rootReference: React.RefObject<HTMLDivElement | null>;
 	/** Whether a section's tree shows. */
 	readonly treeShown: boolean;
+	/** Each section's tree, which is there while the section shows it. */
+	readonly trees: Readonly<Record<ScmSectionId, React.RefObject<HTMLDivElement | null>>>;
 }
 
 interface SourceControlFocusTracking {
 	/** Records that focus entered the Changes section. */
 	readonly onChangesFocus: () => void;
+	/** Records that focus entered the Graph section. */
+	readonly onGraphFocus: () => void;
 	/** Records that focus entered the Repositories section. */
 	readonly onRepositoriesFocus: () => void;
 }
 
+/** The sections in the order they take focus, after the one focused last. */
+const SECTIONS: readonly ScmSectionId[] = ['changes', 'repositories', 'graph'];
+
 /**
  * Source Control's side of a focus request: the tree of the section focused last takes focus, else
- * the first shown of Changes and Repositories, where a commit input may take it first. While no tree
- * shows, the view itself takes focus and hands it to a tree once one shows, unless focus has moved.
+ * the first shown of Changes, Repositories and Graph, where a commit input may take it first. While
+ * no tree shows, the view itself takes focus and hands it to a tree once one shows, unless focus has
+ * moved.
  */
 export function useSourceControlFocus({
-	changesTree,
 	focusInput,
 	reference,
-	repositoriesTree,
 	rootReference,
 	treeShown,
+	trees,
 }: UseSourceControlFocusOptions): SourceControlFocusTracking {
-	const lastReference = React.useRef<'changes' | 'repositories'>('changes');
+	const lastReference = React.useRef<ScmSectionId>('changes');
 	const pendingReference = React.useRef(false);
 	const firstTree = useMemoizedFn((): HTMLDivElement | null => {
-		const [first, second] =
-			lastReference.current === 'repositories'
-				? [repositoriesTree, changesTree]
-				: [changesTree, repositoriesTree];
-		return first.current ?? second.current;
+		for (const section of [lastReference.current, ...SECTIONS]) {
+			const tree = trees[section].current;
+			if (tree !== null) return tree;
+		}
+		return null;
 	});
 	React.useImperativeHandle(
 		reference,
@@ -66,6 +73,9 @@ export function useSourceControlFocus({
 		() => ({
 			onChangesFocus: () => {
 				lastReference.current = 'changes';
+			},
+			onGraphFocus: () => {
+				lastReference.current = 'graph';
 			},
 			onRepositoriesFocus: () => {
 				lastReference.current = 'repositories';

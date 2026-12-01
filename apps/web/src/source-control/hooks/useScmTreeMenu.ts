@@ -8,7 +8,7 @@ import type { SourceControlMenuGroup } from '../types/source-control-menu';
  * for the row; the menu's trigger around the tree then hears the same request and opens it, unless
  * the menu is empty, as VS Code shows nothing where a row offers nothing.
  */
-interface ScmTreeMenu {
+export interface ScmTreeMenu {
 	/** The menu the last request asked for. */
 	readonly groups: readonly SourceControlMenuGroup[];
 	/** The trigger's handler: keeps a request whose menu is empty from opening it. */

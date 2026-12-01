@@ -1,0 +1,52 @@
+/* VS Code's badge: 18px high and round, in its lane's color, its icon and name in the surface's. */
+.root {
+	composes: colored from '../scm-graph-lanes/ScmGraphLanes.module.css';
+	display: inline-flex;
+	min-width: 0;
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	border-radius: var(--ob-ref-radius-full);
+	background: currentcolor;
+}
+
+.content {
+	display: inline-flex;
+	min-width: 0;
+	align-items: center;
+	color: var(--ob-sys-color-surface-canvas);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* A reference without a lane. */
+.root:not([data-color]) {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.root:not([data-color]) > .content {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.count {
+	padding-inline-start: var(--ob-ref-space-1);
+}
+
+.icon {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+}
+
+.name {
+	min-width: 0;
+	overflow: hidden;
+	padding-inline-end: var(--ob-ref-space-1);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.root[data-clipped] .name {
+	max-width: calc(var(--ob-ref-space-24) + var(--ob-ref-space-1));
+}

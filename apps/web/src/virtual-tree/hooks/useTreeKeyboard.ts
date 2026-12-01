@@ -3,13 +3,20 @@ import * as React from 'react';
 
 import type { TreeFind } from '../find/TreeFind';
 import { runTreeKeyCommand, type OpenTreeRow } from '../interaction/tree-commands';
-import { isContextMenuKey, treeKeyCommands } from '../interaction/tree-keys';
+import { isContextMenuKey, treeKeyCommands, type TreeKeyCommand } from '../interaction/tree-keys';
 import {
 	TreeTypeNavigation,
 	typesCharacter,
 	type VirtualTreeKeyboardNavigationLabel,
 } from '../interaction/type-navigation';
 import type { TreeViewport } from '../layout/TreeViewport';
+
+/** The commands a tree has only while it lets several rows be selected, as in VS Code's lists. */
+const MULTIPLE_SELECTION_COMMANDS: ReadonlySet<TreeKeyCommand> = new Set([
+	'expandSelectionDown',
+	'expandSelectionUp',
+	'selectAll',
+]);
 
 /**
  * Handles the keys pressed while the tree itself has focus, as VS Code's lists do: its list
@@ -27,6 +34,7 @@ export function useTreeKeyboard<K, T>(
 	label: VirtualTreeKeyboardNavigationLabel<K, T> | null,
 	find: TreeFind<K, T> | null,
 	escape: () => boolean,
+	multipleSelection: boolean,
 	selectionNavigation: boolean,
 ): void {
 	React.useEffect(() => {
@@ -50,6 +58,7 @@ export function useTreeKeyboard<K, T>(
 				return;
 			}
 			for (const command of treeKeyCommands(event, platform)) {
+				if (!multipleSelection && MULTIPLE_SELECTION_COMMANDS.has(command)) continue;
 				if (!runTreeKeyCommand(viewport, command, { escape, find, open, selectionNavigation })) {
 					continue;
 				}
@@ -79,7 +88,17 @@ export function useTreeKeyboard<K, T>(
 			frame.removeEventListener('blur', onBlur);
 			typeNavigation.dispose();
 		};
-	}, [escape, find, frameReference, label, open, platform, selectionNavigation, viewport]);
+	}, [
+		escape,
+		find,
+		frameReference,
+		label,
+		multipleSelection,
+		open,
+		platform,
+		selectionNavigation,
+		viewport,
+	]);
 }
 
 /** The element showing a row, which the tree's `aria-activedescendant` names while it is focused. */

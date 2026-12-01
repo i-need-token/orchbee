@@ -1,0 +1,33 @@
+.root {
+	display: flex;
+	min-height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
+	flex: 0 1 auto;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+/* A section that takes the room the others leave keeps a row of its tree in sight. */
+.root[data-fill]:not([data-collapsed]) {
+	min-height: calc(2 * (var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5)));
+	flex: 1 1 0;
+}
+
+.body {
+	position: relative;
+	display: flex;
+	min-height: 0;
+	flex: 1 1 auto;
+	flex-direction: column;
+}
+
+/* A section above or below one that takes the room keeps the height it fits or was dragged to. */
+.root:not([data-fill]) > .body {
+	flex: 0 1 auto;
+	block-size: var(--ob-comp-source-control-section-height);
+}
+
+/* A section below another one draws VS Code's pane separator along its header's top edge. */
+.root + .root,
+[data-slot='view-section-sash'] + .root {
+	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}

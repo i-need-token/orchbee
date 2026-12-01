@@ -29,9 +29,26 @@ interface ScmCheckoutStashing {
 	readonly stashAll: ScmGitCommandRun;
 }
 
-type ScmCheckoutCommands = Readonly<
-	Record<'branch' | 'branch-from' | 'checkout', ScmGitCommandRun>
->;
+/** Where a branch is created: at HEAD, at what its picker names, or at a commit. */
+type ScmBranchStart = 'head' | 'picked' | { readonly commit: string };
+
+interface ScmCheckoutCommands {
+	/** Checks out what is named, and tells why it could not. */
+	checkOut(context: ActionExecutionContext, checkout: ScmCheckout): Promise<ActionResult<void>>;
+	/** Checks out a branch or a tag, or of a remote branch the one that tracks it. */
+	checkOutReference(
+		context: ActionExecutionContext,
+		repository: string,
+		reference: Pick<GitRef, 'name' | 'type'>,
+	): Promise<ActionResult<void>>;
+	/** Creates a branch, checked out, after asking for its name. */
+	createBranch(
+		context: ActionExecutionContext,
+		repository: string,
+		branch: { readonly start: ScmBranchStart; readonly typed: string },
+	): Promise<ActionResult<void>>;
+	readonly runs: Readonly<Record<'branch' | 'branch-from' | 'checkout', ScmGitCommandRun>>;
+}
 
 /** The answers to a checkout that would overwrite changes, the primary one first. */
 const STASH = 0;
@@ -47,20 +64,18 @@ const BRANCH_USED = /'(.*?)' is already (?:checked out|used by worktree) at '(.*
 
 /**
  * What VS Code's checkout of a reference runs: a remote branch checks out the branch that tracks it,
- * or creates one that does; a detached checkout takes the reference's commit.
+ * or creates one that does.
  */
 function checkoutOf(
 	repository: string,
-	ref: GitRef,
+	{ name, type }: Pick<GitRef, 'name' | 'type'>,
 	refs: readonly GitRef[],
-	detached: boolean,
 ): ScmCheckout {
-	const checkout = { detached, op: 'checkout', repository, track: false } as const;
-	if (detached) return { ...checkout, revision: ref.commit };
-	if (ref.type !== 'remote-head') return { ...checkout, revision: ref.name };
-	const tracking = refs.find(({ type, upstream }) => type === 'head' && upstream === ref.name);
+	const checkout = { detached: false, op: 'checkout', repository, track: false } as const;
+	if (type !== 'remote-head') return { ...checkout, revision: name };
+	const tracking = refs.find((ref) => ref.type === 'head' && ref.upstream === name);
 	return tracking === undefined
-		? { ...checkout, revision: ref.name, track: true }
+		? { ...checkout, revision: name, track: true }
 		: { ...checkout, revision: tracking.name };
 }
 
@@ -138,19 +153,26 @@ export function scmCheckoutCommands(
 			});
 		});
 
+	/** Runs a checkout, which shows what it checks out meanwhile. */
+	const attempt = (
+		context: ActionExecutionContext,
+		checkout: ScmCheckout,
+	): Promise<FileResult<unknown>> => {
+		const { detached, repository, revision } = checkout;
+		const label = detached ? scmShortCommit(revision) : revision;
+		return git.checkingOut(repository, label, () => git.run(context, checkout));
+	};
+
 	/**
-	 * Runs a checkout, which shows what it checks out meanwhile. One that would overwrite changes asks
-	 * as VS Code does: stash them, take them along, or discard them.
+	 * Runs a checkout; one that would overwrite changes asks as VS Code does: stash them, take them
+	 * along, or discard them.
 	 */
 	const runCheckout = async (
 		context: ActionExecutionContext,
 		checkout: ScmCheckout,
 	): Promise<ActionResult<void>> => {
-		const { detached, repository, revision } = checkout;
-		const label = detached ? scmShortCommit(revision) : revision;
-		const attempt = (): Promise<FileResult<unknown>> =>
-			git.checkingOut(repository, label, () => git.run(context, checkout));
-		const result = await attempt();
+		const { repository } = checkout;
+		const result = await attempt(context, checkout);
 		if (result.kind === 'ok') return SCM_GIT_COMPLETED;
 		const { detail, gitErrorCode } = result.error;
 		if (gitErrorCode === 'worktree-branch-already-used') {
@@ -174,19 +196,19 @@ export function scmCheckoutCommands(
 		} else if (!(await git.discardAll(repository))) {
 			return SCM_GIT_UNCHANGED;
 		}
-		const again = await attempt();
+		const again = await attempt(context, checkout);
 		if (again.kind === 'error') return git.settle(again.error);
 		return answer === MIGRATE ? popLatest(context, repository) : SCM_GIT_COMPLETED;
 	};
 
-	/** VS Code's `_branch`: a branch, checked out, at HEAD or at what its picker names. */
-	const createBranch = async (
-		context: ActionExecutionContext,
-		repository: string,
-		{ from, typed }: { readonly from: boolean; readonly typed: string },
-	): Promise<ActionResult<void>> => {
-		let start: string | undefined;
-		if (from) {
+	/** VS Code's `_branch`. */
+	const createBranch: ScmCheckoutCommands['createBranch'] = async (
+		context,
+		repository,
+		{ start: from, typed },
+	) => {
+		let start = typeof from === 'string' ? undefined : from.commit;
+		if (from === 'picked') {
 			const head = git.summaryOf(repository)?.head.commit ?? '';
 			const picked = await git.pickLoaded<string>(
 				context,
@@ -236,20 +258,44 @@ export function scmCheckoutCommands(
 		switch (choice.kind) {
 			case 'branch':
 			case 'branch-from': {
-				const options = { from: choice.kind === 'branch-from', typed: choice.name };
-				return createBranch(context, repository, options);
+				const start = choice.kind === 'branch' ? 'head' : 'picked';
+				return createBranch(context, repository, { start, typed: choice.name });
 			}
 			case 'detached':
 				return checkoutPicked(context, repository, true);
-			case 'ref':
-				return runCheckout(context, checkoutOf(repository, choice.ref, choice.refs, detached));
+			case 'ref': {
+				const { ref, refs } = choice;
+				return runCheckout(
+					context,
+					detached
+						? { detached, op: 'checkout', repository, revision: ref.commit, track: false }
+						: checkoutOf(repository, ref, refs),
+				);
+			}
 		}
 	};
 
+	const checkOut: ScmCheckoutCommands['checkOut'] = async (context, checkout) =>
+		git.completed(await attempt(context, checkout));
+
 	return {
-		branch: (context, repository) => createBranch(context, repository, { from: false, typed: '' }),
-		'branch-from': (context, repository) =>
-			createBranch(context, repository, { from: true, typed: '' }),
-		checkout: (context, repository) => checkoutPicked(context, repository, false),
+		checkOut,
+		checkOutReference: async (context, repository, reference) => {
+			if (reference.type !== 'remote-head') {
+				return checkOut(context, checkoutOf(repository, reference, []));
+			}
+			const read = await git.readRefs(repository, context.signal);
+			return read.kind === 'ok'
+				? checkOut(context, checkoutOf(repository, reference, read.value.refs))
+				: git.settle(read.error);
+		},
+		createBranch,
+		runs: {
+			branch: (context, repository) =>
+				createBranch(context, repository, { start: 'head', typed: '' }),
+			'branch-from': (context, repository) =>
+				createBranch(context, repository, { start: 'picked', typed: '' }),
+			checkout: (context, repository) => checkoutPicked(context, repository, false),
+		},
 	};
 }

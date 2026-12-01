@@ -211,8 +211,10 @@ export function FileBarColumn({
 						<SourceControl
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
+							activeFile={activeFile}
 							gitSessions={gitSessions}
 							notifications={notifications}
+							openExternal={openExternal}
 							platform={platform}
 							questions={questions}
 							quickInput={quickInput}
@@ -220,6 +222,7 @@ export function FileBarColumn({
 							revealInExplorer={revealInExplorer}
 							session={session}
 							settings={settings}
+							shown={activeView === 'source-control'}
 							storage={storage}
 							terminals={terminals}
 							unsavedFiles={unsavedFiles}

@@ -20,7 +20,7 @@ export type {
 	VirtualTreeFindResult,
 } from './types/virtual-tree-find';
 export type { VirtualTreeMenuGroup, VirtualTreeMenuItem } from './types/virtual-tree-menu';
-export type { VirtualTreeRowState } from './types/virtual-tree-row-renderer';
+export type { VirtualTreeRowLead, VirtualTreeRowState } from './types/virtual-tree-row-renderer';
 export type {
 	VirtualTreeContextMenuEvent,
 	VirtualTreeOpenEvent,

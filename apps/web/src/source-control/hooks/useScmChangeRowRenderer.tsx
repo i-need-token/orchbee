@@ -6,7 +6,7 @@ import type { ScmRowCommands } from '../actions/scmRowActions';
 import { ScmChangeRow } from '../components/scm-change-row/ScmChangeRow';
 import { ScmRowActions, type ScmRowAction } from '../components/scm-row-actions/ScmRowActions';
 import { scmItemMenuTarget, scmRowMenus, type ScmRowCommand } from '../model/scm-menus';
-import type { ScmGroupId } from '../model/scm-resource';
+import { SCM_STATUS_FACTS, type ScmGroupId } from '../model/scm-resource';
 import { scmChangesRowTarget } from '../model/scm-row-target';
 import type { ScmTreeItem } from '../model/scm-tree';
 import type { SourceControlModel, SourceControlState } from '../model/SourceControlModel';
@@ -78,9 +78,11 @@ export function useScmChangeRowRenderer({
 							count={intl.formatNumber(item.resources.length)}
 							description=''
 							focused={focused}
+							icon={null}
 							label={intl.formatMessage(GROUP_MESSAGES[item.group])}
 							status={null}
 							statusText=''
+							struckThrough={false}
 							title=''
 						/>
 					);
@@ -91,9 +93,11 @@ export function useScmChangeRowRenderer({
 							count={null}
 							description=''
 							focused={focused}
+							icon={null}
 							label={item.names.join(separator)}
 							status={null}
 							statusText=''
+							struckThrough={false}
 							title={item.path}
 						/>
 					);
@@ -107,9 +111,11 @@ export function useScmChangeRowRenderer({
 								mode === 'list' ? scmRelativeFolder(path, item.repository, separator) : ''
 							}
 							focused={focused}
+							icon={{ name: item.name, path }}
 							label={item.name}
 							status={status}
 							statusText={model.statusText(status)}
+							struckThrough={SCM_STATUS_FACTS[status].struckThrough}
 							title={path}
 						/>
 					);

@@ -15,6 +15,8 @@ interface ViewSectionToolProps {
 	/** The button's name and tooltip. */
 	readonly label: string;
 	readonly onPress: () => void;
+	/** What shows beside the icon, such as what the tool last picked. */
+	readonly text?: string | undefined;
 }
 
 /** One of a section header's title Actions: its icon, its name as the tooltip. */
@@ -23,6 +25,7 @@ export function ViewSectionTool({
 	icon,
 	label,
 	onPress,
+	text,
 }: ViewSectionToolProps): ReactNode {
 	return (
 		<Tooltip>
@@ -31,6 +34,7 @@ export function ViewSectionTool({
 					<button
 						aria-label={label}
 						className={styles['tool']}
+						data-text={text === undefined ? undefined : ''}
 						disabled={disabled}
 						type='button'
 						onClick={onPress}
@@ -38,6 +42,7 @@ export function ViewSectionTool({
 				}
 			>
 				<ProductIcon name={icon} size='section-action' />
+				{text === undefined ? null : <span className={styles['text']}>{text}</span>}
 			</TooltipTrigger>
 			<TooltipContent side='bottom'>{label}</TooltipContent>
 		</Tooltip>

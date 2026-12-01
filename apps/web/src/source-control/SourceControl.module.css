@@ -1,6 +1,6 @@
-/* The view fills the File Bar's panel: the sections stack from the top, the Changes list takes the
-   room the Repositories list leaves, and the progress line lies over the top edge. The view holds
-   focus itself only while no tree shows, ringed as the File Bar's view is. */
+/* The view fills the File Bar's panel: the sections stack from the top, and the progress line lies
+   over the top edge. The view holds focus itself only while no tree shows, ringed as the File Bar's
+   view is. */
 .root {
 	position: relative;
 	display: flex;
@@ -14,36 +14,4 @@
 
 .root:focus-visible {
 	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
-}
-
-.section {
-	display: flex;
-	min-height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
-	flex: 0 1 auto;
-	flex-direction: column;
-	overflow: hidden;
-}
-
-.section[data-fill]:not([data-collapsed]) {
-	flex: 1 1 0;
-}
-
-.body {
-	position: relative;
-	display: flex;
-	min-height: 0;
-	flex: 1 1 auto;
-	flex-direction: column;
-}
-
-/* Above an expanded Changes list, the Repositories list keeps the height it fits or was dragged to. */
-.section:not([data-fill]) > .body {
-	flex: 0 1 auto;
-	block-size: var(--ob-comp-source-control-repositories-height);
-}
-
-/* A section below another one draws VS Code's pane separator along its header's top edge. */
-.section + .section,
-[data-slot='view-section-sash'] + .section {
-	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }

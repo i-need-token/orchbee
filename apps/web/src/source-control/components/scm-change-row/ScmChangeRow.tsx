@@ -1,4 +1,5 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
+import { FileIcon } from '@orchbee/ui/file-icon';
 import type { ReactNode } from 'react';
 
 import { SCM_STATUS_FACTS, type ScmResourceStatus } from '../../model/scm-resource';
@@ -13,9 +14,13 @@ interface ScmChangeRowProps {
 	readonly title: string;
 	/** A group's number of changes; null on other rows. */
 	readonly count: string | null;
+	/** The file whose icon the row starts with; null on rows without one. */
+	readonly icon: { readonly name: string; readonly path: string } | null;
 	/** A file's status, with its hover text; null on other rows. */
 	readonly status: ScmResourceStatus | null;
 	readonly statusText: string;
+	/** Whether the name is struck through, as a deleted file's is among the changes. */
+	readonly struckThrough: boolean;
 	/** Whether the row holds the tree's focus, which shows its buttons as a hover does. */
 	readonly focused: boolean;
 	/** The row's inline buttons. */
@@ -23,18 +28,20 @@ interface ScmChangeRowProps {
 }
 
 /**
- * One Changes row below a repository: a group with its count, a folder in tree view, or a file with
- * its folder in list view and its status letter, colored as VS Code colors only the letter. Its
- * buttons take the room before the count or letter while the row is hovered or focused.
+ * One row of the Changes or of a commit's: a group with its count, a folder in tree view, or a file
+ * with its icon, its folder in list view and its status letter, colored as VS Code colors only the
+ * letter. Its buttons take the room before the count or letter while the row is hovered or focused.
  */
 export function ScmChangeRow({
 	actions,
 	count,
 	description,
 	focused,
+	icon,
 	label,
 	status,
 	statusText,
+	struckThrough,
 	title,
 }: ScmChangeRowProps): ReactNode {
 	const facts = status === null ? null : SCM_STATUS_FACTS[status];
@@ -44,10 +51,8 @@ export function ScmChangeRow({
 			data-focused={focused ? '' : undefined}
 			title={title === '' ? undefined : title}
 		>
-			<span
-				className={styles['name']}
-				data-struck-through={facts?.struckThrough === true ? '' : undefined}
-			>
+			{icon === null ? null : <FileIcon name={icon.name} path={icon.path} />}
+			<span className={styles['name']} data-struck-through={struckThrough ? '' : undefined}>
 				{label}
 			</span>
 			{description === '' ? null : <span className={styles['description']}>{description}</span>}

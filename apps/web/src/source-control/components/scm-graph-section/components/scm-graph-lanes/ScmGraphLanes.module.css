@@ -1,0 +1,59 @@
+.root {
+	display: block;
+	flex: none;
+}
+
+.root[data-faded] {
+	mask-image: linear-gradient(currentcolor, transparent);
+}
+
+/* A lane's color, which a badge on its commit shares. */
+.colored[data-color='base'] {
+	color: var(--ob-sys-color-git-graph-base);
+}
+
+.colored[data-color='current'] {
+	color: var(--ob-sys-color-git-graph-current);
+}
+
+.colored[data-color='lane-1'] {
+	color: var(--ob-sys-color-git-graph-lane-1);
+}
+
+.colored[data-color='lane-2'] {
+	color: var(--ob-sys-color-git-graph-lane-2);
+}
+
+.colored[data-color='lane-3'] {
+	color: var(--ob-sys-color-git-graph-lane-3);
+}
+
+.colored[data-color='lane-4'] {
+	color: var(--ob-sys-color-git-graph-lane-4);
+}
+
+.colored[data-color='lane-5'] {
+	color: var(--ob-sys-color-git-graph-lane-5);
+}
+
+.colored[data-color='remote'] {
+	color: var(--ob-sys-color-git-graph-remote);
+}
+
+.lane {
+	composes: colored;
+	fill: none;
+	stroke: currentcolor;
+	stroke-linecap: round;
+}
+
+.ring {
+	composes: colored;
+	fill: none;
+	stroke: currentcolor;
+}
+
+.disc {
+	composes: colored;
+	fill: currentcolor;
+}

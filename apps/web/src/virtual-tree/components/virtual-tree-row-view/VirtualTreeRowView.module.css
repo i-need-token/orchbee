@@ -18,6 +18,17 @@
 	cursor: default;
 }
 
+/* A lead takes the row's start and then the row's levels indent. */
+.row[data-lead] {
+	padding-inline-start: 0;
+}
+
+.lead {
+	display: flex;
+	flex: none;
+	padding-inline-end: calc(var(--ob-ref-space-2) * var(--ob-comp-virtual-tree-row-depth));
+}
+
 .row:hover {
 	background: var(--ob-sys-color-surface-hovered);
 }

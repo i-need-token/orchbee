@@ -9,7 +9,15 @@ export interface ViewSectionDisclosure {
 	readonly onToggle: () => void;
 }
 
+/** What a section says of itself beside its title, such as that what it shows is out of date. */
+export interface ViewSectionBadge {
+	/** What the badge means, its tooltip. */
+	readonly hint: string;
+	readonly label: string;
+}
+
 interface ViewSectionHeaderProps {
+	readonly badge?: ViewSectionBadge | undefined;
 	/** The section's title Actions, which show while the pointer or focus is in the expanded section. */
 	readonly children?: ReactNode;
 	/** What the section shows now, beside its title, such as the file a timeline is of. */
@@ -19,6 +27,8 @@ interface ViewSectionHeaderProps {
 	/** The header's accessible name. */
 	readonly label: string;
 	readonly title: string;
+	/** Whether the title Actions show all the while the section is expanded. */
+	readonly toolsStay?: boolean | undefined;
 	/** What the title stands for in full, such as the path of a folder it names. */
 	readonly tooltip?: string | undefined;
 }
@@ -28,11 +38,13 @@ interface ViewSectionHeaderProps {
  * description, and its title Actions. The section around it carries `data-view-section`.
  */
 export function ViewSectionHeader({
+	badge,
 	children,
 	description,
 	disclosure,
 	label,
 	title,
+	toolsStay = false,
 	tooltip,
 }: ViewSectionHeaderProps): ReactNode {
 	const collapsed = disclosure?.collapsed === true;
@@ -44,6 +56,14 @@ export function ViewSectionHeader({
 			<span className={styles['title']}>{title}</span>
 			{description === undefined ? null : (
 				<span className={styles['description']}>{description}</span>
+			)}
+			{badge === undefined ? null : (
+				<Tooltip>
+					<TooltipTrigger render={<span className={styles['badge']} />}>
+						{badge.label}
+					</TooltipTrigger>
+					<TooltipContent side='bottom'>{badge.hint}</TooltipContent>
+				</Tooltip>
 			)}
 		</>
 	);
@@ -78,7 +98,11 @@ export function ViewSectionHeader({
 	return (
 		<div className={styles['root']} data-slot='view-section-header'>
 			{disclosure === null ? named : <h2 className={styles['heading']}>{named}</h2>}
-			{collapsed ? null : <div className={styles['tools']}>{children}</div>}
+			{collapsed ? null : (
+				<div className={styles['tools']} data-stay={toolsStay ? '' : undefined}>
+					{children}
+				</div>
+			)}
 		</div>
 	);
 }

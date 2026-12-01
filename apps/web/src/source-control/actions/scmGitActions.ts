@@ -40,6 +40,13 @@ import { scmCommitCommands } from './scmCommitCommands';
 import type { ScmGitCommandRun } from './scm-git-command-run';
 import { openScmTab } from './openScmTab';
 import { ScmGitCommandContext, type ScmGitMemory } from './ScmGitCommandContext';
+import {
+	registerScmGraphGitActions,
+	scmGraphGitCommands,
+	type ScmGraphGitActionCatalog,
+	type ScmGraphGitCommands,
+} from './scm-graph-git-actions';
+import { scmGraphGitRuns } from './scmGraphGitRuns';
 import { scmRemoteCommands } from './scmRemoteCommands';
 import { scmRemoteListCommands } from './scmRemoteListCommands';
 import { scmStashCommands } from './scmStashCommands';
@@ -103,9 +110,15 @@ function scmGitActionId(kind: ScmGitCommandKind): ScmGitActionId {
 	return `source-control.${kind}`;
 }
 
+/** The typed adapters the Git Actions are registered and run through, one per catalog. */
+interface ScmGitRuntimes {
+	readonly graph: TypedActionRuntime<ScmGraphGitActionCatalog>;
+	readonly typed: TypedActionRuntime<ScmGitActionCatalog>;
+}
+
 function registerGitActions(
 	runtime: ActionRuntime,
-	typed: TypedActionRuntime<ScmGitActionCatalog>,
+	{ graph, typed }: ScmGitRuntimes,
 	scope: ActionScope,
 	memory: ScmGitMemory,
 	options: ScmGitActionsOptions,
@@ -132,18 +145,20 @@ function registerGitActions(
 		popLatest: stashes['stash-pop-latest'],
 		stashAll: stashes['stash-include-untracked'],
 	});
+	const branches = scmBranchCommands(git);
+	const tags = scmTagCommands(git);
 	const { commit, ...committing } = scmCommitCommands(git, remote);
 	const refresh: ScmGitCommandRun = async (context, repository) =>
 		git.completed(await session.git.refresh(repository, context.signal));
 	const runs: Readonly<Record<Exclude<ScmGitCommandKind, 'commit'>, ScmGitCommandRun>> = {
-		...checkouts,
+		...branches.runs,
+		...checkouts.runs,
 		...committing,
 		...remote,
 		...remotes.runs,
-		...scmBranchCommands(git),
 		refresh,
-		...scmTagCommands(git),
 		...stashes,
+		...tags.runs,
 	};
 	// VS Code's `operationInProgress` disables its Git commands while a commit, checkout, pull, push
 	// or sync runs; here that holds per repository, for one from any window and for this window's own.
@@ -199,6 +214,13 @@ function registerGitActions(
 		const run = runs[kind];
 		registrations.push(register(kind, (context, { repository }) => run(context, repository)));
 	}
+	registrations.push(
+		registerScmGraphGitActions(graph, scope, {
+			availability: (repository) => availability('checkout', repository),
+			kept,
+			runs: scmGraphGitRuns(git, { branches, checkouts, tags }),
+		}),
+	);
 	return {
 		dispose: () => {
 			for (const registration of registrations) registration.dispose();
@@ -210,6 +232,8 @@ function registerGitActions(
 export interface ScmGitCommands {
 	/** Whether the command can run in the repository now, which its menu row shows. */
 	availability(repository: string, command: ScmGitCommand): 'disabled' | 'enabled' | 'hidden';
+	/** What the graph's menu runs on a commit. */
+	readonly graph: ScmGraphGitCommands;
 	/** A command's title, the label of its menu row. */
 	title(command: ScmGitCommand): MessageDescriptor;
 	run(repository: string, command: ScmGitCommand, source: ActionInvocationSource): ActionExecution;
@@ -229,6 +253,7 @@ interface ScmGitActions {
  */
 export function scmGitActions(runtime: ActionRuntime, scope: ActionScope): ScmGitActions {
 	const typed = createTypedActionRuntime<ScmGitActionCatalog>(runtime);
+	const graph = createTypedActionRuntime<ScmGraphGitActionCatalog>(runtime);
 	const memory: ScmGitMemory = { confirmBranchPublish: true };
 	const input = (repository: string, { post }: ScmGitCommand): ScmGitActionInput => ({
 		post,
@@ -245,10 +270,11 @@ export function scmGitActions(runtime: ActionRuntime, scope: ActionScope): ScmGi
 				const kind = resolved?.availability.kind ?? 'hidden';
 				return kind === 'enabled' || kind === 'hidden' ? kind : 'disabled';
 			},
+			graph: scmGraphGitCommands(graph, scope),
 			run: (repository, command, source) =>
 				typed.execute(scmGitActionId(command.kind), input(repository, command), { scope, source }),
 			title: (command) => SCM_GIT_COMMAND_TITLES[command.kind],
 		},
-		register: (options) => registerGitActions(runtime, typed, scope, memory, options),
+		register: (options) => registerGitActions(runtime, { graph, typed }, scope, memory, options),
 	};
 }

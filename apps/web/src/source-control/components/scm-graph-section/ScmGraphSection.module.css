@@ -1,0 +1,7 @@
+/* VS Code's message in place of the list. */
+.empty {
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-5);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}

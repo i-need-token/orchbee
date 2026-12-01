@@ -2,7 +2,10 @@ import * as React from 'react';
 
 import type { TreeViewport } from '../../layout/TreeViewport';
 import type { VirtualTreeRow } from '../../model/virtual-tree-types';
-import type { VirtualTreeRowRenderer } from '../../types/virtual-tree-row-renderer';
+import type {
+	VirtualTreeRowLeadRenderer,
+	VirtualTreeRowRenderer,
+} from '../../types/virtual-tree-row-renderer';
 import { rowElementId, segmentElementId } from '../../utils/tree-element-ids';
 import { VirtualTreeRowView } from '../virtual-tree-row-view/VirtualTreeRowView';
 
@@ -15,6 +18,7 @@ interface VirtualTreeSlotProps<K, T> {
 	readonly isControlRow: ((row: VirtualTreeRow<K, T>) => boolean) | undefined;
 	/** Whether a row that cannot expand gives its twistie's room to its content's leading icon. */
 	readonly alignIconWithTwistie: ((row: VirtualTreeRow<K, T>) => boolean) | undefined;
+	readonly renderLead: VirtualTreeRowLeadRenderer<K, T> | undefined;
 }
 
 /**
@@ -24,6 +28,7 @@ interface VirtualTreeSlotProps<K, T> {
 export function VirtualTreeSlot<K, T>({
 	alignIconWithTwistie,
 	isControlRow,
+	renderLead,
 	renderRow,
 	slot,
 	treeId,
@@ -59,6 +64,7 @@ export function VirtualTreeSlot<K, T>({
 			expanded={expanded}
 			focused={focused}
 			height={shown.height}
+			lead={renderLead?.(row) ?? null}
 			loading={row.loading}
 			place={{
 				id,

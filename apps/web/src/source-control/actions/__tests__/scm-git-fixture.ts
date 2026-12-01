@@ -138,6 +138,7 @@ function scriptedQuickInput(answer: (asked: number) => QuickAnswer) {
 				? { kind: 'accepted', value: entry.value }
 				: { kind: 'cancelled' };
 		},
+		pickMany: () => Promise.resolve({ kind: 'cancelled' }),
 	};
 	return { asked, quickInput, refused, rows };
 }

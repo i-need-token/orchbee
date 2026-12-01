@@ -12,6 +12,8 @@ interface VirtualTreeFrameProps<K, T> {
 	readonly label: string;
 	/** Whether the rows recede but for the content of one that holds an input. */
 	readonly dimmed: boolean;
+	/** Whether several rows may be selected at once. */
+	readonly multipleSelection: boolean;
 	/** The content and sticky layers; they draw themselves, so a new active row redraws this alone. */
 	readonly children: React.ReactNode;
 }
@@ -25,6 +27,7 @@ export function VirtualTreeFrame<K, T>({
 	children,
 	dimmed,
 	label,
+	multipleSelection,
 	ref,
 	scrollbarReference,
 	treeId,
@@ -45,7 +48,7 @@ export function VirtualTreeFrame<K, T>({
 		<div
 			aria-activedescendant={activeDescendant}
 			aria-label={label}
-			aria-multiselectable
+			aria-multiselectable={multipleSelection || undefined}
 			className={styles['frame']}
 			data-dimmed={dimmed ? '' : undefined}
 			data-drop-target={dropOnTree ? '' : undefined}

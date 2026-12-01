@@ -79,11 +79,29 @@ export interface SourceControlPickRequest<Value> {
 	readonly title?: string | undefined;
 }
 
+/** What a quick pick of several items asks. */
+interface SourceControlPickManyRequest<Value> {
+	/** What stays checked once the check of one item changed. */
+	readonly change?: ((checked: readonly string[], itemId: string) => readonly string[]) | undefined;
+	/** The items checked first, by their identities. */
+	readonly checked: readonly string[];
+	/** Finds the items once the pick shows, which is busy until they come; a failure cancels it. */
+	readonly load: (signal: AbortSignal) => Promise<readonly SourceControlPickEntry<Value>[]>;
+	readonly placeholder?: string | undefined;
+	/** Ends the pick as cancelled once it aborts, as when what it asks about goes away. */
+	readonly signal?: AbortSignal | undefined;
+	readonly title?: string | undefined;
+}
+
 /** The window's shared quick input, where Source Control asks what VS Code's Git asks there. */
 export interface SourceControlQuickInput {
 	pick<Value>(
 		request: SourceControlPickRequest<Value>,
 	): Promise<SourceControlQuickInputOutcome<Value>>;
+	/** Picks several items, each with a check. */
+	pickMany<Value>(
+		request: SourceControlPickManyRequest<Value>,
+	): Promise<SourceControlQuickInputOutcome<readonly Value[]>>;
 	/**
 	 * One line of text, such as a commit message VS Code asks for when the input is empty, or a
 	 * credential Git asks for.

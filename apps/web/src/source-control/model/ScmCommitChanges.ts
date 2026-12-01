@@ -1,4 +1,5 @@
 import type { FileError, GitCommitChange, GitPort } from '../../file-session';
+import { readGitChanges } from './readGitChanges';
 
 interface ScmCommitChangesOptions {
 	readonly git: GitPort;
@@ -46,24 +47,10 @@ export class ScmCommitChanges {
 		signal: AbortSignal,
 	): Promise<void> {
 		const { git, onFailed, onRead } = this.#options;
-		const changes: GitCommitChange[] = [];
-		let cursor: string | null = null;
-		do {
-			const result: Awaited<ReturnType<GitPort['changes']>> = await git.changes(
-				cursor === null ? range : { ...range, cursor },
-				signal,
-			);
-			if (signal.aborted) return;
-			if (result.kind === 'error') {
-				this.#lists.set(id, []);
-				onFailed(result.error);
-				onRead();
-				return;
-			}
-			changes.push(...result.value.changes);
-			({ cursor } = result.value);
-		} while (cursor !== null);
-		this.#lists.set(id, changes);
+		const result = await readGitChanges(git, range, signal);
+		if (signal.aborted) return;
+		this.#lists.set(id, result.kind === 'ok' ? result.value : []);
+		if (result.kind === 'error') onFailed(result.error);
 		onRead();
 	}
 }

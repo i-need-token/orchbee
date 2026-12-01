@@ -8,43 +8,46 @@ import {
 	writeSourceControlSections,
 } from '../model/source-control-view-state-storage';
 
+/** The heights a person drags, in CSS pixels. */
+type ScmSectionSizes = Pick<ScmSectionsState, 'graphSize' | 'repositoriesSize'>;
+
+/** A drag of the sash between two sections. */
+export interface ScmSectionsResize {
+	/** Keeps the sizes the drag gave. */
+	readonly end: () => void;
+	readonly move: (sizes: Partial<ScmSectionSizes>) => void;
+	readonly start: () => void;
+}
+
 interface ScmSections {
-	/** The Repositories list's height while the person drags the sash; null otherwise. */
-	readonly dragging: number | null;
+	readonly resize: ScmSectionsResize;
+	/** The sections' state, with the sizes a drag gives them while it lasts. */
 	readonly sections: ScmSectionsState;
-	/** Starts, moves and ends a drag of the sash from the height the list showed when it began. */
-	readonly drag: {
-		readonly end: () => void;
-		readonly move: (height: number) => void;
-		readonly start: () => void;
-	};
-	readonly toggleChanges: () => void;
-	readonly toggleRepositories: () => void;
+	readonly toggle: (section: 'changes' | 'graph' | 'repositories') => void;
 }
 
 /**
- * The two sections' collapsed states and the Repositories height, which every Workspace shares and
- * the device remembers once the person changes them; a drag is saved when it ends.
+ * Which sections are collapsed and the heights of those that were dragged, which every Workspace
+ * shares and the device remembers once the person changes them; a drag is saved when it ends.
  */
 export function useScmSections(storage: FileRecordStorage | undefined): ScmSections {
-	const [sections, setSections] = React.useState(() => readSourceControlSections(storage));
-	const [dragging, setDragging] = React.useState<number | null>(null);
+	const [kept, setKept] = React.useState(() => readSourceControlSections(storage));
+	const [dragged, setDragged] = React.useState<Partial<ScmSectionSizes> | null>(null);
 	const commit = useMemoizedFn((next: ScmSectionsState) => {
-		setSections(next);
+		setKept(next);
 		writeSourceControlSections(storage, next);
 	});
 	const end = useMemoizedFn(() => {
-		if (dragging !== null) commit({ ...sections, repositoriesSize: dragging });
-		setDragging(null);
+		if (dragged !== null) commit({ ...kept, ...dragged });
+		setDragged(null);
 	});
-	const move = useMemoizedFn((height: number) => setDragging(height));
-	const start = useMemoizedFn(() => setDragging(null));
-	const toggleChanges = useMemoizedFn(() =>
-		commit({ ...sections, changesCollapsed: !sections.changesCollapsed }),
-	);
-	const toggleRepositories = useMemoizedFn(() =>
-		commit({ ...sections, repositoriesCollapsed: !sections.repositoriesCollapsed }),
-	);
-	const drag = React.useMemo(() => ({ end, move, start }), [end, move, start]);
-	return { drag, dragging, sections, toggleChanges, toggleRepositories };
+	const move = useMemoizedFn((sizes: Partial<ScmSectionSizes>) => setDragged(sizes));
+	const start = useMemoizedFn(() => setDragged(null));
+	const toggle = useMemoizedFn((section: 'changes' | 'graph' | 'repositories') => {
+		const collapsed = `${section}Collapsed` as const;
+		commit({ ...kept, [collapsed]: !kept[collapsed] });
+	});
+	const resize = React.useMemo(() => ({ end, move, start }), [end, move, start]);
+	const sections = React.useMemo(() => ({ ...kept, ...dragged }), [dragged, kept]);
+	return { resize, sections, toggle };
 }

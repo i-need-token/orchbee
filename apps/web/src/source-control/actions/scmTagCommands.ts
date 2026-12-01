@@ -1,3 +1,4 @@
+import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
 import { sourceControlMessages } from '@orchbee/i18n';
 
 import { scmRefName } from '../model/scm-git-names';
@@ -8,16 +9,29 @@ import { scmRemoteEntries } from '../utils/scmRemoteEntries';
 import { SCM_GIT_CANCELLED, type ScmGitCommandRun } from './scm-git-command-run';
 import type { ScmGitCommandContext } from './ScmGitCommandContext';
 
-type ScmTagCommands = Readonly<
-	Record<'create-tag' | 'delete-remote-tag' | 'delete-tag', ScmGitCommandRun>
->;
+interface ScmTagCommands {
+	/** Creates a tag at a commit, or at HEAD without one, after asking for its name and message. */
+	createTag(
+		context: ActionExecutionContext,
+		repository: string,
+		target?: string,
+	): Promise<ActionResult<void>>;
+	deleteTag(
+		context: ActionExecutionContext,
+		repository: string,
+		name: string,
+	): Promise<ActionResult<void>>;
+	readonly runs: Readonly<
+		Record<'create-tag' | 'delete-remote-tag' | 'delete-tag', ScmGitCommandRun>
+	>;
+}
 
 /** VS Code's commands that create and delete tags. */
 export function scmTagCommands(git: ScmGitCommandContext): ScmTagCommands {
 	const { intl, quickInput, session } = git;
 
-	/** `git.createTag`: an annotated tag at HEAD, or a lightweight one without a message. */
-	const createTag: ScmGitCommandRun = async (context, repository) => {
+	/** `git.createTag`: an annotated tag, or a lightweight one without a message. */
+	const createTag: ScmTagCommands['createTag'] = async (context, repository, target) => {
 		const { signal } = context;
 		const named = await quickInput.input({
 			ignoreFocusOut: true,
@@ -37,12 +51,17 @@ export function scmTagCommands(git: ScmGitCommandContext): ScmTagCommands {
 		const message =
 			described.kind === 'accepted' && described.value !== '' ? described.value : undefined;
 		if (signal.aborted) return SCM_GIT_CANCELLED;
-		const mutation = { message, name, op: 'tag-create', repository } as const;
+		const mutation = { message, name, op: 'tag-create', repository, target } as const;
+		return git.completed(await git.run(context, mutation, 'running'));
+	};
+
+	const deleteTag: ScmTagCommands['deleteTag'] = async (context, repository, name) => {
+		const mutation = { name, op: 'tag-delete', repository } as const;
 		return git.completed(await git.run(context, mutation, 'running'));
 	};
 
 	/** `git.deleteTag`. */
-	const deleteTag: ScmGitCommandRun = async (context, repository) => {
+	const deletePicked: ScmGitCommandRun = async (context, repository) => {
 		const picked = await git.pickLoaded<string>(
 			context,
 			{ placeholder: intl.formatMessage(sourceControlMessages.tagDeletePick) },
@@ -60,9 +79,7 @@ export function scmTagCommands(git: ScmGitCommandContext): ScmTagCommands {
 				};
 			},
 		);
-		if (picked.kind === 'ended') return picked.result;
-		const mutation = { name: picked.value, op: 'tag-delete', repository } as const;
-		return git.completed(await git.run(context, mutation, 'running'));
+		return picked.kind === 'ended' ? picked.result : deleteTag(context, repository, picked.value);
 	};
 
 	/** `git.deleteRemoteTag`: deletes a tag at the only remote, or at the one picked. */
@@ -121,8 +138,12 @@ export function scmTagCommands(git: ScmGitCommandContext): ScmTagCommands {
 	};
 
 	return {
-		'create-tag': createTag,
-		'delete-remote-tag': deleteRemoteTag,
-		'delete-tag': deleteTag,
+		createTag,
+		deleteTag,
+		runs: {
+			'create-tag': (context, repository) => createTag(context, repository),
+			'delete-remote-tag': deleteRemoteTag,
+			'delete-tag': deletePicked,
+		},
 	};
 }

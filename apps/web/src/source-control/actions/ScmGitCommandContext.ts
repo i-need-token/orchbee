@@ -8,10 +8,10 @@ import {
 	type FileResult,
 	type FileWorkspaceSession,
 	type GitMutation,
-	type GitRef,
 	type GitRemote,
 	type GitRepositorySummary,
 } from '../../file-session';
+import { readGitRefs, type GitRefs } from '../model/readGitRefs';
 import type { ScmGitCommandKind } from '../model/scm-git-command';
 import type { ScmLocalActivity, SourceControlModel } from '../model/SourceControlModel';
 import type {
@@ -24,6 +24,7 @@ import type {
 } from '../types/source-control-ports';
 import { gitFailureNotice } from '../utils/gitFailureNotice';
 import { gitRequestId } from '../utils/gitRequestId';
+import { pickUntilFailed } from '../utils/pickUntilFailed';
 import { SCM_GIT_CANCELLED, SCM_GIT_COMPLETED, SCM_GIT_UNCHANGED } from './scm-git-command-run';
 
 /** What lasts while the view does, whichever Workspace it shows, as VS Code's global state lasts. */
@@ -82,12 +83,6 @@ interface ScmUnsavedWording {
 type ScmUnsavedOutcome =
 	| { readonly kind: 'kept' | 'stopped' }
 	| { readonly kind: 'saved'; readonly paths: readonly string[] };
-
-/** Every reference of a repository, with its details, and its remotes. */
-interface ScmRefs {
-	readonly refs: readonly GitRef[];
-	readonly remotes: readonly GitRemote[];
-}
 
 /** What a pick ended with: the item picked, or what the command reports without one. */
 type ScmPicked<Value> =
@@ -236,19 +231,8 @@ export class ScmGitCommandContext {
 	}
 
 	/** Every reference as it is now, the newest commits' first, with the remotes. */
-	async readRefs(repository: string, signal: AbortSignal): Promise<FileResult<ScmRefs>> {
-		const refs: GitRef[] = [];
-		const remotes: GitRemote[] = [];
-		let cursor: string | undefined;
-		for (;;) {
-			const page = await this.session.git.refs({ cursor, details: true, repository }, signal);
-			if (page.kind === 'error') return page;
-			refs.push(...page.value.refs);
-			// The first page names every remote.
-			if (cursor === undefined) remotes.push(...page.value.remotes);
-			if (page.value.cursor === null) return { kind: 'ok', value: { refs, remotes } };
-			cursor = page.value.cursor;
-		}
+	readRefs(repository: string, signal: AbortSignal): Promise<FileResult<GitRefs>> {
+		return readGitRefs(this.session.git, { details: true, repository }, signal);
 	}
 
 	/**
@@ -285,17 +269,14 @@ export class ScmGitCommandContext {
 			fail: (error: FileError) => void,
 		) => ReturnType<typeof this.quickInput.pick<Value | null>>,
 	): Promise<ScmPicked<Value>> {
-		const ending = new AbortController();
-		const failure: { error: FileError | null } = { error: null };
-		const outcome = await pick(AbortSignal.any([context.signal, ending.signal]), (error) => {
-			failure.error = error;
-			ending.abort();
-		});
-		if (outcome.kind === 'accepted' && outcome.value !== null) {
-			return { kind: 'picked', value: outcome.value };
+		const end = await pickUntilFailed(context.signal, pick);
+		if (end.kind === 'ended') {
+			const { error } = end;
+			return { kind: 'ended', result: error === null ? SCM_GIT_CANCELLED : this.settle(error) };
 		}
-		const { error } = failure;
-		return { kind: 'ended', result: error === null ? SCM_GIT_CANCELLED : this.settle(error) };
+		return end.value === null
+			? { kind: 'ended', result: SCM_GIT_CANCELLED }
+			: { kind: 'picked', value: end.value };
 	}
 
 	/** A pick's item that only says something, as that there is nothing to pick. */

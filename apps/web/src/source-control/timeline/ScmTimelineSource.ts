@@ -25,6 +25,13 @@ import {
 	type TimelineSource,
 	type TimelineTarget,
 } from '../../file-timeline';
+import type {
+	ScmCommitAuthorInput,
+	ScmCommitHashInput,
+	ScmCommitMessageInput,
+	ScmCommitPageInput,
+} from '../actions/registerScmCommitActions';
+import { SCM_COMMIT_ACTION_IDS } from '../actions/scm-commit-action-ids';
 import {
 	ScmCommitDetails,
 	type ScmCommitDetailsCommand,
@@ -35,13 +42,8 @@ import type { ScmResource } from '../model/scm-resource';
 import { scmRepositoryOf } from '../model/scmRepositoryOf';
 import type { ScmRepositoryState, ScmWorkspace } from '../model/ScmWorkspace';
 import { scmWorkspaceOf } from '../model/scmWorkspaceOf';
+import { scmGitHubRepositoryUrl } from '../utils/scmGitHubRepositoryUrl';
 import { readScmLog, SCM_LOG_END, SCM_LOG_START, type ScmLogPosition } from './scm-log';
-import type {
-	ScmTimelineCommitInput,
-	ScmTimelineMailInput,
-	ScmTimelineMessageInput,
-	ScmTimelinePageInput,
-} from './registerScmTimelineActions';
 import { SCM_TIMELINE_ACTION_IDS } from './scm-timeline-action-ids';
 import { changedScmTimelines, scmTimelineMarks } from './scm-timeline-changes';
 import {
@@ -51,7 +53,6 @@ import {
 	scmTimelineSide,
 	type ScmTimelineVersion,
 } from './scm-timeline-version';
-import { scmGitHubRepositoryUrl } from './scmGitHubRepositoryUrl';
 
 /** VS Code's debounce of what changed in its repositories, in milliseconds. */
 const CHANGE_DELAY_MS = 500;
@@ -520,10 +521,10 @@ export class ScmTimelineSource implements TimelineSource {
 
 	#openOnGitHub({ gitHub }: CommitContext, { commit }: GitLogCommit): readonly TimelineCommand[] {
 		if (gitHub === null) return [];
-		const input: ScmTimelinePageInput = { commit, repositoryUrl: gitHub };
+		const input: ScmCommitPageInput = { commit, repositoryUrl: gitHub };
 		return [
 			{
-				actionId: SCM_TIMELINE_ACTION_IDS.openOnGitHub,
+				actionId: SCM_COMMIT_ACTION_IDS.openOnGitHub,
 				input,
 				label: this.#options.intl.formatMessage(sourceControlMessages.timelineOpenOnGitHub),
 			},
@@ -531,18 +532,18 @@ export class ScmTimelineSource implements TimelineSource {
 	}
 
 	#copyHash({ commit }: GitLogCommit): TimelineCommand {
-		const input: ScmTimelineCommitInput = { commit };
+		const input: ScmCommitHashInput = { commit };
 		return {
-			actionId: SCM_TIMELINE_ACTION_IDS.copyHash,
+			actionId: SCM_COMMIT_ACTION_IDS.copyHash,
 			input,
 			label: this.#options.intl.formatMessage(sourceControlMessages.timelineCopyHash),
 		};
 	}
 
 	#copyMessage({ message }: GitLogCommit): TimelineCommand {
-		const input: ScmTimelineMessageInput = { message };
+		const input: ScmCommitMessageInput = { message };
 		return {
-			actionId: SCM_TIMELINE_ACTION_IDS.copyMessage,
+			actionId: SCM_COMMIT_ACTION_IDS.copyMessage,
 			input,
 			label: this.#options.intl.formatMessage(sourceControlMessages.timelineCopyMessage),
 		};
@@ -557,7 +558,7 @@ export class ScmTimelineSource implements TimelineSource {
 	): ReactNode {
 		const { intl, opensPages } = this.#options;
 		const { authorEmail, authorName, commitTimeMs, message, statistics } = commit;
-		const mail: ScmTimelineMailInput = { email: authorEmail };
+		const mail: ScmCommitAuthorInput = { email: authorEmail };
 		const offer = (
 			command: TimelineCommand,
 			face: Pick<ScmCommitDetailsCommand, 'icon' | 'text'>,
@@ -583,7 +584,7 @@ export class ScmTimelineSource implements TimelineSource {
 				opensPages && authorEmail !== ''
 					? () =>
 							run({
-								actionId: SCM_TIMELINE_ACTION_IDS.writeToAuthor,
+								actionId: SCM_COMMIT_ACTION_IDS.writeToAuthor,
 								input: mail,
 								label: intl.formatMessage(sourceControlMessages.timelineWriteToAuthor),
 							})

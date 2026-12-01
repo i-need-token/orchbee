@@ -91,6 +91,10 @@ function showKey(repository: string, ref: string, path: string): string {
 	return `${repository}\u0000${ref}\u0000${path}`;
 }
 
+function mergeBaseKey(repository: string, first: string, second: string): string {
+	return [repository, ...[first, second].sort()].join('\u0000');
+}
+
 function remoteKey(repository: string, remote: string): string {
 	return `${repository}\u0000${remote}`;
 }
@@ -125,6 +129,7 @@ export class MemoryGit {
 	private handler: MemoryGitHandler;
 	private readonly focuses = new Map<string, boolean>();
 	private readonly ignored = new Map<string, ReadonlySet<string>>();
+	private readonly mergeBases = new Map<string, string>();
 	private nextCursor = 1;
 	private readonly outputs = new Map<string, string>();
 	private readonly pageSize: number;
@@ -207,6 +212,11 @@ export class MemoryGit {
 	/** Sets the commits HEAD reaches, the newest first. */
 	public setLog(repository: string, commits: readonly GitLogCommit[]): void {
 		this.commitLogs.set(repository, commits);
+	}
+
+	/** Sets the common ancestor of two revisions, as they are named in either order. */
+	public setMergeBase(repository: string, first: string, second: string, commit: string): void {
+		this.mergeBases.set(mergeBaseKey(repository, first, second), commit);
 	}
 
 	public setRemoteTags(repository: string, remote: string, tags: readonly GitRemoteTag[]): void {
@@ -308,8 +318,17 @@ export class MemoryGit {
 			log: (request, signal) =>
 				this.answering.answer(session, signal, () => {
 					const commits = this.commitLogs.get(request.repository) ?? [];
-					return ok({ commits: commits.slice(0, request.limit), cursor: null });
+					const start = request.cursor === undefined ? 0 : Number(request.cursor);
+					const end = start + request.limit;
+					return ok({
+						commits: commits.slice(start, end),
+						cursor: end < commits.length ? String(end) : null,
+					});
 				}),
+			mergeBase: ({ first, repository, second }, signal) =>
+				this.answering.answer(session, signal, () =>
+					ok(this.mergeBases.get(mergeBaseKey(repository, first, second)) ?? null),
+				),
 			checkIgnore: (request, signal) =>
 				this.answering.answer(session, signal, () => {
 					const ignored = this.ignored.get(request.repository);

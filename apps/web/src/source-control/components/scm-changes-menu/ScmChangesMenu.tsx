@@ -10,7 +10,7 @@ interface ScmChangesMenuProps {
 	readonly groups: () => readonly SourceControlMenuGroup[];
 }
 
-/** The Changes title's More Actions menu, VS Code's `...`. */
+/** A title's More Actions menu, VS Code's `...`. */
 export function ScmChangesMenu({ groups }: ScmChangesMenuProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	return (

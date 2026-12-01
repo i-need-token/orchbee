@@ -10,9 +10,10 @@
 	padding-inline-end: var(--ob-ref-space-2);
 }
 
+/* However little room the Actions leave, the twistie and VS Code's first 20px of the title stay. */
 .heading {
 	display: flex;
-	min-width: 0;
+	min-width: calc(2 * var(--ob-ref-space-5));
 	height: 100%;
 	flex: 1;
 	margin: 0;
@@ -67,17 +68,30 @@
 	white-space: nowrap;
 }
 
+/* VS Code's count badge with a word in it. */
+.badge {
+	flex: none;
+	margin-inline-start: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-xs);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+}
+
 .tools {
 	display: flex;
-	flex: none;
+	min-width: 0;
+	flex: 0 1 auto;
 	gap: var(--ob-ref-space-0-5);
 	margin-inline-start: auto;
 	visibility: hidden;
 }
 
-/* VS Code shows a pane's title Actions while the pointer or focus is anywhere in the pane, and here
-   while a menu that one of them opened shows. */
+/* VS Code shows a pane's title Actions while the pointer or focus is anywhere in the pane, or, for
+   some panes, all the while; and here while a menu that one of them opened shows. */
 [data-view-section]:is(:hover, :focus-within) .tools,
+.tools[data-stay],
 .tools:has([data-popup-open]) {
 	visibility: visible;
 }

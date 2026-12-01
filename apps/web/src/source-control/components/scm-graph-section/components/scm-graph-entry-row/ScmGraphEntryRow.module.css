@@ -1,0 +1,49 @@
+/* VS Code's history item: the subject with its quieter author after it, clipped as one, then the
+   button and the badges. */
+.root {
+	display: flex;
+	height: 100%;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	padding-inline-end: var(--ob-ref-space-2);
+}
+
+.label {
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.label[data-current] .subject {
+	font: var(--ob-sys-typography-label-md);
+}
+
+.author {
+	margin-inline-start: var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.label[data-current] .author {
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	margin-inline-start: var(--ob-ref-space-1);
+}
+
+.root:not(:hover, [data-focused]) .actions {
+	display: none;
+}
+
+.badges {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-1);
+	margin-inline-start: var(--ob-ref-space-1);
+}

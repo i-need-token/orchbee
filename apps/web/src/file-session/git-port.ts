@@ -130,6 +130,11 @@ export interface GitLogCommit {
 	readonly parents: readonly string[];
 	/** The followed file's path in this commit; null when Git reports none. */
 	readonly path: string | null;
+	/**
+	 * The references on it as Git decorates them in full, such as `HEAD -> refs/heads/main` and
+	 * `tag: refs/tags/v1`.
+	 */
+	readonly refs: readonly string[];
 	/** What it changed, when the page asked; a merge's are its first parent's diff. */
 	readonly statistics: {
 		readonly deletions: number;
@@ -138,7 +143,7 @@ export interface GitLogCommit {
 	} | null;
 }
 
-/** Commits, newest first in Git's default order. */
+/** Commits, each above its parents. */
 interface GitLogPage {
 	readonly commits: readonly GitLogCommit[];
 	/** Present while more pages follow. */
@@ -415,20 +420,29 @@ export interface GitPort {
 	 * refreshes after file changes wait for a focused Client.
 	 */
 	focus(focused: boolean): void;
-	/** The commits HEAD reaches that changed a file or folder; only with `files-history`. */
+	/** The commits HEAD, or the references asked for, reach; only with `files-history`. */
 	log(
 		request: {
+			/** Walks every branch, remote branch and tag instead of HEAD. */
+			readonly all?: boolean | undefined;
 			readonly cursor?: string | undefined;
-			/** Follows the file through renames, and says its path in each commit. */
-			readonly follow: boolean;
+			/** Follows the file at `path` through renames, and says its path in each commit. */
+			readonly follow?: boolean | undefined;
 			readonly limit: number;
-			/** The repository's toplevel lists every commit. */
-			readonly path: string;
+			/** Lists only the commits that changed this file or folder. */
+			readonly path?: string | undefined;
 			readonly repository: string;
-			readonly statistics: boolean;
+			/** Walks these revisions, at most 256, instead of HEAD. */
+			readonly revisions?: readonly string[] | undefined;
+			readonly statistics?: boolean | undefined;
 		},
 		signal: AbortSignal,
 	): Promise<FileResult<GitLogPage>>;
+	/** The best common ancestor of two revisions, or null for histories that never meet. */
+	mergeBase(
+		request: { readonly first: string; readonly repository: string; readonly second: string },
+		signal: AbortSignal,
+	): Promise<FileResult<string | null>>;
 	/** Answers whether a change sent with this ID ran, so an uncertain one is never repeated. */
 	outcome(requestId: string, signal: AbortSignal): Promise<FileResult<GitRequestOutcome>>;
 	output(cursor: string | null, signal: AbortSignal): Promise<FileResult<GitOutputPage>>;

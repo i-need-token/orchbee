@@ -21,9 +21,28 @@ export interface ScmViewState {
 /** A fresh VS Code's `scm.defaultViewMode` and `scm.defaultViewSortKey`. */
 export const DEFAULT_SCM_VIEW_STATE: ScmViewState = { mode: 'list', sortKey: 'path' };
 
-/** The two sections' state, which VS Code's pane view keeps for every Workspace alike. */
+/** Every reference, or those with these full names. */
+export type ScmGraphFilter = 'all' | readonly string[];
+
+/** What one Workspace's Graph remembers. */
+export interface ScmGraphViewState {
+	/** What each repository's graph shows, where that is not the current branch with its remote ones. */
+	readonly filters: readonly {
+		readonly references: ScmGraphFilter;
+		readonly repository: string;
+	}[];
+	/** How it lists a commit's changes. */
+	readonly mode: ScmViewMode;
+}
+
+export const DEFAULT_SCM_GRAPH_VIEW_STATE: ScmGraphViewState = { filters: [], mode: 'list' };
+
+/** The sections' state, which VS Code's pane view keeps for every Workspace alike. */
 export interface ScmSectionsState {
 	readonly changesCollapsed: boolean;
+	readonly graphCollapsed: boolean;
+	/** The Graph's height the person dragged, in CSS pixels; null to share the room evenly. */
+	readonly graphSize: number | null;
 	readonly repositoriesCollapsed: boolean;
 	/** The Repositories list's height the person dragged, in CSS pixels; null to fit its rows. */
 	readonly repositoriesSize: number | null;
@@ -31,6 +50,8 @@ export interface ScmSectionsState {
 
 export const DEFAULT_SCM_SECTIONS_STATE: ScmSectionsState = {
 	changesCollapsed: false,
+	graphCollapsed: false,
+	graphSize: null,
 	repositoriesCollapsed: false,
 	repositoriesSize: null,
 };

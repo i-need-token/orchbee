@@ -27,19 +27,22 @@ interface ScmCommitDetailsProps {
 	readonly message: string;
 	/** Writes to the author; null without an address or a way to open one. */
 	readonly onMail: (() => void) | null;
+	/** The references on the commit. */
+	readonly references?: ReactNode;
 	readonly statistics: GitLogCommit['statistics'];
 	readonly timestamp: number;
 }
 
 /**
  * What VS Code's hover says of a commit: who made it and when, its whole message, how much it
- * changed, and the commands on it.
+ * changed, the references on it, and the commands on it.
  */
 export function ScmCommitDetails({
 	author,
 	commands,
 	message,
 	onMail,
+	references = null,
 	statistics,
 	timestamp,
 }: ScmCommitDetailsProps): ReactNode {
@@ -90,6 +93,7 @@ export function ScmCommitDetails({
 					)}
 				</p>
 			)}
+			{references === null ? null : <div className={styles['references']}>{references}</div>}
 			{commands.length === 0 ? null : (
 				<div className={styles['commands']}>
 					{commands.map(({ icon, label, onRun, text }) => (

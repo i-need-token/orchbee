@@ -72,6 +72,7 @@ function windowSurfaces() {
 					labels: items.map((item) => item.label),
 				});
 			}),
+		pickMany: () => Promise.resolve({ kind: 'cancelled' }),
 	};
 	return { cards, notifications, picks, quickInput };
 }

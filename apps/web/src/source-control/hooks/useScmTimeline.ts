@@ -1,9 +1,13 @@
-import type { ActionRuntime, ActionScope } from '@orchbee/actions';
+import { createTypedActionRuntime, type ActionRuntime, type ActionScope } from '@orchbee/actions';
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileWorkspaceSession } from '../../file-session';
 import type { TimelineSource } from '../../file-timeline';
+import {
+	registerScmCommitActions,
+	type ScmCommitActionCatalog,
+} from '../actions/registerScmCommitActions';
 import { scmWorkspaceOf } from '../model/scmWorkspaceOf';
 import { registerScmTimelineActions } from '../timeline/registerScmTimelineActions';
 import type { ScmTimelineVersion } from '../timeline/scm-timeline-version';
@@ -44,15 +48,19 @@ export function useScmTimeline({
 		() => actionRuntime.createScope('source-control-timeline', actionScope),
 		[actionRuntime, actionScope],
 	);
+	const commits = React.useMemo(
+		() => createTypedActionRuntime<ScmCommitActionCatalog>(actionRuntime),
+		[actionRuntime],
+	);
+	React.useEffect(() => {
+		const registered = registerScmCommitActions(commits, scope, { openExternal });
+		return () => registered.dispose();
+	}, [commits, openExternal, scope]);
 	React.useEffect(() => {
 		if (session === null) return undefined;
-		const registered = registerScmTimelineActions(actionRuntime, scope, {
-			openExternal,
-			selections,
-			session,
-		});
+		const registered = registerScmTimelineActions(actionRuntime, scope, { selections, session });
 		return () => registered.dispose();
-	}, [actionRuntime, openExternal, scope, selections, session]);
+	}, [actionRuntime, scope, selections, session]);
 	const opensPages = openExternal !== undefined;
 	const sources = React.useMemo(
 		() =>

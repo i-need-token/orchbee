@@ -14,18 +14,31 @@ import {
 } from './scm-git-command-run';
 import type { ScmGitCommandContext } from './ScmGitCommandContext';
 
-type ScmBranchCommands = Readonly<
-	Record<
-		| 'delete-branch'
-		| 'delete-remote-branch'
-		| 'merge'
-		| 'rebase'
-		| 'rebase-abort'
-		| 'rename-branch'
-		| 'undo-commit',
-		ScmGitCommandRun
-	>
->;
+/** Changes one named branch of a repository. */
+type ScmNamedBranchRun = (
+	context: ActionExecutionContext,
+	repository: string,
+	name: string,
+) => Promise<ActionResult<void>>;
+
+interface ScmBranchCommands {
+	/** Deletes a branch; one that is not fully merged, only after VS Code's question. */
+	readonly deleteBranch: ScmNamedBranchRun;
+	/** Deletes a remote branch at its remote. */
+	readonly deleteRemoteBranch: ScmNamedBranchRun;
+	readonly runs: Readonly<
+		Record<
+			| 'delete-branch'
+			| 'delete-remote-branch'
+			| 'merge'
+			| 'rebase'
+			| 'rebase-abort'
+			| 'rename-branch'
+			| 'undo-commit',
+			ScmGitCommandRun
+		>
+	>;
+}
 
 /** A remote branch's remote and its name there; null when it names none. */
 function remoteBranchOf(
@@ -55,20 +68,7 @@ export function scmBranchCommands(git: ScmGitCommandContext): ScmBranchCommands 
 		return { kind: 'ok', value: { entries, refs, remotes } } as const;
 	};
 
-	/** `git.deleteBranch`: a branch that is not fully merged is deleted only after VS Code's question. */
-	const deleteBranch: ScmGitCommandRun = async (context, repository) => {
-		const summary = git.summaryOf(repository);
-		if (summary === null) return SCM_GIT_UNCHANGED;
-		const picked = await git.pickLoaded<{ readonly ref: GitRef }>(
-			context,
-			{ placeholder: intl.formatMessage(sourceControlMessages.branchDeletePick) },
-			async (signal) => {
-				const others = await otherRefs(summary, ['head'], signal);
-				return others.kind === 'ok' ? { kind: 'ok', value: others.value.entries } : others;
-			},
-		);
-		if (picked.kind === 'ended') return picked.result;
-		const branch = picked.value.ref.name;
+	const deleteBranch: ScmNamedBranchRun = async (context, repository, branch) => {
 		const run = (force: boolean): Promise<FileResult<unknown>> =>
 			git.run(context, { force, name: branch, op: 'branch-delete', repository }, 'running');
 		const result = await run(false);
@@ -79,8 +79,36 @@ export function scmBranchCommands(git: ScmGitCommandContext): ScmBranchCommands 
 		return answer === null ? SCM_GIT_UNCHANGED : git.completed(await run(true));
 	};
 
-	/** `git.deleteRemoteBranch`: deletes the branch at its remote. */
-	const deleteRemoteBranch: ScmGitCommandRun = async (context, repository) => {
+	const deleteAt = async (
+		context: ActionExecutionContext,
+		repository: string,
+		named: ReturnType<typeof remoteBranchOf>,
+	): Promise<ActionResult<void>> => {
+		if (named === null) return SCM_GIT_UNCHANGED;
+		const { branch: name, remote } = named;
+		const mutation = { name, op: 'branch-delete-remote', remote, repository } as const;
+		return git.completed(await git.run(context, mutation, 'running'));
+	};
+
+	/** `git.deleteBranch`. */
+	const deletePicked: ScmGitCommandRun = async (context, repository) => {
+		const summary = git.summaryOf(repository);
+		if (summary === null) return SCM_GIT_UNCHANGED;
+		const picked = await git.pickLoaded<{ readonly ref: GitRef }>(
+			context,
+			{ placeholder: intl.formatMessage(sourceControlMessages.branchDeletePick) },
+			async (signal) => {
+				const others = await otherRefs(summary, ['head'], signal);
+				return others.kind === 'ok' ? { kind: 'ok', value: others.value.entries } : others;
+			},
+		);
+		return picked.kind === 'ended'
+			? picked.result
+			: deleteBranch(context, repository, picked.value.ref.name);
+	};
+
+	/** `git.deleteRemoteBranch`. */
+	const deleteRemotePicked: ScmGitCommandRun = async (context, repository) => {
 		const summary = git.summaryOf(repository);
 		if (summary === null) return SCM_GIT_UNCHANGED;
 		const picked = await git.pickLoaded<{
@@ -96,11 +124,7 @@ export function scmBranchCommands(git: ScmGitCommandContext): ScmBranchCommands 
 		);
 		if (picked.kind === 'ended') return picked.result;
 		const { ref, remotes } = picked.value;
-		const named = remoteBranchOf(ref.name, remotes);
-		if (named === null) return SCM_GIT_UNCHANGED;
-		const { branch: name, remote } = named;
-		const mutation = { name, op: 'branch-delete-remote', remote, repository } as const;
-		return git.completed(await git.run(context, mutation, 'running'));
+		return deleteAt(context, repository, remoteBranchOf(ref.name, remotes));
 	};
 
 	/** `git.renameBranch`: the current branch. */
@@ -209,12 +233,18 @@ export function scmBranchCommands(git: ScmGitCommandContext): ScmBranchCommands 
 	};
 
 	return {
-		'delete-branch': deleteBranch,
-		'delete-remote-branch': deleteRemoteBranch,
-		merge,
-		rebase,
-		'rebase-abort': rebaseAbort,
-		'rename-branch': renameBranch,
-		'undo-commit': undoCommit,
+		deleteBranch,
+		// The graph names a remote branch alone, which VS Code splits at its first slash.
+		deleteRemoteBranch: (context, repository, name) =>
+			deleteAt(context, repository, remoteBranchOf(name, [])),
+		runs: {
+			'delete-branch': deletePicked,
+			'delete-remote-branch': deleteRemotePicked,
+			merge,
+			rebase,
+			'rebase-abort': rebaseAbort,
+			'rename-branch': renameBranch,
+			'undo-commit': undoCommit,
+		},
 	};
 }

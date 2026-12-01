@@ -69,6 +69,7 @@ function windowQuickInput() {
 					return entry?.kind === 'item' ? { kind: 'accepted', value: entry.value } : CANCELLED;
 				},
 			),
+		pickMany: () => Promise.resolve(CANCELLED),
 	};
 	return {
 		blur: () => {

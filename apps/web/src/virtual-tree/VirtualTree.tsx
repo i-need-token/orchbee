@@ -30,7 +30,10 @@ import type {
 	VirtualTreeOpenEvent,
 } from './types/virtual-tree-events';
 import type { VirtualTreeFindOptions } from './types/virtual-tree-find';
-import type { VirtualTreeRowRenderer } from './types/virtual-tree-row-renderer';
+import type {
+	VirtualTreeRowLeadRenderer,
+	VirtualTreeRowRenderer,
+} from './types/virtual-tree-row-renderer';
 import styles from './VirtualTree.module.css';
 
 export interface VirtualTreeProps<K, T> {
@@ -52,7 +55,17 @@ export interface VirtualTreeProps<K, T> {
 	 * VS Code's 7 by default; 0 turns sticky scroll off. They never cover more than 40% of the tree.
 	 */
 	readonly maxStickyRows?: number;
+	/**
+	 * Whether several rows may be selected at once, as in VS Code's trees by default; its source
+	 * control graph and outline select one row at most.
+	 */
+	readonly multipleSelection?: boolean | undefined;
 	readonly renderRow: VirtualTreeRowRenderer<K, T>;
+	/**
+	 * Draws what a row starts with in place of its indentation, as VS Code's source control graph
+	 * draws its lanes; without it, or for a row it answers null for, the row indents by its depth.
+	 */
+	readonly renderLead?: VirtualTreeRowLeadRenderer<K, T> | undefined;
 	/**
 	 * Whether a row holds its own controls, as VS Code's SCM input and action button rows do: it
 	 * draws no twistie and paints no hover or selection.
@@ -139,11 +152,13 @@ export function VirtualTree<K, T>({
 	label,
 	maxStickyRows,
 	model,
+	multipleSelection = true,
 	onContextMenu,
 	onEscape,
 	onOpen,
 	paddingBottom,
 	platform,
+	renderLead,
 	renderRow,
 	rowHeight,
 	selectionNavigation = false,
@@ -188,9 +203,18 @@ export function VirtualTree<K, T>({
 		rowLabel,
 		find,
 		escape,
+		multipleSelection,
 		selectionNavigation,
 	);
-	useTreePointer(frameReference, scrollbarReference, viewport, platform, open, showContextMenu);
+	useTreePointer(
+		frameReference,
+		scrollbarReference,
+		viewport,
+		platform,
+		open,
+		showContextMenu,
+		multipleSelection,
+	);
 	const dragItems = useMemoizedFn(
 		(items: readonly VirtualTreeSegment<K, T>[]) => dragAndDrop?.drag?.(items) ?? null,
 	);
@@ -225,6 +249,7 @@ export function VirtualTree<K, T>({
 				alignIconWithTwistie={alignIconWithTwistie}
 				isControlRow={isControlRow}
 				key={slot}
+				renderLead={renderLead}
 				renderRow={renderRow}
 				slot={slot}
 				treeId={treeId}
@@ -238,6 +263,7 @@ export function VirtualTree<K, T>({
 			<VirtualTreeFrame
 				dimmed={dimmed}
 				label={label}
+				multipleSelection={multipleSelection}
 				ref={frameReference}
 				scrollbarReference={scrollbarReference}
 				treeId={treeId}
@@ -249,13 +275,14 @@ export function VirtualTree<K, T>({
 						alignIconWithTwistie={alignIconWithTwistie}
 						isControlRow={isControlRow}
 						key='focused'
+						renderLead={renderLead}
 						renderRow={renderRow}
 						slot='focused'
 						treeId={treeId}
 						viewport={viewport}
 					/>
 				</VirtualTreeContent>
-				<VirtualTreeStickyRows renderRow={renderRow} viewport={viewport} />
+				<VirtualTreeStickyRows renderLead={renderLead} renderRow={renderRow} viewport={viewport} />
 			</VirtualTreeFrame>
 		</div>
 	);

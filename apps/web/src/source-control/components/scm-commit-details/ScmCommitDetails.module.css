@@ -33,6 +33,13 @@ button.author:hover {
 	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
+.references {
+	display: flex;
+	min-width: 0;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-1);
+}
+
 .commands {
 	align-items: center;
 	column-gap: var(--ob-ref-space-1);

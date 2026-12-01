@@ -25,8 +25,8 @@ const TEXT_FIELDS = 'input, select, textarea, [contenteditable], .monaco-editor'
  * Handles the pointer as VS Code's tree does. A click focuses, anchors and selects its row and opens
  * it as a preview; on a row that expands it also toggles the row, with Alt every row below it, and
  * a click on the twistie only toggles. Shift-click selects a range from the anchor, Ctrl-click, or
- * Cmd-click on macOS, adds or removes one row, and a click on the empty space clears focus,
- * selection and anchor. A middle click opens the row for good, and a double click selects the
+ * Cmd-click on macOS, adds or removes one row, where several may be selected, and a click on the
+ * empty space clears focus, selection and anchor. A middle click opens the row for good, and a double click selects the
  * focused row and opens it for good, moving focus to it. A click on a sticky row scrolls its row
  * below its ancestors' sticky rows first and toggles the row only from the twistie. A right click,
  * or the keyboard's request, focuses its row before the view's menu opens.
@@ -42,6 +42,7 @@ export function useTreePointer<K, T>(
 	platform: KeyboardShortcutPlatform,
 	open: OpenTreeRow<K, T>,
 	showContextMenu: (event: VirtualTreeContextMenuEvent<K, T>) => void,
+	multipleSelection: boolean,
 ): void {
 	React.useEffect(() => {
 		const frame = frameReference.current;
@@ -52,7 +53,9 @@ export function useTreePointer<K, T>(
 		const targetOf = (event: MouseEvent): Element | null =>
 			treePointerTarget(frame, scrollbarReference.current, event.target, TREE_ROW_CONTROLS);
 		const hitRow = (target: Element) => hitTreeRow(frame, viewport, target);
-		const addsOne = (event: MouseEvent) => (platform === 'apple' ? event.metaKey : event.ctrlKey);
+		const selectsRange = (event: MouseEvent) => multipleSelection && event.shiftKey;
+		const addsOne = (event: MouseEvent) =>
+			multipleSelection && (platform === 'apple' ? event.metaKey : event.ctrlKey);
 		/** The item a click focuses: the one pressed, else the focused one of a focused row. */
 		const focusOf = (hit: TreeRowHit<K, T>): K => {
 			if (hit.segment !== null) return hit.segment.key;
@@ -75,7 +78,7 @@ export function useTreePointer<K, T>(
 				return;
 			}
 			const focus = focusOf(hit);
-			if (event.shiftKey) {
+			if (selectsRange(event)) {
 				selectRange(viewport, hit.index);
 				model.setFocus(focus);
 				return;
@@ -117,7 +120,7 @@ export function useTreePointer<K, T>(
 			const target = targetOf(event);
 			const hit = target === null ? null : hitRow(target);
 			if (hit === null || hit.twistie) return;
-			if (!event.shiftKey && !addsOne(event)) {
+			if (!selectsRange(event) && !addsOne(event)) {
 				const focus = model.focus;
 				model.setSelection(focus === null ? [] : [focus]);
 			}
@@ -163,5 +166,13 @@ export function useTreePointer<K, T>(
 			frame.removeEventListener('dblclick', onDoubleClick);
 			frame.removeEventListener('contextmenu', onContextMenu);
 		};
-	}, [frameReference, open, platform, scrollbarReference, showContextMenu, viewport]);
+	}, [
+		frameReference,
+		multipleSelection,
+		open,
+		platform,
+		scrollbarReference,
+		showContextMenu,
+		viewport,
+	]);
 }

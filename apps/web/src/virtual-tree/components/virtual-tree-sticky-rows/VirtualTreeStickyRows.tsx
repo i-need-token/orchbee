@@ -1,12 +1,16 @@
 import * as React from 'react';
 
 import type { TreeViewport } from '../../layout/TreeViewport';
-import type { VirtualTreeRowRenderer } from '../../types/virtual-tree-row-renderer';
+import type {
+	VirtualTreeRowLeadRenderer,
+	VirtualTreeRowRenderer,
+} from '../../types/virtual-tree-row-renderer';
 import { VirtualTreeRowView } from '../virtual-tree-row-view/VirtualTreeRowView';
 import styles from './VirtualTreeStickyRows.module.css';
 
 interface VirtualTreeStickyRowsProps<K, T> {
 	readonly viewport: TreeViewport<K, T>;
+	readonly renderLead: VirtualTreeRowLeadRenderer<K, T> | undefined;
 	readonly renderRow: VirtualTreeRowRenderer<K, T>;
 }
 
@@ -17,6 +21,7 @@ interface VirtualTreeStickyRowsProps<K, T> {
  * the sticky rows that changed.
  */
 export function VirtualTreeStickyRows<K, T>({
+	renderLead,
 	renderRow,
 	viewport,
 }: VirtualTreeStickyRowsProps<K, T>): React.ReactNode {
@@ -26,7 +31,15 @@ export function VirtualTreeStickyRows<K, T>({
 	// A row pushed up slides beneath the rows above it, as in VS Code, so deeper rows paint first.
 	const rows: React.ReactNode[] = [];
 	for (let index = count - 1; index >= 0; index -= 1) {
-		rows.push(<StickySlot index={index} key={index} renderRow={renderRow} viewport={viewport} />);
+		rows.push(
+			<StickySlot
+				index={index}
+				key={index}
+				renderLead={renderLead}
+				renderRow={renderRow}
+				viewport={viewport}
+			/>,
+		);
 	}
 	return (
 		<div
@@ -43,10 +56,16 @@ interface StickySlotProps<K, T> {
 	readonly viewport: TreeViewport<K, T>;
 	/** The depth among the sticky rows, outermost first. */
 	readonly index: number;
+	readonly renderLead: VirtualTreeRowLeadRenderer<K, T> | undefined;
 	readonly renderRow: VirtualTreeRowRenderer<K, T>;
 }
 
-function StickySlot<K, T>({ index, renderRow, viewport }: StickySlotProps<K, T>): React.ReactNode {
+function StickySlot<K, T>({
+	index,
+	renderLead,
+	renderRow,
+	viewport,
+}: StickySlotProps<K, T>): React.ReactNode {
 	const sticky = React.useSyncExternalStore(viewport.subscribe, () => viewport.stickyRow(index));
 	if (sticky === null) return null;
 	const { row } = sticky;
@@ -73,6 +92,7 @@ function StickySlot<K, T>({ index, renderRow, viewport }: StickySlotProps<K, T>)
 			expanded={expanded}
 			focused={false}
 			height={sticky.height}
+			lead={renderLead?.(row) ?? null}
 			loading={row.loading}
 			place={{ index, kind: 'sticky' }}
 			selected={false}

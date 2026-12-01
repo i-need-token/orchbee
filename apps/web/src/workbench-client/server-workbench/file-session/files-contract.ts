@@ -495,6 +495,9 @@ const gitLogResultSchema = z
 		cursor: pageCursorSchema.optional(),
 	})
 	.transform(({ commits, cursor }) => ({ commits, cursor: cursor ?? null }));
+const gitMergeBaseResultSchema = z
+	.strictObject({ commit: commitSchema.optional() })
+	.transform(({ commit }) => commit ?? null);
 const gitChangesResultSchema = z
 	.strictObject({
 		changes: z
@@ -1227,6 +1230,16 @@ export const FILES_OPERATIONS = {
 	),
 	'git.mark-safe': requestOperation(gitPathRequestSchema('git.mark-safe'), doneSchema),
 	'git.merge': requestOperation(gitRevisionRequestSchema('git.merge'), doneSchema),
+	'git.merge-base': requestOperation(
+		z.strictObject({
+			first: gitNameSchema,
+			op: z.literal('git.merge-base'),
+			repository: pathSchema,
+			second: gitNameSchema,
+			workspaceId: identitySchema,
+		}),
+		gitMergeBaseResultSchema,
+	),
 	'git.output': requestOperation(
 		z.strictObject({
 			cursor: counterSchema.optional(),

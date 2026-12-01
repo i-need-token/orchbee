@@ -2,18 +2,19 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { ContextMenu, ContextMenuTrigger, ViewProgress } from '@orchbee/ui/components';
+import { ViewProgress } from '@orchbee/ui/components';
 import * as React from 'react';
 import type { Ref } from 'react';
 
 import type { FileRecordStorage, FileResource, FileWorkspaceSession } from '../file-session';
 import type { UserSettingsControl } from '../user-settings';
-import { ViewSectionHeader, ViewSectionSash, ViewSectionTool } from '../view-section';
+import { ViewSectionSash, ViewSectionTool } from '../view-section';
 import { VirtualTree, type VirtualTreeOpenEvent, type VirtualTreeRow } from '../virtual-tree';
 import type { ScmGitCommands } from './actions/scmGitActions';
 import { ScmChangesMenu } from './components/scm-changes-menu/ScmChangesMenu';
-import { ScmContextMenuContent } from './components/scm-context-menu-content/ScmContextMenuContent';
+import { ScmGraphSection } from './components/scm-graph-section/ScmGraphSection';
 import { ScmRepositoryRow } from './components/scm-repository-row/ScmRepositoryRow';
+import { ScmSection } from './components/scm-section/ScmSection';
 import { ScmWelcome } from './components/scm-welcome/ScmWelcome';
 import {
 	SCM_BUTTON_ROW_HEIGHT,
@@ -22,11 +23,13 @@ import {
 	SCM_VISIBLE_REPOSITORIES,
 } from './constants/scm-rows';
 import { useGitClientFocus } from './hooks/useGitClientFocus';
+import { useScmActiveRepository } from './hooks/useScmActiveRepository';
 import { useScmChangeRowRenderer } from './hooks/useScmChangeRowRenderer';
 import { useScmControlRenderer } from './hooks/useScmControlRenderer';
 import { useScmGitActions } from './hooks/useScmGitActions';
 import { useScmMenuGroups } from './hooks/useScmMenuGroups';
 import { useScmRowActions } from './hooks/useScmRowActions';
+import { useScmSashes } from './hooks/useScmSashes';
 import { useScmSections } from './hooks/useScmSections';
 import { useScmTreeMenu } from './hooks/useScmTreeMenu';
 import { useSourceControlActions } from './hooks/useSourceControlActions';
@@ -57,6 +60,8 @@ import { scmGitMenuGroups } from './utils/scmGitMenuGroups';
 import styles from './SourceControl.module.css';
 
 interface SourceControlProps {
+	/** The file the overlay's active tab shows, whose repository the Graph shows; null without one. */
+	readonly activeFile: FileResource | null;
 	readonly actionRuntime: ActionRuntime;
 	/** The scope Source Control's own Actions nest in while it shows. */
 	readonly actionScope: ActionScope;
@@ -64,6 +69,8 @@ interface SourceControlProps {
 	readonly gitSessions: SourceControlGitSessions;
 	/** Where Git failures and VS Code's other Git messages are told. */
 	readonly notifications: SourceControlNotifications;
+	/** Opens a page in the person's browser; absent where no external browser port is wired. */
+	readonly openExternal: ((target: string) => void) | undefined;
 	/** Which platform's keys and clicks the trees answer to. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** The window's modal dialog, where staging asks about merge conflicts. */
@@ -78,6 +85,8 @@ interface SourceControlProps {
 	readonly session: FileWorkspaceSession | null;
 	/** The user's settings, the Git ones read and answered into; without them those keep defaults. */
 	readonly settings?: UserSettingsControl | undefined;
+	/** Whether the view shows now, rather than waiting behind another. */
+	readonly shown: boolean;
 	/** Where the view mode, sort and sections are saved between runs; without it they are not. */
 	readonly storage?: FileRecordStorage | undefined;
 	/** Where a repository's Open in Integrated Terminal opens a Tab. */
@@ -90,12 +99,14 @@ interface SourceControlProps {
 const COMMIT: ScmGitCommand = { kind: 'commit' };
 const REFRESH: ScmGitCommand = { kind: 'refresh' };
 
-/** The rows a section's header and the Changes list keep at least, so neither closes by a drag. */
-const SECTIONS_CHROME = 3 * SCM_ROW_HEIGHT;
-
 /** VS Code's SCM input and action button rows, which hold their own controls. */
 function isControlRow({ element }: VirtualTreeRow<string, ScmTreeItem>): boolean {
 	return element.kind === 'input' || element.kind === 'button';
+}
+
+/** A changed file gives its twistie's room to its icon. */
+function startsWithFileIcon({ element }: VirtualTreeRow<string, ScmTreeItem>): boolean {
+	return element.kind === 'resource';
 }
 
 /** VS Code's Changes row heights: the input's content and padding, the button's, and 22 otherwise. */
@@ -159,14 +170,16 @@ function useRepositoryRenderer(
 /**
  * The File Bar's Source Control: VS Code's Git view over the active Workspace. Its Repositories
  * section lists every repository with its branch and sync state, even a single one; its Changes
- * section lists each repository's groups of changed files, as a list or a tree. While no repository
- * shows, VS Code's welcome says why.
+ * section lists each repository's groups of changed files, as a list or a tree; and its Graph draws
+ * the history of one repository. While no repository shows, VS Code's welcome says why.
  */
 export function SourceControl({
 	actionRuntime,
 	actionScope,
+	activeFile,
 	gitSessions,
 	notifications,
+	openExternal,
 	platform,
 	questions,
 	quickInput,
@@ -174,6 +187,7 @@ export function SourceControl({
 	revealInExplorer,
 	session,
 	settings,
+	shown,
 	storage,
 	terminals,
 	unsavedFiles,
@@ -182,7 +196,7 @@ export function SourceControl({
 	const rootReference = React.useRef<HTMLDivElement>(null);
 	const repositoriesTree = React.useRef<HTMLDivElement>(null);
 	const changesTree = React.useRef<HTMLDivElement>(null);
-	const dragOrigin = React.useRef(0);
+	const graphTree = React.useRef<HTMLDivElement>(null);
 	const { model, state } = useSourceControlModel({ session, settings, storage });
 	useGitClientFocus(session?.git ?? null);
 	const scope = React.useMemo(
@@ -231,7 +245,9 @@ export function SourceControl({
 	const menus = useScmMenuGroups({ commands, gitMenu, model, rowCommands });
 	const repositoriesMenu = useScmTreeMenu();
 	const changesMenu = useScmTreeMenu();
-	const { drag, dragging, sections, toggleChanges, toggleRepositories } = useScmSections(storage);
+	const { resize, sections, toggle } = useScmSections(storage);
+	const sashes = useScmSashes({ changesTree, graphTree, repositoriesTree, resize, sections });
+	const activeRepository = useScmActiveRepository({ activeFile, model, state });
 	const renderRepository = useRepositoryRenderer(
 		state,
 		gitCommands,
@@ -313,12 +329,11 @@ export function SourceControl({
 					summary: state.workspace.summary,
 				});
 	const focusTracking = useSourceControlFocus({
-		changesTree,
 		focusInput,
 		reference: ref,
-		repositoriesTree,
 		rootReference,
 		treeShown: state !== null && welcome.length === 0,
+		trees: { changes: changesTree, graph: graphTree, repositories: repositoriesTree },
 	});
 	if (model === null || state === null) {
 		return (
@@ -348,129 +363,122 @@ export function SourceControl({
 			</div>
 		);
 	}
-	const repositoriesTitle = intl.formatMessage(sourceControlMessages.repositories);
-	const changesTitle = intl.formatMessage(sourceControlMessages.changes);
+	const { changesCollapsed, graphCollapsed, graphSize, repositoriesCollapsed } = sections;
+	const graphOffered = model.session.capabilities.has('files-history');
+	const graphExpanded = graphOffered && !graphCollapsed;
+	const listsExpanded = !changesCollapsed || graphExpanded;
 	const fitted = Math.min(state.repositories.length, SCM_VISIBLE_REPOSITORIES) * SCM_ROW_HEIGHT;
-	const repositoriesHeight = dragging ?? sections.repositoriesSize ?? fitted;
-	const bothExpanded = !sections.repositoriesCollapsed && !sections.changesCollapsed;
 	const [onlyRepository] = state.repositories.length === 1 ? state.repositories : [];
 	const singleRepository = onlyRepository?.summary.repository ?? null;
 	return (
 		<div className={styles['root']} data-slot='source-control' ref={rootReference} tabIndex={-1}>
 			{busy ? <ViewProgress label={intl.formatMessage(sourceControlMessages.progress)} /> : null}
-			<section
-				className={styles['section']}
-				data-collapsed={sections.repositoriesCollapsed ? '' : undefined}
-				data-fill={sections.changesCollapsed ? '' : undefined}
-				data-view-section=''
-				onFocus={focusTracking.onRepositoriesFocus}
-			>
-				<ViewSectionHeader
-					disclosure={{ collapsed: sections.repositoriesCollapsed, onToggle: toggleRepositories }}
-					label={intl.formatMessage(sourceControlMessages.section, { name: repositoriesTitle })}
-					title={repositoriesTitle}
-				>
-					{state.closed === 0 ? null : (
+			<ScmSection
+				collapsed={repositoriesCollapsed}
+				height={listsExpanded ? (sections.repositoriesSize ?? fitted) : null}
+				menu={repositoriesMenu}
+				title={intl.formatMessage(sourceControlMessages.repositories)}
+				tools={
+					state.closed === 0 ? null : (
 						<ViewSectionTool
 							icon='repo'
 							label={intl.formatMessage(sourceControlMessages.closedRepositoriesTitle)}
 							onPress={commands.reopenClosedRepositories}
 						/>
-					)}
-				</ViewSectionHeader>
-				{sections.repositoriesCollapsed ? null : (
-					<ContextMenu>
-						<ContextMenuTrigger
-							className={styles['body']}
-							style={{ '--ob-comp-source-control-repositories-height': `${repositoriesHeight}px` }}
-							onContextMenu={repositoriesMenu.onTriggerContextMenu}
-						>
-							<VirtualTree
-								label={intl.formatMessage(sourceControlMessages.repositories)}
-								maxStickyRows={0}
-								model={model.repositories}
-								platform={platform}
-								renderRow={renderRepositoryRow}
-								rowHeight={SCM_ROW_HEIGHT}
-								treeReference={repositoriesTree}
-								onContextMenu={({ row }) => repositoriesMenu.show(menus.repositories(row))}
-							/>
-						</ContextMenuTrigger>
-						{repositoriesMenu.groups.length === 0 ? null : (
-							<ScmContextMenuContent
-								finalFocus={repositoriesTree}
-								groups={repositoriesMenu.groups}
-							/>
-						)}
-					</ContextMenu>
-				)}
-			</section>
-			{bothExpanded ? (
+					)
+				}
+				treeReference={repositoriesTree}
+				onFocus={focusTracking.onRepositoriesFocus}
+				onToggle={() => toggle('repositories')}
+			>
+				<VirtualTree
+					label={intl.formatMessage(sourceControlMessages.repositories)}
+					maxStickyRows={0}
+					model={model.repositories}
+					platform={platform}
+					renderRow={renderRepositoryRow}
+					rowHeight={SCM_ROW_HEIGHT}
+					treeReference={repositoriesTree}
+					onContextMenu={({ row }) => repositoriesMenu.show(menus.repositories(row))}
+				/>
+			</ScmSection>
+			{!repositoriesCollapsed && listsExpanded ? (
 				<ViewSectionSash
-					onDrag={(offset) => {
-						const available = (rootReference.current?.clientHeight ?? 0) - SECTIONS_CHROME;
-						drag.move(Math.max(SCM_ROW_HEIGHT, Math.min(dragOrigin.current + offset, available)));
-					}}
-					onDragEnd={drag.end}
-					onDragStart={() => {
-						dragOrigin.current = repositoriesHeight;
-						drag.start();
-					}}
+					onDrag={sashes.onRepositoriesDrag}
+					onDragEnd={sashes.onDragEnd}
+					onDragStart={sashes.onDragStart}
 				/>
 			) : null}
-			<section
-				className={styles['section']}
-				data-collapsed={sections.changesCollapsed ? '' : undefined}
-				data-fill={sections.changesCollapsed ? undefined : ''}
-				data-view-section=''
-				onFocus={focusTracking.onChangesFocus}
-			>
-				<ViewSectionHeader
-					disclosure={{ collapsed: sections.changesCollapsed, onToggle: toggleChanges }}
-					label={intl.formatMessage(sourceControlMessages.section, { name: changesTitle })}
-					title={changesTitle}
-				>
-					{singleRepository === null ? null : (
-						<>
-							<ViewSectionTool
-								disabled={gitCommands.availability(singleRepository, COMMIT) !== 'enabled'}
-								icon='check'
-								label={intl.formatMessage(gitCommands.title(COMMIT))}
-								onPress={() => gitCommands.run(singleRepository, COMMIT, 'button')}
-							/>
-							<ViewSectionTool
-								icon='refresh'
-								label={intl.formatMessage(gitCommands.title(REFRESH))}
-								onPress={() => gitCommands.run(singleRepository, REFRESH, 'button')}
-							/>
-						</>
-					)}
-					<ScmChangesMenu groups={titleMenu} />
-				</ViewSectionHeader>
-				{sections.changesCollapsed ? null : (
-					<ContextMenu>
-						<ContextMenuTrigger
-							className={styles['body']}
-							onContextMenu={changesMenu.onTriggerContextMenu}
-						>
-							<VirtualTree
-								isControlRow={isControlRow}
-								label={intl.formatMessage(sourceControlMessages.tree)}
-								model={model.changes}
-								platform={platform}
-								renderRow={renderChangeRow}
-								rowHeight={changeRowHeight}
-								treeReference={changesTree}
-								onContextMenu={({ row }) => changesMenu.show(menus.changes(row))}
-								onOpen={openChange}
-							/>
-						</ContextMenuTrigger>
-						{changesMenu.groups.length === 0 ? null : (
-							<ScmContextMenuContent finalFocus={changesTree} groups={changesMenu.groups} />
+			<ScmSection
+				collapsed={changesCollapsed}
+				height={null}
+				menu={changesMenu}
+				title={intl.formatMessage(sourceControlMessages.changes)}
+				tools={
+					<>
+						{singleRepository === null ? null : (
+							<>
+								<ViewSectionTool
+									disabled={gitCommands.availability(singleRepository, COMMIT) !== 'enabled'}
+									icon='check'
+									label={intl.formatMessage(gitCommands.title(COMMIT))}
+									onPress={() => gitCommands.run(singleRepository, COMMIT, 'button')}
+								/>
+								<ViewSectionTool
+									icon='refresh'
+									label={intl.formatMessage(gitCommands.title(REFRESH))}
+									onPress={() => gitCommands.run(singleRepository, REFRESH, 'button')}
+								/>
+							</>
 						)}
-					</ContextMenu>
-				)}
-			</section>
+						<ScmChangesMenu groups={titleMenu} />
+					</>
+				}
+				treeReference={changesTree}
+				onFocus={focusTracking.onChangesFocus}
+				onToggle={() => toggle('changes')}
+			>
+				<VirtualTree
+					alignIconWithTwistie={startsWithFileIcon}
+					isControlRow={isControlRow}
+					label={intl.formatMessage(sourceControlMessages.tree)}
+					model={model.changes}
+					platform={platform}
+					renderRow={renderChangeRow}
+					rowHeight={changeRowHeight}
+					treeReference={changesTree}
+					onContextMenu={({ row }) => changesMenu.show(menus.changes(row))}
+					onOpen={openChange}
+				/>
+			</ScmSection>
+			{!changesCollapsed && graphExpanded ? (
+				<ViewSectionSash
+					onDrag={sashes.onGraphDrag}
+					onDragEnd={sashes.onDragEnd}
+					onDragStart={sashes.onDragStart}
+				/>
+			) : null}
+			{graphOffered ? (
+				<ScmGraphSection
+					actionScope={scope}
+					activeRepository={activeRepository}
+					collapsed={graphCollapsed}
+					gitCommands={gitCommands}
+					height={changesCollapsed ? null : graphSize}
+					model={model}
+					notifications={notifications}
+					openExternal={openExternal}
+					platform={platform}
+					quickInput={quickInput}
+					runtime={actionRuntime}
+					shown={shown}
+					state={state}
+					storage={storage}
+					treeReference={graphTree}
+					onFocus={focusTracking.onGraphFocus}
+					onToggle={() => toggle('graph')}
+				/>
+			) : null}
 		</div>
 	);
 }

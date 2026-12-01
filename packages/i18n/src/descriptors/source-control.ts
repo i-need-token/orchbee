@@ -17,6 +17,14 @@ export const sourceControlMessages = defineMessages({
 		'Hover text of the count on the Source Control toggle: every change of every shown repository.',
 	),
 	branch: message('sourceControl.actions.branch', 'Title of the Create Branch Action.'),
+	branchDeleteActive: message(
+		'sourceControl.branch.deleteActive',
+		'Told when the branch to delete is the one checked out.',
+	),
+	branchDeleteActiveRemote: message(
+		'sourceControl.branch.deleteActiveRemote',
+		'Told when the remote branch to delete is the one the branch checked out follows.',
+	),
 	branchDeleteAnyway: message(
 		'sourceControl.branch.deleteAnyway',
 		'Answer that deletes a branch that is not fully merged.',
@@ -459,6 +467,132 @@ export const sourceControlMessages = defineMessages({
 	goToPreviousChange: message(
 		'sourceControl.actions.goToPreviousChange',
 		'Action that moves the editor’s cursor to the previous change of its file, as VS Code’s Go to Previous Change.',
+	),
+	graph: message(
+		'sourceControl.graph.title',
+		'Title of the section that draws a repository’s history as a graph.',
+	),
+	graphActiveRepository: message(
+		'sourceControl.graph.activeRepository',
+		'Describes the choice that shows the graph of the repository used last.',
+	),
+	graphAll: message(
+		'sourceControl.graph.all',
+		'The choice of every reference for the graph to show.',
+	),
+	graphAllReferences: message(
+		'sourceControl.graph.allReferences',
+		'Describes the choice of every reference for the graph to show.',
+	),
+	graphAuto: message(
+		'sourceControl.graph.auto',
+		'The choice that lets the graph follow the active repository, or the branch checked out.',
+	),
+	graphCheckout: message(
+		'sourceControl.actions.graphCheckout',
+		'Title of the graph command that checks out a branch or tag on a commit.',
+	),
+	graphCheckoutDetached: message(
+		'sourceControl.actions.graphCheckoutDetached',
+		'Title of the graph command that checks out a commit without a branch.',
+	),
+	graphCherryPick: message(
+		'sourceControl.actions.graphCherryPick',
+		'Title of the graph command that applies a commit on the current branch.',
+	),
+	graphCompareFailed: message(
+		'sourceControl.graph.compareFailed',
+		'Told when the changes between two references cannot be read.',
+	),
+	graphCompareNone: message(
+		'sourceControl.graph.compareNone',
+		'Told when two references hold the same files.',
+	),
+	graphComparePick: message(
+		'sourceControl.graph.comparePick',
+		'Asks which reference to compare a commit of the graph with.',
+	),
+	graphCompareTitle: message(
+		'sourceControl.graph.compareTitle',
+		'Title of the tab that compares two references.',
+	),
+	graphCompareWith: message(
+		'sourceControl.actions.graphCompareWith',
+		'Title of the graph command that compares a commit with a picked reference.',
+	),
+	graphCompareWithMergeBase: message(
+		'sourceControl.actions.graphCompareWithMergeBase',
+		'Title of the graph command that compares a commit with the branch the current one is based on.',
+	),
+	graphCompareWithRemote: message(
+		'sourceControl.actions.graphCompareWithRemote',
+		'Title of the graph command that compares a commit with the current branch’s remote one.',
+	),
+	graphCurrentReferences: message(
+		'sourceControl.graph.currentReferences',
+		'Describes the choice of the current branch, its remote one and its base for the graph to show.',
+	),
+	graphDeleteBranch: message(
+		'sourceControl.actions.graphDeleteBranch',
+		'Title of the graph command that deletes a branch on a commit.',
+	),
+	graphDeleteTag: message(
+		'sourceControl.actions.graphDeleteTag',
+		'Title of the graph command that deletes a tag on a commit.',
+	),
+	graphEmpty: message(
+		'sourceControl.graph.empty',
+		'Shown in place of the graph of a repository without commits.',
+	),
+	graphIncoming: message(
+		'sourceControl.graph.incoming',
+		'The graph’s row of the commits only the remote branch has.',
+	),
+	graphIncomingTitle: message(
+		'sourceControl.graph.incomingTitle',
+		'Title of the tab that shows what the remote branch changed.',
+	),
+	graphItems: message('sourceControl.graph.items', 'How many references the graph shows.'),
+	graphOutdated: message(
+		'sourceControl.graph.outdated',
+		'Badge of the graph while its rows do not follow what was fetched.',
+	),
+	graphOutdatedHint: message(
+		'sourceControl.graph.outdatedHint',
+		'Says how to bring an outdated graph up to date.',
+	),
+	graphOutgoing: message(
+		'sourceControl.graph.outgoing',
+		'The graph’s row of the commits only the current branch has.',
+	),
+	graphOutgoingTitle: message(
+		'sourceControl.graph.outgoingTitle',
+		'Title of the tab that shows what the current branch changed.',
+	),
+	graphReferencePicker: message(
+		'sourceControl.actions.graphReferencePicker',
+		'Title of the command that picks the references the graph shows.',
+	),
+	graphReferencePlaceholder: message(
+		'sourceControl.graph.referencePlaceholder',
+		'Asks which references the graph shows.',
+	),
+	graphRepositoryPicker: message(
+		'sourceControl.actions.graphRepositoryPicker',
+		'Title of the command that picks the repository the graph shows.',
+	),
+	graphRepositoryPlaceholder: message(
+		'sourceControl.graph.repositoryPlaceholder',
+		'Asks which repository the graph shows.',
+	),
+	graphRevealCurrent: message(
+		'sourceControl.actions.graphRevealCurrent',
+		'Title of the command that shows the commit checked out in the graph.',
+	),
+	graphTree: message('sourceControl.graph.tree', 'Accessible name of the graph’s list.'),
+	graphVersionTitle: message(
+		'sourceControl.graph.versionTitle',
+		'Title of the tab that shows one version of a file.',
 	),
 	groupIndex: message('sourceControl.group.index', 'Group of changes added to the Git index.'),
 	groupMerge: message('sourceControl.group.merge', 'Group of conflicted paths during a merge.'),
