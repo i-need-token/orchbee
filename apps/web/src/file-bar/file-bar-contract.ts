@@ -172,6 +172,8 @@ export interface FileBarGitSessionProps {
 	readonly session: FileWorkspaceSession | null;
 	/** The user's settings, which the notices read and answer into; without them they keep defaults. */
 	readonly settings: UserSettingsControl | undefined;
+	/** Where the autofetch question's answer is kept; absent, only the run remembers it. */
+	readonly storage: FileRecordStorage | undefined;
 }
 
 /** What the Workbench tells the count badge it places on the File Bar's own button. */

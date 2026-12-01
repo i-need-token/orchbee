@@ -7,6 +7,7 @@ export { scmOverlayChanges } from './model/scmOverlayChanges';
 export { scmWorkspaceOf } from './model/scmWorkspaceOf';
 export { useScmTimeline } from './hooks/useScmTimeline';
 export { useSourceControlCount } from './hooks/useSourceControlCount';
+export { useSourceControlAutofetch } from './hooks/useSourceControlAutofetch';
 export { useSourceControlNotices } from './hooks/useSourceControlNotices';
 export { useSourceControlPrompts } from './hooks/useSourceControlPrompts';
 export type { SourceControlFocus } from './types/source-control-focus';

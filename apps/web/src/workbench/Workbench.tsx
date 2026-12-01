@@ -1146,6 +1146,7 @@ export function Workbench({
 					quickInput={fileBarView.quickInput}
 					session={fileBarGitSession.session}
 					settings={userSettings}
+					storage={fileBarView.recordStorage}
 				/>
 			)}
 			{view.agentStart === undefined ? null : (

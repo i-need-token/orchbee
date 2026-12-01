@@ -14,6 +14,8 @@ import {
 	readSourceControlGraphState,
 	writeSourceControlGraphState,
 } from '../model/source-control-view-state-storage';
+import type { ScmRemoteOperations } from '../model/ScmRemoteOperations';
+import { scmRemoteOperationsOf } from '../model/scmRemoteOperationsOf';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import { scmGitHubRepositoryUrl } from '../utils/scmGitHubRepositoryUrl';
 import { layScmGraph, type ScmGraphColor, type ScmGraphRow } from './scm-graph-lanes';
@@ -207,9 +209,12 @@ export class ScmGraphModel {
 	readonly tree: VirtualTreeModel<string, ScmGraphItem>;
 	readonly #changes = new Map<string, readonly GitCommitChange[]>();
 	readonly #listeners = new Set<() => void>();
+	readonly #operations: ScmRemoteOperations;
 	readonly #options: ScmGraphModelOptions;
 	/** The repository last used, which the Graph shows unless the person chose another. */
 	#active: string | null;
+	/** Whether a background fetch of the repository shown ended since the references were read. */
+	#background = false;
 	/** A look at the references runs, or should run again once it ends. */
 	#checking: 'again' | 'idle' | 'running' = 'idle';
 	/** The repository the person chose; null for the one last used. */
@@ -260,7 +265,19 @@ export class ScmGraphModel {
 				rows: () => this.#rows,
 			}),
 		});
-		this.#unsubscribe = sourceControl.subscribe(() => this.#follow());
+		this.#operations = scmRemoteOperationsOf(sourceControl.session.git);
+		const unsubscribe = [
+			sourceControl.subscribe(() => this.#follow()),
+			// What a background fetch moved is looked for as it ends, before anything else moves more.
+			this.#operations.subscribe(({ background, repository }) => {
+				if (!background || repository !== this.#state.repository) return;
+				this.#background = true;
+				void this.#check();
+			}),
+		];
+		this.#unsubscribe = () => {
+			for (const each of unsubscribe) each();
+		};
 		this.#follow();
 	}
 
@@ -403,8 +420,11 @@ export class ScmGraphModel {
 			do {
 				this.#checking = 'running';
 				const before = this.#references;
+				const { repository } = this.#state;
 				// A load that runs reads the references itself and looks again at its end.
-				if (before === null) return;
+				if (before === null || repository === null) return;
+				const silent = this.#background || this.#operations.isFetching(repository);
+				this.#background = false;
 				const result = await this.#readReferences(this.#disposing.signal);
 				if (this.#disposing.signal.aborted || this.#references !== before) return;
 				if (result.kind === 'error') return;
@@ -412,8 +432,12 @@ export class ScmGraphModel {
 				const { head, remotes } = after;
 				const gitHub = scmGitHubRepositoryUrl(remotes);
 				this.#references = after;
-				if (before.head.current?.id !== head.current?.id || referencesMoved(before, after)) {
+				if (before.head.current?.id !== head.current?.id) {
 					void this.#load({ quiet: true });
+				} else if (referencesMoved(before, after)) {
+					// VS Code parity: what a background fetch moved leaves a scrolled Graph as it is.
+					if (silent && this.tree.scrollTop > 0) this.#publish({ gitHub, head, outdated: true });
+					else void this.#load({ quiet: true });
 				} else if (
 					gitHub !== this.#state.gitHub ||
 					!sameReference(before.head.remote, head.remote) ||

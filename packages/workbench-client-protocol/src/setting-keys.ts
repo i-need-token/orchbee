@@ -937,7 +937,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'file-bar',
 			group: 'source-control',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'git.ignore_limit_warning',

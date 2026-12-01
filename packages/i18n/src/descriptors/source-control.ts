@@ -638,6 +638,22 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.multiDiffTitle',
 		'Title of a group’s multi-diff tab: the provider, then the group.',
 	),
+	noticeAutofetch: message(
+		'sourceControl.notice.autofetch',
+		'Question after the first operation on a remote, whether to fetch from remotes periodically; “git fetch” is a command.',
+	),
+	noticeAutofetchLater: message(
+		'sourceControl.notice.autofetchLater',
+		'Answer to the autofetch question that leaves it for later.',
+	),
+	noticeAutofetchNo: message(
+		'sourceControl.notice.autofetchNo',
+		'Answer to the autofetch question that leaves it off and stops asking.',
+	),
+	noticeAutofetchYes: message(
+		'sourceControl.notice.autofetchYes',
+		'Answer to the autofetch question that turns it on.',
+	),
 	noticeDontShowAgain: message(
 		'sourceControl.notice.dontShowAgain',
 		'Button on a Source Control warning that turns that warning off for good.',

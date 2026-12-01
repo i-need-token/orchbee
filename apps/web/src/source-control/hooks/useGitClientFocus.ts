@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import type { GitPort } from '../../file-session';
+import { followWindowFocus, isWindowFocused } from '../utils/window-focus';
 
 /**
  * Tells the backend whether the window has focus while Source Control follows the Workspace, as
@@ -10,17 +11,8 @@ import type { GitPort } from '../../file-session';
 export function useGitClientFocus(git: GitPort | null): void {
 	React.useEffect(() => {
 		if (git === null) return undefined;
-		const report = (): void => {
-			git.focus(document.visibilityState === 'visible' && document.hasFocus());
-		};
+		const report = (): void => git.focus(isWindowFocused());
 		report();
-		window.addEventListener('focus', report);
-		window.addEventListener('blur', report);
-		document.addEventListener('visibilitychange', report);
-		return () => {
-			window.removeEventListener('focus', report);
-			window.removeEventListener('blur', report);
-			document.removeEventListener('visibilitychange', report);
-		};
+		return followWindowFocus(report);
 	}, [git]);
 }

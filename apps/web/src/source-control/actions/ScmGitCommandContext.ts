@@ -13,6 +13,7 @@ import {
 } from '../../file-session';
 import { readGitRefs, type GitRefs } from '../model/readGitRefs';
 import type { ScmGitCommandKind } from '../model/scm-git-command';
+import { scmRemoteOperationsOf } from '../model/scmRemoteOperationsOf';
 import type { ScmLocalActivity, SourceControlModel } from '../model/SourceControlModel';
 import type {
 	SourceControlNotifications,
@@ -81,6 +82,16 @@ interface ScmUnsavedWording {
 	/** The answer that saves the files first, the primary one. */
 	readonly saveAll: MessageDescriptor;
 }
+
+/** The changes VS Code's Git counts as operations on a remote. */
+const REMOTE_OPERATIONS: ReadonlySet<GitMutation['op']> = new Set([
+	'branch-delete-remote',
+	'fetch',
+	'pull',
+	'push',
+	'sync',
+	'tag-delete-remote',
+]);
 
 /** How the question about unsaved files ended; `kept` when nothing was saved, or had to be. */
 type ScmUnsavedOutcome =
@@ -222,8 +233,15 @@ export class ScmGitCommandContext {
 		activity: 'running' | 'syncing' | null = null,
 	): Promise<FileResult<unknown>> {
 		context.markCommitted();
-		const run = () => this.session.git.run(gitRequestId(), mutation, context.signal);
-		return activity === null ? run() : this.during(mutation.repository, activity, run);
+		const { git } = this.session;
+		const run = () => git.run(gitRequestId(), mutation, context.signal);
+		const result = await (activity === null
+			? run()
+			: this.during(mutation.repository, activity, run));
+		if (result.kind === 'ok' && REMOTE_OPERATIONS.has(mutation.op)) {
+			scmRemoteOperationsOf(git).ran(mutation.repository);
+		}
+		return result;
 	}
 
 	/** The repository's remotes as they are now: one added in a terminal counts at once. */

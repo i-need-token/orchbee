@@ -230,7 +230,7 @@ export type GitMutation =
 			readonly signoff: boolean;
 	  }
 	| {
-			/** A background fetch never prompts. */
+			/** A background fetch never prompts, and runs beside the writes. */
 			readonly background: boolean;
 			readonly op: 'fetch';
 			readonly prune: boolean;

@@ -1056,6 +1056,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Git fetches each repository's remotes periodically.",
     )
+    .page()
     .clients(DESKTOP)
     .unreferenced(),
     key(
