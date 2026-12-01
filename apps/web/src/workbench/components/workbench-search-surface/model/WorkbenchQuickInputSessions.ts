@@ -29,23 +29,43 @@ interface WorkbenchQuickPickButton {
 	readonly label: string;
 }
 
+/** The buttons at a separator's end, and what a press of one hands over. */
+interface WorkbenchQuickPickSeparatorActions<Value> {
+	readonly buttons: readonly WorkbenchQuickPickButton[];
+	/** Unique among the pick's items and separators. */
+	readonly id: string;
+	readonly value: Value;
+}
+
 /** A row of a pick session: an item to choose, or a separator with an optional label. */
 type WorkbenchQuickPickEntry<Value> =
 	| {
 			/** What a screen reader reads in place of the label and the description. */
 			readonly accessibleName?: string | undefined;
 			readonly buttons?: readonly WorkbenchQuickPickButton[] | undefined;
+			/**
+			 * Choosing the item puts this text in the field, in place of accepting it, as VS Code's help
+			 * goes on to a prefix.
+			 */
+			readonly completes?: string | undefined;
 			readonly description?: string | undefined;
 			readonly highlights?: WorkbenchQuickPickHighlights | undefined;
 			readonly icon?: WorkbenchQuickPickIcon | undefined;
 			readonly id: string;
 			/** Shows the item in italics, as VS Code shows an editor in preview. */
 			readonly italic?: boolean | undefined;
+			/** The keys that do what choosing the item does, shown at its end. */
+			readonly keys?: string | undefined;
 			readonly kind: 'item';
 			readonly label: string;
 			readonly value: Value;
 	  }
-	| { readonly kind: 'separator'; readonly label?: string | undefined };
+	| {
+			readonly actions?: WorkbenchQuickPickSeparatorActions<Value> | undefined;
+			readonly description?: string | undefined;
+			readonly kind: 'separator';
+			readonly label?: string | undefined;
+	  };
 
 /** The rows a requester finds for the field's text, in place of the built-in filter. */
 interface WorkbenchQuickPickUpdate<Value> {
@@ -54,6 +74,8 @@ interface WorkbenchQuickPickUpdate<Value> {
 	/** What the list says while it holds no item, in place of the default. */
 	readonly empty?: string | undefined;
 	readonly entries: readonly WorkbenchQuickPickEntry<Value>[];
+	/** The buttons at the field's end while these rows show; none without any. */
+	readonly fieldButtons?: readonly WorkbenchQuickPickButton[] | undefined;
 	/** The item active as these rows show, by its identity, or none with null; it overrides `keepActive`. */
 	readonly activeId?: string | null | undefined;
 	/**
@@ -61,6 +83,8 @@ interface WorkbenchQuickPickUpdate<Value> {
 	 * their first item active and later ones keep the active item.
 	 */
 	readonly keepActive?: boolean | undefined;
+	/** What the field is for while these rows show, in place of the request's placeholder. */
+	readonly placeholder?: string | undefined;
 	/** The part of the field's text to select, as with `text`. */
 	readonly selection?: WorkbenchQuickPickSelection | undefined;
 	/**
@@ -156,8 +180,10 @@ export interface WorkbenchQuickPickRequest<Value> extends WorkbenchQuickInputFra
 	 * Without it a pick takes neither.
 	 */
 	readonly onAcceptInBackground?: ((value: Value) => void) | undefined;
-	/** A press of an item's button, with the item's value; the pick stays open. */
+	/** A press of an item's or a separator's button, with its value; the pick stays open. */
 	readonly onButton?: ((value: Value, buttonId: string) => void) | undefined;
+	/** A press of a button at the field's end; the pick stays open. */
+	readonly onFieldButton?: ((buttonId: string) => void) | undefined;
 	/**
 	 * Finds the rows for each text the field holds, in place of the built-in filter: called with the
 	 * empty text as the pick opens and again with each change, and its signal aborts at the next
@@ -224,6 +250,8 @@ export interface WorkbenchQuickInputRequest extends WorkbenchQuickInputFrame {
 		| ((value: string, signal: AbortSignal) => Promise<WorkbenchQuickInputValidation | null>)
 		| undefined;
 	readonly value?: string | undefined;
+	/** The part of that value selected as the input opens, in place of all of it. */
+	readonly valueSelection?: WorkbenchQuickPickSelection | undefined;
 }
 
 export type WorkbenchQuickInputOutcome<Value> =
@@ -234,15 +262,24 @@ type WorkbenchQuickPickRow =
 	| {
 			readonly accessibleName?: string | undefined;
 			readonly buttons: readonly WorkbenchQuickPickButton[];
+			readonly completes?: string | undefined;
 			readonly description?: string | undefined;
 			readonly highlights: WorkbenchQuickPickHighlights;
 			readonly icon?: WorkbenchQuickPickIcon | undefined;
 			readonly id: string;
 			readonly italic: boolean;
+			readonly keys?: string | undefined;
 			readonly kind: 'item';
 			readonly label: string;
 	  }
-	| { readonly kind: 'separator'; readonly label?: string | undefined };
+	| {
+			readonly buttons: readonly WorkbenchQuickPickButton[];
+			readonly description?: string | undefined;
+			/** What a press of one of its buttons names it by; null for a separator without any. */
+			readonly id: string | null;
+			readonly kind: 'separator';
+			readonly label?: string | undefined;
+	  };
 
 /** The current session as the surface renders it, without the requester's values. */
 export type WorkbenchQuickInputSession =
@@ -253,6 +290,8 @@ export type WorkbenchQuickInputSession =
 			readonly checked: readonly string[] | null;
 			/** What the list says while it holds no item; undefined for the default. */
 			readonly empty: string | undefined;
+			/** The buttons at the field's end. */
+			readonly fieldButtons: readonly WorkbenchQuickPickButton[];
 			/** What the field holds, which the rows match. */
 			readonly filter: string;
 			readonly frame: WorkbenchQuickInputFrame;
@@ -274,6 +313,8 @@ export type WorkbenchQuickInputSession =
 			readonly kind: 'input';
 			readonly password: boolean;
 			readonly prompt: string | undefined;
+			/** The part of the value selected as the input opens; null for all of it. */
+			readonly selection: WorkbenchQuickPickSelection | null;
 			readonly validating: boolean;
 			readonly validation: WorkbenchQuickInputValidation | null;
 			readonly value: string;
@@ -316,8 +357,12 @@ type ActiveSession =
 			/** The checks of a pick of several items; null for a pick of one. */
 			readonly many: PickMany | null;
 			readonly matchOnDescription: boolean;
-			/** Runs a press of an item's button. */
-			readonly press: (itemId: string, buttonId: string) => void;
+			/** What the requester's latest rows say the field is for; undefined for the request's. */
+			placeholder: string | undefined;
+			/** Runs a press of an item's or a separator's button. */
+			readonly press: (rowId: string, buttonId: string) => void;
+			/** Runs a press of a button at the field's end. */
+			readonly pressField: (buttonId: string) => void;
 			provider: PickProvider | null;
 			/** The requester's latest rows say more are coming. */
 			providerBusy: boolean;
@@ -347,7 +392,7 @@ function pickFrame(active: PickSession): WorkbenchQuickInputFrame {
 			active.accepting !== null ||
 			active.loading !== null ||
 			frame.busy === true,
-		placeholder: frame.placeholder,
+		placeholder: active.placeholder ?? frame.placeholder,
 		step: frame.step,
 		title: frame.title,
 	};
@@ -389,6 +434,13 @@ export class WorkbenchQuickInputSessions {
 			let shown = request.entries;
 			const entryOf = (itemId: string | null) =>
 				shown.find((candidate) => candidate.kind === 'item' && candidate.id === itemId);
+			const pressed = (rowId: string): { readonly value: Value } | undefined => {
+				for (const entry of shown) {
+					const row = entry.kind === 'item' ? entry : entry.actions;
+					if (row?.id === rowId) return row;
+				}
+				return undefined;
+			};
 			const activation = request.activation ?? 'first';
 			const entries = Object.freeze(request.entries.map(pickRow));
 			const filter = request.value ?? '';
@@ -414,10 +466,12 @@ export class WorkbenchQuickInputSessions {
 				loading: load === undefined ? null : new AbortController(),
 				many: null,
 				matchOnDescription,
-				press: (itemId, buttonId) => {
-					const entry = entryOf(itemId);
-					if (entry?.kind === 'item') request.onButton?.(entry.value, buttonId);
+				placeholder: undefined,
+				press: (rowId, buttonId) => {
+					const row = pressed(rowId);
+					if (row !== undefined) request.onButton?.(row.value, buttonId);
 				},
+				pressField: (buttonId) => request.onFieldButton?.(buttonId),
 				provider: null,
 				providerBusy: false,
 				quickNavigate: request.quickNavigate ?? [],
@@ -429,6 +483,7 @@ export class WorkbenchQuickInputSessions {
 					activeId: activeItemId(rows, filter === '' ? activation : 'first', null),
 					checked: null,
 					empty: undefined,
+					fieldButtons: NO_BUTTONS,
 					filter,
 					frame: load === undefined ? request : { ...request, busy: true },
 					id,
@@ -495,11 +550,13 @@ export class WorkbenchQuickInputSessions {
 								} else if (named !== null) {
 									activeId = activeItemId(updated, { id: named }, null);
 								}
+								active.placeholder = update.placeholder;
 								active.providerBusy = update.busy === true;
 								active.snapshot = Object.freeze({
 									...active.snapshot,
 									activeId,
 									empty: update.empty,
+									fieldButtons: update.fieldButtons ?? NO_BUTTONS,
 									frame: pickFrame(active),
 									rows: updated,
 									...(update.text === undefined ? {} : { filter: update.text }),
@@ -578,7 +635,9 @@ export class WorkbenchQuickInputSessions {
 						}),
 				},
 				matchOnDescription: false,
+				placeholder: undefined,
 				press: () => undefined,
+				pressField: () => undefined,
 				provider: null,
 				providerBusy: false,
 				quickNavigate: [],
@@ -587,6 +646,7 @@ export class WorkbenchQuickInputSessions {
 					activeId: null,
 					checked: request.checked,
 					empty: undefined,
+					fieldButtons: NO_BUTTONS,
 					filter: '',
 					frame: { ...request, busy: true },
 					id,
@@ -637,6 +697,7 @@ export class WorkbenchQuickInputSessions {
 					kind: 'input',
 					password: request.password === true,
 					prompt: request.prompt,
+					selection: request.valueSelection ?? null,
 					validating: false,
 					validation: null,
 					value: request.value ?? '',
@@ -671,12 +732,16 @@ export class WorkbenchQuickInputSessions {
 		}
 		if (active.kind === 'pick') {
 			const chosen = itemId ?? active.snapshot.activeId;
-			const listed = active.snapshot.rows.some((row) => row.kind === 'item' && row.id === chosen);
-			if (active.answer !== null) {
-				active.answer(listed ? chosen : null);
+			const row = active.snapshot.rows.find((each) => each.kind === 'item' && each.id === chosen);
+			if (row?.kind === 'item' && row.completes !== undefined) {
+				this.changeFilter(sessionId, row.completes);
 				return true;
 			}
-			if (chosen === null || !listed) return false;
+			if (active.answer !== null) {
+				active.answer(row === undefined ? null : chosen);
+				return true;
+			}
+			if (chosen === null || row === undefined) return false;
 			this.#end(active, chosen);
 			return true;
 		}
@@ -714,8 +779,8 @@ export class WorkbenchQuickInputSessions {
 		const active = this.#current(sessionId);
 		if (active?.kind !== 'pick' || active.background === null) return false;
 		const chosen = itemId ?? active.snapshot.activeId;
-		const listed = active.snapshot.rows.some((row) => row.kind === 'item' && row.id === chosen);
-		if (chosen === null || !listed) return false;
+		const row = active.snapshot.rows.find((each) => each.kind === 'item' && each.id === chosen);
+		if (chosen === null || row?.kind !== 'item' || row.completes !== undefined) return false;
 		active.background(chosen);
 		return true;
 	}
@@ -736,13 +801,32 @@ export class WorkbenchQuickInputSessions {
 		this.#filterPick(active, filter, null);
 	}
 
-	/** A press of a shown item's button, which its requester runs; the pick stays open. */
-	pressButton(sessionId: number, itemId: string, buttonId: string): void {
+	/** Puts text in the current pick's field, all of it selected. Answers whether a pick was open. */
+	fill(text: string): boolean {
+		const active = this.#active;
+		if (active?.kind !== 'pick') return false;
+		const selection: WorkbenchQuickPickSelection = [0, text.length];
+		active.snapshot = Object.freeze({ ...active.snapshot, selection });
+		this.changeFilter(active.snapshot.id, text);
+		return true;
+	}
+
+	/** A press of a shown row's button, which its requester runs; the pick stays open. */
+	pressButton(sessionId: number, rowId: string, buttonId: string): void {
 		const active = this.#current(sessionId);
 		if (active?.kind !== 'pick') return;
-		const row = active.snapshot.rows.find((each) => each.kind === 'item' && each.id === itemId);
-		if (row?.kind === 'item' && row.buttons.some((button) => button.id === buttonId)) {
-			active.press(itemId, buttonId);
+		const row = active.snapshot.rows.find((each) => each.id === rowId);
+		if (row?.buttons.some((button) => button.id === buttonId) === true) {
+			active.press(rowId, buttonId);
+		}
+	}
+
+	/** A press of a button at a pick's field's end, which its requester runs; the pick stays open. */
+	pressFieldButton(sessionId: number, buttonId: string): void {
+		const active = this.#current(sessionId);
+		if (active?.kind !== 'pick') return;
+		if (active.snapshot.fieldButtons.some((button) => button.id === buttonId)) {
+			active.pressField(buttonId);
 		}
 	}
 
@@ -980,15 +1064,23 @@ const NO_HIGHLIGHTS: WorkbenchQuickPickHighlights = Object.freeze({});
 
 function pickRow<Value>(entry: WorkbenchQuickPickEntry<Value>): WorkbenchQuickPickRow {
 	return entry.kind === 'separator'
-		? Object.freeze({ kind: 'separator', label: entry.label })
+		? Object.freeze({
+				buttons: entry.actions?.buttons ?? NO_BUTTONS,
+				description: entry.description,
+				id: entry.actions?.id ?? null,
+				kind: 'separator',
+				label: entry.label,
+			})
 		: Object.freeze({
 				accessibleName: entry.accessibleName,
 				buttons: entry.buttons ?? NO_BUTTONS,
+				completes: entry.completes,
 				description: entry.description,
 				highlights: entry.highlights ?? NO_HIGHLIGHTS,
 				icon: entry.icon,
 				id: entry.id,
 				italic: entry.italic === true,
+				keys: entry.keys,
 				kind: 'item',
 				label: entry.label,
 			});

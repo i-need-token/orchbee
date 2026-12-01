@@ -87,10 +87,27 @@
 	outline: none;
 }
 
-.sectionLabel {
+.section {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
 	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
-	color: var(--ob-sys-color-text-label);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+.sectionLabel {
+	min-width: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-label);
+	overflow-wrap: anywhere;
+}
+
+.sectionDescription {
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .row {
@@ -155,7 +172,13 @@
 	color: var(--ob-sys-color-text-link);
 }
 
-/* VS Code shows an item's buttons while the item is active or under the pointer. */
+.rowEnd {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+}
+
+/* VS Code shows a row's buttons while the row is active or under the pointer. */
 .rowButtons {
 	display: flex;
 	align-items: center;
@@ -164,8 +187,13 @@
 }
 
 .row:hover .rowButtons,
-.row[data-highlighted='true'] .rowButtons {
+.row[data-highlighted='true'] .rowButtons,
+.section:hover .rowButtons {
 	visibility: visible;
+}
+
+.section .rowButtons {
+	margin-inline-start: auto;
 }
 
 .rowButton {

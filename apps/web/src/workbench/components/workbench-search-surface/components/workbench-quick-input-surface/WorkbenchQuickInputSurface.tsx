@@ -6,6 +6,7 @@ import {
 	Checkbox,
 	Dialog,
 	DialogContent,
+	Kbd,
 	ProductIcon,
 	Tooltip,
 	TooltipContent,
@@ -31,12 +32,11 @@ import styles from './WorkbenchQuickInputSurface.module.css';
 
 type QuickPickRange = readonly [start: number, end: number];
 
-type QuickPickIcon = NonNullable<
-	Extract<
-		Extract<WorkbenchQuickInputSession, { readonly kind: 'pick' }>['rows'][number],
-		{ readonly kind: 'item' }
-	>['icon']
->;
+type QuickPickRow = Extract<WorkbenchQuickInputSession, { readonly kind: 'pick' }>['rows'][number];
+
+type QuickPickButton = QuickPickRow['buttons'][number];
+
+type QuickPickIcon = NonNullable<Extract<QuickPickRow, { readonly kind: 'item' }>['icon']>;
 
 /** An open picker is the narrowest keyboard scope, so its own bindings win while it has focus. */
 const QUICK_INPUT_SCOPE: WorkbenchKeyboardScope = { kind: 'quick-input' };
@@ -106,21 +106,21 @@ function QuickInputSession({
 	const prompt = session.kind === 'input' ? session.prompt : undefined;
 	const step = session.frame.step;
 	const busy = session.frame.busy === true;
-	const { validation } = session;
-	const selection = session.kind === 'pick' ? session.selection : null;
+	const { selection, validation } = session;
+	const fieldButtons = session.kind === 'pick' ? session.fieldButtons : [];
 	// The field and the list mount in the dialog's portal a commit after the session, so they are
 	// held as state.
 	const [field, setField] = React.useState<HTMLInputElement | null>(null);
 	const [results, setResults] = React.useState<HTMLDivElement | null>(null);
-	// A part of the field's text the requester selects, as the pick opens or as it answers Enter.
+	// A part of the field's text the requester selects, as the session opens or as it answers Enter.
 	React.useLayoutEffect(() => {
 		if (selection !== null) field?.setSelectionRange(selection[0], selection[1]);
 	}, [field, selection]);
-	const inputId = session.kind === 'input' ? session.id : null;
+	const selectedId = session.kind === 'input' && selection === null ? session.id : null;
 	// An input opens with its whole value selected, as VS Code's input box does.
 	React.useLayoutEffect(() => {
-		if (inputId !== null) field?.select();
-	}, [field, inputId]);
+		if (selectedId !== null) field?.select();
+	}, [field, selectedId]);
 	// The active item stays in sight as the list opens on it and as the keys move it, through a list
 	// longer than the view, with its section's label while it is the section's first.
 	React.useLayoutEffect(() => {
@@ -203,6 +203,17 @@ function QuickInputSession({
 							onKeyDown={onKeyDown}
 							onKeyUp={onKeyUp}
 						/>
+						{fieldButtons.map((button) => (
+							<PickButton
+								hoverIcon={button.hoverIcon}
+								icon={button.icon}
+								key={button.id}
+								label={button.label}
+								// The keys reach it, as VS Code's, where a row's leave them in the field.
+								reachable
+								onPress={() => sessions.pressFieldButton(session.id, button.id)}
+							/>
+						))}
 						{checked === null ? null : (
 							<>
 								<span className={styles['count']} role='status'>
@@ -249,11 +260,20 @@ function QuickInputSession({
 								shown.map((row, index) =>
 									row.kind === 'separator' ? (
 										<div
-											className={styles['sectionLabel']}
+											className={styles['section']}
 											key={`separator-${String(index)}`}
 											role='presentation'
 										>
-											{row.label}
+											<span className={styles['sectionLabel']}>{row.label}</span>
+											{row.description === undefined ? null : (
+												<span className={styles['sectionDescription']}>{row.description}</span>
+											)}
+											<RowButtons
+												buttons={row.buttons}
+												onPress={(buttonId) => {
+													if (row.id !== null) sessions.pressButton(session.id, row.id, buttonId);
+												}}
+											/>
 										</div>
 									) : (
 										<div
@@ -302,17 +322,15 @@ function QuickInputSession({
 													</span>
 												)}
 											</span>
-											{row.buttons.length === 0 ? null : (
-												<span className={styles['rowButtons']}>
-													{row.buttons.map((button) => (
-														<RowButton
-															hoverIcon={button.hoverIcon}
-															icon={button.icon}
-															key={button.id}
-															label={button.label}
-															onPress={() => sessions.pressButton(session.id, row.id, button.id)}
-														/>
-													))}
+											{row.keys === undefined && row.buttons.length === 0 ? null : (
+												<span className={styles['rowEnd']}>
+													{row.keys === undefined ? null : <Kbd>{row.keys}</Kbd>}
+													<RowButtons
+														buttons={row.buttons}
+														onPress={(buttonId) =>
+															sessions.pressButton(session.id, row.id, buttonId)
+														}
+													/>
 												</span>
 											)}
 										</div>
@@ -363,19 +381,45 @@ function HighlightedText({
 }
 
 /**
- * A button at a row's end, shown while the row is active or under the pointer, or always where the
- * pointer changes its icon. Pressing it keeps the keys in the field and does not choose the row.
+ * The buttons at a row's end, shown while the row is active or under the pointer, or always where the
+ * pointer changes their icon.
  */
-function RowButton({
+function RowButtons({
+	buttons,
+	onPress,
+}: {
+	readonly buttons: readonly QuickPickButton[];
+	readonly onPress: (buttonId: string) => void;
+}): React.ReactNode {
+	return buttons.length === 0 ? null : (
+		<span className={styles['rowButtons']}>
+			{buttons.map(({ hoverIcon, icon, id, label }) => (
+				<PickButton
+					hoverIcon={hoverIcon}
+					icon={icon}
+					key={id}
+					label={label}
+					onPress={() => onPress(id)}
+				/>
+			))}
+		</span>
+	);
+}
+
+/** A button of a pick, whose press keeps the keys in the field and does not choose a row. */
+function PickButton({
 	hoverIcon,
 	icon,
 	label,
 	onPress,
+	reachable = false,
 }: {
 	readonly hoverIcon: ProductIconName | undefined;
 	readonly icon: ProductIconName;
 	readonly label: string;
 	readonly onPress: () => void;
+	/** Whether Tab reaches it. */
+	readonly reachable?: boolean;
 }): React.ReactNode {
 	return (
 		<Tooltip>
@@ -386,7 +430,7 @@ function RowButton({
 						className={styles['rowButton']}
 						data-rests={hoverIcon === undefined ? undefined : ''}
 						size='icon-xs'
-						tabIndex={-1}
+						tabIndex={reachable ? undefined : -1}
 						variant='ghost'
 						onClick={(event) => {
 							event.stopPropagation();
