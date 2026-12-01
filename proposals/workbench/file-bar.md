@@ -275,7 +275,7 @@ Sections stack with `22px` collapsible headers, title actions on hover and focus
 - Dragging a selection onto a terminal Panel inserts every selected path in Orchbee's dropped-path format; a drop on the scrim over the terminal area targets the current terminal. The formatter moves from the Desktop preload to one React-free shared owner, and Explorer drags format with the Worker's platform family.
 - File icons are VS Code's Seti icons, provided by `@orchbee/ui` (owner decision pending); generic file and folder `ProductIcon`s stand in until then.
 - Orchbee additions: Insert Path into Terminal and cd Here in Terminal, available while this window types into the current terminal; Open in Integrated Terminal, which opens one new terminal Tab per selected directory (a file's parent) in the current Workspace; Reveal in File Bar and View Changes on Sidebar Workspace rows; terminal file links, which open a pinned tab at the link's line and column.
-- Remote Directories: Reveal in File Explorer or Finder appears only in Desktop for a Worker on this machine; Download… appears for remote resources; Upload… appears only in a browser host; Desktop accepts files dragged in from the OS.
+- Remote Directories: Reveal in File Explorer or Finder appears only in Desktop for a Worker on this machine; Download… appears for remote resources; Upload… appears only in a browser host; Desktop accepts files dragged in from the OS: the Explorer copies them in, and the overlay opens them for a Worker on this machine.
 
 ### Source Control
 
@@ -455,7 +455,7 @@ No VS Code setting exists beyond this table; everything else stays at a fresh VS
 | `GitPort`             | Repository discovery; status and decoration stream; `show` at a reference; stage, unstage, discard, commit, fetch, pull, push, sync, publish, later operations; Git Output stream; prompt relay for credentials, host keys and the editor | 1; more in 4 |
 | `LocalHistoryPort`    | Entries, recorded only for saves made in the overlay; content; restore                                                                                                                                                                    | 4            |
 | `TransferPort`        | Download, upload, import of OS drops                                                                                                                                                                                                      | 2            |
-| `DesktopFileHostPort` | Native Save As dialog, downloads to this computer, Reveal in OS, where pasted and dropped files are on this computer, quit veto                                                                                                           | 1–2          |
+| `DesktopFileHostPort` | Native Save As dialog, downloads to this computer, Reveal in OS, where pasted and dropped files are on this computer, the window's focus for a drop, quit veto                                                                            | 1–2          |
 
 ### Alignment points
 

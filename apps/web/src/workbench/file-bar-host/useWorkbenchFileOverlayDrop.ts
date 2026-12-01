@@ -1,0 +1,108 @@
+import type { ActionScope } from '@orchbee/actions';
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import * as React from 'react';
+
+import type { FileOverlayOpenFile } from '../../file-overlay';
+import {
+	filePathKey,
+	readFilePathRules,
+	type DesktopLocalFileHost,
+	type FilePathRules,
+	type FileSessionRegistry,
+} from '../../file-session';
+import type { PointerDropTarget } from '../../pointer-drag';
+import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
+import { fileOverlayFrameDrop } from './fileOverlayFrameDrop';
+
+interface UseWorkbenchFileOverlayDropOptions {
+	/** The Workbench's own scope, where the overlay's open Action resolves. */
+	readonly actionScope: ActionScope;
+	/** Brings the window to the front. */
+	readonly focusWindow: () => void;
+	/** This computer's own files; null where the active Workspace is on another machine. */
+	readonly localFileHost: DesktopLocalFileHost | null;
+	/** Opens a file in the shown Workspace's overlay. */
+	readonly openFile: FileOverlayOpenFile;
+	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
+	/** The Client's file sessions, which tell how a Workspace's machine writes paths. */
+	readonly sessions: FileSessionRegistry | null;
+	/** The active Workspace; null outside a Workspace. */
+	readonly workspaceId: string | null;
+}
+
+/** The places of the files in a drop, without the folders, by which the host knows their paths. */
+function droppedFilePlaces(transfer: DataTransfer): readonly number[] {
+	return Array.from(transfer.items)
+		.filter((item) => item.kind === 'file')
+		.flatMap((item, place) => (item.webkitGetAsEntry()?.isDirectory === true ? [] : [place]));
+}
+
+/**
+ * What the shown Workspace's overlay does with files dropped on its frame, as VS Code's editor area
+ * does: it opens them pinned, the first active with the keys. Files dragged in from outside Orchbee
+ * open where they are, whether or not they are in the Workspace's root, once the window is in front;
+ * folders among them open nothing.
+ */
+export function useWorkbenchFileOverlayDrop({
+	actionScope,
+	focusWindow,
+	localFileHost,
+	openFile,
+	reportActionOutcome,
+	sessions,
+	workspaceId,
+}: UseWorkbenchFileOverlayDropOptions): PointerDropTarget | null {
+	const openPinned = useMemoizedFn(
+		(paths: readonly string[], rules: FilePathRules, droppedIn: string, grant?: 'os-open') => {
+			const [first] = paths;
+			if (first === undefined) return;
+			const open = (path: string, focus: boolean): void => {
+				reportActionOutcome('pointer', () =>
+					openFile(
+						{
+							focus,
+							grant,
+							preview: false,
+							resource: { key: filePathKey(path, rules), path },
+							workspaceId: droppedIn,
+						},
+						{ scope: actionScope, source: 'pointer' },
+					),
+				);
+			};
+			if (paths.length > 1) for (const path of paths) open(path, false);
+			open(first, true);
+		},
+	);
+	const openArriving = useMemoizedFn(async (transfer: DataTransfer): Promise<void> => {
+		if (localFileHost === null || sessions === null || workspaceId === null) return;
+		const places = droppedFilePlaces(transfer);
+		const arriving = await localFileHost.arrivingPaths();
+		const paths = places.map((place) => arriving?.[place] ?? '').filter((path) => path !== '');
+		if (paths.length === 0) return;
+		focusWindow();
+		const hold = sessions.hold(workspaceId);
+		try {
+			const rules = await readFilePathRules(hold.session, new AbortController().signal);
+			if (rules !== null) openPinned(paths, rules, workspaceId, 'os-open');
+		} finally {
+			hold.release();
+		}
+	});
+	const takesArriving = localFileHost !== null && sessions !== null;
+	return React.useMemo(
+		() =>
+			workspaceId === null
+				? null
+				: fileOverlayFrameDrop({
+						open: ({ files, rules, workspaceId: droppedIn }) => openPinned(files, rules, droppedIn),
+						openArriving: takesArriving
+							? (transfer) => {
+									void openArriving(transfer);
+								}
+							: null,
+						workspaceId,
+					}),
+		[openArriving, openPinned, takesArriving, workspaceId],
+	);
+}

@@ -41,12 +41,11 @@ import {
 	type FileTabContentPort,
 } from '../../file-overlay';
 import { isInFileBarTogglesRow, type FileBarPosition } from '../../file-bar';
-import type { FileDrag } from '../../file-drag';
-import {
-	filePathKey,
-	type DesktopLocalFileHost,
-	type FileRecordStorage,
-	type FileResource,
+import type {
+	DesktopLocalFileHost,
+	FileRecordStorage,
+	FileResource,
+	FileSessionRegistry,
 } from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
 import type { WorkbenchWorkspace } from '../../project-workspace';
@@ -63,7 +62,6 @@ import type { WorkbenchNotificationQueue } from '../components/workbench-notific
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchTerminalContext } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
-import { fileOverlayFrameDrop } from './fileOverlayFrameDrop';
 import {
 	buildFileOverlayTitleActions,
 	buildFileTabMenuEntries,
@@ -72,6 +70,7 @@ import {
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
+import { useWorkbenchFileOverlayDrop } from './useWorkbenchFileOverlayDrop';
 import { useWorkbenchFileOverlayReturnFocus } from './useWorkbenchFileOverlayReturnFocus';
 import { workbenchQuickNavigateKeys } from './workbenchQuickNavigateKeys';
 
@@ -102,6 +101,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly fileOpened: () => boolean;
 	/** Gives keyboard focus back to the current terminal. */
 	readonly focusTerminal: () => void;
+	/** Brings the window to the front. */
+	readonly focusWindow: () => void;
 	/** This computer's file manager, which shows a tab's file; null where the files are not on it. */
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Where a failed load of the overlay's chunk is reported. */
@@ -115,6 +116,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly rootReference: React.RefObject<HTMLElement | null>;
 	/** The File Bar family's keys now, whose modifier keys the tab picker's quick navigate waits on. */
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[];
+	/** The Client's file sessions; null without a file backend. */
+	readonly sessions: FileSessionRegistry | null;
 	/** The keys that run an Action now, for the overlay's tooltips. */
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** The platform whose pointer and key conventions the overlay follows. */
@@ -285,6 +288,7 @@ export function useWorkbenchFileOverlay({
 	fileBarShown,
 	fileOpened,
 	focusTerminal,
+	focusWindow,
 	localFileHost,
 	notifications,
 	quickInputSessions,
@@ -292,6 +296,7 @@ export function useWorkbenchFileOverlay({
 	reportActionOutcome,
 	rootReference,
 	scopedShortcutBindings,
+	sessions,
 	shortcutLabelForAction,
 	shortcutPlatform,
 	sidebarDocked,
@@ -413,30 +418,15 @@ export function useWorkbenchFileOverlay({
 	const openFile: FileOverlayOpenFile = useMemoizedFn((input, invocation) =>
 		typedRuntime.execute(FILE_OVERLAY_ACTION_IDS.openFile, input, invocation),
 	);
-	// VS Code's editor area opens what drops on it pinned, the first file active with the keys.
-	const openDropped = useMemoizedFn(({ files, rules, workspaceId: droppedIn }: FileDrag) => {
-		const [first] = files;
-		if (first === undefined) return;
-		const open = (path: string, focus: boolean): void => {
-			reportActionOutcome('pointer', () =>
-				openFile(
-					{
-						focus,
-						preview: false,
-						resource: { key: filePathKey(path, rules), path },
-						workspaceId: droppedIn,
-					},
-					{ scope: actionScope, source: 'pointer' },
-				),
-			);
-		};
-		if (files.length > 1) for (const path of files) open(path, false);
-		open(first, true);
+	const frameDrop = useWorkbenchFileOverlayDrop({
+		actionScope,
+		focusWindow,
+		localFileHost,
+		openFile,
+		reportActionOutcome,
+		sessions,
+		workspaceId,
 	});
-	const frameDrop = React.useMemo(
-		() => (workspaceId === null ? null : fileOverlayFrameDrop(workspaceId, openDropped)),
-		[openDropped, workspaceId],
-	);
 	const invokeCloseOverlay = useMemoizedFn(() => {
 		reportActionOutcome('button', () =>
 			typedRuntime.execute(WORKBENCH_ACTION_IDS.closeFileOverlay, undefined, {

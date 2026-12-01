@@ -55,8 +55,8 @@ function carriesFiles(event: DragEvent): boolean {
 /**
  * Lets files dragged in from outside Orchbee drop on `element` through `target` until the returned
  * function runs. The target hears such a drag as it hears a pointer drag, on every frame, with
- * `SYSTEM_FILE_DRAG` as its kind. The system draws it, so it has no label, and says that a drop
- * copies wherever the target accepts one.
+ * `SYSTEM_FILE_DRAG` as its kind, and nothing in the element hears one it accepts. The system draws
+ * it, so it has no label, and says that a drop copies wherever the target accepts one.
  */
 export function registerSystemFileDropTarget(
 	element: HTMLElement,
@@ -124,6 +124,7 @@ export function registerSystemFileDropTarget(
 	const onDragOver = (event: DragEvent) => {
 		if (!carriesFiles(event) || hear(event).accepted === null) return;
 		event.preventDefault();
+		event.stopPropagation();
 		if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'copy';
 	};
 	const onDrop = (event: DragEvent) => {
@@ -134,23 +135,25 @@ export function registerSystemFileDropTarget(
 			leave();
 			return;
 		}
+		event.stopPropagation();
 		end();
 		files.transfer = event.dataTransfer;
 		target.drop(drag, accepted);
 	};
 	const onDragLeave = (event: DragEvent) => {
 		const { relatedTarget } = event;
+		if (stay !== null && stay.accepted !== null) event.stopPropagation();
 		if (!(relatedTarget instanceof view.Node) || !element.contains(relatedTarget)) leave();
 	};
-	element.addEventListener('dragenter', onDragOver);
-	element.addEventListener('dragover', onDragOver);
-	element.addEventListener('dragleave', onDragLeave);
-	element.addEventListener('drop', onDrop);
+	element.addEventListener('dragenter', onDragOver, { capture: true });
+	element.addEventListener('dragover', onDragOver, { capture: true });
+	element.addEventListener('dragleave', onDragLeave, { capture: true });
+	element.addEventListener('drop', onDrop, { capture: true });
 	return () => {
-		element.removeEventListener('dragenter', onDragOver);
-		element.removeEventListener('dragover', onDragOver);
-		element.removeEventListener('dragleave', onDragLeave);
-		element.removeEventListener('drop', onDrop);
+		element.removeEventListener('dragenter', onDragOver, { capture: true });
+		element.removeEventListener('dragover', onDragOver, { capture: true });
+		element.removeEventListener('dragleave', onDragLeave, { capture: true });
+		element.removeEventListener('drop', onDrop, { capture: true });
 		end();
 	};
 }

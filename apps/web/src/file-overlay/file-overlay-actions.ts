@@ -99,6 +99,12 @@ export interface FileTextRange {
 }
 
 /**
+ * A gesture that opens a file outside the Workspace's root: a drop of the system's own files, or a
+ * pick in Quick Open, from its history or as a typed path.
+ */
+type FileOverlayOpenGrant = 'os-open' | 'quick-open';
+
+/**
  * A file, a Markdown file's preview, or a change Source Control or the Timeline opens, to show in the
  * shown Workspace's overlay, and how it opens. Callers name it through the catalog, which types the
  * open Action's input.
@@ -129,7 +135,7 @@ type FileOverlayOpenInput = {
 	| {
 			/** The place of the document that the preview starts at; absent, where it was left. */
 			readonly fragment?: string | undefined;
-			readonly grant?: 'quick-open' | undefined;
+			readonly grant?: FileOverlayOpenGrant | undefined;
 			/** A Markdown file's preview in a tab of its own. */
 			readonly markdownPreview: FileTabMarkdownPreviewInput;
 	  }
@@ -151,10 +157,10 @@ type FileOverlayOpenInput = {
 			 */
 			readonly cursors?: readonly FileTextRange[] | undefined;
 			/**
-			 * Admits a file outside the Workspace's root as one Quick Open picked, from its history or
-			 * as a typed path; without it, the file must be inside the root or already open.
+			 * Admits a file outside the Workspace's root by the gesture that picked it; without it, the
+			 * file must be inside the root or already open.
 			 */
-			readonly grant?: 'quick-open' | undefined;
+			readonly grant?: FileOverlayOpenGrant | undefined;
 			/** The file as the Workspace's file session names it: its path and the key it compares by. */
 			readonly resource: FileResource;
 			/**
@@ -322,7 +328,7 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 			return FAILURE;
 		}
 		const { fragment, grant } = input;
-		if (grant !== undefined && grant !== 'quick-open') return FAILURE;
+		if (grant !== undefined && grant !== 'os-open' && grant !== 'quick-open') return FAILURE;
 		const previewed = markdownPreview(input['markdownPreview']);
 		if (previewed !== null) {
 			if (fragment !== undefined && typeof fragment !== 'string') return FAILURE;
