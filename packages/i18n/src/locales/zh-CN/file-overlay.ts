@@ -91,6 +91,9 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.fileList.status':
 		'{status, select, added {已添加} deleted {已删除} renamed {已重命名} other {已修改}}',
 	'fileOverlay.infoRow.autoDetect': '自动检测',
+	'fileOverlay.infoRow.columnSelection': '列选择',
+	'fileOverlay.infoRow.disableColumnSelection': '禁用列选择模式',
+	'fileOverlay.infoRow.disableTabFocus': '禁用辅助功能模式',
 	'fileOverlay.infoRow.discardAndReopen': '放弃更改并重新打开',
 	'fileOverlay.infoRow.discardAndReopenDetail': '这将放弃所有未保存的更改。',
 	'fileOverlay.infoRow.discardAndReopenQuestion':
@@ -114,6 +117,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.infoRow.reopenWithEncoding': '通过编码重新打开',
 	'fileOverlay.infoRow.saveWithEncoding': '通过编码保存',
 	'fileOverlay.infoRow.selectAction': '选择操作',
+	'fileOverlay.infoRow.tabFocus': 'Tab 移动焦点',
 	'fileOverlay.infoRow.tabSizeDescription':
 		'{kind, select, configured {已配置的制表符长度} default {默认制表符长度} other {当前制表符长度}}',
 	'fileOverlay.infoRow.tabSizePlaceholder': '选择当前文件的制表符长度',

@@ -92,6 +92,8 @@ interface FakeViewModel {
 /** One side's editor, of which only its listeners matter here. */
 const SIDE_EDITOR = {
 	onContextMenu: () => ({ dispose: () => undefined }),
+	onDidChangeConfiguration: () => ({ dispose: () => undefined }),
+	onDidChangeModel: () => ({ dispose: () => undefined }),
 	onDidFocusEditorWidget: () => ({ dispose: () => undefined }),
 };
 

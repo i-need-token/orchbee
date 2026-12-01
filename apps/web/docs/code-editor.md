@@ -132,6 +132,9 @@ instead, and `Ctrl+G` runs the overlay's Go to Line, which asks in the window's 
 
 Monaco keeps one font zoom for every editor on the page, so Increase, Decrease and Reset Editor Font
 Size are Workbench Actions that exist once, and Monaco's own zoom actions stay out of Action search.
+So are the toggles that VS Code's View and Selection menus write to its settings, such as Toggle
+Minimap: what they choose is this device's, for every editor of a file's text. Toggle Word Wrap
+keeps its choice with the text alone, as VS Code's does.
 
 Monaco's context menu stays off, so the editor's menu looks and behaves as the product's other
 menus do. The overlay shows VS Code's editor context menu with the items the editor offers; a parity
@@ -221,8 +224,8 @@ a change that grows them reports the new sizes.
 What the editor adds to the main bundle counts toward the
 [File Bar's main bundle cost](workbench.md#file-bar-main-bundle-cost): the Settings names of its
 shortcut rows, the editor's messages, and in the main stylesheet the syntax roles of both
-appearances and every named theme and the multi-diff's geometry tokens. The rows, the font size
-Actions and the store that keeps each Workspace's file documents for the overlay's tabs load with
+appearances and every named theme and the multi-diff's geometry tokens. The rows, the Actions
+over every editor and the store that keeps each Workspace's file documents for the overlay's tabs load with
 the [File Bar host](workbench.md#file-bar-host).
 
 ## Upgrading Monaco

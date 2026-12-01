@@ -90,6 +90,9 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.fileList.status':
 		'{status, select, added {Added} deleted {Deleted} renamed {Renamed} other {Modified}}',
 	'fileOverlay.infoRow.autoDetect': 'Auto Detect',
+	'fileOverlay.infoRow.columnSelection': 'Column Selection',
+	'fileOverlay.infoRow.disableColumnSelection': 'Disable Column Selection Mode',
+	'fileOverlay.infoRow.disableTabFocus': 'Disable Accessibility Mode',
 	'fileOverlay.infoRow.discardAndReopen': 'Discard Changes and Reopen',
 	'fileOverlay.infoRow.discardAndReopenDetail': 'This will discard any unsaved changes.',
 	'fileOverlay.infoRow.discardAndReopenQuestion':
@@ -114,6 +117,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.infoRow.reopenWithEncoding': 'Reopen with Encoding',
 	'fileOverlay.infoRow.saveWithEncoding': 'Save with Encoding',
 	'fileOverlay.infoRow.selectAction': 'Select Action',
+	'fileOverlay.infoRow.tabFocus': 'Tab Moves Focus',
 	'fileOverlay.infoRow.tabSizeDescription':
 		'{kind, select, configured {Configured Tab Size} default {Default Tab Size} other {Current Tab Size}}',
 	'fileOverlay.infoRow.tabSizePlaceholder': 'Select Tab Size for Current File',

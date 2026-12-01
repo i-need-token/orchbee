@@ -2,7 +2,13 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import { codeEditorFontZoom } from '../../code-editor';
+import {
+	codeEditorDisplay,
+	codeEditorFontZoom,
+	readCodeEditorDisplay,
+	writeCodeEditorDisplay,
+	type CodeEditorDisplayStorage,
+} from '../../code-editor';
 import type { FileOverlayEditorHost } from '../../file-overlay';
 import { registerWorkbenchCodeEditorActions } from './registerWorkbenchCodeEditorActions';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
@@ -30,11 +36,13 @@ interface UseWorkbenchCodeEditorOptions {
 	readonly shortcutBindings: WorkbenchShortcutBindings;
 	readonly shortcutLabelForAction: FileOverlayEditorHost['shortcutLabelForAction'];
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
+	/** Where this device remembers how the editors show. */
+	readonly storage: CodeEditorDisplayStorage | undefined;
 }
 
 /**
- * What the overlay's text editor needs of the Workbench, and the editor font size Actions, which
- * exist wherever the File Bar is offered.
+ * What the overlay's text editor needs of the Workbench, and the Actions over every editor's font
+ * size and display, which exist wherever the File Bar is offered.
  */
 export function useWorkbenchCodeEditor({
 	actionRuntime,
@@ -47,9 +55,18 @@ export function useWorkbenchCodeEditor({
 	shortcutBindings,
 	shortcutLabelForAction,
 	shortcutPlatform,
+	storage,
 }: UseWorkbenchCodeEditorOptions): FileOverlayEditorHost {
 	React.useEffect(() => {
+		codeEditorDisplay.change(readCodeEditorDisplay(storage));
+		return codeEditorDisplay.subscribe(() => {
+			writeCodeEditorDisplay(storage, codeEditorDisplay.getOptions());
+			actionRuntime.notifyChanged();
+		});
+	}, [actionRuntime, storage]);
+	React.useEffect(() => {
 		const registration = registerWorkbenchCodeEditorActions({
+			display: codeEditorDisplay,
 			runtime: actionRuntime,
 			scope: actionScope,
 			zoom: codeEditorFontZoom,

@@ -1,4 +1,5 @@
 import {
+	ContextMenuCheckboxItem,
 	ContextMenuContent,
 	ContextMenuItem,
 	ContextMenuSeparator,
@@ -19,7 +20,7 @@ interface FileTabEditorMenuProps {
 
 /**
  * The text editor's menu, which shows VS Code's editor context menu: its items in VS Code's groups,
- * with VS Code's labels and keys.
+ * with VS Code's labels, checks and keys.
  */
 export function FileTabEditorMenu({
 	entries,
@@ -28,18 +29,31 @@ export function FileTabEditorMenu({
 }: FileTabEditorMenuProps): ReactNode {
 	return (
 		<ContextMenuContent finalFocus={finalFocus}>
-			{entries.map((entry) =>
-				entry.kind === 'separator' ? (
-					<ContextMenuSeparator key={entry.id} />
-				) : (
-					<ContextMenuItem key={entry.id} disabled={entry.disabled} onClick={() => onChoose(entry)}>
-						{entry.label}
-						{entry.shortcut === undefined ? null : (
-							<ContextMenuShortcut>{entry.shortcut}</ContextMenuShortcut>
-						)}
+			{entries.map((entry) => {
+				if (entry.kind === 'separator') return <ContextMenuSeparator key={entry.id} />;
+				const { checked, disabled, id, label, shortcut } = entry;
+				const shown = (
+					<>
+						{label}
+						{shortcut === undefined ? null : <ContextMenuShortcut>{shortcut}</ContextMenuShortcut>}
+					</>
+				);
+				return checked === undefined ? (
+					<ContextMenuItem key={id} disabled={disabled} onClick={() => onChoose(entry)}>
+						{shown}
 					</ContextMenuItem>
-				),
-			)}
+				) : (
+					<ContextMenuCheckboxItem
+						key={id}
+						checked={checked}
+						closeOnClick
+						disabled={disabled}
+						onClick={() => onChoose(entry)}
+					>
+						{shown}
+					</ContextMenuCheckboxItem>
+				);
+			})}
 		</ContextMenuContent>
 	);
 }

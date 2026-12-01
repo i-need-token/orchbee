@@ -1,12 +1,16 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl } from '@orchbee/i18n';
+import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	formatKeyboardShortcutChord,
 	type KeyboardShortcutPlatform,
 } from '@orchbee/keyboard-shortcuts';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
-import type { CodeEditorTextHandle } from '../../../../../../../../../../../code-editor';
+import {
+	CODE_EDITOR_ACTION_IDS,
+	inStickyScroll,
+	type CodeEditorTextHandle,
+} from '../../../../../../../../../../../code-editor';
 import { FILE_OVERLAY_GIT_ACTION_IDS } from '../../../../../../../../../../file-overlay-actions';
 import type {
 	FileOverlayEditorHost,
@@ -55,6 +59,15 @@ function isRangeCommand(command: FileTabEditorMenuCommand): command is FileTabRa
 	return command in RANGE_ACTION_IDS;
 }
 
+interface FileTabEditorMenuOptions {
+	readonly diffVersion: (() => FileTabEditorMenuFacts['diffVersion']) | undefined;
+	readonly handle: CodeEditorTextHandle | null;
+	readonly host: FileOverlayEditorHost;
+	readonly platform: KeyboardShortcutPlatform;
+	/** The menu's trigger, around the editor. */
+	readonly rootReference: RefObject<HTMLElement | null>;
+}
+
 interface FileTabEditorMenu {
 	/** Runs a chosen item once the editor has the keys. */
 	readonly choose: (entry: FileOverlayMenuCommand) => void;
@@ -69,16 +82,61 @@ interface FileTabEditorMenu {
  * The editor's menu, in place of Monaco's, as VS Code's editor context menu shows the items Orchbee
  * offers. It opens only where the editor lets a right click or the menu key through, and takes its
  * items as it opens, those of a Git diff by what `diffVersion` answers then; a chosen item runs with
- * the keys in the editor, as a dismissed menu returns them there.
+ * the keys in the editor, as a dismissed menu returns them there. The lines an editor keeps at its
+ * top open VS Code's menu of their own.
  */
-export function useFileTabEditorMenu(
-	handle: CodeEditorTextHandle | null,
-	host: FileOverlayEditorHost,
-	platform: KeyboardShortcutPlatform,
-	diffVersion: (() => FileTabEditorMenuFacts['diffVersion']) | undefined,
-): FileTabEditorMenu {
+export function useFileTabEditorMenu({
+	diffVersion,
+	handle,
+	host,
+	platform,
+	rootReference,
+}: FileTabEditorMenuOptions): FileTabEditorMenu {
 	const intl = useOrchbeeIntl();
 	const [menu, setMenu] = useState<FileTabEditorMenuState>(CLOSED);
+	const stickyScrollEvent = useRef<Event | null>(null);
+	useEffect(() => {
+		const root = rootReference.current;
+		if (root === null) return undefined;
+		// Monaco opens its menu as the event reaches those lines, so it starts again around the editor.
+		const onContextMenu = (event: MouseEvent): void => {
+			if (!(event.target instanceof Element) || !inStickyScroll(event.target)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			const { button, clientX, clientY } = event;
+			stickyScrollEvent.current = new MouseEvent('contextmenu', {
+				bubbles: true,
+				button,
+				cancelable: true,
+				clientX,
+				clientY,
+			});
+			root.dispatchEvent(stickyScrollEvent.current);
+		};
+		root.addEventListener('contextmenu', onContextMenu, true);
+		return () => root.removeEventListener('contextmenu', onContextMenu, true);
+	}, [rootReference]);
+	const stickyScrollItem = (): FileOverlayMenuCommand | null => {
+		const invocation = { scope: host.actionScope, source: 'context-menu' } as const;
+		const actionId = CODE_EDITOR_ACTION_IDS.toggleStickyScroll;
+		const availability = host.actionRuntime.resolveAction(
+			actionId,
+			undefined,
+			invocation,
+		)?.availability;
+		if (availability === undefined || availability.kind === 'hidden') return null;
+		return {
+			checked: availability.checked === true,
+			disabled: availability.kind === 'disabled',
+			id: 'editor.action.toggleStickyScroll',
+			kind: 'command',
+			label: intl.formatMessage(codeEditorMessages.stickyScroll),
+			run: () => {
+				host.actionRuntime.execute(actionId, undefined, invocation);
+			},
+			shortcut: host.shortcutLabelForAction(actionId),
+		};
+	};
 	const item = (
 		editor: CodeEditorTextHandle,
 		command: FileTabEditorMenuCommand,
@@ -124,6 +182,11 @@ export function useFileTabEditorMenu(
 	const onOpenChange = useMemoizedFn((open: boolean, details: { readonly event: Event }) => {
 		if (!open) {
 			setMenu((current) => ({ ...current, open: false }));
+			return;
+		}
+		if (details.event === stickyScrollEvent.current) {
+			const entry = stickyScrollItem();
+			if (entry !== null) setMenu({ entries: [entry], open: true });
 			return;
 		}
 		const { target } = details.event;

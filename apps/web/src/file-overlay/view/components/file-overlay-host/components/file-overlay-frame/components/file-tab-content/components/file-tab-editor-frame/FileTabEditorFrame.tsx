@@ -1,11 +1,13 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import { codeEditorMessages } from '@orchbee/i18n';
 import type { KeyboardShortcutChord } from '@orchbee/keyboard-shortcuts';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import { useRef, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 
-import type {
-	CodeEditorTextHandle,
-	loadCodeEditor,
+import {
+	CODE_EDITOR_ACTION_IDS,
+	type CodeEditorTextHandle,
+	type loadCodeEditor,
 } from '../../../../../../../../../../code-editor';
 import { codeEditorKeyChords } from '../../../../../../../../../../code-editor-keys';
 import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workbench-keyboard-scopes';
@@ -17,6 +19,8 @@ import {
 	useFileOverlayHostPublishTextEditor,
 } from '../../../../../../contexts/file-overlay-host-store';
 import type { FileTabGitVersion } from '../../hooks/useFileTabGitActions';
+import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
+import { useFileTabWordWrap } from '../../hooks/useFileTabWordWrap';
 import { FileTabEditorMenu } from './components/file-tab-editor-menu/FileTabEditorMenu';
 import { useFileTabEditorActions } from './hooks/useFileTabEditorActions';
 import { useFileTabEditorMenu } from './hooks/useFileTabEditorMenu';
@@ -59,6 +63,30 @@ interface FileTabEditorFrameProps {
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 
+const NO_ITEMS: readonly FileTabTitleItem[] = [];
+
+/** VS Code's title button over a text whose lines are mostly very long. */
+const LONG_LINES_ITEMS: Readonly<Record<'unwrapped' | 'wrapped', readonly FileTabTitleItem[]>> = {
+	unwrapped: [
+		{
+			actionId: CODE_EDITOR_ACTION_IDS.toggleWordWrap,
+			icon: 'word-wrap',
+			id: 'editor.action.toggleWordWrap',
+			input: undefined,
+			label: codeEditorMessages.wrapLongLines,
+		},
+	],
+	wrapped: [
+		{
+			actionId: CODE_EDITOR_ACTION_IDS.toggleWordWrap,
+			icon: 'word-wrap',
+			id: 'editor.action.toggleWordWrap',
+			input: undefined,
+			label: codeEditorMessages.unwrapLongLines,
+		},
+	],
+};
+
 /**
  * What VS Code gives an editor around its text, for the active tab's text editor or diff editor: the
  * keys Monaco binds, which no wider scope takes while focus is in the editor, the editor's commands
@@ -99,6 +127,15 @@ export function FileTabEditorFrame({
 	});
 	useFileOverlayHostOfferContentFocus(tabId, handle === null || loading ? null : takeKeys);
 	const actionScope = useFileTabEditorActions(handle, host);
+	useFileTabWordWrap(handle);
+	const longLines = useSyncExternalStore(
+		handle?.subscribeStatus ?? subscribeToNothing,
+		() => handle?.status()?.longLines ?? null,
+	);
+	useFileTabTitleButtons(
+		longLines === null || original !== undefined ? NO_ITEMS : LONG_LINES_ITEMS[longLines],
+		1,
+	);
 	const hasTextFocus = useMemoizedFn(() => handle?.hasTextFocus() === true);
 	useWorkbenchKeyboardScope(rootReference, {
 		actionScope,
@@ -106,7 +143,7 @@ export function FileTabEditorFrame({
 		kind: 'code-editor',
 		yields: yields ?? codeEditorKeyChords(platform, navigator.userAgent),
 	});
-	const menu = useFileTabEditorMenu(handle, host, platform, diffVersion);
+	const menu = useFileTabEditorMenu({ diffVersion, handle, host, platform, rootReference });
 	return (
 		<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
 			<ContextMenuTrigger

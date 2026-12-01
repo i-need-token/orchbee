@@ -1,9 +1,18 @@
+import { codeEditorDisplay } from '../../code-editor-display';
 import { DiffEditorSides } from '../../DiffEditorSides';
+import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import type { CodeEditorLineChange } from '../../line-change-edits';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
 import { quickDiffChangeType, quickDiffEndLine, quickDiffHeight } from '../../quick-diff-changes';
+import { followDiffWordWrap } from '../../word-wrap';
 import styles from './QuickDiffPeek.module.css';
+
+/** What the peek never shows, whatever the editors around it do. */
+const PEEK_DISPLAY_OPTIONS = {
+	minimap: { enabled: false },
+	stickyScroll: { enabled: false },
+} satisfies editor.IEditorOptions;
 
 /** VS Code's peek editor: the change inline, over the diff editor's defaults. */
 const PEEK_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions = {
@@ -11,7 +20,6 @@ const PEEK_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions 
 	diffAlgorithm: 'advanced',
 	fixedOverflowWidgets: true,
 	ignoreTrimWhitespace: false,
-	minimap: { enabled: false },
 	originalEditable: false,
 	renderGutterMenu: false,
 	renderIndicators: false,
@@ -24,7 +32,6 @@ const PEEK_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions 
 		useShadows: true,
 		verticalHasArrows: false,
 	},
-	stickyScroll: { enabled: false },
 };
 
 const ARROW_SIZE = '--ob-comp-code-editor-peek-arrow-size';
@@ -113,7 +120,14 @@ export class QuickDiffPeek {
 			readOnly: instance.getRawOptions().readOnly === true,
 		});
 		this.sides = new DiffEditorSides(this.diffEditor);
+		const stopDisplay = followCodeEditorDisplay(
+			codeEditorDisplay,
+			(options) => this.diffEditor.updateOptions({ ...options, ...PEEK_DISPLAY_OPTIONS }),
+			this.editors(),
+		);
 		this.listeners.push(
+			{ dispose: stopDisplay },
+			followDiffWordWrap(this.diffEditor),
 			instance.onDidLayoutChange(() => this.layout()),
 			...this.editors().map((each) => offerEditorContextMenu(each, runtime.editor)),
 		);

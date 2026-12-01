@@ -1,7 +1,9 @@
-import { useOrchbeeIntl } from '@orchbee/i18n';
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import { useSyncExternalStore, type ReactNode } from 'react';
 
+import { CODE_EDITOR_ACTION_IDS } from '../../../../../../../../code-editor';
 import {
 	useFileOverlayHostBlamedEditor,
 	useFileOverlayHostCommands,
@@ -32,10 +34,10 @@ interface FileOverlayInfoRowProps {
 
 /**
  * The overlay's info row, under the content: what VS Code's status bar shows of the active text
- * editor, in its order: who last changed the line, the cursor's position, the indentation, the
- * encoding, the line ending and the language. Each of the editor's items runs the Action VS Code's
- * runs, which asks in the window's quick input; the row stays while no text shows, empty, so the
- * content keeps its height from tab to tab.
+ * editor, in its order: who last changed the line, the modes it is in, the cursor's position, the
+ * indentation, the encoding, the line ending and the language. A mode's item ends the mode, and each
+ * other of the editor's items runs the Action VS Code's runs, which asks in the window's quick input;
+ * the row stays while no text shows, empty, so the content keeps its height from tab to tab.
  */
 export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -82,12 +84,41 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 		shown,
 		status,
 	});
+	// The keys return to the editor, as the mode's item goes with the mode.
+	const endColumnSelection = useMemoizedFn(() => {
+		const { actionRuntime, actionScope, reportActionOutcome } = host;
+		reportActionOutcome('button', () =>
+			actionRuntime.execute(CODE_EDITOR_ACTION_IDS.toggleColumnSelection, undefined, {
+				scope: actionScope,
+				source: 'button',
+			}),
+		);
+		handle?.focus();
+	});
+	const endTabFocus = useMemoizedFn(() => {
+		handle?.run('editor.action.toggleTabFocusMode');
+		handle?.focus();
+	});
 	return (
 		<div className={styles['root']} data-slot='file-overlay-info-row' hidden={!shown}>
 			{status === null ? null : (
 				<>
 					{/* Picture-in-picture shows no row, whose blame Git then need not read. */}
 					{!shown || blamed === null ? null : renderBlame?.(blamed)}
+					{status.columnSelection ? (
+						<InfoRowButton
+							name={intl.formatMessage(fileOverlayMessages.infoRowDisableColumnSelection)}
+							value={intl.formatMessage(fileOverlayMessages.infoRowColumnSelection)}
+							onPress={endColumnSelection}
+						/>
+					) : null}
+					{status.tabMovesFocus ? (
+						<InfoRowButton
+							name={intl.formatMessage(fileOverlayMessages.infoRowDisableTabFocus)}
+							value={intl.formatMessage(fileOverlayMessages.infoRowTabFocus)}
+							onPress={endTabFocus}
+						/>
+					) : null}
 					<InfoRowItem actions={actions} command='goToLine' value={positionText(intl, status)} />
 					<InfoRowItem
 						actions={actions}
@@ -119,30 +150,35 @@ interface InfoRowItemProps {
 	readonly value: string;
 }
 
-/**
- * One item: its value, which runs its Action while the editor offers it, with the Action's name as
- * the tooltip, as VS Code's status bar names what its item does.
- */
+/** One item: its value, which runs its Action while the editor offers it. */
 function InfoRowItem({ actions, command, value }: InfoRowItemProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	if (!actions.offered(command)) return <span className={styles['value']}>{value}</span>;
 	return (
+		<InfoRowButton
+			name={intl.formatMessage(FILE_OVERLAY_INFO_ROW_TITLES[command])}
+			value={value}
+			onPress={() => actions.run(command)}
+		/>
+	);
+}
+
+interface InfoRowButtonProps {
+	/** What a press does, which the tooltip says, as VS Code's status bar names what its item does. */
+	readonly name: string;
+	readonly onPress: () => void;
+	readonly value: string;
+}
+
+function InfoRowButton({ name, onPress, value }: InfoRowButtonProps): ReactNode {
+	return (
 		<Tooltip>
 			<TooltipTrigger
-				render={
-					<Button
-						className={styles['item']}
-						size='xs'
-						variant='ghost'
-						onClick={() => actions.run(command)}
-					/>
-				}
+				render={<Button className={styles['item']} size='xs' variant='ghost' onClick={onPress} />}
 			>
 				{value}
 			</TooltipTrigger>
-			<TooltipContent side='top'>
-				{intl.formatMessage(FILE_OVERLAY_INFO_ROW_TITLES[command])}
-			</TooltipContent>
+			<TooltipContent side='top'>{name}</TooltipContent>
 		</Tooltip>
 	);
 }

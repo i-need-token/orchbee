@@ -20,6 +20,7 @@ export function quickDiffTextHandle(
 		searchSeed: () => current().searchSeed(),
 		supportedActions: () => current().supportedActions(),
 		supports: (id) => current().supports(id),
+		toggleWordWrap: () => current().toggleWordWrap(),
 		writable: () => current().writable(),
 	};
 }

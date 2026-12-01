@@ -410,3 +410,7 @@
 .wholeWord {
 	composes: codicon-whole-word from global;
 }
+
+.wordWrap {
+	composes: codicon-word-wrap from global;
+}

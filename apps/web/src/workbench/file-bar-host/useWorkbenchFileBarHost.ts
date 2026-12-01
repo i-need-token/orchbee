@@ -413,6 +413,7 @@ export function useWorkbenchFileBarHost({
 		shortcutBindings,
 		shortcutLabelForAction,
 		shortcutPlatform,
+		storage: layoutStorage,
 	});
 	const workspaceMenu = useWorkbenchWorkspaceFileBarMenu({
 		actionRuntime,

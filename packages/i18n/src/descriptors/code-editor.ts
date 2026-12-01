@@ -210,14 +210,50 @@ export const codeEditorMessages = defineMessages({
 		'Last item of the text editor’s context menu, where VS Code shows Command Palette; opens Action search on Actions.',
 	),
 	selectFromAnchorToCursor: command('codeEditor.commands.selectFromAnchorToCursor'),
+	setRenderWhitespace: message(
+		'codeEditor.actions.setRenderWhitespace',
+		'Action that chooses which whitespace every editor marks; {value} names which.',
+	),
 	setSelectionAnchor: command('codeEditor.commands.setSelectionAnchor'),
 	showHover: command('codeEditor.commands.showHover'),
 	showWhitespaceDifferences: message(
 		'codeEditor.diff.showWhitespaceDifferences',
 		'Button over a diff that shows no change because only the spaces and tabs that lines start and end with changed. It makes every diff show such changes.',
 	),
+	stickyScroll: message(
+		'codeEditor.menu.stickyScroll',
+		'Checked item of the menu of the lines a text editor keeps at its top, which shows or hides them in every editor.',
+	),
+	toggleColumnSelection: message(
+		'codeEditor.actions.columnSelection',
+		'Action that makes the mouse and Shift with an arrow select columns in every editor, or text again.',
+	),
+	toggleControlCharacters: message(
+		'codeEditor.actions.controlCharacters',
+		'Action that shows or hides control characters in every editor.',
+	),
 	toggleFold: command('codeEditor.commands.toggleFold'),
 	toggleFoldRecursively: command('codeEditor.commands.toggleFoldRecursively'),
+	toggleMinimap: message(
+		'codeEditor.actions.minimap',
+		'Action that shows or hides the outline of the whole file at the side of every editor.',
+	),
+	toggleMultiCursorModifier: message(
+		'codeEditor.actions.multiCursorModifier',
+		'Action that swaps which key adds a cursor with a click in every editor, Alt or Ctrl (Cmd on a Mac).',
+	),
+	toggleRenderWhitespace: message(
+		'codeEditor.actions.renderWhitespace',
+		'Action that marks all whitespace in every editor, or none.',
+	),
+	toggleStickyScroll: message(
+		'codeEditor.actions.stickyScroll',
+		'Action that shows or hides the lines every editor keeps at its top, which name what the lines below are in.',
+	),
+	toggleWordWrap: message(
+		'codeEditor.actions.wordWrap',
+		'Action that wraps the long lines of the file in the editor, or stops wrapping them.',
+	),
 	tooLarge: message(
 		'codeEditor.placeholder.tooLarge',
 		'Shown in place of a file the text editor does not show because it is very large, above an Open Anyway button.',
@@ -230,5 +266,13 @@ export const codeEditorMessages = defineMessages({
 	unreadable: message(
 		'codeEditor.placeholder.unreadable',
 		'Shown when a very large file still could not be read after Open Anyway; {name} is the file name.',
+	),
+	unwrapLongLines: message(
+		'codeEditor.wordWrap.disable',
+		'Title button of a file whose lines are mostly very long, while they wrap.',
+	),
+	wrapLongLines: message(
+		'codeEditor.wordWrap.enable',
+		'Title button of a file whose lines are mostly very long, while they do not wrap.',
 	),
 });

@@ -1,15 +1,18 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
+import { codeEditorDisplay } from '../../code-editor-display';
 import type { CodeEditorMergeConflictLens } from '../../code-editor-merge-conflicts';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
+import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import { GIT_COMMIT_LANGUAGE_ID } from '../../git-commit-language';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
 import { NO_QUICK_DIFF_VERSIONS, type QuickDiffVersions } from '../../quick-diff-changes';
 import { SEARCH_RESULT_LANGUAGE_ID } from '../../search-result-language';
 import { textEditorHandle } from '../../textEditorHandle';
+import { followWordWrap } from '../../word-wrap';
 import {
 	MergeConflictsController,
 	type MergeConflictLabels,
@@ -121,6 +124,12 @@ export function useTextEditor({
 		const element = host.current;
 		if (element === null) return undefined;
 		const created = runtime.editor.create(element, TEXT_EDITOR_OPTIONS);
+		const stopDisplay = followCodeEditorDisplay(
+			codeEditorDisplay,
+			(options) => created.updateOptions(options),
+			[created],
+		);
+		const wordWrap = followWordWrap(created);
 		const conflicts = new MergeConflictsController(created, runtime, pressed);
 		const quickDiff = new QuickDiffController(created, runtime);
 		const contextMenu = offerEditorContextMenu(created, runtime.editor, (target) =>
@@ -137,6 +146,8 @@ export function useTextEditor({
 			announce(null);
 			// The shown file's view state outlives the editor.
 			saveShownReference.current();
+			stopDisplay();
+			wordWrap.dispose();
 			contextMenu.dispose();
 			conflicts.dispose();
 			quickDiff.dispose();

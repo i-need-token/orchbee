@@ -175,6 +175,18 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.infoRow.autoDetect',
 		'Language pick item that takes the language from the file name.',
 	),
+	infoRowColumnSelection: message(
+		'fileOverlay.infoRow.columnSelection',
+		'Info row item shown while the mouse selects columns; a press turns that off.',
+	),
+	infoRowDisableColumnSelection: message(
+		'fileOverlay.infoRow.disableColumnSelection',
+		'Tooltip of the info row item shown while the mouse selects columns.',
+	),
+	infoRowDisableTabFocus: message(
+		'fileOverlay.infoRow.disableTabFocus',
+		'Tooltip of the info row item shown while the Tab key moves focus instead of indenting.',
+	),
 	infoRowDiscardAndReopen: message(
 		'fileOverlay.infoRow.discardAndReopen',
 		'Item of the quick input asked before reopening a file with unsaved edits in another encoding, which drops the edits and reopens the file.',
@@ -242,6 +254,10 @@ export const fileOverlayMessages = defineMessages({
 	infoRowSelectAction: message(
 		'fileOverlay.infoRow.selectAction',
 		'Placeholder of the picks that ask what to do with a file’s encoding or indentation.',
+	),
+	infoRowTabFocus: message(
+		'fileOverlay.infoRow.tabFocus',
+		'Info row item shown while the Tab key moves focus instead of indenting; a press turns that off.',
 	),
 	infoRowTabSizeDescription: message(
 		'fileOverlay.infoRow.tabSizeDescription',

@@ -5,6 +5,12 @@ import { languageName } from './text-editor-languages';
 
 type TextEditorStatus = Pick<CodeEditorTextHandle, 'status' | 'subscribeStatus'>;
 
+/** What the status needs of Monaco, from what `loadCodeEditor` resolves to. */
+interface TextEditorStatusRuntime {
+	readonly editor: Pick<typeof editor, 'EditorOption'>;
+	readonly languages: Pick<typeof languages, 'getLanguages'>;
+}
+
 /**
  * VS Code's status bar reading of one editor. It follows the editor's events only while something
  * listens, so an editor nobody reads costs nothing, and it hands out the same status until a part of
@@ -12,7 +18,7 @@ type TextEditorStatus = Pick<CodeEditorTextHandle, 'status' | 'subscribeStatus'>
  */
 export function followTextEditorStatus(
 	instance: editor.IStandaloneCodeEditor,
-	declared: Pick<typeof languages, 'getLanguages'>,
+	{ editor: { EditorOption }, languages: declared }: TextEditorStatusRuntime,
 ): TextEditorStatus {
 	const listeners = new Set<() => void>();
 	let events: readonly { dispose(): void }[] = [];
@@ -32,6 +38,10 @@ export function followTextEditorStatus(
 			charactersSelected += model.getCharacterCountInRange(selection);
 		}
 		const { indentSize, insertSpaces, tabSize } = model.getOptions();
+		const { isDominatedByLongLines, isWordWrapMinified, wrappingColumn } = instance.getOption(
+			EditorOption.wrappingInfo,
+		);
+		const longLines = isWordWrapMinified ? 'wrapped' : 'unwrapped';
 		const position = instance.getPosition();
 		const line = position?.lineNumber ?? 1;
 		return {
@@ -40,13 +50,17 @@ export function followTextEditorStatus(
 				position === null
 					? 1
 					: statusbarColumn(model.getLineContent(line), position.column, tabSize),
+			columnSelection: instance.getOption(EditorOption.columnSelection),
 			indentSize,
 			insertSpaces,
 			languageName: languageName(declared.getLanguages(), model.getLanguageId()),
 			line,
 			lineEnding: model.getEOL() === '\r\n' ? 'crlf' : 'lf',
+			longLines: isDominatedByLongLines ? longLines : null,
 			selections: selections.length,
+			tabMovesFocus: instance.getOption(EditorOption.tabFocusMode),
 			tabSize,
+			wraps: wrappingColumn !== -1,
 		};
 	};
 	return {
@@ -65,6 +79,7 @@ export function followTextEditorStatus(
 					instance.onDidChangeModelLanguage(changed),
 					instance.onDidChangeModelOptions(changed),
 					instance.onDidChangeCursorSelection(changed),
+					instance.onDidChangeConfiguration(changed),
 				];
 			}
 			listeners.add(listener);
@@ -82,12 +97,16 @@ function sameStatus(left: CodeEditorTextStatus, right: CodeEditorTextStatus): bo
 	return (
 		left.charactersSelected === right.charactersSelected &&
 		left.column === right.column &&
+		left.columnSelection === right.columnSelection &&
 		left.indentSize === right.indentSize &&
 		left.insertSpaces === right.insertSpaces &&
 		left.languageName === right.languageName &&
 		left.line === right.line &&
 		left.lineEnding === right.lineEnding &&
+		left.longLines === right.longLines &&
 		left.selections === right.selections &&
-		left.tabSize === right.tabSize
+		left.tabMovesFocus === right.tabMovesFocus &&
+		left.tabSize === right.tabSize &&
+		left.wraps === right.wraps
 	);
 }

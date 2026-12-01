@@ -6,6 +6,7 @@ import type { DiffDifferences } from '../../followDiffDifferences';
 import { lineChangeRanges, type LineChangeDiff } from '../../lineChangeRanges';
 import type { editor } from '../../monaco-entry';
 import { textEditorHandle, type TextEditorHandleRuntime } from '../../textEditorHandle';
+import { followDiffWordWrap } from '../../word-wrap';
 
 interface DiffEditorHandleOptions {
 	readonly differences: DiffDifferences;
@@ -36,8 +37,10 @@ export function diffEditorHandle({
 	const originalEditor = instance.getOriginalEditor();
 	const modified = { ...textEditorHandle(modifiedEditor, runtime), lineChanges };
 	const original = textEditorHandle(originalEditor, runtime);
+	const wordWrap = followDiffWordWrap(instance);
 	let current: CodeEditorTextHandle = modified;
 	const watches = [
+		wordWrap,
 		originalEditor.onDidFocusEditorWidget(() => {
 			current = original;
 		}),
@@ -85,6 +88,7 @@ export function diffEditorHandle({
 			subscribeStatus: modified.subscribeStatus,
 			supportedActions: () => current.supportedActions(),
 			supports: (id) => current.supports(id),
+			toggleWordWrap: () => wordWrap.toggle(current === modified ? modifiedEditor : originalEditor),
 			writable: () => current.writable(),
 		},
 	};

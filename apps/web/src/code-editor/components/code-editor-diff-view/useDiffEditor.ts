@@ -3,11 +3,13 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'reac
 
 import type { CodeEditorDiffHandle } from '../../code-editor-diff-handle';
 import type { CodeEditorDiffLayout, CodeEditorDiffOptions } from '../../code-editor-diff-options';
+import { codeEditorDisplay } from '../../code-editor-display';
 import type { CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { DIFF_INLINE_BREAKPOINT, diffEditorLayout } from '../../diff-editor-layout';
 import { diffEditorOptions } from '../../diffEditorOptions';
 import { DiffEditorSides } from '../../DiffEditorSides';
+import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import { followDiffDifferences, type DiffDifferences } from '../../followDiffDifferences';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
@@ -40,6 +42,7 @@ interface DiffModels {
 export interface DiffEditorRuntime extends TextEditorHandleRuntime {
 	readonly editor: Pick<
 		typeof editor,
+		| 'EditorOption'
 		| 'EndOfLineSequence'
 		| 'MouseTargetType'
 		| 'OverlayWidgetPositionPreference'
@@ -176,15 +179,20 @@ export function useDiffEditor({
 			runtime,
 			settled: () => sides.settled(),
 		});
-		const contextMenus = [created.getOriginalEditor(), created.getModifiedEditor()].map((side) =>
-			offerEditorContextMenu(side, runtime.editor),
+		const sideEditors = [created.getOriginalEditor(), created.getModifiedEditor()];
+		const stopDisplay = followCodeEditorDisplay(
+			codeEditorDisplay,
+			(options) => created.updateOptions(options),
+			sideEditors,
 		);
+		const contextMenus = sideEditors.map((side) => offerEditorContextMenu(side, runtime.editor));
 		setView({ differences, instance: created, layout, lineChanges, sides });
 		announce(handle);
 		return () => {
 			announce(null);
 			// The shown diff's view state outlives the editor, which lets go of its sides.
 			saveShownReference.current();
+			stopDisplay();
 			for (const contextMenu of contextMenus) contextMenu.dispose();
 			dispose();
 			lineChanges.dispose();

@@ -1,9 +1,18 @@
 export const enUSCodeEditorMessages = {
 	'codeEditor.actions.category': 'Editor',
+	'codeEditor.actions.columnSelection': 'Toggle Column Selection Mode',
 	'codeEditor.actions.command': '{label}',
+	'codeEditor.actions.controlCharacters': 'Toggle Control Characters',
 	'codeEditor.actions.fontZoomIn': 'Increase Editor Font Size',
 	'codeEditor.actions.fontZoomOut': 'Decrease Editor Font Size',
 	'codeEditor.actions.fontZoomReset': 'Reset Editor Font Size',
+	'codeEditor.actions.minimap': 'Toggle Minimap',
+	'codeEditor.actions.multiCursorModifier': 'Toggle Multi-Cursor Modifier',
+	'codeEditor.actions.renderWhitespace': 'Toggle Render Whitespace',
+	'codeEditor.actions.setRenderWhitespace':
+		'Set Render Whitespace to {value, select, all {All} boundary {Boundary} none {None} selection {Selection} other {Trailing}}',
+	'codeEditor.actions.stickyScroll': 'Toggle Editor Sticky Scroll',
+	'codeEditor.actions.wordWrap': 'Toggle Word Wrap',
 	'codeEditor.commands.addLineComment': 'Add Line Comment',
 	'codeEditor.commands.createFoldingRangeFromSelection': 'Create Folding Range from Selection',
 	'codeEditor.commands.foldAll': 'Fold All',
@@ -34,6 +43,7 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.menu.cut': 'Cut',
 	'codeEditor.menu.paste': 'Paste',
 	'codeEditor.menu.searchActions': 'Search Actions…',
+	'codeEditor.menu.stickyScroll': 'Sticky Scroll',
 	'codeEditor.mergeConflicts.acceptAllBoth': 'Accept All Both',
 	'codeEditor.mergeConflicts.acceptAllCurrent': 'Accept All Current',
 	'codeEditor.mergeConflicts.acceptAllIncoming': 'Accept All Incoming',
@@ -75,6 +85,8 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.quickDiff.added': 'Added lines',
 	'codeEditor.quickDiff.deleted': 'Removed lines',
 	'codeEditor.quickDiff.modified': 'Changed lines',
+	'codeEditor.wordWrap.disable': 'Disable wrapping for this file',
+	'codeEditor.wordWrap.enable': 'Enable wrapping for this file',
 } as const;
 
 export type CodeEditorMessageId = keyof typeof enUSCodeEditorMessages;

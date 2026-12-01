@@ -7,11 +7,13 @@ import type { editor, languages } from './monaco-entry';
 import { showInEditorCorner } from './showInEditorCorner';
 import { startGoToLine } from './startGoToLine';
 import { textEditorSearchSeed } from './textEditorSearchSeed';
+import { toggleWordWrap } from './word-wrap';
 
 /** What a text editor's handle needs of Monaco, from what `loadCodeEditor` resolves to. */
 export interface TextEditorHandleRuntime {
 	readonly editor: Pick<
 		typeof editor,
+		| 'EditorOption'
 		| 'EndOfLineSequence'
 		| 'OverlayWidgetPositionPreference'
 		| 'OverviewRulerLane'
@@ -25,7 +27,7 @@ export function textEditorHandle(
 	instance: editor.IStandaloneCodeEditor,
 	runtime: TextEditorHandleRuntime,
 ): CodeEditorTextHandle {
-	const { status, subscribeStatus } = followTextEditorStatus(instance, runtime.languages);
+	const { status, subscribeStatus } = followTextEditorStatus(instance, runtime);
 	return {
 		changeIndentation: () => changeIndentation(instance),
 		changeLanguageMode: () => changeLanguageMode(instance, runtime),
@@ -46,6 +48,7 @@ export function textEditorHandle(
 		supportedActions: () =>
 			instance.getSupportedActions().map(({ alias, id, label }) => ({ alias, id, label })),
 		supports: (id) => instance.getAction(id)?.isSupported() === true,
+		toggleWordWrap: () => toggleWordWrap(instance),
 		writable: () => instance.getRawOptions().readOnly !== true,
 	};
 }

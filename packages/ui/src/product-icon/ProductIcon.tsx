@@ -106,7 +106,8 @@ export type ProductIconName =
 	| 'unsaved'
 	| 'warning'
 	| 'whitespace'
-	| 'whole-word';
+	| 'whole-word'
+	| 'word-wrap';
 
 interface ProductIconProps {
 	readonly name: ProductIconName;
@@ -221,6 +222,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'warning' && styles['warning'],
 				name === 'whitespace' && styles['whitespace'],
 				name === 'whole-word' && styles['wholeWord'],
+				name === 'word-wrap' && styles['wordWrap'],
 			)}
 			data-icon={name}
 			data-icon-size={size}

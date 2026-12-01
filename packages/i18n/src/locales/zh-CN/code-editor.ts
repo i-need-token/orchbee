@@ -2,10 +2,19 @@ import type { CodeEditorMessageId } from '../en-US';
 
 export const zhCNCodeEditorMessages = {
 	'codeEditor.actions.category': '编辑器',
+	'codeEditor.actions.columnSelection': '切换列选择模式',
 	'codeEditor.actions.command': '{label}',
+	'codeEditor.actions.controlCharacters': '切换控制字符',
 	'codeEditor.actions.fontZoomIn': '增大编辑器字号',
 	'codeEditor.actions.fontZoomOut': '减小编辑器字号',
 	'codeEditor.actions.fontZoomReset': '重置编辑器字号',
+	'codeEditor.actions.minimap': '切换缩略图',
+	'codeEditor.actions.multiCursorModifier': '切换多光标修改键',
+	'codeEditor.actions.renderWhitespace': '切换空白字符显示',
+	'codeEditor.actions.setRenderWhitespace':
+		'将空白字符显示设为{value, select, all {全部} boundary {边界} none {无} selection {所选内容} other {尾随}}',
+	'codeEditor.actions.stickyScroll': '切换编辑器粘滞滚动',
+	'codeEditor.actions.wordWrap': '切换自动换行',
 	'codeEditor.commands.addLineComment': '添加行注释',
 	'codeEditor.commands.createFoldingRangeFromSelection': '根据所选内容创建折叠范围',
 	'codeEditor.commands.foldAll': '全部折叠',
@@ -36,6 +45,7 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.menu.cut': '剪切',
 	'codeEditor.menu.paste': '粘贴',
 	'codeEditor.menu.searchActions': '搜索操作…',
+	'codeEditor.menu.stickyScroll': '粘滞滚动',
 	'codeEditor.mergeConflicts.acceptAllBoth': '全部保留双方',
 	'codeEditor.mergeConflicts.acceptAllCurrent': '全部采用当前更改',
 	'codeEditor.mergeConflicts.acceptAllIncoming': '全部采用传入的更改',
@@ -73,4 +83,6 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.quickDiff.added': '添加的行',
 	'codeEditor.quickDiff.deleted': '删除的行',
 	'codeEditor.quickDiff.modified': '更改的行',
+	'codeEditor.wordWrap.disable': '禁用此文件的换行',
+	'codeEditor.wordWrap.enable': '启用此文件的换行',
 } as const satisfies Readonly<Record<CodeEditorMessageId, string>>;

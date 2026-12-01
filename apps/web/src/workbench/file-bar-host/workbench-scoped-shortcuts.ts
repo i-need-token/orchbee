@@ -131,6 +131,16 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: 'code-editor.font-zoom-out',
 	},
+	codeEditorToggleWordWrap: {
+		actionId: CODE_EDITOR_ACTION_IDS.toggleWordWrap,
+		defaults: {
+			apple: [chord('KeyZ', ['alt'])],
+			standard: [chord('KeyZ', ['alt'])],
+		},
+		name: { message: codeEditorMessages.toggleWordWrap },
+		scope: 'file-bar',
+		shortcutId: CODE_EDITOR_ACTION_IDS.toggleWordWrap,
+	},
 	// VS Code's Go to Line/Column keys, which hold the Control key on a Mac as well, and its Change
 	// Language Mode keys, inside the File Bar or the file overlay as the editor keys that follow.
 	codeEditorGoToLine: {

@@ -113,6 +113,7 @@ export interface MultiDiffSlotEditor extends MultiDiffFocusTarget {
 	scrollTo(scrollTop: number, scrollLeft: number): void;
 	searchSeed(): CodeEditorSearchSeed | null;
 	selections(): MultiDiffSelections | null;
+	toggleWordWrap(): void;
 }
 
 /**

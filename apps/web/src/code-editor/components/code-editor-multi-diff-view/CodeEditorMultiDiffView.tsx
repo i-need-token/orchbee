@@ -91,6 +91,7 @@ export function CodeEditorMultiDiffView({
 			searchSeed: () => controller.activeEditor?.searchSeed() ?? null,
 			subscribe: controller.subscribe,
 			temporaryInline: () => controller.activeEditor?.layout.temporaryInline() ?? false,
+			toggleWordWrap: () => controller.activeEditor?.toggleWordWrap(),
 		});
 		return () => onHandle(null);
 	}, [controller, onHandle, viewStateKey]);

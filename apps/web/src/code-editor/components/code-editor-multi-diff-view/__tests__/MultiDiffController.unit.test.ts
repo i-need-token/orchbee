@@ -91,6 +91,7 @@ describe('MultiDiffController', () => {
 			scrollTo: () => undefined,
 			searchSeed: () => null,
 			selections: () => selections,
+			toggleWordWrap: () => undefined,
 		});
 		left.setOverflow(slotOf(left, 'f10'), 400);
 		left.scrollLeftTo(250);

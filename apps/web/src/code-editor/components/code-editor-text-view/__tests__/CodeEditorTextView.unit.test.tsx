@@ -94,6 +94,10 @@ class FakeEditor {
 		return { dispose: () => undefined };
 	}
 
+	public onDidChangeConfiguration(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
 	public onDidChangeModel(): { dispose(): void } {
 		return { dispose: () => undefined };
 	}

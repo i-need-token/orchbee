@@ -44,6 +44,8 @@ export interface CodeEditorTextStatus {
 	readonly charactersSelected: number;
 	/** The cursor's column as the status bar counts it: a tab reaches the next tab stop. */
 	readonly column: number;
+	/** Whether the mouse and Shift with an arrow select columns, VS Code's Column Selection Mode. */
+	readonly columnSelection: boolean;
 	readonly indentSize: number;
 	readonly insertSpaces: boolean;
 	/** The language's name, as Change Language Mode lists it. */
@@ -55,9 +57,18 @@ export interface CodeEditorTextStatus {
 	 * as VS Code's does by default.
 	 */
 	readonly lineEnding: 'crlf' | 'lf';
+	/**
+	 * Whether Monaco wraps lines that are mostly longer than 10,000 characters for a screen reader;
+	 * null for a text of other lines.
+	 */
+	readonly longLines: 'unwrapped' | 'wrapped' | null;
 	/** How many selections the editor holds; a bare cursor counts as one. */
 	readonly selections: number;
+	/** Whether Tab moves the focus rather than indenting, VS Code's Tab Moves Focus. */
+	readonly tabMovesFocus: boolean;
 	readonly tabSize: number;
+	/** Whether lines wrap. */
+	readonly wraps: boolean;
 }
 
 /**
@@ -209,6 +220,8 @@ export interface CodeEditorTextHandle {
 	 * the keys, so the answer holds as it is read.
 	 */
 	supports(id: string): boolean;
+	/** VS Code's Toggle Word Wrap, which every editor of the same model follows. */
+	toggleWordWrap(): void;
 	/** Whether the editor takes edits, which is when VS Code shows Cut and Paste. */
 	writable(): boolean;
 }

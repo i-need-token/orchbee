@@ -61,4 +61,6 @@ export interface CodeEditorMultiDiffHandle extends CodeEditorDiffLayout {
 	searchSeed(): CodeEditorSearchSeed | null;
 	/** Calls back after any change to the list, such as one to `allCollapsed`. */
 	subscribe(listener: () => void): () => void;
+	/** Toggle Word Wrap in the active file's side with the keys, or its right. */
+	toggleWordWrap(): void;
 }

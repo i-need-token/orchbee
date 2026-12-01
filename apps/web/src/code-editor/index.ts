@@ -16,6 +16,16 @@ export type {
 	CodeEditorTextStatus,
 } from './code-editor-text-handle';
 export { codedViewStateKey } from './codedViewStateKey';
+export {
+	codeEditorDisplay,
+	type CodeEditorDisplay,
+	type CodeEditorDisplayOptions,
+} from './code-editor-display';
+export {
+	readCodeEditorDisplay,
+	writeCodeEditorDisplay,
+	type CodeEditorDisplayStorage,
+} from './code-editor-display-storage';
 export { codeEditorFontZoom } from './code-editor-font-zoom';
 export {
 	CodeEditorHeldTextSchema,
@@ -39,6 +49,7 @@ export type {
 	CodeEditorOverlayDocuments,
 	CodeEditorOverlayHold,
 } from './createCodeEditorFileDocuments';
+export { inStickyScroll } from './inStickyScroll';
 export { loadCodeEditor } from './loadCodeEditor';
 export type { ImagePreviewHandle } from './image-preview-handle';
 export { imagePreviewMimeType } from './imagePreviewMimeType';

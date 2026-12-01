@@ -2,15 +2,18 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 
 import type { CodeEditorDiffOptions } from '../../../../code-editor-diff-options';
+import { codeEditorDisplay } from '../../../../code-editor-display';
 import {
 	DIFF_INLINE_BREAKPOINT,
 	diffEditorLayout,
 	showsSideBySide,
 } from '../../../../diff-editor-layout';
 import { diffEditorOptions } from '../../../../diffEditorOptions';
+import { followCodeEditorDisplay } from '../../../../followCodeEditorDisplay';
 import { followDiffDifferences, type DiffDifferences } from '../../../../followDiffDifferences';
 import type { editor } from '../../../../monaco-entry';
 import { textEditorSearchSeed } from '../../../../textEditorSearchSeed';
+import { followDiffWordWrap } from '../../../../word-wrap';
 import type { MultiDiffController, MultiDiffSlotEditor } from '../../MultiDiffController';
 
 /**
@@ -173,12 +176,19 @@ export function useMultiDiffItemEditor({
 
 	useLayoutEffect(() => {
 		if (created === null) return undefined;
+		const { differences, instance: shown } = created;
+		const stopDisplay = followCodeEditorDisplay(
+			codeEditorDisplay,
+			(options) => shown.updateOptions({ ...split(), ...options }),
+			[shown.getOriginalEditor(), shown.getModifiedEditor()],
+		);
 		return () => {
-			created.differences.dispose();
-			controller.models.release(created.instance);
-			created.instance.dispose();
+			stopDisplay();
+			differences.dispose();
+			controller.models.release(shown);
+			shown.dispose();
 		};
-	}, [controller, created]);
+	}, [controller, created, split]);
 
 	useLayoutEffect(() => {
 		instance?.updateOptions({
@@ -227,10 +237,12 @@ export function useMultiDiffItemEditor({
 		// diff editor scrolls the other side with it.
 		const leadingSide = (): editor.ICodeEditor =>
 			overflowOf(shownEditor) > overflowOf(originalEditor) ? shownEditor : originalEditor;
+		const wordWrap = followDiffWordWrap(instance);
 		const measureOverflow = (): void => {
 			controller.setOverflow(slot, Math.max(overflowOf(shownEditor), overflowOf(originalEditor)));
 		};
 		const listeners = [
+			wordWrap,
 			shownEditor.onDidContentSizeChange(measure),
 			shownEditor.onDidScrollChange((event) => {
 				if (computed && !applying && event.scrollTopChanged) {
@@ -274,6 +286,8 @@ export function useMultiDiffItemEditor({
 			searchSeed: () =>
 				textEditorSearchSeed(originalEditor.hasTextFocus() ? originalEditor : shownEditor),
 			selections: () => shownEditor.getSelections(),
+			toggleWordWrap: () =>
+				wordWrap.toggle(originalEditor.hasTextFocus() ? originalEditor : shownEditor),
 		});
 		return () => {
 			current = false;
