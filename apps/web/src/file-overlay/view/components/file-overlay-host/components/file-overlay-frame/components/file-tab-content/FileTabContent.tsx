@@ -116,6 +116,7 @@ export function FileTabContent(): ReactNode {
 					commitMessage={input.kind === 'commit-message'}
 					document={hold.document}
 					documents={documents}
+					emptyHint={input.kind === 'untitled'}
 					name={name}
 					resource={resource}
 					runtime={runtime}

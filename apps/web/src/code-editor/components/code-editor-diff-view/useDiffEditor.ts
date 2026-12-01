@@ -43,6 +43,7 @@ interface DiffModels {
 export interface DiffEditorRuntime extends TextEditorHandleRuntime {
 	readonly editor: Pick<
 		typeof editor,
+		| 'ContentWidgetPositionPreference'
 		| 'EditorOption'
 		| 'EndOfLineSequence'
 		| 'MouseTargetType'

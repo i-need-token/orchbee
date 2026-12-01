@@ -215,6 +215,11 @@ export interface CodeEditorTextHandle {
 	 */
 	showInCorner(node: HTMLElement): () => void;
 	/**
+	 * Shows `node` where the text starts while the editor shows empty plain text that takes edits, in
+	 * the editor's font, until the function returned runs.
+	 */
+	showInEmptyText(node: HTMLElement): () => void;
+	/**
 	 * What VS Code's status bar shows of the model the editor shows; null while it shows none. The
 	 * same object returns until a part of it changes.
 	 */

@@ -1,10 +1,12 @@
 /**
- * How the page's file editors show their text: what VS Code's View and Selection menus switch in its
- * settings. Here it is this device's memory of them, the same for every editor.
+ * How the page's file editors show their text: what VS Code's View and Selection menus, and the hint
+ * in an empty editor, switch in its settings. Here it is this device's memory of them, the same for every editor.
  */
 export interface CodeEditorDisplayOptions {
 	/** Whether the mouse and Shift with an arrow select columns. */
 	readonly columnSelection: boolean;
+	/** Whether a new file that is empty says how to start, until the person chose not to see it. */
+	readonly emptyHint: boolean;
 	readonly minimap: boolean;
 	/** The key that adds a cursor with a click; the other one follows a link. */
 	readonly multiCursorModifier: 'alt' | 'ctrlCmd';
@@ -27,6 +29,7 @@ type CodeEditorRenderWhitespace = (typeof CODE_EDITOR_RENDER_WHITESPACE)[number]
 /** VS Code's defaults. */
 export const DEFAULT_CODE_EDITOR_DISPLAY_OPTIONS: CodeEditorDisplayOptions = {
 	columnSelection: false,
+	emptyHint: true,
 	minimap: true,
 	multiCursorModifier: 'alt',
 	renderControlCharacters: true,

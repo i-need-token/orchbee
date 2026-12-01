@@ -9,6 +9,7 @@ import {
 const CODE_EDITOR_DISPLAY_STORAGE_KEY = 'orchbee:code-editor:display:v1';
 const StoredCodeEditorDisplaySchema = z.strictObject({
 	columnSelection: z.boolean(),
+	emptyHint: z.boolean(),
 	minimap: z.boolean(),
 	multiCursorModifier: z.enum(['alt', 'ctrlCmd']),
 	renderControlCharacters: z.boolean(),

@@ -123,6 +123,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.diffView.sideBySide',
 		'Item of the Diff View submenu: the diff shows its two sides beside each other.',
 	),
+	emptyHint: message(
+		'fileOverlay.emptyHint',
+		'Hint in a new file that is empty plain text. Keep the tags: language starts Change Language Mode, whose keys follow it, and dismiss never shows the hint again',
+	),
 	expand: message(
 		'fileOverlay.actions.expand',
 		'Label of the button at the end of the file overlay’s tab row that widens the overlay to the whole window.',

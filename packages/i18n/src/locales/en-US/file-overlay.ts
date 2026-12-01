@@ -86,6 +86,8 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.diffView.inlineTemporary': 'Inline (Temporary)',
 	'fileOverlay.diffView.label': 'Diff View',
 	'fileOverlay.diffView.sideBySide': 'Side by Side',
+	'fileOverlay.emptyHint':
+		'<language>Select a language</language>{hasKeys, select, true { ({keys})} other {}} to get started. Start typing to dismiss or <dismiss>don’t show</dismiss> this again.',
 	'fileOverlay.fileList.label': 'Changed Files',
 	'fileOverlay.fileList.left': 'Left',
 	'fileOverlay.fileList.menu': 'Files View & Position',

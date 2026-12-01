@@ -80,6 +80,7 @@ export function diffEditorHandle({
 			searchResults: null,
 			searchSeed: () => (original.hasTextFocus() ? original : modified).searchSeed(),
 			showInCorner: modified.showInCorner,
+			showInEmptyText: modified.showInEmptyText,
 			selection: modified.selection,
 			// Monaco tells it only by what stands in the viewer, which empties as it closes.
 			showsAccessibleViewer: () =>

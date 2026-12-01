@@ -19,6 +19,7 @@ import { useFileTabQuickDiffVersions } from '../../hooks/useFileTabQuickDiffVers
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabGit } from '../file-tab-git/FileTabGit';
 import { FileTabCommitMessage } from './components/file-tab-commit-message/FileTabCommitMessage';
+import { FileTabEmptyHint } from './components/file-tab-empty-hint/FileTabEmptyHint';
 import { FileTabMergeConflicts } from './components/file-tab-merge-conflicts/FileTabMergeConflicts';
 import { FileTabQuickDiff } from './components/file-tab-quick-diff/FileTabQuickDiff';
 import { useFileTabConflictLenses } from './hooks/useFileTabConflictLenses';
@@ -32,6 +33,8 @@ interface FileTabTextEditorProps {
 	readonly document: TextViewProps['document'];
 	/** The Workspace's documents, which the file's versions are held from; null until attached. */
 	readonly documents: CodeEditorOverlayDocuments | null;
+	/** Whether the tab shows a new file, which says how to start while it is empty. */
+	readonly emptyHint?: boolean | undefined;
 	readonly name: string;
 	/** The file that Git's commands and Quick Diff act on; null where the text is no file's own. */
 	readonly resource: FileResource | null;
@@ -53,6 +56,7 @@ export function FileTabTextEditor({
 	commitMessage,
 	document,
 	documents,
+	emptyHint = false,
 	name,
 	resource,
 	runtime,
@@ -94,6 +98,7 @@ export function FileTabTextEditor({
 			{commitMessage && handle !== null ? (
 				<FileTabCommitMessage document={document} handle={handle} tabId={tabId} />
 			) : null}
+			{emptyHint && handle !== null ? <FileTabEmptyHint handle={handle} /> : null}
 			{mergeConflicts === null ? null : (
 				<FileTabMergeConflicts
 					mergeConflicts={mergeConflicts}

@@ -5,6 +5,7 @@ import { followTextEditorStatus } from './followTextEditorStatus';
 import type { CodeEditorTextHandle } from './code-editor-text-handle';
 import type { editor, languages } from './monaco-entry';
 import { showInEditorCorner } from './showInEditorCorner';
+import { showInEmptyText } from './showInEmptyText';
 import { startGoToLine } from './startGoToLine';
 import { textEditorSearchSeed } from './textEditorSearchSeed';
 import { toggleWordWrap } from './word-wrap';
@@ -13,6 +14,7 @@ import { toggleWordWrap } from './word-wrap';
 export interface TextEditorHandleRuntime {
 	readonly editor: Pick<
 		typeof editor,
+		| 'ContentWidgetPositionPreference'
 		| 'EditorOption'
 		| 'EndOfLineSequence'
 		| 'OverlayWidgetPositionPreference'
@@ -52,6 +54,7 @@ export function textEditorHandle(
 			return { endColumn, endLineNumber, startColumn, startLineNumber };
 		},
 		showInCorner: (node) => showInEditorCorner(instance, runtime.editor, 'orchbee.corner', node),
+		showInEmptyText: (node) => showInEmptyText(instance, runtime.editor, node),
 		status,
 		subscribeSelection: (listener) => {
 			const watches = [

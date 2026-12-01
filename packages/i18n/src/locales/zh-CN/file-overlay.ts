@@ -87,6 +87,8 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.diffView.inlineTemporary': '内联（临时）',
 	'fileOverlay.diffView.label': '差异视图',
 	'fileOverlay.diffView.sideBySide': '并排',
+	'fileOverlay.emptyHint':
+		'<language>选择语言</language>{hasKeys, select, true {（{keys}）} other {}}即可开始。开始输入后这条提示会消失，也可以<dismiss>不再显示</dismiss>。',
 	'fileOverlay.fileList.label': '已更改的文件',
 	'fileOverlay.fileList.left': '左侧',
 	'fileOverlay.fileList.menu': '文件视图和位置',
