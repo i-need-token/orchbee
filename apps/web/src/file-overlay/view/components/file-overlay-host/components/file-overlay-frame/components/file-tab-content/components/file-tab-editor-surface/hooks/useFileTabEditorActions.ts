@@ -4,8 +4,9 @@ import {
 	type ActionDisposable,
 	type ActionScope,
 } from '@orchbee/actions';
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import {
 	codeEditorCommandActionId,
@@ -35,6 +36,13 @@ const CATEGORY = {
 	title: codeEditorMessages.actionCategory,
 };
 
+interface FileTabEditorActions {
+	/** Whether the editor has the keys, or had them before Action search or a menu took them. */
+	readonly holdsKeys: () => boolean;
+	/** The scope of the editor's actions. */
+	readonly scope: ActionScope;
+}
+
 /**
  * The actions the editor offers as Actions, in a scope of its own under the Workbench's: its
  * keyboard scope resolves its `Mod+K` keys there, and Action search lists them as VS Code's command
@@ -50,20 +58,21 @@ const CATEGORY = {
 export function useFileTabEditorActions(
 	commands: CodeEditorCommands | null,
 	host: FileOverlayEditorHost,
-): ActionScope {
+): FileTabEditorActions {
 	const intl = useOrchbeeIntl();
 	const { actionRuntime, actionScope, inFocusRegion, quickInput } = host;
 	const scope = useMemo(
 		() => actionRuntime.createScope('code-editor', actionScope),
 		[actionRuntime, actionScope],
 	);
+	const current = useRef(false);
 	useEffect(() => {
 		if (commands === null) return undefined;
 		const hasKeys = (): boolean => {
 			const active = document.activeElement;
 			return active !== null && commands.contains(active);
 		};
-		let current = hasKeys();
+		current.current = hasKeys();
 		const registrations = new Map<string, ActionDisposable>();
 		const register = ({ alias, id, label }: CodeEditorActionEntry): ActionDisposable =>
 			actionRuntime.register(
@@ -75,7 +84,7 @@ export function useFileTabEditorActions(
 						concurrencyKey: () => 'code-editor',
 						mode: 'foreground',
 					},
-					getAvailability: () => (current ? { kind: 'enabled' } : { kind: 'hidden' }),
+					getAvailability: () => (current.current ? { kind: 'enabled' } : { kind: 'hidden' }),
 					handler: {
 						execute: (context) => {
 							if (asksTabSize(id)) {
@@ -117,9 +126,9 @@ export function useFileTabEditorActions(
 		const onFocusIn = ({ target }: FocusEvent): void => {
 			if (!(target instanceof Node)) return;
 			read();
-			const next = commands.contains(target) || (current && !inFocusRegion(target));
-			if (next === current) return;
-			current = next;
+			const next = commands.contains(target) || (current.current && !inFocusRegion(target));
+			if (next === current.current) return;
+			current.current = next;
 			actionRuntime.notifyChanged();
 		};
 		// The window sees a key or press before the Workbench's resolver, which listens on the document.
@@ -132,7 +141,8 @@ export function useFileTabEditorActions(
 			window.removeEventListener('pointerdown', read, true);
 			document.removeEventListener('focusin', onFocusIn, true);
 			for (const registration of registrations.values()) registration.dispose();
+			current.current = false;
 		};
 	}, [actionRuntime, commands, inFocusRegion, intl, quickInput, scope]);
-	return scope;
+	return { holdsKeys: useMemoizedFn(() => current.current), scope };
 }

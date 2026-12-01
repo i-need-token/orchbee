@@ -30,7 +30,7 @@ interface FileTabEditorSurfaceProps {
 	readonly diffVersion?: (() => FileTabGitVersion | null) | undefined;
 	/** Whether more than editors stand in the view, such as the headers of a list of diffs. */
 	readonly mixed?: boolean | undefined;
-	/** The editor Find opens in while no text has the keys; null while no text shows. */
+	/** The editor Find opens in while the commands' editor has no keys; null while no text shows. */
 	readonly main: CodeEditorCommands | null;
 	readonly ref: RefObject<HTMLDivElement | null>;
 	/** Whether the surface takes the keys as a whole, as a placeholder in place of the editor does. */
@@ -57,19 +57,21 @@ export function FileTabEditorSurface({
 }: FileTabEditorSurfaceProps): ReactNode {
 	const platform = useFileOverlayHostPlatform();
 	const host = useFileOverlayHostEditor();
-	const actionScope = useFileTabEditorActions(commands, host);
+	const { holdsKeys, scope: actionScope } = useFileTabEditorActions(commands, host);
 	useFileTabWordWrap(commands);
 	const hasTextFocus = useMemoizedFn(() => commands?.hasTextFocus() === true);
+	// Action search gives the keys back only after it ran an Action, so what had them before decides.
+	const findIn = (): CodeEditorCommands | null => (holdsKeys() ? commands : main);
 	useFileTabFind(
 		main === null
 			? null
 			: {
 					run: (id) => {
-						const editor = hasTextFocus() ? (commands ?? main) : main;
-						editor.focus();
-						editor.run(id);
+						const editor = findIn();
+						editor?.focus();
+						editor?.run(id);
 					},
-					writable: () => main.writable(),
+					writable: () => findIn()?.writable() === true,
 				},
 	);
 	const contains = useMemoizedFn((node: Node) => commands?.contains(node) === true);
