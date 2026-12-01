@@ -23,6 +23,11 @@ interface FileSearchTextRange {
 	readonly startLineNumber: number;
 }
 
+/** What a listener on a model is let go by. */
+interface FileSearchModelListener {
+	dispose(): void;
+}
+
 /** What the search reads of an open tab's text model, which Monaco's `ITextModel` offers. */
 interface FileSearchTextModel {
 	findMatches(
@@ -36,6 +41,9 @@ interface FileSearchTextModel {
 	): readonly { readonly range: FileSearchTextRange }[];
 	getLineContent(lineNumber: number): string;
 	getLineCount(): number;
+	onDidChangeContent(listener: () => void): FileSearchModelListener;
+	/** Calls `listener` while the model still holds its text. */
+	onWillDispose(listener: () => void): FileSearchModelListener;
 }
 
 /** One edit of a text model: the range it replaces and the text that takes its place. */
@@ -80,12 +88,31 @@ export interface FileSearchOpenDocument {
 	save(): Promise<FileResult<FileContentVersion | null>>;
 }
 
+/** A search's matches in an open text, as its editors highlight them. */
+interface FileSearchHighlights {
+	/** The one of the matches opened last, which stands out from the others; null for none. */
+	readonly current: FileSearchTextRange | null;
+	readonly matches: readonly FileSearchTextRange[];
+	/** Called as the cursor of one of the editors leaves the current match. */
+	readonly moved: () => void;
+}
+
 /** A text file open in the overlay, whose model holds its text with the edits not saved yet. */
 export interface FileSearchOpenText {
 	/** What saves the tab's file; null for a tab that cannot save it, as a read-only one. */
 	readonly document: FileSearchOpenDocument | null;
 	readonly model: FileSearchTextModel;
 	readonly resource: FileResource;
+	/** Highlights matches in the text's editors in place of those before; null for none. */
+	highlight(highlights: FileSearchHighlights | null): void;
+}
+
+/** The texts of a Workspace's open tabs. */
+export interface FileSearchOpenTexts {
+	/** The texts now, in the row's order. */
+	list(): readonly FileSearchOpenText[];
+	/** Calls `listener` after the list may have changed; the returned function stops following. */
+	subscribe(listener: () => void): () => void;
 }
 
 /** What the open tabs gave a search: their results, and the files whose disk results they replace. */

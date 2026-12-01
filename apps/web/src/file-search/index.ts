@@ -28,4 +28,4 @@ export type {
 	SearchViewsOptions,
 } from './search-view';
 export { TextSearchReplaceUndo } from './text-search';
-export type { FileSearchOpenText, TextSearchUndoPrompt } from './text-search';
+export type { FileSearchOpenText, FileSearchOpenTexts, TextSearchUndoPrompt } from './text-search';

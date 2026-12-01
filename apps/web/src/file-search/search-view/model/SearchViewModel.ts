@@ -9,7 +9,7 @@ import {
 import {
 	FileTextSearch,
 	replacedTextPreview,
-	type FileSearchOpenText,
+	type FileSearchOpenTexts,
 	type TextSearchGroup,
 	type TextSearchState,
 } from '../../text-search';
@@ -35,7 +35,7 @@ export interface SearchViewModelOptions {
 	/** What the view opens with. */
 	readonly memory: SearchViewMemory;
 	/** The text a Workspace's open tabs hold, unsaved edits included, which each search reads first. */
-	readonly openTexts: (workspaceId: string) => readonly FileSearchOpenText[];
+	readonly openTexts: (workspaceId: string) => FileSearchOpenTexts;
 	readonly session: FileWorkspaceSession;
 }
 
@@ -104,7 +104,7 @@ export class SearchViewModel {
 		this.search = new FileTextSearch({
 			dormant,
 			input: boxes.input,
-			openTexts: () => openTexts(workspaceId),
+			openTexts: openTexts(workspaceId),
 			replace: boxes.replace,
 			session,
 			undo: {

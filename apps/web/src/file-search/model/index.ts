@@ -51,7 +51,7 @@ export {
 	withLineEnding,
 } from './text-search-replace';
 export type { TextSearchEdit } from './text-search-replace';
-export type { TextSearchInput } from './text-search-query';
+export type { TextSearchInput, TextSearchPlan } from './text-search-query';
 export { seedTextSearchInput } from './seedTextSearchInput';
 export type { TextSearchSeed } from './seedTextSearchInput';
 export { typedPatternDelay, TYPING_DELAY } from './typed-search-delay';

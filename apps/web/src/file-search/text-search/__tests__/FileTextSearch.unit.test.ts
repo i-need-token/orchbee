@@ -27,9 +27,14 @@ const INPUT: TextSearchInput = {
 };
 
 /** An open tab's text model over `text`, finding plain text as Monaco's `findMatches` does. */
-function textModel(text: string): FileSearchOpenText['model'] {
-	const lines = text.split('\n');
+function textModel(text: string): FileSearchOpenText['model'] & { edit(next: string): void } {
+	let lines = text.split('\n');
+	const listeners = new Set<() => void>();
 	return {
+		edit: (next) => {
+			lines = next.split('\n');
+			for (const listener of listeners) listener();
+		},
 		findMatches: (searchString, _editable, _regex, matchCase, _words, _capture, limit) => {
 			const found = [];
 			for (const [index, line] of lines.entries()) {
@@ -50,13 +55,19 @@ function textModel(text: string): FileSearchOpenText['model'] {
 		},
 		getLineContent: (lineNumber) => lines[lineNumber - 1] ?? '',
 		getLineCount: () => lines.length,
+		onDidChangeContent: (listener) => {
+			listeners.add(listener);
+			return { dispose: () => listeners.delete(listener) };
+		},
+		onWillDispose: () => ({ dispose: () => undefined }),
 	};
 }
 
-function openText(path: string, text: string): FileSearchOpenText {
+function openText(path: string, text: string, model = textModel(text)): FileSearchOpenText {
 	return {
 		document: null,
-		model: textModel(text),
+		highlight: () => undefined,
+		model,
 		resource: { key: filePathKey(path, RULES), path },
 	};
 }
@@ -99,7 +110,7 @@ function textSearch(
 	const search = new FileTextSearch({
 		dormant: false,
 		input: INPUT,
-		openTexts: () => openTexts,
+		openTexts: { list: () => openTexts, subscribe: () => () => undefined },
 		replace: { pattern: '', preserveCase: false, shown: false },
 		session,
 		undo,
@@ -255,6 +266,31 @@ describe('FileTextSearch', () => {
 			'other /outside/notes.txt': ['0:3'],
 		});
 		expect(search.state).toMatchObject({ fileCount: 3, phase: 'complete', resultCount: 4 });
+		search.dispose();
+	});
+
+	it("keeps an open file's rows as its text is edited, in its place and without those dismissed", async () => {
+		const { session } = machine();
+		const model = textModel('alpha\nalpha');
+		const search = textSearch(session, [openText('/repo/a.ts', '', model)]);
+		search.update({ ...INPUT, pattern: 'alpha' }, 'now');
+		await settle(1000);
+		const [file] = search.state.groups[0]?.files ?? [];
+		if (file === undefined) throw new Error('Expected the open file first.');
+		search.dismiss([{ file, rows: file.matches.slice(1) }]);
+		model.edit('alpha\nalpha\nmore alpha');
+		await settle(250);
+		expect(shown(search.state)).toEqual({
+			'/repo/a.ts': ['0:0', '2:5'],
+			'/repo/lib/b.ts': ['0:5'],
+		});
+		model.edit('none');
+		await settle(250);
+		expect(shown(search.state)).toEqual({ '/repo/lib/b.ts': ['0:5'] });
+		model.edit('an alpha');
+		await settle(250);
+		expect(Object.keys(shown(search.state))).toEqual(['/repo/a.ts', '/repo/lib/b.ts']);
+		expect(search.state).toMatchObject({ fileCount: 2, resultCount: 2 });
 		search.dispose();
 	});
 

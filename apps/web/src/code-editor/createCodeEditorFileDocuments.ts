@@ -12,12 +12,17 @@ import {
 	markSearchMatches,
 	type SearchMatchMarksRuntime,
 } from './search-match-marks';
+import {
+	highlightSearchResults,
+	type SearchResultHighlightsRuntime,
+} from './highlightSearchResults';
 import { suggestedFileName } from './suggestedFileName';
 
 /** Monaco, from what `loadCodeEditor` resolves to. */
 interface CodeEditorFileMonaco {
 	readonly editor: Pick<typeof editor, 'createModel' | 'EndOfLineSequence' | 'getModel'> &
-		SearchMatchMarksRuntime;
+		SearchMatchMarksRuntime &
+		SearchResultHighlightsRuntime;
 	readonly languages: Pick<typeof languages, 'getLanguages'>;
 	readonly Uri: Pick<typeof Uri, 'from'>;
 }
@@ -104,6 +109,7 @@ export function createCodeEditorFileDocuments(
 			},
 			fileName: (model, name) =>
 				suggestedFileName(monaco.languages.getLanguages(), model.getLanguageId(), name),
+			highlight: (model, highlights) => highlightSearchResults(model, highlights, monaco.editor),
 			mark: (model, ranges) => markSearchMatches(model, ranges, monaco.editor),
 			marked: markedSearchMatches,
 			update: (model, content) => updateTextModel(monaco, model, content),

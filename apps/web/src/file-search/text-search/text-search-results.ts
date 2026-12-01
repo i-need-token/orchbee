@@ -81,6 +81,27 @@ export function textSearchFileResult(
 	return { key: filePathKey(file.path, rules), matches: [...rows.values()], path: file.path };
 }
 
+/** A row as VS Code's match names itself: where it lies in its file and the text it matched. */
+export function textSearchRowId({ key, matched }: TextSearchMatchRow): string {
+	return `${key} ${matched}`;
+}
+
+/** Where a row's match lies, by a text model's 1-based lines and columns. */
+export function textSearchRange({ range }: TextSearchMatchRow): {
+	readonly endColumn: number;
+	readonly endLineNumber: number;
+	readonly startColumn: number;
+	readonly startLineNumber: number;
+} {
+	const [startLine, startColumn, endLine, endColumn] = range;
+	return {
+		endColumn: endColumn + 1,
+		endLineNumber: endLine + 1,
+		startColumn: startColumn + 1,
+		startLineNumber: startLine + 1,
+	};
+}
+
 /** Some of a file's results, which a replace replaces or Dismiss takes out. */
 export interface TextSearchTarget {
 	readonly file: TextSearchFileResult;

@@ -154,6 +154,7 @@ export function SearchView({
 		replacement: searchReplaceState(search, state).replacement,
 		rules,
 		scope: actionScope,
+		search,
 		session,
 	});
 	const actions = useSearchActions(actionRuntime, actionScope);

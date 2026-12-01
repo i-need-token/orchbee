@@ -11,7 +11,12 @@ import {
 } from '../../../file-session';
 import type { VirtualTreeOpenEvent } from '../../../virtual-tree';
 import type { TextSearchReplacement } from '../../model';
-import type { TextSearchFileResult, TextSearchMatchRow } from '../../text-search';
+import {
+	textSearchRange,
+	type FileTextSearch,
+	type TextSearchFileResult,
+	type TextSearchMatchRow,
+} from '../../text-search';
 import type { SearchTreeItem, SearchTreeMatch } from '../types/search-tree-item';
 import { useDebouncedOpen } from './useDebouncedOpen';
 
@@ -41,18 +46,9 @@ interface SearchOpenOptions {
 	/** The Workspace's path rules, which name a file; null before the search told them. */
 	readonly rules: FilePathRules | null;
 	readonly scope: ActionScope;
+	/** The search, which hears which match opened last. */
+	readonly search: FileTextSearch | null;
 	readonly session: FileWorkspaceSession | null;
-}
-
-/** Where VS Code's text editor goes for a match: its range, by 1-based lines and columns. */
-function rangeOf(match: TextSearchMatchRow) {
-	const [startLine, startColumn, endLine, endColumn] = match.range;
-	return {
-		endColumn: endColumn + 1,
-		endLineNumber: endLine + 1,
-		startColumn: startColumn + 1,
-		startLineNumber: startLine + 1,
-	};
 }
 
 /**
@@ -60,7 +56,7 @@ function rangeOf(match: TextSearchMatchRow) {
  * replaces it, as much of its first line as the replacement's length from its start.
  */
 function selectionOf(match: TextSearchMatchRow, replacement: TextSearchReplacement | null) {
-	const range = rangeOf(match);
+	const range = textSearchRange(match);
 	if (replacement === null) return range;
 	const replaced = replacement.textFor(match.matched, match.context);
 	return {
@@ -85,6 +81,7 @@ export function useSearchOpen({
 	replacement,
 	rules,
 	scope,
+	search,
 	session,
 }: SearchOpenOptions): SearchOpen {
 	const intl = useOrchbeeIntl();
@@ -127,13 +124,14 @@ export function useSearchOpen({
 				},
 				focus,
 				preview,
-				selection: rangeOf(match),
+				selection: textSearchRange(match),
 				workspaceId: session.workspaceId,
 			},
 			invocation,
 		);
 	};
 	const openItem = (item: SearchTreeMatch, focus: boolean, preview: boolean): void => {
+		search?.opened(item.file, item.match);
 		if (replacement === null) openAt(item.file, item.match, focus, preview);
 		else openPreview(item.file, item.match, focus, preview);
 	};
@@ -148,6 +146,7 @@ export function useSearchOpen({
 		if (item.kind === 'file') {
 			openAt(item.file, item.file.matches.at(-1), false, true);
 		} else if (item.kind === 'match') {
+			search?.opened(item.file, item.match);
 			// VS Code's `hasToOpenFile`: the active editor's own file takes the match where it shows.
 			if (activeFile?.key === item.file.key) openAt(item.file, item.match, false, true);
 			else openPreview(item.file, item.match, false, true);
@@ -157,7 +156,7 @@ export function useSearchOpen({
 		if (session === null) return;
 		openFile(
 			{
-				cursors: file.matches.map(rangeOf),
+				cursors: file.matches.map(textSearchRange),
 				focus: true,
 				preview: false,
 				resource: { key: file.key, path: file.path },

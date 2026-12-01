@@ -36,6 +36,7 @@ import {
 	mergeConflictText,
 	type MergeConflictSide,
 } from './merge-conflicts';
+import type { CodeEditorSearchHighlights } from './highlightSearchResults';
 
 const MEBIBYTE = 1024 * 1024;
 
@@ -99,6 +100,8 @@ interface CodeEditorFileModels<Model> {
 	): Model;
 	/** The name a new file called `name` is saved under, as the model's language suggests it. */
 	fileName(model: Model, name: string): string;
+	/** Highlights a search's matches in the model, in place of those highlighted before; null for none. */
+	highlight(model: Model, highlights: CodeEditorSearchHighlights | null): void;
 	/** Marks ranges of the model as matches, in place of those marked before. */
 	mark(model: Model, ranges: readonly CodeEditorTextRange[]): void;
 	/** The ranges marked as matches, where edits have moved them. */
@@ -586,6 +589,18 @@ export class CodeEditorFileDocuments<
 	public markedMatches(document: CodeEditorTextDocument<Model>): readonly CodeEditorTextRange[] {
 		const state = document.getState();
 		return state.kind === 'text' ? this.options.models.marked(state.model) : [];
+	}
+
+	/**
+	 * Highlights the matches a search found in a document's text in its editors, in place of those
+	 * highlighted before; null for none, and nothing while it shows no text.
+	 */
+	public highlightMatches(
+		document: CodeEditorTextDocument<Model>,
+		highlights: CodeEditorSearchHighlights | null,
+	): void {
+		const state = document.getState();
+		if (state.kind === 'text') this.options.models.highlight(state.model, highlights);
 	}
 
 	/** Closes every document, gives back every grant and lets go of the session. */

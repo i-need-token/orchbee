@@ -1,5 +1,6 @@
 import {
 	filePathKey,
+	type FileChange,
 	type FileError,
 	type FilePathRules,
 	type FileRoot,
@@ -13,26 +14,29 @@ import {
 	type FileWorkspaceSession,
 } from '../../file-session';
 import {
-	compareSearchPaths,
 	planTextSearch,
 	searchRegexError,
 	TextSearchReplacement,
 	typedPatternDelay,
 	TYPING_DELAY,
 	type TextSearchInput,
+	type TextSearchPlan,
 } from '../model';
+import { FoundFiles, type FoundResults } from './FoundFiles';
+import { OpenTextFollower } from './OpenTextFollower';
 import { replaceTextSearch } from './replaceTextSearch';
-import { searchOpenTexts, type FileSearchOpenText } from './searchOpenTexts';
+import {
+	searchOpenTexts,
+	type FileSearchOpenText,
+	type FileSearchOpenTexts,
+} from './searchOpenTexts';
 import { textSearchFiles } from './text-search-files';
 import {
-	joinedTextSearchResults,
-	textSearchFileResult,
+	textSearchRowId,
 	type TextSearchFileResult,
-	type TextSearchGroup,
 	type TextSearchMatchRow,
 	type TextSearchTarget,
 } from './text-search-results';
-import { textSearchFolderIndex } from './textSearchFolderIndex';
 import { TextSearchReplaceUndo, type TextSearchFileChange } from './TextSearchReplaceUndo';
 
 /** The replace box, VS Code's replace input with Preserve Case, and whether Toggle Replace shows it. */
@@ -84,17 +88,14 @@ export type TextSearchTrigger =
 type TextSearchPhase = 'cancelled' | 'complete' | 'failed' | 'idle' | 'searching';
 
 /** What the Search view shows. */
-export interface TextSearchState {
+export interface TextSearchState extends FoundResults {
 	/**
-	 * Rows were dismissed or replaced since the last search, after which VS Code's messages only count
-	 * what is left.
+	 * Rows were dismissed or replaced, or their files edited or deleted, since the last search, after
+	 * which VS Code's messages only count what is left.
 	 */
 	readonly amended: boolean;
 	/** Why the last search failed; null unless its phase is `failed`. */
 	readonly error: FileError | null;
-	readonly fileCount: number;
-	/** The places the results lie in, each with files, in the order VS Code lists them. */
-	readonly groups: readonly TextSearchGroup[];
 	readonly input: TextSearchInput;
 	/** Why the search box's regular expression cannot be read; null while it can. */
 	readonly invalidRegex: string | null;
@@ -115,7 +116,6 @@ export interface TextSearchState {
 	readonly replacement: TextSearchReplacement | null;
 	/** A replace runs, beside which no other starts. */
 	readonly replacing: boolean;
-	readonly resultCount: number;
 	/** The root the last search searched, which the results' paths are told relative to. */
 	readonly root: string | null;
 	/** The boxes as the last search read them, which its messages quote. */
@@ -136,8 +136,8 @@ export interface FileTextSearchOptions {
 	readonly dormant: boolean;
 	/** The boxes as the view opens with them. */
 	readonly input: TextSearchInput;
-	/** The open tabs' text of the session's Workspace, read as each search and replace starts. */
-	readonly openTexts: () => readonly FileSearchOpenText[];
+	/** The text the session's Workspace's open tabs hold, unsaved edits included. */
+	readonly openTexts: FileSearchOpenTexts;
 	/** The replace box as the view opens with it. */
 	readonly replace: TextSearchReplaceBox;
 	readonly session: FileWorkspaceSession;
@@ -148,21 +148,17 @@ export interface FileTextSearchOptions {
 /** One search, from its start to its end. */
 interface TextSearchRun {
 	readonly controller: AbortController;
-	/** By file key, with the index of the folder each lies in, or -1 for none. */
-	readonly files: Map<string, { readonly file: TextSearchFileResult; readonly group: number }>;
-	readonly folders: readonly string[];
+	/** What it found, which takes the place of the search's before with its first file or its end. */
+	readonly found: FoundFiles;
 	/** Files the open tabs answered for, whose results from the disk are dropped. */
 	readonly openKeys: ReadonlySet<string>;
 	/** Files the backend found while the stream delay holds them back. */
 	readonly queue: FileTextFile[];
-	readonly query: FileTextQuery;
 	readonly rules: FilePathRules;
 	readonly timers: ReturnType<typeof setTimeout>[];
 	/** Results arrived since the view last showed them. */
 	changed: boolean;
 	limitHit: boolean;
-	/** The previous search's results still show, until this one adds its first or ends. */
-	past: boolean;
 	streaming: boolean;
 }
 
@@ -178,11 +174,7 @@ const REFRESH_INTERVAL = 80;
 /** How long the root stays put before the search follows it. */
 const ROOT_SETTLE = 500;
 
-const NO_RESULTS: Pick<TextSearchState, 'fileCount' | 'groups' | 'resultCount'> = {
-	fileCount: 0,
-	groups: [],
-	resultCount: 0,
-};
+const NO_RESULTS: FoundResults = { fileCount: 0, groups: [], resultCount: 0 };
 
 function sameRoot(one: FileRoot | null, other: FileRoot): boolean {
 	if (one === null || one.state !== other.state) return false;
@@ -198,19 +190,26 @@ function rootPath(root: FileRoot | null): string | null {
  * boxes, searches the open tabs' text in memory first, unsaved edits included, and streams the
  * backend's results for the other files, dropping those for files the tabs answered for. It
  * searches as VS Code's view triggers it, keeps the previous results until the next search adds its
- * first, shows what arrived every 80 ms, and searches again when the root moves, at once while the
- * view shows and once it shows otherwise. It replaces as VS Code's Replace and Replace All do, and
- * keeps each replace's change on the Workspace's undo stack.
+ * first, shows what arrived every 80 ms, and searches again
+ * when the root moves, at once while the view shows and once it shows otherwise. The results follow
+ * the open tabs' edits and the files that are deleted, and while the view shows, the tabs highlight
+ * them. It replaces as VS Code's Replace and Replace All do, and keeps each replace's change on the
+ * Workspace's undo stack.
  */
 export class FileTextSearch {
+	readonly #follower: OpenTextFollower;
 	readonly #listeners = new Set<() => void>();
-	readonly #openTexts: () => readonly FileSearchOpenText[];
+	readonly #openTexts: FileSearchOpenTexts;
 	readonly #session: FileWorkspaceSession;
 	readonly #undo: TextSearchUndo | null;
 	readonly #unsubscribe: () => void;
 	#asked: ReturnType<typeof setTimeout> | null = null;
+	/** The match opened last, which the cursor has not left: its file's key and its row's identity. */
+	#current: { readonly file: string; readonly row: string } | null = null;
 	#disposed = false;
 	#dormant: boolean;
+	/** What the search whose results show found; null while no search's show. */
+	#found: FoundFiles | null = null;
 	/** The replacement last read, kept while the box and the query it was read for stay. */
 	#read: {
 		readonly box: TextSearchReplaceBox;
@@ -227,8 +226,6 @@ export class FileTextSearch {
 	#run: TextSearchRun | null = null;
 	/** The root the last search searched; undefined before the first. */
 	#searchedRoot: string | null | undefined = undefined;
-	/** The query whose results show, which the replace box is read for; null for none. */
-	#shownQuery: FileTextQuery | null = null;
 	#shown = false;
 	#state: TextSearchState;
 	/** A search asked before the root came, and whether it was typed. */
@@ -238,6 +235,12 @@ export class FileTextSearch {
 		this.#openTexts = options.openTexts;
 		this.#session = options.session;
 		this.#undo = options.session.capabilities.has('files-edit') ? options.undo : null;
+		this.#follower = new OpenTextFollower({
+			edited: (text) => this.#edited(text),
+			matchesOf: (key) => this.#matchesOf(key),
+			moved: () => this.#setCurrent(null),
+			openTexts: options.openTexts,
+		});
 		this.#state = {
 			...NO_RESULTS,
 			amended: false,
@@ -323,14 +326,14 @@ export class FileTextSearch {
 		const state = this.#state;
 		const { replacement } = state;
 		const { pattern } = state.replace;
-		const query = this.#shownQuery;
+		const query = this.#found?.query;
 		const rules = this.#rules;
 		const undo = this.#undo;
 		if (
 			this.#disposed ||
 			state.replacing ||
 			replacement === null ||
-			query === null ||
+			query === undefined ||
 			rules === null ||
 			undo === null
 		) {
@@ -349,7 +352,7 @@ export class FileTextSearch {
 		this.#publish({ ...this.#state, replacing: true });
 		const results = await replaceTextSearch({
 			files: textSearchFiles(this.#session.content, this.#session.remote),
-			openTexts: this.#openTexts(),
+			openTexts: this.#openTexts.list(),
 			query,
 			replacement,
 			rules,
@@ -378,7 +381,7 @@ export class FileTextSearch {
 					changes,
 					hold: undo.hold,
 					label,
-					openTexts: this.#openTexts,
+					openTexts: () => this.#openTexts.list(),
 					rules,
 				}),
 			);
@@ -393,9 +396,14 @@ export class FileTextSearch {
 		// A search that started meanwhile shows results the replace never read.
 		const current = this.#state;
 		const same = current.serial === serial;
+		const found = same ? this.#found : null;
+		for (const { file, rows } of chosen) {
+			const left = kept.get(file.key);
+			if (left !== undefined) found?.replaced(file.key, left, rows === null);
+		}
 		this.#publish({
 			...current,
-			...(same ? this.#kept(kept) : {}),
+			...found?.results(),
 			amended: current.amended || (same && changes.length > 0),
 			// What an earlier Replace All replaced is no longer what the results show.
 			replaced:
@@ -413,37 +421,16 @@ export class FileTextSearch {
 	 */
 	dismiss(targets: readonly TextSearchTarget[]): void {
 		if (this.#disposed || targets.length === 0) return;
-		const dropped = new Map(
-			targets.map(({ file, rows }) => [
-				file.key,
-				rows === null ? null : new Set(rows.map((row) => row.key)),
-			]),
-		);
-		const left = (file: TextSearchFileResult): readonly TextSearchMatchRow[] => {
-			const rows = dropped.get(file.key);
-			if (rows === undefined) return file.matches;
-			return rows === null ? [] : file.matches.filter((row) => !rows.has(row.key));
-		};
-		const found = this.#run?.files;
-		for (const key of dropped.keys()) {
-			const entry = found?.get(key);
-			if (found === undefined || entry === undefined) continue;
-			const matches = left(entry.file);
-			if (matches.length === 0) found.delete(key);
-			else found.set(key, { ...entry, file: { ...entry.file, matches } });
-		}
-		const kept = new Map(
-			this.#state.groups
-				.flatMap(({ files }) => files)
-				.filter((file) => dropped.has(file.key))
-				.map((file) => [file.key, left(file)]),
-		);
-		this.#publish({
-			...this.#state,
-			...this.#kept(kept),
-			amended: true,
-			replaced: null,
-		});
+		this.#found?.dismiss(targets);
+		this.#amend();
+	}
+
+	/**
+	 * A match was opened, which stands out from the others in its file's editors, as VS Code's does,
+	 * until the cursor leaves it or another one opens.
+	 */
+	opened(file: TextSearchFileResult, row: TextSearchMatchRow): void {
+		if (!this.#disposed) this.#setCurrent({ file: file.key, row: textSearchRowId(row) });
 	}
 
 	/**
@@ -471,11 +458,13 @@ export class FileTextSearch {
 
 	/**
 	 * The view showed or hid. It starts hidden, and once it shows it searches for the boxes it opened
-	 * with, or if the root moved while it was hidden.
+	 * with, or if the root moved while it was hidden. The open tabs highlight its matches while it
+	 * shows.
 	 */
 	setShown(shown: boolean): void {
 		if (this.#shown === shown) return;
 		this.#shown = shown;
+		this.#follower.highlight();
 		if (!shown || !this.#rerunWhenShown) return;
 		this.#rerunWhenShown = false;
 		this.#search(false);
@@ -489,6 +478,8 @@ export class FileTextSearch {
 		if (this.#rootSettling !== null) clearTimeout(this.#rootSettling);
 		this.#stop();
 		this.#replacing?.abort();
+		this.#found = null;
+		this.#follower.follow(null);
 		this.#listeners.clear();
 	}
 
@@ -521,6 +512,7 @@ export class FileTextSearch {
 	#follow(event: FileRootEvent): void {
 		if (event.kind === 'gap') return;
 		if (event.kind === 'snapshot') this.#rules = event.rules;
+		else this.#followDeleted(event.changes);
 		const root = event.root;
 		if (root === null || sameRoot(this.#root, root)) return;
 		const first = this.#root === null;
@@ -552,8 +544,54 @@ export class FileTextSearch {
 		this.#rerunWhenShown = true;
 	}
 
+	/** The results without the files deleted, as VS Code's view drops them. */
+	#followDeleted(changes: readonly FileChange[]): void {
+		const deleted = changes.flatMap(({ path, type }) => (type === 'deleted' ? [path] : []));
+		if (deleted.length > 0 && this.#found?.delete(deleted) === true) this.#amend();
+	}
+
+	/** Searches an edited text again for its file's rows; false while a replace edits it. */
+	#edited(text: FileSearchOpenText): boolean {
+		const found = this.#found;
+		const rules = this.#rules;
+		if (this.#disposed || found === null || rules === null) return true;
+		if (this.#state.replacing) return false;
+		const [file] = searchOpenTexts([text], found.query, () => true, rules).files;
+		found.searchedAgain(text.resource.key, file);
+		this.#amend();
+		return true;
+	}
+
+	/** What the results show of an open text while the view shows; null for nothing. */
+	#matchesOf(key: string) {
+		const rows = this.#shown ? this.#found?.rows(key) : undefined;
+		if (rows === undefined) return null;
+		const current = this.#current;
+		const row =
+			current?.file === key
+				? rows.find((each) => textSearchRowId(each) === current.row)
+				: undefined;
+		return { current: row ?? null, rows };
+	}
+
+	#setCurrent(current: { readonly file: string; readonly row: string } | null): void {
+		this.#current = current;
+		this.#follower.highlight();
+	}
+
+	/** Shows what is left of the results. */
+	#amend(): void {
+		this.#publish({
+			...this.#state,
+			...this.#found?.results(),
+			amended: true,
+			replaced: null,
+		});
+	}
+
 	#search(typed: boolean): void {
 		if (this.#disposed) return;
+		this.#cancelAsked();
 		const { input } = this.#state;
 		const rules = this.#rules;
 		if (input.pattern === '') {
@@ -565,22 +603,29 @@ export class FileTextSearch {
 			this.#waiting = { typed };
 			return;
 		}
-		this.#stop();
 		const root = rootPath(this.#root);
 		this.#searchedRoot = root;
 		this.#rerunWhenShown = false;
 		const plan = planTextSearch(input, root ?? '', rules);
-		const query = root === null ? { ...plan.query, folders: [] } : plan.query;
-		const open = searchOpenTexts(this.#openTexts(), query, plan.admits, rules);
+		const folders = root === null ? [] : plan.query.folders;
+		this.#start(input, root, { ...plan, query: { ...plan.query, folders } }, typed, rules);
+	}
+
+	#start(
+		input: TextSearchInput,
+		root: string | null,
+		{ admits, query }: TextSearchPlan,
+		typed: boolean,
+		rules: FilePathRules,
+	): void {
+		this.#stop();
+		const open = searchOpenTexts(this.#openTexts.list(), query, admits, rules);
 		const run: TextSearchRun = {
 			changed: false,
 			controller: new AbortController(),
-			files: new Map(),
-			folders: query.folders.map(({ path }) => path),
+			found: new FoundFiles(query, rules),
 			limitHit: open.limitHit,
 			openKeys: open.keys,
-			past: true,
-			query,
 			queue: [],
 			rules,
 			streaming: false,
@@ -590,7 +635,7 @@ export class FileTextSearch {
 		this.#add(run, open.files);
 		this.#publish({
 			...this.#state,
-			...(run.past ? {} : this.#results(run)),
+			...(this.#found === run.found ? run.found.results() : {}),
 			amended: false,
 			error: null,
 			limitHit: false,
@@ -653,55 +698,29 @@ export class FileTextSearch {
 	/** Adds files the search found, the first of them putting the previous results away. */
 	#add(run: TextSearchRun, files: readonly FileTextFile[]): void {
 		if (files.length === 0) return;
-		run.past = false;
 		run.changed = true;
-		this.#shownQuery = run.query;
-		for (const found of files) {
-			const file = textSearchFileResult(found, run.rules);
-			if (file.matches.length === 0) continue;
-			const group = textSearchFolderIndex(file.path, run.folders, run.rules);
-			// A file's matches can come in more than one batch, which join as VS Code's results do.
-			const earlier = run.files.get(file.key)?.file;
-			run.files.set(file.key, {
-				file: earlier === undefined ? file : joinedTextSearchResults(earlier, file),
-				group,
-			});
-		}
+		run.found.add(files);
+		this.#take(run.found);
 	}
 
-	#results(run: TextSearchRun): Pick<TextSearchState, 'fileCount' | 'groups' | 'resultCount'> {
-		const byGroup = new Map<number, TextSearchFileResult[]>();
-		let resultCount = 0;
-		for (const { file, group } of run.files.values()) {
-			let files = byGroup.get(group);
-			if (files === undefined) {
-				files = [];
-				byGroup.set(group, files);
-			}
-			files.push(file);
-			resultCount += file.matches.length;
-		}
-		const groups: TextSearchGroup[] = [];
-		for (const [index, folder] of [...run.folders.entries(), [-1, null] as const]) {
-			const files = byGroup.get(index);
-			if (files === undefined) continue;
-			files.sort((one, other) => compareSearchPaths(one.path, other.path, run.rules.separator));
-			groups.push({ files, folder });
-		}
-		return { fileCount: run.files.size, groups, resultCount };
+	/** The results show what another search found from now on; null for none. */
+	#take(found: FoundFiles | null): void {
+		if (this.#found === found) return;
+		this.#current = null;
+		this.#found = found;
 	}
 
 	#show(run: TextSearchRun): void {
 		run.changed = false;
-		this.#publish({ ...this.#state, ...this.#results(run) });
+		this.#publish({ ...this.#state, ...run.found.results() });
 	}
 
 	#end(run: TextSearchRun, ended: TextSearchEnding): void {
 		this.#stop();
 		// What the stream delay held back joins, and puts away the previous results if nothing did.
 		this.#add(run, run.queue.splice(0));
-		this.#shownQuery = run.query;
-		const results = run.past ? { ...NO_RESULTS } : this.#results(run);
+		this.#take(run.found);
+		const results = run.found.results();
 		const base = { ...this.#state, ...results, amended: false, progress: false, slow: false };
 		if (ended.kind === 'cancelled') {
 			this.#publish({ ...base, error: null, limitHit: run.limitHit, phase: 'cancelled' });
@@ -710,6 +729,7 @@ export class FileTextSearch {
 		if (ended.kind === 'error') {
 			const cancelled = ended.error.code === 'cancelled';
 			// A failed search shows no results, as VS Code's view clears them on an error.
+			if (!cancelled) this.#take(null);
 			this.#publish({
 				...base,
 				...(cancelled ? {} : NO_RESULTS),
@@ -734,7 +754,7 @@ export class FileTextSearch {
 	#clearResults(input: TextSearchInput): void {
 		this.#cancelAsked();
 		this.#stop();
-		this.#shownQuery = null;
+		this.#take(null);
 		this.#publish({
 			...this.#state,
 			...NO_RESULTS,
@@ -753,31 +773,10 @@ export class FileTextSearch {
 		});
 	}
 
-	/** The results with the rows a replace left of each file it replaced in; none drops the file. */
-	#kept(
-		kept: ReadonlyMap<string, readonly TextSearchMatchRow[]>,
-	): Pick<TextSearchState, 'fileCount' | 'groups' | 'resultCount'> {
-		const groups: TextSearchGroup[] = [];
-		let fileCount = 0;
-		let resultCount = 0;
-		for (const group of this.#state.groups) {
-			const files = group.files.flatMap((file) => {
-				const rows = kept.get(file.key);
-				if (rows === undefined) return [file];
-				return rows.length === 0 ? [] : [{ ...file, matches: rows }];
-			});
-			if (files.length === 0) continue;
-			groups.push({ ...group, files });
-			fileCount += files.length;
-			for (const file of files) resultCount += file.matches.length;
-		}
-		return { fileCount, groups, resultCount };
-	}
-
 	/** The replacement for the box and the query of the results shown, read again as either changes. */
 	#replacement(box: TextSearchReplaceBox): TextSearchReplacement | null {
-		const query = this.#shownQuery;
-		if (!box.shown || query === null || this.#undo === null) return null;
+		const query = this.#found?.query;
+		if (!box.shown || query === undefined || this.#undo === null) return null;
 		const read = this.#read;
 		if (
 			read !== null &&
@@ -808,7 +807,9 @@ export class FileTextSearch {
 
 	#publish(state: TextSearchState): void {
 		if (this.#disposed) return;
+		const { groups } = this.#state;
 		this.#state = { ...state, replacement: this.#replacement(state.replace) };
+		if (state.groups !== groups) this.#follower.follow(this.#found);
 		for (const listener of this.#listeners) listener();
 	}
 }

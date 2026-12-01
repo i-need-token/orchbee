@@ -7,8 +7,8 @@ export type {
 } from './FileTextSearch';
 export { replacedTextPreview } from './replacedTextPreview';
 export { searchOpenTexts } from './searchOpenTexts';
-export type { FileSearchOpenText } from './searchOpenTexts';
-export { compareTextSearchRows } from './text-search-results';
+export type { FileSearchOpenText, FileSearchOpenTexts } from './searchOpenTexts';
+export { compareTextSearchRows, textSearchRange } from './text-search-results';
 export type {
 	TextSearchFileResult,
 	TextSearchGroup,

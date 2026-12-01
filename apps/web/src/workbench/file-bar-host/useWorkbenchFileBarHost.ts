@@ -3,16 +3,11 @@ import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileBarTerminals } from '../../file-bar';
-import {
-	fileTabFile,
-	type FileTabContentPort,
-	type FileTabSearchEditorFactory,
-} from '../../file-overlay';
+import type { FileTabContentPort, FileTabSearchEditorFactory } from '../../file-overlay';
 import {
 	DEFAULT_SEARCH_EDITOR_CONFIG,
 	searchBoxHistories,
 	SearchEditor,
-	type FileSearchOpenText,
 	type TextSearchSeed,
 } from '../../file-search';
 import { FileSessionRegistry, type FileRecordStorage } from '../../file-session';
@@ -47,6 +42,7 @@ import { useWorkbenchTimelineFollowing } from './useWorkbenchTimelineFollowing';
 import { useWorkbenchUnsavedFiles } from './useWorkbenchUnsavedFiles';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
+import { workbenchOpenTexts } from './workbenchOpenTexts';
 import type {
 	WorkbenchFileBarHostOptions,
 	WorkbenchFileBarHostView,
@@ -257,7 +253,7 @@ export function useWorkbenchFileBarHost({
 				hold: sessions.hold(id),
 				intl: readIntl,
 				openFile: fileOverlay.openFile,
-				openTexts: () => openTexts(id),
+				openTexts: () => openTexts(id).list(),
 				search: input.kind === 'search-editor' ? input.search : DEFAULT_SEARCH_EDITOR_CONFIG,
 				workspaceId: id,
 			});
@@ -287,34 +283,14 @@ export function useWorkbenchFileBarHost({
 		() => new WorkbenchFileOperations({ contentsOf, downloads, focusWindow, sessions, tabsOf }),
 		[contentsOf, downloads, focusWindow, sessions, tabsOf],
 	);
-	// Search reads the text documents the Workspace's tabs hold of its files, in the row's order, as
-	// VS Code searches the models of its open editors; a tab never shown holds none, and its file is
-	// read from the disk, as a search editor's is, which holds its results alone. A replace edits the
-	// text of a tab whose file can be written, and saves it as Save does.
-	const openTexts = useMemoizedFn((id: string): readonly FileSearchOpenText[] => {
+	const openTexts = useMemoizedFn((id: string) => {
 		const { store } = tabsOf(id);
-		const contents = contentsOf(id, store);
-		if (contents === null) return [];
-		const texts: FileSearchOpenText[] = [];
-		const read = new Set<string>();
-		for (const { input } of store.state.getState().tabs.tabs) {
-			const resource = input.kind === 'search-file' ? undefined : fileTabFile(input)?.resource;
-			if (resource === undefined || read.has(resource.key)) continue;
-			read.add(resource.key);
-			const document = contents.fileDocument(resource.key);
-			const state = document?.getState();
-			if (document === null || state?.kind !== 'text') continue;
-			const { model } = state;
-			const save = () => saveText({ document, resource, workspaceId: id });
-			texts.push({
-				document: document.writable
-					? { encoding: state.content.encoding, model, save, unsaved: state.unsaved }
-					: null,
-				model,
-				resource,
-			});
-		}
-		return texts;
+		return workbenchOpenTexts({
+			peek: () => contentsOf(id, store),
+			save: (document, resource) => saveText({ document, resource, workspaceId: id }),
+			start: () => fileTabContents.of(id, store),
+			store,
+		});
 	});
 	const workspaceIds = React.useMemo(
 		() => new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)),

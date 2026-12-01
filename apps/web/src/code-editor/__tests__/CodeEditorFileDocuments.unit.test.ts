@@ -54,6 +54,7 @@ describe('CodeEditorFileDocuments', () => {
 			models: {
 				create: (content) => new FakeModel(content.text),
 				fileName: (_model, name) => name,
+				highlight: () => undefined,
 				mark: () => undefined,
 				marked: () => [],
 				update: (model, content) => {
