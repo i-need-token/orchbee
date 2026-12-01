@@ -116,6 +116,8 @@ const DEFAULT_EXCHANGE_DEADLINE_MILLISECONDS = 50_000;
 const CAPACITY_PAUSES_MILLISECONDS = [10, 20, 40, 80, 160, 320, 640] as const;
 
 interface RequestStream {
+	/** Carries a File Bar request, which the Server ends with its lane rather than answer. */
+	readonly files: boolean;
 	readonly kind: 'request';
 	readonly laneId: bigint;
 	readonly reject: (error: Error) => void;
@@ -214,6 +216,7 @@ export class ServerConnection {
 			}
 			const streamId = this.#nextStreamId++;
 			const stream: RequestStream = {
+				files: isFilesRecord(request),
 				kind: 'request',
 				laneId,
 				reject,
@@ -274,19 +277,25 @@ export class ServerConnection {
 		return laneId;
 	}
 
-	/** Releases the lane's Server resources. A request already sent still settles normally. */
+	/**
+	 * Releases the lane's Server resources. A request already sent still settles normally, but for a
+	 * File Bar request, which is cancelled: the Server ends it with its lane and never answers it.
+	 */
 	closeLane(laneId: bigint): void {
 		if (laneId === MULTIPLEX_ROOT_LANE || !this.#lanes.delete(laneId)) return;
 		for (const open of this.#waiting) {
 			if (open.laneId === laneId && !open.cancelled) {
 				open.cancelled = true;
-				this.#settleUnsent(open);
+				if (open.stream.kind === 'request') this.#cancelRequest(open.stream);
 			}
 		}
 		for (const [streamId, stream] of this.#streams) {
-			if (stream.kind === 'subscription' && stream.laneId === laneId) {
-				this.#streams.delete(streamId);
+			if (stream.laneId !== laneId) continue;
+			if (stream.kind === 'request') {
+				if (!stream.files) continue;
+				this.#cancelRequest(stream);
 			}
+			this.#streams.delete(streamId);
 		}
 		for (const stream of this.#paused.values()) {
 			if (stream.laneId === laneId) this.#unpause(stream);
@@ -528,10 +537,9 @@ export class ServerConnection {
 		}
 	}
 
-	#settleUnsent(open: WaitingOpen): void {
-		if (open.stream.kind !== 'request') return;
-		if (open.stream.timer !== null) clearTimeout(open.stream.timer);
-		open.stream.reject(new ServerStreamRefusedError('cancelled'));
+	#cancelRequest(stream: RequestStream): void {
+		if (stream.timer !== null) clearTimeout(stream.timer);
+		stream.reject(new ServerStreamRefusedError('cancelled'));
 	}
 
 	#finish(end: ServerConnectionEnd): void {

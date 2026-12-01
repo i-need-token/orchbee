@@ -121,6 +121,19 @@ describe('ServerConnection', () => {
 		await expect(exchange).resolves.toBeInstanceOf(Uint8Array);
 	});
 
+	it('cancels a File Bar request whose lane closes, which the Server ends unanswered', async () => {
+		const connection = new ServerConnection(
+			new FakeCarrier({ files: true, streamOutcomeUnknown: false }),
+		);
+		const lane = connection.openLane();
+		const exchange = connection.exchange(filesRecord(REQUEST_KIND, '{"op":"fs.read-chunk"}'), {
+			laneId: lane,
+		});
+		connection.closeLane(lane);
+
+		await expect(exchange).rejects.toMatchObject({ reason: 'cancelled' });
+	});
+
 	it('fails one request as unknown, not refused, only on a carrier that admits that close', async () => {
 		const carrier = new FakeCarrier({ files: false, streamOutcomeUnknown: true });
 		const connection = new ServerConnection(carrier);
