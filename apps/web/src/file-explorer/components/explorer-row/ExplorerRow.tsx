@@ -1,5 +1,5 @@
 import { fileExplorerMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
+import { ProductIcon } from '@orchbee/ui/components';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import { useSyncExternalStore, type ReactNode } from 'react';
 
@@ -41,7 +41,7 @@ interface ExplorerRowProps {
 interface ExplorerRowMarkProps {
 	readonly badge: NonNullable<ExplorerRowDecoration['badge']>;
 	readonly color: ExplorerRowDecoration['color'];
-	/** What the mark means, as its name and tooltip say it. */
+	/** What the mark means, as its name says it. */
 	readonly tooltip: string;
 }
 
@@ -54,35 +54,23 @@ function ExplorerRowMatches({ count }: { readonly count: number }): ReactNode {
 	const intl = useOrchbeeIntl();
 	const tooltip = intl.formatMessage(fileExplorerMessages.findFolderMatches, { count });
 	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={<span aria-label={tooltip} className={styles['matches']} role='img' />}
-			>
-				{intl.formatNumber(count)}
-			</TooltipTrigger>
-			<TooltipContent side='bottom'>{tooltip}</TooltipContent>
-		</Tooltip>
+		<span aria-label={tooltip} className={styles['matches']} data-tree-hover={tooltip} role='img'>
+			{intl.formatNumber(count)}
+		</span>
 	);
 }
 
 function ExplorerRowMark({ badge, color, tooltip }: ExplorerRowMarkProps): ReactNode {
 	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<span
-						aria-label={tooltip}
-						className={styles['mark']}
-						data-descendants={badge.kind === 'descendants' ? '' : undefined}
-						data-git-color={color ?? undefined}
-						role='img'
-					/>
-				}
-			>
-				{badge.kind === 'letters' ? badge.text : <ProductIcon name='contains-emphasized' />}
-			</TooltipTrigger>
-			<TooltipContent side='bottom'>{tooltip}</TooltipContent>
-		</Tooltip>
+		<span
+			aria-label={tooltip}
+			className={styles['mark']}
+			data-descendants={badge.kind === 'descendants' ? '' : undefined}
+			data-git-color={color ?? undefined}
+			role='img'
+		>
+			{badge.kind === 'letters' ? badge.text : <ProductIcon name='contains-emphasized' />}
+		</span>
 	);
 }
 
@@ -132,12 +120,12 @@ export function ExplorerRow({
 		);
 	}
 	// VS Code's hover over a row.
-	const title =
+	const hover =
 		decoration === null || decoration.tooltip === ''
 			? item.path
 			: `${item.path} • ${decoration.tooltip}`;
 	return (
-		<span className={styles['root']} data-cut={cut ? '' : undefined} title={title}>
+		<span className={styles['root']} data-cut={cut ? '' : undefined} data-tree-hover={hover}>
 			{item.directory ? null : <FileIcon name={item.name} path={item.path} />}
 			<span
 				className={styles['name']}

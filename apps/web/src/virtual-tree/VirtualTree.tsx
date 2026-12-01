@@ -10,11 +10,13 @@ import { VirtualTreeContent } from './components/virtual-tree-content/VirtualTre
 import { VirtualTreeControls } from './components/virtual-tree-controls/VirtualTreeControls';
 import { VirtualTreeFind } from './components/virtual-tree-find/VirtualTreeFind';
 import { VirtualTreeFrame } from './components/virtual-tree-frame/VirtualTreeFrame';
+import { VirtualTreeHover } from './components/virtual-tree-hover/VirtualTreeHover';
 import { VirtualTreeSlot } from './components/virtual-tree-slot/VirtualTreeSlot';
 import { VirtualTreeStickyRows } from './components/virtual-tree-sticky-rows/VirtualTreeStickyRows';
 import { useSlotCount } from './hooks/useSlotCount';
 import { useTreeDrag } from './hooks/useTreeDrag';
 import { useTreeFind } from './hooks/useTreeFind';
+import { useTreeHover } from './hooks/useTreeHover';
 import { useTreeKeyboard } from './hooks/useTreeKeyboard';
 import { useTreePointer } from './hooks/useTreePointer';
 import { useViewportSize } from './hooks/useViewportSize';
@@ -66,6 +68,13 @@ export interface VirtualTreeProps<K, T> {
 	 */
 	readonly multipleSelection?: boolean | undefined;
 	readonly renderRow: VirtualTreeRowRenderer<K, T>;
+	/**
+	 * The card a row shows beside the tree while the pointer rests on it, as VS Code's source control
+	 * graph and timeline show theirs; null for a row without one. An element of a row's content that
+	 * says a text in `data-tree-hover`, such as a file's path, shows that text instead, as VS Code's
+	 * labels do, in every tree. Mod+K Mod+I shows the focused row's.
+	 */
+	readonly hoverCard?: ((row: VirtualTreeRow<K, T>) => React.ReactNode) | undefined;
 	/**
 	 * Draws what a row starts with in place of its indentation, as VS Code's source control graph
 	 * draws its lanes; without it, or for a row it answers null for, the row indents by its depth.
@@ -162,6 +171,7 @@ export function VirtualTree<K, T>({
 	dimmed = false,
 	dragAndDrop,
 	find: findOptions,
+	hoverCard,
 	keyboardNavigationLabel,
 	keyboardScope,
 	label,
@@ -251,6 +261,13 @@ export function VirtualTree<K, T>({
 		drop: dropOn,
 		over: dragAndDrop?.over === undefined ? null : dragOver,
 	});
+	const { hover, showFocused } = useTreeHover(
+		frameReference,
+		scrollbarReference,
+		viewport,
+		platform,
+		hoverCard ?? null,
+	);
 	useWorkbenchKeyboardScope(
 		frameReference,
 		keyboardScope === undefined
@@ -259,6 +276,7 @@ export function VirtualTree<K, T>({
 					actionScope: keyboardScope.actionScope,
 					kind: 'widget',
 					listedTabs: keyboardScope.listedTabs,
+					showHover: showFocused,
 					widget: keyboardScope.widget,
 					yields: virtualTreeKeyChords(platform, find !== null),
 				},
@@ -310,6 +328,7 @@ export function VirtualTree<K, T>({
 				</VirtualTreeContent>
 				<VirtualTreeStickyRows renderLead={renderLead} renderRow={renderRow} viewport={viewport} />
 			</VirtualTreeFrame>
+			<VirtualTreeHover hover={hover} />
 		</div>
 	);
 }

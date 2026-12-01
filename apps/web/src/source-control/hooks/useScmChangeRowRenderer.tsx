@@ -77,10 +77,10 @@ export function useScmChangeRowRenderer({
 							highlights={{ description: [], name: highlights }}
 							icon={null}
 							label={intl.formatMessage(SCM_GROUP_MESSAGES[item.group])}
+							path={null}
 							status={null}
 							statusText=''
 							struckThrough={false}
-							title=''
 						/>
 					);
 				case 'folder':
@@ -93,10 +93,10 @@ export function useScmChangeRowRenderer({
 							highlights={{ description: [], name: highlights }}
 							icon={null}
 							label={item.names.join(separator)}
+							path={item.path}
 							status={null}
 							statusText=''
 							struckThrough={false}
-							title={item.path}
 						/>
 					);
 				case 'resource': {
@@ -111,10 +111,10 @@ export function useScmChangeRowRenderer({
 							highlights={scmFileHighlights(highlights, item.name, folder)}
 							icon={{ name: item.name, path }}
 							label={item.name}
+							path={path}
 							status={status}
 							statusText={model.statusText(status)}
 							struckThrough={SCM_STATUS_FACTS[status].struckThrough}
-							title={path}
 						/>
 					);
 				}

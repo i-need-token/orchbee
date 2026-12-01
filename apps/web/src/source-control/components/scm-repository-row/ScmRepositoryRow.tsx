@@ -121,7 +121,7 @@ export function ScmRepositoryRow({
 	return (
 		<span
 			className={styles['root']}
-			title={intl.formatMessage(sourceControlMessages.repositoryTitle, { path })}
+			data-tree-hover={intl.formatMessage(sourceControlMessages.repositoryTitle, { path })}
 		>
 			<span className={styles['repo']}>
 				<ProductIcon name='repo' size='section-action' />

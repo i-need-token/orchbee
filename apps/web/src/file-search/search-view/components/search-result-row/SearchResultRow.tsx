@@ -11,8 +11,8 @@ import type { SearchTreeFile, SearchTreeFolder, SearchTreeRow } from '../../type
 import { searchFilesBelow } from '../../utils/searchFilesBelow';
 import styles from './SearchResultRow.module.css';
 
-/** VS Code's longest match tooltip. */
-const TITLE_MAXIMUM = 999;
+/** VS Code's longest match hover. */
+const HOVER_MAXIMUM = 999;
 /** The characters past the match's end that VS Code's match name quotes. */
 const NAME_TRAILING = 150;
 
@@ -76,12 +76,15 @@ function SpokenName({ children }: SpokenNameProps): ReactNode {
 
 interface CountBadgeProps {
 	readonly count: number;
-	readonly title: string;
 }
 
-function CountBadge({ count, title }: CountBadgeProps): ReactNode {
+function CountBadge({ count }: CountBadgeProps): ReactNode {
+	const intl = useOrchbeeIntl();
 	return (
-		<span className={styles['count']} title={title}>
+		<span
+			className={styles['count']}
+			data-tree-hover={intl.formatMessage(fileSearchMessages.viewFileMatches, { count })}
+		>
 			{count}
 		</span>
 	);
@@ -119,7 +122,7 @@ function FolderRow({
 			className={styles['root']}
 			data-focused={focused ? '' : undefined}
 			data-selected={selected ? '' : undefined}
-			title={path ?? undefined}
+			data-tree-hover={path}
 		>
 			<SpokenName>
 				{path === null
@@ -133,10 +136,7 @@ function FolderRow({
 				{description === '' ? null : <span className={styles['description']}>{description}</span>}
 			</span>
 			{/* VS Code's folder badge counts the matches below it, as its file badges do. */}
-			<CountBadge
-				count={count}
-				title={intl.formatMessage(fileSearchMessages.viewFileMatches, { count })}
-			/>
+			<CountBadge count={count} />
 			<RowActions dismiss={dismiss} icon='replace-all' replace={replace} />
 		</span>
 	);
@@ -171,7 +171,9 @@ function FileRow({
 			data-focused={focused ? '' : undefined}
 			data-git-color={git?.color}
 			data-selected={selected ? '' : undefined}
-			title={git === null || git.tooltip === '' ? file.path : `${file.path} • ${git.tooltip}`}
+			data-tree-hover={
+				git === null || git.tooltip === '' ? file.path : `${file.path} • ${git.tooltip}`
+			}
 		>
 			<SpokenName>
 				{intl.formatMessage(fileSearchMessages.viewFileRow, {
@@ -193,10 +195,7 @@ function FileRow({
 					{git.letter}
 				</span>
 			)}
-			<CountBadge
-				count={count}
-				title={intl.formatMessage(fileSearchMessages.viewFileMatches, { count })}
-			/>
+			<CountBadge count={count} />
 			<RowActions dismiss={dismiss} icon='replace-all' replace={replace} />
 		</span>
 	);
@@ -220,15 +219,16 @@ function MatchRow({
 	const [startLine, startColumn, endLine, endColumn] = range;
 	const moreLines = endLine - startLine;
 	const replaced = replacement?.textFor(match.matched, match.context) ?? null;
-	const title = `${preview.fullBefore}${replaced ?? preview.inside}${preview.after}`
+	const line = `${preview.fullBefore}${replaced ?? preview.inside}${preview.after}`
 		.trim()
-		.slice(0, TITLE_MAXIMUM);
+		.slice(0, HOVER_MAXIMUM);
 	const text = (match.lines[0] ?? '').slice(0, endColumn + 1 + NAME_TRAILING);
 	return (
 		<span
 			className={styles['root']}
 			data-focused={focused ? '' : undefined}
 			data-selected={selected ? '' : undefined}
+			data-tree-hover={line}
 		>
 			<SpokenName>
 				{replaced === null
@@ -248,12 +248,14 @@ function MatchRow({
 				<span
 					aria-hidden='true'
 					className={styles['lines']}
-					title={intl.formatMessage(fileSearchMessages.viewMoreLines, { count: moreLines })}
+					data-tree-hover={intl.formatMessage(fileSearchMessages.viewMoreLines, {
+						count: moreLines,
+					})}
 				>
 					{`+${moreLines}`}
 				</span>
 			) : null}
-			<span aria-hidden='true' className={styles['match']} title={title}>
+			<span aria-hidden='true' className={styles['match']}>
 				{preview.before}
 				{replaced === null ? (
 					<span className={styles['inside']}>{preview.inside}</span>

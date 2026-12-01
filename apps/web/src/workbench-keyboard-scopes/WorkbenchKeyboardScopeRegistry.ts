@@ -37,6 +37,8 @@ export type WorkbenchKeyboardScope =
 			 * acts on such tabs; undefined leaves the Action its binding's own input.
 			 */
 			readonly listedTabs?: (() => unknown) | undefined;
+			/** Shows the hover of the row a list has focused and gives it the keys; absent elsewhere. */
+			readonly showHover?: (() => void) | undefined;
 			/**
 			 * The widget's name in the shortcut catalog, such as `explorer`: the bindings declared with
 			 * the scope `widget:explorer` apply while focus is on it, but not in a text field inside it.

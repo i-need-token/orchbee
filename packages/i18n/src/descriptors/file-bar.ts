@@ -123,6 +123,10 @@ export const fileBarMessages = defineMessages({
 		'fileBar.actions.show',
 		'Label of the button that shows the File Bar column while it is hidden.',
 	),
+	showListHover: message(
+		'fileBar.actions.showListHover',
+		'Action that shows the hover of the row a list of the File Bar or the file overlay has focused, such as a file’s path in the Explorer, as resting the pointer on the row does.',
+	),
 	showSearch: message(
 		'fileBar.actions.showSearch',
 		'Action that shows the File Bar’s Search view and focuses its search box, or returns focus from the focused view to the open file overlay or the terminal.',

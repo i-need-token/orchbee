@@ -2,7 +2,6 @@ import type { ActionInvocationSource } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileTimelineMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { createHoverCardHandle, HoverCard } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import type { FileOverlayOpenFile } from '../../../file-overlay';
@@ -46,7 +45,6 @@ export function TimelineTree({
 	workspaceId,
 }: TimelineTreeProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const [hover] = React.useState(() => createHoverCardHandle<TimelineItem>());
 	const menu = useTimelineMenu({ commands, model, treeReference, workspaceId });
 	const run = useMemoizedFn((command: TimelineCommand, source: ActionInvocationSource) =>
 		commands.run(command, source),
@@ -87,7 +85,6 @@ export function TimelineTree({
 				return (
 					<TimelineItemRow
 						focused={focused}
-						hover={hover}
 						inline={
 							several
 								? []
@@ -102,7 +99,7 @@ export function TimelineTree({
 					/>
 				);
 			},
-		[commands, editing, finishRename, hover, loadMore, run, severalSelected],
+		[commands, editing, finishRename, loadMore, run, severalSelected],
 	);
 	// VS Code's `open` of an item runs its command, unless several are selected.
 	const open = useMemoizedFn(
@@ -123,25 +120,29 @@ export function TimelineTree({
 			return element.kind === 'more' ? intl.formatMessage(fileTimelineMessages.loadMore) : '';
 		},
 	);
+	// VS Code shows none over the name an item is typed in.
+	const hoverCard = useMemoizedFn(
+		({ element }: VirtualTreeRow<string, TimelineTreeItem>): React.ReactNode =>
+			element.kind === 'item' && editing !== element.key
+				? element.item.tooltip((command) => commands.run(command, 'button'))
+				: null,
+	);
 	return (
-		<>
-			<VirtualTreeMenu menu={menu}>
-				<VirtualTree
-					keyboardNavigationLabel={navigationLabel}
-					label={intl.formatMessage(fileTimelineMessages.title)}
-					maxStickyRows={0}
-					model={model.tree}
-					platform={platform}
-					renderRow={renderRow}
-					rowHeight={TIMELINE_ROW_HEIGHT}
-					treeReference={treeReference}
-					onContextMenu={menu.onTreeContextMenu}
-					onOpen={open}
-				/>
-			</VirtualTreeMenu>
-			<HoverCard handle={hover} side='left'>
-				{(item) => item.tooltip((command) => commands.run(command, 'button'))}
-			</HoverCard>
-		</>
+		<VirtualTreeMenu menu={menu}>
+			<VirtualTree
+				hoverCard={hoverCard}
+				keyboardNavigationLabel={navigationLabel}
+				keyboardScope={{ widget: 'timeline' }}
+				label={intl.formatMessage(fileTimelineMessages.title)}
+				maxStickyRows={0}
+				model={model.tree}
+				platform={platform}
+				renderRow={renderRow}
+				rowHeight={TIMELINE_ROW_HEIGHT}
+				treeReference={treeReference}
+				onContextMenu={menu.onTreeContextMenu}
+				onOpen={open}
+			/>
+		</VirtualTreeMenu>
 	);
 }

@@ -1,22 +1,17 @@
 import { useOrchbeeIntl } from '@orchbee/i18n';
-import { HoverCardTrigger, ProductIcon, type HoverCardHandle } from '@orchbee/ui/components';
+import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import { VirtualTreeRowAction } from '../../../virtual-tree';
 import type { TimelineItemRow as TimelineItemRowData } from '../../model/timeline-rows';
-import type { TimelineInlineCommand, TimelineItem } from '../../types/timeline';
+import type { TimelineInlineCommand } from '../../types/timeline';
 import { formatTimelineTime } from '../../utils/formatTimelineTime';
 import { TimelineNameInput } from '../timeline-name-input/TimelineNameInput';
 import styles from './TimelineItemRow.module.css';
 
-/** VS Code's hover delay, in milliseconds. */
-const HOVER_DELAY_MS = 300;
-
 interface TimelineItemRowProps {
 	/** Whether the row holds the tree's focus, which shows its buttons as a hover does. */
 	readonly focused: boolean;
-	/** The card that shows the item's hover beside the row. */
-	readonly hover: HoverCardHandle<TimelineItem>;
 	/** The row's buttons; none while it is one of several selected. */
 	readonly inline: readonly TimelineInlineCommand[];
 	/** Ends the naming of the item in its row; null while it is not being named. */
@@ -33,7 +28,6 @@ interface TimelineItemRowProps {
  */
 export function TimelineItemRow({
 	focused,
-	hover,
 	inline,
 	onRename,
 	onRun,
@@ -50,17 +44,10 @@ export function TimelineItemRow({
 		);
 	}
 	return (
-		<HoverCardTrigger
-			delay={HOVER_DELAY_MS}
-			handle={hover}
-			payload={item}
-			render={
-				<span
-					className={styles['root']}
-					data-focused={focused ? '' : undefined}
-					data-selected={selected ? '' : undefined}
-				/>
-			}
+		<span
+			className={styles['root']}
+			data-focused={focused ? '' : undefined}
+			data-selected={selected ? '' : undefined}
 		>
 			<ProductIcon name={item.icon} />
 			<span className={styles['label']}>{item.label}</span>
@@ -87,6 +74,6 @@ export function TimelineItemRow({
 					))}
 				</span>
 			</span>
-		</HoverCardTrigger>
+		</span>
 	);
 }

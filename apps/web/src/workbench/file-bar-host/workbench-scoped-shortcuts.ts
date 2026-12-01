@@ -97,6 +97,18 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		scope: 'file-bar',
 		shortcutId: WORKBENCH_ACTION_IDS.focusOpenEditors,
 	},
+	// VS Code's list.showHover, for the list of the File Bar or the overlay that has the keys; an
+	// editor's Show or Focus Hover has the same keys in its text.
+	fileBarShowListHover: {
+		actionId: WORKBENCH_ACTION_IDS.showListHover,
+		defaults: {
+			apple: [chord('KeyK', ['mod']), chord('KeyI', ['mod'])],
+			standard: [chord('KeyK', ['mod']), chord('KeyI', ['mod'])],
+		},
+		name: { message: fileBarMessages.showListHover },
+		scope: 'file-bar',
+		shortcutId: WORKBENCH_ACTION_IDS.showListHover,
+	},
 	fileBarShowSourceControl: {
 		actionId: WORKBENCH_ACTION_IDS.showSourceControl,
 		defaults: {

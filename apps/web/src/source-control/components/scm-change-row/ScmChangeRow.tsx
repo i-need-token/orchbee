@@ -1,4 +1,3 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import type { ReactNode } from 'react';
 
@@ -14,13 +13,13 @@ interface ScmChangeRowProps {
 	readonly description: string;
 	/** The characters of the label and of the description that the tree's find matched. */
 	readonly highlights: ScmFileHighlights;
-	/** The row's hover text, a folder's or file's path; empty for none. */
-	readonly title: string;
+	/** A folder's or file's path, which the row's hover says; null on other rows. */
+	readonly path: string | null;
 	/** A group's number of changes; null on other rows. */
 	readonly count: string | null;
 	/** The file whose icon the row starts with; null on rows without one. */
 	readonly icon: { readonly name: string; readonly path: string } | null;
-	/** A file's status, with its hover text; null on other rows. */
+	/** A file's status, which its hover says after its path as `statusText`; null on other rows. */
 	readonly status: ScmResourceStatus | null;
 	readonly statusText: string;
 	/** Whether the name is struck through, as a deleted file's is among the changes. */
@@ -44,17 +43,17 @@ export function ScmChangeRow({
 	highlights,
 	icon,
 	label,
+	path,
 	status,
 	statusText,
 	struckThrough,
-	title,
 }: ScmChangeRowProps): ReactNode {
 	const facts = status === null ? null : SCM_STATUS_FACTS[status];
 	return (
 		<span
 			className={styles['root']}
 			data-focused={focused ? '' : undefined}
-			title={title === '' ? undefined : title}
+			data-tree-hover={path === null || status === null ? path : `${path} • ${statusText}`}
 		>
 			{icon === null ? null : <FileIcon name={icon.name} path={icon.path} />}
 			<span className={styles['name']} data-struck-through={struckThrough ? '' : undefined}>
@@ -68,21 +67,14 @@ export function ScmChangeRow({
 			<span className={styles['actions']}>{actions}</span>
 			{count === null ? null : <span className={styles['count']}>{count}</span>}
 			{facts === null ? null : (
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<span
-								aria-label={statusText}
-								className={styles['letter']}
-								data-git-color={facts.color}
-								role='img'
-							/>
-						}
-					>
-						{facts.letter}
-					</TooltipTrigger>
-					<TooltipContent side='bottom'>{statusText}</TooltipContent>
-				</Tooltip>
+				<span
+					aria-label={statusText}
+					className={styles['letter']}
+					data-git-color={facts.color}
+					role='img'
+				>
+					{facts.letter}
+				</span>
 			)}
 		</span>
 	);

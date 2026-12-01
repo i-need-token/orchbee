@@ -8,6 +8,7 @@ export const zhCNFileBarMessages = {
 	'fileBar.actions.moveRight': '将文件栏向右移动',
 	'fileBar.actions.show': '显示文件栏',
 	'fileBar.actions.showExplorer': '显示资源管理器',
+	'fileBar.actions.showListHover': '显示焦点行的悬停提示',
 	'fileBar.actions.showSearch': '显示搜索',
 	'fileBar.actions.showSourceControl': '显示源代码管理',
 	'fileBar.actions.toggle': '切换文件栏',

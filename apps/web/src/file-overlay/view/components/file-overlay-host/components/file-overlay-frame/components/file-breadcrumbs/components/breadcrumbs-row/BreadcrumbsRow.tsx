@@ -15,6 +15,7 @@ import {
 
 import { FILE_DRAG } from '../../../../../../../../../../file-drag';
 import { startPointerDrag } from '../../../../../../../../../../pointer-drag';
+import { isVirtualTreeHover } from '../../../../../../../../../../virtual-tree';
 import {
 	useWorkbenchKeyboardScope,
 	type WorkbenchKeyboardScope,
@@ -156,8 +157,9 @@ export function BreadcrumbsRow({ breadcrumbs, file, place }: BreadcrumbsRowProps
 		event.stopPropagation();
 		act(key);
 	});
-	const onBlur = useMemoizedFn((event: FocusEvent<HTMLDivElement>) => {
-		if (!event.currentTarget.contains(event.relatedTarget)) close();
+	const onBlur = useMemoizedFn(({ currentTarget, relatedTarget }: FocusEvent<HTMLDivElement>) => {
+		// A row's hover gives the folder the keys back as it goes.
+		if (!currentTarget.contains(relatedTarget) && !isVirtualTreeHover(relatedTarget)) close();
 	});
 	const onRowPointerDown = useMemoizedFn((event: PointerEvent<HTMLDivElement>) => {
 		if (event.button !== 0 || event.target !== event.currentTarget) return;

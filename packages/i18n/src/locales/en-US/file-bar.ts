@@ -6,6 +6,7 @@ export const enUSFileBarMessages = {
 	'fileBar.actions.moveRight': 'Move File Bar Right',
 	'fileBar.actions.show': 'Show File Bar',
 	'fileBar.actions.showExplorer': 'Show Explorer',
+	'fileBar.actions.showListHover': 'Show Hover of Focused Row',
 	'fileBar.actions.showSearch': 'Show Search',
 	'fileBar.actions.showSourceControl': 'Show Source Control',
 	'fileBar.actions.toggle': 'Toggle File Bar',

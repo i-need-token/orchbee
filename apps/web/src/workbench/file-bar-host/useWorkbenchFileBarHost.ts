@@ -38,6 +38,7 @@ import { useWorkbenchFileTabPaths } from './useWorkbenchFileTabPaths';
 import { useWorkbenchFindHistory } from './useWorkbenchFindHistory';
 import { useWorkbenchGoneWorkspaces } from './useWorkbenchGoneWorkspaces';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
+import { useWorkbenchListHovers } from './useWorkbenchListHovers';
 import { useWorkbenchLocalHistory } from './useWorkbenchLocalHistory';
 import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
 import { useWorkbenchOpenEditors } from './useWorkbenchOpenEditors';
@@ -258,6 +259,11 @@ export function useWorkbenchFileBarHost({
 	});
 	if (editorsShown !== (fileOverlay.host !== null)) setEditorsShown(fileOverlay.host !== null);
 	useWorkbenchCommitMessages({ fileOverlay, gitSessions });
+	useWorkbenchListHovers({
+		actionScope: view.actionScope,
+		fileOverlay,
+		keyboardScopes: view.keyboardScopeRegistry,
+	});
 	useWorkbenchFileTabPaths({
 		actionScope: view.actionScope,
 		fileOverlay,

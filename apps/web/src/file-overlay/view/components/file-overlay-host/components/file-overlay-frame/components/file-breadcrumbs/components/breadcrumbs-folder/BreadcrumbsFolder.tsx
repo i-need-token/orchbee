@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import {
+	isVirtualTreeHover,
 	VirtualTree,
 	type VirtualTreeOpenEvent,
 	type VirtualTreeRowState,
@@ -123,6 +124,8 @@ export function BreadcrumbsFolder({
 			pick(row.element, pinned),
 	);
 	const onKeyDown = useMemoizedFn((event: KeyboardEvent<HTMLDivElement>) => {
+		// A row's hover has keys of its own.
+		if (isVirtualTreeHover(event.target)) return;
 		const field = event.target !== treeReference.current;
 		const key = breadcrumbsKey(event.nativeEvent, platform, field ? 'field' : 'folder');
 		if (key === null || key === 'select') return;

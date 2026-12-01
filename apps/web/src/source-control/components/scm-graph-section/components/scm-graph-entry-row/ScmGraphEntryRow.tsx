@@ -1,4 +1,3 @@
-import { HoverCardTrigger, type HoverCardHandle } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import {
@@ -12,9 +11,6 @@ import type { ScmGraphEntry } from '../../../../graph/scm-graph-tree';
 import { ScmGraphBadge } from '../scm-graph-badge/ScmGraphBadge';
 import styles from './ScmGraphEntryRow.module.css';
 
-/** VS Code's hover delay, in milliseconds. */
-const HOVER_DELAY_MS = 300;
-
 interface ScmGraphEntryRowProps {
 	/** Who made a commit, or the branch a node's changes lead to. */
 	readonly author: string;
@@ -23,9 +19,7 @@ interface ScmGraphEntryRowProps {
 	readonly focused: boolean;
 	/** The characters of the row's text the find matched. */
 	readonly highlights: VirtualTreeRowState['highlights'];
-	/** The card that shows a commit's hover beside the row. */
-	readonly hover: HoverCardHandle<ScmGraphEntry>;
-	/** The entry's lanes, which the hover is of too. */
+	/** The entry's lanes. */
 	readonly lead: ReactNode;
 	readonly onOpenChanges: () => void;
 	/** The name of the button that opens the entry's changes. */
@@ -43,7 +37,6 @@ export function ScmGraphEntryRow({
 	entry,
 	focused,
 	highlights,
-	hover,
 	lead,
 	onOpenChanges,
 	openChanges,
@@ -52,8 +45,8 @@ export function ScmGraphEntryRow({
 	const { commit, row } = entry;
 	const labels = scmGraphLabels(row.references);
 	const matched = scmGraphHighlights(highlights, { message: commit?.message ?? '', subject });
-	const content = (
-		<>
+	return (
+		<span className={styles['root']} data-focused={focused ? '' : undefined}>
 			{lead}
 			<span className={styles['label']} data-current={row.kind === 'head' ? '' : undefined}>
 				<span className={styles['subject']}>
@@ -79,23 +72,6 @@ export function ScmGraphEntryRow({
 					))}
 				</span>
 			)}
-		</>
-	);
-	if (commit === null) {
-		return (
-			<span className={styles['root']} data-focused={focused ? '' : undefined}>
-				{content}
-			</span>
-		);
-	}
-	return (
-		<HoverCardTrigger
-			delay={HOVER_DELAY_MS}
-			handle={hover}
-			payload={entry}
-			render={<span className={styles['root']} data-focused={focused ? '' : undefined} />}
-		>
-			{content}
-		</HoverCardTrigger>
+		</span>
 	);
 }

@@ -25,3 +25,4 @@ export type {
 	VirtualTreeContextMenuEvent,
 	VirtualTreeOpenEvent,
 } from './types/virtual-tree-events';
+export { isVirtualTreeHover } from './utils/isVirtualTreeHover';

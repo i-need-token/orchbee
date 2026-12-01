@@ -97,7 +97,7 @@ export function OpenEditorRow({
 			<span
 				aria-hidden='true'
 				className={styles['label']}
-				title={[
+				data-tree-hover={[
 					fileTabTooltip(tab, name, intl),
 					...fileTabNotes({ deleted, git, readonly }, intl),
 				].join(' • ')}

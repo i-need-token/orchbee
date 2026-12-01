@@ -253,6 +253,14 @@ interface VirtualTreeModel<K, T> {
 | Accessibility    | `tree` or `listbox` with `aria-activedescendant` and `aria-multiselectable`; rows carry level, set size, position, expanded and selected state; find announces its result count politely                                                                                                                                                                                                 |
 | Presentation     | Default arrow cursor on rows; twisties and indicators are `ProductIcon`s; colors come from `sys` tokens; text is localized                                                                                                                                                                                                                                                               |
 
+### Row hovers
+
+A tree has one hover: the text an element of a row's content says, below that element at the pointer, or the card of a Graph commit or a Timeline item, beside its row.
+
+- It shows once the pointer has rested there for VS Code's `workbench.hover.delay`, `500ms` or `1500ms` on macOS: longer than a control's tooltip, because the pointer crosses rows on its way elsewhere. While a card shows, the next row's shows at once.
+- It goes `200ms` after the pointer left the row and the card, and at once at a press, a drag, a scroll, a menu or a key that nothing takes.
+- `Mod+K Mod+I`, in the File Bar scope, shows the focused row's and gives it the keys, which Esc gives back; in an editor's text the same keys are Monaco's Show or Focus Hover.
+
 ### Performance targets
 
 Model measurements run in Node on the reference scenarios: N = 100,000, labels like `file-123.ts`, 1,000 folders × 100 files, 2 warm-up runs and the median of 7. Render measurements run in a Desktop development build, with long-task observation and frame intervals under fixed-speed programmatic scroll.

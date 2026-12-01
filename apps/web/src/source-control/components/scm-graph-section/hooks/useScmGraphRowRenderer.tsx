@@ -1,5 +1,4 @@
 import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import type { HoverCardHandle } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import type { GitCommitChange } from '../../../../file-session';
@@ -33,8 +32,6 @@ type ScmGraphChange = Extract<ScmGraphItem, { readonly kind: 'change' }>;
 
 interface UseScmGraphRowRendererOptions {
 	readonly commands: ScmGraphCommands;
-	/** The card that shows a commit's hover beside its row. */
-	readonly hover: HoverCardHandle<ScmGraphEntry>;
 	/** Loads the next commits. */
 	readonly loadMore: () => void;
 	readonly mode: ScmViewMode;
@@ -52,7 +49,6 @@ type ScmGraphRowRenderer = (
 /** Draws a row of the graph: a commit or a node, a file or folder below one, or what loads more. */
 export function useScmGraphRowRenderer({
 	commands,
-	hover,
 	loadMore,
 	mode,
 	openVersion,
@@ -82,7 +78,6 @@ export function useScmGraphRowRenderer({
 							entry={entry}
 							focused={focused}
 							highlights={highlights}
-							hover={hover}
 							lead={<ScmGraphLead expanded={!collapsed} item={element} />}
 							openChanges={openChanges}
 							subject={subjectOf(entry)}
@@ -102,10 +97,10 @@ export function useScmGraphRowRenderer({
 							highlights={{ description: [], name: highlights }}
 							icon={null}
 							label={element.names.join(separator)}
+							path={element.path}
 							status={null}
 							statusText=''
 							struckThrough={false}
-							title={element.path}
 						/>
 					);
 				case 'change': {
@@ -132,10 +127,10 @@ export function useScmGraphRowRenderer({
 							highlights={{ description: [], name: highlights }}
 							icon={{ name, path }}
 							label={name}
+							path={path}
 							status={status}
 							statusText={intl.formatMessage(SCM_STATUS_MESSAGES[status])}
 							struckThrough={false}
-							title={path}
 						/>
 					);
 				}
@@ -143,5 +138,5 @@ export function useScmGraphRowRenderer({
 					return <ScmGraphMoreRow item={element} onLoad={loadMore} />;
 			}
 		};
-	}, [commands, hover, intl, loadMore, mode, openVersion, separator]);
+	}, [commands, intl, loadMore, mode, openVersion, separator]);
 }

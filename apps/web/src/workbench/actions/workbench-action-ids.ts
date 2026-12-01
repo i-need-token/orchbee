@@ -93,6 +93,7 @@ export const WORKBENCH_ACTION_IDS = {
 	selectPreviousTab: 'workbench.tab.select-previous',
 	selectTabByPosition: 'workbench.tab.select-by-position',
 	showExplorer: 'workbench.file-bar.show-explorer',
+	showListHover: 'workbench.list.show-hover',
 	showSearch: 'workbench.file-bar.show-search',
 	showSourceControl: 'workbench.file-bar.show-source-control',
 	switchSession: 'workbench.session.switch',
@@ -483,6 +484,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.selectPreviousTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectTabByPosition]: ActionSignature<WorkbenchTabPositionInput>;
 	readonly [WORKBENCH_ACTION_IDS.showExplorer]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.showListHover]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.showSearch]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.showSourceControl]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.switchSession]: ActionSignature<void>;

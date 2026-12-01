@@ -2,7 +2,6 @@ import type { ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { createHoverCardHandle, HoverCard } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import type { FilePathRules } from '../../../../../file-session';
@@ -16,7 +15,7 @@ import type { ScmOpenTabInput } from '../../../../actions/openScmTab';
 import { SCM_ROW_HEIGHT } from '../../../../constants/scm-rows';
 import { scmGraphChangeTab, scmGraphVersionTab } from '../../../../graph/scm-graph-openings';
 import { scmGraphNavigationText } from '../../../../graph/scm-graph-row-text';
-import type { ScmGraphEntry, ScmGraphItem } from '../../../../graph/scm-graph-tree';
+import type { ScmGraphItem } from '../../../../graph/scm-graph-tree';
 import type { ScmGraphModel } from '../../../../graph/ScmGraphModel';
 import type { ScmViewMode } from '../../../../model/scm-view-state';
 import type { ScmTreeMenu } from '../../../../hooks/useScmTreeMenu';
@@ -51,7 +50,7 @@ type ScmGraphChange = Extract<ScmGraphItem, { readonly kind: 'change' }>;
 
 /**
  * What a row starts with: the lanes beside it, then the levels of a changed file below them. An entry
- * draws its own lanes, which its hover is of too.
+ * draws its own lanes.
  */
 function renderLead({
 	collapsed,
@@ -114,7 +113,6 @@ export function ScmGraphTree({
 	workspaceId,
 }: ScmGraphTreeProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const [hover] = React.useState(() => createHoverCardHandle<ScmGraphEntry>());
 	const loadMore = useMemoizedFn(() => {
 		void model.loadMore();
 	});
@@ -124,7 +122,6 @@ export function ScmGraphTree({
 	});
 	const renderRow = useScmGraphRowRenderer({
 		commands,
-		hover,
 		loadMore,
 		mode,
 		openVersion,
@@ -167,32 +164,32 @@ export function ScmGraphTree({
 			];
 		},
 	);
+	const hoverCard = useMemoizedFn(
+		({ element }: VirtualTreeRow<string, ScmGraphItem>): React.ReactNode =>
+			element.kind === 'entry' && element.entry.commit !== null ? (
+				<ScmGraphDetails
+					commands={commands}
+					entry={element.entry}
+					gitHub={gitHub}
+					opensPages={opensPages}
+				/>
+			) : null,
+	);
 	return (
-		<>
-			<VirtualTree
-				keyboardNavigationLabel={navigationLabel}
-				keyboardScope={{ actionScope, widget: 'source-control-graph' }}
-				label={intl.formatMessage(sourceControlMessages.graphTree)}
-				model={model.tree}
-				multipleSelection={false}
-				platform={platform}
-				renderLead={renderLead}
-				renderRow={renderRow}
-				rowHeight={SCM_ROW_HEIGHT}
-				treeReference={treeReference}
-				onContextMenu={({ row }) => menu.show(menuOf(row))}
-				onOpen={open}
-			/>
-			<HoverCard handle={hover} side='left'>
-				{(entry) => (
-					<ScmGraphDetails
-						commands={commands}
-						entry={entry}
-						gitHub={gitHub}
-						opensPages={opensPages}
-					/>
-				)}
-			</HoverCard>
-		</>
+		<VirtualTree
+			hoverCard={hoverCard}
+			keyboardNavigationLabel={navigationLabel}
+			keyboardScope={{ actionScope, widget: 'source-control-graph' }}
+			label={intl.formatMessage(sourceControlMessages.graphTree)}
+			model={model.tree}
+			multipleSelection={false}
+			platform={platform}
+			renderLead={renderLead}
+			renderRow={renderRow}
+			rowHeight={SCM_ROW_HEIGHT}
+			treeReference={treeReference}
+			onContextMenu={({ row }) => menu.show(menuOf(row))}
+			onOpen={open}
+		/>
 	);
 }

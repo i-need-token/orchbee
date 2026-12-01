@@ -40,7 +40,7 @@ export function MultiDiffFileRow({
 	return (
 		<span
 			className={styles['root']}
-			title={
+			data-tree-hover={
 				renamedFrom === null
 					? path
 					: intl.formatMessage(fileOverlayMessages.fileListRenamed, {
