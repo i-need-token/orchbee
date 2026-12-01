@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 
 import { useWorkbenchKeyboardScope } from '../../../workbench-keyboard-scopes';
 import type { ScmCommitInput } from '../../model/ScmCommitInput';
+import { SCM_INPUT_FIND_KEYS } from './constants/scm-input-find-keys';
 import styles from './ScmInputEditor.module.css';
 import { useScmInputEditor } from './useScmInputEditor';
 
@@ -20,8 +21,8 @@ const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as const;
 
 /**
  * The keys the input's editor keeps from wider bindings: those it handles itself, Escape, the
- * history arrows and Accept Input, and Monaco's editing chords that a window binding also holds,
- * such as copying a line down or adding a cursor below.
+ * history arrows and Accept Input, those of the find it does not have, and Monaco's editing chords
+ * that a window binding also holds, such as copying a line down or adding a cursor below.
  */
 const SHARED_YIELDS = [
 	chord('Escape'),
@@ -37,9 +38,10 @@ const SHARED_YIELDS = [
 ];
 
 const INPUT_YIELDS: Record<KeyboardShortcutPlatform, readonly KeyboardShortcutChord[]> = {
-	apple: [...SHARED_YIELDS, chord('KeyD', ['mod'])],
+	apple: [...SHARED_YIELDS, ...SCM_INPUT_FIND_KEYS.apple, chord('KeyD', ['mod'])],
 	standard: [
 		...SHARED_YIELDS,
+		...SCM_INPUT_FIND_KEYS.standard,
 		...ARROWS.map((code) => chord(code, ['alt', 'shift'])),
 		chord('KeyK', ['mod', 'shift']),
 	],

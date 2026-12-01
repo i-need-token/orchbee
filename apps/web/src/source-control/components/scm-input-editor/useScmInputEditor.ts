@@ -1,10 +1,14 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { resolveOrchbeeLocale, useOrchbeeIntl } from '@orchbee/i18n';
-import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
+import {
+	matchesKeyboardShortcutChord,
+	type KeyboardShortcutPlatform,
+} from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
 import { loadCodeEditor } from '../../../code-editor';
 import type { ScmCommitInput } from '../../model/ScmCommitInput';
+import { SCM_INPUT_FIND_KEYS } from './constants/scm-input-find-keys';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 type InputEditor = ReturnType<CodeEditorRuntime['editor']['create']>;
@@ -70,6 +74,15 @@ function accepts(event: KeyboardEvent, platform: KeyboardShortcutPlatform): bool
 	return platform === 'apple' ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
+/** A key of Monaco's find, held or not. */
+function finds(event: KeyboardEvent, platform: KeyboardShortcutPlatform): boolean {
+	const { altKey, code, ctrlKey, isComposing, metaKey, shiftKey } = event;
+	const press = { altKey, code, ctrlKey, isComposing, metaKey, repeat: false, shiftKey };
+	return SCM_INPUT_FIND_KEYS[platform].some((key) =>
+		matchesKeyboardShortcutChord(press, key, platform),
+	);
+}
+
 interface ScmInputEditorOptions {
 	/** The bordered box around the editor, which the validation message hangs below. */
 	readonly box: React.RefObject<HTMLDivElement | null>;
@@ -114,10 +127,10 @@ interface ScmInputEditor {
  * One repository's commit input in Monaco, as VS Code's `SCMInputWidget`: the text model follows the
  * input's message both ways, and the editor reports its content height so the row grows with it.
  * `Mod+Enter` accepts the message. Escape first hides the validation message, then leaves Monaco to
- * cancel a selection or close its find widget, and otherwise clears the message; it never leaves the
- * input. Up at the start and Down at the end walk the message history, and Alt+Up and Alt+Down
- * walk it from anywhere. The validation message shows while the text has focus, until Escape, its
- * Close button or a scroll of the tree hides it; moving the cursor or editing shows it again.
+ * cancel a selection, and otherwise clears the message; it never leaves the input. Up at the start
+ * and Down at the end walk the message history, and Alt+Up and Alt+Down walk it from anywhere. The
+ * validation message shows while the text has focus, until Escape, its Close button or a scroll of
+ * the tree hides it; moving the cursor or editing shows it again.
  */
 export function useScmInputEditor({
 	box,
@@ -234,6 +247,11 @@ export function useScmInputEditor({
 				event.preventDefault();
 				event.stopPropagation();
 				if (!event.repeat) accept();
+				return;
+			}
+			if (finds(event, platform)) {
+				event.preventDefault();
+				event.stopPropagation();
 				return;
 			}
 			const alone = unmodified(event);
