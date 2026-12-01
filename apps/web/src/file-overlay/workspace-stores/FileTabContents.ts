@@ -478,18 +478,19 @@ export class FileTabContents {
 	}
 
 	/**
-	 * Shows the file a tab's text was saved as in the tab's place, pinned and where the text was left,
-	 * as VS Code replaces the editor after Save As, a new file's tab and a search editor's among them,
-	 * which shows the file in the same search editor; a text saved as a search editor's file shows in
-	 * one. The backend admits that file as the Save As destination, and its text document reads it in
-	 * the encoding it was written in. A diff's tab, with the own tab of the new file it was of, or a tab
-	 * whose place the file's own open tab would take, closes for that file's tab instead. Answers what
-	 * shows the file; null for a tab that is gone.
+	 * Shows the file a tab's text was saved as, or its image copied to, in the tab's place, pinned and
+	 * where the text was left, as VS Code replaces the editor after Save As, a new file's tab and a search
+	 * editor's among them, which shows the file in the same search editor; a text saved as a search
+	 * editor's file shows in one. The backend admits that file as the Save As destination, and its text
+	 * document reads it in the encoding it was written in; null for a copy, whose encoding nothing knows.
+	 * A diff's tab, with the own tab of the new file it was of, or a tab whose place the file's own open
+	 * tab would take, closes for that file's tab instead. Answers what shows the file; null for a tab that
+	 * is gone.
 	 */
 	public savedAs(
 		tabId: string,
 		resource: FileResource,
-		encoding: string,
+		encoding: string | null,
 	): FileTabFileInput | FileTabSearchFileInput | null {
 		if (this.disposed) return null;
 		const { openings, state } = this.store;

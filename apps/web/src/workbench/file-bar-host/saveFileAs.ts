@@ -5,9 +5,12 @@ import {
 	fileRequestId,
 	readFilePathRules,
 	type FileError,
+	type FileResult,
 	type FileSessionHold,
+	type FileWorkspaceSession,
+	type FileWriteRequest,
 } from '../../file-session';
-import type { WorkbenchFileSaveTarget } from './file-save-targets';
+import type { WorkbenchSaveAsSource } from './file-save-targets';
 import type { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 /** What a Save As needs of the Workbench. */
@@ -33,8 +36,8 @@ export interface FileSaveAsRequest {
 	readonly contents: FileTabContents;
 	/** The file chosen, as the Workspace's machine spells it. */
 	readonly path: string;
-	/** The file whose text is saved. */
-	readonly source: WorkbenchFileSaveTarget;
+	/** The file whose text is saved, or the image that is copied. */
+	readonly source: WorkbenchSaveAsSource;
 	/** The tab that asked, the file's own or a diff of it, or a new file's. */
 	readonly tabId: string;
 	/**
@@ -53,17 +56,53 @@ const UNNAMEABLE: ReadonlySet<FileError['code']> = new Set([
 	'outside-scope',
 ]);
 
+/** What an image's bytes are written in: each is the one character that Latin-1 writes as it. */
+const IMAGE_ENCODING = 'iso88591';
+
+/** The bytes as Latin-1 text, a name that the browser's own decoder takes for Windows-1252. */
+function latin1Text(bytes: Uint8Array): string {
+	const parts: string[] = [];
+	for (let start = 0; start < bytes.length; start += 8192) {
+		parts.push(String.fromCharCode(...bytes.subarray(start, start + 8192)));
+	}
+	return parts.join('');
+}
+
+type SavedContent = Pick<FileWriteRequest, 'bom' | 'encoding' | 'recorded' | 'text'>;
+
+/** What the new file takes; null without any text to save. */
+async function savedContent(
+	source: WorkbenchSaveAsSource,
+	{ content }: FileWorkspaceSession,
+	signal: AbortSignal,
+): Promise<FileResult<SavedContent> | null> {
+	if (source.document !== null) {
+		const state = source.document.getState();
+		const text = source.document.fileText();
+		if (state.kind !== 'text' || text === null) return null;
+		const { bom, encoding } = state.content;
+		return { kind: 'ok', value: { bom, encoding, text } };
+	}
+	const { path } = source.resource;
+	const read = await content.read({ limit: Number.MAX_SAFE_INTEGER, mode: 'bytes', path }, signal);
+	if (read.kind === 'error') return read;
+	if (read.value.kind !== 'bytes') return { error: { code: 'failed' }, kind: 'error' };
+	const text = latin1Text(read.value.bytes);
+	return { kind: 'ok', value: { bom: false, encoding: IMAGE_ENCODING, recorded: false, text } };
+}
+
 /**
  * VS Code's Save As once the person chose a file: the file itself saves in place, even without
  * unsaved edits, renamed first where the person spelled it in another case, since the machine cannot
  * hold both; any other file, anywhere on the Workspace's machine, takes the text in the encoding,
- * byte order mark and line ending it was read with, replacing what is there, since the dialog that
- * chose it asked before replacing a file. The tab then shows the new file in its place, and the
- * saved file goes back to its contents on disk where another tab shows it, or a new file to none
- * before its tab closes, as VS Code replaces the editor and reverts the source. Where a tab showed the
- * replaced file already, its text takes the new one, and Undo brings its unsaved edits back. The tabs of
- * a Workspace that is gone only close, once their text is saved elsewhere. A failure says why on the
- * saved file's card, whose button writes the new file again. Answers whether the text was saved.
+ * byte order mark and line ending it was read with, or the bytes of the image on disk, replacing what
+ * is there, since the dialog that chose it asked before replacing a file. The tab then shows the new
+ * file in its place, and the saved file goes back to its contents on disk where another tab shows it,
+ * or a new file to none before its tab closes, as VS Code replaces the editor and reverts the source.
+ * Where a tab showed the replaced file already, its text takes the new one, and Undo brings its unsaved
+ * edits back. The tabs of a Workspace that is gone only close, once their text is saved elsewhere. A
+ * failure says why on the saved file's card, whose button writes the new file again. Answers whether the
+ * file was saved.
  */
 export async function saveFileAs(
 	context: FileSaveAsContext,
@@ -72,10 +111,6 @@ export async function saveFileAs(
 ): Promise<boolean> {
 	const { hold: holdSession, isGone, moved, saves, showSaved } = context;
 	const { closing, contents, path, source, tabId, unlock } = request;
-	const state = source.document.getState();
-	const text = source.document.fileText();
-	if (state.kind !== 'text' || text === null) return false;
-	const { bom, encoding } = state.content;
 	const failed = (code: FileError['code']): false => {
 		saves.saveAsFailed(source, path, code, (again) => {
 			void saveFileAs(context, { ...request, unlock: again }, new AbortController().signal);
@@ -85,6 +120,9 @@ export async function saveFileAs(
 	const hold = holdSession(source.workspaceId);
 	const { session } = hold;
 	try {
+		const content = await savedContent(source, session, signal);
+		if (content === null || signal.aborted) return false;
+		if (content.kind === 'error') return failed(content.error.code);
 		const rules = await readFilePathRules(session, signal);
 		if (signal.aborted) return false;
 		if (rules === null) return failed('failed');
@@ -99,35 +137,34 @@ export async function saveFileAs(
 				if (renamed.kind === 'ok') moved(source.workspaceId, [{ from, to: path }], rules);
 				else if (!UNNAMEABLE.has(renamed.error.code)) return failed(renamed.error.code);
 			}
-			return await saves.save(source, { force: true, unlock });
+			return source.document === null || (await saves.save(source, { force: true, unlock }));
 		}
 		const granted = await session.grants.grant(path, 'save-as', signal);
 		if (granted.kind === 'error') return failed(granted.error.code);
 		try {
 			const written = await session.content.write(
 				{
-					bom,
-					encoding,
+					...content.value,
 					path,
 					precondition: granted.value === null ? 'create' : 'none',
 					requestId: fileRequestId(),
-					text,
 					unlock,
 				},
 				signal,
 			);
 			if (written.kind === 'error') return failed(written.error.code);
-			if (isGone(source.workspaceId)) {
+			if (source.document !== null && isGone(source.workspaceId)) {
 				contents.discard(source.document);
 				return true;
 			}
-			contents.fileDocument(resource.key)?.reopenWithEncoding(encoding, true);
+			const encoding = source.document === null ? null : content.value.encoding;
+			contents.fileDocument(resource.key)?.reopenWithEncoding(encoding ?? 'utf8', true);
 			// Before the revert, so that the new file shows where the text was left.
 			const saved = closing === true ? null : contents.savedAs(tabId, resource, encoding);
 			if (saved !== null) showSaved(source.workspaceId, saved);
 			// A failed revert leaves the edits in the saved file's document. A search editor's went on as
 			// the new file's, so nothing shows the old results any more.
-			if (source.searchFile === undefined) await source.document.revert();
+			if (source.searchFile === undefined) await source.document?.revert();
 			return true;
 		} finally {
 			// The tab that shows the new file holds its own grant from here on.

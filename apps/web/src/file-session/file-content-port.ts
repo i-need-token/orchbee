@@ -69,6 +69,8 @@ export interface FileWriteRequest {
 	 * or `none`, whatever is there, as VS Code's Overwrite.
 	 */
 	readonly precondition: FileContentVersion | 'create' | 'none';
+	/** Whether Local History records it, as it does every save; a copy of another file is none. */
+	readonly recorded?: boolean | undefined;
 	/** A fresh ID of 32 lowercase hex digits, under which the backend keeps the outcome. */
 	readonly requestId: string;
 	readonly text: string;
@@ -97,8 +99,8 @@ export interface FileContentPort {
 		signal: AbortSignal,
 	): Promise<FileResult<FileContent>>;
 	/**
-	 * Saves text over a file in its encoding, as Local History records a save; a session without
-	 * the `files-edit` capability refuses.
+	 * Saves text over a file in its encoding, which Local History records; a session without the
+	 * `files-edit` capability refuses.
 	 */
 	write(request: FileWriteRequest, signal: AbortSignal): Promise<FileResult<FileWritten>>;
 }

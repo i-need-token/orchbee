@@ -42,8 +42,10 @@ import { actedFileTabs, namedFileTab } from './file-overlay-tab-targets';
 import type { SaveConflictHelpStorage } from './save-conflict-help-storage';
 import {
 	fileSaveTargetOf,
+	imageSaveTargetOf,
 	leftFileSaveTargetOf,
 	type WorkbenchFileSaveTarget,
+	type WorkbenchSaveAsSource,
 } from './file-save-targets';
 import { pickSaveAsPath } from './pickSaveAsPath';
 import { rewriteThroughSession } from './rewriteThroughSession';
@@ -129,10 +131,11 @@ function showTab({ store }: FileTabContents, tabId: string): boolean {
  * Save takes the active tab, or the tab named, and writes even without unsaved edits, as VS Code's
  * does; a diff saves the file it shows on its right, and the one on its left with it once that holds
  * unsaved edits. A list of changes saves and reverts the files it lists that hold unsaved edits.
- * Save As saves the tab's own file, or a diff's right one, as a file the person chooses, starting at
- * the file itself: in Desktop's dialog for a file of this computer, as VS Code does for a local file,
- * and in the picker of VS Code's simple dialog for any other machine's and on the Web. Save All writes
- * every tab with unsaved edits. Nothing saves on its own: Desktop's VS Code leaves auto save off.
+ * Save As saves the tab's own file, or a diff's right one, as a file the person chooses, or copies the
+ * image a tab previews there, starting at the file itself: in Desktop's dialog for a file of this
+ * computer, as VS Code does for a local file, and in the picker of VS Code's simple dialog for any other
+ * machine's and on the Web. Save All writes every tab with unsaved edits. Nothing saves on its own:
+ * Desktop's VS Code leaves auto save off.
  * A new file's tab has no file until Save As writes one, so its Save, a close's or a quit's among
  * them, runs Save As, one at a time, starting at the name VS Code suggests; the saved file then takes
  * the tab's place, except as a close saves it. Reverting a new file closes its tab, as VS Code does,
@@ -239,12 +242,13 @@ export function useWorkbenchFileSaves({
 	const chooseSaveAs = useMemoizedFn(
 		async (
 			registry: FileSessionRegistry,
-			source: WorkbenchFileSaveTarget,
+			source: WorkbenchSaveAsSource,
 			signal: AbortSignal,
 		): Promise<FileResult<string | null>> => {
 			const hold = registry.hold(servingWorkspace(source.workspaceId));
 			try {
 				let { path } = source.resource;
+				const { document } = source;
 				const suggests = source.searchFile ?? source.untitled;
 				if (suggests !== undefined) {
 					const { contents: shown } = suggests;
@@ -258,9 +262,9 @@ export function useWorkbenchFileSaves({
 						{
 							name: source.searchFile?.fileName ?? path,
 							suggest: (name) =>
-								newFile === undefined
+								newFile === undefined || document === null
 									? name
-									: (shown.getDocuments()?.suggestFileName(source.document, name) ?? name),
+									: (shown.getDocuments()?.suggestFileName(document, name) ?? name),
 							words: newFile?.words,
 						},
 						signal,
@@ -392,6 +396,13 @@ export function useWorkbenchFileSaves({
 			? null
 			: fileSaveTargetOf(contents, tab, workspaceId),
 	);
+	/** What Save As of a tab saves: its text, or the image it previews. */
+	const saveAsSourceOf = useMemoizedFn((tab: FileTab | undefined): WorkbenchSaveAsSource | null => {
+		if (tab === undefined || contents === null || workspaceId === null) return null;
+		const image = imageSaveTargetOf(contents, tab, workspaceId);
+		if (image === null) return targetOf(tab);
+		return sessions?.capabilities.has('files-edit') === true ? image : null;
+	});
 	const leftTargetOf = useMemoizedFn((tab: FileTab): WorkbenchFileSaveTarget | null =>
 		contents === null || workspaceId === null
 			? null
@@ -560,11 +571,11 @@ export function useWorkbenchFileSaves({
 					category: FILE_CATEGORY,
 					execution: tabExecution,
 					getAvailability: (_context, input) =>
-						sessions === null || targetOf(namedTab(input)) === null ? HIDDEN : ENABLED,
+						sessions === null || saveAsSourceOf(namedTab(input)) === null ? HIDDEN : ENABLED,
 					handler: {
 						execute: async (context, input) => {
 							const tab = namedTab(input);
-							const source = targetOf(tab);
+							const source = saveAsSourceOf(tab);
 							if (tab === undefined || source === null || sessions === null) return SCOPE_CHANGED;
 							showTab(contents, tab.id);
 							const chosen = await chooseSaveAs(sessions, source, context.signal);
@@ -733,6 +744,7 @@ export function useWorkbenchFileSaves({
 		openDiskDiff,
 		openFile,
 		saveAsContext,
+		saveAsSourceOf,
 		saveTabs,
 		saves,
 		sessions,

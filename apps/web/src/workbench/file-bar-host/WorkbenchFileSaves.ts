@@ -4,7 +4,7 @@ import type { CodeEditorSaveOptions, CodeEditorSaveOutcome } from '../../code-ed
 import { splitFileTabPath } from '../../file-overlay';
 import type { FileError } from '../../file-session';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
-import type { WorkbenchFileSaveTarget } from './file-save-targets';
+import type { WorkbenchFileSaveTarget, WorkbenchSaveAsSource } from './file-save-targets';
 import {
 	readSaveConflictHelpHidden,
 	writeSaveConflictHelpHidden,
@@ -38,7 +38,7 @@ interface WorkbenchFileSavesOptions {
 /** A button on a failed save's card, and what choosing it does. */
 type SaveChoice = readonly [label: MessageDescriptor, choose: () => void];
 
-function cardKey(target: WorkbenchFileSaveTarget): string {
+function cardKey(target: WorkbenchSaveAsSource): string {
 	return `${target.workspaceId}:${target.resource.key}`;
 }
 
@@ -129,7 +129,7 @@ export class WorkbenchFileSaves {
 	 * open names the saved file itself, and its Retry asks again.
 	 */
 	public saveAsFailed(
-		target: WorkbenchFileSaveTarget,
+		target: WorkbenchSaveAsSource,
 		path: string,
 		code: FileError['code'],
 		write: (unlock: boolean) => void,
@@ -252,7 +252,7 @@ export class WorkbenchFileSaves {
 
 	/** Shows the file's card, which names the file, or the file its Save As wrote. */
 	private show(
-		target: WorkbenchFileSaveTarget,
+		target: WorkbenchSaveAsSource,
 		message: MessageDescriptor,
 		choices: readonly SaveChoice[],
 		name = splitFileTabPath(target.resource.path).name,
@@ -272,11 +272,11 @@ export class WorkbenchFileSaves {
 		});
 	}
 
-	private noteFailure(target: WorkbenchFileSaveTarget, code: FileError['code']): void {
+	private noteFailure(target: WorkbenchSaveAsSource, code: FileError['code']): void {
 		if (code === 'remote-disconnected') this.unreachable.add(cardKey(target));
 	}
 
-	private withdraw(target: WorkbenchFileSaveTarget): void {
+	private withdraw(target: WorkbenchSaveAsSource): void {
 		const key = cardKey(target);
 		this.cards.get(key)?.abort();
 		this.cards.delete(key);

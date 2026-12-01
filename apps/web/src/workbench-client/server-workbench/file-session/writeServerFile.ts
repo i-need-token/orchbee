@@ -14,7 +14,7 @@ const utf8 = new TextEncoder();
 
 /**
  * Saves one file of the Workspace through `fs.write` on a lane of its own: the opening request,
- * then the text as Puts, as Local History records a save.
+ * then the text as Puts.
  */
 export function writeServerFile(
 	channel: ServerFileChannel,
@@ -31,7 +31,7 @@ export function writeServerFile(
 		const record = operation.encode({
 			bom: request.bom,
 			encoding: request.encoding,
-			history: 'save',
+			history: request.recorded === false ? undefined : 'save',
 			op: 'fs.write',
 			path: request.path,
 			precondition:

@@ -100,12 +100,13 @@ export class FileTabOpenings {
 
 	/**
 	 * Notes that the tab opens the file a Save As wrote, which the backend admits as the Save As
-	 * destination and its text document reads in the encoding it was written in.
+	 * destination and its text document reads in the encoding it was written in; null where Save As
+	 * copied an image.
 	 */
-	noteSavedAs(input: FileTabInput, encoding: string): void {
+	noteSavedAs(input: FileTabInput, encoding: string | null): void {
 		const tabId = fileTabId(input);
 		this.#grants.set(tabId, 'save-as');
-		this.#encodings.set(tabId, encoding);
+		if (encoding !== null) this.#encodings.set(tabId, encoding);
 	}
 
 	/** The gesture that admits the tab's file, once; null for the tree's. */

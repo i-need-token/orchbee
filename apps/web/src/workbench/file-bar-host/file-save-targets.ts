@@ -33,6 +33,30 @@ export interface WorkbenchFileSaveTarget {
 	readonly workspaceId: string;
 }
 
+/** An image its preview shows, whose Save As copies the file, as VS Code's does. */
+interface WorkbenchImageSaveTarget {
+	readonly document: null;
+	readonly resource: FileResource;
+	readonly searchFile?: undefined;
+	readonly untitled?: undefined;
+	/** The Workspace whose overlay shows the image. */
+	readonly workspaceId: string;
+}
+
+/** What Save As saves as another file: the text of one, or an image. */
+export type WorkbenchSaveAsSource = WorkbenchFileSaveTarget | WorkbenchImageSaveTarget;
+
+/** The image a tab's preview shows; null for a tab that shows anything else. */
+export function imageSaveTargetOf(
+	contents: FileTabContents,
+	tab: FileTab,
+	workspaceId: string,
+): WorkbenchImageSaveTarget | null {
+	return tab.input.kind === 'file' && contents.editorOf(tab) === 'image-preview'
+		? { document: null, resource: tab.input.resource, workspaceId }
+		: null;
+}
+
 /**
  * The file a tab saves: its own, or the file or new file on the right of a diff, while a tab of the
  * Workspace holds its text in a document that can write it; a new file's tab saves its own text, and a
