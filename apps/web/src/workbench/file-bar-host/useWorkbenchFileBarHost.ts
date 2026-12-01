@@ -28,6 +28,7 @@ import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
 import { useWorkbenchCommitMessages } from './useWorkbenchCommitMessages';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileEditors } from './useWorkbenchFileEditors';
+import { useWorkbenchFileLinks } from './useWorkbenchFileLinks';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
 import { useWorkbenchFileTabContents } from './useWorkbenchFileTabContents';
@@ -233,6 +234,12 @@ export function useWorkbenchFileBarHost({
 		[gitSession, gitSessions],
 	);
 	const openTerminalFile = useWorkbenchTerminalFileLinks({
+		actionScope: view.actionScope,
+		openFile: fileOverlay.openFile,
+		sessions,
+		workspaceId,
+	});
+	useWorkbenchFileLinks({
 		actionScope: view.actionScope,
 		openFile: fileOverlay.openFile,
 		sessions,

@@ -2,10 +2,11 @@
  * What `loadCodeEditor` resolves to: Monaco as `monaco-entry.ts` composes it, with the JSON
  * languages, the commit message's, the makefile's, VS Code's first lines and the search results'
  * declared, the editor theme following the document's and the editor zoom the page's from the first
- * load on, and the documents and views that show files in it, which load with the editor rather than
+ * load on, links to files going to the page's, and the documents and views that show files in it, which load with the editor rather than
  * in the main bundle. Kept apart from `monaco-entry.ts` so the modules it composes can take Monaco's
  * types from there without an import cycle.
  */
+import { codeEditorFileLinks, followCodeEditorFileLinks } from './code-editor-file-links';
 import { codeEditorFontZoom } from './code-editor-font-zoom';
 import { followCodeEditorFontZoom } from './followCodeEditorFontZoom';
 import { followCodeEditorTheme } from './followCodeEditorTheme';
@@ -23,6 +24,7 @@ registerFirstLines(languages);
 registerSearchResultLanguage(languages);
 followCodeEditorTheme(window, { editor });
 followCodeEditorFontZoom(codeEditorFontZoom, { editor });
+followCodeEditorFileLinks(codeEditorFileLinks, { editor });
 
 export { editor, languages, Uri };
 export { CodeEditorTextDocument } from './CodeEditorTextDocument';

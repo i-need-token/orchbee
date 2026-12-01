@@ -27,6 +27,7 @@ export {
 	writeCodeEditorDisplay,
 	type CodeEditorDisplayStorage,
 } from './code-editor-display-storage';
+export { codeEditorFileLinks, type CodeEditorFileLink } from './code-editor-file-links';
 export { codeEditorFontZoom } from './code-editor-font-zoom';
 export {
 	CodeEditorHeldTextSchema,
