@@ -66,9 +66,10 @@ export function useSourceControlModel({
 		};
 		memories.delete(workspaceId);
 		memories.set(workspaceId, memory);
-		for (const remembered of memories.keys()) {
+		for (const [remembered, { inputs }] of memories) {
 			if (memories.size <= REMEMBERED_WORKSPACES) break;
 			memories.delete(remembered);
+			inputs.release();
 		}
 		const built = new SourceControlModel({
 			compareNames: fileNameComparer(locale),
@@ -89,6 +90,12 @@ export function useSourceControlModel({
 			built.dispose();
 		};
 	}, [locale, memories, session, settings, statusText, storage]);
+	React.useEffect(
+		() => () => {
+			for (const { inputs } of memories.values()) inputs.release();
+		},
+		[memories],
+	);
 	const state = React.useSyncExternalStore(
 		model === null ? subscribeToNothing : model.subscribe,
 		() => model?.state ?? null,

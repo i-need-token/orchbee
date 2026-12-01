@@ -9,6 +9,7 @@ import * as React from 'react';
 import { loadCodeEditor } from '../../../code-editor';
 import type { ScmCommitInput } from '../../model/ScmCommitInput';
 import { SCM_INPUT_FIND_KEYS } from './constants/scm-input-find-keys';
+import { scmInputTextModel } from './utils/scmInputTextModel';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 type InputEditor = ReturnType<CodeEditorRuntime['editor']['create']>;
@@ -124,8 +125,9 @@ interface ScmInputEditor {
 }
 
 /**
- * One repository's commit input in Monaco, as VS Code's `SCMInputWidget`: the text model follows the
- * input's message both ways, and the editor reports its content height so the row grows with it.
+ * One repository's commit input in Monaco, as VS Code's `SCMInputWidget`: the text follows the
+ * input's message both ways and keeps its undo history while the editor is away, and the editor
+ * reports its content height so the row grows with it.
  * `Mod+Enter` accepts the message. Escape first hides the validation message, then leaves Monaco to
  * cancel a selection, and otherwise clears the message; it never leaves the input. Up at the start
  * and Down at the end walk the message history, and Alt+Up and Alt+Down walk it from anywhere. The
@@ -192,7 +194,7 @@ export function useScmInputEditor({
 		// Monaco's theme variables apply under `.monaco-editor`, which its widgets need wherever they render.
 		overflow.classList.add('monaco-editor', overflowClass);
 		ownerDocument.body.append(overflow);
-		const model = runtime.editor.createModel(input.value, 'plaintext');
+		const model = scmInputTextModel(runtime, input);
 		setMessage(input.value);
 		const created = runtime.editor.create(element, {
 			...INPUT_EDITOR_OPTIONS,
@@ -215,24 +217,15 @@ export function useScmInputEditor({
 				if (event.contentHeightChanged) measure();
 			}),
 			model.onDidChangeContent(() => {
-				const value = model.getValue();
-				input.type(value);
-				setMessage(value);
+				setMessage(model.getValue());
 				setDismissed(false);
 			}),
 			created.onDidChangeCursorPosition(() => setDismissed(false)),
 			created.onDidFocusEditorText(() => setFocused(true)),
 			created.onDidBlurEditorText(() => setFocused(false)),
 		];
+		// The text has taken the change by now.
 		const unsubscribe = input.subscribe((change) => {
-			const { value } = input;
-			if (model.getValue() === value) return;
-			model.pushStackElement();
-			model.pushEditOperations(
-				null,
-				[{ range: model.getFullModelRange(), text: value }],
-				() => null,
-			);
 			const range = model.getFullModelRange();
 			const position =
 				change === 'history-previous' ? range.getStartPosition() : range.getEndPosition();
@@ -299,7 +292,6 @@ export function useScmInputEditor({
 			for (const subscription of subscriptions) subscription.dispose();
 			input.selections = created.getSelections();
 			created.dispose();
-			model.dispose();
 			overflow.remove();
 		};
 	}, [

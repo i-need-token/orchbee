@@ -39,6 +39,7 @@ export class ScmCommitInput {
 	#cursor = 0;
 	readonly #listeners = new Set<(change: ScmCommitInputChange) => void>();
 	readonly #onChange: () => void;
+	readonly #releases = new Set<() => void>();
 	#template = NO_TEMPLATE;
 	#value = '';
 
@@ -71,7 +72,19 @@ export class ScmCommitInput {
 		return [...this.#history];
 	}
 
-	/** Hears each change made other than by typing, which the shown editor applies. */
+	/** Runs `release` once nothing will show the input again, for what its editors left with it. */
+	onRelease(release: () => void): void {
+		this.#releases.add(release);
+	}
+
+	/** Lets go of what its editors left with it. */
+	release(): void {
+		const releases = [...this.#releases];
+		this.#releases.clear();
+		for (const release of releases) release();
+	}
+
+	/** Hears each change made other than by typing, which the editor's text takes. */
 	subscribe(listener: (change: ScmCommitInputChange) => void): () => void {
 		this.#listeners.add(listener);
 		return () => {

@@ -50,6 +50,11 @@ export class ScmCommitInputs {
 		writeSourceControlCommitInputs(this.#storage, this.#workspaceId, inputs);
 	}
 
+	/** Lets go of what the inputs' editors left with them, such as their undo histories. */
+	release(): void {
+		for (const input of this.#inputs.values()) input.release();
+	}
+
 	#onChange(repository: string): void {
 		this.#changed.add(repository);
 		if (this.#timer !== null) clearTimeout(this.#timer);
