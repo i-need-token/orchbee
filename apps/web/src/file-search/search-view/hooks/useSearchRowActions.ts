@@ -5,7 +5,7 @@ import {
 	type ActionResult,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileSearchMessages, workbenchMessages } from '@orchbee/i18n';
+import { fileExplorerMessages, fileSearchMessages, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
 import { FILE_SEARCH_ACTION_IDS, type FileSearchRowInput } from '../../../file-search-actions';
@@ -20,6 +20,7 @@ import type { VirtualTreeModel, VirtualTreeRow } from '../../../virtual-tree';
 import { searchFileTypeGlob, searchFolderIncludes } from '../../model';
 import type { TextSearchFileResult, TextSearchState } from '../../text-search';
 import type { SearchTreeItem } from '../types/search-tree-item';
+import type { SearchViewTerminalPaths, SearchViewTerminals } from '../types/search-view-ports';
 import { searchResultsText, searchRowText } from '../utils/search-copy-text';
 import { searchCommandRow } from '../utils/searchCommandRow';
 import { searchOperatedKeys } from '../utils/searchOperatedKeys';
@@ -69,6 +70,7 @@ interface SearchRowActionsOptions {
 	/** The Workspace's path rules; null before the search told them. */
 	readonly rules: FilePathRules | null;
 	readonly state: TextSearchState | null;
+	readonly terminals: SearchViewTerminals;
 }
 
 /** The path a row stands for, which a match and VS Code's Other files have none of. */
@@ -117,7 +119,8 @@ async function copyText(text: string): Promise<ActionResult<void>> {
  * folders when the row is part of a larger selection, and Expand Recursively on a folder. Exclude and
  * Include File Type and Reveal in Explorer View act on a file, the last in the Workspace's root only,
  * and Add Cursors at Search Results on a file or a match, which opens the file with a cursor at each
- * of its matches.
+ * of its matches. Orchbee's Insert Path into Terminal acts on a file, or on the files of the selection
+ * that holds it, as the Explorer's does.
  */
 export function useSearchRowActions({
 	actions,
@@ -128,6 +131,7 @@ export function useSearchRowActions({
 	revealInExplorer,
 	rules,
 	state,
+	terminals,
 }: SearchRowActionsOptions): void {
 	// VS Code's Copy copies the menu's row, and for its key the first selected one.
 	const copy = useMemoizedFn((row: SearchRow, input: FileSearchRowInput): SearchRowResult => {
@@ -185,6 +189,17 @@ export function useSearchRowActions({
 			root !== null &&
 			isFilePathWithin(item.file.path, root, rules)
 		);
+	});
+	/** The paths of the files `row`'s command acts on, in the results' order; null for another row. */
+	const terminalPaths = useMemoizedFn((row: SearchRow | null): SearchViewTerminalPaths | null => {
+		if (row?.element.kind !== 'file' || model === null || state === null || rules === null) {
+			return null;
+		}
+		const keys = searchOperatedKeys(model, row.key);
+		const paths = [...searchTreeOrder(state.groups)].flatMap(({ item, key }) =>
+			item.kind === 'file' && keys.has(key) ? [item.file.path] : [],
+		);
+		return { paths, platform: rules.os === 'windows' ? 'windows' : 'posix' };
 	});
 	const reveal = useMemoizedFn(({ element }: SearchRow): SearchRowResult => {
 		if (element.kind !== 'file') return GONE;
@@ -245,6 +260,29 @@ export function useSearchRowActions({
 			register('revealInExplorer', isInExplorer, reveal),
 			// VS Code parity: addCursorsAtSearchResults.
 			register('addCursors', ({ kind }) => kind === 'file' || kind === 'match', addCursors),
+			actions.runtime.register(
+				actions.scope,
+				defineAction({
+					category: CATEGORY,
+					execution: EXECUTION,
+					getAvailability: (_context, input) => {
+						const paths = terminalPaths(searchCommandRow(currentModel(), input));
+						return paths === null ? HIDDEN : terminals.insertPathsAvailability(paths);
+					},
+					getDiscoveryAvailability: () => HIDDEN,
+					handler: {
+						execute: (context, input) => {
+							const paths = terminalPaths(searchCommandRow(currentModel(), input));
+							if (paths === null) return GONE;
+							context.markCommitted();
+							return terminals.insertPaths(context, paths);
+						},
+					},
+					id: FILE_SEARCH_ACTION_IDS.insertPaths,
+					input: searchRowInput,
+					title: fileExplorerMessages.insertPaths,
+				}),
+			),
 		];
 		return () => {
 			for (const registration of registrations) registration.dispose();
@@ -264,5 +302,7 @@ export function useSearchRowActions({
 		isInExplorer,
 		restrict,
 		reveal,
+		terminalPaths,
+		terminals,
 	]);
 }

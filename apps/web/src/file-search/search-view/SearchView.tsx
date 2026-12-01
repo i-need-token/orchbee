@@ -45,6 +45,7 @@ import type {
 	SearchViewEditors,
 	SearchViewNotifications,
 	SearchViewQuestions,
+	SearchViewTerminals,
 } from './types/search-view-ports';
 import { searchReplaceState } from './utils/searchReplaceState';
 import styles from './SearchView.module.css';
@@ -85,6 +86,8 @@ export interface SearchViewProps {
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** Whether the File Bar shows the view, which a search that follows the root waits for. */
 	readonly shown: boolean;
+	/** The current terminal, which takes the paths of found files. */
+	readonly terminals: SearchViewTerminals;
 	/** The window's Search view, which keeps what it shows while the File Bar hides it. */
 	readonly views: SearchViews;
 }
@@ -126,6 +129,7 @@ export function SearchView({
 	session,
 	shortcutLabelForAction,
 	shown,
+	terminals,
 	views,
 }: SearchViewProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -202,6 +206,7 @@ export function SearchView({
 		revealInExplorer,
 		rules,
 		state,
+		terminals,
 	});
 	const menu = useSearchMenu({
 		actions,

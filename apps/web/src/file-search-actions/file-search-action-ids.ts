@@ -15,6 +15,7 @@ export const FILE_SEARCH_ACTION_IDS = {
 	excludeFolder: 'file-search.folder.exclude',
 	expandRecursively: 'file-search.folder.expand-recursively',
 	includeFileType: 'file-search.file-type.include',
+	insertPaths: 'file-search.paths.insert',
 	replace: 'file-search.match.replace',
 	replaceAll: 'file-search.results.replace-all',
 	replaceAllInFile: 'file-search.file.replace-all',
@@ -40,6 +41,7 @@ export interface FileSearchActionCatalog {
 	readonly [FILE_SEARCH_ACTION_IDS.excludeFolder]: ActionSignature<FileSearchRowInput>;
 	readonly [FILE_SEARCH_ACTION_IDS.expandRecursively]: ActionSignature<FileSearchRowInput>;
 	readonly [FILE_SEARCH_ACTION_IDS.includeFileType]: ActionSignature<FileSearchRowInput>;
+	readonly [FILE_SEARCH_ACTION_IDS.insertPaths]: ActionSignature<FileSearchRowInput>;
 	readonly [FILE_SEARCH_ACTION_IDS.replace]: ActionSignature<FileSearchRowInput>;
 	readonly [FILE_SEARCH_ACTION_IDS.replaceAll]: ActionSignature<void>;
 	readonly [FILE_SEARCH_ACTION_IDS.replaceAllInFile]: ActionSignature<FileSearchRowInput>;

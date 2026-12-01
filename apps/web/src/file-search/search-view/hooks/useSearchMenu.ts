@@ -1,5 +1,5 @@
 import type { ActionExecution, ActionInvocationSource } from '@orchbee/actions';
-import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { fileExplorerMessages, fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { RefObject } from 'react';
 
 import { FILE_SEARCH_ACTION_IDS } from '../../../file-search-actions';
@@ -13,7 +13,7 @@ import {
 import type { SearchTreeItem } from '../types/search-tree-item';
 import type { SearchActions } from './useSearchActions';
 
-/** VS Code's results menu by its groups: the commands Orchbee offers of each. */
+/** VS Code's results menu by its groups: the commands Orchbee offers of each, and last its own. */
 const SEARCH_MENU = [
 	[
 		{ id: FILE_SEARCH_ACTION_IDS.replace, title: fileSearchMessages.viewReplace },
@@ -32,6 +32,7 @@ const SEARCH_MENU = [
 		{ id: FILE_SEARCH_ACTION_IDS.copyAll, title: fileSearchMessages.copyAll },
 	],
 	[{ id: FILE_SEARCH_ACTION_IDS.revealInExplorer, title: fileSearchMessages.revealInExplorer }],
+	[{ id: FILE_SEARCH_ACTION_IDS.insertPaths, title: fileExplorerMessages.insertPaths }],
 ] as const;
 
 /** Runs an Action chosen from the menu and says its refusal or failure. */

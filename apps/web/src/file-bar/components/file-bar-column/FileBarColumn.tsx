@@ -201,6 +201,7 @@ export function FileBarColumn({
 							session={session}
 							shortcutLabelForAction={shortcutLabelForAction}
 							shown={activeView === 'search'}
+							terminals={terminals}
 							views={searchViews}
 						/>
 					</div>

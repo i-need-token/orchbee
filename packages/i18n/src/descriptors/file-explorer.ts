@@ -21,11 +21,11 @@ export const fileExplorerMessages = defineMessages({
 	),
 	copyPath: message(
 		'fileExplorer.actions.copyPath',
-		'Explorer context menu command that copies the absolute paths of the selected files and folders to the clipboard, one per line, as VS Code names it.',
+		'Explorer context menu command that copies the absolute paths of the selected files and folders to the clipboard, one per line, and the file tab menu’s command that copies its file’s, as VS Code names it.',
 	),
 	copyRelativePath: message(
 		'fileExplorer.actions.copyRelativePath',
-		'Explorer context menu command that copies the paths of the selected files and folders below the folder the Explorer shows to the clipboard, one per line, as VS Code names it.',
+		'Explorer context menu command that copies the paths of the selected files and folders below the folder the Explorer shows to the clipboard, one per line, and the file tab menu’s command that copies its file’s, as VS Code names it.',
 	),
 	copyFailed: message(
 		'fileExplorer.copy.failed',
@@ -165,7 +165,7 @@ export const fileExplorerMessages = defineMessages({
 	),
 	insertPaths: message(
 		'fileExplorer.actions.insertPaths',
-		'Explorer context menu command, an Orchbee addition, that types the paths of the selected files and folders into the current terminal as dropping them there does.',
+		'Context menu command of the Explorer and of the Search view’s results, an Orchbee addition, that types the paths of the selected files and folders into the current terminal as dropping them there does.',
 	),
 	leaveConfirm: message(
 		'fileExplorer.leave.confirm',

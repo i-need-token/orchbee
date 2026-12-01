@@ -1,3 +1,6 @@
+import type { ActionAvailability, ActionExecutionContext, ActionResult } from '@orchbee/actions';
+import type { DroppedPathPlatform } from '@orchbee/terminal/dropped-paths';
+
 import type { FileSessionHold, FileUndoStack } from '../../../file-session';
 
 /** A question VS Code's Search asks in a modal dialog, with Cancel and its answers. */
@@ -57,6 +60,23 @@ export interface SearchViewFileOperations {
 	previews(workspaceId: string): SearchViewReplacePreviews;
 	/** A Workspace's undo stack for its files, which the Explorer's changes share. */
 	undo(workspaceId: string): FileUndoStack;
+}
+
+/** Paths of found files, typed into a terminal for the shell of the machine that holds them. */
+export interface SearchViewTerminalPaths {
+	readonly paths: readonly string[];
+	readonly platform: DroppedPathPlatform;
+}
+
+/** The current terminal, which Orchbee's Insert Path into Terminal types into. */
+export interface SearchViewTerminals {
+	/** Types the paths as a drop on the terminal does, which gives it the keys. */
+	readonly insertPaths: (
+		context: ActionExecutionContext,
+		paths: SearchViewTerminalPaths,
+	) => Promise<ActionResult<void>>;
+	/** Whether it takes the paths now; hidden while there is no current terminal. */
+	readonly insertPathsAvailability: (paths: SearchViewTerminalPaths) => ActionAvailability;
 }
 
 /** Where the Search view reports what VS Code would notify. */
