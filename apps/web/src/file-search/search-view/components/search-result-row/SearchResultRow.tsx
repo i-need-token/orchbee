@@ -169,7 +169,7 @@ function FileRow({
 		<span
 			className={styles['root']}
 			data-focused={focused ? '' : undefined}
-			data-git-color={git?.color}
+			data-git-color={git?.color ?? undefined}
 			data-selected={selected ? '' : undefined}
 			data-tree-hover={
 				git === null || git.tooltip === '' ? file.path : `${file.path} • ${git.tooltip}`

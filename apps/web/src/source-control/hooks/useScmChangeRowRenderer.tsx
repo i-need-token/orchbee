@@ -6,6 +6,7 @@ import type { ScmRowCommands } from '../actions/scmRowActions';
 import { ScmChangeRow } from '../components/scm-change-row/ScmChangeRow';
 import { ScmRowActions, type ScmRowAction } from '../components/scm-row-actions/ScmRowActions';
 import { SCM_GROUP_MESSAGES } from '../constants/scm-group-messages';
+import { SCM_INCOMING_MARKS } from '../constants/scm-incoming-marks';
 import { scmItemMenuTarget, scmRowMenus, type ScmRowCommand } from '../model/scm-menus';
 import { scmFileHighlights } from '../model/scm-navigation-text';
 import { SCM_STATUS_FACTS } from '../model/scm-resource';
@@ -15,6 +16,7 @@ import type { SourceControlModel, SourceControlState } from '../model/SourceCont
 import { scmRelativeFolder } from '../utils/scmRelativeFolder';
 import { selectedTreeElements } from '../utils/selectedTreeElements';
 import type { ScmControlItem } from './useScmControlRenderer';
+import { useScmIncomingPaths } from './useScmIncomingPaths';
 
 interface UseScmChangeRowRendererOptions {
 	readonly model: SourceControlModel | null;
@@ -44,6 +46,7 @@ export function useScmChangeRowRenderer({
 	state,
 }: UseScmChangeRowRendererOptions): ScmChangeRowRenderer {
 	const intl = useOrchbeeIntl();
+	const incomingPaths = useScmIncomingPaths(model?.session.git ?? null);
 	return React.useMemo(() => {
 		const mode = state?.view.mode ?? 'list';
 		const separator = state?.rules?.separator ?? '/';
@@ -77,9 +80,8 @@ export function useScmChangeRowRenderer({
 							highlights={{ description: [], name: highlights }}
 							icon={null}
 							label={intl.formatMessage(SCM_GROUP_MESSAGES[item.group])}
+							mark={null}
 							path={null}
-							status={null}
-							statusText=''
 							struckThrough={false}
 						/>
 					);
@@ -93,15 +95,26 @@ export function useScmChangeRowRenderer({
 							highlights={{ description: [], name: highlights }}
 							icon={null}
 							label={item.names.join(separator)}
+							mark={null}
 							path={item.path}
-							status={null}
-							statusText=''
 							struckThrough={false}
 						/>
 					);
 				case 'resource': {
 					const { path, status } = item.resource;
 					const folder = mode === 'list' ? scmRelativeFolder(path, item.repository, separator) : '';
+					const { color, letter, struckThrough } = SCM_STATUS_FACTS[status];
+					const changed = { color, letters: letter, text: model.statusText(status) };
+					const incoming = incomingPaths.get(path);
+					const upstream = incoming === undefined ? null : SCM_INCOMING_MARKS[incoming];
+					const mark =
+						upstream === null
+							? changed
+							: {
+									color,
+									letters: `${upstream.letter}, ${letter}`,
+									text: `${intl.formatMessage(upstream.tooltip)} • ${changed.text}`,
+								};
 					return (
 						<ScmChangeRow
 							actions={buttons}
@@ -111,14 +124,13 @@ export function useScmChangeRowRenderer({
 							highlights={scmFileHighlights({ highlightedLabel, highlights }, item.name, folder)}
 							icon={{ name: item.name, path }}
 							label={item.name}
+							mark={mark}
 							path={path}
-							status={status}
-							statusText={model.statusText(status)}
-							struckThrough={SCM_STATUS_FACTS[status].struckThrough}
+							struckThrough={struckThrough}
 						/>
 					);
 				}
 			}
 		};
-	}, [intl, model, renderControl, renderRepository, rowCommands, state]);
+	}, [incomingPaths, intl, model, renderControl, renderRepository, rowCommands, state]);
 }

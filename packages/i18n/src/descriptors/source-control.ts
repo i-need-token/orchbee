@@ -644,6 +644,22 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.actions.ignore',
 		'Action that adds changed files to their repository’s .gitignore, as VS Code’s Add to .gitignore.',
 	),
+	incomingAdded: message(
+		'sourceControl.incoming.added',
+		'Hover text of the ↓A mark of a file its upstream added since the branch left it.',
+	),
+	incomingDeleted: message(
+		'sourceControl.incoming.deleted',
+		'Hover text of the ↓D mark of a file its upstream deleted since the branch left it.',
+	),
+	incomingModified: message(
+		'sourceControl.incoming.modified',
+		'Hover text of the ↓M mark of a file its upstream changed since the branch left it.',
+	),
+	incomingRenamed: message(
+		'sourceControl.incoming.renamed',
+		'Hover text of the ↓R mark of a file its upstream renamed since the branch left it.',
+	),
 	inputPlaceholder: message(
 		'sourceControl.input.placeholder',
 		"Placeholder of a repository's commit input, as VS Code words it; key is the Accept Input shortcut, branch the current branch or commit.",

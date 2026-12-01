@@ -1,6 +1,7 @@
 //! Status reads every kind of change a repository can hold, in Git's order, counts each in the
 //! group VS Code shows it in, and stops at its entry limit. It reads the submodules declared beside
-//! it, and answers for no repository but the working tree's own.
+//! it and where an upstream ahead of the branch is, and answers for no repository but the working
+//! tree's own.
 
 use super::{
     super::{
@@ -133,6 +134,33 @@ fn status_reads_the_submodules_inside_the_working_tree_and_the_first_ones_checke
         names.iter().map(|name| path(name)).collect::<Vec<_>>()
     );
     assert_eq!(snapshot.submodules.opening, [path("libs/1")]);
+}
+
+#[test]
+fn status_reads_where_the_upstream_is_while_the_branch_lacks_its_commits() {
+    let fixture = Fixture::new();
+    fixture.repository("repo");
+    fixture.git("repo", &["commit", "-q", "--allow-empty", "-m", "one"]);
+    fixture.git("repo", &["branch", "other"]);
+    fixture.git("repo", &["branch", "-q", "--set-upstream-to=other"]);
+    let found = fixture.found("repo");
+    let upstream = || {
+        status(&found, 100, &fixture.limits(), &fixture.output)
+            .unwrap()
+            .upstream
+            .unwrap()
+    };
+    assert_eq!(
+        (upstream().divergence, upstream().commit),
+        (Some((0, 0)), None)
+    );
+
+    fixture.git("repo", &["checkout", "-q", "other"]);
+    fixture.git("repo", &["commit", "-q", "--allow-empty", "-m", "two"]);
+    fixture.git("repo", &["checkout", "-q", "main"]);
+    let ahead = upstream();
+    assert_eq!(ahead.divergence, Some((0, 1)));
+    assert_eq!(ahead.commit, Some(fixture.commit_of("repo", "other")));
 }
 
 #[test]

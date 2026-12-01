@@ -9,8 +9,10 @@ import {
 } from '../../file-session';
 import {
 	scmFileDecorations,
+	scmIncomingChangesOf,
 	scmWorkspaceOf,
 	type ScmFileDecoration,
+	type ScmIncomingStatus,
 	type ScmRepositoryState,
 } from '../../source-control';
 
@@ -20,6 +22,8 @@ export interface ExplorerGitDecoration {
 	readonly descendant: ScmFileDecoration | null;
 	/** Git ignores the path, which grays its name. */
 	readonly ignored: boolean;
+	/** What the branch's upstream did to the path since the branch left it. */
+	readonly incoming: ScmIncomingStatus | null;
 	/** The row's own change. */
 	readonly own: ScmFileDecoration | null;
 }
@@ -30,7 +34,12 @@ interface DecoratedRepository {
 	readonly submodules: readonly string[];
 }
 
-const UNDECORATED: ExplorerGitDecoration = { descendant: null, ignored: false, own: null };
+const UNDECORATED: ExplorerGitDecoration = {
+	descendant: null,
+	ignored: false,
+	incoming: null,
+	own: null,
+};
 
 /** How long VS Code's Git extension gathers the paths it shows before it asks which are ignored. */
 const IGNORE_CHECK_DELAY = 500;
@@ -74,7 +83,7 @@ function firstAtOrAfter(orders: readonly string[], order: string): number {
  * Control's status, which the Source Control view shares, and a folder takes the color of the first
  * change below it in VS Code's path order, apart from a deletion, which stays on its own path. Each
  * status builds the table once, and a folder finds its change by a binary search rather than a walk
- * over what lies below it.
+ * over what lies below it. What an upstream changed marks only its own paths.
  *
  * Which paths Git ignores, it asks only for the rows that show, as VS Code asks for the paths it
  * draws: it gathers them until none has come for 500 ms, then asks each path's innermost repository
@@ -99,6 +108,9 @@ export class ExplorerGitDecorations {
 	#decorated: readonly DecoratedRepository[] = [];
 	/** Git's answer for each path asked about, as the row spells it. */
 	readonly #ignored = new Map<string, boolean>();
+	/** What the upstreams did to each path they changed, by its key. */
+	#incoming: ReadonlyMap<string, ScmIncomingStatus> = new Map();
+	readonly #incomingChanges: ReturnType<typeof scmIncomingChangesOf>;
 	/** Each changed path's decoration by its key. */
 	#own: ReadonlyMap<string, ScmFileDecoration> = new Map();
 	/** Shown paths waiting to be asked about. */
@@ -110,11 +122,13 @@ export class ExplorerGitDecorations {
 	readonly #shown = new Map<string, number>();
 	#timer: ReturnType<typeof setTimeout> | null = null;
 	readonly #unobserve: () => void;
+	readonly #unsubscribeIncoming: () => void;
 	readonly #unsubscribeRoot: () => void;
 	#version = 0;
 
 	constructor(session: FileWorkspaceSession) {
 		this.#git = session.git;
+		this.#incomingChanges = scmIncomingChangesOf(session.git);
 		const workspace = scmWorkspaceOf(session.git);
 		const follow = (): void => {
 			const { repositories, summary } = workspace.state;
@@ -124,6 +138,7 @@ export class ExplorerGitDecorations {
 			this.#onStatus(repositories);
 		};
 		this.#unobserve = workspace.observe(follow, { status: true });
+		this.#unsubscribeIncoming = this.#incomingChanges.subscribe(() => this.#onIncoming());
 		this.#unsubscribeRoot = session.subscribe((event) => this.#onRoot(event));
 		follow();
 	}
@@ -148,8 +163,9 @@ export class ExplorerGitDecorations {
 		const own = this.#own.get(key) ?? null;
 		const descendant = directory ? this.#descendantOf(key, rules) : null;
 		const ignored = this.#ignored.get(path) === true;
-		if (own === null && descendant === null && !ignored) return UNDECORATED;
-		return { descendant, ignored, own };
+		const incoming = this.#incoming.get(key) ?? null;
+		if (own === null && descendant === null && incoming === null && !ignored) return UNDECORATED;
+		return { descendant, ignored, incoming, own };
 	}
 
 	/**
@@ -173,6 +189,7 @@ export class ExplorerGitDecorations {
 		if (this.#disposed) return;
 		this.#disposed = true;
 		this.#unobserve();
+		this.#unsubscribeIncoming();
 		this.#unsubscribeRoot();
 		this.#abortChecks();
 		if (this.#timer !== null) clearTimeout(this.#timer);
@@ -212,6 +229,17 @@ export class ExplorerGitDecorations {
 		this.#build();
 	}
 
+	#onIncoming(): void {
+		const rules = this.#rules;
+		if (rules === null) return;
+		const incoming = new Map<string, ScmIncomingStatus>();
+		for (const [path, status] of this.#incomingChanges.paths) {
+			incoming.set(filePathKey(path, rules), status);
+		}
+		this.#incoming = incoming;
+		this.#publish();
+	}
+
 	/** A repository that opens or closes changes which repository answers for a path. */
 	#onRepositories(paths: readonly string[]): void {
 		const sorted = [...paths].sort((one, other) => other.length - one.length);
@@ -249,6 +277,7 @@ export class ExplorerGitDecorations {
 		}
 		this.#rules = rules;
 		this.#build();
+		this.#onIncoming();
 		this.#schedule();
 	}
 

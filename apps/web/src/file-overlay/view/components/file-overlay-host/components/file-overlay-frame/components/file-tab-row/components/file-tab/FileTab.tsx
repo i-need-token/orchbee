@@ -185,7 +185,7 @@ export function FileTab({
 						className={styles['tab']}
 						data-active={active ? '' : undefined}
 						data-deleted={deleted ? '' : undefined}
-						data-git-color={git?.color}
+						data-git-color={git?.color ?? undefined}
 						data-preview={preview ? '' : undefined}
 						data-selected={selected ? '' : undefined}
 						data-slot='file-tab'

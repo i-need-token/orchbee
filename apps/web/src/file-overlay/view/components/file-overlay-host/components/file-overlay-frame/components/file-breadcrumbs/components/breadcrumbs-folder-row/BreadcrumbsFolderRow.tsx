@@ -37,7 +37,7 @@ export function BreadcrumbsFolderRow({
 	return (
 		<span
 			className={styles['root']}
-			data-git-color={git?.color}
+			data-git-color={git?.color ?? undefined}
 			data-tree-hover={git === null || git.tooltip === '' ? path : `${path} • ${git.tooltip}`}
 		>
 			{directory ? null : <FileIcon name={name} path={path} />}

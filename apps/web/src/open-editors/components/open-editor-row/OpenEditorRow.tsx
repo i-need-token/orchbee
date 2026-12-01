@@ -77,7 +77,7 @@ export function OpenEditorRow({
 			className={styles['root']}
 			data-deleted={deleted ? '' : undefined}
 			data-focused={focused ? '' : undefined}
-			data-git-color={git?.color}
+			data-git-color={git?.color ?? undefined}
 			data-preview={preview ? '' : undefined}
 			data-sticky={sticky ? '' : undefined}
 			data-unsaved={unsaved ? '' : undefined}

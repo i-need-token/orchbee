@@ -12,7 +12,6 @@ export type {
 	FileOverlayFileChanges,
 	FileOverlayFolders,
 	FileOverlayFrameDrop,
-	FileOverlayGitDecoration,
 	FileOverlayGitDecorations,
 	FileOverlayHandle,
 	FileOverlayMarkdownLinks,

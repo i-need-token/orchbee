@@ -77,7 +77,6 @@ export type {
 	FileOverlayEditorHost,
 	FileOverlayFileChanges,
 	FileOverlayFrameDrop,
-	FileOverlayGitDecoration,
 	FileOverlayGitDecorations,
 	FileOverlayHandle,
 	FileOverlayMarkdownLinks,

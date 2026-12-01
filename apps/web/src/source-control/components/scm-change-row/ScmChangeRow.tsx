@@ -3,8 +3,16 @@ import type { ReactNode } from 'react';
 
 import { VirtualTreeLabel } from '../../../virtual-tree';
 import type { ScmFileHighlights } from '../../model/scm-navigation-text';
-import { SCM_STATUS_FACTS, type ScmResourceStatus } from '../../model/scm-resource';
+import type { ScmStatusColor } from '../../model/scm-resource';
 import styles from './ScmChangeRow.module.css';
+
+/** The letters at a file's far end. */
+interface ScmChangeMark {
+	readonly color: ScmStatusColor;
+	readonly letters: string;
+	/** What the letters stand for, which the row's hover says after the path. */
+	readonly text: string;
+}
 
 interface ScmChangeRowProps {
 	/** The row's text: a group's name, a folder's compact path, or a file's name. */
@@ -19,9 +27,8 @@ interface ScmChangeRowProps {
 	readonly count: string | null;
 	/** The file whose icon the row starts with; null on rows without one. */
 	readonly icon: { readonly name: string; readonly path: string } | null;
-	/** A file's status, which its hover says after its path as `statusText`; null on other rows. */
-	readonly status: ScmResourceStatus | null;
-	readonly statusText: string;
+	/** A file's status; null on other rows. */
+	readonly mark: ScmChangeMark | null;
 	/** Whether the name is struck through, as a deleted file's is among the changes. */
 	readonly struckThrough: boolean;
 	/** Whether the row holds the tree's focus, which shows its buttons as a hover does. */
@@ -32,8 +39,8 @@ interface ScmChangeRowProps {
 
 /**
  * One row of the Changes or of a commit's: a group with its count, a folder in tree view, or a file
- * with its icon, its folder in list view and its status letter, colored as VS Code colors only the
- * letter. Its buttons take the room before the count or letter while the row is hovered or focused.
+ * with its icon, its folder in list view and its status letters, colored as VS Code colors only the
+ * letters. Its buttons take the room before the count or letters while the row is hovered or focused.
  */
 export function ScmChangeRow({
 	actions,
@@ -43,17 +50,15 @@ export function ScmChangeRow({
 	highlights,
 	icon,
 	label,
+	mark,
 	path,
-	status,
-	statusText,
 	struckThrough,
 }: ScmChangeRowProps): ReactNode {
-	const facts = status === null ? null : SCM_STATUS_FACTS[status];
 	return (
 		<span
 			className={styles['root']}
 			data-focused={focused ? '' : undefined}
-			data-tree-hover={path === null || status === null ? path : `${path} • ${statusText}`}
+			data-tree-hover={path === null || mark === null ? path : `${path} • ${mark.text}`}
 		>
 			{icon === null ? null : <FileIcon name={icon.name} path={icon.path} />}
 			<span className={styles['name']} data-struck-through={struckThrough ? '' : undefined}>
@@ -66,14 +71,14 @@ export function ScmChangeRow({
 			)}
 			<span className={styles['actions']}>{actions}</span>
 			{count === null ? null : <span className={styles['count']}>{count}</span>}
-			{facts === null ? null : (
+			{mark === null ? null : (
 				<span
-					aria-label={statusText}
-					className={styles['letter']}
-					data-git-color={facts.color}
+					aria-label={mark.text}
+					className={styles['mark']}
+					data-git-color={mark.color}
 					role='img'
 				>
-					{facts.letter}
+					{mark.letters}
 				</span>
 			)}
 		</span>

@@ -34,7 +34,7 @@ function button(
 			stale: false,
 			submodules: null,
 			truncated: false,
-			upstream: { ahead: 0, behind: 0, name: 'origin/main' },
+			upstream: { ahead: 0, behind: 0, commit: null, name: 'origin/main' },
 			warm: true,
 			...summary,
 			counts: { index: 0, merge: 0, untracked: 0, workingTree: 0, ...summary.counts },
@@ -105,15 +105,21 @@ describe('scmActionButton', () => {
 		expect(describeButton(button({ upstream: null }, { syncing: true }))).toBe(
 			'disabled | syncing | publish | publishing',
 		);
-		expect(describeButton(button({ upstream: { ahead: 2, behind: 1, name: 'origin/main' } }))).toBe(
-			'enabled | sync | sync 1↓ 2↑ | sync',
-		);
 		expect(
-			button({ upstream: { ahead: 2, behind: 0, name: 'origin/main' } })?.primary.tooltip,
+			describeButton(
+				button({ upstream: { ahead: 2, behind: 1, commit: null, name: 'origin/main' } }),
+			),
+		).toBe('enabled | sync | sync 1↓ 2↑ | sync');
+		expect(
+			button({ upstream: { ahead: 2, behind: 0, commit: null, name: 'origin/main' } })?.primary
+				.tooltip,
 		).toEqual({ kind: 'sync', tooltip: { ahead: 2, kind: 'push', upstream: 'origin/main' } });
 		expect(
 			describeButton(
-				button({ upstream: { ahead: 0, behind: 3, name: 'origin/main' } }, { syncing: true }),
+				button(
+					{ upstream: { ahead: 0, behind: 3, commit: null, name: 'origin/main' } },
+					{ syncing: true },
+				),
 			),
 		).toBe('disabled | syncing | sync 3↓ 0↑ | syncing');
 		// Changes to commit come first; an even branch falls back to a disabled Commit.

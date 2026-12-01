@@ -361,8 +361,10 @@ const scmRepositorySchema = z
 			.strictObject({
 				ahead: safeIntegerSchema,
 				behind: safeIntegerSchema,
+				commit: commitSchema.optional(),
 				name: textSchema(MAXIMUM_NAME_BYTES, 1),
 			})
+			.transform(({ commit, ...upstream }) => ({ ...upstream, commit: commit ?? null }))
 			.optional(),
 		warm: z.boolean(),
 	})

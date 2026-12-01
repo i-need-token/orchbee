@@ -416,8 +416,9 @@ export interface FileOverlayChanges {
 export interface FileOverlayGitDecoration {
 	/** Whether a dot, which stands for changes below a folder, takes the letter's place. */
 	readonly below: boolean;
-	/** The color of the name and letter: one of VS Code's `gitDecoration` colors. */
+	/** The color of the name and letter: one of VS Code's `gitDecoration` colors, or null for none. */
 	readonly color:
+		| null
 		| 'added'
 		| 'conflicting'
 		| 'deleted'
@@ -428,9 +429,9 @@ export interface FileOverlayGitDecoration {
 		| 'stage-modified'
 		| 'submodule'
 		| 'untracked';
-	/** Empty for a file Git ignores, and with the dot. */
+	/** The letters, joined; empty for a file Git ignores, and with the dot. */
 	readonly letter: string;
-	/** What the letter or the dot stands for; empty for a file Git ignores. */
+	/** What the letters or the dot stand for; empty for a file Git ignores. */
 	readonly tooltip: string;
 }
 

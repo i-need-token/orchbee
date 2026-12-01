@@ -54,6 +54,8 @@ export interface GitRepositorySummary {
 	readonly upstream: {
 		readonly ahead: number;
 		readonly behind: number;
+		/** The commit it is at, while the branch lacks some of its commits; null otherwise. */
+		readonly commit: string | null;
 		readonly name: string;
 	} | null;
 	/** A status of it was read, so its head, counts and status pages hold. */

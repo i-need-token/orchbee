@@ -3,7 +3,7 @@
 //! operation in progress, which Git records only as files in the repository's Git directory.
 
 use super::{
-    command::Access,
+    command::{self, Access},
     discovery::{self, Found},
     errors::{Classifier, GitError, GitErrorCode},
     gitmodules::{self, Submodules},
@@ -34,6 +34,8 @@ pub(super) struct Head {
 pub(super) struct Upstream {
     pub(super) name: String,
     pub(super) divergence: Option<(u64, u64)>,
+    /// The commit it is at, which is read only where HEAD lacks some of its commits.
+    pub(super) commit: Option<String>,
 }
 
 /// The entries in each Source Control group, as VS Code groups porcelain letters.
@@ -96,6 +98,10 @@ pub(super) fn status(
     let upstream = branch.upstream.map(|name| Upstream {
         name,
         divergence: branch.divergence,
+        commit: branch
+            .divergence
+            .filter(|(_, behind)| *behind > 0)
+            .and_then(|_| upstream_commit(repository, limits, output)),
     });
     Ok(Snapshot {
         head,
@@ -106,6 +112,21 @@ pub(super) fn status(
         truncated: status.truncated,
         submodules: gitmodules::read(&repository.toplevel),
     })
+}
+
+/// The commit the branch that HEAD tracks is at.
+fn upstream_commit(
+    repository: &Found,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Option<String> {
+    let mut command = repository.command(Access::Read, None);
+    command.args(["rev-parse", "--verify", "--quiet", "@{upstream}^{commit}"]);
+    let ran = runner::run(command, Vec::new(), limits, output)
+        .and_then(|ran| ran.checked(Classifier::General))
+        .ok()?;
+    let commit = String::from_utf8_lossy(&ran.stdout).trim().to_owned();
+    command::is_object_name(&commit).then_some(commit)
 }
 
 /// VS Code's grouping: an unmerged pair is a merge change and nothing else; otherwise the index

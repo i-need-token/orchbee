@@ -257,6 +257,10 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.group.index': '暂存的更改',
 	'sourceControl.group.merge': '合并更改',
 	'sourceControl.group.workingTree': '更改',
+	'sourceControl.incoming.added': '传入更改(已添加)',
+	'sourceControl.incoming.deleted': '传入更改(已删除)',
+	'sourceControl.incoming.modified': '传入更改(已修改)',
+	'sourceControl.incoming.renamed': '传入更改(已重命名)',
 	'sourceControl.input.placeholder': '消息({key} 在“{branch}”提交)',
 	'sourceControl.input.placeholderNoBranch': '消息({key} 待提交)',
 	'sourceControl.input.rebaseMessage':

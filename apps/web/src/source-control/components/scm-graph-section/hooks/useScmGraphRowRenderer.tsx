@@ -11,7 +11,7 @@ import { SCM_GRAPH_ACTION_IDS } from '../../../actions/scm-graph-action-ids';
 import { SCM_STATUS_MESSAGES } from '../../../constants/scm-status-messages';
 import { scmGraphSubject } from '../../../graph/scm-graph-row-text';
 import type { ScmGraphEntry, ScmGraphItem } from '../../../graph/scm-graph-tree';
-import type { ScmResourceStatus } from '../../../model/scm-resource';
+import { SCM_STATUS_FACTS, type ScmResourceStatus } from '../../../model/scm-resource';
 import type { ScmViewMode } from '../../../model/scm-view-state';
 import { scmRelativeFolder } from '../../../utils/scmRelativeFolder';
 import { ScmChangeRow } from '../../scm-change-row/ScmChangeRow';
@@ -97,9 +97,8 @@ export function useScmGraphRowRenderer({
 							highlights={{ description: [], name: highlights }}
 							icon={null}
 							label={element.names.join(separator)}
+							mark={null}
 							path={element.path}
-							status={null}
-							statusText=''
 							struckThrough={false}
 						/>
 					);
@@ -127,9 +126,12 @@ export function useScmGraphRowRenderer({
 							highlights={{ description: [], name: highlights }}
 							icon={{ name, path }}
 							label={name}
+							mark={{
+								color: SCM_STATUS_FACTS[status].color,
+								letters: SCM_STATUS_FACTS[status].letter,
+								text: intl.formatMessage(SCM_STATUS_MESSAGES[status]),
+							}}
 							path={path}
-							status={status}
-							statusText={intl.formatMessage(SCM_STATUS_MESSAGES[status])}
 							struckThrough={false}
 						/>
 					);

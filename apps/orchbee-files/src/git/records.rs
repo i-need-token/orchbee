@@ -105,6 +105,10 @@ fn repository(shown: &RepositorySummary) -> Option<ScmRepository> {
                 name: Text::new(upstream.name.as_str()).ok()?,
                 ahead: safe(ahead),
                 behind: safe(behind),
+                commit: upstream
+                    .commit
+                    .as_deref()
+                    .and_then(|commit| CommitName::new(commit).ok()),
             })
         }),
         operation: shown.operation,

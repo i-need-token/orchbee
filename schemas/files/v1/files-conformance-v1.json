@@ -4565,7 +4565,8 @@
 							"upstream": {
 								"name": "origin/main",
 								"ahead": 2,
-								"behind": 0
+								"behind": 3,
+								"commit": "89abcdef0123456789abcdef0123456789abcdef"
 							},
 							"operation": "none",
 							"counts": {

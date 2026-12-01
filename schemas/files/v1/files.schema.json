@@ -4510,6 +4510,9 @@
 						},
 						"behind": {
 							"$ref": "#/$defs/safeInteger"
+						},
+						"commit": {
+							"$ref": "#/$defs/commit"
 						}
 					},
 					"required": ["name", "ahead", "behind"],

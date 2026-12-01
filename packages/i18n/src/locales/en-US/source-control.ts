@@ -267,6 +267,10 @@ export const enUSSourceControlMessages = {
 	'sourceControl.group.index': 'Staged Changes',
 	'sourceControl.group.merge': 'Merge Changes',
 	'sourceControl.group.workingTree': 'Changes',
+	'sourceControl.incoming.added': 'Incoming Changes (added)',
+	'sourceControl.incoming.deleted': 'Incoming Changes (deleted)',
+	'sourceControl.incoming.modified': 'Incoming Changes (modified)',
+	'sourceControl.incoming.renamed': 'Incoming Changes (renamed)',
 	'sourceControl.input.placeholder': 'Message ({key} to commit on “{branch}”)',
 	'sourceControl.input.placeholderNoBranch': 'Message ({key} to commit)',
 	'sourceControl.input.rebaseMessage':

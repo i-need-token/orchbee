@@ -184,12 +184,14 @@ Every request names `workspaceId`. Paths are absolute in the machine's native fo
 
 The SCM summary: `git` `{state, version?}` (`ok`, `missing`, `too-old`); `repositories`
 `[{repository, kind, commonDirectory?, head {branch?, commit?, detached, unborn}, upstream? {name,
-ahead, behind}, operation, counts {merge, index, workingTree, untracked}, truncated, revision, busy?,
-warm, stale, submodules? {count, paths}}]` where `kind` is `root`, `nested`, `parent` or `file` and
-`operation` is `none`, `merge`, `rebase`, `cherry-pick` or `revert`; `candidates` and `unsafe` paths;
-`repositoriesTruncated`. `repository` is the canonical toplevel path, `commonDirectory` the Git
-directory a linked worktree shares with its main working tree, and `submodules` those `.gitmodules`
-declares, of which a summary lists at most 256.
+ahead, behind, commit?}, operation, counts {merge, index, workingTree, untracked}, truncated,
+revision, busy?, warm, stale, submodules? {count, paths}}]` where `kind` is `root`, `nested`, `parent`
+or `file` and `operation` is `none`, `merge`, `rebase`, `cherry-pick` or `revert`; `candidates` and
+`unsafe` paths; `repositoriesTruncated`. `repository` is the canonical toplevel path,
+`commonDirectory` the Git directory a linked worktree shares with its main working tree, and
+`submodules` those `.gitmodules` declares, of which a summary lists at most 256. An upstream's
+`commit` is there while the branch lacks some of its commits: the Client marks the paths `git.changes`
+lists from HEAD to it, and reads them again only when one of the two moves.
 
 `files-edit`, batch ②:
 

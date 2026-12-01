@@ -251,6 +251,13 @@ pub struct Upstream {
     pub ahead: SafeInteger,
     /// Commits the upstream has that the branch lacks.
     pub behind: SafeInteger,
+    /// The commit the upstream is at, while the branch lacks some of its commits.
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub commit: Option<CommitName>,
 }
 
 /// A multi-step operation a repository is in.

@@ -72,7 +72,7 @@ function summary(repository: Partial<GitRepositorySummary>): GitSummary {
 				stale: false,
 				submodules: null,
 				truncated: false,
-				upstream: { ahead: 1, behind: 1, name: 'origin/main' },
+				upstream: { ahead: 1, behind: 1, commit: 'b'.repeat(40), name: 'origin/main' },
 				warm: true,
 				...repository,
 			},
