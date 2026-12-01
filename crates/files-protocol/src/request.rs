@@ -801,6 +801,12 @@ pub enum ShowRef {
     Head,
     /// The index.
     Index,
+    /// A conflicted file as both branches last had it.
+    Base,
+    /// A conflicted file as the current branch has it.
+    Ours,
+    /// A conflicted file as the other branch has it.
+    Theirs,
     /// A commit.
     Commit(CommitName),
 }
@@ -810,6 +816,9 @@ impl Serialize for ShowRef {
         serializer.serialize_str(match self {
             Self::Head => "HEAD",
             Self::Index => "index",
+            Self::Base => "base",
+            Self::Ours => "ours",
+            Self::Theirs => "theirs",
             Self::Commit(commit) => commit.as_str(),
         })
     }
@@ -821,9 +830,12 @@ impl<'de> Deserialize<'de> for ShowRef {
         match text.as_str() {
             "HEAD" => Ok(Self::Head),
             "index" => Ok(Self::Index),
-            _ => CommitName::new(text)
-                .map(Self::Commit)
-                .map_err(|_| serde::de::Error::custom("HEAD, index or a full commit name")),
+            "base" => Ok(Self::Base),
+            "ours" => Ok(Self::Ours),
+            "theirs" => Ok(Self::Theirs),
+            _ => CommitName::new(text).map(Self::Commit).map_err(|_| {
+                serde::de::Error::custom("HEAD, index, a side of a conflict or a full commit name")
+            }),
         }
     }
 }

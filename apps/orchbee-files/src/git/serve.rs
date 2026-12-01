@@ -183,6 +183,9 @@ impl Service {
         let reference = match &request.reference {
             ShowRef::Head => Reference::Head,
             ShowRef::Index => Reference::Index,
+            ShowRef::Base => Reference::Base,
+            ShowRef::Ours => Reference::Ours,
+            ShowRef::Theirs => Reference::Theirs,
             ShowRef::Commit(commit) => Reference::Commit(commit.as_str().to_owned()),
         };
         git.show(

@@ -386,7 +386,7 @@ export class CodeEditorFileDocuments<
 				this.unfollowGit ??= git.subscribe((event) => this.followGit(event));
 				const { path } = resource;
 				return {
-					commit: ref !== 'HEAD' && ref !== 'index',
+					commit: /^[0-9a-f]+$/u.test(ref),
 					document: this.textDocument(
 						path,
 						(options, signal) =>

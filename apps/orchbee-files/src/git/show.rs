@@ -1,5 +1,6 @@
-//! `git.show`: a file's content at `HEAD`, in the index or at a commit, as VS Code's Git extension
-//! reads it with `git show --textconv`, served through the read transfer the file engine opened.
+//! `git.show`: a file's content at `HEAD`, in the index, on a side of a conflict or at a commit, as
+//! VS Code's Git extension reads it with `git show --textconv`, served through the read transfer the
+//! file engine opened.
 //! Each show first asks which blob the reference names and keeps content by repository, path and
 //! that blob, so a reference that moved never answers with its old content. Content stays for 3
 //! minutes after its last read ends, swept every 5 minutes, and at most 64 MiB stays in all.
@@ -34,6 +35,9 @@ const DEADLINE: Duration = Duration::from_secs(30);
 pub(super) enum Reference {
     Head,
     Index,
+    Base,
+    Ours,
+    Theirs,
     /// A full object name.
     Commit(String),
 }
@@ -46,6 +50,9 @@ impl Reference {
             // The stage is always named, so a path that starts with a digit and a colon is never
             // read as one.
             Self::Index => format!(":0:{relative}"),
+            Self::Base => format!(":1:{relative}"),
+            Self::Ours => format!(":2:{relative}"),
+            Self::Theirs => format!(":3:{relative}"),
             Self::Commit(commit) => format!("{commit}:{relative}"),
         }
     }

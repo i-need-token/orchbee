@@ -14,7 +14,14 @@ import {
 import type { ScmResource, ScmResourceStatus } from './scm-resource';
 
 /** The version or state a change's tab names after the file's name, as VS Code's Git titles it. */
-type ScmChangeTitle = 'deleted' | 'index' | 'intentToAdd' | 'typeChanged' | 'workingTree';
+type ScmChangeTitle =
+	| 'deleted'
+	| 'index'
+	| 'intentToAdd'
+	| 'ours'
+	| 'theirs'
+	| 'typeChanged'
+	| 'workingTree';
 
 /**
  * A change as VS Code's Git resolves it: the left and right sides its click compares, each null
@@ -43,6 +50,10 @@ function titleOf(status: ScmResourceStatus): ScmChangeTitle | null {
 		case 'deleted':
 		case 'index-deleted':
 			return 'deleted';
+		case 'deleted-by-them':
+			return 'ours';
+		case 'deleted-by-us':
+			return 'theirs';
 		case 'intent-to-add':
 		case 'intent-to-rename':
 			return 'intentToAdd';
@@ -55,16 +66,17 @@ function titleOf(status: ScmResourceStatus): ScmChangeTitle | null {
 
 /**
  * A change's sides by VS Code's `ResourceCommandResolver`. The index stands for VS Code's `~`, which
- * reads the index where the path is staged and `HEAD` otherwise, the same content. Conflicts that
- * VS Code compares through the merge's stages have no sides here: Git's reads cover `HEAD` and the
- * index's own entry only.
+ * reads the index where the path is staged and `HEAD` otherwise, the same content.
  */
 export function scmChangeSides(
 	resource: ScmResource,
 	repository: string,
 	rules: FilePathRules,
 ): ScmChangeSides {
-	const side = (path: string, ref: 'HEAD' | 'index' | null): FileChangeSide => {
+	const side = (
+		path: string,
+		ref: 'HEAD' | 'base' | 'index' | 'ours' | 'theirs' | null,
+	): FileChangeSide => {
 		const fileResource = { key: filePathKey(path, rules), path };
 		return ref === null
 			? { kind: 'file', resource: fileResource }
@@ -94,6 +106,14 @@ export function scmChangeSides(
 		case 'modified':
 			left = side(path, 'index');
 			right = side(path, null);
+			break;
+		case 'deleted-by-them':
+			left = side(path, 'base');
+			right = side(path, 'ours');
+			break;
+		case 'deleted-by-us':
+			left = side(path, 'base');
+			right = side(path, 'theirs');
 			break;
 		case 'intent-to-rename':
 		case 'type-changed':

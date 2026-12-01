@@ -1351,7 +1351,7 @@ export const FILES_OPERATIONS = {
 			mode: z.enum(['bytes', 'text']),
 			op: z.literal('git.show'),
 			path: pathSchema,
-			ref: z.string().regex(/^(?:HEAD|index|[0-9a-f]{40}|[0-9a-f]{64})$/),
+			ref: z.string().regex(/^(?:HEAD|index|base|ours|theirs|[0-9a-f]{40}|[0-9a-f]{64})$/),
 			repository: pathSchema,
 			transfer: transferSchema,
 			workspaceId: identitySchema,

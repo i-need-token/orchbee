@@ -153,7 +153,7 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.button.tooltip.publish': '发布分支“{branch}”',
 	'sourceControl.button.tooltip.publishing': '正在发布分支“{branch}”…',
 	'sourceControl.changeTitle':
-		'{name} ({version, select, deleted {已删除} head {HEAD} index {索引} intentToAdd {打算添加} typeChanged {类型已更改} other {工作树}})',
+		'{name} ({version, select, deleted {已删除} head {HEAD} index {索引} intentToAdd {打算添加} ours {我们的} theirs {他们的} typeChanged {类型已更改} other {工作树}})',
 	'sourceControl.changes.label': '更改',
 	'sourceControl.checkout.committing': '{head}，正在提交更改…',
 	'sourceControl.checkout.rebasing': '{head}（正在变基）',

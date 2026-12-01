@@ -154,7 +154,7 @@ export const enUSSourceControlMessages = {
 	'sourceControl.button.tooltip.publish': 'Publish Branch “{branch}”',
 	'sourceControl.button.tooltip.publishing': 'Publishing Branch “{branch}”…',
 	'sourceControl.changeTitle':
-		'{name} ({version, select, deleted {Deleted} head {HEAD} index {Index} intentToAdd {Intent to add} typeChanged {Type changed} other {Working Tree}})',
+		'{name} ({version, select, deleted {Deleted} head {HEAD} index {Index} intentToAdd {Intent to add} ours {Ours} theirs {Theirs} typeChanged {Type changed} other {Working Tree}})',
 	'sourceControl.changes.label': 'Changes',
 	'sourceControl.checkout.committing': '{head}, Committing Changes…',
 	'sourceControl.checkout.rebasing': '{head} (Rebasing)',
