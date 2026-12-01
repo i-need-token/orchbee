@@ -1,4 +1,5 @@
 import { codeEditorDisplay } from '../../code-editor-display';
+import { codeEditorLanguageOptions } from '../../codeEditorLanguageOptions';
 import { DiffEditorSides } from '../../DiffEditorSides';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import type { CodeEditorLineChange } from '../../line-change-edits';
@@ -115,7 +116,9 @@ export class QuickDiffPeek {
 		this.frame.append(this.title, body);
 		this.node.append(this.frame, sash);
 		this.arrow = instance.createDecorationsCollection();
+		const shown = instance.getModel();
 		this.diffEditor = runtime.editor.createDiffEditor(body, {
+			...(shown === null ? null : codeEditorLanguageOptions(shown.getLanguageId())),
 			...PEEK_DIFF_EDITOR_OPTIONS,
 			readOnly: instance.getRawOptions().readOnly === true,
 		});

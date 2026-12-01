@@ -46,9 +46,9 @@ not.
 
 Text shows and indents as VS Code's built-in defaults for its language have it. Monaco's model service
 itself applies those that set the indentation of YAML, Go and makefiles, and no others: the line break
-of new shell scripts comes from `createCodeEditorFileDocuments`, and an editor's options from
-`codeEditorLanguageOptions`. The shorter line limit for coloring JavaScript and C# is left out, since
-Monaco has one limit for every language.
+of new shell scripts comes from `createCodeEditorFileDocuments`, and an editor's options, a diff
+editor's by its right side, from `codeEditorLanguageOptions`. The shorter line limit for coloring
+JavaScript and C# is left out, since Monaco has one limit for every language.
 
 ## Documents and views
 

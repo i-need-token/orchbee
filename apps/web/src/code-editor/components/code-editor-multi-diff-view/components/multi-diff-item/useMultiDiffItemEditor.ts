@@ -10,6 +10,7 @@ import {
 } from '../../../../diff-editor-layout';
 import { diffEditorOptions } from '../../../../diffEditorOptions';
 import { followCodeEditorDisplay } from '../../../../followCodeEditorDisplay';
+import { followCodeEditorLanguage } from '../../../../followCodeEditorLanguage';
 import { followDiffDifferences, type DiffDifferences } from '../../../../followDiffDifferences';
 import type { editor } from '../../../../monaco-entry';
 import { textEditorSearchSeed } from '../../../../textEditorSearchSeed';
@@ -243,6 +244,9 @@ export function useMultiDiffItemEditor({
 		};
 		const listeners = [
 			wordWrap,
+			followCodeEditorLanguage(modified, (shown) =>
+				instance.updateOptions({ ...split(), ...shown }),
+			),
 			shownEditor.onDidContentSizeChange(measure),
 			shownEditor.onDidScrollChange((event) => {
 				if (computed && !applying && event.scrollTopChanged) {

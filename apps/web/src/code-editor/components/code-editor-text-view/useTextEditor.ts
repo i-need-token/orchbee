@@ -4,9 +4,9 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { codeEditorDisplay } from '../../code-editor-display';
 import type { CodeEditorMergeConflictLens } from '../../code-editor-merge-conflicts';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
-import { codeEditorLanguageOptions } from '../../codeEditorLanguageOptions';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
+import { followCodeEditorLanguage } from '../../followCodeEditorLanguage';
 import { GIT_COMMIT_LANGUAGE_ID } from '../../git-commit-language';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
@@ -161,10 +161,7 @@ export function useTextEditor({
 		// Monaco detaches a model it sees disposed of; a listener added before that saves first.
 		const disposal = model.onWillDispose(saveShown);
 		instance.setModel(model);
-		const showLanguageOptions = (): void =>
-			instance.updateOptions(codeEditorLanguageOptions(model.getLanguageId()));
-		const language = model.onDidChangeLanguage(showLanguageOptions);
-		showLanguageOptions();
+		const language = followCodeEditorLanguage(model, (options) => instance.updateOptions(options));
 		const restores = model.getLanguageId() !== GIT_COMMIT_LANGUAGE_ID;
 		const saved = restores ? viewStates.get(viewStateKey) : undefined;
 		if (saved !== undefined) instance.restoreViewState(saved);

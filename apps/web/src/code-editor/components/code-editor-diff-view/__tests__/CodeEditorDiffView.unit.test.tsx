@@ -58,6 +58,14 @@ class FakeModel {
 		for (const listener of delivered) listener?.();
 	}
 
+	public getLanguageId(): string {
+		return 'plaintext';
+	}
+
+	public onDidChangeLanguage(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
 	public onWillDispose(listener: () => void): { dispose(): void } {
 		const entry = (): void => listener();
 		this.listeners.push(entry);

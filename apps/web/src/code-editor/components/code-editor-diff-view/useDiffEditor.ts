@@ -10,6 +10,7 @@ import { DIFF_INLINE_BREAKPOINT, diffEditorLayout } from '../../diff-editor-layo
 import { diffEditorOptions } from '../../diffEditorOptions';
 import { DiffEditorSides } from '../../DiffEditorSides';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
+import { followCodeEditorLanguage } from '../../followCodeEditorLanguage';
 import { followDiffDifferences, type DiffDifferences } from '../../followDiffDifferences';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
@@ -221,6 +222,9 @@ export function useDiffEditor({
 			if (shown !== null) viewStates.set(viewStateKey, shown);
 		};
 		sides.show({ modified, original }, saveShown);
+		const language = followCodeEditorLanguage(modified, (options) =>
+			instance.updateOptions(options),
+		);
 		const saved = viewStates.get(viewStateKey);
 		let shows = true;
 		let giveUp = (): void => undefined;
@@ -237,6 +241,7 @@ export function useDiffEditor({
 		return () => {
 			shows = false;
 			giveUp();
+			language.dispose();
 			saveShownReference.current = () => undefined;
 			if (sides.shows({ modified, original })) saveShown();
 		};
