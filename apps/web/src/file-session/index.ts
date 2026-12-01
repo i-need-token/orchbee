@@ -7,6 +7,8 @@ export {
 	isFilePathWithin,
 	relativeFilePath,
 } from './file-paths';
+export { compareFilePaths, fileNameComparer } from './file-name-order';
+export type { FileNameComparer } from './file-name-order';
 export { filePathBatches } from './filePathBatches';
 export { filePathKey } from './filePathKey';
 export {

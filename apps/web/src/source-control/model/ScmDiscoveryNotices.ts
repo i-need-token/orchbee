@@ -1,6 +1,7 @@
 import { resolveOrchbeeLocale, sourceControlMessages, type IntlShape } from '@orchbee/i18n';
 
 import {
+	fileNameComparer,
 	filePathChild,
 	type FilePathRules,
 	type FileRoot,
@@ -14,7 +15,6 @@ import type {
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
 import { gitFailureNotice } from '../utils/gitFailureNotice';
-import { scmNameComparer } from '../utils/scmNameComparer';
 import { scmRepositoryPickEntries } from './scmRepositoryPickEntries';
 
 /** What the notices told in the window's run, which outlives each session they follow. */
@@ -230,7 +230,7 @@ export class ScmDiscoveryNotices {
 		const outcome = await this.#quickInput.pick({
 			entries: scmRepositoryPickEntries(candidates, {
 				allLabel: intl.formatMessage(sourceControlMessages.repositoryPickerAll),
-				compareNames: scmNameComparer(resolveOrchbeeLocale([intl.locale])),
+				compareNames: fileNameComparer(resolveOrchbeeLocale([intl.locale])),
 				separator: place.rules.separator,
 			}),
 			placeholder: intl.formatMessage(sourceControlMessages.parentRepositoriesPlaceholder),

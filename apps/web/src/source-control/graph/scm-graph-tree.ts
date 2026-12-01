@@ -1,7 +1,6 @@
-import type { GitCommitChange, GitLogCommit } from '../../file-session';
+import { compareFilePaths, type GitCommitChange, type GitLogCommit } from '../../file-session';
 import type { VirtualTreeSource } from '../../virtual-tree';
 import { scmFolders, scmNameOf, type ScmFolderEntries } from '../model/scm-folders';
-import { comparePaths } from '../model/scm-tree';
 import type { ScmViewMode } from '../model/scm-view-state';
 import type { ScmGraphLane, ScmGraphRow } from './scm-graph-lanes';
 import type { ScmGraphDecoration } from './scm-graph-references';
@@ -121,7 +120,7 @@ function changeItems(
 		);
 	}
 	return [...changes]
-		.sort((one, other) => comparePaths(one.path, other.path, separator, compareNames))
+		.sort((one, other) => compareFilePaths(one.path, other.path, separator, compareNames))
 		.map((change) => ({
 			change,
 			entry,

@@ -1,3 +1,4 @@
+import { compareFilePaths, type FileNameComparer } from '../../file-session';
 import type { VirtualTreeSource } from '../../virtual-tree';
 import { scmFolders, scmNameOf, type ScmFolderEntries } from './scm-folders';
 import {
@@ -58,7 +59,7 @@ export type ScmTreeItem =
 
 interface ScmTreeOptions {
 	/** VS Code's `compareFileNames` for the locale: numeric, ignoring case and accents. */
-	readonly compareNames: (one: string, other: string) => number;
+	readonly compareNames: FileNameComparer;
 	readonly mode: ScmViewMode;
 	/** The Worker's separator. */
 	readonly separator: '/' | '\\';
@@ -70,29 +71,6 @@ interface ScmTreeOptions {
 
 /** The tree's input, whose children are the top-level rows. */
 export const SCM_TREE_INPUT: ScmTreeItem = { kind: 'workspace' };
-
-/** VS Code's `comparePaths`: folders by lowercased code units, the last segment by name. */
-export function comparePaths(
-	one: string,
-	other: string,
-	separator: string,
-	compareNames: ScmTreeOptions['compareNames'],
-): number {
-	const oneParts = one.split(separator);
-	const otherParts = other.split(separator);
-	for (let index = 0; ; index += 1) {
-		const oneEnds = index === oneParts.length - 1;
-		const otherEnds = index === otherParts.length - 1;
-		const onePart = oneParts[index] ?? '';
-		const otherPart = otherParts[index] ?? '';
-		if (oneEnds && otherEnds) return compareNames(onePart, otherPart);
-		if (oneEnds) return -1;
-		if (otherEnds) return 1;
-		const oneFolder = onePart.toLowerCase();
-		const otherFolder = otherPart.toLowerCase();
-		if (oneFolder !== otherFolder) return oneFolder < otherFolder ? -1 : 1;
-	}
-}
 
 function listItems(
 	repository: string,
@@ -113,7 +91,7 @@ function listItems(
 			const otherText = statusText(other.resource.status);
 			if (oneText !== otherText) return oneText < otherText ? -1 : 1;
 		}
-		return comparePaths(one.resource.path, other.resource.path, separator, compareNames);
+		return compareFilePaths(one.resource.path, other.resource.path, separator, compareNames);
 	});
 }
 

@@ -2,7 +2,11 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { resolveOrchbeeLocale, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { FileRecordStorage, FileWorkspaceSession } from '../../file-session';
+import {
+	fileNameComparer,
+	type FileRecordStorage,
+	type FileWorkspaceSession,
+} from '../../file-session';
 import type { UserSettingsControl } from '../../user-settings';
 import { SCM_STATUS_MESSAGES } from '../constants/scm-status-messages';
 import type { ScmResourceStatus } from '../model/scm-resource';
@@ -11,7 +15,6 @@ import {
 	type ScmViewMemory,
 	type SourceControlState,
 } from '../model/SourceControlModel';
-import { scmNameComparer } from '../utils/scmNameComparer';
 
 /** Workspaces whose Source Control memory stays while the view shows, least recently shown going. */
 const REMEMBERED_WORKSPACES = 50;
@@ -65,7 +68,7 @@ export function useSourceControlModel({
 			memories.delete(workspaceId);
 		}
 		const built = new SourceControlModel({
-			compareNames: scmNameComparer(locale),
+			compareNames: fileNameComparer(locale),
 			memory,
 			session,
 			settings,

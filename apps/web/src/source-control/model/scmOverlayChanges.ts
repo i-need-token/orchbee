@@ -15,6 +15,8 @@ import {
 	filePathChild,
 	filePathKey,
 	isFilePathWithin,
+	compareFilePaths,
+	fileNameComparer,
 	type FilePathRules,
 	type FileResource,
 	type FileWorkspaceSession,
@@ -27,12 +29,10 @@ import type {
 } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
-import { scmNameComparer } from '../utils/scmNameComparer';
 import { scmRelativeFolder } from '../utils/scmRelativeFolder';
 import { scmChangeOpening, scmChangeSides } from './scm-change-sides';
 import type { ScmCurrentChange } from './scm-discard';
 import type { ScmGroupId, ScmResource } from './scm-resource';
-import { comparePaths } from './scm-tree';
 import { scmGitRun } from './scm-git-run';
 import { scmCommitChangeSides } from './scmCommitChangeSides';
 import { ScmCommitChanges } from './ScmCommitChanges';
@@ -151,7 +151,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	readonly #workspace: ScmWorkspace;
 
 	constructor(session: FileWorkspaceSession, intl: IntlShape, ports: ScmOverlayPorts) {
-		this.#compareNames = scmNameComparer(resolveOrchbeeLocale([intl.locale]));
+		this.#compareNames = fileNameComparer(resolveOrchbeeLocale([intl.locale]));
 		this.#git = scmGitRun({ ...ports, intl, session });
 		this.#commits = new ScmCommitChanges({
 			git: session.git,
@@ -242,7 +242,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		// VS Code's multi-diff lists a group's resources by `comparePaths` of their paths; a change
 		// with neither side, as one both branches deleted, has nothing to compare.
 		const value = [...resources]
-			.sort((one, other) => comparePaths(one.path, other.path, separator, this.#compareNames))
+			.sort((one, other) => compareFilePaths(one.path, other.path, separator, this.#compareNames))
 			.flatMap((resource): FileOverlayChange[] => {
 				const { path } = resource;
 				const { modified, original } = scmChangeSides(resource, repository, rules);
