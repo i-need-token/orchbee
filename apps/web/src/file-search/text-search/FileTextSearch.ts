@@ -110,6 +110,8 @@ export interface TextSearchState extends FoundResults {
 	readonly phase: TextSearchPhase;
 	/** Whether the progress bar shows: at once for a search asked at once, after 300 ms for one typed. */
 	readonly progress: boolean;
+	/** The last search was of the boxes it opened with and ran by itself. */
+	readonly reopened: boolean;
 	readonly replace: TextSearchReplaceBox;
 	/** What the last Replace All replaced, until the next search or Clear; null otherwise. */
 	readonly replaced: TextSearchReplaced | null;
@@ -227,6 +229,8 @@ export class FileTextSearch {
 	} | null = null;
 	/** Ends the running replace's requests as the search goes. */
 	#replacing: AbortController | null = null;
+	/** The next search is of the boxes it opened with and runs by itself. */
+	#reopening: boolean;
 	/** The search waits for the view to show. */
 	#rerunWhenShown: boolean;
 	#root: FileRoot | null = null;
@@ -268,6 +272,7 @@ export class FileTextSearch {
 			omittedLongLines: 0,
 			phase: 'idle',
 			progress: false,
+			reopened: false,
 			replace: options.replace,
 			replaced: null,
 			replacement: null,
@@ -281,6 +286,7 @@ export class FileTextSearch {
 		// The boxes it opens with search as the view first shows it, as they did when it last did.
 		this.#dormant = options.dormant;
 		this.#rerunWhenShown = !options.dormant && options.input.pattern !== '';
+		this.#reopening = this.#rerunWhenShown;
 		this.#unsubscribe = options.session.subscribe((event) => this.#follow(event));
 	}
 
@@ -512,6 +518,7 @@ export class FileTextSearch {
 		if (trigger === 'globs-typed') delay = TYPING_DELAY;
 		else if (trigger === 'pattern-typed') delay = typedPatternDelay(input);
 		if (delay === null) return;
+		this.#reopening = false;
 		this.#rerunWhenShown = false;
 		const typed = trigger !== 'now';
 		if (delay === 0) {
@@ -756,6 +763,7 @@ export class FileTextSearch {
 			omittedLongLines: 0,
 			phase: 'searching',
 			progress: !typed,
+			reopened: this.#reopening,
 			replaced: null,
 			root,
 			searched: input,
@@ -763,6 +771,7 @@ export class FileTextSearch {
 			slow: false,
 			symlinkLoops: [],
 		});
+		this.#reopening = false;
 		run.changed = false;
 		const later = (milliseconds: number, task: () => void): void => {
 			run.timers.push(
@@ -837,7 +846,13 @@ export class FileTextSearch {
 		const results = run.found.results();
 		const base = { ...this.#state, ...results, amended: false, progress: false, slow: false };
 		if (ended.kind === 'cancelled') {
-			this.#publish({ ...base, error: null, limitHit: run.limitHit, phase: 'cancelled' });
+			this.#publish({
+				...base,
+				error: null,
+				limitHit: run.limitHit,
+				phase: 'cancelled',
+				reopened: false,
+			});
 			return;
 		}
 		if (ended.kind === 'error') {

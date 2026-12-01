@@ -1,5 +1,5 @@
 import { fileSearchMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { TextSearchInput } from '../../../model';
 import { SearchLink, SearchWarnings } from '../../../search-widgets';
@@ -51,9 +51,9 @@ function noResultsMessage({ excludes, includes, only }: TextSearchInput): Messag
  * while it finds any, whether it disregarded the exclude settings and ignore files or kept to open
  * editors, and the link that opens them in a search editor, or, once it ends without any, that it
  * found none or was cancelled, with the link that searches again. A search that ends adds its warnings,
- * and screen readers hear how it ended, as VS Code announces it. Once rows are dismissed or replaced,
- * only the count of what is left stays. After Replace All, what it replaced shows alone until the next
- * search.
+ * and screen readers hear how it ended once, as VS Code announces it. Once rows are dismissed or
+ * replaced, only the count of what is left stays. After Replace All, what it replaced shows alone until
+ * the next search.
  */
 export function SearchMessages({
 	onEnableExcludes,
@@ -153,6 +153,12 @@ export function SearchMessages({
 		});
 		announcement = intl.formatMessage(message, { ...values, again: plain });
 	}
+	// How a search ended before the view showed again was told then, and nobody asked for one that its
+	// boxes ran by themselves.
+	const end = announcement === null ? null : (replaced ?? state.serial);
+	const [told, setTold] = useState(end);
+	if (told !== null && told !== end) setTold(null);
+	if ((told !== null && told === end) || (state.reopened && replaced === null)) announcement = null;
 	// What the last search left out shows until rows are dismissed or replaced.
 	const warned =
 		phase === 'complete' &&
