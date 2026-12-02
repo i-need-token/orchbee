@@ -46,7 +46,10 @@ interface FileTimelineProps {
 	readonly ref?: React.Ref<FileTimelineFocus> | undefined;
 	/** Runs a command chosen in the section and says its refusal or failure. */
 	readonly reportActionOutcome: TimelineReportActionOutcome;
-	/** Gives the keys back to the current terminal, as Escape does once the list has nothing to clear. */
+	/**
+	 * Gives the keys back to the current terminal, or to what covers it, as Escape does once the list
+	 * has nothing to clear.
+	 */
 	readonly returnToTerminal: () => void;
 	/** The active Workspace's file session; null while there is none to show. */
 	readonly session: FileWorkspaceSession | null;

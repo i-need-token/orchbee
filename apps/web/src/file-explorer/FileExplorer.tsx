@@ -109,7 +109,10 @@ export interface FileExplorerProps {
 	readonly ref?: Ref<FileExplorerFocus> | undefined;
 	/** Runs a command chosen from the context menu and says its refusal or failure. */
 	readonly reportActionOutcome: FileExplorerReportActionOutcome;
-	/** Gives the keys back to the current terminal, as Escape does once the tree has nothing to clear. */
+	/**
+	 * Gives the keys back to the current terminal, or to what covers it, as Escape does once the tree
+	 * has nothing to clear.
+	 */
 	readonly returnToTerminal: () => void;
 	/** The latest ask of a command outside the Explorer, which takes it once; null before the first. */
 	readonly request: ExplorerRequest | null;

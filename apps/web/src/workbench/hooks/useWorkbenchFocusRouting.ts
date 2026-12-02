@@ -24,6 +24,17 @@ import {
 /** `elsewhere` is an element no region holds, such as a column's toggle: the terminal leaves it focus. */
 type WorkbenchFocusOwner = WorkbenchFocusRegion | 'elsewhere' | 'exclusive' | null;
 
+/**
+ * Whether the owner lets the terminal take focus by itself: `uncovered` while focus is nowhere,
+ * which the terminal takes unless something covers it.
+ */
+type WorkbenchOwnerTerminalAutoFocus = 'allowed' | 'uncovered' | 'withheld';
+
+function ownerTerminalAutoFocus(owner: WorkbenchFocusOwner): WorkbenchOwnerTerminalAutoFocus {
+	if (owner === 'terminal') return 'allowed';
+	return owner === null ? 'uncovered' : 'withheld';
+}
+
 export function useWorkbenchFocusRouting({
 	isSidebarVisible,
 	isTabStripVisible = true,
@@ -35,11 +46,15 @@ export function useWorkbenchFocusRouting({
 	readonly resolveTerminalTarget: () => string | null;
 }): WorkbenchFocusRouting {
 	// Only whether the owner lets the terminal take focus by itself reaches the render; focus moving
-	// between the sidebar, the Tab Strip and nowhere leaves it unchanged and renders nothing.
+	// between the sidebar, the Tab Strip and other places that withhold it renders nothing.
 	const ownerReference = React.useRef<WorkbenchFocusOwner>(
 		resolveTerminalTarget() === null ? null : 'terminal',
 	);
-	const [ownerAllowsTerminalAutoFocus, setOwnerAllowsTerminalAutoFocus] = React.useState(true);
+	const [ownerAutoFocus, setOwnerAutoFocus] =
+		React.useState<WorkbenchOwnerTerminalAutoFocus>('allowed');
+	/** What covers the terminal and takes the keyboard given back; null while nothing does. */
+	const coverReference = React.useRef<{ readonly takeKeys: () => boolean } | null>(null);
+	const [terminalCovered, setTerminalCovered] = React.useState(false);
 	const [sidebarFocusRequest, setSidebarFocusRequest] = React.useState(0);
 	const [tabStripFocusRequest, setTabStripFocusRequest] = React.useState(0);
 	const [exclusiveSurfaceMounted, setExclusiveSurfaceMounted] = React.useState(false);
@@ -47,8 +62,8 @@ export function useWorkbenchFocusRouting({
 	const [terminalFocusRequest, setTerminalFocusRequest] =
 		React.useState<WorkbenchFocusRouting['terminalFocusRequest']>(null);
 	const interactionSequenceReference = React.useRef(0);
-	/** The region that takes focus once a closing menu or dialog has given focus back. */
-	const pendingFocusRegionReference = React.useRef<WorkbenchFocusRegion | null>(null);
+	/** The focus move made once a closing menu or dialog has given focus back. */
+	const pendingFocusReference = React.useRef<(() => void) | null>(null);
 	/** The region of the last focus outside any menu or dialog, where a closing one returns it. */
 	const focusReturnRegionReference = React.useRef<WorkbenchFocusRegion | null>(null);
 	/** How each region that shows only at times takes the keys, while it shows. */
@@ -58,7 +73,7 @@ export function useWorkbenchFocusRouting({
 
 	const updateOwner = useMemoizedFn((nextOwner: WorkbenchFocusOwner): void => {
 		ownerReference.current = nextOwner;
-		setOwnerAllowsTerminalAutoFocus(nextOwner === 'terminal' || nextOwner === null);
+		setOwnerAutoFocus(ownerTerminalAutoFocus(nextOwner));
 	});
 	const availableRegions = useMemoizedFn((): readonly WorkbenchFocusRegion[] => [
 		...(resolveTerminalTarget() === null ? [] : (['terminal'] as const)),
@@ -81,18 +96,39 @@ export function useWorkbenchFocusRouting({
 		});
 		return true;
 	});
+	const coverTerminal = useMemoizedFn((takeKeys: () => boolean): (() => void) => {
+		const cover = { takeKeys };
+		coverReference.current = cover;
+		setTerminalCovered(true);
+		return () => {
+			if (coverReference.current !== cover) return;
+			coverReference.current = null;
+			setTerminalCovered(false);
+		};
+	});
+	const returnKeyboard = useMemoizedFn((): boolean => {
+		if (typeof document !== 'undefined' && hasWorkbenchExclusiveFocusSurface(document)) {
+			return false;
+		}
+		return coverReference.current?.takeKeys() === true || requestTerminalFocus();
+	});
 	const beginTerminalHandover = useMemoizedFn((): WorkbenchTerminalHandover => {
 		const claimedInteraction = interactionSequenceReference.current;
+		const shownTerminal = resolveTerminalTarget();
 		const held = (): boolean => interactionSequenceReference.current === claimedInteraction;
+		const handOver = (): void => {
+			if (resolveTerminalTarget() === shownTerminal) returnKeyboard();
+			else requestTerminalFocus();
+		};
 		return {
 			complete: () => {
 				if (!held()) return;
-				// A closing menu or dialog still gives focus back, so the terminal takes it after that.
+				// A closing menu or dialog still gives focus back, so the keyboard moves after that.
 				if (typeof document !== 'undefined' && hasWorkbenchExclusiveFocusSurface(document)) {
-					pendingFocusRegionReference.current = 'terminal';
+					pendingFocusReference.current = handOver;
 					return;
 				}
-				requestTerminalFocus();
+				handOver();
 			},
 			held,
 		};
@@ -160,7 +196,8 @@ export function useWorkbenchFocusRouting({
 			if (resolution.kind !== 'target') return resolution;
 			// The closing command surface still gives focus back, so the target takes it after that.
 			if (asksFromOpenCommandSurface(invocation)) {
-				pendingFocusRegionReference.current = resolution.region;
+				const { region } = resolution;
+				pendingFocusReference.current = () => focusRegion(region);
 				return resolution;
 			}
 			focusRegion(resolution.region);
@@ -219,15 +256,15 @@ export function useWorkbenchFocusRouting({
 		);
 	}, [exclusiveSurfaceMounted, updateOwner]);
 	React.useEffect(() => {
-		const region = pendingFocusRegionReference.current;
-		if (exclusiveSurfaceMounted || region === null) return;
-		pendingFocusRegionReference.current = null;
-		focusRegion(region);
-	}, [exclusiveSurfaceMounted, focusRegion]);
+		const pending = pendingFocusReference.current;
+		if (exclusiveSurfaceMounted || pending === null) return;
+		pendingFocusReference.current = null;
+		pending();
+	}, [exclusiveSurfaceMounted]);
 	React.useEffect(() => {
 		const countInteraction = (): void => {
 			interactionSequenceReference.current += 1;
-			pendingFocusRegionReference.current = null;
+			pendingFocusReference.current = null;
 		};
 		// Ahead of every document-level shortcut, so a press never revokes the request it starts.
 		window.addEventListener('keydown', countInteraction, true);
@@ -240,14 +277,18 @@ export function useWorkbenchFocusRouting({
 
 	return {
 		beginTerminalHandover,
+		coverTerminal,
 		focus,
 		getResolution,
 		onBlurCapture,
 		onFocusCapture,
+		returnKeyboard,
 		sidebarFocusRequest,
 		supplyRegion,
 		tabStripFocusRequest,
-		terminalAutoFocusAllowed: !exclusiveSurfaceMounted && ownerAllowsTerminalAutoFocus,
+		terminalAutoFocusAllowed:
+			!exclusiveSurfaceMounted &&
+			(ownerAutoFocus === 'allowed' || (ownerAutoFocus === 'uncovered' && !terminalCovered)),
 		terminalFocusRequest,
 		requestTerminalFocus,
 	};

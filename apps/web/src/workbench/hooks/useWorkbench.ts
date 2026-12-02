@@ -242,13 +242,13 @@ export interface WorkbenchView {
 	/** The mobile layout's Tab list, filling the window. */
 	readonly tabListOpen: boolean;
 	readonly toggleTabList: () => void;
-	/** Closes the Tab list and gives the keyboard back to the terminal. */
+	/** Closes the Tab list and gives the keyboard back, to the terminal or what covers it. */
 	readonly dismissTabList: () => void;
 	/** Esc inside the Tab list closes it; a menu's own Esc stays in its portal, a drag's in the drag. */
 	readonly onTabListKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
 	/** The current Workspace's name, which heads the Tab list. */
 	readonly activeWorkspaceName: string | null;
-	/** A press on the scrim closes the sidebar over the content and gives the terminal the keys. */
+	/** A press on the scrim closes the sidebar over the content and gives the keyboard back. */
 	readonly onSidebarScrimPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void;
 	/** Esc inside the overlay closes it; a menu's own Esc stays in its portal, a drag's in the drag. */
 	readonly onSidebarOverlayKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
@@ -281,7 +281,7 @@ export interface WorkbenchView {
 	readonly onLeftPanelResize: (size: ResizablePanelSize) => void;
 	/** Returns the sidebar to its default width. */
 	readonly resetSidebarWidth: () => void;
-	/** Gives keyboard focus back to the current terminal. */
+	/** Gives keyboard focus back to the current terminal, or to what covers it while something does. */
 	readonly returnToTerminal: () => void;
 	/**
 	 * Opens a Tab in a Workspace at a directory as New Tab opens one, selected with the keys, for the
@@ -353,6 +353,8 @@ export interface WorkbenchView {
 	readonly sidebarFocusRequest: number;
 	/** Adds the File Bar or the file overlay to the region cycle while it shows. */
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
+	/** Marks the terminal covered while the file overlay lies over it. */
+	readonly coverTerminal: WorkbenchFocusRouting['coverTerminal'];
 	readonly setTabTitle: (tabId: string) => void;
 	/** Selects a Tab and gives the keyboard to the Panel it focused last; absent without routing. */
 	readonly selectTab: TabStripSelectCallback | undefined;
@@ -1159,7 +1161,7 @@ export function useWorkbench({
 	const returnToTerminal = useMemoizedFn(() => {
 		closeSidebarOverlay();
 		sidebar.dismissTabList();
-		focusRouting.requestTerminalFocus();
+		focusRouting.returnKeyboard();
 	});
 	const projectNavigationMessages = React.useMemo(
 		() => projectWorkbenchNavigationMessages(intl),
@@ -1265,13 +1267,13 @@ export function useWorkbench({
 		toggleTabList: sidebar.toggleTabList,
 		dismissTabList: () => {
 			sidebar.dismissTabList();
-			focusRouting.requestTerminalFocus();
+			focusRouting.returnKeyboard();
 		},
 		onTabListKeyDown: (event) => {
 			if (!isUnclaimedEscape(event)) return;
 			event.preventDefault();
 			sidebar.dismissTabList();
-			focusRouting.requestTerminalFocus();
+			focusRouting.returnKeyboard();
 		},
 		activeWorkspaceName: findActiveWorkspaceName(projectWorkspaceState),
 		onSidebarScrimPointerDown: (event) => {
@@ -1279,13 +1281,13 @@ export function useWorkbench({
 			// blur the terminal again, so the press is cancelled.
 			event.preventDefault();
 			closeSidebarOverlay();
-			focusRouting.requestTerminalFocus();
+			focusRouting.returnKeyboard();
 		},
 		onSidebarOverlayKeyDown: (event) => {
 			if (!isUnclaimedEscape(event)) return;
 			event.preventDefault();
 			closeSidebarOverlay();
-			focusRouting.requestTerminalFocus();
+			focusRouting.returnKeyboard();
 		},
 		closeSurfacesOverContent: () => {
 			closeSidebarOverlay();
@@ -1428,6 +1430,7 @@ export function useWorkbench({
 		),
 		sidebarFocusRequest: focusRouting.sidebarFocusRequest,
 		supplyFocusRegion: focusRouting.supplyRegion,
+		coverTerminal: focusRouting.coverTerminal,
 		selectTab,
 		setTabTitle,
 		nameEditor,

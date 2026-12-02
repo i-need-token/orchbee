@@ -80,6 +80,7 @@ export interface WorkbenchFileBarHostOptions {
 		| 'actionScope'
 		| 'activateWorkspace'
 		| 'closeSurfacesOverContent'
+		| 'coverTerminal'
 		| 'keyboardScopeRegistry'
 		| 'mobileLayout'
 		| 'openTerminalTab'

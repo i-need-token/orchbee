@@ -49,7 +49,10 @@ interface OpenEditorsProps {
 	readonly ref?: React.Ref<OpenEditorsFocus> | undefined;
 	/** The latest ask for the section, which takes it once; null before the first. */
 	readonly request: OpenEditorsRequest | null;
-	/** Gives the keys back to the current terminal, as Escape does once the list has nothing to clear. */
+	/**
+	 * Gives the keys back to the current terminal, or to what covers it, as Escape does once the list
+	 * has nothing to clear.
+	 */
 	readonly returnToTerminal: () => void;
 	/** Whether the view around the section shows. */
 	readonly shown: boolean;

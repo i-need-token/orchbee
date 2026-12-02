@@ -15,7 +15,11 @@ export type WorkbenchSuppliedFocusRegion = Extract<
 
 /** A pending request's claim on the keyboard. Any later press by the person ends it for good. */
 export interface WorkbenchTerminalHandover {
-	/** Gives the terminal the keyboard, once whatever surface asked has finished closing. */
+	/**
+	 * Gives the terminal the keyboard, once whatever surface asked has finished closing. While the
+	 * terminal shown as the request began still shows, nothing replaced it, so what covers it takes the
+	 * keyboard back instead.
+	 */
 	readonly complete: () => void;
 	readonly held: () => boolean;
 }
@@ -30,6 +34,13 @@ export interface WorkbenchFocusInvocation {
 
 export interface WorkbenchFocusRouting {
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
+	/**
+	 * Marks the terminal covered until the returned function uncovers it. Meanwhile the terminal takes
+	 * no keys by itself, as when focus leaves for no element, since they would go behind what covers
+	 * it, and the keyboard given back goes to `takeKeys`, which answers false once it covers nothing.
+	 * Only `requestTerminalFocus` still gives the covered terminal the keys.
+	 */
+	readonly coverTerminal: (takeKeys: () => boolean) => () => void;
 	readonly focus: (
 		intent: WorkbenchFocusIntent,
 		invocation?: WorkbenchFocusInvocation,
@@ -40,6 +51,11 @@ export interface WorkbenchFocusRouting {
 	) => WorkbenchFocusResolution;
 	readonly onBlurCapture: (event: React.FocusEvent<HTMLDivElement>) => void;
 	readonly onFocusCapture: (event: React.FocusEvent<HTMLDivElement>) => void;
+	/**
+	 * Gives the keyboard back as a view, surface or close lets it go: to what covers the terminal while
+	 * something does, else to the terminal. False while a menu or dialog holds it.
+	 */
+	readonly returnKeyboard: () => boolean;
 	readonly sidebarFocusRequest: number;
 	/**
 	 * Adds a region to the cycle and the direct focus routes, with how it takes the keys, until the

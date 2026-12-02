@@ -101,6 +101,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly actionScope: ActionScope;
 	/** Source Control's changes in the active Workspace; null until the File Bar serves them. */
 	readonly changes: () => FileOverlayChanges | null;
+	/** Marks the terminal covered while the shown overlay is open over it. */
+	readonly coverTerminal: WorkbenchFocusRouting['coverTerminal'];
 	/** The terminal a press on the scrim gives the keys to, which the scrim covers. */
 	readonly currentTerminal: () => string | null;
 	/**
@@ -326,6 +328,7 @@ export function useWorkbenchFileOverlay({
 	actionRuntime,
 	actionScope,
 	changes,
+	coverTerminal,
 	currentTerminal,
 	fileBarDocked,
 	fileBarPosition,
@@ -408,6 +411,15 @@ export function useWorkbenchFileOverlay({
 		store?.state.subscribe ?? subscribeToNothing,
 		isShown,
 		isShown,
+	);
+	const isOpen = React.useMemo(
+		() => (store === null ? neverShown : () => store.state.getState().mode.kind === 'open'),
+		[store],
+	);
+	const open = React.useSyncExternalStore(
+		store?.state.subscribe ?? subscribeToNothing,
+		isOpen,
+		isOpen,
 	);
 	const readActiveInput = React.useMemo(
 		() =>
@@ -718,6 +730,16 @@ export function useWorkbenchFileOverlay({
 		if (!shown) return undefined;
 		return supplyFocusRegion('file-overlay', () => focusOverlay(true));
 	}, [focusOverlay, shown, supplyFocusRegion]);
+	// The open overlay covers the terminal, which then takes no keys by itself, as when focus leaves
+	// for nowhere, and the keyboard given back comes to the overlay rather than going behind it.
+	React.useEffect(() => {
+		if (!open) return undefined;
+		return coverTerminal(() => {
+			if (store?.state.getState().mode.kind !== 'open') return false;
+			focusOverlay(true);
+			return true;
+		});
+	}, [coverTerminal, focusOverlay, open, store]);
 	// Focus moving into a region the open overlay covers replaces what it covered, as region cycling
 	// into the terminal does: the overlay shrinks out of the way and the keys stay where they went.
 	// The File Bar's toggles row stays above every tier, so the keys reaching it replace nothing.

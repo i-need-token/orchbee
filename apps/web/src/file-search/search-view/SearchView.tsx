@@ -78,7 +78,10 @@ export interface SearchViewProps {
 	readonly ref?: Ref<SearchViewFocus> | undefined;
 	/** Runs an Action chosen from the results' menu and says its refusal or failure. */
 	readonly reportActionOutcome: SearchReportActionOutcome;
-	/** Gives the keys back to the current terminal, as Escape does once the view has nothing to stop. */
+	/**
+	 * Gives the keys back to the current terminal, or to what covers it, as Escape does once the view
+	 * has nothing to stop.
+	 */
 	readonly returnToTerminal: () => void;
 	/** Shows the Explorer with a file of the results selected. */
 	readonly revealInExplorer: (resource: FileResource) => void;

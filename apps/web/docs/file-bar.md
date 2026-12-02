@@ -191,6 +191,10 @@ is 4 ms.
   an Action that types into the current terminal) shrinks it to picture-in-picture. The overlay
   derives these from Workbench state and focus, not from individual controls, so a new control needs
   no wiring.
+- While it is open, the terminal it covers takes no keys by itself: focus that leaves for no element,
+  as when the window loses focus or a press lands on an empty part of the Sidebar, stays nowhere, and
+  the keys given back, as by Escape in a view or a close that leaves the same terminal showing, go
+  to the overlay. Only what asks for the terminal itself gives it the keys.
 - Escape is no shortcut binding: the overlay hears it as it bubbles, after the focused widget, field
   or drag, so it never takes an Escape that one of them needs.
 - Picture-in-picture shows the same mounted editor laid out again at the same font size, so shrinking
@@ -268,8 +272,8 @@ Beyond those:
 
 - There is one row of tabs and no second editor group, so Open to the Side opens a pinned tab and
   takes the keys, and a file dropped on the frame never splits it.
-- Escape in the Explorer ends at the terminal, after it closed find, cancelled a cut and cleared the
-  selection.
+- Escape in the Explorer ends at the open overlay, or at the terminal without one, after it closed
+  find, cancelled a cut and cleared the selection.
 - Files dropped on a terminal are typed in the format of the machine that holds them; on the scrim
   they go to the terminal behind it.
 - Reveal in the file manager shows only for files on this computer, Download only for files on another.

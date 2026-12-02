@@ -16,17 +16,19 @@ import { useWorkbenchFocusRouting } from '../useWorkbenchFocusRouting';
 function FocusRoutingHarness({
 	capture,
 	isSidebarVisible = true,
+	resolveTerminalTarget = () => 'terminal-presentation-1',
 	showCommandSurface = false,
 	showDialog = true,
 }: {
 	readonly capture: (routing: WorkbenchFocusRouting) => void;
 	readonly isSidebarVisible?: boolean | undefined;
+	readonly resolveTerminalTarget?: (() => string | null) | undefined;
 	readonly showCommandSurface?: boolean | undefined;
 	readonly showDialog?: boolean | undefined;
 }): React.ReactNode {
 	const routing = useWorkbenchFocusRouting({
 		isSidebarVisible,
-		resolveTerminalTarget: () => 'terminal-presentation-1',
+		resolveTerminalTarget,
 	});
 	capture(routing);
 	return React.createElement(
@@ -53,6 +55,11 @@ function FocusRoutingHarness({
 				)
 			: null,
 		React.createElement('button', { type: 'button' }, 'Column toggle'),
+		React.createElement(
+			'button',
+			{ 'data-workbench-focus-region': 'file-overlay', type: 'button' },
+			'Overlay',
+		),
 		showDialog ? React.createElement('div', { role: 'dialog', tabIndex: -1 }, 'Dialog') : null,
 		showCommandSurface
 			? React.createElement(
@@ -308,6 +315,70 @@ describe('useWorkbenchFocusRouting', () => {
 
 		expect(screen.getByLabelText('sidebar request').textContent).toBe('1');
 		expect(screen.getByLabelText('tab strip request').textContent).toBe('0');
+	});
+
+	it('lets a covered terminal take the keys only when asked for it or replaced', () => {
+		let routing: WorkbenchFocusRouting | undefined;
+		let shownTerminal = 'terminal-presentation-1';
+		render(
+			React.createElement(FocusRoutingHarness, {
+				capture: (candidate) => {
+					routing = candidate;
+				},
+				resolveTerminalTarget: () => shownTerminal,
+				showDialog: false,
+			}),
+		);
+		if (routing === undefined) throw new Error('Expected focus routing to be captured.');
+		const autofocus = () => screen.getByLabelText('terminal autofocus').textContent;
+		const overlay = screen.getByRole('button', { name: 'Overlay' });
+		let keysToCover = 0;
+		let uncover: (() => void) | undefined;
+		act(() => {
+			uncover = routing?.coverTerminal(() => {
+				keysToCover += 1;
+				return true;
+			});
+			overlay.focus();
+		});
+
+		// Focus leaving for no element, as the window losing focus does, stays nowhere.
+		act(() => overlay.blur());
+		expect(document.activeElement).toBe(document.body);
+		expect(autofocus()).toBe('false');
+
+		// What gives the keyboard back gives it to what covers the terminal while the same one shows.
+		act(() => {
+			routing?.returnKeyboard();
+			routing?.beginTerminalHandover().complete();
+		});
+		expect(keysToCover).toBe(2);
+		expect(routing.terminalFocusRequest).toBeNull();
+
+		// Another terminal showing replaces what was covered, so it takes the keys.
+		const replacing = routing.beginTerminalHandover();
+		shownTerminal = 'terminal-presentation-2';
+		act(() => replacing.complete());
+		expect(keysToCover).toBe(2);
+		expect(routing.terminalFocusRequest).toEqual({
+			presentationId: 'terminal-presentation-2',
+			sequence: 1,
+		});
+
+		// Asked for, the covered terminal takes them as well.
+		act(() => overlay.focus());
+		expect(autofocus()).toBe('false');
+		act(() => {
+			routing?.requestTerminalFocus();
+		});
+		expect(routing.terminalFocusRequest?.sequence).toBe(2);
+		expect(autofocus()).toBe('true');
+
+		// Uncovered, the terminal takes the focus left nowhere again.
+		act(() => overlay.blur());
+		expect(autofocus()).toBe('false');
+		act(() => uncover?.());
+		expect(autofocus()).toBe('true');
 	});
 
 	it('routes to a supplied region in its place in the cycle until it is withdrawn', () => {

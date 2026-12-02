@@ -145,7 +145,7 @@ export interface FileBarColumnProps {
 	readonly quickInput: SourceControlQuickInput;
 	/** Runs an Action chosen from a view's context menu and says its refusal or failure. */
 	readonly reportActionOutcome: FileExplorerProps['reportActionOutcome'];
-	/** Gives the keys back to the current terminal, which Escape in the views does. */
+	/** Gives the keys back to the current terminal, or to what covers it, as Escape in the views does. */
 	readonly returnToTerminal: FileExplorerProps['returnToTerminal'];
 	/** Shows the Explorer with a file selected: Reveal in Explorer View. */
 	readonly revealInExplorer: (resource: FileResource) => void;

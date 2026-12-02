@@ -230,6 +230,7 @@ export function useWorkbenchFileBarHost({
 		actionRuntime,
 		actionScope: view.actionScope,
 		changes: () => fileBar.gitSession?.changes ?? null,
+		coverTerminal: view.coverTerminal,
 		currentTerminal,
 		fileBarDocked: fileBar.column !== null,
 		fileBarPosition: fileBar.position,
