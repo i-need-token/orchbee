@@ -530,18 +530,12 @@ impl LocalTerminalService {
                 WorktreeListUnavailableReason::ServerBusy,
             ));
         };
-        let Some(handle) = workers.request_handle() else {
+        // The Directory's own Worker lists it, on whichever node it runs.
+        let Some(handle) = directory_handle(&workers, &target.directory) else {
             return Err(ResolutionFailure::Unavailable(
                 WorktreeListUnavailableReason::WorkerUnavailable,
             ));
         };
-        if capability_worker_id(&target.directory).map(|worker| worker.as_bytes())
-            != Ok(handle.worker_id().as_bytes())
-        {
-            return Err(ResolutionFailure::Unavailable(
-                WorktreeListUnavailableReason::WorkerUnavailable,
-            ));
-        }
         Ok((
             ReadyTarget {
                 directory: target.directory,
@@ -573,16 +567,12 @@ impl LocalTerminalService {
                 WorktreeListResolution::Found(_) => unreachable!(),
             });
         };
-        let Some(handle) = workers.request_handle() else {
+        let Some(handle) = directory_handle(&workers, &current.directory) else {
             return Err(ResolutionFailure::Unavailable(
                 WorktreeListUnavailableReason::WorkerUnavailable,
             ));
         };
-        if current.directory != target.directory
-            || handle.generation() != target.generation
-            || capability_worker_id(&current.directory).map(|worker| worker.as_bytes())
-                != Ok(handle.worker_id().as_bytes())
-        {
+        if current.directory != target.directory || handle.generation() != target.generation {
             return Err(ResolutionFailure::Unavailable(
                 WorktreeListUnavailableReason::WorkerUnavailable,
             ));
@@ -704,6 +694,14 @@ fn unavailable(reason: WorktreeListUnavailableReason) -> WorkbenchWorktreeListOu
 fn capability_worker_id(directory: &Directory) -> Result<WorkerId, ()> {
     let worker = u128::from_str_radix(directory.worker_id.as_str(), 16).map_err(|_| ())?;
     WorkerId::from_bytes(worker.to_be_bytes()).map_err(|_| ())
+}
+
+/// The serving carrier of the Worker `directory` names, on whichever node it runs.
+fn directory_handle(
+    workers: &crate::worker_registry::WorkerRegistry,
+    directory: &Directory,
+) -> Option<WorkerRequestHandle> {
+    workers.handle_for_worker(capability_worker_id(directory).ok()?)
 }
 
 #[derive(Debug, Default)]

@@ -56,11 +56,12 @@ impl LocalTerminalService {
         let (target, handle, base) = {
             let workers = self.workers.lock().map_err(|_| busy())?;
             let mut coordinator = self.coordinator.lock().map_err(|_| busy())?;
+            let handle = source_handle(&workers, &coordinator, &request.source);
             let authority = coordinator.worktree_authority().ok_or_else(busy)?;
             if authority.session_id() != &request.session_id {
                 return Err(Failure::Denied {});
             }
-            let handle = workers.request_handle().ok_or_else(worker_unavailable)?;
+            let handle = handle.ok_or_else(worker_unavailable)?;
             let worker = WorkerId::parse(&format!(
                 "{:032x}",
                 u128::from_be_bytes(handle.worker_id().as_bytes())
@@ -105,7 +106,8 @@ impl LocalTerminalService {
         };
         let workers = self.workers.lock().map_err(|_| busy())?;
         let mut coordinator = self.coordinator.lock().map_err(|_| busy())?;
-        let handle = workers.request_handle().ok_or_else(worker_unavailable)?;
+        let handle = source_handle(&workers, &coordinator, &request.source)
+            .ok_or_else(worker_unavailable)?;
         if handle.worker_id() != worker || handle.generation() != generation {
             return Err(worker_unavailable());
         }
@@ -159,6 +161,21 @@ fn git_path(bytes: &[u8]) -> Result<WorkbenchDirectoryPath, Failure> {
     }
     let path = std::str::from_utf8(bytes).map_err(|_| Failure::MalformedListing {})?;
     WorkbenchDirectoryPath::parse(path).map_err(|_| Failure::MalformedListing {})
+}
+/// The Worker that reads `source`: a Workspace's is the Worker of its primary Directory, on
+/// whichever node it runs, and a bare directory is this computer's.
+fn source_handle(
+    workers: &crate::worker_registry::WorkerRegistry,
+    coordinator: &crate::session_coordinator::SessionCoordinator,
+    source: &WorktreeSource,
+) -> Option<crate::worker_obcn_carrier::WorkerRequestHandle> {
+    match source {
+        WorktreeSource::Workspace { workspace_id }
+        | WorktreeSource::WorkspaceDirectory { workspace_id, .. } => {
+            super::workspace_handle(workers, coordinator, workspace_id)
+        }
+        WorktreeSource::Directory { .. } => workers.request_handle(),
+    }
 }
 fn busy() -> Failure {
     Failure::Unavailable {

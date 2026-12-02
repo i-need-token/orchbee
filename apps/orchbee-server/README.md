@@ -1817,7 +1817,7 @@ answers again. The thread shares resume's prompt readiness rule, process reads a
 ## Workspace Git observations
 
 `workbench.workspace-git` is a read-granted query of a canonical Workspace on the
-current Worker incarnation. It reads the latest exact-physical directory sample of
+current incarnation of the Worker of its primary Directory, on whichever node it runs. It reads the latest exact-physical directory sample of
 the Workspace's first terminal, otherwise the committed directory; it never attaches
 a viewer for this read. Session, committed directory, canonical revision and Worker
 generation are checked before and after the discovery job; no topology or metadata

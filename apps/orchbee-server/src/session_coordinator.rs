@@ -493,9 +493,22 @@ impl SessionCoordinator {
             .workspaces
             .iter()
             .find(|workspace| &workspace.terminal_context_id == context)?;
-        let directory = navigation.directory(workspace.primary_directory_id.as_ref()?)?;
-        let value = u128::from_str_radix(directory.worker_id.as_str(), 16).ok()?;
-        orchbee_capability_node_protocol::WorkerId::from_bytes(value.to_be_bytes()).ok()
+        directory_worker(navigation.directory(workspace.primary_directory_id.as_ref()?)?)
+    }
+
+    /// The Worker of `workspace`'s primary Directory, on whichever node it runs: every terminal of
+    /// the Workspace runs on it, and its Git is read through it.
+    pub(crate) fn workspace_worker(
+        &self,
+        workspace: &orchbee_workbench_protocol::WorkbenchWorkspaceId,
+    ) -> Option<orchbee_capability_node_protocol::WorkerId> {
+        directory_worker(
+            self.workbench
+                .as_ref()?
+                .snapshot()
+                .navigation
+                .workspace_directory(workspace)?,
+        )
     }
 
     /// The machine whose remote node serves `context`, through its Workspace's primary Directory;
@@ -580,6 +593,14 @@ impl SessionCoordinator {
     pub(crate) fn allocate_identity(&mut self) -> Option<[u8; 16]> {
         self.terminals.allocate_identity()
     }
+}
+
+/// The Worker `directory` names, on whichever node it runs.
+fn directory_worker(
+    directory: &orchbee_workbench_protocol::Directory,
+) -> Option<orchbee_capability_node_protocol::WorkerId> {
+    let value = u128::from_str_radix(directory.worker_id.as_str(), 16).ok()?;
+    orchbee_capability_node_protocol::WorkerId::from_bytes(value.to_be_bytes()).ok()
 }
 
 fn presentation_binding(

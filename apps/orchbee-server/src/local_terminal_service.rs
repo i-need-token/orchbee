@@ -548,6 +548,19 @@ fn context_handle(
         None => workers.request_handle(),
     }
 }
+/// The serving carrier of the Worker of `workspace`'s primary Directory, on whichever node it runs,
+/// through which the Workspace's Git is read; none while that Worker does not serve. A Workspace
+/// without one names the local Worker.
+fn workspace_handle(
+    workers: &WorkerRegistry,
+    coordinator: &crate::session_coordinator::SessionCoordinator,
+    workspace: &orchbee_workbench_protocol::WorkbenchWorkspaceId,
+) -> Option<WorkerRequestHandle> {
+    match coordinator.workspace_worker(workspace) {
+        Some(worker) => workers.handle_for_worker(worker),
+        None => workers.request_handle(),
+    }
+}
 /// The placement of the generation that serves `worker`'s Worker now, on whichever node it runs,
 /// against which a completion of an operation dispatched to `worker` settles.
 fn current_placement(

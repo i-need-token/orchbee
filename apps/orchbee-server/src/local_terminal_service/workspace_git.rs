@@ -241,8 +241,8 @@ impl LocalTerminalService {
         let (path, canonical, owner, handle, base, revision) = {
             let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
             let mut coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
-            let handle = workers
-                .request_handle()
+            // A Workspace on a remote machine is read where it stands, through its node's Worker.
+            let handle = super::workspace_handle(&workers, &coordinator, &request.workspace_id)
                 .filter(|h| h.is_active())
                 .ok_or(Failure::Unavailable)?;
             let worker = WorkerId::parse(&format!(
@@ -309,8 +309,7 @@ impl LocalTerminalService {
         }
         let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
         let mut coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
-        let handle = workers
-            .request_handle()
+        let handle = super::workspace_handle(&workers, &coordinator, &request.workspace_id)
             .filter(|h| h.is_active())
             .ok_or(Failure::Unavailable)?;
         if handle.worker_id() != worker || handle.generation() != generation {

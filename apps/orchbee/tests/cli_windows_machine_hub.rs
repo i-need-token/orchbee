@@ -1546,6 +1546,30 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
         "{snapshot}"
     );
 
+    // Its Git is read on the machine, by the node's Worker.
+    let git = Command::new("git")
+        .args(["init", "--quiet", "--initial-branch=main"])
+        .arg(&node.work)
+        .output()
+        .unwrap();
+    assert!(git.status.success(), "{git:?}");
+    let workspace = snapshot.document["result"]["snapshot"]["navigation"]["workspaces"]
+        .as_array()
+        .and_then(|workspaces| {
+            workspaces
+                .iter()
+                .find(|workspace| workspace["label"] == "Remote")
+        })
+        .and_then(|workspace| workspace["workspaceId"].as_str())
+        .unwrap_or_else(|| panic!("{snapshot}"))
+        .to_owned();
+    let listed = carried.run(&["worktree", "list", "--workspace", &workspace]);
+    assert_eq!(listed.code, Some(0), "{listed}");
+    assert_eq!(
+        listed.document["result"]["outcome"]["kind"], "found",
+        "{listed}"
+    );
+
     // The Session's stop ends its terminals on the node with its own: the node's Worker disposes
     // them, stops its Host and ends. A background save kept the node's terminal's output first.
     await_kept_output(&carried, "node-terminal");
