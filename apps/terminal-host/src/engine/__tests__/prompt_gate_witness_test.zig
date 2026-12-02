@@ -2,8 +2,9 @@
 //! console host: the engine suite runs it on system ConHost and the bundled
 //! ConPTY suite runs it on the pinned bundle. cmd and managed PowerShell admit
 //! a line only at an idle prompt; a host whose marks never arrive refuses
-//! every line. PowerShell starts without profiles, every line the test types
-//! carries the Orchbee run marker, and the first one turns history saving off.
+//! every line. PowerShell starts without profiles and with its PSReadLine
+//! history in an owned directory, and every line the test types carries the
+//! Orchbee run marker.
 const harness = @import("runtime_harness.zig");
 const screen_text = @import("screen_text.zig");
 const std = harness.std;
@@ -113,8 +114,21 @@ test "prompt gate witness: managed PowerShell admits a line only at an idle prom
 }
 
 fn witnessOnePowerShell(executable: []const u8) !void {
+    // -NoProfile still loads the user's PSReadLine history, and its predictions draw on the rows
+    // this test reads. The Agent start line moves the history file into an owned directory
+    // before the first prompt, so the user's history is neither read nor written.
+    var history = std.testing.tmpDir(.{});
+    defer history.cleanup();
+    var directory: [std.fs.max_path_bytes]u8 = undefined;
+    const directory_length = try history.dir.realPath(io, &directory);
+    const history_path = try std.fmt.allocPrint(allocator, "{s}\\history.txt", .{directory[0..directory_length]});
+    defer allocator.free(history_path);
+    const environment = [_]pty_process.EnvironmentDelta{
+        .{ .name = "PROMPT_GATE_WITNESS_HISTORY", .value = history_path },
+        .{ .name = "ORCHBEE_AGENT_START", .value = "Set-PSReadLineOption -HistorySavePath $env:PROMPT_GATE_WITNESS_HISTORY" },
+    };
     // The Host appends -NoExit and the canonical startup to these plain flags.
-    var session = try Session.start(executable, &.{ "-NoLogo", "-NoProfile" }, &.{}, .powershell);
+    var session = try Session.start(executable, &.{ "-NoLogo", "-NoProfile" }, &environment, .powershell);
     defer session.deinit();
     if (!session.marked) {
         // Without marks the managed reader may be absent, so nothing is typed.
@@ -122,7 +136,7 @@ fn witnessOnePowerShell(executable: []const u8) !void {
         return;
     }
 
-    try session.idle(run_marker ++ "Set-PSReadLineOption -HistorySaveStyle SaveNothing; 'idle-' + 'ok-1'", "idle-ok-1");
+    try session.idle(run_marker ++ "'idle-' + 'ok-1'", "idle-ok-1");
 
     try session.typeLine(run_marker ++ "$gate = Read-Host 'gate-ask-2'\r");
     try session.waitForRow("gate-ask-2:");

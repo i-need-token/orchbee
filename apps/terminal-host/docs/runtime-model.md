@@ -2890,8 +2890,9 @@ during `set /p`, `pause`, `Read-Host`, `Start-Sleep`, a half-typed line, and aft
 cmd created at 80x24 still admits a line after widening to 109x39 and narrowing to 90x30. A
 host whose first prompt shows no marks must refuse every line; the pinned bundle must show them.
 The witness submits each line as its sender does, waiting out one `settling` refusal off the Host.
-PowerShell starts with `-NoProfile`, every line the test types carries the Orchbee run marker, and
-the first one turns PSReadLine history saving off.
+PowerShell starts with `-NoProfile` and an `ORCHBEE_AGENT_START` line that moves PSReadLine's
+history file into an owned directory, so the user's history is neither read nor written; every line
+the test types carries the Orchbee run marker.
 
 ## Screen-gated input
 
