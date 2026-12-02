@@ -54,13 +54,21 @@ export function readKeyboardShortcutOverrides(
 	storage: KeyboardShortcutStorage,
 	platform: KeyboardShortcutPlatform,
 ): KeyboardShortcutStorageReadResult {
+	return readStoredKeyboardShortcutOverrides(storage, platform) ?? defaultReadResult(null);
+}
+
+/** The v1 record as `readKeyboardShortcutOverrides` reads it, or null when none is stored. */
+export function readStoredKeyboardShortcutOverrides(
+	storage: KeyboardShortcutStorage,
+	platform: KeyboardShortcutPlatform,
+): KeyboardShortcutStorageReadResult | null {
 	let serialized: string | null;
 	try {
 		serialized = storage.getItem(KEYBOARD_SHORTCUT_STORAGE_KEY);
 	} catch {
 		return defaultReadResult('read-failed');
 	}
-	return serialized === null ? defaultReadResult(null) : readStoredOverrides(serialized, platform);
+	return serialized === null ? null : readStoredOverrides(serialized, platform);
 }
 
 export function writeKeyboardShortcutOverrides(

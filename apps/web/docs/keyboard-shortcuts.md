@@ -554,11 +554,14 @@ while its write is still queued reports `applied-session-only`; disposal drops q
 
 Where the File Bar is offered, `orchbee:web:keyboard-shortcut-overrides:v2` holds every override as
 steps, `{ "version": 2, "overrides": [{ "shortcutId": "…", "steps": [chord] }] }` with one or two
-chords per entry, ordered by shortcut ID. Each write stores it first and then the window overrides
-alone as the v1 record, so a build without the offer still reads what this one wrote. A read
-prefers v2; without one it reads v1 as one-step bindings in memory and writes nothing. A v2 record
-is invalid under the v1 rules and also when a window entry has two steps or a File Bar entry holds
-keys its scope could never reach.
+chords per entry, ordered by shortcut ID. Each write first stores the window overrides alone as the
+v1 record and only then v2, so v1 is never older than v2 and a window that reads only v1, as every
+release up to 0.1.0-beta.26 does, keeps what this one set. A read prefers v2; without one it reads
+v1 as one-step bindings in memory and writes nothing. A valid v1 whose window overrides differ from
+v2's was written since by such a window, so the read takes v1's window overrides, with v2's File Bar
+overrides unless those bring a conflict. Both records are kept this way with no end set; ending v1
+is a decision of its own. A v2 record is invalid under the v1 rules and also when a window entry has
+two steps or a File Bar entry holds keys its scope could never reach.
 
 Missing data uses platform defaults; invalid records report an issue and use defaults. The
 `keyboard-shortcut-overrides` name avoids accepting a shape-compatible development record from the

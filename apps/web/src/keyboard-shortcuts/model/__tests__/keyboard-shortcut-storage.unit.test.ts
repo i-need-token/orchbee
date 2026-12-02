@@ -213,23 +213,49 @@ describe('keyboard shortcut steps storage', () => {
 			),
 		).toEqual({ issue: null, overrides: [WINDOW_OVERRIDE], scopedOverrides: [] });
 		expect(setItem).not.toHaveBeenCalled();
+	});
 
+	it('keeps the window overrides that a window reading only v1 set after the v2 record', () => {
+		const scopedOverride = {
+			sequence: FILE_BAR_SEQUENCE,
+			shortcutId: 'workbench.file-bar.toggle.in-file-bar',
+		} as const;
+		const v2Record = JSON.stringify({
+			overrides: [{ shortcutId: scopedOverride.shortcutId, steps: FILE_BAR_SEQUENCE }],
+			version: 2,
+		});
 		expect(
 			readKeyboardShortcutSteps(
 				storageWith({ [STEPS_STORAGE_KEY]: v2Record, [STORAGE_KEY]: V1_RECORD }),
 				SCOPED_DECLARATIONS,
 				'standard',
 			),
+		).toEqual({ issue: null, overrides: [WINDOW_OVERRIDE], scopedOverrides: [scopedOverride] });
+
+		// The window's keys an older release set win over the File Bar's that a newer one stored.
+		const keys = { code: 'KeyJ', modifiers: ['mod', 'alt'] } as const;
+		const conflicting = JSON.stringify({
+			overrides: [{ shortcutId: 'workbench.file-bar.toggle', steps: [keys] }],
+			version: 2,
+		});
+		const v1Record = JSON.stringify({
+			overrides: [{ chord: keys, shortcutId: 'workbench.search.all.open' }],
+			version: 1,
+		});
+		expect(
+			readKeyboardShortcutSteps(
+				storageWith({ [STEPS_STORAGE_KEY]: conflicting, [STORAGE_KEY]: v1Record }),
+				SCOPED_DECLARATIONS,
+				'standard',
+			),
 		).toEqual({
 			issue: null,
-			overrides: [],
-			scopedOverrides: [
-				{ sequence: FILE_BAR_SEQUENCE, shortcutId: 'workbench.file-bar.toggle.in-file-bar' },
-			],
+			overrides: [{ chord: keys, shortcutId: 'workbench.search.all.open' }],
+			scopedOverrides: [],
 		});
 	});
 
-	it('writes every override as steps, then the window overrides alone as v1', () => {
+	it('writes the window overrides as v1, then every override as steps', () => {
 		const setItem = vi.fn<(key: string, value: string) => void>();
 		const scopedOverrides = [
 			{ sequence: FILE_BAR_SEQUENCE, shortcutId: 'workbench.file-bar.toggle.in-file-bar' },
@@ -241,8 +267,8 @@ describe('keyboard shortcut steps storage', () => {
 				scopedOverrides,
 			),
 		).toBe(true);
-		expect(setItem.mock.calls.map(([key]) => key)).toEqual([STEPS_STORAGE_KEY, STORAGE_KEY]);
-		expect(setItem.mock.calls[1]?.[1]).toBe(V1_RECORD.replace(/\s/gu, ''));
+		expect(setItem.mock.calls.map(([key]) => key)).toEqual([STORAGE_KEY, STEPS_STORAGE_KEY]);
+		expect(setItem.mock.calls[0]?.[1]).toBe(V1_RECORD.replace(/\s/gu, ''));
 		const written = new Map(setItem.mock.calls.map(([key, value]) => [key, value]));
 		expect(
 			readKeyboardShortcutSteps(
@@ -251,6 +277,19 @@ describe('keyboard shortcut steps storage', () => {
 				'standard',
 			),
 		).toEqual({ issue: null, overrides: [WINDOW_OVERRIDE], scopedOverrides });
+
+		// v2 is never newer than v1.
+		const refused = vi.fn<(key: string, value: string) => void>(() => {
+			throw new Error('quota');
+		});
+		expect(
+			writeKeyboardShortcutSteps(
+				{ getItem: () => null, setItem: refused },
+				[WINDOW_OVERRIDE],
+				scopedOverrides,
+			),
+		).toBe(false);
+		expect(refused.mock.calls.map(([key]) => key)).toEqual([STORAGE_KEY]);
 	});
 
 	it('restores defaults from a v2 record no key press could follow', () => {

@@ -136,10 +136,12 @@ describe('KeyboardShortcutSettings', () => {
 		// ⌘K G, a sequence VS Code leaves free, so that no File Bar default takes it.
 		await pressKey(inFileBar, { code: 'KeyG', key: 'g' });
 		expect(inFileBar.textContent).toBe('⌘K G');
-		expect(harness.setItem.mock.calls.map(([key]) => key)).toEqual([
-			'orchbee:web:keyboard-shortcut-overrides:v2',
-			'orchbee:web:keyboard-shortcut-overrides:v1',
-		]);
+		expect(new Set(harness.setItem.mock.calls.map(([key]) => key))).toEqual(
+			new Set([
+				'orchbee:web:keyboard-shortcut-overrides:v1',
+				'orchbee:web:keyboard-shortcut-overrides:v2',
+			]),
+		);
 		expect(document.getElementById(`keyboard-shortcuts.${inFileBarId}.note`)).toBeNull();
 
 		const windowLine = shortcutRecorder(harness.container, 'workbench.file-bar.toggle');

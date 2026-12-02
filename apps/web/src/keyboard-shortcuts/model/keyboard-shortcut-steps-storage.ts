@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { KEYBOARD_SHORTCUT_IDS, isKeyboardShortcutId } from './keyboard-shortcut-catalog';
 import {
 	createKeyboardShortcutBindings,
+	keyboardShortcutOverridesEqual,
 	type KeyboardShortcutOverride,
 } from './keyboard-shortcut-overrides';
 import {
@@ -22,6 +23,7 @@ import {
 	chordIsCanonical,
 	defaultReadResult,
 	readKeyboardShortcutOverrides,
+	readStoredKeyboardShortcutOverrides,
 	validateCurrentOverrides,
 	writeKeyboardShortcutOverrides,
 	type KeyboardShortcutStorage,
@@ -30,11 +32,12 @@ import {
 } from './keyboard-shortcut-storage';
 
 /**
- * Where the File Bar is offered, every override as steps. Until the release adopts it, the v1
- * record is still written beside it with the window shortcuts, so v1 stays complete for a window
- * that reads only v1, and nothing is migrated in place.
+ * Where the File Bar is offered, every override as steps. The v1 record of the window shortcuts is
+ * written first beside it, so a window that reads only v1, as a release up to 0.1.0-beta.26 does,
+ * keeps them, and nothing is migrated in place.
  */
 const KEYBOARD_SHORTCUT_STEPS_STORAGE_KEY = 'orchbee:web:keyboard-shortcut-overrides:v2';
+const NO_SCOPED_OVERRIDES: readonly KeyboardShortcutScopedOverride[] = Object.freeze([]);
 
 /** What a window that offers the File Bar restores: its window and its scoped overrides. */
 export interface KeyboardShortcutStepsReadResult extends KeyboardShortcutStorageReadResult {
@@ -63,7 +66,9 @@ interface StoredKeyboardShortcutSteps {
 /**
  * Restores the overrides of a window that offers the File Bar, whose family's shortcuts are
  * `scopedDeclarations`: the v2 record when one exists, otherwise the v1 record read as one-step
- * bindings. Reading never writes, so v1 stays as it was.
+ * bindings. A valid v1 record whose window overrides differ from v2's was written since by a window
+ * that reads only v1, so its window overrides replace v2's, with v2's scoped overrides unless those
+ * bring a conflict. Reading never writes, so both records stay as they were.
  */
 export function readKeyboardShortcutSteps(
 	storage: KeyboardShortcutStorage,
@@ -74,18 +79,40 @@ export function readKeyboardShortcutSteps(
 	try {
 		serialized = storage.getItem(KEYBOARD_SHORTCUT_STEPS_STORAGE_KEY);
 	} catch {
-		return { ...defaultReadResult('read-failed'), scopedOverrides: Object.freeze([]) };
+		return { ...defaultReadResult('read-failed'), scopedOverrides: NO_SCOPED_OVERRIDES };
 	}
 	if (serialized === null) {
 		return {
 			...readKeyboardShortcutOverrides(storage, platform),
-			scopedOverrides: Object.freeze([]),
+			scopedOverrides: NO_SCOPED_OVERRIDES,
 		};
 	}
-	return readStoredSteps(serialized, scopedDeclarations, platform);
+	const steps = readStoredSteps(serialized, scopedDeclarations, platform);
+	if (steps.issue !== null) return steps;
+	const windowRecord = readStoredKeyboardShortcutOverrides(storage, platform);
+	if (
+		windowRecord === null ||
+		windowRecord.issue !== null ||
+		keyboardShortcutOverridesEqual(windowRecord.overrides, steps.overrides, platform)
+	) {
+		return steps;
+	}
+	const bindings = createKeyboardShortcutBindings(platform, windowRecord.overrides);
+	const conflicts = (scopedOverrides: readonly KeyboardShortcutScopedOverride[]): boolean =>
+		findKeyboardShortcutScopedConflict(bindings, scopedDeclarations, scopedOverrides, platform) !==
+		null;
+	// Scoped overrides that bring a conflict yield to the window overrides set after them.
+	const scopedOverrides =
+		conflicts(steps.scopedOverrides) && !conflicts(NO_SCOPED_OVERRIDES)
+			? NO_SCOPED_OVERRIDES
+			: steps.scopedOverrides;
+	return { issue: null, overrides: windowRecord.overrides, scopedOverrides };
 }
 
-/** Writes the v2 record, then the v1 record of the window shortcuts alone. */
+/**
+ * Writes the v1 record of the window shortcuts alone, then, once that is stored, the v2 record, so
+ * v1 is never older than v2.
+ */
 export function writeKeyboardShortcutSteps(
 	storage: KeyboardShortcutStorage,
 	overrides: readonly KeyboardShortcutOverride[],
@@ -98,6 +125,7 @@ export function writeKeyboardShortcutSteps(
 			steps: [...override.sequence],
 		})),
 	].sort((left, right) => (left.shortcutId < right.shortcutId ? -1 : 1));
+	if (!writeKeyboardShortcutOverrides(storage, overrides)) return false;
 	try {
 		storage.setItem(
 			KEYBOARD_SHORTCUT_STEPS_STORAGE_KEY,
@@ -106,7 +134,7 @@ export function writeKeyboardShortcutSteps(
 	} catch {
 		return false;
 	}
-	return writeKeyboardShortcutOverrides(storage, overrides);
+	return true;
 }
 
 function readStoredSteps(
@@ -114,7 +142,7 @@ function readStoredSteps(
 	scopedDeclarations: readonly KeyboardShortcutScopedDeclaration[],
 	platform: KeyboardShortcutPlatform,
 ): KeyboardShortcutStepsReadResult {
-	const invalid = { ...defaultReadResult('invalid-record'), scopedOverrides: Object.freeze([]) };
+	const invalid = { ...defaultReadResult('invalid-record'), scopedOverrides: NO_SCOPED_OVERRIDES };
 	try {
 		const stepsSchema = storedKeyboardShortcutStepsSchema(scopedDeclarations.length);
 		const parsed = stepsSchema.safeParse(JSON.parse(serialized));
