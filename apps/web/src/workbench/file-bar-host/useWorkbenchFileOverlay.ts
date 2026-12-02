@@ -218,6 +218,11 @@ export interface WorkbenchFileOverlayView {
 	readonly focusFront: () => void;
 	/** What the shown Workspace's overlay does with files dropped on it; null outside a Workspace. */
 	readonly frameDrop: FileOverlayFrameDrop | null;
+	/**
+	 * The search seed while the shown overlay's text editor has the keys, or had them before Action
+	 * search or a menu took them; null otherwise.
+	 */
+	readonly heldSearchSeed: () => CodeEditorSearchSeed | null;
 	/** Present while the shown Workspace's overlay is not closed and its chunk has loaded. */
 	readonly host: WorkbenchFileOverlayHost | null;
 	/**
@@ -707,6 +712,7 @@ export function useWorkbenchFileOverlay({
 		overlayReference.current?.focusBreadcrumbs(select),
 	);
 	const searchSeed = useMemoizedFn(() => overlayReference.current?.searchSeed() ?? null);
+	const heldSearchSeed = useMemoizedFn(() => overlayReference.current?.heldSearchSeed() ?? null);
 	const attachOverlay = useMemoizedFn((overlay: FileOverlayHandle | null) => {
 		overlayReference.current = overlay;
 		if (overlay === null || !focusWaiting.current) return;
@@ -905,6 +911,7 @@ export function useWorkbenchFileOverlay({
 		focusBreadcrumbs,
 		focusFront,
 		frameDrop,
+		heldSearchSeed,
 		host,
 		openEditor,
 		openFile,

@@ -113,6 +113,11 @@ export interface FileOverlayHandle {
 	 */
 	focus(): void;
 	/**
+	 * The same seed while that editor has the keys, or had them before Action search or a menu took
+	 * them, as a new search editor reads it; null otherwise.
+	 */
+	heldSearchSeed(): CodeEditorSearchSeed | null;
+	/**
 	 * What Find in Files seeds its search from in the active tab's text editor, as VS Code's seeds
 	 * from its active editor; null while no text editor shows or it gives nothing.
 	 */

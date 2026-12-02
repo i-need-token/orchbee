@@ -58,7 +58,11 @@ export function FileOverlayHost({
 	workspaceId,
 }: FileOverlayHostProps): ReactNode {
 	const [textEditor] = useState(createFileOverlayTextEditorSlot);
-	const requests = useFileOverlayFocusRequest(ref, textEditor.searchSeed);
+	const requests = useFileOverlayFocusRequest(
+		ref,
+		textEditor.searchSeed,
+		textEditor.heldSearchSeed,
+	);
 	return (
 		<FileOverlayHostStoreProvider
 			breadcrumbs={breadcrumbs}

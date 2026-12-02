@@ -35,11 +35,13 @@ const NO_BREADCRUMBS_ASK = { count: 0, select: false };
 /**
  * Receives the Workbench's asks to give the overlay, or its breadcrumbs, the keys. An ask waits until
  * the overlay shows the change dispatched with it, which can take more than one render while the
- * overlay opens. The handle the Workbench holds also reads Find in Files' seed through `searchSeed`.
+ * overlay opens. The handle the Workbench holds also reads Find in Files' seed through `searchSeed`,
+ * and through `heldSearchSeed` the seed only while the editor holds the keys.
  */
 export function useFileOverlayFocusRequest(
 	reference: Ref<FileOverlayHandle> | undefined,
 	searchSeed: () => CodeEditorSearchSeed | null,
+	heldSearchSeed: () => CodeEditorSearchSeed | null,
 ): FileOverlayFocusRequests {
 	const [count, setCount] = useState(0);
 	const [asked, setAsked] = useState(NO_BREADCRUMBS_ASK);
@@ -49,11 +51,11 @@ export function useFileOverlayFocusRequest(
 	const focusBreadcrumbs = useMemoizedFn((select: boolean) =>
 		setAsked((before) => ({ count: before.count + 1, select })),
 	);
-	useImperativeHandle(reference, () => ({ focus: ask, focusBreadcrumbs, searchSeed }), [
-		ask,
-		focusBreadcrumbs,
-		searchSeed,
-	]);
+	useImperativeHandle(
+		reference,
+		() => ({ focus: ask, focusBreadcrumbs, heldSearchSeed, searchSeed }),
+		[ask, focusBreadcrumbs, heldSearchSeed, searchSeed],
+	);
 	// Each render's own take: the row's layout effects run before this component's, so a callback
 	// that this component's layout effect brings up to date would still hold the previous count.
 	const focus = useMemo(

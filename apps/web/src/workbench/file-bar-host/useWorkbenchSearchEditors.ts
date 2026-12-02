@@ -37,7 +37,7 @@ interface UseWorkbenchSearchEditorsOptions {
 	readonly contentsOf: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
 	readonly fileOverlay: Pick<
 		WorkbenchFileOverlayView,
-		'openEditor' | 'searchSeed' | 'typedRuntime' | 'workspaceTabs'
+		'heldSearchSeed' | 'openEditor' | 'searchSeed' | 'typedRuntime' | 'workspaceTabs'
 	>;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The window's Search view, once the File Bar's chunk has loaded. */
@@ -103,16 +103,16 @@ function inSearchView(element: Element | null): boolean {
 }
 
 /**
- * VS Code's commands that open a search editor, for the shown Workspace: a new one, which searches for
- * the text selected in the overlay's editor, alone or with what the Search view's boxes say of the
- * files; the one active last, which takes that text; and one that runs the Search view's last search
- * again. The search box takes the keys. Focus Next and Previous Search Result move through the active
- * tab's search editor ahead of the Search view.
+ * VS Code's commands that open a search editor, for the shown Workspace: a new one, which takes the
+ * Search view's search, the text selected in the overlay's editor while that editor has the keys
+ * standing in for the view's search text; the one active last, which takes the selected text; and
+ * one that runs the Search view's last search again. The search box takes the keys. Focus Next and
+ * Previous Search Result move through the active tab's search editor ahead of the Search view.
  */
 export function useWorkbenchSearchEditors({
 	actionScope,
 	contentsOf,
-	fileOverlay: { openEditor, searchSeed, typedRuntime, workspaceTabs },
+	fileOverlay: { heldSearchSeed, openEditor, searchSeed, typedRuntime, workspaceTabs },
 	reportActionOutcome,
 	searchViews,
 	sessions,
@@ -163,30 +163,42 @@ export function useWorkbenchSearchEditors({
 	/** What a search editor takes of what the view keeps its search to: it cannot keep to changed files. */
 	const onlyOfView = ({ input: { only } }: SearchViewState): FileTabSearch['only'] =>
 		only === 'open-editors' ? only : null;
+	/**
+	 * What a new search editor searches for: the text selected in the overlay's editor while that
+	 * editor has the keys, else the Search view's search text, else, as VS Code's, the selected text.
+	 */
+	const newPattern = (view: SearchViewState | null): string => {
+		const held = heldSearchSeed()?.text ?? '';
+		if (held !== '') return held;
+		const viewed = view?.input.pattern ?? '';
+		return viewed === '' ? (searchSeed()?.text ?? '') : viewed;
+	};
+	/** A new search editor's search: what the Search view's boxes and toggles hold, for `newPattern`. */
+	const newSearchOfView = (view: SearchViewState | null): FileTabSearch => {
+		const pattern = newPattern(view);
+		return view === null
+			? newSearch(pattern)
+			: {
+					...newSearch(pattern),
+					...view.input,
+					only: onlyOfView(view),
+					pattern,
+					showDetails: searchNeedsDetails(view.input),
+				};
+	};
 	const run = useMemoizedFn((command: SearchEditorOpenCommand): void => {
 		if (workspaceId === null) return;
-		const selected = searchSeed()?.text ?? '';
 		const view = searchOfView();
 		switch (command) {
+			// Unlike VS Code's, whose button takes the view's files and toggles alone and the others
+			// nothing of the view, each takes the view's whole search.
 			case 'newEditor':
-			case 'openToSide':
-				openNew(workspaceId, newSearch(selected));
-				break;
 			case 'newEditorFromView':
-				openNew(workspaceId, {
-					...newSearch(selected),
-					...(view === null
-						? {}
-						: {
-								...view.input,
-								only: onlyOfView(view),
-								pattern: selected,
-								showDetails: searchNeedsDetails(view.input),
-							}),
-				});
+			case 'openToSide':
+				openNew(workspaceId, newSearchOfView(view));
 				break;
 			case 'open':
-				openLast(workspaceId, selected);
+				openLast(workspaceId, searchSeed()?.text ?? '');
 				break;
 			case 'openResults': {
 				if (view === null || view.searched === null) return;

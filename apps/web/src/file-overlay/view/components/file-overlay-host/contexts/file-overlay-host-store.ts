@@ -82,8 +82,18 @@ export interface FileOverlayTextEditorSlot {
 	readonly blamed: () => FileOverlayBlamedEditor | null;
 	/** The editor the info row shows. */
 	readonly get: () => CodeEditorTextHandle | null;
+	/**
+	 * The same seed while the whole editor has the keys, or had them before Action search or a menu
+	 * took them; null otherwise.
+	 */
+	readonly heldSearchSeed: () => CodeEditorSearchSeed | null;
 	/** Publishes the editors until the returned call, which takes back none published since. */
 	readonly publish: (editor: PublishedTextEditor) => () => void;
+	/**
+	 * Publishes whether the whole editor holds the keys, until the returned call, which takes back
+	 * none published since.
+	 */
+	readonly publishKeys: (holdsKeys: () => boolean) => () => void;
 	/** What Find in Files seeds its search from in the whole editor, a diff's side with the keys. */
 	readonly searchSeed: () => CodeEditorSearchSeed | null;
 	readonly subscribe: (listener: () => void) => () => void;
@@ -92,6 +102,7 @@ export interface FileOverlayTextEditorSlot {
 export function createFileOverlayTextEditorSlot(): FileOverlayTextEditorSlot {
 	let blamed: FileOverlayBlamedEditor | null = null;
 	let published = NO_TEXT_EDITOR;
+	let holdsKeys: (() => boolean) | null = null;
 	const listeners = new Set<() => void>();
 	const set = (editor: PublishedTextEditor): void => {
 		const before = published;
@@ -104,10 +115,17 @@ export function createFileOverlayTextEditorSlot(): FileOverlayTextEditorSlot {
 	return {
 		blamed: () => blamed,
 		get: () => published.main,
+		heldSearchSeed: () => (holdsKeys?.() === true ? (published.whole?.searchSeed() ?? null) : null),
 		publish: (editor) => {
 			set(editor);
 			return () => {
 				if (published === editor) set(NO_TEXT_EDITOR);
+			};
+		},
+		publishKeys: (keys) => {
+			holdsKeys = keys;
+			return () => {
+				if (holdsKeys === keys) holdsKeys = null;
 			};
 		},
 		searchSeed: () => published.whole?.searchSeed() ?? null,
@@ -453,6 +471,15 @@ export function useFileOverlayHostPublishTextEditor({
 }: PublishedTextEditor): void {
 	const { textEditor } = useFileOverlayHostValue();
 	useEffect(() => textEditor.publish({ main, side, whole }), [main, side, textEditor, whole]);
+}
+
+/**
+ * Publishes whether the active tab's whole editor holds the keys, as its surface follows them, until
+ * the surface goes away.
+ */
+export function useFileOverlayHostPublishEditorKeys(holdsKeys: () => boolean): void {
+	const { textEditor } = useFileOverlayHostValue();
+	useEffect(() => textEditor.publishKeys(holdsKeys), [holdsKeys, textEditor]);
 }
 
 /** Publishes the active tab's image preview, until it goes away; null while it shows none. */

@@ -285,6 +285,10 @@ Beyond those:
 - Lines too long to send and a truncated Quick Open list are said on notices VS Code does not have.
 - Quick Search (`%`) shows no preview of a match as the keys pass it, because the picker covers the
   overlay, and Open in Search View searches again where VS Code hands its results over.
+- New Search Editor, its to-the-side form and the Search view's Open New Search Editor take the view's
+  search text, files and toggles and search at once. The text selected in the overlay's editor stands
+  in for the search text while that editor has the keys, or while the view's is empty; VS Code's
+  button takes only the files and toggles, and its commands nothing of the view.
 - A root move puts Quick Open's history away only between directories neither of which contains the
   other, for at most 20 of them; VS Code does so on every change of folder.
 - An address typed in Quick Open that is no file's opens under the rules of a terminal's links, so one

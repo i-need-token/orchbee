@@ -9,6 +9,7 @@ import { useWorkbenchKeyboardScope } from '../../../../../../../../../../workben
 import {
 	useFileOverlayHostEditor,
 	useFileOverlayHostPlatform,
+	useFileOverlayHostPublishEditorKeys,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabFind } from '../../hooks/useFileTabFind';
 import { useFileTabUndo } from '../../hooks/useFileTabUndo';
@@ -62,6 +63,8 @@ export function FileTabEditorSurface({
 	const platform = useFileOverlayHostPlatform();
 	const host = useFileOverlayHostEditor();
 	const { holdsKeys, scope: actionScope } = useFileTabEditorActions(commands, host);
+	// A new search editor searches for the text selected here only while the editor holds the keys.
+	useFileOverlayHostPublishEditorKeys(holdsKeys);
 	useFileTabWordWrap(commands);
 	const hasTextFocus = useMemoizedFn(() => commands?.hasTextFocus() === true);
 	// Action search gives the keys back only after it ran an Action, so what had them before decides.

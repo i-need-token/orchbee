@@ -92,7 +92,11 @@ function renderOverlay(paths: readonly string[]) {
 	const reference = createRef<FileOverlayHandle>();
 	const textEditor = createFileOverlayTextEditorSlot();
 	function Overlay(): ReactNode {
-		const requests = useFileOverlayFocusRequest(reference, () => null);
+		const requests = useFileOverlayFocusRequest(
+			reference,
+			() => null,
+			() => null,
+		);
 		return (
 			<FileOverlayHostStoreProvider
 				breadcrumbs={NO_BREADCRUMBS}
