@@ -38,9 +38,9 @@ interface FileTabMarkdownLinks {
 /**
  * Follows the links of the document a tab previews as VS Code's preview does: an address opens
  * outside, a place of the document scrolls to it, another Markdown file shows as a preview in the
- * preview's place, and any other file opens in a tab, at the lines its link names. A person's press
- * opens a file outside the Workspace's root too, and only the latest one still looking for its file
- * counts.
+ * preview's place, any other file opens in a tab, at the lines its link names, and a folder shows in
+ * the Explorer. A person's press opens a file outside the Workspace's root too, and only the latest
+ * one still looking for its file counts.
  */
 export function useFileTabMarkdownLinks({
 	contents,
@@ -76,8 +76,11 @@ export function useFileTabMarkdownLinks({
 	const followPath = async (path: string, fragment: string): Promise<void> => {
 		const signal = look();
 		const target = await markdownLinks.follow(resource, path, signal);
-		// A folder has no tab to show in.
-		if (signal.aborted || target === null || target.kind === 'directory') return;
+		if (signal.aborted || target === null) return;
+		if (target.kind === 'directory') {
+			markdownLinks.revealFolder(target.resource);
+			return;
+		}
 		const { resource: file } = target;
 		const grant = target.kind === 'outside-scope' ? ('quick-open' as const) : undefined;
 		if (!isMarkdownPath(file.path) || target.kind === 'missing') {

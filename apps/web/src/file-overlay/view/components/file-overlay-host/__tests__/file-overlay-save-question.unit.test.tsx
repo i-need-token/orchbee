@@ -65,6 +65,7 @@ const NO_EDITOR: FileOverlayEditorHost = {
 		follow: () => Promise.resolve(null),
 		locate: () => Promise.resolve(null),
 		openAddress: () => undefined,
+		revealFolder: () => undefined,
 	},
 	quickInput: {
 		input: () => Promise.resolve({ kind: 'cancelled' }),

@@ -532,7 +532,12 @@ export function useWorkbenchFileBarHost({
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,
 	});
-	const markdownLinks = useWorkbenchMarkdownLinks({ openExternal, sessions, workspaceId });
+	const markdownLinks = useWorkbenchMarkdownLinks({
+		openExternal,
+		revealInExplorer: fileBar.revealInExplorer,
+		sessions,
+		workspaceId,
+	});
 	const codeEditor = useWorkbenchCodeEditor({
 		actionRuntime,
 		actionScope: view.actionScope,

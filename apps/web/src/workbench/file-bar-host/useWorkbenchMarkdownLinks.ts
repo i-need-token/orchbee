@@ -17,6 +17,8 @@ import { resolveMarkdownPath } from '../../markdown-preview';
 interface UseWorkbenchMarkdownLinksOptions {
 	/** Opens an address in the person's browser; absent where no external browser port is wired. */
 	readonly openExternal: ((target: string) => void) | undefined;
+	/** Shows the Explorer with a file or folder selected: Reveal in Explorer View. */
+	readonly revealInExplorer: (resource: FileResource) => void;
 	/** The Client's file sessions, which a document's paths are read in. */
 	readonly sessions: FileSessionRegistry | null;
 	/** The active Workspace, whose overlay shows the document; null outside a Workspace. */
@@ -81,6 +83,7 @@ async function followPath(
  */
 export function useWorkbenchMarkdownLinks({
 	openExternal,
+	revealInExplorer,
 	sessions,
 	workspaceId,
 }: UseWorkbenchMarkdownLinksOptions): FileOverlayMarkdownLinks {
@@ -105,7 +108,8 @@ export function useWorkbenchMarkdownLinks({
 			locate: async (document, path, signal) =>
 				(await read((session) => locateFile(session, document, path, signal)))?.resource ?? null,
 			openAddress,
+			revealFolder: revealInExplorer,
 		}),
-		[openAddress, read],
+		[openAddress, read, revealInExplorer],
 	);
 }

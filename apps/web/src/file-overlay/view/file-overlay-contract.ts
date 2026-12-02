@@ -252,6 +252,8 @@ export interface FileOverlayMarkdownLinks {
 	) => Promise<FileResource | null>;
 	/** Opens an address outside the machine's files where the person's other links open. */
 	readonly openAddress: (address: string) => void;
+	/** Shows a folder a link leads to in the Explorer, selected and with the keys. */
+	readonly revealFolder: (folder: FileResource) => void;
 }
 
 /** What the text editor in the overlay needs of the Workbench around it. */
