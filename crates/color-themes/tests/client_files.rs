@@ -195,7 +195,7 @@ fn declaration(text: &mut String, name: &str, value: &str) {
 /// and statuses come from the resolver; states mix those roles as the hand-authored mapping does,
 /// shifting text, link, and status foregrounds toward white on dark themes and black on light
 /// themes, and shifting primary-action fill states away from `text-inverse`. The brand honey, the
-/// scrim, the Panels' overlay scrollbar thumb, and every Agent status glyph color keep their
+/// scrims, the Panels' overlay scrollbar thumb, and every Agent status glyph color keep their
 /// polarity's hand-authored reference.
 fn system_colors(theme: &Theme) -> Vec<(String, String)> {
     let roles = Roles::resolve(theme);
@@ -204,6 +204,12 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
         format!(
             "var(--ob-ref-color-{})",
             if dark { dark_value } else { light }
+        )
+    };
+    let scrim = |light: u8, dark_percent: u8| {
+        format!(
+            "color-mix(in oklch, var(--ob-ref-color-neutral-1000) {}%, transparent)",
+            if dark { dark_percent } else { light }
         )
     };
     let alpha = |percent: u8| {
@@ -263,13 +269,8 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
         ("surface-selected", alpha(11)),
         ("surface-selected-hover", alpha(14)),
         ("surface-disabled", alpha(8)),
-        (
-            "surface-scrim",
-            format!(
-                "color-mix(in oklch, var(--ob-ref-color-neutral-1000) {}%, transparent)",
-                if dark { 70 } else { 55 }
-            ),
-        ),
+        ("surface-scrim", scrim(55, 70)),
+        ("surface-scrim-subtle", scrim(16, 36)),
         ("text-primary", primary.clone()),
         ("text-heading", primary.clone()),
         ("text-secondary", secondary.clone()),

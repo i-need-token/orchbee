@@ -14,7 +14,7 @@ function legacyDeltas(wheel: WheelEvent): { wheelDeltaX?: number; wheelDeltaY?: 
 	};
 }
 
-/** The content's element under the pointer, which inert content keeps from hit testing. */
+/** The content's element at a point, which inert content keeps from hit testing. */
 function contentAt(content: HTMLElement, clientX: number, clientY: number): Element | undefined {
 	const inert = content.inert;
 	content.inert = false;
@@ -30,20 +30,23 @@ function contentAt(content: HTMLElement, clientX: number, clientY: number): Elem
 /**
  * Hands a wheel turned over picture-in-picture's click shield to the content beneath, as though the
  * shield were not there: the element under the pointer hears the same wheel, so an editor scrolls
- * as it does under the pointer. When nothing there takes the wheel, the nearest element that
- * scrolls moves as a list does.
+ * as it does under the pointer. Over the title, the content's nearest point hears it. When nothing
+ * there takes the wheel, the nearest element that scrolls moves as a list does.
  */
 export function forwardFileOverlayPipWheel(content: HTMLElement, wheel: WheelEvent): void {
 	const view = content.ownerDocument.defaultView;
-	const target = contentAt(content, wheel.clientX, wheel.clientY);
+	const box = content.getBoundingClientRect();
+	const clientX = Math.min(Math.max(wheel.clientX, box.left), box.right - 1);
+	const clientY = Math.min(Math.max(wheel.clientY, box.top), box.bottom - 1);
+	const target = contentAt(content, clientX, clientY);
 	if (view === null || target === undefined) return;
 	const init = {
 		...legacyDeltas(wheel),
 		altKey: wheel.altKey,
 		bubbles: true,
 		cancelable: true,
-		clientX: wheel.clientX,
-		clientY: wheel.clientY,
+		clientX,
+		clientY,
 		ctrlKey: wheel.ctrlKey,
 		deltaMode: wheel.deltaMode,
 		deltaX: wheel.deltaX,

@@ -1,4 +1,7 @@
+import { codeEditorCompactness } from './code-editor-compactness';
 import type { CodeEditorDisplay, CodeEditorDisplayOptions } from './code-editor-display';
+import { TEXT_EDITOR_PARTS, type CodeEditorParts } from './code-editor-parts';
+import { codeEditorLanguageOptions } from './codeEditorLanguageOptions';
 import type { editor } from './monaco-entry';
 
 /** The display options as Monaco takes them. */
@@ -20,21 +23,37 @@ function codeEditorDisplayOptions({
 	};
 }
 
+/** What the editor shows around its text now: `parts` as compact or not, with its line numbers. */
+function shownParts(
+	{ compact, shown }: CodeEditorParts,
+	sides: readonly editor.ICodeEditor[],
+): editor.IDiffEditorOptions {
+	if (codeEditorCompactness.isCompact()) return compact;
+	const language = sides.at(-1)?.getModel()?.getLanguageId();
+	return {
+		...(language === undefined
+			? null
+			: { lineNumbers: codeEditorLanguageOptions(language).lineNumbers }),
+		...shown(),
+	};
+}
+
 /**
- * Makes an editor of a file's text, or the sides of a diff, follow the display options from now on;
- * `update` gives the editor its options. As VS Code's Toggle Column Selection Mode does, a change to
- * or from column selection turns what each of `sides` selects into the other kind. Returns what ends
- * it.
+ * Makes an editor of a file's text, or the sides of a diff, follow the display options and the page's
+ * compactness from now on, with `parts` around its text; `update` gives the editor its options, all
+ * of a change at once. As VS Code's Toggle Column Selection Mode does, a change to or from column
+ * selection turns what each of `sides` selects into the other kind. Returns what ends it.
  */
 export function followCodeEditorDisplay(
 	display: CodeEditorDisplay,
-	update: (options: editor.IEditorOptions) => void,
+	update: (options: editor.IDiffEditorOptions) => void,
 	sides: readonly editor.ICodeEditor[],
+	parts: CodeEditorParts = TEXT_EDITOR_PARTS,
 ): () => void {
 	let { columnSelection } = display.getOptions();
 	const show = (): void => {
 		const options = display.getOptions();
-		update(codeEditorDisplayOptions(options));
+		update({ ...codeEditorDisplayOptions(options), ...shownParts(parts, sides) });
 		if (options.columnSelection === columnSelection) return;
 		({ columnSelection } = options);
 		for (const side of sides) {
@@ -43,7 +62,12 @@ export function followCodeEditorDisplay(
 		}
 	};
 	show();
-	return display.subscribe(show);
+	const stopDisplay = display.subscribe(show);
+	const stopCompactness = codeEditorCompactness.subscribe(show);
+	return () => {
+		stopDisplay();
+		stopCompactness();
+	};
 }
 
 /** Selects the columns between the ends of the primary selection. */

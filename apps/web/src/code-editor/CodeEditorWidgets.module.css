@@ -13,6 +13,26 @@
 	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
+/* A scrollbar's thumb, rounded as the page's own; `code-editor-parts.ts` sizes it. */
+.widgets :global(.monaco-scrollable-element > .scrollbar > .slider) {
+	border-radius: var(--ob-ref-radius-full);
+}
+
+/* Where a diff's overview stands in the diff, quieter than a scrollbar's thumb, which is far
+   narrower, and rounded as one is. */
+.widgets :global(.monaco-diff-editor .diffViewport) {
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: color-mix(in srgb, var(--ob-sys-color-scrollbar-thumb) 50%, transparent);
+}
+
+.widgets :global(.monaco-diff-editor .diffViewport:hover) {
+	background: var(--ob-sys-color-scrollbar-thumb);
+}
+
+.widgets :global(.monaco-diff-editor .diffViewport:active) {
+	background: var(--ob-sys-color-scrollbar-thumb-hover);
+}
+
 /* The buttons of a toolbar. */
 .widgets :global(.monaco-action-bar .action-label) {
 	border-radius: var(--ob-ref-radius-ui-sm);

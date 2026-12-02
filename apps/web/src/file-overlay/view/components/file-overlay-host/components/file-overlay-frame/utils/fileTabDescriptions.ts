@@ -1,4 +1,4 @@
-import type { FileTabInput } from '../../../../../../../../file-tab-inputs';
+import type { FileTabInput } from '../../../../../../file-tab-inputs';
 import {
 	fileComparisonDescriptions,
 	fileComparisonTab,
@@ -8,8 +8,8 @@ import {
 	splitFileTabPath,
 	type FileFolderTab,
 	type FileTab,
-} from '../../../../../../../../model';
-import type { FileOverlayPlace } from '../../../../../../../file-overlay-contract';
+} from '../../../../../../model';
+import type { FileOverlayPlace } from '../../../../../file-overlay-contract';
 
 /** A tab of a file or of a change to one; null for one that its file's folder does not tell apart. */
 function folderTab(input: FileTabInput): FileFolderTab | null {

@@ -22,14 +22,10 @@ const DRAG_THRESHOLD = 10;
 /** The bit of `PointerEvent.buttons` for the primary button. */
 const PRIMARY_BUTTON = 1;
 
-/** The frame's own copy of picture-in-picture's corner, which follows the pointer while it drags. */
-const LEFT_PROPERTY = '--ob-comp-file-overlay-pip-inline-start';
-const TOP_PROPERTY = '--ob-comp-file-overlay-pip-block-start';
-
 interface FileOverlayPipDragOptions {
 	/** Where picture-in-picture shows, which a drag starts from. */
 	readonly box: FileOverlayBox;
-	/** The frame, which a drag moves until the release keeps where it landed. */
+	/** The frame, which a drag translates until the release keeps where it landed. */
 	readonly frameReference: RefObject<HTMLElement | null>;
 	/** Keeps where a drag left picture-in-picture. */
 	readonly move: (position: FileOverlayPipPosition) => void;
@@ -46,9 +42,11 @@ interface FileOverlayPipDrag {
 /**
  * Follows a press of the primary button on picture-in-picture, which leaves the keys where they
  * are. Once the pointer travels past the Tab Strip's 10 px, picture-in-picture follows it inside the
- * window below the 36px row under the grabbing cursor, and the release keeps where it landed; the
- * click the press ends in restores nothing. Every key belongs to the drag, and Esc puts
- * picture-in-picture back, as the window losing focus or the browser taking the pointer does.
+ * window below the 36px row under the grabbing cursor, by whole pixels, and the release keeps where
+ * it landed; the click the press ends in restores nothing. The frame says it is dragged with
+ * `data-dragging` and moves by its own translation, which needs no layout. Every key belongs to the
+ * drag, and Esc puts picture-in-picture back, as the window losing focus or the browser taking the
+ * pointer does.
  */
 export function useFileOverlayPipDrag({
 	box,
@@ -84,8 +82,8 @@ export function useFileOverlayPipDrag({
 			moveFileOverlayPip(
 				latest.current.regions,
 				origin,
-				event.clientX - originX,
-				event.clientY - originY,
+				Math.round(event.clientX - originX),
+				Math.round(event.clientY - originY),
 			);
 
 		const stop = (): void => {
@@ -100,8 +98,8 @@ export function useFileOverlayPipDrag({
 			holder.removeEventListener('lostpointercapture', stop);
 			if (holder.hasPointerCapture(pointerId)) holder.releasePointerCapture(pointerId);
 			releaseCursor?.();
-			frame.style.removeProperty(LEFT_PROPERTY);
-			frame.style.removeProperty(TOP_PROPERTY);
+			frame.style.removeProperty('translate');
+			frame.removeAttribute('data-dragging');
 			stopDrag.current = null;
 			// The click a drag ends in arrives with its release; a later one restores again.
 			if (movedReference.current) {
@@ -123,6 +121,7 @@ export function useFileOverlayPipDrag({
 				}
 				movedReference.current = true;
 				releaseCursor = holdDragCursor(holder.ownerDocument);
+				frame.setAttribute('data-dragging', '');
 				try {
 					holder.setPointerCapture(pointerId);
 				} catch {
@@ -131,8 +130,11 @@ export function useFileOverlayPipDrag({
 			}
 			event.preventDefault();
 			const next = boxAt(event);
-			frame.style.setProperty(LEFT_PROPERTY, `${next.left}px`);
-			frame.style.setProperty(TOP_PROPERTY, `${next.top}px`);
+			// From where the layer places it now, which a resize during the drag may have changed.
+			const shown = latest.current.box;
+			const x = Math.round(next.left - shown.left);
+			const y = Math.round(next.top - shown.top);
+			frame.style.setProperty('translate', `${x}px ${y}px`);
 		};
 		const onPointerUp = (event: PointerEvent): void => {
 			if (event.pointerId !== pointerId) return;

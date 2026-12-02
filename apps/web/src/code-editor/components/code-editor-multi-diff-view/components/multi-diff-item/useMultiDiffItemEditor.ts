@@ -1,8 +1,14 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 
+import { codeEditorCompactness } from '../../../../code-editor-compactness';
 import type { CodeEditorDiffOptions } from '../../../../code-editor-diff-options';
 import { codeEditorDisplay } from '../../../../code-editor-display';
+import {
+	COMPACT_DIFF_PARTS,
+	SHOWN_DIFF_PARTS,
+	type CodeEditorParts,
+} from '../../../../code-editor-parts';
 import {
 	DIFF_INLINE_BREAKPOINT,
 	diffEditorLayout,
@@ -27,7 +33,8 @@ import type { MultiDiffController, MultiDiffSlotEditor } from '../../MultiDiffCo
  * file's frame. The right side is read only until its file takes edits, and Monaco's context menu
  * never shows.
  */
-const ITEM_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions = {
+const ITEM_DIFF_EDITOR_OPTIONS = {
+	...SHOWN_DIFF_PARTS,
 	contextmenu: false,
 	// The item's own divider resizes the sides, as Monaco keeps where its own is to itself.
 	enableSplitViewResizing: false,
@@ -42,10 +49,13 @@ const ITEM_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions 
 	scrollbar: {
 		handleMouseWheel: false,
 		horizontal: 'hidden',
+		// Monaco's own sizes, whose room the hidden scrollbars keep.
+		horizontalScrollbarSize: 12,
 		useShadows: false,
 		vertical: 'hidden',
+		verticalScrollbarSize: 14,
 	},
-};
+} satisfies editor.IStandaloneDiffEditorConstructionOptions;
 
 /**
  * Where the cursor moves that Monaco reveals come from: the keys, the pointer, an undo, a jump and a
@@ -197,6 +207,14 @@ export function useMultiDiffItemEditor({
 		renderSideBySide,
 		useInlineViewWhenSpaceIsLimited,
 	}));
+	const shownParts = useMemoizedFn(
+		(): editor.IDiffEditorOptions => ({
+			...SHOWN_DIFF_PARTS,
+			renderOverviewRuler: ITEM_DIFF_EDITOR_OPTIONS.renderOverviewRuler,
+			scrollbar: ITEM_DIFF_EDITOR_OPTIONS.scrollbar,
+			useInlineViewWhenSpaceIsLimited,
+		}),
+	);
 
 	useLayoutEffect(() => {
 		const element = host.current;
@@ -219,10 +237,12 @@ export function useMultiDiffItemEditor({
 		if (created === null) return undefined;
 		const { differences, handles, instance: shown } = created;
 		const sideEditors = [shown.getOriginalEditor(), shown.getModifiedEditor()];
+		const parts: CodeEditorParts = { compact: COMPACT_DIFF_PARTS, shown: shownParts };
 		const stopDisplay = followCodeEditorDisplay(
 			codeEditorDisplay,
 			(options) => shown.updateOptions({ ...split(), ...options }),
 			sideEditors,
+			parts,
 		);
 		const contextMenus = sideEditors.map((side) => offerEditorContextMenu(side, runtime.editor));
 		const deletedLines = followDiffDeletedLines(shown, runtime);
@@ -235,14 +255,18 @@ export function useMultiDiffItemEditor({
 			controller.models.release(shown);
 			shown.dispose();
 		};
-	}, [controller, created, runtime, split]);
+	}, [controller, created, runtime, shownParts, split]);
 
 	useLayoutEffect(() => {
+		// A compact diff keeps its sides inline.
+		const compact = codeEditorCompactness.isCompact() ? COMPACT_DIFF_PARTS : null;
 		instance?.updateOptions({
 			...shownOptions,
 			splitViewDefaultRatio: splitRatio ?? DEFAULT_SPLIT_RATIO,
+			useInlineViewWhenSpaceIsLimited:
+				compact?.useInlineViewWhenSpaceIsLimited ?? useInlineViewWhenSpaceIsLimited,
 		});
-	}, [instance, shownOptions, splitRatio]);
+	}, [instance, shownOptions, splitRatio, useInlineViewWhenSpaceIsLimited]);
 
 	useLayoutEffect(
 		() => (instance === null ? undefined : nameDiffSides(instance, name)),

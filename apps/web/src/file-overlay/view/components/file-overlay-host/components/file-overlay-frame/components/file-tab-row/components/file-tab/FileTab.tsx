@@ -2,17 +2,18 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
-import { FileIcon } from '@orchbee/ui/file-icon';
 import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
 import { fileTabNotes } from '../../../../../../../../../fileTabNotes';
-import type { FileTabSelection } from '../../../../../../../../../model';
+import type { fileTabIcon, FileTabSelection } from '../../../../../../../../../model';
 import { useFileGitDecoration } from '../../../../../../../../useFileGitDecoration';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostGitDecorations,
 	useFileOverlayHostPlatform,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { FileTabIcon } from '../../../file-tab-icon/FileTabIcon';
+import { FileTabLabel } from '../../../file-tab-label/FileTabLabel';
 import styles from './FileTab.module.css';
 import { useAltOverFileTab } from './hooks/useAltOverFileTab';
 
@@ -29,11 +30,8 @@ interface FileTabProps {
 	readonly filePath: string;
 	/** The path of the file the tab edits, which Git decorates; null for none. */
 	readonly gitPath: string | null;
-	/**
-	 * VS Code's icon of a multi-diff, Git's output, a Markdown preview or a search editor, in place of
-	 * the file's.
-	 */
-	readonly icon: 'diff-multiple' | 'output' | 'preview' | 'search' | null;
+	/** VS Code's icon of what is no file, in place of the file's. */
+	readonly icon: ReturnType<typeof fileTabIcon>;
 	readonly name: string;
 	/** The content panel's element id, which the active tab controls. */
 	readonly panelId: string;
@@ -184,9 +182,6 @@ export function FileTab({
 						aria-selected={selected}
 						className={styles['tab']}
 						data-active={active ? '' : undefined}
-						data-deleted={deleted ? '' : undefined}
-						data-git-color={git?.color ?? undefined}
-						data-preview={preview ? '' : undefined}
 						data-selected={selected ? '' : undefined}
 						data-slot='file-tab'
 						data-sticky={sticky ? '' : undefined}
@@ -202,24 +197,16 @@ export function FileTab({
 				}
 			>
 				<span className={styles['icon']}>
-					{icon === null ? (
-						<FileIcon name={fileName} path={filePath} />
-					) : (
-						<ProductIcon name={icon} />
-					)}
+					<FileTabIcon fileName={fileName} filePath={filePath} icon={icon} />
 				</span>
-				<span className={styles['label']}>
-					<span>{name}</span>
-					{description === '' ? null : <span className={styles['description']}>{description}</span>}
-				</span>
-				{git === null || git.letter === '' ? null : (
-					<span className={styles['mark']}>{git.letter}</span>
-				)}
-				{readonly ? (
-					<span className={styles['mark']}>
-						<ProductIcon name='lock-small' />
-					</span>
-				) : null}
+				<FileTabLabel
+					deleted={deleted}
+					description={description}
+					git={git}
+					name={name}
+					preview={preview}
+					readonly={readonly}
+				/>
 				<FileTabAction
 					kind={action}
 					label={intl.formatMessage(FILE_TAB_ACTION_LABELS[action])}

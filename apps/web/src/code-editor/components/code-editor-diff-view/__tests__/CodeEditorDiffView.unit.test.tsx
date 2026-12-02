@@ -78,6 +78,7 @@ interface FakeViewModel {
 
 /** One side's editor, of which only its listeners matter here. */
 const SIDE_EDITOR = {
+	getModel: () => null,
 	getRawOptions: () => ({}),
 	onContextMenu: () => ({ dispose: () => undefined }),
 	onDidChangeConfiguration: () => ({ dispose: () => undefined }),
@@ -85,6 +86,7 @@ const SIDE_EDITOR = {
 	onDidChangeModelLanguage: () => ({ dispose: () => undefined }),
 	onDidFocusEditorWidget: () => ({ dispose: () => undefined }),
 	onDidLayoutChange: () => ({ dispose: () => undefined }),
+	onDidScrollChange: () => ({ dispose: () => undefined }),
 	updateOptions: () => undefined,
 };
 

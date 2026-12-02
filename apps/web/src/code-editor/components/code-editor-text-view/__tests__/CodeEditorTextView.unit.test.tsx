@@ -90,6 +90,10 @@ class FakeEditor {
 		this.model = null;
 	}
 
+	public getModel(): FakeModel | null {
+		return this.model;
+	}
+
 	public onContextMenu(): { dispose(): void } {
 		return { dispose: () => undefined };
 	}
@@ -103,6 +107,14 @@ class FakeEditor {
 	}
 
 	public onDidChangeModelContent(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
+	public onDidLayoutChange(): { dispose(): void } {
+		return { dispose: () => undefined };
+	}
+
+	public onDidScrollChange(): { dispose(): void } {
 		return { dispose: () => undefined };
 	}
 

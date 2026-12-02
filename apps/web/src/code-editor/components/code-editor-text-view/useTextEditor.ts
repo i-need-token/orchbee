@@ -3,11 +3,13 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { GIT_COMMIT_LANGUAGE_ID, GIT_REBASE_LANGUAGE_ID } from '../../../code-editor-languages';
 import { codeEditorDisplay } from '../../code-editor-display';
+import { SHOWN_EDITOR_PARTS } from '../../code-editor-parts';
 import type { CodeEditorMergeConflictLens } from '../../code-editor-merge-conflicts';
 import type { CodeEditorTextHandle, CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import { followCodeEditorLanguage } from '../../followCodeEditorLanguage';
+import { followCompactScroll } from '../../followCompactScroll';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
 import { onceLaidOut } from '../../onceLaidOut';
@@ -31,6 +33,7 @@ import { SearchResultsController } from './SearchResultsController';
  * creates no empty one of its own.
  */
 const TEXT_EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
+	...SHOWN_EDITOR_PARTS,
 	automaticLayout: true,
 	contextmenu: false,
 	model: null,
@@ -123,6 +126,7 @@ export function useTextEditor({
 		const element = host.current;
 		if (element === null) return undefined;
 		const created = runtime.editor.create(element, TEXT_EDITOR_OPTIONS);
+		const stopScroll = followCompactScroll([created]);
 		const stopDisplay = followCodeEditorDisplay(
 			codeEditorDisplay,
 			(options) => created.updateOptions(options),
@@ -146,6 +150,7 @@ export function useTextEditor({
 			// The shown file's view state outlives the editor.
 			saveShownReference.current();
 			stopDisplay();
+			stopScroll();
 			wordWrap.dispose();
 			contextMenu.dispose();
 			conflicts.dispose();

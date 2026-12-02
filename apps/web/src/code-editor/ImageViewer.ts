@@ -24,6 +24,9 @@ interface ImageSize {
 	readonly width?: number;
 }
 
+/** A fitted image's view state. */
+const FITTED: ImageViewerViewState = { scale: 'fit', scrollLeft: 0, scrollTop: 0 };
+
 /** Images scaled by more than this show their pixels rather than a smoothed blur. */
 const PIXELATION_THRESHOLD = 3;
 const SCALE_PINCH_FACTOR = 0.075;
@@ -63,6 +66,8 @@ function clamp(value: number, minimum: number, maximum: number): number {
  * `data-pixelated` on the image.
  */
 export class ImageViewer {
+	/** While compact, the zoom and scroll to give back as it stops being; null while it is not. */
+	private compacted: ImageViewerViewState | null = null;
 	private readonly element: HTMLElement;
 	private hasImage = false;
 	private readonly image: HTMLImageElement;
@@ -116,9 +121,10 @@ export class ImageViewer {
 		return this.hasImage ? { ...this.naturalSize, scale: this.scale } : undefined;
 	}
 
-	/** The shown image's view state, or `undefined` without one. */
+	/** The shown image's view state, or `undefined` without one; while compact, the one it gives back. */
 	public getViewState(): ImageViewerViewState | undefined {
 		if (!this.hasImage) return undefined;
+		if (this.compacted !== null) return this.compacted;
 		return {
 			scale: this.scale,
 			scrollLeft: this.element.scrollLeft,
@@ -158,11 +164,25 @@ export class ImageViewer {
 		this.needsExplicitSize = !this.hasIntrinsicWidth(loader);
 		this.lastFitSize = undefined;
 		this.applyScale('fit');
-		if (viewState !== undefined && viewState.scale !== 'fit') {
-			this.applyScale(viewState.scale);
-			this.element.scrollTo(viewState.scrollLeft, viewState.scrollTop);
-		}
+		if (this.compacted !== null) this.compacted = viewState ?? FITTED;
+		else if (viewState !== undefined) this.restore(viewState);
 		return true;
+	}
+
+	/**
+	 * Fits the image while the viewer is compact, as while it shows small, and gives it back the zoom
+	 * and scroll it had as it stops being compact.
+	 */
+	public setCompact(compact: boolean): void {
+		if (compact === (this.compacted !== null)) return;
+		if (compact) {
+			this.compacted = this.getViewState() ?? FITTED;
+			this.applyScale('fit');
+			return;
+		}
+		const kept = this.compacted;
+		this.compacted = null;
+		if (kept !== null) this.restore(kept);
 	}
 
 	public setScale(scale: ImageViewerScale): void {
@@ -175,6 +195,13 @@ export class ImageViewer {
 		return () => {
 			this.changeListeners.delete(listener);
 		};
+	}
+
+	/** Shows the image at `viewState`, from fitted. */
+	private restore({ scale, scrollLeft, scrollTop }: ImageViewerViewState): void {
+		if (scale === 'fit') return;
+		this.applyScale(scale);
+		this.element.scrollTo(scrollLeft, scrollTop);
 	}
 
 	public zoomIn(): void {

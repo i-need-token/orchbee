@@ -1,14 +1,14 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { Kbd, ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import {
-	Button,
-	Kbd,
-	ProductIcon,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@orchbee/ui/components';
-import { useLayoutEffect, useRef, type ReactNode, type RefObject, type WheelEvent } from 'react';
+	useId,
+	useLayoutEffect,
+	useRef,
+	type ReactNode,
+	type RefObject,
+	type WheelEvent,
+} from 'react';
 
 import type {
 	FileOverlayBox,
@@ -22,6 +22,7 @@ import {
 	useFileOverlayHostFocusTerminal,
 	useFileOverlayHostShortcutLabels,
 } from '../../../../contexts/file-overlay-host-store';
+import { FileOverlayPipTitle } from './components/file-overlay-pip-title/FileOverlayPipTitle';
 import { useFileOverlayPipDrag } from './hooks/useFileOverlayPipDrag';
 import { forwardFileOverlayPipWheel } from './utils/forwardFileOverlayPipWheel';
 import styles from './FileOverlayPip.module.css';
@@ -44,13 +45,14 @@ interface FileOverlayPipProps extends FileOverlayPipPlacement {
 }
 
 /**
- * Picture-in-picture's click shield over the frame's content, which shows through it. The whole of
- * picture-in-picture is one button: a click, Enter or Space shows the overlay again at its tier with
- * the keys in the active tab, a drag past the Tab Strip's threshold moves it, and the wheel scrolls
- * the content beneath. Its close control is a separate button shown on hover and focus. Shrinking
- * gives keys left in the row or the content to the current terminal, as when another Tab replaces
- * the terminal behind the overlay; an ask for the keys while the overlay stays shrunk gives them to
- * the shield.
+ * Picture-in-picture's title and click shield over the frame's content, which shows through below
+ * the title. The whole of picture-in-picture is one button, which the title describes: a click, Enter
+ * or Space shows the overlay again at its tier with the keys in the active tab, a drag past the Tab
+ * Strip's threshold moves it, and the wheel scrolls the content beneath. Its close control is a
+ * separate button at the title's end beside the shield's own Restore mark, both shown on hover and
+ * focus. Shrinking gives keys left in the row or the content to the current terminal, as when another
+ * Tab replaces the terminal behind the overlay; an ask for the keys while the overlay stays shrunk
+ * gives them to the shield.
  */
 export function FileOverlayPip({
 	box,
@@ -65,6 +67,7 @@ export function FileOverlayPip({
 	const focusTerminal = useFileOverlayHostFocusTerminal();
 	const returnFocus = useMemoizedFn(() => focusTerminal());
 	const shieldReference = useRef<HTMLButtonElement>(null);
+	const titleId = useId();
 	const drag = useFileOverlayPipDrag({ box, frameReference, move, regions });
 	// The row hides and the content goes out of reach as picture-in-picture arrives.
 	useLayoutEffect(() => {
@@ -86,17 +89,32 @@ export function FileOverlayPip({
 		const content = contentReference.current;
 		if (content !== null) forwardFileOverlayPipWheel(content, event.nativeEvent);
 	});
+	const label = intl.formatMessage(fileOverlayMessages.restorePip);
 	return (
 		<div className={styles['root']} data-slot='file-overlay-pip'>
+			<div className={styles['title']}>
+				<FileOverlayPipTitle id={titleId} />
+			</div>
 			<button
-				aria-label={intl.formatMessage(fileOverlayMessages.restorePip)}
+				aria-describedby={titleId}
+				aria-label={label}
 				className={styles['shield']}
 				type='button'
 				onClick={restore}
 				onPointerDown={drag.onPointerDown}
 				onWheel={forwardWheel}
 				ref={shieldReference}
-			/>
+			>
+				<Tooltip>
+					{/* Only a mark of what the shield does, which names it already. */}
+					<TooltipTrigger render={<span aria-hidden='true' className={styles['restore']} />}>
+						<ProductIcon name='open-in-window' />
+					</TooltipTrigger>
+					<TooltipContent align='end' side='bottom'>
+						{label}
+					</TooltipContent>
+				</Tooltip>
+			</button>
 			<FileOverlayPipClose />
 		</div>
 	);
@@ -112,12 +130,11 @@ function FileOverlayPipClose(): ReactNode {
 		<Tooltip>
 			<TooltipTrigger
 				render={
-					<Button
+					<button
 						aria-label={label}
 						className={styles['close']}
 						data-slot='file-overlay-pip-close'
-						size='icon-sm'
-						variant='secondary'
+						type='button'
 						onClick={commands.closeOverlay}
 					/>
 				}

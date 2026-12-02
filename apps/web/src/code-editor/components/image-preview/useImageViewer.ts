@@ -1,6 +1,7 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
+import { codeEditorCompactness } from '../../code-editor-compactness';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { ImageViewer, type ImageViewerViewState } from '../../ImageViewer';
 
@@ -28,7 +29,7 @@ interface ShownImageViewer {
 /**
  * VS Code's image viewer over the preview's elements while the preview is mounted. It shows each
  * source with the file's saved zoom and scroll, and saves them when the source changes or the
- * preview unmounts.
+ * preview unmounts. It fits the image while the page is compact.
  */
 export function useImageViewer({
 	element,
@@ -52,6 +53,13 @@ export function useImageViewer({
 		setViewer(created);
 		return () => created.dispose();
 	}, [element, image, platform]);
+
+	useLayoutEffect(() => {
+		if (viewer === null) return undefined;
+		const follow = (): void => viewer.setCompact(codeEditorCompactness.isCompact());
+		follow();
+		return codeEditorCompactness.subscribe(follow);
+	}, [viewer]);
 
 	// A layout effect, so the cleanup reads the scroll position before the viewer leaves the page.
 	useLayoutEffect(() => {

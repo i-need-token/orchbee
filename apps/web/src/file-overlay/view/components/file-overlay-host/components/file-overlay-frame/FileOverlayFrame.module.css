@@ -1,4 +1,7 @@
-/* The frame stands 24 px inside the tier's cover on every side. */
+/* The frame stands 24 px inside the tier's cover on every side. It fades in where it stands as it
+   opens or shows again, since the tab that holds the keys on their way to the content may open its
+   tooltip, which would follow a moving tab every frame, and comes in from the side of the overlay as
+   it shrinks. It only ever moves and fades, so nothing in it lays out twice. */
 .root {
 	position: absolute;
 	top: calc(var(--ob-comp-file-overlay-cover-block-start) + var(--ob-ref-space-6));
@@ -8,11 +11,13 @@
 	height: calc(var(--ob-comp-file-overlay-cover-block-size) - 2 * var(--ob-ref-space-6));
 	flex-direction: column;
 	overflow: hidden;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
 	border-radius: var(--ob-ref-radius-2xl);
-	background: var(--ob-sys-color-surface-overlay);
-	box-shadow: var(--ob-sys-shadow-overlay);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-comp-file-overlay-shadow);
 	pointer-events: auto;
+	animation: file-overlay-show var(--ob-sys-motion-duration-normal)
+		var(--ob-sys-motion-easing-enter);
 }
 
 /* The tab row, as tall as the Tab bar; the title actions end it. */
@@ -37,15 +42,67 @@
 	position: absolute;
 	inset: 0;
 	z-index: var(--ob-ref-layer-raised);
-	background: var(--ob-sys-color-surface-hovered);
+	background: var(--ob-comp-file-overlay-drop-surface);
 	content: '';
 	pointer-events: none;
 }
 
-/* Picture-in-picture: the same frame at its own box, with no row. */
+/* Picture-in-picture: the same frame at its own box, a card with a title above the content instead
+   of the rows, raised further while a drag carries it. The drag moves it by its own translation,
+   which the compositor alone follows. */
 .root[data-pip] {
 	top: var(--ob-comp-file-overlay-pip-block-start);
 	left: var(--ob-comp-file-overlay-pip-inline-start);
 	width: var(--ob-comp-file-overlay-pip-inline-size);
 	height: var(--ob-comp-file-overlay-pip-block-size);
+	border-radius: var(--ob-ref-radius-xl);
+	box-shadow: var(--ob-comp-file-overlay-pip-shadow);
+	animation-name: file-overlay-shrink;
+}
+
+.root[data-pip] .content {
+	margin-block-start: var(--ob-ref-size-control-sm);
+}
+
+.root[data-pip][data-dragging] {
+	box-shadow: var(--ob-comp-file-overlay-shadow);
+	will-change: translate;
+}
+
+/* The scrollbars of what scrolls natively only take room in picture-in-picture, whose wheel still
+   scrolls it. */
+.root[data-pip]
+	.content
+	:is([data-slot='markdown-preview'], [data-slot='code-editor-multi-diff-view'] > *) {
+	scrollbar-width: none;
+}
+
+/* A diff's sign of an added or removed line stands at the end of the lane before the text, which a
+   compact diff widens, so that it keeps off picture-in-picture's edge as an editor's text does. */
+.root[data-pip] .content :global(.monaco-editor :is(.insert-sign, .delete-sign)) {
+	box-sizing: border-box;
+	justify-content: flex-end;
+	padding-inline-end: var(--ob-ref-space-1);
+}
+
+/* An editor's find widget, left open, would cover most of picture-in-picture, whose keys never reach
+   it; it shows again with the overlay. */
+.root[data-pip] .content :global(.monaco-editor .find-widget) {
+	visibility: hidden;
+}
+
+@keyframes file-overlay-show {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes file-overlay-shrink {
+	from {
+		opacity: 0;
+		transform: translate(
+			calc(var(--ob-comp-file-overlay-pip-inline-side) * -1 * var(--ob-ref-space-6)),
+			calc(var(--ob-comp-file-overlay-pip-block-side) * -1 * var(--ob-ref-space-6))
+		);
+	}
 }

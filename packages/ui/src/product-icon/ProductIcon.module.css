@@ -283,6 +283,10 @@
 	composes: codicon-new-folder from global;
 }
 
+.openInWindow {
+	composes: codicon-open-in-window from global;
+}
+
 .openPreview {
 	composes: codicon-open-preview from global;
 }

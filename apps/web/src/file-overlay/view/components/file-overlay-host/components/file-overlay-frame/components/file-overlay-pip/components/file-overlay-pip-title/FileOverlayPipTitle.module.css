@@ -1,0 +1,20 @@
+/* Its icon lines up with the content's text, as far from the edge, and its end is the controls'
+   place whether they show or not, so the name never moves. */
+.root {
+	box-sizing: border-box;
+	display: flex;
+	height: 100%;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	padding-inline: var(--ob-ref-space-3)
+		calc(2 * var(--ob-ref-size-control-xs) + var(--ob-ref-space-2));
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	user-select: none;
+}
+
+.icon {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-secondary);
+}

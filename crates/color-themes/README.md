@@ -166,7 +166,7 @@ source control graph's lanes, which take the accents nearest to VS Code's, and t
 file-type colors, which give Seti's hues the Tab-group accents and its white and greys the text steps they stand
 for. States follow the hand-authored mapping's proportions,
 shifting text, link, and status foregrounds toward white on dark themes and black on light themes,
-and shifting primary-action fill states away from `text-inverse`. The brand honey, the scrim, the overlay
+and shifting primary-action fill states away from `text-inverse`. The brand honey, the scrims, the overlay
 scrollbar thumb, and every Agent status glyph color keep their polarity's hand-authored reference; `pnpm lint:styles` checks
 that each block declares exactly its polarity's system colors and keeps those fixed values.
 

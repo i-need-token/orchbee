@@ -18,6 +18,7 @@ import { FileOverlayTitleActions } from './components/file-overlay-title-actions
 import { FileTabContent } from './components/file-tab-content/FileTabContent';
 import { FileTabRow } from './components/file-tab-row/FileTabRow';
 import { FileOverlayFrameStoreProvider } from './contexts/file-overlay-frame-store';
+import { useFileOverlayCompactEditors } from './hooks/useFileOverlayCompactEditors';
 import { useFileOverlayEscape } from './hooks/useFileOverlayEscape';
 import { useFileOverlayFocusReturn } from './hooks/useFileOverlayFocusReturn';
 import { useFileOverlayFrameDrop } from './hooks/useFileOverlayFrameDrop';
@@ -36,15 +37,16 @@ interface FileOverlayFrameProps {
 
 /**
  * The overlay's frame: a region landmark, never a dialog, since the rest of the window stays
- * operable. Its row holds the file tabs, then the active tab's title actions, and ends with Expand,
- * or Restore while the tier is full; the tabs control the content below as its tab panel, breadcrumbs
- * between them show the path of the active tab's file, and the info row under the content shows what
- * VS Code's status bar shows of the active text editor.
+ * operable. Its row holds the file tabs, then the active tab's title actions, and ends with the
+ * overlay's own Expand, or Restore while the tier is full, and Close; the tabs control the content
+ * below as its tab panel, breadcrumbs between them show the path of the active tab's file, and the
+ * info row under the content shows what VS Code's status bar shows of the active text editor.
  * Picture-in-picture is the same frame at its own box, so the content stays mounted: the rows hide,
- * and the content shows beneath picture-in-picture's click shield, out of reach of the keys. Esc that
- * nothing inside took shrinks the open overlay. Files dragged over the frame light it up as they light
- * up VS Code's editor area, and drop on it whole, since the overlay has one group; over the row of
- * tabs, a line shows between which two they would open instead.
+ * and the content shows below picture-in-picture's title and beneath its click shield, out of reach
+ * of the keys, with the editors compact. Esc that nothing inside took shrinks the open overlay. Files
+ * dragged over the frame light it up as they light up VS Code's editor area, and drop on it whole,
+ * since the overlay has one group; over the row of tabs, a line shows between which two they would
+ * open instead.
  */
 export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -61,6 +63,7 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 	useWorkbenchKeyboardScope(rootReference, FILE_OVERLAY_KEYBOARD_SCOPE);
 	useFileOverlayFocusReturn(rootReference);
 	const escape = useFileOverlayEscape(pip !== null);
+	useFileOverlayCompactEditors(pip !== null, contentReference);
 	const activeIndex = useFileOverlayHostStore((state) =>
 		state.tabs.tabs.findIndex((tab) => tab.id === state.tabs.activeId),
 	);

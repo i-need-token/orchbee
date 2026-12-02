@@ -1,3 +1,4 @@
+import { codeEditorCompactness } from '../../code-editor-compactness';
 import type {
 	CodeEditorPeekedChange,
 	CodeEditorQuickDiff,
@@ -66,7 +67,8 @@ function firstDifference(
 
 /**
  * VS Code's Quick Diff in one text editor: the marks of its text's changes, and the peek at one of
- * them. Nothing of it exists until the editor's text has a version to compare with.
+ * them. Nothing of it exists until the editor's text has a version to compare with. A compact editor
+ * shows no marks, as it shows its text alone.
  *
  * A diff that changes the list at or before the peeked change moves the peek on to the next one, as
  * in VS Code, unless the peek's own text has the keys. The editor takes the keys then only where it
@@ -273,7 +275,11 @@ export class QuickDiffController implements CodeEditorLineChanges, CodeEditorQui
 	}
 
 	private mark(): void {
-		this.decorations?.set(quickDiffDecorations(this.changes(), this.labels, this.runtime.editor));
+		this.decorations?.set(
+			codeEditorCompactness.isCompact()
+				? []
+				: quickDiffDecorations(this.changes(), this.labels, this.runtime.editor),
+		);
 	}
 
 	private notify(): void {
@@ -384,6 +390,7 @@ export class QuickDiffController implements CodeEditorLineChanges, CodeEditorQui
 				this.current = null;
 			}),
 			{ dispose: () => container.removeEventListener('keydown', onKeyDown, true) },
+			{ dispose: codeEditorCompactness.subscribe(() => this.mark()) },
 		);
 		return model;
 	}

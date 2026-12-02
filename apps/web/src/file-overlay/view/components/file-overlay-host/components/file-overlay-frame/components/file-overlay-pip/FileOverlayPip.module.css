@@ -1,7 +1,8 @@
-/* Picture-in-picture's controls lie over the frame's content, which shows through them. */
+/* Picture-in-picture's title and controls, over the frame's content, which shows through them. */
 .root {
 	position: absolute;
 	inset: 0;
+	border-radius: inherit;
 }
 
 /* The click shield: the whole of picture-in-picture is one button, rounded as the frame is inside
@@ -11,7 +12,7 @@
 	inset: 0;
 	padding: 0;
 	border: none;
-	border-radius: calc(var(--ob-ref-radius-2xl) - var(--ob-ref-border-width-default));
+	border-radius: calc(var(--ob-ref-radius-xl) - var(--ob-ref-border-width-default));
 	background: transparent;
 	cursor: default;
 	touch-action: none;
@@ -22,16 +23,66 @@
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
-/* Close sits in the top corner. Where the pointer can hover, it shows only while the pointer is over
-   picture-in-picture or the keys are in it. */
-.close {
+/* The title stands above the content, which leaves it this height, and beneath the shield, whose
+   press takes it too. It answers the pointer over any of picture-in-picture, and darkens while it is
+   pressed or dragged. */
+.title {
 	position: absolute;
-	top: var(--ob-ref-space-2);
-	right: var(--ob-ref-space-2);
+	inset-block-start: 0;
+	inset-inline: 0;
+	height: var(--ob-ref-size-control-sm);
+	box-sizing: border-box;
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-start-start-radius: inherit;
+	border-start-end-radius: inherit;
+	transition: background-color var(--ob-sys-motion-duration-fast)
+		var(--ob-sys-motion-easing-standard);
+}
+
+.root:hover .title {
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.root:has(.shield:active) .title {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+/* The controls stand at the title's end. Where the pointer can hover, they show only while the pointer
+   is over picture-in-picture or the keys are in it. */
+.control {
+	position: absolute;
+	inset-block-start: calc((var(--ob-ref-size-control-sm) - var(--ob-ref-size-control-xs)) / 2);
+	display: inline-flex;
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-icon-secondary);
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.control:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-hover);
+}
+
+.control:active {
+	background: var(--ob-sys-color-surface-pressed);
+}
+
+.restore {
+	composes: control;
+	inset-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-1));
+}
+
+.close {
+	composes: control;
+	inset-inline-end: var(--ob-ref-space-0-5);
 }
 
 @media (hover: hover) {
-	.root:not(:hover, :focus-within) .close {
+	.root:not(:hover, :focus-within) .control {
 		opacity: 0;
 	}
 }

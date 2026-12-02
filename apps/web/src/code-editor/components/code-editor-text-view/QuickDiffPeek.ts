@@ -1,4 +1,9 @@
 import { codeEditorDisplay } from '../../code-editor-display';
+import {
+	COMPACT_EDITOR_PARTS,
+	SHOWN_EDITOR_PARTS,
+	type CodeEditorParts,
+} from '../../code-editor-parts';
 import { codeEditorLanguageOptions } from '../../codeEditorLanguageOptions';
 import { DiffEditorSides } from '../../DiffEditorSides';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
@@ -17,7 +22,8 @@ const PEEK_DISPLAY_OPTIONS = {
 } satisfies editor.IEditorOptions;
 
 /** VS Code's peek editor: the change inline, over the diff editor's defaults. */
-const PEEK_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions = {
+const PEEK_DIFF_EDITOR_OPTIONS = {
+	...SHOWN_EDITOR_PARTS,
 	contextmenu: false,
 	diffAlgorithm: 'advanced',
 	fixedOverflowWidgets: true,
@@ -29,11 +35,17 @@ const PEEK_DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions 
 	renderSideBySide: false,
 	scrollBeyondLastLine: false,
 	scrollbar: {
-		horizontal: 'auto',
+		...SHOWN_EDITOR_PARTS.scrollbar,
 		horizontalHasArrows: false,
 		useShadows: true,
 		verticalHasArrows: false,
 	},
+} satisfies editor.IStandaloneDiffEditorConstructionOptions;
+
+/** What the peek shows around the change. */
+const PEEK_PARTS: CodeEditorParts = {
+	compact: COMPACT_EDITOR_PARTS,
+	shown: () => ({ ...SHOWN_EDITOR_PARTS, scrollbar: PEEK_DIFF_EDITOR_OPTIONS.scrollbar }),
 };
 
 const ARROW_SIZE = '--ob-comp-code-editor-peek-arrow-size';
@@ -128,6 +140,7 @@ export class QuickDiffPeek {
 			codeEditorDisplay,
 			(options) => this.diffEditor.updateOptions({ ...options, ...PEEK_DISPLAY_OPTIONS }),
 			this.editors(),
+			PEEK_PARTS,
 		);
 		this.listeners.push(
 			{ dispose: stopDisplay },

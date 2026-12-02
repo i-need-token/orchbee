@@ -2,8 +2,15 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 import type { CodeEditorDiffHandle } from '../../code-editor-diff-handle';
+import { codeEditorCompactness } from '../../code-editor-compactness';
 import type { CodeEditorDiffLayout, CodeEditorDiffOptions } from '../../code-editor-diff-options';
 import { codeEditorDisplay } from '../../code-editor-display';
+import {
+	COMPACT_DIFF_PARTS,
+	SHOWN_DIFF_PARTS,
+	TOP_ROOM,
+	type CodeEditorParts,
+} from '../../code-editor-parts';
 import type { CodeEditorTextReveal } from '../../code-editor-text-handle';
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { DIFF_INLINE_BREAKPOINT, diffEditorLayout } from '../../diff-editor-layout';
@@ -11,6 +18,7 @@ import { diffEditorOptions } from '../../diffEditorOptions';
 import { DiffEditorSides } from '../../DiffEditorSides';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import { followCodeEditorLanguage } from '../../followCodeEditorLanguage';
+import { followCompactScroll } from '../../followCompactScroll';
 import { followDiffDeletedLines } from '../../followDiffDeletedLines';
 import { followDiffDifferences, type DiffDifferences } from '../../followDiffDifferences';
 import type { editor } from '../../monaco-entry';
@@ -29,6 +37,7 @@ import { DiffLineChanges } from './DiffLineChanges';
  * shows none.
  */
 const DIFF_EDITOR_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions = {
+	...SHOWN_DIFF_PARTS,
 	automaticLayout: true,
 	contextmenu: false,
 	maxComputationTime: 5000,
@@ -155,6 +164,13 @@ export function useDiffEditor({
 		renderSideBySide,
 		useInlineViewWhenSpaceIsLimited,
 	}));
+	const shownParts = useMemoizedFn(
+		(): editor.IDiffEditorOptions => ({
+			...SHOWN_DIFF_PARTS,
+			...TOP_ROOM.shown,
+			useInlineViewWhenSpaceIsLimited,
+		}),
+	);
 
 	useLayoutEffect(() => {
 		const element = host.current;
@@ -177,10 +193,16 @@ export function useDiffEditor({
 			settled: () => sides.settled(),
 		});
 		const sideEditors = [created.getOriginalEditor(), created.getModifiedEditor()];
+		const parts: CodeEditorParts = {
+			compact: { ...COMPACT_DIFF_PARTS, ...TOP_ROOM.compact },
+			shown: shownParts,
+		};
+		const stopScroll = followCompactScroll(sideEditors);
 		const stopDisplay = followCodeEditorDisplay(
 			codeEditorDisplay,
 			(options) => created.updateOptions(options),
 			sideEditors,
+			parts,
 		);
 		const contextMenus = sideEditors.map((side) => offerEditorContextMenu(side, runtime.editor));
 		setView({ differences, instance: created, layout, lineChanges, sides });
@@ -190,6 +212,7 @@ export function useDiffEditor({
 			// The shown diff's view state outlives the editor, which lets go of its sides.
 			saveShownReference.current();
 			stopDisplay();
+			stopScroll();
 			for (const contextMenu of contextMenus) contextMenu.dispose();
 			dispose();
 			lineChanges.dispose();
@@ -198,7 +221,7 @@ export function useDiffEditor({
 			created.dispose();
 			sides.release();
 		};
-	}, [announce, createdOptions, host, layoutOptions, runtime]);
+	}, [announce, createdOptions, host, layoutOptions, runtime, shownParts]);
 
 	const original = models?.original ?? null;
 	const modified = models?.modified ?? null;
@@ -275,8 +298,16 @@ export function useDiffEditor({
 	}, [modified, primary, secondary, view]);
 
 	useLayoutEffect(() => {
-		view?.instance.updateOptions({ ...shownOptions, originalEditable, readOnly });
-	}, [originalEditable, readOnly, shownOptions, view]);
+		// A compact diff keeps its sides inline.
+		const compact = codeEditorCompactness.isCompact() ? COMPACT_DIFF_PARTS : null;
+		view?.instance.updateOptions({
+			...shownOptions,
+			useInlineViewWhenSpaceIsLimited:
+				compact?.useInlineViewWhenSpaceIsLimited ?? useInlineViewWhenSpaceIsLimited,
+			originalEditable,
+			readOnly,
+		});
+	}, [originalEditable, readOnly, shownOptions, useInlineViewWhenSpaceIsLimited, view]);
 
 	useLayoutEffect(
 		() => (view === null ? undefined : nameDiffSides(view.instance, name)),

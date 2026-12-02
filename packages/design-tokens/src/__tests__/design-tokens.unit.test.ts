@@ -356,6 +356,7 @@ describe('design tokens', () => {
 			'--ob-sys-color-surface-selected-hover',
 			'--ob-sys-color-surface-disabled',
 			'--ob-sys-color-surface-scrim',
+			'--ob-sys-color-surface-scrim-subtle',
 			'--ob-sys-color-text-heading',
 			'--ob-sys-color-text-label',
 			'--ob-sys-color-text-placeholder',

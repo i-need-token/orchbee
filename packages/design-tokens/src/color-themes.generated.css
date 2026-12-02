@@ -24,6 +24,11 @@
 		var(--ob-ref-color-neutral-1000) 70%,
 		transparent
 	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
+		transparent
+	);
 	--ob-sys-color-text-primary: #ebdbb2;
 	--ob-sys-color-text-heading: #ebdbb2;
 	--ob-sys-color-text-secondary: #cfc3a2;
@@ -184,6 +189,11 @@
 	--ob-sys-color-surface-scrim: color-mix(
 		in oklch,
 		var(--ob-ref-color-neutral-1000) 70%,
+		transparent
+	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
 		transparent
 	);
 	--ob-sys-color-text-primary: #e0def4;
@@ -348,6 +358,11 @@
 		var(--ob-ref-color-neutral-1000) 70%,
 		transparent
 	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
+		transparent
+	);
 	--ob-sys-color-text-primary: #cdd6f4;
 	--ob-sys-color-text-heading: #cdd6f4;
 	--ob-sys-color-text-secondary: #b4c1dc;
@@ -508,6 +523,11 @@
 	--ob-sys-color-surface-scrim: color-mix(
 		in oklch,
 		var(--ob-ref-color-neutral-1000) 70%,
+		transparent
+	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
 		transparent
 	);
 	--ob-sys-color-text-primary: #cecdc3;
@@ -672,6 +692,11 @@
 		var(--ob-ref-color-neutral-1000) 70%,
 		transparent
 	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
+		transparent
+	);
 	--ob-sys-color-text-primary: #cdcecf;
 	--ob-sys-color-text-heading: #cdcecf;
 	--ob-sys-color-text-secondary: #b1bbc0;
@@ -832,6 +857,11 @@
 	--ob-sys-color-surface-scrim: color-mix(
 		in oklch,
 		var(--ob-ref-color-neutral-1000) 70%,
+		transparent
+	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
 		transparent
 	);
 	--ob-sys-color-text-primary: #f8f8f2;
@@ -996,6 +1026,11 @@
 		var(--ob-ref-color-neutral-1000) 70%,
 		transparent
 	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
+		transparent
+	);
 	--ob-sys-color-text-primary: #c0caf5;
 	--ob-sys-color-text-heading: #c0caf5;
 	--ob-sys-color-text-secondary: #a8b3d6;
@@ -1156,6 +1191,11 @@
 	--ob-sys-color-surface-scrim: color-mix(
 		in oklch,
 		var(--ob-ref-color-neutral-1000) 70%,
+		transparent
+	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
 		transparent
 	);
 	--ob-sys-color-text-primary: #c5c8c6;
@@ -1320,6 +1360,11 @@
 		var(--ob-ref-color-neutral-1000) 70%,
 		transparent
 	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
+		transparent
+	);
 	--ob-sys-color-text-primary: #dcd7ba;
 	--ob-sys-color-text-heading: #dcd7ba;
 	--ob-sys-color-text-secondary: #bebaa4;
@@ -1480,6 +1525,11 @@
 	--ob-sys-color-surface-scrim: color-mix(
 		in oklch,
 		var(--ob-ref-color-neutral-1000) 55%,
+		transparent
+	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 16%,
 		transparent
 	);
 	--ob-sys-color-text-primary: #3d2b5a;
@@ -1644,6 +1694,11 @@
 		var(--ob-ref-color-neutral-1000) 55%,
 		transparent
 	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 16%,
+		transparent
+	);
 	--ob-sys-color-text-primary: #3c3836;
 	--ob-sys-color-text-heading: #3c3836;
 	--ob-sys-color-text-secondary: #59544e;
@@ -1804,6 +1859,11 @@
 	--ob-sys-color-surface-scrim: color-mix(
 		in oklch,
 		var(--ob-ref-color-neutral-1000) 55%,
+		transparent
+	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 16%,
 		transparent
 	);
 	--ob-sys-color-text-primary: #100f0f;
@@ -1968,6 +2028,11 @@
 		var(--ob-ref-color-neutral-1000) 55%,
 		transparent
 	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 16%,
+		transparent
+	);
 	--ob-sys-color-text-primary: #575279;
 	--ob-sys-color-text-heading: #575279;
 	--ob-sys-color-text-secondary: #5c5772;
@@ -2128,6 +2193,11 @@
 	--ob-sys-color-surface-scrim: color-mix(
 		in oklch,
 		var(--ob-ref-color-neutral-1000) 55%,
+		transparent
+	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 16%,
 		transparent
 	);
 	--ob-sys-color-text-primary: #000000;

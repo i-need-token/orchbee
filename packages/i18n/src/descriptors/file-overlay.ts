@@ -53,7 +53,7 @@ export const fileOverlayMessages = defineMessages({
 	),
 	closeOverlay: message(
 		'fileOverlay.actions.closeOverlay',
-		'Action that closes the file overlay with every file tab in it, pinned ones too; also the accessible name of the close button on the file overlay shrunk to picture-in-picture.',
+		'Action that closes the file overlay with every file tab in it, pinned ones too; also the accessible name of the close button at the top-end corner of the file overlay, and of the one on it shrunk to picture-in-picture.',
 	),
 	closeOtherEditors: message(
 		'fileOverlay.actions.closeOtherEditors',

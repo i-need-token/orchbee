@@ -75,6 +75,7 @@ export type ProductIconName =
 	| 'more-vertical'
 	| 'new-file'
 	| 'new-folder'
+	| 'open-in-window'
 	| 'open-preview'
 	| 'output'
 	| 'panels'
@@ -204,6 +205,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'more-vertical' && styles['moreVertical'],
 				name === 'new-file' && styles['newFile'],
 				name === 'new-folder' && styles['newFolder'],
+				name === 'open-in-window' && styles['openInWindow'],
 				name === 'open-preview' && styles['openPreview'],
 				name === 'output' && styles['output'],
 				name === 'panels' && styles['panels'],

@@ -1,8 +1,32 @@
+/* A row too narrow for everything takes from the tabs first, then from the start of the active tab's
+   actions, which leaves More Actions; the overlay's own stay whole. */
 .root {
+	display: flex;
+	min-width: 0;
+	align-self: stretch;
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1-5);
+}
+
+.tabActions {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	justify-content: flex-end;
+	overflow: hidden;
+}
+
+.overlayActions {
 	display: flex;
 	flex: none;
 	align-items: center;
-	padding-inline: var(--ob-ref-space-2);
+}
+
+.tabActions:not(:empty) + .overlayActions::before {
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-space-4);
+	margin-inline: var(--ob-ref-space-1-5);
+	background: var(--ob-sys-color-border-default);
+	content: '';
 }
 
 .action {

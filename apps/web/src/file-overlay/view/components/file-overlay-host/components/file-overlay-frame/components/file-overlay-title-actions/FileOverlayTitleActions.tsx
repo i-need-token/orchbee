@@ -23,9 +23,10 @@ import styles from './FileOverlayTitleActions.module.css';
 import { keepOverlayKeys } from './utils/overlay-keys';
 
 /**
- * The end of the tab row, as VS Code's editor title: the active tab's title actions that VS Code
- * shows as buttons, those its content adds first, then More Actions with the rest, then Expand, or
- * Restore while the tier is full, which ends the row.
+ * The end of the tab row. As VS Code's editor title, it has the active tab's title actions that VS
+ * Code shows as buttons, those its content adds first, then More Actions with the rest. Past a divider
+ * come the overlay's own, as VS Code's modal editor ends with them: Expand, or Restore while the tier
+ * is full, then Close, which closes every tab.
  */
 export function FileOverlayTitleActions(): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -78,22 +79,35 @@ export function FileOverlayTitleActions(): ReactNode {
 	const offersMore = actions !== null && (actions.more.length > 0 || contentMenus.length > 0);
 	return (
 		<div className={styles['root']} data-slot='file-overlay-title-actions'>
-			{places}
-			{offersMore ? (
-				<FileOverlayTitleMenu
-					entries={moreActions}
-					icon='ellipsis'
-					kind='more-actions'
-					label={intl.formatMessage(fileOverlayMessages.moreActions)}
+			<div className={styles['tabActions']}>
+				{places}
+				{offersMore ? (
+					<FileOverlayTitleMenu
+						entries={moreActions}
+						icon='ellipsis'
+						kind='more-actions'
+						label={intl.formatMessage(fileOverlayMessages.moreActions)}
+					/>
+				) : null}
+			</div>
+			<div className={styles['overlayActions']}>
+				<TitleActionButton
+					icon={full ? 'screen-normal' : 'screen-full'}
+					label={intl.formatMessage(
+						full ? fileOverlayMessages.restore : fileOverlayMessages.expand,
+					)}
+					shortcut={shortcutLabels.toggleFull}
+					slot='file-overlay-toggle-full'
+					onPress={commands.toggleFull}
 				/>
-			) : null}
-			<TitleActionButton
-				icon={full ? 'screen-normal' : 'screen-full'}
-				label={intl.formatMessage(full ? fileOverlayMessages.restore : fileOverlayMessages.expand)}
-				shortcut={shortcutLabels.toggleFull}
-				slot='file-overlay-toggle-full'
-				onPress={commands.toggleFull}
-			/>
+				<TitleActionButton
+					icon='close'
+					label={intl.formatMessage(fileOverlayMessages.closeOverlay)}
+					shortcut={shortcutLabels.closeOverlay}
+					slot='file-overlay-close'
+					onPress={commands.closeOverlay}
+				/>
+			</div>
 		</div>
 	);
 }

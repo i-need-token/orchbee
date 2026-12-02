@@ -18,6 +18,7 @@ export type {
 	CodeEditorTextStatus,
 } from './code-editor-text-handle';
 export { codedViewStateKey } from './codedViewStateKey';
+export { codeEditorCompactness } from './code-editor-compactness';
 export {
 	codeEditorDisplay,
 	type CodeEditorDisplay,

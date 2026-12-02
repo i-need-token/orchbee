@@ -1,0 +1,89 @@
+/* Its parts stand in the row that holds it, whose gap sets them apart. */
+.root {
+	display: contents;
+}
+
+.label {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-1-5);
+	white-space: nowrap;
+}
+
+.description {
+	color: var(--ob-sys-color-text-muted);
+}
+
+/* A row too narrow for the label cuts the folders short first. */
+.root[data-cut-short] .label {
+	min-width: 0;
+}
+
+.root[data-cut-short] :is(.name, .description) {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.root[data-cut-short] .description {
+	flex-shrink: 1000;
+}
+
+/* The preview tab, which the next file opened in preview replaces, sets its label in italics. */
+.root[data-preview] .label {
+	font-style: italic;
+}
+
+/* Git's letter or the lock after the label, quieter than the name unless Git colors it, as the
+   Explorer's mark at a row's end is. */
+.mark {
+	display: flex;
+	flex: none;
+	align-items: center;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* A file gone from disk strikes its label through in the error color, as VS Code decorates an
+   orphaned file's tab; a Git color below takes over. */
+.root[data-deleted] :is(.label, .description) {
+	color: var(--ob-sys-color-status-danger-text);
+	text-decoration: var(--ob-sys-text-decoration-deleted);
+}
+
+/* Git colors the label and the letter, as VS Code's gitDecoration colors do on a tab. */
+.root[data-git-color='added'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-added);
+}
+
+.root[data-git-color='conflicting'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-conflicting);
+}
+
+.root[data-git-color='deleted'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-deleted);
+}
+
+.root[data-git-color='ignored'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-ignored);
+}
+
+.root[data-git-color='modified'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-modified);
+}
+
+.root[data-git-color='renamed'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-renamed);
+}
+
+.root[data-git-color='stage-deleted'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-stage-deleted);
+}
+
+.root[data-git-color='stage-modified'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-stage-modified);
+}
+
+.root[data-git-color='untracked'] :is(.label, .description, .mark) {
+	color: var(--ob-sys-color-git-untracked);
+}

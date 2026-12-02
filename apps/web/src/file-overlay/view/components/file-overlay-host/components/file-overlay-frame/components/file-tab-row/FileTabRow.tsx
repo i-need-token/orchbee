@@ -1,14 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
-import {
-	useMemo,
-	useRef,
-	useSyncExternalStore,
-	type KeyboardEvent,
-	type MouseEvent,
-	type ReactNode,
-} from 'react';
+import { useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
 import { FILE_DRAG } from '../../../../../../../../file-drag';
 import { fileTabName } from '../../../../../../../fileTabName';
@@ -24,14 +17,15 @@ import {
 } from '../../../../../../../model';
 import { fileTabsDrag } from '../../../../../../fileTabsDrag';
 import {
-	useFileOverlayHostChanges,
 	useFileOverlayHostCommands,
 	useFileOverlayHostHandContentFocus,
 	useFileOverlayHostPlatform,
 	useFileOverlayHostStore,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../contexts/file-overlay-host-store';
+import { useFileOverlayPlace } from '../../hooks/useFileOverlayPlace';
 import { useFileOverlayRowWheel } from '../../hooks/useFileOverlayRowWheel';
+import { fileTabDescriptions } from '../../utils/fileTabDescriptions';
 import { fileTabDomId } from '../../utils/fileTabDomId';
 import { FileTab } from './components/file-tab/FileTab';
 import { FileTabMenu } from './components/file-tab-menu/FileTabMenu';
@@ -42,7 +36,6 @@ import { useFileTabMenu } from './hooks/useFileTabMenu';
 import { useFileTabReveal } from './hooks/useFileTabReveal';
 import { useFileTabRowUnsavedLists } from './hooks/useFileTabRowUnsavedLists';
 import { useGiveActiveFileTabKeys } from './hooks/useGiveActiveFileTabKeys';
-import { fileTabDescriptions } from './utils/fileTabDescriptions';
 import styles from './FileTabRow.module.css';
 
 interface FileTabRowProps {
@@ -54,10 +47,6 @@ interface FileTabRowProps {
 	readonly panelId: string;
 	/** False while picture-in-picture hides the row. */
 	readonly shown: boolean;
-}
-
-function subscribeToNothing(): () => void {
-	return () => undefined;
 }
 
 /** The tab a key moves the focus to from the tab at `index`; VS Code's tabs do not wrap. */
@@ -101,12 +90,8 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 	const order = JSON.stringify(tabs.tabs.map((tab) => tab.id));
 	useFileOverlayRowWheel(rowReference);
 	useFileTabReveal(rowReference, listReference, tabs.activeId, order);
-	const changes = useFileOverlayHostChanges();
 	const workspaceId = useFileOverlayHostWorkspaceId();
-	const place = useSyncExternalStore(
-		changes?.subscribe ?? subscribeToNothing,
-		() => changes?.place() ?? null,
-	);
+	const place = useFileOverlayPlace();
 	const descriptions = useMemo(() => fileTabDescriptions(tabs.tabs, place), [place, tabs.tabs]);
 	const unsavedLists = useFileTabRowUnsavedLists(tabs);
 	const giveKeys = useGiveActiveFileTabKeys(rowReference, tabs.activeId);

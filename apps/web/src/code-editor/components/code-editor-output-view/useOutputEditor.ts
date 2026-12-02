@@ -2,6 +2,12 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
 import { codeEditorDisplay } from '../../code-editor-display';
+import {
+	COMPACT_EDITOR_PARTS,
+	SHOWN_EDITOR_PARTS,
+	TOP_ROOM,
+	type CodeEditorParts,
+} from '../../code-editor-parts';
 import type { CodeEditorTextHandle } from '../../code-editor-text-handle';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import type { editor } from '../../monaco-entry';
@@ -12,6 +18,7 @@ import { followWordWrap } from '../../word-wrap';
 
 /** VS Code's Output panel's editor, with the text editor's menu and layout. */
 const OUTPUT_EDITOR_OPTIONS = {
+	...SHOWN_EDITOR_PARTS,
 	automaticLayout: true,
 	colorDecorators: false,
 	contextmenu: false,
@@ -34,6 +41,20 @@ const OUTPUT_EDITOR_OPTIONS = {
 	},
 	wordWrap: 'on',
 } satisfies editor.IStandaloneEditorConstructionOptions;
+
+/** What the Output panel's editor shows around its text, which has no line numbers. */
+const OUTPUT_EDITOR_PARTS: CodeEditorParts = {
+	compact: { ...COMPACT_EDITOR_PARTS, ...TOP_ROOM.compact },
+	shown: () => ({
+		...TOP_ROOM.shown,
+		lineDecorationsWidth: OUTPUT_EDITOR_OPTIONS.lineDecorationsWidth,
+		lineNumbers: OUTPUT_EDITOR_OPTIONS.lineNumbers,
+		overviewRulerLanes: OUTPUT_EDITOR_OPTIONS.overviewRulerLanes,
+		renderLineHighlight: OUTPUT_EDITOR_OPTIONS.renderLineHighlight,
+		scrollbar: OUTPUT_EDITOR_OPTIONS.scrollbar,
+		showFoldingControls: OUTPUT_EDITOR_OPTIONS.showFoldingControls,
+	}),
+};
 
 /** What the hook needs of Monaco, from what `loadCodeEditor` resolves to. */
 export interface OutputEditorRuntime extends TextEditorHandleRuntime {
@@ -83,6 +104,7 @@ export function useOutputEditor({
 			codeEditorDisplay,
 			(options) => created.updateOptions({ ...options, minimap: OUTPUT_EDITOR_OPTIONS.minimap }),
 			[created],
+			OUTPUT_EDITOR_PARTS,
 		);
 		let follows = true;
 		const listeners = [

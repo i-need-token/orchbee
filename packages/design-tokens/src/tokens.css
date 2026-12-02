@@ -625,6 +625,11 @@
 		var(--ob-ref-color-neutral-1000) 55%,
 		transparent
 	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 16%,
+		transparent
+	);
 	--ob-sys-color-text-primary: color-mix(
 		in srgb,
 		var(--ob-ref-color-orchbee-light-text) 92%,
@@ -1064,16 +1069,34 @@
 	--ob-comp-file-overlay-cover-block-start: 0px;
 	--ob-comp-file-overlay-cover-inline-size: 0px;
 	--ob-comp-file-overlay-cover-block-size: 0px;
+	/* What the overlay, and it shrunk to picture-in-picture, cast on what they float over, which no
+	   surface beneath sets them apart from. A shadow deepens with the theme's scrim. */
+	--ob-comp-file-overlay-shadow:
+		0 32px 80px -16px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 55%, transparent),
+		0 12px 28px -8px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 30%, transparent);
+	--ob-comp-file-overlay-pip-shadow:
+		0 16px 40px -8px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 60%, transparent),
+		0 4px 12px -2px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 35%, transparent);
+	/* Over what dragged files would drop on, which stays legible beneath. */
+	--ob-comp-file-overlay-drop-surface: color-mix(
+		in oklch,
+		var(--ob-sys-color-border-focus) 14%,
+		transparent
+	);
 	/* The width of the file list beside a multi-diff's diffs, which a drag changes. */
 	--ob-comp-file-overlay-file-list-width: 0px;
 	/* How far along the overlay's tabs a line shows where dragged files would open. */
 	--ob-comp-file-overlay-tab-drop-edge: 0px;
 	/* Where the file overlay shows while shrunk to picture-in-picture, measured in the Workbench
-	   root; a drag moves the frame's own copy of the corner until its release. */
+	   root; a drag translates the frame from there until its release. */
 	--ob-comp-file-overlay-pip-inline-start: 0px;
 	--ob-comp-file-overlay-pip-block-start: 0px;
 	--ob-comp-file-overlay-pip-inline-size: 0px;
 	--ob-comp-file-overlay-pip-block-size: 0px;
+	/* Which side of the open overlay's middle picture-in-picture's is on along each axis, -1, 0 or 1,
+	   which the frame's motion between them follows. */
+	--ob-comp-file-overlay-pip-inline-side: 0;
+	--ob-comp-file-overlay-pip-block-side: 0;
 	/* How far a file tab moves along the overlay's tab row from its slot while a drag reorders it. */
 	--ob-comp-file-tab-reorder-offset: 0px;
 	/* How far a file tab still is from the tab dragged with it as it slides beside that one. */
@@ -1194,6 +1217,11 @@
 	--ob-sys-color-surface-scrim: color-mix(
 		in oklch,
 		var(--ob-ref-color-neutral-1000) 70%,
+		transparent
+	);
+	--ob-sys-color-surface-scrim-subtle: color-mix(
+		in oklch,
+		var(--ob-ref-color-neutral-1000) 36%,
 		transparent
 	);
 	--ob-sys-color-text-primary: var(--ob-ref-color-neutral-50);

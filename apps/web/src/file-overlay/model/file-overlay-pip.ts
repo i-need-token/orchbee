@@ -1,8 +1,14 @@
 import type { FileOverlayBox, FileOverlayRegions } from './fileOverlayCover';
 
-/** Picture-in-picture's share of the terminal area's width and of its height. */
+/** Picture-in-picture's width over its height. */
+const PIP_RATIO = 16 / 10;
+/** Its share of the terminal area's width, between the widths it reads well at. */
 const PIP_SHARE = 0.4;
-/** The smallest picture-in-picture, unless the window below the 36px row is smaller still. */
+const PIP_NARROWEST = 320;
+const PIP_WIDEST = 520;
+/** The largest share of a short terminal area's height it takes. */
+const PIP_HEIGHT_SHARE = 0.5;
+/** A terminal area too small for that still leaves it this much, unless the window is smaller. */
 const PIP_MINIMUM_WIDTH = 200;
 const PIP_MINIMUM_HEIGHT = 120;
 /** How far inside the terminal area's bottom-right corner picture-in-picture first appears. */
@@ -49,10 +55,34 @@ function within(area: FileOverlayBox, box: FileOverlayBox): FileOverlayBox {
 }
 
 /**
- * Picture-in-picture's box: 40% of the terminal area's width and of its height, at least 200 × 120
- * px, where its position puts it, or before a drag has moved it at the terminal area's bottom-right
- * corner, 24 px inside. It stays inside the window below the 36px row, and only a window smaller
- * than its size makes it smaller.
+ * Picture-in-picture's size, in whole pixels: 16:10 and 40% of the terminal area's width, from 320 to
+ * 520 px. It leaves 24 px of a narrow terminal area free on both sides and half of a short one's
+ * height, down to 200 × 120 px and then the window below the 36px row itself.
+ */
+function pipSize(
+	{ terminal }: FileOverlayRegions,
+	area: FileOverlayBox,
+): Pick<FileOverlayBox, 'height' | 'width'> {
+	const widest = Math.min(area.width, Math.max(PIP_MINIMUM_WIDTH, terminal.width - 2 * PIP_INSET));
+	const tallest = Math.min(
+		area.height,
+		Math.max(PIP_MINIMUM_HEIGHT, terminal.height * PIP_HEIGHT_SHARE),
+	);
+	const width = Math.min(
+		Math.max(PIP_NARROWEST, Math.min(PIP_WIDEST, terminal.width * PIP_SHARE)),
+		widest,
+		tallest * PIP_RATIO,
+	);
+	return {
+		height: Math.floor(Math.min(width / PIP_RATIO, tallest)),
+		width: Math.floor(width),
+	};
+}
+
+/**
+ * Picture-in-picture's box: where its position puts it, or before a drag has moved it at the terminal
+ * area's bottom-right corner, 24 px inside. It stays inside the window below the 36px row, at one size
+ * that the window decides.
  */
 export function fileOverlayPipBox(
 	regions: FileOverlayRegions,
@@ -60,8 +90,7 @@ export function fileOverlayPipBox(
 ): FileOverlayBox {
 	const area = pipArea(regions);
 	const { terminal } = regions;
-	const width = Math.min(area.width, Math.max(PIP_MINIMUM_WIDTH, terminal.width * PIP_SHARE));
-	const height = Math.min(area.height, Math.max(PIP_MINIMUM_HEIGHT, terminal.height * PIP_SHARE));
+	const { height, width } = pipSize(regions, area);
 	if (position === null) {
 		return within(area, {
 			height,
