@@ -1,5 +1,8 @@
 /* The row hides its native scrollbar, so it stays the height of the Tab bar: the wheel, a sideways
-   swipe and the keys scroll it, and the active tab always scrolls into view. */
+   swipe and the keys scroll it, and the active tab always scrolls into view. Its scroll padding is the
+   width it fades out over toward an end that tabs lie hidden past, as a terminal tab fades out a title
+   too long for it, so the tab it reveals stays clear of the fade. The fade's mask keeps only the
+   opacity of its color, which the canvas has whole in every theme. */
 .root {
 	display: flex;
 	min-width: 0;
@@ -8,7 +11,34 @@
 	padding-inline-start: var(--ob-ref-space-2);
 	overflow-x: auto;
 	overflow-y: hidden;
+	scroll-padding-inline: var(--ob-ref-space-6);
 	scrollbar-width: none;
+}
+
+.root[data-hidden-start] {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-6)
+	);
+}
+
+.root[data-hidden-end] {
+	mask-image: linear-gradient(
+		to left,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-6)
+	);
+}
+
+.root[data-hidden-start][data-hidden-end] {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-6),
+		var(--ob-sys-color-surface-canvas) calc(100% - var(--ob-ref-space-6)),
+		transparent
+	);
 }
 
 /* As wide as the tabs together, so a tab that grows or shrinks changes its width. Its tabs measure

@@ -34,6 +34,7 @@ import { useFileTabFocusHandoff } from './hooks/useFileTabFocusHandoff';
 import { useFileTabFocusRequest } from './hooks/useFileTabFocusRequest';
 import { useFileTabMenu } from './hooks/useFileTabMenu';
 import { useFileTabReveal } from './hooks/useFileTabReveal';
+import { useFileTabRowHiddenEnds } from './hooks/useFileTabRowHiddenEnds';
 import { useFileTabRowUnsavedLists } from './hooks/useFileTabRowUnsavedLists';
 import { useGiveActiveFileTabKeys } from './hooks/useGiveActiveFileTabKeys';
 import styles from './FileTabRow.module.css';
@@ -71,12 +72,13 @@ function tabIndexForKey(key: string, index: number, count: number): number | nul
  * The overlay's file tabs, one row as VS Code's single editor group shows them: sticky tabs first,
  * each tab as wide as its label, the row scrolling sideways when they do not fit. Its scrollbar is
  * hidden, so the row stays the height of the Tab bar; the wheel, a sideways swipe and the keys still
- * scroll it, and the active tab always scrolls into view. The keys move along the row and show each
- * tab they reach, and Enter or Space gives the keys to the content of the focused one. Each tab has
- * VS Code's tab menu, and a drag along the row moves a tab, or every selected one, while the others
- * slide out of its way; one onto a terminal types its file's path there. Files dragged over the row
- * show a line between the two tabs they would open between. The row's free end has VS Code's tab bar
- * menu, and a double-click there opens a new text file.
+ * scroll it, it fades out toward an end that tabs lie hidden past, and the active tab always scrolls
+ * into view. The keys move along the row and show each tab they reach, and Enter or Space gives the
+ * keys to the content of the focused one. Each tab has VS Code's tab menu, and a drag along the row
+ * moves a tab, or every selected one, while the others slide out of its way; one onto a terminal
+ * types its file's path there. Files dragged over the row show a line between the two tabs they would
+ * open between. The row's free end has VS Code's tab bar menu, and a double-click there opens a new
+ * text file.
  */
 export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -90,6 +92,7 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 	const order = JSON.stringify(tabs.tabs.map((tab) => tab.id));
 	useFileOverlayRowWheel(rowReference);
 	useFileTabReveal(rowReference, listReference, tabs.activeId, order);
+	useFileTabRowHiddenEnds(rowReference, listReference);
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const place = useFileOverlayPlace();
 	const descriptions = useMemo(() => fileTabDescriptions(tabs.tabs, place), [place, tabs.tabs]);
