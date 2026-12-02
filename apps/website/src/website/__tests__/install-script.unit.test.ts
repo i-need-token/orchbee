@@ -141,6 +141,13 @@ function signBytes(bytes: Buffer, domainPrefix: string) {
 	return { keyId, algorithm: 'ed25519' as const, signature };
 }
 
+/**
+ * How long one install.sh run may take before it is stopped. A run starts dozens of processes,
+ * about one for each step of the script. On Windows each is a Git for Windows process, whose start
+ * can take a tenth of a second even on an idle machine, so one run there can take ten seconds.
+ */
+const RUN_DEADLINE_MS = 30_000;
+
 function runVerifyFeed(
 	toolchain: PosixShellToolchain,
 	{
@@ -191,9 +198,10 @@ ob_verify_feed
 			input: harness,
 			encoding: 'utf8',
 			env: baseEnv,
-			timeout: 30_000,
+			timeout: RUN_DEADLINE_MS,
 			windowsHide: true,
 		});
+		if (result.error !== undefined) throw result.error;
 		return {
 			status: result.status,
 			stdout: result.stdout ?? '',
@@ -226,7 +234,9 @@ function requireOpensslToolchain(): PosixShellToolchain {
 	return toolchain;
 }
 
-describe('install.sh feed signature verification', () => {
+// Vitest judges a synchronous case only after it returns, so only a run's deadline stops a run,
+// and a case may take as long as the deadlines of its runs. A case here makes at most eight runs.
+describe('install.sh feed signature verification', { timeout: 8 * RUN_DEADLINE_MS }, () => {
 	it('embeds the exact RELEASE_KEYS and TEST_KEYS from signature.rs', () => {
 		const rustSource = readFileSync(SIGNATURE_SOURCE, 'utf8');
 		const installScript = readFileSync(INSTALL_SCRIPT, 'utf8');
@@ -288,7 +298,6 @@ describe('install.sh feed signature verification', () => {
 				stderr: '',
 			});
 		},
-		20_000,
 	);
 
 	it.skipIf(skipOpensslVerification)(
@@ -363,7 +372,6 @@ describe('install.sh feed signature verification', () => {
 				expect(malformed.stderr).toContain('Nothing was installed.');
 			}
 		},
-		20_000,
 	);
 
 	it('falls back to Node.js Ed25519 verification when OpenSSL lacks pkeyutl -rawin', () => {
@@ -426,7 +434,7 @@ describe('install.sh feed signature verification', () => {
 		});
 		expect(testKeyInProd.status).toBe(1);
 		expect(testKeyInProd.stderr).toContain('Nothing was installed.');
-	}, 20_000);
+	});
 });
 
 function createFakeAppBundle(rootDir: string, version: string, helperSupported = true): void {
@@ -523,6 +531,8 @@ done
 grep -E -- "$pattern" ${JSON.stringify(runningMarkerPosix)} >/dev/null 2>&1
 `,
 		);
+		// A quit request that never returns lasts as long as a run's deadline and starts after its
+		// run does, so a script that waited on it would be stopped at the deadline.
 		writeExecutableScript(
 			path.join(stubBin, 'osascript'),
 			`#!/bin/sh
@@ -532,7 +542,7 @@ for arg in "$@"; do
 done
 printf '%s\\n' "$target" >>${JSON.stringify(osascriptLogPosix)}
 ${quitBehavior === 'exits' ? `rm -f ${JSON.stringify(runningMarkerPosix)}` : ':'}
-${quitBehavior === 'hangs' ? 'exec sleep 30' : 'exit 0'}
+${quitBehavior === 'hangs' ? `exec sleep ${RUN_DEADLINE_MS / 1000}` : 'exit 0'}
 `,
 		);
 		writeExecutableScript(
@@ -567,9 +577,10 @@ ob_install_desktop
 			input: harness,
 			encoding: 'utf8',
 			env,
-			timeout: 30_000,
+			timeout: RUN_DEADLINE_MS,
 			windowsHide: true,
 		});
+		if (result.error !== undefined) throw result.error;
 		const installedRelease = JSON.parse(
 			readFileSync(
 				path.join(appsDir, 'Orchbee.app', 'Contents', 'Resources', 'cohort', 'release.json'),
@@ -595,7 +606,9 @@ ob_install_desktop
 	}
 }
 
-describe('install.sh --desktop live hot-swap', () => {
+// As with the signature cases, a case may take as long as the deadlines of its runs. A case here
+// makes at most two runs.
+describe('install.sh --desktop live hot-swap', { timeout: 2 * RUN_DEADLINE_MS }, () => {
 	it('leaves a running bundle untouched when it already runs the exact release', () => {
 		const toolchain = requirePosixShellToolchain();
 		const en = runInstallDesktop(toolchain, {
@@ -653,7 +666,7 @@ describe('install.sh --desktop live hot-swap', () => {
 		expect(withoutStore.osascriptTargets).toEqual([]);
 		expect(withoutStore.installedVersion).toBe('0.1.0');
 		expect(withoutStore.appsEntries).toEqual(['Orchbee.app']);
-	}, 20_000);
+	});
 
 	it('keeps the bundle and fails when the open window refuses to quit and the store lacks the version', () => {
 		const toolchain = requirePosixShellToolchain();
