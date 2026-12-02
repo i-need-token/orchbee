@@ -1,5 +1,5 @@
 //! The read pump: one thread that exchanges the title change reads the registry asks for with the
-//! active Worker. Each read is admitted to the carrier's idle lane, so it waits behind every
+//! Worker each read names, this computer's or a remote node's. Each read is admitted to the carrier's idle lane, so it waits behind every
 //! queued input, viewer or Agent request, and the pump keeps at most one read outstanding.
 use super::{NextRead, TerminalTitles};
 use crate::{
@@ -89,7 +89,7 @@ impl TerminalTitles {
         let handle = {
             let workers = workers.upgrade()?;
             let workers = workers.lock().ok()?;
-            workers.request_handle()?
+            workers.handle_at(request.worker_id, request.worker_generation)?
         };
         let pending = handle.admit_title_changes(request).ok()?;
         drop(handle);

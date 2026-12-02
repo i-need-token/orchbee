@@ -317,8 +317,8 @@ impl WorkerRegistry {
     }
 
     /// Registers the carrier of a remote node's Worker. A replacement serves no job until
-    /// [`Self::serve_adopted`]. Titles, the Agent catalog and the Agent leaf follow the local
-    /// Worker only.
+    /// [`Self::serve_adopted`]. Its terminals' titles are read as the local Worker's are; the
+    /// Agent catalog and the Agent leaf follow the local Worker only.
     pub(crate) fn register_node_carrier(
         registry: &Arc<Mutex<Self>>,
         generation: NonZeroU64,
@@ -360,9 +360,7 @@ impl WorkerRegistry {
         // between the fold and the record install below can panic.
         let drain_mint = Arc::new(AgentDrainMint::new());
         // A Worker the title wire cannot name keeps no titles; registration is unaffected.
-        let title_worker = CapabilityWorkerId::from_bytes(active.worker_id.as_bytes())
-            .ok()
-            .filter(|_| local);
+        let title_worker = CapabilityWorkerId::from_bytes(active.worker_id.as_bytes()).ok();
         let leaf = match agents {
             Some(agents) => {
                 // The identity is derived under the guard from the SAME
@@ -390,12 +388,9 @@ impl WorkerRegistry {
             None => None,
         };
         let (request_handle, shutdown, wire_owner) = carrier.into_parts();
-        let wire_owner = wire_owner.with_viewer_ready(viewer_ready);
-        let wire_owner = if local {
-            wire_owner.with_titles(Arc::clone(&titles), generation)
-        } else {
-            wire_owner
-        };
+        let wire_owner = wire_owner
+            .with_viewer_ready(viewer_ready)
+            .with_titles(Arc::clone(&titles), generation);
         // The carrier matched this admitted generation above, so its handle carries this
         // generation's reported shell and no other.
         let request_handle = request_handle.with_system_shell(active.system_shell.take());
@@ -409,7 +404,9 @@ impl WorkerRegistry {
         // Before the wire owner runs, so no note of this generation precedes it.
         if let Some(worker) = title_worker {
             titles.begin(worker, generation);
-            catalog.begin(worker, generation);
+            if local {
+                catalog.begin(worker, generation);
+            }
         }
         Some(RegisteredWorkerWireOwner {
             registration: Some(WorkerGenerationRegistration {

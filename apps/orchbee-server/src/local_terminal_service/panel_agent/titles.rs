@@ -104,13 +104,75 @@ fn project_titles(
         .collect()
 }
 impl LocalTerminalService {
-    fn title_worker(&self) -> Result<WorkerRequestHandle, PanelAgentFailure> {
-        self.workers
+    /// The serving carrier of each binding's own Worker, on whichever node it runs, as the
+    /// Session's registration facts name it.
+    fn title_workers(
+        &self,
+        bindings: &[AgentLaunchBinding],
+    ) -> Result<Vec<WorkerRequestHandle>, PanelAgentFailure> {
+        let workers = self
+            .workers
             .lock()
-            .map_err(|_| PanelAgentFailure::Unavailable)?
-            .request_handle()
-            .filter(|h| h.is_active())
-            .ok_or(PanelAgentFailure::Unavailable)
+            .map_err(|_| PanelAgentFailure::Unavailable)?;
+        let coordinator = self
+            .coordinator
+            .lock()
+            .map_err(|_| PanelAgentFailure::Unavailable)?;
+        let facts = coordinator
+            .agent_registration_snapshot()
+            .map_err(|_| PanelAgentFailure::Unavailable)?;
+        bindings
+            .iter()
+            .map(|binding| {
+                facts
+                    .iter()
+                    .find(|fact| {
+                        fact.presentation_id().as_str() == binding.presentation_id.as_str()
+                    })
+                    .and_then(|fact| workers.handle_at(fact.worker_id(), fact.worker_generation()))
+                    .ok_or(PanelAgentFailure::Unavailable)
+            })
+            .collect()
+    }
+    /// One title read per Worker, of the distinct terminals `physical` names on it.
+    fn read_titles(
+        &self,
+        handles: &[WorkerRequestHandle],
+        physical: &[node::HostTerminalIdentity],
+    ) -> Result<Vec<node::TerminalTitleRow>, PanelAgentFailure> {
+        let mut rows = Vec::new();
+        let mut asked: Vec<std::num::NonZeroU64> = Vec::new();
+        for handle in handles {
+            if asked.contains(&handle.generation()) {
+                continue;
+            }
+            asked.push(handle.generation());
+            let mut unique = Vec::new();
+            for (id, owner) in physical.iter().zip(handles) {
+                if owner.generation() == handle.generation() && !unique.contains(id) {
+                    unique.push(*id);
+                }
+            }
+            let query = node::TerminalTitlesRequest {
+                request_id: self
+                    .next_viewer_operation()
+                    .ok_or(PanelAgentFailure::Unavailable)?,
+                worker_id: node::WorkerId::from_bytes(handle.worker_id().as_bytes())
+                    .map_err(|_| PanelAgentFailure::Unavailable)?,
+                worker_generation: node::WorkerGeneration::new(handle.generation()),
+                identities: unique,
+            };
+            match handle
+                .request(WorkerOperationRequest::Titles(query.clone()))
+                .map_err(|_| PanelAgentFailure::Unavailable)?
+            {
+                WorkerOperationResult::Titles(result) if result.answers(&query) => {
+                    rows.extend(result.rows);
+                }
+                _ => return Err(PanelAgentFailure::Unavailable),
+            }
+        }
+        Ok(rows)
     }
     pub(super) fn read_panel_titles(&self, request: &PanelAgentRequest) -> PanelAgentResult {
         let read = || -> Result<PanelAgentOutcome, PanelAgentFailure> {
@@ -120,7 +182,7 @@ impl LocalTerminalService {
             let PanelAgentAction::Titles { bindings } = &request.action else {
                 return Err(PanelAgentFailure::InvalidRequest);
             };
-            let handle = self.title_worker()?;
+            let handles = self.title_workers(bindings)?;
             let mut probe = request.clone();
             probe.action = PanelAgentAction::States {
                 presentation_ids: bindings
@@ -132,38 +194,18 @@ impl LocalTerminalService {
                     .collect::<Result<_, _>>()?,
             };
             let before = state_context(self.execute_panel_agent(probe.clone()), bindings)?;
-            let operation = self
-                .next_viewer_operation()
-                .ok_or(PanelAgentFailure::Unavailable)?;
             let physical = identities(bindings)?;
-            let mut unique = Vec::new();
-            for id in &physical {
-                if !unique.contains(id) {
-                    unique.push(*id);
-                }
-            }
-            let query = node::TerminalTitlesRequest {
-                request_id: operation,
-                worker_id: node::WorkerId::from_bytes(handle.worker_id().as_bytes())
-                    .map_err(|_| PanelAgentFailure::Unavailable)?,
-                worker_generation: node::WorkerGeneration::new(handle.generation()),
-                identities: unique,
-            };
-            let result = match handle
-                .request(WorkerOperationRequest::Titles(query.clone()))
-                .map_err(|_| PanelAgentFailure::Unavailable)?
-            {
-                WorkerOperationResult::Titles(result) if result.answers(&query) => result,
-                _ => return Err(PanelAgentFailure::Unavailable),
-            };
+            let rows = self.read_titles(&handles, &physical)?;
             let after = state_context(self.execute_panel_agent(probe), bindings)?;
+            let current = self.title_workers(bindings)?;
             if before != after
-                || !handle.is_active()
-                || placement(Some(&handle)) != placement(Some(&self.title_worker()?))
+                || handles.iter().zip(&current).any(|(read, now)| {
+                    !read.is_active() || placement(Some(read)) != placement(Some(now))
+                })
             {
                 return Err(PanelAgentFailure::BindingChanged);
             }
-            let presentations = project_titles(bindings, &physical, &result.rows)?;
+            let presentations = project_titles(bindings, &physical, &rows)?;
             Ok(PanelAgentOutcome::Titles {
                 workbench_revision: before.0,
                 presentations,

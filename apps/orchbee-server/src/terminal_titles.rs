@@ -1,6 +1,7 @@
 //! The Session's published physical terminal titles and the pacing of the Worker change reads that
-//! feed them. It keeps the last title the Worker reported for each terminal of the current Worker
-//! generation, projected by `project_terminal_title`, and wakes the streams that follow titles. It
+//! feed them. It keeps the last title each Worker reported for each terminal of the generation that
+//! Worker serves now, this computer's and each remote node's, projected by `project_terminal_title`,
+//! and wakes the streams that follow titles. It
 //! never touches the Workbench, its revision, Agent reports, unread state or the semantic journal;
 //! the Worker exchange belongs to the read pump and Client answers to the panel-agent read.
 
@@ -55,8 +56,8 @@ impl TerminalTitles {
         self.subscribers.watch(signal);
     }
 
-    /// A newly registered Worker generation replaces the previous one, whose titles become
-    /// unavailable, and is read afresh as soon as the pacing allows.
+    /// A newly registered Worker generation replaces the previous one of the same Worker, whose
+    /// titles become unavailable, and is read afresh as soon as the pacing allows.
     pub(crate) fn begin(&self, worker_id: WorkerId, generation: NonZeroU64) {
         let changed = self
             .lock()
@@ -142,7 +143,8 @@ impl TerminalTitles {
 
 #[derive(Debug, Default)]
 struct State {
-    current: Option<Generation>,
+    /// The generation each Worker serves now: this computer's and each remote node's.
+    generations: Vec<Generation>,
     stopped: bool,
     /// A wake that arrived while the pump was busy, consumed by its next `next_read`.
     woken: bool,
@@ -168,8 +170,8 @@ struct Generation {
 
 impl State {
     fn begin(&mut self, worker_id: WorkerId, generation: WorkerGeneration) -> bool {
-        let changed = self.retire_current();
-        self.current = Some(Generation {
+        let changed = self.retire_where(|current| current.worker_id == worker_id);
+        self.generations.push(Generation {
             worker_id,
             generation,
             titles: BTreeMap::new(),
@@ -185,29 +187,28 @@ impl State {
     }
 
     fn retire(&mut self, generation: WorkerGeneration) -> bool {
-        if self
-            .current
-            .as_ref()
-            .is_some_and(|current| current.generation == generation)
-        {
-            self.retire_current()
-        } else {
-            false
-        }
+        self.retire_where(|current| current.generation == generation)
     }
 
-    fn retire_current(&mut self) -> bool {
-        self.current
-            .take()
-            .is_some_and(|current| !current.titles.is_empty())
+    /// Forgets the generations `retired` picks; whether any of them held a title.
+    fn retire_where(&mut self, retired: impl Fn(&Generation) -> bool) -> bool {
+        let mut changed = false;
+        self.generations.retain(|current| {
+            let kept = !retired(current);
+            changed |= !kept && !current.titles.is_empty();
+            kept
+        });
+        changed
+    }
+
+    fn generation_mut(&mut self, generation: WorkerGeneration) -> Option<&mut Generation> {
+        self.generations
+            .iter_mut()
+            .find(|current| current.generation == generation)
     }
 
     fn note(&mut self, generation: WorkerGeneration, through: NonZeroU64) -> bool {
-        let Some(current) = self
-            .current
-            .as_mut()
-            .filter(|current| current.generation == generation)
-        else {
+        let Some(current) = self.generation_mut(generation) else {
             return false;
         };
         current.noted = current.noted.max(through.get());
@@ -221,15 +222,24 @@ impl State {
         if self.stopped {
             return NextRead::Stopped;
         }
-        let Some(current) = self
-            .current
-            .as_mut()
+        // The due generation allowed first: a continued or never-read one at once, any other a
+        // full interval after its last read started.
+        let Some((allowed, current)) = self
+            .generations
+            .iter_mut()
             .filter(|current| current.in_flight.is_none() && current.due())
+            .map(|current| {
+                let allowed = current
+                    .started
+                    .filter(|_| !current.continuing)
+                    .map(|started| started + READ_INTERVAL);
+                (allowed, current)
+            })
+            .min_by_key(|(allowed, _)| *allowed)
         else {
             return NextRead::Wait(None);
         };
-        if !current.continuing
-            && let Some(allowed) = current.started.map(|started| started + READ_INTERVAL)
+        if let Some(allowed) = allowed
             && now < allowed
         {
             return NextRead::Wait(Some(allowed));
@@ -259,9 +269,9 @@ impl State {
         now: Instant,
     ) -> bool {
         let Some(current) = self
-            .current
-            .as_mut()
-            .filter(|current| current.in_flight.as_ref() == Some(request))
+            .generations
+            .iter_mut()
+            .find(|current| current.in_flight.as_ref() == Some(request))
         else {
             return false;
         };
@@ -329,9 +339,9 @@ impl State {
         generation: WorkerGeneration,
         identity: HostTerminalIdentity,
     ) -> PresentationTitle {
-        self.current
-            .as_ref()
-            .filter(|current| current.generation == generation)
+        self.generations
+            .iter()
+            .find(|current| current.generation == generation)
             .and_then(|current| current.titles.get(&identity.terminal_id().as_bytes()))
             .filter(|(retained, _)| *retained == identity)
             .map_or(PresentationTitle::Unavailable {}, |(_, title)| {

@@ -260,8 +260,8 @@ fn the_registry_stays_bounded_and_publishes_only_title_changes() {
         .state
         .lock()
         .unwrap()
-        .current
-        .as_ref()
+        .generations
+        .first()
         .unwrap()
         .titles
         .len();

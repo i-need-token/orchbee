@@ -1452,11 +1452,12 @@ authority, stream or reservation, and Poll stays the only way to take a frame.
 A Worker's `TerminalTitlesChanged` note reaches the Session title registry (`terminal_titles`) for
 the note's own generation. One read pump, started by Session composition, reads the
 [physical title changes](../../crates/capability-node-protocol/README.md#physical-title-changes):
-at most one read starts per 250 ms, an incomplete page continues at once, a reset rereads from 0,
-and a failed read retries 250 ms later. Each read waits in the carrier's idle lane, so it never goes
-ahead of input. The registry keeps the last title of at most 1024 terminals of the registered
-generation, projected by `project_terminal_title`; registering a new generation or retiring the
-carrier makes every title unavailable until the next fresh read. `presentation-titles` answers each
+at most one read starts per 250 ms for each Worker, an incomplete page continues at once, a reset
+rereads from 0, and a failed read retries 250 ms later. Each read waits in the carrier's idle lane,
+so it never goes ahead of input. The registry keeps, for this computer's Worker and the Worker of
+each remote node, the last title of at most 1024 terminals of the generation that Worker serves,
+projected by `project_terminal_title`; registering a new generation of a Worker or retiring its
+carrier makes every title of that Worker unavailable until the next fresh read. `presentation-titles` answers each
 Presentation with its committed Workbench binding and this title, observed only when the retained
 physical identity and generation match. Ingesting and publishing titles never commits, advances the
 Workbench or report revision, writes the semantic journal, or raises unread state, notifications or
