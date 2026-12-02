@@ -348,15 +348,12 @@ function resolvePath(path: string, currentDirectory: string): string {
 	return normalizePath(`${directory}/${path}`);
 }
 
-/**
- * The directory a shell reported, as VS Code reads OSC 7: a `file:` address gives its path whichever
- * machine it names, since a shell reports where it stands on its own. Null for none.
- */
+/** The directory a shell reported, as VS Code reads OSC 7: a `file:` address gives its path. Null for none. */
 function reportedDirectory(currentDirectory: string): string | null {
 	if (!currentDirectory.startsWith('file://')) {
 		return currentDirectory === '' ? null : currentDirectory;
 	}
-	return parsedFileUrl(currentDirectory)?.path ?? null;
+	return fileUrlPath(currentDirectory);
 }
 
 function normalizePath(path: string): string {
@@ -400,21 +397,16 @@ function explicitTerminalTarget(target: string, currentDirectory: string): Termi
 		: { kind: 'file', path: resolvePath(path, currentDirectory) };
 }
 
-/** The path a `file:` address names on this machine; null for another machine's, or no address. */
+/**
+ * The decoded path a `file:` address names; null for anything else. The machine it names is taken
+ * for the terminal's own, as VS Code takes it for `ls --hyperlink`: programs name the machine they
+ * run on, as `ls`, bash and zsh always do, and Windows prompts often.
+ */
 function fileUrlPath(value: string): string | null {
-	const url = parsedFileUrl(value);
-	return url !== null && (url.hostname === '' || url.hostname === 'localhost') ? url.path : null;
-}
-
-/** A `file:` address's machine and its decoded path; null for anything else. */
-function parsedFileUrl(value: string): { readonly hostname: string; readonly path: string } | null {
 	try {
 		const url = new URL(value);
 		if (url.protocol !== 'file:') return null;
-		return {
-			hostname: url.hostname,
-			path: normalizeFileUrlPath(decodeURIComponent(url.pathname)),
-		};
+		return normalizeFileUrlPath(decodeURIComponent(url.pathname));
 	} catch {
 		return null;
 	}

@@ -101,6 +101,19 @@ describe('source-neutral terminal row links', () => {
 		expect(pathFrom('file://build-host/home/me/project')).toEqual(['/home/me/project/src/main.ts']);
 	});
 
+	// `ls --hyperlink` names its machine in every file address it links.
+	it("takes a linked file address's machine for the terminal's own", () => {
+		const targetOf = (hyperlink: string) =>
+			detectTerminalRowLinks([row(6n, 'listed', hyperlink)]).map((link) => link.target);
+
+		expect(targetOf('file://WINMINI/C:/Users/me/My%20Project/README.md')).toEqual([
+			{ kind: 'file', path: 'C:/Users/me/My Project/README.md' },
+		]);
+		expect(targetOf('file://build-host/home/me/notes.txt')).toEqual([
+			{ kind: 'file', path: '/home/me/notes.txt' },
+		]);
+	});
+
 	it('keeps adjacent bare and nested file paths as separate targets', () => {
 		const links = detectTerminalRowLinks([
 			row(3n, 'https://orchbee.dev README.md src/main.ts:42:7 deadbee'),
