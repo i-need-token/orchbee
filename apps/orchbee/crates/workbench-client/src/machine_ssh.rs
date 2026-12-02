@@ -187,12 +187,14 @@ pub fn reported(text: &[u8]) -> Option<(&'static str, &'static str)> {
         if words.next()? != REPORT {
             return None;
         }
+        let platform = words.next()?;
         let platform = ["windows", "macos", "linux"]
             .into_iter()
-            .find(|known| Some(*known) == words.next())?;
+            .find(|known| *known == platform)?;
+        let architecture = words.next()?;
         let architecture = ["x86_64", "aarch64"]
             .into_iter()
-            .find(|known| Some(*known) == words.next())?;
+            .find(|known| *known == architecture)?;
         words.next().is_none().then_some((platform, architecture))
     })
 }
