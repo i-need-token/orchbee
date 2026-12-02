@@ -276,6 +276,11 @@ Beyond those:
   find, cancelled a cut and cleared the selection.
 - Files dropped on a terminal are typed in the format of the machine that holds them; on the scrim
   they go to the terminal behind it.
+- A relative path in a terminal link starts where the terminal stands as the link is followed: where
+  its shell last reported, or else its process's directory. VS Code starts where the shell stood for
+  the link's line, or else where the terminal started. Without a shell's report the Workspace's root
+  comes next, and a file found nowhere says it does not exist, where VS Code searches the workspace
+  for the one file the path could name and otherwise opens Quick Open with it.
 - Reveal in the file manager shows only for files on this computer, Download only for files on another.
 - Worktree commands run Orchbee's worktree flows, and a worktree opens in a new Workspace where VS Code
   opens a window.

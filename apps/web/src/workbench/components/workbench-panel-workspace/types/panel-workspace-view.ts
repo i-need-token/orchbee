@@ -5,7 +5,7 @@ import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAge
 import type { WorkbenchTerminalBellEffect } from '../../../model/WorkbenchTerminalBellEffectCoordinator';
 import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
-import type { WorkbenchTerminalFileOpener } from '../../../types/workbench-terminal-surface';
+import type { WorkbenchPanelTerminalFileOpener } from '../../../types/workbench-terminal-surface';
 import type {
 	PanelLayoutNode,
 	PanelSplitDirection,
@@ -79,7 +79,7 @@ export interface SharedSplitResize {
 export interface WorkbenchPanelWorkspaceView {
 	readonly onTerminalEdit?: ((presentationId: string) => void) | undefined;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
-	readonly openTerminalFile?: WorkbenchTerminalFileOpener | undefined;
+	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
 	readonly actionRuntime: ActionRuntime;
 	readonly actionScope: ActionScope;
 	readonly admitTerminalBellEffect: (event: WorkbenchTerminalBellEffect) => boolean;

@@ -3,8 +3,10 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import type { FileSessionRegistry } from '../../file-session';
+import type { WorkbenchAuthority } from '../types/workbench-authority';
+import type { WorkbenchPanelTerminal } from '../types/workbench-focused-panel';
 import type {
-	WorkbenchTerminalFileOpener,
+	WorkbenchPanelTerminalFileOpener,
 	WorkbenchTerminalFileOpenResult,
 	WorkbenchTerminalFileTarget,
 } from '../types/workbench-terminal-surface';
@@ -16,6 +18,8 @@ interface UseWorkbenchTerminalFileLinksOptions {
 	readonly openFile: FileOverlayOpenFile;
 	/** The Client's file sessions, which state a link's path; without them no link opens a file. */
 	readonly sessions: FileSessionRegistry | null;
+	/** Where the terminal a Panel shows stands; absent where nothing reads it. */
+	readonly terminalDirectory: WorkbenchAuthority['terminalDirectory'];
 	/** The active Workspace, whose terminals the terminal area shows; null outside a Workspace. */
 	readonly workspaceId: string | null;
 }
@@ -35,16 +39,24 @@ export function useWorkbenchTerminalFileLinks({
 	actionScope,
 	openFile,
 	sessions,
+	terminalDirectory,
 	workspaceId,
-}: UseWorkbenchTerminalFileLinksOptions): WorkbenchTerminalFileOpener | undefined {
+}: UseWorkbenchTerminalFileLinksOptions): WorkbenchPanelTerminalFileOpener | undefined {
 	const open = useMemoizedFn(
 		async (
+			terminal: WorkbenchPanelTerminal,
 			target: WorkbenchTerminalFileTarget,
 			signal: AbortSignal,
 		): Promise<WorkbenchTerminalFileOpenResult> => {
 			// A link is followed in a shown terminal, which the active Workspace holds.
 			if (sessions === null || workspaceId === null) return failed('no-workspace');
-			const link = { actionScope, openFile, sessions, workspaceId };
+			const link = {
+				actionScope,
+				openFile,
+				sessions,
+				terminalDirectory: async () => (await terminalDirectory?.(workspaceId, terminal)) ?? null,
+				workspaceId,
+			};
 			return import('./openTerminalFileLink').then(
 				(loaded) =>
 					signal.aborted ? CANCELLED : loaded.openTerminalFileLink(link, target, signal),

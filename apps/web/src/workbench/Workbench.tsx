@@ -313,6 +313,7 @@ export function Workbench({
 		shortcutLabelForAction,
 		shortcutPlatform,
 		tabListShown,
+		terminalDirectory: authority.terminalDirectory,
 		userSettings,
 		view,
 	});

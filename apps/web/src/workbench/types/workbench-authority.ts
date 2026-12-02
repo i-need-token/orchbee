@@ -10,7 +10,7 @@ import type {
 import type { WorkbenchAgentConfirmations } from './workbench-agent-confirmations';
 import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
 import type { WorkbenchConfiguredCommands } from './workbench-configured-commands';
-import type { WorkbenchFocusedPanel } from './workbench-focused-panel';
+import type { WorkbenchFocusedPanel, WorkbenchPanelTerminal } from './workbench-focused-panel';
 import type { WorkbenchProjectCreationReceipt } from './workbench-project-folder-acquisition';
 import type { WorkbenchWorktrees } from './workbench-worktrees';
 
@@ -384,6 +384,13 @@ export interface WorkbenchAuthority {
 	readonly heldRestores?: WorkbenchHeldRestores | undefined;
 	/** Absent where every new Tab starts with the default launch profile. */
 	readonly launchProfiles?: WorkbenchLaunchProfiles | undefined;
+	/**
+	 * Where the terminal a Workspace's Panel shows stands now: the directory its shell reported, else
+	 * its process's, else the Workspace's own; null without an answer. Absent where nothing reads it.
+	 */
+	readonly terminalDirectory?:
+		| ((workspaceId: string, panel: WorkbenchPanelTerminal) => Promise<string | null>)
+		| undefined;
 	/** Reports when what a confirmation of `closure` describes has changed. Returns how to stop. */
 	watchClose(closure: WorkbenchAuthorityClosure, onChanged: () => void): () => void;
 	/** Absent where this authority cannot reach Git for its Workspaces. */

@@ -89,6 +89,7 @@ export function useWorkbenchFileBarHost({
 	shortcutLabelForAction,
 	shortcutPlatform,
 	tabListShown,
+	terminalDirectory,
 	userSettings,
 	view,
 }: WorkbenchFileBarHostOptions): WorkbenchFileBarHostView {
@@ -305,6 +306,7 @@ export function useWorkbenchFileBarHost({
 		actionScope: view.actionScope,
 		openFile: fileOverlay.openFile,
 		sessions,
+		terminalDirectory,
 		workspaceId,
 	});
 	useWorkbenchFileLinks({

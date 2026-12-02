@@ -402,6 +402,7 @@ export function useWorkbenchAuthorityNotice(
 					? undefined
 					: reportingHeldRestores(authority.heldRestores, setNotice),
 			launchProfiles: authority.launchProfiles,
+			terminalDirectory: authority.terminalDirectory,
 			watchClose: (closure, onChanged) =>
 				authority.watchClose(closure, () => {
 					setNotice(workbenchCloseWithdrawnNotice(closure));

@@ -36,10 +36,11 @@ import type { WorkbenchQuickInputSessions } from '../components/workbench-search
 import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
 import type { WorkbenchView } from '../hooks/useWorkbench';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
-import type { WorkbenchTerminalFileOpener } from '../types/workbench-terminal-surface';
+import type { WorkbenchPanelTerminalFileOpener } from '../types/workbench-terminal-surface';
 import type {
 	WorkbenchScopedShortcutBinding,
 	WorkbenchShortcutBindings,
@@ -73,6 +74,8 @@ export interface WorkbenchFileBarHostOptions {
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
 	/** Whether the Tab list shows over the content, which the File Bar over the content gives way to. */
 	readonly tabListShown: boolean;
+	/** Where the terminal a Panel shows stands, which its relative file links start from. */
+	readonly terminalDirectory: WorkbenchAuthority['terminalDirectory'];
 	/** The user's settings, which the File Bar's views read and answer into. */
 	readonly userSettings: UserSettingsControl | undefined;
 	readonly view: Pick<
@@ -122,7 +125,7 @@ export interface WorkbenchFileBarHostView {
 	/** The shown Workspace's file tabs, which the Explorer's Open Editors lists; null outside one. */
 	readonly openEditors: OpenEditorsHost | null;
 	/** Opens a followed terminal file link in the overlay; absent without file sessions. */
-	readonly openTerminalFile: WorkbenchTerminalFileOpener | undefined;
+	readonly openTerminalFile: WorkbenchPanelTerminalFileOpener | undefined;
 	/** The modal dialog of the window's questions, such as Search's before Replace All and Undo. */
 	readonly QuestionDialog: typeof WorkbenchQuestionDialog;
 	readonly questions: WorkbenchQuestions;

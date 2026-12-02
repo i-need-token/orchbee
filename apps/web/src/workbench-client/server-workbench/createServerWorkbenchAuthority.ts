@@ -11,14 +11,13 @@ import type {
 	WorkbenchFocusedPanel,
 	WorkbenchProjectCreationReceipt,
 } from '../../workbench';
-import {
-	WORKBENCH_PROTOCOL_VERSION,
-	type UserLaunchProfileCatalog,
-	type WorkbenchSnapshot,
+import type {
+	UserLaunchProfileCatalog,
+	WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
-import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
+import { readServerCurrentDirectory } from './readServerCurrentDirectory';
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import { createServerWorkbenchClose } from './createServerWorkbenchClose';
 import { createServerWorktrees } from './createServerWorktrees';
@@ -38,9 +37,6 @@ import { serverWorkbenchResult } from './serverWorkbenchResult';
 import { shownPanelTerminal } from './shownPanelTerminal';
 import type { ServerWorkbenchAction } from './ServerWorkbenchSession';
 import { workspaceLaunchAction, type ServerWorkspacePlacement } from './workspace-launch';
-
-/** The Server answers within its two-second sampling window; waiting longer only holds New Workspace back. */
-const CURRENT_DIRECTORY_MILLISECONDS = 5000;
 
 /** The Session's saved launch profiles as Settings keeps them current. */
 export interface ServerLaunchProfileSource {
@@ -177,31 +173,18 @@ async function defaultWorkspaceDirectory(
 		(candidate) => candidate.workspaceId === focusedWorkspaceId,
 	);
 	if (workspace === undefined) return defaultDirectory;
+	// A focused Panel the Workspace no longer shows leaves the read to its first terminal.
 	const panel =
 		focusedPanel === null || focusedPanel.workspaceId !== workspace.workspaceId
 			? null
 			: shownPanelTerminal(snapshot, workspace.workspaceId, focusedPanel);
-	const requestId = createWorkbenchRequestId();
-	const answer = await session.ask(
-		{
-			kind: 'workbench.current-directory',
-			protocolVersion: WORKBENCH_PROTOCOL_VERSION,
-			requestId,
-			sessionId: snapshot.sessionId,
-			workspaceId: workspace.workspaceId,
-			...(panel === null ? {} : { panel }),
-		},
-		CURRENT_DIRECTORY_MILLISECONDS,
+	const observed = await readServerCurrentDirectory(
+		session,
+		workspace.workspaceId,
+		panel ?? undefined,
 	);
-	if (
-		answer.kind === 'answered' &&
-		answer.response.kind === 'workbench.current-directory.result' &&
-		answer.response.requestId === requestId &&
-		answer.response.outcome.kind === 'observed'
-	) {
-		return answer.response.outcome.directory;
-	}
 	return (
+		observed ??
 		workspace.terminalDirectory ??
 		snapshot.navigation.directories.find(
 			(directory) => directory.directoryId === workspace.primaryDirectoryId,
@@ -384,6 +367,8 @@ export function createServerWorkbenchAuthority({
 		agentResumeNotices: createServerAgentResumeNotices(session),
 		agentStartNotices: createServerAgentStartNotices(session),
 		heldRestores: createServerHeldRestores(session),
+		terminalDirectory: (workspaceId, panel) =>
+			readServerCurrentDirectory(session, workspaceId, panel),
 		worktrees: createServerWorktrees(session),
 	};
 }

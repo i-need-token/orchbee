@@ -18,8 +18,8 @@ import {
 } from '@orchbee/workbench-client-protocol';
 
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
+import { readServerCurrentDirectory } from './readServerCurrentDirectory';
 import type { ServerWorkbenchAnswer, ServerWorkbenchSession } from './ServerWorkbenchSession';
-import { shownPanelTerminal } from './shownPanelTerminal';
 import { DEFAULT_TERMINAL_GEOMETRY } from './workspace-launch';
 import { sameDirectorySpelling, worktreeDestination } from './worktree-paths';
 
@@ -81,7 +81,6 @@ interface StoppedOperation {
 
 /** The native Clients' discovery deadline, which covers the directory sample and Git's listing. */
 const DISCOVERY_MILLISECONDS = 10_000;
-const CURRENT_DIRECTORY_MILLISECONDS = 5_000;
 const CONFIGURATION_MILLISECONDS = 5_000;
 /** The carrier's response budget for a request that starts or resumes an operation. */
 const START_MILLISECONDS = 20_000;
@@ -146,37 +145,6 @@ function sourceKey(
 	return panel === undefined
 		? workspaceId
 		: `${workspaceId}/${panel.panelId}/${panel.presentationId}`;
-}
-
-/**
- * Where the Workspace's first terminal stands, or the terminal shown in `panel`. A Panel the
- * Workspace no longer holds gets no answer, as the Server would refuse it.
- */
-async function currentDirectory(
-	session: WorktreeSession,
-	workspaceId: string,
-	panel: WorkbenchPanelTerminal | undefined,
-): Promise<string | null> {
-	const shown =
-		panel === undefined ? undefined : shownPanelTerminal(session.snapshot, workspaceId, panel);
-	if (shown === null) return null;
-	const requestId = createWorkbenchRequestId();
-	const request = readRequest({
-		kind: 'workbench.current-directory',
-		protocolVersion: WORKBENCH_PROTOCOL_VERSION,
-		requestId,
-		sessionId: session.snapshot.sessionId,
-		workspaceId,
-		...(shown === undefined ? {} : { panel: shown }),
-	});
-	if (request === null) return null;
-	const answer = await session.ask(request, CURRENT_DIRECTORY_MILLISECONDS);
-	return answer.kind === 'answered' &&
-		answer.response.kind === 'workbench.current-directory.result' &&
-		answer.response.requestId === requestId &&
-		answer.response.outcome.kind === 'observed'
-		? answer.response.outcome.directory
-		: null;
 }
 
 /**
@@ -584,7 +552,7 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 	): Promise<DiscoveryReading> {
 		const unavailable: DiscoveryReading = { kind: 'failed', reason: 'unavailable' };
 		const deadline = performance.now() + DISCOVERY_MILLISECONDS;
-		const observed = directory ?? (await currentDirectory(session, workspaceId, panel));
+		const observed = directory ?? (await readServerCurrentDirectory(session, workspaceId, panel));
 		const source = workspaceSource(session.snapshot, workspaceId, observed);
 		const remaining = deadline - performance.now();
 		if (source === null || remaining <= 0) return unavailable;

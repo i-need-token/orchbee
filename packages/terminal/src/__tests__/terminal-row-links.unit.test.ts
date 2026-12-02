@@ -88,6 +88,19 @@ describe('source-neutral terminal row links', () => {
 		]);
 	});
 
+	// Shells name their machine in OSC 7: bash and zsh always, Windows prompts often.
+	it('resolves a relative path from the directory a shell reports with its machine name', () => {
+		const pathFrom = (currentDirectory: string) =>
+			detectTerminalRowLinks([row(3n, String.raw`src\main.ts:4`)], currentDirectory).map((link) =>
+				link.target?.kind === 'file' ? link.target.path : 'unreachable',
+			);
+
+		expect(pathFrom('file://WINMINI/C:/Users/me/My%20Project')).toEqual([
+			'C:/Users/me/My Project/src/main.ts',
+		]);
+		expect(pathFrom('file://build-host/home/me/project')).toEqual(['/home/me/project/src/main.ts']);
+	});
+
 	it('keeps adjacent bare and nested file paths as separate targets', () => {
 		const links = detectTerminalRowLinks([
 			row(3n, 'https://orchbee.dev README.md src/main.ts:42:7 deadbee'),

@@ -36,7 +36,11 @@ export interface LogicalTerminalText {
 	readonly text: string;
 }
 
-/** Detect explicit, URL, and path links from one bounded contiguous logical-row window. */
+/**
+ * Detect explicit, URL, and path links from one bounded contiguous logical-row window. A relative
+ * path resolves from `currentDirectory`, the directory the shell reported, and stays relative
+ * without one.
+ */
 export function detectTerminalRowLinks(
 	rows: readonly TerminalBufferRow[],
 	currentDirectory = '',
@@ -332,20 +336,27 @@ function resolvePath(path: string, currentDirectory: string): string {
 	if (path.startsWith('file://')) {
 		return fileUrlPath(path) ?? path;
 	}
+	const directory = reportedDirectory(currentDirectory);
 	if (
 		path.startsWith('/') ||
 		path.startsWith('~') ||
 		isWindowsAbsolutePath(path) ||
-		!currentDirectory
+		directory === null
 	) {
 		return normalizePath(path);
 	}
-	return normalizePath(`${normalizeCurrentDirectory(currentDirectory)}/${path}`);
+	return normalizePath(`${directory}/${path}`);
 }
 
-function normalizeCurrentDirectory(currentDirectory: string): string {
-	if (!currentDirectory.startsWith('file://')) return currentDirectory;
-	return fileUrlPath(currentDirectory) ?? currentDirectory;
+/**
+ * The directory a shell reported, as VS Code reads OSC 7: a `file:` address gives its path whichever
+ * machine it names, since a shell reports where it stands on its own. Null for none.
+ */
+function reportedDirectory(currentDirectory: string): string | null {
+	if (!currentDirectory.startsWith('file://')) {
+		return currentDirectory === '' ? null : currentDirectory;
+	}
+	return parsedFileUrl(currentDirectory)?.path ?? null;
 }
 
 function normalizePath(path: string): string {
@@ -389,12 +400,21 @@ function explicitTerminalTarget(target: string, currentDirectory: string): Termi
 		: { kind: 'file', path: resolvePath(path, currentDirectory) };
 }
 
+/** The path a `file:` address names on this machine; null for another machine's, or no address. */
 function fileUrlPath(value: string): string | null {
+	const url = parsedFileUrl(value);
+	return url !== null && (url.hostname === '' || url.hostname === 'localhost') ? url.path : null;
+}
+
+/** A `file:` address's machine and its decoded path; null for anything else. */
+function parsedFileUrl(value: string): { readonly hostname: string; readonly path: string } | null {
 	try {
 		const url = new URL(value);
-		if (url.protocol !== 'file:' || (url.hostname !== '' && url.hostname !== 'localhost'))
-			return null;
-		return normalizeFileUrlPath(decodeURIComponent(url.pathname));
+		if (url.protocol !== 'file:') return null;
+		return {
+			hostname: url.hostname,
+			path: normalizeFileUrlPath(decodeURIComponent(url.pathname)),
+		};
 	} catch {
 		return null;
 	}

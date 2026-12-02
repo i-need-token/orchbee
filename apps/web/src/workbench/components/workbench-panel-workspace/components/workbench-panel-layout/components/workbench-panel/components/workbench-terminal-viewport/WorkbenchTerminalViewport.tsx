@@ -42,6 +42,7 @@ export function WorkbenchTerminalViewport({
 	view,
 }: WorkbenchTerminalViewportProps): React.ReactNode {
 	const viewportRef = React.useRef<HTMLDivElement>(null);
+	const openTerminalFile = view.openTerminalFile;
 	const [displayReady, setDisplayReady] = React.useState<{
 		readonly presentationId: string;
 		readonly surface: WorkbenchTerminalSurface;
@@ -134,7 +135,16 @@ export function WorkbenchTerminalViewport({
 						bindActionContextProvider={terminalActions.bindActionContextProvider}
 						closeTerminal={(source) => view.closeActiveTerminal(panelId, source)}
 						createTab={view.createTerminalTab}
-						openFile={view.openTerminalFile}
+						openFile={
+							openTerminalFile === undefined
+								? undefined
+								: (target, signal) =>
+										openTerminalFile(
+											{ panelId, presentationId: terminal.presentationId },
+											target,
+											signal,
+										)
+						}
 						restoreTerminal={
 							view.restoreHeldTerminal === undefined
 								? undefined

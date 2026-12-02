@@ -7,7 +7,7 @@ import type { PanelWorkspaceStore } from './model/PanelWorkspaceStore';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import type {
-	WorkbenchTerminalFileOpener,
+	WorkbenchPanelTerminalFileOpener,
 	WorkbenchTerminalSurface,
 } from '../../types/workbench-terminal-surface';
 import type { WorkbenchAuthorityNoticeView } from '../../hooks/useWorkbenchAuthorityNotice';
@@ -31,7 +31,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly authority: WorkbenchAuthority;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
-	readonly openTerminalFile?: WorkbenchTerminalFileOpener | undefined;
+	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;

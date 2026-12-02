@@ -11,6 +11,7 @@ import type { ComponentType, RefObject } from 'react';
 
 import type { TerminalPresentation } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchTerminalBellEffect } from '../model/WorkbenchTerminalBellEffectCoordinator';
+import type { WorkbenchPanelTerminal } from './workbench-focused-panel';
 
 export type WorkbenchTerminalPresentation = TerminalPresentation;
 export type WorkbenchTerminalPresentationMode = 'active' | 'incoming' | 'retained';
@@ -46,7 +47,10 @@ export interface WorkbenchTerminalActionContextProvider {
 	selectionText(): string | null;
 }
 
-/** A local file a followed terminal link names, its path resolved against the terminal's directory. */
+/**
+ * A file a followed terminal link names, with `/` between its names. A relative path is resolved
+ * from the directory the terminal's shell reported, and stays as the terminal wrote it without one.
+ */
 export interface WorkbenchTerminalFileTarget {
 	readonly column?: number | undefined;
 	readonly line?: number | undefined;
@@ -60,7 +64,14 @@ export type WorkbenchTerminalFileOpenResult =
 	| { readonly code: string; readonly kind: 'failed'; readonly retryable: boolean };
 
 /** Opens the file a followed terminal link names; it settles cancelled once the signal aborts. */
-export type WorkbenchTerminalFileOpener = (
+type WorkbenchTerminalFileOpener = (
+	target: WorkbenchTerminalFileTarget,
+	signal: AbortSignal,
+) => Promise<WorkbenchTerminalFileOpenResult>;
+
+/** Opens the file a link followed in the terminal a Panel shows names, from where it stands. */
+export type WorkbenchPanelTerminalFileOpener = (
+	terminal: WorkbenchPanelTerminal,
 	target: WorkbenchTerminalFileTarget,
 	signal: AbortSignal,
 ) => Promise<WorkbenchTerminalFileOpenResult>;
