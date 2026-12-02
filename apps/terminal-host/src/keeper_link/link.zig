@@ -42,6 +42,7 @@ pub const Exchanged = union(enum) {
 };
 
 pub const Outcome = union(enum) {
+    /// Valid until the link's next request; see `call`.
     reply: message.Reply.Body,
     /// This request missed its deadline or ended the connection.
     unanswered,
@@ -87,6 +88,8 @@ pub fn Link(comptime P: type) type {
         failed: bool = false,
         woke: bool = false,
         next_request: u32 = hello_id + 1,
+        /// The last request and its reply; the next request frees them.
+        exchange_arena: std.heap.ArenaAllocator,
 
         pub fn start(allocator: std.mem.Allocator, index: usize, serial: u64, keeper: message.Process, endpoint: P.Endpoint) !*Self {
             const link = try allocator.create(Self);
@@ -95,7 +98,7 @@ pub fn Link(comptime P: type) type {
             errdefer own.deinit(allocator);
             const wake = P.createWake() orelse return error.SystemResources;
             errdefer P.closeWake(wake);
-            link.* = .{ .allocator = allocator, .index = index, .serial = serial, .keeper = keeper, .wake = wake, .own = own };
+            link.* = .{ .allocator = allocator, .index = index, .serial = serial, .keeper = keeper, .wake = wake, .own = own, .exchange_arena = .init(allocator) };
             link.thread = try std.Thread.spawn(platform.thread_stack.sized(thread_stack_bytes), run, .{link});
             return link;
         }
@@ -108,6 +111,7 @@ pub fn Link(comptime P: type) type {
             self.moves.deinit(self.allocator);
             self.held.deinit(self.allocator);
             self.own.deinit(self.allocator);
+            self.exchange_arena.deinit();
             P.closeWake(self.wake);
             self.allocator.destroy(self);
         }
@@ -333,7 +337,9 @@ pub fn Link(comptime P: type) type {
             gate.settle(self.index);
         }
 
-        /// Makes one request on the link thread, bounded by the Keeper's reply deadline.
+        /// Makes one request on the link thread, bounded by the Keeper's reply deadline. A reply,
+        /// its text included, stays valid until this link's next request, so its reader copies what
+        /// it keeps before making another.
         pub fn call(self: *Self, body: message.Request.Body) Outcome {
             return self.callSending(body, P.nothing_sent);
         }
@@ -343,9 +349,8 @@ pub fn Link(comptime P: type) type {
             if (self.failed) return .failed;
             const id = self.next_request;
             self.next_request +%= 1;
-            var arena_state = std.heap.ArenaAllocator.init(self.allocator);
-            defer arena_state.deinit();
-            const reply = switch (P.exchange(&self.connection.?, arena_state.allocator(), .{ .id = id, .body = body }, sent, self.watch())) {
+            _ = self.exchange_arena.reset(.free_all);
+            const reply = switch (P.exchange(&self.connection.?, self.exchange_arena.allocator(), .{ .id = id, .body = body }, sent, self.watch())) {
                 .reply => |reply| reply,
                 .keeper_ended => return .keeper_ended,
                 .unsent => return .failed,

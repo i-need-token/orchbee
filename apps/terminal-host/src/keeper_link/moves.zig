@@ -231,7 +231,8 @@ fn make(link: *Link, body: Body) Result {
                 // A program holding answers a terminal's maker as a request it cannot serve.
                 else => return .unsupported,
             };
-            // Only scalar facts are read: the reply's text borrows the call's arena.
+            // The reply lives until the link's next request, so the result keeps only its scalars
+            // and the launch's kind.
             const values: handles.Values = .{
                 inspection.handles.job,    inspection.handles.program,   inspection.handles.console,
                 inspection.handles.signal, inspection.handles.reference, inspection.handles.input,
@@ -260,7 +261,7 @@ fn make(link: *Link, body: Body) Result {
                 .refused => |reason| return .{ .refused = reason },
                 else => return .unsupported,
             };
-            // The label borrows the call's arena, so it is copied before the pull.
+            // The label lives until the link's next request, so it is copied before the pull.
             const label = link.allocator.dupe(u8, inspection.facts.label) catch return .pull_failed;
             const duplicates = handles.pullProgram(link.connection.?.keeper_process, .{
                 .job = inspection.handles.job,
@@ -325,7 +326,7 @@ fn inspectPty(link: *Link, marked: message.Marked) Result {
         platform.posix_compat.close(descriptor);
         return .pull_failed;
     }
-    // The slave's name borrows the call's arena, so it is copied.
+    // The slave's name lives until the link's next request, so it is copied.
     var inspected: PtyInspected = .{
         .terminal = facts.terminal,
         .program = facts.leader,
@@ -367,7 +368,7 @@ fn inspectPipes(link: *Link, marked: message.Marked) Result {
         stream.* = received[at];
         at += 1;
     };
-    // The label borrows the call's arena, so it is copied.
+    // The label lives until the link's next request, so it is copied.
     const label = link.allocator.dupe(u8, inspection.facts.label) catch {
         pipes.close();
         return .pull_failed;
