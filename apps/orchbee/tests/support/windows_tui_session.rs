@@ -781,13 +781,48 @@ impl Drop for Fixture {
         while let Err(error) = fs::remove_dir_all(&target) {
             if Instant::now() >= deadline {
                 if !thread::panicking() {
-                    panic!("remove {}: {error}", target.display());
+                    panic!(
+                        "remove {}: {error}; still running from it: {:?}",
+                        target.display(),
+                        running_from(&target)
+                    );
                 }
                 return;
             }
             thread::sleep(Duration::from_millis(100));
         }
     }
+}
+
+/// The file name, process ID and parent process ID of each process whose image lies under `root`,
+/// which keeps the root from being removed.
+fn running_from(root: &Path) -> Vec<String> {
+    use winsafe::{HPROCESS, HPROCESSLIST, co};
+    let Ok(mut list) = HPROCESSLIST::CreateToolhelp32Snapshot(co::TH32CS::SNAPPROCESS, None) else {
+        return Vec::new();
+    };
+    list.iter_processes()
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            HPROCESS::OpenProcess(
+                co::PROCESS::QUERY_LIMITED_INFORMATION,
+                false,
+                entry.th32ProcessID,
+            )
+            .and_then(|process| process.QueryFullProcessImageName(co::PROCESS_NAME::WIN32))
+            .ok()
+            .and_then(|image| fs::canonicalize(image).ok())
+            .is_some_and(|image| image.starts_with(root))
+        })
+        .map(|entry| {
+            format!(
+                "{} {} (parent {})",
+                entry.szExeFile(),
+                entry.th32ProcessID,
+                entry.th32ParentProcessID
+            )
+        })
+        .collect()
 }
 
 /// A controlling attachment that holds a `host` terminal at one size and writes raw input to it
