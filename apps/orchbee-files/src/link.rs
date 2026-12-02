@@ -81,7 +81,7 @@ fn start(
     ends: Sender<End>,
 ) -> io::Result<()> {
     let mut writer = stream.try_clone()?;
-    writer.set_write_timeout(Some(WRITE_TIMEOUT))?;
+    unless_shut(writer.set_write_timeout(Some(WRITE_TIMEOUT)))?;
     let reader = BufReader::with_capacity(READ_BUFFER_BYTES, stream.try_clone()?);
     let writer_outbound = Arc::clone(outbound);
     let writer_ends = ends.clone();
@@ -104,6 +104,19 @@ fn start(
             let _ = ends.send(read(reader, &services));
         })?;
     Ok(())
+}
+
+/// Accepts a write timeout that a shut link refuses. macOS refuses every socket option with
+/// `EINVAL` once the Server has shut the link, so a Server gone before serving starts would
+/// otherwise end it as a failure to start; a shut link never waits, so the timeout no longer
+/// matters, and the reader finds the end as it does on Linux.
+fn unless_shut(set: io::Result<()>) -> io::Result<()> {
+    match set {
+        Err(error) if cfg!(target_os = "macos") && error.kind() == io::ErrorKind::InvalidInput => {
+            Ok(())
+        }
+        set => set,
+    }
 }
 
 /// Applies the Server's frames until one ends the link.
