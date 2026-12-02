@@ -44,8 +44,8 @@ export function WorkbenchActionDropdownMenuContent({
 		>
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
 			{command.label}
-			{command.shortcut === undefined ? null : (
-				<DropdownMenuShortcut>{command.shortcut}</DropdownMenuShortcut>
+			{(command.shortcut ?? command.detail) === undefined ? null : (
+				<DropdownMenuShortcut>{command.shortcut ?? command.detail}</DropdownMenuShortcut>
 			)}
 		</DropdownMenuItem>
 	);

@@ -49,6 +49,9 @@ function HookProjection({
 	const view = useWorkbenchPanelWorkspace({
 		actionRuntime,
 		authority: inertWorkbenchAuthority(),
+		childTerminalChoices: () => undefined,
+		closeChildTerminal: () => undefined,
+		requestTerminalFocus: () => true,
 		createPanelTerminal,
 		panelWorkspaceStore,
 		parentActionScope: actionRuntime.createScope('workbench'),
@@ -56,11 +59,13 @@ function HookProjection({
 		reportActionOutcome: (_source, start) => start(),
 		shortcutLabelForAction: () => undefined,
 		terminalContextId: 'terminal-context-1',
+		terminalMenuEntries: () => [],
+		unreadPresentationIds: new Set(),
 	});
 	return createElement(
 		'div',
 		null,
-		`${view.activeTab?.tabId}:${view.messages.returnToPrimary}:${view.state.tabs.length}:${
+		`${view.activeTab?.tabId}:${view.messages.newChildTerminal}:${view.state.tabs.length}:${
 			'layoutKey' in view.panelDrag
 		}`,
 	);
@@ -82,6 +87,9 @@ function InteractiveHarness({
 	const view = useWorkbenchPanelWorkspace({
 		actionRuntime,
 		authority,
+		childTerminalChoices: () => undefined,
+		closeChildTerminal: () => undefined,
+		requestTerminalFocus: () => true,
 		createPanelTerminal,
 		panelWorkspaceStore,
 		parentActionScope,
@@ -89,6 +97,8 @@ function InteractiveHarness({
 		reportActionOutcome: (_source, start) => start(),
 		shortcutLabelForAction: () => undefined,
 		terminalContextId: 'terminal-context-1',
+		terminalMenuEntries: () => [],
+		unreadPresentationIds: new Set(),
 	});
 	capture(view);
 	return null;
@@ -148,7 +158,7 @@ describe('useWorkbenchPanelWorkspace', () => {
 			),
 		);
 
-		expect(markup).toContain(`${fixtureTabId(1)}:回到主终端:1:false`);
+		expect(markup).toContain(`${fixtureTabId(1)}:新建子终端:1:false`);
 	});
 
 	it('keeps the panel drag entry point stable across workspace updates', () => {

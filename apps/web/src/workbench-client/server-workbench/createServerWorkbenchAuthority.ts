@@ -28,8 +28,11 @@ import { duplicateServerTabs } from './duplicateServerTabs';
 import {
 	SERVER_MINIMUM_SPLIT_PERCENT,
 	changeServerSplitRatios,
+	childTerminalCreateAction,
+	childTerminalCreated,
 	panelTerminalCreateAction,
 	panelTerminalCreated,
+	serverPanelFull,
 } from './server-workbench-panels';
 import { serverProfileLaunch, tabCreateAction, tabsChangeAction } from './server-workbench-tabs';
 import type { ServerLeave } from './ServerLeaving';
@@ -45,6 +48,7 @@ export interface ServerLaunchProfileSource {
 }
 
 interface ServerWorkbenchAuthorityOptions {
+	readonly childTerminalActions?: boolean;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** The Session's Agent catalog, which Start Agent reads over this window's connection. */
@@ -240,6 +244,7 @@ function launchPlan(
  * a ratio goes again, when a commit elsewhere moved the revision and left the split as it was.
  */
 export function createServerWorkbenchAuthority({
+	childTerminalActions = false,
 	acknowledgeAgentCompletion,
 	agentCatalog,
 	agentConfirmations,
@@ -252,7 +257,8 @@ export function createServerWorkbenchAuthority({
 	session,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
 	return {
-		...createServerWorkbenchClose(session, leave),
+		...createServerWorkbenchClose(session, leave, childTerminalActions),
+		childTerminalActions,
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
@@ -325,6 +331,27 @@ export function createServerWorkbenchAuthority({
 								},
 							}
 						: { kind: 'completed' },
+			);
+		},
+		createChildTerminal: async (context, creation) => {
+			if (creation.agentStart !== undefined && !childTerminalActions)
+				return { kind: 'unsupported' };
+			if (serverPanelFull(creation, session.snapshot))
+				return { code: 'panel-full', kind: 'blocked' };
+			const profileLaunch =
+				creation.profile === undefined
+					? { launch: undefined }
+					: serverProfileLaunch(creation.profile, launchProfiles?.getSnapshot().catalog);
+			if (profileLaunch === null) return { code: 'launch-profile-unavailable', kind: 'blocked' };
+			return serverWorkbenchResult<WorkbenchAuthorityPanelTerminalReceipt>(
+				context,
+				await session.submit((snapshot) =>
+					handOverServerWorkbenchAction(
+						context,
+						childTerminalCreateAction(creation, snapshot, profileLaunch.launch),
+					),
+				),
+				childTerminalCreated,
 			);
 		},
 		createPanelTerminal: async (context, creation) =>

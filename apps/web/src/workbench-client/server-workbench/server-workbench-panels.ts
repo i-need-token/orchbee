@@ -1,14 +1,16 @@
 import type { ActionResult } from '@orchbee/actions';
 import type {
+	WorkbenchAuthorityChildTerminalCreation,
 	WorkbenchAuthorityContext,
 	WorkbenchAuthorityPanelTerminalCreation,
 	WorkbenchAuthorityPanelTerminalReceipt,
 	WorkbenchAuthoritySplitRatioChange,
 } from '../../workbench';
-import type {
-	WorkbenchPanelNode,
-	WorkbenchSnapshot,
-	WorkbenchTerminalContext,
+import {
+	WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL,
+	type WorkbenchPanelNode,
+	type WorkbenchSnapshot,
+	type WorkbenchTerminalContext,
 } from '@orchbee/workbench-client-protocol';
 
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
@@ -18,6 +20,7 @@ import type {
 	ServerWorkbenchOutcome,
 	ServerWorkbenchSession,
 } from './ServerWorkbenchSession';
+import type { ServerLaunchSelection } from './server-workbench-tabs';
 import { serverWorkbenchResult } from './serverWorkbenchResult';
 import { DEFAULT_TERMINAL_GEOMETRY } from './workspace-launch';
 
@@ -323,6 +326,87 @@ export function panelTerminalCreateAction(
 		tabId,
 		terminalContextId,
 	});
+}
+
+/** Whether the Panel a child creation names already holds every child terminal it can. */
+export function serverPanelFull(
+	{ panelId, tabId, terminalContextId }: WorkbenchAuthorityChildTerminalCreation,
+	snapshot: WorkbenchSnapshot,
+): boolean {
+	const tab = findTab(snapshot, terminalContextId, tabId);
+	const panel =
+		tab === undefined ? undefined : panelsOf(tab.root).find((p) => p.panelId === panelId);
+	return (
+		panel !== undefined &&
+		panel.childPresentations.length >= WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL
+	);
+}
+
+/**
+ * The lowest number from 2 that no terminal of the Panel carries as its label, as the CLI names a
+ * child terminal, so a child closed earlier never leaves two terminals with one label.
+ *
+ * @internal Exported for its unit test.
+ */
+function nextChildTerminalLabel(panel: ServerPanel): string {
+	const taken = new Set(
+		[panel.primaryPresentation, ...panel.childPresentations]
+			.map((presentation) => presentation.label)
+			.filter((label) => /^[0-9]+$/.test(label))
+			.map(Number),
+	);
+	let label = 2;
+	while (taken.has(label)) label += 1;
+	return `${label}`;
+}
+
+/** A new child terminal is named as the CLI names it. */
+export function childTerminalCreateAction(
+	{ agentStart, cwd, panelId, tabId, terminalContextId }: WorkbenchAuthorityChildTerminalCreation,
+	snapshot: WorkbenchSnapshot,
+	launch?: ServerLaunchSelection,
+): ServerWorkbenchAction | null {
+	const tab = findTab(snapshot, terminalContextId, tabId);
+	const panel =
+		tab === undefined ? undefined : panelsOf(tab.root).find((p) => p.panelId === panelId);
+	if (panel === undefined) return null;
+	return readServerWorkbenchAction({
+		geometry: DEFAULT_TERMINAL_GEOMETRY,
+		kind: 'panel.create-terminal',
+		...(launch === undefined ? {} : { launch }),
+		...(cwd === undefined ? {} : { options: { cwd } }),
+		panelId,
+		tabId,
+		target: {
+			kind: 'child',
+			label: nextChildTerminalLabel(panel),
+			...(agentStart === undefined ? {} : { agentStart }),
+		},
+		terminalContextId,
+	});
+}
+
+/** A child creation names the Panel that holds it, which it already knew. */
+export function childTerminalCreated(
+	outcome: ServerWorkbenchOutcome,
+): ActionResult<WorkbenchAuthorityPanelTerminalReceipt> {
+	switch (outcome.kind) {
+		case 'panel-terminal-created':
+		case 'panel-terminal-pending':
+			return {
+				kind: 'completed',
+				value: {
+					panelId: outcome.panelId,
+					presentationId: outcome.presentationId,
+					tabId: outcome.tabId,
+					terminalContextId: outcome.terminalContextId,
+					terminalStarted:
+						outcome.kind === 'panel-terminal-created' && outcome.terminalOutcome.kind === 'started',
+				},
+			};
+		default:
+			return { kind: 'completed' };
+	}
 }
 
 export function panelTerminalCreated(

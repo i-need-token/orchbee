@@ -83,25 +83,7 @@ export function WorkbenchPanelHeader({ panel, view }: WorkbenchPanelHeaderProps)
 					: undefined
 			}
 		>
-			<div className={styles['left']} data-slot='workbench-panel-header-leading'>
-				{isChildTerminalActive && (
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<Button
-									aria-label={view.messages.returnToPrimary}
-									onClick={() => view.showPrimaryTerminal(panel.id, 'button')}
-									size='icon-xs'
-									variant='ghost'
-								/>
-							}
-						>
-							<ProductIcon name='arrow-left' />
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>{view.messages.returnToPrimary}</TooltipContent>
-					</Tooltip>
-				)}
-			</div>
+			<div className={styles['left']} data-slot='workbench-panel-header-leading' />
 			<div className={styles['titleGroup']}>
 				{agentStatus === undefined ? null : (
 					<Tooltip>
@@ -116,7 +98,12 @@ export function WorkbenchPanelHeader({ panel, view }: WorkbenchPanelHeaderProps)
 					</Tooltip>
 				)}
 				<div className={styles['title']} data-slot='workbench-panel-header-title'>
-					{getTerminalDisplayTitle(panel.primaryPresentation)}
+					{isChildTerminalActive
+						? view.messages.shownChildTitle(
+								getTerminalDisplayTitle(panel.primaryPresentation),
+								getTerminalDisplayTitle(displayedTerminal),
+							)
+						: getTerminalDisplayTitle(panel.primaryPresentation)}
 				</div>
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>

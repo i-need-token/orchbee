@@ -12,6 +12,7 @@ export function inertWorkbenchAuthority(
 		change: unexpected,
 		close: unexpected,
 		create: unexpected,
+		createChildTerminal: unexpected,
 		createPanelTerminal: unexpected,
 		createTab: unexpected,
 		duplicateTabs: unexpected,

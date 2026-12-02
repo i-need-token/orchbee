@@ -20,6 +20,11 @@ import { useTerminalTabPresentationHandoff } from './hooks/useTerminalTabPresent
 import { projectTerminalTabPresentationLayers } from './model/projectTerminalTabPresentationLayers';
 import { projectWorkbenchPanelWorkspaceTabView } from './model/projectWorkbenchPanelWorkspaceTabView';
 import type { TerminalTabPresentationLayer } from './types/terminal-tab-presentation-layer';
+import type {
+	WorkbenchPanelWorkspaceView,
+	WorkbenchChildTerminalClose,
+	WorkbenchTerminalMenuBuilder,
+} from './types/panel-workspace-view';
 import type { WorkbenchTerminalFocusRequest } from '../../model/resolveWorkbenchFocusTarget';
 import type { WorkbenchTerminalPathDrops } from '../../file-bar-host/WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalSelections } from '../../file-bar-host/WorkbenchTerminalSelections';
@@ -29,6 +34,8 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly onTerminalEdit?: ((presentationId: string) => void) | undefined;
 	readonly actionRuntime: ActionRuntime;
 	readonly authority: WorkbenchAuthority;
+	readonly childTerminalChoices: WorkbenchPanelWorkspaceView['childTerminalChoices'];
+	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
 	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
@@ -41,23 +48,30 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly terminalAutoFocusAllowed: boolean;
 	readonly terminalContextId: string;
 	readonly terminalFocusRequest: WorkbenchTerminalFocusRequest | null;
+	/** Gives the keyboard back to the focused Panel's shown terminal after a bottom bar action. */
+	readonly requestTerminalFocus: () => void;
 	/** Where the File Bar's files and folders drop on terminals; absent where it is not offered. */
 	readonly terminalPathDrops?: WorkbenchTerminalPathDrops | undefined;
 	/** Where Find in Files reads a focused terminal's selected text; absent where it is not offered. */
 	readonly terminalSelections?: WorkbenchTerminalSelections | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
+	readonly terminalMenuEntries: WorkbenchTerminalMenuBuilder;
+	readonly unreadPresentationIds: ReadonlySet<string>;
 }
 
 export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspace({
 	onTerminalEdit,
 	actionRuntime,
 	authority,
+	childTerminalChoices,
+	closeChildTerminal,
 	createPanelTerminal,
 	openTerminalFile,
 	panelWorkspaceStore,
 	parentActionScope,
 	presentationAgentStatuses,
 	reportActionOutcome,
+	requestTerminalFocus,
 	shortcutLabelForAction,
 	terminalAutoFocusAllowed,
 	terminalContextId,
@@ -65,21 +79,28 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	terminalPathDrops,
 	terminalSelections,
 	terminalSurface,
+	terminalMenuEntries,
+	unreadPresentationIds,
 }: WorkbenchPanelWorkspaceProps): React.ReactNode {
 	const view = useWorkbenchPanelWorkspace({
 		onTerminalEdit,
 		actionRuntime,
 		authority,
+		childTerminalChoices,
+		closeChildTerminal,
 		createPanelTerminal,
 		openTerminalFile,
 		panelWorkspaceStore,
 		parentActionScope,
 		presentationAgentStatuses,
 		reportActionOutcome,
+		requestTerminalFocus,
 		shortcutLabelForAction,
 		terminalContextId,
+		terminalMenuEntries,
 		terminalPathDrops,
 		terminalSelections,
+		unreadPresentationIds,
 	});
 	const handoff = useTerminalTabPresentationHandoff({
 		activeTab: view.activeTab,

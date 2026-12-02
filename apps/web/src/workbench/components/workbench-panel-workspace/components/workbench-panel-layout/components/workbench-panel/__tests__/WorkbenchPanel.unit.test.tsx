@@ -104,6 +104,10 @@ function renderPanel(
 		activeTab: tab,
 		cancelPanelVisualSelection: () => undefined,
 		cancelClose: () => undefined,
+		canCloseChildTerminal: true,
+		childTerminalChoices: () => undefined,
+		closeChildTerminal: () => undefined,
+		requestTerminalFocus: () => undefined,
 		closeActiveTerminal: () => undefined,
 		renamePanel: () => undefined,
 		confirmClose: () => undefined,
@@ -121,11 +125,17 @@ function renderPanel(
 			closeLastPanel: "This is the Tab's last Panel, so the Tab closes too.",
 			closeTab: (title) => `Tab: ${title}`,
 			closeTitle: 'Close Panel?',
+			closeChildTerminal: (name: string) => `Close ${name}`,
 			closeWarning: () => 'Ends 1 terminal.',
 			maximize: 'Maximize',
 			more: 'Panel options',
 			restore: 'Restore',
-			returnToPrimary: 'Return to primary terminal',
+			newChildTerminal: 'New child terminal',
+			overflow: (count) => `+${count}`,
+			overflowLabel: (count) => `${count} more child terminals`,
+			panelFull: 'This Panel holds 16 child terminals.',
+			shownChildTitle: (main, child) => `${main} › ${child}`,
+			unread: 'Unread',
 			splitBelow: 'Split below',
 			splitRight: 'Split right',
 			visualSelectionFocusLabel: 'Choose a panel to focus.',
@@ -155,7 +165,9 @@ function renderPanel(
 		state: {
 			tabs: [tab],
 		},
+		terminalMenuEntries: () => [],
 		togglePanelMaximization: () => undefined,
+		unreadPresentationIds: new Set(),
 		workspaceReference: createRef<HTMLDivElement>(),
 	};
 	return renderToStaticMarkup(
@@ -186,21 +198,17 @@ describe('WorkbenchPanel', () => {
 		expect(markup).toContain('data-terminal-role="primary"');
 		expect(markup).toContain('data-terminal-presentation-id="terminal-1"');
 		expect(markup).not.toContain('data-slot="workbench-panel-header"');
-		expect(markup).not.toContain('data-slot="workbench-child-terminal-strip"');
+		expect(markup).not.toContain('data-slot="workbench-panel-bottom-bar"');
 		expect(markup).not.toContain('data-slot="workbench-panel-focus-scrim"');
 	});
 
-	it('gives a singleton child terminal return, panel options and close', () => {
+	it('gives a singleton Panel with a child terminal its bottom bar and no header', () => {
 		const markup = renderPanel(createPanel(terminalPresentationId('terminal-2')), 1);
 
 		expect(markup).toContain('data-terminal-role="child"');
-		expect(markup).toContain('data-slot="workbench-panel-header"');
-		expect(markup).toContain('data-slot="workbench-child-terminal-strip"');
-		expect(markup).toContain('data-slot="context-menu-trigger"');
-		expect(markup).toContain('data-icon="arrow-left"');
-		expect(markup).toContain('data-icon="close"');
-		expect(markup).not.toContain('data-drag-enabled');
-		expect(markup).toContain('data-icon="ellipsis"');
+		expect(markup).not.toContain('data-slot="workbench-panel-header"');
+		expect(markup).toContain('data-slot="workbench-panel-bottom-bar"');
+		expect(markup).not.toContain('data-icon="arrow-left"');
 	});
 
 	it('shows panel options for a primary terminal in a split layout', () => {
@@ -215,7 +223,7 @@ describe('WorkbenchPanel', () => {
 		expect(markup).not.toContain('data-icon="search"');
 	});
 
-	it('names the primary terminal in the Panel header while a child is displayed', () => {
+	it('names the main terminal and the shown child in the Panel header', () => {
 		const panel = createPanel(terminalPresentationId('terminal-2'));
 		const markup = renderPanel(
 			{
@@ -225,7 +233,7 @@ describe('WorkbenchPanel', () => {
 			2,
 		);
 
-		expect(markup).toContain('data-slot="workbench-panel-header-title">vim</div>');
+		expect(markup).toContain('data-slot="workbench-panel-header-title">vim › Terminal 2</div>');
 	});
 
 	it('masks only a non-focused panel when the workspace is split', () => {

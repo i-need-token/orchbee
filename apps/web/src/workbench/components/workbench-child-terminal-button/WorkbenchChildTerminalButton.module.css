@@ -1,0 +1,12 @@
+.button {
+	flex: none;
+}
+
+.button[aria-disabled='true'] {
+	color: var(--ob-sys-color-text-disabled);
+	cursor: default;
+}
+
+.button[aria-disabled='true']:hover {
+	background: none;
+}

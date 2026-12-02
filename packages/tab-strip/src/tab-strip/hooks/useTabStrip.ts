@@ -142,13 +142,20 @@ export function useTabStrip(
 		onNewTabButtonPressed,
 		parentActionScope,
 		newTabSections,
+		singleTabTitle,
 	}: TabStripOptions,
 	messages: TabStripMessages = DEFAULT_TAB_STRIP_MESSAGES,
 ): TabStripViewModel {
 	const snapshot = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
 	const horizontal = orientation === TabStripOrientation.Horizontal;
+	const title =
+		horizontal && snapshot.tabs.length === 1 && snapshot.activeTabId === singleTabTitle?.tabId
+			? singleTabTitle
+			: undefined;
 	const [stripRef, stripSize] = useElementSize<HTMLDivElement>();
-	const [horizontalTrackRef, horizontalTrackSize] = useElementSize<HTMLDivElement>(horizontal);
+	const [horizontalTrackRef, horizontalTrackSize] = useElementSize<HTMLDivElement>(
+		horizontal && title === undefined,
+	);
 	const size = horizontal ? horizontalTrackSize : stripSize;
 	const items = useMemo(() => buildVisualItems(snapshot), [snapshot]);
 	const rovingItems = useMemo(() => projectTabStripRovingItems(snapshot), [snapshot]);
@@ -2445,6 +2452,7 @@ export function useTabStrip(
 		onNameGroup,
 		newTabSections,
 		newTabMenuAvailable,
+		singleTabTitle: title,
 		ariaLabel: ariaLabel ?? messages.tabStripLabel,
 		snapshot,
 		verticalTabCountTransitionSuppressed: tabCountChanged || verticalTabCountTransitionSuppressed,

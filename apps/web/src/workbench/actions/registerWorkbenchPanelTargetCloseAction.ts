@@ -1,13 +1,19 @@
 import {
 	defineAction,
+	type ActionConfirmation,
 	type ActionDisposable,
+	type ActionExecutionContext,
+	type ActionResult,
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
 import { workbenchMessages } from '@orchbee/i18n';
 
 import type { TerminalPresentation } from '../components/workbench-panel-workspace/model/panel-layout-types';
-import { findPanel } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import {
+	findPanel,
+	getTerminalDisplayTitle,
+} from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import { terminalCloseImpact, terminalCloseWarningValues } from '../model/terminal-close-impact';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority, WorkbenchAuthorityClosure } from '../types/workbench-authority';
@@ -15,6 +21,7 @@ import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
 	type WorkbenchPanelTargetInput,
+	workbenchChildTerminalTargetInput,
 	workbenchPanelTargetInput,
 } from './workbench-action-ids';
 
@@ -25,12 +32,17 @@ interface RegisterWorkbenchPanelTargetCloseActionOptions {
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 }
 
+type CloseTargetInput = WorkbenchPanelTargetInput & {
+	readonly presentationId?: string | undefined;
+};
+
 function closureFor(
-	input: WorkbenchPanelTargetInput,
+	input: CloseTargetInput,
 	type: 'panel-close' | 'panel-close-if-idle',
 ): WorkbenchAuthorityClosure {
 	return {
 		panelId: input.panelId,
+		...(input.presentationId === undefined ? {} : { presentationId: input.presentationId }),
 		tabId: input.tabId,
 		terminalContextId: input.terminalContextId,
 		type,
@@ -40,7 +52,8 @@ function closureFor(
 /**
  * Closes a Panel named by its location, in whichever Workspace shows it, so a sidebar Agent row can
  * close its Agent without moving the view. As the Panel's own Close, it ends every terminal the
- * Panel holds, and asks first when one of them runs something.
+ * Panel holds, and asks first when one of them runs something. The child terminal pair closes one
+ * child terminal of the Panel the same way, from its bottom bar item or its sub-Agent row.
  */
 export function registerWorkbenchPanelTargetCloseAction({
 	authority,
@@ -52,44 +65,82 @@ export function registerWorkbenchPanelTargetCloseAction({
 	const execution = {
 		concurrency: 'serialize' as const,
 		// As the Panel's own Close, a close waits only for an earlier close of its own Panel.
-		concurrencyKey: (input: WorkbenchPanelTargetInput) =>
+		concurrencyKey: (input: CloseTargetInput) =>
 			`${input.terminalContextId}:${input.tabId}:${input.panelId}`,
 		mode: 'foreground' as const,
 	};
-	const resolvePanel = (input: WorkbenchPanelTargetInput) => {
+	const resolvePanel = (input: CloseTargetInput) => {
 		const context = projectWorkspaceRuntime.getTerminalContext(input.terminalContextId);
 		const tab = context?.panelWorkspaceStore
 			.getSnapshot()
 			.tabs.find((candidate) => candidate.tabId === input.tabId);
 		return tab === undefined ? null : findPanel(tab.root, input.panelId);
 	};
-	const closedTerminals = (input: WorkbenchPanelTargetInput): readonly TerminalPresentation[] => {
+	const closedTerminals = (input: CloseTargetInput): readonly TerminalPresentation[] => {
 		const panel = resolvePanel(input);
-		return panel === null ? [] : [panel.primaryPresentation, ...panel.childPresentations];
+		if (panel === null) return [];
+		if (input.presentationId === undefined) {
+			return [panel.primaryPresentation, ...panel.childPresentations];
+		}
+		return panel.childPresentations.filter(
+			(child) => child.presentationId === input.presentationId,
+		);
 	};
+	const availability = <Input extends CloseTargetInput>(_context: unknown, input: Input) => {
+		if (input.presentationId !== undefined && !authority.childTerminalActions)
+			return { kind: 'hidden' as const };
+		return closedTerminals(input).length === 0
+			? { kind: 'disabled' as const }
+			: { kind: 'enabled' as const };
+	};
+	// A close that runs nothing closes without asking, and only the authority can tell. When it
+	// runs something, `confirm` asks as its own Action, because this one has already asked.
+	const askAuthority = async <Input extends CloseTargetInput>(
+		context: ActionExecutionContext,
+		input: Input,
+		confirm: (input: Input, source: ActionExecutionContext['source']) => void,
+	): Promise<ActionResult<void>> => {
+		const result = await authority.close(context, closureFor(input, 'panel-close-if-idle'));
+		if (result.kind !== 'blocked' || result.code !== 'confirmation-required') return result;
+		confirm(input, context.source);
+		return { kind: 'unchanged' };
+	};
+	const target = (input: CloseTargetInput) => ({ id: input.panelId, type: 'panel' as const });
+	const confirmation =
+		(title: (input: CloseTargetInput) => ActionConfirmation['title']) =>
+		<Input extends CloseTargetInput>(input: Input): ActionConfirmation => ({
+			cancelLabel: workbenchMessages.panelCancel,
+			confirmLabel: workbenchMessages.panelClose,
+			defaultAnswer: 'confirm',
+			description: {
+				...workbenchMessages.terminalCloseWarning,
+				values: terminalCloseWarningValues(terminalCloseImpact(closedTerminals(input))),
+			},
+			risk: 'destructive',
+			title: title(input),
+			watch: (withdraw: () => void) =>
+				authority.watchClose(closureFor(input, 'panel-close'), withdraw),
+		});
+	const closeConfirmed = <Input extends CloseTargetInput>(
+		context: ActionExecutionContext,
+		input: Input,
+	) => authority.close(context, closureFor(input, 'panel-close'));
 	return [
 		typedRuntime.register(
 			scope,
 			defineAction({
 				category,
 				execution,
-				getAvailability: (_context, input) =>
-					resolvePanel(input) === null ? { kind: 'disabled' } : { kind: 'enabled' },
-				// A Panel that runs nothing closes without asking, and only the authority can tell.
+				getAvailability: availability,
 				handler: {
-					execute: async (context, input) => {
-						const result = await authority.close(context, closureFor(input, 'panel-close-if-idle'));
-						if (result.kind !== 'blocked' || result.code !== 'confirmation-required') {
-							return result;
-						}
-						// The question is its own Action, because this one has already asked the authority.
-						typedRuntime.execute(WORKBENCH_ACTION_IDS.closePanelTargetConfirmed, input, {
-							scope,
-							source: context.source,
-							target: { id: input.panelId, type: 'panel' },
-						});
-						return { kind: 'unchanged' };
-					},
+					execute: (context, input) =>
+						askAuthority(context, input, (asked, source) => {
+							typedRuntime.execute(WORKBENCH_ACTION_IDS.closePanelTargetConfirmed, asked, {
+								scope,
+								source,
+								target: target(asked),
+							});
+						}),
 				},
 				id: WORKBENCH_ACTION_IDS.closePanelTarget,
 				input: workbenchPanelTargetInput,
@@ -100,26 +151,53 @@ export function registerWorkbenchPanelTargetCloseAction({
 			scope,
 			defineAction({
 				category,
-				confirmation: (input) => ({
-					cancelLabel: workbenchMessages.panelCancel,
-					confirmLabel: workbenchMessages.panelClose,
-					defaultAnswer: 'confirm',
-					description: {
-						...workbenchMessages.terminalCloseWarning,
-						values: terminalCloseWarningValues(terminalCloseImpact(closedTerminals(input))),
-					},
-					risk: 'destructive',
-					title: workbenchMessages.panelCloseTitle,
-					watch: (withdraw) => authority.watchClose(closureFor(input, 'panel-close'), withdraw),
-				}),
+				confirmation: confirmation(() => workbenchMessages.panelCloseTitle),
 				execution,
-				getAvailability: (_context, input) =>
-					resolvePanel(input) === null ? { kind: 'disabled' } : { kind: 'enabled' },
-				handler: {
-					execute: (context, input) => authority.close(context, closureFor(input, 'panel-close')),
-				},
+				getAvailability: availability,
+				handler: { execute: closeConfirmed },
 				id: WORKBENCH_ACTION_IDS.closePanelTargetConfirmed,
 				input: workbenchPanelTargetInput,
+				title: workbenchMessages.panelClose,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: availability,
+				handler: {
+					execute: (context, input) =>
+						askAuthority(context, input, (asked, source) => {
+							typedRuntime.execute(WORKBENCH_ACTION_IDS.closeChildTerminalTargetConfirmed, asked, {
+								scope,
+								source,
+								target: target(asked),
+							});
+						}),
+				},
+				id: WORKBENCH_ACTION_IDS.closeChildTerminalTarget,
+				input: workbenchChildTerminalTargetInput,
+				title: workbenchMessages.panelClose,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				// The question names the one child terminal it ends.
+				confirmation: confirmation((input) => {
+					const [child] = closedTerminals(input);
+					return {
+						...workbenchMessages.panelChildTerminalCloseTitle,
+						values: { name: child === undefined ? '' : getTerminalDisplayTitle(child) },
+					};
+				}),
+				execution,
+				getAvailability: availability,
+				handler: { execute: closeConfirmed },
+				id: WORKBENCH_ACTION_IDS.closeChildTerminalTargetConfirmed,
+				input: workbenchChildTerminalTargetInput,
 				title: workbenchMessages.panelClose,
 			}),
 		),

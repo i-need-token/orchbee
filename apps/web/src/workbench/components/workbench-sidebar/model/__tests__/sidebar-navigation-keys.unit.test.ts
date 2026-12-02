@@ -52,6 +52,27 @@ describe('resolveSidebarNavigationKey', () => {
 		expect(resolveSidebarNavigationKey(ROWS, 1, 'Enter')).toEqual({ index: 1, kind: 'open' });
 		expect(resolveSidebarNavigationKey(ROWS, 2, 'Enter')).toEqual({ index: 2, kind: 'open' });
 	});
+
+	it('folds a main Agent row over its sub-Agent rows as a Workspace folds over its Agents', () => {
+		// A Workspace with a main Agent open on two sub-Agents, then a folded main Agent.
+		const rows: readonly SidebarNavigationRow[] = [
+			{ expanded: true, kind: 'workspace' },
+			{ expanded: true, kind: 'agent' },
+			{ expanded: null, kind: 'sub-agent' },
+			{ expanded: null, kind: 'sub-agent' },
+			{ expanded: false, kind: 'agent' },
+		];
+		expect(resolveSidebarNavigationKey(rows, 1, 'ArrowRight')).toEqual({ index: 2, kind: 'focus' });
+		expect(resolveSidebarNavigationKey(rows, 1, 'ArrowLeft')).toEqual({ index: 1, kind: 'fold' });
+		expect(resolveSidebarNavigationKey(rows, 3, 'ArrowLeft')).toEqual({ index: 1, kind: 'focus' });
+		expect(resolveSidebarNavigationKey(rows, 3, 'ArrowRight')).toBeNull();
+		expect(resolveSidebarNavigationKey(rows, 3, 'Enter')).toEqual({ index: 3, kind: 'open' });
+		expect(resolveSidebarNavigationKey(rows, 4, 'ArrowRight')).toEqual({
+			index: 4,
+			kind: 'unfold',
+		});
+		expect(resolveSidebarNavigationKey(rows, 4, 'ArrowLeft')).toEqual({ index: 0, kind: 'focus' });
+	});
 });
 
 describe('resolveSiblingReorder', () => {

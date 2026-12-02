@@ -489,6 +489,10 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'acknowledge-agent-completion',
 		),
+		childTerminalActions: serverSessionServes(
+			bootstrap.negotiatedCapabilities,
+			'manage-child-terminals',
+		),
 		agentConfirmations: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
 			'follow-agent-confirmations',
@@ -611,6 +615,7 @@ async function run(
 					remote.capabilities,
 					'acknowledge-agent-completion',
 				),
+				childTerminalActions: serverSessionServes(remote.capabilities, 'manage-child-terminals'),
 				agentConfirmations: serverSessionServes(remote.capabilities, 'follow-agent-confirmations'),
 				agentObservations: remote.agents,
 				applicationLocaleSource: applicationLocaleController,

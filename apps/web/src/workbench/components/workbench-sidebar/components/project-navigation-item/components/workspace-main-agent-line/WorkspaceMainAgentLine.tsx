@@ -1,0 +1,71 @@
+import {
+	ContextMenu,
+	ContextMenuTrigger,
+	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@orchbee/ui/components';
+import type { ReactNode } from 'react';
+
+import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import type { WorkbenchMainAgentRowView } from '../../../../../../types/workbench-agent-overview';
+import type { WorkbenchAgentRowMenuEntry } from '../../../../../../utils/workbench-agent-row-menu';
+import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
+import styles from './WorkspaceMainAgentLine.module.css';
+
+interface WorkspaceMainAgentLineProps {
+	readonly menuEntries: readonly WorkbenchAgentRowMenuEntry[];
+	readonly row: WorkbenchMainAgentRowView;
+}
+
+/**
+ * Simple mode's unfolded second line: the main terminal's state glyph, or the terminal icon where it
+ * runs no Agent, its name, and its provider's product name in quieter text. A right-click opens the
+ * main Agent row's menu instead of the Workspace's; a click opens the main terminal, as the whole
+ * Workspace row does in simple mode.
+ */
+export function WorkspaceMainAgentLine({
+	menuEntries,
+	row,
+}: WorkspaceMainAgentLineProps): ReactNode {
+	const { main } = row;
+	let name: string;
+	let provider: string | null = null;
+	if (main.kind === 'terminal') {
+		name = main.title;
+	} else if (main.titleLabel === '') {
+		name = main.agentLabel;
+	} else {
+		name = main.titleLabel;
+		provider = main.agentLabel;
+	}
+	return (
+		// The Workspace row's own menu stays closed while this line's opens.
+		<span className={styles['host']} onContextMenu={(event) => event.stopPropagation()}>
+			<ContextMenu>
+				<ContextMenuTrigger
+					render={<span className={styles['line']} data-slot='workbench-workspace-main-agent' />}
+				>
+					{main.kind === 'agent' ? (
+						<Tooltip>
+							<TooltipTrigger render={<span className={styles['glyph']} />}>
+								<WorkbenchAgentStateGlyph status={main.status} />
+							</TooltipTrigger>
+							<TooltipContent side='bottom'>
+								{main.statusReason ?? main.status.status}
+							</TooltipContent>
+						</Tooltip>
+					) : (
+						<span className={styles['glyph']}>
+							<ProductIcon name='terminal' />
+						</span>
+					)}
+					<span className={styles['name']}>{name}</span>
+					{provider === null ? null : <span className={styles['provider']}>{provider}</span>}
+				</ContextMenuTrigger>
+				<WorkbenchActionContextMenuContent entries={menuEntries} />
+			</ContextMenu>
+		</span>
+	);
+}

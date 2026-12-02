@@ -1,52 +1,102 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
-import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
+import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
-import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../../../types/workbench-agent-overview';
+import type {
+	WorkbenchAgentStatusGlyphView,
+	WorkbenchTerminalGlyphView,
+} from '../../../../../../types/workbench-agent-overview';
 import styles from './WorkspaceAgentStatusLine.module.css';
 
+type StatusLineGlyph = WorkbenchAgentStatusGlyphView | WorkbenchTerminalGlyphView;
+
 interface WorkspaceAgentStatusLineProps {
-	readonly navigateAgent: (presentationId: TerminalPresentationId) => void;
-	readonly overview: WorkbenchWorkspaceAgentOverviewView;
+	/** A folded Workspace's line starts with its main terminal's glyph and a divider. */
+	readonly main?: StatusLineGlyph | undefined;
+	readonly glyphs: readonly WorkbenchAgentStatusGlyphView[];
+	readonly navigate: (glyph: StatusLineGlyph) => void;
+}
+
+function StatusGlyph({
+	glyph,
+	navigate,
+}: {
+	readonly glyph: StatusLineGlyph;
+	readonly navigate: (glyph: StatusLineGlyph) => void;
+}): ReactNode {
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<button
+						aria-label={glyph.accessibleLabel}
+						className={styles['glyph']}
+						data-current={glyph.current || undefined}
+						data-navigation-reorder-excluded='true'
+						tabIndex={-1}
+						type='button'
+						// A press on a glyph never starts a drag of the row it sits in.
+						onPointerDown={(event) => event.stopPropagation()}
+						// Nor does a double click mark the row's own Agent turn as read.
+						onDoubleClick={(event) => event.stopPropagation()}
+						onClick={(event) => {
+							event.stopPropagation();
+							navigate(glyph);
+						}}
+					/>
+				}
+			>
+				{glyph.kind === 'agent' ? (
+					<WorkbenchAgentStateGlyph status={glyph} />
+				) : (
+					<ProductIcon name='terminal' />
+				)}
+			</TooltipTrigger>
+			<TooltipContent align='start' side='bottom'>
+				<span className={styles['agent']}>
+					{glyph.kind === 'agent' ? (
+						<>
+							<WorkbenchAgentStateGlyph status={glyph} />
+							<span className={styles['agentState']}>{glyph.statusReason ?? glyph.status}</span>
+							<span className={styles['agentIdentity']}>{glyph.identity}</span>
+						</>
+					) : (
+						<span className={styles['agentState']}>{glyph.identity}</span>
+					)}
+				</span>
+			</TooltipContent>
+		</Tooltip>
+	);
 }
 
 /**
- * A folded Workspace's status lines: every Agent's state as a 12 px glyph, most urgent first,
- * wrapping onto further lines so each one shows. A click on a glyph opens that Agent's terminal, as
- * its expanded row does, and its tooltip names that Agent alone: its state word, then its identity.
+ * A status line: state glyphs that stand in for folded rows, most urgent first, wrapping onto
+ * further lines so each one shows. A folded Workspace's line starts with its main terminal's glyph,
+ * or the terminal icon where it runs no Agent, and a thin divider, and its further lines start after
+ * the divider. A click on a glyph opens that terminal, as its row would, and its tooltip names it
+ * alone: its state word, or why a confirmation waits, then its identity. The glyph of the shown terminal, whose row is hidden,
+ * carries a short underline.
  */
 export function WorkspaceAgentStatusLine({
-	navigateAgent,
-	overview,
+	glyphs,
+	main,
+	navigate,
 }: WorkspaceAgentStatusLineProps): ReactNode {
 	return (
 		<span className={styles['line']} data-slot='workbench-workspace-agent-status'>
-			{overview.foldedStatus.glyphs.map((glyph) => (
-				<Tooltip key={glyph.presentationId}>
-					<TooltipTrigger
-						render={
-							<button
-								aria-label={glyph.accessibleLabel}
-								className={styles['glyph']}
-								data-navigation-reorder-excluded='true'
-								tabIndex={-1}
-								type='button'
-								onClick={() => navigateAgent(glyph.presentationId)}
-							/>
-						}
-					>
-						<WorkbenchAgentStateGlyph status={glyph} />
-					</TooltipTrigger>
-					<TooltipContent align='start' side='bottom'>
-						<span className={styles['agent']}>
-							<WorkbenchAgentStateGlyph status={glyph} />
-							<span className={styles['agentState']}>{glyph.status}</span>
-							<span className={styles['agentIdentity']}>{glyph.identity}</span>
-						</span>
-					</TooltipContent>
-				</Tooltip>
-			))}
+			{main === undefined ? null : (
+				<span className={styles['lead']}>
+					<StatusGlyph glyph={main} navigate={navigate} />
+					{glyphs.length === 0 ? null : <span aria-hidden='true' className={styles['divider']} />}
+				</span>
+			)}
+			{glyphs.length === 0 ? null : (
+				<span className={styles['glyphs']}>
+					{glyphs.map((glyph) => (
+						<StatusGlyph glyph={glyph} key={glyph.presentationId} navigate={navigate} />
+					))}
+				</span>
+			)}
 		</span>
 	);
 }

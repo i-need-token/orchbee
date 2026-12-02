@@ -1,0 +1,42 @@
+.host {
+	display: flex;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+/* The glyph, name and provider on the Workspace's 12 px second line; the name truncates before the
+   provider, as on an Agent row. */
+.line {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
+.glyph {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+}
+
+.name,
+.provider {
+	min-width: 0;
+	padding-block: var(--ob-ref-space-1);
+	overflow: hidden;
+	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
+}
+
+.name {
+	flex: 0 1 auto;
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.provider {
+	flex: 0 0 auto;
+	max-width: 70%;
+}

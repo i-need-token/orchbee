@@ -79,6 +79,7 @@ export function workbenchConfiguredCommandNotice(
 
 /** What is closing, read before it closes, since the words outlive the thing they name. */
 type WorkbenchCloseSubject =
+	| { readonly kind: 'child'; readonly label: string }
 	| { readonly kind: 'panel'; readonly label: string }
 	| { readonly kind: 'project'; readonly label: string }
 	| { readonly kind: 'tab'; readonly label: string }
@@ -117,6 +118,25 @@ function panelSubject(
 	};
 }
 
+/** One child terminal of a Panel, whose close leaves its Panel and Tab in place. */
+function childSubject(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	terminalContextId: string,
+	tabId: string,
+	panelId: string,
+	presentationId: string,
+): WorkbenchCloseSubject {
+	const tab = runtime
+		.getTerminalContext(terminalContextId)
+		?.panelWorkspaceStore.getSnapshot()
+		.tabs.find((candidate) => candidate.tabId === tabId);
+	const panel = tab === undefined ? null : findPanel(tab.root, panelId);
+	const child = panel?.childPresentations.find(
+		(candidate) => candidate.presentationId === presentationId,
+	);
+	return { kind: 'child', label: child === undefined ? '' : getTerminalDisplayTitle(child) };
+}
+
 /** Whether the Panel is its Tab's last, whose close takes the Tab with it. */
 function closesTab(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -137,6 +157,15 @@ export function readWorkbenchCloseSubject(
 	switch (closure.type) {
 		case 'panel-close':
 		case 'panel-close-if-idle':
+			if (closure.presentationId !== undefined) {
+				return childSubject(
+					runtime,
+					closure.terminalContextId,
+					closure.tabId,
+					closure.panelId,
+					closure.presentationId,
+				);
+			}
 			return closesTab(runtime, closure.terminalContextId, closure.tabId)
 				? tabSubject(runtime, closure.terminalContextId, closure.tabId)
 				: panelSubject(runtime, closure.terminalContextId, closure.tabId, closure.panelId);
@@ -176,6 +205,7 @@ export function workbenchCloseProgressNotice(
 ): WorkbenchAuthorityNotice | null {
 	const lifetime = 'until-replaced';
 	switch (subject.kind) {
+		case 'child':
 		case 'panel':
 			return null;
 		case 'project':
@@ -246,6 +276,14 @@ export function workbenchCloseResultNotice(
 		(result.kind === 'blocked' && result.code === 'confirmation-required')
 	) {
 		return null;
+	}
+	// One child close waits for another in the same Panel, so the words say to close it again.
+	if (subject.kind === 'child' && result.kind === 'blocked' && result.code === 'terminal-busy') {
+		return {
+			descriptor: workbenchMessages.panelChildTerminalCloseBusy,
+			lifetime: 'timed',
+			values: { name: subject.label },
+		};
 	}
 	if (subject.kind === 'tabs') {
 		// A set the authority did not take closed nothing; one it took may still be closing.
@@ -323,6 +361,22 @@ export function workbenchNamedFailureNotice(
 	descriptor: WorkbenchAuthorityNotice['descriptor'],
 ): WorkbenchAuthorityNotice | null {
 	return failureNotice(result, descriptor, descriptor);
+}
+
+/**
+ * What creating a child terminal says when it did not apply. A Panel that already holds sixteen child
+ * terminals, by the local check or the Server's own refusal, says so, since closing one is the way on.
+ */
+export function workbenchChildTerminalFailureNotice(
+	result: ActionResult<unknown>,
+): WorkbenchAuthorityNotice | null {
+	if (
+		result.kind === 'blocked' &&
+		(result.code === 'panel-full' || result.code === 'resource-limit')
+	) {
+		return { descriptor: workbenchMessages.childTerminalNotCreatedFull, lifetime: 'until-press' };
+	}
+	return workbenchNamedFailureNotice(result, workbenchMessages.childTerminalNotCreated);
 }
 
 /** Refusals another surface already explains: a question asks first, and a repeated press or a newer navigation owns the outcome. */

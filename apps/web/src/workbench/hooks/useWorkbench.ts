@@ -36,6 +36,7 @@ import {
 import type { ProjectWorkspaceState, WorkbenchActiveLocation } from '../../project-workspace';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
+import type { WorkbenchActionMenuGroup } from '../types/workbench-action-menu';
 import type {
 	WorkbenchHostActionCallback,
 	WorkbenchNavigationPort,
@@ -83,6 +84,7 @@ import { WorkbenchKeyboardScopeRegistry } from '../../workbench-keyboard-scopes'
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchAgentConfirmationChooseInput,
+	type WorkbenchAgentCloseInput,
 	type WorkbenchPanelTargetInput,
 	type WorkbenchTerminalCreateInput,
 } from '../actions/workbench-action-ids';
@@ -218,7 +220,7 @@ export interface WorkbenchView {
 		input: WorkbenchAgentConfirmationChooseInput,
 		source: 'button' | 'menu',
 	) => void;
-	readonly closeAgentPanel: (input: WorkbenchPanelTargetInput) => void;
+	readonly closeAgentPanel: (input: WorkbenchAgentCloseInput) => void;
 	readonly renameAgentPanel: (input: WorkbenchPanelTargetInput) => void;
 	readonly actionScope: ActionScope;
 	readonly cancelProjectWorkspaceConfirmation: () => void;
@@ -270,6 +272,10 @@ export interface WorkbenchView {
 	readonly leftPanelSize: string;
 	readonly newTab: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
 	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
+	/** The New Tab menu's choices for a new child terminal of a Panel. */
+	readonly childTerminalChoices: (
+		panelId: string,
+	) => readonly WorkbenchActionMenuGroup[] | undefined;
 	readonly onCloseTabs: TabStripCloseCallback;
 	/** Present when an authority decides the Tabs, which then show only as it answers. */
 	readonly onTabsChange: TabStripChangeCallback;
@@ -384,6 +390,8 @@ export interface WorkbenchView {
 	readonly terminalContext: WorkbenchTerminalContext | null;
 	readonly terminalAutoFocusAllowed: boolean;
 	readonly terminalFocusRequest: WorkbenchTerminalFocusRequest | null;
+	/** Gives the keyboard back to the shown terminal of the focused Panel. */
+	readonly requestTerminalFocus: () => void;
 	readonly hasVisibleTerminalTabs: boolean;
 	/** Only a shared Workbench says anything in place of a Workspace's missing Tabs. */
 	readonly emptyWorkspace: WorkbenchEmptyWorkspace | null;
@@ -923,8 +931,20 @@ export function useWorkbench({
 			'context-menu',
 		);
 	});
-	const newTabSections = useWorkbenchNewTabChoices({
+	const createChildTerminalWith = useMemoizedFn(
+		(
+			panelId: string,
+			launch:
+				| { readonly profile: UserLaunchProfile }
+				| { readonly agentStart: WorkbenchAgentStartProvider },
+		) => {
+			actions.invoke(WORKBENCH_ACTION_IDS.createChildTerminal, { panelId, ...launch }, 'menu');
+		},
+	);
+	const { childTerminalChoices, newTabSections } = useWorkbenchNewTabChoices({
+		childTerminalActions: authorityNotice.authority.childTerminalActions === true,
 		agentCatalog: authorityNotice.authority.agentCatalog,
+		createChildTerminal: createChildTerminalWith,
 		createTab: createTabWithProfile,
 		inWorkspace: projectWorkspaceState.activeLocation.kind === 'workspace',
 		launchProfiles: authorityNotice.authority.launchProfiles,
@@ -1124,9 +1144,19 @@ export function useWorkbench({
 			actions.invoke(WORKBENCH_ACTION_IDS.chooseAgentConfirmation, input, source);
 		},
 	);
-	const closeAgentPanel = useMemoizedFn((input: WorkbenchPanelTargetInput) => {
-		actions.invoke(WORKBENCH_ACTION_IDS.closePanelTarget, input, 'menu');
-	});
+	const closeAgentPanel = useMemoizedFn(
+		({ presentationId, ...panel }: WorkbenchAgentCloseInput) => {
+			if (presentationId === undefined) {
+				actions.invoke(WORKBENCH_ACTION_IDS.closePanelTarget, panel, 'menu');
+			} else {
+				actions.invoke(
+					WORKBENCH_ACTION_IDS.closeChildTerminalTarget,
+					{ ...panel, presentationId },
+					'menu',
+				);
+			}
+		},
+	);
 	const renameAgentPanel = useMemoizedFn((input: WorkbenchPanelTargetInput) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.renamePanel, { kind: 'open', ...input }, 'menu');
 	});
@@ -1158,6 +1188,7 @@ export function useWorkbench({
 			request.source,
 		),
 	);
+	const giveTerminalFocus = useMemoizedFn(() => focusRouting.beginTerminalHandover().complete());
 	const returnToTerminal = useMemoizedFn(() => {
 		closeSidebarOverlay();
 		sidebar.dismissTabList();
@@ -1304,6 +1335,7 @@ export function useWorkbench({
 		leftPanelSize: `${defaultLeftPanelWidth}px`,
 		newTab,
 		newTabSections,
+		childTerminalChoices,
 		onCloseTabs: closeTabs,
 		createPanelTerminal,
 		onTabsChange: changeSharedTabs,
@@ -1492,6 +1524,7 @@ export function useWorkbench({
 		terminalContext,
 		terminalAutoFocusAllowed: focusRouting.terminalAutoFocusAllowed,
 		terminalFocusRequest: focusRouting.terminalFocusRequest,
+		requestTerminalFocus: giveTerminalFocus,
 		hasVisibleTerminalTabs: tabCount > 0,
 		emptyWorkspace:
 			tabCount > 0

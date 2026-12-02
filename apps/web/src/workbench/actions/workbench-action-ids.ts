@@ -41,6 +41,8 @@ export const WORKBENCH_ACTION_IDS = {
 	closeTabConfirmed: 'workbench.tab.close-confirmed',
 	closePanelTarget: 'workbench.panel.target.close',
 	closePanelTargetConfirmed: 'workbench.panel.target.close-confirmed',
+	closeChildTerminalTarget: 'workbench.panel.child-terminal.target.close',
+	closeChildTerminalTargetConfirmed: 'workbench.panel.child-terminal.target.close-confirmed',
 	deleteWorkspace: 'workbench.workspace.delete',
 	equalizeActivePanels: 'workbench.panel.active.equalize',
 	focusActiveTerminal: 'workbench.focus.active-terminal',
@@ -98,6 +100,7 @@ export const WORKBENCH_ACTION_IDS = {
 	showSourceControl: 'workbench.file-bar.show-source-control',
 	switchSession: 'workbench.session.switch',
 	closeActiveTerminal: 'workbench.terminal.active.close',
+	createChildTerminal: 'workbench.panel.child-terminal.create',
 	splitActivePanelAbove: 'workbench.panel.active.split-above',
 	splitActivePanelBelow: 'workbench.panel.active.split-below',
 	splitActivePanelLeft: 'workbench.panel.active.split-left',
@@ -183,6 +186,8 @@ export interface WorkbenchAgentConfirmationChooseInput {
 
 export interface WorkbenchAgentNavigateInput {
 	readonly presentationId: TerminalPresentationId;
+	/** Opens a main terminal that runs no Agent, without asking that it runs one. */
+	readonly terminal?: true | undefined;
 	readonly workspaceId: string;
 }
 
@@ -324,6 +329,16 @@ export type WorkbenchPanelTargetInput = {
 	readonly terminalContextId: string;
 };
 
+/** One child terminal of a Panel named by its location, whichever Workspace shows it. */
+export type WorkbenchChildTerminalTargetInput = WorkbenchPanelTargetInput & {
+	readonly presentationId: string;
+};
+
+/** What an Agent row's Close ends: a main Agent's Panel, or with `presentationId` one child terminal. */
+export type WorkbenchAgentCloseInput = WorkbenchPanelTargetInput & {
+	readonly presentationId?: string | undefined;
+};
+
 export type WorkbenchPanelNameInput =
 	| undefined
 	| {
@@ -348,6 +363,16 @@ export interface WorkbenchTerminalCreateInput {
 	/** A saved launch profile to start with once, as the authority's Tab creation describes. */
 	readonly profile?: UserLaunchProfile | undefined;
 }
+
+/**
+ * A child terminal of a Panel of the active Tab, the focused one without `panelId`, started with a
+ * saved launch profile or an Agent as its first command, else with the default launch profile.
+ */
+export type WorkbenchChildTerminalCreateInput = void | {
+	readonly agentStart?: WorkbenchAgentStartProvider | undefined;
+	readonly panelId?: string | undefined;
+	readonly profile?: UserLaunchProfile | undefined;
+};
 
 /** An Agent a created terminal runs first; without it the terminal starts its shell. */
 export type WorkbenchAgentStartOption = void | { readonly agentStart: WorkbenchAgentStartProvider };
@@ -420,6 +445,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.closeTabConfirmed]: ActionSignature<WorkbenchTabSetTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.closePanelTarget]: ActionSignature<WorkbenchPanelTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.closePanelTargetConfirmed]: ActionSignature<WorkbenchPanelTargetInput>;
+	readonly [WORKBENCH_ACTION_IDS.closeChildTerminalTarget]: ActionSignature<WorkbenchChildTerminalTargetInput>;
+	readonly [WORKBENCH_ACTION_IDS.closeChildTerminalTargetConfirmed]: ActionSignature<WorkbenchChildTerminalTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.chooseAgentConfirmation]: ActionSignature<WorkbenchAgentConfirmationChooseInput>;
 	readonly [WORKBENCH_ACTION_IDS.navigateAgent]: ActionSignature<WorkbenchAgentNavigateInput>;
 	readonly [WORKBENCH_ACTION_IDS.activateWorkspace]: ActionSignature<WorkbenchWorkspaceActivationInput>;
@@ -428,6 +455,7 @@ export interface WorkbenchActionCatalog
 		WorkbenchProjectCreationReceipt
 	>;
 	readonly [WORKBENCH_ACTION_IDS.newProject]: ActionSignature<WorkbenchProjectNewInput>;
+	readonly [WORKBENCH_ACTION_IDS.createChildTerminal]: ActionSignature<WorkbenchChildTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminal]: ActionSignature<WorkbenchTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminalInCurrentDirectory]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.decreaseTerminalFontSize]: ActionSignature<void>;
@@ -605,7 +633,11 @@ export const workbenchAgentConfirmationChooseInput: ActionInputValidation<Workbe
 export const workbenchAgentNavigateInput: ActionInputValidation<WorkbenchAgentNavigateInput> = {
 	name: 'WorkbenchAgentNavigateInput',
 	parse: (input) => {
-		if (!isRecord(input) || typeof input['workspaceId'] !== 'string') {
+		if (
+			!isRecord(input) ||
+			typeof input['workspaceId'] !== 'string' ||
+			(input['terminal'] !== undefined && input['terminal'] !== true)
+		) {
 			return { code: 'expected-workbench-agent-navigate-input', success: false };
 		}
 		const presentationId = TerminalPresentationIdSchema.safeParse(input['presentationId']);
@@ -613,6 +645,7 @@ export const workbenchAgentNavigateInput: ActionInputValidation<WorkbenchAgentNa
 			? {
 					data: {
 						presentationId: presentationId.data,
+						...(input['terminal'] === true ? { terminal: true as const } : {}),
 						workspaceId: input['workspaceId'],
 					},
 					success: true,
@@ -673,6 +706,41 @@ export const workbenchTerminalCreateInput: ActionInputValidation<WorkbenchTermin
 		};
 	},
 };
+
+export const workbenchChildTerminalCreateInput: ActionInputValidation<WorkbenchChildTerminalCreateInput> =
+	{
+		name: 'WorkbenchChildTerminalCreateInput',
+		parse: (input) => {
+			if (input === undefined) return { success: true, data: undefined };
+			const failed = { success: false, code: 'expected-child-terminal-create-input' } as const;
+			if (!isRecord(input)) return failed;
+			const agentStart =
+				input['agentStart'] === undefined
+					? undefined
+					: WorkbenchAgentStartProviderSchema.safeParse(input['agentStart']);
+			const profile =
+				input['profile'] === undefined
+					? undefined
+					: UserLaunchProfileSchema.safeParse(input['profile']);
+			const panelId = input['panelId'];
+			if (
+				agentStart?.success === false ||
+				profile?.success === false ||
+				(agentStart !== undefined && profile !== undefined) ||
+				!(panelId === undefined || (typeof panelId === 'string' && panelId.length > 0))
+			) {
+				return failed;
+			}
+			return {
+				success: true,
+				data: {
+					...(agentStart === undefined ? {} : { agentStart: agentStart.data }),
+					...(panelId === undefined ? {} : { panelId }),
+					...(profile === undefined ? {} : { profile: profile.data }),
+				},
+			};
+		},
+	};
 
 export const workbenchAgentStartOption: ActionInputValidation<WorkbenchAgentStartOption> = {
 	name: 'WorkbenchAgentStartOption',
@@ -903,6 +971,17 @@ export const workbenchPanelTargetInput: ActionInputValidation<WorkbenchPanelTarg
 		};
 	},
 };
+
+export const workbenchChildTerminalTargetInput: ActionInputValidation<WorkbenchChildTerminalTargetInput> =
+	{
+		name: 'WorkbenchChildTerminalTargetInput',
+		parse: (input) => {
+			const panel = workbenchPanelTargetInput.parse(input);
+			if (!panel.success || !isRecord(input) || typeof input['presentationId'] !== 'string')
+				return { success: false, code: 'expected-child-terminal-target-input' };
+			return { success: true, data: { ...panel.data, presentationId: input['presentationId'] } };
+		},
+	};
 
 export const workbenchPanelNameInput: ActionInputValidation<WorkbenchPanelNameInput> = {
 	name: 'WorkbenchPanelNameInput',

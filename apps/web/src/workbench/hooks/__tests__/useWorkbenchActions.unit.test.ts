@@ -211,6 +211,7 @@ describe('useWorkbenchActions', () => {
 		let actionScope: ReturnType<ActionRuntime['createScope']> | undefined;
 		render(
 			React.createElement(WorkbenchActionsHarness, {
+				authority: inertWorkbenchAuthority({ childTerminalActions: true }),
 				captureScope: (scope) => {
 					actionScope = scope;
 				},
@@ -242,6 +243,12 @@ describe('useWorkbenchActions', () => {
 							[WORKBENCH_ACTION_IDS.closeProjectWorkspaces]: { projectId: 'missing' },
 							[WORKBENCH_ACTION_IDS.closePanelTarget]: {
 								panelId: 'missing-panel',
+								tabId: 'missing-tab',
+								terminalContextId: 'missing-context',
+							},
+							[WORKBENCH_ACTION_IDS.closeChildTerminalTarget]: {
+								panelId: 'missing-panel',
+								presentationId: 'missing-presentation',
 								tabId: 'missing-tab',
 								terminalContextId: 'missing-context',
 							},
@@ -308,6 +315,7 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.switchSession &&
 						// Only the Panel close's own question runs this, after the authority has asked.
 						actionId !== WORKBENCH_ACTION_IDS.closePanelTargetConfirmed &&
+						actionId !== WORKBENCH_ACTION_IDS.closeChildTerminalTargetConfirmed &&
 						// Only the authority's answer names the Tab this asks about.
 						actionId !== WORKBENCH_ACTION_IDS.closeTabConfirmed &&
 						// Only an authority whose Server answers Agent confirmations offers this.

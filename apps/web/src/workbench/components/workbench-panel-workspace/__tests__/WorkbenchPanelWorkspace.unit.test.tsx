@@ -107,6 +107,9 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 				<WorkbenchPanelWorkspace
 					actionRuntime={actionRuntime}
 					authority={authority}
+					childTerminalChoices={() => undefined}
+					closeChildTerminal={() => undefined}
+					requestTerminalFocus={() => true}
 					createPanelTerminal={unexpected}
 					panelWorkspaceStore={context.panelWorkspaceStore}
 					parentActionScope={parentActionScope}
@@ -116,7 +119,9 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 					shortcutLabelForAction={() => undefined}
 					terminalAutoFocusAllowed
 					terminalFocusRequest={null}
+					terminalMenuEntries={() => []}
 					terminalSurface={TestTerminalSurface}
+					unreadPresentationIds={new Set()}
 				/>
 			</TooltipProvider>
 		</OrchbeeI18nProvider>,

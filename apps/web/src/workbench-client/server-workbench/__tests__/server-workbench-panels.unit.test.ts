@@ -5,7 +5,16 @@ import type {
 import { parseWorkbenchResponse, type WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { changeServerSplitRatios } from '../server-workbench-panels';
+import {
+	fixtureContextId,
+	fixturePanelId,
+	fixtureTabId,
+	oneWorkspaceSnapshot,
+	snapshotPanel,
+	snapshotPresentation,
+	snapshotTab,
+} from '../../../__tests__/server-workbench-snapshot';
+import { changeServerSplitRatios, childTerminalCreateAction } from '../server-workbench-panels';
 import type { ServerWorkbenchAction, ServerWorkbenchSubmission } from '../ServerWorkbenchSession';
 
 const SESSION = '11111111111111111111111111111111';
@@ -236,4 +245,29 @@ describe('changeServerSplitRatios', () => {
 
 		expect(sent).toHaveLength(1);
 	});
+});
+
+it('starts a child with the lowest available terminal number and scopes its Agent selector to the child', () => {
+	const target = {
+		panelId: fixturePanelId(1),
+		tabId: fixtureTabId(1),
+		terminalContextId: fixtureContextId(1),
+	};
+	const snapshot = oneWorkspaceSnapshot(1, [
+		snapshotTab(
+			1,
+			snapshotPanel(1, snapshotPresentation(1, { label: '2' }), [
+				snapshotPresentation(2, { label: '4' }),
+				snapshotPresentation(3, { label: 'build' }),
+			]),
+		),
+	]);
+	const plain = childTerminalCreateAction(target, snapshot);
+	const agent = childTerminalCreateAction({ ...target, agentStart: 'codex' }, snapshot);
+	expect(plain).toMatchObject({
+		...target,
+		kind: 'panel.create-terminal',
+		target: { kind: 'child', label: '3' },
+	});
+	expect(agent).toEqual({ ...plain, target: { kind: 'child', label: '3', agentStart: 'codex' } });
 });

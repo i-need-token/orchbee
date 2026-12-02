@@ -45,6 +45,7 @@ import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
+import { useWorkbenchSingleTabTitle } from './components/workbench-tab-bar/hooks/useWorkbenchSingleTabTitle';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
@@ -97,6 +98,8 @@ import {
 	type WorkbenchScopedShortcutBinding,
 	type WorkbenchShortcutBindings,
 } from './utils/workbench-shortcuts';
+import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
+import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
 import styles from './Workbench.module.css';
 
 const NO_CONFIGURED_COMMAND_KEYS: WorkbenchConfiguredCommandKeysView = {
@@ -353,6 +356,12 @@ export function Workbench({
 		root: view.shortcutScopeReference,
 		terminalContext,
 	});
+	const singleTabTitle = useWorkbenchSingleTabTitle({
+		agentRows: agentPresentation.agentRows,
+		childTerminalChoices: view.childTerminalChoices,
+		focusTerminal: view.requestTerminalFocus,
+		terminalContext: view.mobileLayout ? null : terminalContext,
+	});
 	const confirmationOffer = agentPresentation.confirmationOffer;
 	// The Agents of this computer's other Sessions notify too, and each notification shows its Session.
 	useWorkbenchSessionAgentNotifications({ intl, observer: agentNotificationObserver, sessions });
@@ -365,6 +374,37 @@ export function Workbench({
 	);
 	const chooseAgentConfirmationFromMenu = useMemoizedFn(
 		(input: WorkbenchAgentConfirmationChooseInput) => view.chooseAgentConfirmation(input, 'menu'),
+	);
+	const agentMenuHandlers = React.useMemo(
+		() => ({
+			canCloseChildTerminal: authority.childTerminalActions === true,
+			chooseAgentConfirmation: chooseAgentConfirmationFromMenu,
+			closeAgentPanel: view.closeAgentPanel,
+			renameAgentPanel: view.renameAgentPanel,
+		}),
+		[
+			authority.childTerminalActions,
+			chooseAgentConfirmationFromMenu,
+			view.closeAgentPanel,
+			view.renameAgentPanel,
+		],
+	);
+	// A bottom bar item opens the menu of the Sidebar row it stands for: a main Agent row's for the
+	// main terminal, whether or not it runs an Agent, and a sub-Agent row's for a child. A child
+	// without an Agent stands for no row, so its menu offers Close alone.
+	const terminalMenuEntries = useMemoizedFn((target: WorkbenchTerminalMenuTarget) =>
+		buildWorkbenchAgentRowMenu(
+			{
+				confirmation: agentPresentation.agentRows.get(target.presentationId)?.confirmation,
+				main: target.primary,
+				panelId: target.panelId,
+				presentationId: target.presentationId,
+				tabId: target.tabId,
+				terminalContextId: target.terminalContextId,
+			},
+			view.projectNavigationMessages,
+			agentMenuHandlers,
+		),
 	);
 	const sidebarToggle = (
 		<WorkbenchColumnToggle
@@ -402,9 +442,7 @@ export function Workbench({
 				fileBarMenu={fileBarView?.workspaceMenu}
 				navigateAgent={view.navigateAgent}
 				acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
-				chooseAgentConfirmation={chooseAgentConfirmationFromMenu}
-				closeAgentPanel={view.closeAgentPanel}
-				renameAgentPanel={view.renameAgentPanel}
+				menuHandlers={agentMenuHandlers}
 				label={view.sidebarLabel}
 				leaveWorkspaces={leaveWorkspaces}
 				onSearch={view.search}
@@ -435,6 +473,7 @@ export function Workbench({
 				settingsShortcutLabel={view.settingsShortcutLabel}
 				toggleProjectExpansion={view.toggleProjectExpansion}
 				toggleRecentsExpansion={view.toggleRecentsExpansion}
+				toggleMainAgentRow={agentPresentation.toggleMainAgentRow}
 				toggleWorkspaceAgents={agentPresentation.toggleWorkspaceAgents}
 				update={view.update}
 				updateWorkspace={view.updateWorkspace}
@@ -610,6 +649,8 @@ export function Workbench({
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
 				atWindowEnd={tabBarAtWindowEnd}
+				singleTabTitle={singleTabTitle}
+				newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
 				newTabSections={view.newTabSections}
 				onNewTerminal={view.newTab}
 				onCloseTabs={view.onCloseTabs}
@@ -979,19 +1020,24 @@ export function Workbench({
 											<WorkbenchPanelWorkspace
 												actionRuntime={actionRuntime}
 												authority={view.authority}
+												childTerminalChoices={view.childTerminalChoices}
+												closeChildTerminal={view.closeAgentPanel}
 												createPanelTerminal={view.createPanelTerminal}
 												openTerminalFile={fileBarView?.openTerminalFile}
 												panelWorkspaceStore={terminalContext.panelWorkspaceStore}
 												parentActionScope={view.actionScope}
 												presentationAgentStatuses={agentPresentation.presentationAgentStatuses}
 												reportActionOutcome={view.reportActionOutcome}
+												requestTerminalFocus={view.requestTerminalFocus}
 												shortcutLabelForAction={shortcutLabelForAction}
 												terminalAutoFocusAllowed={view.terminalAutoFocusAllowed}
 												terminalContextId={terminalContext.terminalContextId}
 												terminalFocusRequest={view.terminalFocusRequest}
 												terminalPathDrops={fileBarView?.terminalPathDrops}
 												terminalSelections={fileBarView?.terminalSelections}
+												terminalMenuEntries={terminalMenuEntries}
 												terminalSurface={terminalSurface}
+												unreadPresentationIds={agentPresentation.unreadPresentationIds}
 											/>
 										) : (
 											<div

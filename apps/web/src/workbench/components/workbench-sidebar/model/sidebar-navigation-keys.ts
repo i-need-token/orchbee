@@ -1,5 +1,8 @@
-/** What a sidebar row is to the arrow keys: a group heading, a Workspace, or one of its Agents. */
-export type SidebarNavigationRowKind = 'agent' | 'heading' | 'workspace';
+/**
+ * What a sidebar row is to the arrow keys: a group heading, a Workspace, one of its main Agent rows
+ * (or, in simple mode, a sub-Agent row at that level), or a sub-Agent row beneath a main Agent row.
+ */
+export type SidebarNavigationRowKind = 'agent' | 'heading' | 'sub-agent' | 'workspace';
 
 export interface SidebarNavigationRow {
 	/** Whether the row's children show; null where the row has nothing to fold. */
@@ -25,13 +28,15 @@ export type SidebarNavigationIntent =
 const LEVEL: Readonly<Record<SidebarNavigationRowKind, number>> = {
 	agent: 2,
 	heading: 0,
+	'sub-agent': 3,
 	workspace: 1,
 };
 
 /**
  * The sidebar's tree keys, as in the TUI: ↑ ↓ Home End move between the visible rows; → unfolds a
  * row, or moves into it once open; ← folds it, or moves to its parent once folded or on an Agent;
- * Enter folds or unfolds a heading and opens a Workspace or Agent. Null leaves the key unused.
+ * Enter folds or unfolds a heading and opens a Workspace or Agent. A main Agent row with sub-Agents
+ * folds as a Workspace does. Null leaves the key unused.
  */
 export function resolveSidebarNavigationKey(
 	rows: readonly SidebarNavigationRow[],

@@ -163,7 +163,20 @@ export interface TabStatusAdornment {
 	readonly kind: TabStatusAdornmentKind;
 }
 
+/** The host's title for a horizontal collection of one Tab. Its name opens that Tab's own menu. */
+export interface TabStripSingleTabTitle {
+	readonly tabId: string;
+	readonly name: string;
+	readonly icon: ReactNode;
+	readonly detail?: string | undefined;
+	readonly accessibleName: string;
+	readonly relatedAction: ReactNode;
+	readonly newTabLabel: string;
+	readonly focusContent: () => void;
+}
+
 export interface TabStripOptions {
+	singleTabTitle?: TabStripSingleTabTitle | undefined;
 	actionRuntime?: ActionRuntime | undefined;
 	/** Monotonic host request to focus the current roving Tab Strip entry. */
 	focusRequest?: number | undefined;

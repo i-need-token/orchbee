@@ -9,6 +9,7 @@
 type ServerSessionAction =
 	| 'acknowledge-agent-completion'
 	| 'check-for-updates'
+	| 'manage-child-terminals'
 	| 'follow-agent-confirmations'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
@@ -22,6 +23,7 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['agent-confirmation', ['follow-agent-confirmations']],
 	// Only the CLI's recent Agent read asks for the input area.
 	['agent-input-area', []],
+	['child-terminal-actions', ['manage-child-terminals']],
 	// Main's Update reads it itself, before a switch.
 	['compatibility-window', []],
 	// The File Bar opens file sessions only where it is listed, which no build offers until its

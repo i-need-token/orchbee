@@ -1,7 +1,10 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { WorkbenchWorkspace } from '../../project-workspace';
-import { collectPanelLeaves } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import {
+	collectPanelLeaves,
+	getTerminalDisplayTitle,
+} from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type {
 	WorkbenchAgentObservation,
 	WorkbenchAgentSnapshot,
@@ -26,22 +29,38 @@ export interface WorkbenchAgentDestination {
 	/** The terminal's names that an Agent row's title comes from. */
 	readonly terminalNames: WorkbenchAgentTitleSource;
 	readonly terminalPosition: WorkbenchAgentTerminalPosition;
+	/** The terminal's name by the Tab's terminal-title function, as a terminal without an Agent is named. */
+	readonly terminalTitle: string;
 	readonly workspaceId: string;
 	readonly workspaceName: string;
 }
 
-interface WorkbenchAgentRowOverview {
+export interface WorkbenchAgentRowOverview {
 	readonly destination: WorkbenchAgentDestination;
 	readonly observation: WorkbenchAgentObservation;
 }
 
-interface WorkbenchWorkspaceAgentOverview {
+/** One Panel that holds an Agent: its main terminal, then the child terminals that run Agents. */
+export interface WorkbenchAgentPanelOverview {
+	/** The main terminal, with its Agent's observation while it runs one. */
+	readonly main: {
+		readonly destination: WorkbenchAgentDestination;
+		readonly observation: WorkbenchAgentObservation | null;
+	};
+	/** The child terminals that run Agents, in canonical order. */
+	readonly subs: readonly WorkbenchAgentRowOverview[];
+	/** The same sub-Agents most urgent first and otherwise in canonical order, as a status line lists them. */
+	readonly subsByUrgency: readonly WorkbenchAgentRowOverview[];
+}
+
+export interface WorkbenchWorkspaceAgentOverview {
 	/** Distinct Agent labels in row order. */
 	readonly agents: readonly string[];
+	/** The Panels that hold an Agent, in canonical Tab and Panel order. */
+	readonly panels: readonly WorkbenchAgentPanelOverview[];
 	readonly projectId: string | null;
+	/** Every Agent, main and sub, in canonical order. */
 	readonly rows: readonly WorkbenchAgentRowOverview[];
-	/** The rows most urgent first and otherwise in row order, as a folded Workspace lists their states. */
-	readonly rowsByUrgency: readonly WorkbenchAgentRowOverview[];
 	readonly state: WorkbenchAgentState;
 	readonly workspaceId: string;
 	readonly workspaceName: string;
@@ -54,6 +73,11 @@ export interface WorkbenchAgentNavigationInput {
 	 */
 	readonly binding?: string;
 	readonly presentationId: TerminalPresentationId;
+	/**
+	 * A main terminal that runs no Agent, which its main Agent row opens as it is: the destination is
+	 * then the terminal itself, whatever runs in it.
+	 */
+	readonly terminal?: true | undefined;
 	readonly workspaceId: string;
 }
 
@@ -73,6 +97,11 @@ const STATE_URGENCY: Readonly<Record<WorkbenchAgentState, number>> = {
 	unknown: 0,
 };
 
+/** How urgent a state is, higher first, as status lines order their glyphs. */
+export function workbenchAgentStateUrgency(state: WorkbenchAgentState): number {
+	return STATE_URGENCY[state];
+}
+
 export function mostUrgentWorkbenchAgentState(
 	states: Iterable<WorkbenchAgentState>,
 ): WorkbenchAgentState | null {
@@ -83,28 +112,56 @@ export function mostUrgentWorkbenchAgentState(
 	return urgent;
 }
 
-/** Each Workspace's Agents in Tab, Panel and terminal order, as the TUI sidebar lists them. */
+/** Most urgent first; `sort` is stable, so equally urgent rows keep their canonical order. */
+function byUrgency(rows: readonly WorkbenchAgentRowOverview[]): WorkbenchAgentRowOverview[] {
+	return [...rows].sort(
+		(left, right) => STATE_URGENCY[right.observation.state] - STATE_URGENCY[left.observation.state],
+	);
+}
+
+/**
+ * Each Workspace's Panels that hold an Agent, in Tab and Panel order, each with its main terminal and
+ * the child terminals that run Agents, as the Sidebar lists main Agent rows and their sub-Agents.
+ */
 export function projectWorkbenchAgentOverview(
 	snapshot: WorkbenchAgentSnapshot,
 	runtime: WorkbenchProjectWorkspaceRuntime,
 ): readonly WorkbenchWorkspaceAgentOverview[] {
 	const workspaces: WorkbenchWorkspaceAgentOverview[] = [];
 	for (const workspace of runtime.getSnapshot().workspaces) {
-		const rows = collectWorkspaceDestinations(runtime, workspace).flatMap((destination) => {
-			const observation = snapshot.presentations.get(destination.presentationId);
-			return observation === undefined ? [] : [{ destination, observation }];
-		});
+		const grouped: {
+			main: WorkbenchAgentPanelOverview['main'];
+			subs: WorkbenchAgentRowOverview[];
+		}[] = [];
+		for (const destination of collectWorkspaceDestinations(runtime, workspace)) {
+			const observation = snapshot.presentations.get(destination.presentationId) ?? null;
+			if (destination.terminalPosition.kind === 'primary') {
+				grouped.push({ main: { destination, observation }, subs: [] });
+			} else if (observation !== null) {
+				grouped.at(-1)?.subs.push({ destination, observation });
+			}
+		}
+		const panels = grouped
+			.filter((panel) => panel.main.observation !== null || panel.subs.length > 0)
+			.map(
+				(panel): WorkbenchAgentPanelOverview => ({
+					...panel,
+					subsByUrgency: byUrgency(panel.subs),
+				}),
+			);
+		const rows = panels.flatMap((panel) => [
+			...(panel.main.observation === null
+				? []
+				: [{ destination: panel.main.destination, observation: panel.main.observation }]),
+			...panel.subs,
+		]);
 		const state = mostUrgentWorkbenchAgentState(rows.map((row) => row.observation.state));
 		if (state === null) continue;
 		workspaces.push({
 			agents: [...new Set(rows.map((row) => row.observation.agent))],
+			panels,
 			projectId: workspace.projectId,
 			rows,
-			// `sort` is stable, so equally urgent rows keep their order.
-			rowsByUrgency: [...rows].sort(
-				(left, right) =>
-					STATE_URGENCY[right.observation.state] - STATE_URGENCY[left.observation.state],
-			),
 			state,
 			workspaceId: workspace.id,
 			workspaceName: workspace.name,
@@ -119,9 +176,11 @@ export function resolveWorkbenchAgentNavigationTarget(
 	snapshot: WorkbenchAgentSnapshot,
 	runtime: WorkbenchProjectWorkspaceRuntime,
 ): WorkbenchAgentDestination | null {
-	const observation = snapshot.presentations.get(input.presentationId);
-	if (observation === undefined) return null;
-	if (input.binding !== undefined && observation.binding !== input.binding) return null;
+	if (input.terminal !== true) {
+		const observation = snapshot.presentations.get(input.presentationId);
+		if (observation === undefined) return null;
+		if (input.binding !== undefined && observation.binding !== input.binding) return null;
+	}
 	const workspace = runtime
 		.getSnapshot()
 		.workspaces.find((candidate) => candidate.id === input.workspaceId);
@@ -131,6 +190,19 @@ export function resolveWorkbenchAgentNavigationTarget(
 			(destination) => destination.presentationId === input.presentationId,
 		) ?? null
 	);
+}
+
+/** Every Panel's Workspace, whether or not it holds an Agent, as a main Agent row's fold follows it. */
+export function collectWorkbenchPanelWorkspaces(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+): ReadonlyMap<string, string> {
+	const panelWorkspaces = new Map<string, string>();
+	for (const workspace of runtime.getSnapshot().workspaces) {
+		for (const destination of collectWorkspaceDestinations(runtime, workspace)) {
+			panelWorkspaces.set(destination.panelId, workspace.id);
+		}
+	}
+	return panelWorkspaces;
 }
 
 /** Where a Presentation sits, in whichever Workspace holds it. */
@@ -176,6 +248,7 @@ function collectWorkspaceDestinations(
 				presentationId: panel.primaryPresentation.presentationId,
 				terminalNames: panel.primaryPresentation,
 				terminalPosition: { kind: 'primary' },
+				terminalTitle: getTerminalDisplayTitle(panel.primaryPresentation),
 			});
 			for (const [childIndex, child] of panel.childPresentations.entries()) {
 				destinations.push({
@@ -183,6 +256,7 @@ function collectWorkspaceDestinations(
 					presentationId: child.presentationId,
 					terminalNames: child,
 					terminalPosition: { kind: 'child', position: childIndex + 1 },
+					terminalTitle: getTerminalDisplayTitle(child),
 				});
 			}
 		}

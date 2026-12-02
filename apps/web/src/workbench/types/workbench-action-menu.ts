@@ -3,6 +3,8 @@ import type * as React from 'react';
 
 export interface WorkbenchActionMenuCommand {
 	readonly destructive?: boolean;
+	/** Metadata the trailing slot shows where the command has no shortcut, such as why it is unavailable. */
+	readonly detail?: string | undefined;
 	readonly disabled?: boolean;
 	readonly icon: ProductIconName;
 	readonly id: string;
@@ -13,7 +15,7 @@ export interface WorkbenchActionMenuCommand {
 	readonly shortcut?: string | undefined;
 }
 
-interface WorkbenchActionMenuGroup {
+export interface WorkbenchActionMenuGroup {
 	readonly commands: readonly WorkbenchActionMenuCommand[];
 	readonly id: string;
 	readonly label?: string | undefined;

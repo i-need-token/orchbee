@@ -15,10 +15,6 @@ import type {
 } from '../../../../../../../project-workspace';
 import type { WorkbenchAgentNavigationInput } from '../../../../../../model/project-workbench-agent-overview';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../../../model/workbench-terminal-location-activation';
-import type {
-	WorkbenchAgentConfirmationChooseInput,
-	WorkbenchPanelTargetInput,
-} from '../../../../../../actions/workbench-action-ids';
 import type { WorkbenchActionMenuEntry } from '../../../../../../types/workbench-action-menu';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../../../types/workbench-agent-overview';
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
@@ -45,6 +41,12 @@ import { workspaceMoveToProjectMenu } from '../../utils/workspaceMoveToProjectMe
 import { WorkspaceAgentLaunchMenu } from '../workspace-agent-launch-menu/WorkspaceAgentLaunchMenu';
 import { WorkspaceAgentList } from '../workspace-agent-list/WorkspaceAgentList';
 import { WorkspaceAgentStatusLine } from '../workspace-agent-status-line/WorkspaceAgentStatusLine';
+import { WorkspaceMainAgentLine } from '../workspace-main-agent-line/WorkspaceMainAgentLine';
+import {
+	buildWorkbenchAgentRowMenu,
+	type WorkbenchAgentRowMenuHandlers,
+	workbenchAgentRowMenuSubject,
+} from '../../../../../../utils/workbench-agent-row-menu';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import { WorkspaceMachineMark } from '../workspace-machine-mark/WorkspaceMachineMark';
 import styles from './WorkspaceNavigationRow.module.css';
@@ -58,15 +60,17 @@ const FILE_BAR_SEPARATOR: WorkbenchActionMenuEntry = {
 };
 
 /**
- * A Workspace's Agents in words. Folded, the row speaks for its hidden Agent rows: every state its
- * second line shows, and their unread marker.
+ * A Workspace's Agents in words. Folded, the row speaks for its hidden rows: every state its second
+ * line shows, and their unread marker. In simple mode the row speaks for its main Agent row.
  */
 function workspaceAgentSummary(overview: WorkbenchWorkspaceAgentOverviewView): string {
+	const simpleRow = overview.simple ? overview.mainRows[0] : undefined;
+	if (simpleRow !== undefined) return simpleRow.accessibleLabel;
 	if (overview.expanded) {
 		return `${overview.countLabel}. ${overview.agentLabel}: ${overview.status.status}`;
 	}
 	const unread = overview.unreadLabel === undefined ? '' : ` · ${overview.unreadLabel}`;
-	return `${overview.countLabel}. ${overview.agentLabel}: ${overview.foldedStatus.label}${unread}`;
+	return `${overview.countLabel}. ${overview.agentLabel}: ${overview.foldedStatusLabel}${unread}`;
 }
 
 interface WorkspaceNavigationRowProps {
@@ -93,15 +97,14 @@ interface WorkspaceNavigationRowProps {
 	readonly acknowledgeAgentCompletion?:
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
-	readonly chooseAgentConfirmation: (input: WorkbenchAgentConfirmationChooseInput) => void;
-	readonly closeAgentPanel: (input: WorkbenchPanelTargetInput) => void;
-	readonly renameAgentPanel: (input: WorkbenchPanelTargetInput) => void;
+	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
 	readonly refreshWorktrees: (workspaceId: string) => void;
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
 	readonly showWorkspaceProjectCreation: (workspaceId: string) => void;
 	readonly showWorkspaceRename: (workspaceId: string) => void;
 	readonly state: ProjectWorkspaceState;
+	readonly toggleMainAgentRow: (panelId: string) => void;
 	readonly toggleWorkspaceAgents: (workspaceId: string) => void;
 	readonly workspace: WorkbenchWorkspace;
 	readonly worktrees: WorkspaceWorktreeMenu;
@@ -109,10 +112,12 @@ interface WorkspaceNavigationRowProps {
 
 /**
  * One Workspace: a folder, open while its Agent rows show, then the name, and beneath it the branch
- * or folder, or the folded Agents' states. Under the pointer or focus a Workspace with Agents shows
- * its fold chevron in the folder's place. The end area is reserved at all times, so the name
- * truncates at one width; it holds ↑↓ and the unread dot at rest, and ⋯ and × under the pointer or
- * focus.
+ * or folder, or one status line per folded main Agent row. Under the pointer or focus a Workspace
+ * with Agents shows its fold chevron in the folder's place. A Workspace with exactly one main Agent
+ * row is in simple mode: the branch or folder moves after the name, the second line names the main
+ * terminal, or folded lists its glyph and its sub-Agents', and a click opens the main terminal. The
+ * end area is reserved at all times, so the name truncates at one width; it holds ↑↓ and the unread
+ * dot at rest, and ⋯ and × under the pointer or focus.
  */
 export function WorkspaceNavigationRow({
 	active,
@@ -127,30 +132,42 @@ export function WorkspaceNavigationRow({
 	menuFocus,
 	messages,
 	acknowledgeAgentCompletion,
-	chooseAgentConfirmation,
-	closeAgentPanel,
+	menuHandlers,
 	navigateAgent,
 	onPointerDown,
-	renameAgentPanel,
 	refreshWorktrees,
 	setWorkspaceProject,
 	showWorkspaceProjectCreation,
 	showWorkspaceRename,
 	state,
+	toggleMainAgentRow,
 	toggleWorkspaceAgents,
 	workspace,
 	worktrees,
 	machineMark,
 }: WorkspaceNavigationRowProps): ReactNode {
 	const expanded = agentOverview?.expanded ?? false;
-	// A folded Workspace's second line lists its Agents' states in place of its location, and its
-	// end area repeats their unread marker while the Agent rows are hidden.
-	const folded = agentOverview !== undefined && !expanded;
-	// A held Workspace tucks away its Agent rows until the drag ends.
-	const agentsShown = agentOverview !== undefined && expanded && !dragging;
-	// A current Workspace leaves the current fill to its current Agent's row while that row shows.
-	const currentAgentBelow = active && agentsShown && agentOverview.rows.some((row) => row.current);
-	const unread = folded && agentOverview.unreadLabel !== undefined;
+	// Simple mode shows the one main Agent row on the Workspace row; its fold folds the sub-Agent rows,
+	// so a main Agent row without sub-Agents leaves the Workspace nothing to fold.
+	const simpleRow = agentOverview?.simple === true ? agentOverview.mainRows[0] : undefined;
+	const foldable =
+		agentOverview !== undefined && (simpleRow === undefined || simpleRow.subRows.length > 0);
+	// A folded Workspace's second line lists its rows' states in place of its location, and its end
+	// area repeats their unread marker while the rows are hidden.
+	const folded = foldable && !expanded;
+	// A held Workspace tucks away its rows until the drag ends.
+	const agentsShown = foldable && expanded && !dragging;
+	// A current Workspace leaves the current fill to the current row beneath it while that row shows.
+	const currentAgentBelow = active && agentsShown && agentOverview.currentRowShown;
+	const unread =
+		agentOverview?.unreadLabel !== undefined &&
+		(folded || (simpleRow?.main.kind === 'agent' && simpleRow.main.unreadLabel !== undefined));
+	const navigateTerminal = (presentationId: TerminalPresentationId, terminal: boolean) =>
+		navigateAgent({
+			presentationId,
+			...(terminal ? { terminal: true } : {}),
+			workspaceId: workspace.id,
+		});
 	// A row whose directory just moved keeps its old name until its new location settles.
 	const name = location?.heldName ?? workspace.name;
 	const startTarget = { id: workspace.id, name };
@@ -202,6 +219,11 @@ export function WorkspaceNavigationRow({
 		if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
 		const control = event.target.closest('button');
 		if (control !== null && !control.hasAttribute('data-sidebar-nav')) return;
+		// In simple mode the Workspace row stands for its main terminal.
+		if (simpleRow !== undefined) {
+			navigateTerminal(simpleRow.main.presentationId, simpleRow.main.kind === 'terminal');
+			return;
+		}
 		activateWorkspace(workspace.id, event.detail > 0 ? 'pointer' : 'other');
 	};
 	return (
@@ -245,7 +267,7 @@ export function WorkspaceNavigationRow({
 							aria-keyshortcuts={navigationRowAriaKeyShortcuts}
 							aria-label={[
 								name,
-								folded ? null : line,
+								folded && simpleRow === undefined ? null : line,
 								location?.divergenceLabel,
 								agentOverview === undefined ? null : workspaceAgentSummary(agentOverview),
 							]
@@ -253,6 +275,7 @@ export function WorkspaceNavigationRow({
 								.join('. ')}
 							className={styles['rowMain']}
 							data-sidebar-nav='workspace'
+							data-workspace-simple={simpleRow === undefined ? undefined : ''}
 							data-slot='workbench-sidebar-workspace'
 							tabIndex={-1}
 							type='button'
@@ -262,12 +285,13 @@ export function WorkspaceNavigationRow({
 								<span className={styles['folder']}>
 									<ProductIcon name={expanded ? 'folder-opened' : 'folder'} />
 								</span>
-								{agentOverview === undefined || dragging ? null : (
+								{!foldable || dragging ? null : (
 									<Tooltip>
 										<TooltipTrigger
 											render={
 												<button
 													aria-expanded={expanded}
+													data-sidebar-fold=''
 													aria-label={
 														expanded ? agentOverview.collapseLabel : agentOverview.expandLabel
 													}
@@ -296,18 +320,47 @@ export function WorkspaceNavigationRow({
 							>
 								{name}
 							</SidebarTruncationTooltip>
+							{simpleRow !== undefined && line !== null ? (
+								<Tooltip disabled={(location?.directory ?? null) === null}>
+									<TooltipTrigger render={<span className={styles['nameLocation']} />}>
+										{line}
+									</TooltipTrigger>
+									<TooltipContent align='start' side='bottom'>
+										{location?.directory}
+									</TooltipContent>
+								</Tooltip>
+							) : null}
 							{machineMark === null ? null : <WorkspaceMachineMark mark={machineMark} />}
 						</span>
-						<span className={styles['line2']} data-agent-status={folded ? '' : undefined}>
+						<span
+							className={styles['line2']}
+							data-agent-status={folded || simpleRow !== undefined ? '' : undefined}
+						>
 							{folded ? (
-								<WorkspaceAgentStatusLine
-									navigateAgent={(presentationId) =>
-										navigateAgent({ presentationId, workspaceId: workspace.id })
-									}
-									overview={agentOverview}
+								<span className={styles['statusLines']}>
+									{agentOverview.mainRows.map((row) => (
+										<WorkspaceAgentStatusLine
+											key={row.panelId}
+											glyphs={row.subGlyphs}
+											main={row.mainGlyph}
+											navigate={(glyph) =>
+												navigateTerminal(glyph.presentationId, glyph.kind === 'terminal')
+											}
+										/>
+									))}
+								</span>
+							) : null}
+							{!folded && simpleRow !== undefined ? (
+								<WorkspaceMainAgentLine
+									menuEntries={buildWorkbenchAgentRowMenu(
+										workbenchAgentRowMenuSubject(simpleRow.main),
+										messages,
+										menuHandlers,
+									)}
+									row={simpleRow}
 								/>
 							) : null}
-							{!folded && line !== null ? (
+							{!folded && simpleRow === undefined && line !== null ? (
 								<Tooltip disabled={(location?.directory ?? null) === null}>
 									<TooltipTrigger render={<span className={styles['lineText']} />}>
 										{line}
@@ -409,15 +462,12 @@ export function WorkspaceNavigationRow({
 			{/* A held Workspace moves as its row alone; its Agent rows return where it lands. */}
 			{agentsShown && (
 				<WorkspaceAgentList
-					navigateAgent={(presentationId) =>
-						navigateAgent({ presentationId, workspaceId: workspace.id })
-					}
-					overview={agentOverview}
 					acknowledgeAgentCompletion={acknowledgeAgentCompletion}
-					chooseAgentConfirmation={chooseAgentConfirmation}
-					closeAgentPanel={closeAgentPanel}
+					menuHandlers={menuHandlers}
 					messages={messages}
-					renameAgentPanel={renameAgentPanel}
+					navigate={navigateTerminal}
+					overview={agentOverview}
+					toggleMainAgentRow={toggleMainAgentRow}
 				/>
 			)}
 		</li>

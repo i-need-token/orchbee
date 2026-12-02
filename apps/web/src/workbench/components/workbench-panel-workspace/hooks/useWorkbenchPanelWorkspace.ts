@@ -1,4 +1,4 @@
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { agentObservationMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
@@ -56,6 +56,8 @@ import type {
 	PendingPanelClose,
 	SharedSplitResize,
 	WorkbenchPanelWorkspaceView,
+	WorkbenchChildTerminalClose,
+	WorkbenchTerminalMenuBuilder,
 } from '../types/panel-workspace-view';
 import { createPanelDragSnapshot } from '../utils/createPanelDragSnapshot';
 import { getPanelDropDirection } from '../utils/getPanelDropDirection';
@@ -66,6 +68,10 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly onTerminalEdit?: ((presentationId: string) => void) | undefined;
 	readonly actionRuntime: ActionRuntime;
 	readonly authority: WorkbenchAuthority;
+	readonly childTerminalChoices: WorkbenchPanelWorkspaceView['childTerminalChoices'];
+	readonly closeChildTerminal: WorkbenchChildTerminalClose;
+	/** Gives the keyboard back to the focused Panel's shown terminal. */
+	readonly requestTerminalFocus: () => void;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
 	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
@@ -80,6 +86,8 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly terminalPathDrops?: WorkbenchTerminalPathDrops | undefined;
 	/** Where Find in Files reads a focused terminal's selected text; absent where it is not offered. */
 	readonly terminalSelections?: WorkbenchTerminalSelections | undefined;
+	readonly terminalMenuEntries: WorkbenchTerminalMenuBuilder;
+	readonly unreadPresentationIds: ReadonlySet<string>;
 }
 
 interface PanelDragSession {
@@ -128,6 +136,9 @@ export function useWorkbenchPanelWorkspace({
 	onTerminalEdit,
 	actionRuntime,
 	authority,
+	childTerminalChoices,
+	closeChildTerminal,
+	requestTerminalFocus,
 	createPanelTerminal,
 	openTerminalFile,
 	panelWorkspaceStore,
@@ -136,8 +147,10 @@ export function useWorkbenchPanelWorkspace({
 	reportActionOutcome,
 	shortcutLabelForAction,
 	terminalContextId,
+	terminalMenuEntries,
 	terminalPathDrops,
 	terminalSelections,
+	unreadPresentationIds,
 }: UseWorkbenchPanelWorkspaceOptions): WorkbenchPanelWorkspaceView {
 	const intl = useOrchbeeIntl();
 	const workspaceReference = React.useRef<HTMLDivElement>(null);
@@ -188,6 +201,8 @@ export function useWorkbenchPanelWorkspace({
 			closeLastPanel: intl.formatMessage(workbenchMessages.panelCloseLastPanel),
 			closeTab: (tab) => intl.formatMessage(workbenchMessages.panelCloseTab, { tab }),
 			closeTitle: intl.formatMessage(workbenchMessages.panelCloseTitle),
+			closeChildTerminal: (name) =>
+				intl.formatMessage(workbenchMessages.panelChildTerminalClose, { name }),
 			closeWarning: (impact) =>
 				intl.formatMessage(
 					workbenchMessages.terminalCloseWarning,
@@ -195,8 +210,16 @@ export function useWorkbenchPanelWorkspace({
 				),
 			maximize: intl.formatMessage(workbenchMessages.panelMenuMaximize),
 			more: intl.formatMessage(workbenchMessages.panelMore),
+			newChildTerminal: intl.formatMessage(workbenchMessages.panelNewChildTerminal),
+			overflow: (count) =>
+				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflow, { count }),
+			overflowLabel: (count) =>
+				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflowLabel, { count }),
+			panelFull: intl.formatMessage(workbenchMessages.panelChildTerminalsFull),
 			restore: intl.formatMessage(workbenchMessages.panelMenuRestore),
-			returnToPrimary: intl.formatMessage(workbenchMessages.panelReturnToPrimary),
+			shownChildTitle: (main, child) =>
+				intl.formatMessage(workbenchMessages.panelChildTerminalShownTitle, { child, main }),
+			unread: intl.formatMessage(agentObservationMessages.statusUnread),
 			splitBelow: intl.formatMessage(workbenchMessages.panelSplitBelow),
 			splitRight: intl.formatMessage(workbenchMessages.panelSplitRight),
 			visualSelectionFocusLabel: intl.formatMessage(
@@ -801,8 +824,20 @@ export function useWorkbenchPanelWorkspace({
 		activeTab,
 		onTerminalEdit,
 		openTerminalFile,
+		childTerminalChoices,
 		cancelPanelVisualSelection,
 		cancelClose: () => pendingConfirmationRef.current?.(false),
+		canCloseChildTerminal: authority.childTerminalActions === true,
+		requestTerminalFocus: () => {
+			requestTerminalFocus();
+		},
+		closeChildTerminal: (panelId, presentationId) => {
+			if (activeTab === null) return;
+			// The button leaves with its child, so the keyboard goes back to the terminal first; a
+			// question that asks returns it there when it closes.
+			requestTerminalFocus();
+			closeChildTerminal({ panelId, presentationId, tabId: activeTab.tabId, terminalContextId });
+		},
 		renamePanel: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			const tabId = store.getActiveTabId();
 			if (tabId === null) return;
@@ -890,6 +925,24 @@ export function useWorkbenchPanelWorkspace({
 		},
 		startPanelDrag,
 		state,
+		terminalMenuEntries: (panelId, presentationId) => {
+			if (activeTab === null) return [];
+			const panel = findPanel(activeTab.root, panelId);
+			if (panel === null) return [];
+			const primary = panel.primaryPresentation.presentationId === presentationId;
+			const terminal = primary
+				? panel.primaryPresentation
+				: panel.childPresentations.find((child) => child.presentationId === presentationId);
+			if (terminal === undefined) return [];
+			return terminalMenuEntries({
+				panelId,
+				presentationId,
+				primary,
+				tabId: activeTab.tabId,
+				terminalContextId,
+				title: getTerminalDisplayTitle(terminal),
+			});
+		},
 		terminalPathDrops,
 		terminalSelections,
 		togglePanelMaximization: (panelId, source: ActionInvocationSource = 'programmatic') => {
@@ -899,6 +952,7 @@ export function useWorkbenchPanelWorkspace({
 				source,
 			);
 		},
+		unreadPresentationIds,
 		workspaceReference,
 	};
 }

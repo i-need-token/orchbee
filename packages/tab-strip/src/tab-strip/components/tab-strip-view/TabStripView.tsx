@@ -102,7 +102,7 @@ export function TabStripView({
 			<ContextMenuTrigger
 				ref={stripRef}
 				className={styles['ct-tab-strip']}
-				role='tablist'
+				role={view.singleTabTitle === undefined ? 'tablist' : 'toolbar'}
 				aria-label={ariaLabel}
 				aria-orientation={horizontal ? 'horizontal' : 'vertical'}
 				data-ct-root=''
@@ -133,7 +133,7 @@ export function TabStripView({
 						onRovingFocusChanged(null);
 					}
 					if (anchor?.dataset['tabId']) onTabKeyboardFocusChanged?.(anchor.dataset['tabId']);
-					if (anchor && event.currentTarget.contains(anchor)) {
+					if (view.singleTabTitle === undefined && anchor && event.currentTarget.contains(anchor)) {
 						if (anchor.dataset['tabId'])
 							updateHoverForElement(anchor, anchor.dataset['tabId'], HoverCardUpdateType.Focus);
 						else if (anchor.dataset['groupId'] && showGroupHoverCards) {
@@ -251,6 +251,7 @@ export function TabStripView({
 					onNameGroup={onNameGroup}
 					newTabSections={newTabSections}
 					onClose={closeMenu}
+					focusContent={view.singleTabTitle?.focusContent}
 				/>
 			) : null}
 		</ContextMenu>

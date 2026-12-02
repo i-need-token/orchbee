@@ -246,6 +246,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.actions.equalize': 'Equalize Panels',
 	'workbench.panels.actions.maximize': 'Maximize / Restore',
 	'workbench.panels.actions.activateChild': 'Show terminal',
+	'workbench.panels.actions.showMainTerminal': 'Show main terminal',
 	'workbench.panels.actions.focus': 'Focus panel',
 	'workbench.panels.actions.focusDown': 'Focus Panel Below',
 	'workbench.panels.actions.focusLeft': 'Focus Panel Left',
@@ -267,7 +268,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.actions.resizeRight': 'Move Panel Divider Right',
 	'workbench.panels.actions.resizeUp': 'Move Panel Divider Up',
 	'workbench.panels.actions.more': 'Panel options',
-	'workbench.panels.actions.returnToPrimary': 'Back to main terminal',
 	'workbench.panels.actions.split': 'Split panel',
 	'workbench.panels.actions.splitAbove': 'Split above',
 	'workbench.panels.actions.splitBelow': 'Split down',
@@ -529,6 +529,29 @@ export const enUSWorkbenchMessages = {
 		'same confirmation keeps coming back, waiting for you',
 	'workbench.agentConfirmation.wait.hostTooOld':
 		'terminal started by an older Orchbee, waiting for you',
+	'workbench.tabs.titleRow.childTerminal': 'Child terminal',
+	'workbench.tabs.titleRow.tab': 'Tab',
+	'workbench.panels.actions.newChildTerminal': 'New child terminal',
+	'workbench.panels.childTerminals.full': 'This Panel is full',
+	'workbench.panels.childTerminals.close': 'Close {name}',
+	'workbench.panels.childTerminals.closeTitle': 'Close child terminal {name}?',
+	'workbench.panels.childTerminals.closeBusy':
+		"Another terminal in this Panel is still closing. Close {name} again once it's done.",
+	'workbench.panels.childTerminals.notCreated': "Couldn't create the child terminal.",
+	'workbench.panels.childTerminals.notCreatedFull':
+		"Couldn't create the child terminal. This Panel already holds 16 child terminals.",
+	'workbench.panels.childTerminals.notClosed': "Couldn't close the child terminal.",
+	'workbench.panels.childTerminals.overflow': '+{count}',
+	'workbench.panels.childTerminals.overflowLabel':
+		'{count, plural, one {# more terminal} other {# more terminals}}',
+	'workbench.panels.childTerminals.shownTitle': '{main} › {child}',
+	'workbench.workspaces.agents.actions.foldSubAgents':
+		'Hide {count, plural, one {# sub-Agent} other {# sub-Agents}} of {agent}',
+	'workbench.workspaces.agents.actions.unfoldSubAgents':
+		'Show {count, plural, one {# sub-Agent} other {# sub-Agents}} of {agent}',
+	'workbench.workspaces.agents.subAgentSummary':
+		'{count, plural, one {# sub-Agent} other {# sub-Agents}}: {states}',
+	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
 } as const;
 
 export type WorkbenchMessageId = keyof typeof enUSWorkbenchMessages;

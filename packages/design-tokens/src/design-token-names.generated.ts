@@ -184,6 +184,7 @@ export const designTokenNames = [
 	'--ob-comp-workbench-navigation-reorder-inline-size',
 	'--ob-comp-workbench-navigation-reorder-inline-start',
 	'--ob-comp-workbench-navigation-reorder-translate-y',
+	'--ob-comp-workbench-panel-bottom-bar-item-inline-size',
 	'--ob-comp-workbench-panel-drag-block-start',
 	'--ob-comp-workbench-panel-drag-height',
 	'--ob-comp-workbench-panel-drag-inline-start',

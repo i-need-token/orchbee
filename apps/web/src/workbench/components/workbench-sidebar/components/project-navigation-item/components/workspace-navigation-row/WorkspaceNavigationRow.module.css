@@ -370,3 +370,27 @@
 :global([data-workbench-touch]) .row:has(> .line2:empty) .tools {
 	top: calc(var(--ob-ref-space-1) + var(--ob-ref-space-2) + var(--ob-ref-space-3) / 2);
 }
+
+/* Simple mode's branch or folder follows the name in quieter text and truncates before it does. */
+.nameLocation {
+	min-width: 0;
+	flex: 0 1000 auto;
+	padding-block: var(--ob-ref-space-1);
+	padding-inline-start: var(--ob-ref-space-1);
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
+}
+
+/* A folded Workspace stacks one status line per main Agent row, 2 px apart. */
+.statusLines {
+	display: flex;
+	min-width: 0;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+}

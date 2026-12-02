@@ -70,16 +70,29 @@ const CLOSE_PROJECT: WorkbenchAuthorityClosure = {
 };
 
 function readSnapshot({
+	firstTabChildren = [] as readonly string[],
+	firstTabLabel = 'First',
 	revision = '5',
 	secondTabLabel = 'Second',
 	workspaceLabel = 'repo',
 } = {}): WorkbenchSnapshot {
-	const tab = (tabId: string, label: string, panelId: string, presentationId: string) => ({
+	const tab = (
+		tabId: string,
+		label: string,
+		panelId: string,
+		presentationId: string,
+		children: readonly string[] = [],
+	) => ({
 		groupId: null,
 		label,
 		pinned: false,
 		root: {
-			childPresentations: [],
+			childPresentations: children.map((childId, index) => ({
+				binding: null,
+				customLabel: null,
+				label: `Terminal ${index + 2}`,
+				presentationId: childId,
+			})),
 			kind: 'panel',
 			panelId,
 			primaryPresentation: {
@@ -117,7 +130,7 @@ function readSnapshot({
 					{
 						groups: [],
 						tabs: [
-							tab(FIRST_TAB, 'First', PANEL, PRESENTATION),
+							tab(FIRST_TAB, firstTabLabel, PANEL, PRESENTATION, firstTabChildren),
 							tab(SECOND_TAB, secondTabLabel, SECOND_PANEL, SECOND_PRESENTATION),
 						],
 						terminalContextId: CONTEXT,
@@ -561,6 +574,61 @@ describe('close', () => {
 		expect(cancelled.asked).toHaveLength(1);
 	});
 
+	it('preserves the child target through confirmation and refuses it before submission on older Servers', async () => {
+		const child = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+		const target = {
+			panelId: PANEL,
+			presentationId: child,
+			tabId: FIRST_TAB,
+			terminalContextId: CONTEXT,
+		};
+		const { session, actions, published } = fakeSession(
+			[
+				NEEDS_CONFIRMATION,
+				settled({
+					acceptedRevision: '5',
+					closeRequestId: CLOSE_REQUEST,
+					kind: 'panel-close-accepted',
+					panelId: PANEL,
+					tabId: FIRST_TAB,
+					terminalContextId: CONTEXT,
+				}),
+			],
+			[
+				closeStatus(
+					{ kind: 'closed', revision: '7' },
+					{ kind: 'panel', tabId: FIRST_TAB, terminalContextId: CONTEXT },
+				),
+			],
+		);
+		session.snapshot = readSnapshot({ firstTabChildren: [child] });
+		const { context } = executionContext();
+		const leave = vi.fn<() => () => void>();
+		const legacy = createServerWorkbenchClose(session);
+		const current = createServerWorkbenchClose(session, { leave }, true);
+		for (const type of ['panel-close-if-idle', 'panel-close'] as const) {
+			await expect(legacy.close(context, { ...target, type })).resolves.toEqual({
+				kind: 'unsupported',
+			});
+		}
+		expect(actions).toEqual([]);
+		await expect(
+			current.close(context, { ...target, type: 'panel-close-if-idle' }),
+		).resolves.toEqual({
+			code: 'confirmation-required',
+			kind: 'blocked',
+		});
+		await expect(current.close(context, { ...target, type: 'panel-close' })).resolves.toEqual({
+			kind: 'completed',
+		});
+		expect(actions).toEqual([
+			{ ...target, kind: 'panel.close-if-idle' },
+			{ ...target, kind: 'panel.close' },
+		]);
+		expect(leave).not.toHaveBeenCalled();
+		expect(published).toContain('7');
+	});
+
 	it('follows the close of the last Panel as the close of its Tab', async () => {
 		const { asked, session } = fakeSession(
 			[
@@ -689,5 +757,47 @@ describe('watchClose', () => {
 
 		stop();
 		renamedWorkspace();
+	});
+
+	it('withdraws a child terminal question only when that child changes', () => {
+		const CHILD = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+		const SIBLING = 'ffffffffffffffffffffffffffffffff';
+		const listeners: ((snapshot: WorkbenchSnapshot) => void)[] = [];
+		const subscribe = (listener: (snapshot: WorkbenchSnapshot) => void) => {
+			listeners.push(listener);
+			return () => undefined;
+		};
+		const panel = { panelId: PANEL, tabId: FIRST_TAB, terminalContextId: CONTEXT };
+		const childChanged = vi.fn<() => void>();
+		const panelChanged = vi.fn<() => void>();
+		const snapshot = readSnapshot({ firstTabChildren: [CHILD] });
+		const stopChild = watchWith(
+			{ snapshot, subscribe },
+			{ ...panel, presentationId: CHILD, type: 'panel-close' },
+			childChanged,
+		);
+		const stopPanel = watchWith(
+			{ snapshot, subscribe },
+			{ ...panel, type: 'panel-close' },
+			panelChanged,
+		);
+		const publish = (next: WorkbenchSnapshot) => {
+			for (const listener of listeners) listener(next);
+		};
+
+		// A sibling child joining and the Tab being renamed leave that child as it was asked about.
+		publish(readSnapshot({ firstTabChildren: [CHILD, SIBLING], revision: '6' }));
+		publish(
+			readSnapshot({ firstTabChildren: [CHILD, SIBLING], firstTabLabel: 'Renamed', revision: '7' }),
+		);
+		expect(childChanged).not.toHaveBeenCalled();
+		// The whole Panel's question counted every child, so a new one withdraws it.
+		expect(panelChanged).toHaveBeenCalled();
+
+		publish(readSnapshot({ firstTabChildren: [SIBLING], revision: '8' }));
+		expect(childChanged).toHaveBeenCalledOnce();
+
+		stopChild();
+		stopPanel();
 	});
 });

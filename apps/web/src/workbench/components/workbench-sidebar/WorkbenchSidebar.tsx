@@ -11,10 +11,7 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 
 import type { ProjectWorkspaceState, WorkbenchProject } from '../../../project-workspace';
 import type { WorkbenchAgentNavigationInput } from '../../model/project-workbench-agent-overview';
-import type {
-	WorkbenchAgentConfirmationChooseInput,
-	WorkbenchPanelTargetInput,
-} from '../../actions/workbench-action-ids';
+import type { WorkbenchAgentRowMenuHandlers } from '../../utils/workbench-agent-row-menu';
 
 import { useWorkspaceCreationActivation } from '../../hooks/useWorkspaceCreationActivation';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../model/workbench-terminal-location-activation';
@@ -68,9 +65,7 @@ interface WorkbenchSidebarProps {
 	readonly acknowledgeAgentCompletion?:
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
-	readonly chooseAgentConfirmation: (input: WorkbenchAgentConfirmationChooseInput) => void;
-	readonly closeAgentPanel: (input: WorkbenchPanelTargetInput) => void;
-	readonly renameAgentPanel: (input: WorkbenchPanelTargetInput) => void;
+	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly focusRequest: number;
 	readonly label: string;
 	/** Asks about what closing Workspaces would lose, before one moves to another machine. */
@@ -110,6 +105,7 @@ interface WorkbenchSidebarProps {
 	readonly settingsShortcutLabel: string | undefined;
 	readonly toggleProjectExpansion: (projectId: string) => void;
 	readonly toggleRecentsExpansion: () => void;
+	readonly toggleMainAgentRow: (panelId: string) => void;
 	readonly toggleWorkspaceAgents: (workspaceId: string) => void;
 	/**
 	 * The footer's Update control at the row's end, present only while a newer version is offered:
@@ -137,10 +133,8 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	environmentMarker,
 	fileBarMenu,
 	acknowledgeAgentCompletion,
-	chooseAgentConfirmation,
-	closeAgentPanel,
+	menuHandlers,
 	navigateAgent,
-	renameAgentPanel,
 	focusRequest,
 	label,
 	leaveWorkspaces,
@@ -170,6 +164,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	settingsShortcutLabel,
 	toggleProjectExpansion,
 	toggleRecentsExpansion,
+	toggleMainAgentRow,
 	toggleWorkspaceAgents,
 	update,
 	updateWorkspace,
@@ -349,9 +344,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 										navigateAgent(input);
 									}}
 									acknowledgeAgentCompletion={acknowledgeAgentCompletion}
-									chooseAgentConfirmation={chooseAgentConfirmation}
-									closeAgentPanel={closeAgentPanel}
-									renameAgentPanel={renameAgentPanel}
+									menuHandlers={menuHandlers}
 									project={project}
 									projectWorktreeRows={workspaceWorktrees.projectRows}
 									refreshWorktrees={workspaceWorktrees.refresh}
@@ -361,6 +354,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									showWorkspaceRename={view.showWorkspaceRename}
 									toggleProjectExpansion={foreign ? others.toggleForeign : toggleProjectExpansion}
 									toggleRecentsExpansion={toggleRecentsExpansion}
+									toggleMainAgentRow={toggleMainAgentRow}
 									toggleWorkspaceAgents={toggleWorkspaceAgents}
 									workspaceAgentOverviews={workspaceAgentOverviews}
 									agentMenu={agentMenu}

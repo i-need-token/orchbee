@@ -949,6 +949,7 @@
 
 	--ob-comp-workbench-panel-header-height: var(--ob-ref-size-control-md);
 	--ob-comp-workbench-child-terminal-strip-height: 40px;
+	--ob-comp-workbench-panel-bottom-bar-item-inline-size: 164px;
 	--ob-comp-workbench-horizontal-chrome-height: 36px;
 	--ob-comp-workbench-window-inline-size: 100vw;
 	--ob-comp-workbench-search-block-start: 10vh;

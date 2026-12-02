@@ -1,0 +1,245 @@
+import {
+	Button,
+	ContextMenu,
+	ContextMenuTrigger,
+	DropdownMenu,
+	DropdownMenuTrigger,
+	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@orchbee/ui/components';
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
+import * as React from 'react';
+
+import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
+import { WorkbenchActionDropdownMenuContent } from '../../../../../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
+import { WorkbenchAgentStateGlyph } from '../../../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { WorkbenchChildTerminalButton } from '../../../../../../../workbench-child-terminal-button/WorkbenchChildTerminalButton';
+import {
+	getTerminalDisplayTitle,
+	type PanelLeaf,
+} from '../../../../../../model/panel-workspace-state';
+import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
+import { usePanelBottomBarWidth } from './hooks/usePanelBottomBarWidth';
+import { layoutPanelBottomBar } from './utils/layoutPanelBottomBar';
+import styles from './WorkbenchPanelBottomBar.module.css';
+
+interface WorkbenchPanelBottomBarProps {
+	readonly panel: PanelLeaf;
+	readonly view: WorkbenchPanelWorkspaceView;
+}
+
+interface BottomBarTerminal {
+	readonly presentationId: TerminalPresentationId;
+	readonly primary: boolean;
+	readonly title: string;
+}
+
+/**
+ * A Panel's bottom bar while it holds a child terminal: the main terminal's item, a thin divider,
+ * each child terminal's item in canonical order, then +. An item shows its terminal's state glyph,
+ * or the terminal icon where it runs no Agent, its name and the unread dot; the shown terminal's item
+ * is selected. A click shows that terminal in the Panel, and a right-click opens the menu of the
+ * Sidebar row the item stands for, or Close alone for a child terminal without an Agent. Where the
+ * Server closes one child terminal, a child item's close button, shown on hover, focus and the
+ * selected item, closes it, asking first when it runs something. The items share the bar's width and
+ * never scroll, as `layoutPanelBottomBar` lays them out. + opens the new-Tab menu's choices for a new
+ * child terminal, and is unavailable once the Panel holds sixteen.
+ */
+export function WorkbenchPanelBottomBar({
+	panel,
+	view,
+}: WorkbenchPanelBottomBarProps): React.ReactNode {
+	const rootReference = React.useRef<HTMLDivElement>(null);
+	// The bar's content width: what its items, the divider, +N and + share.
+	const barWidth = usePanelBottomBarWidth(rootReference);
+	const terminals: readonly BottomBarTerminal[] = [
+		{
+			presentationId: panel.primaryPresentation.presentationId,
+			primary: true,
+			title: getTerminalDisplayTitle(panel.primaryPresentation),
+		},
+		...panel.childPresentations.map((child) => ({
+			presentationId: child.presentationId,
+			primary: false,
+			title: getTerminalDisplayTitle(child),
+		})),
+	];
+	const shownId = panel.activeChildPresentationId ?? panel.primaryPresentation.presentationId;
+	const shownPosition = Math.max(
+		0,
+		terminals.findIndex((terminal) => terminal.presentationId === shownId),
+	);
+	const choices = view.childTerminalChoices(panel.id);
+	const layout = layoutPanelBottomBar(
+		barWidth,
+		terminals.length,
+		shownPosition,
+		choices !== undefined,
+	);
+	const { closable, named } = layout;
+	const show = (terminal: BottomBarTerminal) => {
+		if (terminal.primary) view.showPrimaryTerminal(panel.id, 'button');
+		else view.activateChildTerminal(panel.id, terminal.presentationId, 'button');
+	};
+	// The keyboard goes back to the terminal after a click, also on the item already shown.
+	const showAndFocus = (terminal: BottomBarTerminal) => {
+		show(terminal);
+		view.requestTerminalFocus();
+	};
+	const glyph = (terminal: BottomBarTerminal) => {
+		const status = view.presentationAgentStatuses.get(terminal.presentationId);
+		return status === undefined ? (
+			<ProductIcon name='terminal' />
+		) : (
+			<WorkbenchAgentStateGlyph status={status} />
+		);
+	};
+	const describe = (terminal: BottomBarTerminal) => {
+		const status = view.presentationAgentStatuses.get(terminal.presentationId);
+		return [
+			status === undefined ? terminal.title : `${terminal.title}, ${status.status}`,
+			view.unreadPresentationIds.has(terminal.presentationId) ? view.messages.unread : null,
+		]
+			.filter((part) => part !== null)
+			.join(' · ');
+	};
+	const hidden = layout.hidden.flatMap((position) => terminals[position] ?? []);
+
+	const item = (terminal: BottomBarTerminal) => {
+		const selected = terminal.presentationId === shownId;
+		const unread = view.unreadPresentationIds.has(terminal.presentationId);
+		const menuEntries = view.terminalMenuEntries(panel.id, terminal.presentationId);
+		const button = (
+			<button
+				aria-label={describe(terminal)}
+				aria-pressed={selected}
+				className={styles['item']}
+				data-selected={selected || undefined}
+				type='button'
+				onClick={() => showAndFocus(terminal)}
+			/>
+		);
+		const content = (
+			<>
+				<span className={styles['glyph']}>{glyph(terminal)}</span>
+				{named ? <span className={styles['name']}>{terminal.title}</span> : null}
+				{unread ? <span aria-hidden='true' className={styles['dot']} /> : null}
+			</>
+		);
+		const trigger =
+			menuEntries.length === 0 ? (
+				<TooltipTrigger render={button}>{content}</TooltipTrigger>
+			) : (
+				<ContextMenu>
+					<ContextMenuTrigger render={<TooltipTrigger render={button} />}>
+						{content}
+					</ContextMenuTrigger>
+					<WorkbenchActionContextMenuContent entries={menuEntries} />
+				</ContextMenu>
+			);
+		const itemTooltip = (
+			<Tooltip>
+				{trigger}
+				<TooltipContent side='top'>{terminal.title}</TooltipContent>
+			</Tooltip>
+		);
+		if (terminal.primary) {
+			return (
+				<React.Fragment key={terminal.presentationId}>
+					{itemTooltip}
+					<span aria-hidden='true' className={styles['divider']} />
+				</React.Fragment>
+			);
+		}
+		if (!closable || !view.canCloseChildTerminal)
+			return <React.Fragment key={terminal.presentationId}>{itemTooltip}</React.Fragment>;
+		const closeLabel = view.messages.closeChildTerminal(terminal.title);
+		return (
+			<span
+				className={styles['cell']}
+				data-selected={selected || undefined}
+				key={terminal.presentationId}
+			>
+				{itemTooltip}
+				<Tooltip>
+					<TooltipTrigger
+						render={
+							<Button
+								aria-label={closeLabel}
+								className={styles['close']}
+								size='icon-xs'
+								variant='ghost'
+								onClick={(event) => {
+									event.stopPropagation();
+									view.closeChildTerminal(panel.id, terminal.presentationId);
+								}}
+							/>
+						}
+					>
+						<ProductIcon name='close' />
+					</TooltipTrigger>
+					<TooltipContent side='top'>{closeLabel}</TooltipContent>
+				</Tooltip>
+			</span>
+		);
+	};
+
+	return (
+		<div
+			aria-label={view.messages.childPresentationsLabel}
+			className={styles['root']}
+			data-slot='workbench-panel-bottom-bar'
+			ref={rootReference}
+			role='toolbar'
+			style={{ '--ob-comp-workbench-panel-bottom-bar-item-inline-size': `${layout.itemWidth}px` }}
+		>
+			<div className={styles['items']}>
+				{layout.shown.map((position) => {
+					const terminal = terminals[position];
+					return terminal === undefined ? null : item(terminal);
+				})}
+				{hidden.length === 0 ? null : (
+					<Tooltip>
+						<DropdownMenu>
+							<DropdownMenuTrigger
+								render={
+									<TooltipTrigger
+										render={
+											<button
+												aria-label={view.messages.overflowLabel(hidden.length)}
+												className={styles['item']}
+												data-overflow=''
+												type='button'
+											/>
+										}
+									/>
+								}
+							>
+								<span className={styles['overflow']}>{view.messages.overflow(hidden.length)}</span>
+							</DropdownMenuTrigger>
+							<WorkbenchActionDropdownMenuContent
+								align='start'
+								entries={hidden.map((terminal) => ({
+									icon: 'terminal',
+									id: terminal.presentationId,
+									kind: 'command',
+									label: terminal.title,
+									leadingMark: <span className={styles['menuGlyph']}>{glyph(terminal)}</span>,
+									onSelect: () => showAndFocus(terminal),
+								}))}
+								finalFocus={false}
+								side='bottom'
+							/>
+						</DropdownMenu>
+						<TooltipContent side='top'>{view.messages.overflowLabel(hidden.length)}</TooltipContent>
+					</Tooltip>
+				)}
+			</div>
+			{choices === undefined ? null : (
+				<WorkbenchChildTerminalButton choices={choices} count={panel.childPresentations.length} />
+			)}
+		</div>
+	);
+}

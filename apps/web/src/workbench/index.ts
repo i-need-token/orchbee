@@ -86,6 +86,7 @@ export type {
 	WorkbenchAuthorityContext,
 	WorkbenchAuthorityCreation,
 	WorkbenchAuthorityPanelTerminalCreation,
+	WorkbenchAuthorityChildTerminalCreation,
 	WorkbenchAuthorityPanelTerminalReceipt,
 	WorkbenchAuthoritySplitRatioChange,
 	WorkbenchAuthorityTabCreation,

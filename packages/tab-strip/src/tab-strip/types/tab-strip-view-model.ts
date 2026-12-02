@@ -34,6 +34,7 @@ export interface TabStripViewModel {
 	readonly showGroupHoverCards: boolean;
 	readonly showTabHoverCards: boolean;
 	readonly showNewTabButton: boolean;
+	readonly singleTabTitle?: TabStripOptions['singleTabTitle'];
 	readonly horizontalFrameCondensed: boolean;
 	readonly touchUi: boolean;
 	readonly verticalFill: boolean;

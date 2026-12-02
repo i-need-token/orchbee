@@ -289,6 +289,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.activateChild'],
 		description: 'Action that activates a child terminal in a Workbench panel.',
 	},
+	panelShowMainTerminal: {
+		id: 'workbench.panels.actions.showMainTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.showMainTerminal'],
+		description:
+			"Action that shows a Panel's main terminal in place of the child terminal it shows.",
+	},
 	panelChildTerminalsLabel: {
 		id: 'workbench.panels.childTerminals.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.label'],
@@ -563,11 +569,6 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.actions.more',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.more'],
 		description: 'Accessible label for the Workbench panel options menu.',
-	},
-	panelReturnToPrimary: {
-		id: 'workbench.panels.actions.returnToPrimary',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.returnToPrimary'],
-		description: 'Action that returns from a child terminal to the primary terminal.',
 	},
 	panelSplitAbove: {
 		id: 'workbench.panels.actions.splitAbove',
@@ -1908,5 +1909,103 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.agentConfirmation.wait.hostTooOld'],
 		description:
 			'Why a confirmation waits: the terminal was started by an Orchbee that cannot check the screen before typing.',
+	},
+	titleRowChildTerminal: {
+		id: 'workbench.tabs.titleRow.childTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.tabs.titleRow.childTerminal'],
+		description: 'Label after the add icon for a child terminal of the focused Panel.',
+	},
+	titleRowTab: {
+		id: 'workbench.tabs.titleRow.tab',
+		defaultMessage: enUSWorkbenchMessages['workbench.tabs.titleRow.tab'],
+		description: 'Label after the add icon for a Tab in the Workspace.',
+	},
+	panelNewChildTerminal: {
+		id: 'workbench.panels.actions.newChildTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.newChildTerminal'],
+		description:
+			'Panel menu submenu and Action that add a child terminal to a Panel, after its main terminal and every child it holds.',
+	},
+	panelChildTerminalClose: {
+		id: 'workbench.panels.childTerminals.close',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.close'],
+		description:
+			"Accessible name of a bottom bar item's close button; {name} is the child terminal's name.",
+	},
+	panelChildTerminalCloseTitle: {
+		id: 'workbench.panels.childTerminals.closeTitle',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.closeTitle'],
+		description:
+			"Title for the confirmation before closing one child terminal of a Panel. {name} is that terminal's name.",
+	},
+	panelChildTerminalCloseBusy: {
+		id: 'workbench.panels.childTerminals.closeBusy',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.closeBusy'],
+		description:
+			'Notice when closing one child terminal waits because another terminal in the same Panel is still closing. {name} is that child terminal.',
+	},
+	panelChildTerminalNotClosed: {
+		id: 'workbench.panels.childTerminals.notClosed',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.notClosed'],
+		description: 'Notice after closing one child terminal of a Panel was refused or failed.',
+	},
+	panelChildTerminalsFull: {
+		id: 'workbench.panels.childTerminals.full',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.full'],
+		description:
+			'Why New child terminal is unavailable: the Panel already holds sixteen child terminals.',
+	},
+	childTerminalNotCreated: {
+		id: 'workbench.panels.childTerminals.notCreated',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.notCreated'],
+		description: 'Notice after creating a child terminal was refused or failed.',
+	},
+	childTerminalNotCreatedFull: {
+		id: 'workbench.panels.childTerminals.notCreatedFull',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.notCreatedFull'],
+		description:
+			'Notice after creating a child terminal was refused because the Panel already holds sixteen child terminals.',
+	},
+	panelChildTerminalsOverflow: {
+		id: 'workbench.panels.childTerminals.overflow',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.overflow'],
+		description:
+			'Visible text of the bottom bar item that lists the terminals that left the bar; {count} is how many.',
+	},
+	panelChildTerminalsOverflowLabel: {
+		id: 'workbench.panels.childTerminals.overflowLabel',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.overflowLabel'],
+		description:
+			'Accessible name of the bottom bar item that lists the terminals that left the bar.',
+	},
+	panelChildTerminalShownTitle: {
+		id: 'workbench.panels.childTerminals.shownTitle',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.shownTitle'],
+		description:
+			"A Panel header's or the title row's name while a child terminal is shown: the main terminal's name, then the child's.",
+	},
+	workspaceSubAgentsFold: {
+		id: 'workbench.workspaces.agents.actions.foldSubAgents',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.agents.actions.foldSubAgents'],
+		description:
+			"Accessible action that folds a main Agent row's sub-Agent rows; {agent} names the main Agent row.",
+	},
+	workspaceSubAgentsUnfold: {
+		id: 'workbench.workspaces.agents.actions.unfoldSubAgents',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.agents.actions.unfoldSubAgents'],
+		description:
+			"Accessible action that unfolds a main Agent row's sub-Agent rows; {agent} names the main Agent row.",
+	},
+	workspaceSubAgentSummary: {
+		id: 'workbench.workspaces.agents.subAgentSummary',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.agents.subAgentSummary'],
+		description:
+			"What a folded main Agent row's accessible name adds: how many sub-Agents it holds and their states in words.",
+	},
+	workspaceTerminalNavigationLabel: {
+		id: 'workbench.workspaces.agents.terminalNavigationLabel',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.agents.terminalNavigationLabel'],
+		description:
+			"Accessible name of a main Agent row whose main terminal runs no Agent: the terminal's name and where it is.",
 	},
 });

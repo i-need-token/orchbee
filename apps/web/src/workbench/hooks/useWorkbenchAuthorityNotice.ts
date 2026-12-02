@@ -7,6 +7,7 @@ import {
 	isWorkbenchDirectoryRefusalNotice,
 	readWorkbenchCloseSubject,
 	workbenchActionOutcomeNotice,
+	workbenchChildTerminalFailureNotice,
 	workbenchCloseProgressNotice,
 	workbenchCloseResultNotice,
 	workbenchCloseWithdrawnNotice,
@@ -277,6 +278,7 @@ export function useWorkbenchAuthorityNotice(
 	const reportingAuthority = React.useMemo<Required<WorkbenchAuthority>>(
 		() => ({
 			minimumSplitPercent: authority.minimumSplitPercent,
+			childTerminalActions: authority.childTerminalActions,
 			acknowledgeAgentCompletion: authority.acknowledgeAgentCompletion,
 			agentCatalog: authority.agentCatalog,
 			agentConfirmations: authority.agentConfirmations,
@@ -377,6 +379,12 @@ export function useWorkbenchAuthorityNotice(
 				setNotice(null);
 				const result = await authority.create(context, creation);
 				setNotice(workbenchCreationFailureNotice(creation, result));
+				return result;
+			},
+			createChildTerminal: async (context, creation) => {
+				setNotice(null);
+				const result = await authority.createChildTerminal(context, creation);
+				setNotice(workbenchChildTerminalFailureNotice(result));
 				return result;
 			},
 			createPanelTerminal: async (context, creation) => {

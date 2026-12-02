@@ -137,6 +137,34 @@ function tabFacts(snapshot: WorkbenchSnapshot, terminalContextId: string, tabId:
 	return JSON.stringify(findTab(snapshot, terminalContextId, tabId)) ?? '';
 }
 
+type ServerPanelNode = NonNullable<ReturnType<typeof findTab>>['root'];
+
+function findPanelNode(node: ServerPanelNode, panelId: string): ServerPanelNode | undefined {
+	if (node.kind === 'panel') return node.panelId === panelId ? node : undefined;
+	for (const child of node.children) {
+		const found = findPanelNode(child.node, panelId);
+		if (found !== undefined) return found;
+	}
+	return undefined;
+}
+
+/** A child close ends one child terminal, so only that child changing concerns its question. */
+function childFacts(
+	snapshot: WorkbenchSnapshot,
+	terminalContextId: string,
+	tabId: string,
+	panelId: string,
+	presentationId: string,
+): string {
+	const root = findTab(snapshot, terminalContextId, tabId)?.root;
+	const panel = root === undefined ? undefined : findPanelNode(root, panelId);
+	const child =
+		panel?.kind === 'panel'
+			? panel.childPresentations.find((candidate) => candidate.presentationId === presentationId)
+			: undefined;
+	return JSON.stringify(child) ?? '';
+}
+
 /** What a person confirming this close was told. Anything else changing does not concern them. */
 function closureFacts(closure: WorkbenchAuthorityClosure, snapshot: WorkbenchSnapshot): string {
 	switch (closure.type) {
@@ -159,7 +187,15 @@ function closureFacts(closure: WorkbenchAuthorityClosure, snapshot: WorkbenchSna
 			);
 		case 'panel-close':
 		case 'panel-close-if-idle':
-			return tabFacts(snapshot, closure.terminalContextId, closure.tabId);
+			return closure.presentationId === undefined
+				? tabFacts(snapshot, closure.terminalContextId, closure.tabId)
+				: childFacts(
+						snapshot,
+						closure.terminalContextId,
+						closure.tabId,
+						closure.panelId,
+						closure.presentationId,
+					);
 	}
 }
 
@@ -671,31 +707,40 @@ async function closePanel(
 	>,
 	follow: TabCloseFollow,
 ): Promise<ActionResult<void>> {
-	const { panelId, tabId, terminalContextId } = closure;
+	const { panelId, presentationId, tabId, terminalContextId } = closure;
 	const factsOf = (snapshot: WorkbenchSnapshot): string => closureFacts(closure, snapshot);
+	const target = {
+		panelId,
+		tabId,
+		terminalContextId,
+		...(presentationId === undefined ? {} : { presentationId }),
+	};
 	const submission =
 		closure.type === 'panel-close-if-idle'
 			? await submitShownClose(
 					session,
 					context,
-					readServerWorkbenchAction({
-						kind: 'panel.close-if-idle',
-						panelId,
-						tabId,
-						terminalContextId,
-					}),
+					readServerWorkbenchAction({ kind: 'panel.close-if-idle', ...target }),
 					factsOf,
 				)
 			: await submitClose(
 					session,
 					context,
-					readServerWorkbenchAction({ kind: 'panel.close', panelId, tabId, terminalContextId }),
+					readServerWorkbenchAction({ kind: 'panel.close', ...target }),
 					factsOf,
 					factsOf(session.snapshot),
 				);
 	if (submission.kind === 'ended') return submission.result;
 	const { decidedFrom, outcome } = submission;
 	if (outcome.kind !== 'panel-close-accepted') return refused(outcome);
+	// One child terminal leaves its Panel in place, so nothing is hidden while it closes.
+	if (presentationId !== undefined) {
+		return await observeClose(
+			session,
+			outcome.closeRequestId,
+			performance.now() + OBSERVATION_BUDGET_MILLISECONDS,
+		);
+	}
 	// The Server decided at this snapshot's revision, so its Tab held exactly these Panels.
 	if (findTab(decidedFrom, terminalContextId, tabId)?.root.kind === 'panel') {
 		// The last Panel is its whole Tab, so its close follows as the close of that Tab.
@@ -849,6 +894,7 @@ function tabKey(terminalContextId: string, tabId: string): string {
 export function createServerWorkbenchClose(
 	session: CloseSession,
 	leave: ServerLeave = NO_LEAVE,
+	childTerminalActions = false,
 ): Pick<WorkbenchAuthority, 'close' | 'watchClose'> {
 	const unsettledTabCloses = new Map<string, UnsettledTabClose>();
 	const follow: TabCloseFollow = {
@@ -891,6 +937,9 @@ export function createServerWorkbenchClose(
 					return closeTabs(session, closeContext(context), closure, follow);
 				case 'panel-close':
 				case 'panel-close-if-idle':
+					if (closure.presentationId !== undefined && !childTerminalActions) {
+						return Promise.resolve({ kind: 'unsupported' });
+					}
 					return closePanel(session, closeContext(context), closure, follow);
 			}
 		},

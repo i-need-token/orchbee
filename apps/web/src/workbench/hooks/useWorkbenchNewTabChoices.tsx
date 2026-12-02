@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, workbenchTabMessages } from '@orchbee/i18n';
 import type { TabStripNewTabChoice, TabStripNewTabSection } from '@orchbee/tab-strip';
 import type {
@@ -8,13 +9,34 @@ import * as React from 'react';
 
 import { AgentProviderMark } from '../../agent-provider-mark';
 import { projectWorkbenchAgentLaunchChoices } from '../components/workbench-agent-start-dialog/model/projectWorkbenchAgentLaunchChoices';
+import type { WorkbenchActionMenuGroup } from '../types/workbench-action-menu';
 import type { WorkbenchAgentCatalogSource } from '../types/workbench-agent-start';
 import type { WorkbenchLaunchProfiles } from '../types/workbench-authority';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 
+interface WorkbenchNewTabChoices {
+	/**
+	 * The same choices for a new child terminal of a Panel, as the bottom bar's +, the title row's
+	 * Child terminal and the Panel menu's New child terminal list them; absent where the New Tab
+	 * button offers no menu.
+	 */
+	readonly childTerminalChoices: (
+		panelId: string,
+	) => readonly WorkbenchActionMenuGroup[] | undefined;
+	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
+}
+
 interface UseWorkbenchNewTabChoicesOptions {
+	readonly childTerminalActions: boolean;
 	/** Absent where no Server publishes the Session's Agent catalog. */
 	readonly agentCatalog: WorkbenchAgentCatalogSource | undefined;
+	/** Creates a child terminal of a Panel with a profile or an Agent, as `workbench.panel.child-terminal.create` does. */
+	readonly createChildTerminal: (
+		panelId: string,
+		launch:
+			| { readonly profile: UserLaunchProfile }
+			| { readonly agentStart: WorkbenchAgentStartProvider },
+	) => void;
 	readonly createTab: (profile: UserLaunchProfile) => void;
 	readonly inWorkspace: boolean;
 	readonly launchProfiles: WorkbenchLaunchProfiles | undefined;
@@ -31,11 +53,13 @@ interface UseWorkbenchNewTabChoicesOptions {
  */
 export function useWorkbenchNewTabChoices({
 	agentCatalog,
+	childTerminalActions,
+	createChildTerminal,
 	createTab,
 	inWorkspace,
 	launchProfiles,
 	startAgentInNewTab,
-}: UseWorkbenchNewTabChoicesOptions): readonly TabStripNewTabSection[] | undefined {
+}: UseWorkbenchNewTabChoicesOptions): WorkbenchNewTabChoices {
 	const intl = useOrchbeeIntl();
 	const markPrefix = React.useId();
 	const readProfiles = () => launchProfiles?.getSnapshot();
@@ -50,54 +74,111 @@ export function useWorkbenchNewTabChoices({
 		readAgents,
 		readAgents,
 	);
-	return React.useMemo(() => {
-		if (profileCatalog === undefined || !inWorkspace) return undefined;
-		const { defaultProfileId, profiles } = profileCatalog;
-		const profileChoices = [
-			...profiles.filter((profile) => profile.id === defaultProfileId),
-			...profiles.filter((profile) => profile.id !== defaultProfileId),
-		].map(
-			(profile): TabStripNewTabChoice => ({
-				icon: 'terminal',
-				id: profile.id,
-				// Settings lists an unnamed profile by what it runs, and so does this menu.
-				label:
-					profile.name ??
-					intl.formatMessage(
-						profile.command.kind === 'system-shell'
-							? workbenchTabMessages.newTabProfileSystemShell
-							: workbenchTabMessages.newTabProfileCustomExecutable,
-					),
-				...(profile.id === defaultProfileId
-					? { note: intl.formatMessage(workbenchTabMessages.newTabProfileDefault) }
-					: {}),
-				select: () => createTab(profile),
-			}),
-		);
-		const sections: TabStripNewTabSection[] = [{ choices: profileChoices, id: 'profiles' }];
-		if (agents?.startable !== true) return sections;
-		const productNames = new Map(
-			agents.agents.map((entry) => [entry.providerId, entry.productName] as const),
-		);
-		const agentChoices = projectWorkbenchAgentLaunchChoices(agents).map(
-			(providerId): TabStripNewTabChoice => ({
-				icon: 'agent',
-				id: `agent:${providerId}`,
-				label: productNames.get(providerId) ?? providerId,
-				leadingMark: (
-					<AgentProviderMark
-						gradientPrefix={`${markPrefix}-${providerId}`}
-						providerId={providerId}
-					/>
+	const newTabSections = React.useMemo(
+		() =>
+			buildNewTabSections(
+				{ agents, inWorkspace, intl, markPrefix, profileCatalog },
+				createTab,
+				startAgentInNewTab,
+			),
+		[agents, createTab, inWorkspace, intl, markPrefix, profileCatalog, startAgentInNewTab],
+	);
+	const createChild = useMemoizedFn(createChildTerminal);
+	// A new identity whenever the Agents or launch profiles change, so the memoized Panels that list
+	// these choices draw them again.
+	const childTerminalChoices = React.useMemo(
+		() =>
+			(panelId: string): readonly WorkbenchActionMenuGroup[] | undefined =>
+				buildNewTabSections(
+					{
+						agents: childTerminalActions ? agents : null,
+						inWorkspace,
+						intl,
+						markPrefix,
+						profileCatalog,
+					},
+					(profile) => createChild(panelId, { profile }),
+					(agentStart) => createChild(panelId, { agentStart }),
+				)?.map(
+					(section): WorkbenchActionMenuGroup => ({
+						commands: section.choices.map((choice) => ({
+							icon: choice.icon,
+							id: choice.id,
+							kind: 'command',
+							label: choice.label,
+							...(choice.leadingMark === undefined ? {} : { leadingMark: choice.leadingMark }),
+							onSelect: choice.select,
+							detail: choice.note,
+						})),
+						id: section.id,
+						label: section.label,
+					}),
 				),
-				select: () => startAgentInNewTab(providerId),
-			}),
-		);
-		sections.push({
-			choices: agentChoices,
-			id: 'agents',
-			label: intl.formatMessage(workbenchTabMessages.newTabAgentsHeading),
-		});
-		return sections;
-	}, [agents, createTab, inWorkspace, intl, markPrefix, profileCatalog, startAgentInNewTab]);
+		[agents, childTerminalActions, createChild, inWorkspace, intl, markPrefix, profileCatalog],
+	);
+	return React.useMemo(
+		() => ({ childTerminalChoices, newTabSections }),
+		[childTerminalChoices, newTabSections],
+	);
+}
+
+interface NewTabChoiceSources {
+	readonly agents: ReturnType<WorkbenchAgentCatalogSource['getSnapshot']> | null;
+	readonly inWorkspace: boolean;
+	readonly intl: ReturnType<typeof useOrchbeeIntl>;
+	readonly markPrefix: string;
+	readonly profileCatalog: ReturnType<WorkbenchLaunchProfiles['getSnapshot']> | undefined;
+}
+
+/** The New Tab menu's sections, each choice starting what `chooseProfile` or `chooseAgent` starts. */
+function buildNewTabSections(
+	{ agents, inWorkspace, intl, markPrefix, profileCatalog }: NewTabChoiceSources,
+	chooseProfile: (profile: UserLaunchProfile) => void,
+	chooseAgent: (providerId: WorkbenchAgentStartProvider) => void,
+): TabStripNewTabSection[] | undefined {
+	if (profileCatalog === undefined || !inWorkspace) return undefined;
+	const { defaultProfileId, profiles } = profileCatalog;
+	const profileChoices = [
+		...profiles.filter((profile) => profile.id === defaultProfileId),
+		...profiles.filter((profile) => profile.id !== defaultProfileId),
+	].map(
+		(profile): TabStripNewTabChoice => ({
+			icon: 'terminal',
+			id: profile.id,
+			// Settings lists an unnamed profile by what it runs, and so does this menu.
+			label:
+				profile.name ??
+				intl.formatMessage(
+					profile.command.kind === 'system-shell'
+						? workbenchTabMessages.newTabProfileSystemShell
+						: workbenchTabMessages.newTabProfileCustomExecutable,
+				),
+			...(profile.id === defaultProfileId
+				? { note: intl.formatMessage(workbenchTabMessages.newTabProfileDefault) }
+				: {}),
+			select: () => chooseProfile(profile),
+		}),
+	);
+	const sections: TabStripNewTabSection[] = [{ choices: profileChoices, id: 'profiles' }];
+	if (agents?.startable !== true) return sections;
+	const productNames = new Map(
+		agents.agents.map((entry) => [entry.providerId, entry.productName] as const),
+	);
+	const agentChoices = projectWorkbenchAgentLaunchChoices(agents).map(
+		(providerId): TabStripNewTabChoice => ({
+			icon: 'agent',
+			id: `agent:${providerId}`,
+			label: productNames.get(providerId) ?? providerId,
+			leadingMark: (
+				<AgentProviderMark gradientPrefix={`${markPrefix}-${providerId}`} providerId={providerId} />
+			),
+			select: () => chooseAgent(providerId),
+		}),
+	);
+	sections.push({
+		choices: agentChoices,
+		id: 'agents',
+		label: intl.formatMessage(workbenchTabMessages.newTabAgentsHeading),
+	});
+	return sections;
 }

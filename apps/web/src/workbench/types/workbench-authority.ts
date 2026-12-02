@@ -206,8 +206,23 @@ export interface WorkbenchAuthorityPanelTerminalCreation extends WorkbenchAuthor
 	readonly panelId: string;
 }
 
+/** A child terminal added to a Panel, after its main terminal and every child it already holds. */
+export interface WorkbenchAuthorityChildTerminalCreation extends WorkbenchAuthorityTabTarget {
+	/** The Agent the new terminal runs first; the Server delivers the start, and this Client types nothing. */
+	readonly agentStart?: WorkbenchAgentStartProvider | undefined;
+	/** Where the terminal starts. Without one, the authority chooses as it does for any new terminal. */
+	readonly cwd?: string | undefined;
+	/** The Panel that holds the new child terminal. */
+	readonly panelId: string;
+	/**
+	 * Starts the terminal with this saved launch profile instead of the default, as a new Tab does. One
+	 * no longer saved as shown settles `blocked` with `launch-profile-unavailable` and creates nothing.
+	 */
+	readonly profile?: UserLaunchProfile | undefined;
+}
+
 export interface WorkbenchAuthorityPanelTerminalReceipt extends WorkbenchAuthorityTabTarget {
-	/** The new Panel of the split. */
+	/** The new Panel of a split, or the Panel that holds a new child terminal. */
 	readonly panelId: string;
 	readonly presentationId: string;
 	/** False when the terminal is still starting, failed, or may not have started. */
@@ -240,20 +255,23 @@ export type WorkbenchAuthorityClosure =
 	  }
 	/**
 	 * Settles when the authority accepts it, and the Panel leaves with a later publication. A Tab's
-	 * last Panel takes the Tab with it, and that close settles as a Tab's close does.
+	 * last Panel takes the Tab with it, and that close settles as a Tab's close does. With
+	 * `presentationId`, only that child terminal leaves; the Panel and its Tab stay.
 	 */
 	| {
 			readonly type: 'panel-close';
 			readonly terminalContextId: string;
 			readonly tabId: string;
 			readonly panelId: string;
+			readonly presentationId?: string | undefined;
 	  }
-	/** As `panel-close`, only if the Panel runs nothing; otherwise as `tabs-close-if-idle` refuses. */
+	/** As `panel-close`, only if what it closes runs nothing; otherwise as `tabs-close-if-idle` refuses. */
 	| {
 			readonly type: 'panel-close-if-idle';
 			readonly terminalContextId: string;
 			readonly tabId: string;
 			readonly panelId: string;
+			readonly presentationId?: string | undefined;
 	  };
 
 /** What an authority takes from the Action asking it: cancellation, and the commit point to mark. */
@@ -324,6 +342,8 @@ export interface WorkbenchHeldRestores {
  * never repeats a change whose outcome is unknown.
  */
 export interface WorkbenchAuthority {
+	/** Whether this Server accepts an Agent start on a child target and a close of one child. */
+	readonly childTerminalActions?: boolean | undefined;
 	/** The smallest share either side of a split can hold, out of 100. */
 	readonly minimumSplitPercent: number;
 	/**
@@ -361,6 +381,14 @@ export interface WorkbenchAuthority {
 		context: WorkbenchAuthorityContext,
 		creation: WorkbenchAuthorityCreation,
 	): Promise<ActionResult<WorkbenchProjectCreationReceipt>>;
+	/**
+	 * Settles `blocked` with `panel-full` when the Panel already holds every child terminal it can.
+	 * A completed creation without a receipt exists, but this Client can no longer read it.
+	 */
+	createChildTerminal(
+		context: WorkbenchAuthorityContext,
+		creation: WorkbenchAuthorityChildTerminalCreation,
+	): Promise<ActionResult<WorkbenchAuthorityPanelTerminalReceipt>>;
 	/** A completed creation without a receipt exists, but this Client can no longer read it. */
 	createPanelTerminal(
 		context: WorkbenchAuthorityContext,

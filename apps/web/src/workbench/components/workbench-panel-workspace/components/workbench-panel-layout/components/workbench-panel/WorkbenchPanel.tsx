@@ -5,7 +5,7 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-worksp
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
 import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/resolveWorkbenchFocusTarget';
-import { WorkbenchChildTerminalStrip } from './components/workbench-child-terminal-strip/WorkbenchChildTerminalStrip';
+import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
 import { WorkbenchPanelDropPlaceholder } from './components/workbench-panel-drop-placeholder/WorkbenchPanelDropPlaceholder';
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
@@ -33,7 +33,8 @@ export function WorkbenchPanel({
 	view,
 }: WorkbenchPanelProps): React.ReactNode {
 	const displayedTerminal = getDisplayedTerminal(panel);
-	const showHeader = view.panelCount > 1 || panel.activeChildPresentationId !== null;
+	// A lone Panel needs no header: its bottom bar names a shown child terminal and leads back.
+	const showHeader = view.panelCount > 1;
 	const isDropPlaceholder = view.panelDrag.draggingPanelId === panel.id;
 	const isInactive =
 		view.panelCount > 1 && view.activeTab !== null && view.activeTab.focusedPanelId !== panel.id;
@@ -78,9 +79,7 @@ export function WorkbenchPanel({
 				terminalSurface={terminalSurface}
 				view={view}
 			/>
-			{panel.childPresentations.length > 0 && (
-				<WorkbenchChildTerminalStrip panel={panel} view={view} />
-			)}
+			{panel.childPresentations.length > 0 && <WorkbenchPanelBottomBar panel={panel} view={view} />}
 			{isInactive && <WorkbenchPanelFocusScrim />}
 			{view.panelVisualSelection !== null && visualSelectionTarget !== undefined && (
 				<WorkbenchPanelVisualSelectionTarget

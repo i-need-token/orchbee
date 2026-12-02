@@ -12,10 +12,7 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 import type { ProjectWorkspaceState, WorkbenchProject } from '../../../../../project-workspace';
 import type { WorkbenchMachineMark } from '../../../../types/workbench-other-machines';
 import type { WorkbenchAgentNavigationInput } from '../../../../model/project-workbench-agent-overview';
-import type {
-	WorkbenchAgentConfirmationChooseInput,
-	WorkbenchPanelTargetInput,
-} from '../../../../actions/workbench-action-ids';
+import type { WorkbenchAgentRowMenuHandlers } from '../../../../utils/workbench-agent-row-menu';
 
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../model/workbench-terminal-location-activation';
 import { WorkbenchActionContextMenuContent } from '../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
@@ -81,9 +78,7 @@ interface ProjectNavigationItemProps {
 	readonly acknowledgeAgentCompletion?:
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
-	readonly chooseAgentConfirmation: (input: WorkbenchAgentConfirmationChooseInput) => void;
-	readonly closeAgentPanel: (input: WorkbenchPanelTargetInput) => void;
-	readonly renameAgentPanel: (input: WorkbenchPanelTargetInput) => void;
+	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly project: WorkbenchProject | null;
 	readonly projectWorktreeRows: (sourceWorkspaceId: string | null) => ProjectWorktreeRows;
 	/**
@@ -97,6 +92,7 @@ interface ProjectNavigationItemProps {
 	readonly showWorkspaceRename: (workspaceId: string) => void;
 	readonly toggleProjectExpansion: (projectId: string) => void;
 	readonly toggleRecentsExpansion: () => void;
+	readonly toggleMainAgentRow: (panelId: string) => void;
 	readonly toggleWorkspaceAgents: (workspaceId: string) => void;
 	readonly workspaceAgentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
@@ -145,11 +141,9 @@ export function ProjectNavigationItem({
 	otherRows,
 	heldWorkspaceId,
 	acknowledgeAgentCompletion,
-	chooseAgentConfirmation,
-	closeAgentPanel,
+	menuHandlers,
 	messages,
 	navigateAgent,
-	renameAgentPanel,
 	project,
 	projectWorktreeRows,
 	refreshWorktrees,
@@ -159,6 +153,7 @@ export function ProjectNavigationItem({
 	showWorkspaceRename,
 	toggleProjectExpansion,
 	toggleRecentsExpansion,
+	toggleMainAgentRow,
 	toggleWorkspaceAgents,
 	workspaceAgentOverviews,
 	agentMenu,
@@ -383,9 +378,7 @@ export function ProjectNavigationItem({
 							messages={messages}
 							navigateAgent={navigateAgent}
 							acknowledgeAgentCompletion={acknowledgeAgentCompletion}
-							chooseAgentConfirmation={chooseAgentConfirmation}
-							closeAgentPanel={closeAgentPanel}
-							renameAgentPanel={renameAgentPanel}
+							menuHandlers={menuHandlers}
 							onPointerDown={(event) =>
 								onEntryPointerDown({ id: workspace.id, kind: 'workspace' }, event)
 							}
@@ -394,6 +387,7 @@ export function ProjectNavigationItem({
 							showWorkspaceProjectCreation={showWorkspaceProjectCreation}
 							showWorkspaceRename={showWorkspaceRename}
 							state={state}
+							toggleMainAgentRow={toggleMainAgentRow}
 							toggleWorkspaceAgents={toggleWorkspaceAgents}
 							workspace={workspace}
 							worktrees={worktreeMenu(workspace.id)}

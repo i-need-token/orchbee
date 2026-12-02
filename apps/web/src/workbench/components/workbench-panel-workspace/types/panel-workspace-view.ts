@@ -7,6 +7,11 @@ import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/Workbenc
 import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
 import type { WorkbenchPanelTerminalFileOpener } from '../../../types/workbench-terminal-surface';
 import type {
+	WorkbenchActionMenuChoice,
+	WorkbenchActionMenuEntry,
+	WorkbenchActionMenuGroup,
+} from '../../../types/workbench-action-menu';
+import type {
 	PanelLayoutNode,
 	PanelSplitDirection,
 	PanelWorkspaceState,
@@ -44,17 +49,55 @@ export interface PanelWorkspaceMessages {
 	readonly closeLastPanel: string;
 	readonly closeTab: (tab: string) => string;
 	readonly closeTitle: string;
+	/** A child item's close button in the bottom bar. */
+	readonly closeChildTerminal: (name: string) => string;
 	readonly closeWarning: (impact: TerminalCloseImpact) => string;
 	readonly maximize: string;
 	readonly more: string;
 	readonly restore: string;
-	readonly returnToPrimary: string;
+	/** The bottom bar's + and the Panel menu's New child terminal. */
+	readonly newChildTerminal: string;
+	/** Why a Panel with sixteen child terminals takes no more. */
+	readonly panelFull: string;
+	/** The bottom bar's +N item and what it is named. */
+	readonly overflow: (count: number) => string;
+	readonly overflowLabel: (count: number) => string;
+	/** A split Panel's header while it shows a child terminal: `Main name › Child name`. */
+	readonly shownChildTitle: (main: string, child: string) => string;
+	readonly unread: string;
 	readonly splitBelow: string;
 	readonly splitRight: string;
 	readonly visualSelectionFocusLabel: string;
 	readonly visualSelectionFocusTarget: (label: string) => string;
 	readonly visualSelectionSwapLabel: string;
 	readonly visualSelectionSwapTarget: (label: string) => string;
+}
+
+type WorkbenchTerminalMenuEntry = WorkbenchActionMenuChoice | WorkbenchActionMenuEntry;
+
+/** Builds the menu of the Sidebar row that stands for a terminal of the active Tab. */
+export type WorkbenchTerminalMenuBuilder = (
+	target: WorkbenchTerminalMenuTarget,
+) => readonly WorkbenchTerminalMenuEntry[];
+
+/** Closes one child terminal of a Panel, asking first when it runs something. */
+export type WorkbenchChildTerminalClose = (
+	target: Pick<
+		WorkbenchTerminalMenuTarget,
+		'panelId' | 'presentationId' | 'tabId' | 'terminalContextId'
+	>,
+) => void;
+
+/** The terminal a bottom bar item stands for, whose Sidebar row's menu the item opens. */
+export interface WorkbenchTerminalMenuTarget {
+	readonly panelId: string;
+	readonly presentationId: TerminalPresentationId;
+	/** Whether it is the Panel's main terminal. */
+	readonly primary: boolean;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+	/** Its name by the Tab's terminal-title function. */
+	readonly title: string;
 }
 
 /** A close question as the TUI composes it: the terminal it shows, its Tab, and what it ends. */
@@ -89,8 +132,21 @@ export interface WorkbenchPanelWorkspaceView {
 		source?: ActionInvocationSource,
 	) => void;
 	readonly activeTab: TabPanelWorkspace | null;
+	/**
+	 * The new-Tab menu's choices for a new child terminal of a Panel; absent where the New Tab button
+	 * offers no menu, which leaves the bottom bar's + and the Panel menu's row out.
+	 */
+	readonly childTerminalChoices: (
+		panelId: string,
+	) => readonly WorkbenchActionMenuGroup[] | undefined;
 	readonly cancelPanelVisualSelection: (restoreSourceFocus: boolean) => void;
 	readonly cancelClose: () => void;
+	/** Whether the Server closes one child terminal, which gives child items their close button. */
+	readonly canCloseChildTerminal: boolean;
+	/** Closes one child terminal of a Panel of the active Tab, as its bottom bar item's close button. */
+	readonly closeChildTerminal: (panelId: string, presentationId: TerminalPresentationId) => void;
+	/** Gives the keyboard back to the focused Panel's shown terminal. */
+	readonly requestTerminalFocus: () => void;
 	readonly closeActiveTerminal: (panelId: string, source?: ActionInvocationSource) => void;
 	readonly renamePanel: (panelId: string, source?: ActionInvocationSource) => void;
 	readonly confirmClose: () => void;
@@ -135,10 +191,17 @@ export interface WorkbenchPanelWorkspaceView {
 	) => string | null;
 	readonly startPanelDrag: (panelId: string, event: ReactPointerEvent<HTMLElement>) => void;
 	readonly state: PanelWorkspaceState;
+	/** The menu of the Sidebar row a bottom bar item stands for; empty opens none. */
+	readonly terminalMenuEntries: (
+		panelId: string,
+		presentationId: TerminalPresentationId,
+	) => readonly WorkbenchTerminalMenuEntry[];
 	/** Where the File Bar's files and folders drop on terminals; absent where it is not offered. */
 	readonly terminalPathDrops?: WorkbenchTerminalPathDrops | undefined;
 	/** Where Find in Files reads a focused terminal's selected text; absent where it is not offered. */
 	readonly terminalSelections?: WorkbenchTerminalSelections | undefined;
 	readonly togglePanelMaximization: (panelId: string, source?: ActionInvocationSource) => void;
+	/** The terminals whose Agent has output nobody has seen, which the bottom bar marks. */
+	readonly unreadPresentationIds: ReadonlySet<string>;
 	readonly workspaceReference: RefObject<HTMLDivElement | null>;
 }

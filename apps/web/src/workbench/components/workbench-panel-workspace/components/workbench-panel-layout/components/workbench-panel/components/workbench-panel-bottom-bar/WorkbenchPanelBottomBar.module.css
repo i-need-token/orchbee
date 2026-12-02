@@ -1,0 +1,155 @@
+/* The bar never scrolls: its items share the width left of +, which follows the last item. */
+.root {
+	box-sizing: border-box;
+	display: flex;
+	height: var(--ob-comp-workbench-child-terminal-strip-height);
+	min-height: var(--ob-comp-workbench-child-terminal-strip-height);
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	overflow: hidden;
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	padding-inline: var(--ob-ref-space-1-5);
+}
+
+/* The items' row, which the bar sizes from its own width less +, so + follows the last item. */
+.items {
+	display: flex;
+	min-width: 0;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	overflow: hidden;
+}
+
+/* One terminal: its glyph, its name, which truncates, and the unread dot. The selected item takes
+   the current fill, as a Sidebar row does. */
+.item {
+	position: relative;
+	box-sizing: border-box;
+	display: inline-flex;
+	width: var(--ob-comp-workbench-panel-bottom-bar-item-inline-size);
+	height: var(--ob-ref-size-control-sm);
+	min-width: 0;
+	flex: none;
+	align-items: center;
+	justify-content: flex-start;
+	gap: var(--ob-ref-space-1);
+	margin: 0;
+	padding-inline: var(--ob-ref-space-1);
+	overflow: hidden;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	cursor: default;
+	font: var(--ob-sys-typography-label-sm);
+	transition:
+		background-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.item:hover,
+.item[data-popup-open] {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.item[data-selected] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.item[data-selected]:hover {
+	background: var(--ob-sys-color-surface-selected-hover);
+}
+
+.item:active {
+	background: var(--ob-sys-color-surface-pressed);
+}
+
+.item:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+.item[data-overflow] {
+	width: var(--ob-ref-size-control-lg);
+	justify-content: center;
+	padding-inline: 0;
+}
+
+.glyph,
+.menuGlyph {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+}
+
+/* The glyph alone centers in a narrow item. */
+.item:not(:has(.name)) {
+	justify-content: center;
+	gap: var(--ob-ref-space-0-5);
+	padding-inline: 0;
+}
+
+.name {
+	min-width: 0;
+	flex: 0 1 auto;
+	padding-block: var(--ob-ref-space-1);
+	overflow: hidden;
+	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
+}
+
+.item[data-selected] .name {
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
+.dot {
+	flex: none;
+	width: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-status-unread);
+}
+
+/* A thin divider after the main item, as tall as a glyph. */
+.divider {
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-size-icon-xs);
+	flex: none;
+	background: var(--ob-sys-color-border-default);
+}
+
+.overflow {
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+/* A child item with room for its close button: the item keeps the cell's width and leaves the
+   button its inline end, where it shows on hover, focus and the selected item. */
+.cell {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+}
+
+.cell .item {
+	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-0-5));
+}
+
+.close {
+	position: absolute;
+	inset-inline-end: var(--ob-ref-space-0-5);
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+@media (hover: hover) {
+	.cell:not(:hover, :focus-within, [data-selected]) .close {
+		opacity: 0;
+	}
+}

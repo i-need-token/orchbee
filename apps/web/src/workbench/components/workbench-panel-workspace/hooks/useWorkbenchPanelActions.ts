@@ -413,7 +413,7 @@ export function useWorkbenchPanelActions({
 					},
 					id: PANEL_ACTION_IDS.showPrimaryTerminal,
 					input: panelTargetInput,
-					title: workbenchMessages.panelReturnToPrimary,
+					title: workbenchMessages.panelShowMainTerminal,
 				}),
 			),
 			typedRuntime.register(

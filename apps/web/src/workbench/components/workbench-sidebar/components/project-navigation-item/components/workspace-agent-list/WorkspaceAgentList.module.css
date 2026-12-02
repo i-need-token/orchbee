@@ -18,8 +18,8 @@
 	position: relative;
 	display: grid;
 	grid-template-columns: var(--ob-ref-size-icon-sm) minmax(0, 1fr) auto;
+	grid-template-rows: var(--ob-ref-size-control-sm);
 	column-gap: var(--ob-ref-space-1-5);
-	height: var(--ob-ref-size-control-sm);
 	padding: 0 var(--ob-ref-space-2) 0
 		calc(
 			var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5) -
@@ -50,6 +50,32 @@
 
 .row[data-last]::before {
 	inset-block-end: var(--ob-ref-space-0-5);
+}
+
+/* A sub-Agent row sits one level deeper than its main Agent row: its glyph starts at the main
+   row's title. */
+.row[data-level='sub-agent'] {
+	padding-inline-start: calc(
+		var(--ob-ref-space-2) + (var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5)) * 2 -
+			var(--ob-ref-space-0-5)
+	);
+}
+
+/* A folded main Agent row lists its sub-Agents' states on a further 12 px line under its title,
+   wrapping as the width needs, 4 px clear of the row's end. */
+.row[data-status-line] {
+	grid-template-rows: var(--ob-ref-size-control-sm) auto;
+	padding-block-end: var(--ob-ref-space-1);
+}
+
+.statusLine {
+	position: relative;
+	z-index: var(--ob-ref-layer-raised);
+	display: flex;
+	min-width: 0;
+	grid-column: 2 / -1;
+	grid-row: 2;
+	margin-block-start: calc(var(--ob-ref-space-1) * -1);
 }
 
 /* The current Agent's stretch of the guide in the selection accent: 2 px over the 1 px guide,
@@ -126,9 +152,92 @@
 	align-items: center;
 }
 
-.glyph {
+.glyph,
+.lead {
 	grid-column: 1;
+	grid-row: 1;
 	justify-content: center;
+}
+
+.text {
+	grid-row: 1;
+}
+
+/* A main Agent row with sub-Agents shows its fold arrow in its glyph's place under the pointer or
+   focus, as a Workspace shows its chevron in its folder's place; touch, which has no pointer
+   presence, always shows the arrow. */
+.lead {
+	position: relative;
+	z-index: var(--ob-ref-layer-raised);
+	display: flex;
+	align-items: center;
+}
+
+.fold {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-start: 50%;
+	display: inline-flex;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-icon-secondary);
+	cursor: default;
+	translate: -50% -50%;
+	visibility: hidden;
+}
+
+.row:is(:hover, [data-popup-open], :has(:focus-visible)) .fold {
+	visibility: visible;
+}
+
+.row:is(:hover, [data-popup-open], :has(:focus-visible)) .lead > .glyph {
+	visibility: hidden;
+}
+
+.fold:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
+}
+
+.fold:active {
+	background: var(--ob-sys-color-surface-pressed);
+}
+
+.fold:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+/* The arrow turns about its ink's center (G20), as the Workspace chevron does. */
+.foldIcon {
+	display: inline-flex;
+	transform-origin: calc(100% * 8.75 / 16) 50%;
+	transition: transform var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.foldIcon[data-open] {
+	transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.foldIcon {
+		transition: none;
+	}
+}
+
+:global([data-workbench-touch]) .fold {
+	visibility: visible;
+}
+
+:global([data-workbench-touch]) .lead > .glyph {
+	visibility: hidden;
 }
 
 .text {
@@ -174,6 +283,7 @@
 .end {
 	display: flex;
 	grid-column: 3;
+	grid-row: 1;
 	align-items: stretch;
 	gap: var(--ob-ref-space-1-5);
 }
@@ -204,7 +314,11 @@
 
 /* Touch sizes (D18): an Agent row is a 44 px row. */
 :global([data-workbench-touch]) .row {
-	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	grid-template-rows: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+}
+
+:global([data-workbench-touch]) .row[data-status-line] {
+	grid-template-rows: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2)) auto;
 }
 
 /* A touch Workspace row is 12 px taller at each end. */

@@ -170,6 +170,8 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 * handshake answer lists `agent-completion-acknowledge`.
 	 */
 	readonly agentCompletionAcknowledgement?: boolean | undefined;
+	/** The Session negotiated Agent starts and scoped closes for child terminals. */
+	readonly childTerminalActions?: boolean | undefined;
 	/**
 	 * Whether the Session's Server answers Agent confirmations, as its handshake answer lists
 	 * `agent-confirmation`. Without it, the window neither reads nor changes them.
@@ -193,6 +195,7 @@ export interface CreateServerWorkbenchRuntimeOptions {
  */
 export function createServerWorkbenchRuntime({
 	agentCompletionAcknowledgement = false,
+	childTerminalActions = false,
 	agentConfirmations = false,
 	agentObservations,
 	applicationLocaleSource,
@@ -358,6 +361,7 @@ export function createServerWorkbenchRuntime({
 		? new ServerAgentConfirmations(connection, session)
 		: undefined;
 	const authority = createServerWorkbenchAuthority({
+		childTerminalActions,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,

@@ -28,7 +28,7 @@ import {
 } from '../project-workbench-agent-overview';
 
 describe('Workbench Agent overview', () => {
-	it('lists each Workspace’s Agents in topology order, and by urgency for a fold, under its most urgent state', () => {
+	it('lists each Workspace’s Panels that hold an Agent and its Agents in topology order, under its most urgent state', () => {
 		const fixture = createOverviewFixture();
 		const overview = projectWorkbenchAgentOverview(
 			agents([
@@ -44,7 +44,7 @@ describe('Workbench Agent overview', () => {
 		expect(
 			overview.map((workspace) => ({
 				agents: workspace.agents,
-				byUrgency: workspace.rowsByUrgency.map((row) => row.destination.presentationId),
+				panels: workspace.panels.map((panel) => panel.main.destination.presentationId),
 				presentations: workspace.rows.map((row) => row.destination.presentationId),
 				state: workspace.state,
 				workspaceId: workspace.workspaceId,
@@ -52,14 +52,14 @@ describe('Workbench Agent overview', () => {
 		).toEqual([
 			{
 				agents: ['claude', 'codex'],
-				byUrgency: [fixture.secondTabPresentation, fixture.firstTabPresentation],
+				panels: [fixture.firstTabPresentation, fixture.secondTabPresentation],
 				presentations: [fixture.firstTabPresentation, fixture.secondTabPresentation],
 				state: 'working',
 				workspaceId: fixture.firstWorkspaceId,
 			},
 			{
 				agents: ['codex'],
-				byUrgency: [fixture.secondWorkspacePresentation],
+				panels: [fixture.secondWorkspacePresentation],
 				presentations: [fixture.secondWorkspacePresentation],
 				state: 'blocked',
 				workspaceId: fixture.secondWorkspaceId,
@@ -92,6 +92,14 @@ describe('Workbench Agent overview', () => {
 			),
 		).toBeNull();
 		expect(resolveWorkbenchAgentNavigationTarget(input, agents([]), fixture.runtime)).toBeNull();
+		// A main Agent row whose main terminal runs no Agent opens that terminal as it is.
+		expect(
+			resolveWorkbenchAgentNavigationTarget(
+				{ ...input, terminal: true },
+				agents([]),
+				fixture.runtime,
+			),
+		).toMatchObject({ presentationId: fixture.secondTabPresentation });
 		// A notification names the incarnation it announced; a rebound terminal is not its target.
 		expect(
 			resolveWorkbenchAgentNavigationTarget(

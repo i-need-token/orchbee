@@ -12,7 +12,7 @@ import { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import type { ServerWorkbenchAction } from './ServerWorkbenchSession';
 import { DEFAULT_TERMINAL_GEOMETRY } from './workspace-launch';
 
-type ServerLaunchSelection = z.output<typeof WorkbenchLaunchSelectionSchema>;
+export type ServerLaunchSelection = z.output<typeof WorkbenchLaunchSelectionSchema>;
 
 type ServerTerminalContext = WorkbenchSnapshot['terminalContexts'][number];
 

@@ -42,6 +42,7 @@ const staticStoryAuthority: WorkbenchAuthority = {
 	change: () => Promise.resolve({ kind: 'unchanged' }),
 	close: () => Promise.resolve({ kind: 'unchanged' }),
 	create: () => Promise.resolve({ kind: 'unsupported' }),
+	createChildTerminal: () => Promise.resolve({ kind: 'unsupported' }),
 	createPanelTerminal: () => Promise.resolve({ kind: 'unsupported' }),
 	createTab: () => Promise.resolve({ kind: 'unsupported' }),
 	duplicateTabs: () => Promise.resolve({ kind: 'unsupported' }),

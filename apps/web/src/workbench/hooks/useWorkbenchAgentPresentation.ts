@@ -1,10 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import {
-	agentObservationMessages,
-	type IntlShape,
-	useOrchbeeIntl,
-	workbenchMessages,
-} from '@orchbee/i18n';
+import { agentObservationMessages, type IntlShape, useOrchbeeIntl } from '@orchbee/i18n';
 import type { TabStatusAdornment, TabStatusAdornmentKind } from '@orchbee/tab-strip';
 import * as React from 'react';
 
@@ -19,11 +14,18 @@ import type {
 	WorkbenchTerminalContext,
 } from '../model/WorkbenchProjectWorkspaceRuntime';
 import {
+	collectWorkbenchPanelWorkspaces,
 	mostUrgentWorkbenchAgentState,
 	projectWorkbenchAgentOverview,
 	type WorkbenchAgentNavigationInput,
 } from '../model/project-workbench-agent-overview';
-import { WORKBENCH_AGENT_CONFIRMATION_WAITS } from '../model/workbench-agent-confirmation-news';
+import {
+	buildWorkbenchAgentOverviewViews,
+	NO_WORKBENCH_AGENT_ROW_FOLDS,
+	reconcileWorkbenchAgentRowFolds,
+	toggleWorkbenchMainAgentRowFold,
+	toggleWorkbenchWorkspaceAgentFold,
+} from '../model/workbench-agent-overview-views';
 import type {
 	WorkbenchAgentConfirmation,
 	WorkbenchAgentConfirmations,
@@ -38,12 +40,11 @@ import type {
 import type {
 	WorkbenchAgentConfirmationOfferView,
 	WorkbenchWorkspaceAgentOverviewView,
+	WorkbenchWorkspaceAgentRowView,
 } from '../types/workbench-agent-overview';
-import { formatWorkbenchAgentLocation } from '../utils/formatWorkbenchAgentLocation';
 import {
 	formatWorkbenchAgentGroupName,
 	formatWorkbenchAgentName,
-	resolveWorkbenchAgentRowName,
 } from '../utils/workbench-agent-names';
 import {
 	formatWorkbenchAgentStatus,
@@ -75,8 +76,14 @@ interface WorkbenchAgentPresentationView {
 	 * active Tab shows, as the TUI picks its key's subject.
 	 */
 	readonly confirmationOffer: WorkbenchAgentConfirmationOfferView | null;
+	/** Each Agent's Sidebar row by Presentation ID, whose menu the bottom bar's item opens. */
+	readonly agentRows: ReadonlyMap<string, WorkbenchWorkspaceAgentRowView>;
 	/** Each reported Agent's status view by Presentation ID; a Panel header draws its displayed terminal's. */
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
+	/** Folds or unfolds one main Agent row's sub-Agent rows, by its Panel. */
+	readonly toggleMainAgentRow: (panelId: string) => void;
+	/** The terminals whose Agents have news the person has not seen. */
+	readonly unreadPresentationIds: ReadonlySet<string>;
 	readonly tabIdentityIcons: ReadonlyMap<string, React.ReactNode>;
 	readonly tabStatusAdornments: ReadonlyMap<string, Readonly<TabStatusAdornment>>;
 	/** Folds or unfolds one Workspace's Agent rows. */
@@ -87,7 +94,10 @@ interface WorkbenchAgentPresentationView {
 const NO_PANEL_TABS: readonly [] = [];
 const NO_AGENT_NAMES: ReadonlyMap<string, WorkbenchAgentNames> = new Map();
 const NO_CONFIRMATIONS: ReadonlyMap<string, WorkbenchAgentConfirmation> = new Map();
-const NO_WORKSPACE_AGENT_OVERVIEWS: readonly WorkbenchWorkspaceAgentOverviewView[] = [];
+const NO_AGENT_OVERVIEW_VIEWS: {
+	readonly rowsByPresentation: ReadonlyMap<string, WorkbenchWorkspaceAgentRowView>;
+	readonly workspaces: readonly WorkbenchWorkspaceAgentOverviewView[];
+} = { rowsByPresentation: new Map(), workspaces: [] };
 
 /** The active Tab's focused Panel's terminal: the open Workspace's current Agent, if it is one. */
 function focusedPresentationId(
@@ -236,18 +246,15 @@ export function useWorkbenchAgentPresentation({
 		projectWorkspaceRuntime.getTerminalLayoutRevision,
 		projectWorkspaceRuntime.getTerminalLayoutRevision,
 	);
-	// As in the TUI, every Workspace shows its Agents until this Client folds them, and a fold lasts
-	// while its Workspace does, through a hidden sidebar and Agents that come and go.
-	const [foldedWorkspaceIds, setFoldedWorkspaceIds] = React.useState<ReadonlySet<string>>(
-		() => new Set(),
-	);
+	// As in the TUI, every Workspace shows its Agents until this Client folds them, and a main Agent
+	// row starts folded. The folds are this Client's own and follow the Workspaces and Panels they
+	// name, through a hidden sidebar and Agents that come and go.
+	const [storedFolds, setFolds] = React.useState(NO_WORKBENCH_AGENT_ROW_FOLDS);
 	const toggleWorkspaceAgents = useMemoizedFn((workspaceId: string): void => {
-		const present = new Set(projectWorkspaceRuntime.getSnapshot().workspaces.map(({ id }) => id));
-		setFoldedWorkspaceIds((current) => {
-			const next = new Set([...current].filter((id) => present.has(id)));
-			if (!next.delete(workspaceId)) next.add(workspaceId);
-			return next;
-		});
+		setFolds((current) => toggleWorkbenchWorkspaceAgentFold(current, workspaceId));
+	});
+	const toggleMainAgentRow = useMemoizedFn((panelId: string): void => {
+		setFolds((current) => toggleWorkbenchMainAgentRowFold(current, panelId));
 	});
 	// The Tab strip skips a Tab whose mark objects keep their identity, so a Tab whose Agent facts
 	// did not change keeps the objects of the last result. A result from a render React discards
@@ -325,136 +332,64 @@ export function useWorkbenchAgentPresentation({
 		}
 		return statuses;
 	}, [intl, snapshot]);
-	const workspaceAgentOverviews = React.useMemo(() => {
-		if (terminalLayoutRevision !== projectWorkspaceRuntime.getTerminalLayoutRevision()) {
-			return NO_WORKSPACE_AGENT_OVERVIEWS;
-		}
-		const overview = projectWorkbenchAgentOverview(snapshot, projectWorkspaceRuntime);
-		// No Agents keeps one empty list, so the sidebar sees no change from a Tab switch.
-		if (overview.length === 0) return NO_WORKSPACE_AGENT_OVERVIEWS;
-		const unreadLabel = intl.formatMessage(agentObservationMessages.statusUnread);
-		return overview.map((workspace): WorkbenchWorkspaceAgentOverviewView => {
-			const count = workspace.rows.length;
-			const states = workspace.rowsByUrgency.map(({ observation }) => observation.state);
-			// A row's name as its expanded row shows it: its title, then its provider.
-			const rowNames = ({ destination, observation }: (typeof workspace.rows)[number]) =>
-				resolveWorkbenchAgentRowName(
-					intl,
-					destination.terminalNames,
-					observation,
-					agentNames.get(destination.presentationId),
-				);
-			// What a control that opens the Agent's terminal is named, its row or its folded glyph.
-			const navigationLabel = ({ destination, observation }: (typeof workspace.rows)[number]) =>
-				intl.formatMessage(workbenchMessages.workspaceAgentNavigationLabel, {
-					location: formatWorkbenchAgentLocation(intl, destination),
-					provider: formatWorkbenchAgentName(intl, observation.agent),
-					status: formatWorkbenchAgentStatus(intl, observation.state).status,
-				});
-			return {
-				agentLabel: formatWorkbenchAgentGroupName(intl, workspace.agents),
-				collapseLabel: intl.formatMessage(workbenchMessages.workspaceAgentCollapse, {
-					count,
-					workspace: workspace.workspaceName,
-				}),
-				countLabel: intl.formatMessage(workbenchMessages.workspaceAgentCount, { count }),
-				expandLabel: intl.formatMessage(workbenchMessages.workspaceAgentExpand, {
-					count,
-					workspace: workspace.workspaceName,
-				}),
-				expanded: !foldedWorkspaceIds.has(workspace.workspaceId),
-				foldedStatus: {
-					glyphs: workspace.rowsByUrgency.map((row) => {
-						const { agentLabel, titleLabel } = rowNames(row);
-						const status = formatWorkbenchAgentStatus(intl, row.observation.state);
-						return {
-							accessibleLabel: navigationLabel(row),
-							identity: titleLabel === '' ? agentLabel : `${titleLabel} · ${agentLabel}`,
-							presentationId: row.destination.presentationId,
-							shape: status.shape,
-							status: status.status,
-							tone: status.tone,
-						};
-					}),
-					label: intl.formatList(
-						[...new Set(states)].map((state) => formatWorkbenchAgentStatus(intl, state).status),
-						{ style: 'narrow', type: 'conjunction' },
+	const panelLayout = React.useMemo(() => {
+		if (terminalLayoutRevision !== projectWorkspaceRuntime.getTerminalLayoutRevision()) return null;
+		return {
+			overview: projectWorkbenchAgentOverview(snapshot, projectWorkspaceRuntime),
+			panelWorkspaces: collectWorkbenchPanelWorkspaces(projectWorkspaceRuntime),
+			workspaceIds: new Set(projectWorkspaceRuntime.getSnapshot().workspaces.map(({ id }) => id)),
+		};
+	}, [projectWorkspaceRuntime, snapshot, terminalLayoutRevision]);
+	// Folds that name a changed layout are reconciled while rendering, never after it.
+	const folds = React.useMemo(
+		() =>
+			panelLayout === null
+				? storedFolds
+				: reconcileWorkbenchAgentRowFolds(
+						storedFolds,
+						panelLayout.overview,
+						panelLayout.panelWorkspaces,
+						panelLayout.workspaceIds,
 					),
-				},
-				projectId: workspace.projectId,
-				rows: workspace.rows.map((row) => {
-					const { destination, observation } = row;
-					const { agentLabel, titleLabel } = rowNames(row);
-					const status = formatWorkbenchAgentStatus(intl, observation.state);
-					const confirmation = confirmationRows.get(destination.presentationId);
-					return {
-						confirmation:
-							confirmation === undefined
-								? undefined
-								: {
-										agentTypeLabel: intl.formatMessage(
-											workbenchMessages.agentConfirmationAgentType,
-											{ agent: formatWorkbenchAgentName(intl, confirmation.agent) },
-										),
-										choice: confirmation.choice,
-									},
-						statusReason:
-							confirmation === undefined || confirmation.wait === null
-								? undefined
-								: intl.formatMessage(workbenchMessages.agentConfirmationWaitStatus, {
-										reason: intl.formatMessage(
-											WORKBENCH_AGENT_CONFIRMATION_WAITS[confirmation.wait],
-										),
-										status: status.status,
-									}),
-						accessibleLabel: navigationLabel(row),
-						agentLabel,
-						current: destination.presentationId === currentPresentationId,
-						finished: observation.state === 'done',
-						panelId: destination.panelId,
-						presentationId: destination.presentationId,
-						primary: destination.terminalPosition.kind === 'primary',
-						providerId: observation.agent,
-						status,
-						tabId: destination.tabId,
-						terminalContextId: destination.terminalContextId,
-						titleLabel,
-						unreadLabel: unread.has(destination.presentationId) ? unreadLabel : undefined,
-					};
-				}),
-				status: formatWorkbenchAgentStatus(intl, workspace.state),
-				unreadLabel: workspace.rows.some((row) => unread.has(row.destination.presentationId))
-					? unreadLabel
-					: undefined,
-				workspaceId: workspace.workspaceId,
-			};
-		});
-	}, [
-		agentNames,
-		confirmationRows,
-		currentPresentationId,
-		foldedWorkspaceIds,
-		intl,
-		projectWorkspaceRuntime,
-		snapshot,
-		terminalLayoutRevision,
-		unread,
-	]);
+		[panelLayout, storedFolds],
+	);
+	if (folds !== storedFolds) setFolds(folds);
+	const overviewViews = React.useMemo(
+		() =>
+			// No Agents keeps one empty list, so the sidebar sees no change from a Tab switch.
+			panelLayout === null || panelLayout.overview.length === 0
+				? NO_AGENT_OVERVIEW_VIEWS
+				: buildWorkbenchAgentOverviewViews({
+						agentNames,
+						confirmations: confirmationRows,
+						currentPresentationId,
+						folds,
+						intl,
+						overview: panelLayout.overview,
+						unread,
+					}),
+		[agentNames, confirmationRows, currentPresentationId, folds, intl, panelLayout, unread],
+	);
 	return React.useMemo(
 		() => ({
+			agentRows: overviewViews.rowsByPresentation,
 			confirmationOffer,
 			presentationAgentStatuses,
 			tabIdentityIcons: tabPresentation.identityIcons,
 			tabStatusAdornments: tabPresentation.statusAdornments,
+			toggleMainAgentRow,
 			toggleWorkspaceAgents,
-			workspaceAgentOverviews,
+			unreadPresentationIds: unread,
+			workspaceAgentOverviews: overviewViews.workspaces,
 		}),
 		[
 			confirmationOffer,
+			overviewViews,
 			presentationAgentStatuses,
 			tabPresentation,
-			workspaceAgentOverviews,
+			toggleMainAgentRow,
 			toggleWorkspaceAgents,
+			unread,
 		],
 	);
 }

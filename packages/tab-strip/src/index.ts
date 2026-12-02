@@ -17,6 +17,7 @@ export {
 	type TabStripMessages,
 	type TabStripNewTabRequest,
 	type TabStripTabCreationIntent,
+	type TabStripSingleTabTitle,
 	type TabStripSelectCallback,
 	type TabStripNewTabChoice,
 	type TabStripNewTabSection,

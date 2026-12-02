@@ -534,7 +534,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		expect(screen.queryByRole('alertdialog')).toBeNull();
 	});
 
-	it('lists observed Workspace Agents until folded, keeps the fold, and opens the exact terminal', async () => {
+	it('shows a lone main Agent on its Workspace row and opens its exact terminal', async () => {
 		const projectWorkspaceRuntime = createSnapshotRuntime(
 			navigationSnapshot(
 				1,
@@ -577,28 +577,15 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			terminalSurface: FocusTestTerminalSurface,
 		});
 
-		// As in the TUI, a Workspace lists its Agents until this Client folds them away.
-		const workspaceButton = screen.getByRole('button', {
-			name: 'Primary. 1 live Agent. Codex: Ready',
-		});
-		const workspaceRow = workspaceButton.closest('[data-workspace-id]');
+		// A Workspace whose one main Agent has no sub-Agents shows it on the Workspace row itself, with
+		// no fold and no row of its own.
 		const agentName = `Codex, Ready, ${targetTabTitle} · Panel 1 · Main terminal`;
-		screen.getByRole('button', { name: agentName });
-
-		// Folded, the row's second line shows each Agent's state in place of its row, and the fold
-		// outlasts a folded Project and a hidden sidebar.
-		const agentRow = '[data-slot="workbench-sidebar-workspace-agent"]';
-		fireEvent.click(screen.getByRole('button', { name: 'Hide 1 Agent in Primary' }));
-		expect(document.querySelector(agentRow)).toBeNull();
-		const states = workspaceRow?.querySelector('[data-slot="workbench-workspace-agent-status"]');
-		expect(states?.querySelectorAll('[data-agent-state-glyph]')).toHaveLength(1);
-		fireEvent.click(screen.getByRole('button', { name: 'Collapse project: orchbee' }));
-		fireEvent.click(screen.getByRole('button', { name: 'Expand project: orchbee' }));
-		fireEvent.click(screen.getByRole('button', { name: 'Hide Sidebar' }));
-		fireEvent.click(screen.getByRole('button', { name: 'Show Sidebar' }));
-		expect(document.querySelector(agentRow)).toBeNull();
-		// The Agent's state glyph opens its exact terminal, as its row does.
-		fireEvent.click(screen.getByRole('button', { name: agentName }));
+		const workspaceButton = screen.getByRole('button', { name: `Primary. ${agentName}` });
+		expect(workspaceButton.hasAttribute('data-workspace-simple')).toBe(true);
+		expect(document.querySelector('[data-slot="workbench-sidebar-workspace-agent"]')).toBeNull();
+		expect(screen.queryByRole('button', { name: /Agent in Primary/iu })).toBeNull();
+		// The Workspace row opens that Agent's exact terminal.
+		fireEvent.click(workspaceButton, { detail: 1 });
 
 		await waitFor(() => {
 			expect(projectWorkspaceRuntime.getSnapshot().activeLocation).toEqual({
@@ -610,8 +597,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 				document.querySelector(`[data-test-terminal-input="${presentationId}"]`),
 			);
 		});
-		fireEvent.click(screen.getByRole('button', { name: 'Show 1 Agent in Primary' }));
-		expect(screen.getByRole('button', { name: agentName }).matches(agentRow)).toBe(true);
 		// The Agent exited, so the Server reports none in the terminal.
 		act(() => {
 			agents = { complete: true, presentations: new Map() };
@@ -619,7 +604,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		});
 		await waitFor(() => {
 			expect(screen.queryByRole('button', { name: /Codex, Ready/iu })).toBeNull();
-			expect(screen.queryByRole('button', { name: /Agent in Primary/iu })).toBeNull();
 			expect(
 				screen.getByRole('button', { name: 'Primary' }).closest('[data-workspace-id]')?.textContent,
 			).toContain('Primary');
@@ -1026,7 +1010,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 
 	it('names new and existing Tab groups in the group name dialog', async () => {
 		const projectWorkspaceRuntime = createSnapshotRuntime(
-			oneWorkspaceSnapshot(1, [snapshotTab(1)]),
+			oneWorkspaceSnapshot(1, [snapshotTab(1), snapshotTab(2)]),
 		);
 		const change = completingChange();
 		renderWorkbench({ authority: inertWorkbenchAuthority({ change }), projectWorkspaceRuntime });
@@ -1061,7 +1045,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 					[
 						snapshotContext(
 							1,
-							[snapshotTab(1, undefined, { groupId })],
+							[snapshotTab(1, undefined, { groupId }), snapshotTab(2)],
 							[{ color: 'blue', groupId, label: 'Build' }],
 						),
 					],

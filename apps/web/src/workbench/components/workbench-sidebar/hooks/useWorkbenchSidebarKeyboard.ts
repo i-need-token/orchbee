@@ -54,18 +54,23 @@ function navigationTargets(root: HTMLElement): HTMLElement[] {
 
 function rowKind(target: HTMLElement): SidebarNavigationRowKind | null {
 	const kind = target.dataset['sidebarNav'];
-	return kind === 'agent' || kind === 'heading' || kind === 'workspace' ? kind : null;
+	return kind === 'agent' || kind === 'heading' || kind === 'sub-agent' || kind === 'workspace'
+		? kind
+		: null;
 }
 
-/** The control that folds a row: a heading's chevron is the row itself; a Workspace has its own. */
+/**
+ * The control that folds a row: a heading's chevron is the row itself; a Workspace and a main Agent
+ * row with sub-Agents have their own.
+ */
 function foldControl(target: HTMLElement): HTMLElement | null {
 	if (target.hasAttribute('aria-expanded')) return target;
-	if (rowKind(target) !== 'workspace') return null;
-	return (
-		target
-			.closest('[data-navigation-reorder-row]')
-			?.querySelector<HTMLElement>('button[aria-expanded]') ?? null
-	);
+	const kind = rowKind(target);
+	let row: Element | null = null;
+	if (kind === 'workspace') row = target.closest('[data-navigation-reorder-row]');
+	else if (kind === 'agent') row = target.closest('[data-agent-row]');
+	// Only a row's own fold control: a menu or picker trigger also carries `aria-expanded`.
+	return row?.querySelector<HTMLElement>('button[data-sidebar-fold]') ?? null;
 }
 
 function navigationRow(target: HTMLElement): SidebarNavigationRow | null {
@@ -88,6 +93,45 @@ function entryTarget(root: HTMLElement): HTMLElement | null {
 		root.querySelector<HTMLElement>('[data-sidebar-nav][data-holds-active-workspace]') ??
 		root.querySelector<HTMLElement>('[data-sidebar-nav]')
 	);
+}
+
+/** The row that held the keyboard, by what it names, so a successor can take it over. */
+interface HeldRow {
+	readonly element: HTMLElement;
+	readonly presentationId: string | null;
+	readonly workspaceId: string | null;
+}
+
+function heldRow(target: HTMLElement): HeldRow {
+	return {
+		element: target,
+		presentationId:
+			target.closest<HTMLElement>('[data-presentation-id]')?.dataset['presentationId'] ?? null,
+		workspaceId: target.closest<HTMLElement>('[data-workspace-id]')?.dataset['workspaceId'] ?? null,
+	};
+}
+
+/**
+ * The row that takes the keyboard over from one that left the list, as when a Workspace enters or
+ * leaves simple mode: the row that names the same terminal in the same Workspace, else that
+ * Workspace's row.
+ */
+function successorRow(root: HTMLElement, held: HeldRow): HTMLElement | null {
+	if (held.workspaceId === null) return null;
+	const workspace = [...root.querySelectorAll<HTMLElement>('[data-workspace-id]')].find(
+		(candidate) => candidate.dataset['workspaceId'] === held.workspaceId,
+	);
+	if (workspace === undefined) return null;
+	const rows = navigationTargets(workspace);
+	const same =
+		held.presentationId === null
+			? undefined
+			: rows.find(
+					(row) =>
+						row.closest<HTMLElement>('[data-presentation-id]')?.dataset['presentationId'] ===
+						held.presentationId,
+				);
+	return same ?? rows.find((row) => rowKind(row) === 'workspace') ?? null;
 }
 
 function holdTabStop(root: HTMLElement, holder: HTMLElement | null): void {
@@ -114,19 +158,36 @@ export function useWorkbenchSidebarKeyboard({
 	state,
 }: UseWorkbenchSidebarKeyboardOptions): WorkbenchSidebarKeyboard {
 	const listReference = React.useRef<HTMLDivElement>(null);
-
-	// Rows come and go with folding and data; outside the list, the tab stop follows the current row.
-	React.useLayoutEffect(() => {
-		const root = listReference.current;
-		if (root === null || root.contains(root.ownerDocument.activeElement)) return;
-		holdTabStop(root, entryTarget(root));
-	});
+	const held = React.useRef<HeldRow | null>(null);
 
 	const focusRow = (root: HTMLElement, target: HTMLElement) => {
 		holdTabStop(root, target);
 		target.focus({ preventScroll: true });
 		revealSidebarRow(root, target);
 	};
+
+	// Rows come and go with folding and data. A focused row that left the list hands the keyboard to
+	// its successor, so the arrows keep working without a pointer; outside the list, the tab stop
+	// follows the current row.
+	React.useLayoutEffect(() => {
+		const root = listReference.current;
+		if (root === null) return;
+		const last = held.current;
+		const document = root.ownerDocument;
+		if (last !== null && !last.element.isConnected) {
+			held.current = null;
+			const successor =
+				document.activeElement === null || document.activeElement === document.body
+					? successorRow(root, last)
+					: null;
+			if (successor !== null) {
+				focusRow(root, successor);
+				return;
+			}
+		}
+		if (root.contains(document.activeElement)) return;
+		holdTabStop(root, entryTarget(root));
+	});
 
 	const reorder = (target: HTMLElement, direction: 'down' | 'up'): boolean => {
 		const kind = rowKind(target);
@@ -177,8 +238,14 @@ export function useWorkbenchSidebarKeyboard({
 				foldControl(subject)?.click();
 				return true;
 			case 'open': {
-				if (rowKind(subject) === 'agent') {
-					// Agent navigation hands focus to the Agent's terminal itself.
+				const kind = rowKind(subject);
+				// Agent navigation hands focus to the Agent's terminal itself, as does a Workspace in
+				// simple mode, which opens its main terminal.
+				if (
+					kind === 'agent' ||
+					kind === 'sub-agent' ||
+					subject.hasAttribute('data-workspace-simple')
+				) {
 					subject.click();
 					return true;
 				}
@@ -241,13 +308,18 @@ export function useWorkbenchSidebarKeyboard({
 		const root = listReference.current;
 		const target = event.target;
 		if (root === null || !(target instanceof HTMLElement)) return;
-		if (target.hasAttribute('data-sidebar-nav')) holdTabStop(root, target);
+		if (!target.hasAttribute('data-sidebar-nav')) return;
+		held.current = heldRow(target);
+		holdTabStop(root, target);
 	});
 
 	const onBlur = useMemoizedFn((event: React.FocusEvent<HTMLDivElement>) => {
 		const root = listReference.current;
 		if (root === null) return;
 		const next = event.relatedTarget;
+		// Focus moved on purpose leaves no successor to find; focus lost to nothing may be a row
+		// leaving the list, which the layout effect above answers.
+		if (next !== null) held.current = null;
 		if (next instanceof Node && root.contains(next)) return;
 		holdTabStop(root, entryTarget(root));
 	});

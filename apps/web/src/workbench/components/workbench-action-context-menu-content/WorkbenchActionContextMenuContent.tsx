@@ -40,8 +40,8 @@ export function WorkbenchActionContextMenuContent({
 		>
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
 			{command.label}
-			{command.shortcut === undefined ? null : (
-				<ContextMenuShortcut>{command.shortcut}</ContextMenuShortcut>
+			{(command.shortcut ?? command.detail) === undefined ? null : (
+				<ContextMenuShortcut>{command.shortcut ?? command.detail}</ContextMenuShortcut>
 			)}
 		</ContextMenuItem>
 	);

@@ -1,5 +1,28 @@
-/* Fills the second line and wraps onto further 12 px lines, so every Agent's glyph shows. */
+/* Fills its line and wraps onto further 12 px lines, so every glyph shows; a line led by a main
+   terminal's glyph wraps after its divider. */
 .line {
+	display: flex;
+	flex: 1 1 0;
+	min-width: 0;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+}
+
+.lead {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
+/* A thin vertical divider, as tall as a glyph. */
+.divider {
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-size-icon-xs);
+	background: var(--ob-sys-color-border-default);
+}
+
+.glyphs {
 	display: flex;
 	flex: 1 1 0;
 	flex-wrap: wrap;
@@ -21,6 +44,21 @@
 	background: none;
 	color: inherit;
 	cursor: default;
+}
+
+/* The shown terminal's glyph while its row is hidden: a short underline in the selection accent. */
+.glyph[data-current] {
+	position: relative;
+}
+
+.glyph[data-current]::after {
+	position: absolute;
+	inset-block-end: calc(var(--ob-ref-space-0-5) * -1);
+	inset-inline: 25%;
+	height: var(--ob-ref-border-width-strong);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-border-selected);
+	content: '';
 }
 
 .glyph:active {

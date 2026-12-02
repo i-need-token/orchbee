@@ -1,6 +1,7 @@
 import {
 	ContextMenu,
 	ContextMenuTrigger,
+	ProductIcon,
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
@@ -8,203 +9,331 @@ import {
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import { useId, type MouseEvent, type ReactNode } from 'react';
 
-import type {
-	WorkbenchAgentConfirmationChooseInput,
-	WorkbenchPanelTargetInput,
-} from '../../../../../../actions/workbench-action-ids';
 import { hasAgentProductMark } from '../../../../../../../agent-provider-icon';
 import { AgentProviderMark } from '../../../../../../../agent-provider-mark';
 import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
 import type {
-	WorkbenchActionMenuChoice,
-	WorkbenchActionMenuEntry,
-} from '../../../../../../types/workbench-action-menu';
-import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../../../types/workbench-agent-overview';
+	WorkbenchMainAgentRowView,
+	WorkbenchWorkspaceAgentOverviewView,
+	WorkbenchWorkspaceAgentRowView,
+	WorkbenchWorkspaceTerminalRowView,
+} from '../../../../../../types/workbench-agent-overview';
+import {
+	buildWorkbenchAgentRowMenu,
+	workbenchAgentRowMenuSubject,
+	type WorkbenchAgentRowMenuEntry,
+	type WorkbenchAgentRowMenuHandlers,
+} from '../../../../../../utils/workbench-agent-row-menu';
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import type { WorkbenchProjectNavigationMessages } from '../../../../types/workbench-sidebar-types';
 import { SidebarTruncationTooltip } from '../../../sidebar-truncation-tooltip/SidebarTruncationTooltip';
+import { WorkspaceAgentStatusLine } from '../workspace-agent-status-line/WorkspaceAgentStatusLine';
 import styles from './WorkspaceAgentList.module.css';
+
+/** Opens a row's terminal; a main terminal that runs no Agent opens without the Agent check. */
+type WorkspaceAgentNavigate = (presentationId: TerminalPresentationId, terminal: boolean) => void;
 
 interface WorkspaceAgentListProps {
 	readonly acknowledgeAgentCompletion?:
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
-	readonly chooseAgentConfirmation: (input: WorkbenchAgentConfirmationChooseInput) => void;
-	readonly closeAgentPanel: (input: WorkbenchPanelTargetInput) => void;
+	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly messages: WorkbenchProjectNavigationMessages;
-	readonly navigateAgent: (presentationId: TerminalPresentationId) => void;
+	readonly navigate: WorkspaceAgentNavigate;
 	readonly overview: WorkbenchWorkspaceAgentOverviewView;
-	readonly renameAgentPanel: (input: WorkbenchPanelTargetInput) => void;
+	readonly toggleMainAgentRow: (panelId: string) => void;
 }
 
+type ListEntry =
+	| { readonly kind: 'main'; readonly row: WorkbenchMainAgentRowView }
+	| { readonly kind: 'agent' | 'sub-agent'; readonly row: WorkbenchWorkspaceAgentRowView };
+
 /**
- * A Workspace's Agents, one line each as in the TUI: the state glyph, the title, the unread dot, and
- * the provider's product mark at the row's end, or its name where it has no mark. The current Agent's
- * row takes the current fill across its whole width, as the Workspace above it does. The glyph names
- * its state under the pointer, with why a confirmation waits where one does, the mark names its
- * product, and the dot says Unread. A double-click on a finished Agent marks its turn as seen, as
- * typing into it does, where the Server takes that. A right-click opens the Agent's menu: Rename, which only a Panel's
- * primary terminal offers, Allow confirmations where the Server answers them for this Agent, then
- * Close, which asks first.
+ * The rows beneath a Workspace. Each Panel that holds an Agent has a main Agent row, in canonical
+ * Tab and Panel order, that names its main terminal as an Agent row does, or by the terminal icon and
+ * name where it runs no Agent. A row with sub-Agents starts folded: its glyph turns into a disclosure
+ * arrow under the pointer or focus, and folded, a status line under it lists its sub-Agents' states
+ * and the row carries their unread dot. Unfolded, its sub-Agent rows follow one level deeper. A
+ * Workspace in simple mode shows its one main Agent row on the Workspace row, so only its sub-Agent
+ * rows follow, at the main rows' level.
  */
 export function WorkspaceAgentList({
 	acknowledgeAgentCompletion,
-	chooseAgentConfirmation,
-	closeAgentPanel,
+	menuHandlers,
 	messages,
-	navigateAgent,
+	navigate,
 	overview,
-	renameAgentPanel,
+	toggleMainAgentRow,
 }: WorkspaceAgentListProps): ReactNode {
 	const markPrefix = useId();
+	const entries: readonly ListEntry[] = overview.simple
+		? (overview.mainRows[0]?.subRows ?? []).map((row) => ({ kind: 'agent', row }))
+		: overview.mainRows.flatMap((row): ListEntry[] => [
+				{ kind: 'main', row },
+				...(row.expanded
+					? row.subRows.map((sub): ListEntry => ({ kind: 'sub-agent', row: sub }))
+					: []),
+			]);
 	return (
 		<ul className={styles['list']} data-slot='workbench-sidebar-workspace-agents'>
-			{overview.rows.map((row, index) => {
-				const title = row.titleLabel === '' ? row.agentLabel : row.titleLabel;
-				const provider = row.titleLabel === '' ? null : row.agentLabel;
-				const marked = provider !== null && hasAgentProductMark(row.providerId);
-				const panel = {
-					panelId: row.panelId,
-					tabId: row.tabId,
-					terminalContextId: row.terminalContextId,
-				};
-				const choose = (answer: WorkbenchAgentConfirmationChooseInput['answer']) => () =>
-					chooseAgentConfirmation({ answer, presentationId: row.presentationId });
-				const agentEntries: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] = [
-					...(row.primary
-						? [
-								{
-									icon: 'edit',
-									id: 'rename-agent',
-									kind: 'command',
-									label: messages.agentMenuRename,
-									onSelect: () => renameAgentPanel(panel),
-								} as const,
-							]
-						: []),
-					...(row.confirmation === undefined
-						? []
-						: [
-								{
-									icon: 'keyboard',
-									id: 'agent-confirmations',
-									kind: 'choice',
-									label: messages.agentMenuConfirmations,
-									options: [
-										{
-											id: 'off',
-											label: messages.agentMenuConfirmationsOff,
-											onSelect: choose('off'),
-										},
-										{
-											id: 'run',
-											label: messages.agentMenuConfirmationsRun,
-											onSelect: choose('run'),
-										},
-										{
-											id: 'agent-type',
-											label: row.confirmation.agentTypeLabel,
-											onSelect: choose('agent-type'),
-										},
-									],
-									value: row.confirmation.choice,
-								} as const,
-							]),
-				];
-				const menuEntries: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] = [
-					...agentEntries,
-					...(agentEntries.length === 0
-						? []
-						: [{ id: 'agent-separator', kind: 'separator' } as const]),
-					{
-						destructive: true,
-						icon: 'close',
-						id: 'close-agent',
-						kind: 'command',
-						label: messages.agentMenuClose,
-						onSelect: () => closeAgentPanel(panel),
-					},
-				];
-				// Portaled tooltips are not inside the row, so only a click within it opens the Agent.
-				const within = (event: MouseEvent<HTMLLIElement>) =>
-					event.target instanceof Node && event.currentTarget.contains(event.target);
-				const open = (event: MouseEvent<HTMLLIElement>) => {
-					if (within(event)) navigateAgent(row.presentationId);
-				};
-				const acknowledge = (event: MouseEvent<HTMLLIElement>) => {
-					if (row.finished && within(event)) acknowledgeAgentCompletion?.(row.presentationId);
-				};
-				return (
-					<ContextMenu key={row.presentationId}>
-						<ContextMenuTrigger
-							render={
-								<li
-									className={styles['row']}
-									data-current={row.current || undefined}
-									data-first={index === 0 || undefined}
-									data-last={index === overview.rows.length - 1 || undefined}
-									data-navigation-reorder-excluded='true'
-									onClick={open}
-									onDoubleClick={acknowledge}
-								/>
+			{entries.map((entry, index) => {
+				const first = index === 0;
+				const last = index === entries.length - 1;
+				if (entry.kind !== 'main') {
+					const { row } = entry;
+					return (
+						<WorkspaceAgentRow
+							key={row.presentationId}
+							acknowledgeAgentCompletion={acknowledgeAgentCompletion}
+							first={first}
+							last={last}
+							markPrefix={markPrefix}
+							navigate={navigate}
+							accessibleLabel={
+								row.unreadLabel === undefined
+									? row.accessibleLabel
+									: `${row.accessibleLabel} · ${row.unreadLabel}`
 							}
-						>
-							<button
-								aria-current={row.current ? 'true' : undefined}
-								aria-label={
-									row.unreadLabel === undefined
-										? row.accessibleLabel
-										: `${row.accessibleLabel} · ${row.unreadLabel}`
-								}
-								className={styles['rowMain']}
-								data-sidebar-nav='agent'
-								data-slot='workbench-sidebar-workspace-agent'
-								tabIndex={-1}
-								type='button'
-							/>
-							<Tooltip>
-								<TooltipTrigger render={<span className={styles['glyph']} />}>
-									<WorkbenchAgentStateGlyph status={row.status} />
-								</TooltipTrigger>
-								<TooltipContent side='bottom'>
-									{row.statusReason ?? row.status.status}
-								</TooltipContent>
-							</Tooltip>
-							<SidebarTruncationTooltip
-								content={provider === null ? title : `${title} · ${provider}`}
-								render={<span className={styles['text']} />}
-							>
-								<span className={styles['title']}>{title}</span>
-								{provider === null || marked ? null : (
-									<span className={styles['provider']}>{provider}</span>
-								)}
-							</SidebarTruncationTooltip>
-							<span className={styles['end']}>
-								{row.unreadLabel === undefined ? null : (
-									<Tooltip>
-										<TooltipTrigger render={<span className={styles['unread']} />}>
-											<span className={styles['dot']} />
-										</TooltipTrigger>
-										<TooltipContent side='bottom'>{row.unreadLabel}</TooltipContent>
-									</Tooltip>
-								)}
-								{marked ? (
-									<Tooltip>
-										<TooltipTrigger render={<span className={styles['mark']} />}>
-											<AgentProviderMark
-												gradientPrefix={`${markPrefix}-${row.presentationId}`}
-												providerId={row.providerId}
-											/>
-										</TooltipTrigger>
-										<TooltipContent side='bottom'>{provider}</TooltipContent>
-									</Tooltip>
-								) : null}
-							</span>
-						</ContextMenuTrigger>
-						<WorkbenchActionContextMenuContent entries={menuEntries} />
-					</ContextMenu>
+							current={row.current}
+							level={entry.kind}
+							menuEntries={buildWorkbenchAgentRowMenu(
+								workbenchAgentRowMenuSubject(row),
+								messages,
+								menuHandlers,
+							)}
+							row={row}
+							unreadLabel={row.unreadLabel}
+						/>
+					);
+				}
+				const { row } = entry;
+				const folded = row.subRows.length > 0 && !row.expanded;
+				return (
+					<WorkspaceAgentRow
+						key={row.panelId}
+						acknowledgeAgentCompletion={acknowledgeAgentCompletion}
+						first={first}
+						last={last}
+						markPrefix={markPrefix}
+						navigate={navigate}
+						accessibleLabel={row.accessibleLabel}
+						current={row.current}
+						fold={
+							row.subRows.length === 0
+								? undefined
+								: {
+										expanded: row.expanded,
+										label: row.expanded ? row.foldLabel : row.unfoldLabel,
+										toggle: () => toggleMainAgentRow(row.panelId),
+									}
+						}
+						level='agent'
+						menuEntries={buildWorkbenchAgentRowMenu(
+							workbenchAgentRowMenuSubject(row.main),
+							messages,
+							menuHandlers,
+						)}
+						row={row.main}
+						statusLine={
+							folded ? (
+								<WorkspaceAgentStatusLine
+									glyphs={row.subGlyphs}
+									navigate={(glyph) => navigate(glyph.presentationId, glyph.kind === 'terminal')}
+								/>
+							) : undefined
+						}
+						unreadLabel={
+							(row.main.kind === 'agent' ? row.main.unreadLabel : undefined) ??
+							(folded ? row.subUnreadLabel : undefined)
+						}
+					/>
 				);
 			})}
 		</ul>
+	);
+}
+
+interface WorkspaceAgentRowProps {
+	readonly accessibleLabel: string;
+	readonly acknowledgeAgentCompletion?:
+		| ((presentationId: TerminalPresentationId) => void)
+		| undefined;
+	readonly current: boolean;
+	readonly first: boolean;
+	/** The disclosure a main Agent row with sub-Agents shows in its glyph's place. */
+	readonly fold?:
+		| { readonly expanded: boolean; readonly label: string; readonly toggle: () => void }
+		| undefined;
+	readonly last: boolean;
+	/** A main Agent row, or a sub-Agent row in simple mode, sits one level in; a sub-Agent row two. */
+	readonly level: 'agent' | 'sub-agent';
+	readonly markPrefix: string;
+	readonly menuEntries: readonly WorkbenchAgentRowMenuEntry[];
+	readonly navigate: WorkspaceAgentNavigate;
+	readonly row: WorkbenchWorkspaceAgentRowView | WorkbenchWorkspaceTerminalRowView;
+	/** A folded main Agent row's sub-Agents' states, beneath its line. */
+	readonly statusLine?: ReactNode;
+	readonly unreadLabel: string | undefined;
+}
+
+/**
+ * One row, as in the TUI: the state glyph, or the terminal icon, the title, the unread dot, and the
+ * provider's product mark at the row's end, or its name where it has no mark. The current row takes
+ * the current fill across its whole width, as the Workspace above it does. The glyph names its state
+ * under the pointer, with why a confirmation waits where one does, the mark names its product, and
+ * the dot says Unread. A double-click on a finished Agent marks its turn as seen, as typing into it
+ * does, where the Server takes that. A right-click opens the row's menu, where it has one.
+ */
+function WorkspaceAgentRow({
+	accessibleLabel,
+	acknowledgeAgentCompletion,
+	current,
+	first,
+	fold,
+	last,
+	level,
+	markPrefix,
+	menuEntries,
+	navigate,
+	row,
+	statusLine,
+	unreadLabel,
+}: WorkspaceAgentRowProps): ReactNode {
+	const agent = row.kind === 'agent' ? row : null;
+	let title: string;
+	let provider: string | null = null;
+	if (agent === null) {
+		title = row.kind === 'terminal' ? row.title : '';
+	} else if (agent.titleLabel === '') {
+		title = agent.agentLabel;
+	} else {
+		title = agent.titleLabel;
+		provider = agent.agentLabel;
+	}
+	const marked = agent !== null && provider !== null && hasAgentProductMark(agent.providerId);
+	// Portaled tooltips and menus are not inside the row, so only a click within it opens the terminal.
+	const within = (event: MouseEvent<HTMLLIElement>) =>
+		event.target instanceof Node && event.currentTarget.contains(event.target);
+	const open = (event: MouseEvent<HTMLLIElement>) => {
+		if (within(event)) navigate(row.presentationId, agent === null);
+	};
+	const acknowledge = (event: MouseEvent<HTMLLIElement>) => {
+		if (agent?.finished === true && within(event)) acknowledgeAgentCompletion?.(row.presentationId);
+	};
+	const glyph =
+		agent === null ? (
+			<span className={styles['glyph']}>
+				<ProductIcon name='terminal' />
+			</span>
+		) : (
+			<Tooltip>
+				<TooltipTrigger render={<span className={styles['glyph']} />}>
+					<WorkbenchAgentStateGlyph status={agent.status} />
+				</TooltipTrigger>
+				<TooltipContent side='bottom'>{agent.statusReason ?? agent.status.status}</TooltipContent>
+			</Tooltip>
+		);
+	const content = (
+		<>
+			<button
+				aria-current={current ? 'true' : undefined}
+				aria-label={accessibleLabel}
+				className={styles['rowMain']}
+				data-sidebar-nav={level}
+				data-slot='workbench-sidebar-workspace-agent'
+				tabIndex={-1}
+				type='button'
+			/>
+			{fold === undefined ? (
+				glyph
+			) : (
+				<span className={styles['lead']}>
+					{glyph}
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<button
+									aria-expanded={fold.expanded}
+									data-sidebar-fold=''
+									aria-label={fold.label}
+									className={styles['fold']}
+									data-navigation-reorder-excluded='true'
+									tabIndex={-1}
+									type='button'
+									onClick={(event) => {
+										event.stopPropagation();
+										fold.toggle();
+									}}
+									onDoubleClick={(event) => event.stopPropagation()}
+								/>
+							}
+						>
+							<span className={styles['foldIcon']} data-open={fold.expanded || undefined}>
+								<ProductIcon name='chevron-right' size='disclosure' />
+							</span>
+						</TooltipTrigger>
+						<TooltipContent side='bottom'>{fold.label}</TooltipContent>
+					</Tooltip>
+				</span>
+			)}
+			<SidebarTruncationTooltip
+				content={provider === null ? title : `${title} · ${provider}`}
+				render={<span className={styles['text']} />}
+			>
+				<span className={styles['title']}>{title}</span>
+				{provider === null || marked ? null : (
+					<span className={styles['provider']}>{provider}</span>
+				)}
+			</SidebarTruncationTooltip>
+			<span className={styles['end']}>
+				{unreadLabel === undefined ? null : (
+					<Tooltip>
+						<TooltipTrigger render={<span className={styles['unread']} />}>
+							<span className={styles['dot']} />
+						</TooltipTrigger>
+						<TooltipContent side='bottom'>{unreadLabel}</TooltipContent>
+					</Tooltip>
+				)}
+				{marked ? (
+					<Tooltip>
+						<TooltipTrigger render={<span className={styles['mark']} />}>
+							<AgentProviderMark
+								gradientPrefix={`${markPrefix}-${row.presentationId}`}
+								providerId={agent.providerId}
+							/>
+						</TooltipTrigger>
+						<TooltipContent side='bottom'>{provider}</TooltipContent>
+					</Tooltip>
+				) : null}
+			</span>
+			{statusLine === undefined ? null : <span className={styles['statusLine']}>{statusLine}</span>}
+		</>
+	);
+	const item = (
+		<li
+			className={styles['row']}
+			data-agent-row=''
+			data-current={current || undefined}
+			data-first={first || undefined}
+			data-foldable={fold === undefined ? undefined : ''}
+			data-last={last || undefined}
+			data-level={level}
+			data-navigation-reorder-excluded='true'
+			data-presentation-id={row.presentationId}
+			data-status-line={statusLine === undefined ? undefined : ''}
+			onClick={open}
+			onDoubleClick={acknowledge}
+		>
+			{content}
+		</li>
+	);
+	// A sub-Agent row offers only Close and the confirmations, so a Server that serves neither leaves
+	// it no menu.
+	if (menuEntries.length === 0) return item;
+	return (
+		<ContextMenu>
+			<ContextMenuTrigger render={item} />
+			<WorkbenchActionContextMenuContent entries={menuEntries} />
+		</ContextMenu>
 	);
 }

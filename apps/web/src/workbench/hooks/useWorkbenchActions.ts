@@ -22,6 +22,7 @@ import { registerWorkbenchProjectWorkspaceActions } from '../actions/registerWor
 import { registerWorkbenchAgentConfirmationAction } from '../actions/registerWorkbenchAgentConfirmationAction';
 import { registerWorkbenchAgentNavigationAction } from '../actions/registerWorkbenchAgentNavigationAction';
 import { registerWorkbenchAgentStartActions } from '../actions/registerWorkbenchAgentStartActions';
+import { registerWorkbenchChildTerminalAction } from '../actions/registerWorkbenchChildTerminalAction';
 import { registerWorkbenchConfiguredCommandActions } from '../actions/registerWorkbenchConfiguredCommandActions';
 import { registerWorkbenchActiveTerminalActions } from '../actions/registerWorkbenchActiveTerminalActions';
 import { registerWorkbenchActiveTabActions } from '../actions/registerWorkbenchActiveTabActions';
@@ -259,6 +260,13 @@ export function useWorkbenchActions({
 				projectWorkspaceRuntime,
 				scope,
 				trail: panelFocusTrail,
+				typedRuntime,
+			}),
+			registerWorkbenchChildTerminalAction({
+				authority,
+				beginTerminalHandover: focusRouting.beginTerminalHandover,
+				projectWorkspaceRuntime,
+				scope,
 				typedRuntime,
 			}),
 			registerWorkbenchPanelNameAction({

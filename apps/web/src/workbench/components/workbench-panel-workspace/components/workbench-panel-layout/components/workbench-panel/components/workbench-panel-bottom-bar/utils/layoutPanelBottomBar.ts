@@ -1,0 +1,85 @@
+/** An item's width bounds, as browser Tabs share a strip. */
+const BOTTOM_BAR_ITEM_MAX_WIDTH_PX = 164;
+const BOTTOM_BAR_ITEM_MIN_WIDTH_PX = 22;
+/** Below this width an item drops its name, keeping its glyph and unread dot. */
+const BOTTOM_BAR_ITEM_NAME_MIN_WIDTH_PX = 64;
+/** Below this width a child item drops its close button, before its name. */
+const BOTTOM_BAR_ITEM_CLOSE_MIN_WIDTH_PX = 96;
+/** The `+N` item's width, `--ob-ref-size-control-lg`. */
+const BOTTOM_BAR_OVERFLOW_WIDTH_PX = 36;
+/** The + button's width, `--ob-ref-size-control-sm`. */
+const BOTTOM_BAR_ADD_WIDTH_PX = 28;
+/** The gap between the bar's items, `--ob-ref-space-0-5`. */
+const BOTTOM_BAR_GAP_PX = 2;
+/** The divider after the main item, `--ob-ref-border-width-default`. */
+const BOTTOM_BAR_DIVIDER_WIDTH_PX = 1;
+
+export interface PanelBottomBarLayout {
+	/** Whether each child item is wide enough for its close button. */
+	readonly closable: boolean;
+	/** The positions, in canonical order, that leave the bar for the `+N` item. */
+	readonly hidden: readonly number[];
+	readonly itemWidth: number;
+	/** Whether each item is wide enough for its name beside its glyph. */
+	readonly named: boolean;
+	/** The positions on the bar, in canonical order. */
+	readonly shown: readonly number[];
+}
+
+/**
+ * How a bottom bar's items share its width: the main item at position 0, the divider after it,
+ * then the child items. Each item takes an equal share between 22 px and 164 px. When even glyphs do
+ * not fit, the trailing items leave the bar for a `+N` item; the main item and the shown terminal's
+ * item always stay. The + button, where the bar has one, follows the last item. A width not yet
+ * measured is treated as unlimited.
+ */
+export function layoutPanelBottomBar(
+	barWidth: number | null,
+	count: number,
+	shownPosition: number,
+	addButton: boolean,
+): PanelBottomBarLayout {
+	const layout = shareBottomBar(
+		barWidth === null
+			? null
+			: barWidth - (addButton ? BOTTOM_BAR_ADD_WIDTH_PX + BOTTOM_BAR_GAP_PX : 0),
+		count,
+		shownPosition,
+	);
+	return {
+		...layout,
+		closable: layout.itemWidth >= BOTTOM_BAR_ITEM_CLOSE_MIN_WIDTH_PX,
+		named: layout.itemWidth >= BOTTOM_BAR_ITEM_NAME_MIN_WIDTH_PX,
+	};
+}
+
+function shareBottomBar(
+	width: number | null,
+	count: number,
+	shownPosition: number,
+): Omit<PanelBottomBarLayout, 'closable' | 'named'> {
+	const all = Array.from({ length: count }, (_, position) => position);
+	if (width === null) {
+		return { hidden: [], itemWidth: BOTTOM_BAR_ITEM_MAX_WIDTH_PX, shown: all };
+	}
+	// Items, the divider and a gap between each neighbor.
+	const share = Math.floor(
+		(width - BOTTOM_BAR_DIVIDER_WIDTH_PX - BOTTOM_BAR_GAP_PX * count) / Math.max(count, 1),
+	);
+	if (share >= BOTTOM_BAR_ITEM_MIN_WIDTH_PX) {
+		return { hidden: [], itemWidth: Math.min(share, BOTTOM_BAR_ITEM_MAX_WIDTH_PX), shown: all };
+	}
+	const capacity = Math.floor(
+		(width - BOTTOM_BAR_DIVIDER_WIDTH_PX - BOTTOM_BAR_GAP_PX - BOTTOM_BAR_OVERFLOW_WIDTH_PX) /
+			(BOTTOM_BAR_ITEM_MIN_WIDTH_PX + BOTTOM_BAR_GAP_PX),
+	);
+	const kept = Math.max(capacity, shownPosition === 0 ? 1 : 2);
+	const shown = all.slice(0, kept);
+	if (shownPosition >= kept) shown[shown.length - 1] = shownPosition;
+	const visible = new Set(shown);
+	return {
+		hidden: all.filter((position) => !visible.has(position)),
+		itemWidth: BOTTOM_BAR_ITEM_MIN_WIDTH_PX,
+		shown,
+	};
+}

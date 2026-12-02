@@ -14,6 +14,7 @@ import {
 	type TabStripNewTabRequest,
 	TabStripOrientation,
 	type TabStripSelectCallback,
+	type TabStripSingleTabTitle,
 	type TabStatusAdornment,
 	type TabStripTabCreationIntent,
 } from '@orchbee/tab-strip';
@@ -24,6 +25,8 @@ import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
 import styles from './WorkbenchTabBar.module.css';
 
 interface WorkbenchTabBarProps {
+	readonly singleTabTitle?: TabStripSingleTabTitle | undefined;
+	readonly newTabShortcutLabel?: string | undefined;
 	readonly actionRuntime: ActionRuntime;
 	/**
 	 * Whether the bar reaches the window's top end, where a desktop window's own controls may draw over
@@ -67,6 +70,8 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	atWindowEnd = true,
 	fill = false,
 	newTabSections,
+	newTabShortcutLabel,
+	singleTabTitle,
 	onNewTerminal,
 	onCloseTabs,
 	onDraggingChange,
@@ -86,6 +91,25 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 }: WorkbenchTabBarProps): ReactNode {
 	const groupName = useTabGroupNameDialog(tabModel);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
+	// The first profile is the default New Tab action. Its hint follows the active key binding.
+	const sections =
+		singleTabTitle === undefined || newTabShortcutLabel === undefined
+			? newTabSections
+			: newTabSections?.map((section, index) =>
+					index === 0
+						? {
+								...section,
+								choices: section.choices.map((choice, position) =>
+									position === 0
+										? {
+												...choice,
+												note: [choice.note, newTabShortcutLabel].filter(Boolean).join(' · '),
+											}
+										: choice,
+								),
+							}
+						: section,
+				);
 	return (
 		<>
 			<div
@@ -147,7 +171,8 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					showHoverCardMemoryUsage={false}
 					showHoverCardPreviews={false}
 					showTabHoverCards={false}
-					newTabSections={newTabSections}
+					newTabSections={sections}
+					singleTabTitle={singleTabTitle}
 					showNewTabButton={!fill}
 					touchUi={touchUi}
 					verticalFill={fill}
