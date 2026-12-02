@@ -20,6 +20,7 @@ fn dialog(command: &str) -> Dialog {
         layout: "bash".into(),
         kind: Kind::Command,
         text: vec![command.into()],
+        cut: false,
         marked: false,
     }
 }
@@ -385,6 +386,7 @@ fn a_dialog_the_run_leaves_says_why() {
         layout: "edit".into(),
         kind: Kind::FileEdit,
         text: vec![".env".into()],
+        cut: false,
         marked: false,
     };
     let mut run = Run::new();

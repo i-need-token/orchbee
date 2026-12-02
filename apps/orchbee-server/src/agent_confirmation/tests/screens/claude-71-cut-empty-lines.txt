@@ -1,0 +1,24 @@
+ │ line 32 of a note
+ │ line 33 of a note
+ │ line 34 of a note
+ │ line 35 of a note
+ │ line 36 of a note
+ │ line 37 of a note
+ │ line 38 of a note
+ │ line 39 of a note
+ │ line 40 of a note
+ │
+ │ line 41 after a gap
+ │
+ │ line 42 after another gap
+ │ EOF
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to C:\Users\demo\AppData\Local\Temp\claude\0
+      123456789abcdef\01234567-89ab-4cde-8f01-23456789abcd\scratchpad\aab-cut
+      from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+ ↑ 38 more lines
+ Esc to cancel · Tab to amend

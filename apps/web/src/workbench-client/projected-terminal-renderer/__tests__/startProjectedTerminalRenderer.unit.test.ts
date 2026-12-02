@@ -194,6 +194,7 @@ describe('startProjectedTerminalRenderer', () => {
 						canNavigatePrompts: true,
 						canScrollHistory: true,
 						canShowHints: true,
+						canvas: undefined,
 						capturePresentationSnapshot: () => nextOptions.presentationSnapshot ?? null,
 						captureActionContext,
 						chooseVisibleHint: vi

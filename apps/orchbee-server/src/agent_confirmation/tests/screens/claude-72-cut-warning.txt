@@ -1,0 +1,24 @@
+ │ mkdir aab-w17
+ │ mkdir aab-w18
+ │ mkdir aab-w19
+ │ mkdir aab-w20
+ │ mkdir aab-w21
+ │ mkdir aab-w22
+ │ mkdir aab-w23
+ │ mkdir aab-w24
+ │ mkdir aab-w25
+ │ mkdir aab-w26
+ │ mkdir aab-w27
+ │ mkdir aab-w28
+ │ mkdir aab-w29
+ │ mkdir aab-w30
+ │ rm -rf "$AAB_UNSET"
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ A variable in this command can't be checked before it runs
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and switch to auto mode · auto mode handles these prompts for you
+   3. No
+ ↑ 22 more lines
+ Esc to cancel · Tab to amend

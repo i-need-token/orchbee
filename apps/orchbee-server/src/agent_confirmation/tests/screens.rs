@@ -1,6 +1,6 @@
-//! Screens captured from Claude Code 2.1.330 and 2.1.332, Codex CLI 0.171.0 and Gemini CLI
-//! 0.70.0 in an 80-column terminal on Windows, with the machine's own paths and status line
-//! replaced. Each maps to what Orchbee must read from it.
+//! Screens captured from Claude Code 2.1.330 to 2.1.334, Codex CLI 0.171.0 and Gemini CLI 0.70.0
+//! in an 80-column terminal on Windows, and one Claude Code screen in a 166-column one, with the
+//! machine's own paths and status line replaced. Each maps to what Orchbee must read from it.
 use orchbee_agent_observation_protocol::AgentReportProvider;
 
 use super::super::layout::{Dialog, Layouts};
@@ -67,6 +67,22 @@ fn every_captured_screen_reads_as_what_it_shows() {
         ),
         // The highlight is on "always allow", which Orchbee never presses.
         (screen!("11-bash-mkdir-highlight2"), None),
+        // An empty line of a command is the bar alone.
+        (
+            screen!("12-bash-empty-line"),
+            Some((
+                "bash",
+                Kind::Command,
+                &[
+                    "cat > aab-gap.txt <<'EOF'",
+                    "first paragraph",
+                    "",
+                    "second paragraph",
+                    "EOF",
+                ],
+                Ok(()),
+            )),
+        ),
         (screen!("13-after-yes"), None),
         (
             screen!("20-write-new-file"),
@@ -156,6 +172,104 @@ fn every_captured_screen_reads_as_what_it_shows() {
                 Err(Wait::MarkedDangerous),
             )),
         ),
+        // A dialog taller than the screen is read from the screen's first row; the text is the
+        // command rows on the screen.
+        (
+            screen!("70-cut-at-rule"),
+            Some((
+                "bash-cut",
+                Kind::Command,
+                &[
+                    "mkdir aab-s01",
+                    "mkdir aab-s02",
+                    "mkdir aab-s03",
+                    "mkdir aab-s04",
+                    "mkdir aab-s05",
+                    "mkdir aab-s06",
+                    "mkdir aab-s07",
+                    "mkdir aab-s08",
+                    "mkdir aab-s09",
+                    "mkdir aab-s10",
+                    "mkdir aab-s11",
+                    "mkdir aab-s12",
+                ],
+                Ok(()),
+            )),
+        ),
+        (
+            screen!("71-cut-empty-lines"),
+            Some((
+                "bash-cut",
+                Kind::Command,
+                &[
+                    "line 32 of a note",
+                    "line 33 of a note",
+                    "line 34 of a note",
+                    "line 35 of a note",
+                    "line 36 of a note",
+                    "line 37 of a note",
+                    "line 38 of a note",
+                    "line 39 of a note",
+                    "line 40 of a note",
+                    "",
+                    "line 41 after a gap",
+                    "",
+                    "line 42 after another gap",
+                    "EOF",
+                ],
+                Ok(()),
+            )),
+        ),
+        (
+            screen!("72-cut-warning"),
+            Some((
+                "bash-cut",
+                Kind::Command,
+                &[
+                    "mkdir aab-w17",
+                    "mkdir aab-w18",
+                    "mkdir aab-w19",
+                    "mkdir aab-w20",
+                    "mkdir aab-w21",
+                    "mkdir aab-w22",
+                    "mkdir aab-w23",
+                    "mkdir aab-w24",
+                    "mkdir aab-w25",
+                    "mkdir aab-w26",
+                    "mkdir aab-w27",
+                    "mkdir aab-w28",
+                    "mkdir aab-w29",
+                    "mkdir aab-w30",
+                    r#"rm -rf "$AAB_UNSET""#,
+                ],
+                Err(Wait::MarkedDangerous),
+            )),
+        ),
+        (
+            screen!("73-cut-subagent"),
+            Some((
+                "bash-cut",
+                Kind::Command,
+                &[
+                    "mkdir aab-b58",
+                    "mkdir aab-b59",
+                    "mkdir aab-b60",
+                    "mkdir aab-b61",
+                    "mkdir aab-b62",
+                    "mkdir aab-b63",
+                    "mkdir aab-b64",
+                    "mkdir aab-b65",
+                    "mkdir aab-b66",
+                    "mkdir aab-b67",
+                    "mkdir aab-b68",
+                    "mkdir aab-b69",
+                    "mkdir aab-b70",
+                ],
+                Ok(()),
+            )),
+        ),
+        // A cut MCP tool dialog ends like a cut Bash dialog, but its arguments carry no bar.
+        (screen!("74-cut-mcp"), None),
     ];
     assert_reads(AgentReportProvider::Claude, table);
 }
@@ -620,6 +734,69 @@ fn a_dialog_that_differs_from_its_layout_is_not_read() {
     assert!(layouts().supports(AgentReportProvider::Claude));
     assert!(layouts().supports(AgentReportProvider::Codex));
     assert!(layouts().supports(AgentReportProvider::Gemini));
+}
+
+#[test]
+fn a_cut_dialog_is_read_only_as_claude_code_draws_it() {
+    // A dialog one row taller than the screen keeps its title and the rows under it.
+    let (_, whole) = screen!("12-bash-empty-line");
+    let title = whole.find(" Bash command").expect("the title is on screen");
+    let cut = whole[title..].replacen(
+        "
+
+ Esc to cancel",
+        "
+ ↑ 1 more line
+ Esc to cancel",
+        1,
+    );
+    let dialog = read(&cut).expect("a dialog cut above its title reads");
+    assert_eq!(
+        (dialog.layout.as_str(), dialog.cut, dialog.text),
+        (
+            "bash-cut",
+            true,
+            rows(&[
+                "cat > aab-gap.txt <<'EOF'",
+                "first paragraph",
+                "",
+                "second paragraph",
+                "EOF",
+            ])
+        )
+    );
+    let warned = cut.replacen(" Run shell command", " Warning: this deletes files", 1);
+    let dialog = read(&warned).expect("the layout still matches");
+    assert_eq!(judge(&dialog, WINDOWS), Err(Wait::MarkedDangerous));
+    let (_, screen) = screen!("71-cut-empty-lines");
+    assert!(read(screen).is_some());
+    for (change, from, to) in [
+        (
+            "no count of the rows above",
+            " ↑ 38 more lines
+",
+            "
+",
+        ),
+        (
+            "a row Claude Code does not draw above the command",
+            " │ line 32 of a note
+",
+            "● Bash(cat > aab-gap.txt)
+ │ line 32 of a note
+",
+        ),
+        (
+            "a command row without the bar",
+            " │ line 41 after a gap
+",
+            " line 41 after a gap
+",
+        ),
+    ] {
+        assert!(screen.contains(from), "{change}");
+        assert_eq!(read(&screen.replacen(from, to, 1)), None, "{change}");
+    }
 }
 
 #[test]

@@ -86,6 +86,7 @@ type ProjectedTerminalDriver = Pick<
 	| 'canNavigatePrompts'
 	| 'canScrollHistory'
 	| 'canShowHints'
+	| 'canvas'
 	| 'captureActionContext'
 	| 'chooseVisibleHint'
 	| 'clear'
@@ -1424,6 +1425,7 @@ export async function startProjectedTerminalRenderer(
 	let findRoot: HTMLElement | undefined;
 	let findSurface: TerminalFindSurfaceMount | undefined;
 	let disposeShortcuts: (() => void) | undefined;
+	let disposeClickTakeover: (() => void) | undefined;
 	let mobileInputController: MobileTerminalInputController | undefined;
 	try {
 		findRoot = rootElement.ownerDocument.createElement('div');
@@ -1515,6 +1517,32 @@ export async function startProjectedTerminalRenderer(
 			terminalScope: actions.terminalScope,
 			viewport: workbenchHost?.viewport,
 		});
+		// A plain click on a terminal another Client controls takes control, as the view-only
+		// notice's button does. A terminal with nothing to take ignores it, and a click with a
+		// modifier keeps its own meaning, such as opening a link.
+		const canvas = terminal.canvas;
+		if (canvas !== undefined) {
+			const takeControlOnClick = (event: MouseEvent): void => {
+				if (
+					event.button !== 0 ||
+					event.altKey ||
+					event.ctrlKey ||
+					event.metaKey ||
+					event.shiftKey ||
+					readControlPresentation() !== 'view-only'
+				) {
+					return;
+				}
+				actions.execute(
+					PROJECTED_TERMINAL_ACTION_IDS.takeControl,
+					undefined,
+					actions.terminalScope,
+					'pointer',
+				);
+			};
+			canvas.addEventListener('click', takeControlOnClick);
+			disposeClickTakeover = () => canvas.removeEventListener('click', takeControlOnClick);
+		}
 	} catch (error) {
 		reportFailure();
 		runCleanup([
@@ -1522,6 +1550,7 @@ export async function startProjectedTerminalRenderer(
 			disposeThemeParticipant,
 			() => mobileInputController?.dispose(),
 			() => disposeShortcuts?.(),
+			() => disposeClickTakeover?.(),
 			() => findSurface?.dispose(),
 			() => findRoot?.remove(),
 			unsubscribeTransport,
@@ -1564,6 +1593,7 @@ export async function startProjectedTerminalRenderer(
 				disposeThemeParticipant,
 				() => mobileInputController?.dispose(),
 				() => disposeShortcuts?.(),
+				() => disposeClickTakeover?.(),
 				() => findSurface?.dispose(),
 				unsubscribeTransport,
 				...subscriptions.map((subscription) => () => subscription.dispose()),
@@ -1605,6 +1635,7 @@ export async function startProjectedTerminalRenderer(
 				disposeThemeParticipant,
 				() => mobileInputController?.dispose(),
 				() => disposeShortcuts?.(),
+				() => disposeClickTakeover?.(),
 				() => findSurface?.dispose(),
 				unsubscribeTransport,
 				...subscriptions.map((subscription) => () => subscription.dispose()),

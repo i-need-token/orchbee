@@ -168,18 +168,21 @@ pub(crate) struct Run {
     pressed: Option<Pressed>,
 }
 
-/// The first row of what was answered, marked as cut when it is longer, when more rows follow, or
-/// when the Agent showed none.
+/// The first row of what was answered that is not blank, marked as cut at its end when it is
+/// longer, when more rows follow, or when the Agent showed none, and at its start when the
+/// dialog's top was above the screen.
 fn shown(dialog: &Dialog) -> String {
-    let mut text: String = dialog
-        .text
-        .first()
-        .map(|row| row.chars().take(PRESSED_CHARACTERS).collect())
-        .unwrap_or_default();
-    let cut = dialog
-        .text
-        .first()
-        .is_some_and(|row| row.chars().count() > PRESSED_CHARACTERS);
+    let first = dialog.text.iter().find(|row| !row.trim().is_empty());
+    let mut text = String::new();
+    if dialog.cut {
+        text.push('…');
+    }
+    text.extend(
+        first
+            .into_iter()
+            .flat_map(|row| row.chars().take(PRESSED_CHARACTERS)),
+    );
+    let cut = first.is_some_and(|row| row.chars().count() > PRESSED_CHARACTERS);
     if cut || dialog.text.len() != 1 {
         text.push('…');
     }

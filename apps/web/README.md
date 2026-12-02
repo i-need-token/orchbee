@@ -289,7 +289,11 @@ replacement aborts unsubmitted work, and refusals or uncertain outcomes never re
 Already controlling Clients retain ordinary input admission and their picture. Periodic Server
 Observe replies supply current controller, sequence and recent-focus facts; the GUI never invents
 a local focus-order fallback. The manual Type here Action
-remains available. Grants arrive through the same next capability revision as manual takeover.
+remains available, and a plain primary click on a terminal another Client controls runs it, as
+a button press does in the TUI. A terminal with nothing to take, whose transport offers no
+takeover or which has ended, lost its connection or frozen, ignores the click, and a click with a
+modifier keeps its own meaning.
+Grants arrive through the same next capability revision as manual takeover.
 An already submitted transfer cannot be recalled: its receipt is reconciled even after focus loss,
 without another transfer. This cancellation boundary is a vetoable decision. An opening projection
 waits for the renderer's subscription before automatic activation, so its capability change cannot

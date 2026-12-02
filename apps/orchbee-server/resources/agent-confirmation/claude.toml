@@ -1,4 +1,4 @@
-# Claude Code's tool confirmations, as Claude Code 2.1.330 to 2.1.332 draw them at any width.
+# Claude Code's tool confirmations, as Claude Code 2.1.330 to 2.1.334 draw them at any width.
 #
 # Text the model supplies is always indented: the description under the title, the command or
 # diff between the two dashed rules, and the path. The dashed rules and the top border start in
@@ -33,8 +33,37 @@ rows = [
 	# A sub-agent running in the background adds the chord that stops it.
 	' Esc to cancel · Tab to amend(?: · ctrl\+x ctrl\+k twice to stop background agents)?\n',
 ]
-# A command on one row has a one-column gutter; a command on several rows has a bar in it.
-text = [' │ (?P<text>.*)', ' (?P<text>[^│].*)']
+# A command on one row has a one-column gutter; a command on several rows has a bar in it,
+# alone on an empty line.
+text = [' │(?: (?P<text>.*))?', ' (?P<text>[^│].*)']
+
+# A dialog taller than the screen loses its top rows: Claude Code draws the rest from the
+# screen's first row and writes the count of rows above in place of the blank row over the
+# footer. The screen starts in the title, the rows under it, the first dashed rule or the
+# command. Command rows are read only with the bar, which every row of a command longer than one
+# row has, so the arguments of a cut MCP tool dialog, drawn further in under the same question
+# and footer, do not match, and neither does a one-row command that only a very short screen
+# cuts. Rows above the screen are not read: a danger word in the description cannot mark the
+# dialog there, while Claude Code's own remark under the command still does.
+[[layout]]
+name = "bash-cut"
+kind = "command"
+accept = "enter"
+cut = true
+danger = '(?i)danger|warning|caution|destructive|unsafe|irreversible|permanent|cannot be undone'
+rows = [
+	'''(?:(?: Bash command(?: · from the [^\n]+ agent)?\n)?(?P<notes>(?: [\p{L}\p{N}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~—–-][\p{L}\p{N} .,:;!?'"“”‘’()\[\]@#&*+=/\\_~—–-]*\n){0,8})╌{20,}\n)?''',
+	'(?P<text>(?: │(?: [^\n]*)?\n)+)',
+	'╌{20,}\n',
+	'(?P<warning>(?: [^\n]+\n)+\n)?',
+	' Do you want to proceed\?\n',
+	' ❯ 1\. Yes\n',
+	'(?:   [2-4]\. Yes, and [^\n]*\n(?:      [^\n]+\n){0,6}){0,3}',
+	'   [2-5]\. No\n',
+	' ↑ [1-9][0-9]* more lines?\n',
+	' Esc to cancel · Tab to amend(?: · ctrl\+x ctrl\+k twice to stop background agents)?\n',
+]
+text = [' │(?: (?P<text>.*))?']
 
 [[layout]]
 name = "create"

@@ -1,7 +1,8 @@
 //! Bundled confirmation layouts. A layout describes one dialog of one Agent exactly as that
-//! Agent draws it, from the dialog's top border to the last row of the screen; whatever it does
-//! not describe is a mismatch. Layouts are compiled in and never read from a file a person or a
-//! download can change: a rule that can press a key ships only inside a release.
+//! Agent draws it, from the dialog's top border, or the screen's first row for a dialog taller
+//! than the screen, to the last row of the screen; whatever it does not describe is a mismatch.
+//! Layouts are compiled in and never read from a file a person or a download can change: a rule
+//! that can press a key ships only inside a release.
 use std::ops::Range;
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
@@ -36,13 +37,18 @@ struct RawLayout {
     name: String,
     kind: String,
     accept: String,
+    /// The layout describes a dialog taller than the screen, whose top rows the Agent leaves
+    /// above it: its region is the whole screen; see [`region`].
+    #[serde(default)]
+    cut: bool,
     /// One pattern per dialog row or run of rows, each ending in its line break. Joined, they
     /// must match the region from the top border to the last row. They capture the command or
     /// path as `text`, and may capture the Agent's remarks as `notes` and its own warning on the
     /// request as `warning`.
     rows: Vec<String>,
     /// Alternatives for one row of the `text` capture; the first that matches every row gives
-    /// each row's text in its own `text` capture. Absent, a row is its text.
+    /// each row's text in its own `text` capture, empty where that capture takes no part.
+    /// Absent, a row is its text.
     #[serde(default)]
     text: Vec<String>,
     /// Matches the `notes` capture when the Agent itself marks the request as dangerous.
@@ -67,6 +73,7 @@ struct Selection {
 struct Layout {
     name: String,
     kind: Kind,
+    cut: bool,
     pattern: Regex,
     text: Vec<Regex>,
     danger: Option<Regex>,
@@ -97,6 +104,8 @@ pub(crate) struct Dialog {
     /// The command's rows without the dialog's gutter, none when the Agent shows none, or the
     /// path as one row.
     pub(crate) text: Vec<String>,
+    /// The dialog's top was above the screen, so `text` holds the last rows of the command.
+    pub(crate) cut: bool,
     /// The Agent drew its own danger marker or its own warning on the request.
     pub(crate) marked: bool,
 }
@@ -179,6 +188,7 @@ fn parse(provider: AgentReportProvider, source: &str) -> Result<Agent, String> {
         layouts.push(Layout {
             name: layout.name,
             kind,
+            cut: layout.cut,
             pattern,
             text,
             danger: layout.danger.as_deref().map(compile).transpose()?,
@@ -206,31 +216,44 @@ struct Region<'a> {
     styles: Option<&'a [StyledRow]>,
 }
 
-/// The dialog region: from the last row `top` matches to the last row that is not blank.
+/// The dialog region: from the last row `top` matches, or for a cut layout from the screen's
+/// first row, to the last row that is not blank.
 ///
 /// Under a fence or `only` that row must be the only one `top` matches. Under a fence a fence
 /// row must lie above it too: the fence row is not the dialog's, so the dialog starts on the
 /// screen and its own top row is there. An Agent names `only` when its dialog cannot start above
 /// the screen. Either way, being the only one, the matched row is the dialog's own and not text
-/// drawn to look like it.
-fn region<'a>(agent: &Agent, screen: &str, styles: Option<&'a [StyledRow]>) -> Option<Region<'a>> {
+/// drawn to look like it. A dialog taller than the screen fills it, so a cut layout describes
+/// the whole screen and neither `top` nor a fence applies.
+fn region<'a>(
+    agent: &Agent,
+    cut: bool,
+    screen: &str,
+    styles: Option<&'a [StyledRow]>,
+) -> Option<Region<'a>> {
     let rows: Vec<&str> = screen
         .lines()
         .map(|row| row.trim_end_matches(' '))
         .collect();
     let end = rows.iter().rposition(|row| !row.is_empty())? + 1;
-    let start = rows[..end]
-        .iter()
-        .rposition(|row| agent.top.is_match(row))?;
-    let above = &rows[..start];
-    if (agent.only || agent.fence.is_some()) && above.iter().any(|row| agent.top.is_match(row)) {
-        return None;
-    }
-    if let Some(fence) = &agent.fence
-        && !above.iter().any(|row| fence.is_match(row))
-    {
-        return None;
-    }
+    let start = if cut {
+        0
+    } else {
+        let start = rows[..end]
+            .iter()
+            .rposition(|row| agent.top.is_match(row))?;
+        let above = &rows[..start];
+        if (agent.only || agent.fence.is_some()) && above.iter().any(|row| agent.top.is_match(row))
+        {
+            return None;
+        }
+        if let Some(fence) = &agent.fence
+            && !above.iter().any(|row| fence.is_match(row))
+        {
+            return None;
+        }
+        start
+    };
     let mut text = String::with_capacity(screen.len());
     let mut starts = Vec::with_capacity(end - start);
     for row in &rows[start..end] {
@@ -308,7 +331,15 @@ impl Layout {
         } else {
             self.text.iter().find_map(|pattern| {
                 rows.iter()
-                    .map(|row| Some(pattern.captures(row)?.name("text")?.as_str().to_owned()))
+                    .map(|row| {
+                        let captures = pattern.captures(row)?;
+                        Some(
+                            captures
+                                .name("text")
+                                .map_or("", |text| text.as_str())
+                                .to_owned(),
+                        )
+                    })
                     .collect::<Option<Vec<String>>>()
             })?
         };
@@ -323,6 +354,7 @@ impl Layout {
             layout: self.name.clone(),
             kind: self.kind,
             text,
+            cut: self.cut,
             marked,
         })
     }
@@ -363,11 +395,10 @@ impl Layouts {
         screen.len() <= SCREEN_BYTES
             && self.0.iter().any(|agent| {
                 agent.provider == provider
-                    && agent
-                        .layouts
-                        .iter()
-                        .any(|layout| layout.selection.is_some())
-                    && region(agent, screen, None).is_some()
+                    && agent.layouts.iter().any(|layout| {
+                        layout.selection.is_some()
+                            && region(agent, layout.cut, screen, None).is_some()
+                    })
             })
     }
 
@@ -384,7 +415,16 @@ impl Layouts {
             return None;
         }
         let agent = self.0.iter().find(|agent| agent.provider == provider)?;
-        let region = region(agent, screen, styles)?;
-        agent.layouts.iter().find_map(|layout| layout.read(&region))
+        let top = region(agent, false, screen, styles);
+        let whole = agent
+            .layouts
+            .iter()
+            .any(|layout| layout.cut)
+            .then(|| region(agent, true, screen, styles))
+            .flatten();
+        agent.layouts.iter().find_map(|layout| {
+            let region = if layout.cut { &whole } else { &top };
+            layout.read(region.as_ref()?)
+        })
     }
 }

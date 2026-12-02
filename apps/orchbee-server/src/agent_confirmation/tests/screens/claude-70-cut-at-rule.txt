@@ -1,0 +1,24 @@
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ │ mkdir aab-s01
+ │ mkdir aab-s02
+ │ mkdir aab-s03
+ │ mkdir aab-s04
+ │ mkdir aab-s05
+ │ mkdir aab-s06
+ │ mkdir aab-s07
+ │ mkdir aab-s08
+ │ mkdir aab-s09
+ │ mkdir aab-s10
+ │ mkdir aab-s11
+ │ mkdir aab-s12
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and don't ask again for mkdir aab-s01 *, mkdir aab-s02 *, mkdir
+      aab-s03 *, mkdir aab-s04 *, and mkdir aab-s05 * commands in
+      C:\Users\demo\AppData\Local\Temp\claude\0123456789abcdef\01234567-89ab-4c
+      de-8f01-23456789abcd\scratchpad\aab-cut
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+ ↑ 5 more lines
+ Esc to cancel · Tab to amend

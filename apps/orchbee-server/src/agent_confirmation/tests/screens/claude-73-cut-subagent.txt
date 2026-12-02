@@ -1,0 +1,24 @@
+ │ mkdir aab-b58
+ │ mkdir aab-b59
+ │ mkdir aab-b60
+ │ mkdir aab-b61
+ │ mkdir aab-b62
+ │ mkdir aab-b63
+ │ mkdir aab-b64
+ │ mkdir aab-b65
+ │ mkdir aab-b66
+ │ mkdir aab-b67
+ │ mkdir aab-b68
+ │ mkdir aab-b69
+ │ mkdir aab-b70
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and don't ask again for mkdir aab-b01 *, mkdir aab-b02 *, mkdir
+      aab-b03 *, mkdir aab-b04 *, and mkdir aab-b05 * commands in
+      C:\Users\demo\AppData\Local\Temp\claude\0123456789abcdef\01234567-89ab-4c
+      de-8f01-23456789abcd\scratchpad\aab-cut
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+ ↑ 63 more lines
+ Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop background agents
