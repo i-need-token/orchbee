@@ -100,11 +100,17 @@ const EDITOR_COLORS: readonly (readonly [id: string, token: string, use: ColorUs
 	['minimapGutter.modifiedBackground', '--ob-sys-color-status-info', 'as-is'],
 ];
 
-/** The color of each syntax role. Types without a role take the editor foreground. */
+/**
+ * The color of each syntax role. Types without a role take the editor foreground; the text of a
+ * change takes the colors that additions, removals and changed lines do.
+ */
 const ROLE_COLORS: Readonly<Record<SyntaxRole, string>> = {
 	attribute: '--ob-sys-color-syntax-attribute',
+	changed: '--ob-sys-color-status-info-text',
 	comment: '--ob-sys-color-syntax-comment',
 	constant: '--ob-sys-color-syntax-constant',
+	deleted: '--ob-sys-color-status-danger-text',
+	inserted: '--ob-sys-color-status-success-text',
 	invalid: '--ob-sys-color-status-danger',
 	keyword: '--ob-sys-color-syntax-keyword',
 	string: '--ob-sys-color-syntax-string',

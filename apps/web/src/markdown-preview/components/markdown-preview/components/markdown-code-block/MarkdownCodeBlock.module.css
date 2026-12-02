@@ -29,12 +29,24 @@
 	color: var(--ob-sys-color-syntax-attribute);
 }
 
+.changed {
+	color: var(--ob-sys-color-status-info-text);
+}
+
 .comment {
 	color: var(--ob-sys-color-syntax-comment);
 }
 
 .constant {
 	color: var(--ob-sys-color-syntax-constant);
+}
+
+.deleted {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.inserted {
+	color: var(--ob-sys-color-status-success-text);
 }
 
 .invalid {

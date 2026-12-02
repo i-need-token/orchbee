@@ -39,10 +39,12 @@ first line does; nothing further of its content decides. The editor has the lang
 built-in extensions, by their identities and names, and those of Monaco's that VS Code has none for.
 `BUILT_IN_LANGUAGES` is what those extensions declare, which wins over what Monaco's modules do.
 
-Where Monaco has no grammar for one of VS Code's languages, or has it under another identity,
-`LANGUAGE_GRAMMARS` holds one of Orchbee's, and `monaco-entry.ts` leaves Monaco's module out. A
-language that VS Code colors as another takes the other's grammar. In a search editor's results each
-line takes the colors of the language its file's name opens in.
+Where Monaco has no grammar for one of VS Code's languages, or has one under another identity or
+with other colors, `LANGUAGE_GRAMMARS` holds one of Orchbee's, and `monaco-entry.ts` leaves Monaco's
+module out. A language that VS Code colors as another takes the other's grammar, and one that VS Code
+colors as a part of another, such as a verbose commit's patch, embeds it. What a change inserts,
+deletes or changes takes the colors of additions, removals and changes rather than a syntax role. In
+a search editor's results each line takes the colors of the language its file's name opens in.
 
 `LANGUAGE_CONFIGURATIONS` brings a language's configuration to VS Code's. Monaco takes each part of a
 configuration from the last one set, and sets its own once the module with the grammar has loaded, so

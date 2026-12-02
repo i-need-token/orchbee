@@ -10,14 +10,11 @@ export const GIT_COMMIT_GRAMMAR: languages.IMonarchLanguage = {
 	tokenizer: {
 		body: [
 			[/^#/u, { next: '@pop', token: '@rematch' }],
-			[/^diff --git/u, { switchTo: '@patch', token: '' }],
+			[/^(?=diff --git)/u, { nextEmbedded: 'diff', switchTo: '@patch', token: '@rematch' }],
 			[/.+/u, ''],
 		],
-		patch: [
-			[/^\+.*$/u, 'markup.inserted'],
-			[/^-.*$/u, 'markup.deleted'],
-			[/.+/u, ''],
-		],
+		// Nothing ends the patch, though Monarch only embeds where something could.
+		patch: [[/(?!)/u, { nextEmbedded: '@pop', token: '' }]],
 		root: [
 			[/^(#\t)((?:modified|renamed):.*)$/u, ['comment.line', 'markup.changed']],
 			[/^(#\t)(new file:.*)$/u, ['comment.line', 'markup.inserted']],
@@ -25,7 +22,7 @@ export const GIT_COMMIT_GRAMMAR: languages.IMonarchLanguage = {
 			// The files of a message Git wrote in another language.
 			[/^(#\t)([^:]+)(: *)(.*)$/u, ['comment.line', 'keyword', 'comment.line', 'string']],
 			[/^#.*$/u, 'comment.line'],
-			[/^diff --git.*$/u, { next: '@patch', token: '' }],
+			[/^(?=diff --git)/u, { next: '@patch', nextEmbedded: 'diff', token: '@rematch' }],
 			[
 				/^(.{0,50})(.{0,22})(.*)$/u,
 				['', 'invalid.deprecated', { next: '@body', token: 'invalid.illegal' }],

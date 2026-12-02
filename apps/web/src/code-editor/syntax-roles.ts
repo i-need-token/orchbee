@@ -1,8 +1,14 @@
-/** What a token of code is, as the design tokens' syntax roles and the invalid token's color name it. */
+/**
+ * What a token of code is, as the design tokens' syntax roles name it, and the status colors name
+ * text that is invalid or that a change inserts, deletes or changes.
+ */
 export type SyntaxRole =
 	| 'attribute'
+	| 'changed'
 	| 'comment'
 	| 'constant'
+	| 'deleted'
+	| 'inserted'
 	| 'invalid'
 	| 'keyword'
 	| 'string'
@@ -39,9 +45,9 @@ export const SYNTAX_ROLES: readonly (readonly [type: string, role: SyntaxRole])[
 	['string.key', 'attribute'],
 	['variable', 'variable'],
 	['predefined', 'variable'],
-	['markup.changed', 'keyword'],
-	['markup.inserted', 'constant'],
-	['markup.deleted', 'string'],
+	['markup.changed', 'changed'],
+	['markup.inserted', 'inserted'],
+	['markup.deleted', 'deleted'],
 	['invalid', 'invalid'],
 ];
 

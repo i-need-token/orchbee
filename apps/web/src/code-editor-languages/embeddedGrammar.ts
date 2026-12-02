@@ -6,7 +6,8 @@ export function embeddedGrammar(id: string): languages.IMonarchLanguage {
 		defaultToken: '',
 		start: 'root',
 		tokenizer: {
-			root: [[/^/u, { next: '@text', nextEmbedded: id, token: '' }]],
+			// Only a rematch enters a language where the match is empty.
+			root: [[/^/u, { next: '@text', nextEmbedded: id, token: '@rematch' }]],
 			// Nothing ends the text, though Monarch only embeds where something could.
 			text: [[/(?!)/u, { nextEmbedded: '@pop', token: '' }]],
 		},
