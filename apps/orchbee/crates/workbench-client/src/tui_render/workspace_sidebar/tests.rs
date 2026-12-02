@@ -246,7 +246,9 @@ fn composed_sidebar_has_no_outer_left_padding_and_keeps_nested_rows_and_hits_ali
                 let SidebarTarget::Context { target, .. } = &active else {
                     unreachable!()
                 };
-                let mut agent = agent_for(target.clone(), 23);
+                let mut agent = crate::machine_agents::test_support::child_of_plain_main(
+                    agent_for(target.clone(), 23),
+                );
                 agent.metadata.title = Some(MetadataTokenValue::parse("Input handling").unwrap());
                 let selected = agent.target.clone();
                 view.machines.observe_agents(vec![(
@@ -322,7 +324,8 @@ fn composed_sidebar_has_no_outer_left_padding_and_keeps_nested_rows_and_hits_ali
                     .find(|y| {
                         matches!(
                             hits.hit_target_at(0, *y),
-                            Some(HitTarget::MachineAgentRow { .. })
+                            Some(HitTarget::MachineAgentRow { selected, .. })
+                                if selected == &focused.selection().unwrap()
                         )
                     })
                     .unwrap();
@@ -641,7 +644,7 @@ fn compact_sidebar_keeps_current_workspace_and_agent_unclipped() {
             .observe_focus(Choice::Local, Some(target.clone()), Some(member));
         expand_context_agents(&mut view, target);
         let (_, hits) = paint(&view, locale, &Theme::terminal_native(), 60, 14);
-        assert_eq!((0..14).filter(|y| matches!(hits.hit_target_at(4, *y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 3);
+        assert_eq!((0..14).filter(|y| matches!(hits.hit_target_at(4, *y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 2);
         assert_eq!(
             (0..14)
                 .filter(|y| matches!(
@@ -819,7 +822,7 @@ fn folder_location_names_only_its_folder_and_gives_the_whole_directory_under_the
     view.machines.observe_agents(vec![(
         Choice::Local,
         crate::machine_agents::Observation::Ready(crate::machine_agents::test_support::checkpoint(
-            vec![agent_for(target, 23)],
+            vec![agent_for(target.clone(), 23), agent_for(target, 24)],
         )),
     )]);
     let (rows, _) = paint(&view, Locale::EnUs, &Theme::rgb_test_dark(), 120, 40);
@@ -1062,7 +1065,7 @@ fn cut_names_give_their_whole_text_only_when_cut_and_each_cut_line_its_own() {
     view.machines.observe_agents(vec![(
         Choice::Local,
         crate::machine_agents::Observation::Ready(crate::machine_agents::test_support::checkpoint(
-            vec![agent],
+            vec![agent, agent_for(target.clone(), 24)],
         )),
     )]);
     expand_context_agents(&mut view, target);
@@ -1535,14 +1538,19 @@ fn collapsed_rows_keep_focus_disclosure_and_current_context() {
                         _ => unreachable!(),
                     })
                     .collect::<Vec<_>>();
-                let mut waiting = agent_for(contexts[0].clone(), 23);
+                let mut waiting = crate::machine_agents::test_support::child_of_plain_main(
+                    agent_for(contexts[0].clone(), 23),
+                );
                 waiting.state = PanelAgentState::Blocked;
                 view.machines.observe_agents(vec![(
                     Choice::Local,
                     crate::machine_agents::Observation::Ready(
                         crate::machine_agents::test_support::checkpoint(vec![
                             waiting,
-                            agent_for(contexts[1].clone(), 24),
+                            crate::machine_agents::test_support::child_of_plain_main(agent_for(
+                                contexts[1].clone(),
+                                24,
+                            )),
                         ]),
                     ),
                 )]);
@@ -1750,7 +1758,7 @@ fn shortest_sidebar_keeps_complete_current_context_and_agent_when_both_fit() {
                 .observe_focus(Choice::Local, Some(target.clone()), Some(member));
             expand_context_agents(&mut view, target);
             let (rows, hits) = paint(&view, locale, &theme, 60, 12);
-            assert_eq!((0..12).filter(|y| matches!(hits.hit_target_at(4,*y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 3);
+            assert_eq!((0..12).filter(|y| matches!(hits.hit_target_at(4,*y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 2);
             assert_eq!(
                 (0..12)
                     .filter(|y| matches!(
@@ -1902,7 +1910,10 @@ fn colored_current_context_and_agent_keep_plain_identity_state_and_unread_cues_i
         else {
             unreachable!()
         };
-        let mut agent = agent_for(context_target.clone(), 23);
+        let mut agent = crate::machine_agents::test_support::child_of_plain_main(agent_for(
+            context_target.clone(),
+            23,
+        ));
         agent.metadata.title = Some(MetadataTokenValue::parse("Input handling").unwrap());
         let member = agent.target.clone();
         for round in crate::machine_agents::test_support::finished_unread_turns(vec![agent]) {
@@ -1999,7 +2010,8 @@ fn monochrome_current_workspace_underlines_without_bold_or_text_marker_beside_fo
     let SidebarTarget::Context { target, .. } = &active else {
         unreachable!()
     };
-    let agent = agent_for(target.clone(), 23);
+    let agent =
+        crate::machine_agents::test_support::child_of_plain_main(agent_for(target.clone(), 23));
     for round in crate::machine_agents::test_support::finished_unread_turns(vec![agent]) {
         view.machines.observe_agents(vec![(
             Choice::Local,
@@ -2041,8 +2053,9 @@ fn monochrome_current_workspace_underlines_without_bold_or_text_marker_beside_fo
             }
         );
         assert!((0..26).all(|x| buffer[(x, y)].symbol() != theme.glyphs.active_marker));
+        assert_eq!(buffer[(tracks.primary.x + 1, y + 1)].symbol(), "│",);
         assert_eq!(
-            buffer[(tracks.primary.x, y + 1)].symbol(),
+            buffer[(tracks.primary.x + 2, y + 1)].symbol(),
             theme.agent_glyph(orchbee_workbench_protocol::MetadataState::Done)
         );
         assert_eq!(
@@ -2090,7 +2103,8 @@ fn alignment_sidebar_tree_keeps_current_focus_children_and_whole_shell_evidence(
         };
         view.machines
             .observe_focus(Choice::Local, Some(target.clone()), None);
-        let mut agent = agent_for(target.clone(), 23);
+        let mut agent =
+            crate::machine_agents::test_support::child_of_plain_main(agent_for(target.clone(), 23));
         agent.metadata.title = Some(MetadataTokenValue::parse("Input handling").unwrap());
         let agent_selection = agent.target.clone();
         view.machines.observe_agents(vec![(

@@ -153,7 +153,7 @@ fn checkpoint(session: u8) -> crate::machine_spaces::checkpoint::Observation {
 fn agent(context: ClientContextTarget, number: u64) -> crate::machine_agents::Row {
     let mut row = crate::machine_agents::test_support::row(number);
     row.target.context = context;
-    row
+    crate::machine_agents::test_support::child_of_plain_main(row)
 }
 
 fn observe_agents(picker: &mut Picker, rows: Vec<crate::machine_agents::Row>) {
@@ -402,69 +402,6 @@ fn sidebar_fixed_actions_revalidate_their_effect_scope_and_availability() {
 }
 
 #[test]
-fn agent_children_default_expanded_keep_projection_order_and_independent_disclosure() {
-    let mut picker = picker();
-    let first = workspace(1, 21).target;
-    let second = workspace(1, 22).target;
-    let initial_workspace = context(11).target;
-    observe_agents(
-        &mut picker,
-        vec![
-            agent(first.clone(), 23),
-            agent(second.clone(), 24),
-            agent(first.clone(), 25),
-            agent(initial_workspace.clone(), 26),
-        ],
-    );
-    let agents = |picker: &Picker| {
-        picker
-            .sidebar_navigation_rows()
-            .iter()
-            .filter_map(|row| match row {
-                SidebarRow::Agent { row } => row
-                    .sidebar_agent()
-                    .map(|agent| agent.target.member.as_str().to_owned()),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-    };
-    let members = |numbers: &[u64]| {
-        numbers
-            .iter()
-            .map(|n| {
-                crate::machine_agents::test_support::row(*n)
-                    .target
-                    .member
-                    .as_str()
-                    .to_owned()
-            })
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(agents(&picker), members(&[23, 25, 24, 26]));
-    let first = SidebarTarget::Context {
-        machine: Choice::Local,
-        target: first,
-    };
-    let initial_workspace = SidebarTarget::Context {
-        machine: Choice::Local,
-        target: initial_workspace,
-    };
-    assert!(picker.sidebar_context_agents_expanded(&first));
-    assert!(picker.sidebar_context_agents_expanded(&initial_workspace));
-    assert!(picker.toggle_sidebar_context_agents(&first));
-    assert_eq!(agents(&picker), members(&[24, 26]));
-    assert!(picker.sidebar_context_agents_expanded(&initial_workspace));
-    assert!(picker.toggle_sidebar_context_agents(&initial_workspace));
-    assert_eq!(agents(&picker), members(&[24]));
-    assert!(picker.toggle_sidebar_context_agents(&first));
-    assert_eq!(agents(&picker), members(&[23, 25, 24]));
-    picker.observe_focus(Choice::Local, Some(second), None);
-    assert!(!picker.sidebar_context_agents_expanded(&initial_workspace));
-    assert!(picker.sidebar_context_agents_expanded(&first));
-    assert!(picker.request.is_none());
-}
-
-#[test]
 fn context_keyboard_disclosure_enters_and_leaves_exact_agent_without_activating_early() {
     let mut picker = picker();
     let context = workspace(1, 21).target;
@@ -501,13 +438,13 @@ fn context_keyboard_disclosure_enters_and_leaves_exact_agent_without_activating_
     assert_eq!(key(&mut picker, KeyCode::Left), SidebarIntent::None);
     assert!(!picker.sidebar_context_agents_expanded(&owner));
     assert_eq!(picker.sidebar_focused_target(), Some(&owner));
-    assert_eq!(
+    assert!(matches!(
         key(&mut picker, KeyCode::Enter),
         SidebarIntent::Activate(Selection {
             machine: Choice::Local,
-            context: Some(context.into())
-        })
-    );
+            context: Some(crate::startup_directory::ClientStartupTarget::MainTerminal(target, _)),
+        }) if target == context
+    ));
     assert!(picker.request.is_none());
 }
 
@@ -716,10 +653,9 @@ fn agent_join_uses_choice_session_and_full_context_location_across_colliding_ids
             .sidebar_navigation_rows()
             .iter()
             .filter_map(|row| match row {
-                SidebarRow::Agent { row, .. } => Some((
-                    row.choice.clone(),
-                    row.sidebar_agent().unwrap().target.member.clone(),
-                )),
+                SidebarRow::Agent { machine, agent } => {
+                    Some(((*machine).clone(), agent.target.member.clone()))
+                }
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -1377,4 +1313,76 @@ fn bounded_sidebar_traces_preserve_identity_focus_and_activation_separation() {
             panic!("seed {seed}, replay {reduced:?}: {:?}", replay(&reduced));
         }
     }
+}
+
+#[test]
+fn simple_workspace_opens_the_main_and_nested_disclosure_reaches_the_exact_child() {
+    use crate::machine_agents::checkpoint::MainTerminal;
+
+    let mut picker = picker();
+    let context = workspace(1, 21).target;
+    let owner = SidebarTarget::Context {
+        machine: Choice::Local,
+        target: context.clone(),
+    };
+    let mut main = agent(context.clone(), 23);
+    main.primary = None;
+    let mut child = agent(context.clone(), 25);
+    child.primary = Some(std::sync::Arc::new(MainTerminal {
+        presentation: main.target.member.clone(),
+        label: Some("primary".into()),
+        program: None,
+    }));
+    child.order.pane = 1;
+    let mut other = agent(context, 27);
+    other.primary = None;
+    other.order.tab = 1;
+    let target = |row: &crate::machine_agents::Row| SidebarTarget::Agent {
+        machine: Choice::Local,
+        target: Box::new(row.target.clone()),
+    };
+    let main_target = target(&main);
+    let child_target = target(&child);
+    let other_target = target(&other);
+
+    observe_agents(&mut picker, vec![child.clone(), main.clone()]);
+    assert!(picker.focus_sidebar_target(&owner));
+    assert_eq!(
+        key(&mut picker, KeyCode::Enter),
+        SidebarIntent::Activate(main_target.selection().unwrap())
+    );
+    assert_eq!(picker.sidebar_parent(&child_target), Some(owner.clone()));
+
+    observe_agents_at(&mut picker, vec![other, child, main], 2);
+    let listed = picker.sidebar_navigation_rows();
+    let rows: Vec<_> = listed.iter().map(SidebarRow::target).collect();
+    let index = rows.iter().position(|row| row == &owner).unwrap();
+    assert_eq!(
+        &rows[index + 1..index + 3],
+        &[main_target.clone(), other_target]
+    );
+    assert!(!rows.contains(&child_target));
+    let source = picker.sidebar_source();
+    let window = window(&picker, &vec![1; rows.len()], 32, 0);
+    let status = source
+        .drawn(child_target.clone(), SidebarPart::Status, window)
+        .unwrap();
+    assert_eq!(status.status_owner(), Some(&main_target));
+    assert_eq!(
+        picker.sidebar_activation(&status),
+        Some(SidebarActivation::Activate(
+            child_target.selection().unwrap()
+        ))
+    );
+    assert!(picker.focus_sidebar_target(&main_target));
+    key(&mut picker, KeyCode::Right);
+    assert!(picker.sidebar_activation(&status).is_none());
+    key(&mut picker, KeyCode::Right);
+    assert_eq!(picker.sidebar_focused_target(), Some(&child_target));
+    key(&mut picker, KeyCode::Left);
+    assert_eq!(picker.sidebar_focused_target(), Some(&main_target));
+    key(&mut picker, KeyCode::Left);
+    assert_eq!(picker.sidebar_main_expanded(&main_target), Some(false));
+    key(&mut picker, KeyCode::Left);
+    assert_eq!(picker.sidebar_focused_target(), Some(&owner));
 }

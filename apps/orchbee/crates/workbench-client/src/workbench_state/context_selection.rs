@@ -296,7 +296,7 @@ impl WorkbenchClientState {
         match self.prepare_membership_candidate(candidate, preferred, None, None, None) {
             Ok(mut prepared) => {
                 if let Some(selection) = &intent.member {
-                    if !prepared.retarget_selected_bound_member(&intent.target, selection) {
+                    if !prepared.retarget_explicit_member(&intent.target, selection) {
                         return PreparedRefresh::DefiniteFailure {
                             generation,
                             baseline_revision: self.cache.revision(),

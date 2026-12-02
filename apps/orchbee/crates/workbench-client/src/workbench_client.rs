@@ -168,6 +168,18 @@ impl WorkbenchClient {
             })
     }
 
+    pub fn navigate_main_terminal(
+        &mut self,
+        context: &ClientContextTarget,
+        member: &crate::workbench_projection::ClientMemberTarget,
+    ) -> ContextNavigationAdmission {
+        self.backend
+            .native_mut()
+            .map_or(ContextNavigationAdmission::Unavailable, |native| {
+                native.navigate_main_terminal(context, member)
+            })
+    }
+
     pub fn navigate_context(&mut self, target: &ClientContextTarget) -> ContextNavigationAdmission {
         self.backend
             .native_mut()

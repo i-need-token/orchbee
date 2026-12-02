@@ -44,6 +44,7 @@ mod panel;
 mod panel_close;
 mod plugin_overlays;
 mod presentations;
+pub use presentations::{DrawnPresentationTarget, PointerUnboundPane};
 mod recovery_fence;
 pub(crate) mod rename_draft;
 pub(crate) mod retired_membership;
@@ -59,7 +60,6 @@ pub(crate) use membership::PreparedMembershipInstall;
 pub(crate) use membership::{
     MembershipCleanup, MembershipInstallDecision, MembershipResultKey, PreparedMembershipCandidate,
 };
-#[cfg(test)]
 pub(crate) use panel::PanelPrecommit;
 pub(crate) use panel::{
     PanelCommit, PanelDecision, PanelIntent, PanelMoveUnavailable, PanelOperation,
@@ -3302,6 +3302,10 @@ impl WorkbenchClientState {
             .as_ref()
             .is_none_or(|active| candidate.tab_index(active.key.anchor().tab_id()).is_none())
             || leaf_repair.is_some()
+            || self
+                .panel_recovery
+                .as_ref()
+                .is_some_and(PendingPanelCommit::creates_child)
         {
             return match self.prepare_membership_candidate(
                 candidate,
@@ -3311,7 +3315,12 @@ impl WorkbenchClientState {
                 None,
             ) {
                 Ok(mut prepared) => {
-                    if let Some(panel_index) = leaf_repair {
+                    if !self
+                        .panel_recovery
+                        .as_ref()
+                        .is_some_and(|receipt| receipt.focus_child(&mut prepared))
+                        && let Some(panel_index) = leaf_repair
+                    {
                         prepared.retarget_selected_panel(panel_index);
                     }
                     PreparedRefresh::Membership {

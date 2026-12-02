@@ -604,6 +604,23 @@ impl MenuAction {
                 declared(words("Start Agent…", "启动智能体…"), operation::START_AGENT)
             }
             // A row shows its provider's product name; this names the action itself.
+            Self::ChildTerminalCreation | Self::NewChildTerminal(_) => declared(
+                words("New child terminal", "新建子终端"),
+                built_in("workbench.panel.child-terminal.create", C::Pane, PANE),
+            ),
+            Self::PanelTerminals | Self::ShowPanelTerminal { .. } => declared(
+                words("Panel terminals", "面板终端"),
+                built_in("orchbee.native.panel.terminals", C::Pane, PANE),
+            ),
+            Self::CloseChildTerminal => declared(
+                words("Close child terminal…", "关闭子终端…"),
+                built_in("workbench.panel.child-terminal.target.close", C::Pane, PANE),
+            )
+            .destructive(),
+            Self::StartAgentInChild(_) => declared(
+                words("Start Agent in child terminal", "在子终端中启动智能体"),
+                operation::START_AGENT,
+            ),
             Self::StartAgentInTab(_) => declared(
                 words("Start Agent in new Tab", "在新标签页中启动智能体"),
                 operation::START_AGENT,

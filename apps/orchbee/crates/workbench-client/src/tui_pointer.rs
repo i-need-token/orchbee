@@ -789,6 +789,18 @@ impl PointerState {
                     title: view.machines.sidebar_agent_title(target)?,
                 }
             }
+            SidebarTarget::MainTerminal {
+                machine,
+                context,
+                member,
+            } if machine == &view.machines.current && context.session_id == source.session => {
+                let facts = view.machines.sidebar_main_terminal(target)?;
+                MenuTarget::MainTerminal {
+                    context: context.clone(),
+                    member: member.clone(),
+                    main: facts.clone(),
+                }
+            }
             _ => return None,
         };
         let drawn = map.regions.iter().any(|region| {
@@ -1959,6 +1971,24 @@ impl PointerState {
                 {
                     Some(crate::action_menu::MenuTarget::TabProfiles(target.clone()))
                 }
+                HitResolution::Region(HitTarget::PanelMenu(target, menu))
+                    if matches!(event.button, MouseButton::Left | MouseButton::Right) =>
+                {
+                    let available =
+                        map.interaction_at(event.column, event.row)
+                            .is_some_and(|hit| {
+                                hit.spec.availability
+                                    == crate::tui_hit_map::InteractionAvailability::Enabled
+                            });
+                    available.then(|| match menu {
+                        crate::tui_hit_map::PanelMenuKind::Terminals => {
+                            crate::action_menu::MenuTarget::PanelTerminals(target.clone())
+                        }
+                        crate::tui_hit_map::PanelMenuKind::CreateChild => {
+                            crate::action_menu::MenuTarget::ChildProfiles(target.clone())
+                        }
+                    })
+                }
                 HitResolution::Region(HitTarget::TabCreateMenu(target))
                     if matches!(event.button, MouseButton::Left | MouseButton::Right) =>
                 {
@@ -2052,6 +2082,7 @@ impl PointerState {
                 | HitTarget::FindSurface(_)
                 | HitTarget::FindContent(_)
                 | HitTarget::Presentation(_)
+                | HitTarget::PanelMenu(..)
                 | HitTarget::HeldRestore(_),
             ) => PointerOutcome::Ignored,
             HitResolution::Region(HitTarget::HeldPanel) => {

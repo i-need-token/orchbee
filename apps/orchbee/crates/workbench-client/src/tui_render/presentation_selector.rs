@@ -5,12 +5,13 @@ use super::{
     WorkbenchClientView,
     controls::{
         Availability, ControlSurface, IconActionGlyph, IconActionSpec, PointerPresentation,
-        icon_action_rect, render_icon_action,
+        icon_action_rect, paint_pointer_target, render_icon_action,
     },
 };
 use crate::terminal_text::display_width;
 use crate::tui_hit_map::{
-    DrawnPresentationTarget, InteractionSpec, InteractionTarget, PrimaryContract, ProjectedPointer,
+    DrawnPresentationTarget, InteractionSpec, InteractionTarget, PanelMenuKind, PrimaryContract,
+    ProjectedPointer,
 };
 use crate::workbench_projection::ClientPanel;
 
@@ -18,6 +19,7 @@ pub(super) struct PresentationSelector {
     pub(super) area: Rect,
     count: String,
     count_area: Rect,
+    current: DrawnPresentationTarget,
     previous: (Rect, DrawnPresentationTarget),
     next: (Rect, DrawnPresentationTarget),
 }
@@ -68,6 +70,7 @@ impl PresentationSelector {
             area,
             count,
             count_area,
+            current: native.drawn_presentation_target(panel, selected)?,
             previous: (
                 previous_area,
                 native.drawn_presentation_target(panel, (selected + total - 1) % total)?,
@@ -107,6 +110,7 @@ impl PresentationSelector {
         &self,
         frame: &mut Frame<'_>,
         surface: ControlSurface,
+        locale: crate::localization::Locale,
         theme: &Theme,
         hits: &mut HitMapBuilder,
     ) {
@@ -120,6 +124,38 @@ impl PresentationSelector {
             Paragraph::new(self.count.as_str()).style(theme.style(Role::TextSecondary)),
             self.count_area,
         );
+        let interaction =
+            InteractionTarget::PanelMenu(self.current.clone(), PanelMenuKind::Terminals);
+        let spec = InteractionSpec::enabled(PrimaryContract::Specialized);
+        let pointer = pointer_presentation(hits.projected_pointer(
+            HitLayer::Foreground,
+            self.count_area,
+            self.count_area,
+            &interaction,
+            spec,
+        ));
+        if let Some(rect) = paint_pointer_target(
+            frame,
+            self.count_area,
+            surface,
+            pointer,
+            Role::TextSecondary,
+            Availability::Enabled,
+            theme,
+        ) {
+            hits.record_interaction_tooltip(
+                HitLayer::Foreground,
+                rect,
+                &interaction,
+                crate::tui_hit_map::TooltipContent::Action {
+                    label: crate::action_menu::MenuAction::PanelTerminals
+                        .title(locale)
+                        .to_owned(),
+                    key: None,
+                },
+            );
+            hits.record_interaction(HitLayer::Foreground, rect, rect, interaction, spec);
+        }
         for (glyph, (area, target)) in [
             (IconActionGlyph::Previous, &self.previous),
             (IconActionGlyph::Next, &self.next),

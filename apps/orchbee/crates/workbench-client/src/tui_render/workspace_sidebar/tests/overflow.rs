@@ -416,10 +416,10 @@ fn multirow_workspace_disclosure_has_no_hit_on_separator_or_continuations() {
             view.machines.observe_agents(vec![(
                 Choice::Local,
                 crate::machine_agents::Observation::Ready(
-                    crate::machine_agents::test_support::checkpoint(vec![agent_for(
-                        context.clone(),
-                        23,
-                    )]),
+                    crate::machine_agents::test_support::checkpoint(vec![
+                        agent_for(context.clone(), 23),
+                        agent_for(context.clone(), 24),
+                    ]),
                 ),
             )]);
             let theme = Theme::orchbee_light();

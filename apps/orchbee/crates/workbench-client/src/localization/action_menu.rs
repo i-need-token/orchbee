@@ -43,6 +43,7 @@ pub(crate) enum MenuUnavailable {
     TerminalDisconnected,
     ProjectWorkspaceRequired,
     OperationBusy,
+    PanelFull,
     PointerReleased,
     NoMatchingTabs,
     WorktreeChecking,
@@ -63,6 +64,40 @@ pub(crate) enum MenuUnavailable {
 }
 
 impl Locale {
+    pub(crate) const fn add_child_terminal(self) -> &'static str {
+        match self {
+            Self::EnUs => "+ Child terminal",
+            Self::ZhCn => "+ 子终端",
+        }
+    }
+
+    pub(crate) const fn add_tab_compact(self) -> &'static str {
+        match self {
+            Self::EnUs => "+Tab",
+            Self::ZhCn => "+标签页",
+        }
+    }
+
+    pub(crate) const fn add_tab(self) -> &'static str {
+        match self {
+            Self::EnUs => "+ Tab",
+            Self::ZhCn => "+ 标签页",
+        }
+    }
+
+    pub(crate) fn panel_terminal_label(
+        self,
+        position: usize,
+        label: &str,
+    ) -> std::borrow::Cow<'static, str> {
+        match (self, position) {
+            (Self::EnUs, 1) => "Main terminal".into(),
+            (Self::ZhCn, 1) => "主终端".into(),
+            (Self::EnUs, _) => format!("Terminal {label}").into(),
+            (Self::ZhCn, _) => format!("终端 {label}").into(),
+        }
+    }
+
     pub(crate) const fn menu_search_label(self) -> &'static str {
         match self {
             Self::EnUs => "Search",
@@ -155,6 +190,8 @@ impl Locale {
     /// has words; every other unavailable row is simply grey.
     pub(crate) const fn menu_unavailable(self, reason: MenuUnavailable) -> Option<&'static str> {
         Some(match (self, reason) {
+            (Self::EnUs, MenuUnavailable::PanelFull) => "This Panel is full",
+            (Self::ZhCn, MenuUnavailable::PanelFull) => "此面板已满",
             (Self::EnUs, MenuUnavailable::TerminalDisconnected) => "Terminal disconnected",
             (Self::ZhCn, MenuUnavailable::TerminalDisconnected) => "终端已断开",
             (Self::EnUs, MenuUnavailable::NotGitRepository) => "Not in a Git repository",

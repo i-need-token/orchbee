@@ -35,7 +35,8 @@ pub enum InteractionTarget {
         control: crate::action_menu::MenuControl,
     },
     AgentBoardControl(crate::agent_board::AgentBoardControlTarget),
-    Presentation(crate::tui_hit_map::DrawnPresentationTarget),
+    Presentation(super::DrawnPresentationTarget),
+    PanelMenu(super::DrawnPresentationTarget, super::PanelMenuKind),
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
 
     Sidebar(crate::machine_picker::DrawnSidebarTarget),
@@ -92,7 +93,10 @@ impl InteractionTarget {
     }
 
     pub(crate) const fn is_global_chrome(&self) -> bool {
-        if matches!(self, Self::Presentation(_) | Self::HeldRestore(_)) {
+        if matches!(
+            self,
+            Self::Presentation(_) | Self::PanelMenu(..) | Self::HeldRestore(_)
+        ) {
             return true;
         }
 
@@ -155,6 +159,7 @@ impl InteractionTarget {
             },
             Self::AgentBoardControl(target) => HitTarget::AgentBoardControl(target.clone()),
             Self::Presentation(target) => HitTarget::Presentation(target.clone()),
+            Self::PanelMenu(target, menu) => HitTarget::PanelMenu(target.clone(), *menu),
             Self::HeldRestore(target) => HitTarget::HeldRestore(target.clone()),
             Self::NotificationCard(token) => HitTarget::NotificationCard(*token),
 
@@ -182,12 +187,14 @@ impl InteractionTarget {
                                 .expect("a drawn Context target has a selection"),
                             window: target.window(),
                         },
-                        SidebarTarget::Agent { .. } => HitTarget::MachineAgentRow {
-                            selected: target
-                                .selection()
-                                .expect("a drawn Agent target has a selection"),
-                            window: target.window(),
-                        },
+                        SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. } => {
+                            HitTarget::MachineAgentRow {
+                                selected: target
+                                    .selection()
+                                    .expect("a drawn Agent target has a selection"),
+                                window: target.window(),
+                            }
+                        }
                     },
                     SidebarPart::Disclosure => {
                         HitTarget::SidebarDisclosure(target.target().clone())
@@ -196,6 +203,10 @@ impl InteractionTarget {
                     SidebarPart::Create => HitTarget::CreateMenu(Some(target.target().clone())),
                     SidebarPart::Close => HitTarget::SidebarClose(target.target().clone()),
                     SidebarPart::Status => HitTarget::SidebarStatus {
+                        owner: target
+                            .status_owner()
+                            .expect("a status glyph has an owner")
+                            .clone(),
                         agent: target.target().clone(),
                         window: target.window(),
                     },

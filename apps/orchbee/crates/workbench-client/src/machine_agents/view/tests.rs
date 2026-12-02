@@ -6,6 +6,7 @@ use orchbee_workbench_protocol::{
 };
 fn row() -> Row {
     Row {
+        primary: None,
         completion: Default::default(),
         seen: true,
         name: None,

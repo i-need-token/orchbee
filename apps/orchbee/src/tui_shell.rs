@@ -1592,6 +1592,14 @@ fn observe_surface_geometry(
 }
 
 trait TerminalSurface: crate::terminal_input::TerminalInputPort {
+    fn navigate_main_terminal(
+        &mut self,
+        _context: &crate::workbench_client::ClientContextTarget,
+        _member: &crate::workbench_client::ClientMemberTarget,
+    ) -> crate::workbench_client::ContextNavigationAdmission {
+        crate::workbench_client::ContextNavigationAdmission::Unavailable
+    }
+
     fn navigate_agent(
         &mut self,
         _target: &crate::machine_agents::Target,
@@ -1778,6 +1786,14 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
         target: &crate::machine_agents::Target,
     ) -> crate::workbench_client::ContextNavigationAdmission {
         self.navigate_agent(target)
+    }
+
+    fn navigate_main_terminal(
+        &mut self,
+        context: &crate::workbench_client::ClientContextTarget,
+        member: &crate::workbench_client::ClientMemberTarget,
+    ) -> crate::workbench_client::ContextNavigationAdmission {
+        self.navigate_main_terminal(context, member)
     }
     fn navigate_context(
         &mut self,

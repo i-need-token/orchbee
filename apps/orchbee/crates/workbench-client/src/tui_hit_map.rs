@@ -23,10 +23,11 @@ pub(crate) mod sidebar_reorder;
 pub(crate) mod tabs;
 pub(crate) mod tooltip;
 
+pub use crate::workbench_state::{DrawnPresentationTarget, PointerUnboundPane};
 pub use interaction::InteractionTarget;
 pub(crate) use interaction::PointerProjection;
 pub(crate) use list_scroll::Target as ListScrollTarget;
-pub use presentation::{DrawnPresentationTarget, HeldRestoreTarget, PointerUnboundPane};
+pub use presentation::{HeldRestoreTarget, PanelMenuKind};
 pub(crate) use sidebar_reorder::{SidebarReorderDraw, SidebarReorderPaint};
 pub(crate) use tabs::TabDragPreview;
 pub(crate) use tooltip::{LegendItem, OpenTooltip, RosterItem, TooltipContent, TooltipText};
@@ -273,7 +274,8 @@ pub enum HitTarget {
         source: crate::terminal_scrollbar::ScrollbarSnapshot,
     },
     /// Exact painted incarnation and stable destination within that Panel.
-    Presentation(crate::tui_hit_map::DrawnPresentationTarget),
+    Presentation(DrawnPresentationTarget),
+    PanelMenu(DrawnPresentationTarget, PanelMenuKind),
     /// One action of a held restore's placeholder.
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
     /// A Panel whose previous pixels stay held on screen during a switch;
@@ -315,6 +317,7 @@ pub enum HitTarget {
     /// One Agent's state glyph on its folded Workspace's status line: it opens that Agent, and
     /// otherwise belongs to the Workspace's row.
     SidebarStatus {
+        owner: crate::machine_picker::SidebarTarget,
         agent: crate::machine_picker::SidebarTarget,
         window: crate::machine_picker::SidebarWindow,
     },
@@ -328,6 +331,7 @@ impl HitTarget {
             Self::Pane { .. }
                 | Self::Scrollbar { .. }
                 | Self::Presentation(_)
+                | Self::PanelMenu(..)
                 | Self::HeldRestore(_)
                 | Self::Unbound { .. }
                 | Self::Divider(_)
@@ -396,13 +400,7 @@ impl HitTarget {
                 }
                 _ => None,
             },
-            Self::SidebarStatus {
-                agent: SidebarTarget::Agent { machine, target },
-                ..
-            } => Some(SidebarTarget::Context {
-                machine: machine.clone(),
-                target: target.context.clone(),
-            }),
+            Self::SidebarStatus { owner, .. } => Some(owner.clone()),
             _ => None,
         }
     }
@@ -413,15 +411,7 @@ impl HitTarget {
     pub(super) fn row_menu_target(&self) -> Option<crate::machine_picker::SidebarTarget> {
         use crate::machine_picker::SidebarTarget;
         match self {
-            Self::MachineAgentRow { selected, .. } => match &selected.context {
-                Some(crate::startup_directory::ClientStartupTarget::Agent(target)) => {
-                    Some(SidebarTarget::Agent {
-                        machine: selected.machine.clone(),
-                        target: target.clone(),
-                    })
-                }
-                _ => None,
-            },
+            Self::MachineAgentRow { selected, .. } => SidebarTarget::selected_terminal(selected),
             _ => self.sidebar_target(),
         }
     }
@@ -821,7 +811,10 @@ impl HitMapBuilder {
                     && (region.target.row_menu_target().is_some()
                         || matches!(
                             region.target,
-                            HitTarget::Tab(_) | HitTarget::TabGroup { .. }
+                            HitTarget::Tab(_)
+                                | HitTarget::TabGroup { .. }
+                                | HitTarget::PanelMenu(..)
+                                | HitTarget::TabCreateMenu(_)
                         ))
             })
             .map(|region| region.rect)

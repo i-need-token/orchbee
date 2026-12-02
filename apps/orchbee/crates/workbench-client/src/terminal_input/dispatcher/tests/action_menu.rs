@@ -66,6 +66,7 @@ fn sidebar_view_with_agent() -> (ClientView, crate::machine_picker::SidebarTarge
     let mut view = sidebar_view();
     let mut agent = crate::machine_agents::test_support::row(23);
     agent.target.context = sidebar_context();
+    let agent = crate::machine_agents::test_support::child_of_plain_main(agent);
     let mut checkpoint = crate::machine_agents::test_support::checkpoint(vec![agent])
         .as_ref()
         .clone();
@@ -437,7 +438,9 @@ fn sidebar_keyboard_and_row_menu_share_drawn_identity_and_cancel_returns_to_navi
                         crate::machine_picker::SidebarTarget::Context { target, .. } =>
                             MenuTarget::Workspace(target.location),
                         crate::machine_picker::SidebarTarget::Recents { .. }
-                        | crate::machine_picker::SidebarTarget::Agent { .. } => unreachable!(),
+                        | crate::machine_picker::SidebarTarget::Agent { .. }
+                        | crate::machine_picker::SidebarTarget::MainTerminal { .. } =>
+                            unreachable!(),
                     }),
                 })
             );

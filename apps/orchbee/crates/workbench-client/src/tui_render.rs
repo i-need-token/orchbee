@@ -102,6 +102,7 @@ mod presentation_selector;
 mod recovery;
 mod selection;
 mod sessions;
+mod terminal_title_row;
 pub use agent_sidebar::render_width_preview;
 pub use divider_resize::render_divider_preview;
 pub use tabs::render_tab_drag_preview;
@@ -1068,7 +1069,9 @@ pub fn render_terminal_shell_with_resize<'a>(
                 _ => None,
             };
             let title = menu_title(menu.source);
+            let terminal_cues = panel_terminal_cues(menu.source, native, view);
             let mut menu = menu;
+            menu.terminal_cues = &terminal_cues;
             if let Some(title) = title.as_deref() {
                 menu.title = title;
             }
@@ -1078,7 +1081,13 @@ pub fn render_terminal_shell_with_resize<'a>(
                 .iter()
                 .map(|parent| menu_title(parent.source))
                 .collect();
-            for (parent, title) in parents.iter_mut().zip(&parent_titles) {
+            let parent_cues: Vec<_> = parents
+                .iter()
+                .map(|parent| panel_terminal_cues(parent.source, native, view))
+                .collect();
+            for ((parent, title), cues) in parents.iter_mut().zip(&parent_titles).zip(&parent_cues)
+            {
+                parent.terminal_cues = cues;
                 if let Some(title) = title.as_deref() {
                     parent.title = title;
                 }
@@ -1607,7 +1616,16 @@ fn render_native_workbench(
     }
     // The Mobile tier's bar stands for the strip and its end controls.
     if areas.tier != ViewportTier::Mobile {
-        render_tab_strip(frame, tabs_area, native, client_view, locale, theme, hits);
+        let sole = active_tab
+            .as_ref()
+            .filter(|_| native.tab_count() == 1 && !native.no_current_workspace());
+        if let Some(title) = sole.and_then(|tab| {
+            terminal_title(tab, native, locale, client_view.machines.working_frame())
+        }) {
+            terminal_title_row::paint(frame, tabs_area, title, locale, theme, hits);
+        } else {
+            render_tab_strip(frame, tabs_area, native, client_view, locale, theme, hits);
+        }
     }
     if let Some(selector) = strip_selector
         .as_ref()
@@ -1616,7 +1634,7 @@ fn render_native_workbench(
         frame
             .buffer_mut()
             .set_style(selector.area, theme.style(Role::SurfaceStrip));
-        selector.paint(frame, STRIP_CONTROL_SURFACE, theme, hits);
+        selector.paint(frame, STRIP_CONTROL_SURFACE, locale, theme, hits);
     }
     if let Some((area, count)) = strip_count.filter(|_| areas.tier != ViewportTier::Mobile) {
         frame
@@ -3130,6 +3148,85 @@ fn clear_crossing_wide_buffer_cells(buffer: &mut ratatui::buffer::Buffer, area: 
             x = next;
         }
     }
+}
+
+/// Project what the sole Tab's strip needs before laying out its hit targets.
+fn terminal_title<'a>(
+    tab: &'a ClientTabView<'a>,
+    native: &WorkbenchClientView<'a>,
+    locale: Locale,
+    working_frame: usize,
+) -> Option<terminal_title_row::Title<'a>> {
+    let panel = tab.panel(tab.active_panel()?)?;
+    let selected = native.selected_presentation(panel);
+    let report = native.presentation_report(panel, selected);
+    let name = native.presentation_label(panel, selected, locale);
+    let name = if selected.presentation_id() == panel.presentation_id() {
+        name
+    } else {
+        let primary = native.presentation_label(panel, panel.primary(), locale);
+        format!("{primary} › {name}").into()
+    };
+    let child_target = panel
+        .presentation_index(selected.presentation_id())
+        .and_then(|index| native.drawn_presentation_target(panel, index));
+    Some(terminal_title_row::Title {
+        name,
+        state: panel_reports::agent_state(report),
+        provider: panel_reports::provider(report),
+        tab: tab.tab_id(),
+        tab_create: native.tab_create_target(),
+        child_target,
+        full: !panel.can_add_child(),
+        working_frame,
+    })
+}
+
+/// Join the state and unread cue to the exact bound member that the active Session projects.
+fn panel_terminal_cues(
+    source: &crate::action_menu::MenuTarget,
+    native: &WorkbenchClientView<'_>,
+    view: &ClientView,
+) -> Vec<crate::action_menu::TerminalCue> {
+    let crate::action_menu::MenuTarget::PanelTerminals(drawn) = source else {
+        return Vec::new();
+    };
+    let Some(tab) = native
+        .active_position()
+        .and_then(|position| position.checked_sub(1))
+        .and_then(|index| native.tab(index))
+    else {
+        return Vec::new();
+    };
+    let Some(panel) = (0..tab.panel_count())
+        .filter_map(|index| tab.panel(index))
+        .find(|panel| panel.panel_id() == drawn.panel())
+    else {
+        return Vec::new();
+    };
+    panel
+        .presentations()
+        .map(|member| {
+            let agent = view.machines.current_agent_rows().iter().find(|agent| {
+                Some(&agent.target.context.session_id) == native.navigation_session()
+                    && agent.target.tab == *tab.tab_id()
+                    && agent.target.panel == *panel.panel_id()
+                    && agent.target.member == *member.presentation_id()
+                    && member.binding().is_some_and(|binding| {
+                        binding.worker_id() == &agent.target.terminal.worker_id
+                            && binding.terminal_id() == &agent.target.terminal.terminal_id
+                    })
+            });
+            crate::action_menu::TerminalCue {
+                presentation: member.presentation_id().clone(),
+                state: panel_reports::agent_state(native.presentation_report(panel, member))
+                    .or_else(|| agent.map(crate::machine_agents::Row::display_state)),
+                unread: agent.is_some_and(|agent| {
+                    !agent.seen && !native.will_see_agent(&agent.target.physical, agent.sequence)
+                }),
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

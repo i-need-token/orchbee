@@ -52,15 +52,10 @@ fn current_agent_view() -> (ClientView, SidebarTarget, SidebarTarget) {
         .machines
         .sidebar_navigation_rows()
         .iter()
-        .find_map(|row| match row {
-            entry @ SidebarRow::Agent { row, .. }
-                if row
-                    .sidebar_agent()
-                    .is_some_and(|agent| agent.target == member) =>
-            {
-                Some(entry.target())
-            }
-            _ => None,
+        .find_map(|row| {
+            row.agent()
+                .is_some_and(|agent| agent.target == member)
+                .then(|| row.target())
         })
         .unwrap();
     (view, workspace, agent)
@@ -490,6 +485,15 @@ fn folded_workspace_with_agents(states: &[PanelAgentState]) -> (ClientView, Side
         .zip(30..)
         .map(|(state, number)| {
             let mut agent = agent_for(target.clone(), number);
+            if number != 30 {
+                agent.primary = Some(std::sync::Arc::new(
+                    crate::machine_agents::checkpoint::MainTerminal {
+                        presentation: crate::machine_agents::test_support::row(30).target.member,
+                        label: None,
+                        program: None,
+                    },
+                ));
+            }
             agent.state = *state;
             agent
         })
@@ -523,11 +527,12 @@ fn a_folded_workspace_shows_every_agent_by_urgency_and_each_glyph_opens_only_its
     ]
     .concat();
     let expected = [
+        vec![State::Idle],
         vec![State::Blocked; 4],
         vec![State::Error; 3],
         vec![State::Done; 3],
         vec![State::Working; 4],
-        vec![State::Idle; 4],
+        vec![State::Idle; 3],
         vec![State::Unknown; 2],
     ]
     .concat();

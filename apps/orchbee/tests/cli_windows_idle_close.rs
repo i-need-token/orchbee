@@ -594,8 +594,11 @@ fn a_program_running_in_the_shell_still_asks_from_every_tab_route() {
 
     // A console program in the selected Tab.
     driver.run_in_focus("ping -t 127.0.0.1", "Reply from");
-    driver.click_close_button("PowerShell");
-    driver.assert_asks_and_cancel("the [x] over a running program", TAB_DIALOG);
+    driver.choose_in_tab_menu("PowerShell", "Close");
+    driver.assert_asks_and_cancel(
+        "the sole Tab's title menu over a running program",
+        TAB_DIALOG,
+    );
     driver.control.input(CLOSE_TAB);
     driver.assert_asks_and_cancel("the key over a running program", TAB_DIALOG);
     driver.interrupt_ping();
@@ -605,8 +608,11 @@ fn a_program_running_in_the_shell_still_asks_from_every_tab_route() {
         "Write-Output marker-$(1+1); Start-Sleep -Seconds 600",
         "marker-2",
     );
-    driver.click_close_button("PowerShell");
-    driver.assert_asks_and_cancel("the [x] over a running cmdlet", TAB_DIALOG);
+    driver.choose_in_tab_menu("PowerShell", "Close");
+    driver.assert_asks_and_cancel(
+        "the sole Tab's title menu over a running cmdlet",
+        TAB_DIALOG,
+    );
 
     // A background Tab whose shell runs a console program.
     let panel = driver.tab("busy", "second");
@@ -668,5 +674,78 @@ fn the_panel_route_and_hidden_presentations_decide_from_the_real_facts() {
     driver.assert_asks_and_cancel("a Tab with a running hidden Presentation", TAB_DIALOG);
     driver.control.input(CLOSE_PANEL);
     driver.assert_asks_and_cancel("a Panel with a running hidden Presentation", PANEL_DIALOG);
+    driver.finish();
+}
+
+#[test]
+fn the_child_terminal_menu_creates_a_shell_and_confirms_only_that_childs_close() {
+    const CHILD_DIALOG: &str = "Close child terminal?";
+    let (mut driver, _) = Driver::start("orchbee-child-terminal-menu-", "child menu");
+    let initial = driver.tabs("child menu");
+    let main = initial[0]["root"]["primaryPresentation"]["presentationId"].clone();
+    assert!(!main.is_null(), "{initial:?}");
+
+    let label_cell = |screen: &str, label: &str| {
+        screen
+            .lines()
+            .enumerate()
+            .find_map(|(index, line)| {
+                let start = line.find(label)?;
+                Some((line[..start].chars().count() + 1, index + 1))
+            })
+            .unwrap()
+    };
+    let click_label = |driver: &mut Driver, label: &str| {
+        let screen = driver.await_screen(label, |screen| screen.contains(label));
+        let (column, row) = label_cell(&screen, label);
+        driver.click(column, row);
+    };
+    click_label(&mut driver, "+ Child terminal");
+    click_label(&mut driver, "System default");
+    driver.await_screen("the selected child and its prompt", |screen| {
+        let title = screen.lines().next().unwrap_or_default();
+        title.contains("[2/2]") && title.contains("Terminal 2") && screen.contains("PS ")
+    });
+    let current = driver.tabs("child menu");
+    let children = current[0]["root"]["childPresentations"].as_array().unwrap();
+    assert_eq!(children.len(), 1, "{current:?}");
+    assert_ne!(children[0]["presentationId"], main);
+    driver.control.input(b"ping -t 127.0.0.1\r");
+    driver.await_screen("the program running in the child", |screen| {
+        screen.contains("Reply from")
+    });
+
+    let close_child = |driver: &mut Driver| {
+        click_label(driver, "[2/2]");
+        click_label(driver, "Close child terminal…");
+    };
+    close_child(&mut driver);
+    driver.assert_asks_and_cancel("the running child", CHILD_DIALOG);
+    assert_eq!(driver.tabs("child menu"), current);
+    close_child(&mut driver);
+    driver.await_screen(CHILD_DIALOG, |screen| {
+        screen.contains(CHILD_DIALOG)
+            && screen
+                .lines()
+                .skip(1)
+                .any(|line| line.contains("Terminal 2"))
+    });
+    driver.control.input(b"\r");
+    driver.await_screen("the main terminal after the child closes", |screen| {
+        let title = screen.lines().next().unwrap_or_default();
+        title.contains("+ Child terminal") && !title.contains("[2/2]") && screen.contains("PS ")
+    });
+    let finished = driver.tabs("child menu");
+    assert_eq!(finished.len(), 1, "{finished:?}");
+    assert_eq!(
+        finished[0]["root"]["primaryPresentation"]["presentationId"],
+        main
+    );
+    assert!(
+        finished[0]["root"]["childPresentations"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
     driver.finish();
 }

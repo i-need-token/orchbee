@@ -168,7 +168,7 @@ pub(super) fn paint(
         }
     }
     if let Some(selector) = &selector {
-        selector.paint(frame, ControlSurface::Canvas, theme, hits);
+        selector.paint(frame, ControlSurface::Canvas, locale, theme, hits);
     } else if let Some(badge) = badge {
         let badge_width = u16::try_from(display_width(&badge)).unwrap_or(u16::MAX);
         frame.buffer_mut().set_stringn(
@@ -192,11 +192,17 @@ fn name(
     selector: bool,
 ) -> String {
     let presentation = native.selected_presentation(panel);
-    let name = super::panel_reports::title(
-        &native.panel_label(tab, panel, locale),
-        native.panel_report(panel),
-        separator,
-    );
+    let primary = native.panel_label(tab, panel, locale);
+    let label = if presentation.presentation_id() == panel.presentation_id() {
+        primary
+    } else {
+        format!(
+            "{primary} › {}",
+            native.presentation_label(panel, presentation, locale)
+        )
+        .into()
+    };
+    let name = super::panel_reports::title(&label, native.panel_report(panel), separator);
 
     if selector || panel.presentation_count() < 2 {
         return name;

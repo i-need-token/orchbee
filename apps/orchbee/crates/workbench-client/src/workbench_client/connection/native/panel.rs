@@ -1,9 +1,10 @@
-//! Submits one captured Panel split, placement, or close operation and reads the matching
+//! Submits one captured Panel split, placement, child launch, or close operation and reads the matching
 //! canonical projection while retaining known commit evidence. An outcome the Server cannot report
 //! goes to the UI, which reads the layout again. It does not install UI membership or replay an
 //! uncertain structural effect.
 
 use super::{ClientExecutor, Result, SetupEntryExpiry, SetupOwner, SetupTarget, closed, event};
+use crate::local_client::workbench::creation::{CreationRequest, CreationSubmission};
 use crate::local_client::workbench::panel_close::{
     WorkbenchPanelCloseNotSubmitted, WorkbenchPanelCloseRequest, WorkbenchPanelCloseSubmission,
 };
@@ -17,11 +18,12 @@ use crate::local_client::workbench::panel_split::{
 use crate::workbench_client::mailbox::{CommandLease, MutationResult, UiReply};
 use crate::workbench_state::{
     CarrierFailure, MembershipResultKey, PaneKey, PanelCommit, PanelDecision, PanelIntent,
-    PanelOperation, PanelResult, PendingPanelCommit,
+    PanelOperation, PanelPrecommit, PanelResult, PendingPanelCommit,
 };
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchRejectionReason,
-    WorkbenchSnapshotOutcome,
+    AgentStartSelector, CurrentDirectoryPanel, LaunchOptions, ProtocolVersion, WorkbenchAction,
+    WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchPanelTerminalTarget,
+    WorkbenchRejectionReason, WorkbenchSnapshotOutcome,
 };
 
 impl ClientExecutor {
@@ -116,6 +118,55 @@ impl ClientExecutor {
                     }
                 }
             }
+            PanelIntent::CreateChild {
+                label,
+                geometry,
+                source,
+            } => {
+                let terminal_context_id = baseline
+                    .terminal_context_id()
+                    .ok_or(CarrierFailure::Protocol)?
+                    .clone();
+                let panel_id = operation.panel_id().clone();
+                let cwd = if let crate::workbench_projection::ClientContextLocation::Workspace {
+                    workspace_id,
+                    ..
+                } = baseline.location()
+                {
+                    self.read_current_directory(
+                        baseline.session_id(),
+                        workspace_id,
+                        Some(CurrentDirectoryPanel {
+                            panel_id: panel_id.clone(),
+                            presentation_id: source.clone(),
+                        }),
+                        cutoff,
+                    )?
+                } else {
+                    None
+                };
+                let agent_start = operation
+                    .agent_start()
+                    .map(|agent| AgentStartSelector::parse(agent).ok_or(CarrierFailure::Protocol))
+                    .transpose()?;
+                let request = command(WorkbenchAction::PanelCreateTerminal {
+                    terminal_context_id,
+                    tab_id: operation.target().tab_id().clone(),
+                    panel_id,
+                    target: WorkbenchPanelTerminalTarget::Child {
+                        label: label.clone(),
+                        agent_start,
+                    },
+                    geometry: *geometry,
+                    launch: operation.child_launch().cloned(),
+                    profile: None,
+                    options: Box::new(LaunchOptions {
+                        cwd,
+                        ..Default::default()
+                    }),
+                });
+                self.submit_child_terminal(&operation, request, cutoff)?
+            }
             intent @ (PanelIntent::Close | PanelIntent::CloseIfIdle) => {
                 let terminal_context_id = baseline
                     .terminal_context_id()
@@ -128,14 +179,14 @@ impl ClientExecutor {
                         terminal_context_id,
                         tab_id,
                         panel_id,
-                        presentation_id: None,
+                        presentation_id: operation.child_close().cloned(),
                     }
                 } else {
                     WorkbenchAction::PanelClose {
                         terminal_context_id,
                         tab_id,
                         panel_id,
-                        presentation_id: None,
+                        presentation_id: operation.child_close().cloned(),
                     }
                 };
                 let request = WorkbenchPanelCloseRequest::try_from(command(action))
@@ -284,6 +335,73 @@ impl ClientExecutor {
             self.pending_panel = None;
         }
         result
+    }
+
+    fn submit_child_terminal(
+        &mut self,
+        operation: &PanelOperation,
+        command: WorkbenchCommand,
+        cutoff: std::time::Instant,
+    ) -> Result<PanelResult> {
+        let request = CreationRequest::try_from(command).map_err(|_| CarrierFailure::Protocol)?;
+        let outcome = match self.client.submit_workbench_creation(request, cutoff, None) {
+            CreationSubmission::NotSubmitted { .. } if self.client.generation().is_none() => {
+                return Err(CarrierFailure::Transport);
+            }
+            CreationSubmission::NotSubmitted { .. } => return Ok(PanelResult::NotSubmitted),
+            CreationSubmission::Unknown { .. } => {
+                self.ensure_unknown_is_request_scoped()?;
+                return Ok(PanelResult::OutcomeUnknown);
+            }
+            CreationSubmission::Outcome(outcome) => *outcome,
+        };
+        use WorkbenchCommandOutcome as Outcome;
+        let commit = match outcome {
+            Outcome::PanelTerminalCreated {
+                revision,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                presentation_id,
+                ..
+            }
+            | Outcome::PanelTerminalPending {
+                revision,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                presentation_id,
+            } => PanelCommit::Child {
+                revision,
+                terminal_context_id,
+                member: crate::workbench_projection::ClientMemberTarget {
+                    tab: tab_id,
+                    panel: panel_id,
+                    presentation: presentation_id,
+                },
+            },
+            Outcome::Rejected { revision, reason } => {
+                return Ok(PanelResult::Precommit(PanelPrecommit::Rejected {
+                    revision,
+                    reason,
+                }));
+            }
+            Outcome::Unavailable { reason } => {
+                return Ok(PanelResult::Precommit(PanelPrecommit::Unavailable {
+                    reason,
+                }));
+            }
+            Outcome::Denied {} => return Ok(PanelResult::Precommit(PanelPrecommit::Denied)),
+            _ => return Err(CarrierFailure::Protocol),
+        };
+        if self.pending_panel.is_some() || self.pending_create.is_some() {
+            return Err(CarrierFailure::Protocol);
+        }
+        self.pending_panel = Some(PendingPanelCommit::new(operation.clone(), commit.clone()));
+        Ok(PanelResult::Committed {
+            commit: Box::new(commit),
+            outcome: self.read_panel_snapshot(cutoff)?,
+        })
     }
 
     fn read_panel_snapshot(

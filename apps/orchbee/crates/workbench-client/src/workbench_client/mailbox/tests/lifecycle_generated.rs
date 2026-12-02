@@ -2364,7 +2364,7 @@ impl Trace {
                     WorkbenchPanelSplitCommit::Pending { new_panel_id, .. }
                     | WorkbenchPanelSplitCommit::Created { new_panel_id, .. },
                 ) => Some(new_panel_id.clone()),
-                PanelCommit::Move(_) => None,
+                PanelCommit::Move(_) | PanelCommit::Child { .. } => None,
             },
             _ => None,
         };
@@ -3506,13 +3506,16 @@ impl Trace {
                 // resolves a retained runtime target. `ServiceUnavailable` is honest for
                 // every intent but the split gets its own reachable coordinator answer.
                 reason: match kind {
-                    PanelRequestKind::Split { .. } => {
+                    PanelRequestKind::Split { .. } | PanelRequestKind::CreateChild => {
                         WorkbenchCommandUnavailableReason::NoCompatibleWorker
                     }
                     PanelRequestKind::Move { .. } => {
                         WorkbenchCommandUnavailableReason::TerminalBusy
                     }
-                    PanelRequestKind::Close | PanelRequestKind::CloseIfIdle => {
+                    PanelRequestKind::Close
+                    | PanelRequestKind::CloseIfIdle
+                    | PanelRequestKind::CloseChild
+                    | PanelRequestKind::CloseChildIfIdle => {
                         WorkbenchCommandUnavailableReason::TerminalRuntimeUnavailable
                     }
                 },
@@ -4839,6 +4842,11 @@ fn outcome_table(kind: PanelRequestKind) -> &'static [OutcomeClass] {
         PanelRequestKind::Split { .. } => &SPLIT,
         PanelRequestKind::Move { .. } => &MOVE,
         PanelRequestKind::Close | PanelRequestKind::CloseIfIdle => &CLOSE,
+        PanelRequestKind::CreateChild
+        | PanelRequestKind::CloseChild
+        | PanelRequestKind::CloseChildIfIdle => {
+            unreachable!("this replay generates split, move and whole-panel close")
+        }
     }
 }
 
@@ -4856,11 +4864,16 @@ const fn panel_kind(selector: u8) -> PanelRequestKind {
     }
 }
 
-const fn kind_index(kind: PanelRequestKind) -> usize {
+fn kind_index(kind: PanelRequestKind) -> usize {
     match kind {
         PanelRequestKind::Split { .. } => 0,
         PanelRequestKind::Move { .. } => 1,
         PanelRequestKind::Close | PanelRequestKind::CloseIfIdle => 2,
+        PanelRequestKind::CreateChild
+        | PanelRequestKind::CloseChild
+        | PanelRequestKind::CloseChildIfIdle => {
+            unreachable!("this replay generates split, move and whole-panel close")
+        }
     }
 }
 
@@ -5029,6 +5042,7 @@ impl Authority {
                 }))
             }
             PanelIntent::Close | PanelIntent::CloseIfIdle => violation("panel close has no commit"),
+            PanelIntent::CreateChild { .. } => violation("child creation is outside this replay"),
         }
     }
 

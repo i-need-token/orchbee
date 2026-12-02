@@ -173,6 +173,148 @@ fn removed_selected_child_requires_cleanup_and_falls_back_to_primary() {
     assert!(state.invariant_holds());
 }
 
+#[test]
+fn accepted_child_close_keeps_the_only_panel_and_tracks_the_child_until_publication() {
+    use crate::local_client::workbench::panel_close::WorkbenchPanelCloseAccepted;
+    use crate::workbench_state::{PanelDecision, PanelRequestKind, PanelResult};
+
+    let mut snapshot = source();
+    snapshot.terminal_contexts[0].tabs.truncate(1);
+    let PanelNode::Panel {
+        child_presentations,
+        ..
+    } = &mut snapshot.terminal_contexts[0].tabs[0].root
+    else {
+        unreachable!()
+    };
+    let mut sibling = child_presentations[0].clone();
+    sibling.presentation_id = presentation_id(9003);
+    sibling.binding = None;
+    child_presentations.push(sibling);
+    let mut state = ready_with_cache(project_preferred_workspace(&snapshot).unwrap());
+    let marker = choose(&mut state, 2);
+    install_switch_candidate(&mut state, &marker);
+    finish(&mut state);
+    let now = Instant::now();
+    let request = WorkbenchRequestId::parse(&id(70_330)).unwrap();
+    let operation = state
+        .plan_panel(
+            request.clone(),
+            PanelRequestKind::CloseChildIfIdle,
+            now + OPERATION_TOTAL,
+        )
+        .unwrap();
+    assert_eq!(operation.child_close(), Some(&presentation_id(9000)));
+    assert!(state.begin_panel(operation.clone()));
+    let result = state.prepare_panel(
+        &operation,
+        PanelResult::CloseAccepted(WorkbenchPanelCloseAccepted {
+            close_request_id: request,
+            terminal_context_id: operation.baseline().terminal_context_id().unwrap().clone(),
+            tab_id: operation.target().tab_id().clone(),
+            panel_id: operation.panel_id().clone(),
+            accepted_revision: operation.baseline().revision(),
+        }),
+    );
+    assert_eq!(state.apply_prepared_panel(result), PanelDecision::Continue);
+    assert!(state.tab_shown(0));
+    assert_eq!(
+        state.cache().tabs()[0]
+            .panel(0)
+            .unwrap()
+            .presentation_count(),
+        3
+    );
+    assert_eq!(
+        state.focused_member().unwrap().presentation,
+        presentation_id(9000)
+    );
+    assert!(
+        state
+            .plan_close_read(
+                WorkbenchRequestId::parse(&id(70_331)).unwrap(),
+                now + OPERATION_TOTAL,
+                now
+            )
+            .is_ok()
+    );
+    assert!(state.invariant_holds());
+}
+
+#[test]
+fn child_creation_selects_its_new_member_within_the_same_panel() {
+    use crate::workbench_state::{PanelCommit, PanelIntent, PanelRequestKind, PanelResult};
+
+    let mut updated = source();
+    let mut state = ready_with_cache(project_preferred_workspace(&updated).unwrap());
+    let now = Instant::now();
+    let operation = state
+        .plan_panel(
+            WorkbenchRequestId::parse(&id(70_332)).unwrap(),
+            PanelRequestKind::CreateChild,
+            now + OPERATION_TOTAL,
+        )
+        .unwrap();
+    let PanelIntent::CreateChild { label, source, .. } = operation.intent() else {
+        unreachable!()
+    };
+    let PanelNode::Panel {
+        primary_presentation,
+        child_presentations,
+        ..
+    } = &mut updated.terminal_contexts[0].tabs[0].root
+    else {
+        unreachable!()
+    };
+    assert_eq!(source, &primary_presentation.presentation_id);
+    let mut child = child_presentations[0].clone();
+    child.label = label.as_str().to_owned();
+    child.presentation_id = presentation_id(9004);
+    child.binding.as_mut().unwrap().terminal_id = terminal_id(9005);
+    child_presentations.push(child);
+    updated.revision = WorkbenchRevision::new(updated.revision.value() + 1);
+    let target = crate::workbench_projection::ClientMemberTarget {
+        tab: operation.target().tab_id().clone(),
+        panel: operation.panel_id().clone(),
+        presentation: presentation_id(9004),
+    };
+    assert!(state.begin_panel(operation.clone()));
+    let prepared = state.prepare_panel(
+        &operation,
+        PanelResult::Committed {
+            commit: Box::new(PanelCommit::Child {
+                revision: updated.revision,
+                terminal_context_id: operation.baseline().terminal_context_id().unwrap().clone(),
+                member: target.clone(),
+            }),
+            outcome: WorkbenchSnapshotOutcome::Available { snapshot: updated },
+        },
+    );
+    let (_, candidate) = state.retain_prepared_panel_membership(prepared).unwrap();
+    let cleanup = state
+        .stage_panel_membership_cleanup(
+            operation.request_id(),
+            candidate,
+            OperationDeadlines::from_sample(now).unwrap(),
+        )
+        .unwrap();
+    let cleaned = state
+        .prepare_cleaned_membership_candidate(&cleanup, cleanup.old())
+        .unwrap();
+    let fresh = AttachmentKey::new(cleanup.old().generation() + 1, target.tab.clone());
+    let MembershipInstallDecision::Attach(attachment) = state
+        .prepare_cleaned_membership_install(&cleanup, cleaned, Some(fresh))
+        .unwrap()
+        .commit()
+    else {
+        panic!("attach the new child")
+    };
+    assert_eq!(
+        attachment.binding().unwrap().terminal_id(),
+        &terminal_id(9005)
+    );
+}
+
 fn empty_source() -> Snapshot {
     let mut source = source();
     let PanelNode::Panel {

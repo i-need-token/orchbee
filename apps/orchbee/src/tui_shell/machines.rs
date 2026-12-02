@@ -873,12 +873,12 @@ impl Manager {
                 .selection_scope
                 .is_some_and(|scope| scope.origin == SelectionOrigin::Sidebar)
                 && same_machine_endpoint(self.current.as_ref(), queued.profile.as_ref())
-                && let Destination::Startup(Some(ClientStartupTarget::Context(target))) =
-                    &queued.destination
-            {
+                && let Destination::Startup(Some(target)) = &queued.destination
                 // Reuse this Session's per-location tab/panel memory. One accepted
                 // transition settles before the latest queued intent is admitted.
-                match surface.active().navigate_context(target) {
+                && let Some(admission) = navigate_within_session(surface.active(), target)
+            {
+                match admission {
                     ContextNavigationAdmission::Current => self.finish_selection(view),
                     ContextNavigationAdmission::Admitted => {
                         before_switch(surface.active());
@@ -1091,19 +1091,14 @@ impl Manager {
             (Some(queued), _) => (
                 queued.profile.as_ref(),
                 match &queued.destination {
-                    Destination::Startup(Some(ClientStartupTarget::Context(target))) => target,
-                    Destination::Startup(Some(ClientStartupTarget::Agent(target)))
-                    | Destination::VerifiedAgent(target) => target.destination(),
-                    Destination::Startup(_) | Destination::Rejoin { .. } => return None,
+                    Destination::Startup(target) => target.as_ref()?.context()?,
+                    Destination::VerifiedAgent(target) => target.destination(),
+                    Destination::Rejoin { .. } => return None,
                 },
             ),
             (None, Some(attempt)) => (
                 attempt.profile.as_ref(),
-                match attempt.context.as_ref()? {
-                    ClientStartupTarget::Context(target) => target,
-                    ClientStartupTarget::Agent(target) => target.destination(),
-                    _ => return None,
-                },
+                attempt.context.as_ref()?.context()?,
             ),
             (None, None) => return None,
         };
@@ -1378,6 +1373,21 @@ fn report_selection_failure(view: &mut ClientView, error: &'static str) {
         view.workspace_navigation_unavailable();
     }
     view.machines.selection_failed(error);
+}
+
+/// Navigates this Session to a Workspace or to a main Agent row's terminal; any other startup
+/// target needs more than this Session's own navigation and is left alone.
+fn navigate_within_session(
+    surface: &mut dyn TerminalSurface,
+    target: &ClientStartupTarget,
+) -> Option<ContextNavigationAdmission> {
+    match target {
+        ClientStartupTarget::Context(context) => Some(surface.navigate_context(context)),
+        ClientStartupTarget::MainTerminal(context, member) => {
+            Some(surface.navigate_main_terminal(context, member))
+        }
+        _ => None,
+    }
 }
 
 fn same_machine_endpoint(left: Option<&Profile>, right: Option<&Profile>) -> bool {

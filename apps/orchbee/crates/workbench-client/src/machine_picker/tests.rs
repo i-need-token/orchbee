@@ -592,6 +592,7 @@ fn workspace_search_names_same_labelled_workspaces_alone_with_their_grouping() {
 }
 fn agent_row() -> crate::machine_agents::checkpoint::Row {
     crate::machine_agents::checkpoint::Row {
+        primary: None,
         completion: Default::default(),
         seen: true,
         name: None,

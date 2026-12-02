@@ -39,6 +39,7 @@ fn raw_title_animation_and_clear_never_change_agent_seen_or_semantic_sequence() 
 }
 fn row() -> Row {
     Row {
+        primary: None,
         completion: Default::default(),
         seen: true,
         name: None,

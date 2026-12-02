@@ -7,8 +7,9 @@ use super::{
     PreparedMembershipCandidate, WorkbenchClientNotice, WorkbenchClientState,
 };
 use crate::workbench_projection::{
-    ClientContextTabs, ClientProjectionDivergence, ClientTab, MovedPanelExpectation,
-    SplitPanelExpectation, validate_canonical_refresh, validate_moved_panel, validate_split_panel,
+    ClientContextTabs, ClientMemberTarget, ClientProjectionDivergence, ClientTab,
+    MovedPanelExpectation, SplitPanelExpectation, validate_canonical_refresh, validate_moved_panel,
+    validate_split_panel,
 };
 use crate::{
     client_view::PanelDirection,
@@ -19,9 +20,10 @@ use crate::{
     },
 };
 use orchbee_workbench_protocol::{
-    WorkbenchCommandUnavailableReason, WorkbenchLabel, WorkbenchPanelId,
-    WorkbenchPanelSplitDirection, WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision,
-    WorkbenchSnapshotOutcome, WorkbenchTerminalGeometry,
+    LaunchSelection, TerminalPresentationId, WorkbenchCommandUnavailableReason, WorkbenchLabel,
+    WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchRejectionReason, WorkbenchRequestId,
+    WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchTerminalContextId,
+    WorkbenchTerminalGeometry,
 };
 use std::time::Instant;
 
@@ -34,6 +36,9 @@ pub(crate) enum PanelRequestKind {
     /// The close the Server admits only when nothing runs in the Panel, and otherwise answers that
     /// the user must confirm.
     CloseIfIdle,
+    CloseChild,
+    CloseChildIfIdle,
+    CreateChild,
     Move {
         direction: PanelDirection,
     },
@@ -67,6 +72,11 @@ pub(crate) enum PanelIntent {
     },
     Close,
     CloseIfIdle,
+    CreateChild {
+        label: WorkbenchLabel,
+        geometry: WorkbenchTerminalGeometry,
+        source: TerminalPresentationId,
+    },
     Move {
         target_panel_id: WorkbenchPanelId,
         direction: WorkbenchPanelSplitDirection,
@@ -82,7 +92,8 @@ impl PanelIntent {
                 },
                 PanelCommit::Move(commit),
             ) => *target_panel_id == commit.target_panel_id,
-            (Self::Split { .. }, PanelCommit::Split(_)) => true,
+            (Self::Split { .. }, PanelCommit::Split(_))
+            | (Self::CreateChild { .. }, PanelCommit::Child { .. }) => true,
             _ => false,
         }
     }
@@ -99,6 +110,8 @@ pub(crate) struct PanelOperation {
     deadline: Instant,
     /// The Agent a split's new shell runs as its first command, by catalog id.
     agent_start: Option<&'static str>,
+    launch: Option<Box<LaunchSelection>>,
+    child_close: Option<TerminalPresentationId>,
 }
 
 impl PanelOperation {
@@ -120,6 +133,8 @@ impl PanelOperation {
             intent,
             deadline,
             agent_start: None,
+            launch: None,
+            child_close: None,
         }
     }
 
@@ -132,6 +147,20 @@ impl PanelOperation {
 
     pub(crate) const fn agent_start(&self) -> Option<&'static str> {
         self.agent_start
+    }
+
+    /// The profile and working directory captured for one new child shell.
+    pub(crate) fn with_child_launch(mut self, launch: Option<LaunchSelection>) -> Self {
+        self.launch = launch.map(Box::new);
+        self
+    }
+
+    pub(crate) fn child_launch(&self) -> Option<&LaunchSelection> {
+        self.launch.as_deref()
+    }
+
+    pub(crate) const fn child_close(&self) -> Option<&TerminalPresentationId> {
+        self.child_close.as_ref()
     }
 
     pub(crate) const fn request_id(&self) -> &WorkbenchRequestId {
@@ -165,6 +194,11 @@ impl PanelOperation {
 pub(crate) enum PanelCommit {
     Split(WorkbenchPanelSplitCommit),
     Move(WorkbenchPanelPlacementCommit),
+    Child {
+        revision: WorkbenchRevision,
+        terminal_context_id: WorkbenchTerminalContextId,
+        member: ClientMemberTarget,
+    },
 }
 
 impl PanelCommit {
@@ -173,6 +207,7 @@ impl PanelCommit {
             Self::Split(WorkbenchPanelSplitCommit::Pending { revision, .. })
             | Self::Split(WorkbenchPanelSplitCommit::Created { revision, .. }) => *revision,
             Self::Move(commit) => commit.revision,
+            Self::Child { revision, .. } => *revision,
         }
     }
 
@@ -187,6 +222,10 @@ impl PanelCommit {
                 ..
             }) => terminal_context_id,
             Self::Move(commit) => &commit.terminal_context_id,
+            Self::Child {
+                terminal_context_id,
+                ..
+            } => terminal_context_id,
         }
     }
 
@@ -195,6 +234,7 @@ impl PanelCommit {
             Self::Split(WorkbenchPanelSplitCommit::Pending { tab_id, .. })
             | Self::Split(WorkbenchPanelSplitCommit::Created { tab_id, .. }) => tab_id,
             Self::Move(commit) => &commit.tab_id,
+            Self::Child { member, .. } => &member.tab,
         }
     }
 
@@ -203,6 +243,7 @@ impl PanelCommit {
             Self::Split(WorkbenchPanelSplitCommit::Pending { panel_id, .. })
             | Self::Split(WorkbenchPanelSplitCommit::Created { panel_id, .. }) => panel_id,
             Self::Move(commit) => &commit.panel_id,
+            Self::Child { member, .. } => &member.panel,
         }
     }
 
@@ -212,7 +253,7 @@ impl PanelCommit {
             | Self::Split(WorkbenchPanelSplitCommit::Created { new_panel_id, .. }) => {
                 Some(new_panel_id)
             }
-            Self::Move(_) => None,
+            Self::Move(_) | Self::Child { .. } => None,
         }
     }
 }
@@ -240,6 +281,20 @@ impl PendingPanelCommit {
         tab.panel_index(self.commit.new_panel_id()?)
     }
 
+    /// Selects the acknowledged child if it still belongs to the receipt's Panel.
+    pub(super) const fn creates_child(&self) -> bool {
+        matches!(self.commit, PanelCommit::Child { .. })
+    }
+
+    pub(super) fn focus_child(&self, prepared: &mut PreparedMembershipCandidate) -> bool {
+        match &self.commit {
+            PanelCommit::Child { member, .. } => {
+                prepared.retarget_selected_member(self.operation.baseline.location(), member)
+            }
+            _ => false,
+        }
+    }
+
     fn valid(&self) -> bool {
         let Some(index) = self.operation.baseline.tab_index(self.commit.tab_id()) else {
             return false;
@@ -261,6 +316,15 @@ impl PendingPanelCommit {
                     .commit
                     .new_panel_id()
                     .is_some_and(|panel_id| tab.panel_index(panel_id).is_none()),
+                PanelIntent::CreateChild { .. } => match &self.commit {
+                    PanelCommit::Child { member, .. } => tab
+                        .panel_index(&member.panel)
+                        .and_then(|index| tab.panel(index))
+                        .is_some_and(|panel| {
+                            panel.presentation_index(&member.presentation).is_none()
+                        }),
+                    _ => false,
+                },
                 PanelIntent::Close | PanelIntent::CloseIfIdle => false,
             }
     }
@@ -270,6 +334,18 @@ impl PendingPanelCommit {
         candidate: ClientContextTabs,
     ) -> Result<ClientContextTabs, ClientProjectionDivergence> {
         match (&self.operation.intent, &self.commit) {
+            (
+                PanelIntent::CreateChild { label, .. },
+                PanelCommit::Child {
+                    revision, member, ..
+                },
+            ) => crate::workbench_projection::validate_created_child(
+                &self.operation.baseline,
+                candidate,
+                *revision,
+                member,
+                label,
+            ),
             (
                 PanelIntent::Split {
                     direction, label, ..
@@ -575,6 +651,16 @@ impl WorkbenchClientState {
         let active = self.active()?;
         let tab = self.cache.tabs().get(active.index())?;
         let panel = tab.panel(active.panel_index())?;
+        let child_close = match kind {
+            PanelRequestKind::CloseChild | PanelRequestKind::CloseChildIfIdle => {
+                let member = self.selected_presentation(panel);
+                if member.presentation_id() == panel.presentation_id() {
+                    return None;
+                }
+                Some(member.presentation_id().clone())
+            }
+            _ => None,
+        };
         let intent = match kind {
             PanelRequestKind::Split { direction } => PanelIntent::Split {
                 direction: wire_direction(direction),
@@ -596,8 +682,30 @@ impl WorkbenchClientState {
                 )
                 .ok()?,
             },
-            PanelRequestKind::Close => PanelIntent::Close,
-            PanelRequestKind::CloseIfIdle => PanelIntent::CloseIfIdle,
+            PanelRequestKind::Close | PanelRequestKind::CloseChild => PanelIntent::Close,
+            PanelRequestKind::CloseIfIdle | PanelRequestKind::CloseChildIfIdle => {
+                PanelIntent::CloseIfIdle
+            }
+            PanelRequestKind::CreateChild => {
+                if !panel.can_add_child() {
+                    return None;
+                }
+                PanelIntent::CreateChild {
+                    source: self.selected_presentation(panel).presentation_id().clone(),
+                    label: WorkbenchLabel::next_child(
+                        panel
+                            .presentations()
+                            .map(|member| member.presentation_label().as_str()),
+                    ),
+                    geometry: WorkbenchTerminalGeometry::new(
+                        self.latest_geometry.columns(),
+                        self.latest_geometry.rows(),
+                        self.latest_geometry.cell_pixel_width(),
+                        self.latest_geometry.cell_pixel_height(),
+                    )
+                    .ok()?,
+                }
+            }
             PanelRequestKind::Move { direction } => {
                 let target = self.panel_move_target(direction).ok()?;
                 PanelIntent::Move {
@@ -606,7 +714,7 @@ impl WorkbenchClientState {
                 }
             }
         };
-        Some(PanelOperation::new(
+        let mut operation = PanelOperation::new(
             request_id,
             self.desired.as_ref()?.anchor().clone(),
             panel.panel_id().clone(),
@@ -614,7 +722,9 @@ impl WorkbenchClientState {
             kind,
             intent,
             deadline,
-        ))
+        );
+        operation.child_close = child_close;
+        Some(operation)
     }
 
     pub(crate) fn begin_panel(&mut self, operation: PanelOperation) -> bool {
@@ -624,7 +734,11 @@ impl WorkbenchClientState {
                 operation.kind,
                 operation.deadline,
             )
-            .map(|expected| expected.with_agent_start(operation.agent_start));
+            .map(|mut expected| {
+                expected.agent_start = operation.agent_start;
+                expected.launch.clone_from(&operation.launch);
+                expected
+            });
         if expected.as_ref() != Some(&operation) {
             return false;
         }
@@ -749,7 +863,11 @@ impl WorkbenchClientState {
                 self.active()
                     .and_then(|active| self.selected_leaf_repair_index(&candidate, active))
             });
-            if leaf_repair.is_none() {
+            if leaf_repair.is_none()
+                && !pending
+                    .as_ref()
+                    .is_some_and(PendingPanelCommit::creates_child)
+            {
                 return match pending {
                     Some(pending) => PreparedPanelResult::Committed {
                         pending,
@@ -767,7 +885,11 @@ impl WorkbenchClientState {
             None,
         ) {
             Ok(mut prepared) => {
-                if let Some(panel_index) = leaf_repair {
+                if !pending
+                    .as_ref()
+                    .is_some_and(|receipt| receipt.focus_child(&mut prepared))
+                    && let Some(panel_index) = leaf_repair
+                {
                     prepared.retarget_selected_panel(panel_index);
                 }
                 PreparedPanelResult::Membership {
@@ -857,7 +979,15 @@ impl WorkbenchClientState {
         }
         self.pending_mutation = None;
         if let Some(accepted) = accepted_close {
-            self.leave_accepted_panel_close(&prepared.operation, &accepted);
+            if let Some(child) = prepared.operation.child_close() {
+                let _ = self.retain_panel_close(
+                    &accepted,
+                    Some(child),
+                    prepared.operation.admitted_at(),
+                );
+            } else {
+                self.leave_accepted_panel_close(&prepared.operation, &accepted);
+            }
         }
         PanelDecision::Continue
     }

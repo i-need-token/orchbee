@@ -602,6 +602,13 @@ The right button belongs to the Client in every Panel. A fresh unmodified right 
 
 ## Presentation selector
 
-When the session is Ready or selected without attachment, Panels with multiple Presentations show `[<] [position/count] [>]` at the end of the top strip for a bare single Panel, or at the end of the leaf's border title line in split and maximized views. The control reserves twelve cells for Tabs or the leaf title before admission. Narrow strips and titles omit the selector; titles retain their label/count fallback and a bare Panel's strip keeps an inert position. The selector appears only while the Panel has a child terminal. Each arrow has a three-cell hit region. The count and spaces add no target of their own. Strip selectors are disjoint from Tabs, creation and Actions; title-line arrows take precedence over the divider beneath them and never cover terminal content. Bare terminal content begins directly below the top strip. No extra title row or host mouse mode is introduced.
+When the Session is ready or has selected an unbound terminal, a Panel with children shows
+`[<] [position/count] [>]` at the end of its border title, or in the top strip for a bare Panel.
+Each arrow has a three-cell target. The count opens a list of the Panel's terminals in canonical
+order, with their names, Agent states, unread activity and the selected terminal marked. The
+list offers New child terminal and Close child terminal for the focused Panel when applicable.
+Narrow strips and titles preserve the terminal name and position where they have room. The
+[Actions menu](native-action-menus.md) also reaches the list by keyboard. The selector never
+covers terminal content.
 
 An unmodified left press arms the exact painted destination Presentation; only its matching release selects it. Buttons wrap in canonical member order. Previous/Next Presentation has no default key. A bound target contains the current `PaneRef` and destination Presentation ID. An empty target contains its structural Pane key and exact selected Presentation ID; the fresh probe must still identify that member as unbound. Empty Panel body presses only focus and never start a terminal gesture. The fresh probe must retain the exact incarnation or unbound selection under the current desired anchor; the UI then resolves Panel/member within the active Tab before submitting the existing Switch transaction. Removed/replaced members, old anchors, modal input, capturing overlays and released mouse capture cannot redirect the gesture. Read-only terminal mode does not prohibit Client-local navigation; selection never forwards terminal bytes or bypasses binding-only child attachment. A successful click invalidates the old hit map until redraw.

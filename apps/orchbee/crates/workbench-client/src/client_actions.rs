@@ -188,6 +188,14 @@ pub enum MenuAction {
     NewTab,
     /// A frozen saved choice; never changes the shared default profile.
     NewTabWithProfile(Box<orchbee_workbench_protocol::UserLaunchProfile>),
+    ChildTerminalCreation,
+    NewChildTerminal(Option<Box<orchbee_workbench_protocol::UserLaunchProfile>>),
+    StartAgentInChild(&'static str),
+    PanelTerminals,
+    ShowPanelTerminal {
+        presentation: orchbee_workbench_protocol::TerminalPresentationId,
+    },
+    CloseChildTerminal,
     TabCreation,
     NewTabToRight,
     NewTabInGroup,
@@ -304,6 +312,8 @@ impl MenuAction {
             Self::ManageGroups
                 | Self::ChooseGroupColor
                 | Self::TabCreation
+                | Self::ChildTerminalCreation
+                | Self::PanelTerminals
                 | Self::WorkspaceProjects
                 | Self::WorkspaceCreation
                 | Self::WorkspaceWorktrees
@@ -408,6 +418,12 @@ impl MenuAction {
             // The menu's owner runs these through the picker's own new-Tab start.
             | Self::WorkspaceAgents
             | Self::StartAgentInTab(_)
+            | Self::ChildTerminalCreation
+            | Self::NewChildTerminal(_)
+            | Self::StartAgentInChild(_)
+            | Self::PanelTerminals
+            | Self::ShowPanelTerminal { .. }
+            | Self::CloseChildTerminal
             // The menu's owner sends these for the Agent its entry names.
             | Self::AgentConfirmations
             | Self::AgentConfirmation(_) => return None,

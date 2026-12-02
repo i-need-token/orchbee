@@ -44,6 +44,18 @@ impl Coordinator {
 }
 
 impl WorkbenchClientUi {
+    pub(super) fn saved_launch_profile(
+        &self,
+        profile: &UserLaunchProfile,
+    ) -> Option<LaunchSelection> {
+        self.preferences
+            .launch_profiles
+            .profiles
+            .iter()
+            .find(|saved| *saved == profile)
+            .and_then(|saved| self.launch_profiles.resolve(saved).ok())
+    }
+
     /// Submits one confirmed saved choice through ordinary creation without writing preferences.
     pub(super) fn create_tab_with_profile(
         &mut self,
@@ -52,13 +64,7 @@ impl WorkbenchClientUi {
         self.command_notice
             .set_context(NoticeContext::LaunchProfile(profile.name.clone()));
         // A removed or edited profile cannot be silently replaced by the new default.
-        let launch = self
-            .preferences
-            .launch_profiles
-            .profiles
-            .iter()
-            .find(|saved| *saved == profile)
-            .and_then(|saved| self.launch_profiles.resolve(saved).ok());
+        let launch = self.saved_launch_profile(profile);
         let Some(launch) = launch.filter(|_| !self.view().no_current_workspace()) else {
             self.command_notice.set(Some((
                 WorkbenchClientNotice::LaunchProfileUnavailable,

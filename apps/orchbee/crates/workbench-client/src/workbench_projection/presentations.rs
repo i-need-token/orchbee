@@ -96,6 +96,11 @@ impl ClientPanel {
     pub(crate) fn binding(&self) -> Option<&ClientTerminalBinding> {
         self.primary.binding()
     }
+    pub(crate) fn can_add_child(&self) -> bool {
+        self.presentation_count()
+            <= orchbee_workbench_protocol::MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL
+    }
+
     pub(crate) fn presentation_count(&self) -> usize {
         1 + self.children.len()
     }

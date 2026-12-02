@@ -502,7 +502,7 @@ impl WorkbenchClientState {
             CloseIntent::Close(selection)
                 if matches!(self.close.carrier, super::CloseCarrier::Client) =>
             {
-                (selection, CloseOperationKind::Close)
+                (*selection, CloseOperationKind::Close)
             }
             CloseIntent::Set(capture)
                 if matches!(self.close.carrier, super::CloseCarrier::Client) =>
@@ -542,7 +542,7 @@ impl WorkbenchClientState {
         match &prompt.intent {
             CloseIntent::Close(selection) => Ok(CloseOperation::new(
                 request_id,
-                selection.clone(),
+                selection.as_ref().clone(),
                 kind,
                 deadline,
             )),
@@ -749,6 +749,7 @@ impl WorkbenchClientState {
     fn restarted_panel_close(&self, operation: &CloseOperation) -> Option<CloseTarget> {
         let target = operation.key().target();
         (target.panel_id().is_some()
+            && target.child().is_none()
             && matches!(operation.kind(), CloseOperationKind::Read { .. })
             && self
                 .close

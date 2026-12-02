@@ -15,8 +15,8 @@ use crate::workbench_projection::{
     ClientContextTabs, ClientPanelTree, ClientTab, ClientTerminalBinding,
 };
 use orchbee_workbench_protocol::{
-    SessionId, WorkbenchLabel, WorkbenchPanelId, WorkbenchRequestId, WorkbenchRevision,
-    WorkbenchTabId, WorkbenchTerminalContextId,
+    SessionId, TerminalPresentationId, WorkbenchLabel, WorkbenchPanelId, WorkbenchRequestId,
+    WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 use std::time::Instant;
 
@@ -38,6 +38,7 @@ pub(crate) struct PanelCloseTarget {
     terminal_context_id: WorkbenchTerminalContextId,
     tab_id: WorkbenchTabId,
     panel_id: WorkbenchPanelId,
+    child: Option<TerminalPresentationId>,
 }
 
 impl PanelCloseTarget {
@@ -46,12 +47,14 @@ impl PanelCloseTarget {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
+        child: Option<TerminalPresentationId>,
     ) -> Self {
         Self {
             session_id,
             terminal_context_id,
             tab_id,
             panel_id,
+            child,
         }
     }
 }
@@ -85,6 +88,10 @@ impl<'a> PanelCloseConfirmationView<'a> {
     pub(crate) const fn token(&self) -> PanelCloseConfirmationToken {
         self.confirmation.token
     }
+    pub(crate) fn child(&self) -> Option<&'a TerminalPresentationId> {
+        self.confirmation.selection.target.child.as_ref()
+    }
+
     pub(crate) fn panel_label(&self) -> &'a str {
         self.confirmation.selection.panel_label.as_str()
     }
@@ -191,6 +198,13 @@ impl PanelCloseState {
 
 impl WorkbenchClientState {
     pub(crate) fn open_panel_close_confirmation(&mut self) -> Result<(), PanelCloseStateError> {
+        self.open_panel_close_for(None)
+    }
+
+    pub(crate) fn open_panel_close_for(
+        &mut self,
+        child: Option<&TerminalPresentationId>,
+    ) -> Result<(), PanelCloseStateError> {
         if self.close.confirmation().is_some()
             || self.close_status_only()
             || self.pending_refresh.is_some()
@@ -215,6 +229,10 @@ impl WorkbenchClientState {
         let panel = tab
             .panel(selected.panel_index())
             .ok_or(PanelCloseStateError::Busy)?;
+        let shown = self.selected_presentation(panel);
+        if child.is_some_and(|id| shown.presentation_id() != id || panel.presentation_id() == id) {
+            return Err(PanelCloseStateError::StaleConfirmation);
+        }
         let selection = PanelCloseSelection {
             target: PanelCloseTarget::new(
                 self.cache.session_id().clone(),
@@ -224,6 +242,7 @@ impl WorkbenchClientState {
                     .clone(),
                 tab.tab_id().clone(),
                 panel.panel_id().clone(),
+                child.cloned(),
             ),
             desired: self
                 .desired
@@ -236,7 +255,7 @@ impl WorkbenchClientState {
             panel_position: selected.panel_index() + 1,
             tab_position: selected.index() + 1,
             binding: self.selected_presentation(panel).binding().cloned(),
-            dissolves_tab: tab.panel_count() == 1,
+            dissolves_tab: child.is_none() && tab.panel_count() == 1,
             base_revision: self.cache.revision(),
         };
         self.panel_close.open_confirmation(selection)
@@ -272,12 +291,19 @@ impl WorkbenchClientState {
         };
         self.cache.session_id() == &selection.target.session_id
             && self.cache.terminal_context_id() == Some(&selection.target.terminal_context_id)
-            && self.cache.revision() == selection.base_revision
+            && (selection.target.child.is_some()
+                || self.cache.revision() == selection.base_revision)
             && self.desired.as_ref().map(PaneKey::anchor) == Some(&selection.desired)
             && tab.tab_id() == &selection.target.tab_id
             && panel.panel_id() == &selection.target.panel_id
             && self.selected_presentation(panel).binding() == selection.binding.as_ref()
-            && (tab.panel_count() == 1) == selection.dissolves_tab
+            && selection.target.child.as_ref().map_or_else(
+                || (tab.panel_count() == 1) == selection.dissolves_tab,
+                |child| {
+                    self.selected_presentation(panel).presentation_id() == child
+                        && panel.presentation_id() != child
+                },
+            )
     }
 
     /// Whether the armed confirmation's frozen leaf no longer matches live
@@ -329,8 +355,13 @@ impl WorkbenchClientState {
         if self.pending_panel().is_some() {
             return Err(PanelCloseStateError::Busy);
         }
-        self.validated_panel_close_selection()?;
-        self.plan_panel(request_id, PanelRequestKind::Close, deadline)
+        let selection = self.validated_panel_close_selection()?;
+        let kind = if selection.target.child.is_some() {
+            PanelRequestKind::CloseChild
+        } else {
+            PanelRequestKind::Close
+        };
+        self.plan_panel(request_id, kind, deadline)
             .ok_or(PanelCloseStateError::Busy)
     }
 
@@ -355,7 +386,12 @@ impl WorkbenchClientState {
         if !self.panel_close_selection_matches(selection) {
             return Err(PanelCloseStateError::StaleConfirmation);
         }
-        self.plan_panel(request_id, PanelRequestKind::CloseIfIdle, deadline)
+        let kind = if selection.target.child.is_some() {
+            PanelRequestKind::CloseChildIfIdle
+        } else {
+            PanelRequestKind::CloseIfIdle
+        };
+        self.plan_panel(request_id, kind, deadline)
             .ok_or(PanelCloseStateError::Busy)
     }
 
@@ -372,6 +408,7 @@ impl WorkbenchClientState {
             .map(|prompt| &prompt.selection)
             .ok_or(PanelCloseStateError::StaleConfirmation)?;
         if !self.panel_close_selection_matches(selection)
+            || operation.child_close() != selection.target.child.as_ref()
             || !matches!(operation.intent(), PanelIntent::CloseIfIdle)
             || !self.begin_panel(operation.clone())
         {
@@ -386,8 +423,10 @@ impl WorkbenchClientState {
         &mut self,
         operation: &PanelOperation,
     ) -> Result<(), PanelCloseStateError> {
-        self.validated_panel_close_selection()?;
-        if !matches!(operation.intent(), PanelIntent::Close) || !self.begin_panel(operation.clone())
+        let selection = self.validated_panel_close_selection()?;
+        if operation.child_close() != selection.target.child.as_ref()
+            || !matches!(operation.intent(), PanelIntent::Close)
+            || !self.begin_panel(operation.clone())
         {
             return Err(PanelCloseStateError::StaleConfirmation);
         }
@@ -419,6 +458,13 @@ impl<'a> super::WorkbenchClientView<'a> {
             .as_ref()?
             .selection
             .target;
+        if target.child.is_some() {
+            // The idle preflight requested confirmation for this one member.
+            return Some(crate::localization::CloseImpact {
+                running: 1,
+                ended: 0,
+            });
+        }
         Some(
             self.state
                 .panel_close_impact(&target.tab_id, &target.panel_id, settled),
@@ -551,7 +597,7 @@ impl WorkbenchClientState {
         // that cannot be retained leaves the Panel drawn until publication removes it. A Panel whose
         // retained close stopped stays drawn until a read finds the close on its way again.
         if self
-            .retain_panel_close(accepted, operation.admitted_at())
+            .retain_panel_close(accepted, None, operation.admitted_at())
             .is_ok()
             && let Some(terminal_context_id) = self.cache.terminal_context_id()
         {

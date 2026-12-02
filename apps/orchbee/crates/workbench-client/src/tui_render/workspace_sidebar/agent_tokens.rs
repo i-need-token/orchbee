@@ -1,23 +1,9 @@
 //! Pure projection of the already-fenced Agent row: one fixed line. No I/O or Agent authority.
 use super::{
-    ClientView, Line, Locale, Modifier, ProjectedSidebarLines, Role, Span, Theme, display_label,
-    display_width, full_name, machine_label, truncate_display,
+    Line, Modifier, ProjectedSidebarLines, Role, Span, Theme, display_label, display_width,
+    full_name, truncate_display,
 };
-use crate::machine_picker::Row;
 
-pub(in crate::tui_render) fn height(view: &ClientView, row: &Row) -> u16 {
-    if row.sidebar_agent().is_some() {
-        return 1;
-    }
-    1 + u16::from(
-        view.machines
-            .rows
-            .iter()
-            .filter(|machine| machine.enabled)
-            .count()
-            > 1,
-    )
-}
 /// A cut default title keeps at least this many cells before its ellipsis beside the provider.
 const MINIMUM_TITLE_CELLS: usize = 3;
 
@@ -41,7 +27,7 @@ pub(super) fn identity_label(agent: &crate::machine_agents::Row, theme: &Theme) 
 /// first, so the provider stays whole while the title keeps its first few cells; narrower still,
 /// the title alone tells sibling Agents apart. The current Agent's title is bold primary text;
 /// every other row is muted, as the row takes no current fill.
-fn default_row(
+pub(in crate::tui_render) fn default_row(
     agent: &crate::machine_agents::Row,
     width: usize,
     theme: &Theme,
@@ -90,50 +76,4 @@ pub(in crate::tui_render) fn raise_title(lines: &mut [Line<'static>], theme: &Th
         title.style =
             theme.sidebar_token_style(Role::TextPrimary, Default::default(), false, false);
     }
-}
-
-/// `width` is the cells the first line may take; `current` says whether the row is the current
-/// Agent's.
-pub(in crate::tui_render) fn projection(
-    view: &ClientView,
-    row: &Row,
-    locale: Locale,
-    theme: &Theme,
-    width: usize,
-    current: bool,
-) -> ProjectedSidebarLines {
-    if let Some(agent) = row.sidebar_agent() {
-        return default_row(agent, width, theme, current);
-    }
-    let mut lines = Vec::new();
-    if view
-        .machines
-        .rows
-        .iter()
-        .filter(|machine| machine.enabled)
-        .count()
-        > 1
-    {
-        lines.push(Line::styled(
-            machine_label(view, row, locale),
-            theme.style(Role::TextDisabled),
-        ));
-    }
-    lines.push(Line::styled(
-        locale.machine_picker_text(row.sidebar_status().unwrap_or("agents-unavailable")),
-        theme.style(Role::TextDisabled),
-    ));
-    ProjectedSidebarLines::new(lines)
-}
-
-#[cfg(test)]
-pub(in crate::tui_render) fn lines(
-    view: &ClientView,
-    row: &Row,
-    locale: Locale,
-    theme: &Theme,
-) -> Vec<Line<'static>> {
-    projection(view, row, locale, theme, usize::MAX, false)
-        .into_parts()
-        .0
 }

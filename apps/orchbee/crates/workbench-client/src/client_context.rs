@@ -3,7 +3,10 @@
 
 // module-layer: values
 
-use orchbee_workbench_protocol::{SessionId, WorkbenchTerminalContextId, WorkbenchWorkspaceId};
+use orchbee_workbench_protocol::{
+    SessionId, TerminalPresentationId, WorkbenchPanelId, WorkbenchTabId,
+    WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", content = "identity", deny_unknown_fields)]
@@ -35,4 +38,13 @@ impl ClientContextLocation {
 pub struct ClientContextTarget {
     pub session_id: SessionId,
     pub location: ClientContextLocation,
+}
+
+/// The logical identity of a terminal in its Tab and Panel.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClientMemberTarget {
+    pub(crate) tab: WorkbenchTabId,
+    pub(crate) panel: WorkbenchPanelId,
+    pub(crate) presentation: TerminalPresentationId,
 }

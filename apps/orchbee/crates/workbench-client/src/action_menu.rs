@@ -26,6 +26,8 @@ pub enum MenuTarget {
     TabCreate(DrawnTabCreate),
     /// The new-Tab button's saved launch profiles, the default first.
     TabProfiles(DrawnTabCreate),
+    ChildProfiles(crate::workbench_state::DrawnPresentationTarget),
+    PanelTerminals(crate::workbench_state::DrawnPresentationTarget),
     Pane(crate::workbench_state::PaneRef),
     Tab(orchbee_workbench_protocol::WorkbenchTabId),
     /// Organization actions address the Project directly; terminal actions require a member.
@@ -34,6 +36,12 @@ pub enum MenuTarget {
     Agent {
         target: Box<crate::machine_agents::Target>,
         title: String,
+    },
+    /// One plain main terminal row's Panel, titled by the name the row shows.
+    MainTerminal {
+        context: crate::client_context::ClientContextTarget,
+        member: Box<crate::client_context::ClientMemberTarget>,
+        main: crate::machine_agents::checkpoint::MainTerminal,
     },
     /// The answers about Orchbee answering one Agent's routine confirmations: an open offer's
     /// three, else the three choices. Without a Presentation it opens on the Agent in the active
@@ -120,6 +128,7 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::RenamePanel,
     MenuAction::SplitPanel(PanelDirection::Right),
     MenuAction::SplitPanel(PanelDirection::Down),
+    MenuAction::ChildTerminalCreation,
     MenuAction::Zoom,
     MenuAction::Takeover,
     MenuAction::ClosePane,
@@ -152,6 +161,7 @@ pub(crate) const AGENT_ACTIONS: &[MenuAction] = &[
     MenuAction::RenamePanel,
     MenuAction::AgentConfirmations,
     MenuAction::ClosePane,
+    MenuAction::CloseChildTerminal,
 ];
 /// The Tab section acts on the current Tab, keeping selection and movement reachable by keyboard.
 pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
@@ -180,6 +190,8 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::SplitPanel(PanelDirection::Down),
     MenuAction::SplitPanel(PanelDirection::Left),
     MenuAction::SplitPanel(PanelDirection::Right),
+    MenuAction::ChildTerminalCreation,
+    MenuAction::PanelTerminals,
     MenuAction::ClosePane,
     MenuAction::Zoom,
     MenuAction::MovePanel(PanelDirection::Up),
@@ -318,7 +330,7 @@ pub(crate) fn menu_binding_action(
         (T::Global, M::Key(KeyRow::Prefix(D::DismissPrefix))) => {
             PrefixAction::Client(A::DismissPrefix)
         }
-        (T::TabCreate(_), M::NewTab) => PrefixAction::Client(A::CreateTab),
+        (T::TabCreate(_) | T::TabProfiles(_), M::NewTab) => PrefixAction::Client(A::CreateTab),
         _ => return None,
     };
     Some(action)
@@ -429,6 +441,12 @@ pub(crate) enum MenuSelection {
     Last,
 }
 
+pub(crate) struct TerminalCue {
+    pub(crate) presentation: orchbee_workbench_protocol::TerminalPresentationId,
+    pub(crate) state: Option<orchbee_workbench_protocol::MetadataState>,
+    pub(crate) unread: bool,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct MenuView<'a> {
     pub(crate) source: &'a MenuTarget,
@@ -436,6 +454,7 @@ pub(crate) struct MenuView<'a> {
     pub(crate) has_parent: bool,
     pub(crate) title: &'a str,
     pub(crate) labels: &'a [Option<String>],
+    pub(crate) terminal_cues: &'a [TerminalCue],
     pub(crate) notes: &'a [Option<MenuRowNote>],
     pub(crate) tabs: Option<&'a TabMenuPresentation>,
     /// A Change machine list's rows, one per `MoveToMachine` index.
@@ -558,7 +577,9 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::MovePanel(_)
         | MenuAction::FocusPanel(_)
         | MenuAction::ResizePanel(_)
-        | MenuAction::RenamePanel => GlobalMenuGroup::Panel,
+        | MenuAction::RenamePanel
+        | MenuAction::ChildTerminalCreation
+        | MenuAction::PanelTerminals => GlobalMenuGroup::Panel,
         MenuAction::FindInTerminal | MenuAction::ClearTerminal | MenuAction::LastPanel => {
             GlobalMenuGroup::Panel
         }
@@ -578,7 +599,10 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
 
 /// The new-Tab menu's Agents section: its provider rows.
 const fn agent_row(action: &MenuAction) -> bool {
-    matches!(action, MenuAction::StartAgentInTab(_))
+    matches!(
+        action,
+        MenuAction::StartAgentInTab(_) | MenuAction::StartAgentInChild(_)
+    )
 }
 
 fn heading_before(
@@ -590,7 +614,10 @@ fn heading_before(
     if matches!(source, MenuTarget::WorkspaceMachines(_)) {
         return (index == 0).then_some(MenuHeading::RunsOn);
     }
-    if matches!(source, MenuTarget::TabProfiles(_)) {
+    if matches!(
+        source,
+        MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_)
+    ) {
         return (agent_row(&actions[index]) && !previous.is_some_and(agent_row))
             .then_some(MenuHeading::Agents);
     }
@@ -720,6 +747,7 @@ impl RetainedMenu {
             has_parent,
             title: &self.title,
             labels: &self.labels,
+            terminal_cues: &[],
             notes: &self.notes,
             tabs: self.tabs.as_ref(),
             machines: self.machines.as_deref(),
@@ -958,6 +986,7 @@ impl ActionMenu {
             MenuTarget::Global
             | MenuTarget::TabCreate(_)
             | MenuTarget::TabProfiles(_)
+            | MenuTarget::ChildProfiles(_)
             | MenuTarget::WorkspaceAgents(_) => true,
             // Past eight saved machines the list leads with its query row; This computer is the
             // one row that is no saved machine.
@@ -1263,6 +1292,7 @@ impl ActionMenu {
             has_parent: false,
             title: &menu.title,
             labels: &menu.labels,
+            terminal_cues: &[],
             notes: &menu.notes,
             tabs: menu.tabs.as_ref(),
             machines: menu.machines.as_deref(),

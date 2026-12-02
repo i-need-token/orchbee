@@ -35,7 +35,7 @@ fn exact_context_member_refuses_missing_or_rebound_child_before_cleanup_and_pres
                 panel: panel.panel_id().clone(),
                 presentation: child.presentation_id.clone(),
             },
-            binding: child.binding.clone().unwrap(),
+            binding: child.binding.clone(),
             expected_host: None,
         };
         assert!(state.start_context_selection_at_with_member(
@@ -96,7 +96,7 @@ fn exact_context_member_refuses_missing_or_rebound_child_before_cleanup_and_pres
         assert_eq!(*attach.presentation_id, selection.member.presentation);
         assert_eq!(
             attach.binding().unwrap().terminal_id(),
-            &selection.binding.terminal_id
+            &selection.binding.as_ref().unwrap().terminal_id
         );
         assert_eq!(state.cache().location(), &location);
         assert!(state.invariant_holds());

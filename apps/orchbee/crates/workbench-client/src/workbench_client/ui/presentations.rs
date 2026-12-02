@@ -58,38 +58,14 @@ impl WorkbenchClientUi {
         if self.modal_owns_input() || self.retirement_failure.is_some() {
             return ClientActionDisposition::KeepNavigator;
         }
-        let Some((index, panel)) = self.state.as_ref().and_then(|state| {
-            if !matches!(
-                state.phase_kind(),
-                ClientPhaseKind::Ready | ClientPhaseKind::SelectedWithoutAttachment
-            ) {
-                return None;
-            }
-            let active = state.active()?;
-            let tab = state.cache().tabs().get(active.index())?;
-            let panel = tab.panel(tab.panel_index(target.panel())?)?;
-            if panel.presentation_index(target.presentation()).is_none()
-                || state.selected_presentation(panel).presentation_id() == target.presentation()
-                || state.desired().map(|key| key.anchor()) != Some(active.key().anchor())
-            {
-                return None;
-            }
-            let source_is_current = match target {
-                DrawnPresentationTarget::Attached { pane, .. } => {
-                    pane.anchor() == active.key().anchor()
-                        && state
-                            .pane_by_panel(panel.panel_id())
-                            .is_some_and(|record| record.pane_ref().eq(pane))
-                }
-                DrawnPresentationTarget::Unbound { selected, .. } => {
-                    selected.key.anchor() == active.key().anchor()
-                        && selected.key.panel() == panel.panel_id()
-                        && state.selected_presentation(panel).binding().is_none()
-                        && state.selected_presentation(panel).presentation_id()
-                            == &selected.presentation
-                }
-            };
-            source_is_current.then(|| (active.index(), panel.panel_id().clone()))
+        let Some((index, panel)) = self.resolve_drawn_panel(target).and_then(|(index, panel)| {
+            (self
+                .state
+                .as_ref()?
+                .selected_presentation(panel)
+                .presentation_id()
+                != target.presentation())
+            .then(|| (index, panel.panel_id().clone()))
         }) else {
             return ClientActionDisposition::KeepNavigator;
         };
@@ -98,6 +74,43 @@ impl WorkbenchClientUi {
         } else {
             ClientActionDisposition::KeepNavigator
         }
+    }
+
+    /// Resolves a control painted on the current Tab, with the same attached or unbound owner
+    /// that painted it. Menu actions use the same check at admission and execution.
+    pub(super) fn resolve_drawn_panel(
+        &self,
+        target: &DrawnPresentationTarget,
+    ) -> Option<(usize, &crate::workbench_projection::ClientPanel)> {
+        let state = self.state.as_ref()?;
+        if !matches!(
+            state.phase_kind(),
+            ClientPhaseKind::Ready | ClientPhaseKind::SelectedWithoutAttachment
+        ) || self.retirement_failure.is_some()
+        {
+            return None;
+        }
+        let active = state.active()?;
+        let tab = state.cache().tabs().get(active.index())?;
+        let panel = tab.panel(tab.panel_index(target.panel())?)?;
+        panel.presentation_index(target.presentation())?;
+        if state.desired().map(|key| key.anchor()) != Some(active.key().anchor()) {
+            return None;
+        }
+        let source_is_current = match target {
+            DrawnPresentationTarget::Attached { pane, .. } => {
+                pane.anchor() == active.key().anchor()
+                    && state
+                        .pane_by_panel(panel.panel_id())
+                        .is_some_and(|record| record.pane_ref().eq(pane))
+            }
+            DrawnPresentationTarget::Unbound { selected, .. } => {
+                state.view().unbound_panel_key(panel).as_ref() == Some(&selected.key)
+                    && state.selected_presentation(panel).presentation_id()
+                        == &selected.presentation
+            }
+        };
+        source_is_current.then_some((active.index(), panel))
     }
 
     pub(super) fn cycle_presentation(&mut self, forward: bool) -> ClientActionDisposition {

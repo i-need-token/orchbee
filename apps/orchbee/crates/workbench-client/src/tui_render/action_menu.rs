@@ -285,6 +285,11 @@ fn measure<'v>(
             let trailing = trailing(&menu, index, binding_labels[index].as_deref(), locale);
             marker_width
                 .saturating_add(check_track_width(menu.source, action, theme))
+                .saturating_add(if matches!(action, MenuAction::ShowPanelTerminal { .. }) {
+                    4
+                } else {
+                    0
+                })
                 .saturating_add(display_width(&label))
                 .saturating_add(match trailing_width(&trailing) {
                     0 => 0,
@@ -379,7 +384,7 @@ fn measure<'v>(
     // A list of every installed Agent scrolls instead of filling the terminal, as in the window.
     let result_row_count = if matches!(
         menu.source,
-        MenuTarget::TabProfiles(_) | MenuTarget::WorkspaceAgents(_)
+        MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_) | MenuTarget::WorkspaceAgents(_)
     ) {
         result_row_count.min(AGENT_LIST_ROWS)
     } else {
@@ -589,9 +594,11 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
                 usize::from(area.width.saturating_sub(6)),
             )
         } else if matches!(menu.source, MenuTarget::TabProfiles(_)) {
-            crate::action_menu::MenuAction::NewTab
-                .title(locale)
-                .to_owned()
+            MenuAction::NewTab.title(locale).to_owned()
+        } else if matches!(menu.source, MenuTarget::ChildProfiles(_)) {
+            MenuAction::ChildTerminalCreation.title(locale).to_owned()
+        } else if matches!(menu.source, MenuTarget::PanelTerminals(_)) {
+            MenuAction::PanelTerminals.title(locale).to_owned()
         } else if matches!(menu.source, MenuTarget::AgentConfirmations { .. }) {
             // Opened by its key, the answers say what they are about.
             crate::action_menu::MenuAction::AgentConfirmations
@@ -602,6 +609,10 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
             crate::action_menu::MenuAction::NewWorkspace
                 .title(locale)
                 .to_owned()
+        } else if let MenuTarget::MainTerminal { main, .. } = menu.source {
+            crate::machine_discovery::display_label(&crate::machine_picker::main_label(
+                main, locale,
+            ))
         } else if menu.context_menu && !menu.title.is_empty() {
             sanitize_terminal_text(menu.title).into_owned()
         } else if menu.title.is_empty() && legacy {
@@ -1152,6 +1163,12 @@ fn effective_binding(
     action: &MenuAction,
     glyphs: KeyLabelGlyphs,
 ) -> Option<String> {
+    if matches!(menu.source, MenuTarget::TabProfiles(_))
+        && matches!(action, MenuAction::NewTabWithProfile(_))
+        && menu.actions.first() == Some(action)
+    {
+        return effective_binding_for_source(bindings, menu.source, &MenuAction::NewTab, glyphs);
+    }
     effective_binding_for_source(bindings, menu.source, action, glyphs)
 }
 
@@ -1274,11 +1291,38 @@ fn render_row(
     let swatch = checked
         .filter(|_| color)
         .map(|rect| Rect::new(rect.right() + 1, row.y, 2, 1));
-    let label_left = swatch
+    let mut label_left = swatch
         .or(checked)
         .map_or(navigation.right(), |rect| rect.right() + 1);
     // Text stops before the row's right padding cell; a destructive band still reaches the edge.
     let content_right = row.right().saturating_sub(1);
+    let mut bands = Vec::new();
+    let terminal_cue = match action {
+        MenuAction::ShowPanelTerminal { presentation } => menu
+            .terminal_cues
+            .iter()
+            .find(|cue| &cue.presentation == presentation),
+        _ => None,
+    };
+    if matches!(action, MenuAction::ShowPanelTerminal { .. }) {
+        let state = terminal_cue.and_then(|cue| cue.state);
+        let (glyph, role) = state
+            .map(|state| (theme.agent_glyph(state), Theme::agent_role(state)))
+            .unwrap_or((theme.glyphs.terminal_mark, Role::TextSecondary));
+        let width = u16::try_from(display_width(glyph)).unwrap_or_default();
+        if content_right.saturating_sub(label_left) > width {
+            let rect = Rect::new(label_left, row.y, width, 1);
+            frame.render_widget(Paragraph::new(glyph).style(theme.style(role)), rect);
+            // An Agent's state glyph keeps its own color over the row's surface, as a Sidebar
+            // Agent row's does; the plain terminal mark is secondary text.
+            bands.push(if state.is_some() {
+                RowContentBand::explicit(rect)
+            } else {
+                RowContentBand::semantic(rect, role)
+            });
+            label_left += width + 1;
+        }
+    }
     let binding_width = Some(trailing_width(trailing))
         .filter(|width| *width > 0)
         .and_then(|width| u16::try_from(width).ok())
@@ -1291,12 +1335,6 @@ fn render_row(
     let binding_rect = binding_width.map(|width| Rect::new(content_right - width, row.y, width, 1));
     let primary_right =
         binding_rect.map_or(row.right(), |rect| rect.x.saturating_sub(ROW_BINDING_GAP));
-    let primary = Rect::new(
-        label_left,
-        row.y,
-        primary_right.saturating_sub(label_left),
-        1,
-    );
     // A folder row names a path, which truncates in the middle (docs/tui/layout.md); every other
     // label truncates at its end.
     let truncate = if matches!(action, MenuAction::WorkspaceInFolder(_)) {
@@ -1304,6 +1342,7 @@ fn render_row(
     } else {
         truncate_display
     };
+    let unread = terminal_cue.is_some_and(|cue| cue.unread);
     let label = truncate(
         &action_label(
             locale,
@@ -1314,15 +1353,36 @@ fn render_row(
             theme.glyphs.middle_dot,
             theme.glyphs.disclosure_closed,
         ),
-        usize::from(primary_right.min(content_right).saturating_sub(label_left)),
+        usize::from(primary_right.min(content_right).saturating_sub(label_left))
+            .saturating_sub(if unread { 2 } else { 0 }),
         theme.glyphs.ellipsis,
     );
     let label_width = u16::try_from(display_width(&label)).unwrap_or(u16::MAX);
+    // An unread terminal's bullet follows its name in a band of its own, so the primary track ends
+    // before it.
+    let bullet = unread
+        .then(|| label_left.saturating_add(label_width).saturating_add(1))
+        .filter(|x| *x < primary_right.min(content_right))
+        .map(|x| Rect::new(x, row.y, 1, 1));
+    let primary = Rect::new(
+        label_left,
+        row.y,
+        bullet
+            .map_or(primary_right, |rect| rect.x)
+            .saturating_sub(label_left),
+        1,
+    );
     frame.render_widget(
         Paragraph::new(label).style(theme.style(primary_role)),
         primary,
     );
-    let mut bands = Vec::new();
+    if let Some(rect) = bullet {
+        frame.render_widget(
+            Paragraph::new(theme.glyphs.status_bullet).style(theme.style(Role::StatusUnread)),
+            rect,
+        );
+        bands.push(RowContentBand::semantic(rect, Role::StatusUnread));
+    }
     if let Some(rect) = swatch {
         bands.push(RowContentBand::explicit(rect));
     }
@@ -1574,7 +1634,7 @@ fn no_results(menu: &MenuView<'_>, locale: Locale) -> &'static str {
         locale.machine_change_no_match()
     } else if matches!(
         menu.source,
-        MenuTarget::TabProfiles(_) | MenuTarget::WorkspaceAgents(_)
+        MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_) | MenuTarget::WorkspaceAgents(_)
     ) {
         locale.new_tab_menu_no_results()
     } else {
@@ -1609,7 +1669,8 @@ fn action_label(
             | MenuAction::OpenWorktreeAt(_)
             | MenuAction::JoinGroup(_)
     );
-    let text = if source.context_menu() {
+    // The Panel terminals list names the list, not the child terminal its Close row acts on.
+    let text = if source.context_menu() && !matches!(source, MenuTarget::PanelTerminals(_)) {
         action.object_title(locale, scope)
     } else {
         scope.map_or_else(
@@ -1623,8 +1684,12 @@ fn action_label(
     if let MenuAction::MoveToMachine(_) = action {
         return machine_name(label.unwrap_or_default(), locale).into_owned();
     }
+    if matches!(action, MenuAction::ShowPanelTerminal { .. }) {
+        return sanitize_terminal_text(label.unwrap_or_default()).into_owned();
+    }
     let label = label.filter(|_| !matches!(action, MenuAction::ChangeMachine));
-    if let MenuAction::StartAgentInTab(provider) = action {
+    if let MenuAction::StartAgentInTab(provider) | MenuAction::StartAgentInChild(provider) = action
+    {
         // Under the Agents heading a row names only its Agent, as the picker does.
         return crate::agent_provider::product_name(provider).to_owned();
     }
@@ -1635,10 +1700,15 @@ fn action_label(
     {
         return action.title_naming(locale, agent);
     }
-    if let MenuAction::NewTabWithProfile(profile) = action {
+    if let MenuAction::NewTabWithProfile(profile) | MenuAction::NewChildTerminal(Some(profile)) =
+        action
+    {
         let name = locale.launch_profile_label(profile.name.as_deref());
         // The new-Tab button's own menu lists only the profile each row opens.
-        return if matches!(source, MenuTarget::TabProfiles(_)) {
+        return if matches!(
+            source,
+            MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_)
+        ) {
             name
         } else {
             format!("{text} {separator} {name}")
@@ -1696,6 +1766,7 @@ fn check_track_width(source: &MenuTarget, action: &MenuAction, theme: &Theme) ->
     let check = display_width(theme.glyphs.checked_marker);
     match action {
         MenuAction::GroupColor(_) => check + 4,
+        MenuAction::ShowPanelTerminal { .. } => check + 1,
         MenuAction::AgentConfirmation(_)
             if matches!(source, MenuTarget::AgentConfirmations { offer: false, .. }) =>
         {

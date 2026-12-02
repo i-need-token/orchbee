@@ -639,16 +639,9 @@ impl Picker {
             .sidebar_focused_target()
             .cloned()
             .or_else(|| {
-                rows.iter().find_map(|row| match row {
-                    SidebarRow::Agent { row, .. }
-                        if row
-                            .agent
-                            .as_ref()
-                            .is_some_and(|agent| self.current_agent(&row.choice, agent)) =>
-                    {
-                        row.sidebar_agent_target()
-                    }
-                    _ => None,
+                rows.iter().filter(|row| row.is_terminal()).find_map(|row| {
+                    let target = row.target();
+                    self.sidebar_current_terminal(&target).then_some(target)
                 })
             })
             .or_else(|| {

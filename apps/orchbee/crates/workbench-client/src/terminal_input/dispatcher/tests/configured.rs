@@ -190,7 +190,9 @@ fn sidebar_pointer_navigation_defers_current_check_without_picker_and_captures_p
             }]);
         view.machines.observe_agents(vec![(
             Choice::Local,
-            Agents::Ready(checkpoint(vec![agent.clone()])),
+            Agents::Ready(checkpoint(vec![
+                crate::machine_agents::test_support::child_of_plain_main(agent.clone()),
+            ])),
         )]);
         if current {
             view.machines.observe_focus(

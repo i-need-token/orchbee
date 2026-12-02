@@ -119,7 +119,7 @@ fn poll_failure_retirement_during_geometry_requests_one_redraw() -> TestResult {
         let after = render_workbench_client(&workbench_client, &view)?;
         assert_ne!(after, before);
         assert!(!after.contains("Refreshing"));
-        assert!(after.contains("initial_workspace"), "{after}");
+        assert!(after.contains("Orchbee primary"), "{after}");
         assert!(after.contains("Terminal disconnected"), "{after}");
         if refreshing {
             assert!(after.contains("› * 1 initial_workspace"), "{after}");

@@ -56,13 +56,14 @@ pub(crate) struct CloseStatusToken(u64);
 
 pub(crate) use crate::localization::CloseStatusKind;
 
-/// What one retained close ends: a whole Tab, or one Panel of several in a Tab's split.
+/// What one retained close ends: a Tab, a Panel in a split, or a child terminal.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct CloseTarget {
     session_id: SessionId,
     terminal_context_id: WorkbenchTerminalContextId,
     tab_id: WorkbenchTabId,
     panel_id: Option<WorkbenchPanelId>,
+    child: Option<orchbee_workbench_protocol::TerminalPresentationId>,
 }
 
 impl CloseTarget {
@@ -76,6 +77,7 @@ impl CloseTarget {
             terminal_context_id,
             tab_id,
             panel_id: None,
+            child: None,
         }
     }
 
@@ -91,6 +93,7 @@ impl CloseTarget {
             terminal_context_id,
             tab_id,
             panel_id: Some(panel_id),
+            child: None,
         }
     }
 
@@ -103,6 +106,12 @@ impl CloseTarget {
     pub(crate) const fn tab_id(&self) -> &WorkbenchTabId {
         &self.tab_id
     }
+    pub(super) const fn child(
+        &self,
+    ) -> Option<&orchbee_workbench_protocol::TerminalPresentationId> {
+        self.child.as_ref()
+    }
+
     pub(crate) const fn panel_id(&self) -> Option<&WorkbenchPanelId> {
         self.panel_id.as_ref()
     }
@@ -169,7 +178,7 @@ impl CloseSelection {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum CloseIntent {
-    Close(CloseSelection),
+    Close(Box<CloseSelection>),
     Set(Box<CloseSetCapture>),
 }
 
@@ -525,7 +534,7 @@ impl CloseState {
         } else if self.records.len() == MAXIMUM_CLOSE_RECORDS {
             return Err(CloseStateError::Busy);
         }
-        self.install_confirmation(CloseIntent::Close(selection))
+        self.install_confirmation(CloseIntent::Close(Box::new(selection)))
     }
 
     pub(crate) fn cancel_confirmation(&mut self) {
@@ -857,6 +866,7 @@ impl super::WorkbenchClientState {
     pub(super) fn retain_panel_close(
         &mut self,
         accepted: &WorkbenchPanelCloseAccepted,
+        child: Option<&orchbee_workbench_protocol::TerminalPresentationId>,
         submitted_at: Instant,
     ) -> Result<(), CloseStateError> {
         if !matches!(self.close.carrier, CloseCarrier::Client) {
@@ -871,14 +881,22 @@ impl super::WorkbenchClientState {
             .panel_index(&accepted.panel_id)
             .and_then(|index| tab.panel(index))
             .ok_or(CloseStateError::UnknownTarget)?;
-        let presentation = self.selected_presentation(panel);
+        let presentation = match child {
+            Some(child) => panel
+                .presentation_index(child)
+                .and_then(|index| panel.presentation(index))
+                .ok_or(CloseStateError::UnknownTarget)?,
+            None => self.selected_presentation(panel),
+        };
+        let mut target = CloseTarget::panel(
+            self.cache.session_id().clone(),
+            accepted.terminal_context_id.clone(),
+            accepted.tab_id.clone(),
+            accepted.panel_id.clone(),
+        );
+        target.child = child.cloned();
         let selection = CloseSelection::new(
-            CloseTarget::panel(
-                self.cache.session_id().clone(),
-                accepted.terminal_context_id.clone(),
-                accepted.tab_id.clone(),
-                accepted.panel_id.clone(),
-            ),
+            target,
             WorkbenchLabel::parse(presentation.display_label())
                 .map_err(|_| CloseStateError::UnknownTarget)?,
             presentation.binding().cloned(),
@@ -1358,6 +1376,11 @@ pub(super) fn panel_drawn(
         && target.panel_id().is_some_and(|panel| {
             tabs.tab_index(target.tab_id())
                 .and_then(|index| tabs.tabs().get(index))
-                .is_some_and(|tab| tab.panel_index(panel).is_some())
+                .and_then(|tab| tab.panel_by_id(panel))
+                .is_some_and(|panel| {
+                    target
+                        .child()
+                        .is_none_or(|child| panel.presentation_index(child).is_some())
+                })
         })
 }

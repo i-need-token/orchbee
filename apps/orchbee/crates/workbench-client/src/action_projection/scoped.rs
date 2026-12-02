@@ -88,11 +88,13 @@ impl MenuAction {
             ) => Some("重命名"),
             (
                 Locale::EnUs,
-                CloseSelectedTabs | ClosePane | CloseGroup | CloseWorkspace | DeleteWorkspace,
+                CloseSelectedTabs | ClosePane | CloseChildTerminal | CloseGroup | CloseWorkspace
+                | DeleteWorkspace,
             ) => Some("Close"),
             (
                 Locale::ZhCn,
-                CloseSelectedTabs | ClosePane | CloseGroup | CloseWorkspace | DeleteWorkspace,
+                CloseSelectedTabs | ClosePane | CloseChildTerminal | CloseGroup | CloseWorkspace
+                | DeleteWorkspace,
             ) => Some("关闭"),
             (Locale::EnUs, DeleteProject) => Some("Ungroup"),
             (Locale::ZhCn, DeleteProject) => Some("取消分组"),

@@ -10,6 +10,7 @@ const TOKEN: PanelCloseConfirmationToken = PanelCloseConfirmationToken::for_test
 
 fn copy(locale: Locale) -> PanelCloseCopy {
     PanelCloseCopy {
+        child: false,
         target: locale.panel_close_target(2, "git"),
         tab: locale.panel_close_tab("build"),
         dissolves_tab: true,

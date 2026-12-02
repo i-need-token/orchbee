@@ -36,21 +36,13 @@ pub(crate) struct ClientContextTabs {
     projects: std::sync::Arc<[orchbee_workbench_protocol::Project]>,
 }
 
-pub use crate::client_context::{ClientContextLocation, ClientContextTarget};
+pub use crate::client_context::{ClientContextLocation, ClientContextTarget, ClientMemberTarget};
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ClientMemberTarget {
-    pub(crate) tab: WorkbenchTabId,
-    pub(crate) panel: WorkbenchPanelId,
-    pub(crate) presentation: TerminalPresentationId,
-}
-
-/// An exact bound member, with an optional physical Host fence for Agent navigation.
+/// An explicit terminal in a Workspace, with a physical Host fence for an Agent.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ClientMemberSelection {
     pub(crate) member: ClientMemberTarget,
-    pub(crate) binding: orchbee_workbench_protocol::PresentationBinding,
+    pub(crate) binding: Option<orchbee_workbench_protocol::PresentationBinding>,
     pub(crate) expected_host: Option<orchbee_agent_observation_protocol::AgentLaunchBinding>,
 }
 
@@ -63,6 +55,12 @@ pub(crate) struct ClientContext {
 }
 
 impl ClientContextTabs {
+    pub(crate) fn member(&self, target: &ClientMemberTarget) -> Option<&ClientPresentation> {
+        let tab = self.tabs.get(self.tab_index(&target.tab)?)?;
+        let panel = tab.panel_by_id(&target.panel)?;
+        panel.presentation(panel.presentation_index(&target.presentation)?)
+    }
+
     pub(crate) fn canonical_context(&self) -> Option<&orchbee_workbench_protocol::TerminalContext> {
         self.canonical_context
             .and_then(|index| self.canonical.terminal_contexts.get(index))
@@ -296,6 +294,10 @@ impl ClientTab {
         self.panels
             .iter()
             .position(|panel| panel.panel_id() == panel_id)
+    }
+
+    pub(crate) fn panel_by_id(&self, id: &WorkbenchPanelId) -> Option<&ClientPanel> {
+        self.panel(self.panel_index(id)?)
     }
 
     pub(crate) fn panel_tree(&self) -> &ClientPanelTree {
@@ -865,6 +867,54 @@ pub(crate) fn validate_canonical_refresh(
     candidate: ClientContextTabs,
 ) -> Result<ClientContextTabs, ClientProjectionDivergence> {
     validate_canonical_candidate(current, &candidate)?;
+    Ok(candidate)
+}
+
+/// Validates an acknowledged append to one Panel's list of children. Later publications may
+/// include additional operations, which pass the normal canonical identity checks.
+pub(crate) fn validate_created_child(
+    baseline: &ClientContextTabs,
+    candidate: ClientContextTabs,
+    revision: WorkbenchRevision,
+    target: &ClientMemberTarget,
+    label: &WorkbenchLabel,
+) -> Result<ClientContextTabs, ClientProjectionDivergence> {
+    validate_canonical_candidate(baseline, &candidate)?;
+    tab_metadata::validate_receipt(baseline, &candidate, revision)?;
+    if candidate.revision < revision {
+        return Err(ClientProjectionDivergence);
+    }
+    if candidate.revision == revision {
+        let index = baseline
+            .tab_index(&target.tab)
+            .ok_or(ClientProjectionDivergence)?;
+        let updated = candidate
+            .tabs
+            .get(index)
+            .ok_or(ClientProjectionDivergence)?;
+        let panel_index = updated
+            .panel_index(&target.panel)
+            .ok_or(ClientProjectionDivergence)?;
+        let mut expected = updated.clone();
+        let panel = &mut expected.panels[panel_index];
+        let mut children = panel.children.to_vec();
+        let child = children.pop().ok_or(ClientProjectionDivergence)?;
+        if child.presentation_id() != &target.presentation || child.presentation_label() != label {
+            return Err(ClientProjectionDivergence);
+        }
+        panel.children = children.into_boxed_slice();
+        if expected != baseline.tabs[index]
+            || candidate.tabs.len() != baseline.tabs.len()
+            || candidate
+                .tabs
+                .iter()
+                .zip(&baseline.tabs)
+                .enumerate()
+                .any(|(position, (new, old))| position != index && new != old)
+        {
+            return Err(ClientProjectionDivergence);
+        }
+    }
     Ok(candidate)
 }
 

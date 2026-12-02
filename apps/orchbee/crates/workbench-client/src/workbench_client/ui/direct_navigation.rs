@@ -9,6 +9,34 @@ impl WorkbenchClientUi {
         &mut self,
         target: &crate::machine_agents::Target,
     ) -> Admission {
+        self.navigate_member(
+            &target.context,
+            ClientMemberTarget {
+                tab: target.tab.clone(),
+                panel: target.panel.clone(),
+                presentation: target.member.clone(),
+            },
+            Some((&target.terminal, &target.physical)),
+        )
+    }
+
+    pub(in crate::workbench_client) fn navigate_main_terminal(
+        &mut self,
+        context: &crate::client_context::ClientContextTarget,
+        member: &ClientMemberTarget,
+    ) -> Admission {
+        self.navigate_member(context, member.clone(), None)
+    }
+
+    fn navigate_member(
+        &mut self,
+        context: &crate::client_context::ClientContextTarget,
+        member: ClientMemberTarget,
+        expected_agent: Option<(
+            &orchbee_workbench_protocol::PresentationBinding,
+            &orchbee_agent_observation_protocol::AgentLaunchBinding,
+        )>,
+    ) -> Admission {
         // Each retry re-decides whether background reads keep yielding to it.
         self.end_navigation_yield();
         if self.retirement_failure.is_some() || self.modal_owns_input() {
@@ -17,49 +45,47 @@ impl WorkbenchClientUi {
         let Some(state) = self.state.as_ref() else {
             return Admission::Unavailable;
         };
-        if state.cache().session_id() != &target.context.session_id {
+        if state.cache().session_id() != &context.session_id {
             return Admission::Unavailable;
         }
-        // The displayed selection may still be A during A -> B. It cannot consume a new A intent.
         if !state.context_selection_available() {
             return self.context_navigation_busy();
         }
-        let Ok(destination) = project_native_context_tabs(
-            state.cache().canonical_snapshot(),
-            &target.context.location,
-        ) else {
-            return Admission::Unavailable;
-        };
-        let Some(index) = destination.tab_index(&target.tab) else {
-            return Admission::Unavailable;
-        };
-        let tab = &destination.tabs()[index];
-        let Some(panel) = tab.panel_index(&target.panel).and_then(|i| tab.panel(i)) else {
-            return Admission::Unavailable;
-        };
-        let Some(binding) = panel
-            .presentation_index(&target.member)
-            .and_then(|i| panel.presentation(i))
-            .and_then(|member| member.binding())
+        let Ok(destination) =
+            project_native_context_tabs(state.cache().canonical_snapshot(), &context.location)
         else {
             return Admission::Unavailable;
         };
-        if binding.worker_id() != &target.terminal.worker_id
-            || binding.terminal_id() != &target.terminal.terminal_id
-        {
+        let Some(index) = destination.tab_index(&member.tab) else {
+            return Admission::Unavailable;
+        };
+        let Some(panel) = destination.tabs()[index].panel_by_id(&member.panel) else {
+            return Admission::Unavailable;
+        };
+        let Some(terminal) = destination.member(&member) else {
+            return Admission::Unavailable;
+        };
+        let binding = terminal.binding();
+        if let Some((expected, _)) = expected_agent {
+            if binding.is_none_or(|bound| {
+                bound.worker_id() != &expected.worker_id
+                    || bound.terminal_id() != &expected.terminal_id
+            }) {
+                return Admission::Unavailable;
+            }
+        } else if panel.presentation_id() != &member.presentation {
             return Admission::Unavailable;
         }
+        let host = expected_agent.map(|(_, host)| host);
         let selection = ClientMemberSelection {
-            member: ClientMemberTarget {
-                tab: target.tab.clone(),
-                panel: target.panel.clone(),
-                presentation: target.member.clone(),
-            },
-            binding: target.terminal.clone(),
-            expected_host: Some(target.physical.clone()),
+            member: member.clone(),
+            binding: binding.map(|binding| orchbee_workbench_protocol::PresentationBinding {
+                worker_id: binding.worker_id().clone(),
+                terminal_id: binding.terminal_id().clone(),
+            }),
+            expected_host: host.cloned(),
         };
-        self.retained_frames
-            .fence_selection(&target.context, &selection);
+        self.retained_frames.fence_selection(context, &selection);
         if destination.location() != state.cache().location() {
             // A Workspace an accepted close takes out of navigation is not a destination.
             let Some(context_index) = state.display_position(destination.location()) else {
@@ -102,34 +128,38 @@ impl WorkbenchClientUi {
         }
         let already_selected = state
             .active()
-            .is_some_and(|active| active.key().anchor().tab_id() == &target.tab)
-            && state.selected_presentation(panel).presentation_id() == &target.member
-            && state.panel_viewer_live(&target.panel)
-            && state.pane_by_panel(&target.panel).is_some_and(|record| {
-                self.projections.iter().any(|projection| {
-                    projection.key == record.pane_ref()
-                        && projection.value.epoch().to_text() == target.physical.host_epoch.as_str()
-                        && projection.value.host_terminal_id()
-                            == Some(target.physical.host_terminal_id.as_str())
+            .is_some_and(|active| active.key().anchor().tab_id() == &member.tab)
+            && state.selected_presentation(panel).presentation_id() == &member.presentation;
+        let live = state.panel_viewer_live(&member.panel)
+            && host.is_none_or(|host| {
+                state.pane_by_panel(&member.panel).is_some_and(|record| {
+                    self.projections.iter().any(|projection| {
+                        projection.key == record.pane_ref()
+                            && projection.value.epoch().to_text() == host.host_epoch.as_str()
+                            && projection.value.host_terminal_id()
+                                == Some(host.host_terminal_id.as_str())
+                    })
                 })
             });
-        if already_selected {
-            if state.focus_panel_id() == Some(&target.panel) {
-                return Admission::Current;
-            }
-            self.remember_history_positions();
-            return if self.move_panel_focus_admitted(&target.panel).is_some() {
+        if already_selected
+            && state.focus_panel_id() == Some(&member.panel)
+            && (live || binding.is_none())
+        {
+            return Admission::Current;
+        }
+        self.remember_history_positions();
+        if already_selected && live {
+            return if self.move_panel_focus_admitted(&member.panel).is_some() {
                 Admission::Admitted
             } else {
                 Admission::Unavailable
             };
         }
-        self.remember_history_positions();
         if self.select_presentation_with_host(
             index,
-            &target.panel,
-            &target.member,
-            Some(target.physical.clone()),
+            &member.panel,
+            &member.presentation,
+            host.cloned(),
         ) {
             Admission::Admitted
         } else {

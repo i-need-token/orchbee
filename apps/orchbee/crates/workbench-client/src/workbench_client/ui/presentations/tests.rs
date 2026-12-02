@@ -104,7 +104,7 @@ fn tab_strip_uses_the_tab_identity_without_an_additional_location_breadcrumb() {
             for repeats_location in [false, true] {
                 let location = "Workspace";
                 let label = if repeats_location { location } else { "Editor" };
-                let mut source = super::super::tests::membership::snapshot(1, 1);
+                let mut source = super::super::tests::membership::snapshot(2, 1);
                 source.terminal_contexts[0].tabs[0].label = label.into();
                 let (ui, _, _, _) = super::super::tests::ready::ready_ui_with_snapshot(source);
                 let mut terminal =
@@ -474,11 +474,13 @@ fn painted_member_arrows_select_exact_children_in_single_split_and_zoom_views() 
                 Some(HitTarget::Presentation(_))
             ));
         }
-        assert!(
-            hits.hit_target_at(if layout == 2 { x + 4 } else { x - 2 }, y)
-                .is_none(),
-            "the counter is inert chrome"
-        );
+        assert!(matches!(
+            hits.hit_target_at(if layout == 2 { x + 4 } else { x - 2 }, y),
+            Some(HitTarget::PanelMenu(
+                _,
+                crate::tui_hit_map::PanelMenuKind::Terminals
+            ))
+        ));
         let mut pointer = PointerState::default();
         pointer.set_capture(true);
         pointer.publish(hits);

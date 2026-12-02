@@ -122,6 +122,7 @@ pub fn row(n: u64) -> Row {
     target.terminal = presentation(n).binding.unwrap();
     target.physical = physical(n);
     Row {
+        primary: None,
         completion: Default::default(),
         seen: true,
         name: None,
@@ -137,6 +138,17 @@ pub fn row(n: u64) -> Row {
         metadata: PanelMetadataEffective::default(),
         tokens: MetadataTokens::default(),
     }
+}
+
+/// An Agent in a child's terminal whose main terminal has no Agent row.
+#[cfg(test)]
+pub(crate) fn child_of_plain_main(mut row: Row) -> Row {
+    row.primary = Some(Arc::new(crate::machine_agents::checkpoint::MainTerminal {
+        presentation: TerminalPresentationId::parse(&id(77001)).unwrap(),
+        label: None,
+        program: None,
+    }));
+    row
 }
 
 pub(crate) fn target() -> Target {

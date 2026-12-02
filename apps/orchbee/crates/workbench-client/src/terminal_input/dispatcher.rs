@@ -2287,6 +2287,9 @@ impl InputDispatcher {
                                         Some(SidebarActivation::ToggleContext(target)) => {
                                             view.machines.toggle_sidebar_context_agents(&target)
                                         }
+                                        Some(SidebarActivation::ToggleMain(target)) => {
+                                            view.machines.toggle_sidebar_main(&target)
+                                        }
                                         Some(SidebarActivation::Activate(selection)) => {
                                             let changed = view
                                                 .machines

@@ -125,6 +125,9 @@ fn admit_creation_current(view: &mut ClientView, target: &SidebarTarget) -> bool
                 presentation: target.member.clone(),
             }),
         ),
+        SidebarTarget::MainTerminal {
+            context, member, ..
+        } => (context.clone(), Some(member.as_ref().clone())),
         SidebarTarget::Project { .. } | SidebarTarget::Recents { .. } => unreachable!(),
     };
     view.machines

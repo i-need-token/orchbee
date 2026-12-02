@@ -32,6 +32,8 @@ impl Target {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Row {
+    /// A child's projection carries its Panel's main terminal even when it has no Agent.
+    pub(crate) primary: Option<Arc<MainTerminal>>,
     pub(crate) seen: bool,
     pub(crate) name: Option<String>,
     pub(crate) order: PlacementOrder,
@@ -48,6 +50,13 @@ pub struct Row {
     pub(crate) metadata: PanelMetadataEffective,
     pub(crate) tokens: MetadataTokens,
 }
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MainTerminal {
+    pub(crate) presentation: TerminalPresentationId,
+    pub(crate) label: Option<String>,
+    pub(crate) program: Option<String>,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct PlacementOrder {
     pub(crate) workspace: Option<u64>,

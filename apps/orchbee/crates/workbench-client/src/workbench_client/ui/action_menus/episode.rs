@@ -90,6 +90,10 @@ pub(super) enum Target {
         project: Box<orchbee_workbench_protocol::Project>,
         context: Option<Box<ProjectContext>>,
     },
+    MainTerminal {
+        context: crate::client_context::ClientContextTarget,
+        member: Box<crate::workbench_projection::ClientMemberTarget>,
+    },
     /// One Agent row's Panel, which the menu focuses before a Rename or Close runs there.
     Agent {
         target: Box<crate::machine_agents::Target>,

@@ -392,8 +392,9 @@ use the localized Terminal prefix and never a current layout ordinal. A reported
 leads the title and an unread dot follows it. The focused title uses the bold focus accent without a
 marker; its complete perimeter is emphasized after divider glyphs are painted, including shared
 edges, and every title paints after that emphasis. Sidebar navigation suppresses terminal focus cues.
-Multiple-Presentation arrows and their count end the leaf's title line in split and maximized views; a
-bare pane's selector ends the Tab strip instead. Selectors on a divider line take pointer precedence
+A shown child follows the main terminal's name in the title, separated by `›`.
+Multiple-Presentation arrows and their count end the leaf's title line in split and maximized views.
+A bare pane uses the selector at the end of the top strip. Selectors on a divider line take pointer precedence
 over that divider; other title cells keep the divider's drag target. A pointer resting on a title's
 text opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives
 a cut name in full; its state glyph names its state and its unread dot unread activity, each only
@@ -440,6 +441,13 @@ Right-clicking the Tab-strip `+` lists the saved launch profiles and the Agents 
 Tab, unless a single profile is all it would hold. The profile menu
 retains the same exact `DrawnTabCreate` context proof. See [Tab menus](native-tab-groups.md#pointer-arrangement-and-menu-navigation).
 
+With one Tab, the horizontal strip instead names the focused Panel's shown terminal and Agent,
+when present. A child without an explicit or program-set title shows its creation label, which
+distinguishes multiple shells using the same program. The strip offers **+ Child terminal** and
+**+ Tab** through their creation menus. A right
+press on the shown name opens the Tab menu. Two or more Tabs use the usual strip. Mobile uses
+the existing vertical Tab list and reaches child actions through Actions.
+
 Tab-create gestures cancel on changed identity, geometry, covering capture, released pointer
 capture or an outside release. The release packet's remaining bytes, including paste, never
 reach a pane even when the proof is refused. Menu entries retain the existing capture and
@@ -450,18 +458,21 @@ menus. These controls own no new business state, terminal identity or persistenc
 ## Sidebar Agent discovery
 
 The unified sidebar joins the existing eligible Agent projection to exact owners.
-Only actual Agent rows appear in the tree; loading, unavailable, empty and
-no-match placeholders remain in the global Agents picker. The overflow scrollbar measures
-navigation rows, including Project and Context rows, and never presents an Agent total.
+A Workspace groups its Agent rows by Panel in canonical Tab and Panel order. Each group opens its
+main terminal. If that terminal runs no Agent, the terminal mark `>` (`$` in ASCII) and its name
+stand for it; the one-Tab strip and a Panel's terminal list mark such a terminal the same way. Sub-Agents
+sit one level deeper. The main row's state cell becomes a disclosure on hover or keyboard focus.
+A folded main row shows its sub-Agents' glyphs in urgency order. A folded Workspace gives each
+main a line, with the sub-Agents after a `│` divider. Wrapped glyphs align after the divider.
+This summary reads the complete physical checkpoint, keeping waiting states visible through
+Agent filters. Each glyph opens its exact terminal, and the shown terminal's glyph is underlined when its row
+is folded away. Project and Recents headings fold without summarizing the state of their Workspaces.
 
-A folded Project or Recents heading shows no Agent summary. A folded Workspace's status line
-lists the complete physical Agent checkpoint, so waiting evidence stays visible through folding and
-Agent filters. Current-Workspace styling remains on the Context and never moves to a folded group
-heading; the active terminal does not change.
-
-Workspace rows carry no state glyph. Their Agents' states appear on the Agent rows, or on the status
-line while folded. A Workspace without Agents, which has no disclosure, marks that track with `▫`,
-or `▪` while it is current (`o` and `@` in ASCII), as the GUI gives every Workspace its folder.
+When there is one main row, the Workspace takes its place. Its second line names the main
+terminal and any Agent provider, while location or branch text joins the first line. Opening the
+Workspace opens that main terminal. The Workspace's disclosure folds its sub-Agents when it has
+any, and the second line then shows their grouped state glyphs. Loading, unavailable, empty and
+no-match placeholders stay in the Agents picker.
 
 Agent, Workspace status-line and Tab state glyphs keep completed turns green after focus or reading; only the
 independent unread marker clears. Accepted terminal text, paste, deletion, completion or line-editing

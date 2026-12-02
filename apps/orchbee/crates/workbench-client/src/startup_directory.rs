@@ -2,7 +2,7 @@
 
 // module-layer: state
 
-use crate::workbench_projection::{ClientContextLocation, ClientMemberTarget};
+use crate::workbench_projection::{ClientContextLocation, ClientContextTarget, ClientMemberTarget};
 use crate::workbench_projection::{ClientContextTabs, project_native_context_tabs};
 use crate::workbench_state::CarrierFailure;
 use crate::{
@@ -47,6 +47,7 @@ impl Parameters {
 pub enum ClientStartupTarget {
     Context(crate::workbench_projection::ClientContextTarget),
     Agent(Box<crate::machine_agents::Target>),
+    MainTerminal(ClientContextTarget, Box<ClientMemberTarget>),
     LocalDirectory {
         position: Option<crate::startup_preference::Position>,
         fallback: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -58,6 +59,9 @@ impl PartialEq for ClientStartupTarget {
         match (self, other) {
             (Self::Context(left), Self::Context(right)) => left == right,
             (Self::Agent(left), Self::Agent(right)) => left == right,
+            (Self::MainTerminal(left, member), Self::MainTerminal(right, other)) => {
+                left == right && member == other
+            }
             (
                 Self::LocalDirectory {
                     position: left,
@@ -85,9 +89,9 @@ impl From<crate::workbench_projection::ClientContextTarget> for ClientStartupTar
     }
 }
 impl ClientStartupTarget {
-    pub(crate) fn context(&self) -> Option<&crate::workbench_projection::ClientContextTarget> {
+    pub fn context(&self) -> Option<&crate::workbench_projection::ClientContextTarget> {
         match self {
-            Self::Context(context) => Some(context),
+            Self::Context(context) | Self::MainTerminal(context, _) => Some(context),
             Self::Agent(target) => Some(&target.context),
             Self::LocalDirectory { .. } => None,
         }

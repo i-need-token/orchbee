@@ -30,6 +30,13 @@ impl Locale {
         }
     }
 
+    pub(crate) const fn child_terminal_close_title(self) -> &'static str {
+        match self {
+            Self::EnUs => "Close child terminal?",
+            Self::ZhCn => "关闭子终端？",
+        }
+    }
+
     pub(crate) const fn panel_close_title(self) -> &'static str {
         match self {
             Self::EnUs => "Close Panel?",

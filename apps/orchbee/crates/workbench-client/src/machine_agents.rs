@@ -123,6 +123,7 @@ pub struct Placement {
     pub panel: WorkbenchPanelId,
     pub member: TerminalPresentationId,
     pub terminal: PresentationBinding,
+    primary: Option<Arc<checkpoint::MainTerminal>>,
     label: String,
     label_custom: bool,
     workspace: String,
@@ -208,6 +209,17 @@ fn collect(
             child_presentations,
             ..
         } => {
+            let primary = Arc::new(checkpoint::MainTerminal {
+                presentation: primary_presentation.presentation_id.clone(),
+                label: primary_presentation
+                    .custom_label
+                    .as_ref()
+                    .map(|label| display_label(label.as_str())),
+                program: primary_presentation
+                    .launch_program
+                    .as_ref()
+                    .map(|program| program.as_str().to_owned()),
+            });
             for member in std::iter::once(primary_presentation).chain(child_presentations) {
                 if let Some(binding) = &member.binding {
                     if rows.len() == MAXIMUM_ROWS {
@@ -215,6 +227,8 @@ fn collect(
                     }
                     rows.push(Placement {
                         order: PlacementOrder::default(),
+                        primary: (member.presentation_id != primary.presentation)
+                            .then(|| Arc::clone(&primary)),
                         context: context.clone(),
                         tab: tab.clone(),
                         panel: panel_id.clone(),
@@ -320,6 +334,7 @@ pub(crate) fn read_at(
                     physical: state.binding,
                     agent,
                 },
+                primary: placement.primary,
                 label: placement.label,
                 label_custom: placement.label_custom,
                 workspace: placement.workspace,

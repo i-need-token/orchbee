@@ -22,6 +22,8 @@ pub(crate) enum SessionAction {
     /// A double-click on a finished Agent's sidebar row, which tells the Session the person saw it
     /// finish, as typing into its terminal does.
     AcknowledgeAgentCompletion,
+    /// Starting an Agent in a child shell and closing exactly one child.
+    ChildTerminalActions,
 }
 
 /// Every capability this build's `client-server` offer lists, with the TUI actions that need it.
@@ -37,8 +39,10 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     (AGENT_CONFIRMATION, &[]),
     // Only the CLI's recent Agent read asks for the input area, and it reads without one.
     (AGENT_INPUT_AREA, &[]),
-    // The TUI neither starts an Agent in a new child terminal nor closes one child alone.
-    (CHILD_TERMINAL_ACTIONS, &[]),
+    (
+        CHILD_TERMINAL_ACTIONS,
+        &[SessionAction::ChildTerminalActions],
+    ),
     // Update reads it itself: without it, a press waits instead of leaving for the new version.
     (COMPATIBILITY_WINDOW, &[]),
     // The Server reads it itself: without it, a command from an exited Panel is refused as

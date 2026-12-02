@@ -23,7 +23,7 @@ fn painted_sidebar_agent_click_and_enter_capture_packet_tail_without_centered_na
                 (0..30).find_map(|x| {
                     matches!(
                         map.hit_target_at(x, y),
-                        Some(HitTarget::MachineAgentRow { .. })
+                        Some(HitTarget::MachineAgentRow { selected, .. }) if selected == &expected
                     )
                     .then_some((x, y))
                 })

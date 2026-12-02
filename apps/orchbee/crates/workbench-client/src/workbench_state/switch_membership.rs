@@ -561,16 +561,16 @@ impl WorkbenchClientState {
                     panel: marker.panel().clone(),
                     presentation: (*setup.target.presentation_id).clone(),
                 },
-                binding: orchbee_workbench_protocol::PresentationBinding {
+                binding: Some(orchbee_workbench_protocol::PresentationBinding {
                     worker_id: binding.worker_id().clone(),
                     terminal_id: binding.terminal_id().clone(),
-                },
+                }),
                 expected_host: Some(expected_host.as_ref().clone()),
             };
             // The Host fence holds only while the Server still binds this exact member to the
             // fenced terminal. An Agent the Server replaced or removed after admission lands as
             // an ordinary Switch on what the Server now holds there, without the fence.
-            prepared.retarget_selected_bound_member(self.cache.location(), &selection);
+            prepared.retarget_explicit_member(self.cache.location(), &selection);
         }
         Ok(prepared)
     }

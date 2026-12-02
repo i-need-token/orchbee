@@ -472,6 +472,17 @@ impl ClientExecutor {
                 presentation: target.member.clone(),
             });
         }
+        if let Some(ClientStartupTarget::MainTerminal(_, target)) = &self.initial_context {
+            let primary = cache
+                .tab_index(&target.tab)
+                .and_then(|index| cache.tabs().get(index))
+                .and_then(|tab| tab.panel_by_id(&target.panel))
+                .is_some_and(|panel| panel.presentation_id() == &target.presentation);
+            if !primary {
+                return Err(CarrierFailure::AuthorityDivergence);
+            }
+            selection = Some(target.as_ref().clone());
+        }
         self.publish_and_wait(
             WorkerEvent::Bootstrap { cache, selection },
             EventDeadline::Startup(startup_deadline),

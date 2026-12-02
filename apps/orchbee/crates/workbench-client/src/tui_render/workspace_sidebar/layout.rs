@@ -26,12 +26,13 @@ pub(super) enum RowKind {
     /// An Agent, one level in: the vertical guide under the Workspace's disclosure, then the state
     /// in the Workspace name's column, navigation and the title.
     Agent,
+    SubAgent,
 }
 
 impl RowKind {
     pub(super) const fn for_target(target: &SidebarTarget) -> Self {
         match target {
-            SidebarTarget::Agent { .. } => Self::Agent,
+            SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. } => Self::Agent,
             SidebarTarget::Project { .. } | SidebarTarget::Recents { .. } => Self::Group,
             SidebarTarget::Context { .. } => Self::Owner,
         }
@@ -146,9 +147,15 @@ impl Tracks {
             band.height,
         );
         let content_y = band.y.saturating_add(leading_gap);
-        let (guide, state, navigation) = if kind == RowKind::Agent {
+        let terminal = matches!(kind, RowKind::Agent | RowKind::SubAgent);
+        let (guide, state, navigation) = if terminal {
             // The guide takes the Workspace disclosure's column and the state its name's.
-            let guide = clipped_track(band, band.x.saturating_add(NAVIGATION_WIDTH), GUIDE_WIDTH);
+            let indent = if kind == RowKind::SubAgent { 2 } else { 0 };
+            let guide = clipped_track(
+                band,
+                band.x.saturating_add(NAVIGATION_WIDTH + indent),
+                GUIDE_WIDTH,
+            );
             let state = clipped_track(
                 band,
                 guide.right().saturating_add(DISCLOSURE_GAP),
@@ -223,6 +230,11 @@ impl Tracks {
         } else {
             self.primary.width
         }
+    }
+
+    pub(super) fn with_agent_disclosure(mut self) -> Self {
+        self.disclosure = self.first_line(self.state);
+        self
     }
 
     pub(super) fn with_disclosure_after(mut self, first_line_width: usize) -> Self {

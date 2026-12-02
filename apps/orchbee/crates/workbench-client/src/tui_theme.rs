@@ -223,6 +223,9 @@ pub struct GlyphSet {
     /// solid.
     pub(crate) workspace_mark: &'static str,
     pub(crate) workspace_mark_current: &'static str,
+    /// A terminal that runs no Agent, in an Agent state glyph's place: on its main Agent row, in a
+    /// status line, in the one-Tab title row and in a Panel's terminal list.
+    pub(crate) terminal_mark: &'static str,
     /// One-cell vertical guide connecting sibling Agents to their Workspace and running down an
     /// expanded Tab Group's members in the Tab list, and the strip's member mark where no group
     /// color shows.
@@ -261,6 +264,7 @@ impl GlyphSet {
         disclosure_closed: "▸",
         workspace_mark: "▫",
         workspace_mark_current: "▪",
+        terminal_mark: ">",
         tree_guide: "│",
         tree_guide_current: "┃",
         sidebar_hide: "«",
@@ -290,6 +294,7 @@ impl GlyphSet {
         disclosure_closed: ">",
         workspace_mark: "o",
         workspace_mark_current: "@",
+        terminal_mark: "$",
         tree_guide: "|",
         tree_guide_current: "#",
         sidebar_hide: "<",

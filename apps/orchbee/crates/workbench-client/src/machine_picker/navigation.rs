@@ -4,9 +4,13 @@ use super::{
     Selection,
 };
 use crate::client_view::{Binding, KeyLabelGlyphs, LabelStyle, format_binding_with_glyphs};
+use crate::machine_agents::Row as Agent;
 use crate::workbench_projection::ClientContextLocation;
 use orchbee_workbench_protocol::{SessionId, WorkbenchProjectId};
 use std::sync::Arc;
+
+mod agent_groups;
+pub(crate) use agent_groups::{PanelAgents, main_label};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SidebarTarget {
@@ -28,6 +32,11 @@ pub enum SidebarTarget {
         machine: Choice,
         target: Box<crate::machine_agents::checkpoint::Target>,
     },
+    MainTerminal {
+        machine: Choice,
+        context: ClientContextTarget,
+        member: Box<crate::workbench_projection::ClientMemberTarget>,
+    },
 }
 impl SidebarTarget {
     pub(crate) fn machine(&self) -> &Choice {
@@ -35,14 +44,43 @@ impl SidebarTarget {
             Self::Project { machine, .. }
             | Self::Recents { machine, .. }
             | Self::Context { machine, .. }
-            | Self::Agent { machine, .. } => machine,
+            | Self::Agent { machine, .. }
+            | Self::MainTerminal { machine, .. } => machine,
         }
     }
     pub(crate) fn session_id(&self) -> &SessionId {
         match self {
             Self::Project { session_id, .. } | Self::Recents { session_id, .. } => session_id,
-            Self::Context { target, .. } => &target.session_id,
+            Self::Context { target, .. }
+            | Self::MainTerminal {
+                context: target, ..
+            } => &target.session_id,
             Self::Agent { target, .. } => &target.context.session_id,
+        }
+    }
+
+    pub(crate) fn selected_terminal(selected: &Selection) -> Option<Self> {
+        use crate::startup_directory::ClientStartupTarget;
+        let machine = selected.machine.clone();
+        match selected.context.as_ref()? {
+            ClientStartupTarget::Agent(target) => Some(Self::Agent {
+                machine,
+                target: target.clone(),
+            }),
+            ClientStartupTarget::MainTerminal(context, member) => Some(Self::MainTerminal {
+                machine,
+                context: context.clone(),
+                member: member.clone(),
+            }),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn terminal_context(&self) -> Option<&ClientContextTarget> {
+        match self {
+            Self::Agent { target, .. } => Some(&target.context),
+            Self::MainTerminal { context, .. } => Some(context),
+            _ => None,
         }
     }
 
@@ -57,6 +95,17 @@ impl SidebarTarget {
             Self::Context { machine, target } => Some(Selection {
                 machine: machine.clone(),
                 context: Some(target.clone().into()),
+            }),
+            Self::MainTerminal {
+                machine,
+                context,
+                member,
+            } => Some(Selection {
+                machine: machine.clone(),
+                context: Some(crate::startup_directory::ClientStartupTarget::MainTerminal(
+                    context.clone(),
+                    member.clone(),
+                )),
             }),
             Self::Agent { machine, target } => Some(Selection {
                 machine: machine.clone(),
@@ -92,6 +141,7 @@ struct SidebarCatalogRow {
     close: bool,
     /// The Agents a folded Workspace's status line shows, in an order no state change moves.
     status: Vec<SidebarTarget>,
+    simple_main: Option<SidebarTarget>,
 }
 
 /// Value-semantic action projection for one successfully painted Sidebar frame.
@@ -111,9 +161,13 @@ impl SidebarCatalog {
         self.rows.iter().any(|row| match part {
             // A status glyph belongs to its Workspace's row and names one of its Agents.
             SidebarPart::Status => row.status.contains(target),
-            SidebarPart::Primary => row.target == *target,
+            SidebarPart::Primary => {
+                row.target == *target || row.simple_main.as_ref() == Some(target)
+            }
             SidebarPart::Disclosure => row.target == *target && row.disclosure,
-            SidebarPart::Menu => row.target == *target && row.menu,
+            SidebarPart::Menu => {
+                row.menu && (row.target == *target || row.simple_main.as_ref() == Some(target))
+            }
             SidebarPart::Create => row.target == *target && row.create,
             SidebarPart::Close => row.target == *target && row.close,
         })
@@ -240,7 +294,8 @@ impl SidebarSource {
             },
             SidebarTarget::Project { .. }
             | SidebarTarget::Recents { .. }
-            | SidebarTarget::Agent { .. } => true,
+            | SidebarTarget::Agent { .. }
+            | SidebarTarget::MainTerminal { .. } => true,
         })
     }
 
@@ -339,6 +394,15 @@ impl DrawnSidebarTarget {
     pub(crate) fn selection(&self) -> Option<Selection> {
         self.target.selection()
     }
+
+    pub(crate) fn status_owner(&self) -> Option<&SidebarTarget> {
+        self.source
+            .0
+            .rows
+            .iter()
+            .find(|row| row.status.contains(&self.target))
+            .map(|row| &row.target)
+    }
 }
 
 /// Existing Picker transition selected by an accepted ordinary row release.
@@ -347,6 +411,7 @@ pub(crate) enum SidebarActivation {
     /// Folds or opens a Project or Recents heading.
     ToggleGroup(SidebarTarget),
     ToggleContext(SidebarTarget),
+    ToggleMain(SidebarTarget),
     Activate(Selection),
     CloseWorkspace(orchbee_workbench_protocol::WorkbenchWorkspaceId),
 }
@@ -367,10 +432,33 @@ pub(crate) enum SidebarRow<'a> {
         has_agents: bool,
     },
     Agent {
-        row: &'a Row,
+        machine: &'a Choice,
+        agent: &'a Agent,
+    },
+    MainTerminal {
+        machine: &'a Choice,
+        child: &'a Agent,
     },
 }
-impl SidebarRow<'_> {
+impl<'a> SidebarRow<'a> {
+    pub(crate) const fn is_terminal(&self) -> bool {
+        matches!(self, Self::Agent { .. } | Self::MainTerminal { .. })
+    }
+
+    pub(crate) fn agent(&self) -> Option<&'a Agent> {
+        match self {
+            Self::Agent { agent, .. } => Some(agent),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn plain_main(&self) -> Option<&'a crate::machine_agents::checkpoint::MainTerminal> {
+        match self {
+            Self::MainTerminal { child, .. } => child.primary.as_deref(),
+            _ => None,
+        }
+    }
+
     pub(crate) fn target(&self) -> SidebarTarget {
         match self {
             Self::Project {
@@ -393,9 +481,12 @@ impl SidebarRow<'_> {
             Self::Context { row, .. } => row
                 .sidebar_target()
                 .expect("a sidebar Context row has its canonical target"),
-            Self::Agent { row, .. } => row
-                .sidebar_agent_target()
-                .expect("a sidebar Agent row has its canonical target"),
+            Self::Agent { machine, agent } => SidebarTarget::Agent {
+                machine: (*machine).clone(),
+                target: Box::new(agent.target.clone()),
+            },
+            Self::MainTerminal { machine, child } => agent_groups::main_target(machine, child)
+                .expect("a child Agent observation names its main terminal"),
         }
     }
 }
@@ -530,6 +621,9 @@ pub(super) struct SidebarNavigation {
     collapsed: Vec<SidebarTarget>,
     // Every Context is expanded by default; retain independent explicit collapse choices.
     collapsed_agents: Vec<SidebarTarget>,
+    // A Panel starts folded. Keys follow its primary presentation when the Panel moves.
+    expanded_main: Vec<agent_groups::MainKey>,
+    simple_workspaces: Vec<SidebarTarget>,
 }
 
 impl Row {
@@ -537,12 +631,6 @@ impl Row {
         Some(SidebarTarget::Context {
             machine: self.choice.clone(),
             target: self.context.as_ref()?.target.clone(),
-        })
-    }
-    pub(crate) fn sidebar_agent_target(&self) -> Option<SidebarTarget> {
-        Some(SidebarTarget::Agent {
-            machine: self.choice.clone(),
-            target: Box::new(self.agent.as_ref()?.target.clone()),
         })
     }
 }
@@ -596,7 +684,7 @@ pub(super) fn context_identity<'a>(
 fn append_context<'a>(
     navigation: &SidebarNavigation,
     held: Option<&SidebarTarget>,
-    agent_children: &std::collections::BTreeMap<ContextIdentity<'a>, Vec<&'a Row>>,
+    agent_children: &std::collections::BTreeMap<ContextIdentity<'a>, Vec<PanelAgents<'a>>>,
     entries: &mut Vec<SidebarRow<'a>>,
     row: &'a Row,
 ) {
@@ -610,14 +698,25 @@ fn append_context<'a>(
     let children = agent_children.get(&context_identity(&row.choice, &context.target));
     entries.push(SidebarRow::Context {
         row,
-        has_agents: children.is_some_and(|children| !children.is_empty()),
+        has_agents: children.is_some_and(|children| match children.as_slice() {
+            [main] => !main.children.is_empty(),
+            other => !other.is_empty(),
+        }),
     });
     // A held Workspace moves as its one row; its Agents return when the drag ends.
     if navigation.collapsed_agents.contains(&target) || held == Some(&target) {
         return;
     }
-    if let Some(children) = children {
-        entries.extend(children.iter().map(|row| SidebarRow::Agent { row }));
+    if let Some(groups) = children {
+        let simple = groups.len() == 1;
+        for group in groups {
+            if !simple {
+                entries.push(group.main());
+            }
+            if simple || navigation.expanded_main.contains(&group.key()) {
+                entries.extend(group.child_rows());
+            }
+        }
     }
 }
 
@@ -647,16 +746,7 @@ impl Picker {
     pub(crate) fn sidebar_navigation_rows(&self) -> Vec<SidebarRow<'_>> {
         // Join the accepted Agent projection to its exact endpoint + Session + Context once.
         // Labels and physical placement are presentation data, never ownership keys.
-        let mut agent_children = std::collections::BTreeMap::new();
-        for row in self.agent_rows.iter().filter(|row| row.enabled) {
-            let Some(agent) = row.agent.as_ref() else {
-                continue;
-            };
-            agent_children
-                .entry(context_identity(&row.choice, &agent.target.context))
-                .or_insert_with(Vec::new)
-                .push(row);
-        }
+        let agent_children = agent_groups::by_workspace(&self.agent_rows);
         // Projects come first and merge across machines by ID; the copy on the first enabled
         // machine in picker order (this computer, then catalog order) names and represents one.
         // Inside a Project, this computer's Workspaces come first, then each machine's.
@@ -842,6 +932,7 @@ impl Picker {
                     SidebarTarget::Project { .. }
                         | SidebarTarget::Context { .. }
                         | SidebarTarget::Agent { .. }
+                        | SidebarTarget::MainTerminal { .. }
                 ) && target.machine() == &self.current
                     && menu_session == Some(target.session_id());
                 SidebarCatalogRow {
@@ -851,7 +942,9 @@ impl Picker {
                         SidebarRow::Context { has_agents, .. } => {
                             has_agents && self.reorder_held.as_ref() != Some(&target)
                         }
-                        SidebarRow::Agent { .. } => false,
+                        SidebarRow::Agent { .. } | SidebarRow::MainTerminal { .. } => {
+                            self.sidebar_main_expanded(&target).is_some()
+                        }
                     },
                     create: menu && matches!(&target, SidebarTarget::Project { .. }),
                     // Session Close requires the endpoint menu capability, and a machine that
@@ -869,6 +962,7 @@ impl Picker {
                             }
                         ),
                     status: self.sidebar_status_agents(&row),
+                    simple_main: self.sidebar_simple_main(&row).map(|main| main.target()),
                     menu,
                     target,
                 }
@@ -922,10 +1016,29 @@ impl Picker {
             (SidebarTarget::Context { .. }, SidebarPart::Disclosure) => {
                 Some(SidebarActivation::ToggleContext(drawn.target.clone()))
             }
-            (SidebarTarget::Context { .. } | SidebarTarget::Agent { .. }, SidebarPart::Primary)
-            | (SidebarTarget::Agent { .. }, SidebarPart::Status) => {
-                drawn.target.selection().map(SidebarActivation::Activate)
+            (
+                SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. },
+                SidebarPart::Disclosure,
+            ) => Some(SidebarActivation::ToggleMain(drawn.target.clone())),
+            (
+                SidebarTarget::Context { .. }
+                | SidebarTarget::Agent { .. }
+                | SidebarTarget::MainTerminal { .. },
+                SidebarPart::Primary,
+            ) => {
+                let target = live
+                    .0
+                    .rows
+                    .iter()
+                    .find(|row| row.target == drawn.target)
+                    .and_then(|row| row.simple_main.as_ref())
+                    .unwrap_or(&drawn.target);
+                target.selection().map(SidebarActivation::Activate)
             }
+            (
+                SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. },
+                SidebarPart::Status,
+            ) => drawn.target.selection().map(SidebarActivation::Activate),
             (
                 SidebarTarget::Context {
                     target:
@@ -942,7 +1055,6 @@ impl Picker {
                 SidebarTarget::Project { .. } | SidebarTarget::Recents { .. },
                 SidebarPart::Primary,
             )
-            | (SidebarTarget::Agent { .. }, SidebarPart::Disclosure)
             | (
                 SidebarTarget::Project { .. }
                 | SidebarTarget::Recents { .. }
@@ -952,29 +1064,165 @@ impl Picker {
         }
     }
 
-    /// The Agents a folded Workspace's status line shows, each as the target its glyph opens, in
-    /// the checkpoint's order; none while its Agent rows show or its machine is not connected.
-    pub(super) fn sidebar_status_agents(&self, row: &SidebarRow<'_>) -> Vec<SidebarTarget> {
-        let SidebarRow::Context {
-            row,
-            has_agents: true,
-        } = row
-        else {
-            return Vec::new();
-        };
-        let folded = row
-            .sidebar_target()
-            .is_some_and(|target| !self.sidebar_context_agents_expanded(&target));
-        if !folded || self.unconnected_state(&row.choice).is_some() {
+    pub(crate) fn sidebar_status_groups<'a>(
+        &'a self,
+        row: &SidebarRow<'a>,
+    ) -> Vec<PanelAgents<'a>> {
+        let target = row.target();
+        if self.unconnected_state(target.machine()).is_some() {
             return Vec::new();
         }
-        self.workspace_agents(row)
+        match row {
+            SidebarRow::Context {
+                row,
+                has_agents: true,
+            } if !self.sidebar_context_agents_expanded(&target) => agent_groups::group(
+                self.workspace_agents(row)
+                    .into_iter()
+                    .map(|agent| (&row.choice, agent))
+                    .collect(),
+            ),
+            row if row.is_terminal() && self.sidebar_main_expanded(&target) == Some(false) => {
+                self.main_group(&target).into_iter().collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    pub(super) fn sidebar_status_agents(&self, row: &SidebarRow<'_>) -> Vec<SidebarTarget> {
+        let include_main = matches!(row, SidebarRow::Context { .. });
+        let mut targets = Vec::new();
+        for group in self.sidebar_status_groups(row) {
+            if include_main {
+                targets.push(group.main().target());
+            }
+            targets.extend(group.child_rows().map(|row| row.target()));
+        }
+        targets
+    }
+
+    fn workspace_panel_groups(&self, target: &SidebarTarget) -> Vec<PanelAgents<'_>> {
+        let SidebarTarget::Context { machine, target } = target else {
+            return Vec::new();
+        };
+        self.panel_groups_for(machine, target)
+    }
+
+    fn panel_groups_for(
+        &self,
+        machine: &Choice,
+        target: &ClientContextTarget,
+    ) -> Vec<PanelAgents<'_>> {
+        agent_groups::group(
+            self.agent_rows
+                .iter()
+                .filter(|row| row.enabled && &row.choice == machine)
+                .filter_map(|row| Some((&row.choice, row.agent.as_ref()?)))
+                .filter(|(_, agent)| &agent.target.context == target)
+                .collect(),
+        )
+    }
+
+    pub(crate) fn sidebar_simple_main(&self, row: &SidebarRow<'_>) -> Option<SidebarRow<'_>> {
+        if !matches!(row, SidebarRow::Context { .. }) {
+            return None;
+        }
+        self.simple_main(&row.target())
+    }
+
+    fn simple_main(&self, target: &SidebarTarget) -> Option<SidebarRow<'_>> {
+        let groups = self.workspace_panel_groups(target);
+        match groups.as_slice() {
+            [group] => Some(group.main()),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn sidebar_main_terminal(
+        &self,
+        target: &SidebarTarget,
+    ) -> Option<&crate::machine_agents::checkpoint::MainTerminal> {
+        if !matches!(target, SidebarTarget::MainTerminal { .. }) {
+            return None;
+        }
+        self.panel_groups_for(target.machine(), target.terminal_context()?)
             .into_iter()
-            .map(|agent| SidebarTarget::Agent {
-                machine: row.choice.clone(),
-                target: Box::new(agent.target.clone()),
+            .find_map(|group| {
+                let main = group.main();
+                (main.target() == *target)
+                    .then(|| main.plain_main())
+                    .flatten()
             })
-            .collect()
+    }
+
+    fn main_group(&self, target: &SidebarTarget) -> Option<PanelAgents<'_>> {
+        let groups = self.panel_groups_for(target.machine(), target.terminal_context()?);
+        if groups.len() < 2 {
+            return None;
+        }
+        groups
+            .into_iter()
+            .find(|group| group.main().target() == *target)
+    }
+
+    pub(crate) fn sidebar_main_expanded(&self, target: &SidebarTarget) -> Option<bool> {
+        let group = self.main_group(target)?;
+        (!group.children.is_empty()).then(|| self.navigation.expanded_main.contains(&group.key()))
+    }
+
+    pub(crate) fn toggle_sidebar_main(&mut self, target: &SidebarTarget) -> bool {
+        if !self.available
+            || self.open
+            || !self
+                .sidebar_navigation_rows()
+                .iter()
+                .any(|row| &row.target() == target)
+        {
+            return false;
+        }
+        let Some(group) = self
+            .main_group(target)
+            .filter(|group| !group.children.is_empty())
+        else {
+            return false;
+        };
+        let key = group.key();
+        if let Some(index) = self
+            .navigation
+            .expanded_main
+            .iter()
+            .position(|held| held == &key)
+        {
+            self.navigation.expanded_main.remove(index);
+        } else {
+            self.navigation.expanded_main.push(key);
+        }
+        self.spaces.scroll = None;
+        self.reconcile_sidebar_navigation();
+        self.spaces.reveal();
+        true
+    }
+
+    pub(crate) fn sidebar_current_terminal(&self, target: &SidebarTarget) -> bool {
+        if target.machine() != &self.current
+            || target.terminal_context() != self.current_context.as_ref()
+        {
+            return false;
+        }
+        let Some(member) = self.current_member.as_ref() else {
+            return false;
+        };
+        match target {
+            SidebarTarget::Agent { target, .. } => {
+                member.tab == target.tab
+                    && member.panel == target.panel
+                    && member.presentation == target.member
+            }
+            SidebarTarget::MainTerminal {
+                member: primary, ..
+            } => member == primary.as_ref(),
+            _ => false,
+        }
     }
 
     /// Rebuilds the semantic source once and authorizes no stale fixed-action effect.
@@ -1021,6 +1269,12 @@ impl Picker {
                 self.merged_project_target(project_id).as_ref() == Some(target)
             }
             SidebarTarget::Recents { .. } => self.merged_recents_target().as_ref() == Some(target),
+            SidebarTarget::MainTerminal {
+                context, machine, ..
+            } => self
+                .panel_groups_for(machine, context)
+                .iter()
+                .any(|group| group.main().target() == *target),
             SidebarTarget::Agent { machine, target } => {
                 self.workspace_rows.iter().any(|row| {
                     row.enabled
@@ -1077,9 +1331,28 @@ impl Picker {
     /// Resolve organizational ancestry from current metadata, never from terminal identity.
     pub(crate) fn sidebar_parent(&self, target: &SidebarTarget) -> Option<SidebarTarget> {
         match target {
-            SidebarTarget::Agent { machine, target } => Some(SidebarTarget::Context {
+            SidebarTarget::Agent { machine, target } => {
+                let groups = self.panel_groups_for(machine, &target.context);
+                if groups.len() > 1
+                    && let Some(group) = groups.iter().find(|group| {
+                        group
+                            .children
+                            .iter()
+                            .any(|agent| &agent.target == target.as_ref())
+                    })
+                {
+                    return Some(group.main().target());
+                }
+                Some(SidebarTarget::Context {
+                    machine: machine.clone(),
+                    target: target.context.clone(),
+                })
+            }
+            SidebarTarget::MainTerminal {
+                machine, context, ..
+            } => Some(SidebarTarget::Context {
                 machine: machine.clone(),
-                target: target.context.clone(),
+                target: context.clone(),
             }),
             SidebarTarget::Context { machine, target } => {
                 let context = self.workspace_rows.iter().find_map(|row| {
@@ -1117,6 +1390,14 @@ impl Picker {
                     .is_some_and(|agent| agent.target.context == *target)
         })
     }
+    fn sidebar_context_foldable(&self, target: &SidebarTarget) -> bool {
+        match self.workspace_panel_groups(target).as_slice() {
+            [] => false,
+            [group] => !group.children.is_empty(),
+            _ => true,
+        }
+    }
+
     pub(crate) fn sidebar_context_agents_expanded(&self, target: &SidebarTarget) -> bool {
         self.sidebar_target_exists(target)
             && self.sidebar_context_has_agents(target)
@@ -1201,7 +1482,7 @@ impl Picker {
         if !self.available
             || self.open
             || !self.sidebar_context_visible(target)
-            || !self.sidebar_context_has_agents(target)
+            || !self.sidebar_context_foldable(target)
         {
             return false;
         }
@@ -1221,7 +1502,32 @@ impl Picker {
         self.reconcile_sidebar_navigation();
         true
     }
+    fn reconcile_main_disclosures(&mut self) {
+        let mut simple = std::mem::take(&mut self.navigation.simple_workspaces);
+        simple.retain(|target| self.sidebar_target_exists(target));
+        for groups in agent_groups::by_workspace(&self.agent_rows).values() {
+            let Some(first) = groups.first() else {
+                continue;
+            };
+            let workspace = first.workspace();
+            let former_simple = simple.iter().position(|target| target == &workspace);
+            match (groups.len(), former_simple) {
+                (1, None) => simple.push(workspace),
+                (2.., Some(index)) => {
+                    simple.remove(index);
+                    let keys: Vec<_> = groups.iter().map(PanelAgents::key).collect();
+                    self.navigation
+                        .expanded_main
+                        .retain(|key| !keys.contains(key));
+                }
+                _ => {}
+            }
+        }
+        self.navigation.simple_workspaces = simple;
+    }
+
     pub(super) fn reconcile_sidebar_navigation(&mut self) {
+        self.reconcile_main_disclosures();
         if let Some(target) = self.navigation.reveal_workspace.as_ref()
             && let Some(parent) = self.sidebar_parent(target)
         {
@@ -1359,7 +1665,7 @@ impl Picker {
                         self.focus_sidebar_position(focus.position + 1);
                     }
                 }
-                SidebarTarget::Context { .. } if self.sidebar_context_has_agents(&focus.target) => {
+                SidebarTarget::Context { .. } if self.sidebar_context_foldable(&focus.target) => {
                     if !self.sidebar_context_agents_expanded(&focus.target) {
                         self.toggle_sidebar_context_agents(&focus.target);
                         self.spaces.reveal();
@@ -1372,19 +1678,38 @@ impl Picker {
                         self.focus_sidebar_position(focus.position + 1);
                     }
                 }
-                SidebarTarget::Context { .. } | SidebarTarget::Agent { .. } => {}
+                SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. } => {
+                    match self.sidebar_main_expanded(&focus.target) {
+                        Some(false) => {
+                            self.toggle_sidebar_main(&focus.target);
+                        }
+                        Some(true)
+                            if targets
+                                .get(focus.position + 1)
+                                .and_then(|target| self.sidebar_parent(target))
+                                .as_ref()
+                                == Some(&focus.target) =>
+                        {
+                            self.focus_sidebar_position(focus.position + 1);
+                        }
+                        _ => {}
+                    }
+                }
+                SidebarTarget::Context { .. } => {}
             },
             SidebarCommand::Collapse => match &focus.target {
-                SidebarTarget::Agent { .. } => {
-                    let parent = self
-                        .sidebar_parent(&focus.target)
-                        .expect("an Agent sidebar row has a Context parent");
-                    if let Some(position) = targets.iter().position(|target| target == &parent) {
+                SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. } => {
+                    if self.sidebar_main_expanded(&focus.target) == Some(true) {
+                        self.toggle_sidebar_main(&focus.target);
+                    } else if let Some(parent) = self.sidebar_parent(&focus.target)
+                        && let Some(position) = targets.iter().position(|target| target == &parent)
+                    {
                         self.focus_sidebar_position(position);
                     }
                 }
                 SidebarTarget::Context { .. }
-                    if self.sidebar_context_agents_expanded(&focus.target) =>
+                    if self.sidebar_context_foldable(&focus.target)
+                        && self.sidebar_context_agents_expanded(&focus.target) =>
                 {
                     self.toggle_sidebar_context_agents(&focus.target);
                     self.spaces.reveal();
@@ -1407,26 +1732,13 @@ impl Picker {
                 SidebarTarget::Project { .. } | SidebarTarget::Recents { .. } => {
                     self.toggle_sidebar_group(&focus.target);
                 }
-                SidebarTarget::Context { machine, target }
-                    if self.sidebar_target_exists(&focus.target) =>
-                {
-                    return SidebarIntent::Activate(Selection {
-                        machine: machine.clone(),
-                        context: Some(target.clone().into()),
-                    });
+                target if self.sidebar_target_exists(target) => {
+                    let main = self.simple_main(target).map(|row| row.target());
+                    if let Some(selection) = main.as_ref().unwrap_or(target).selection() {
+                        return SidebarIntent::Activate(selection);
+                    }
                 }
-                SidebarTarget::Context { .. } => {}
-                SidebarTarget::Agent { machine, target }
-                    if self.sidebar_target_exists(&focus.target) =>
-                {
-                    return SidebarIntent::Activate(Selection {
-                        machine: machine.clone(),
-                        context: Some(crate::startup_directory::ClientStartupTarget::Agent(
-                            target.clone(),
-                        )),
-                    });
-                }
-                SidebarTarget::Agent { .. } => {}
+                _ => {}
             },
             SidebarCommand::OpenMenu
                 if matches!(
@@ -1434,6 +1746,7 @@ impl Picker {
                     SidebarTarget::Project { .. }
                         | SidebarTarget::Context { .. }
                         | SidebarTarget::Agent { .. }
+                        | SidebarTarget::MainTerminal { .. }
                 ) && self.sidebar_target_exists(&focus.target) =>
             {
                 return SidebarIntent::OpenMenu(focus.target);

@@ -29,12 +29,9 @@ fn default_line(
     let navigation = view.machines.sidebar_navigation_rows();
     let row = navigation
         .iter()
-        .find_map(|entry| match entry {
-            crate::machine_picker::SidebarRow::Agent { row, .. } => Some(row),
-            _ => None,
-        })
+        .find_map(|entry| view.machines.sidebar_simple_main(entry)?.agent())
         .unwrap();
-    let projected = agent_tokens::projection(&view, row, Locale::EnUs, theme, width, false);
+    let projected = agent_tokens::default_row(row, width, theme, false);
     let names = projected.names().to_vec();
     assert_eq!(names.len(), 1);
     let (mut lines, _) = projected.into_parts();
@@ -363,11 +360,11 @@ fn default_agent_rows_prioritize_task_identity_without_repeating_parent_context(
             let navigation = view.machines.sidebar_navigation_rows();
             let projected = navigation
                 .iter()
-                .find_map(|entry| match entry {
-                    crate::machine_picker::SidebarRow::Agent { row, .. } => {
-                        Some(agent_tokens::lines(&view, row, locale, &theme))
-                    }
-                    _ => None,
+                .find_map(|entry| view.machines.sidebar_simple_main(entry)?.agent())
+                .map(|agent| {
+                    agent_tokens::default_row(agent, usize::MAX, &theme, false)
+                        .into_parts()
+                        .0
                 })
                 .unwrap();
             let projected_title = projected[0]
@@ -1139,11 +1136,11 @@ fn sidebar_current_and_pending_rows_use_theme_roles_and_source_failure_stays_exp
             .machines
             .sidebar_navigation_rows()
             .iter()
-            .find_map(|entry| match entry {
-                crate::machine_picker::SidebarRow::Agent { row, .. } => {
-                    row.sidebar_agent().map(|agent| agent.seen)
-                }
-                _ => None,
+            .find_map(|entry| {
+                view.machines
+                    .sidebar_simple_main(entry)?
+                    .agent()
+                    .map(|agent| agent.seen)
             })
             .unwrap();
         let (rows, _) = paint(&view, Locale::EnUs, &theme, 120, 40);
@@ -1162,12 +1159,11 @@ fn sidebar_current_and_pending_rows_use_theme_roles_and_source_failure_stays_exp
             view.machines
                 .sidebar_navigation_rows()
                 .iter()
-                .find_map(|entry| match entry {
-                    crate::machine_picker::SidebarRow::Agent { row, .. } => {
-                        row.sidebar_agent().map(|agent| agent.seen)
-                    }
-                    _ => None,
-                })
+                .find_map(|entry| view
+                    .machines
+                    .sidebar_simple_main(entry)?
+                    .agent()
+                    .map(|agent| agent.seen))
                 .unwrap(),
             before_seen
         );

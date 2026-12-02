@@ -212,15 +212,7 @@ impl WorkbenchClientUi {
             && !self.modal_owns_input()
             && let Some(failure) = self.focused_launch_failure()
         {
-            use orchbee_workbench_protocol::SettingsLocale;
-            let locale = match self.preferences.locale {
-                SettingsLocale::EnUs => crate::localization::Locale::EnUs,
-                SettingsLocale::ZhCn => crate::localization::Locale::ZhCn,
-                SettingsLocale::System => {
-                    crate::localization::select_locale(|name| std::env::var_os(name))
-                }
-            };
-            let text = locale.terminal_launch_failure(failure);
+            let text = self.authored_locale().terminal_launch_failure(failure);
             if let Some(key) = self.state.as_ref().and_then(|state| state.focus_pane_ref())
                 && !self.effects.enqueue_diagnostic(key, text)
             {

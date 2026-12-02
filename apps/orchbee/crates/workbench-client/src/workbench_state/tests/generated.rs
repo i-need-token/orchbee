@@ -426,6 +426,9 @@ fn intent_tag(intent: &PanelIntent) -> IntentTag {
         PanelIntent::Split { .. } => IntentTag::Split,
         PanelIntent::Move { .. } => IntentTag::Move,
         PanelIntent::Close | PanelIntent::CloseIfIdle => IntentTag::Close,
+        PanelIntent::CreateChild { .. } => {
+            unreachable!("this trace generates only whole-panel operations")
+        }
     }
 }
 
@@ -2322,6 +2325,9 @@ fn commit_edit(
                 None,
             ))
         }
+        PanelIntent::CreateChild { .. } => {
+            unreachable!("this trace generates only whole-panel operations")
+        }
         PanelIntent::Close | PanelIntent::CloseIfIdle => Err("close has no commit"),
     }
 }
@@ -2870,6 +2876,9 @@ fn apply_panel_result(
                     }
                 }
                 PanelIntent::Close | PanelIntent::CloseIfIdle => return Err("close committed"),
+                PanelIntent::CreateChild { .. } => {
+                    return Err("child creation is outside this trace");
+                }
             }
             trace.delivered_tabs = trace.server_tabs.clone();
             trace.coverage.panel_merges += 1;

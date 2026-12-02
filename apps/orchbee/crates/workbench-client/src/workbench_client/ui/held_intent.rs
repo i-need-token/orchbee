@@ -104,6 +104,7 @@ pub(super) enum CloseRequestIntent {
     },
     CloseSelectedTab,
     CloseFocusedPanel,
+    CloseFocusedChild(orchbee_workbench_protocol::TerminalPresentationId),
 }
 
 struct HeldCloseRequest {
@@ -546,9 +547,11 @@ impl WorkbenchClientUi {
                     }
                 }
             }
-            StructureAction::SplitAgent(direction, provider) => {
-                self.panel_operation_starting(PanelRequestKind::Split { direction }, Some(provider))
-            }
+            StructureAction::SplitAgent(direction, provider) => self.panel_operation_starting(
+                PanelRequestKind::Split { direction },
+                Some(provider),
+                None,
+            ),
         }
     }
 

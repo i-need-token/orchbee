@@ -43,6 +43,7 @@ pub(crate) use navigation::{
     SidebarCommand, SidebarFixedAction, SidebarFixedActivation, SidebarIntent, SidebarPart,
     SidebarRow, SidebarSource, SidebarWindow, sidebar_binding_label,
 };
+pub(crate) use navigation::{PanelAgents, main_label};
 #[cfg(test)]
 pub(crate) use spaces::SPACE_HOLD_BOUND;
 pub(crate) use spaces::TabAgent;

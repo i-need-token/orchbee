@@ -1,6 +1,6 @@
 //! Client-local window and input decisions for the shared Agent projection.
 use super::{
-    ClientStartupTarget, Picker, Row, Selection, SelectionOrigin, SidebarTarget, SidebarWindow,
+    ClientStartupTarget, Picker, Selection, SelectionOrigin, SidebarTarget, SidebarWindow,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -121,14 +121,6 @@ impl<S> Sidebar<S> {
     }
 }
 
-impl Row {
-    pub(crate) fn sidebar_agent(&self) -> Option<&crate::machine_agents::checkpoint::Row> {
-        self.agent.as_ref()
-    }
-    pub(crate) fn sidebar_status(&self) -> Option<&'static str> {
-        self.fixed_status
-    }
-}
 impl Picker {
     pub(crate) const fn sidebar_width(&self) -> crate::sidebar_width::SidebarWidth {
         self.sidebar_width
@@ -187,26 +179,18 @@ impl Picker {
         if !self.available || !self.spaces.visible() || self.open {
             return false;
         }
-        let target = match &selected.context {
-            Some(ClientStartupTarget::Agent(target)) => SidebarTarget::Agent {
-                machine: selected.machine.clone(),
-                target: target.clone(),
-            },
-            _ => return false,
+        let Some(target) = SidebarTarget::selected_terminal(selected) else {
+            return false;
         };
         let admitted = {
             let rows = self.sidebar_navigation_rows();
-            let listed = rows.iter().any(|row| row.target() == target)
-                && self.agent_rows.iter().any(|row| {
-                    row.enabled && row.choice == selected.machine && row.agent.as_ref().is_some_and(|agent| {
-                        matches!(&selected.context, Some(ClientStartupTarget::Agent(target)) if target.as_ref() == &agent.target)
-                    })
-                });
-            // A folded Workspace's status line opens each Agent it shows.
-            listed
-                || rows
-                    .iter()
-                    .any(|row| self.sidebar_status_agents(row).contains(&target))
+            rows.iter().any(|row| {
+                row.target() == target
+                    || self
+                        .sidebar_simple_main(row)
+                        .is_some_and(|main| main.target() == target)
+                    || self.sidebar_status_agents(row).contains(&target)
+            })
         };
         if !admitted || !self.begin_selection(SelectionOrigin::Sidebar) {
             return false;
@@ -222,7 +206,9 @@ impl Picker {
     }
     pub(crate) fn activate_sidebar_selection(&mut self, selected: &Selection) -> bool {
         match &selected.context {
-            Some(ClientStartupTarget::Agent(_)) => self.activate_sidebar_agent(selected),
+            Some(ClientStartupTarget::Agent(_) | ClientStartupTarget::MainTerminal(..)) => {
+                self.activate_sidebar_agent(selected)
+            }
             _ => self.activate_sidebar_workspace(selected),
         }
     }

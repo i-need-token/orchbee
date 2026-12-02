@@ -59,6 +59,48 @@ fn agent_member(
         .then(|| panel.presentation_id() == &target.member)
 }
 
+fn main_terminal_exists(
+    state: &WorkbenchClientState,
+    context: &crate::client_context::ClientContextTarget,
+    member: &crate::workbench_projection::ClientMemberTarget,
+) -> bool {
+    state.cache().session_id() == &context.session_id
+        && project_native_context_tabs(state.cache().canonical_snapshot(), &context.location)
+            .ok()
+            .is_some_and(|destination| {
+                destination
+                    .tab_index(&member.tab)
+                    .and_then(|index| destination.tabs().get(index))
+                    .and_then(|tab| tab.panel_by_id(&member.panel))
+                    .is_some_and(|panel| panel.presentation_id() == &member.presentation)
+            })
+}
+
+fn main_terminal_focused(
+    state: &WorkbenchClientState,
+    context: &crate::client_context::ClientContextTarget,
+    member: &crate::workbench_projection::ClientMemberTarget,
+) -> bool {
+    state.cache().location() == &context.location
+        && matches!(
+            state.phase_kind(),
+            ClientPhaseKind::Ready
+                | ClientPhaseKind::SelectedWithoutAttachment
+                | ClientPhaseKind::RetryableAttachUnavailable
+        )
+        && state
+            .active()
+            .is_some_and(|active| active.key().anchor().tab_id() == &member.tab)
+        && state.focus_panel_id() == Some(&member.panel)
+        && state
+            .cache()
+            .tab_index(&member.tab)
+            .and_then(|i| state.cache().tabs()[i].panel_by_id(&member.panel))
+            .is_some_and(|panel| {
+                state.selected_presentation(panel).presentation_id() == &member.presentation
+            })
+}
+
 /// Whether the Agent's Panel holds focus with its terminal selected, in the Workspace it belongs to.
 fn agent_focused(state: &WorkbenchClientState, target: &crate::machine_agents::Target) -> bool {
     state.cache().location() == &target.context.location
@@ -106,6 +148,7 @@ struct RowFacts {
     /// Find in terminal would open on the addressed Panel: the same terminal rule its shortcut
     /// applies.
     find_ready: bool,
+    child_terminal_actions: bool,
 }
 
 impl RowFacts {
@@ -115,6 +158,7 @@ impl RowFacts {
         last_panel: None,
         disconnected: false,
         find_ready: false,
+        child_terminal_actions: false,
     };
 }
 
@@ -153,9 +197,9 @@ fn action_availability(
     // and Start Agent ▸ the same as Start Agent….
     let effect = match action {
         MenuAction::WorkspaceWorktrees => MenuAction::OpenWorktree.client_action(),
-        MenuAction::StartAgentInTab(_) | MenuAction::WorkspaceAgents => {
-            MenuAction::StartAgent.client_action()
-        }
+        MenuAction::StartAgentInTab(_)
+        | MenuAction::StartAgentInChild(_)
+        | MenuAction::WorkspaceAgents => MenuAction::StartAgent.client_action(),
         _ => action.client_action(),
     };
     if effect
@@ -182,6 +226,20 @@ fn action_availability(
                 .tab_index(pane.anchor().tab_id())
                 .and_then(|index| state.cache().tabs().get(index))
                 .is_none_or(|tab| tab.panel_count() < 2),
+            MenuAction::PanelTerminals => state
+                .cache()
+                .tab_index(pane.anchor().tab_id())
+                .and_then(|index| state.cache().tabs()[index].panel_by_id(pane.pane().panel()))
+                .is_none_or(|panel| panel.presentation_count() < 2),
+            MenuAction::ChildTerminalCreation
+                if state
+                    .cache()
+                    .tab_index(pane.anchor().tab_id())
+                    .and_then(|index| state.cache().tabs()[index].panel_by_id(pane.pane().panel()))
+                    .is_some_and(|panel| !panel.can_add_child()) =>
+            {
+                return ActionAvailability::Disabled(MenuUnavailable::PanelFull);
+            }
             MenuAction::Takeover => !state.pane_facts().any(|(record, _, mode)| {
                 record == *pane
                     && matches!(mode, Some(crate::workbench_state::ControllerMode::ReadOnly))
@@ -192,10 +250,20 @@ fn action_availability(
             return ActionAvailability::Hidden;
         }
     }
-    // Rename Panel names only a Panel's primary terminal, so another terminal's row offers Close alone.
-    if let Target::Agent { target: agent } = target
-        && action == MenuAction::RenamePanel
-        && state.and_then(|state| agent_member(state, agent)) != Some(true)
+    if let Target::Agent { target: agent } = target {
+        let primary = state.and_then(|state| agent_member(state, agent));
+        if (matches!(action, MenuAction::RenamePanel | MenuAction::ClosePane)
+            && primary != Some(true))
+            || (action == MenuAction::CloseChildTerminal
+                && (primary != Some(false) || !facts.child_terminal_actions))
+        {
+            return ActionAvailability::Hidden;
+        }
+    }
+    if matches!(
+        action,
+        MenuAction::CloseChildTerminal | MenuAction::StartAgentInChild(_)
+    ) && !facts.child_terminal_actions
     {
         return ActionAvailability::Hidden;
     }
@@ -210,6 +278,35 @@ fn action_availability(
             }
             _ => ActionAvailability::Hidden,
         };
+    }
+    if matches!(target, Target::Global)
+        && matches!(
+            action,
+            MenuAction::ChildTerminalCreation | MenuAction::PanelTerminals
+        )
+    {
+        let panel = state.and_then(|state| {
+            let active = state.active()?;
+            state
+                .cache()
+                .tabs()
+                .get(active.index())?
+                .panel(active.panel_index())
+        });
+        match (action.clone(), panel) {
+            (MenuAction::PanelTerminals, panel)
+                if panel.is_none_or(|panel| panel.presentation_count() < 2) =>
+            {
+                return ActionAvailability::Hidden;
+            }
+            (MenuAction::ChildTerminalCreation, Some(panel)) if !panel.can_add_child() => {
+                return ActionAvailability::Disabled(MenuUnavailable::PanelFull);
+            }
+            (MenuAction::ChildTerminalCreation, None) => {
+                return ActionAvailability::Disabled(MenuUnavailable::FocusedPanelRequired);
+            }
+            _ => {}
+        }
     }
     if matches!(target, Target::Global)
         && matches!(
@@ -639,6 +736,20 @@ impl WorkbenchClientUi {
         let creation_only = matches!(target, MenuTarget::Create(_));
         let entry = target.clone();
         let tab_creation = matches!(target, MenuTarget::TabCreate(_));
+        if let MenuTarget::ChildProfiles(ref drawn) | MenuTarget::PanelTerminals(ref drawn) = target
+        {
+            if !self.menu_carrier_live() {
+                return false;
+            }
+            let Some((_, panel)) = self.resolve_drawn_panel(drawn) else {
+                return false;
+            };
+            if matches!(target, MenuTarget::ChildProfiles(_))
+                && (!panel.can_add_child() || !self.drawn_terminal_focused(drawn))
+            {
+                return false;
+            }
+        }
         let tab_profiles = matches!(target, MenuTarget::TabProfiles(_));
         if let MenuTarget::TabCreate(ref drawn) | MenuTarget::TabProfiles(ref drawn) = target
             && self.view().tab_create_target().as_ref() != Some(drawn)
@@ -650,7 +761,10 @@ impl WorkbenchClientUi {
                 MenuTarget::Project(project)
             }
             MenuTarget::Create(None) => MenuTarget::Global,
-            MenuTarget::TabCreate(_) | MenuTarget::TabProfiles(_) => MenuTarget::Global,
+            MenuTarget::TabCreate(_)
+            | MenuTarget::TabProfiles(_)
+            | MenuTarget::ChildProfiles(_)
+            | MenuTarget::PanelTerminals(_) => MenuTarget::Global,
             target => target,
         };
         let live = self.menu_carrier_live();
@@ -658,7 +772,8 @@ impl WorkbenchClientUi {
             return false;
         }
         // Fixed now: a lookup result that arrives while the menu is open changes no row.
-        let agents = if tab_profiles {
+        let child_profiles = matches!(entry, MenuTarget::ChildProfiles(_));
+        let agents = if tab_profiles || child_profiles && self.child_terminal_actions() {
             self.new_tab_menu_agents()
         } else {
             None
@@ -845,6 +960,21 @@ impl WorkbenchClientUi {
                     crate::action_menu::AGENT_ACTIONS.to_vec(),
                 )
             }
+            // The renderer titles the menu in the interface language, as the row names it.
+            MenuTarget::MainTerminal {
+                context, member, ..
+            } => {
+                if !live
+                    || state.is_none_or(|state| !main_terminal_exists(state, &context, &member))
+                {
+                    return false;
+                }
+                (
+                    Target::MainTerminal { context, member },
+                    String::new(),
+                    vec![MenuAction::RenamePanel, MenuAction::ClosePane],
+                )
+            }
             // The answers run without a Panel taking focus, so the entry alone names the Agent.
             MenuTarget::AgentConfirmations { offer, .. } => {
                 if !live {
@@ -860,6 +990,8 @@ impl WorkbenchClientUi {
             | MenuTarget::Create(_)
             | MenuTarget::TabCreate(_)
             | MenuTarget::TabProfiles(_)
+            | MenuTarget::ChildProfiles(_)
+            | MenuTarget::PanelTerminals(_)
             | MenuTarget::WorkspaceCreation(_) => {
                 return false;
             }
@@ -950,16 +1082,59 @@ impl WorkbenchClientUi {
             );
         }
         let profiles = &self.preferences.launch_profiles;
-        if tab_profiles {
-            // A click on the button already opens a Tab with the default, which leads the list.
+        if tab_profiles || child_profiles {
+            // Both creation controls list saved profiles in the same order.
             let mut saved: Vec<_> = profiles.profiles.iter().collect();
             saved.sort_by_key(|profile| profile.id != profiles.default_profile_id);
             actions = saved
                 .into_iter()
-                .map(|profile| MenuAction::NewTabWithProfile(Box::new(profile.clone())))
+                .map(|profile| {
+                    let profile = Box::new(profile.clone());
+                    if child_profiles {
+                        MenuAction::NewChildTerminal(Some(profile))
+                    } else {
+                        MenuAction::NewTabWithProfile(profile)
+                    }
+                })
                 .collect();
+            if child_profiles && actions.is_empty() {
+                actions.push(MenuAction::NewChildTerminal(None));
+            }
+            if tab_profiles && actions.is_empty() {
+                actions.push(MenuAction::NewTab);
+            }
             if let Some(agents) = agents {
-                actions.extend(agents.into_iter().map(MenuAction::StartAgentInTab));
+                actions.extend(agents.into_iter().map(if child_profiles {
+                    MenuAction::StartAgentInChild
+                } else {
+                    MenuAction::StartAgentInTab
+                }));
+            }
+        }
+        let mut terminal_labels = Vec::new();
+        if let MenuTarget::PanelTerminals(drawn) = &entry {
+            let Some((_, panel)) = self.resolve_drawn_panel(drawn) else {
+                return false;
+            };
+            let locale = self.authored_locale();
+            let view = self.view();
+            actions = panel
+                .presentations()
+                .map(|member| {
+                    let presentation = member.presentation_id().clone();
+                    terminal_labels.push((
+                        presentation.clone(),
+                        view.presentation_label(panel, member, locale).into_owned(),
+                    ));
+                    MenuAction::ShowPanelTerminal { presentation }
+                })
+                .collect();
+            if self.drawn_terminal_focused(drawn) && drawn.presentation() != panel.presentation_id()
+            {
+                actions.push(MenuAction::CloseChildTerminal);
+            }
+            if self.drawn_terminal_focused(drawn) {
+                actions.push(MenuAction::ChildTerminalCreation);
             }
         }
         let facts = self.row_facts(&target);
@@ -1075,6 +1250,10 @@ impl WorkbenchClientUi {
             MenuAction::JoinGroup(index) => state
                 .and_then(|state| state.cache().groups().get(usize::from(index)))
                 .map(|group| group.label.clone()),
+            MenuAction::ShowPanelTerminal { presentation, .. } => terminal_labels
+                .iter()
+                .find(|(id, _)| *id == presentation)
+                .map(|(_, label)| label.clone()),
             MenuAction::ConfiguredCommand(id) => self
                 .configured_commands
                 .iter()
@@ -1112,9 +1291,15 @@ impl WorkbenchClientUi {
                 _ => None,
             });
         }
-        if tab_profiles {
+        if tab_profiles || child_profiles || matches!(intent.entry(), MenuTarget::PanelTerminals(_))
+        {
             self.menus.menu.set_notes(|action| match action {
-                MenuAction::NewTabWithProfile(profile)
+                MenuAction::ShowPanelTerminal { presentation, .. }
+                    if matches!(intent.entry(), MenuTarget::PanelTerminals(drawn) if drawn.presentation() == presentation) =>
+                {
+                    Some(crate::action_menu::MenuRowNote::Applied)
+                }
+                MenuAction::NewTabWithProfile(profile) | MenuAction::NewChildTerminal(Some(profile))
                     if profile.id == profiles.default_profile_id =>
                 {
                     Some(crate::action_menu::MenuRowNote::DefaultProfile)
@@ -1445,6 +1630,7 @@ impl WorkbenchClientUi {
                 .then(|| self.last_panel_available())
                 .flatten(),
             disconnected,
+            child_terminal_actions: self.child_terminal_actions(),
             find_ready: match target {
                 Target::Global => self
                     .state
@@ -1535,6 +1721,9 @@ impl WorkbenchClientUi {
                     })
             }
             Target::Agent { target } => agent_member(state, target).is_some(),
+            Target::MainTerminal { context, member } => {
+                main_terminal_exists(state, context, member)
+            }
         }
     }
 
@@ -1603,6 +1792,10 @@ impl WorkbenchClientUi {
                 state.focus_pane_ref().as_ref() == Some(pane)
                     && state.desired() == Some(pane.pane())
             }),
+            Target::MainTerminal { context, member } => self
+                .state
+                .as_ref()
+                .is_some_and(|state| main_terminal_focused(state, context, member)),
             // The answers address the Agent's terminal, which needs no focus.
             Target::Agent { .. } if action == MenuAction::AgentConfirmations => true,
             Target::Agent { target } => self
@@ -1815,6 +2008,17 @@ impl WorkbenchClientUi {
                         crate::workbench_client::ContextNavigationAdmission::Busy
                         | crate::workbench_client::ContextNavigationAdmission::Unavailable => None,
                     },
+                    Target::MainTerminal { context, member } => {
+                        match self.navigate_main_terminal(context, member) {
+                            crate::workbench_client::ContextNavigationAdmission::Current => Some(
+                                Stage::Offered(Origin::capture(self.state.as_ref()), deadline),
+                            ),
+                            crate::workbench_client::ContextNavigationAdmission::Admitted => {
+                                Some(Stage::Reach(deadline))
+                            }
+                            _ => None,
+                        }
+                    }
                     Target::Pane { pane, .. } => {
                         let exact = self.state.as_ref().and_then(|s| s.focus_pane_ref())
                             == Some(pane.clone());
@@ -1858,6 +2062,10 @@ impl WorkbenchClientUi {
                         .state
                         .as_ref()
                         .is_some_and(|state| agent_reached(state, target)),
+                    Target::MainTerminal { context, member } => self
+                        .state
+                        .as_ref()
+                        .is_some_and(|state| main_terminal_focused(state, context, member)),
                     _ => false,
                 };
                 if reached {
@@ -1910,6 +2118,42 @@ impl WorkbenchClientUi {
             return None;
         }
         let child = match (intent.target(), &action) {
+            (
+                Target::Pane {
+                    pane, presentation, ..
+                },
+                MenuAction::ChildTerminalCreation | MenuAction::PanelTerminals,
+            ) => {
+                let drawn = crate::tui_hit_map::DrawnPresentationTarget::Attached {
+                    pane: pane.clone(),
+                    presentation: presentation.clone(),
+                };
+                Some(if action == MenuAction::ChildTerminalCreation {
+                    MenuTarget::ChildProfiles(drawn)
+                } else {
+                    MenuTarget::PanelTerminals(drawn)
+                })
+            }
+            (Target::Global, MenuAction::ChildTerminalCreation | MenuAction::PanelTerminals) => {
+                let drawn = match intent.entry() {
+                    MenuTarget::PanelTerminals(drawn) => drawn.clone(),
+                    _ => {
+                        let view = self.view();
+                        let tab = view.tab(view.active_position()?.checked_sub(1)?)?;
+                        let panel = tab.panel(tab.active_panel()?)?;
+                        let selected = view.selected_presentation(panel);
+                        view.drawn_presentation_target(
+                            panel,
+                            panel.presentation_index(selected.presentation_id())?,
+                        )?
+                    }
+                };
+                Some(if action == MenuAction::ChildTerminalCreation {
+                    MenuTarget::ChildProfiles(drawn)
+                } else {
+                    MenuTarget::PanelTerminals(drawn)
+                })
+            }
             (_, MenuAction::TabCreation) => {
                 Some(MenuTarget::TabCreate(self.view().tab_create_target()?))
             }
@@ -1987,6 +2231,48 @@ impl WorkbenchClientUi {
             self.menus.end();
             let _disposition = self.request_machine_settings();
             return None;
+        }
+        match &action {
+            MenuAction::NewChildTerminal(_) | MenuAction::StartAgentInChild(_) => {
+                let MenuTarget::ChildProfiles(drawn) = intent.entry() else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                let drawn = drawn.clone();
+                self.menus.menu.take()?;
+                self.menus.end();
+                self.create_child_from_menu(&drawn, action);
+                return None;
+            }
+            MenuAction::ShowPanelTerminal { presentation, .. } => {
+                let MenuTarget::PanelTerminals(drawn) = intent.entry() else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                let destination = drawn.showing(presentation);
+                self.menus.menu.take()?;
+                self.menus.end();
+                let _disposition = self.activate_drawn_presentation(&destination);
+                return None;
+            }
+            MenuAction::CloseChildTerminal => {
+                let child = match (intent.target(), intent.entry()) {
+                    (Target::Agent { target }, _) => target.member.clone(),
+                    (_, MenuTarget::PanelTerminals(drawn))
+                        if self.drawn_terminal_focused(drawn) =>
+                    {
+                        drawn.presentation().clone()
+                    }
+                    _ => return None,
+                };
+                self.menus.menu.take()?;
+                self.menus.end();
+                let _disposition = self.request_close_from_intent(
+                    super::held_intent::CloseRequestIntent::CloseFocusedChild(child),
+                );
+                return None;
+            }
+            _ => {}
         }
         // The Agent rows run as the picker's new-Tab place does, without asking: in the current
         // Workspace, or in the Workspace whose Start Agent ▸ lists them.
@@ -2174,6 +2460,50 @@ impl WorkbenchClientUi {
         self.menus.menu.take()?;
         self.menus.end();
         Some(action)
+    }
+
+    fn drawn_terminal_focused(&self, drawn: &crate::tui_hit_map::DrawnPresentationTarget) -> bool {
+        self.resolve_drawn_panel(drawn).is_some_and(|(_, panel)| {
+            self.state.as_ref().is_some_and(|state| {
+                state
+                    .desired()
+                    .is_some_and(|key| key.panel() == panel.panel_id())
+                    && state.selected_presentation(panel).presentation_id() == drawn.presentation()
+            })
+        })
+    }
+
+    fn create_child_from_menu(
+        &mut self,
+        drawn: &crate::tui_hit_map::DrawnPresentationTarget,
+        choice: MenuAction,
+    ) {
+        if !self.drawn_terminal_focused(drawn) {
+            self.note_action_menu_unavailable();
+            return;
+        }
+        let (provider, launch) = match choice {
+            MenuAction::NewChildTerminal(Some(profile)) => {
+                let Some(launch) = self.saved_launch_profile(&profile) else {
+                    self.note_action_menu_unavailable();
+                    return;
+                };
+                (None, Some(launch))
+            }
+            MenuAction::NewChildTerminal(None) => (None, self.default_create_launch().0),
+            MenuAction::StartAgentInChild(provider) if self.child_terminal_actions() => {
+                (Some(provider), self.default_create_launch().0)
+            }
+            _ => return,
+        };
+        if self.panel_operation_starting(
+            crate::workbench_state::PanelRequestKind::CreateChild,
+            provider,
+            launch,
+        ) != crate::client_view::ClientActionDisposition::DismissNavigator
+        {
+            self.note_action_menu_unavailable();
+        }
     }
 
     /// Opens a submenu in place of its confirmed row. A context menu stays painted beside it;

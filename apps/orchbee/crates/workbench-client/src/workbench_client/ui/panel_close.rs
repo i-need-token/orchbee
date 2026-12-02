@@ -34,6 +34,12 @@ impl<'a> PanelCloseConfirmationView<'a> {
         &self,
         locale: crate::localization::Locale,
     ) -> std::borrow::Cow<'a, str> {
+        if self.is_child() {
+            return self.panel_name.map_or_else(
+                || locale.panel_terminal_label(2, self.inner.panel_label()),
+                |name| locale.chrome_name(name),
+            );
+        }
         if self.tab.is_some() {
             super::panel_label(self.panel_name, self.inner.panel_position(), locale)
         } else {
@@ -48,6 +54,9 @@ impl<'a> PanelCloseConfirmationView<'a> {
     }
     pub(crate) const fn panel_position(&self) -> usize {
         self.inner.panel_position()
+    }
+    pub(crate) fn is_child(&self) -> bool {
+        self.inner.child().is_some()
     }
     pub(crate) const fn dissolves_tab(&self) -> bool {
         self.inner.dissolves_tab()
@@ -73,7 +82,13 @@ impl<'a> WorkbenchClientView<'a> {
             let panel = (0..tab.panel_count())
                 .filter_map(|index| tab.panel(index))
                 .find(|panel| panel.panel_id() == inner.panel_id())?;
-            self.panel_name(panel)
+            match inner.child() {
+                Some(child) => {
+                    let member = panel.presentation(panel.presentation_index(child)?)?;
+                    self.presentation_display_name(panel, member)
+                }
+                None => self.panel_name(panel),
+            }
         });
         Some(PanelCloseConfirmationView {
             inner,

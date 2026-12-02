@@ -40,7 +40,16 @@ The Workspace sidebar admits right-click only for an exact, still-present row on
 current machine and painted Session. It uses the existing Workspace menu and never
 requests a machine or context switch on opening or cancellation.
 
-An Agent row's menu holds Rename, which only a Panel's primary terminal offers, Allow confirmations where the Server answers them for that Agent, then a separated Close. Rename and Close name the row's Panel rather than its terminal: Rename edits the primary Presentation's shared override as the Panel menu does, and Close ends the whole Panel, asking first when one of its terminals runs something. The Panel actions act only on the focused Panel, so the menu first focuses the Agent's Panel, as a click on the row does, and offers the action once that Panel holds focus. An Agent in a child terminal has no Rename row.
+The Panel menu offers **New child terminal** after Split down. The submenu lists the saved
+Launch Profiles and available Agents in the same order as the New Tab menu. An Agent starts
+as the new shell's first command. The action shows a full-Panel reason at sixteen children.
+The global Actions menu also offers **Panel terminals** for a Panel with children.
+
+The main Agent row and the main terminal it represents offer Rename and Close for the whole
+Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row
+offers **Close child terminal**, which resolves that exact child before it asks. Session support
+for scoped child actions gates both starting an Agent in a child and closing an individual child.
+The confirmation is scoped to the child, and the main terminal appears when the shown child closes.
 
 Allow confirmations opens beside the row without moving focus and lists Off, This Agent only and Always for the Agent's type, with a check on the choice the Server reports; the check moves when the Server's row does. `Ctrl+b y` and the global menu's Allow confirmations row open the same answers under an "Allow confirmations" heading for the Agent in view: the focused Panel's, else another the active Tab shows. While the Server offers to answer that Agent's confirmations, they list This Agent only, Always for the Agent's type and No instead, with no check; No ends the offers for every Agent. The key has no `[keys]` name, the global row shows only while there is such an Agent, and a menu whose Agent's row leaves closes. The rest of a pasted packet after `Ctrl+b y` reaches no terminal.
 

@@ -128,7 +128,7 @@ impl PreparedMembershipCandidate {
         };
         if tab
             .panel(panel_index)
-            .is_none_or(|panel| panel.primary().presentation_id() != &member.presentation)
+            .is_none_or(|panel| panel.presentation_index(&member.presentation).is_none())
         {
             return false;
         }
@@ -138,8 +138,9 @@ impl PreparedMembershipCandidate {
         true
     }
 
-    /// An explicit bound target may name a child; absence or rebinding never falls back to memory.
-    pub(crate) fn retarget_selected_bound_member(
+    /// An explicit target may name a child or an unbound main. A changed binding refuses
+    /// this selection instead of restoring another terminal from navigation memory.
+    pub(crate) fn retarget_explicit_member(
         &mut self,
         location: &crate::workbench_projection::ClientContextLocation,
         selection: &crate::workbench_projection::ClientMemberSelection,
@@ -151,23 +152,18 @@ impl PreparedMembershipCandidate {
         let Some(tab_index) = self.candidate.tab_index(&member.tab) else {
             return false;
         };
-        let tab = &self.candidate.tabs()[tab_index];
-        let Some(panel_index) = tab.panel_index(&member.panel) else {
+        let Some(panel_index) = self.candidate.tabs()[tab_index].panel_index(&member.panel) else {
             return false;
         };
-        let Some(binding) = tab
-            .panel(panel_index)
-            .and_then(|panel| {
-                panel
-                    .presentation_index(&member.presentation)
-                    .and_then(|index| panel.presentation(index))
-            })
-            .and_then(|presentation| presentation.binding())
-        else {
+        let Some(presentation) = self.candidate.member(member) else {
             return false;
         };
-        if binding.worker_id() != &selection.binding.worker_id
-            || binding.terminal_id() != &selection.binding.terminal_id
+        let binding = presentation.binding();
+        if binding.map(|binding| (binding.worker_id(), binding.terminal_id()))
+            != selection
+                .binding
+                .as_ref()
+                .map(|binding| (&binding.worker_id, &binding.terminal_id))
         {
             return false;
         }

@@ -1,10 +1,66 @@
 //! Client-local Presentation choice, resolved independently of canonical Panel geometry.
 use super::{
     AttachTarget, AttachmentKey, ClientPhase, CreateTerminalProvenance, OperationDeadlines,
-    PaneRef, WorkbenchClientState, WorkbenchPanelId,
+    PaneKey, PaneRef, WorkbenchClientState, WorkbenchPanelId,
 };
 use crate::workbench_projection::{ClientMemberTarget, ClientPanel, ClientPresentation};
 use orchbee_workbench_protocol::TerminalPresentationId;
+
+/// One presentation control exactly as it was drawn for a live pane source.
+///
+/// The destination alone is not authority. Attached controls retain the
+/// physical pane incarnation that owned the header; unbound controls retain
+/// the current logical pane and selected member. Release revalidates both the
+/// source and the destination against current membership before switching.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum DrawnPresentationTarget {
+    Attached {
+        pane: PaneRef,
+        presentation: TerminalPresentationId,
+    },
+    Unbound {
+        selected: PointerUnboundPane,
+        presentation: TerminalPresentationId,
+    },
+}
+
+impl DrawnPresentationTarget {
+    pub(crate) const fn presentation(&self) -> &TerminalPresentationId {
+        match self {
+            Self::Attached { presentation, .. } | Self::Unbound { presentation, .. } => {
+                presentation
+            }
+        }
+    }
+
+    pub(crate) fn showing(&self, presentation: &TerminalPresentationId) -> Self {
+        let mut target = self.clone();
+        match &mut target {
+            Self::Attached {
+                presentation: id, ..
+            }
+            | Self::Unbound {
+                presentation: id, ..
+            } => {
+                id.clone_from(presentation);
+            }
+        }
+        target
+    }
+
+    pub(crate) fn panel(&self) -> &WorkbenchPanelId {
+        match self {
+            Self::Attached { pane, .. } => pane.pane().panel(),
+            Self::Unbound { selected, .. } => selected.key.panel(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PointerUnboundPane {
+    pub(crate) key: PaneKey,
+    pub(crate) presentation: TerminalPresentationId,
+}
 
 impl WorkbenchClientState {
     /// The focused Panel and the Presentation this Client shows in it.

@@ -26,6 +26,7 @@ struct PanelCloseCopy {
     tab: String,
     dissolves_tab: bool,
     consequence: String,
+    child: bool,
 }
 
 pub(super) fn render(
@@ -36,13 +37,19 @@ pub(super) fn render(
     hits: &mut HitMapBuilder,
 ) -> PanelModalDraw {
     let copy = PanelCloseCopy {
-        target: locale.panel_close_target(
-            confirmation.panel_position(),
-            &confirmation.panel_label(locale),
-        ),
+        target: if confirmation.is_child() {
+            crate::terminal_text::sanitize_terminal_text(&confirmation.panel_label(locale))
+                .into_owned()
+        } else {
+            locale.panel_close_target(
+                confirmation.panel_position(),
+                &confirmation.panel_label(locale),
+            )
+        },
         tab: locale.panel_close_tab(&confirmation.tab_label(locale)),
         dissolves_tab: confirmation.dissolves_tab(),
         consequence: locale.close_warning(confirmation.impact()),
+        child: confirmation.is_child(),
     };
     render_prepared(frame, locale, confirmation.token(), &copy, theme, hits)
 }
@@ -85,7 +92,11 @@ fn render_prepared(
         .focused(true),
     ];
     let dialog = Dialog {
-        title: locale.panel_close_title(),
+        title: if copy.child {
+            locale.child_terminal_close_title()
+        } else {
+            locale.panel_close_title()
+        },
         class: DialogClass::Narrow,
         rows,
         footer: DialogFooter::Actions(&actions),

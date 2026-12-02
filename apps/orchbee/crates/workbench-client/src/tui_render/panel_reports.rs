@@ -20,17 +20,24 @@ pub(super) fn title(display_label: &str, view: PanelReportView<'_>, separator: &
     title
 }
 
+pub(super) fn provider(view: PanelReportView<'_>) -> Option<&str> {
+    let PanelReportView::Ready(row) = view else {
+        return None;
+    };
+    row.metadata
+        .display_agent
+        .as_ref()
+        .map(|name| name.as_str())
+        .or_else(|| row.report.as_ref()?.agent.as_deref())
+}
+
 /// The reported Agent's state. Loading, unavailable and Agent-less rounds show no state.
 pub(super) fn agent_state(view: PanelReportView<'_>) -> Option<MetadataState> {
     let PanelReportView::Ready(row) = view else {
         return None;
     };
     let report = row.report.as_ref();
-    row.metadata
-        .display_agent
-        .as_ref()
-        .map(|v| v.as_str())
-        .or_else(|| report.and_then(|r| r.agent.as_deref()))?;
+    provider(view)?;
     Some(
         match report.map_or(PanelAgentState::Unknown, |r| r.display_state()) {
             PanelAgentState::Idle => MetadataState::Idle,

@@ -34,9 +34,10 @@ fn owner(picker: &Picker) -> SidebarTarget {
         .iter()
         .find_map(|row| match row {
             SidebarRow::Context { .. } => Some(row.target()),
-            SidebarRow::Project { .. } | SidebarRow::Recents { .. } | SidebarRow::Agent { .. } => {
-                None
-            }
+            SidebarRow::Project { .. }
+            | SidebarRow::Recents { .. }
+            | SidebarRow::Agent { .. }
+            | SidebarRow::MainTerminal { .. } => None,
         })
         .unwrap()
 }
@@ -105,6 +106,55 @@ fn sidebar_activation_re_resolves_visible_physical_identity_after_reorder() {
     )]);
     assert!(!picker.activate_sidebar_agent(&selected));
     assert!(picker.request.is_none());
+}
+
+#[test]
+fn a_folded_workspace_keeps_the_waiting_agent_hidden_by_the_source_filter() {
+    use orchbee_workbench_protocol::{PanelAgentState, WorkbenchRevision, parse_agent_view_spec};
+
+    let mut picker = sidebar_picker(3);
+    let context = owner(&picker);
+    let Agents::Ready(before) = &picker.agent_sources[0].1 else {
+        panic!()
+    };
+    let mut after = before.as_ref().clone();
+    let mut rows = after.rows.to_vec();
+    rows[2].state = PanelAgentState::Blocked;
+    rows[2].sequence = WorkbenchRevision::new(2);
+    let waiting = SidebarTarget::Agent {
+        machine: Choice::Local,
+        target: Box::new(rows[2].target.clone()),
+    };
+    after.rows = rows.into();
+    after.report_revision = WorkbenchRevision::new(3);
+    after.view.revision = WorkbenchRevision::new(3);
+    after.view.spec = Some(
+        parse_agent_view_spec(
+            br#"{"source":"review","filter":{"op":"eq","field":"status","value":"working"}}"#,
+        )
+        .unwrap(),
+    );
+    picker.observe_agents(vec![(
+        Choice::Local,
+        Agents::Ready(std::sync::Arc::new(after)),
+    )]);
+    let selection = waiting.selection().unwrap();
+    assert!(!picker.activate_sidebar_agent(&selection));
+    assert!(picker.toggle_sidebar_context_agents(&context));
+    let source = picker.sidebar_source();
+    let hit = source
+        .drawn(
+            waiting,
+            super::super::SidebarPart::Status,
+            unified_window(&picker, 8),
+        )
+        .unwrap();
+    assert_eq!(
+        picker.sidebar_activation(&hit),
+        Some(super::super::SidebarActivation::Activate(selection.clone()))
+    );
+    assert!(picker.activate_sidebar_agent(&selection));
+    assert_eq!(picker.request.take(), Some(selection));
 }
 
 #[test]
@@ -253,7 +303,7 @@ fn unified_window_follows_the_exact_current_agent_before_its_owner_context() {
     );
     let rows = picker.sidebar_navigation_rows();
     assert!(
-        matches!(rows.last(), Some(SidebarRow::Agent { row, .. }) if row.sidebar_agent().is_some_and(|agent| agent.target == current))
+        matches!(rows.last(), Some(SidebarRow::Agent { agent, .. }) if agent.target == current)
     );
     let mut heights = vec![1; rows.len()];
     *heights.last_mut().unwrap() = 3;

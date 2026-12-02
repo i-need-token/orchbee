@@ -563,12 +563,19 @@ impl<'a> WorkbenchClientView<'a> {
     }
 
     pub(crate) fn panel_report(&self, panel: &super::ClientPanel) -> super::PanelReportView<'a> {
+        self.presentation_report(panel, self.selected_presentation(panel))
+    }
+
+    pub(crate) fn presentation_report(
+        &self,
+        panel: &super::ClientPanel,
+        member: &super::ClientPresentation,
+    ) -> super::PanelReportView<'a> {
         if self.retirement.is_some() {
             return super::PanelReportView::Unavailable;
         }
-        self.reports.map_or(super::PanelReportView::Pending, |r| {
-            r.view(panel, self.selected_presentation(panel))
-        })
+        self.reports
+            .map_or(super::PanelReportView::Pending, |r| r.view(panel, member))
     }
     pub fn context_count(&self) -> usize {
         self.state
@@ -689,7 +696,7 @@ impl<'a> WorkbenchClientView<'a> {
     }
 
     fn panel_fallback(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
-        let metadata = match self.panel_report(panel) {
+        let metadata = match self.presentation_report(panel, panel.primary()) {
             super::PanelReportView::Ready(row) => row
                 .metadata
                 .title
@@ -698,6 +705,56 @@ impl<'a> WorkbenchClientView<'a> {
             _ => None,
         };
         metadata.or_else(|| self.presentation_fallback(panel, panel.primary()))
+    }
+
+    pub(crate) fn presentation_label(
+        &self,
+        panel: &'a super::ClientPanel,
+        member: &'a super::ClientPresentation,
+        locale: crate::localization::Locale,
+    ) -> std::borrow::Cow<'a, str> {
+        self.presentation_display_name(panel, member).map_or_else(
+            || {
+                locale.panel_terminal_label(
+                    panel
+                        .presentation_index(member.presentation_id())
+                        .unwrap_or_default()
+                        + 1,
+                    member.presentation_label().as_str(),
+                )
+            },
+            |name| locale.chrome_name(name),
+        )
+    }
+
+    fn presentation_display_name(
+        &self,
+        panel: &'a super::ClientPanel,
+        member: &'a super::ClientPresentation,
+    ) -> Option<ChromeName<'a>> {
+        member
+            .custom_label()
+            .map(ChromeName::Text)
+            .or_else(|| match self.presentation_report(panel, member) {
+                super::PanelReportView::Ready(row) => row
+                    .metadata
+                    .title
+                    .as_ref()
+                    .map(|title| ChromeName::Text(title.as_str())),
+                _ => None,
+            })
+            .or_else(|| {
+                let child = member.presentation_id() != panel.presentation_id();
+                self.presentation_fallback(panel, member)
+                    .filter(|name| {
+                        !child || !matches!(name, ChromeName::Program { command: None, .. })
+                    })
+                    .or_else(|| {
+                        let label = member.presentation_label().as_str();
+                        (child && label.parse::<usize>().is_err())
+                            .then_some(ChromeName::Text(label))
+                    })
+            })
     }
 
     fn presentation_name(
@@ -1809,6 +1866,19 @@ impl WorkbenchClientUi {
             retirement_poll_serial: None,
             retired_peer: None,
             retired_peer_attempt: None,
+        }
+    }
+
+    /// The language of the copy this Client writes: the confirmed setting, or under System this
+    /// process's locale.
+    pub(super) fn authored_locale(&self) -> crate::localization::Locale {
+        use orchbee_workbench_protocol::SettingsLocale;
+        match self.preferences.locale {
+            SettingsLocale::EnUs => crate::localization::Locale::EnUs,
+            SettingsLocale::ZhCn => crate::localization::Locale::ZhCn,
+            SettingsLocale::System => {
+                crate::localization::select_locale(|name| std::env::var_os(name))
+            }
         }
     }
 
@@ -3892,15 +3962,22 @@ impl WorkbenchClientUi {
     }
 
     fn panel_operation(&mut self, kind: PanelRequestKind) -> ClientActionDisposition {
-        self.panel_operation_starting(kind, None)
+        self.panel_operation_starting(kind, None, None)
     }
 
-    /// A Panel operation whose new shell, for a split, runs `agent_start` as its first command
-    /// under the same admission and refusals as the split keys.
+    fn child_terminal_actions(&self) -> bool {
+        crate::session_capabilities::serves(
+            self.start_jobs.session_capabilities().as_ref(),
+            crate::session_capabilities::SessionAction::ChildTerminalActions,
+        )
+    }
+
+    /// A split or child can run an Agent as its new shell's first command.
     fn panel_operation_starting(
         &mut self,
         kind: PanelRequestKind,
         agent_start: Option<&'static str>,
+        launch: Option<orchbee_workbench_protocol::LaunchSelection>,
     ) -> ClientActionDisposition {
         if self.panel_close_confirmation_armed() {
             return ClientActionDisposition::KeepNavigator;
@@ -3930,7 +4007,11 @@ impl WorkbenchClientUi {
                 }
                 state
                     .plan_panel(request_id, kind, deadline)
-                    .map(|operation| operation.with_agent_start(agent_start))
+                    .map(|operation| {
+                        operation
+                            .with_agent_start(agent_start)
+                            .with_child_launch(launch)
+                    })
                     .ok_or(ActionBuildError::Busy)
             },
             |state, operation| {
