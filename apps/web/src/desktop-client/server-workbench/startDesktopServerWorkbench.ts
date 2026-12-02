@@ -601,6 +601,7 @@ async function run(
 		session,
 		source: backgroundSessions,
 	});
+	const windowControls = shortcutPlatform === 'apple' ? 'leading' : 'trailing';
 	const workbenchSurfaces = new DesktopWorkbenchSurfaces({
 		// Another machine's surface carries only its Workspaces, Tabs and Panels: this computer's
 		// folder picker, launch profiles, Quit All and window title stay with this computer's.
@@ -672,7 +673,9 @@ async function run(
 		local: { runtime: localRuntime, session },
 		machines,
 		remoteSessions,
-		render: (surface) =>
+		render: (surface) => {
+			// Dialogs and quick inputs, which show outside the Workbench, keep clear of the window's controls.
+			documentElement.dataset['windowControls'] = windowControls;
 			reactRoot.render(
 				createElement(DesktopWorkbench, {
 					applicationLocaleSource: applicationLocaleController,
@@ -686,9 +689,10 @@ async function run(
 					router: surface.routing.router,
 					sessions,
 					terminalSurfaceCapability: surface.runtime.terminalSurfaceCapability,
-					windowControls: shortcutPlatform === 'apple' ? 'leading' : 'trailing',
+					windowControls,
 				}),
-			),
+			);
+		},
 	});
 	surfaces = workbenchSurfaces;
 	workbenchSurfaces.start();

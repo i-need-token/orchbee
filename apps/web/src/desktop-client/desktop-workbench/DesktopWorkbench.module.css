@@ -193,12 +193,14 @@
 /* The window's own controls sit in the top chrome: the macOS traffic lights at its start, the Windows
    caption buttons at its end. A dialog or sheet that can reach the window's top keeps that band
    clear. Settings, which fills a narrow window, starts below it; Search and a quick input start no
-   higher than its end; and a dialog centered over the window never grows into it. */
+   higher than its end; and a dialog centered over the window never grows into it. Those that show
+   outside the Workbench find the controls on the document's root: a `:has()` on the body would have
+   the browser style every element of the page again whenever one is added or taken away. */
 .root[data-window-controls] :global([data-slot='terminal-settings-surface']) {
 	padding-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 
-:global(body:has([data-slot='desktop-workbench'][data-window-controls]))
+:global(:root[data-window-controls])
 	:global(:is([data-slot='workbench-search-surface'], [data-slot='workbench-quick-input'])) {
 	inset-block-start: max(
 		var(--ob-comp-workbench-search-block-start),
@@ -214,7 +216,7 @@
 	);
 }
 
-:global(body:has([data-slot='desktop-workbench'][data-window-controls]))
+:global(:root[data-window-controls])
 	:global(
 		:is([role='dialog'], [role='alertdialog'])[data-open]:not(
 			[data-slot='desktop-workbench'] *,
