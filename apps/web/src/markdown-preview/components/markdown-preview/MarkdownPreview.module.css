@@ -36,3 +36,8 @@
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
+
+/* Every File Bar and file overlay menu is this wide, so a two-chord shortcut keeps its row. */
+.menu {
+	width: var(--ob-ref-size-menu-wide);
+}

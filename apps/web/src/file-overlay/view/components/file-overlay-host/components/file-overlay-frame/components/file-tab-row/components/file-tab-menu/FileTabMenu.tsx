@@ -10,6 +10,7 @@ import type {
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 } from '../../../../../../../../file-overlay-contract';
+import styles from './FileTabMenu.module.css';
 
 interface FileTabMenuProps {
 	readonly entries: readonly FileOverlayMenuEntry[];
@@ -23,7 +24,7 @@ interface FileTabMenuProps {
  */
 export function FileTabMenu({ entries, finalFocus, onChoose }: FileTabMenuProps): ReactNode {
 	return (
-		<ContextMenuContent finalFocus={finalFocus}>
+		<ContextMenuContent className={styles['menu']} finalFocus={finalFocus}>
 			{entries.map((entry) =>
 				entry.kind === 'separator' ? (
 					<ContextMenuSeparator key={entry.id} />

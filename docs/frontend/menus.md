@@ -52,6 +52,9 @@ not implement parallel mutations for those invocation paths.
 
 - Dropdown, Context, Menubar, and submenu surfaces use `--ob-ref-size-menu` (`250px`) and shrink
   only when the available viewport is narrower. Consumers do not assign one-off menu widths.
+- A File Bar or file overlay menu, its submenus included, is the one exception: it uses
+  `--ob-ref-size-menu-wide` (`320px`), so a two-chord shortcut such as `Ctrl+K Ctrl+Shift+C` stays
+  on its row, and shrinks the same way.
 - A menu that lists a whole catalog heads it with `MenuSearch` from `@orchbee/ui`, which holds the
   keyboard and scrolls the rows at `--ob-ref-size-menu-list`.
 - Use the shared overlay surface, radius, shadow, padding, and collision behavior from

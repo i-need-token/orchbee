@@ -959,6 +959,7 @@ export const designTokenNames = [
 	'--ob-ref-size-icon-xs',
 	'--ob-ref-size-menu',
 	'--ob-ref-size-menu-list',
+	'--ob-ref-size-menu-wide',
 	'--ob-ref-size-scrollbar-thumb',
 	'--ob-ref-size-scrollbar-track',
 	'--ob-ref-space-0',

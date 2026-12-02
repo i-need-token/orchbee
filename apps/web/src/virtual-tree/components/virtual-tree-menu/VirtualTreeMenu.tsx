@@ -30,7 +30,7 @@ export function VirtualTreeMenu<K, T>({ children, menu }: VirtualTreeMenuProps<K
 				{children}
 			</ContextMenuTrigger>
 			{groups.length === 0 ? null : (
-				<ContextMenuContent finalFocus={finalFocus}>
+				<ContextMenuContent className={styles['menu']} finalFocus={finalFocus}>
 					{groups.map((group, index) => (
 						<Fragment key={group[0]?.id ?? index}>
 							{index > 0 ? <ContextMenuSeparator /> : null}

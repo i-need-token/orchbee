@@ -64,7 +64,7 @@ Use the package's `component:add` script only for checked-in components or expli
 
 The snapshot uses `@orchbee/foundation/react` where generated event callbacks need the repository's stable-identity and latest-render-value contract. Preserve that focused adaptation when refreshing the affected registry components unless upstream provides the same contract.
 
-The snapshot also maps dropdown and context menu geometry to the shared Orchbee menu-width token. It also omits the upstream tooltip arrow so every shared Tooltip surface keeps the Orchbee visual contract, and normalizes generated primitive icon defaults to `14px`. Preserve these focused adaptations when refreshing those primitives.
+The snapshot also maps dropdown and context menu geometry to the shared Orchbee menu-width token, and a context submenu keeps its shadow beside a consumer's class as a dropdown submenu does. It also omits the upstream tooltip arrow so every shared Tooltip surface keeps the Orchbee visual contract, and normalizes generated primitive icon defaults to `14px`. Preserve these focused adaptations when refreshing those primitives.
 
 Generated Tailwind utilities remain part of the component source. [`src/styles.css`](src/styles.css) contains the Tailwind/shadcn imports, maps shadcn's compatibility variables to `@orchbee/design-tokens`, and owns the base layer required by those utilities, including the application-wide CSS-native scrollbar normalization. It does not define the Orchbee token vocabulary. The full workflow lives in [`docs/frontend/styling.md`](../../docs/frontend/styling.md).
 

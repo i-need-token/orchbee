@@ -111,7 +111,7 @@ export function FileOverlayTitleMenu({
 				>
 					<ProductIcon name={icon} />
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align='end' finalFocus={finalFocus}>
+				<DropdownMenuContent align='end' className={styles['menu']} finalFocus={finalFocus}>
 					<TitleMenuRows entries={menu.entries} onChoose={choose} />
 				</DropdownMenuContent>
 			</DropdownMenu>
@@ -136,7 +136,7 @@ function TitleMenuRows({ entries, onChoose }: TitleMenuRowsProps): ReactNode {
 				return (
 					<DropdownMenuSub key={entry.id}>
 						<DropdownMenuSubTrigger>{entry.label}</DropdownMenuSubTrigger>
-						<DropdownMenuSubContent>
+						<DropdownMenuSubContent className={styles['menu']}>
 							<TitleMenuRows entries={entry.entries} onChoose={onChoose} />
 						</DropdownMenuSubContent>
 					</DropdownMenuSub>

@@ -111,7 +111,7 @@ export function ImagePreview({
 				>
 					<img alt={name} className={styles['image']} ref={imageReference} />
 				</ContextMenuTrigger>
-				<ContextMenuContent finalFocus={viewerReference}>
+				<ContextMenuContent className={styles['menu']} finalFocus={viewerReference}>
 					<ContextMenuItem onClick={() => viewer?.copyImage()}>
 						{intl.formatMessage(codeEditorMessages.imageCopy)}
 					</ContextMenuItem>

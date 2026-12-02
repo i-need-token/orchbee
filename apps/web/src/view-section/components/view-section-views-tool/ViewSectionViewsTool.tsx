@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 
 import type { ViewSectionToggle } from '../../view-section-views';
 import { ViewSectionMenuTool } from '../view-section-menu-tool/ViewSectionMenuTool';
+import styles from './ViewSectionViewsTool.module.css';
 
 interface ViewSectionViewsToolProps {
 	readonly toggles: readonly ViewSectionToggle[];
@@ -26,7 +27,7 @@ export function ViewSectionViewsTool({ toggles }: ViewSectionViewsToolProps): Re
 					<DropdownMenuSubTrigger>
 						{intl.formatMessage(fileBarMessages.views)}
 					</DropdownMenuSubTrigger>
-					<DropdownMenuSubContent>
+					<DropdownMenuSubContent className={styles['menu']}>
 						{toggles.map(({ checked, disabled, id, label, run }) => (
 							<DropdownMenuCheckboxItem
 								key={id}

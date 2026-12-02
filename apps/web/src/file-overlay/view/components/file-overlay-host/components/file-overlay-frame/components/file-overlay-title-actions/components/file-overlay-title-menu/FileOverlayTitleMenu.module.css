@@ -11,3 +11,8 @@
 	inline-size: var(--ob-ref-space-4);
 	margin-inline-start: calc(var(--ob-ref-space-1) * -1);
 }
+
+/* Every File Bar and file overlay menu is this wide, so a two-chord shortcut keeps its row. */
+.menu {
+	width: var(--ob-ref-size-menu-wide);
+}

@@ -2,3 +2,8 @@
 .trigger {
 	block-size: 100%;
 }
+
+/* Every File Bar and file overlay menu is this wide, so a two-chord shortcut keeps its row. */
+.menu {
+	width: var(--ob-ref-size-menu-wide);
+}

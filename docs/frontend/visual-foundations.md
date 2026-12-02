@@ -216,6 +216,7 @@ width or height locally.
 | `--ob-ref-size-icon-lg`             | `20px`  | Prominent standalone action or empty-state support icon                        |
 | `--ob-ref-size-dialog`              | `480px` | Default form and confirmation dialogs; constrained by viewport size            |
 | `--ob-ref-size-menu`                | `250px` | Dropdown, context, menubar, and submenu surfaces; constrained by viewport size |
+| `--ob-ref-size-menu-wide`           | `320px` | File Bar and file overlay menu surfaces; constrained by viewport size          |
 | `--ob-ref-size-scrollbar-track`     | `12px`  | Native scrollbar layout box on either axis                                     |
 | `--ob-ref-size-scrollbar-thumb`     | `6px`   | Native scrollbar thumb across rest, hover, and pressed states                  |
 

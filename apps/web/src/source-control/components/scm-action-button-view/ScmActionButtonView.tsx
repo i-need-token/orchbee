@@ -191,7 +191,7 @@ export function ScmActionButtonView({
 							<TooltipContent side='bottom'>{moreActions}</TooltipContent>
 						</Tooltip>
 						{open ? (
-							<DropdownMenuContent align='end' finalFocus={finalFocus}>
+							<DropdownMenuContent align='end' className={styles['menu']} finalFocus={finalFocus}>
 								{secondary.map((items, index) => (
 									<React.Fragment key={items[0]?.title.kind ?? index}>
 										{index > 0 ? <DropdownMenuSeparator /> : null}

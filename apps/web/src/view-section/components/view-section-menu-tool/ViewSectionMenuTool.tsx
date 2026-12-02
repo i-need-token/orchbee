@@ -43,7 +43,7 @@ export function ViewSectionMenuTool({ icon, label, menu }: ViewSectionMenuToolPr
 				<TooltipContent side='bottom'>{label}</TooltipContent>
 			</Tooltip>
 			{open ? (
-				<DropdownMenuContent align='end' finalFocus={finalFocus}>
+				<DropdownMenuContent align='end' className={styles['menu']} finalFocus={finalFocus}>
 					{menu(choose)}
 				</DropdownMenuContent>
 			) : null}

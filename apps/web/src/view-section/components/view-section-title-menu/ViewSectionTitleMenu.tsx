@@ -44,7 +44,7 @@ export function ViewSectionTitleMenu({ children, views }: ViewSectionTitleMenuPr
 			<ContextMenuTrigger className={styles['root']} ref={header}>
 				{children}
 			</ContextMenuTrigger>
-			<ContextMenuContent finalFocus={finalFocus}>
+			<ContextMenuContent className={styles['menu']} finalFocus={finalFocus}>
 				{own === undefined ? null : (
 					<>
 						<ContextMenuItem disabled={own.disabled} onClick={() => choose(own.run)}>

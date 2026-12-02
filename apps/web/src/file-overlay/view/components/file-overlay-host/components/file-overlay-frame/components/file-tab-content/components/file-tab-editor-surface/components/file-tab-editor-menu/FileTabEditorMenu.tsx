@@ -11,6 +11,7 @@ import type {
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 } from '../../../../../../../../../../file-overlay-contract';
+import styles from './FileTabEditorMenu.module.css';
 
 interface FileTabEditorMenuProps {
 	readonly entries: readonly FileOverlayMenuEntry[];
@@ -28,7 +29,7 @@ export function FileTabEditorMenu({
 	onChoose,
 }: FileTabEditorMenuProps): ReactNode {
 	return (
-		<ContextMenuContent finalFocus={finalFocus}>
+		<ContextMenuContent className={styles['menu']} finalFocus={finalFocus}>
 			{entries.map((entry) => {
 				if (entry.kind === 'separator') return <ContextMenuSeparator key={entry.id} />;
 				const { checked, disabled, id, label, shortcut } = entry;

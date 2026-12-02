@@ -22,6 +22,7 @@ import * as React from 'react';
 
 import type { MenuChoice } from '../../../view-section';
 import type { SourceControlMenuGroup } from '../../types/source-control-menu';
+import styles from './ScmMenuGroups.module.css';
 
 const PARTS = {
 	context: {
@@ -97,7 +98,7 @@ export function ScmMenuGroups({ choose, groups, menu }: ScmMenuGroupsProps): Rea
 							return (
 								<Sub key={row.id}>
 									<SubTrigger>{row.label}</SubTrigger>
-									<SubContent>
+									<SubContent className={styles['menu']}>
 										<ScmMenuGroups choose={choose} groups={row.groups} menu={menu} />
 									</SubContent>
 								</Sub>

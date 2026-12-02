@@ -8,6 +8,7 @@ import {
 import type { ReactNode } from 'react';
 
 import type { FileBarRowMenuEntry } from '../../../../file-bar-contract';
+import styles from './FileBarRowMenu.module.css';
 
 interface FileBarRowMenuProps {
 	readonly entries: readonly FileBarRowMenuEntry[];
@@ -21,7 +22,7 @@ interface FileBarRowMenuProps {
  */
 export function FileBarRowMenu({ entries, finalFocus, onChoose }: FileBarRowMenuProps): ReactNode {
 	return (
-		<ContextMenuContent finalFocus={finalFocus}>
+		<ContextMenuContent className={styles['menu']} finalFocus={finalFocus}>
 			{entries.map((entry) => {
 				switch (entry.kind) {
 					case 'separator':
