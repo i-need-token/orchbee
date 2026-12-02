@@ -107,7 +107,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly currentTerminal: () => string | null;
 	/**
 	 * Whether the File Bar shows docked beside the terminal area, where only the full tier covers it;
-	 * opened over the terminal area, it lies under every tier.
+	 * opened over the terminal area, it takes the place every tier covers, so the keys entering it
+	 * shrink the overlay, whose picture-in-picture it then covers.
 	 */
 	readonly fileBarDocked: boolean;
 	/** Whether the File Bar shows, docked or over the content, from which a file is likely to open. */
@@ -281,8 +282,8 @@ export interface WorkbenchFileOverlayView {
 /**
  * Whether the open overlay lies over a region at its tier. Every tier covers the terminal area and
  * none the 36px row the Tab Strip is in; left-expand adds the docked Sidebar, and full adds the docked
- * File Bar too. A Sidebar or File Bar that is not docked opens over the terminal area, so every tier
- * covers it.
+ * File Bar too. A Sidebar or File Bar that is not docked opens over the terminal area, which every
+ * tier covers.
  */
 function coversFocusRegion(
 	tier: FileOverlayState['mode']['tier'],

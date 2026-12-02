@@ -556,6 +556,11 @@ export interface FileOverlayHostProps {
 	readonly sidebarDocked: boolean;
 	/** The shown Workspace's overlay. */
 	readonly store: FileOverlayStore;
+	/**
+	 * Whether the File Bar shows over the terminal area rather than docked, where it covers the
+	 * overlay; showing it there shrinks the overlay, so it covers picture-in-picture where they meet.
+	 */
+	readonly underFileBar: boolean;
 	/** The shown Workspace, which the overlay's open Action names. */
 	readonly workspaceId: string;
 }

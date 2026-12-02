@@ -1157,6 +1157,7 @@ export function Workbench({
 						fileBarPosition={fileBarView.fileBar.position}
 						sidebarDocked={view.sidebarPresentation === 'docked'}
 						store={fileOverlayHost.store}
+						underFileBar={fileBarOverlay !== null}
 						workspaceId={fileOverlayHost.workspaceId}
 					/>
 				</div>

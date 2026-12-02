@@ -191,6 +191,9 @@ is 4 ms.
 
 - It renders over the Workbench root, outside the panel group, so it never resizes the terminal area
   or a PTY. Every tier starts below the `36px` row, and the scrim dims only what the tier covers.
+- A File Bar shown over the terminal area, in a narrow window or the mobile layout, covers
+  picture-in-picture where they meet rather than picture-in-picture covering its list; closing the
+  File Bar shows picture-in-picture again where it was.
 - It is non-modal: a `region` landmark, never a dialog, so focus routing does not treat it as an
   exclusive surface, and it joins the region cycle after the File Bar.
 - What replaces the terminal behind it (another Tab or Workspace, focus entering a region it covers,

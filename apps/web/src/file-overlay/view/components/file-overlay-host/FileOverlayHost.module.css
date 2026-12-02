@@ -7,6 +7,11 @@
 	pointer-events: none;
 }
 
+/* A File Bar shown over the terminal area, at the raised layer, lies over it instead. */
+.layer[data-under-file-bar] {
+	z-index: var(--ob-ref-layer-base);
+}
+
 /* It fades in as the overlay opens or shows again, and out as the overlay shrinks, when it takes the
    pointer no more. */
 .scrim {

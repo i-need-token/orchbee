@@ -55,6 +55,7 @@ export function FileOverlayHost({
 	shortcutLabels,
 	sidebarDocked,
 	store,
+	underFileBar,
 	workspaceId,
 }: FileOverlayHostProps): ReactNode {
 	const [textEditor] = useState(createFileOverlayTextEditorSlot);
@@ -94,6 +95,7 @@ export function FileOverlayHost({
 				regions={regions}
 				scrimDrop={scrimDrop}
 				sidebarDocked={sidebarDocked}
+				underFileBar={underFileBar}
 			/>
 			<FileOverlayCloseDialog />
 		</FileOverlayHostStoreProvider>
@@ -108,6 +110,7 @@ interface FileOverlayLayerProps {
 	readonly regions: FileOverlayRegionElements;
 	readonly scrimDrop: PointerDropTarget | null;
 	readonly sidebarDocked: boolean;
+	readonly underFileBar: boolean;
 }
 
 /**
@@ -116,7 +119,9 @@ interface FileOverlayLayerProps {
  * of the window stays operable. Files dragged over the scrim drop on the terminal it covers, and over
  * the frame they open. While the window offers left-expand, the frame's left edge chooses between it
  * and default. Shrunk, the same frame shows at picture-in-picture's box with everything around it
- * operable, so its content stays mounted, and the scrim fades out of the way.
+ * operable, so its content stays mounted, and the scrim fades out of the way. A File Bar shown over
+ * the terminal area covers it, and picture-in-picture shows again where it was once that File Bar
+ * closes.
  */
 function FileOverlayLayer({
 	fileBarPosition,
@@ -126,6 +131,7 @@ function FileOverlayLayer({
 	regions,
 	scrimDrop,
 	sidebarDocked,
+	underFileBar,
 }: FileOverlayLayerProps): ReactNode {
 	const kind = useFileOverlayHostStore((state) => state.mode.kind);
 	const tier = useFileOverlayHostStore((state) => state.mode.tier);
@@ -167,6 +173,7 @@ function FileOverlayLayer({
 			data-mode={kind}
 			data-slot='file-overlay'
 			data-tier={tier}
+			data-under-file-bar={underFileBar || undefined}
 			style={
 				{
 					'--ob-comp-file-overlay-cover-block-size': `${cover.height}px`,
