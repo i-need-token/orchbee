@@ -11,7 +11,7 @@ export type OpenServerFileSessions = (options: ServerFileSessionOptions) => Serv
 
 /**
  * The Server file sessions' only entry. They and the files contract load as their own chunk where a
- * window offers the File Bar, so a release build never evaluates them.
+ * window offers the File Bar, so no other window evaluates them.
  */
 export function loadServerFileSessions(): Promise<OpenServerFileSessions> {
 	return import('./ServerFileSessionPort').then(

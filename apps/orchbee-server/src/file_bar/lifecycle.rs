@@ -2,7 +2,7 @@
 //! passes in. A call routes over a ready link, waits for a start, or is refused; a demand starts
 //! the process, and serving nothing for ten minutes drains it. A crash restarts it on the next
 //! demand after 0, 1, 5 or 30 seconds, and the fifth crash within ten minutes leaves it down until
-//! the Worker is replaced. A release build never starts it.
+//! the Worker is replaced.
 
 use std::{
     collections::VecDeque,
@@ -27,8 +27,6 @@ const DRAIN_GRACE: Duration = Duration::from_secs(10);
 /// Why a call is not served.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Refusal {
-    /// A release build never starts the process.
-    Withheld,
     /// The process failed, and the next demand may start it again.
     Restarting,
     /// The process crashed five times within ten minutes.
@@ -76,7 +74,6 @@ pub(super) enum StartFailure {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Phase {
-    Withheld,
     Idle {
         not_before: Option<Instant>,
     },
@@ -104,14 +101,10 @@ pub(super) struct Lifecycle {
 }
 
 impl Lifecycle {
-    /// A lifecycle with no process; `withheld` for a build that never starts one.
-    pub(super) fn new(withheld: bool) -> Self {
+    /// A lifecycle with no process.
+    pub(super) fn new() -> Self {
         Self {
-            phase: if withheld {
-                Phase::Withheld
-            } else {
-                Phase::Idle { not_before: None }
-            },
+            phase: Phase::Idle { not_before: None },
             crashes: VecDeque::new(),
         }
     }
@@ -119,7 +112,6 @@ impl Lifecycle {
     /// Decides one call at `now`. A routed call counts as open until [`Self::call_ended`].
     pub(super) fn demand(&mut self, now: Instant) -> Demand {
         match &mut self.phase {
-            Phase::Withheld => Demand::Refuse(Refusal::Withheld),
             Phase::Idle { .. } | Phase::Starting | Phase::Draining { .. } => Demand::Queue,
             Phase::Ready {
                 last_use, calls, ..
@@ -277,9 +269,7 @@ impl Lifecycle {
             Phase::Ready { link, .. } | Phase::Draining { link, .. } => Some(link),
             _ => None,
         };
-        if self.phase != Phase::Withheld {
-            self.phase = Phase::Stopped;
-        }
+        self.phase = Phase::Stopped;
         link
     }
 

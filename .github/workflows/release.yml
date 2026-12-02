@@ -902,10 +902,11 @@ jobs:
           name: release-signature-${{ matrix.platform }}
           path: ${{ runner.temp }}/cohort
 
-      # Artifacts keep no file modes. The window launcher also runs from the bundled cohort.
+      # Artifacts keep no file modes. The window launcher and the File Bar's programs also run from
+      # the bundled cohort.
       - name: Restore the programs' executable bit
         run: |
-          for program in orchbee orchbee-server orchbee-worker orchbee-terminal-host orchbee-desktop-launcher; do
+          for program in orchbee orchbee-server orchbee-worker orchbee-terminal-host orchbee-desktop-launcher orchbee-files rg; do
             chmod +x "$RUNNER_TEMP/cohort/$program"
           done
 
@@ -1171,10 +1172,11 @@ jobs:
           name: release-signature-${{ matrix.platform }}
           path: ${{ runner.temp }}/cohort
 
-      # Artifacts keep no file modes. The window launcher also runs from the bundled cohort.
+      # Artifacts keep no file modes. The window launcher and the File Bar's programs also run from
+      # the bundled cohort.
       - name: Restore the programs' executable bit
         run: |
-          for program in orchbee orchbee-server orchbee-worker orchbee-terminal-host orchbee-desktop-launcher; do
+          for program in orchbee orchbee-server orchbee-worker orchbee-terminal-host orchbee-desktop-launcher orchbee-files rg; do
             chmod +x "$RUNNER_TEMP/cohort/$program"
           done
 

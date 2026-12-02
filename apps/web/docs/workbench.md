@@ -155,9 +155,9 @@ and no filter tabs, because it is the counterpart of the TUI's action menu, whic
 only route to Actions without a default key. The renderer passes `searchOffered` as `false` to the
 shortcut settings controller and the Workbench in every distribution. Desktop Main still names its
 distribution (`development`, `release` or `test`) in the document's connection bootstrap, which the
-renderer reads only for the environment marker and the [File Bar](file-bar.md#release-gate). A Web
-Client gets the Workbench's default, which also withholds Search; the shortcut settings controller
-still defaults to offered, so pass `searchOffered: false` to it too.
+renderer reads only for the environment marker, About's build and whether Check for updates can
+run. A Web Client gets the Workbench's default, which also withholds Search; the shortcut settings
+controller still defaults to offered, so pass `searchOffered: false` to it too.
 
 The sidebar Search control and the All-search binding, `Mod+Shift+K` on both platforms, open one upper-viewport modal with the `All` filter and an empty query. `Mod+Shift+P` opens the same surface with the `Actions` filter. Each global open starts a new in-memory session; switching among `All`, `Agents`, `Actions`, and `Settings` preserves the current query, while closing discards the session. Files are found through [Quick Open](unified-search.md#quick-input-sessions) instead, where the File Bar is offered.
 

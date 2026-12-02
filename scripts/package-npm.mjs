@@ -91,7 +91,7 @@ export function readRelease(directory, version) {
  * The platform, program stem and programs of the parsed release manifest `manifest`, named `label`
  * in errors, checked against the version this run publishes. `programs` are the cohort programs
  * at the release directory's top level, which must stay executable off Windows: the four roles, and
- * the File Bar's process and its rg that a test release carries.
+ * the File Bar's process and its rg.
  */
 export function describeRelease(manifest, version, label) {
 	if (

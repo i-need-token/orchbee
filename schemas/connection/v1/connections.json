@@ -168,6 +168,18 @@
 			"sha256": "ae53f043efb489ed56914789ae78df933dba81734b7e472cfe70236e271d1f9a"
 		},
 		{
+			"path": "schemas/files/v1/files-conformance-v1.json"
+		},
+		{
+			"path": "schemas/files/v1/files-edit-conformance-v1.json"
+		},
+		{
+			"path": "schemas/files/v1/files-history-conformance-v1.json"
+		},
+		{
+			"path": "schemas/files/v1/files-search-conformance-v1.json"
+		},
+		{
 			"path": "schemas/keeper/v1/fixtures/claimant-sequences.json"
 		},
 		{
@@ -369,6 +381,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-multiplex-conformance-v1.json",
 			"sha256": "959f732691bd98bd366976652f5665d62902f72e43a22ca17c8609f3ba083ba1"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-multiplex-files-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-multiplex-outcome-unknown-conformance-v1.json",

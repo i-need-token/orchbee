@@ -158,8 +158,8 @@ export async function prepareDesktopDevelopmentCohort(input: {
 		const previous = marker.cohort;
 		if (
 			keepsDevelopmentSession(
-				await readCohortManifest(path.join(store, previous)),
-				await readCohortManifest(cohort),
+				await readCohortDocuments(path.join(store, previous)),
+				await readCohortDocuments(cohort),
 			)
 		) {
 			const observation = await observeSession(executable, session, input.environment);
@@ -213,11 +213,14 @@ async function readSessionMarker(
 	}
 }
 
-/** The staged `cohort.json`, or nothing when it cannot be read. */
-async function readCohortManifest(cohort: string): Promise<unknown> {
-	try {
-		const document: unknown = JSON.parse(await readFile(path.join(cohort, 'cohort.json'), 'utf8'));
+/** The staged `cohort.json` and `file-bar.json`, or nothing when either cannot be read. */
+async function readCohortDocuments(cohort: string): Promise<unknown> {
+	const read = async (name: string): Promise<unknown> => {
+		const document: unknown = JSON.parse(await readFile(path.join(cohort, name), 'utf8'));
 		return document;
+	};
+	try {
+		return { fileBar: await read('file-bar.json'), manifest: await read('cohort.json') };
 	} catch {
 		return undefined;
 	}

@@ -87,7 +87,6 @@ import { DesktopRemoteSessions } from './DesktopRemoteSessions';
 import { DesktopWorkbenchSurfaces } from './DesktopWorkbenchSurfaces';
 import { MessagePortServerCarrier } from './MessagePortServerCarrier';
 import { LOCAL_MACHINE } from './local-machine';
-import { offersFileBar } from './offersFileBar';
 import { requestMachineSession } from './requestMachineSession';
 
 type DocumentElement = Pick<HTMLElement, 'dataset' | 'dir' | 'lang'>;
@@ -372,15 +371,13 @@ async function run(
 	// Search is withheld in every distribution until it is finished (ORC-424); its code stays
 	// for later.
 	const searchOffered = false;
-	// The File Bar's code loads only where the window offers it, before anything that lists its
-	// shortcuts, opens its sessions or shows it, so nothing ever shows part of it.
-	const [openFileSessions, fileBarHost, scopedShortcutRules] = offersFileBar(bootstrap.distribution)
-		? await Promise.all([
-				loadServerFileSessions(),
-				loadWorkbenchFileBarHost(),
-				loadKeyboardShortcutScopedRules(),
-			])
-		: [undefined, undefined, undefined];
+	// The File Bar's code loads before anything that lists its shortcuts, opens its sessions or shows
+	// it, so nothing ever shows part of it.
+	const [openFileSessions, fileBarHost, scopedShortcutRules] = await Promise.all([
+		loadServerFileSessions(),
+		loadWorkbenchFileBarHost(),
+		loadKeyboardShortcutScopedRules(),
+	]);
 	const environmentMarker =
 		bootstrap.distribution === 'release'
 			? undefined
@@ -408,10 +405,7 @@ async function run(
 	// Shortcut overrides are this device's own, so browser storage keeps them.
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
 		platform: shortcutPlatform,
-		scopedShortcuts:
-			fileBarHost === undefined || scopedShortcutRules === undefined
-				? undefined
-				: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
+		scopedShortcuts: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
 		searchOffered,
 		storage: storage.preferences,
 	});
@@ -501,17 +495,15 @@ async function run(
 		connection,
 		defaultDirectory: bootstrap.defaultDirectory,
 		documentElement,
-		fileSessions:
-			openFileSessions !== undefined &&
-			serverSessionServes(bootstrap.negotiatedCapabilities, 'open-file-sessions')
-				? {
-						capabilities: bootstrap.negotiatedCapabilities ?? [],
-						machine: LOCAL_MACHINE,
-						open: openFileSessions,
-						remote: false,
-						session: bootstrap.sessionName,
-					}
-				: undefined,
+		fileSessions: serverSessionServes(bootstrap.negotiatedCapabilities, 'open-file-sessions')
+			? {
+					capabilities: bootstrap.negotiatedCapabilities ?? [],
+					machine: LOCAL_MACHINE,
+					open: openFileSessions,
+					remote: false,
+					session: bootstrap.sessionName,
+				}
+			: undefined,
 		focusRecoveryStorage: storage.focusRecovery,
 		// Main names the person's home folder, and the Server it started runs beside it.
 		homeDirectory: bootstrap.defaultDirectory,
@@ -623,17 +615,15 @@ async function run(
 				ctrlCCopiesSelection,
 				defaultDirectory: remoteDefaultDirectory(remote.session.snapshot),
 				documentElement,
-				fileSessions:
-					openFileSessions !== undefined &&
-					serverSessionServes(remote.capabilities, 'open-file-sessions')
-						? {
-								capabilities: remote.capabilities,
-								machine,
-								open: openFileSessions,
-								remote: true,
-								session: bootstrap.sessionName,
-							}
-						: undefined,
+				fileSessions: serverSessionServes(remote.capabilities, 'open-file-sessions')
+					? {
+							capabilities: remote.capabilities,
+							machine,
+							open: openFileSessions,
+							remote: true,
+							session: bootstrap.sessionName,
+						}
+					: undefined,
 				// A publication this document cannot apply ends that connection, and the window returns home.
 				onPublicationFailure: () => remote.session.dispose(),
 				preferredLocales,

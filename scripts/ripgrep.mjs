@@ -1,8 +1,8 @@
-// Stages the rg program that a development or test cohort carries beside the File Bar's process,
-// `orchbee-files`. The program for one release platform comes from the npm archive that
+// Stages the rg program that every cohort carries beside the File Bar's process, `orchbee-files`.
+// The program for one release platform comes from the npm archive that
 // `apps/orchbee-files/ripgrep.json` pins, checked against its archive, program and notices digests,
 // so a cohort carries only the reviewed bytes; the notices of everything compiled into rg travel
-// with it. A release cohort carries neither until the File Bar ships.
+// with it.
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

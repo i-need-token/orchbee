@@ -1,9 +1,9 @@
 ripgrep notices
 ===============
 
-Orchbee's development and test builds carry ripgrep's prebuilt rg program, unmodified, beside
-the File Bar's process. This file reproduces the license of ripgrep and of every component
-compiled into that program.
+Orchbee carries ripgrep's prebuilt rg program beside the File Bar's process, unmodified apart
+from the code signature Orchbee gives it on macOS. This file reproduces the license of ripgrep
+and of every component compiled into that program.
 
 - ripgrep 15.0.0, revision 3a612f88b805e14aef45bfa43e25a54abc6297fc
   <https://github.com/BurntSushi/ripgrep>

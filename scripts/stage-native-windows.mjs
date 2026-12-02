@@ -134,7 +134,8 @@ export function stageWindows(root, output, cargoTarget, verifyCapsule, artifactS
 				'orchbee-launcher',
 				'-p',
 				'orchbee-desktop-launcher',
-				...(artifactStem === 'orchbee' ? [] : ['-p', 'orchbee-files']),
+				'-p',
+				'orchbee-files',
 			],
 			{
 				cwd: root,
@@ -171,30 +172,31 @@ export function stageWindows(root, output, cargoTarget, verifyCapsule, artifactS
 			copyFileSync(source, staged, constants.COPYFILE_EXCL);
 			hashes[artifact] = createHash('sha256').update(readFileSync(staged)).digest('hex');
 		}
-		// A development or test cohort also carries the File Bar's process, which the Worker starts
-		// against the digest `cohort.json` declares; a release cohort omits it until the File Bar ships.
-		let filesDigest;
-		if (artifactStem !== 'orchbee') {
-			const staged = path.join(prepared, `${artifactStem}-files.exe`);
-			copyFileSync(
-				path.join(target, 'release', 'orchbee-files.exe'),
-				staged,
-				constants.COPYFILE_EXCL,
-			);
-			filesDigest = createHash('sha256').update(readFileSync(staged)).digest('hex');
-			// The rg the File Bar's process searches with, and the notices of what rg carries.
-			execFileSync(
-				process.execPath,
-				[
-					path.join(root, 'scripts', 'ripgrep.mjs'),
-					'--platform',
-					process.arch === 'arm64' ? 'windows-aarch64' : 'windows-x86_64',
-					'--output',
-					prepared,
-				],
-				{ cwd: root, stdio: 'inherit', windowsHide: true },
-			);
-		}
+		// The File Bar's process, which the Worker starts against the digest `file-bar.json` declares.
+		const filesStaged = path.join(prepared, `${artifactStem}-files.exe`);
+		copyFileSync(
+			path.join(target, 'release', 'orchbee-files.exe'),
+			filesStaged,
+			constants.COPYFILE_EXCL,
+		);
+		// The rg the File Bar's process searches with, and the notices of what rg carries.
+		execFileSync(
+			process.execPath,
+			[
+				path.join(root, 'scripts', 'ripgrep.mjs'),
+				'--platform',
+				process.arch === 'arm64' ? 'windows-aarch64' : 'windows-x86_64',
+				'--output',
+				prepared,
+			],
+			{ cwd: root, stdio: 'inherit', windowsHide: true },
+		);
+		const fileBar = {
+			'orchbee-files': createHash('sha256').update(readFileSync(filesStaged)).digest('hex'),
+			rg: createHash('sha256')
+				.update(readFileSync(path.join(prepared, 'rg.exe')))
+				.digest('hex'),
+		};
 		// The Windows launchers: the command launcher a release installs as `bin\<stem>.exe`, and
 		// the window launcher it installs as the window entry `desktop\orchbee-desktop.exe`. Neither
 		// is a cohort role, so `cohort.json` does not list them; the release manifest inventories
@@ -215,10 +217,9 @@ export function stageWindows(root, output, cargoTarget, verifyCapsule, artifactS
 				'orchbee-worker',
 				'orchbee-launcher',
 				'orchbee-desktop-launcher',
-				...(filesDigest === undefined ? [] : ['orchbee-files']),
+				'orchbee-files',
 			],
 			platform: 'windows',
-			development: filesDigest !== undefined,
 		});
 		const capsule = path.join(prepared, 'agent-observation-adapters');
 		cpSync(
@@ -234,8 +235,6 @@ export function stageWindows(root, output, cargoTarget, verifyCapsule, artifactS
 		if (digest === null)
 			throw new Error('Staged observation-adapters capsule failed canonical verification');
 		hashes['agent-observation-adapters'] = digest;
-		// The optional member follows the five required ones.
-		if (filesDigest !== undefined) hashes['orchbee-files'] = filesDigest;
 		execFileSync(
 			process.execPath,
 			[
@@ -244,6 +243,11 @@ export function stageWindows(root, output, cargoTarget, verifyCapsule, artifactS
 				path.join(prepared, 'conpty'),
 			],
 			{ cwd: root, stdio: 'inherit', windowsHide: true },
+		);
+		writeFileSync(
+			path.join(prepared, 'file-bar.json'),
+			JSON.stringify({ schemaVersion: 1, artifacts: fileBar }) + '\n',
+			{ flag: 'wx' },
 		);
 		writeFileSync(
 			path.join(prepared, 'cohort.json'),

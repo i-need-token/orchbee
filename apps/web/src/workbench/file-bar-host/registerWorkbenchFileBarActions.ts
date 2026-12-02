@@ -59,8 +59,8 @@ const SEARCH_CATEGORY = {
 };
 
 /**
- * The File Bar's Actions. They exist only in a window that offers the File Bar, so a release lists
- * none of them anywhere.
+ * The File Bar's Actions. They exist only in a window that offers the File Bar, so no other window
+ * lists them anywhere.
  */
 export function registerWorkbenchFileBarActions({
 	findInFiles,

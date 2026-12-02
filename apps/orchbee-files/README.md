@@ -172,11 +172,11 @@ without 8.3 short names.
 
 ## ripgrep
 
-Development and test cohorts carry rg beside this executable, as `rg` (`rg.exe` on Windows), with
-the notices of everything compiled into it in `licenses/ripgrep-notices.txt`; a release cohort
-carries neither until the File Bar ships. [`ripgrep.json`](ripgrep.json) pins, by SHA-256, the
-`@vscode/ripgrep-universal` archive, the program in it for each release platform and the notices,
-and staging runs [`scripts/ripgrep.mjs`](../../scripts/ripgrep.mjs), which refuses any other bytes.
+Every cohort carries rg beside this executable, as `rg` (`rg.exe` on Windows), with the notices of
+everything compiled into it in `licenses/ripgrep-notices.txt`. [`ripgrep.json`](ripgrep.json)
+pins, by SHA-256, the `@vscode/ripgrep-universal` archive, the program in it for each release
+platform and the notices, and staging runs [`scripts/ripgrep.mjs`](../../scripts/ripgrep.mjs),
+which refuses any other bytes.
 The pinned programs are ripgrep 15.0.0 with PCRE2 10.46 and its just-in-time compiler; the Linux
 ones are static musl builds that allocate with jemalloc. `rg --version` names PCRE2 10.45 because
 the bindings of `pcre2-sys` 0.2.10 still carry that number, while the library compiled in is the
@@ -188,11 +188,14 @@ license covers its npm wrapper alone, and VS Code's notices still name rg 13.0.0
 neither is evidence for rg's license.
 
 The service runs only the file beside its executable, never an rg on `PATH`, and only while its
-SHA-256 equals the pin for its platform; otherwise every search answers
-`unavailable{search-binary}`. Staging and the service therefore read the same pin, and a cohort
-whose rg is not those bytes has no search. Defender scans rg as it first starts, and SmartScreen does
-not apply to a child process; the notarized macOS programs carry no
-`com.apple.security.cs.allow-jit`, so PCRE2 matches there without its compiler.
+SHA-256 equals the digest the cohort's
+[`file-bar.json`](../../crates/local-runtime/README.md#development-cohort-contract) declares;
+otherwise every search answers `unavailable{search-binary}`. Staging declares the pinned program's
+digest. The macOS release signs rg as it signs Orchbee's own programs, which changes its bytes, so
+the signing declares the digest of the program it signed; packaging a release checks rg against the
+pin on every other platform. Defender scans rg as it first starts, and SmartScreen does not apply to a child
+process; the notarized macOS programs carry no `com.apple.security.cs.allow-jit`, so PCRE2 matches
+there without its compiler.
 
 ## Search
 
@@ -235,8 +238,9 @@ with role `files`: `started` once the Server admitted it; `filesystem-timeout` w
 whose filesystem call passed its deadline; `git-timeout` with the `kind` of Git command that passed
 its deadline; `git-spawn-failed` with that `kind` and the I/O `error` kind when Git could not start;
 `git-relay-unavailable` once when the prompt relay could not start, after which Git operations run
-without prompts; `rg-refused` once for each state of the rg beside the executable that is not the
-pinned program, with the I/O `error` kind when it could not be read; `rg-spawn-failed` with the I/O
+without prompts; `rg-refused` once when the cohort's `file-bar.json` could not be read and once for
+each state of the rg beside the executable that is not the program it declares, with the I/O
+`error` kind when either could not be read; `rg-spawn-failed` with the I/O
 `error` kind when the verified rg could not start; `history-not-recorded` with the `operation` whose
 save, restore or move Local History could not record and the `error` (`busy`, `newer`, `not-found`
 or the I/O kind); and one `exited` with `outcome` (`drained` with its `reason`, `idle` or `session`;

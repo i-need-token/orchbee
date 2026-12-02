@@ -31,14 +31,13 @@ means generating them again, outside this repository.
   supplies its commits.
 - Views open files through the overlay's Actions and never reach into the overlay.
 
-## Release gate
+## Where it is offered
 
-`offersFileBar()` in `desktop-client/server-workbench/` is the window's one gate. A development or test
-Desktop window offers the File Bar. A release window and a Web Client load none of it, register none
-of its Actions, list none of its shortcuts or settings, read none of its storage, open no session, and
-keep the host's behavior for terminal file links. Where it is offered, the capabilities the Session's
-Server lists decide what it can do: `files`, `files-edit`, `files-search` and `files-history`
-([Server](../../orchbee-server/README.md#file-bar)).
+Every Desktop window offers the File Bar. A Web Client loads none of it, registers none of its
+Actions, lists none of its shortcuts or settings, reads none of its storage, opens no session, and
+keeps the host's behavior for terminal file links. Where it is offered, the capabilities the
+Session's Server lists decide what it can do: `files`, `files-edit`, `files-search` and
+`files-history` ([Server](../../orchbee-server/README.md#file-bar)).
 
 ## Host and loading
 
@@ -65,7 +64,7 @@ from it stays there too.
 ## Main bundle cost
 
 Every distribution loads the same main bundle, the scripts and stylesheet that `index.html` names,
-so a release window carries what the File Bar adds there although it shows none of it. That share
+so every window carries what the File Bar adds there before it first shows the File Bar. That share
 stays as small as the File Bar's lazy chunks allow, without a fixed ceiling: new File Bar code goes
 into those chunks. [`attribute-main-bundle.mjs`](../scripts/attribute-main-bundle.mjs) measures what
 remains: it builds the app for production with hidden source maps, which leave every file as the
@@ -99,8 +98,8 @@ so neither side carries translator descriptions.
 Growth that no changed line carries is the rest of the difference from the baseline: longer module
 IDs, the loader's map of the new chunks, and parts of older modules that new code started to use.
 The File Bar's message domains add 51,533 B gzip of its lines because `@orchbee/i18n` carries
-every domain in one module. The rest is code that every window loads although only a window that
-offers the File Bar uses it: the Workbench's places for the File Bar, its toggle and the File Bar's
+every domain in one module. The rest is code that every window loads at its start although only
+the File Bar uses it: the Workbench's places for the File Bar, its toggle and the File Bar's
 Action IDs (5,314 B), Desktop's clients of its file host and downloads (2,803 B), the File Bar's
 settings page (1,368 B), the hover card, menu and icon changes in `@orchbee/ui` (1,249 B), the
 multiplex's check of `files` records, which every Desktop carrier negotiates (968 B), the Desktop

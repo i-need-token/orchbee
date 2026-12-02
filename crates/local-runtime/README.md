@@ -1102,10 +1102,7 @@ nothing else reconnects to or adopts a Host.
 `orchbee-worker`, `orchbee-terminal-host`, `agent-observation-adapters`. The first four values are
 the lowercase 64-character SHA-256 of each complete executable. The fifth declares the lowercase
 SHA-256 payload digest of the observation-adapters capsule staged beside the executables — the same
-value its `capsule.json` carries as `payloadSha256`. An optional sixth, `orchbee-files`, declares
-the SHA-256 of the File Bar's `<stem>-files` executable; development and test cohorts carry it, and
-a release cohort omits it, so a release never starts that process. A manifest carrying any other
-`schemaVersion`,
+value its `capsule.json` carries as `payloadSha256`. A manifest carrying any other `schemaVersion`
 is incompatible; a `schemaVersion: 1` manifest missing a required member, carrying
 duplicated or unknown members, or declaring a malformed digest is an invalid manifest. Both fail
 closed through the existing typed rejection. Members name the roles; the staged files carry the
@@ -1120,9 +1117,16 @@ four executables, including on warm startup. A role finds its cohort beside `cur
 its own program file; macOS reports the path a program was started through, such as the command
 link `~/.local/bin/orchbee`, so there the path is resolved first.
 Host consumes the verified sibling executable; it does not implement the manifest reader.
-Admission never opens `<stem>-files`: the Worker has `Cohort::verified_files_executable` open it as
-the executables are opened and hash it against the declared digest each time it starts the process,
-so a missing or damaged `orchbee-files` fails only the File Bar.
+
+`file-bar.json` beside the manifest declares the File Bar's programs in the same bounded, strict
+form: `schemaVersion: 1` and two required `artifacts` fields, `orchbee-files` for the `<stem>-files`
+executable and `rg` for the rg it searches with (`rg.exe` on Windows), each the lowercase SHA-256 of
+the complete file. Admission never opens the sidecar or either program. The Worker has
+`Cohort::verified_files_executable` read the sidecar as the manifest is read, open `<stem>-files` as
+the executables are opened and hash it against its declared digest each time it starts the
+process, and `orchbee-files` checks rg against its own
+([ripgrep](../../apps/orchbee-files/README.md#ripgrep)), so a missing or damaged sidecar or
+program fails only the File Bar.
 
 `Cohort::current_remembered` serves an invocation that only reads, which the Client's query
 commands are. A full check records, in the data root's `internal/cache/cohort/`, the manifest's
@@ -1146,18 +1150,18 @@ result, so an absent or damaged sidecar never blocks Session startup or Agent re
 
 The exact cohort identity is lowercase SHA-256 of UTF-8 `orchbee-native-cohort-v1\n` followed,
 in the above fixed order, by each staged executable name, one NUL byte, its hexadecimal hash, and LF —
-the four executables only; the adapters and `orchbee-files` declarations are deliberately excluded
-so a payload bump or the File Bar's process does not churn admission identity.
+the four executables only; the adapters and `file-bar.json` declarations are deliberately excluded
+so a payload bump or the File Bar's programs do not churn admission identity.
 JSON key order is immaterial. Sibling paths come only from `CohortArtifact` names. Missing, changed,
 mixed, malformed, or unsafe artifacts fail admission before activation. Explicit endpoint test
 modes retain their existing version cohort and do not acquire managed startup authority.
 
-The staging script builds all four executables and copies them under the environment stem's names
-into a new private directory, copies the
+The staging script builds all four executables and `orchbee-files` and copies them under the
+environment stem's names into a new private directory with the pinned rg, copies the
 canonical `crates/agent-integration-writer/agent-observation-adapters` capsule verbatim to the
 sidecar directory, verifies its strict `capsule.json` members (`contractVersion` 1, a declared
 `payloadSha256`, the required payload entries, and a recomputed canonical digest equal to the
-declared one), then writes the manifest last. A capsule that fails that verification stops staging
+declared one), then writes `file-bar.json` and the manifest last. A capsule that fails that verification stops staging
 rather than emitting a bad package. This is unsigned, per-user development staging: release signing,
 installers,
 same-user malicious mutation, and verification-to-exec races are excluded. The manifest establishes
@@ -1536,7 +1540,7 @@ every key's purpose, allowed values and default.
 | `appearance.window_title`                                                                   | `"{hostname}: {workspace}"`      | file only                            |
 | `appearance.sidebar.workspaces.rows`                                                        | workspace and Git, then location | file only                            |
 | `appearance.sidebar.workspaces.row_gap`                                                     | `0`                              | file only                            |
-| `appearance.file_bar.position`                                                              | `"right"`                        | file only (Desktop)                  |
+| `appearance.file_bar.position`                                                              | `"right"`                        | File Bar / Placement (Desktop)       |
 | `terminal.new_cwd`                                                                          | unset (no override)              | file only                            |
 | `terminal.copy_on_select`                                                                   | `false`                          | Terminal / Input                     |
 | `terminal.macos_option_as_alt`                                                              | `"off"`                          | Terminal / Input (Desktop)           |
@@ -1579,10 +1583,9 @@ every key's purpose, allowed values and default.
 [automatic updates](../../proposals/platform/automatic-updates.md#phases) slice 1, the release
 whose builds run automatic updates.
 
-The File Bar's keys stay out of the reference while releases withhold the File Bar, and none of
-them reaches the page before the behavior it governs
-([File Bar settings](../../apps/web/docs/file-bar.md#settings)). Only a window that offers
-the File Bar reads them; the Server and the TUI never do.
+None of the File Bar's keys reaches the page before the behavior it governs
+([File Bar settings](../../apps/web/docs/file-bar.md#settings)). Only a window that offers the File
+Bar reads them; the Server and the TUI never do.
 
 The old `[ui]` names are gone without migration or aliases: `[ui]` is one unknown key. The keys
 that carry a `UserSettingsField` and the launch profiles parse into `UserSettings::values`, the

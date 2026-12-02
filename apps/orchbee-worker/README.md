@@ -535,8 +535,8 @@ is the only owner and reaper of this generation's one `orchbee-files` process, w
 starts for the File Bar. Both actions are fenced to this Worker ID and generation. A start ends a
 process the Worker still holds first, since the Server asks for one only when it holds no link, so
 a generation never runs two. It then opens the cohort's `<stem>-files` and checks it against the
-digest the cohort declares; a release cohort declares none and a Worker started with explicit
-endpoints has no cohort, so both answer `Missing`. The program gets `--local-endpoint <endpoint>`
+digest the cohort's `file-bar.json` declares; a cohort without that sidecar or that file, and a
+Worker started with explicit endpoints, which has no cohort, answer `Missing`. The program gets `--local-endpoint <endpoint>`
 and the token line on standard input, never among the arguments, which other processes of the user
 can read, and the environment a terminal launch starts from: on macOS a new terminal's login
 `PATH`, because a Worker that launchd started lacks the person's tools, such as a Homebrew `git`.

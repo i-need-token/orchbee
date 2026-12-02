@@ -458,12 +458,13 @@ evidence, limits, and rollback contract live in
 `pnpm desktop` builds shared dependencies and Web resources, runs the Web development server, and
 supervises one Electron process:
 
-- At start it builds the checkout's native cohort (`orchbee`, Server, Worker, and Terminal Host)
-  with the checkout's development stem compiled in on every platform, and stages it once per
-  distinct build under `target/desktop-development`, reusing an identical staged cohort. The running
-  development Session stays when the new `cohort.json` names the same Server, Worker, and Terminal
-  Host as the cohort that started it, because the rebuilt Client joins it by protocol fingerprint;
-  otherwise that cohort stops it first, which ends its terminals. Each Session's marker beside the
+- At start it builds the checkout's native cohort (`orchbee`, Server, Worker, Terminal Host, and the
+  File Bar's process with its rg) with the checkout's development stem compiled in on every
+  platform, and stages it once per distinct build under `target/desktop-development`, reusing an
+  identical staged cohort. The running development Session stays when the new `cohort.json` and
+  `file-bar.json` name the same Server, Worker, Terminal Host, and File Bar process as the cohort
+  that started it, because the rebuilt Client joins it by protocol fingerprint; otherwise that
+  cohort stops it first, which ends its terminals. Each Session's marker beside the
   cohorts records the cohort that started it, the cohort whose Client the latest run used, and the
   Server's process ID that `session list` reported, so cleanup removes only cohorts no running
   Session can be using, and nothing while `session list` cannot answer. Native sources are not
@@ -604,8 +605,8 @@ silicon runs no unsigned code, and the packager's renames break Electron's own s
 [release workflow](../../docs/RELEASING.md) seals the assembled release bundle with Developer ID
 before notarization. Application signing keeps the cohort sealed as resources: the package command
 compares every bundled cohort file with the staged cohort by SHA-256 after signing, checks the four
-programs against `cohort.json`, and checks a signed release directory against its `release.json`,
-and stops on any difference.
+programs against `cohort.json` and the File Bar's two against `file-bar.json`, and checks a signed
+release directory against its `release.json`, and stops on any difference.
 
 All three package commands write beneath their profile-specific directory in `apps/desktop/out/`.
 They do not perform Developer ID signing, notarization, publication, or update distribution; the

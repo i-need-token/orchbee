@@ -7,7 +7,7 @@ fn seconds(value: u64) -> Duration {
 
 /// A lifecycle whose process is ready on link 1 since `now`.
 fn ready(now: Instant) -> Lifecycle {
-    let mut lifecycle = Lifecycle::new(false);
+    let mut lifecycle = Lifecycle::new();
     assert_eq!(lifecycle.demand(now), Demand::Queue);
     assert_eq!(lifecycle.step(now, true), Step::Start);
     assert!(lifecycle.started(now, 1));
@@ -17,7 +17,7 @@ fn ready(now: Instant) -> Lifecycle {
 #[test]
 fn a_demand_starts_the_process_and_later_calls_route() {
     let start = Instant::now();
-    let mut lifecycle = Lifecycle::new(false);
+    let mut lifecycle = Lifecycle::new();
     assert_eq!(lifecycle.step(start, false), Step::Wait(None));
     assert_eq!(lifecycle.demand(start), Demand::Queue);
     assert_eq!(lifecycle.step(start, true), Step::Start);
@@ -124,7 +124,7 @@ fn crashes_more_than_ten_minutes_apart_never_give_up() {
 #[test]
 fn a_failed_start_counts_as_a_crash_except_a_build_mismatch_or_a_missing_worker() {
     let start = Instant::now();
-    let mut lifecycle = Lifecycle::new(false);
+    let mut lifecycle = Lifecycle::new();
     assert_eq!(lifecycle.step(start, true), Step::Start);
     assert_eq!(
         lifecycle.start_failed(start, StartFailure::NoWorker),
@@ -188,7 +188,7 @@ fn a_stopped_session_refuses_calls_and_drains_a_start_that_finishes_after_it() {
     let mut lifecycle = ready(start);
     assert_eq!(lifecycle.stop(), Some(1));
     assert_eq!(lifecycle.demand(start), Demand::Refuse(Refusal::Stopping));
-    let mut starting = Lifecycle::new(false);
+    let mut starting = Lifecycle::new();
     assert_eq!(starting.step(start, true), Step::Start);
     assert_eq!(starting.stop(), None);
     assert!(!starting.started(start, 1));
@@ -196,16 +196,6 @@ fn a_stopped_session_refuses_calls_and_drains_a_start_that_finishes_after_it() {
         starting.start_failed(start, StartFailure::Crashed),
         Refusal::Stopping
     );
-}
-
-#[test]
-fn a_release_build_never_starts_the_process() {
-    let start = Instant::now();
-    let mut lifecycle = Lifecycle::new(true);
-    assert_eq!(lifecycle.demand(start), Demand::Refuse(Refusal::Withheld));
-    assert_eq!(lifecycle.step(start, true), Step::Wait(None));
-    assert_eq!(lifecycle.stop(), None);
-    assert_eq!(lifecycle.demand(start), Demand::Refuse(Refusal::Withheld));
 }
 
 #[test]

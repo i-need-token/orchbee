@@ -17,11 +17,13 @@ use super::{
 use crate::{
     cli_text::CliText,
     localization::Locale,
-    release_store::{ReleaseStore, open_release_file, version_directory_parts},
+    release_store::{
+        ReleaseStore, mark_release_program, open_release_file, version_directory_parts,
+    },
 };
 use orchbee_local_runtime::{
-    EnvironmentKind, VersionHeld, automatic_updates_live, compare_product_versions, complete_move,
-    environment_kind, held_versions,
+    Cohort, EnvironmentKind, VersionHeld, automatic_updates_live, compare_product_versions,
+    complete_move, environment_kind, held_versions,
 };
 use orchbee_release_records::{Entry, Pointer};
 use sha2::{Digest, Sha256};
@@ -175,9 +177,25 @@ pub(crate) fn run(no_path: bool, allow_downgrade: bool, locale: Locale) -> Outpu
             .parent()
             .and_then(version_directory_parts)
             .ok_or(Error::NotReleaseDirectory)?;
-        let release = own_release(executable.parent().ok_or(Error::Internal)?)?;
+        let directory = executable.parent().ok_or(Error::Internal)?;
+        let release = own_release(directory)?;
         if release.version != name || release.version != env!("CARGO_PKG_VERSION") {
             return Err(Error::NotReleaseDirectory);
+        }
+        // An updater up to 0.1.0-beta.26 makes only the four cohort programs executable, so this
+        // marks the File Bar's two. Only the File Bar needs them, so a failure here fails nothing
+        // else.
+        for program in [
+            Cohort::files_file_name(),
+            Cohort::ripgrep_file_name().to_owned(),
+        ] {
+            if release
+                .files
+                .iter()
+                .any(|artifact| artifact.path == program)
+            {
+                let _ignored = mark_release_program(directory, &program);
+            }
         }
         let entry = Entry {
             product: release.version,

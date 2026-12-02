@@ -436,9 +436,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Blank space between Workspace rows.",
     ),
-    // The File Bar's keys, here and in the `explorer` and `git` tables, which keep VS Code's names. They
-    // stay out of the reference while releases withhold the File Bar. Each joins the settings page
-    // once its feature ships; the page lists them only in a window that offers the File Bar.
+    // The File Bar's keys, here and in the `explorer` and `git` tables, which keep VS Code's names.
+    // The settings page lists them only in a window that offers the File Bar.
     key(
         "appearance.file_bar.position",
         V::Choice(&["right", "left"]),
@@ -448,8 +447,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Docking side of the File Bar: right or left of the terminal area.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "terminal.new_cwd",
         V::Text {
@@ -926,8 +924,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer asks before it deletes files and folders.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "explorer.confirm_drag_and_drop",
         V::Boolean,
@@ -937,8 +934,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer asks before it moves files and folders by drag and drop.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "explorer.confirm_paste_native",
         V::Boolean,
@@ -948,8 +944,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer asks before it pastes files copied outside Orchbee.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "explorer.auto_open_dropped_file",
         V::Boolean,
@@ -959,8 +954,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer opens a file dropped on it from outside Orchbee.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "explorer.exclude_git_ignore",
         V::Boolean,
@@ -970,8 +964,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer hides what the .gitignore files it shows ignore.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "explorer.enable_undo",
         V::Boolean,
@@ -981,8 +974,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer undoes and redoes its file and folder operations.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "explorer.confirm_undo",
         V::Choice(&["verbose", "default", "light"]),
@@ -992,8 +984,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer asks before it undoes an operation: every one, destructive ones, or only a creation.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "git.open_repository_in_parent_folders",
         V::Choice(&["always", "never", "prompt"]),
@@ -1003,8 +994,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git repositories in a parent folder of a Workspace's directory: always opened, never, or after asking.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "git.enable_smart_commit",
         V::Boolean,
@@ -1014,8 +1004,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git commits every change when nothing is staged.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "git.suggest_smart_commit",
         V::Boolean,
@@ -1025,8 +1014,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git suggests smart commit when a commit finds nothing staged.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "git.confirm_sync",
         V::Boolean,
@@ -1036,8 +1024,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git asks before it syncs a branch with its remote.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "git.autofetch",
         V::Boolean,
@@ -1047,8 +1034,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git fetches each repository's remotes periodically.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "git.ignore_limit_warning",
         V::Boolean,
@@ -1058,8 +1044,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git stays quiet about a repository with too many changes.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "git.ignore_missing_git_warning",
         V::Boolean,
@@ -1069,8 +1054,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git missing from the machine raises no warning.",
     )
     .page()
-    .clients(DESKTOP)
-    .unreferenced(),
+    .clients(DESKTOP),
     key(
         "update.channel",
         V::Choice(&["stable", "preview"]),

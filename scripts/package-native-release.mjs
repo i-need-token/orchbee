@@ -258,11 +258,10 @@ export function packageRelease(
 		size,
 	}));
 	const manifest = JSON.parse(readFileSync(path.join(cohort, 'cohort.json'), 'utf8'));
-	const filesDeclared = Object.hasOwn(manifest.artifacts ?? {}, 'orchbee-files');
 	if (
 		manifest.schemaVersion !== 1 ||
 		Object.keys(manifest).length !== 2 ||
-		Object.keys(manifest.artifacts ?? {}).length !== (filesDeclared ? 6 : 5)
+		Object.keys(manifest.artifacts ?? {}).length !== 5
 	)
 		throw new Error('Invalid native cohort manifest');
 	const windows = platform.startsWith('windows-');
@@ -281,21 +280,27 @@ export function packageRelease(
 		if (!file) throw new Error(`Missing ${stem}${suffix}${executable}`);
 		if (file.sha256 !== manifest.artifacts[peer]) throw new Error('Cohort binary digest mismatch');
 	}
-	// A test cohort carries the File Bar's process, which belongs to no component; a release cohort
-	// omits it until the File Bar ships.
+	// The File Bar's process and the rg it searches with belong to no component; `file-bar.json`
+	// declares them, so `cohort.json` keeps the five members an updater up to 0.1.0-beta.26 admits.
+	const fileBar = JSON.parse(readFileSync(path.join(cohort, 'file-bar.json'), 'utf8'));
+	if (
+		fileBar.schemaVersion !== 1 ||
+		Object.keys(fileBar).length !== 2 ||
+		Object.keys(fileBar.artifacts ?? {}).length !== 2
+	)
+		throw new Error('Invalid file-bar.json');
 	const filesProcess = files.find((entry) => entry.path === `${stem}-files${executable}`);
-	if (stem === 'orchbee' && (filesDeclared || filesProcess !== undefined))
-		throw new Error('A release cohort carries no orchbee-files');
-	if (filesProcess?.sha256 !== manifest.artifacts['orchbee-files'])
+	if (filesProcess === undefined || filesProcess.sha256 !== fileBar.artifacts['orchbee-files'])
 		throw new Error('Cohort orchbee-files digest mismatch');
-	// rg travels with the File Bar's process, with the notices of what it carries, as pinned.
 	const ripgrep = files.find((entry) => entry.path === ripgrepFileName(platform));
+	if (ripgrep === undefined || ripgrep.sha256 !== fileBar.artifacts.rg)
+		throw new Error('Cohort rg digest mismatch');
+	// rg is the pinned program, with the notices of what it carries; the macOS release signs it,
+	// which changes its bytes, after checking it against the pin.
 	const ripgrepNotices = files.find((entry) => entry.path === RIPGREP_NOTICES.path);
 	if (
-		filesProcess === undefined
-			? ripgrep !== undefined || ripgrepNotices !== undefined
-			: ripgrep?.sha256 !== ripgrepDigest(platform) ||
-				ripgrepNotices?.sha256 !== RIPGREP_NOTICES.sha256
+		(!platform.startsWith('macos-') && ripgrep.sha256 !== ripgrepDigest(platform)) ||
+		ripgrepNotices?.sha256 !== RIPGREP_NOTICES.sha256
 	)
 		throw new Error('Cohort rg does not match apps/orchbee-files/ripgrep.json');
 	// Staging writes the notices of the third-party software the programs contain.

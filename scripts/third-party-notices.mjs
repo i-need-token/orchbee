@@ -40,10 +40,8 @@ const PLATFORMS = new Map([
 	['Linux', 'linux'],
 ]);
 const PLATFORM_NAMES = new Map([...PLATFORMS].map(([name, token]) => [token, name]));
-// One `Carried by` value: a distribution, optionally narrowed to one platform and to the
-// development and test builds, which alone carry the File Bar's process and rg.
-const CARRIER =
-	/^(native programs|Desktop application|website)(?: on (Windows|macOS|Linux))?( in development and test builds)?$/u;
+// One `Carried by` value: a distribution, optionally narrowed to one platform.
+const CARRIER = /^(native programs|Desktop application|website)(?: on (Windows|macOS|Linux))?$/u;
 // The file names a package keeps its license, notice and copyright texts under.
 const LICENSE_FILE =
 	/^(?:licen[cs]e|copying|copyright|notice|unlicense)|third[-_.]?party[-_.]?notices/iu;
@@ -159,14 +157,13 @@ function parseSection(root, { name, lines }, problems) {
 			problems.push(
 				`${where} is carried by "${value.trim()}"; write \`native programs\`, \`Desktop ` +
 					'application` or `website`, optionally followed by ` on Windows`, ` on macOS` or ` on ' +
-					'Linux` and by ` in development and test builds`',
+					'Linux`',
 			);
 			continue;
 		}
 		carriers.push({
 			distribution: { 'native programs': 'programs', 'Desktop application': 'window' }[match[1]],
 			platform: PLATFORMS.get(match[2]),
-			development: match[3] !== undefined,
 		});
 	}
 	const licenseText = fields.find((field) => field.key.startsWith('License text'));
@@ -208,12 +205,11 @@ function parseSection(root, { name, lines }, problems) {
 	};
 }
 
-function carries(section, distribution, platform, development) {
+function carries(section, distribution, platform) {
 	return section.carriers.some(
 		(carrier) =>
 			carrier.distribution === distribution &&
-			(carrier.platform === undefined || carrier.platform === platform) &&
-			(!carrier.development || development),
+			(carrier.platform === undefined || carrier.platform === platform),
 	);
 }
 
@@ -677,8 +673,8 @@ function componentParts(sections, notices) {
 /**
  * Writes `THIRD_PARTY_NOTICES.txt` and the Rust standard library's notices into the cohort
  * `destination`, for the workspace packages `packages` built for the Rust `target`, by default the
- * host's, on `platform` (`windows`, `macos` or `linux`). `development` adds what only development
- * and test builds carry. Returns the paths it wrote, relative to `destination`.
+ * host's, on `platform` (`windows`, `macos` or `linux`). Returns the paths it wrote, relative to
+ * `destination`.
  */
 export function writeProgramNotices({
 	root = repositoryRoot,
@@ -686,12 +682,9 @@ export function writeProgramNotices({
 	target = hostTarget(),
 	packages,
 	platform,
-	development,
 }) {
 	if (!PLATFORM_NAMES.has(platform)) throw new Error(`Unknown notices platform ${platform}`);
-	const sections = readInventory(root).filter((section) =>
-		carries(section, 'programs', platform, development),
-	);
+	const sections = readInventory(root).filter((section) => carries(section, 'programs', platform));
 	const crates = cargoPackages(root, target, packages);
 	const problems = [];
 	const described = packageTexts(crates.packages, 'crate', readLicenseTexts(root), problems);
@@ -706,11 +699,10 @@ export function writeProgramNotices({
 		[
 			`Platform: ${PLATFORM_NAMES.get(platform)} (${target})`,
 			'This file accompanies the native programs of Orchbee: the orchbee command and its ' +
-				'Server, Worker and Terminal Host, their launchers' +
-				(development ? ", and the File Bar's process and rg of a development or test build" : '') +
-				". It reproduces Orchbee's license and the notices and license texts of the third-party " +
-				'software these programs contain. licenses/rust-standard-library.html, beside it, holds ' +
-				'the notices of the Rust standard library.',
+				"Server, Worker and Terminal Host, their launchers, and the File Bar's process and the " +
+				"rg it searches with. It reproduces Orchbee's license and the notices and license texts " +
+				'of the third-party software these programs contain. licenses/rust-standard-library.html, ' +
+				'beside it, holds the notices of the Rust standard library.',
 		],
 		[
 			orchbeeLicense(root),
@@ -755,9 +747,7 @@ export function writeProgramNotices({
  */
 function writeWindowNotices({ root = repositoryRoot, destination, platform }) {
 	if (!PLATFORM_NAMES.has(platform)) throw new Error(`Unknown notices platform ${platform}`);
-	const sections = readInventory(root).filter((section) =>
-		carries(section, 'window', platform, false),
-	);
+	const sections = readInventory(root).filter((section) => carries(section, 'window', platform));
 	const npm = npmPackages(root, ['@orchbee/web...', '@orchbee/desktop...']);
 	const problems = [];
 	const described = packageTexts(npm.packages, 'npm', readLicenseTexts(root), problems);

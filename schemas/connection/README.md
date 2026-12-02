@@ -222,8 +222,9 @@ dropped. The first automatic-update release, 0.1.0-beta.14, sealed the first lis
 - The list holds the valid, boundary, invalid, admission, and sequence fixtures of this directory
   and of [`schemas/machine`](../machine/README.md#authority), the codec fixtures of
   [`schemas/terminal`](../terminal/README.md#fixtures-and-maintenance), and the wire conformance
-  corpora of [`schemas/client-server`](../client-server/README.md) and the Workbench protocol
-  under [`schemas/workbench`](../workbench/README.md).
+  corpora of [`schemas/client-server`](../client-server/README.md), the Workbench protocol under
+  [`schemas/workbench`](../workbench/README.md) and the File Bar under
+  [`schemas/files`](../files/README.md).
 - A fixture file that only a new capability or extension serves, such as `host-handover.json`,
   `dispatch-progress.json`, or a group of the [Keeper contract](../keeper/README.md#freezing),
   joins the list with the change that makes a Host offer or report it, and the next release seals

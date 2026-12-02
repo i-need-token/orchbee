@@ -11,9 +11,8 @@ toolchain runtimes it contains, with their license texts.
 
 [`scripts/third-party-notices.mjs`](scripts/third-party-notices.mjs) reads each section. Its
 `Carried by` item names `native programs`, `Desktop application` or `website`, each optionally
-narrowed by ` on Windows`, ` on macOS` or ` on Linux` and by ` in development and test builds`.
-Its license text is its quoted text and the files its `License text` item links, unless that item
-reads `none;` and the reason.
+narrowed by ` on Windows`, ` on macOS` or ` on Linux`. Its license text is its quoted text and the
+files its `License text` item links, unless that item reads `none;` and the reason.
 
 ## Ghostty VT
 
@@ -249,10 +248,10 @@ reads `none;` and the reason.
 - Copyright notice: Copyright (c) 2015 Andrew Gallant
 - Source: <https://github.com/BurntSushi/ripgrep>
 - Pinned revision: `3a612f88b805e14aef45bfa43e25a54abc6297fc` (ripgrep 15.0.0)
-- Package: `@vscode/ripgrep-universal@1.18.0`, whose prebuilt `rg` programs are carried unmodified
+- Package: `@vscode/ripgrep-universal@1.18.0`, whose prebuilt `rg` programs are carried
+  unmodified apart from the code signature Orchbee gives the macOS ones
 - License: MIT, chosen from the Unlicense or MIT
-- Use in Orchbee: the search program of the File Bar's process, which development and test builds
-  carry beside it
+- Use in Orchbee: the search program of the File Bar's process, carried beside it
 - Included components: PCRE2 10.46, under BSD-3-Clause with the PCRE2 exception; in the Linux
   programs, jemalloc 5.3.0, under BSD-2-Clause; and the Rust crates `aho-corasick`, `anyhow`,
   `bstr`, `cfg-if`, `crossbeam-deque`, `crossbeam-epoch`, `crossbeam-utils`, `encoding_rs`,
@@ -261,7 +260,7 @@ reads `none;` and the reason.
   `termcolor`, `textwrap` and `walkdir`, with `winapi-util`, `windows-link` and `windows-sys` on
   Windows and `tikv-jemallocator` and `tikv-jemalloc-sys` on Linux, each under MIT except `ryu`,
   under BSL-1.0, and the WHATWG data in `encoding_rs`, under BSD-3-Clause
-- Carried by: native programs in development and test builds
+- Carried by: native programs
 - License text: [`ripgrep-notices.txt`](apps/orchbee-files/licenses/ripgrep-notices.txt), which
   also travels beside `rg` and holds each component's version, license and full license text
 

@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { macDiskImageName, writeMacDiskImage } from '../apps/desktop/scripts/mac-disk-image.mjs';
 import { releaseFiles } from './package-native-release.mjs';
+import { ripgrepDigest } from './ripgrep.mjs';
 
 const security = '/usr/bin/security';
 const codesign = '/usr/bin/codesign';
@@ -28,6 +29,8 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
 const submissionFile = 'notary-submission-id';
 const peers = ['orchbee', 'orchbee-server', 'orchbee-worker', 'orchbee-terminal-host'];
 const programs = [...peers, 'orchbee-desktop-launcher'];
+// The File Bar's process and the rg it searches with, which `file-bar.json` declares.
+const fileBarPrograms = ['orchbee-files', 'rg'];
 const machOMagic = new Set([
 	0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca,
 ]);
@@ -155,8 +158,16 @@ async function signNative(cohort, platform) {
 			throw new Error(`The staged native cohort does not match ${peer}`);
 	if (!files.has(programs.at(-1)))
 		throw new Error('The staged native cohort has no desktop launcher');
+	const fileBarPath = path.join(cohort, 'file-bar.json');
+	const fileBar = JSON.parse(readFileSync(fileBarPath, 'utf8'));
+	for (const program of fileBarPrograms)
+		if (!files.has(program) || files.get(program) !== fileBar.artifacts?.[program])
+			throw new Error(`The staged native cohort does not match ${program}`);
+	// Signing changes rg's bytes, so this is the last point where they are the pinned ones.
+	if (files.get('rg') !== ripgrepDigest(platform))
+		throw new Error('The staged rg is not the program apps/orchbee-files/ripgrep.json pins');
 	await withDeveloperIdentity((sign) => {
-		for (const program of programs) {
+		for (const program of [...programs, ...fileBarPrograms]) {
 			const filename = path.join(cohort, program);
 			chmodSync(filename, 0o755);
 			execFileSync('/usr/bin/lipo', [
@@ -171,6 +182,8 @@ async function signNative(cohort, platform) {
 	const signed = new Map(releaseFiles(cohort).map((file) => [file.path, file.sha256]));
 	for (const peer of peers) manifest.artifacts[peer] = signed.get(peer);
 	writeFileSync(manifestPath, JSON.stringify(manifest) + '\n');
+	for (const program of fileBarPrograms) fileBar.artifacts[program] = signed.get(program);
+	writeFileSync(fileBarPath, JSON.stringify(fileBar) + '\n');
 }
 
 function isMachO(filename) {

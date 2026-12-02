@@ -24,10 +24,9 @@ hold `files-json.ts`, which applies the JSON rules, and `files-contract.ts`, whi
 the JSON of the operations they send. Bindings are independent implementations of this contract
 and consume the corpora unchanged.
 
-The contract is frozen when its batch is released; until then, a change edits the schema, the
-corpora and every binding together. Each batch's release adds its corpora to the connection
-registry's [frozen fixtures](../connection/README.md#frozen-fixtures). After it, additions arrive
-under new capability names and released records never change.
+The contract is frozen: its corpora are among the connection registry's
+[frozen fixtures](../connection/README.md#frozen-fixtures), which the first release that offers the
+File Bar seals. Additions arrive under new capability names, and released records never change.
 
 ## Records
 

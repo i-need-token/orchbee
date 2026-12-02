@@ -4,52 +4,70 @@ import { keepDevelopmentSession, keepsDevelopmentSession } from '../development-
 
 const digest = (digit: string): string => digit.repeat(64);
 
-/** A staged `cohort.json`, as the staging script writes it. */
-function manifest(overrides: Record<string, string> = {}) {
+/** A staged cohort's `cohort.json` and `file-bar.json`, as the staging script writes them. */
+function cohort(overrides: Record<string, string> = {}) {
+	const { 'orchbee-files': files = digest('6'), rg = digest('7'), ...manifest } = overrides;
 	return {
-		artifacts: {
-			orchbee: digest('1'),
-			'orchbee-server': digest('2'),
-			'orchbee-worker': digest('3'),
-			'orchbee-terminal-host': digest('4'),
-			'agent-observation-adapters': digest('5'),
-			...overrides,
+		fileBar: { artifacts: { 'orchbee-files': files, rg }, schemaVersion: 1 },
+		manifest: {
+			artifacts: {
+				orchbee: digest('1'),
+				'orchbee-server': digest('2'),
+				'orchbee-worker': digest('3'),
+				'orchbee-terminal-host': digest('4'),
+				'agent-observation-adapters': digest('5'),
+				...manifest,
+			},
+			schemaVersion: 1,
 		},
-		schemaVersion: 1,
 	};
 }
 
 describe('keepsDevelopmentSession', () => {
-	it('keeps the Session when only the Client or the Capsule changed', () => {
-		expect(keepsDevelopmentSession(manifest(), manifest())).toBe(true);
+	it('keeps the Session when only the Client, the Capsule or rg changed', () => {
+		expect(keepsDevelopmentSession(cohort(), cohort())).toBe(true);
 		expect(
 			keepsDevelopmentSession(
-				manifest(),
-				manifest({ orchbee: digest('a'), 'agent-observation-adapters': digest('b') }),
+				cohort(),
+				cohort({
+					orchbee: digest('a'),
+					'agent-observation-adapters': digest('b'),
+					rg: digest('c'),
+				}),
 			),
 		).toBe(true);
 	});
 
-	it('stops the Session when its Server, Worker, or Terminal Host changed', () => {
-		for (const role of ['orchbee-server', 'orchbee-worker', 'orchbee-terminal-host']) {
-			expect(keepsDevelopmentSession(manifest(), manifest({ [role]: digest('f') }))).toBe(false);
+	it('stops the Session when its Server, Worker, Terminal Host or File Bar process changed', () => {
+		for (const role of [
+			'orchbee-server',
+			'orchbee-worker',
+			'orchbee-terminal-host',
+			'orchbee-files',
+		]) {
+			expect(keepsDevelopmentSession(cohort(), cohort({ [role]: digest('f') }))).toBe(false);
 		}
 	});
 
-	it('stops the Session when either manifest cannot be read', () => {
+	it('stops the Session when either cohort cannot be read', () => {
 		const unreadable: unknown[] = [
 			undefined,
 			null,
-			{ ...manifest(), schemaVersion: 2 },
+			{ ...cohort(), manifest: { ...cohort().manifest, schemaVersion: 2 } },
+			{ manifest: cohort().manifest },
 			{
-				artifacts: { 'orchbee-server': digest('2'), 'orchbee-worker': digest('3') },
-				schemaVersion: 1,
+				...cohort(),
+				manifest: {
+					artifacts: { 'orchbee-server': digest('2'), 'orchbee-worker': digest('3') },
+					schemaVersion: 1,
+				},
 			},
-			manifest({ 'orchbee-server': 'not a digest' }),
+			cohort({ 'orchbee-server': 'not a digest' }),
+			cohort({ 'orchbee-files': 'not a digest' }),
 		];
 		for (const other of unreadable) {
-			expect(keepsDevelopmentSession(other, manifest())).toBe(false);
-			expect(keepsDevelopmentSession(manifest(), other)).toBe(false);
+			expect(keepsDevelopmentSession(other, cohort())).toBe(false);
+			expect(keepsDevelopmentSession(cohort(), other)).toBe(false);
 		}
 	});
 });

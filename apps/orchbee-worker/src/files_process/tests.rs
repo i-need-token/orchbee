@@ -33,7 +33,7 @@ const SIBLING: &[u8] =
     b"#!/bin/sh\nread -r token\nprintf '%s %s\\n' \"$1\" \"$token\" > \"$2\"\nexec sleep 30\n";
 
 /// A cohort folder with the four artifacts and, when given, the `orchbee-files` digest its
-/// manifest declares and the file's bytes, none when empty.
+/// `file-bar.json` declares and the file's bytes, none when empty.
 struct Fixture(PathBuf);
 
 impl Fixture {
@@ -70,7 +70,15 @@ impl Fixture {
                 fs::write(&file, bytes).unwrap();
                 private(&file, 0o700);
             }
-            entries.push(format!("\"orchbee-files\":\"{declared}\""));
+            let sidecar = path.join("file-bar.json");
+            fs::write(
+                &sidecar,
+                format!(
+                    "{{\"schemaVersion\":1,\"artifacts\":{{\"orchbee-files\":\"{declared}\",\"rg\":\"{FIXTURE_SHA256}\"}}}}"
+                ),
+            )
+            .unwrap();
+            private(&sidecar, 0o600);
         }
         let manifest = path.join("cohort.json");
         fs::write(
@@ -159,11 +167,13 @@ fn start_runs_only_the_sibling_its_cohort_declares_and_holds_one_process() {
         fs::read(PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join(r"System32\cmd.exe"))
             .unwrap();
     let tampered = Fixture::new(Some((&program, FIXTURE_SHA256)));
+    let malformed = Fixture::new(Some((&program, "not-a-digest")));
     let verified = Fixture::new(Some((&program, &sha256(&program))));
-    let (absent_cohort, missing_cohort, tampered_cohort, verified_cohort) = (
+    let (absent_cohort, missing_cohort, tampered_cohort, malformed_cohort, verified_cohort) = (
         absent.cohort(),
         missing_file.cohort(),
         tampered.cohort(),
+        malformed.cohort(),
         verified.cohort(),
     );
     let target = verified.endpoint();
@@ -189,6 +199,7 @@ fn start_runs_only_the_sibling_its_cohort_declares_and_holds_one_process() {
         (Some(&absent_cohort), Start::Missing),
         (Some(&missing_cohort), Start::Missing),
         (Some(&tampered_cohort), Start::Unverified),
+        (Some(&malformed_cohort), Start::Unverified),
     ] {
         let refused = FilesProcess::new(cohort);
         assert_eq!(

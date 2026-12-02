@@ -78,29 +78,25 @@ pub const CONFIGURED_COMMAND_SOURCE_EXITED: &str = "configured-command-source-ex
 /// The `client-server` capability before a Client may open File Bar streams, whose OBFB records
 /// carry the operations `schemas/files` states, and a Server may answer them. It requires
 /// `stream-outcome-unknown`, with which a Server closes a File Bar mutation whose outcome it cannot
-/// report, so an answer without that name never lists it. The File Bar is unfinished, so a build
-/// for the release environment neither offers nor lists it.
+/// report, so an answer without that name never lists it.
 pub const FILES: &str = "files";
 
 /// The `client-server` capability before a Client may send the File Bar's editing operations,
 /// which `schemas/files` states beside the `files` ones: writes, file operations, delete and undo,
 /// clipboard sources, import, export and the Save As picker. It requires `files`, so an answer
-/// without that name never lists it. The File Bar is unfinished, so a build for the release
-/// environment neither offers nor lists it.
+/// without that name never lists it.
 pub const FILES_EDIT: &str = "files-edit";
 
 /// The `client-server` capability before a Client may send the File Bar's search operations, which
 /// `schemas/files` states beside the `files` ones: text search, Quick Open's file lists, and the
 /// typed paths and picked files of Quick Open. It requires `files`, so an answer without that name
-/// never lists it. The File Bar is unfinished, so a build for the release environment neither
-/// offers nor lists it.
+/// never lists it.
 pub const FILES_SEARCH: &str = "files-search";
 
 /// The `client-server` capability before a Client may send the File Bar's history operations,
 /// which `schemas/files` states beside the `files` ones: Local History, and the Git history,
 /// blame, branch, merge, rebase, cherry-pick, stash, tag and remote operations. It requires
-/// `files`, so an answer without that name never lists it. The File Bar is unfinished, so a build
-/// for the release environment neither offers nor lists it.
+/// `files`, so an answer without that name never lists it.
 pub const FILES_HISTORY: &str = "files-history";
 
 /// The `client-server` capability before a Server may refuse a terminal create with
@@ -311,18 +307,13 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`FILES`], [`FILES_EDIT`], [`FILES_HISTORY`], [`FILES_SEARCH`], [`INSTALL`],
-    /// [`MACHINE_DISCONNECTED`], [`NODE`] and [`TERMINAL_RUNTIME_MACHINES`] in the release
-    /// environment, whose File Bar, remote installation and remote nodes are unfinished.
+    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`NODE`] and [`TERMINAL_RUNTIME_MACHINES`] in
+    /// the release environment, whose remote installation and remote nodes are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
         if environment.is_release() {
             capabilities
-                .without(FILES)
-                .without(FILES_EDIT)
-                .without(FILES_HISTORY)
-                .without(FILES_SEARCH)
                 .without(INSTALL)
                 .without(MACHINE_DISCONNECTED)
                 .without(NODE)

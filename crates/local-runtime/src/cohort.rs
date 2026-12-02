@@ -8,8 +8,10 @@ use std::{
     time::Instant,
 };
 
+mod file_bar;
 mod filesystem;
 mod record;
+pub use file_bar::FileBarDigests;
 use filesystem::open_file;
 
 const MANIFEST_LIMIT: u64 = 16 * 1024;
@@ -100,18 +102,16 @@ pub struct Cohort {
     identity: String,
     artifact_hashes: [String; 4],
     observation_adapters: ObservationAdaptersSidecar,
-    /// The digest the manifest declares for `orchbee-files`, which only development and test
-    /// cohorts carry.
-    files: Option<String>,
 }
 
 /// Why the cohort's `orchbee-files` cannot be started.
 #[derive(Debug)]
 pub enum FilesExecutableError {
-    /// The manifest declares no `orchbee-files`, or the cohort holds no such file.
+    /// The cohort holds no `file-bar.json` or no `orchbee-files`.
     Missing,
-    /// The file is not one only this user or root can change, differs from the declared digest,
-    /// or could not be read before the deadline.
+    /// The sidecar or the file is not one only this user or root can change, the sidecar is not a
+    /// valid one, the file differs from the digest it declares, or either could not be read before
+    /// the deadline.
     Unverified(io::Error),
 }
 
@@ -161,9 +161,6 @@ struct Artifacts {
     host: String,
     #[serde(rename = "agent-observation-adapters")]
     observation_adapters: String,
-    /// Optional, so a release manifest, which lists no `orchbee-files`, keeps its shape.
-    #[serde(rename = "orchbee-files", default)]
-    files: Option<String>,
 }
 impl Artifacts {
     fn hash(&self, artifact: CohortArtifact) -> &str {
@@ -257,13 +254,7 @@ impl Cohort {
             return Err(incompatible().into());
         }
         let manifest: Manifest = serde_json::from_slice(&encoded).map_err(|_| invalid())?;
-        if !declared_hash(&manifest.artifacts.observation_adapters)
-            || manifest
-                .artifacts
-                .files
-                .as_deref()
-                .is_some_and(|hash| !declared_hash(hash))
-        {
+        if !declared_hash(&manifest.artifacts.observation_adapters) {
             return Err(invalid().into());
         }
         let mut files = Vec::with_capacity(ARTIFACTS.len());
@@ -322,7 +313,6 @@ impl Cohort {
                 directory: directory.join(OBSERVATION_ADAPTERS),
                 declared_payload_sha256: manifest.artifacts.observation_adapters,
             },
-            files: manifest.artifacts.files,
         })
     }
     pub fn identity(&self) -> &str {
@@ -347,38 +337,38 @@ impl Cohort {
         &self.observation_adapters
     }
 
-    /// The file name of the cohort's optional `orchbee-files` in this build's environment.
+    /// The file name of the cohort's `orchbee-files` in this build's environment.
     #[must_use]
     pub fn files_file_name() -> String {
         filesystem::files_file_name()
     }
 
-    /// The file name of the rg a development or test cohort carries beside `orchbee-files`.
+    /// The file name of the rg the cohort carries beside `orchbee-files`.
     #[must_use]
     pub fn ripgrep_file_name() -> &'static str {
         if cfg!(windows) { "rg.exe" } else { "rg" }
     }
 
     /// The cohort's `orchbee-files`, opened as the cohort's own executables are and hashed against
-    /// the digest the manifest declares, so a start runs only the program this cohort shipped.
-    /// Admission never checks it: a release cohort carries none, and a damaged one fails only the
-    /// File Bar.
+    /// the digest its `file-bar.json` declares, so a start runs only the program this cohort
+    /// shipped. Admission checks neither, so a damaged one fails only the File Bar.
     ///
     /// # Errors
     ///
-    /// [`FilesExecutableError::Missing`] when the manifest declares none or no such file exists,
-    /// and [`FilesExecutableError::Unverified`] for any other failure.
+    /// [`FilesExecutableError::Missing`] when the cohort holds no sidecar or no such file, and
+    /// [`FilesExecutableError::Unverified`] for any other failure.
     pub fn verified_files_executable(
         &self,
         deadline: Instant,
     ) -> Result<PathBuf, FilesExecutableError> {
-        let declared = self.files.as_deref().ok_or(FilesExecutableError::Missing)?;
-        let name = filesystem::files_file_name();
-        let path = self.directory.join(&name);
         let unverified = |error: io::Error| match error.kind() {
             io::ErrorKind::NotFound => FilesExecutableError::Missing,
             _ => FilesExecutableError::Unverified(error),
         };
+        let digests = FileBarDigests::read(&self.directory).map_err(unverified)?;
+        let declared = digests.files_sha256();
+        let name = filesystem::files_file_name();
+        let path = self.directory.join(&name);
         let descriptor = filesystem::open_directory(&self.directory).map_err(unverified)?;
         let mut file = open_file(&descriptor, &name, true, &path).map_err(unverified)?;
         let mut hash = Sha256::new();

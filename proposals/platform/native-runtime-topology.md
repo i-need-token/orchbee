@@ -174,8 +174,8 @@ one-shot ingress helper, not a long-running logical authority or a terminal depe
 The first four executable roles form the terminal-capable baseline. A full Agent-capable
 distribution also recognizes `orchbee-agent-bridge`; it is installed as a versioned Capsule asset
 and is not resident when unused. `orchbee-files` serves the File Bar: the Worker starts it beside
-itself when the Server asks, and it connects back to that Server alone. Development and test
-cohorts carry it; a release cohort omits it until the File Bar ships.
+itself when the Server asks, and it connects back to that Server alone. Every cohort carries it,
+with the rg it searches with.
 
 The proposed installed layout keeps one user-facing name:
 

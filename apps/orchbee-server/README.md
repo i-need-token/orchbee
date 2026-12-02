@@ -3,9 +3,9 @@
 The private Rust Server of every Session. It owns the Workbench navigation authority and projection
 kernel, local Human Client and Client Connection admission, the Server-Worker process spine and its
 OBCN carrier, and the terminal coordinator. The emitted executable is named `orchbee-server`. Every
-release cohort ships it beside `orchbee`, `orchbee-worker` and `orchbee-terminal-host`, and the
-Desktop package bundles the same cohort, checking each file against `cohort.json`
-(`apps/desktop/scripts/package.mjs`). It participates in the root Cargo verification gate.
+release cohort ships it beside `orchbee`, `orchbee-worker`, `orchbee-terminal-host` and
+`orchbee-files`, and the Desktop package bundles the same cohort, checking each program against
+`cohort.json` or `file-bar.json` (`apps/desktop/scripts/package.mjs`). It participates in the root Cargo verification gate.
 
 ## Semantic events
 
@@ -1582,9 +1582,8 @@ The File Bar's file and Git effects run in one `orchbee-files` process per Sessi
 Server has the serving Worker start on the first File Bar call
 ([Worker](../orchbee-worker/README.md#orchbee-files-process)). `file_bar::FileBar`, owned by
 `LocalTerminalService`, starts with a managed Session before its Client listener opens and stops
-with its background jobs. The File Bar is unfinished: a build for the release environment neither
-offers nor lists the `files`, `files-edit`, `files-history` and `files-search` capabilities and
-never starts the process, and an unmanaged Server lists none of them.
+with its background jobs. An unmanaged Server lists none of the `files`, `files-edit`,
+`files-history` and `files-search` capabilities.
 
 Each start binds a one-shot endpoint in the runtime directory, a pipe on Windows and a `0600`
 socket on macOS and Linux, and draws a fresh 256-bit token that reaches the process only through

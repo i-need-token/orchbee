@@ -278,9 +278,8 @@ function main() {
 		process.platform === 'darwin' || process.platform === 'linux'
 			? 'orchbee-desktop-launcher'
 			: undefined;
-	// A development or test cohort also carries the File Bar's process, which the Worker starts
-	// against the digest `cohort.json` declares; a release cohort omits it until the File Bar ships.
-	const filesProcess = artifactStem === 'orchbee' ? undefined : 'orchbee-files';
+	// The File Bar's process, which the Worker starts against the digest `file-bar.json` declares.
+	const filesProcess = 'orchbee-files';
 	const macosTarget = MACOS_TARGETS.get(selected['--platform'] ?? '');
 	const linuxTarget = LINUX_TARGETS.get(selected['--platform'] ?? '');
 	if (linuxTarget !== undefined && linuxTarget.arch !== process.arch)
@@ -314,8 +313,9 @@ function main() {
 				'orchbee-server',
 				'-p',
 				'orchbee-worker',
+				'-p',
+				filesProcess,
 				...(windowLauncher === undefined ? [] : ['-p', windowLauncher]),
-				...(filesProcess === undefined ? [] : ['-p', filesProcess]),
 				...(cross === undefined ? [] : ['--target', cross.rust]),
 			],
 			false,
@@ -355,36 +355,35 @@ function main() {
 			runCommand('chmod', ['700', path.posix.join(output, stagedName)]);
 			hashes[artifact] = createHash('sha256').update(readFileSync(staged)).digest('hex');
 		}
-		let filesDigest;
-		if (filesProcess !== undefined) {
-			const stagedName = `${artifactStem}-files`;
-			const staged = path.join(destination, stagedName);
-			copyFileSync(
-				accessible(path.posix.join(target, built, filesProcess)),
-				staged,
-				constants.COPYFILE_EXCL,
-			);
-			runCommand('chmod', ['700', path.posix.join(output, stagedName)]);
-			filesDigest = createHash('sha256').update(readFileSync(staged)).digest('hex');
-			// The rg the File Bar's process searches with, and the notices of what rg carries.
-			execFileSync(
-				process.execPath,
-				[
-					path.join(root, 'scripts', 'ripgrep.mjs'),
-					'--platform',
-					ripgrepPlatform,
-					'--output',
-					destination,
-				],
-				{ cwd: root, stdio: 'inherit' },
-			);
-			runCommand('chmod', ['700', path.posix.join(output, 'rg')]);
-			runCommand('chmod', [
-				'700',
-				path.posix.join(output, path.posix.dirname(RIPGREP_NOTICES.path)),
-			]);
-			runCommand('chmod', ['600', path.posix.join(output, RIPGREP_NOTICES.path)]);
-		}
+		const filesName = `${artifactStem}-files`;
+		const filesStaged = path.join(destination, filesName);
+		copyFileSync(
+			accessible(path.posix.join(target, built, filesProcess)),
+			filesStaged,
+			constants.COPYFILE_EXCL,
+		);
+		runCommand('chmod', ['700', path.posix.join(output, filesName)]);
+		// The rg the File Bar's process searches with, and the notices of what rg carries.
+		execFileSync(
+			process.execPath,
+			[
+				path.join(root, 'scripts', 'ripgrep.mjs'),
+				'--platform',
+				ripgrepPlatform,
+				'--output',
+				destination,
+			],
+			{ cwd: root, stdio: 'inherit' },
+		);
+		runCommand('chmod', ['700', path.posix.join(output, 'rg')]);
+		runCommand('chmod', ['700', path.posix.join(output, path.posix.dirname(RIPGREP_NOTICES.path))]);
+		runCommand('chmod', ['600', path.posix.join(output, RIPGREP_NOTICES.path)]);
+		const fileBar = {
+			[filesProcess]: createHash('sha256').update(readFileSync(filesStaged)).digest('hex'),
+			rg: createHash('sha256')
+				.update(readFileSync(path.join(destination, 'rg')))
+				.digest('hex'),
+		};
 		if (windowLauncher !== undefined) {
 			// No cohort role, so `cohort.json` does not list it; the release manifest inventories it.
 			const stagedName = `${artifactStem}-desktop-launcher`;
@@ -426,16 +425,19 @@ function main() {
 				'orchbee',
 				'orchbee-server',
 				'orchbee-worker',
+				filesProcess,
 				...(windowLauncher === undefined ? [] : [windowLauncher]),
-				...(filesProcess === undefined ? [] : [filesProcess]),
 			],
 			platform: process.platform === 'darwin' ? 'macos' : 'linux',
-			development: filesProcess !== undefined,
 		});
 		runCommand('chmod', ['700', path.posix.join(output, path.posix.dirname(RUST_LIBRARY_NOTICES))]);
 		for (const file of notices) runCommand('chmod', ['600', path.posix.join(output, file)]);
-		// The optional member follows the five required ones.
-		if (filesDigest !== undefined) hashes[filesProcess] = filesDigest;
+		writeFileSync(
+			path.join(destination, 'file-bar.json'),
+			JSON.stringify({ schemaVersion: 1, artifacts: fileBar }) + '\n',
+			{ flag: 'wx', mode: 0o600 },
+		);
+		runCommand('chmod', ['600', path.posix.join(output, 'file-bar.json')]);
 		writeFileSync(
 			path.join(destination, 'cohort.json'),
 			JSON.stringify({ schemaVersion: 1, artifacts: hashes }) + '\n',

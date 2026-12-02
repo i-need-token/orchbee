@@ -46,7 +46,7 @@ test('a distributed component without a license text stops packaging, naming it'
 			'## Silent',
 			'',
 			'- License: MIT',
-			'- Carried by: native programs in development and test builds',
+			'- Carried by: native programs',
 			'',
 			'## Unlinked',
 			'',

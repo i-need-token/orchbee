@@ -415,8 +415,8 @@ function byPath(left, right) {
 
 /**
  * Proves the signed application's cohort is the staged one, byte for byte, and that its programs and
- * files still match `cohort.json` and a signed release directory's `release.json`, which the
- * handshake and `orchbee install` check.
+ * files still match `cohort.json`, `file-bar.json` and a signed release directory's `release.json`,
+ * which the handshake, the File Bar and `orchbee install` check.
  */
 async function verifyBundledCohort(directory, stagedFiles) {
 	const bundled = await cohortFileDigests(directory);
@@ -436,22 +436,20 @@ async function verifyBundledCohort(directory, stagedFiles) {
 			throw new Error(`The bundled ${role} does not match cohort.json.`);
 		}
 	}
-	// A development or test cohort carries the File Bar's process; a release cohort never does.
-	const filesDigest = cohortManifest?.artifacts?.['orchbee-files'];
-	const filesProcess = bundled.find((entry) => entry.path === `${cohortEnvironmentStem}-files`);
-	if (
-		profileId === 'release'
-			? filesDigest !== undefined || filesProcess !== undefined
-			: filesProcess === undefined || filesProcess.sha256 !== filesDigest
-	) {
-		throw new Error('The bundled orchbee-files does not match cohort.json.');
+	// The File Bar's process and the rg it searches with. Staging checked rg and its notices against
+	// their pins, and the release signing declared the rg it signed.
+	const fileBar = JSON.parse(await readFile(path.join(directory, 'file-bar.json'), 'utf8'));
+	for (const [role, name] of [
+		['orchbee-files', `${cohortEnvironmentStem}-files`],
+		['rg', 'rg'],
+	]) {
+		const file = bundled.find((entry) => entry.path === name);
+		if (file === undefined || file.sha256 !== fileBar?.artifacts?.[role]) {
+			throw new Error(`The bundled ${role} does not match file-bar.json.`);
+		}
 	}
-	// Staging checked rg and its notices against their pins; they travel with orchbee-files.
-	const ripgrep = bundled.filter(
-		(entry) => entry.path === 'rg' || entry.path === 'licenses/ripgrep-notices.txt',
-	);
-	if (ripgrep.length !== (filesProcess === undefined ? 0 : 2)) {
-		throw new Error('The bundled rg does not travel with orchbee-files.');
+	if (!bundled.some((entry) => entry.path === 'licenses/ripgrep-notices.txt')) {
+		throw new Error('The bundled rg travels without its notices.');
 	}
 	if (!signsReleaseDirectory) return;
 	const releaseManifest = JSON.parse(await readFile(path.join(directory, 'release.json'), 'utf8'));

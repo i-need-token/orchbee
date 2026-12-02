@@ -30,7 +30,7 @@ pub(super) const COMPLETION_HELPER: CrossBuildName = CrossBuildName {
 };
 
 /// The cohort's programs, which a stage makes executable where the system asks that of a program,
-/// as it does the `orchbee-files` and rg a test release carries.
+/// as it does the File Bar's `orchbee-files` and rg beside them.
 const PROGRAMS: [CohortArtifact; 4] = [
     CohortArtifact::Client,
     CohortArtifact::Server,

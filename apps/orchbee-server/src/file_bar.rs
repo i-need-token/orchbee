@@ -77,11 +77,6 @@ impl Call {
 
     fn refuse(&self, refusal: Refusal) {
         let reason = match refusal {
-            Refusal::Withheld => {
-                return self
-                    .mailbox
-                    .close(self.stream, StreamCloseReason::Unsupported, false);
-            }
             Refusal::Stopping => {
                 return self
                     .mailbox
@@ -140,7 +135,7 @@ impl FileBar {
             runtime_directory,
             host,
             state: Mutex::new(State {
-                lifecycle: Lifecycle::new(orchbee_local_runtime::is_release()),
+                lifecycle: Lifecycle::new(),
                 pending: VecDeque::new(),
                 flushing: HashSet::new(),
                 cancelled: HashSet::new(),

@@ -398,6 +398,12 @@ pub(crate) fn open_release_file(directory: &Path, relative: &str) -> io::Result<
     open_listed_file(directory, relative, PathGrammar::Release)
 }
 
+/// Makes the program at `relative` in the published release `directory` executable, where the
+/// system asks that of a program, as a stage makes the programs it creates.
+pub(crate) fn mark_release_program(directory: &Path, relative: &str) -> io::Result<()> {
+    platform::mark_executable(&open_release_file(directory, relative)?)
+}
+
 /// Pins ancestors while opening a private listed file at a path of `grammar` without following
 /// links.
 pub(crate) fn open_listed_file(

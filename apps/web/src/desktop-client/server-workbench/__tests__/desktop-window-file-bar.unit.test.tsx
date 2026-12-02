@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { ActionRuntime, type ActionScope } from '@orchbee/actions';
-import type { DesktopServerConnectionBootstrap } from '@orchbee/desktop-client-protocol';
 import { OrchbeeI18nProvider } from '@orchbee/i18n';
 import { TooltipProvider } from '@orchbee/ui/components';
 import * as React from 'react';
@@ -26,9 +25,6 @@ import {
 	snapshotWorkspace,
 	workbenchSnapshot,
 } from '../../../__tests__/server-workbench-snapshot';
-import { offersFileBar } from '../offersFileBar';
-
-type Distribution = DesktopServerConnectionBootstrap['distribution'];
 
 const FILE_BAR_ACTION_PREFIX = 'workbench.file-bar.';
 
@@ -40,10 +36,10 @@ const FILE_BAR_ACTION_PREFIX = 'workbench.file-bar.';
 const FILE_BAR_LOAD_TIMEOUT = 20_000;
 
 /**
- * The window the Desktop composition root builds for a distribution, down to the Workbench, with
- * the storage reads, Actions and file sessions it makes observable. Workspace 1 of two is active.
+ * The window the Desktop composition root builds, down to the Workbench, with the Actions and file
+ * sessions it makes observable. Workspace 1 of two is active.
  */
-async function composeWindow(distribution: Distribution) {
+async function composeWindow() {
 	class TestResizeObserver {
 		public disconnect(): void {}
 		public observe(_target: Element): void {}
@@ -54,19 +50,13 @@ async function composeWindow(distribution: Distribution) {
 		configurable: true,
 		value: true,
 	});
-	const storageReads: string[] = [];
-	const storage = {
-		getItem: (key: string) => {
-			storageReads.push(key);
-			return null;
-		},
-		setItem: () => undefined,
-	};
+	const storage = { getItem: () => null, setItem: () => undefined };
 	// As the composition root does, the File Bar's host and its shortcut rules load before anything
 	// lists or shows it.
-	const [fileBarHost, scopedShortcutRules] = offersFileBar(distribution)
-		? await Promise.all([loadWorkbenchFileBarHost(), loadKeyboardShortcutScopedRules()])
-		: [undefined, undefined];
+	const [fileBarHost, scopedShortcutRules] = await Promise.all([
+		loadWorkbenchFileBarHost(),
+		loadKeyboardShortcutScopedRules(),
+	]);
 	const actionRuntime = new ActionRuntime();
 	const createScope = vi.spyOn(actionRuntime, 'createScope');
 	const fileSessions = new MemoryFileSessionPort();
@@ -86,10 +76,7 @@ async function composeWindow(distribution: Distribution) {
 	});
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
 		platform: 'standard',
-		scopedShortcuts:
-			fileBarHost === undefined || scopedShortcutRules === undefined
-				? undefined
-				: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
+		scopedShortcuts: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
 		storage,
 	});
 	const applicationLocaleController = new ApplicationLocaleController({
@@ -168,55 +155,35 @@ async function composeWindow(distribution: Distribution) {
 		fileSessions,
 		openSettings,
 		projectWorkspaceRuntime,
-		storageReads,
 		toggleFileBar,
 	};
 }
 
 // Each test renders the whole window, and one of them waits for the File Bar's chunk as well.
 describe('the Desktop window composition', { timeout: FILE_BAR_LOAD_TIMEOUT + 10_000 }, () => {
-	it('offers no File Bar in a release', async () => {
-		const composed = await composeWindow('release');
-		const settingsCategories = await composed.openSettings();
-
-		expect(settingsCategories).toContain('general');
-		expect(settingsCategories).not.toContain('file-bar');
+	it('offers the File Bar and loads its views when it first shows', async () => {
+		const composed = await composeWindow();
+		expect(composed.fileBarActions().map((action) => action.descriptor.id)).toContain(
+			'workbench.file-bar.toggle',
+		);
+		// It starts hidden, so nothing of it renders and no file session starts until a person shows
+		// it.
 		expect(composed.container.querySelector('[data-slot="file-bar"]')).toBeNull();
-		expect(composed.fileBarActions()).toEqual([]);
 		expect(composed.fileSessions.openWorkspaces()).toEqual([]);
-		expect(
-			composed.storageReads.filter(
-				(key) => key.startsWith('orchbee:file-bar:') || key.startsWith('orchbee:file-overlay:'),
-			),
-		).toEqual([]);
+
+		await composed.toggleFileBar();
+
+		const fileBar = composed.container.querySelector('aside[data-slot="file-bar"]');
+		expect(fileBar?.getAttribute('aria-label')).toBe('File Bar');
+		await vi.waitFor(
+			() => expect(fileBar?.querySelector('[data-slot="file-bar-toggles-row"]')).not.toBeNull(),
+			{ timeout: FILE_BAR_LOAD_TIMEOUT },
+		);
+		expect(await composed.openSettings()).toContain('file-bar');
 	});
 
-	it.each(['development', 'test'] as const)(
-		'offers the File Bar in a %s build and loads its views when it first shows',
-		async (distribution) => {
-			const composed = await composeWindow(distribution);
-			expect(composed.fileBarActions().map((action) => action.descriptor.id)).toContain(
-				'workbench.file-bar.toggle',
-			);
-			// It starts hidden, so nothing of it renders and no file session starts until a person
-			// shows it.
-			expect(composed.container.querySelector('[data-slot="file-bar"]')).toBeNull();
-			expect(composed.fileSessions.openWorkspaces()).toEqual([]);
-
-			await composed.toggleFileBar();
-
-			const fileBar = composed.container.querySelector('aside[data-slot="file-bar"]');
-			expect(fileBar?.getAttribute('aria-label')).toBe('File Bar');
-			await vi.waitFor(
-				() => expect(fileBar?.querySelector('[data-slot="file-bar-toggles-row"]')).not.toBeNull(),
-				{ timeout: FILE_BAR_LOAD_TIMEOUT },
-			);
-			expect(await composed.openSettings()).toContain('file-bar');
-		},
-	);
-
 	it('holds the file session of the active Workspace once the File Bar has shown it, hidden or not', async () => {
-		const composed = await composeWindow('development');
+		const composed = await composeWindow();
 		await composed.toggleFileBar();
 		expect(composed.fileSessions.openWorkspaces()).toEqual([fixtureWorkspaceId(1)]);
 
