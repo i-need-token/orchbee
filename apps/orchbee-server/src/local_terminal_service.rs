@@ -217,6 +217,25 @@ impl LocalTerminalService {
         u32::try_from(coordinator.terminal_count()).unwrap_or(u32::MAX)
     }
 
+    /// The Session's terminals on each remote machine, saturating at `u32::MAX`, and whether that
+    /// machine's node serves them: false while the terminal-runtime state names the machine.
+    pub(crate) fn machine_terminals(
+        &self,
+    ) -> Vec<(orchbee_workbench_protocol::WorkbenchMachineId, u32, bool)> {
+        let counts = self
+            .coordinator
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .machine_terminal_counts();
+        counts
+            .into_iter()
+            .map(|(machine, count)| {
+                let reachable = self.terminal_runtime.machine(&machine).is_none();
+                (machine, u32::try_from(count).unwrap_or(u32::MAX), reachable)
+            })
+            .collect()
+    }
+
     /// At most `limit` of the Session's Agents, as the `query` reply lists them; none while the
     /// coordinator cannot say.
     pub(crate) fn session_agents(&self, limit: usize) -> Option<Vec<orchbee_server::SessionAgent>> {

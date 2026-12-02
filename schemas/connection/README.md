@@ -130,8 +130,12 @@ decoders only.
   and `completion`, as the panel Agent reads spell them; `workspace`; `tab`, the Tab's shown name;
   `panel`, the Panel's place in its Tab from 1; `child`, the terminal's place among its Panel's
   child terminals from 1, or null for the primary one; and `label`, the terminal's own label. The
-  four names carry at most 64 characters, a longer one ending in `…`. A reader that does not know
-  them ignores them.
+  four names carry at most 64 characters, a longer one ending in `…`. It also adds `machines`: at
+  most 64 objects in machine order, one for each machine other than this computer that runs
+  terminals of the Session, each with exactly `machine`, the machine's name as the Workbench names
+  it; `terminals`, how many of the terminals the Server's entry counts run there, from 1; and
+  `reachable`, false while that machine's remote node serves none of them, as the terminal-runtime
+  state names it. A reader that does not know them ignores them.
 
 ## Admission
 

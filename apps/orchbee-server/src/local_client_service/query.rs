@@ -36,6 +36,10 @@ const MOVES_STOPPED: &str = "moves-stopped";
 /// The extension that lists the Session's Agents, and how many it lists at most.
 const AGENTS: &str = "agents";
 const AGENT_ROWS: usize = 64;
+/// The extension that counts the Session's terminals on each remote machine, and how many
+/// machines it lists at most.
+const MACHINES: &str = "machines";
+const MACHINE_ROWS: usize = 64;
 
 /// Sends the `query-result` for the connection accepted at `accepted`; the caller closes the
 /// connection. `clients` is what each connected Client offered, and `keeps_terminals` whether this
@@ -65,7 +69,14 @@ pub(super) fn respond(
         .get()
         .and_then(|_| terminals.moves_stopped());
     let agents = terminals.session_agents(AGENT_ROWS);
-    let built = extensions(clients, programs, stopped, agents.as_deref()).and_then(|extensions| {
+    let machines = terminals.machine_terminals();
+    let facts = Facts {
+        programs,
+        stopped,
+        agents: agents.as_deref(),
+        machines: &machines,
+    };
+    let built = extensions(clients, &facts).and_then(|extensions| {
         result(
             identity,
             state,
@@ -85,16 +96,30 @@ pub(super) fn respond(
     }
 }
 
+/// What the reply's `extensions` say besides the Clients' offers.
+struct Facts<'facts> {
+    /// The count of background programs the Worker runs, when it gave one.
+    programs: Option<u32>,
+    /// The step and reason of the failed move that stopped the Worker's moves, when one did.
+    stopped: Option<(TerminalMoveToken, TerminalMoveToken)>,
+    /// The Session's Agents, when the coordinator listed them.
+    agents: Option<&'facts [SessionAgent]>,
+    /// The Session's terminals on each remote machine, and whether its node serves them.
+    machines: &'facts [(orchbee_workbench_protocol::WorkbenchMachineId, u32, bool)],
+}
+
 /// The reply's `extensions`: each connected Client's offer as `clients`, the count of background
 /// programs the Worker runs as `background-programs` when it gave one, the step and reason of the
-/// failed move that stopped its moves as `moves-stopped` when one did, and the Session's Agents as
-/// `agents` when the coordinator listed them.
-fn extensions(
-    clients: &[ClientOffer],
-    programs: Option<u32>,
-    stopped: Option<(TerminalMoveToken, TerminalMoveToken)>,
-    agents: Option<&[SessionAgent]>,
-) -> Result<Extensions, InvalidValue> {
+/// failed move that stopped its moves as `moves-stopped` when one did, the Session's Agents as
+/// `agents` when the coordinator listed them, and its terminals on each remote machine as
+/// `machines`.
+fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, InvalidValue> {
+    let Facts {
+        programs,
+        stopped,
+        agents,
+        machines,
+    } = *facts;
     let mut extensions = Extensions::new();
     let clients = clients
         .iter()
@@ -139,6 +164,18 @@ fn extensions(
             .collect::<Result<Vec<_>, InvalidValue>>()?;
         extensions.insert(CapabilityName::new(AGENTS)?, agents.into())?;
     }
+    let machines: Vec<_> = machines
+        .iter()
+        .take(MACHINE_ROWS)
+        .map(|(machine, terminals, reachable)| {
+            serde_json::json!({
+                "machine": machine.as_str(),
+                "terminals": terminals,
+                "reachable": reachable,
+            })
+        })
+        .collect();
+    extensions.insert(CapabilityName::new(MACHINES)?, machines.into())?;
     Ok(extensions)
 }
 

@@ -153,7 +153,7 @@ impl SessionCoordinator {
 
 /// The machine of each remote node the Session's Directories name, by the Worker id every Worker
 /// of that node connects with.
-fn node_machines(
+pub(super) fn node_machines(
     workbench: &WorkbenchAuthority,
 ) -> BTreeMap<orchbee_workbench_protocol::WorkerId, WorkbenchMachineId> {
     workbench

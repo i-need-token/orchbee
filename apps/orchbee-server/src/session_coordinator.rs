@@ -127,6 +127,32 @@ impl SessionCoordinator {
             .count()
     }
 
+    /// The terminals `terminal_count` counts that run on each remote machine, by the machine whose
+    /// node runs them; this computer's are not listed.
+    pub(crate) fn machine_terminal_counts(
+        &self,
+    ) -> std::collections::BTreeMap<orchbee_workbench_protocol::WorkbenchMachineId, usize> {
+        let mut counts = std::collections::BTreeMap::new();
+        let Some(workbench) = self.workbench.as_ref() else {
+            return counts;
+        };
+        let machines = recorded_bindings::node_machines(workbench);
+        for target in self
+            .terminals
+            .started_targets()
+            .filter(|target| self.target_lifecycle(*target) != TargetLifecycle::Disposed)
+        {
+            let worker = orchbee_workbench_protocol::WorkerId::parse(&format!(
+                "{:032x}",
+                u128::from_be_bytes(target.worker.worker_id.as_bytes())
+            ));
+            if let Some(machine) = worker.ok().and_then(|worker| machines.get(&worker)) {
+                *counts.entry(machine.clone()).or_insert(0) += 1;
+            }
+        }
+        counts
+    }
+
     /// At most `limit` of the Session's Agents, as a `query` reply lists them; none without a
     /// Workbench or while its terminals' generations cannot be read.
     pub(crate) fn session_agents(&self, limit: usize) -> Option<Vec<orchbee_server::SessionAgent>> {
