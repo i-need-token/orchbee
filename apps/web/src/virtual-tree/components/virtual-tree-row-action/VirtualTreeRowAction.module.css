@@ -15,13 +15,17 @@
 	cursor: default;
 }
 
-.action:hover {
+.action:hover:not([aria-disabled]) {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-icon-primary);
 }
 
-.action:active {
+.action:active:not([aria-disabled]) {
 	background: var(--ob-sys-color-surface-pressed);
+}
+
+.action[aria-disabled] {
+	color: var(--ob-sys-color-icon-disabled);
 }
 
 .action:focus-visible {

@@ -7,6 +7,7 @@ import * as React from 'react';
 
 import { FILE_OVERLAY_ACTION_IDS } from '../../../file-overlay';
 import type { FileRecordStorage } from '../../../file-session';
+import type { ViewSectionViews } from '../../../view-section';
 import type { ScmOpenTabInput } from '../../actions/openScmTab';
 import type { ScmGitCommands } from '../../actions/scmGitActions';
 import { useScmPathDecorations } from '../../hooks/useScmPathDecorations';
@@ -46,6 +47,8 @@ interface ScmGraphSectionProps {
 	readonly state: SourceControlState;
 	readonly storage: FileRecordStorage | undefined;
 	readonly treeReference: React.RefObject<HTMLDivElement | null>;
+	/** Source Control's sections, which the header's menu shows and hides. */
+	readonly views: ViewSectionViews;
 }
 
 /**
@@ -70,6 +73,7 @@ export function ScmGraphSection({
 	state: sourceControlState,
 	storage,
 	treeReference,
+	views,
 }: ScmGraphSectionProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const scope = React.useMemo(
@@ -126,6 +130,7 @@ export function ScmGraphSection({
 				)
 			}
 			toolsStay
+			views={views}
 			onFocus={onFocus}
 			onToggle={onToggle}
 		>

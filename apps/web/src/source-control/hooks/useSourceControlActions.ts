@@ -39,6 +39,8 @@ import { runWithSessionKept } from '../utils/runWithSessionKept';
 import { tellGitFailure } from '../utils/tellGitFailure';
 
 const SOURCE_CONTROL_ACTION_IDS = {
+	collapseAllRepositories: 'source-control.repositories.collapse-all',
+	expandAllRepositories: 'source-control.repositories.expand-all',
 	initializeRepository: 'source-control.repository.initialize',
 	manageUnsafeRepositories: 'source-control.unsafe-repositories.manage',
 	openParentRepositories: 'source-control.parent-repositories.open',
@@ -137,6 +139,23 @@ const REPOSITORY_SORT_ACTIONS = [
 	readonly title: MessageDescriptor;
 }[];
 
+const REPOSITORY_ROWS_ACTIONS = [
+	{
+		collapse: true,
+		id: SOURCE_CONTROL_ACTION_IDS.collapseAllRepositories,
+		title: sourceControlMessages.collapseAllRepositories,
+	},
+	{
+		collapse: false,
+		id: SOURCE_CONTROL_ACTION_IDS.expandAllRepositories,
+		title: sourceControlMessages.expandAllRepositories,
+	},
+] as const satisfies readonly {
+	readonly collapse: boolean;
+	readonly id: SourceControlActionId;
+	readonly title: MessageDescriptor;
+}[];
+
 const SELECTION_MODE_ACTIONS = [
 	{
 		id: SOURCE_CONTROL_ACTION_IDS.selectSingleRepository,
@@ -166,10 +185,14 @@ interface UseSourceControlActionsOptions {
 }
 
 /**
- * What the view's controls run: the welcome's buttons, the View & Sort submenu's rows and the last
- * row of Git's menus.
+ * What the view's controls run: the welcome's buttons, the Changes title's buttons, the View & Sort
+ * submenu's rows and the last row of Git's menus.
  */
 export interface SourceControlCommands {
+	/** Collapses the row of every repository Changes shows. */
+	readonly collapseAllRepositories: () => void;
+	/** Expands the row of every repository Changes shows. */
+	readonly expandAllRepositories: () => void;
 	/** Git's menus end with Show Git Output, resolved now. */
 	readonly gitOutput: () => SourceControlMenuGroup;
 	readonly initializeRepository: () => void;
@@ -203,7 +226,8 @@ function enabledWhen(condition: boolean, checked?: boolean): ActionAvailability 
 
 /**
  * Source Control's Actions while the view shows: VS Code's View & Sort commands, which include those
- * that choose and sort the repositories; the Git commands its welcome offers, Initialize Repository,
+ * that choose and sort the repositories; Collapse All Repositories and Expand All Repositories while
+ * Changes shows several; the Git commands its welcome offers, Initialize Repository,
  * Open Repositories In Parent Folders, Manage Unsafe Repositories and Reopen Closed Repositories; and
  * Show Git Output. A Git failure shows as an error card in VS Code's words.
  */
@@ -364,6 +388,31 @@ export function useSourceControlActions({
 					input: REPOSITORY_INPUT,
 					title: sourceControlMessages.toggleRepository,
 				}),
+			),
+			...REPOSITORY_ROWS_ACTIONS.map(({ collapse, id, title }) =>
+				typedRuntime.register(
+					scope,
+					defineAction({
+						category: SCM_VIEW_CATEGORY,
+						execution: EXECUTION,
+						getAvailability: () => enabledWhen((model?.state.visible.length ?? 0) > 1),
+						// VS Code leaves both out of its palette and offers them on the Changes title.
+						getDiscoveryAvailability: () => ({ kind: 'hidden' }),
+						handler: {
+							execute: (context) => {
+								if (model === null) return { kind: 'unsupported' };
+								context.markCommitted();
+								if (collapse) model.collapseRepositories();
+								else model.expandRepositories();
+								return { kind: 'completed' };
+							},
+						},
+						// VS Code parity: workbench.scm.action.collapseAllRepositories, expandAllRepositories.
+						id,
+						input: noActionInput,
+						title,
+					}),
+				),
 			),
 			typedRuntime.register(
 				scope,
@@ -562,6 +611,9 @@ export function useSourceControlActions({
 			return [{ kind: 'rows', rows: [submenu] }];
 		};
 		return {
+			collapseAllRepositories: () =>
+				run(SOURCE_CONTROL_ACTION_IDS.collapseAllRepositories, 'button'),
+			expandAllRepositories: () => run(SOURCE_CONTROL_ACTION_IDS.expandAllRepositories, 'button'),
 			gitOutput: () => ({
 				kind: 'rows',
 				rows: [

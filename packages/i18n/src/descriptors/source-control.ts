@@ -258,6 +258,10 @@ export const sourceControlMessages = defineMessages({
 		'sourceControl.actions.collapseAll',
 		'Group menu Action that collapses every folder of the group in tree view.',
 	),
+	collapseAllRepositories: message(
+		'sourceControl.actions.collapseAllRepositories',
+		'Changes title button that collapses the row of every repository it shows, as VS Code’s Collapse All Repositories.',
+	),
 	commitAll: message(
 		'sourceControl.actions.commitAll',
 		'Action that stages every change and commits, as VS Code’s Commit All.',
@@ -489,6 +493,10 @@ export const sourceControlMessages = defineMessages({
 	errorUnavailable: message(
 		'sourceControl.error.unavailable',
 		'Git failed because the machine’s file service is not running.',
+	),
+	expandAllRepositories: message(
+		'sourceControl.actions.expandAllRepositories',
+		'Changes title button that expands the row of every repository it shows, as VS Code’s Expand All Repositories.',
 	),
 	fetch: message('sourceControl.actions.fetch', 'Title of the Fetch Action.'),
 	fetchAll: message(

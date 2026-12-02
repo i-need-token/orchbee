@@ -70,6 +70,7 @@ const StoredViewStateSchema = z.strictObject({
 		graphSize: SectionSizeSchema.default(DEFAULT_SCM_SECTIONS_STATE.graphSize),
 		repositoriesCollapsed: z.boolean(),
 		repositoriesSize: SectionSizeSchema,
+		repositoriesVisible: z.boolean().default(DEFAULT_SCM_SECTIONS_STATE.repositoriesVisible),
 	}),
 	workspaces: z
 		.array(
@@ -256,7 +257,10 @@ export function writeSourceControlGraphState(
 	changeStored(storage, workspaceId, { graph });
 }
 
-/** The sections' collapsed states and the Repositories height, which every Workspace shares. */
+/**
+ * Whether the Repositories section shows, the sections' collapsed states and their dragged heights,
+ * which every Workspace shares, as VS Code keeps a view's visibility for the profile.
+ */
 export function readSourceControlSections(
 	storage: FileRecordStorage | undefined,
 ): ScmSectionsState {

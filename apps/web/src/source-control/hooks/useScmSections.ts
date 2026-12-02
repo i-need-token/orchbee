@@ -23,12 +23,15 @@ interface ScmSections {
 	readonly resize: ScmSectionsResize;
 	/** The sections' state, with the sizes a drag gives them while it lasts. */
 	readonly sections: ScmSectionsState;
+	/** Shows the Repositories section, or hides it. */
+	readonly showRepositories: (shown: boolean) => void;
 	readonly toggle: (section: 'changes' | 'graph' | 'repositories') => void;
 }
 
 /**
- * Which sections are collapsed and the heights of those that were dragged, which every Workspace
- * shares and the device remembers once the person changes them; a drag is saved when it ends.
+ * Whether the Repositories section shows, which sections are collapsed and the heights of those that
+ * were dragged, which every Workspace shares and the device remembers once the person changes them;
+ * a drag is saved when it ends.
  */
 export function useScmSections(storage: FileRecordStorage | undefined): ScmSections {
 	const [kept, setKept] = React.useState(() => readSourceControlSections(storage));
@@ -43,11 +46,14 @@ export function useScmSections(storage: FileRecordStorage | undefined): ScmSecti
 	});
 	const move = useMemoizedFn((sizes: Partial<ScmSectionSizes>) => setDragged(sizes));
 	const start = useMemoizedFn(() => setDragged(null));
+	const showRepositories = useMemoizedFn((repositoriesVisible: boolean) => {
+		commit({ ...kept, repositoriesVisible });
+	});
 	const toggle = useMemoizedFn((section: 'changes' | 'graph' | 'repositories') => {
 		const collapsed = `${section}Collapsed` as const;
 		commit({ ...kept, [collapsed]: !kept[collapsed] });
 	});
 	const resize = React.useMemo(() => ({ end, move, start }), [end, move, start]);
 	const sections = React.useMemo(() => ({ ...kept, ...dragged }), [dragged, kept]);
-	return { resize, sections, toggle };
+	return { resize, sections, showRepositories, toggle };
 }

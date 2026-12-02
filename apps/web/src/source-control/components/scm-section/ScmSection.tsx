@@ -2,7 +2,11 @@ import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import { ViewSectionHeader, type ViewSectionBadge } from '../../../view-section';
+import {
+	ViewSectionHeader,
+	type ViewSectionBadge,
+	type ViewSectionViews,
+} from '../../../view-section';
 import type { ScmTreeMenu } from '../../hooks/useScmTreeMenu';
 import { ScmContextMenuContent } from '../scm-context-menu-content/ScmContextMenuContent';
 import styles from './ScmSection.module.css';
@@ -24,9 +28,14 @@ interface ScmSectionProps {
 	readonly tools: ReactNode;
 	/** Whether the title's Actions show without the pointer or focus in the section. */
 	readonly toolsStay?: boolean | undefined;
+	/** Source Control's sections, which the header's menu shows and hides. */
+	readonly views: ViewSectionViews;
 }
 
-/** A section of Source Control: VS Code's pane header over a tree with the menu of its rows. */
+/**
+ * A section of Source Control: VS Code's pane header, whose menu shows and hides the sections, over
+ * a tree with the menu of its rows.
+ */
 export function ScmSection({
 	badge,
 	children,
@@ -38,6 +47,7 @@ export function ScmSection({
 	title,
 	tools,
 	toolsStay,
+	views,
 }: ScmSectionProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
@@ -54,6 +64,7 @@ export function ScmSection({
 				label={intl.formatMessage(sourceControlMessages.section, { name: title })}
 				title={title}
 				toolsStay={toolsStay}
+				views={views}
 			>
 				{tools}
 			</ViewSectionHeader>

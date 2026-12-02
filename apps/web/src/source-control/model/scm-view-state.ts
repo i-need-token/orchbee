@@ -81,6 +81,8 @@ export interface ScmSectionsState {
 	readonly repositoriesCollapsed: boolean;
 	/** The Repositories list's height the person dragged, in CSS pixels; null to fit its rows. */
 	readonly repositoriesSize: number | null;
+	/** Whether the Repositories section shows; VS Code hides its Repositories view until it is asked for. */
+	readonly repositoriesVisible: boolean;
 }
 
 export const DEFAULT_SCM_SECTIONS_STATE: ScmSectionsState = {
@@ -89,4 +91,5 @@ export const DEFAULT_SCM_SECTIONS_STATE: ScmSectionsState = {
 	graphSize: null,
 	repositoriesCollapsed: false,
 	repositoriesSize: null,
+	repositoriesVisible: false,
 };

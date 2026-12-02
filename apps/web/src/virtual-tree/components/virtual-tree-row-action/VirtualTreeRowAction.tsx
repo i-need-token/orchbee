@@ -10,6 +10,8 @@ import type { ReactNode } from 'react';
 import styles from './VirtualTreeRowAction.module.css';
 
 interface VirtualTreeRowActionProps {
+	/** Whether the button is held back, as VS Code's action item while its command cannot run. */
+	readonly disabled?: boolean | undefined;
 	readonly icon: ProductIconName;
 	/** The button's name and tooltip. */
 	readonly label: string;
@@ -26,6 +28,7 @@ interface VirtualTreeRowActionProps {
  * gone by then.
  */
 export function VirtualTreeRowAction({
+	disabled = false,
 	icon,
 	label,
 	onRun,
@@ -36,11 +39,12 @@ export function VirtualTreeRowAction({
 			<TooltipTrigger
 				render={
 					<button
+						aria-disabled={disabled ? true : undefined}
 						aria-label={label}
 						className={styles['action']}
 						tabIndex={0}
 						type='button'
-						onClick={onRun}
+						onClick={disabled ? undefined : onRun}
 						onMouseDown={(event) => event.preventDefault()}
 					/>
 				}

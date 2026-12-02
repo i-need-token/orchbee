@@ -291,8 +291,29 @@ export class SourceControlModel {
 		const input = this.input(repository);
 		if (input.height === height) return;
 		input.height = height;
-		const single = this.#state.visible.length === 1;
-		void this.changes.refresh(single ? null : this.#source.key({ kind: 'repository', repository }));
+		void this.changes.refresh(this.#repositoryKey(repository));
+	}
+
+	/** Whether the row of every repository Changes shows is collapsed. */
+	repositoriesCollapsed(): boolean {
+		return this.#state.visible.every(({ summary }) => {
+			const index = this.changes.indexOf(this.#repositoryKey(summary.repository));
+			return index >= 0 && this.changes.rowAt(index).collapsed;
+		});
+	}
+
+	/** Collapses the row of every repository Changes shows, VS Code's Collapse All Repositories. */
+	collapseRepositories(): void {
+		for (const { summary } of this.#state.visible) {
+			this.changes.collapse(this.#repositoryKey(summary.repository));
+		}
+	}
+
+	/** Expands the row of every repository Changes shows, VS Code's Expand All Repositories. */
+	expandRepositories(): void {
+		for (const { summary } of this.#state.visible) {
+			void this.changes.expand(this.#repositoryKey(summary.repository));
+		}
 	}
 
 	/** Records what this window starts or ends running in a repository. */
@@ -500,6 +521,10 @@ export class SourceControlModel {
 	#setRepositoriesView(repositoriesView: ScmRepositoriesViewState): void {
 		writeSourceControlRepositories(this.#storage, this.session.workspaceId, repositoriesView);
 		this.#showRepositories({ ...this.#state, repositoriesView });
+	}
+
+	#repositoryKey(repository: string): string {
+		return this.#source.key({ kind: 'repository', repository });
 	}
 
 	#snapshot(): ScmTreeSnapshot {

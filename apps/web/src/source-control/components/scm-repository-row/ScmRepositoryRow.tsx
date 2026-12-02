@@ -8,10 +8,31 @@ import {
 } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
+import { VirtualTreeRowAction } from '../../../virtual-tree';
 import type { ScmCheckoutItem, ScmSyncItem } from '../../model/scm-repository-row';
+import type { SourceControlMenuGroup } from '../../types/source-control-menu';
 import { scmSyncLabelText } from '../../utils/scmSyncLabelText';
 import { scmSyncTooltipText } from '../../utils/scmSyncTooltipText';
+import { ScmChangesMenu } from '../scm-changes-menu/ScmChangesMenu';
 import styles from './ScmRepositoryRow.module.css';
+
+/** One of a repository's title Actions: its name and what a press runs. */
+interface ScmRepositoryRowTool {
+	readonly label: string;
+	readonly run: () => void;
+}
+
+/**
+ * The repository's title Actions, which its row in Changes shows after its items, as VS Code's row
+ * shows Git's title menu for the repository: Commit, held back while it cannot run, Refresh, and the
+ * rest of the menu behind More Actions.
+ */
+export interface ScmRepositoryRowTools {
+	readonly commit: ScmRepositoryRowTool & { readonly disabled: boolean };
+	/** The More Actions menu's groups, resolved when it opens. */
+	readonly menu: () => readonly SourceControlMenuGroup[];
+	readonly refresh: ScmRepositoryRowTool;
+}
 
 interface ScmRepositoryRowProps {
 	readonly checkout: ScmCheckoutItem;
@@ -26,6 +47,8 @@ interface ScmRepositoryRowProps {
 	readonly onSync: ((action: 'publish' | 'sync') => void) | null;
 	readonly path: string;
 	readonly sync: ScmSyncItem | null;
+	/** The repository's title Actions, which its row in Changes shows; null in the Repositories list. */
+	readonly tools: ScmRepositoryRowTools | null;
 }
 
 function checkoutTooltip(intl: IntlShape, checkout: ScmCheckoutItem, offered: boolean): string {
@@ -58,7 +81,7 @@ interface ScmRepositoryItemProps {
 /**
  * One of the row's status items, VS Code's status bar commands drawn as row Actions. A click leaves
  * focus where it was, as on a row's other Actions, and an item keeps the focus it holds while the
- * change it started runs.
+ * change it started runs. Tab from the focused row reaches the first.
  */
 function ScmRepositoryItem({
 	disabled,
@@ -88,6 +111,7 @@ function ScmRepositoryItem({
 				aria-disabled={disabled ? true : undefined}
 				aria-label={tooltip ?? label ?? undefined}
 				className={styles['item']}
+				tabIndex={0}
 				type='button'
 				onClick={disabled ? undefined : onPress}
 				onMouseDown={(event) => event.preventDefault()}
@@ -108,7 +132,8 @@ function ScmRepositoryItem({
 
 /**
  * VS Code's repository row: the repository's icon and name, described when another shares it, then
- * its checkout and sync items, which show the branch with its marks and the commits to pull and push.
+ * its checkout and sync items, which show the branch with its marks and the commits to pull and push,
+ * and in Changes the repository's title Actions, which keep their room while the items give theirs.
  */
 export function ScmRepositoryRow({
 	checkout,
@@ -119,6 +144,7 @@ export function ScmRepositoryRow({
 	onSync,
 	path,
 	sync,
+	tools,
 }: ScmRepositoryRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const busy = checkout.activity !== 'none';
@@ -157,6 +183,22 @@ export function ScmRepositoryRow({
 									}
 						}
 					/>
+				)}
+				{tools === null ? null : (
+					<>
+						<VirtualTreeRowAction
+							disabled={tools.commit.disabled}
+							icon='check'
+							label={tools.commit.label}
+							onRun={tools.commit.run}
+						/>
+						<VirtualTreeRowAction
+							icon='refresh'
+							label={tools.refresh.label}
+							onRun={tools.refresh.run}
+						/>
+						<ScmChangesMenu groups={tools.menu} />
+					</>
 				)}
 			</span>
 		</span>

@@ -224,23 +224,21 @@ export interface ScmTreeSource extends VirtualTreeSource<string, ScmTreeItem> {
 
 /**
  * The Changes tree's source over whatever `snapshot` returns when the model asks, so the view
- * refreshes the model after changing it. One visible repository puts its rows at the top, as
- * VS Code does; several give each a row with its rows beneath. Rows below a group are a sorted
- * list or a compact folder tree. Every answer is at hand, so the rows change in the task that
+ * refreshes the model after changing it. Each visible repository has a row with its rows beneath,
+ * a single one too, as VS Code's do with `scm.alwaysShowRepositories`. Rows below a group are a
+ * sorted list or a compact folder tree. Every answer is at hand, so the rows change in the task that
  * refreshes them.
  */
 export function scmTreeSource(snapshot: () => ScmTreeSnapshot): ScmTreeSource {
 	const children = (item: ScmTreeItem): readonly ScmTreeItem[] => {
 		const { options, repositories } = snapshot();
 		switch (item.kind) {
-			case 'workspace': {
-				const [only] = repositories;
-				if (repositories.length === 1 && only !== undefined) return repositoryItems(only, true);
+			case 'workspace':
 				return repositories.map(({ repository }) => ({ kind: 'repository', repository }));
-			}
 			case 'repository': {
 				const repository = repositories.find((entry) => entry.repository === item.repository);
-				return repository === undefined ? [] : repositoryItems(repository, false);
+				if (repository === undefined) return [];
+				return repositoryItems(repository, repositories.length === 1);
 			}
 			case 'group':
 				return options.mode === 'list'

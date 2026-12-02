@@ -24,7 +24,7 @@ interface UseScmChangeRowRendererOptions {
 	readonly model: SourceControlModel | null;
 	/** Draws a repository's commit input or action button. */
 	readonly renderControl: (item: ScmControlItem) => React.ReactNode;
-	/** Draws a repository's row, which the Changes tree shows above its groups among several. */
+	/** Draws a repository's row, which the Changes tree shows above its input and groups. */
 	readonly renderRepository: (repository: string) => React.ReactNode;
 	readonly rowCommands: ScmRowCommands;
 	readonly state: SourceControlState | null;
@@ -38,8 +38,7 @@ type ScmChangeRowRenderer = (
 /**
  * Draws a Changes row from plain values: a group, a folder or a file, with the inline buttons VS
  * Code's Git gives it while it is hovered or focused, a repository's commit input and action button,
- * or its row among several. A button acts on the row, or on every selected row when the row is
- * selected.
+ * or its row. A button acts on the row, or on every selected row when the row is selected.
  */
 export function useScmChangeRowRenderer({
 	model,

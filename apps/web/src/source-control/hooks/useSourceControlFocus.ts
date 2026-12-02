@@ -17,6 +17,8 @@ interface UseSourceControlFocusOptions {
 }
 
 interface SourceControlFocusTracking {
+	/** Moves focus into Source Control, as a focus request does. */
+	readonly focus: () => void;
 	/** Records that focus entered the Changes section. */
 	readonly onChangesFocus: () => void;
 	/** Records that focus entered the Graph section. */
@@ -50,18 +52,13 @@ export function useSourceControlFocus({
 		}
 		return null;
 	});
-	React.useImperativeHandle(
-		reference,
-		() => ({
-			focus: () => {
-				if (lastReference.current === 'changes' && focusInput()) return;
-				const tree = firstTree();
-				pendingReference.current = tree === null;
-				(tree ?? rootReference.current)?.focus({ preventScroll: true });
-			},
-		}),
-		[firstTree, focusInput, rootReference],
-	);
+	const focus = useMemoizedFn(() => {
+		if (lastReference.current === 'changes' && focusInput()) return;
+		const tree = firstTree();
+		pendingReference.current = tree === null;
+		(tree ?? rootReference.current)?.focus({ preventScroll: true });
+	});
+	React.useImperativeHandle(reference, () => ({ focus }), [focus]);
 	React.useLayoutEffect(() => {
 		const root = rootReference.current;
 		const tree = firstTree();
@@ -71,6 +68,7 @@ export function useSourceControlFocus({
 	}, [firstTree, rootReference, treeShown]);
 	return React.useMemo(
 		() => ({
+			focus,
 			onChangesFocus: () => {
 				lastReference.current = 'changes';
 			},
@@ -81,6 +79,6 @@ export function useSourceControlFocus({
 				lastReference.current = 'repositories';
 			},
 		}),
-		[],
+		[focus],
 	);
 }

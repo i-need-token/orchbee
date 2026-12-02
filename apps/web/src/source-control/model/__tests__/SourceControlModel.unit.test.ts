@@ -66,6 +66,11 @@ function shownRows(model: SourceControlModel): readonly string[] {
 	return rows;
 }
 
+/** The rows of the repositories, without the rows that name them. */
+function repositoryContentRows(model: SourceControlModel): readonly string[] {
+	return shownRows(model).filter((row) => !row.startsWith('repository '));
+}
+
 /**
  * Source Control over a machine that answers when the test flushes it, and the revision of every
  * status read it starts.
@@ -179,7 +184,7 @@ describe('Source Control when the backend drops the summaries between two it sen
 
 		await vi.waitFor(() => {
 			port.flush();
-			expect(shownRows(model)).toEqual([
+			expect(repositoryContentRows(model)).toEqual([
 				'input',
 				'button',
 				'group workingTree',
@@ -201,12 +206,12 @@ describe('Source Control over a session another view follows', () => {
 		const rows = ['input', 'button', 'group workingTree', 'modified /w/one.ts'];
 		await vi.waitFor(() => {
 			port.flush();
-			expect(shownRows(model)).toEqual(rows);
+			expect(repositoryContentRows(model)).toEqual(rows);
 		});
 
 		const later = modelOf(session);
 
-		await vi.waitFor(() => expect(shownRows(later)).toEqual(rows));
+		await vi.waitFor(() => expect(repositoryContentRows(later)).toEqual(rows));
 		expect(reads).toEqual(['/w@1']);
 	});
 });
