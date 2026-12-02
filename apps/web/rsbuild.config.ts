@@ -37,7 +37,9 @@ const monacoCodiconPlugin: RsbuildPlugin = {
 };
 
 export default defineConfig(({ command }) => ({
-	...(command === 'dev' ? { dev: { hmr: false, liveReload: true } } : {}),
+	// Without hot updates a chunk compiled on its first import reaches the page only by a reload, so
+	// every chunk compiles up front and only a source change reloads the renderer.
+	...(command === 'dev' ? { dev: { hmr: false, lazyCompilation: false, liveReload: true } } : {}),
 	plugins: [
 		pluginReact(),
 		monacoCodiconPlugin,
