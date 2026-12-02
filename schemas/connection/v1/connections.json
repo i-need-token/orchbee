@@ -7,6 +7,7 @@
 				{ "name": "agent-completion-acknowledge", "addedIn": "0.1.0-beta.25" },
 				{ "name": "agent-confirmation", "addedIn": "0.1.0-beta.23" },
 				{ "name": "agent-input-area", "addedIn": "0.1.0" },
+				{ "name": "child-terminal-actions", "addedIn": "0.1.0-beta.27" },
 				{ "name": "compatibility-window", "addedIn": "0.1.0-beta.14" },
 				{ "name": "configured-command-source-exited", "addedIn": "0.1.0-beta.15" },
 				{ "name": "files", "addedIn": "0.1.0-beta.27" },
@@ -321,6 +322,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-client-view-conformance-v1.json",
 			"sha256": "69d31d923b077ab66f285610266a01869fa122c46b2a02e4fa4e3d264c103a93"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-command-child-terminal-actions-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-conformance-v1.json",

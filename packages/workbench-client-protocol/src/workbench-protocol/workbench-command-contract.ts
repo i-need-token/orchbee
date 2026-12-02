@@ -170,6 +170,7 @@ import {
 	WORKBENCH_MAXIMUM_ENCODED_PROJECTION_BYTES,
 	WORKBENCH_PROTOCOL_VERSION,
 	WorkbenchDeltaSchema,
+	WorkbenchAgentStartProviderSchema,
 	WorkbenchDirectoryIdSchema,
 	WorkbenchDirectoryPathSchema,
 	WorkbenchLabelSchema,
@@ -215,7 +216,13 @@ const WorkbenchTabIdSetSchema = z
 	.readonly();
 
 const WorkbenchPanelTerminalTargetSchema = z.discriminatedUnion('kind', [
-	z.strictObject({ kind: z.literal('child'), label: WorkbenchLabelSchema }).readonly(),
+	z
+		.strictObject({
+			kind: z.literal('child'),
+			label: WorkbenchLabelSchema,
+			agentStart: WorkbenchAgentStartProviderSchema.optional(),
+		})
+		.readonly(),
 	z
 		.strictObject({ kind: z.literal('unbound'), presentationId: TerminalPresentationIdSchema })
 		.readonly(),
@@ -245,7 +252,7 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 		)
 		.refine(
 			(value) => !value.options?.agentStart,
-			'An Agent start requires tab.create, panel.split or workspace.launch',
+			'A new child terminal carries its Agent start in its target',
 		)
 		.refine((value) => !value.options?.machine, ONLY_WORKSPACE_MACHINE)
 		.transform(normalizeWorkbenchTerminalLaunch)
@@ -578,12 +585,14 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			directory: z.enum(['saved', 'home']),
 		})
 		.readonly(),
+	/** Closes one Panel, or with `presentationId` only that child terminal of the Panel. */
 	z
 		.strictObject({
 			kind: z.literal('panel.close'),
 			terminalContextId: WorkbenchTerminalContextIdSchema,
 			tabId: WorkbenchTabIdSchema,
 			panelId: WorkbenchPanelIdSchema,
+			presentationId: TerminalPresentationIdSchema.optional(),
 		})
 		.readonly(),
 	z
@@ -592,6 +601,7 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			terminalContextId: WorkbenchTerminalContextIdSchema,
 			tabId: WorkbenchTabIdSchema,
 			panelId: WorkbenchPanelIdSchema,
+			presentationId: TerminalPresentationIdSchema.optional(),
 		})
 		.readonly(),
 	z

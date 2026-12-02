@@ -116,7 +116,7 @@ change the independently owned Project, Tab or Tab-group naming rules.
 
 The additive `workspace.close-if-idle {workspaceId}`, `project.dissolve-if-idle {projectId}`,
 `tab.close-if-idle {terminalContextId, tabId}` and `panel.close-if-idle {terminalContextId, tabId,
-panelId}` actions keep the ordinary command envelope and existing accepted receipts, with distinct
+panelId, presentationId?}` actions keep the ordinary command envelope and existing accepted receipts, with distinct
 full fingerprints. They accept no caller idle flag. Only Server-owned complete-scope admission can
 accept them; definite `rejected` reason `confirmation-required` has no effect and grants no
 automatic resubmission. Ordinary confirmed actions remain unchanged. The
@@ -357,7 +357,9 @@ Closed plugin invocation/log/get/cancel requests and replies use matched-cohort 
 
 Plugin Panel launch options may carry `pluginPanel: { pluginId, entrypointId }` on `tab.create` and `panel.split`. Both identities are bounded ASCII catalog names (120 bytes; entrypoint excludes dots). The selector is exclusive with executable/profile and rejected on Workspace or child-terminal creation. Empty and null optional selectors normalize away; legacy request serialization remains unchanged. Server resolution and protected execution environment belong to terminal admission, not this display-free selector.
 
-`AgentStartSelector` (`agentStart`) names one startable Agent by its exact canonical provider id from `StartableAgent`'s closed catalog on `tab.create`, `panel.split` and `workspace.launch`. It is exclusive with `pluginPanel` and rejected on `panel.create-terminal`; it combines with an explicit launch or profile, since a custom default profile travels as an explicit launch. The Server resolves the catalog command and any launch-time conversation id; the selector never carries command text.
+`AgentStartSelector` (`agentStart`) names one startable Agent by its exact canonical provider id from `StartableAgent`'s closed catalog on `tab.create`, `panel.split` and `workspace.launch`. It is exclusive with `pluginPanel` and rejected on an `unbound` target; it combines with an explicit launch or profile, since a custom default profile travels as an explicit launch. The Server resolves the catalog command and any launch-time conversation id; the selector never carries command text.
+
+The [child terminal capability](../../schemas/workbench/README.md#child-terminal-actions) extends creation and close.
 
 A Worktree Create intent may carry the same selector as optional `agentStart` for the first shell of the Workspace it launches; Open and Remove refuse it, explicit null is refused like the intent's other optional fields, and an absent field serializes exactly as before. The selector is part of the intent, so a Start replay with a different selector conflicts and a Resume launches with the original one. Both schemas copy the closed catalog, and a test holds each copy to `STARTABLE_AGENT_PROVIDER_IDS`.
 

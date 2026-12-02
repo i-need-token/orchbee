@@ -278,6 +278,7 @@ fn execute(
             terminal_context_id: job.context.clone(),
             tab_id: job.tab.clone(),
             panel_id: job.member.panel_id.clone(),
+            presentation_id: None,
         },
     }) else {
         return OverlayResult::Waiting;

@@ -210,7 +210,7 @@ atomic commitment, authorization and its bounded process-local ledger. No automa
 
 Conditional `workspace.close-if-idle {workspaceId}`, `project.dissolve-if-idle {projectId}`,
 `tab.close-if-idle {terminalContextId, tabId}` and `panel.close-if-idle {terminalContextId, tabId,
-panelId}` are separate strict action shapes with the same envelope and existing accepted receipts.
+panelId, presentationId?}` are separate strict action shapes with the same envelope and existing accepted receipts.
 `confirmation-required` is a definite no-effect rejection reason. The shared command corpus
 includes every kind and rejects caller idle assertions or omitted identities; legacy action
 cases remain unchanged. The [Server conditional owner](../../apps/orchbee-server/docs/terminal-tab-close.md#conditional-idle-admission)
@@ -449,7 +449,8 @@ no-op and malformed/extra fields in both language bindings.
 The [Server Close contract](../../apps/orchbee-server/docs/terminal-tab-close.md) owns lifecycle
 admission, immutable acceptance, status, explicit Resume and publication. Its strict wire projection
 is staged independently of Server/Worker/native runtime activation. `tab.close` adds only
-`terminalContextId` and `tabId` to the action; `panel.close` additionally carries `panelId`.
+`terminalContextId` and `tabId` to the action; `panel.close` additionally carries `panelId`, and an optional `presentationId` that narrows it to
+one child terminal of that Panel.
 `tab-close-accepted` carries `closeRequestId`,
 `terminalContextId`, `tabId`, and `acceptedRevision`; `panel-close-accepted` echoes the same fields
 plus `panelId`. Aliases retain the primary operation's
@@ -800,7 +801,11 @@ Directory does. The Workspace launch and the refusals live in the
 [machine corpus](v1/workbench-command-machine-conformance-v1.json), which both command bindings
 check, so the sealed command corpus keeps its bytes.
 
-The same launch options admit `agentStart`, one canonical provider id from the closed startable Agent catalog (`#/$defs/agentStartProvider`), on `tab.create`, `panel.split` and `workspace.launch`; it is refused beside `pluginPanel` and on `panel.create-terminal`. The Server resolves it to the command the new shell runs first; no request carries command text, and aliases or report labels select nothing. The command corpus covers both creations, an alias, a free command string, the plugin conflict and the empty-Panel refusal. A Worktree Create intent admits the same id as optional `agentStart` for the first shell of the Workspace it launches, against its own copy of the catalog (`workbench-worktree.schema.json#/$defs/agentStartProvider`); explicit null, a command string and the field on Open are refused, and the Worktree corpus covers each.
+The same launch options admit `agentStart`, one canonical provider id from the closed startable Agent catalog (`#/$defs/agentStartProvider`), on `tab.create`, `panel.split` and `workspace.launch`; it is refused beside `pluginPanel` and on an `unbound` target. The Server resolves it to the command the new shell runs first; no request carries command text, and aliases or report labels select nothing. The command corpus covers the three creations, an alias, a free command string, the plugin conflict and the `unbound` refusal. A Worktree Create intent admits the same id as optional `agentStart` for the first shell of the Workspace it launches, against its own copy of the catalog (`workbench-worktree.schema.json#/$defs/agentStartProvider`); explicit null, a command string and the field on Open are refused, and the Worktree corpus covers each.
+
+#### Child terminal actions
+
+With the negotiated `child-terminal-actions` capability, `panel.create-terminal` accepts an optional non-null `target.agentStart` on its `child` target. It starts the selected Agent as the child shell's first command. The capability also admits a non-null `presentationId` on `panel.close` and `panel.close-if-idle` to close exactly one child. Omission keeps the original Panel scope. An explicit null is invalid. A Client connected to an older Server can still create an ordinary child terminal.
 
 Plugin PanelGet/PanelFound reuse OBWP kinds 45/46 with closed membership facts and no new mutation permission. Rust additionally correlates the response Panel with its request; Panel selectors share the launch-option identifier rules.
 

@@ -212,7 +212,7 @@ member needs no read, and the snapshot is unchanged.
 ### Tab and Panel
 
 `tab.close-if-idle {terminalContextId, tabId}` and `panel.close-if-idle {terminalContextId,
-tabId, panelId}` are distinct fingerprints answered by the ordinary `tab-close-accepted` or
+tabId, panelId, presentationId?}` are distinct fingerprints answered by the ordinary `tab-close-accepted` or
 `panel-close-accepted` receipt or a retained `confirmation-required`. They take the ordinary
 lifecycle grant, replay/conflict, capacity, Session/revision and scope checks, and resolve scope
 like the ordinary actions: a Tab's last layout leaf closes its Tab. A request for a Tab or Panel
@@ -261,7 +261,7 @@ ConPTY.
 The existing `workbench.command` envelope and full fingerprint
 `(requestId, sessionId, expectedRevision, action)` admit
 `{kind:"tab.close", terminalContextId, tabId}`,
-`{kind:"panel.close", terminalContextId, tabId, panelId}` and
+`{kind:"panel.close", terminalContextId, tabId, panelId, presentationId?}` and
 `{kind:"workspace.close", workspaceId}`. Precedence is lifecycle grant; exact
 replay/conflict; retirement for a new mutation; ledger entry capacity; Session/base/context/strict
 membership; exact target and terminal association; Busy/unavailable runtime identity; resource
@@ -284,6 +284,17 @@ therefore retain separate primaries. An open aggregate Close also fences the sam
 than being allowed to invalidate the complete ordered leaf membership that publication re-proves.
 A leaf-scoped Close re-proves only its own captured leaf tuple, so it fences neither operation, and
 operations on other Tabs are unaffected.
+
+A Panel close that names `presentationId` closes one child terminal. The ID must name a child
+Presentation of the leaf Panel; the primary Presentation or an unknown ID returns
+`PanelUnavailable`. The command admits a child-scoped Close over exactly that child's bound member,
+even when the Panel is the Tab's only leaf, and its outcome is the ordinary `panel-close-accepted`.
+Publication re-proves that one member and removes only that child Presentation; the Panel, its
+primary Presentation, its sibling children and the Tab stay. An open child Close covers its Panel
+for relocation, child creation and a sibling child's Close, which are `terminal-busy` until it
+publishes, and fences no Tab structure. A Client whose active child disappears shows the primary
+again. `panel.close-if-idle` takes the same optional `presentationId` and reads only that child.
+Shell exit close never names one.
 
 Acceptance spends no canonical revision. Its fixed outcome is
 `tab-close-accepted {closeRequestId, terminalContextId, tabId, acceptedRevision}` or

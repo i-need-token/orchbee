@@ -264,7 +264,7 @@ pub(super) fn receipt_slot_bytes(scope: &CloseScope) -> Option<usize> {
             );
             workspace_receipt_owned_bytes(&request, &result)
         }
-        CloseScope::Tab | CloseScope::Panel => {
+        CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
             let request = WorkbenchTabCloseResume {
                 protocol_version: ProtocolVersion,
                 request_id: WorkbenchRequestId::parse(&id_max()).ok()?,
@@ -301,15 +301,22 @@ fn command_owned_bytes(command: &WorkbenchCommand) -> Option<usize> {
             terminal_context_id,
             tab_id,
             panel_id,
+            presentation_id,
         }
         | WorkbenchAction::PanelCloseIfIdle {
             terminal_context_id,
             tab_id,
             panel_id,
+            presentation_id,
         } => terminal_context_id
             .owned_capacity()
             .checked_add(tab_id.owned_capacity())?
-            .checked_add(panel_id.owned_capacity()),
+            .checked_add(panel_id.owned_capacity())?
+            .checked_add(
+                presentation_id
+                    .as_ref()
+                    .map_or(0, |presentation| presentation.owned_capacity()),
+            ),
         WorkbenchAction::WorkspaceClose { workspace_id }
         | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => {
             Some(workspace_id.owned_capacity())

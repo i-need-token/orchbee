@@ -20,7 +20,7 @@ use orchbee_server::{
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
+    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchPanelTerminalTarget,
 };
 
 pub(crate) enum PreparedTerminalPanelCreate {
@@ -118,6 +118,15 @@ impl SessionCoordinator {
             }
         };
         let options = match &command.action {
+            WorkbenchAction::PanelCreateTerminal {
+                target: WorkbenchPanelTerminalTarget::Child { agent_start, .. },
+                options,
+                ..
+            } => {
+                let mut options = options.clone();
+                options.agent_start = *agent_start;
+                options
+            }
             WorkbenchAction::PanelSplit { options, .. }
             | WorkbenchAction::PanelCreateTerminal { options, .. } => options.clone(),
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.

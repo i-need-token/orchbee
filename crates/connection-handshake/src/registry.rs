@@ -131,6 +131,9 @@ pub const AGENT_COMPLETION_ACKNOWLEDGE: &str = "agent-completion-acknowledge";
 /// only by a random identity, which no Server without it allocates.
 pub const PROJECT_IDENTITY: &str = "project-identity";
 
+/// A child creation may name its first Agent and a Panel close may name just one child.
+pub const CHILD_TERMINAL_ACTIONS: &str = "child-terminal-actions";
+
 /// The `client-server` capability of a Client that copes with its Server being replaced, by coming
 /// back on its own or by ending with its lost-connection outcome. A Server restart waits while a
 /// connected Client lacks it, and a held Server refuses such a Client's connection as stopping, so
@@ -269,6 +272,7 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_INPUT_AREA,
+                CHILD_TERMINAL_ACTIONS,
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 FILES,
@@ -337,6 +341,7 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_INPUT_AREA,
+                CHILD_TERMINAL_ACTIONS,
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 FILES,

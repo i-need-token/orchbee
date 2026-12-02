@@ -168,6 +168,7 @@ fn restart_rebinds_children_and_grouped_pinned_tabs_before_open_reuses_first_ter
                 terminal_context_id: context.terminal_context_id.clone(),
                 tab_id: tab.tab_id.clone(),
                 panel_id: panel_id.clone(),
+                presentation_id: None,
             },
         };
         let result = coordinator

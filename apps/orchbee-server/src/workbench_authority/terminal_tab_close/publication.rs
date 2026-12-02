@@ -14,7 +14,9 @@ use super::super::{
 };
 use super::{CloseRecord, CloseScope};
 use crate::workbench_projection::{PreparedProjectionAdvance, WorkbenchProjectionStore};
-use orchbee_workbench_protocol::{PanelNode, Presentation, WorkbenchPanelId};
+use orchbee_workbench_protocol::{
+    PanelNode, Presentation, TerminalPresentationId, WorkbenchPanelId,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkbenchTabClosePublicationError {
@@ -110,6 +112,7 @@ impl WorkbenchAuthority {
         let context_id = record.terminal_context_id.clone();
         let tab_id = record.tab_id().cloned();
         let panel_id = record.panel_id().cloned();
+        let presentation_id = record.presentation_id().cloned();
         if self.ledger_bytes < record.reserved_bytes {
             return self.fail_close_publication(
                 now,
@@ -117,8 +120,12 @@ impl WorkbenchAuthority {
                 WorkbenchTabClosePublicationError::CompositionMismatch,
             );
         }
-        if (matches!(scope, CloseScope::Tab | CloseScope::Panel) && tab_id.is_none())
-            || (matches!(scope, CloseScope::Panel) && panel_id.is_none())
+        if (matches!(
+            scope,
+            CloseScope::Tab | CloseScope::Panel | CloseScope::Child
+        ) && tab_id.is_none())
+            || (matches!(scope, CloseScope::Panel | CloseScope::Child) && panel_id.is_none())
+            || (matches!(scope, CloseScope::Child) && presentation_id.is_none())
         {
             return self.fail_close_publication(
                 now,
@@ -144,6 +151,11 @@ impl WorkbenchAuthority {
             CloseScope::Panel => {
                 Some(member.tab_id()) == tab_id.as_ref()
                     && Some(member.panel_id()) == panel_id.as_ref()
+            }
+            CloseScope::Child => {
+                Some(member.tab_id()) == tab_id.as_ref()
+                    && Some(member.panel_id()) == panel_id.as_ref()
+                    && Some(member.presentation_id()) == presentation_id.as_ref()
             }
         });
         if before.terminal_context_id() != &context_id
@@ -253,6 +265,36 @@ impl WorkbenchAuthority {
                             WorkbenchTabClosePublicationError::CompositionMismatch,
                         );
                     }
+                }
+            }
+            CloseScope::Child => {
+                let (Some(panel_id), Some(presentation_id)) =
+                    (panel_id.as_ref(), presentation_id.as_ref())
+                else {
+                    return self.fail_close_publication(
+                        now,
+                        close_request_id,
+                        WorkbenchTabClosePublicationError::CompositionMismatch,
+                    );
+                };
+                // Only the child leaves; its Panel, primary, other children and Tab stay.
+                let removed = candidate
+                    .terminal_contexts
+                    .iter_mut()
+                    .find(|context| context.terminal_context_id == context_id)
+                    .and_then(|context| {
+                        context
+                            .tabs
+                            .iter_mut()
+                            .find(|tab| Some(&tab.tab_id) == tab_id.as_ref())
+                    })
+                    .is_some_and(|tab| remove_leaf_child(&mut tab.root, panel_id, presentation_id));
+                if !removed {
+                    return self.fail_close_publication(
+                        now,
+                        close_request_id,
+                        WorkbenchTabClosePublicationError::CompositionMismatch,
+                    );
                 }
             }
             CloseScope::Context { workspace_id } => {
@@ -383,6 +425,52 @@ pub(super) fn leaf_presentation<'a>(
             .iter()
             .find_map(|slot| leaf_presentation(&slot.node, panel_id)),
         PanelNode::Panel { .. } => None,
+    }
+}
+
+/// The child Presentations of the leaf Panel `panel_id`, in their order.
+pub(super) fn leaf_child_presentations<'a>(
+    node: &'a PanelNode,
+    panel_id: &WorkbenchPanelId,
+) -> Option<&'a [Presentation]> {
+    match node {
+        PanelNode::Panel {
+            panel_id: identity,
+            child_presentations,
+            ..
+        } if identity == panel_id => Some(child_presentations),
+        PanelNode::Split { children, .. } => children
+            .iter()
+            .find_map(|slot| leaf_child_presentations(&slot.node, panel_id)),
+        PanelNode::Panel { .. } => None,
+    }
+}
+
+/// Removes the child Presentation `presentation_id` from the leaf Panel `panel_id`.
+fn remove_leaf_child(
+    node: &mut PanelNode,
+    panel_id: &WorkbenchPanelId,
+    presentation_id: &TerminalPresentationId,
+) -> bool {
+    match node {
+        PanelNode::Panel {
+            panel_id: identity,
+            child_presentations,
+            ..
+        } if identity == panel_id => {
+            let Some(index) = child_presentations
+                .iter()
+                .position(|child| &child.presentation_id == presentation_id)
+            else {
+                return false;
+            };
+            child_presentations.remove(index);
+            true
+        }
+        PanelNode::Split { children, .. } => children
+            .iter_mut()
+            .any(|slot| remove_leaf_child(&mut slot.node, panel_id, presentation_id)),
+        PanelNode::Panel { .. } => false,
     }
 }
 

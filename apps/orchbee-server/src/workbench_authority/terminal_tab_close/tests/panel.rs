@@ -23,6 +23,7 @@ fn panel_close_command(
                 .clone(),
             tab_id: member.tab_id().clone(),
             panel_id: member.panel_id().clone(),
+            presentation_id: None,
         },
     )
 }
@@ -196,6 +197,7 @@ fn panel_close_rejects_unknown_panels_and_tabs() {
             tab_id: source.tab_id().clone(),
             panel_id: orchbee_workbench_protocol::WorkbenchPanelId::parse(&identity(424242))
                 .unwrap(),
+            presentation_id: None,
         },
     );
     assert!(matches!(
@@ -212,6 +214,7 @@ fn panel_close_rejects_unknown_panels_and_tabs() {
             terminal_context_id: context_id,
             tab_id: orchbee_workbench_protocol::WorkbenchTabId::parse(&identity(434343)).unwrap(),
             panel_id: created.panel_id().clone(),
+            presentation_id: None,
         },
     );
     assert!(matches!(

@@ -739,6 +739,7 @@ fn open_leaf_close(
                 terminal_context_id: initial_workspace_context(authority),
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
+                presentation_id: None,
             },
         ),
     ) else {

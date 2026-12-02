@@ -127,6 +127,7 @@ fn overlay_lane_only_closes_known_settlement_and_retains_the_actual_or_uncertain
                     terminal_context_id,
                     tab_id,
                     panel_id,
+                    ..
                 } = command.action
                 else {
                     panic!("panel close")

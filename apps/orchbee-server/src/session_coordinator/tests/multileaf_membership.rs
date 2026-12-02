@@ -616,6 +616,7 @@ fn a_pending_member_cannot_be_removed_by_close() {
             terminal_context_id: ctx.clone(),
             tab_id: tab_a.clone(),
             panel_id: panel_a.clone(),
+            presentation_id: None,
         },
         WorkbenchAction::TabClose {
             terminal_context_id: ctx.clone(),

@@ -226,7 +226,10 @@ fn maximum_legal_launch_commands_fit_the_intent_bound() {
             terminal_context_id: context,
             tab_id: WorkbenchTabId::parse("ffffffffffffffffffffffffffffffff").unwrap(),
             panel_id: WorkbenchPanelId::parse("ffffffffffffffffffffffffffffffff").unwrap(),
-            target: WorkbenchPanelTerminalTarget::Child { label },
+            target: WorkbenchPanelTerminalTarget::Child {
+                label,
+                agent_start: None,
+            },
             geometry,
             launch: Some(maximum_escape_launch()),
             profile: None,

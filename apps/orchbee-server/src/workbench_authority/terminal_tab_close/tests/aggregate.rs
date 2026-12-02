@@ -595,6 +595,7 @@ fn leaf_close_leaves_same_tab_split_and_move_admissible() {
             terminal_context_id: context_id.clone(),
             tab_id: tab_id.clone(),
             panel_id: members[0].panel_id().clone(),
+            presentation_id: None,
         },
     );
     let accepted = accept(&mut authority, &grant, close.clone(), now);

@@ -21,6 +21,9 @@ fn panel_member_creation_dispatches_literal_launch_and_preserves_original_member
     };
     for (index, target) in [
         WorkbenchPanelTerminalTarget::Child {
+            agent_start: Some(
+                orchbee_workbench_protocol::AgentStartSelector::parse("codex").unwrap(),
+            ),
             label: WorkbenchLabel::parse("new child").unwrap(),
         },
         WorkbenchPanelTerminalTarget::Unbound {
@@ -85,6 +88,10 @@ fn panel_member_creation_dispatches_literal_launch_and_preserves_original_member
         let CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) = pending.command() else {
             panic!()
         };
+        assert_eq!(
+            launch.agent_start().map(|start| start.program()),
+            (index == 0).then_some("codex")
+        );
         assert_eq!(launch.cwd().unwrap().as_str(), "C:/work");
         assert_eq!(launch.launch().unwrap().executable(), "C:/tools/shell.exe");
         assert_eq!(launch.launch().unwrap().arguments(), &["literal & $HOME"]);
@@ -322,6 +329,7 @@ fn entirely_unbound_tabs_close_without_a_worker() {
                 terminal_context_id: context.terminal_context_id.clone(),
                 tab_id: tab.tab_id.clone(),
                 panel_id: panel_id.clone(),
+                presentation_id: None,
             },
         };
         let now = std::time::Instant::now();

@@ -205,15 +205,19 @@ impl WorkbenchTabCloseStepTarget {
     }
 }
 
-/// Whether the Close removes one Tab, one leaf Panel, or a whole Workspace
-/// Terminal Context. The Context scope carries its Workspace join identity:
+/// Whether the Close removes one Tab, one leaf Panel, one child Presentation of a leaf Panel,
+/// or a whole Workspace Terminal Context. The Context scope carries its Workspace join identity:
 /// coverage, join, status, and publication all key on this triple, never on
 /// `members.any` — a Workspace with zero leaf members still owns a scope.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum CloseScope {
     Tab,
     Panel,
-    Context { workspace_id: WorkbenchWorkspaceId },
+    /// One child Presentation of a leaf Panel; the Panel, its primary and other children stay.
+    Child,
+    Context {
+        workspace_id: WorkbenchWorkspaceId,
+    },
 }
 
 pub(super) struct CloseRecord {
@@ -278,6 +282,20 @@ impl CloseRecord {
         }
     }
 
+    /// The child Presentation a child-scoped Panel Close names.
+    fn presentation_id(&self) -> Option<&orchbee_workbench_protocol::TerminalPresentationId> {
+        match &self.command.action {
+            WorkbenchAction::PanelClose {
+                presentation_id, ..
+            }
+            | WorkbenchAction::PanelCloseIfIdle {
+                presentation_id, ..
+            } => presentation_id.as_ref(),
+            // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
+            _ => None,
+        }
+    }
+
     /// Scope addresses remain authoritative even when there are no runtime targets.
     fn overlaps_tab_scope(
         &self,
@@ -291,7 +309,7 @@ impl CloseRecord {
         match self.scope {
             CloseScope::Context { .. } => true,
             CloseScope::Tab => self.tab_id() == Some(tab_id),
-            CloseScope::Panel => {
+            CloseScope::Panel | CloseScope::Child => {
                 self.tab_id() == Some(tab_id)
                     && panel_id.is_none_or(|panel| self.panel_id() == Some(panel))
             }
@@ -375,7 +393,9 @@ impl CloseRecord {
         !self.workspace_retained
             && self.matches_context(context_id)
             && match self.scope {
-                CloseScope::Tab | CloseScope::Panel => self.tab_id() == Some(tab_id),
+                CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
+                    self.tab_id() == Some(tab_id)
+                }
                 CloseScope::Context { .. } => false,
             }
     }
@@ -418,7 +438,7 @@ impl CloseRecord {
         }
         match self.scope {
             CloseScope::Tab => self.matches_context_tab(context_id, tab_id),
-            CloseScope::Panel => false,
+            CloseScope::Panel | CloseScope::Child => false,
             CloseScope::Context { .. } => self.matches_context(context_id),
         }
     }

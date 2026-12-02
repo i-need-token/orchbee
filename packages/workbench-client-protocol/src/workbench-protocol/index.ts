@@ -1,5 +1,6 @@
 export type { WorkbenchAgentCatalog } from './workbench-agent-catalog-contract';
 export {
+	WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL,
 	WORKBENCH_MAXIMUM_LABEL_LENGTH,
 	WORKBENCH_PROTOCOL_VERSION,
 	WorkbenchAgentStartProviderSchema,

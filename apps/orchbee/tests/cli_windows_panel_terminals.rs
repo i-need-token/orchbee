@@ -110,7 +110,7 @@ fn creates_primary_exact_child_and_new_child_without_focus_or_secret_echo() {
                 }
                 _ => {
                     assert!(
-                        matches!(target,WorkbenchPanelTerminalTarget::Child{label} if label.as_str()=="Helper")
+                        matches!(target,WorkbenchPanelTerminalTarget::Child{label, ..} if label.as_str()=="Helper")
                     );
                     30
                 }

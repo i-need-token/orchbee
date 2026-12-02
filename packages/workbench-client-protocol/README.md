@@ -30,7 +30,7 @@ remain readable for recovery of existing blank names; other label families keep 
 
 Strict command bindings also admit `workspace.close-if-idle {workspaceId}`,
 `project.dissolve-if-idle {projectId}`, `tab.close-if-idle {terminalContextId, tabId}` and
-`panel.close-if-idle {terminalContextId, tabId, panelId}`, reject caller-supplied idle assertions,
+`panel.close-if-idle {terminalContextId, tabId, panelId, presentationId?}`, reject caller-supplied idle assertions,
 and decode the
 definite no-effect `confirmation-required` rejection. Existing confirmed action shapes and
 accepted receipt shapes are unchanged; conditional and confirmed kinds are different request
@@ -489,7 +489,9 @@ without a launch/plugin import cycle and preserves the existing plugin export. R
 acceptance scope belong to [Pane launch source
 context](../../apps/orchbee/docs/windows-plugins.md#panel-launch-source-context).
 
-Launch options also accept nullable `agentStart`, a canonical provider id from the closed startable Agent catalog, on `tab.create`, `panel.split` and `workspace.launch`. It is refused beside `pluginPanel` and on `panel.create-terminal`, and normalizes away when null. The Server resolves the command a new shell runs first; the field never carries command text. A Worktree Create intent accepts the same id as optional, non-nullable `agentStart` for its new Workspace's first shell, matching the Rust binding's refusal of explicit null.
+Launch options also accept nullable `agentStart`, a canonical provider id from the closed startable Agent catalog, on `tab.create`, `panel.split` and `workspace.launch`. It is refused beside `pluginPanel` and on an `unbound` target, and normalizes away when null. The Server resolves the command a new shell runs first; the field never carries command text. A Worktree Create intent accepts the same id as optional, non-nullable `agentStart` for its new Workspace's first shell, matching the Rust binding's refusal of explicit null.
+
+The [child terminal capability](../../schemas/workbench/README.md#child-terminal-actions) extends creation and close.
 
 ## Configured Windows command contracts
 

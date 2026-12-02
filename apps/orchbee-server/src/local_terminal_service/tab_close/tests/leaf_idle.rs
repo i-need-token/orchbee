@@ -37,6 +37,7 @@ fn conditional(
             terminal_context_id,
             tab_id,
             panel_id,
+            presentation_id: None,
         }
     } else {
         WorkbenchAction::TabCloseIfIdle {

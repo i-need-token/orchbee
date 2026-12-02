@@ -36,6 +36,7 @@ fn child_command(profile: bool) -> WorkbenchCommand {
         panic!()
     };
     *target = WorkbenchPanelTerminalTarget::Child {
+        agent_start: None,
         label: workbench_label(),
     };
     *selector =

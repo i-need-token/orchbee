@@ -48,10 +48,14 @@ pub(super) fn resolve(
             return Err(rejected(snapshot, "resource-limit"));
         }
         WorkbenchPanelTerminalTarget::Child {
-            label: command.label.clone().map(Ok).unwrap_or_else(|| {
-                WorkbenchLabel::parse(&(child_presentations.len() + 2).to_string())
-                    .map_err(|_| Failure::new(FailureKind::InternalFailure))
-            })?,
+            agent_start: None,
+            label: command.label.clone().unwrap_or_else(|| {
+                WorkbenchLabel::next_child(
+                    std::iter::once(primary_presentation)
+                        .chain(child_presentations)
+                        .map(|member| member.label.as_str()),
+                )
+            }),
         }
     } else {
         let member = match &command.member {

@@ -19,6 +19,8 @@
 			"workbench.panel.active.resize-up",
 			"workbench.panel.active.split-below",
 			"workbench.panel.active.split-right",
+			"workbench.panel.child-terminal.create",
+			"workbench.panel.child-terminal.target.close",
 			"workbench.panel.focus-last",
 			"workbench.panel.rename",
 			"workbench.project.close-all",

@@ -90,7 +90,7 @@ impl TerminalPlacement {
             (
                 Self::Child,
                 WorkbenchAction::PanelCreateTerminal {
-                    target: WorkbenchPanelTerminalTarget::Child { label },
+                    target: WorkbenchPanelTerminalTarget::Child { label, .. },
                     ..
                 },
             ) => {

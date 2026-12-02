@@ -1174,6 +1174,7 @@ mod workflow {
                     terminal_context_id: context.terminal_context_id.clone(),
                     tab_id: tab.tab_id.clone(),
                     panel_id,
+                    presentation_id: None,
                 })
             }
             MutationCommand::PanelMove {

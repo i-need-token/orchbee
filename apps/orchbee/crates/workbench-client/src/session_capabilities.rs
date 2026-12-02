@@ -4,11 +4,11 @@
 //! owner still checks the answer again at its effect boundary.
 
 use orchbee_connection_handshake::{
-    AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_INPUT_AREA, COMPATIBILITY_WINDOW,
-    CONFIGURED_COMMAND_SOURCE_EXITED, CapabilitySet, FILES, FILES_EDIT, FILES_HISTORY,
-    FILES_SEARCH, MACHINE_DISCONNECTED, PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT,
-    STREAM_OUTCOME_UNKNOWN, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES,
-    UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
+    AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_INPUT_AREA, CHILD_TERMINAL_ACTIONS,
+    COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilitySet, FILES, FILES_EDIT,
+    FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED, PROJECT_IDENTITY, PROMPT_GATED_INPUT,
+    RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME,
+    TERMINAL_RUNTIME_MACHINES, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -37,6 +37,8 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     (AGENT_CONFIRMATION, &[]),
     // Only the CLI's recent Agent read asks for the input area, and it reads without one.
     (AGENT_INPUT_AREA, &[]),
+    // The TUI neither starts an Agent in a new child terminal nor closes one child alone.
+    (CHILD_TERMINAL_ACTIONS, &[]),
     // Update reads it itself: without it, a press waits instead of leaving for the new version.
     (COMPATIBILITY_WINDOW, &[]),
     // The Server reads it itself: without it, a command from an exited Panel is refused as

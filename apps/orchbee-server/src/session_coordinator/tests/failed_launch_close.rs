@@ -197,6 +197,7 @@ fn failed_split_panel_closes_without_disposing_its_running_sibling() {
             terminal_context_id: context,
             tab_id: tab,
             panel_id: failed,
+            presentation_id: None,
         },
     );
     assert!(matches!(

@@ -111,6 +111,7 @@ pub(super) fn close_leaf(
             terminal_context_id: context,
             tab_id: tab,
             panel_id: panel,
+            presentation_id: None,
         },
     };
     let accepted = coordinator

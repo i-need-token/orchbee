@@ -23,6 +23,7 @@ fn fixture() -> (WorkbenchAuthority, WorkbenchGrant, WorkbenchCommand) {
             tab_id: tab.tab_id.clone(),
             panel_id: panel_id.clone(),
             target: WorkbenchPanelTerminalTarget::Child {
+                agent_start: None,
                 label: WorkbenchLabel::parse("child").unwrap(),
             },
             geometry: WorkbenchTerminalGeometry::new(80, 24, 0, 0).unwrap(),
@@ -310,6 +311,7 @@ fn publication_only_close_fences_child_creation_and_existing_member_binding() {
         terminal_context_id: terminal_context_id.clone(),
         tab_id: tab_id.clone(),
         panel_id: panel_id.clone(),
+        presentation_id: None,
     };
     let WorkbenchTabCloseBegin::Admitted(admission) =
         authority.begin_terminal_tab_close(Some(&grant), close)

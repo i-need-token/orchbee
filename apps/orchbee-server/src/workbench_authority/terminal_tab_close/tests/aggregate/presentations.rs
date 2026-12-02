@@ -196,6 +196,7 @@ fn mixed_panel_close_preserves_unbound_sibling_and_accepts_bound_child_of_unboun
                 terminal_context_id: context_id,
                 tab_id,
                 panel_id,
+                presentation_id: None,
             },
         );
         let now = Instant::now();
@@ -254,6 +255,7 @@ fn unbound_panel_and_tab_close_use_addressed_publication_with_replay_and_scope_f
                     terminal_context_id: context_id.clone(),
                     tab_id: tab_id.clone(),
                     panel_id: panel_id.clone(),
+                    presentation_id: None,
                 }
             },
         );
@@ -297,6 +299,7 @@ fn unbound_panel_and_tab_close_use_addressed_publication_with_replay_and_scope_f
                     terminal_context_id: context_id.clone(),
                     tab_id: tab_id.clone(),
                     panel_id: panel_id.clone(),
+                    presentation_id: None,
                 }
             } else {
                 WorkbenchAction::TabClose {
@@ -409,6 +412,7 @@ fn unbound_sibling_closes_remain_distinct_and_join_after_tree_collapses() {
                     terminal_context_id: context_id.clone(),
                     tab_id: tab_id.clone(),
                     panel_id,
+                    presentation_id: None,
                 },
             )
         })
@@ -463,6 +467,7 @@ fn panel_tab_and_workspace_close_capture_all_children_and_preserve_survivors() {
                 terminal_context_id: context_id.clone(),
                 tab_id: first.tab_id().clone(),
                 panel_id: first.panel_id().clone(),
+                presentation_id: None,
             },
             1 => WorkbenchAction::TabClose {
                 terminal_context_id: context_id.clone(),
@@ -528,6 +533,7 @@ fn only_panel_with_multiple_presentations_is_a_whole_tab_scope() {
             terminal_context_id: membership.terminal_context_id().clone(),
             tab_id: member.tab_id().clone(),
             panel_id: member.panel_id().clone(),
+            presentation_id: None,
         },
     );
     let now = Instant::now();
@@ -559,6 +565,7 @@ fn panel_publication_rejects_child_membership_changes_after_disposal() {
                 terminal_context_id: membership.terminal_context_id().clone(),
                 tab_id: member.tab_id().clone(),
                 panel_id: member.panel_id().clone(),
+                presentation_id: None,
             },
         );
         let now = Instant::now();
@@ -633,4 +640,179 @@ fn unknown_child_prevents_publication_and_keeps_every_captured_target() {
         3
     );
     assert_eq!(authority.snapshot(), &snapshot);
+}
+
+#[test]
+fn child_close_disposes_one_child_and_keeps_its_panel_primary_siblings_and_tab() {
+    let (mut authority, grant) = fixture(1);
+    decorate(&mut authority, 0);
+    let snapshot = authority.snapshot().clone();
+    let context = &snapshot.terminal_contexts[0];
+    let context_id = context.terminal_context_id.clone();
+    let tab_id = context.tabs[0].tab_id.clone();
+    let PanelNode::Panel {
+        panel_id,
+        primary_presentation,
+        child_presentations,
+    } = &context.tabs[0].root
+    else {
+        panic!("single-Panel fixture")
+    };
+    let closing = child_presentations[0].presentation_id.clone();
+    let child_close = |id, presentation_id| {
+        command(
+            &authority,
+            id,
+            WorkbenchAction::PanelClose {
+                terminal_context_id: context_id.clone(),
+                tab_id: tab_id.clone(),
+                panel_id: panel_id.clone(),
+                presentation_id: Some(presentation_id),
+            },
+        )
+    };
+    // The primary is not a child: closing it is the Panel's own Close.
+    let primary_close = child_close(50010, primary_presentation.presentation_id.clone());
+    let close = child_close(50011, closing.clone());
+    let WorkbenchTabCloseBegin::Admitted(admission) =
+        authority.begin_terminal_tab_close(Some(&grant), primary_close)
+    else {
+        panic!("admission")
+    };
+    assert!(matches!(
+        admission.resolve_after_composition(),
+        WorkbenchTabCloseResolution::Ready(WorkbenchCommandResult {
+            outcome: WorkbenchCommandOutcome::Rejected {
+                reason: WorkbenchRejectionReason::PanelUnavailable,
+                ..
+            },
+            ..
+        })
+    ));
+
+    let now = Instant::now();
+    let captured = admit(&mut authority, &grant, &close, now);
+    assert_eq!(captured.len(), 1);
+    assert_eq!(captured[0].presentation_id(), &closing);
+    assert_eq!(
+        authority.close_record(&close.request_id).unwrap().scope,
+        CloseScope::Child
+    );
+    assert!(authority.open_close_covers_panel(&context_id, &tab_id, panel_id));
+    assert!(!authority.aggregate_close_fences_tab(&context_id, &tab_id));
+    assert_eq!(settle_all(&mut authority, &close, now), captured);
+    let _ = authority
+        .prepare_terminal_tab_close_publication(&close.request_id, now)
+        .unwrap()
+        .commit();
+
+    let mut expected = snapshot.clone();
+    first_children(&mut expected.terminal_contexts[0].tabs[0].root).remove(0);
+    assert_eq!(
+        authority.snapshot().terminal_contexts,
+        expected.terminal_contexts
+    );
+    let remaining = authority.fixture_presentation_membership().unwrap();
+    assert_eq!(remaining.members().len(), 2);
+    assert!(
+        remaining
+            .members()
+            .iter()
+            .all(|member| member.presentation_id() != &closing)
+    );
+}
+
+#[test]
+fn child_close_refuses_an_unknown_child_and_a_sibling_child_close_while_one_is_open() {
+    let (mut authority, grant) = fixture(1);
+    decorate(&mut authority, 0);
+    let snapshot = authority.snapshot().clone();
+    let context = &snapshot.terminal_contexts[0];
+    let context_id = context.terminal_context_id.clone();
+    let tab_id = context.tabs[0].tab_id.clone();
+    let PanelNode::Panel {
+        panel_id,
+        child_presentations,
+        ..
+    } = &context.tabs[0].root
+    else {
+        panic!("single-Panel fixture")
+    };
+    let child_close = |authority: &WorkbenchAuthority, id, presentation_id| {
+        command(
+            authority,
+            id,
+            WorkbenchAction::PanelClose {
+                terminal_context_id: context_id.clone(),
+                tab_id: tab_id.clone(),
+                panel_id: panel_id.clone(),
+                presentation_id: Some(presentation_id),
+            },
+        )
+    };
+    let resolve = |authority: &mut WorkbenchAuthority, close: WorkbenchCommand| match authority
+        .begin_terminal_tab_close(Some(&grant), close)
+    {
+        WorkbenchTabCloseBegin::Ready(result) => result.outcome,
+        WorkbenchTabCloseBegin::Admitted(admission) => {
+            let WorkbenchTabCloseResolution::Ready(result) = admission.resolve_after_composition()
+            else {
+                panic!("a refused child close resolves at once")
+            };
+            result.outcome
+        }
+    };
+
+    // A Presentation the Panel does not hold is not a child of it.
+    let unknown = child_close(
+        &authority,
+        50020,
+        TerminalPresentationId::parse(&identity(59999)).unwrap(),
+    );
+    assert!(matches!(
+        resolve(&mut authority, unknown),
+        WorkbenchCommandOutcome::Rejected {
+            reason: WorkbenchRejectionReason::PanelUnavailable,
+            ..
+        }
+    ));
+    assert_eq!(authority.snapshot(), &snapshot);
+
+    // While one child close is open, its sibling's close waits for it to finish.
+    let first = child_close(
+        &authority,
+        50021,
+        child_presentations[0].presentation_id.clone(),
+    );
+    let now = Instant::now();
+    assert_eq!(admit(&mut authority, &grant, &first, now).len(), 1);
+    let sibling = child_close(
+        &authority,
+        50022,
+        child_presentations[1].presentation_id.clone(),
+    );
+    assert!(matches!(
+        resolve(&mut authority, sibling),
+        WorkbenchCommandOutcome::Unavailable {
+            reason: WorkbenchCommandUnavailableReason::TerminalBusy
+        }
+    ));
+
+    // Once the first child close publishes, the sibling closes on its own.
+    assert_eq!(settle_all(&mut authority, &first, now).len(), 1);
+    let _ = authority
+        .prepare_terminal_tab_close_publication(&first.request_id, now)
+        .unwrap()
+        .commit();
+    let retry = child_close(
+        &authority,
+        50023,
+        child_presentations[1].presentation_id.clone(),
+    );
+    let captured = admit(&mut authority, &grant, &retry, now);
+    assert_eq!(captured.len(), 1);
+    assert_eq!(
+        captured[0].presentation_id(),
+        &child_presentations[1].presentation_id
+    );
 }

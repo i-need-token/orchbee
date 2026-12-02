@@ -1091,6 +1091,7 @@ fn panel_split_and_close_each_submit_one_command() -> TestResult {
                 terminal_context_id,
                 tab_id,
                 panel_id,
+                ..
             } => {
                 assert_eq!(terminal_context_id.as_str(), CONTEXT);
                 assert_eq!(tab_id.as_str(), LOGS_TAB);

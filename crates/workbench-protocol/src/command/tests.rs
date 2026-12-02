@@ -60,6 +60,10 @@ fn command_contract_matches_the_shared_corpus() {
         )),
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
+            "/../../schemas/workbench/v1/workbench-command-child-terminal-actions-conformance-v1.json"
+        )),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
             "/../../schemas/workbench/v1/workbench-command-machine-conformance-v1.json"
         )),
         include_str!(concat!(
@@ -347,4 +351,16 @@ fn workspace_launch_wire_requires_cwd_and_preserves_windows_environment() {
     assert!(parse_workbench_request(&serde_json::to_vec(&value).unwrap()).is_err());
     value["action"]["options"]["cwd"] = serde_json::json!("relative");
     assert!(parse_workbench_request(&serde_json::to_vec(&value).unwrap()).is_err());
+}
+
+#[test]
+fn a_child_label_is_the_lowest_number_no_terminal_of_the_panel_carries() {
+    let next = |taken: &[&str]| WorkbenchLabel::next_child(taken.iter().copied());
+    assert_eq!(next(&["1"]).as_str(), "2");
+    assert_eq!(next(&["1", "2", "3"]).as_str(), "4");
+    // Terminal 2 closed: its number is free again, and Terminal 3 keeps its own.
+    assert_eq!(next(&["1", "3"]).as_str(), "2");
+    assert_eq!(next(&["1", "2", "4"]).as_str(), "3");
+    // A label that is not a number takes no number.
+    assert_eq!(next(&["1", "build"]).as_str(), "2");
 }

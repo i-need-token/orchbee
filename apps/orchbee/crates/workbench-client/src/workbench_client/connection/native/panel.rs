@@ -128,12 +128,14 @@ impl ClientExecutor {
                         terminal_context_id,
                         tab_id,
                         panel_id,
+                        presentation_id: None,
                     }
                 } else {
                     WorkbenchAction::PanelClose {
                         terminal_context_id,
                         tab_id,
                         panel_id,
+                        presentation_id: None,
                     }
                 };
                 let request = WorkbenchPanelCloseRequest::try_from(command(action))

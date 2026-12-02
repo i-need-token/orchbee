@@ -625,6 +625,9 @@
 						},
 						"panelId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"presentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId"],
@@ -644,6 +647,9 @@
 						},
 						"panelId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"presentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId"],
@@ -3660,6 +3666,9 @@
 					"properties": {
 						"kind": {
 							"const": "child"
+						},
+						"agentStart": {
+							"$ref": "#/$defs/agentStartProvider"
 						},
 						"label": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"

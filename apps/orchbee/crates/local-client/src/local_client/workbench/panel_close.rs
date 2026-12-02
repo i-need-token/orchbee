@@ -179,11 +179,13 @@ fn classify_command_result(
             terminal_context_id,
             tab_id,
             panel_id,
+            ..
         } => (terminal_context_id, tab_id, panel_id, false),
         WorkbenchAction::PanelCloseIfIdle {
             terminal_context_id,
             tab_id,
             panel_id,
+            ..
         } => (terminal_context_id, tab_id, panel_id, true),
         _ => unreachable!("opaque request admits only panel.close and panel.close-if-idle"),
     };

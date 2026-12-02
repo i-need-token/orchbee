@@ -28,10 +28,12 @@ impl WorkbenchAuthority {
                     terminal_context_id: record.terminal_context_id.clone(),
                     tab_id: tab_id.clone(),
                 }),
-                CloseScope::Panel => record.tab_id().map(|tab_id| CloseOperationTarget::Panel {
-                    terminal_context_id: record.terminal_context_id.clone(),
-                    tab_id: tab_id.clone(),
-                }),
+                CloseScope::Panel | CloseScope::Child => {
+                    record.tab_id().map(|tab_id| CloseOperationTarget::Panel {
+                        terminal_context_id: record.terminal_context_id.clone(),
+                        tab_id: tab_id.clone(),
+                    })
+                }
             };
             target.map_or(CloseOperationOutcome::Unavailable {}, |target| {
                 CloseOperationOutcome::Available {

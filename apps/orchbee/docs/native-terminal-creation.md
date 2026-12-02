@@ -11,7 +11,9 @@ There is no detached mode or caller-supplied creation identity.
 `tab create` accepts `--workspace`; omission uses the validated calling Panel's Workspace, then an unambiguous current Client's selected Workspace. There is no Workspace-less destination. `panel split` accepts an optional positional Panel or exclusive `--panel` / `--current`; omission uses validated caller context, then the selected Client's Panel. Explicit Client routing ignores caller environment. Partial, malformed or stale caller identity never falls back to another target. Explicit destinations with no Client work remain usable headlessly. Multiple viable Clients are an error.
 
 Creation labels are optional. The native fallback is the context's Tab count plus one for a Tab,
-or the owning Tab's Panel count plus one for a split, captured from the preflight Snapshot. It is
+or the owning Tab's Panel count plus one for a split, captured from the preflight Snapshot; a child
+terminal takes the lowest number from 2 that neither the Panel's main terminal nor any of its child
+terminals carries as its label, so a closed child never leaves two terminals with one label. It is
 the raw creation label. An omitted Tab label also requests [automatic positional naming](native-tab-labels.md);
 explicit numeric names remain fixed. Split labels remain creation fallbacks. Existing geometry,
 exec/args, profile and environment validation retain their owners. Windows directory policy is

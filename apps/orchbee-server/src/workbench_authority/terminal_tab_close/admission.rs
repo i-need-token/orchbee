@@ -32,6 +32,8 @@ pub struct WorkbenchTabCloseAdmission<'a> {
     membership: WorkbenchTerminalMembership,
     tab_id: WorkbenchTabId,
     panel_id: Option<orchbee_workbench_protocol::WorkbenchPanelId>,
+    /// The one child Presentation a child-scoped Panel Close names.
+    presentation_id: Option<orchbee_workbench_protocol::TerminalPresentationId>,
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -142,6 +144,19 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
             .panel_id
             .as_ref()
             .is_some_and(|id| super::publication::leaf_presentation(&tab.root, id).is_none())
+            || self
+                .panel_id
+                .as_ref()
+                .zip(self.presentation_id.as_ref())
+                .is_some_and(|(panel_id, presentation_id)| {
+                    !super::publication::leaf_child_presentations(&tab.root, panel_id).is_some_and(
+                        |children| {
+                            children
+                                .iter()
+                                .any(|child| &child.presentation_id == presentation_id)
+                        },
+                    )
+                })
         {
             return WorkbenchTabCloseResolution::Ready(
                 self.authority
@@ -162,11 +177,20 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
             Some(panel_id) => {
                 let members: Vec<_> = tab_members
                     .iter()
-                    .filter(|member| member.panel_id() == panel_id)
+                    .filter(|member| {
+                        member.panel_id() == panel_id
+                            && self
+                                .presentation_id
+                                .as_ref()
+                                .is_none_or(|presentation| member.presentation_id() == presentation)
+                    })
                     .cloned()
                     .collect();
                 // Children are independent targets, not additional layout Panels.
-                let scope = if single_panel {
+                let scope = if self.presentation_id.is_some() {
+                    // One child leaves its Panel, and so its Tab, in place.
+                    CloseScope::Child
+                } else if single_panel {
                     CloseScope::Tab
                 } else {
                     CloseScope::Panel
@@ -198,6 +222,7 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
             }
             if same_leaf_close(&record.command.action, &self.command.action)
                 && record.panel_id() == self.panel_id.as_ref()
+                && record.presentation_id() == self.presentation_id.as_ref()
                 && record.matches_members(&members)
             {
                 let conditional = matches!(
@@ -747,7 +772,8 @@ impl WorkbenchAuthority {
                 unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull),
             ));
         }
-        let (terminal_context_id, tab_id, panel_id) = match command.action.clone() {
+        let (terminal_context_id, tab_id, panel_id, presentation_id) = match command.action.clone()
+        {
             WorkbenchAction::TabClose {
                 terminal_context_id,
                 tab_id,
@@ -755,17 +781,19 @@ impl WorkbenchAuthority {
             | WorkbenchAction::TabCloseIfIdle {
                 terminal_context_id,
                 tab_id,
-            } => (terminal_context_id, tab_id, None),
+            } => (terminal_context_id, tab_id, None, None),
             WorkbenchAction::PanelClose {
                 terminal_context_id,
                 tab_id,
                 panel_id,
+                presentation_id,
             }
             | WorkbenchAction::PanelCloseIfIdle {
                 terminal_context_id,
                 tab_id,
                 panel_id,
-            } => (terminal_context_id, tab_id, Some(panel_id)),
+                presentation_id,
+            } => (terminal_context_id, tab_id, Some(panel_id), presentation_id),
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
             _ => return WorkbenchTabCloseBegin::Ready(self.retire(&command)),
         };
@@ -806,6 +834,7 @@ impl WorkbenchAuthority {
             membership,
             tab_id,
             panel_id,
+            presentation_id,
         }))
     }
 

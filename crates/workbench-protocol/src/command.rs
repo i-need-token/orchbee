@@ -341,6 +341,19 @@ impl WorkbenchLabel {
         Ok(Self(value.to_owned()))
     }
 
+    /// The label a Client gives a new child terminal of a Panel whose terminals carry `taken`: the
+    /// lowest number from 2 that none of them carries, so a child closed earlier never leaves two
+    /// terminals with one label.
+    #[must_use]
+    pub fn next_child<'a>(taken: impl IntoIterator<Item = &'a str>) -> Self {
+        let taken: std::collections::BTreeSet<usize> = taken
+            .into_iter()
+            .filter_map(|label| label.parse().ok())
+            .collect();
+        let number = (2..).find(|number| !taken.contains(number)).unwrap_or(2);
+        Self(number.to_string())
+    }
+
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -848,20 +861,35 @@ pub enum WorkbenchAction {
         presentation_id: TerminalPresentationId,
         directory: WorkbenchRestoreDirectory,
     },
+    /// Close one Panel with every terminal in it. With `presentation_id`, close only that child
+    /// Presentation of the Panel; the Panel, its primary and its other children stay.
     #[serde(rename = "panel.close")]
     PanelClose {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        presentation_id: Option<TerminalPresentationId>,
     },
     /// Close one Panel, and with a Tab's last Panel its Tab, only after the
     /// authority's own evidence shows that none of its terminals runs anything
-    /// beyond an idle shell; otherwise retain `confirmation_required`.
+    /// beyond an idle shell; otherwise retain `confirmation_required`. With
+    /// `presentation_id`, the same applies to that one child Presentation.
     #[serde(rename = "panel.close-if-idle")]
     PanelCloseIfIdle {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        presentation_id: Option<TerminalPresentationId>,
     },
     #[serde(rename = "panel.move")]
     PanelMove {
@@ -1058,6 +1086,13 @@ pub enum WorkbenchTabMoveDirection {
 pub enum WorkbenchPanelTerminalTarget {
     Child {
         label: WorkbenchLabel,
+        /// The first command in this new shell, when both peers support child-terminal actions.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        agent_start: Option<crate::AgentStartSelector>,
     },
     Unbound {
         presentation_id: TerminalPresentationId,
@@ -1774,7 +1809,7 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
                 || options.plugin_context.is_some()
                 || (launch.is_some() && profile.is_some())
         }
-        // An empty Panel's terminal never runs an Agent start.
+        // A new child's selector belongs to its target.
         WorkbenchAction::PanelCreateTerminal {
             launch,
             profile,

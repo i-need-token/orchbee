@@ -111,6 +111,7 @@ fn execute(
                 terminal_context_id: pane.terminal_context_id,
                 tab_id: pane.tab_id,
                 panel_id: pane.panel_id,
+                presentation_id: None,
             },
             deadline,
             signals.poll_fd(),
