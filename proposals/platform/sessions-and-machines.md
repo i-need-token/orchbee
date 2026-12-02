@@ -106,7 +106,7 @@ Slice 1 landed. [Device and Session settings](../../crates/local-runtime/README.
 Decided placement; the owner reviewed the visual design on 2026-11-28 and decided its details (decisions 22 to 33).
 
 - GUI with the sidebar shown: the switcher follows the sidebar button, the Session's display name and a chevron. On macOS the button starts after the room the traffic lights keep, and neither moves when the sidebar shows or hides (decision 22).
-- GUI with the sidebar hidden: it follows the sidebar toggle and comes before the Tab Strip or the [title row](../workbench/sub-agents-and-child-terminals.md#title-row).
+- GUI with the sidebar hidden: it follows the sidebar toggle and comes before the Tab Strip or the [title row](../../apps/web/docs/workbench.md#single-tab-title-row).
 - TUI with the sidebar shown: a new first row holds the switcher and the hide toggle `[«]`, and New workspace and Search move down one row.
 - TUI with the sidebar hidden: the Tab strip leads with `[»]`, then the switcher, then the Tabs ([sidebar toggle](../../apps/orchbee/docs/tui-shell-layout.md#sidebar-toggle-and-help)).
 - A long display name truncates. The switcher shows even while `default` is the only Session, since it holds New Session….
@@ -203,7 +203,7 @@ Decided (decision 7), with Chosen mechanics. Development and test builds follow 
 
 Decided (decision 8):
 
-- The levels are Workspace, Tab, Panel, main terminal and child terminal; the owner's sub-terminal is the [child terminal](../workbench/sub-agents-and-child-terminals.md#scope).
+- The levels are Workspace, Tab, Panel, main terminal and child terminal; the owner's sub-terminal is the [child terminal](../../docs/GLOSSARY.md#product-scopes).
 - A level's machine is where nodes added under it go, and changing it moves nothing that runs.
 - A terminal's machine is where it runs. Changing it restarts the terminal on the target, since Orchbee moves no process: a new shell in the same folder relative to home, or else in home, after the confirmation Change machine asks today when something runs. Its child terminals keep their machines.
 - Chosen: a Workspace in a linked worktree keeps its machine, since its checkout stays with its repository, as Change machine refuses it today. Its Tabs and terminals may still use other machines.
