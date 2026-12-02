@@ -49,11 +49,15 @@ fn expectPowerShellPromptCursor(executable: []const u8) !void {
     defer std.testing.allocator.free(directory);
     const prompt = try std.fmt.allocPrint(std.testing.allocator, "PS {s}> ", .{directory});
     defer std.testing.allocator.free(prompt);
+    // PSReadLine's predictions from the user's history would draw on the rows this test reads.
+    var history = try harness.OwnedPowerShellHistory.create();
+    defer history.deinit();
+    const environment = history.environment();
     const runtime = try TerminalRuntime.createWithOptions(std.testing.allocator, .{
         .arguments = &.{ "-NoLogo", "-NoProfile" },
         .columns = 80,
         .current_directory = directory,
-        .environment = &.{},
+        .environment = &environment,
         .executable = executable,
         .rows = 24,
     }, .{});

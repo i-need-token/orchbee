@@ -67,6 +67,36 @@ pub fn requireProjectionFrame(
     };
 }
 
+/// A PSReadLine history file in a directory the test owns. -NoProfile still loads the user's
+/// history at the first prompt, and PowerShell 7's predictions draw on it as keys arrive, so a test
+/// that reads PowerShell's screen starts it with `environment`: an Agent start line that moves the
+/// history file here before the first prompt, so the user's history is neither read nor written.
+pub const OwnedPowerShellHistory = struct {
+    directory: std.testing.TmpDir,
+    path: []u8,
+
+    pub fn create() !OwnedPowerShellHistory {
+        var directory = std.testing.tmpDir(.{});
+        errdefer directory.cleanup();
+        var buffer: [std.fs.max_path_bytes]u8 = undefined;
+        const length = try directory.dir.realPath(std.testing.io, &buffer);
+        const path = try std.fmt.allocPrint(std.testing.allocator, "{s}\\history.txt", .{buffer[0..length]});
+        return .{ .directory = directory, .path = path };
+    }
+
+    pub fn deinit(self: *OwnedPowerShellHistory) void {
+        std.testing.allocator.free(self.path);
+        self.directory.cleanup();
+    }
+
+    pub fn environment(self: *const OwnedPowerShellHistory) [2]pty_process.EnvironmentDelta {
+        return .{
+            .{ .name = "OWNED_PSREADLINE_HISTORY", .value = self.path },
+            .{ .name = "ORCHBEE_AGENT_START", .value = "Set-PSReadLineOption -HistorySavePath $env:OWNED_PSREADLINE_HISTORY" },
+        };
+    }
+};
+
 pub const TestGate = struct {
     condition: thread_sync.Condition = .{},
     mutex: thread_sync.Mutex = .{},
