@@ -1,5 +1,6 @@
 //! Real Server, Worker, Host and native Clients: host focus transfers one existing terminal's
-//! input and geometry, and a restored focus after closing a Client does the same without a chord.
+//! input and geometry, and a terminal whose controlling Client closes keeps its size until a
+//! surviving Client is used.
 //! Host focus events are controlled here; the operating-system emulator owns their delivery.
 #![cfg(windows)]
 
@@ -34,11 +35,6 @@ fn wait<T>(description: &str, mut observe: impl FnMut() -> Option<T>) -> T {
 }
 
 /// One input submission must execute in the shared shell; echoed command text is insufficient.
-fn probe(fixture: &Fixture, control: &mut Control, terminal: &str, marker: &str) {
-    control.input(format!("echo {marker}\r").as_bytes());
-    executed(fixture, terminal, marker);
-}
-
 fn executed(fixture: &Fixture, terminal: &str, marker: &str) {
     wait(
         &format!("focused Client failed to execute {marker}"),
@@ -72,7 +68,7 @@ fn activate(
 }
 
 #[test]
-fn five_clients_transfer_input_resize_and_restore_after_the_recent_client_closes() {
+fn five_clients_transfer_input_and_resize_and_the_size_stays_when_the_controller_closes() {
     let fixture = Fixture::new("orchbee-focus-control-", &[]);
     let command = session::system_program("cmd.exe");
     let cwd = fixture.path("work");
@@ -153,22 +149,22 @@ fn five_clients_transfer_input_resize_and_restore_after_the_recent_client_closes
             .any(|client| client["clientId"] == clients[3].client))
         .then_some(())
     });
-    // No focus event: the Server must promote the most recently focused surviving Viewer.
-    let geometry = wait(
-        "Server did not restore the surviving Viewer's dimensions",
-        || {
-            let observed = read(&fixture, &terminal)["observed"].clone();
-            let geometry =
-                serde_json::json!({"columns":observed["columns"], "rows":observed["screenRows"]});
-            (geometry == geometries[4]).then_some(geometry)
-        },
-    );
-    fixture.settle_ready(&clients[4].client);
-    probe(&fixture, &mut controls[4], &terminal, "RESTORED-FIVE");
+    // No Client has focus or input now, so the terminal keeps the departed controller's size.
+    let observed = read(&fixture, &terminal)["observed"].clone();
     assert_eq!(
-        geometry, geometries[4],
-        "restored focus must restore its own dimensions"
+        serde_json::json!({"columns":observed["columns"], "rows":observed["screenRows"]}),
+        geometries[3],
+        "a terminal whose controller closed must keep its size"
     );
+    // Using a surviving Client acquires the terminal and resizes it to that Client's pane.
+    let geometry = activate(
+        &fixture,
+        &clients[4],
+        &mut controls[4],
+        &terminal,
+        "SURVIVOR-FIVE",
+    );
+    assert_eq!(geometry, geometries[4]);
 }
 
 fn report(fixture: &Fixture, panel: &str, state: &str) {
