@@ -67,8 +67,11 @@ fn reported_groups_end_once_their_owner_ended_and_no_others() {
         ending.elapsed() >= TERM_GRACE,
         "a leader that ignores SIGTERM was killed before the grace passed"
     );
-    let signal =
-        |child: &mut CommandChild| child.try_wait().unwrap().and_then(|status| status.signal());
+    // The launcher's SIGKILL takes effect after it returns, so each root's end is awaited first.
+    let signal = |child: &mut CommandChild| {
+        assert!(child.wait_root_exit(Duration::from_secs(10)).unwrap());
+        child.try_wait().unwrap().and_then(|status| status.signal())
+    };
     assert_eq!(signal(&mut left), Some(nix::libc::SIGTERM));
     assert_eq!(signal(&mut stubborn), Some(nix::libc::SIGKILL));
     assert!(
