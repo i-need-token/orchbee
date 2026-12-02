@@ -8,7 +8,7 @@ use super::LocalTerminalService;
 use crate::worker_obcn_carrier::WorkerRequestHandle;
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason, WorkbenchMachineId, WorkerId,
+    WorkbenchCommandUnavailableReason, WorkbenchMachineId, WorkbenchTerminalContextId, WorkerId,
 };
 use std::sync::Arc;
 
@@ -71,28 +71,18 @@ impl LocalTerminalService {
     /// cannot serve leaves the creation to refuse as it does without a Worker, which
     /// [`answered_unreached`] then words.
     pub(super) fn reach_context_node(&self, command: &WorkbenchCommand) -> Option<NodeUnreached> {
-        let (WorkbenchAction::TabCreate {
-            terminal_context_id,
-            ..
-        }
-        | WorkbenchAction::PanelSplit {
-            terminal_context_id,
-            ..
-        }
-        | WorkbenchAction::PanelCreateTerminal {
-            terminal_context_id,
-            ..
-        }
-        | WorkbenchAction::PanelRestoreTerminal {
-            terminal_context_id,
-            ..
-        }) = &command.action
-        else {
-            return None;
-        };
+        self.reach_context(super::creation_context(command)?)
+    }
+
+    /// Reaches the node that serves the Terminal Context `context`, as [`Self::reach_context_node`]
+    /// reaches a creation's, and says why it cannot serve; nothing for a context on this computer.
+    pub(super) fn reach_context(
+        &self,
+        context: &WorkbenchTerminalContextId,
+    ) -> Option<NodeUnreached> {
         self.remote_nodes.get()?;
         let machine = match self.coordinator.lock() {
-            Ok(coordinator) => coordinator.context_machine(terminal_context_id),
+            Ok(coordinator) => coordinator.context_machine(context),
             Err(_) => None,
         };
         self.reach_node(&machine?).err()

@@ -89,12 +89,19 @@ impl Driver<'_> {
         let candidate = super::super::create_reference();
         let expiry = super::super::lease_expiry();
         let capture = service.launch_capture();
+        // A copy runs where its Workspace runs, so a remote Workspace's node is reached first; one
+        // that cannot serve leaves the copy refused as it is without a Worker.
+        let _unreached = service.reach_context(&self.plan.terminal_context_id);
         let (prepared, handle) = {
             let workers = service.workers.lock().map_err(|_| Failure::Internal)?;
-            let handle = workers.request_handle();
-            let inputs = CreateInputs::admitted_by(candidate, expiry, handle.as_ref(), capture);
             let mut coordinator = service.coordinator.lock().map_err(|_| Failure::Internal)?;
             self.check()?;
+            let handle = super::super::context_handle(
+                &workers,
+                &coordinator,
+                Some(&self.plan.terminal_context_id),
+            );
+            let inputs = CreateInputs::admitted_by(candidate, expiry, handle.as_ref(), capture);
             let authority = coordinator.worktree_authority().ok_or(Failure::Internal)?;
             let terminal_context_id = self.plan.terminal_context_id.clone();
             let tab_id = self.plan.members[index].tab_id.clone();

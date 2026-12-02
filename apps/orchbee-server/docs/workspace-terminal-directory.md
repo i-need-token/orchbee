@@ -67,9 +67,10 @@ A `workspace.launch` whose options name `machine` places the Workspace on that m
 node: the node's Worker validates the directory and creates the first terminal, and the committed
 Directory names the machine and that Worker. The Server reaches the node before validation and
 starts it when none serves, connecting the machine first when it is not online; a node that cannot
-serve, or a Server that runs no remote nodes, reports `no-compatible-worker`. Later Tab, split,
-Panel and restored terminals of the Workspace reach the same node and run on its Worker, as the
-Directory's exact Worker constraint requires, and are refused the same way when it cannot serve.
+serve, or a Server that runs no remote nodes, reports `no-compatible-worker`. Every later terminal
+the Workspace starts, for a Tab, split, Panel, child terminal, restore or a Tab's duplicate,
+reaches the same node and runs on its Worker, as the Directory's exact Worker constraint requires,
+and is refused the same way when it cannot serve.
 A machine a person disconnected, whose connect the hub refuses as `disabled-machine`, is never
 connected for a node: the launch or creation reports `machine-disconnected` instead, to a Client
 whose handshake answer lists that capability, which says how to connect the machine in the TUI,

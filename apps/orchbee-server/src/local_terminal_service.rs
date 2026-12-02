@@ -500,16 +500,12 @@ fn submit_request(handle: &WorkerRequestHandle, request: WorkerOperationRequest)
 fn placement(handle: Option<&WorkerRequestHandle>) -> Option<WorkerPlacement> {
     handle.and_then(WorkerPlacement::of)
 }
-/// The carrier a new terminal of a Tab or Panel command is created on: that of the Worker of its
-/// Workspace's primary Directory, on whichever node it runs. A Workspace without one names the
-/// local Worker, which admission then refuses.
-fn creation_handle(
-    workers: &WorkerRegistry,
-    coordinator: &crate::session_coordinator::SessionCoordinator,
+/// The Terminal Context whose Workspace holds the new terminal of a Tab or Panel command.
+fn creation_context(
     command: &orchbee_workbench_protocol::WorkbenchCommand,
-) -> Option<WorkerRequestHandle> {
+) -> Option<&orchbee_workbench_protocol::WorkbenchTerminalContextId> {
     use orchbee_workbench_protocol::WorkbenchAction;
-    let context = match &command.action {
+    match &command.action {
         WorkbenchAction::TabCreate {
             terminal_context_id,
             ..
@@ -528,7 +524,25 @@ fn creation_handle(
         } => Some(terminal_context_id),
         // A Workspace launch validates its new Directory on the Worker that will hold it.
         _ => None,
-    };
+    }
+}
+/// The carrier a new terminal of a Tab or Panel command is created on, as [`context_handle`]
+/// chooses it for the command's Terminal Context.
+fn creation_handle(
+    workers: &WorkerRegistry,
+    coordinator: &crate::session_coordinator::SessionCoordinator,
+    command: &orchbee_workbench_protocol::WorkbenchCommand,
+) -> Option<WorkerRequestHandle> {
+    context_handle(workers, coordinator, creation_context(command))
+}
+/// The carrier a new terminal of the Workspace that holds `context` is created on: that of the
+/// Worker of the Workspace's primary Directory, on whichever node it runs. A Workspace without one
+/// names the local Worker, which admission then refuses, and so does no context.
+fn context_handle(
+    workers: &WorkerRegistry,
+    coordinator: &crate::session_coordinator::SessionCoordinator,
+    context: Option<&orchbee_workbench_protocol::WorkbenchTerminalContextId>,
+) -> Option<WorkerRequestHandle> {
     match context.and_then(|context| coordinator.context_worker(context)) {
         Some(worker) => workers.handle_for_worker(worker),
         None => workers.request_handle(),
