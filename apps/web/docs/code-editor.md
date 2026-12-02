@@ -259,22 +259,23 @@ only `git-fetch` and `vm-pending` differ. Menus that Monaco draws in a shadow ro
 
 ## Size
 
-Measured from production builds with `monaco-editor` 0.58.0, against the build without the editor;
-a change that grows them reports the new sizes.
+Measured from the production build of `79e3da8bd` with `monaco-editor` 0.58.0; a change that grows
+them reports the new sizes. The production web build's growth counts every file that only the editor
+loads and the editor's lines that the source maps find in the other files.
 
 | Output                                           | Raw         | Gzip        |
 | ------------------------------------------------ | ----------- | ----------- |
-| Editor core and features                         | 3,440,439 B | 874,395 B   |
+| Editor core and features                         | 3,457,198 B | 878,585 B   |
 | Codicon registry                                 | 152,177 B   | 37,993 B    |
-| Editor stylesheet                                | 156,892 B   | 22,758 B    |
+| Editor stylesheet                                | 158,348 B   | 22,973 B    |
 | Monaco's Codicon font                            | 154,520 B   | 76,112 B    |
 | Editor worker, loaded when a model needs it      | 200,137 B   | 64,566 B    |
 | zh-CN message table, loaded only in zh-CN        | 96,957 B    | 26,219 B    |
-| 81 grammar chunks, each loaded with its language | 422,967 B   | 148,741 B   |
+| 94 grammar chunks, each loaded with its language | 452,153 B   | 160,884 B   |
 | Largest grammar chunk                            | 18,564 B    | 4,463 B     |
-| Theme, JSON languages, documents and views       | 55,447 B    | 17,389 B    |
-| Views' stylesheet                                | 4,019 B     | 1,299 B     |
-| Production web build growth                      | 4,749,084 B | 1,288,318 B |
+| Theme, languages, documents and views            | 159,834 B   | 48,954 B    |
+| Views' stylesheet                                | 12,302 B    | 2,765 B     |
+| Production web build growth                      | 4,875,947 B | 1,327,965 B |
 
 What the editor adds to the main bundle counts toward the
 [File Bar's main bundle cost](file-bar.md#main-bundle-cost): the Settings names of its

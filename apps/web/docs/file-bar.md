@@ -81,34 +81,36 @@ of other features, which a new measurement adds from the list of commits it prin
 pnpm --filter "@orchbee/web^..." build
 node apps/web/scripts/attribute-main-bundle.mjs --baseline 721b471ed \
   --shared 651303768,a5ebd9a03,98209e3b0,c9bfb1168 \
-  --other 2ed28e713,19c6e46c4,16cdddf47,ab1bf8841,8ac1076d7
+  --other 2ed28e713,19c6e46c4,16cdddf47,ab1bf8841,8ac1076d7,22169b705,56f1ff460,7605cda31,409ed1dbe,38b663f3f,25139c5db,b1a2f1024,8197dfa61,d8ed79c70,50fba1417,be61490e0,1b0e9af64,64b893142,a9f2b7e28,e063784fb,27eae6bcc
 ```
 
-The baseline row builds `721b471ed` with the measured commit's `@orchbee/i18n` build, so neither side
-carries translator descriptions.
+The baseline row builds `721b471ed` with its `@orchbee/i18n` built as the measured commit builds it,
+so neither side carries translator descriptions.
 
-| Main bundle scripts, measured at `55099fbe6` | Raw         | Gzip      |
-| -------------------------------------------- | ----------- | --------- |
-| At the baseline                              | 3,404,542 B | 933,757 B |
-| At `55099fbe6`                               | 3,578,826 B | 973,340 B |
-| File Bar lines                               | 114,070 B   | 25,190 B  |
-| Shared improvements                          | 21,323 B    | 5,857 B   |
-| Other features                               | 2,344 B     | 331 B     |
-| Growth that no changed line carries          | 36,547 B    | 8,679 B   |
+| Main bundle scripts, measured at `79e3da8bd` | Raw         | Gzip        |
+| -------------------------------------------- | ----------- | ----------- |
+| At the baseline                              | 3,404,542 B | 933,757 B   |
+| At `79e3da8bd`                               | 3,812,983 B | 1,027,498 B |
+| File Bar lines                               | 298,375 B   | 64,459 B    |
+| Shared improvements                          | 17,494 B    | 4,781 B     |
+| Other features                               | 48,457 B    | 12,521 B    |
+| Growth that no changed line carries          | 44,115 B    | 11,823 B    |
 
 Growth that no changed line carries is the rest of the difference from the baseline: longer module
 IDs, the loader's map of the new chunks, and parts of older modules that new code started to use.
-The File Bar's message domains add 17,283 B gzip of its lines because `@orchbee/i18n` carries
+The File Bar's message domains add 51,533 B gzip of its lines because `@orchbee/i18n` carries
 every domain in one module. The rest is code that every window loads although only a window that
 offers the File Bar uses it: the Workbench's places for the File Bar, its toggle and the File Bar's
-Action IDs (2,793 B), the names and conflict rules that Settings gives the File Bar's shortcuts
-(1,572 B), the multiplex's check of `files` records, which every Desktop carrier negotiates
-(754 B), the File Bar's settings page (718 B), and settings keys and wiring under 300 B a group
-(1,242 B). Each group is measured alone. The main stylesheet grew from 72,512 B to 76,488 B gzip.
+Action IDs (5,314 B), Desktop's clients of its file host and downloads (2,803 B), the File Bar's
+settings page (1,368 B), the hover card, menu and icon changes in `@orchbee/ui` (1,249 B), the
+multiplex's check of `files` records, which every Desktop carrier negotiates (968 B), the Desktop
+file host's contract (497 B), the scoped shortcut overrides in Settings (409 B), and settings keys
+and wiring under 400 B a group (1,497 B). Each group is measured alone. The main stylesheet grew
+from 72,512 B to 78,853 B gzip.
 
 ## Measured performance
 
-Measured up to `4348cad87` in a Desktop development window of 1600×1000 with the production web build
+Measured up to `5e7b91536` in a Desktop development window of 1600×1000 with the production web build
 at 60 Hz, on a Ryzen AI 9 HX 470 under Windows 11. The backend is a development build, so what waits
 for it takes longer than in a release. A scroll frame is one frame's script, at the median of a run
 at each of the speeds its row names; the trees' [target](virtual-tree.md#performance-targets) for it
