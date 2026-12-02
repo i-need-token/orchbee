@@ -173,7 +173,7 @@ export const VSCODE_ACTIVITY_ICON_MENU_ADDITIONS: readonly VSCodeActivityBarMenu
 		id: 'show.toggleCompositeBadge',
 		orchbee: {
 			kind: 'excluded',
-			reason: 'Source Control’s count badge follows the File Bar’s badge rule, which has no switch',
+			reason: 'The File Bar’s views carry no count badge',
 		},
 		title: 'Hide Badge',
 	},

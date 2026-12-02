@@ -26,11 +26,12 @@ function createCountStore(git: GitPort): CountStore {
 }
 
 /**
- * The Source Control count badge for a session: its pending changes, or null before its first
- * summary and without a session. It reads only the summary, never a status page, so a badge costs
- * the Workspace nothing beyond the stream that also feeds the Explorer's decorations. Like any
- * follower of the summary, it tells the backend whether the window has focus, which the automatic
- * refresh after a file change waits for, so the count follows changes while the view is hidden.
+ * A session's pending changes in Source Control, which the Search view's Search only in Changed Files
+ * waits for, or null before its first summary and without a session. It reads only the summary, never
+ * a status page, so the count costs the Workspace nothing beyond the stream that also feeds the
+ * Explorer's decorations. Like any follower of the summary, it tells the backend whether the window
+ * has focus, which the automatic refresh after a file change waits for, so the count follows changes
+ * while Source Control is hidden.
  */
 export function useSourceControlCount(git: GitPort | null): number | null {
 	useGitClientFocus(git);

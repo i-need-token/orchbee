@@ -106,7 +106,6 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.actions.viewAsTree': '以树形式查看',
 	'sourceControl.actions.viewChanges': '打开更改',
 	'sourceControl.actions.viewStagedChanges': '打开暂存更改',
-	'sourceControl.badge': '{count, plural, other {# 个待处理的更改}}',
 	'sourceControl.blame.notCommitted': '尚未提交',
 	'sourceControl.blame.notCommittedStaged': '尚未提交（已暂存）',
 	'sourceControl.blame.status': '{author}（{time}）',

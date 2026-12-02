@@ -96,13 +96,13 @@ export interface FileBarColumnProps {
 	readonly gitSessions: SourceControlGitSessions;
 	/**
 	 * Whether the column touches the window's end, as it does on the right of the terminal area or
-	 * open across it, so its row keeps the places of the File Bar button and the caption buttons that
-	 * float over it.
+	 * open across it, so its top row keeps the places of the File Bar button and the caption buttons
+	 * that float over it.
 	 */
 	readonly atWindowEnd: boolean;
 	/**
-	 * What starts the toggles row while the column touches the window's start: the place of the
-	 * Sidebar button, and of the traffic lights before it, that float over it. Null elsewhere.
+	 * What starts the top row while the column touches the window's start: the place of the Sidebar
+	 * button, and of the traffic lights before it, that float over it. Null elsewhere.
 	 */
 	readonly leadingPlace: ReactElement | null;
 	/** This computer's file manager, where the Explorer reveals items; null where it cannot. */
@@ -202,14 +202,6 @@ export interface FileBarGitSessionProps {
 	readonly textFiles: SourceControlTextFiles;
 }
 
-/** What the Workbench tells the count badge it places on the File Bar's own button. */
-export interface FileBarToggleBadgeProps {
-	/** The id the button's description points to, which says how many changes the badge counts. */
-	readonly descriptionId: string;
-	/** The active Workspace's file session, held because the File Bar has shown it in this run. */
-	readonly session: FileWorkspaceSession;
-}
-
 /** What the File Bar's chunk gives the Workbench, which places it and decides when it shows. */
 export interface FileBarModule {
 	/** What Git's blame says of an editor's current line, which the overlay's info row starts with. */
@@ -223,8 +215,6 @@ export interface FileBarModule {
 	 * the Workbench keeps while the chunk is loaded; it renders nothing.
 	 */
 	readonly FileBarGitSession: ComponentType<FileBarGitSessionProps>;
-	/** Source Control's count badge, which the File Bar's button carries while the column is hidden. */
-	readonly FileBarToggleBadge: ComponentType<FileBarToggleBadgeProps>;
 	/**
 	 * Source Control's changes in a session, titled and ordered for `intl`'s locale, which the
 	 * overlay's multi-diff and file tabs follow and change.

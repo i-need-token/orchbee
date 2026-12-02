@@ -152,10 +152,11 @@ is 4 ms.
 ## Workspaces and sessions
 
 - A Workspace whose files nothing has shown in this run costs nothing: no session, Git read or
-  prefetch. The File Bar therefore starts hidden, and its count badge waits for the first display; a
-  File Bar restored as docked and an overlay restored with its tabs are displays. From then on the
-  Workbench holds the Workspace's session while the Workspace is active, for the badge and the
-  editors, also while both hide, and lets it go as another Workspace becomes active.
+  prefetch. The File Bar therefore starts hidden, and the session waits for the first display; a File
+  Bar restored as docked and an overlay restored with its tabs are displays. From then on the
+  Workbench holds the Workspace's session while the Workspace is active, for the editors and Source
+  Control's questions and notices, also while both hide, and lets it go as another Workspace becomes
+  active.
 - Views, tabs, terminal file links and Quick Open share that session through one
   `FileSessionRegistry`; a Workspace's session opens on its first hold and closes on its last release.
 - Each Workspace has one file overlay, which lives as long as the Workspace, and only the active
@@ -177,11 +178,14 @@ is 4 ms.
   Sidebar never moves. Its width commits on release, while the terminals follow its divider as it
   moves, a resize per column, as they follow the Sidebar's. Where there is no room it steps aside as
   the Sidebar does, and only a docked choice persists, so regained room docks it as it was left.
+- The column's top row is its part of the window's title bar and holds only the places of the
+  buttons floating over it. The view toggles sit below it as tabs, in the toggles row, so none reads
+  as a second File Bar button.
 - The File Bar button is one element in every state rather than one per row, so it keeps focus as it
   toggles. It follows the layout and the File Bar over it in the document because Electron folds app
-  regions in document order and its no-drag region must come after the toggles row's drag region.
-- In Desktop the toggles row's empty space is the window's drag region, so the drag that moves the
-  File Bar to the other side starts from the row's toggles.
+  regions in document order and its no-drag region must come after the top row's drag region.
+- In Desktop the top row's empty space is the window's drag region. The toggles row is not one, so a
+  drag from anywhere in it moves the File Bar to the other side.
 
 ## File overlay
 

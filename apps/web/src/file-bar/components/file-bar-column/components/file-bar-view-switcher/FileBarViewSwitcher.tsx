@@ -1,12 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import { fileBarMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import {
-	fileBarMessages,
-	sourceControlMessages,
-	useOrchbeeIntl,
-	type MessageDescriptor,
-} from '@orchbee/i18n';
-import {
-	Button,
 	ProductIcon,
 	Tooltip,
 	TooltipContent,
@@ -16,7 +10,6 @@ import {
 import type { KeyboardEvent, ReactNode } from 'react';
 
 import type { FileBarViewId } from '../../../../file-bar-layout';
-import { FileBarCountBadge } from '../../../file-bar-count-badge/FileBarCountBadge';
 import styles from './FileBarViewSwitcher.module.css';
 
 const VIEW_ICONS: Readonly<Record<FileBarViewId, ProductIconName>> = {
@@ -33,8 +26,6 @@ const VIEW_LABELS: Readonly<Record<FileBarViewId, MessageDescriptor>> = {
 
 interface FileBarViewSwitcherProps {
 	readonly activeView: FileBarViewId;
-	/** Source Control's pending changes, which its toggle's badge counts; zero shows no badge. */
-	readonly changes: number;
 	readonly onSelectView: (view: FileBarViewId) => void;
 	readonly tabIdOf: (view: FileBarViewId) => string;
 	/** The toggles to show, in the row's order. */
@@ -44,14 +35,12 @@ interface FileBarViewSwitcherProps {
 }
 
 /**
- * The File Bar's view toggles, as VS Code's activity bar shows them at the top of its Side Bar. ← and
- * → move focus between them, Home and End to the ends, and Enter or Space selects one; Tab leaves at
- * the selected toggle. Source Control's toggle carries its count badge, which its name and tooltip
- * also say, as VS Code titles an activity with a badge.
+ * The File Bar's view toggles, as VS Code's activity bar shows them at the top of its Side Bar, drawn
+ * as tabs: the selected one is the column's current view. ← and → move focus between them, Home and
+ * End to the ends, and Enter or Space selects one; Tab leaves at the selected toggle.
  */
 export function FileBarViewSwitcher({
 	activeView,
-	changes,
 	onSelectView,
 	tabIdOf,
 	toggles,
@@ -91,21 +80,13 @@ export function FileBarViewSwitcher({
 			onKeyDown={onKeyDown}
 		>
 			{toggles.map((view) => {
-				const count = view === 'source-control' ? changes : 0;
-				const name = intl.formatMessage(VIEW_LABELS[view]);
-				const label =
-					count === 0
-						? name
-						: intl.formatMessage(fileBarMessages.badgeLabelled, {
-								badge: intl.formatMessage(sourceControlMessages.badge, { count }),
-								label: name,
-							});
+				const label = intl.formatMessage(VIEW_LABELS[view]);
 				const selected = view === activeView;
 				return (
 					<Tooltip key={view}>
 						<TooltipTrigger
 							render={
-								<Button
+								<button
 									aria-controls={selected ? viewId : undefined}
 									aria-label={label}
 									aria-selected={selected}
@@ -114,15 +95,13 @@ export function FileBarViewSwitcher({
 									data-view={view}
 									id={tabIdOf(view)}
 									role='tab'
-									size='icon-sm'
 									tabIndex={selected ? 0 : -1}
-									variant='ghost'
+									type='button'
 									onClick={() => onSelectView(view)}
 								/>
 							}
 						>
 							<ProductIcon name={VIEW_ICONS[view]} />
-							<FileBarCountBadge count={count} />
 						</TooltipTrigger>
 						<TooltipContent side='bottom'>{label}</TooltipContent>
 					</Tooltip>

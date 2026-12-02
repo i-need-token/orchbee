@@ -50,7 +50,7 @@ import {
 	type FileTabSearchFileInput,
 	type FileTabSelection,
 } from '../../file-overlay';
-import { isInFileBarTogglesRow, type FileBarPosition } from '../../file-bar';
+import type { FileBarPosition } from '../../file-bar';
 import type {
 	DesktopLocalFileHost,
 	FileRecordStorage,
@@ -704,7 +704,7 @@ export function useWorkbenchFileOverlay({
 	});
 	const covers = useMemoizedFn((target: EventTarget | null): boolean => {
 		const mode = store?.state.getState().mode;
-		if (mode?.kind !== 'open' || isInFileBarTogglesRow(target)) return false;
+		if (mode?.kind !== 'open') return false;
 		const region = resolveWorkbenchFocusRegionFromTarget(target);
 		return region !== null && coversFocusRegion(mode.tier, region, sidebarDocked, fileBarDocked);
 	});
@@ -748,7 +748,6 @@ export function useWorkbenchFileOverlay({
 	}, [coverTerminal, focusOverlay, open, store]);
 	// Focus moving into a region the open overlay covers replaces what it covered, as region cycling
 	// into the terminal does: the overlay shrinks out of the way and the keys stay where they went.
-	// The File Bar's toggles row stays above every tier, so the keys reaching it replace nothing.
 	React.useEffect(() => {
 		const root = rootReference.current;
 		if (store === null || root === null) return undefined;

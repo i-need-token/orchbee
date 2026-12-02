@@ -123,8 +123,8 @@ export function useWorkbenchFileBarHost({
 			setItem: (key, value) => layoutStorage.setItem(key, value),
 		};
 	}, [fileSessionPort, layoutStorage]);
-	// The File Bar's row controls first take the full tier of the overlay below off the File Bar; the
-	// overlay needs the File Bar's side, so it is built after the File Bar.
+	// The File Bar's controls first take the full tier of the overlay off the File Bar; the overlay
+	// needs the File Bar's side, so it is built after the File Bar.
 	const uncoverFileBarViews = useMemoizedFn(() => fileOverlay.uncoverFileBar());
 	const returnFocus = useMemoizedFn(() => fileOverlay.focusFront());
 	// Find in Files searches for the selected text of the terminal with focus, as VS Code's terminal
@@ -298,7 +298,7 @@ export function useWorkbenchFileBarHost({
 	);
 	useWorkbenchWatchNotices({
 		notifications,
-		// A hidden File Bar without editors keeps its session for the count badge alone.
+		// A hidden File Bar without editors shows none of its session's files.
 		session: fileBar.toggle.shown || editorsShown ? gitSession : null,
 		storage: recordStorage,
 	});

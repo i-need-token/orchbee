@@ -12,10 +12,6 @@ export const sourceControlMessages = defineMessages({
 		'Category of Source Control’s Git Actions in Action search, as VS Code’s Git commands are grouped.',
 	),
 	addRemote: message('sourceControl.actions.addRemote', 'Title of the Add Remote Action.'),
-	badge: message(
-		'sourceControl.badge',
-		'Hover text of the count on the Source Control toggle: every change of every shown repository.',
-	),
 	blameNotCommitted: message(
 		'sourceControl.blame.notCommitted',
 		'Blame of a line whose change is in no commit yet.',

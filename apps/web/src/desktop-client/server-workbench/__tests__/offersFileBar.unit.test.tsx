@@ -220,7 +220,7 @@ describe('the Desktop window composition', { timeout: FILE_BAR_LOAD_TIMEOUT + 10
 		await composed.toggleFileBar();
 		expect(composed.fileSessions.openWorkspaces()).toEqual([fixtureWorkspaceId(1)]);
 
-		// Hidden, the File Bar keeps the session for the count badge on its button.
+		// Hidden, the File Bar keeps the session for the editors and Source Control's questions.
 		await composed.toggleFileBar();
 		expect(composed.fileSessions.openWorkspaces()).toEqual([fixtureWorkspaceId(1)]);
 

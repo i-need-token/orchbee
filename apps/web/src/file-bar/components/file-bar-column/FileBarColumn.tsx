@@ -29,9 +29,10 @@ import styles from './FileBarColumn.module.css';
 const FILE_BAR_KEYBOARD_SCOPE: WorkbenchKeyboardScope = { kind: 'file-bar' };
 
 /**
- * The column's own 36px band, where the view toggles sit and whose menu holds them and the File
- * Bar's place, above the active view. A view mounts the first time it shows and stays while the
- * column does, as VS Code keeps a view it has created, so switching back finds it as it was.
+ * The column's own 36px band in the window's title bar, then the toggles row, where the view toggles
+ * sit and whose menu holds them and the File Bar's place, above the active view. A view mounts the
+ * first time it shows and stays while the column does, as VS Code keeps a view it has created, so
+ * switching back finds it as it was.
  */
 export function FileBarColumn({
 	actionRuntime,
@@ -130,33 +131,33 @@ export function FileBarColumn({
 	const viewReference = useFileBarViewFocusRequest(viewFocusRequest, focusView);
 	return (
 		<div className={styles['root']} ref={rootReference}>
+			<div className={styles['topRow']} data-slot='file-bar-top-row'>
+				{leadingPlace}
+				{/* The File Bar toggle floats over its place, and the window's caption buttons over theirs. */}
+				{atWindowEnd ? (
+					<>
+						<span className={styles['fileBarTogglePlace']} data-file-bar-toggle-place='' />
+						<span
+							className={styles['windowControlsPlace']}
+							data-slot='file-bar-window-controls-place'
+						/>
+					</>
+				) : null}
+			</div>
 			<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
 				<ContextMenuTrigger
 					className={styles['togglesRow']}
-					data-leading-place={leadingPlace === null ? undefined : ''}
 					data-slot='file-bar-toggles-row'
 					onPointerDown={onRowPointerDown ?? undefined}
 					ref={rowReference}
 				>
-					{leadingPlace}
 					<FileBarViewSwitcher
 						activeView={activeView}
-						changes={changes ?? 0}
 						onSelectView={onSelectView}
 						tabIdOf={tabIdOf}
 						toggles={toggles}
 						viewId={viewId}
 					/>
-					{/* The File Bar toggle floats over its place, and the window's caption buttons over theirs. */}
-					{atWindowEnd ? (
-						<>
-							<span className={styles['fileBarTogglePlace']} data-file-bar-toggle-place='' />
-							<span
-								className={styles['windowControlsPlace']}
-								data-slot='file-bar-window-controls-place'
-							/>
-						</>
-					) : null}
 				</ContextMenuTrigger>
 				<FileBarRowMenu
 					entries={menu.entries}

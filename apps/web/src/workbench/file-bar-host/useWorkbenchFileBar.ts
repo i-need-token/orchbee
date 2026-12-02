@@ -190,19 +190,8 @@ interface WorkbenchFileBarSearch {
 	readonly session: FileWorkspaceSession | null;
 }
 
-/** Source Control's count badge on the File Bar's button, from the File Bar's chunk. */
-interface WorkbenchFileBarToggleBadge {
-	readonly Badge: FileBarModule['FileBarToggleBadge'];
-	readonly session: FileWorkspaceSession;
-}
-
 /** The button that shows and hides the File Bar. */
 interface WorkbenchFileBarToggle {
-	/**
-	 * Present while the File Bar is hidden after it has shown the active Workspace in this run, so the
-	 * button carries the count its Source Control toggle would.
-	 */
-	readonly badge: WorkbenchFileBarToggleBadge | null;
 	readonly label: string;
 	readonly onToggle: () => void;
 	readonly shown: boolean;
@@ -311,7 +300,7 @@ interface UseWorkbenchFileBarOptions {
 	 */
 	readonly surfacesOverContent: boolean;
 	/**
-	 * Called as a control in the File Bar's row acts, a toggle, the File Bar's button or an item of the
+	 * Called as a File Bar control acts, a view toggle, the File Bar's button or an item of the toggles
 	 * row's menu, to take away what covers the File Bar's views: the file overlay's full tier.
 	 */
 	readonly uncoverViews: () => void;
@@ -344,8 +333,8 @@ function sameLayout(left: FileBarLayout, right: FileBarLayout): boolean {
  * device last left it, hidden at first, and the first show, or the first file the overlay shows, loads
  * its views through the File Bar's lazy entry. It holds the active Workspace's file session once the
  * File Bar or the overlay has shown files of that Workspace in this run, hidden or not, so a session
- * starts only for a Workspace whose files were shown, and the count badge, the overlay's editors and
- * Source Control's questions and notices follow it from then on.
+ * starts only for a Workspace whose files were shown, and the overlay's editors and Source Control's
+ * questions and notices follow it from then on.
  *
  * It docks while the terminal area keeps 481px beside it at its narrowest, narrowing first as the
  * room does. With less room it steps aside, as the Sidebar does in a narrow window: its button opens
@@ -647,7 +636,7 @@ export function useWorkbenchFileBar({
 		if (!goToSearchEditorMatch(direction)) find({ direction, kind: 'result' });
 	});
 	// Over the terminal area every tier of the file overlay lies over the File Bar's views, which
-	// shrink it as they take the keys, so only a docked File Bar's row controls take the full tier off.
+	// shrink it as they take the keys, so only a docked File Bar's controls take the full tier off.
 	const uncover = (): void => {
 		if (dockable) uncoverViews();
 	};
@@ -904,7 +893,7 @@ export function useWorkbenchFileBar({
 		return supplyFocusRegion('file-bar', () => setViewFocusRequest((request) => request + 1));
 	}, [shown, supplyFocusRegion]);
 	// The Workspaces whose files the File Bar or the overlay has shown in this run, whose sessions it
-	// keeps for the count badge and the editors.
+	// keeps for the editors and Source Control's questions and notices.
 	const [shownWorkspaces, setShownWorkspaces] = React.useState<ReadonlySet<string>>(NO_WORKSPACES);
 	const filesShown = shown || editorsShown;
 	if (filesShown && workspaceId !== null && !shownWorkspaces.has(workspaceId)) {
@@ -957,10 +946,6 @@ export function useWorkbenchFileBar({
 		rootReference,
 	});
 	const toggleView = {
-		badge:
-			shown || session === null || load.kind !== 'ready'
-				? null
-				: { Badge: load.module.FileBarToggleBadge, session },
 		label: intl.formatMessage(shown ? fileBarMessages.hideFileBar : fileBarMessages.showFileBar),
 		onToggle: invokeToggle,
 		shown,

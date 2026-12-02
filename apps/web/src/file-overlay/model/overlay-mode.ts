@@ -28,8 +28,8 @@ export type FileOverlayModeEvent =
 	/** The scrim was clicked, or an Esc reached the overlay with nothing else consuming it. */
 	| { readonly type: 'dismissed' }
 	/**
-	 * A File Bar control in the 36px row was activated, a toggle or the File Bar's button, or an item
-	 * of the toggles row's menu.
+	 * A File Bar control was activated: a view toggle, the File Bar's button, or an item of the
+	 * toggles row's menu.
 	 */
 	| { readonly type: 'file-bar-control-activated' }
 	/** Expand or Restore at the end of the tab row, or `Mod+K Mod+M`. */
@@ -62,8 +62,8 @@ export function closeFileOverlayMode(mode: FileOverlayMode): FileOverlayMode {
 /**
  * Dismissing the overlay or replacing the terminal behind it shrinks it to picture-in-picture, and
  * restoring that shows it again at its tier. Tier changes apply only to the open overlay, whose row
- * shows Expand and Restore and whose frame has the left edge. A File Bar control in the 36px row
- * restores the pre-full tier before it acts, so the File Bar it acts on shows. A tier that stops
+ * shows Expand and Restore and whose frame has the left edge. A File Bar control restores the
+ * pre-full tier before it acts, so the File Bar it acts on shows. A tier that stops
  * being offered falls back to default, so Restore then returns to default.
  */
 export function transitionFileOverlayMode(

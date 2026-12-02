@@ -323,9 +323,6 @@ export function Workbench({
 	const fileBarOverlay = fileBar?.overlay ?? null;
 	const fileBarContent = fileBarColumn ?? fileBarOverlay;
 	const FileBarColumn = fileBarContent?.content ?? null;
-	const fileBarBadge = fileBar?.toggle.badge ?? null;
-	const FileBarToggleBadge = fileBarBadge?.Badge ?? null;
-	const fileBarBadgeId = React.useId();
 	const fileBarGitSession = fileBar?.gitSession ?? null;
 	const FileBarGitSession = fileBarGitSession?.GitSession ?? null;
 	const fileOverlayHost = fileOverlay?.host ?? null;
@@ -333,11 +330,11 @@ export function Workbench({
 	// The save question asked before a quit or a Workspace's close.
 	const FileSaveQuestion = fileOverlay?.SaveQuestion ?? null;
 	// The column that touches the window's start holds the Sidebar button's place in its top row: the
-	// File Bar's toggles row while it docks on the left of the terminal area and the Sidebar does not.
+	// File Bar's while it docks on the left of the terminal area and the Sidebar does not.
 	const fileBarHoldsSidebarTogglePlace =
 		fileBarColumn !== null && fileBar?.position === 'left' && view.sidebarPresentation !== 'docked';
-	// The File Bar's button stays at the window's end, over the toggles row only while the File Bar
-	// docks there; otherwise the Tab bar keeps its place, and the window's controls, at its end.
+	// The File Bar's button stays at the window's end, over the File Bar's top row only while the File
+	// Bar docks there; otherwise the Tab bar keeps its place, and the window's controls, at its end.
 	const tabBarAtWindowEnd = fileBarColumn === null || fileBar?.position === 'left';
 	const notificationSession = useMemoizedFn(() =>
 		notificationSessionLabel(
@@ -635,9 +632,9 @@ export function Workbench({
 	}
 
 	// The File Bar's landmark, docked in its panel, opened over the terminal area or filling the window.
-	// Over the terminal area or the window its row holds the places of the buttons floating over the
-	// window's ends it reaches, while the chrome beneath keeps them too, so nothing beneath moves as it
-	// opens.
+	// Over the terminal area or the window its top row holds the places of the buttons floating over
+	// the window's ends it reaches, while the chrome beneath keeps them too, so nothing beneath moves as
+	// it opens.
 	const fileBarLandmark =
 		fileBarView === null || fileBarContent === null ? null : (
 			<aside
@@ -1036,10 +1033,10 @@ export function Workbench({
 				</ResizablePanelGroup>
 			</div>
 			{/* The File Bar button floats over the top end of whichever chrome lies beneath it: the File
-			    Bar's toggles row while it docks on the right or opens over the terminal area or the window
-			    to the window's end, else the Tab bar, the mobile bar or the no-Workspace row. It follows
-			    the layout and the File Bar over it, so its no-drag region comes after the toggles row's
-			    drag region. It stays over the scrim of the File Bar it closes and over the sidebar list
+			    Bar's top row while it docks on the right or opens over the terminal area or the window to
+			    the window's end, else the Tab bar, the mobile bar or the no-Workspace row. It follows the
+			    layout and the File Bar over it, so its no-drag region comes after the top row's drag
+			    region. It stays over the scrim of the File Bar it closes and over the sidebar list
 			    filling the window, whose top band leaves its place empty, so the File Bar can take that
 			    list's place; the Tab list covers it, as it covers the sidebar button. */}
 			{fileBar === undefined || tabListShown ? null : (
@@ -1051,13 +1048,7 @@ export function Workbench({
 					data-slot='workbench-file-bar-toggle-position'
 				>
 					<WorkbenchColumnToggle
-						badge={
-							fileBarBadge === null || FileBarToggleBadge === null ? undefined : (
-								<FileBarToggleBadge descriptionId={fileBarBadgeId} session={fileBarBadge.session} />
-							)
-						}
 						column='file-bar'
-						descriptionId={fileBarBadge === null ? undefined : fileBarBadgeId}
 						label={fileBar.toggle.label}
 						onToggle={fileBar.toggle.onToggle}
 						pressed={fileBar.toggle.shown}

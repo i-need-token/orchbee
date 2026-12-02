@@ -1,6 +1,5 @@
 import { FileBarColumn } from './components/file-bar-column/FileBarColumn';
 import { FileBarGitSession } from './components/file-bar-git-session/FileBarGitSession';
-import { FileBarToggleBadge } from './components/file-bar-toggle-badge/FileBarToggleBadge';
 import { explorerOverlayDecorations } from '../file-explorer';
 import { SearchViews } from '../file-search';
 import { ScmBlame, scmChangedFiles, scmOverlayChanges } from '../source-control';
@@ -13,7 +12,6 @@ export const fileBarModule: FileBarModule = {
 		new SearchViews({ ...options, changedFiles: ({ git }) => scmChangedFiles(git) }),
 	FileBarColumn,
 	FileBarGitSession,
-	FileBarToggleBadge,
 	overlayChanges: scmOverlayChanges,
 	overlayGitDecorations: explorerOverlayDecorations,
 };

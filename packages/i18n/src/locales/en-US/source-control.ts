@@ -104,7 +104,6 @@ export const enUSSourceControlMessages = {
 	'sourceControl.actions.viewAsTree': 'View as Tree',
 	'sourceControl.actions.viewChanges': 'Open Changes',
 	'sourceControl.actions.viewStagedChanges': 'Open Staged Changes',
-	'sourceControl.badge': '{count, plural, one {# pending change} other {# pending changes}}',
 	'sourceControl.blame.notCommitted': 'Not Committed Yet',
 	'sourceControl.blame.notCommittedStaged': 'Not Committed Yet (Staged)',
 	'sourceControl.blame.status': '{author} ({time})',

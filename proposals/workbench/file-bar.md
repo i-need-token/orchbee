@@ -109,8 +109,7 @@ The TUI counterpart reserves prefix `e` for the File Bar.
 
 This page picked these under the owner's instruction, and they are implemented; the owner may veto any of them.
 
-- "Opened" in the count badge rule means shown for that Workspace in this run; a File Bar restored as visible counts.
-- While the full tier covers the File Bar, its row controls restore the pre-full tier before acting.
+- While the full tier covers the File Bar, its controls, its button among them, restore the pre-full tier before acting.
 - Explorer drags format paths with the Worker's platform family, while OS drops keep the local platform. The shared formatter is a React-free entry of `@orchbee/terminal`, the owner of terminal input.
 - No browser host runs today (`resolveWebRuntimeMode` returns desktop or unsupported), so web-only behaviors stay inert.
 - The narrow and mobile rules extend the Sidebar's: the File Bar docks while the terminal area keeps `481px`, and opens at full width in the mobile layout.

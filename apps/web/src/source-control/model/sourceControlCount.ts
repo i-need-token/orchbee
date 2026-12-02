@@ -1,8 +1,8 @@
 import type { GitSummary } from '../../file-session';
 
 /**
- * The count badge: every pending change of every displayed repository, as VS Code's
- * `scm.countBadge` and `git.countBadge` add them by default. Untracked files count with Changes.
+ * Source Control's pending changes: every change of every displayed repository, added up as VS
+ * Code's `scm.countBadge` and `git.countBadge` do by default. Untracked files count with Changes.
  */
 export function sourceControlCount(summary: GitSummary): number {
 	let count = 0;

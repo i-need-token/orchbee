@@ -5,19 +5,13 @@
 	min-height: 0;
 }
 
-/* The toggles start 8 px in, as the Sidebar button does at the other edge. */
-.togglesRow {
+/* The column's part of the window's title bar, which holds only the places of the buttons floating
+   over it: the Sidebar button's at the window's start, the File Bar button's and the caption buttons'
+   at its end. */
+.topRow {
 	display: flex;
 	flex: none;
-	align-items: center;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
-	padding-inline-start: var(--ob-ref-space-2);
-}
-
-/* At the window's start the row begins with the Sidebar button's place, which keeps its own 8 px on
-   each side, as the Tab bar's does. */
-.togglesRow[data-leading-place] {
-	padding-inline-start: 0;
 }
 
 /* The File Bar toggle's fill and 8 px on each side, as the Tab bar reserves it while the File Bar
@@ -35,8 +29,29 @@
 	height: 100%;
 }
 
-/* Touch sizes (D18, D19), which only the mobile layout's fill takes: the row is 44 px, as the lists'
-   top bands, and the File Bar button's target fills its end corner. */
+/* The view toggles below the title bar, as tabs on a baseline as tall as the Tab bar, whose tabs
+   they follow. They start 8 px in, and the rest of the row is left for what joins them. */
+.togglesRow {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: stretch;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	padding-inline-start: var(--ob-ref-space-2);
+}
+
+.togglesRow::before {
+	position: absolute;
+	inset-inline: var(--ob-ref-space-0);
+	inset-block-end: var(--ob-ref-space-0);
+	height: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-default);
+	content: '';
+}
+
+/* Touch sizes (D18, D19), which only the mobile layout's fill takes: both rows are 44 px, as the
+   lists' top bands, and the File Bar button's target fills its end corner. */
+:global([data-workbench-touch]) .topRow,
 :global([data-workbench-touch]) .togglesRow {
 	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }

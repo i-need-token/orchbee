@@ -18,7 +18,7 @@
 	);
 }
 
-/* The File Bar button's fill and 8 px on each side, as the File Bar's toggles row keeps it. */
+/* The File Bar button's fill and 8 px on each side, as the File Bar's top row keeps it. */
 .fileBarTogglePlace {
 	box-sizing: border-box;
 	height: 100%;
