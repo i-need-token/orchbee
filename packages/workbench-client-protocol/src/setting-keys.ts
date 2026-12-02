@@ -916,18 +916,6 @@ export const SETTING_KEY_TABLE = {
 			page: true,
 		},
 		{
-			path: 'git.confirm_force_push',
-			type: 'boolean',
-			default: true,
-			scope: 'client',
-			owner: 'session',
-			clients: 'desktop',
-			effect: 'immediate',
-			category: 'file-bar',
-			group: 'source-control',
-			page: false,
-		},
-		{
 			path: 'git.autofetch',
 			type: 'boolean',
 			default: false,

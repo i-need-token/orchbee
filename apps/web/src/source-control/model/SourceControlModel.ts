@@ -71,7 +71,6 @@ export interface ScmViewMemory {
 
 /** The Git settings Source Control reads, each at its default until the settings arrive. */
 interface ScmGitSettings {
-	readonly confirmForcePush: boolean;
 	readonly confirmSync: boolean;
 	readonly enableSmartCommit: boolean;
 	readonly suggestSmartCommit: boolean;
@@ -146,7 +145,6 @@ const REPOSITORIES_INPUT = '';
 function gitSettings(control: UserSettingsControl | undefined): ScmGitSettings {
 	const snapshot = control?.getSnapshot().snapshot ?? null;
 	return {
-		confirmForcePush: readSetting(snapshot, 'git.confirm_force_push'),
 		confirmSync: readSetting(snapshot, 'git.confirm_sync'),
 		enableSmartCommit: readSetting(snapshot, 'git.enable_smart_commit'),
 		suggestSmartCommit: readSetting(snapshot, 'git.suggest_smart_commit'),
@@ -155,7 +153,6 @@ function gitSettings(control: UserSettingsControl | undefined): ScmGitSettings {
 
 function sameSettings(one: ScmGitSettings, other: ScmGitSettings): boolean {
 	return (
-		one.confirmForcePush === other.confirmForcePush &&
 		one.confirmSync === other.confirmSync &&
 		one.enableSmartCommit === other.enableSmartCommit &&
 		one.suggestSmartCommit === other.suggestSmartCommit

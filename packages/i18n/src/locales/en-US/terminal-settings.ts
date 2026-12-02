@@ -374,9 +374,6 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.confirmSync.label': 'Confirm sync',
 	'terminal.settings.page.fileBar.confirmSync.description':
 		'Ask before syncing a branch with its remote.',
-	'terminal.settings.page.fileBar.confirmForcePush.label': 'Confirm force push',
-	'terminal.settings.page.fileBar.confirmForcePush.description':
-		'Ask before force pushing a branch.',
 	'terminal.settings.page.fileBar.autofetch.label': 'Autofetch',
 	'terminal.settings.page.fileBar.autofetch.description':
 		'Fetch each repository’s remotes periodically.',

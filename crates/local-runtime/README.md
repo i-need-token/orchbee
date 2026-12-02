@@ -1571,7 +1571,6 @@ every key's purpose, allowed values and default.
 | `git.open_repository_in_parent_folders`                                                     | `"prompt"`                       | File Bar / Source Control (Desktop)  |
 | `git.enable_smart_commit`, `suggest_smart_commit`                                           | `false`, `true`                  | File Bar / Source Control (Desktop)  |
 | `git.confirm_sync`                                                                          | `true`                           | File Bar / Source Control (Desktop)  |
-| `git.confirm_force_push`                                                                    | `true`                           | file only (Desktop)                  |
 | `git.autofetch`, `ignore_limit_warning`, `ignore_missing_git_warning`                       | `false`                          | File Bar / Source Control (Desktop)  |
 | `update.channel`                                                                            | `"stable"`                       | file only, not in the reference      |
 | `update.automatic`                                                                          | `true`                           | About / Updates                      |

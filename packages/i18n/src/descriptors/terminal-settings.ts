@@ -399,12 +399,6 @@ export const terminalSettingsMessages = defineMessages({
 	pageFileBarConfirmSyncDescription: message(
 		'terminal.settings.page.fileBar.confirmSync.description',
 	),
-	pageFileBarConfirmForcePushLabel: message(
-		'terminal.settings.page.fileBar.confirmForcePush.label',
-	),
-	pageFileBarConfirmForcePushDescription: message(
-		'terminal.settings.page.fileBar.confirmForcePush.description',
-	),
 	pageFileBarAutofetchLabel: message('terminal.settings.page.fileBar.autofetch.label'),
 	pageFileBarAutofetchDescription: message('terminal.settings.page.fileBar.autofetch.description'),
 	pageFileBarIgnoreLimitWarningLabel: message(

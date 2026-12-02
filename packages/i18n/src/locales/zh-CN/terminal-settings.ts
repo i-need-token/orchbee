@@ -347,8 +347,6 @@ export const zhCNTerminalSettingsMessages = {
 		'提交时没有暂存的更改，就建议使用智能提交。',
 	'terminal.settings.page.fileBar.confirmSync.label': '同步前确认',
 	'terminal.settings.page.fileBar.confirmSync.description': '将分支与其远程同步前先询问。',
-	'terminal.settings.page.fileBar.confirmForcePush.label': '强制推送前确认',
-	'terminal.settings.page.fileBar.confirmForcePush.description': '强制推送分支前先询问。',
 	'terminal.settings.page.fileBar.autofetch.label': '自动抓取',
 	'terminal.settings.page.fileBar.autofetch.description': '定期从每个仓库的远程抓取。',
 	'terminal.settings.page.fileBar.ignoreLimitWarning.label': '忽略更改过多警告',

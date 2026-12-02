@@ -24,7 +24,6 @@ type FileBarSwitchKey =
 	| 'explorer.enable_undo'
 	| 'explorer.exclude_git_ignore'
 	| 'git.autofetch'
-	| 'git.confirm_force_push'
 	| 'git.confirm_sync'
 	| 'git.enable_smart_commit'
 	| 'git.ignore_limit_warning'
@@ -97,12 +96,6 @@ const SOURCE_CONTROL_SWITCHES: readonly FileBarSwitch[] = [
 		key: 'git.confirm_sync',
 		label: terminalSettingsMessages.pageFileBarConfirmSyncLabel,
 		settingId: 'file-bar.confirm-sync',
-	},
-	{
-		description: terminalSettingsMessages.pageFileBarConfirmForcePushDescription,
-		key: 'git.confirm_force_push',
-		label: terminalSettingsMessages.pageFileBarConfirmForcePushLabel,
-		settingId: 'file-bar.confirm-force-push',
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarAutofetchDescription,

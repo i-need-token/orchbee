@@ -1039,16 +1039,6 @@ pub const SETTING_KEYS: &[SettingKey] = &[
     .clients(DESKTOP)
     .unreferenced(),
     key(
-        "git.confirm_force_push",
-        V::Boolean,
-        D::Boolean(true),
-        (C::FileBar, G::SourceControl),
-        CLIENT,
-        "Git asks before it force pushes.",
-    )
-    .clients(DESKTOP)
-    .unreferenced(),
-    key(
         "git.autofetch",
         V::Boolean,
         D::Boolean(false),
