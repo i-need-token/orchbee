@@ -374,6 +374,14 @@ no Orchbee, or an older one, can take the release.
    start it.
 4. On `OBLR1 ready` the hub writes its `OBHS` offer, and the link runs as any other: after `facts`
    the hub opens the `install` channel and sends the release.
+5. When the helper answers `installed` or `present`, the hub ends the link with `bye` `done`, and
+   the helper answers with its own `bye`, its last frame, reads nothing more and exits 0. The copy
+   line then runs `versions/<version>/<stem>` of the version it installed, with `.exe` on Windows,
+   with `--machine-link` on the same standard streams, on macOS and Linux under the login's own
+   file mode mask rather than the copy's; it exits 125 when that program is missing. A Client that
+   exits otherwise ends the line with its status.
+6. On the helper's `bye` the hub writes its offer again, and the installed release's helper answers
+   it as a launch carrier's would, so the copy's one login also starts the release.
 
 Each line is at most 64 bytes; a longer one, such as text a remote shell writes first, fails the
 install. The Client in `.bootstrap` stays until the next copy replaces it; only `versions/` and
@@ -383,8 +391,8 @@ Until its helper answers, a copy carrier that ends reads as a launch carrier wou
 failed or the copy line exited 124, `store-unwritable` where the copy line exited 125, and `failed`
 otherwise; after that it reads `failed` before the release's last byte went and `unknown` after.
 `facts` that offer no install read `foreign-architecture` or `store-unwritable` by their reason.
-When the helper answers `installed` or `present`, a launch carrier starts the installed release as
-any attempt does; one that then still finds no release fails the install.
+Once the installed release's helper follows, the carrier reads as a launch carrier's attempt does,
+except that a release it then finds missing or older fails the install.
 
 A development or test hub's [stand-in](#the-carrier-child) runs in place of `ssh` and the copy line
 with this computer's own shell and the copy line as arguments,
@@ -1474,10 +1482,10 @@ wakes only the threads of the two sides it touches.
   passphrase: it is deleted and the person is told the saved password no longer works.
 - **A question's prompt is `ssh`'s.** A one-time code's prompt comes from the server and is shown
   as `ssh` passed it, its control characters stripped; it may name an account or a host.
-- **An install logs in twice more.** Its copy and the start of the release it installed each run
-  `ssh` again, so a host that asks for a password with none remembered asks at each, after the
-  login that found the machine lacking a release. Remembering the answer at the first question
-  asks once.
+- **An install logs in once more.** Its copy runs `ssh` again after the login that found the
+  machine lacking a release, so a host that asks for a password with none remembered asks again
+  there; the copy's login also starts the release it installed. Remembering the answer at the
+  first question asks once.
 - **A store that cannot run programs cannot take an install.** The copy line runs the Client it
   receives from the store, so a remote whose home volume is mounted `noexec` reads
   `store-unwritable`.
@@ -1655,8 +1663,8 @@ the local Session.
   [unreachable](native-panel-lifecycle.md#unreachable-machine) until it is connected.
 - **Logins.** Connect, Retry, Retry now, Log in, Install and Update let that machine's login ask
   this TUI for 60 seconds, and for as long as its question is open or its install runs, since only
-  a login the person waits for may [ask](#login-questions); an install logs in again for its copy
-  and for the release it then starts.
+  a login the person waits for may [ask](#login-questions); an install logs in again for its copy,
+  which also starts the release it installed.
 - **Stop its terminals.** Offered while the machine is online. The first Enter says what stops: the
   machine's terminals and the working Agents among them as it last reported them, or every terminal
   when it has not said, as Quit All counts this computer's. The second asks the hub's

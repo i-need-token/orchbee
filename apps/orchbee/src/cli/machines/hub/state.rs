@@ -542,6 +542,11 @@ impl Hub {
                     handle.finish();
                 }
             }
+            Effect::StartInstalled { carrier } => {
+                if let Some(handle) = self.carriers.get(&carrier) {
+                    handle.start_installed();
+                }
+            }
             Effect::EnsureSession { carrier, session } => {
                 if let Some(handle) = self.carriers.get(&carrier) {
                     handle.ensure_session(session);

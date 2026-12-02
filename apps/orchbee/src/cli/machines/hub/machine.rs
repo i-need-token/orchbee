@@ -152,6 +152,9 @@ pub(super) enum Effect {
     /// Open the `install` channel on the copy carrier's link and send the release its line
     /// placed the Client for.
     Install { carrier: u64 },
+    /// End the copy carrier's link with `bye` once its install settled: its line then starts the
+    /// installed release's helper on the same login, which the carrier offers a new link.
+    StartInstalled { carrier: u64 },
     /// End the carrier `carrier` and everything it started.
     End { carrier: u64 },
     /// Stop writing to the carrier `carrier`, closing its input, and let it exit by itself.
@@ -953,8 +956,8 @@ impl Machine {
 
     /// The attempt of `carrier` found `failure`. A Machine lacking this computer's release is
     /// installed on while a request consents and an offer stands, unless the attempt starts a
-    /// release just installed, whose launch line then runs another: that install failed. Without
-    /// an offer the consenting requests fail `platform-mismatch`. Otherwise the attempt fails.
+    /// release just installed, which the remote then lacks: that install failed. Without an offer
+    /// the consenting requests fail `platform-mismatch`. Otherwise the attempt fails.
     fn settle(&mut self, carrier: u64, failure: Failure, cx: &mut Context<'_>) -> Vec<Effect> {
         if install::lacking(&failure) {
             if let Phase::Attempting(Attempt {

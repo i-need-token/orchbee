@@ -5,8 +5,10 @@
 //! standard-error threads have ended. The reader hands each link event to the Machine, and each
 //! channel frame to the relay, under the hub state's lock and pauses while 256 frames other than
 //! `data` wait to be written; the writer writes the offer at once and then the link's frames. A
-//! copy carrier first places this computer's Client on the remote, and later sends the release on
-//! the link's `install` channel. `docs/machines.md#the-carrier-child` owns the rules.
+//! copy carrier first places this computer's Client on the remote, later sends the release on the
+//! link's `install` channel, and then starts that release on the same login: after the copied
+//! helper's `bye` its copy line runs the installed release's helper, which the writer offers a new
+//! link. `docs/machines.md#the-carrier-child` owns the rules.
 
 use super::super::{
     askpass::{Pairing, TICKET_BYTES, VARIABLE},
@@ -78,6 +80,37 @@ pub(super) struct LinkWire {
     install: Option<u32>,
     /// `ping` payloads given out, so each differs.
     pings: u64,
+    /// What follows this link on the carrier's login.
+    follow: Follow,
+}
+
+impl LinkWire {
+    /// Starts the link that follows a copy carrier's once the copied helper answered the hub's
+    /// `bye` with its own `done`, its last frame, after which it reads nothing: a new connection,
+    /// which the writer opens with the offer to the installed release's helper. False when no
+    /// link follows.
+    fn follow_installed(&mut self) -> bool {
+        if !self.open || self.follow != Follow::Installed {
+            return false;
+        }
+        self.connection = Connection::<Link>::initiator();
+        self.ensure = None;
+        self.install = None;
+        self.follow = Follow::Offer;
+        true
+    }
+}
+
+/// What follows a link on its carrier's login.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Follow {
+    /// Nothing: once `bye` is written the child's input closes.
+    Nothing,
+    /// The install settled and the hub said `bye`: the copy line starts the installed release's
+    /// helper once the copied one exits.
+    Installed,
+    /// That helper follows: the writer sends it the offer.
+    Offer,
 }
 
 /// A carrier as the hub state knows it, from its start until its owner reports its end.
@@ -120,6 +153,7 @@ impl Handle {
                 ensure: None,
                 install: None,
                 pings: 0,
+                follow: Follow::Nothing,
             })),
             root: None,
             ending: false,
@@ -205,6 +239,17 @@ impl Handle {
         wire.pings += 1;
         let payload = wire.pings.to_be_bytes();
         let _sent = wire.connection.ping(payload);
+        drop(wire);
+        self.line.wake();
+    }
+
+    /// Ends a copy carrier's link with `bye` `done` once its install settled, so that the copy line
+    /// starts the installed release's helper on the same login and the link starts again with it.
+    pub(super) fn start_installed(&self) {
+        let mut wire = self.line.lock();
+        if wire.open && wire.connection.bye(ByeReason::Done).is_ok() {
+            wire.follow = Follow::Installed;
+        }
         drop(wire);
         self.line.wake();
     }
@@ -297,9 +342,11 @@ impl Launch {
         ticket: [u8; TICKET_BYTES],
         program: Program,
     ) -> Result<Command, End> {
+        // A copy installs only this build's own version, and its line then starts that version.
+        let version = env!("CARGO_PKG_VERSION");
         let remote = match program {
             Program::Launch => Some(machine_ssh::link_program()),
-            Program::Copy => machine_ssh::copy_program(),
+            Program::Copy => machine_ssh::copy_program(version),
         };
         let mut command = match (&self.stand_in, program) {
             (StandIn::Program(program), Program::Launch) => {
@@ -311,7 +358,7 @@ impl Launch {
             // copy line on the remote, so a stand-in may set the remote's environment first.
             (StandIn::Program(program), Program::Copy) => {
                 let system = self.view("SystemRoot").map(PathBuf::from);
-                let copy = machine_ssh::local_copy(system.as_deref())
+                let copy = machine_ssh::local_copy(system.as_deref(), version)
                     .ok_or(End::NotStarted { missing: true })?;
                 let mut command = Command::new(program);
                 command.arg(copy.get_program()).args(copy.get_args());
@@ -548,7 +595,8 @@ fn finish(shared: &Shared, carrier: u64, end: &End) {
     shared.wake();
 }
 
-/// The writer: the offer at once, then the link's frames until the carrier ends.
+/// The writer: the offer at once, then the link's frames until the carrier ends, and the offer
+/// again to a helper that [follows](Follow) on the same login.
 fn write(line: &LinkLine, mut input: PipeWriter, offer: &[u8]) {
     if input.write_all(offer).is_err() {
         return;
@@ -558,6 +606,10 @@ fn write(line: &LinkLine, mut input: PipeWriter, offer: &[u8]) {
             let mut wire = line.lock();
             loop {
                 let mut bytes = Vec::new();
+                if wire.open && wire.follow == Follow::Offer {
+                    wire.follow = Follow::Nothing;
+                    bytes.extend_from_slice(offer);
+                }
                 while wire.open && bytes.len() < WRITE_BATCH_BYTES {
                     match wire.connection.poll_transmit() {
                         Some(frame) => bytes.extend_from_slice(&frame.encode()),
@@ -567,7 +619,8 @@ fn write(line: &LinkLine, mut input: PipeWriter, offer: &[u8]) {
                 if !bytes.is_empty() {
                     break Some(bytes);
                 }
-                if !wire.open || wire.connection.is_finished() {
+                // After `bye` the input closes, unless another helper follows on this login.
+                if !wire.open || (wire.connection.is_finished() && wire.follow == Follow::Nothing) {
                     break None;
                 }
                 wire = line.wait(wire);
@@ -587,11 +640,25 @@ fn write(line: &LinkLine, mut input: PipeWriter, offer: &[u8]) {
     }
 }
 
-/// The reader: the helper's `OBHS` answer, then the link's frames until its output ends. It
-/// pauses while the replies the helper provoked wait to be written, so a helper that stops reading
-/// cannot grow the link's queue.
+/// The reader: the helper's `OBHS` answer, then the link's frames until its output ends, and so
+/// again for a helper that follows on the same login. It pauses while the replies the helper
+/// provoked wait to be written, so a helper that stops reading cannot grow the link's queue.
 fn read(shared: &Shared, carrier: u64, line: &LinkLine, mut output: PipeReader) {
-    let answer = read_acceptor_message(&mut output);
+    while admitted(shared, carrier, line, &mut output) {
+        if !link(shared, carrier, line, &mut output) {
+            shared
+                .lock()
+                .machine_of(carrier, |machine, cx| machine.broken(carrier, cx));
+            shared.wake();
+            return;
+        }
+    }
+}
+
+/// Reads the helper's `OBHS` answer and tells the Machine; false when no link runs, which the
+/// Machine has heard.
+fn admitted(shared: &Shared, carrier: u64, line: &LinkLine, output: &mut PipeReader) -> bool {
+    let answer = read_acceptor_message(output);
     // The records the answer negotiated decode from the link's first frame on.
     if let Ok(AcceptorMessage::Answer(answer)) = &answer {
         line.lock()
@@ -632,11 +699,16 @@ fn read(shared: &Shared, carrier: u64, line: &LinkLine, mut output: PipeReader) 
         }
     };
     shared.wake();
-    if !answered {
-        return;
-    }
+    answered
+}
+
+/// Reads the link's frames until its output ends, the carrier ends or the helper says `bye`; true
+/// when the installed release's helper follows on the same output, which the writer now offers a
+/// new link.
+fn link(shared: &Shared, carrier: u64, line: &LinkLine, output: &mut PipeReader) -> bool {
     let mut decoder = FrameDecoder::new();
     let mut buffer = vec![0; READ_BUFFER_BYTES];
+    let mut farewell = None;
     loop {
         {
             let mut wire = line.lock();
@@ -658,25 +730,31 @@ fn read(shared: &Shared, carrier: u64, line: &LinkLine, mut output: PipeReader) 
         }
         let bytes = buffer.get(..read).unwrap_or_default();
         match frames(&mut decoder, bytes, |frame| {
-            receive(shared, carrier, line, frame)
+            receive(shared, carrier, line, frame, &mut farewell)
         }) {
             Ok(true) => {}
             Ok(false) => break,
             Err(_) => {
                 let _violation = line.lock().connection.frame_failed();
                 line.wake();
-                break;
+                return false;
             }
         }
     }
-    shared
-        .lock()
-        .machine_of(carrier, |machine, cx| machine.broken(carrier, cx));
-    shared.wake();
+    let follows = farewell == Some(ByeReason::Done) && line.lock().follow_installed();
+    line.wake();
+    follows
 }
 
-/// Takes one frame; false once the link stops reading.
-fn receive(shared: &Shared, carrier: u64, line: &LinkLine, frame: &Frame) -> bool {
+/// Takes one frame, keeping the reason of the helper's `bye` in `farewell`; false once the link
+/// stops reading.
+fn receive(
+    shared: &Shared,
+    carrier: u64,
+    line: &LinkLine,
+    frame: &Frame,
+    farewell: &mut Option<ByeReason>,
+) -> bool {
     let (delivery, ensure, install) = {
         let mut wire = line.lock();
         match wire.connection.receive(frame) {
@@ -744,7 +822,10 @@ fn receive(shared: &Shared, carrier: u64, line: &LinkLine, frame: &Frame) -> boo
             hub.machine_of(carrier, |machine, _| machine.pong(carrier));
             true
         }
-        Delivery::Message(Message::Bye { .. }) => false,
+        Delivery::Message(Message::Bye { reason, .. }) => {
+            *farewell = Some(reason);
+            false
+        }
         Delivery::Message(Message::Reply {
             id,
             reply: link::Reply::Capacity(capacity),

@@ -42,7 +42,7 @@ fn a_development_or_test_build_runs_only_its_own_environment_on_the_far_computer
 
 #[test]
 fn the_launch_line_parses_alike_in_every_remote_shell() {
-    for line in [link_program(), copy_program().unwrap()] {
+    for line in [link_program(), copy_program(VERSION).unwrap()] {
         // `cmd.exe` refuses a command line over 8191 characters; Win32-OpenSSH passes the line to
         // PowerShell without escaping double quotes; the POSIX program sits in one single-quoted
         // word.
@@ -137,7 +137,7 @@ fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
     let client = std::fs::read(system.join("cmd.exe")).unwrap();
     let first = [format!("{}\n", client.len()).as_bytes(), &client].concat();
     let (code, output, _) = drive(
-        powershell(copy_program().unwrap()),
+        powershell(copy_program(VERSION).unwrap()),
         &first,
         b"echo continued\r\nexit 7\r\n",
     );
@@ -159,51 +159,88 @@ fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
 }
 
 /// The copy line run by each login shell this computer has, as a macOS or Linux OpenSSH server
-/// runs it, toward a store under a temporary `HOME`.
+/// runs it, toward a store under a temporary `HOME`: a copied Client that fails ends the line with
+/// its status, and one that exits 0 after reading a line is followed on the same input by the
+/// installed release's program, under the login's own mask of files rather than the copy's.
 #[cfg(unix)]
 #[test]
 fn the_copy_line_places_and_runs_the_counted_client_on_macos_and_linux() {
+    use std::os::unix::fs::PermissionsExt as _;
     let home = std::env::temp_dir().join(format!("ob-copy-line-{}", std::process::id()));
-    std::fs::create_dir_all(&home).unwrap();
     let stem = orchbee_local_runtime::environment_stem();
-    let client = b"#!/bin/sh\nprintf '%s|' \"$*\"\ncat\nexit 7\n";
-    let first = [format!("{}\n", client.len()).as_bytes(), client.as_slice()].concat();
+    let installed = home
+        .join(".local/share")
+        .join(stem)
+        .join("versions")
+        .join(VERSION);
+    std::fs::create_dir_all(&installed).unwrap();
+    let program = installed.join(stem);
+    std::fs::write(
+        &program,
+        "#!/bin/sh\nprintf 'installed %s %s|' \"$(umask)\" \"$*\"\ncat\nexit 7\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mask = Command::new("/bin/sh")
+        .args(["-c", "umask"])
+        .output()
+        .unwrap();
+    let mask = String::from_utf8_lossy(&mask.stdout).trim().to_owned();
+    let failing = b"#!/bin/sh\nprintf '%s|' \"$*\"\ncat\nexit 7\n".as_slice();
+    let ending = b"#!/bin/sh\nread -r line\nprintf '%s %s|' \"$*\" \"$line\"\n".as_slice();
     for shell in SHELLS
         .into_iter()
         .filter(|shell| Path::new(shell).is_file())
     {
-        let mut command = Command::new(shell);
-        command
-            .arg("-c")
-            .arg(copy_program().unwrap())
-            .env("HOME", &home)
-            .env_remove("ORCHBEE_INSTALL_DIR");
-        let (code, output, _) = drive(command, &first, b"after");
-        let output = String::from_utf8_lossy(&output).into_owned();
-        assert_eq!(code, Some(7), "{shell}: {output}");
-        let (platform, architecture) = reported(output.as_bytes()).unwrap();
-        assert_eq!(
-            platform,
-            if cfg!(target_os = "macos") {
-                "macos"
-            } else {
-                "linux"
-            }
-        );
-        assert_eq!(
-            output,
-            format!("{REPORT} {platform} {architecture}\n{READY}\n--machine-link|after"),
-            "{shell}"
-        );
-        let placed = home
-            .join(".local/share")
-            .join(stem)
-            .join(COPY_FOLDER)
-            .join(stem);
-        assert_eq!(std::fs::read(placed).unwrap(), client);
+        for (client, then, after) in [
+            (
+                failing,
+                b"after".as_slice(),
+                "--machine-link|after".to_owned(),
+            ),
+            (
+                ending,
+                b"bye\nafter".as_slice(),
+                format!("--machine-link bye|installed {mask} --machine-link|after"),
+            ),
+        ] {
+            let first = [format!("{}\n", client.len()).as_bytes(), client].concat();
+            let mut command = Command::new(shell);
+            command
+                .arg("-c")
+                .arg(copy_program(VERSION).unwrap())
+                .env("HOME", &home)
+                .env_remove("ORCHBEE_INSTALL_DIR");
+            let (code, output, _) = drive(command, &first, then);
+            let output = String::from_utf8_lossy(&output).into_owned();
+            assert_eq!(code, Some(7), "{shell}: {output}");
+            let (platform, architecture) = reported(output.as_bytes()).unwrap();
+            assert_eq!(
+                platform,
+                if cfg!(target_os = "macos") {
+                    "macos"
+                } else {
+                    "linux"
+                }
+            );
+            assert_eq!(
+                output,
+                format!("{REPORT} {platform} {architecture}\n{READY}\n{after}"),
+                "{shell}"
+            );
+            let placed = home
+                .join(".local/share")
+                .join(stem)
+                .join(COPY_FOLDER)
+                .join(stem);
+            assert_eq!(std::fs::read(placed).unwrap(), client);
+        }
     }
     std::fs::remove_dir_all(&home).unwrap();
 }
+
+/// The version the copy lines in these tests start once their Client exits 0.
+const VERSION: &str = "0.1.0-beta.26";
 
 /// The login shells a macOS or Linux OpenSSH server may run the launch line with.
 #[cfg(unix)]

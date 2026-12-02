@@ -140,19 +140,35 @@ pub fn link_program() -> String {
 /// the remote's platform and architecture on standard output, reads one line holding a decimal
 /// byte count and then exactly that many bytes, the Client to run, into [`COPY_FOLDER`] under
 /// the remote store root, writes [`READY`], and runs that Client as the link helper on the same
-/// standard input and output. It exits 124 on a system or processor no release runs on and 125
-/// when it cannot place or start the Client. Reading only the stated count before it answers
-/// keeps every later byte for the helper, so the hub sends its offer only after [`READY`].
-pub fn copy_program() -> Option<String> {
-    (!orchbee_local_runtime::is_release()).then(|| line(&copy_powershell(), &copy_posix()))
+/// standard input and output. Once that helper exits 0, as it does after the hub's `bye`, the line
+/// runs the link helper of `version`, the release the copy installs, from the store's `versions`
+/// folder on the same input and output, so the copy's login also starts what it installed. It
+/// exits 124 on a system or processor no release runs on, 125 when it cannot place or start the
+/// Client or finds no installed program, and otherwise as the program it ran last. Reading only
+/// the stated count before it answers keeps every later byte for the helpers, so the hub sends its
+/// offer only after [`READY`]. None for a `version` a release store could not name.
+pub fn copy_program(version: &str) -> Option<String> {
+    (!orchbee_local_runtime::is_release() && store_version(version))
+        .then(|| line(&copy_powershell(version), &copy_posix(version)))
 }
 
-/// The [copy line](copy_program) as this computer's own shell runs it: Windows PowerShell below
-/// `system_root` on Windows, and `/bin/sh` elsewhere. A development or test hub's `ssh`
-/// [stand-in](STAND_IN) runs it in place of the remote's shell. None in a release build, and on
-/// Windows without the system folder.
-pub fn local_copy(system_root: Option<&Path>) -> Option<Command> {
-    if orchbee_local_runtime::is_release() {
+/// Whether `version` can name a folder in a release store's `versions` exactly as the launch line
+/// reads one: a digit first, then letters, digits, dots and hyphens, 64 characters at most, so it
+/// needs no quoting in any remote shell.
+fn store_version(version: &str) -> bool {
+    version.len() <= 64
+        && version.starts_with(|character: char| character.is_ascii_digit())
+        && version
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+}
+
+/// The [copy line](copy_program) of `version` as this computer's own shell runs it: Windows
+/// PowerShell below `system_root` on Windows, and `/bin/sh` elsewhere. A development or test
+/// hub's `ssh` [stand-in](STAND_IN) runs it in place of the remote's shell. None in a release
+/// build, for a `version` no copy line names, and on Windows without the system folder.
+pub fn local_copy(system_root: Option<&Path>, version: &str) -> Option<Command> {
+    if orchbee_local_runtime::is_release() || !store_version(version) {
         return None;
     }
     #[cfg(windows)]
@@ -166,14 +182,14 @@ pub fn local_copy(system_root: Option<&Path>) -> Option<Command> {
         command
             .args(POWERSHELL_OPTIONS.split(' '))
             .arg("-EncodedCommand")
-            .arg(encoded(&copy_powershell()));
+            .arg(encoded(&copy_powershell(version)));
         Some(command)
     }
     #[cfg(not(windows))]
     {
         let _unused = system_root;
         let mut command = Command::new("/bin/sh");
-        command.arg("-c").arg(copy_posix());
+        command.arg("-c").arg(copy_posix(version));
         Some(command)
     }
 }
@@ -270,28 +286,31 @@ fn powershell(argument: &str, earlier: &str) -> String {
 /// `aarch64`, or nothing on any other, read through a 32-bit PowerShell's own view.
 const POWERSHELL_ARCHITECTURE: &str = "$m=if($env:PROCESSOR_ARCHITEW6432){$env:PROCESSOR_ARCHITEW6432}else{$env:PROCESSOR_ARCHITECTURE};\
     $a=switch($m){'AMD64'{'x86_64'}'ARM64'{'aarch64'}};";
-/// The PowerShell program of a [copy](copy_program) on Windows.
-fn copy_powershell() -> String {
+/// The PowerShell program of a [copy](copy_program) of `version` on Windows. Its names are short:
+/// the line carries it twice, in Base64 of its UTF-16 text, within `cmd.exe`'s 8191 characters.
+fn copy_powershell(version: &str) -> String {
     let (folder, stem) = store_names();
     let (folder, client) = (literal(folder), literal(&format!("{stem}.exe")));
     let (copy, helper) = (literal(COPY_FOLDER), literal(LINK_HELPER));
+    let installed = literal(&format!("versions\\{version}\\"));
     format!(
         "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';\
         try{{{POWERSHELL_ARCHITECTURE}if(-not $a){{exit {PLATFORM_UNSUPPORTED}}};\
-        $root=if($env:ORCHBEE_INSTALL_DIR){{$env:ORCHBEE_INSTALL_DIR}}else{{Join-Path $env:LOCALAPPDATA ('Programs\\'+{folder})}};\
+        $r=if($env:ORCHBEE_INSTALL_DIR){{$env:ORCHBEE_INSTALL_DIR}}else{{Join-Path $env:LOCALAPPDATA ('Programs\\'+{folder})}};\
         $i=[Console]::OpenStandardInput();$o=[Console]::OpenStandardOutput();\
         function w($t){{$b=[Text.Encoding]::ASCII.GetBytes($t+[char]10);$o.Write($b,0,$b.Length);$o.Flush()}};\
         w ('{REPORT} windows '+$a);\
         $s=[long]0;$k=0;while($true){{$c=$i.ReadByte();if($c -eq 10){{break}};\
         if($c -lt 48 -or $c -gt 57 -or $k -ge 10){{exit {PROGRAM_NOT_FOUND}}};$s=$s*10+$c-48;$k++}};\
         if($k -eq 0){{exit {PROGRAM_NOT_FOUND}}};\
-        $d=Join-Path $root {copy};[void][IO.Directory]::CreateDirectory($d);\
-        $f=Join-Path $d {client};$p=$f+'.part';$h=[IO.File]::Create($p);\
-        try{{$buf=New-Object byte[] 65536;$left=$s;while($left -gt 0){{\
-        $n=$i.Read($buf,0,[int][Math]::Min($left,65536));if($n -le 0){{exit {PROGRAM_NOT_FOUND}}};\
-        $h.Write($buf,0,$n);$left-=$n}}}}finally{{$h.Close()}};\
+        $e={client};$d=Join-Path $r {copy};[void][IO.Directory]::CreateDirectory($d);\
+        $f=Join-Path $d $e;$p=$f+'.part';$h=[IO.File]::Create($p);\
+        try{{$u=New-Object byte[] 65536;$l=$s;while($l -gt 0){{\
+        $n=$i.Read($u,0,[int][Math]::Min($l,65536));if($n -le 0){{exit {PROGRAM_NOT_FOUND}}};\
+        $h.Write($u,0,$n);$l-=$n}}}}finally{{$h.Close()}};\
         Move-Item -LiteralPath $p -Destination $f -Force;w '{READY}';\
-        & $f {helper};exit $LASTEXITCODE}}catch{{exit {PROGRAM_NOT_FOUND}}}"
+        & $f {helper};if($LASTEXITCODE){{exit $LASTEXITCODE}};\
+        & (Join-Path $r ({installed}+$e)) {helper};exit $LASTEXITCODE}}catch{{exit {PROGRAM_NOT_FOUND}}}"
     )
 }
 /// The `sh` program that resolves the program on macOS and Linux, and on a Windows whose OpenSSH
@@ -339,18 +358,21 @@ fn posix_store(named: bool) -> String {
         *) exit {PLATFORM_UNSUPPORTED};; esac;"
     )
 }
-/// The `sh` program of a [copy](copy_program) on macOS, Linux and a Windows MSYS or Cygwin shell:
-/// `read` takes the count line byte by byte, `head -c` stops at the count, and the hub sends
-/// nothing more before [`READY`], so no byte meant for the helper is read here.
-fn copy_posix() -> String {
+/// The `sh` program of a [copy](copy_program) of `version` on macOS, Linux and a Windows MSYS or
+/// Cygwin shell: `read` takes the count line byte by byte, `head -c` stops at the count, and the
+/// hub sends nothing more before [`READY`], so no byte meant for the helper is read here. The
+/// installed release's helper starts with the mask of files the login began with, as the launch
+/// line's does, rather than the copy's own.
+fn copy_posix(version: &str) -> String {
     let store = posix_store(true);
     format!(
-        "umask 077;{store}\
+        "u=$(umask);umask 077;{store}\
         echo {REPORT} $o $a;read -r s || exit {PROGRAM_NOT_FOUND};\
         [ ${{#s}} -ge 1 ] && [ ${{#s}} -le 10 ] && [ x$(printf %s $s | tr -cd 0-9) = x$s ] || exit {PROGRAM_NOT_FOUND};\
         d=$r/{COPY_FOLDER};mkdir -p $d || exit {PROGRAM_NOT_FOUND};f=$d/$n;rm -f $f.part;\
         head -c $s >$f.part && [ $(($(wc -c <$f.part))) -eq $s ] && chmod 700 $f.part && mv -f $f.part $f || {{ rm -f $f.part;exit {PROGRAM_NOT_FOUND}; }};\
-        echo {READY};exec $f {LINK_HELPER}"
+        echo {READY};$f {LINK_HELPER} || exit $?;\
+        c=$r/versions/{version}/$n;[ -f $c ] && [ -x $c ] || exit {PROGRAM_NOT_FOUND};umask $u;exec $c {LINK_HELPER}"
     )
 }
 /// The remote store folder under `%LOCALAPPDATA%\Programs` and the Client stem the launch line

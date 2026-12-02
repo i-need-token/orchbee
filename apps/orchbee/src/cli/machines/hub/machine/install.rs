@@ -1,7 +1,7 @@
-//! A Machine's install: the copy carrier that places this computer's Client on the remote and
-//! sends it the release, the launch carrier that then starts the installed release, and the rule
-//! that finds a remote's release older than this computer's. The requests that consent wait
-//! through both carriers; the others end as the attempt found the Machine.
+//! A Machine's install: the copy carrier that places this computer's Client on the remote, sends
+//! it the release and then starts the installed release on the same login, and the rule that finds
+//! a remote's release older than this computer's. The requests that consent wait through the copy
+//! and the start; the others end as the attempt found the Machine.
 //! `docs/machines.md#installing-on-a-machine` owns the rules.
 
 use super::{
@@ -45,7 +45,8 @@ pub(super) enum Step {
         total: Option<u64>,
         sent: bool,
     },
-    /// The release is the remote's active one, and a launch carrier starts it.
+    /// The release is the remote's active one, and the copy carrier's line starts it on the same
+    /// login.
     Starting,
 }
 
@@ -267,8 +268,9 @@ impl Machine {
     }
 
     /// The helper of `carrier` settled the release with `outcome`. Once it is the remote's active
-    /// version the copy carrier ends and a launch carrier starts it. A higher active version there
-    /// makes this computer the one to update.
+    /// version the copy carrier's link ends and the same carrier starts it: the attempt begins
+    /// again on that carrier, whose next helper answers as a launch carrier's would, with no
+    /// further login. A higher active version there makes this computer the one to update.
     pub(in super::super) fn installed(
         &mut self,
         carrier: u64,
@@ -288,8 +290,8 @@ impl Machine {
         let found = install.found.clone();
         match outcome {
             Outcome::Installed | Outcome::Present => {
-                let mut effects = vec![Effect::End { carrier }];
                 let attempt = Attempt {
+                    carrier,
                     install: Some(Box::new(Install {
                         found,
                         step: Step::Starting,
@@ -297,8 +299,9 @@ impl Machine {
                     })),
                     ..Attempt::new(cx)
                 };
-                effects.extend(self.begin(attempt, Program::Launch, cx));
-                effects
+                self.state = attempt.state(None);
+                self.phase = Phase::Attempting(attempt);
+                vec![Effect::StartInstalled { carrier }]
             }
             Outcome::Downgrade => self.fail(carrier, Failure::LocalNeedsUpdate, cx),
             outcome => self.give_up(carrier, failure(outcome), cx),
