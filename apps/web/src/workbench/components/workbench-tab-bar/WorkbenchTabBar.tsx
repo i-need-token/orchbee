@@ -28,11 +28,6 @@ interface WorkbenchTabBarProps {
 	readonly singleTabTitle?: TabStripSingleTabTitle | undefined;
 	readonly newTabShortcutLabel?: string | undefined;
 	readonly actionRuntime: ActionRuntime;
-	/**
-	 * Whether the bar reaches the window's top end, where a desktop window's own controls may draw over
-	 * it. A File Bar docked on the right takes that end instead.
-	 */
-	readonly atWindowEnd?: boolean | undefined;
 	readonly parentActionScope: ActionScope;
 	readonly newTabSections?: readonly TabStripNewTabSection[] | undefined;
 	readonly onNewTerminal: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
@@ -51,10 +46,7 @@ interface WorkbenchTabBarProps {
 	readonly onSelectTab?: TabStripSelectCallback | undefined;
 	readonly onSetTabTitle: (tabId: string) => void;
 	readonly onTabsChange: TabStripChangeCallback | undefined;
-	/**
-	 * Keeps a place at the end for the File Bar button, which floats over it while the File Bar hides
-	 * or docks on the left.
-	 */
+	/** Keeps a place at the end for the File Bar button, which floats over it. */
 	readonly reserveFileBarToggleSpace?: boolean | undefined;
 	readonly reserveSidebarToggleSpace: boolean;
 	readonly tabIdentityIcons?: ReadonlyMap<string, ReactNode> | undefined;
@@ -67,7 +59,6 @@ interface WorkbenchTabBarProps {
 
 export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	actionRuntime,
-	atWindowEnd = true,
 	fill = false,
 	newTabSections,
 	newTabShortcutLabel,
@@ -126,23 +117,16 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					// The File Bar button's place, then a desktop window's own controls at the top end, where
 					// they draw over the page.
 					horizontalTrailingActions={
-						reserveFileBarToggleSpace || atWindowEnd ? (
-							<>
-								{reserveFileBarToggleSpace ? (
-									<div
-										className={styles['fileBarTogglePlace']}
-										data-file-bar-toggle-place=''
-										data-slot='workbench-tab-bar-file-bar-toggle-place'
-									/>
-								) : null}
-								{atWindowEnd ? (
-									<div
-										className={styles['trailingActions']}
-										data-slot='workbench-tab-bar-trailing'
-									/>
-								) : null}
-							</>
-						) : null
+						<>
+							{reserveFileBarToggleSpace ? (
+								<div
+									className={styles['fileBarTogglePlace']}
+									data-file-bar-toggle-place=''
+									data-slot='workbench-tab-bar-file-bar-toggle-place'
+								/>
+							) : null}
+							<div className={styles['trailingActions']} data-slot='workbench-tab-bar-trailing' />
+						</>
 					}
 					horizontalLeadingActions={
 						reserveSidebarToggleSpace ? (

@@ -332,13 +332,11 @@ export function Workbench({
 	const FileOverlayHost = fileOverlayHost?.content ?? null;
 	// The save question asked before a quit or a Workspace's close.
 	const FileSaveQuestion = fileOverlay?.SaveQuestion ?? null;
-	// The column that touches the window's start holds the Sidebar button's place in its top row: the
-	// File Bar's while it docks on the left of the terminal area and the Sidebar does not.
-	const fileBarHoldsSidebarTogglePlace =
-		fileBarColumn !== null && fileBar?.position === 'left' && view.sidebarPresentation !== 'docked';
-	// The File Bar's button stays at the window's end, over the File Bar's top row only while the File
-	// Bar docks there; otherwise the Tab bar keeps its place, and the window's controls, at its end.
-	const tabBarAtWindowEnd = fileBarColumn === null || fileBar?.position === 'left';
+	// Where the File Bar is offered, the window's title bar is one strip: the Sidebar's top row, then the
+	// Tab bar, which spans the File Bar docked on either side of the terminal area as well as that area,
+	// so both start below it. The mobile layout keeps its bar over the terminal area alone.
+	const titleStrip = fileBar !== undefined;
+	const tabBarSpans = titleStrip && !view.mobileLayout;
 	const notificationSession = useMemoizedFn(() =>
 		notificationSessionLabel(
 			sessions?.getSnapshot() ?? null,
@@ -609,12 +607,13 @@ export function Workbench({
 		);
 
 	// The surfaces over the layout come before it in the document, which keeps them first in the
-	// focus order; the layout marks itself covered while one of them is shown.
+	// focus order; the layout marks itself covered while one of them lies over its title bar. The File
+	// Bar opened over the terminal area starts below the title bar, which keeps its drag region.
 	const layoutCovered =
 		tabListShown ||
 		view.sidebarPresentation === 'overlay' ||
 		view.sidebarPresentation === 'fill' ||
-		fileBarOverlay !== null;
+		fileBarOverlay?.fill === true;
 	// No Workspace has no Tab Strip, so its row keeps the toggle's place and the window's drag. The
 	// mobile layout's bar takes the strip's place.
 	let tabChrome: React.ReactNode;
@@ -625,9 +624,7 @@ export function Workbench({
 				className={styles['noWorkspaceChrome']}
 				data-slot='workbench-window-drag-region'
 			>
-				{view.sidebarPresentation === 'docked' || fileBarHoldsSidebarTogglePlace
-					? null
-					: sidebarTogglePlace}
+				{view.sidebarPresentation === 'docked' ? null : sidebarTogglePlace}
 			</div>
 		);
 	} else if (view.mobileLayout) {
@@ -648,7 +645,6 @@ export function Workbench({
 		tabChrome = (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
-				atWindowEnd={tabBarAtWindowEnd}
 				singleTabTitle={singleTabTitle}
 				newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
 				newTabSections={view.newTabSections}
@@ -660,10 +656,8 @@ export function Workbench({
 				onSetTabTitle={view.setTabTitle}
 				onTabsChange={view.onTabsChange}
 				parentActionScope={view.actionScope}
-				reserveFileBarToggleSpace={fileBar !== undefined && tabBarAtWindowEnd}
-				reserveSidebarToggleSpace={
-					view.sidebarPresentation !== 'docked' && !fileBarHoldsSidebarTogglePlace
-				}
+				reserveFileBarToggleSpace={fileBar !== undefined}
+				reserveSidebarToggleSpace={view.sidebarPresentation !== 'docked'}
 				tabModel={terminalContext.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
@@ -673,9 +667,8 @@ export function Workbench({
 	}
 
 	// The File Bar's landmark, docked in its panel, opened over the terminal area or filling the window.
-	// Over the terminal area or the window its top row holds the places of the buttons floating over
-	// the window's ends it reaches, while the chrome beneath keeps them too, so nothing beneath moves as
-	// it opens.
+	// Docked or over the terminal area it starts below the title bar; filling the window, its own top
+	// row takes the title bar's place and holds the places of the buttons floating over it.
 	const fileBarLandmark =
 		fileBarView === null || fileBarContent === null ? null : (
 			<aside
@@ -692,11 +685,6 @@ export function Workbench({
 						activeFile={fileBarView.fileOverlay.activeFile}
 						activeSide={fileBarView.fileOverlay.activeSide}
 						activeView={fileBarContent.activeView}
-						atWindowEnd={
-							fileBarOverlay === null
-								? fileBarView.fileBar.position === 'right'
-								: fileBarOverlay.atWindowEnd
-						}
 						explorerRequest={fileBarContent.explorerRequest}
 						fileEditors={fileBarView.fileEditors}
 						fileOperations={fileBarView.fileOperations}
@@ -704,15 +692,6 @@ export function Workbench({
 						gitSessions={fileBarView.gitSessions}
 						localFileHost={fileBarView.localFileHost}
 						localHistory={fileBarView.localHistory}
-						leadingPlace={
-							(
-								fileBarOverlay === null
-									? fileBarHoldsSidebarTogglePlace
-									: fileBarOverlay.atWindowStart
-							)
-								? sidebarTogglePlace
-								: null
-						}
 						notifications={fileBarView.sourceControlNotifications}
 						onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
 						onSelectView={fileBarContent.onSelectView}
@@ -738,6 +717,7 @@ export function Workbench({
 						textFiles={fileBarView.textFiles}
 						timelineFollowing={fileBarView.timelineFollowing}
 						toggles={fileBarContent.toggles}
+						topRowLeadingPlace={fileBarOverlay?.fill === true ? sidebarTogglePlace : null}
 						unsavedFiles={fileBarView.unsavedFiles}
 						viewFocusRequest={fileBarContent.viewFocusRequest}
 						worktrees={fileBarView.worktrees}
@@ -866,6 +846,7 @@ export function Workbench({
 	const workbench = (
 		<div
 			className={styles['root']}
+			data-title-strip={titleStrip || undefined}
 			data-workbench-touch={view.touchSizes || undefined}
 			onBlurCapture={view.onRootBlurCapture}
 			onFocusCapture={view.onRootFocusCapture}
@@ -986,6 +967,7 @@ export function Workbench({
 							</ResizablePanel>
 							<ResizableHandle
 								className={styles['resizeHandle']}
+								data-below-title-strip={titleStrip || undefined}
 								onDoubleClick={view.resetSidebarWidth}
 								onKeyDown={view.onSidebarDividerKeyDown}
 							/>
@@ -993,7 +975,10 @@ export function Workbench({
 					)}
 					{/* The terminal area and the File Bar share their own group, so resizing the Sidebar or the
 					    window leaves the File Bar's width as it was, whichever side it takes. */}
-					<ResizablePanel id='workbench-main'>
+					<ResizablePanel
+						className={tabBarSpans ? styles['titleStripArea'] : undefined}
+						id='workbench-main'
+					>
 						<ResizablePanelGroup
 							disableCursor
 							elementRef={fileBar?.areaReference}
@@ -1009,7 +994,13 @@ export function Workbench({
 							)}
 							<ResizablePanel id='terminal-area' minSize={fileBarColumn?.terminalAreaMinSize}>
 								<div className={styles['rightPanel']} data-slot='workbench-right-panel'>
-									{tabChrome}
+									{/* Spanning, the Tab bar lies over the top of the whole group while it stays here in
+									    the document, so the focus order and its mounting stay as they are. */}
+									{tabBarSpans ? (
+										<div className={styles['titleStripTabs']}>{tabChrome}</div>
+									) : (
+										tabChrome
+									)}
 									<div
 										className={styles['tabContent']}
 										data-slot='workbench-tab-content'
@@ -1078,13 +1069,13 @@ export function Workbench({
 					</ResizablePanel>
 				</ResizablePanelGroup>
 			</div>
-			{/* The File Bar button floats over the top end of whichever chrome lies beneath it: the File
-			    Bar's top row while it docks on the right or opens over the terminal area or the window to
-			    the window's end, else the Tab bar, the mobile bar or the no-Workspace row. It follows the
-			    layout and the File Bar over it, so its no-drag region comes after the top row's drag
-			    region. It stays over the scrim of the File Bar it closes and over the sidebar list
-			    filling the window, whose top band leaves its place empty, so the File Bar can take that
-			    list's place; the Tab list covers it, as it covers the sidebar button. */}
+			{/* The File Bar button floats over the top end of whichever chrome lies beneath it: the Tab
+			    bar, which spans the docked File Bar, the mobile bar, the no-Workspace row, or the File
+			    Bar's top row while it fills the window. It follows the layout and the File Bar over it,
+			    so its no-drag region comes after their drag regions. It stays over the scrim of the File
+			    Bar it closes and over the sidebar list filling the window, whose top band leaves its
+			    place empty, so the File Bar can take that list's place; the Tab list covers it, as it
+			    covers the sidebar button. */}
 			{fileBar === undefined || tabListShown ? null : (
 				<div
 					className={styles['fileBarToggle']}

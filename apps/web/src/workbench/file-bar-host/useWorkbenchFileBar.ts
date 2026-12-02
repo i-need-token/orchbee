@@ -40,7 +40,6 @@ import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActio
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
-import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import { buildFileBarRowMenu, showFileBarViewActionId } from './file-bar-row-menu';
 import { isUnclaimedEscape } from '../utils/isUnclaimedEscape';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
@@ -81,17 +80,6 @@ interface ResizablePanelSize {
 
 /** Where the File Bar shows: docked on a side of the terminal area, over it, or nowhere. */
 type FileBarPlacement = FileBarPosition | 'hidden' | 'overlay';
-
-/**
- * Where the terminal area lies in the Workbench root while the File Bar opens over it: where it
- * starts, which changes only as the Sidebar docks or stops docking, and whether the File Bar's width
- * reaches across it. Either changes only at such a step, so a window resize between them renders
- * nothing.
- */
-interface FileBarOverlayPlace {
-	readonly across: boolean;
-	readonly start: number;
-}
 
 /** What the File Bar shows wherever it shows: its views, their toggles and the row's menu. */
 interface WorkbenchFileBarContent {
@@ -152,10 +140,6 @@ interface WorkbenchFileBarColumn extends WorkbenchFileBarContent {
  * window in the mobile layout.
  */
 interface WorkbenchFileBarOverlay extends WorkbenchFileBarContent {
-	/** Whether it reaches the window's end, where its row keeps the caption buttons' place. */
-	readonly atWindowEnd: boolean;
-	/** Whether it starts at the window's start, where its row keeps the Sidebar button's place. */
-	readonly atWindowStart: boolean;
 	/** Whether it fills the window, as the sidebar list does in the mobile layout. */
 	readonly fill: boolean;
 	/**
@@ -288,8 +272,6 @@ interface UseWorkbenchFileBarOptions {
 	readonly searchSeed: () => TextSearchSeed | null;
 	/** The shortcut the toggles row's menu shows for an Action, as VS Code's menus show keybindings. */
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
-	/** Decides the File Bar's minimum: Windows and Linux draw caption buttons over its row. */
-	readonly shortcutPlatform: WorkbenchShortcutPlatform;
 	/** Adds the docked File Bar to the region cycle. */
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
 	/** Where the File Bar keeps its layout on this device. */
@@ -360,7 +342,6 @@ export function useWorkbenchFileBar({
 	searchSeed,
 	sessions,
 	shortcutLabelForAction,
-	shortcutPlatform,
 	storage,
 	supplyFocusRegion,
 	surfacesOverContent,
@@ -369,10 +350,7 @@ export function useWorkbenchFileBar({
 	workspaceId,
 }: UseWorkbenchFileBarOptions): WorkbenchFileBarView {
 	const intl = useOrchbeeIntl();
-	const minimumWidth =
-		shortcutPlatform === 'apple'
-			? FILE_BAR_WIDTH.minimum
-			: FILE_BAR_WIDTH.minimumBesideCaptionButtons;
+	const minimumWidth = FILE_BAR_WIDTH.minimum;
 	const clampWidth = (width: number): number =>
 		Math.min(FILE_BAR_WIDTH.maximum, Math.max(minimumWidth, Math.round(width)));
 	const [layout, setLayout] = React.useState<FileBarLayout>(() => {
@@ -832,18 +810,16 @@ export function useWorkbenchFileBar({
 			observer.disconnect();
 		};
 	}, [fitColumn, minimumWidth]);
-	// Over the terminal area the File Bar follows that area, which it opens from.
-	const [overlayPlace, setOverlayPlace] = React.useState<FileBarOverlayPlace | null>(null);
+	// Over the terminal area the File Bar opens from where that area starts in the Workbench root, which
+	// changes only as the Sidebar docks or stops docking, so a window resize renders nothing.
+	const [overlayStart, setOverlayStart] = React.useState<number | null>(null);
 	React.useLayoutEffect(() => {
 		const area = areaReference.current;
 		const root = rootReference.current;
 		if (!overlayShown || mobile || area === null || root === null) return undefined;
 		const measure = (): void => {
-			const box = area.getBoundingClientRect();
-			const start = Math.round(box.left - root.getBoundingClientRect().left);
-			const across = layout.width >= box.width;
-			setOverlayPlace((current) =>
-				current?.start === start && current.across === across ? current : { across, start },
+			setOverlayStart(
+				Math.round(area.getBoundingClientRect().left - root.getBoundingClientRect().left),
 			);
 		};
 		measure();
@@ -851,7 +827,7 @@ export function useWorkbenchFileBar({
 		observer.observe(area);
 		observer.observe(root);
 		return () => observer.disconnect();
-	}, [layout.width, mobile, overlayShown, rootReference]);
+	}, [mobile, overlayShown, rootReference]);
 	// Filling the window, it covers the terminal, which never takes the keys beneath it, so the
 	// terminal taking them closes it, as it closes the lists that fill the window.
 	React.useEffect(() => {
@@ -1029,32 +1005,13 @@ export function useWorkbenchFileBar({
 		onScrimPointerDown: onOverlayScrimPointerDown,
 		width: layout.width,
 	};
-	// Filling the window, it touches both of the window's ends.
 	if (mobile) {
-		return {
-			...base,
-			column: null,
-			overlay: {
-				...overlayContent,
-				atWindowEnd: true,
-				atWindowStart: true,
-				fill: true,
-				inlineStart: 0,
-			},
-		};
+		return { ...base, column: null, overlay: { ...overlayContent, fill: true, inlineStart: 0 } };
 	}
-	if (overlayPlace === null) return { ...base, column: null, overlay: null };
-	// Reaching across the terminal area, it touches both of the area's ends.
-	const { across, start } = overlayPlace;
+	if (overlayStart === null) return { ...base, column: null, overlay: null };
 	return {
 		...base,
 		column: null,
-		overlay: {
-			...overlayContent,
-			atWindowEnd: position === 'right' || across,
-			atWindowStart: start === 0 && (position === 'left' || across),
-			fill: false,
-			inlineStart: start,
-		},
+		overlay: { ...overlayContent, fill: false, inlineStart: overlayStart },
 	};
 }

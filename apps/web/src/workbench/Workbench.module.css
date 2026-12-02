@@ -145,8 +145,8 @@ button.statusNoticeText {
 }
 
 /* Without room to dock, the File Bar opens over the terminal area from its side at its own width, as
-   far as that area reaches, as the sidebar opens over the content, on the same surface, so nothing
-   beneath shows through. The terminal area runs from its start to the root's end. */
+   far as that area reaches, below the title bar, as the sidebar opens over the content, on the same
+   surface, so nothing beneath shows through. The terminal area runs from its start to the root's end. */
 .fileBarScrim {
 	position: absolute;
 	inset: 0;
@@ -155,7 +155,8 @@ button.statusNoticeText {
 
 .fileBarOverlay {
 	position: absolute;
-	inset-block: 0;
+	inset-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
+	inset-block-end: var(--ob-ref-space-0);
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
 	width: min(
@@ -178,7 +179,7 @@ button.statusNoticeText {
 
 /* A drag of the docked File Bar's toggles row: a layer over the whole Workbench, the file overlay
    included, catches it, and past the terminal area's middle lights up the place the File Bar would
-   take at its width, as a drag of files lights up the terminal it would drop on. */
+   take at its width below the title bar, as a drag of files lights up the terminal it would drop on. */
 .fileBarMoveCatcher {
 	position: absolute;
 	inset: 0;
@@ -187,7 +188,8 @@ button.statusNoticeText {
 
 .fileBarMoveZone {
 	position: absolute;
-	inset-block: 0;
+	inset-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
+	inset-block-end: var(--ob-ref-space-0);
 	inset-inline-start: var(--ob-comp-workbench-file-bar-move-zone-inline-start);
 	width: var(--ob-comp-workbench-file-bar-move-zone-inline-size);
 	background: var(--ob-sys-color-surface-hovered);
@@ -294,16 +296,19 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-surface-subtle);
 }
 
-/* Below the column's 36px band, which the window's caption buttons may cover. */
 .fileBarFailure {
 	margin: 0;
-	margin-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
 	padding: var(--ob-ref-space-3);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 }
 
-.root[data-workbench-touch] .fileBarFailure {
+/* Filling the window, below the band the title bar takes, which its buttons may cover. */
+.fileBarFill .fileBarFailure {
+	margin-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
+}
+
+.root[data-workbench-touch] .fileBarFill .fileBarFailure {
 	margin-block-start: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
 
@@ -313,6 +318,13 @@ button.statusNoticeText {
 	inset-block-start: 0;
 	inset-inline: 0;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
+}
+
+/* Where the File Bar is offered, the window's title bar is one strip: the Sidebar's top row takes the
+   strip's surface, and the Sidebar's divider starts below the strip, as the terminal area and the File
+   Bar beside it do. */
+.root[data-title-strip] .windowDragRegion {
+	background: var(--ob-sys-color-surface-raised);
 }
 
 .resizeHandle {
@@ -343,6 +355,10 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-border-strong);
 }
 
+.resizeHandle[data-below-title-strip] {
+	margin-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
+}
+
 /* Focused, the divider takes ← and → in 10 px steps; a double-click returns it to 250 px. */
 .resizeHandle:focus-visible {
 	outline: none;
@@ -358,6 +374,23 @@ button.statusNoticeText {
 
 .noWorkspaceChrome {
 	flex: none;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+}
+
+/* The panel of the terminal area and the docked File Bar keeps the strip's height above them, where
+   the Tab bar lies over both. */
+.titleStripArea {
+	position: relative;
+	box-sizing: border-box;
+	padding-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
+}
+
+.titleStripTabs {
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-0);
+	inset-inline: var(--ob-ref-space-0);
+	display: flex;
+	flex-direction: column;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 

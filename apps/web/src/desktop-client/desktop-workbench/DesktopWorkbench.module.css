@@ -8,8 +8,9 @@
    no-drag region removing its own, so a drag region later in the document covers an earlier
    control. Each drag region therefore precedes every control that sits over it: a control inside
    a drag region follows it, the sidebar and File Bar buttons' places in the chrome beneath them are
-   no-drag after that chrome's drag region, the File Bar button follows the layout whose File Bar top
-   row it covers, and a covered layout, which follows the surfaces over it, claims no region. */
+   no-drag after that chrome's drag region, the File Bar button follows the layout and the File Bar
+   filling the window, whose top rows it covers, and a covered layout, which follows the surfaces
+   over it, claims no region. */
 .root
 	:global(
 		:is(

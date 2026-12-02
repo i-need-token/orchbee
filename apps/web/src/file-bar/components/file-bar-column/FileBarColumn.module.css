@@ -5,17 +5,17 @@
 	min-height: 0;
 }
 
-/* The column's part of the window's title bar, which holds only the places of the buttons floating
-   over it: the Sidebar button's at the window's start, the File Bar button's and the caption buttons'
-   at its end. */
+/* Filling the window, the column's part of the window's title bar, on the title bar's surface, which
+   holds only the places of the buttons floating over it: the Sidebar button's at the window's start,
+   the File Bar button's and the caption buttons' at its end. */
 .topRow {
 	display: flex;
 	flex: none;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	background: var(--ob-sys-color-surface-raised);
 }
 
-/* The File Bar toggle's fill and 8 px on each side, as the Tab bar reserves it while the File Bar
-   is hidden. */
+/* The File Bar toggle's fill and 8 px on each side, as the Tab bar reserves it. */
 .fileBarTogglePlace {
 	flex: none;
 	width: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
@@ -29,14 +29,14 @@
 	height: 100%;
 }
 
-/* The view toggles below the title bar, as tabs on a baseline as tall as the Tab bar, whose tabs
-   they follow. They start 8 px in, and the rest of the row is left for what joins them. */
+/* The view toggles below the title bar, as tabs on a baseline as tall as a Panel's title row, level
+   with it. They start 8 px in, and the rest of the row is left for what joins them. */
 .togglesRow {
 	position: relative;
 	display: flex;
 	flex: none;
 	align-items: stretch;
-	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	height: var(--ob-comp-workbench-panel-header-height);
 	padding-inline-start: var(--ob-ref-space-2);
 }
 

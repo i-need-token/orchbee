@@ -14,8 +14,6 @@ export const FILE_BAR_WIDTH = {
 	default: 300,
 	maximum: 560,
 	minimum: 240,
-	/** Where the window draws its caption buttons over the File Bar's row, so the toggles still fit. */
-	minimumBesideCaptionButtons: 280,
 } as const;
 
 /**

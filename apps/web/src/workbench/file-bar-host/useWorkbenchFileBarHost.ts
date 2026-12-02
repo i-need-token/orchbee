@@ -187,7 +187,6 @@ export function useWorkbenchFileBarHost({
 		searchSeed,
 		sessions,
 		shortcutLabelForAction,
-		shortcutPlatform,
 		storage: layoutStorage,
 		supplyFocusRegion: view.supplyFocusRegion,
 		surfacesOverContent:

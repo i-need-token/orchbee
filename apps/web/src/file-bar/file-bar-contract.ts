@@ -94,17 +94,6 @@ export interface FileBarColumnProps {
 	readonly fileOperations: FileBarFileOperations;
 	/** The sessions whose Git asks this window, which Source Control's operations keep. */
 	readonly gitSessions: SourceControlGitSessions;
-	/**
-	 * Whether the column touches the window's end, as it does on the right of the terminal area or
-	 * open across it, so its top row keeps the places of the File Bar button and the caption buttons
-	 * that float over it.
-	 */
-	readonly atWindowEnd: boolean;
-	/**
-	 * What starts the top row while the column touches the window's start: the place of the Sidebar
-	 * button, and of the traffic lights before it, that float over it. Null elsewhere.
-	 */
-	readonly leadingPlace: ReactElement | null;
 	/** This computer's file manager, where the Explorer reveals items; null where it cannot. */
 	readonly localFileHost: FileExplorerProps['localFileHost'];
 	/** The window's commands on local history entries, which the timeline offers. */
@@ -174,6 +163,12 @@ export interface FileBarColumnProps {
 	readonly timelineFollowing: TimelineFollowing;
 	/** The view toggles the row shows, in its order. */
 	readonly toggles: readonly FileBarViewId[];
+	/**
+	 * What starts the column's own band in the window's title bar, which it has only while it fills the
+	 * window: the place of the Sidebar button, and of the traffic lights before it, that float over it.
+	 * Null wherever the column starts below the title bar.
+	 */
+	readonly topRowLeadingPlace: ReactElement | null;
 	/** The files whose text is not on disk, which Source Control asks about before it stashes or commits. */
 	readonly unsavedFiles: SourceControlUnsavedFiles;
 	/** Each increase moves focus into the active view; zero asks for nothing. */
