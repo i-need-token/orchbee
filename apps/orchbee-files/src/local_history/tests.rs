@@ -3,13 +3,14 @@
 
 use std::{
     fs,
+    io::{self, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     thread,
     time::{Duration, Instant},
 };
 
-use orchbee_local_runtime::DataRoot;
+use orchbee_local_runtime::{DataRoot, private_filesystem};
 
 use super::store::{Entry, Limits, Source, Store, StoreError, create_folder};
 use crate::scope::path::NativePath;
@@ -53,6 +54,15 @@ impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// Puts `bytes` at `path` as a private file, as the store writes its own; it admits no other.
+fn put(path: &Path, bytes: &[u8]) {
+    if let Err(error) = fs::remove_file(path) {
+        assert_eq!(error.kind(), io::ErrorKind::NotFound, "{error}");
+    }
+    let mut file = private_filesystem::open_file(path, true, true).unwrap();
+    file.write_all(bytes).unwrap();
 }
 
 fn entries(store: &Store, path: &NativePath) -> Vec<Entry> {
@@ -280,7 +290,7 @@ fn the_index_is_rebuilt_from_the_folders_and_a_newer_record_is_left_alone() {
     fs::remove_file(&index).unwrap();
     assert_eq!(entries(&store, &a).len(), 1);
     assert!(!index.exists());
-    fs::write(&index, b"{not json").unwrap();
+    put(&index, b"{not json");
     assert_eq!(entries(&store, &b).len(), 1);
     record(&store, &a, Source::Save, b"a again", T + 60_000);
     assert_eq!(entries(&store, &a).len(), 2);
@@ -292,12 +302,12 @@ fn the_index_is_rebuilt_from_the_folders_and_a_newer_record_is_left_alone() {
 
     // A folder a newer version wrote stays out of the index and in place.
     let newer = scratch.root().join("000009");
-    fs::create_dir(&newer).unwrap();
+    create_folder(&newer).unwrap();
     let foreign = format!(
         "{{\"version\":2,\"source\":{}}}",
         serde_json::to_string(scratch.file("c.ts").as_str()).unwrap()
     );
-    fs::write(newer.join("entries.json"), &foreign).unwrap();
+    put(&newer.join("entries.json"), foreign.as_bytes());
     fs::remove_file(&index).unwrap();
     assert!(entries(&store, &scratch.file("c.ts")).is_empty());
     store.write(|hold| hold.delete_all()).unwrap();
@@ -309,7 +319,7 @@ fn the_index_is_rebuilt_from_the_folders_and_a_newer_record_is_left_alone() {
 
     // A newer index leaves the store to that version.
     let written = br#"{"version":2,"folders":[]}"#;
-    fs::write(&index, written).unwrap();
+    put(&index, written);
     assert!(matches!(
         store.read(|hold| hold.entries(&a)),
         Err(StoreError::Newer)
