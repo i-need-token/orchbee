@@ -323,8 +323,8 @@ the restart, again.
 - A hidden title bar, with the system's controls drawn over the page. On macOS the traffic lights sit
   at `(12, 12)`, and the renderer centers the sidebar toggle in the same `36px` horizontal Tab row
   at x `76`, after the reserved native-control space, with the Session switcher after it. On Windows
-  the caption overlay matches the `36px` horizontal Tab row, aligning the window controls with the
-  File Bar toggle. On Windows and Linux the caption buttons draw over the page's top end, so the
+  and Linux the caption overlay matches the `36px` horizontal Tab row, aligning the window controls
+  with the File Bar toggle, and the caption buttons draw over the page's top end, so the
   horizontal Tab bar, the mobile bar, and the Tab list each end in a trailing reserve as wide as the
   window leaves past `env(titlebar-area-x)` and `env(titlebar-area-width)`. Tabs that do not fit
   overflow within the remaining width, and the New Tab control stays clear of the caption buttons at

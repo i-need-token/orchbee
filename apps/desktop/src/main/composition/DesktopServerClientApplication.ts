@@ -155,12 +155,14 @@ export interface DesktopServerClientApplicationOptions {
 
 const MACOS_TRAFFIC_LIGHT_POSITION = { x: 12, y: 12 } as const;
 /** Matches the Workbench's horizontal Tab row so its controls share the caption buttons' center. */
-const WINDOWS_CAPTION_HEIGHT = 36;
+const CAPTION_HEIGHT = 36;
 /**
  * The Windows and Linux caption buttons show the page's chrome beneath them, in whatever theme it
- * has.
+ * has. Linux's is a transparent white because Electron's Linux frame reads transparent black, the
+ * zero color, as no color and paints the system's frame color behind the buttons.
  */
 const CAPTION_BACKGROUND = '#00000000';
+const LINUX_CAPTION_BACKGROUND = '#ffffff00';
 const HIDDEN_WINDOW_BOUNDS = { height: 720, width: 1100 } as const;
 /** How often a window whose Server ended reads its Session while it waits for one. */
 const REJOIN_READ_INTERVAL_MILLISECONDS = 1_000;
@@ -446,8 +448,8 @@ export class DesktopServerClientApplication {
 				? { trafficLightPosition: MACOS_TRAFFIC_LIGHT_POSITION }
 				: {
 						titleBarOverlay: {
-							color: CAPTION_BACKGROUND,
-							...(options.platform === 'win32' ? { height: WINDOWS_CAPTION_HEIGHT } : {}),
+							color: options.platform === 'linux' ? LINUX_CAPTION_BACKGROUND : CAPTION_BACKGROUND,
+							height: CAPTION_HEIGHT,
 						},
 					}),
 			titleBarStyle: 'hidden',
