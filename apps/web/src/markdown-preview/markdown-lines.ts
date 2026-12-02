@@ -1,10 +1,21 @@
 /** An element of a preview, and the line of the source it starts at. */
-export interface MarkdownLineElement {
+interface MarkdownLineElement {
 	readonly element: HTMLElement;
 	/** The last line of the code block the element is; null for any other element. */
 	readonly endLine: number | null;
 	/** From 0; the preview itself, before every line, has -1. */
 	readonly line: number;
+}
+
+/**
+ * The elements of a preview that may show a line of its source, in the order they stand: the preview
+ * itself, and each element that names a line. Each is read as it is first asked for, which leaves a
+ * long document's elements to the few that finding a place asks for.
+ */
+export interface MarkdownLines {
+	/** The element at an index as one that shows a line; null where it shows none. */
+	readonly at: (index: number) => MarkdownLineElement | null;
+	readonly length: number;
 }
 
 interface Extent {
@@ -24,20 +35,75 @@ function lineNumber(value: string | undefined): number | null {
 	return value !== undefined && /^\d+$/u.test(value) ? Number(value) : null;
 }
 
-/** The elements of a preview that show a line of its source, in the order they stand. */
-export function markdownLineElements(content: HTMLElement): readonly MarkdownLineElement[] {
-	const elements: MarkdownLineElement[] = [{ element: content, endLine: null, line: -1 }];
-	for (const element of content.querySelectorAll<HTMLElement>(LINE_SELECTOR)) {
-		const line = lineNumber(element.dataset['line']);
-		if (line === null) continue;
-		const endLine = lineNumber(element.dataset['endLine']);
-		// A list starts where its first item does, which places a line better, and code that only its
-		// indentation makes a block does not say where it ends.
-		if (['ol', 'ul'].includes(element.localName)) continue;
-		if (element.localName === 'pre' && endLine === null) continue;
-		elements.push({ element, endLine: endLine !== null && endLine > line ? endLine : null, line });
+function lineElementOf(element: HTMLElement): MarkdownLineElement | null {
+	const line = lineNumber(element.dataset['line']);
+	if (line === null) return null;
+	const endLine = lineNumber(element.dataset['endLine']);
+	// A list starts where its first item does, which places a line better, and code that only its
+	// indentation makes a block does not say where it ends.
+	if (element.localName === 'ol' || element.localName === 'ul') return null;
+	if (element.localName === 'pre' && endLine === null) return null;
+	return { element, endLine: endLine !== null && endLine > line ? endLine : null, line };
+}
+
+/** The elements of a preview that may show a line of its source. */
+export function markdownLines(content: HTMLElement): MarkdownLines {
+	const named = content.querySelectorAll<HTMLElement>(LINE_SELECTOR);
+	const read = new Map<number, MarkdownLineElement | null>([
+		[0, { element: content, endLine: null, line: -1 }],
+	]);
+	const at = (index: number): MarkdownLineElement | null => {
+		let entry = read.get(index);
+		if (entry === undefined) {
+			const element = named[index - 1];
+			entry = element === undefined ? null : lineElementOf(element);
+			read.set(index, entry);
+		}
+		return entry;
+	};
+	return { at, length: named.length + 1 };
+}
+
+type LineTest = (element: MarkdownLineElement) => boolean;
+
+/** The first index from `index` on, before `end`, of an element that passes `holds`; else `end`. */
+function firstFrom(lines: MarkdownLines, index: number, end: number, holds: LineTest): number {
+	for (let at = index; at < end; at += 1) {
+		const element = lines.at(at);
+		if (element !== null && holds(element)) return at;
 	}
-	return elements;
+	return end;
+}
+
+/** The last index before `index` of an element that passes `holds`; -1 for none. */
+function lastBefore(lines: MarkdownLines, index: number, holds: LineTest): number {
+	for (let at = index - 1; at >= 0; at -= 1) {
+		const element = lines.at(at);
+		if (element !== null && holds(element)) return at;
+	}
+	return -1;
+}
+
+/**
+ * The index of the first element that passes `holds` and has `reached`, of the elements that pass
+ * `holds`, which have not reached it up to one and have from there on; `lines.length` for none.
+ */
+function firstReached(lines: MarkdownLines, holds: LineTest, reached: LineTest): number {
+	let low = 0;
+	// Each element from `high` on that passes `holds` has reached it.
+	let high = lines.length;
+	while (low < high) {
+		const middle = Math.floor((low + high) / 2);
+		const at = firstFrom(lines, middle, high, holds);
+		const element = lines.at(at);
+		if (at >= high || element === null || reached(element)) high = middle;
+		else low = at + 1;
+	}
+	return firstFrom(lines, low, lines.length, holds);
+}
+
+function isLine(): boolean {
+	return true;
 }
 
 /** How many of the viewport's pixels show one of the scroller's, which an owner may scale. */
@@ -74,16 +140,14 @@ function codeExtent(element: HTMLElement): Extent {
 	return { height: height - above - below, top: top + above };
 }
 
-function placeOfLine(elements: readonly MarkdownLineElement[], line: number): LinePlace | null {
+/** The elements around a line, which stand in the order of their lines. */
+function placeOfLine(lines: MarkdownLines, line: number): LinePlace | null {
 	const whole = Math.floor(line);
-	let previous: MarkdownLineElement | undefined = elements[0];
-	if (previous === undefined) return null;
-	for (const element of elements) {
-		if (element.line === whole) return { next: null, previous: element };
-		if (element.line > whole) return { next: element, previous };
-		previous = element;
-	}
-	return { next: null, previous };
+	const at = firstReached(lines, isLine, (element) => element.line >= whole);
+	const next = lines.at(at);
+	if (next !== null && next.line === whole) return { next: null, previous: next };
+	const previous = lines.at(lastBefore(lines, at, isLine));
+	return previous === null ? null : { next, previous };
 }
 
 /**
@@ -91,13 +155,9 @@ function placeOfLine(elements: readonly MarkdownLineElement[], line: number): Li
  * the element the line starts, a part of the way through a code block that holds it, or a part of the
  * way between the two elements around it.
  */
-export function scrollTopOfLine(
-	elements: readonly MarkdownLineElement[],
-	scroller: HTMLElement,
-	line: number,
-): number {
+export function scrollTopOfLine(lines: MarkdownLines, scroller: HTMLElement, line: number): number {
 	if (line <= 0) return 0;
-	const place = placeOfLine(elements, line);
+	const place = placeOfLine(lines, line);
 	if (place === null) return 0;
 	const { next, previous } = place;
 	const { height, top } = extentOf(previous);
@@ -119,25 +179,27 @@ export function scrollTopOfLine(
 	return Math.max(1, scroller.scrollTop + below / shownScale(scroller));
 }
 
-/** The shown elements around the viewport's line `position`. */
-function placeAt(elements: readonly MarkdownLineElement[], position: number): LinePlace | null {
-	const shown = elements.filter(isShown);
-	let before = -1;
-	let at = shown.length - 1;
-	while (before + 1 < at) {
-		const middle = Math.floor((before + at) / 2);
-		const element = shown[middle];
-		if (element === undefined) return null;
+/**
+ * The shown elements around the viewport's line `position`: the first that reaches to it, else the
+ * last, and the one before it or after it, as VS Code's preview finds them.
+ */
+function placeAt(lines: MarkdownLines, position: number): LinePlace | null {
+	const reaches = (element: MarkdownLineElement): boolean => {
 		const { height, top } = extentOf(element);
-		if (top + height >= position) at = middle;
-		else before = middle;
-	}
-	const element = shown[at];
-	if (element === undefined) return null;
+		return top + height >= position;
+	};
+	let at = firstReached(lines, isShown, reaches);
+	if (at === lines.length) at = lastBefore(lines, at, isShown);
+	const element = lines.at(at);
+	if (element === null) return null;
 	const { height, top } = extentOf(element);
-	const previous = shown[before];
-	if (previous !== undefined && top > position) return { next: element, previous };
-	if (at > 1 && top + height > position) return { next: shown[at + 1] ?? null, previous: element };
+	const before = lastBefore(lines, at, isShown);
+	const previous = lines.at(before);
+	if (previous !== null && top > position) return { next: element, previous };
+	// Where two shown elements come before it.
+	if (before > 0 && lastBefore(lines, before, isShown) >= 0 && top + height > position) {
+		return { next: lines.at(firstFrom(lines, at + 1, lines.length, isShown)), previous: element };
+	}
 	return { next: null, previous: element };
 }
 
@@ -145,8 +207,8 @@ function placeAt(elements: readonly MarkdownLineElement[], position: number): Li
  * The line of the source at the viewport's line `position`, and how far past its start that is, as
  * VS Code's preview finds it: the other way around from `scrollTopOfLine`.
  */
-export function lineAt(elements: readonly MarkdownLineElement[], position: number): number {
-	const place = placeAt(elements, position);
+export function lineAt(lines: MarkdownLines, position: number): number {
+	const place = placeAt(lines, position);
 	if (place === null || place.previous.line < 0) return 0;
 	const { next, previous } = place;
 	const { height, top } = extentOf(previous);

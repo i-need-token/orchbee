@@ -20,6 +20,13 @@
 	user-select: text;
 }
 
+/* Until the place the preview starts at shows, which the content then shows from. */
+.cover {
+	position: absolute;
+	inset: 0;
+	background: var(--ob-sys-color-surface-canvas);
+}
+
 /* Inside the edge, which the content scrolls under. */
 .root:focus {
 	outline: none;

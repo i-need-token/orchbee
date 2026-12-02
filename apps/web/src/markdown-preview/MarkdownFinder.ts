@@ -1,4 +1,9 @@
-import { findInMarkdown, type MarkdownFindMatch } from './findInMarkdown';
+import {
+	findInMarkdown,
+	readFindText,
+	type MarkdownFindMatch,
+	type MarkdownFindText,
+} from './markdown-find';
 import { shownScale } from './markdown-lines';
 import { openMarkdownSections } from './openMarkdownSections';
 
@@ -72,37 +77,71 @@ function scrollTo(view: HTMLElement, range: Range): void {
  * Finds text in one preview as Chromium's find in page does, which VS Code's preview uses and which
  * would find in the whole page here: on from where the person is and around the document's ends,
  * through collapsed sections, which open to show a match. It changes nothing in the document: its
- * matches are highlights, which it finds again as the document renders anew.
+ * matches are highlights, which it finds again as the document renders anew. While only part of the
+ * document shows, finding waits for the rest.
  */
 export class MarkdownFinder {
 	/** The index of the match the person is at; null for none. */
 	#active: number | null = null;
 	readonly #changes: MutationObserver;
+	/** Whether all of the document shows. */
+	#complete: boolean;
 	readonly #content: HTMLElement;
 	readonly #highlights = createHighlights();
 	#matches: readonly MarkdownFindMatch[] = [];
 	readonly #onFound: (found: boolean) => void;
+	/** What the person asked for while only part of the document showed, in order. */
+	#pending: (() => void)[] = [];
 	#query = '';
 	readonly #scroller: HTMLElement;
 	/** What the person selected in the preview since the last find, which the next one goes on from. */
 	#selected: Range | null = null;
+	/** Whether the document changed while only part of it showed. */
+	#stale = false;
+	/** The document's text as find compares it, until the document changes. */
+	#text: MarkdownFindText | null = null;
 	#timer: ReturnType<typeof setTimeout> | undefined;
 
-	/** `onFound` is told whether a find has matches, each time that is found out. */
-	constructor(content: HTMLElement, scroller: HTMLElement, onFound: (found: boolean) => void) {
+	/**
+	 * `complete` tells whether all of the document shows, and `onFound` is told whether a find has
+	 * matches, each time that is found out.
+	 */
+	constructor(
+		content: HTMLElement,
+		scroller: HTMLElement,
+		complete: boolean,
+		onFound: (found: boolean) => void,
+	) {
+		this.#complete = complete;
 		this.#content = content;
 		this.#onFound = onFound;
 		this.#scroller = scroller;
 		this.#noteSelection();
 		content.ownerDocument.addEventListener('selectionchange', this.#noteSelection);
 		this.#changes = new MutationObserver(() => {
-			this.#timer ??= setTimeout(() => this.#findAgain(), CHANGE_MILLISECONDS);
+			this.#text = null;
+			if (this.#complete) this.#timer ??= setTimeout(() => this.#findAgain(), CHANGE_MILLISECONDS);
+			else this.#stale = true;
 		});
 		this.#changes.observe(content, { characterData: true, childList: true, subtree: true });
 	}
 
+	/** Tells whether all of the document shows, which what the person asked for meanwhile waits for. */
+	setComplete(complete: boolean): void {
+		this.#complete = complete;
+		if (!complete) return;
+		this.#settle();
+		const pending = this.#pending;
+		this.#pending = [];
+		for (const action of pending) action();
+	}
+
 	/** Finds a text as the person types it, which the match they are at may go on to match. */
 	start(query: string): void {
+		if (!this.#complete) {
+			this.#pending.push(() => this.start(query));
+			return;
+		}
 		const selected = this.#takeSelected();
 		this.#settle();
 		const active = this.#activeMatch();
@@ -126,6 +165,10 @@ export class MarkdownFinder {
 
 	/** Goes to the next match of a text, or the one before; a text it did not find yet starts. */
 	step(query: string, direction: 'next' | 'previous'): void {
+		if (!this.#complete) {
+			this.#pending.push(() => this.step(query, direction));
+			return;
+		}
 		if (query !== this.#query) {
 			this.start(query);
 			return;
@@ -147,6 +190,7 @@ export class MarkdownFinder {
 
 	/** Forgets the text, with its matches. */
 	stop(): void {
+		this.#pending = [];
 		this.#find('');
 		this.#goTo(0);
 	}
@@ -189,13 +233,16 @@ export class MarkdownFinder {
 
 	/** Finds the matches again in a document that changed since. */
 	#settle(): void {
-		if (this.#timer !== undefined || this.#changes.takeRecords().length > 0) this.#findAgain();
+		const changed = this.#stale || this.#timer !== undefined;
+		if (changed || this.#changes.takeRecords().length > 0) this.#findAgain();
 	}
 
 	#findAgain(): void {
 		clearTimeout(this.#timer);
 		this.#timer = undefined;
 		this.#changes.takeRecords();
+		this.#stale = false;
+		this.#text = null;
 		if (this.#query === '') return;
 		const at = this.#activeMatch()?.position;
 		this.#find(this.#query);
@@ -207,7 +254,7 @@ export class MarkdownFinder {
 
 	#find(query: string): void {
 		this.#query = query;
-		this.#matches = findInMarkdown(this.#content, query);
+		this.#matches = query === '' ? [] : findInMarkdown(this.#readText(), query);
 		this.#active = null;
 		if (this.#highlights !== null) {
 			const { matches } = this.#highlights;
@@ -217,6 +264,11 @@ export class MarkdownFinder {
 			}
 		}
 		this.#onFound(this.#matches.length > 0);
+	}
+
+	#readText(): MarkdownFindText {
+		this.#text ??= readFindText(this.#content);
+		return this.#text;
 	}
 
 	/** Goes to the match at an index, which goes on around the first and the last. */

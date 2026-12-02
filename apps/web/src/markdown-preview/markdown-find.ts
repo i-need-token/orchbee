@@ -9,7 +9,7 @@ export interface MarkdownFindMatch extends StaticRangeInit {
 }
 
 /** A preview's text as find compares it, and where each of its characters comes from. */
-interface FindText {
+export interface MarkdownFindText {
 	/** Each run of text that a match stays within ends with a line break, which no one types. */
 	readonly folded: string;
 	readonly nodes: readonly Text[];
@@ -57,7 +57,8 @@ function foldCharacter(character: string): string {
 	return folded;
 }
 
-function readText(root: Element): FindText {
+/** The text of a preview as find compares it, which holds while the preview does not change. */
+export function readFindText(root: Element): MarkdownFindText {
 	const folded: string[] = [];
 	const nodes: Text[] = [];
 	const offsets: number[] = [];
@@ -125,7 +126,7 @@ function lastBelow(values: readonly number[], limit: number): number {
 
 /** Where the characters of `folded` from `start` to `end` are in the preview. */
 function placeOf(
-	{ nodes, offsets, starts }: FindText,
+	{ nodes, offsets, starts }: MarkdownFindText,
 	start: number,
 	end: number,
 ): MarkdownFindMatch | null {
@@ -152,14 +153,16 @@ function placeOf(
 }
 
 /**
- * The matches of a text in a preview, in order and none over another, as Chromium's find in page, which
- * VS Code's preview uses, finds them: whatever the case and the accents, through markup within a line
- * of text but not from one block into another, and with whitespace as it shows.
+ * The matches of a text in a preview's text, in order and none over another, as Chromium's find in
+ * page, which VS Code's preview uses, finds them: whatever the case and the accents, through markup
+ * within a line of text but not from one block into another, and with whitespace as it shows.
  */
-export function findInMarkdown(root: Element, query: string): readonly MarkdownFindMatch[] {
+export function findInMarkdown(
+	text: MarkdownFindText,
+	query: string,
+): readonly MarkdownFindMatch[] {
 	const needle = Array.from(query, foldCharacter).join('');
 	if (needle === '') return [];
-	const text = readText(root);
 	const matches: MarkdownFindMatch[] = [];
 	let at = text.folded.indexOf(needle);
 	while (at >= 0) {

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
-import { findInMarkdown } from '../findInMarkdown';
+import { findInMarkdown, readFindText } from '../markdown-find';
 
 /** The text that each match of `query` covers in the document `html` makes. */
 function found(html: string, query: string): readonly string[] {
 	const root = document.createElement('div');
 	root.innerHTML = html;
-	return findInMarkdown(root, query).map((match) => {
+	return findInMarkdown(readFindText(root), query).map((match) => {
 		const range = document.createRange();
 		range.setStart(match.startContainer, match.startOffset);
 		range.setEnd(match.endContainer, match.endOffset);

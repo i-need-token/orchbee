@@ -11,6 +11,8 @@ import {
 import { MarkdownFinder } from '../../../MarkdownFinder';
 
 interface MarkdownFindOptions {
+	/** Whether all of the document shows; until it does, finding in it waits. */
+	readonly complete: boolean;
 	/** The element that holds what the document shows as. */
 	readonly content: RefObject<HTMLElement | null>;
 	readonly scroller: RefObject<HTMLElement | null>;
@@ -41,7 +43,11 @@ const TYPING_MILLISECONDS = 200;
  * VS Code's find in a Markdown preview: a text is found as the person types it, and the box keeps it
  * while it is closed, for the next time the box opens, which finds nothing by itself.
  */
-export function useMarkdownFind({ content, scroller }: MarkdownFindOptions): MarkdownFindView {
+export function useMarkdownFind({
+	complete,
+	content,
+	scroller,
+}: MarkdownFindOptions): MarkdownFindView {
 	const [found, setFound] = useState(false);
 	const [open, setOpen] = useState(false);
 	const [query, setQueryState] = useState('');
@@ -64,13 +70,16 @@ export function useMarkdownFind({ content, scroller }: MarkdownFindOptions): Mar
 		},
 		[],
 	);
+	useEffect(() => {
+		finder.current?.setComplete(complete);
+	}, [complete]);
 	const show = useMemoizedFn(() => {
 		if (open) {
 			takeKeys();
 			return;
 		}
 		if (content.current === null || scroller.current === null) return;
-		finder.current = new MarkdownFinder(content.current, scroller.current, setFound);
+		finder.current = new MarkdownFinder(content.current, scroller.current, complete, setFound);
 		setOpen(true);
 	});
 	const close = useMemoizedFn(() => {

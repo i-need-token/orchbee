@@ -133,6 +133,10 @@ is 4 ms.
 | A file of 1, 10 and 20 MB                                     | 137–160, 455–710 and 436–464 ms to paint                                         |
 | Typing in one                                                 | 24–32 ms to paint, 48 ms at most                                                 |
 | A switch among 50 file tabs                                   | 37–45 ms to paint                                                                |
+| A Markdown preview of 100, 300 and 900 KB                     | 82–105, 98–115 and 190–229 ms to paint its start                                 |
+| The rest of it                                                | 0.2, 0.3 and 3.8–4.2 s to show, no task over 101 ms                              |
+| The 900 KB one opened at its end                              | 1.4–1.5 s to show there, no task over 97 ms                                      |
+| Its scroll frames at 22 and 220 px; a find keystroke          | 2.8 and 2.7 ms, 5.5 ms at most; 40–72 ms to paint                                |
 | A multi-diff of 300 files, the first time, with Monaco; later | 1.5–1.7 s; 0.4–0.5 s to paint                                                    |
 | Its scroll frames at 22, 110 and 440 px                       | 1.4, 2.1 and 7.9 ms, 33 ms at most as editors appear                             |
 | What it shows once a fast scroll ends                         | 0.3–1.2 s to fill, where Git takes 0.1–0.2 s to start and answer                 |

@@ -18,7 +18,7 @@ import {
 } from 'react';
 
 import { createMarkdownEngine } from '../../createMarkdownEngine';
-import { lineAt, markdownLineElements } from '../../markdown-lines';
+import { lineAt, markdownLines } from '../../markdown-lines';
 import type {
 	MarkdownPreviewHandle,
 	MarkdownPreviewPorts,
@@ -32,6 +32,7 @@ import {
 	MarkdownPreviewPortsContext,
 	type MarkdownPreviewElementPorts,
 } from './contexts/markdown-preview-ports-context';
+import { useMarkdownDocument } from './hooks/useMarkdownDocument';
 import { useMarkdownFind } from './hooks/useMarkdownFind';
 import { useMarkdownPreviewMenu } from './hooks/useMarkdownPreviewMenu';
 import { useMarkdownPreviewScrolling } from './hooks/useMarkdownPreviewScrolling';
@@ -69,12 +70,24 @@ export function MarkdownPreview({
 	const intl = useOrchbeeIntl();
 	const scroller = useRef<HTMLDivElement>(null);
 	const content = useRef<HTMLDivElement>(null);
+	/** Whether the preview waits for its document to show the place it was sent to. */
+	const waiting = useRef(false);
 	const [generation, setGeneration] = useState(0);
 	const frontMatterLabel = intl.formatMessage(markdownPreviewMessages.frontMatter);
 	const render = useMemo(() => createMarkdownEngine(frontMatterLabel), [frontMatterLabel]);
-	const shown = useMarkdownPreviewText(text);
-	const { hold, scrollTo } = useMarkdownPreviewScrolling({ content, onScroll, scroller, start });
-	const find = useMarkdownFind({ content, scroller });
+	const markdown = useMarkdownPreviewText(text);
+	const shown = useMarkdownDocument({ content, generation, render, text: markdown, waiting });
+	const { complete, shownLine } = shown;
+	const { concealed, hold, scrollTo } = useMarkdownPreviewScrolling({
+		complete,
+		content,
+		onScroll,
+		scroller,
+		shownLine,
+		start,
+		waiting,
+	});
+	const find = useMarkdownFind({ complete, content, scroller });
 	const { show: showFind } = find;
 	const elementPorts = useMemo(
 		(): MarkdownPreviewElementPorts => ({
@@ -109,14 +122,17 @@ export function MarkdownPreview({
 	const onDoubleClick = ({ clientY, target }: MouseEvent): void => {
 		const ignored = target instanceof Element && target.closest('a, button') !== null;
 		if (ignored || content.current === null) return;
-		ports.openSource(Math.floor(lineAt(markdownLineElements(content.current), clientY)));
+		ports.openSource(Math.floor(lineAt(markdownLines(content.current), clientY)));
 	};
 	const onKeyDown = (event: KeyboardEvent): void => {
 		find.onKeyDown(event);
 		const modifier = platform === 'apple' ? event.metaKey : event.ctrlKey;
 		if (!modifier || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'a') return;
 		event.preventDefault();
-		if (content.current !== null) getSelection()?.selectAllChildren(content.current);
+		const root = content.current;
+		const end = root?.lastElementChild;
+		// To the element at the end, before which what shows later comes, and so in the selection too.
+		if (root && end) getSelection()?.setBaseAndExtent(root, 0, end, 0);
 	};
 	return (
 		<div className={styles['frame']}>
@@ -132,7 +148,7 @@ export function MarkdownPreview({
 					onKeyDown={onKeyDown}
 				>
 					<MarkdownPreviewPortsContext value={elementPorts}>
-						<MarkdownContent generation={generation} ref={content} render={render} text={shown} />
+						<MarkdownContent ref={content} shown={shown} />
 					</MarkdownPreviewPortsContext>
 				</ContextMenuTrigger>
 				<ContextMenuContent finalFocus={finalFocus}>
@@ -154,6 +170,8 @@ export function MarkdownPreview({
 					)}
 				</ContextMenuContent>
 			</ContextMenu>
+			{/* Over the content, which hiding would have the browser style every element again. */}
+			{concealed ? <div aria-hidden className={styles['cover']} /> : null}
 			{find.open ? <MarkdownFind find={find} /> : null}
 		</div>
 	);

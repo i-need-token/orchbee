@@ -19,6 +19,22 @@ source line each block names, by which the preview and the editor scroll togethe
 would have to be matched to it rule by rule. Monaco's DOMPurify is bundled in its own modules with
 no entry to it, so the preview brings a second copy.
 
+## Long documents
+
+A preview shows its document from the start: as much as shows in an instant at once, and the rest a
+step after each frame the window draws, so typing, scrolling and the terminal go on while a long
+document fills. It shows by runs: the top-level blocks, gathered while small, and the children of a
+large list, table, section or quote in runs of their own, each sanitized as it shows. Chromium runs
+idle callbacks late on a page that draws nothing else, mostly at their deadline, which had a 900 KB
+document fill in 10 s rather than 4 s; as tasks of background priority, the steps held the window
+for up to 240 ms at a time.
+
+Until all of a document shows, what needs a place in it waits for that place and never goes to
+another: the place the preview opens at or is sent to waits until it and a view's height after it
+show, find waits for the whole document, and Select All takes in what shows later. Each step takes
+the page longer as more of the document shows, so a document of very many elements fills slowly:
+one of 900 KB and 50,000 elements takes more than 45 s, in tasks of about 60 ms.
+
 ## Links and images
 
 A link carries no `href`, whatever it names. The page would follow one by ways that no handler sees,
