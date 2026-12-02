@@ -276,13 +276,56 @@ impl Locale {
         }
     }
 
-    pub(crate) fn sessions_stop_terminals(self, terminals: u32) -> String {
+    /// How many of a Session's `running` terminals a stop ends, `stopping` of them; the others
+    /// run on a machine that cannot be reached.
+    pub(crate) fn sessions_stop_terminals(self, stopping: u32, running: u32) -> String {
+        match (self, stopping, running) {
+            (Self::EnUs, _, 0) => "It has no running terminals.".into(),
+            (Self::EnUs, 0, _) => "None of its terminals will stop.".into(),
+            (Self::EnUs, 1, _) => "1 terminal will stop.".into(),
+            (Self::EnUs, count, _) => format!("{count} terminals will stop."),
+            (Self::ZhCn, _, 0) => "它没有正在运行的终端。".into(),
+            (Self::ZhCn, 0, _) => "它的终端都不会停止。".into(),
+            (Self::ZhCn, count, _) => format!("{count} 个终端将停止。"),
+        }
+    }
+
+    /// How many of a Session's terminals run on this computer, in a stop's per-machine count.
+    pub(crate) fn sessions_stop_here(self, terminals: u32) -> String {
         match (self, terminals) {
-            (Self::EnUs, 0) => "It has no running terminals.".into(),
-            (Self::EnUs, 1) => "1 terminal will stop.".into(),
-            (Self::EnUs, count) => format!("{count} terminals will stop."),
-            (Self::ZhCn, 0) => "它没有正在运行的终端。".into(),
-            (Self::ZhCn, count) => format!("{count} 个终端将停止。"),
+            (Self::EnUs, 1) => "This computer: 1 terminal".into(),
+            (Self::EnUs, count) => format!("This computer: {count} terminals"),
+            (Self::ZhCn, count) => format!("这台电脑：{count} 个终端"),
+        }
+    }
+
+    /// How many of a Session's terminals run on `machine`.
+    pub(crate) fn sessions_machine(self, machine: &str, terminals: u32) -> String {
+        match (self, terminals) {
+            (Self::EnUs, 1) => format!("{machine}: 1 terminal"),
+            (Self::EnUs, count) => format!("{machine}: {count} terminals"),
+            (Self::ZhCn, count) => format!("{machine}：{count} 个终端"),
+        }
+    }
+
+    /// How many of a Session's terminals run on `machine`, which its node cannot reach.
+    pub(crate) fn sessions_machine_unreachable(self, machine: &str, terminals: u32) -> String {
+        match (self, terminals) {
+            (Self::EnUs, 1) => format!("{machine}: 1 terminal, can’t be reached"),
+            (Self::EnUs, count) => format!("{machine}: {count} terminals, can’t be reached"),
+            (Self::ZhCn, count) => format!("{machine}：{count} 个终端，连不上"),
+        }
+    }
+
+    /// What becomes of the terminals a stop cannot reach.
+    pub(crate) const fn sessions_stop_unreachable(self) -> &'static str {
+        match self {
+            Self::EnUs => {
+                "Terminals on a machine that can’t be reached keep running until this Session starts again, they’re reclaimed on that machine, or it restarts."
+            }
+            Self::ZhCn => {
+                "连不上的机器上的终端会继续运行，直到这个会话再次启动、在那台机器上被收回，或那台机器重启。"
+            }
         }
     }
 
@@ -325,6 +368,19 @@ impl Locale {
         match self {
             Self::EnUs => "Its settings, saved machines and Workspaces will be deleted.",
             Self::ZhCn => "将删除它的设置、已保存的机器和工作区。",
+        }
+    }
+
+    /// What becomes of the terminals a stopped Session still runs on other machines once it is
+    /// deleted, since a deleted Session never reaches them again; each machine's count follows.
+    pub(crate) const fn sessions_delete_machines(self) -> &'static str {
+        match self {
+            Self::EnUs => {
+                "Its terminals on other machines keep running until they’re reclaimed there or that machine restarts:"
+            }
+            Self::ZhCn => {
+                "它在其他机器上的终端会继续运行，直到在那台机器上被收回，或那台机器重启："
+            }
         }
     }
 

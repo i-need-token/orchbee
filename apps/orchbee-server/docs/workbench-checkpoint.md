@@ -318,7 +318,10 @@ Presentation shows and what this Server issued for it, so that a Server which di
 terminals can adopt them from their Host. `binding_record.rs` owns the document;
 `local_worker_service/managed/checkpoint/bindings.rs` owns when it is written; the
 [storage contract](../../../crates/local-runtime/docs/windows-checkpoint-storage.md#binding-record)
-carries its bytes.
+carries its bytes. Two readers outside the Server read part of it, without the store, and write
+nothing: crash recovery its Host entries, and the
+[Session switchers](../../orchbee/docs/session-switcher.md) each node entry's machine and how many
+terminals and recorded stops it holds, for a stopped Session's Delete confirmation.
 
 - **Contents.** One JSON object of at most 1 MiB with snake_case members and identities as 32
   lowercase hexadecimal digits: `version` 1; `extensions`; the activation id of the generation that

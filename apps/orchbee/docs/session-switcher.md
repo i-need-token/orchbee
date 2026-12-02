@@ -34,7 +34,12 @@ ends it.
 A Session is its `name`, `label` (its display name, or null), `state`, `terminals` (how many
 its Server runs, or null while none answers) and `agents` (the Agents its Server lists in its
 [`query` answer](../../../schemas/connection/README.md#messages), as that answer spells them, or
-null while none answers or lists them). One line carries at most 256 Agents, and a Session whose
+null while none answers or lists them), and `machines` (how many of those terminals run on each
+machine other than this computer and whether its remote node serves them, as that answer counts
+them, or null while none answers or says; for a stopped Session, how many its
+[binding record](../../orchbee-server/docs/workbench-checkpoint.md#binding-record) says still run on
+each machine, none of them reachable, which its Delete confirmation says a deletion leaves running
+there). One line carries at most 256 Agents, and a Session whose
 Agents would pass that carries null. `state` is `running`, `starting`, `stopping` or
 `stopped`; a Session the read cannot place reads `stopped`, since switching to it starts it and a
 start that fails says why. An intent is `create` with `name`, `label` and `copy` (the Session whose

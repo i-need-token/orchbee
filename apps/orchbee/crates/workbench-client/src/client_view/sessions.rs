@@ -45,6 +45,18 @@ pub struct Row {
     pub terminals: Option<u32>,
     /// The Agents its Server lists; none while none answers or lists them.
     pub agents: Vec<Agent>,
+    /// Its terminals on each remote machine; none while its Server does not say. For a stopped
+    /// Session, those its binding record says still run there.
+    pub machines: Vec<Machine>,
+}
+
+/// How many of a Session's terminals run on one machine other than this computer, and whether that
+/// machine's remote node serves them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Machine {
+    pub machine: String,
+    pub terminals: u32,
+    pub reachable: bool,
 }
 
 /// One Agent a Session's Server lists, and where its terminal sits.

@@ -9,7 +9,7 @@ use crate::{
     background_thread::BackgroundThread,
     client_view::{
         ClientView, Notice,
-        sessions::{Agent, AgentOpening, Answer, Request, Row, RowState},
+        sessions::{Agent, AgentOpening, Answer, Machine, Request, Row, RowState},
     },
     local_activation::StartedSession,
     session_control::{SessionAgent, StopWatch, switcher},
@@ -570,6 +570,16 @@ fn row_for(row: switcher::Row) -> Row {
             .unwrap_or_default()
             .into_iter()
             .filter_map(agent_for)
+            .collect(),
+        machines: row
+            .machines
+            .unwrap_or_default()
+            .into_iter()
+            .map(|machine| Machine {
+                machine: machine.machine,
+                terminals: machine.terminals,
+                reachable: machine.reachable,
+            })
             .collect(),
     }
 }

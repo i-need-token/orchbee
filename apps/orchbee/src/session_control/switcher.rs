@@ -48,6 +48,9 @@ pub(crate) struct Row {
     pub(crate) terminals: Option<u32>,
     /// The Agents its Server lists, while one answers and lists them.
     pub(crate) agents: Option<Vec<super::SessionAgent>>,
+    /// Its terminals on each remote machine, while its Server answers and says; for a stopped
+    /// Session, those its binding record says still run there, none of them reachable.
+    pub(crate) machines: Option<Vec<super::SessionMachine>>,
 }
 
 /// One change a switcher asks for.
@@ -135,21 +138,28 @@ pub(crate) fn rows() -> Vec<Row> {
         .filter(|entry| !entry.deleting)
         .map(|entry| {
             let observed = super::observe(entry, deadline, None).ok();
-            let state = match observed.as_ref().map(|observed| observed.state) {
+            let observed_state = observed.as_ref().map(|observed| observed.state);
+            let state = match observed_state {
                 Some(SessionState::Running) => RowState::Running,
                 Some(SessionState::Starting) => RowState::Starting,
                 Some(SessionState::Stopping | SessionState::Deleting) => RowState::Stopping,
                 _ => RowState::Stopped,
             };
-            let (terminals, agents) = observed.map_or((None, None), |observed| {
-                (observed.terminals, observed.agents)
-            });
+            let (terminals, agents, mut machines) = observed
+                .map_or((None, None, None), |observed| {
+                    (observed.terminals, observed.agents, observed.machines)
+                });
+            // What a deletion leaves running on other machines.
+            if observed_state == Some(SessionState::Stopped) {
+                machines = super::kept_machines(entry);
+            }
             Row {
                 name: entry.name.as_str().to_owned(),
                 label: entry.label.clone(),
                 state,
                 terminals,
                 agents,
+                machines,
             }
         })
         .collect()

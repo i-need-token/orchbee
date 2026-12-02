@@ -117,7 +117,7 @@ caller's validation accepts the bytes, it flushes one private `bindings.pending`
 atomically replaces the record, as `session.json` is replaced. A store open discards a leftover
 pending file. The store also reads the record back bounded and removes it, and
 `read_session_bindings` reads it through the private boundary without the store, for a process that
-does not hold it. Unlike the slots it keeps one copy and no frame: there is no fallback, corrupt
+does not hold it, as `NamedSessionEntry::bindings` reads a listed Session's. Unlike the slots it keeps one copy and no frame: there is no fallback, corrupt
 archive or backup restore, and a reader that cannot use it treats it as absent. The
 [Server checkpoint contract](../../../apps/orchbee-server/docs/workbench-checkpoint.md#binding-record)
 owns the document and when it is written and removed. Session delete removes it and its pending file

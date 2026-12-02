@@ -1058,6 +1058,33 @@ fn paint_rename(
     Some(layout.area)
 }
 
+/// A stop's count on each place that runs `row`'s `terminals` once a remote machine does, this
+/// computer first, and why those on a machine its node does not serve keep running.
+fn machine_rows(row: &Row, terminals: u32, locale: Locale) -> Vec<DialogRow<'static>> {
+    if row.machines.is_empty() {
+        return Vec::new();
+    }
+    let here = terminals.saturating_sub(row.machines.iter().map(|machine| machine.terminals).sum());
+    let mut rows = Vec::new();
+    if here > 0 {
+        rows.push(DialogRow::Prose(locale.sessions_stop_here(here).into()));
+    }
+    for machine in &row.machines {
+        rows.push(DialogRow::Prose(
+            if machine.reachable {
+                locale.sessions_machine(&machine.machine, machine.terminals)
+            } else {
+                locale.sessions_machine_unreachable(&machine.machine, machine.terminals)
+            }
+            .into(),
+        ));
+    }
+    if row.machines.iter().any(|machine| !machine.reachable) {
+        rows.push(DialogRow::Prose(locale.sessions_stop_unreachable().into()));
+    }
+    rows
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "the switcher, its menu and the confirmation's parts stay explicit"
@@ -1079,9 +1106,19 @@ fn paint_confirm(
     let (title, submit, failed) = match kind {
         Confirm::Stop => {
             if let Some(terminals) = row.terminals {
+                // A machine whose node serves none of its terminals keeps them running.
+                let away: u32 = row
+                    .machines
+                    .iter()
+                    .filter(|machine| !machine.reachable)
+                    .map(|machine| machine.terminals)
+                    .sum();
                 rows.push(DialogRow::Prose(
-                    locale.sessions_stop_terminals(terminals).into(),
+                    locale
+                        .sessions_stop_terminals(terminals.saturating_sub(away), terminals)
+                        .into(),
                 ));
+                rows.extend(machine_rows(row, terminals, locale));
             }
             // What a stop keeps matters only while terminals run.
             if row.terminals != Some(0) {
@@ -1099,6 +1136,18 @@ fn paint_confirm(
         }
         Confirm::Delete => {
             rows.push(DialogRow::Prose(locale.sessions_delete_what().into()));
+            // What the stopped Session still runs on other machines, which nothing ends once it is
+            // deleted.
+            if !row.machines.is_empty() {
+                rows.push(DialogRow::Prose(locale.sessions_delete_machines().into()));
+                rows.extend(row.machines.iter().map(|machine| {
+                    DialogRow::Prose(
+                        locale
+                            .sessions_machine(&machine.machine, machine.terminals)
+                            .into(),
+                    )
+                }));
+            }
             rows.push(DialogRow::Prose(locale.sessions_delete_kept().into()));
             (
                 locale.sessions_delete_title(),

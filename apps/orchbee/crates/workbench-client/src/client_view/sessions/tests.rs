@@ -11,6 +11,7 @@ fn row(name: &str) -> Row {
         state: RowState::Running,
         terminals: None,
         agents: Vec::new(),
+        machines: Vec::new(),
     }
 }
 

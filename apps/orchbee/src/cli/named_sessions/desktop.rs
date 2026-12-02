@@ -177,7 +177,7 @@ pub(crate) fn serve() -> Output {
                     let agents = row.agents.as_ref().filter(|agents| agents.len() <= room);
                     room -= agents.map_or(0, Vec::len);
                     json!({ "name": row.name, "label": row.label, "state": row.state.word(),
-                        "terminals": row.terminals, "agents": agents })
+                        "terminals": row.terminals, "agents": agents, "machines": row.machines })
                 })
                 .collect();
             if write(

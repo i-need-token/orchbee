@@ -29,6 +29,10 @@ use std::{io, time::Instant};
 const AGENTS: &str = "agents";
 const AGENT_ROWS: usize = 64;
 const AGENT_TEXT: usize = 64;
+/// The `query` extension that counts a Session's terminals on each remote machine, and how many
+/// machines it lists at most.
+const MACHINES: &str = "machines";
+const MACHINE_ROWS: usize = 64;
 
 /// Whether this build offers the Session switcher, which the desktop window reaches through
 /// `--desktop-sessions` and the TUI through `Ctrl+b s`: development and test builds only, until the
@@ -81,6 +85,8 @@ pub(crate) struct Observed {
     pub(crate) terminals: Option<u32>,
     /// The Agents that Server lists, when it lists them.
     pub(crate) agents: Option<Vec<SessionAgent>>,
+    /// The terminals of `terminals` that run on each remote machine, when that Server says.
+    pub(crate) machines: Option<Vec<SessionMachine>>,
 }
 
 impl Observed {
@@ -90,8 +96,81 @@ impl Observed {
             pid: None,
             terminals: None,
             agents: None,
+            machines: None,
         }
     }
+}
+
+/// How many of a Session's terminals run on one machine other than this computer, and whether that
+/// machine's remote node serves them, as the Server's `query` answer counts them: what a stop's
+/// confirmation says stops there or keeps running.
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+pub(crate) struct SessionMachine {
+    pub(crate) machine: String,
+    pub(crate) terminals: u32,
+    pub(crate) reachable: bool,
+}
+
+/// The machines `result` counts terminals on; none when it does not say, or a row falls outside
+/// the grammar.
+fn machines(result: &QueryResult) -> Option<Vec<SessionMachine>> {
+    let machines: Vec<SessionMachine> =
+        serde_json::from_value(result.extensions().get(MACHINES)?.clone()).ok()?;
+    (machines.len() <= MACHINE_ROWS
+        && machines.iter().all(|machine| {
+            (1..=AGENT_TEXT).contains(&machine.machine.chars().count()) && machine.terminals >= 1
+        }))
+    .then_some(machines)
+}
+
+/// The terminals a stopped Session's
+/// [binding record](../../orchbee-server/docs/workbench-checkpoint.md#binding-record) says still
+/// run on each remote machine: those its stop could not end there, which keep running until that
+/// machine reclaims them or restarts, or the Session starts again. It reads only each node entry's
+/// machine and how many terminals and recorded stops the entry holds, since the Server owns the
+/// record; none when the Session keeps no record, or one this read cannot use.
+fn kept_machines(entry: &NamedSessionEntry) -> Option<Vec<SessionMachine>> {
+    #[derive(Deserialize)]
+    struct Record {
+        version: u8,
+        #[serde(default)]
+        extensions: Extensions,
+    }
+    #[derive(Default, Deserialize)]
+    struct Extensions {
+        #[serde(default)]
+        nodes: Vec<Node>,
+    }
+    #[derive(Deserialize)]
+    struct Node {
+        machine: String,
+        terminals: Vec<serde::de::IgnoredAny>,
+        stops: Vec<serde::de::IgnoredAny>,
+    }
+    let record: Record = serde_json::from_slice(&entry.bindings().ok()??).ok()?;
+    if record.version != 1 {
+        return None;
+    }
+    let mut counts = std::collections::BTreeMap::<String, u32>::new();
+    for node in record.extensions.nodes {
+        let terminals = node.terminals.len().saturating_add(node.stops.len());
+        let count = counts.entry(node.machine).or_default();
+        *count = count.saturating_add(u32::try_from(terminals).unwrap_or(u32::MAX));
+    }
+    let machines: Vec<SessionMachine> = counts
+        .into_iter()
+        .filter(|(_, terminals)| *terminals > 0)
+        .map(|(machine, terminals)| SessionMachine {
+            machine,
+            terminals,
+            reachable: false,
+        })
+        .collect();
+    (machines.len() <= MACHINE_ROWS
+        && machines
+            .iter()
+            .all(|machine| (1..=AGENT_TEXT).contains(&machine.machine.chars().count())))
+    .then_some(machines)
 }
 
 /// One Agent a Session's Server lists in its `query` answer, and where its terminal sits, as the
@@ -210,6 +289,7 @@ pub(crate) fn observe(
                 pid: Some(server.pid.get()),
                 terminals: Some(server.terminals),
                 agents: agents(&result),
+                machines: machines(&result),
             },
             None => Observed::at_rest(SessionState::Running),
         }),

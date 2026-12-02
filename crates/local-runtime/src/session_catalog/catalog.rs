@@ -946,6 +946,13 @@ enum ColdObservation {
 }
 
 impl NamedSessionEntry {
+    /// The binding record the Session folder keeps, read as [`crate::read_session_bindings`]
+    /// reads one: it creates nothing and takes no lock. `None` when the folder keeps none; a file
+    /// larger than the bound is refused with `FileTooLarge`.
+    pub fn bindings(&self) -> io::Result<Option<Vec<u8>>> {
+        crate::session_store::bindings::read_folder(&self.checkpoint)
+    }
+
     /// A read-only, guarded observation of cold-recovery eligibility, never a future-start promise.
     pub fn cold_recoverable(&self) -> io::Result<bool> {
         Ok(matches!(self.observe_cold()?, ColdObservation::Recoverable))

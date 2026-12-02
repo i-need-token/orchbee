@@ -131,10 +131,10 @@ Chosen, except where marked:
 - Decided: when the Session on screen stops, by its window or anywhere else, the window stays, says the Session is stopped and offers Start; a TUI stays too instead of exiting (decision 23).
 - Each window shows one Session, so two windows can show two.
 - Rename changes the display name only. The name is the Session's folder and runtime name and never changes after creation.
-- Decided: the notification-area count covers the Session on screen, and Stop Session… stops that Session alone, on every machine it uses, after one confirmation with its counts. While windows show different Sessions it follows the window used last and names that Session on its first line (decision 33).
+- Decided: the notification-area count covers the Session on screen, and Stop Session… stops that Session alone, on every machine it uses, after one confirmation with its counts. While windows show different Sessions it follows the window used last and names that Session on its first line (decision 33). Landed in development and test builds for the counts: once a remote machine runs some of its terminals, the confirmation counts them on this computer and on each machine, and says that those on a machine it cannot reach keep running until the Session starts again, they are reclaimed there, or that machine restarts.
 - Quit Orchbee closes the windows and leaves every Session running, as today.
 - Decision 15 covers background Sessions. Opening such a notification switches the window to its Session. Decided: a notification starts with its Session's display name only while two or more Sessions exist (decision 31).
-- Deleting a Session removes its remote nodes. When a machine is unreachable, the confirmation says its terminals keep running there until that machine restarts or reclaims them.
+- Deleting a Session reaches none of its machines, since a stopped Session connects to none: the terminals a stop could not end there keep running until that machine reclaims them or restarts, as [network loss](#network-loss) states. Landed in development and test builds: the confirmation names each such machine with its count of those terminals, from the Session's [binding record](../../apps/orchbee-server/docs/workbench-checkpoint.md#binding-record), and says so.
 
 ### CLI
 

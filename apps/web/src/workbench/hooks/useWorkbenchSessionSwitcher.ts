@@ -20,6 +20,7 @@ import {
 } from '../model/workbench-session-rows';
 import type {
 	WorkbenchSessionChangeAnswer,
+	WorkbenchSessionMachine,
 	WorkbenchSessionRow,
 	WorkbenchSessions,
 	WorkbenchSessionsSnapshot,
@@ -40,6 +41,8 @@ export interface WorkbenchSessionSwitcherRow {
 	readonly deletion: 'allowed' | 'never' | 'stop-first';
 	/** What the switcher shows: its display name, else Default for `default`, else its name. */
 	readonly label: string;
+	/** Its terminals on each remote machine; none while its Server does not say. */
+	readonly machines: readonly WorkbenchSessionMachine[];
 	readonly name: string;
 	readonly state: WorkbenchSessionRow['state'];
 	readonly terminals: number | null;
@@ -132,6 +135,7 @@ function rowOf(
 		current: shown,
 		deletion,
 		label: sessionLabel(row, defaultLabel),
+		machines: row.machines ?? [],
 		name: row.name,
 		state: row.state,
 		terminals: row.terminals,

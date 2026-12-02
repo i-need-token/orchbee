@@ -34,6 +34,10 @@ export const sessionSwitcherMessages = defineMessages({
 	delete: message('session.switcher.delete'),
 	deleteFailed: message('session.switcher.delete.failed'),
 	deleteKept: message('session.switcher.delete.kept'),
+	deleteMachines: message(
+		'session.switcher.delete.machines',
+		'Before the count on each machine where a stopped Session still runs terminals, which deleting it leaves running.',
+	),
 	deleteRunning: message(
 		'session.switcher.delete.running',
 		'A deletion refused because the Session started meanwhile.',
@@ -46,6 +50,8 @@ export const sessionSwitcherMessages = defineMessages({
 	deleteTitle: message('session.switcher.delete.title'),
 	deleteWhat: message('session.switcher.delete.what'),
 	labelTooLong: message('session.switcher.label.tooLong'),
+	machine: message('session.switcher.machine'),
+	machineUnreachable: message('session.switcher.machineUnreachable'),
 	moreActions: message('session.switcher.moreActions'),
 	new: message('session.switcher.new'),
 	newCopyHelp: message('session.switcher.new.copyHelp'),
@@ -88,10 +94,13 @@ export const sessionSwitcherMessages = defineMessages({
 	stateStopping: message('session.switcher.state.stopping'),
 	stop: message('session.switcher.stop'),
 	stopFailed: message('session.switcher.stop.failed'),
+	stopHere: message('session.switcher.stop.here'),
 	stopKept: message('session.switcher.stop.kept'),
+	stopNone: message('session.switcher.stop.none'),
 	stopSubmit: message('session.switcher.stop.submit'),
 	stopTerminals: message('session.switcher.stop.terminals'),
 	stopTitle: message('session.switcher.stop.title'),
+	stopUnreachable: message('session.switcher.stop.unreachable'),
 	stoppedBody: message('session.switcher.stopped.body'),
 	stoppedStart: message('session.switcher.stopped.start'),
 	stoppedTitle: message(

@@ -38,7 +38,7 @@ function agent(state: WorkbenchAgentState, sequence: number): WorkbenchSessionAg
 }
 
 function row(name: string, agents: readonly WorkbenchSessionAgent[]): WorkbenchSessionRow {
-	return { agents, label: null, name, state: 'running', terminals: agents.length };
+	return { agents, label: null, machines: null, name, state: 'running', terminals: agents.length };
 }
 
 /** `default` and `work`, each with one Agent in `states`, while the window shows `current`. */

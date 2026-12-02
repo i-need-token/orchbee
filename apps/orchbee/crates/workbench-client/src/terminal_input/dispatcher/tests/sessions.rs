@@ -25,6 +25,7 @@ fn painted_switcher(dispatcher: &mut InputDispatcher, port: &mut SessionsPort) -
         state: RowState::Running,
         terminals: None,
         agents: Vec::new(),
+        machines: Vec::new(),
     }]);
     assert!(view.sessions.open());
     let token = view.sessions.menu().unwrap().token;

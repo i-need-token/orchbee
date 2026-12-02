@@ -26,6 +26,16 @@ export interface WorkbenchSessionAgent {
 }
 
 /**
+ * How many of a Session's terminals run on one machine other than this computer, and whether that
+ * machine's remote node serves them.
+ */
+export interface WorkbenchSessionMachine {
+	readonly machine: string;
+	readonly reachable: boolean;
+	readonly terminals: number;
+}
+
+/**
  * One Session of this computer as the Session switcher shows it. A Session that is neither running
  * nor starting or stopping reads as stopped, since switching to it starts it.
  */
@@ -34,6 +44,11 @@ export interface WorkbenchSessionRow {
 	readonly agents: readonly WorkbenchSessionAgent[] | null;
 	/** Its display name, which replaces its name in the switcher; null without one. */
 	readonly label: string | null;
+	/**
+	 * Its terminals on each remote machine, while its Server answers and says; for a stopped
+	 * Session, those its binding record says still run there, none of them reachable.
+	 */
+	readonly machines: readonly WorkbenchSessionMachine[] | null;
 	/** The name commands select it by. */
 	readonly name: string;
 	readonly state: 'running' | 'starting' | 'stopped' | 'stopping';

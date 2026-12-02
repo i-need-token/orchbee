@@ -14,12 +14,18 @@ export const enUSSessionSwitcherMessages = {
 	'session.switcher.delete': 'Delete Session…',
 	'session.switcher.delete.failed': 'Couldn’t delete {session}.',
 	'session.switcher.delete.kept': 'Project folders are kept.',
+	'session.switcher.delete.machines':
+		'Its terminals on other machines keep running until they’re reclaimed there or that machine restarts:',
 	'session.switcher.delete.running': 'Couldn’t delete {session}. Stop it first.',
 	'session.switcher.delete.submit': 'Delete',
 	'session.switcher.delete.title': 'Delete the Session?',
 	'session.switcher.delete.what': 'Its settings, saved machines and Workspaces will be deleted.',
 	'session.switcher.deleteRunning': 'Stop it first to delete it',
 	'session.switcher.label.tooLong': 'Use at most 64 characters.',
+	'session.switcher.machine':
+		'{terminals, plural, one {{machine}: # terminal} other {{machine}: # terminals}}',
+	'session.switcher.machineUnreachable':
+		'{terminals, plural, one {{machine}: # terminal, can’t be reached} other {{machine}: # terminals, can’t be reached}}',
 	'session.switcher.moreActions': 'More actions',
 	'session.switcher.new': 'New Session…',
 	'session.switcher.new.copyHelp':
@@ -51,12 +57,17 @@ export const enUSSessionSwitcherMessages = {
 	'session.switcher.state.stopping': 'Stopping…',
 	'session.switcher.stop': 'Stop Session…',
 	'session.switcher.stop.failed': 'Couldn’t stop {session}.',
+	'session.switcher.stop.here':
+		'{terminals, plural, one {This computer: # terminal} other {This computer: # terminals}}',
 	'session.switcher.stop.kept':
 		'The layout and working directories are kept; screen contents and the Agents’ work in progress are not.',
+	'session.switcher.stop.none': 'None of its terminals will stop.',
 	'session.switcher.stop.submit': 'Stop',
 	'session.switcher.stop.terminals':
 		'{terminals, plural, =0 {It has no running terminals.} one {# terminal will stop.} other {# terminals will stop.}}',
 	'session.switcher.stop.title': 'Stop the Session?',
+	'session.switcher.stop.unreachable':
+		'Terminals on a machine that can’t be reached keep running until this Session starts again, they’re reclaimed on that machine, or it restarts.',
 	'session.switcher.stopped.body': 'Start it to open its Workspaces and terminals as they were.',
 	'session.switcher.stopped.start': 'Start',
 	'session.switcher.stopped.title': 'This Session is stopped',

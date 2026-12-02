@@ -51,6 +51,16 @@ const DesktopSessionAgentSchema = z.strictObject({
 });
 
 /**
+ * How many of a Session's terminals run on one machine other than this computer, and whether that
+ * machine's remote node serves them, as the Session's Server counts them.
+ */
+const DesktopSessionMachineSchema = z.strictObject({
+	machine: z.string().min(1).max(256),
+	reachable: z.boolean(),
+	terminals: z.number().int().min(1).max(1_000_000),
+});
+
+/**
  * One Session as the switcher shows it. A Session that reads as neither running nor in a start or
  * stop reads as stopped, since switching to it starts it and says what stops it.
  */
@@ -58,6 +68,11 @@ export const DesktopSessionRowSchema = z.strictObject({
 	/** The Agents the Session's Server lists, while one answers and lists them. */
 	agents: z.array(DesktopSessionAgentSchema).max(64).nullable(),
 	label: DesktopSessionLabelSchema.nullable(),
+	/**
+	 * Its terminals on each remote machine, while its Server answers and says; for a stopped
+	 * Session, those its binding record says still run there, none of them reachable.
+	 */
+	machines: z.array(DesktopSessionMachineSchema).max(64).nullable(),
 	name: DesktopSessionNameSchema,
 	state: z.enum(['running', 'starting', 'stopped', 'stopping']),
 	/** The terminals the Session's Server runs, while one answers. */

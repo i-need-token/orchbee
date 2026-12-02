@@ -80,8 +80,7 @@ pub(crate) fn names_hosts(
         pid: u32,
         creation_time: u64,
     }
-    let Ok(Some(bytes)) = PrivateCache::read_existing(folder, FILE, MAXIMUM_BINDING_RECORD_BYTES)
-    else {
+    let Ok(Some(bytes)) = read_folder(folder) else {
         return false;
     };
     // The Server owns every other member, so they are not read here.
@@ -108,9 +107,11 @@ pub fn read_session_bindings(
     session: &ModeCheckedLocalSessionRendezvous,
 ) -> io::Result<Option<Vec<u8>>> {
     let name = session.session_name()?;
-    PrivateCache::read_existing(
-        &root.sessions().join(name.as_str()),
-        FILE,
-        MAXIMUM_BINDING_RECORD_BYTES,
-    )
+    read_folder(&root.sessions().join(name.as_str()))
+}
+
+/// The binding record the Session folder `folder` keeps, read without its store, as
+/// [`read_session_bindings`] reads one.
+pub(crate) fn read_folder(folder: &std::path::Path) -> io::Result<Option<Vec<u8>>> {
+    PrivateCache::read_existing(folder, FILE, MAXIMUM_BINDING_RECORD_BYTES)
 }
