@@ -82,7 +82,7 @@ const LONG_LINES_ITEMS: Readonly<Record<'unwrapped' | 'wrapped', readonly FileTa
 /**
  * The active tab's text editor or diff editor, with what VS Code gives an editor around its text. An
  * ask for the keys reaches the editor once it shows, or the placeholder that says why it does not, and
- * the Workspace's history and the info row follow the editor.
+ * the Workspace's history and the info row follow the editor while it shows.
  */
 export function FileTabEditorFrame({
 	children,
@@ -107,14 +107,20 @@ export function FileTabEditorFrame({
 	// The view then shows a placeholder that says why it shows no editor.
 	const refused = kinds.some((kind) => kind !== 'loading' && kind !== 'text');
 	const loading = !refused && kinds.includes('loading');
-	useFileOverlayHostPublishTextEditor({ main, side, whole: handle });
+	// Behind a placeholder the editor still holds the text it showed last, which is not this tab's.
+	const shows = !refused && !loading;
+	useFileOverlayHostPublishTextEditor({
+		main: shows ? main : null,
+		side,
+		whole: shows ? handle : null,
+	});
 	const takeKeys = useMemoizedFn(() => {
 		if (giveKeys?.() === true) return;
 		if (refused) rootReference.current?.focus({ preventScroll: true });
 		else main?.focus();
 	});
 	useFileOverlayHostOfferContentFocus(tabId, handle === null || loading ? null : takeKeys);
-	useFileTabPlaces(main, tabId, !refused && !loading);
+	useFileTabPlaces(main, tabId, shows);
 	const longLines = useSyncExternalStore(
 		handle?.subscribeStatus ?? subscribeToNothing,
 		() => handle?.status()?.longLines ?? null,
@@ -127,7 +133,7 @@ export function FileTabEditorFrame({
 		<FileTabEditorSurface
 			commands={handle}
 			diffVersion={diffVersion}
-			main={refused || loading ? null : main}
+			main={shows ? main : null}
 			ref={rootReference}
 			takesKeys={refused}
 			yields={yields}

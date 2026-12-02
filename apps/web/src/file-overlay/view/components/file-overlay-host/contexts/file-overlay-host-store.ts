@@ -467,7 +467,10 @@ export function useFileOverlayHostImage(): ImagePreviewHandle | null {
 	return useSyncExternalStore(image.subscribe, image.get, image.get);
 }
 
-/** The active tab's text editor; null while an image shows, or before the editor exists. */
+/**
+ * The active tab's text editor; null while it shows none, as an image or a placeholder shows instead,
+ * or before the editor exists.
+ */
 export function useFileOverlayHostTextEditor(): CodeEditorTextHandle | null {
 	const { textEditor } = useFileOverlayHostValue();
 	return useSyncExternalStore(textEditor.subscribe, textEditor.get, textEditor.get);
