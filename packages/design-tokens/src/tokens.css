@@ -60,10 +60,13 @@
 	--ob-ref-color-traffic-light-green: #28c840;
 	--ob-ref-color-traffic-light-red: #ff5f57;
 	--ob-ref-color-traffic-light-yellow: #febc2e;
+	/* system-ui precedes the CJK families so that a Linux system with none of the fonts before it sets
+	   Latin text in its own interface font, not in a CJK font whose quotes and apostrophes are full
+	   width. */
 	--ob-ref-font-family-sans:
 		-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial,
-		'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif, 'Apple Color Emoji',
-		'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+		system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif,
+		'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 	--ob-ref-font-family-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
 	--ob-ref-font-family-mono:
 		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
