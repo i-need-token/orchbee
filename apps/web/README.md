@@ -287,8 +287,8 @@ including its active child Presentation. Initial focus observes an already held 
 records activation. A read-only target may request takeover once. Window blur, a modal or target
 replacement aborts unsubmitted work, and refusals or uncertain outcomes never retry automatically.
 Already controlling Clients retain ordinary input admission and their picture. Periodic Server
-Observe replies supply current controller, sequence and recent-focus facts, including Server-owned
-promotion; the GUI never invents a local focus-order fallback. The manual Type here Action
+Observe replies supply current controller, sequence and recent-focus facts; the GUI never invents
+a local focus-order fallback. The manual Type here Action
 remains available. Grants arrive through the same next capability revision as manual takeover.
 An already submitted transfer cannot be recalled: its receipt is reconciled even after focus loss,
 without another transfer. This cancellation boundary is a vetoable decision. An opening projection

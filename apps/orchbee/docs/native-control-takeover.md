@@ -3,8 +3,8 @@
 ## Ownership and activation
 
 The Server publishes the current controlling Viewer and its live recent-focus order through
-OBCS `Observe`. `Activate` records one foreground activation and that Viewer's content geometry;
-it does not acquire or resize a terminal. The returned private grant, consumed sequence and
+OBCS `Observe`. `Activate` records one foreground activation; it does not acquire or resize a
+terminal. The returned private grant, consumed sequence and
 acknowledged geometry are included only for the observing attachment that actually owns them.
 Every attached Client can read the public ownership and focus order.
 
@@ -50,8 +50,8 @@ feedback complete the handoff gate. Established full snapshots subsequently foll
 actual grid, including a peer's different dimensions; deltas still require their exact base.
 A former controller keeps viewing output. Ownership observations update local controller mode
 without invalidating terminal content. A Client that received a startup grant or has activated
-keeps reading these published facts through ordinary polling, so revocation and Server promotion
-do not require failed typing. A startup grant taken before its holder's first activation
+keeps reading these published facts through ordinary polling, so revocation does not require
+failed typing. A startup grant taken before its holder's first activation
 therefore leaves that holder a known Viewer, which its next focus, key or press can reclaim.
 
 A confirmed pause retires the Host frame flight in Worker and Server relays as well. Its queued
@@ -61,15 +61,14 @@ snapshot with a newer sequence. History, lifecycle and other Viewers keep their 
 ## Departure and recent focus
 
 Server owns the recent-focus order for each exact Worker generation and Host terminal. When the
-controller departs and its release fence settles, the preferred surviving Viewer may acquire on
-its next poll. Admission rechecks both vacancy and that Viewer being the current preference under
-the reservation gate. A competitor cannot be stolen from, and stale cleanup cannot release the
-successor. Promotion restores the surviving Viewer's recorded content geometry. A pending or
-uncertain release remains fenced rather than looking vacant.
+controller departs and its release fence settles, the terminal stays vacant at its last size; no
+surviving Viewer is promoted, so leaving a terminal in one Client never resizes it to another
+Client's pane. The next focus activation, key or press in a Client acquires it and resizes it to
+that pane. A pending or uncertain release remains fenced rather than looking vacant.
 
-The outer emulator owns operating-system window and tab focus. Server promotion does not move
-that focus. An actual restored focus activation reads the already published owner, or requests a
-transfer when needed. Terminal processes and viewing attachments survive these handoffs.
+The outer emulator owns operating-system window and tab focus. An actual restored focus activation
+reads the already published owner, or requests a transfer when needed. Terminal processes and
+viewing attachments survive these handoffs.
 
 ## Evidence and staged delivery
 

@@ -146,13 +146,8 @@ pub(super) fn execute<'service>(
                 viewer.controller.take();
                 return unavailable(Unavailable::TerminalRuntimeUnavailable);
             }
-            return service.control_observation(
-                viewer,
-                match request.action() {
-                    Action::Activate { geometry, .. } => Some(*geometry),
-                    _ => None,
-                },
-            );
+            return service
+                .control_observation(viewer, matches!(request.action(), Action::Activate { .. }));
         }
         _ => {}
     }
@@ -365,11 +360,6 @@ pub(super) fn execute<'service>(
                 ) {
                     Ok(geometry) => {
                         controller.geometry = Some(geometry);
-                        service.remember_control_geometry(
-                            &viewer.attachment_id,
-                            ControlTarget::from(controller.target),
-                            geometry,
-                        );
                         Outcome::Resized { geometry }
                     }
                     Err(_) => {
@@ -435,23 +425,7 @@ pub(super) fn acquire<'service>(
     viewer: &mut ViewerAttachment<'service>,
     takeover: bool,
 ) -> Outcome {
-    acquire_candidate(service, viewer, takeover, false)
-}
-
-pub(super) fn acquire_promoted<'service>(
-    service: &'service LocalTerminalService,
-    viewer: &mut ViewerAttachment<'service>,
-) -> Outcome {
-    acquire_candidate(service, viewer, false, true)
-}
-
-fn acquire_candidate<'service>(
-    service: &'service LocalTerminalService,
-    viewer: &mut ViewerAttachment<'service>,
-    takeover: bool,
-    promotion: bool,
-) -> Outcome {
-    if viewer.controller.is_some() && !takeover && !promotion {
+    if viewer.controller.is_some() && !takeover {
         return rejected(Rejected::ControllerBusy);
     }
     let Some(template) = viewer.cleanup else {
@@ -476,16 +450,6 @@ fn acquire_candidate<'service>(
         let Ok(mut owners) = service.controllers.lock() else {
             return unavailable(Unavailable::ServerBusy);
         };
-        if promotion {
-            let Ok(focus) = service.controller_focus.lock() else {
-                return unavailable(Unavailable::ServerBusy);
-            };
-            if owners.contains_key(&ControlTarget::from(viewer.target))
-                || !focus.prefers(ControlTarget::from(viewer.target), &viewer.attachment_id)
-            {
-                return rejected(Rejected::ControllerBusy);
-            }
-        }
         if let Some(lease) = viewer.controller.as_ref() {
             match owners.get(&ControlTarget::from(lease.target)) {
                 Some(owner) if owner.controller_id == lease.cleanup.controller_id => {

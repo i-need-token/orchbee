@@ -271,8 +271,8 @@ control messages, while binding tests cover binary boundaries and opaque byte pr
 `terminal.control` contains `protocolVersion`, a fresh `requestId`, and one closed `action`.
 Every control action requires in-action `attachmentId`. `acquire` has no other field and requires
 that exact attached viewer in the submitting Session. Server explicitly grants one
-combined input-and-resize controller per terminal. Confirmed departure permits promotion of the
-most recently focused surviving Viewer through the same fenced grant path. Ordinary Acquire
+combined input-and-resize controller per terminal. A terminal whose controller departs stays
+vacant at its last size until a Viewer acquires it; no other Viewer is promoted. Ordinary Acquire
 refuses an occupied terminal; explicit `takeover` carries the same sole `attachmentId` field and
 replaces an active incumbent. It refuses pending acquisitions/transfers. Server owns fresh grant
 identities and fences the old grant before transfer; Worker acknowledges exact old Host detach

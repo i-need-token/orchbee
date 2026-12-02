@@ -991,6 +991,126 @@ fn explicit_takeover_transfers_cleanup_and_old_connection_cannot_dispatch_effect
     }
 }
 
+/// A terminal nobody controls keeps its size until a Client acquires or takes it over. A poll only
+/// reads, even from the terminal's most recently focused Viewer, so the Client a person leaves never
+/// hands the terminal to another Client's size.
+#[test]
+fn a_poll_never_acquires_or_resizes_a_vacant_terminal() {
+    use orchbee_capability_node_protocol::{
+        ControlRejection, TerminalControlOutcome as WOutcome, TerminalControlResult,
+    };
+    use orchbee_client_server_protocol::{
+        Geometry, TerminalControlAction as CAction, TerminalControlOutcome as COutcome,
+        TerminalControlRequest,
+    };
+    fn control(
+        connection: &mut LocalTerminalConnection<'_>,
+        id: &str,
+        action: CAction,
+    ) -> COutcome {
+        let ServerMessage::TerminalControlResult(result) =
+            connection.execute(ClientMessage::TerminalControl(TerminalControlRequest::new(
+                RequestId::parse(id).unwrap(),
+                action,
+            )))
+        else {
+            panic!("a control action must produce a control result")
+        };
+        result.into_outcome()
+    }
+    let service = service();
+    let carrier = create_worker_carrier(WORKER_ID, NonZeroU64::MIN);
+    let handle = carrier.request_handle();
+    assert!(matches!(
+        service.workers.lock().unwrap().admit(WORKER_ID, None),
+        crate::worker_registry::WorkerAdmission::Accepted { .. }
+    ));
+    let owner =
+        WorkerRegistry::register_carrier(&service.workers, NonZeroU64::MIN, carrier).unwrap();
+    let (server, mut peer) = UnixStream::pair().unwrap();
+    peer.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .unwrap();
+    let stop = server.try_clone().unwrap();
+    let owner = thread::spawn(move || owner.run(server));
+    // The Worker finds nothing new for a viewer read and refuses control, reporting each request.
+    let (asked, requests) = channel::<Option<String>>();
+    let peer = thread::spawn(move || {
+        while let Ok(message) = read_message(&mut peer) {
+            let reply = match message {
+                CapabilityNodeMessage::TerminalViewerRequest(request) => {
+                    let _ = asked.send(None);
+                    let outcome = match request.action {
+                        WorkerAction::Detach => WorkerOutcome::Detached,
+                        _ => WorkerOutcome::Empty,
+                    };
+                    CapabilityNodeMessage::TerminalViewerResult(WorkerResult {
+                        request_id: request.request_id,
+                        attachment_id: request.attachment_id,
+                        outcome,
+                    })
+                }
+                CapabilityNodeMessage::TerminalControlRequest(request) => {
+                    let _ = asked.send(Some(format!("{:?}", request.action)));
+                    CapabilityNodeMessage::TerminalControlResult(TerminalControlResult {
+                        request_id: request.request_id,
+                        viewer_id: request.viewer_id,
+                        controller_id: request.controller_id,
+                        outcome: WOutcome::Rejected(ControlRejection::HostRejected),
+                    })
+                }
+                _ => return,
+            };
+            if write_message(&mut peer, &reply).is_err() {
+                return;
+            }
+        }
+    });
+    let mut connection = service.client_connection();
+    assert!(matches!(
+        connection.publish_attach(viewer(&service, handle), attached_result()),
+        Outcome::Attached { .. }
+    ));
+    let attachment_id = poll().attachment_id().unwrap().clone();
+    let activate = CAction::Activate {
+        attachment_id: attachment_id.clone(),
+        geometry: Geometry::new(56, 37, 8, 16).unwrap(),
+    };
+    let COutcome::Observed { state } = control(
+        &mut connection,
+        "77777777777777777777777777777771",
+        activate,
+    ) else {
+        panic!("an activation observes the terminal")
+    };
+    assert_eq!(state.controller, None);
+    assert_eq!(state.recent_focus, std::slice::from_ref(&attachment_id));
+    for id in [
+        "77777777777777777777777777777772",
+        "77777777777777777777777777777773",
+    ] {
+        assert_eq!(
+            execute_viewer(&mut connection, id, poll()).outcome(),
+            &Outcome::Empty {}
+        );
+    }
+    let observe = CAction::Observe { attachment_id };
+    let COutcome::Observed { state } =
+        control(&mut connection, "77777777777777777777777777777774", observe)
+    else {
+        panic!("an observation reads the terminal")
+    };
+    assert_eq!(state.controller, None);
+    drop(connection);
+    let _ = stop.shutdown(std::net::Shutdown::Both);
+    let _ = owner.join();
+    peer.join().unwrap();
+    let control_requests: Vec<_> = requests.try_iter().flatten().collect();
+    assert!(
+        control_requests.is_empty(),
+        "a poll asked the Worker for control: {control_requests:?}"
+    );
+}
+
 /// The Server's controller lease mirrors the Worker's grant. A refusal meaning the Worker released
 /// the grant (it met a contradictory Host answer, a demand its cleanup could not set, or a viewer it
 /// closed) also ends the lease and frees its reservation: a stale effect is refused without

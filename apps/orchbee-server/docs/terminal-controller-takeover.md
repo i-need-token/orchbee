@@ -60,30 +60,29 @@ Acquire retains its controller-busy behavior.
 ## Published ownership and recent focus
 
 OBCS Observe reads current controlling Viewer identity and recent focus order for an exact attached
-physical terminal. Activate records one foreground activation and content geometry without granting
+physical terminal. Activate records one foreground activation without granting
 control. Only the actual owning attachment receives its private controller ID, consumed sequence
 and last acknowledged resize geometry. Public identities and focus order are readable by every
 attached Client; observing a peer never discloses or grants its capability.
 
 Focus entries live only as long as their Viewer and never cross Worker generation or Host identity.
-On controller departure, confirmed release makes the reservation vacant. The preferred surviving
-Viewer's next poll may promote it through the existing acquire and resize path. Admission rechecks
-vacancy and current focus preference while holding the reservation gate, before IPC. Promotion
-cannot steal a concurrent grant. Pending release or acquisition remains fenced. The remembered
-geometry follows activation and acknowledged resize, without moving operating-system focus.
+On controller departure, confirmed release makes the reservation vacant, and the terminal keeps its
+last size: no surviving Viewer is promoted, and only a Client's own Acquire or Takeover sizes it
+again. Pending release or acquisition remains fenced.
 
 Native focus activation reads this state first. An unchanged owner at unchanged geometry preserves
 its frame and grant and shows no control-acquired notice. While a known owner's focus observation
 is in flight at the accepted geometry, input remains in the ordinary ordered mailbox rather than
 entering the takeover hold buffer. Server validation remains authoritative; a genuine transfer
 still waits for its grant and compatible frame. Active native viewers continue reading
-ownership, including revocation and promotion. The GUI counterpart is staged under ORC-309, owned
+ownership, including revocation. The GUI counterpart is staged under ORC-309, owned
 by Claude; parity requires its controller, focus and geometry projections to consume these facts.
 
 ## Sizing across Clients
 
-Only the controller's surface sizes the terminal. A transfer or Server promotion restores that
-controller's recorded content geometry; afterwards its surface changes resize it. A focus
+Only the controller's surface sizes the terminal. A new grant resizes it to that controller's
+content geometry, and afterwards its surface changes resize it; a terminal whose controller departs
+keeps its size until a Client acquires it. A focus
 activation may request a transfer. A routed key or a button press is foreground evidence: it
 starts that activation before the emulator's delayed focus report, and for a Viewer whose focus
 report was missed or repeated; ordinary input submission, selection and observation grant no
