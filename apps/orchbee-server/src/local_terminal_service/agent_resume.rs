@@ -12,7 +12,7 @@
 //! not-resumed fact on its Presentation, the only thing Clients are shown; no session id is ever
 //! logged or published.
 use super::{
-    LocalTerminalService, placement,
+    LocalTerminalService,
     prompt_line::{self, Answer},
     prompt_readiness::MarkedShell,
 };
@@ -239,7 +239,7 @@ impl LocalTerminalService {
         directory: WorkbenchDirectoryPath,
     ) -> io::Result<()> {
         let admitted = Admitted {
-            committed: binding(coordinator.agent_resume_target(&presentation, current)),
+            committed: binding(coordinator.agent_resume_target(&presentation, |_| current)),
             candidate: Candidate {
                 presentation,
                 directory,
@@ -357,10 +357,9 @@ impl LocalTerminalService {
     ) -> Option<PresentationBinding> {
         let workers = self.workers.lock().ok()?;
         let coordinator = self.coordinator.lock().ok()?;
-        binding(
-            coordinator
-                .agent_resume_target(presentation, placement(workers.request_handle().as_ref())),
-        )
+        binding(coordinator.agent_resume_target(presentation, |worker| {
+            super::serving_placement(&workers, worker)
+        }))
     }
 
     /// Whether a Client viewed the candidate's current terminal.
@@ -368,7 +367,7 @@ impl LocalTerminalService {
         let (Ok(workers), Ok(coordinator)) = (self.workers.lock(), self.coordinator.lock()) else {
             return false;
         };
-        let current = placement(workers.request_handle().as_ref());
+        let current = |worker| super::serving_placement(&workers, worker);
         match coordinator.agent_resume_target(&candidate.presentation, current) {
             ResumeTarget::Started(target) => self.agent_resume.signals.viewed(target.target),
             ResumeTarget::Gone | ResumeTarget::Unavailable(_) => false,
@@ -387,7 +386,7 @@ impl LocalTerminalService {
         else {
             return Err(Outcome::Kept(Kept::Unavailable));
         };
-        let current = placement(workers.request_handle().as_ref());
+        let current = |worker| super::serving_placement(&workers, worker);
         let refuted = self.refutation(&coordinator, candidate, committed, restored, current);
         if let Err(Outcome::Skipped(_)) = refuted {
             coordinator.take_pending_agent_session(&candidate.presentation);
@@ -397,14 +396,15 @@ impl LocalTerminalService {
 
     /// The guards themselves, read under the coordinator lock the caller holds: the reference is
     /// still pending, the Presentation keeps its committed binding and restored generation, and no
-    /// Client input or shell command has reached that terminal.
+    /// Client input or shell command has reached that terminal. `current` names the generation
+    /// serving the binding's own Worker now.
     fn refutation(
         &self,
         coordinator: &SessionCoordinator,
         candidate: &Candidate,
         committed: Option<&PresentationBinding>,
         restored: Option<BindingViewerTarget>,
-        current: Option<crate::terminal_coordinator::WorkerPlacement>,
+        current: impl FnOnce(orchbee_capability_node_protocol::WorkerId) -> Option<WorkerPlacement>,
     ) -> Result<ProcessObservationTarget, Outcome> {
         if !coordinator.has_pending_agent_session(&candidate.presentation) {
             return Err(Outcome::Skipped(Reason::Gone));
@@ -571,7 +571,7 @@ impl LocalTerminalService {
             candidate,
             committed,
             Some(target.target),
-            Some(sent.worker),
+            |_| Some(sent.worker),
         ) {
             Ok(current) if current.target == sent => None,
             Ok(_) => Some(Outcome::Skipped(Reason::BindingChanged)),

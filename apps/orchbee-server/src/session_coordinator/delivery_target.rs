@@ -12,19 +12,23 @@ use orchbee_workbench_protocol::{PresentationBinding, TerminalPresentationId};
 pub(crate) enum ResumeTarget {
     /// The Presentation is no longer a bound member of the Workbench.
     Gone,
-    /// Bound as this, but no started, unfenced physical terminal of the current Worker answers.
+    /// Bound as this, but no started, unfenced physical terminal of the binding's Worker's serving
+    /// generation answers.
     Unavailable(PresentationBinding),
     /// The started physical terminal its current binding names.
     Started(ProcessObservationTarget),
 }
 
 impl SessionCoordinator {
-    /// The Presentation's current binding and, when the current Worker has started it and no
+    /// The Presentation's current binding and, when the generation `current_worker` names as
+    /// serving the binding's own Worker now, on whichever node it runs, has started it and no
     /// lifecycle fence covers it, the exact physical terminal a delivery may reach.
     pub(crate) fn agent_resume_target(
         &self,
         presentation: &TerminalPresentationId,
-        current_worker: Option<WorkerPlacement>,
+        current_worker: impl FnOnce(
+            orchbee_capability_node_protocol::WorkerId,
+        ) -> Option<WorkerPlacement>,
     ) -> ResumeTarget {
         let Some(workbench) = self.workbench.as_ref() else {
             return ResumeTarget::Gone;
@@ -59,7 +63,7 @@ impl SessionCoordinator {
             })
             .and_then(|(terminal, worker)| {
                 self.terminals
-                    .binding_send_target(terminal, worker, current_worker)
+                    .binding_send_target(terminal, worker, current_worker(worker))
                     .ok()
             })
             .filter(|target| self.target_lifecycle(*target) == TargetLifecycle::Unfenced);

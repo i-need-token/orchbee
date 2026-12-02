@@ -69,22 +69,22 @@ impl LocalTerminalService {
             let Ok(workers) = self.workers.lock() else {
                 return unavailable;
             };
-            let handle = workers.request_handle();
-            let Some(worker) = super::placement(handle.as_ref().filter(|h| h.is_active())) else {
+            if !workers.request_handle().is_some_and(|h| h.is_active()) {
                 return unavailable;
-            };
+            }
             let Ok(mut coordinator) = self.coordinator.lock() else {
                 return unavailable;
             };
             let Ok(facts) = coordinator.agent_registration_snapshot() else {
                 return unavailable;
             };
+            // Each fact names the generation that serves its terminal's own Worker now, on
+            // whichever node it runs.
             let valid = match &request.action {
                 orchbee_workbench_protocol::PanelAgentAction::Observe { binding, .. } => {
                     facts.iter().any(|fact| {
                         fact.presentation_id().as_str() == binding.presentation_id.as_str()
-                            && fact.worker_id() == worker.worker_id
-                            && fact.worker_generation() == worker.generation
+                            && workers.serves(fact.worker_id(), fact.worker_generation())
                     })
                 }
                 orchbee_workbench_protocol::PanelAgentAction::States { presentation_ids } => facts
@@ -94,10 +94,7 @@ impl LocalTerminalService {
                             .iter()
                             .any(|id| id.as_str() == fact.presentation_id().as_str())
                     })
-                    .all(|fact| {
-                        fact.worker_id() == worker.worker_id
-                            && fact.worker_generation() == worker.generation
-                    }),
+                    .all(|fact| workers.serves(fact.worker_id(), fact.worker_generation())),
                 orchbee_workbench_protocol::PanelAgentAction::Titles { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::PresentationTitles { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ReadPresentations { .. }

@@ -123,14 +123,11 @@ impl LocalTerminalService {
         source: &SemanticEventSource,
     ) -> Result<(SemanticPane, WorkbenchRevision, ProcessObservationTarget), Failure> {
         let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
-        let handle = workers.request_handle();
         self.coordinator
             .lock()
             .map_err(|_| Failure::Unavailable)?
-            .event_source(
-                session,
-                source,
-                placement(handle.as_ref().filter(|h| h.is_active())),
-            )
+            .event_source(session, source, |worker| {
+                super::current_placement_of(&workers, worker)
+            })
     }
 }

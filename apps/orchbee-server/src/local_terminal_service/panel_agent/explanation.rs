@@ -1,5 +1,5 @@
 //! Fence one actual Host diagnostic against the report context before publishing it.
-use super::super::{LocalTerminalService, placement};
+use super::super::{LocalTerminalService, serving_placement};
 use crate::session_coordinator::ProcessObservationTarget;
 use orchbee_server::TerminalAgentExplainContext;
 use orchbee_workbench_protocol::{
@@ -32,12 +32,12 @@ impl LocalTerminalService {
         Failure,
     > {
         let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
-        let handle = workers.request_handle();
-        let current =
-            placement(handle.as_ref().filter(|h| h.is_active())).ok_or(Failure::Unavailable)?;
         let mut session = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
         let prepared = session.prepare_agent_explanation(request, Instant::now())?;
-        if prepared.1.target.worker != current {
+        // The generation serving the terminal's own Worker now, on whichever node it runs.
+        let worker = prepared.1.target.worker;
+        let current = serving_placement(&workers, worker.worker_id).ok_or(Failure::Unavailable)?;
+        if worker != current {
             return Err(Failure::BindingChanged);
         }
         let identity = session.process_identity(&prepared.0.physical);

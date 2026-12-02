@@ -9,9 +9,9 @@ use super::model::{Command, Delivery, Event, Observation};
 use crate::local_terminal_service::{
     LocalTerminalService,
     controller_connection::ControlTarget,
-    placement,
     prompt_line::{self, Answer},
     prompt_readiness::{Readiness, ResumeFacts, readiness},
+    serving_placement,
 };
 use crate::{
     session_coordinator::{
@@ -244,7 +244,7 @@ impl LocalTerminalService {
         current: Option<WorkerPlacement>,
         launch: &AgentStartLaunch,
     ) {
-        let target = match coordinator.agent_resume_target(&launch.presentation, current) {
+        let target = match coordinator.agent_resume_target(&launch.presentation, |_| current) {
             ResumeTarget::Started(target) if target.binding == launch.binding => target,
             ResumeTarget::Started(_) | ResumeTarget::Unavailable(_) | ResumeTarget::Gone => {
                 return report("dropped:unavailable");
@@ -309,7 +309,8 @@ impl LocalTerminalService {
         let (Ok(workers), Ok(coordinator)) = (self.workers.lock(), self.coordinator.lock()) else {
             return Guard::Refuted;
         };
-        let current = placement(workers.request_handle().as_ref());
+        // The generation serving the terminal's own Worker now, on whichever node it runs.
+        let current = |worker| serving_placement(&workers, worker);
         match coordinator.agent_resume_target(&candidate.launch.presentation, current) {
             ResumeTarget::Started(target)
                 if target.binding == candidate.target.binding
@@ -341,7 +342,8 @@ impl LocalTerminalService {
         let mut admitted = false;
         let message = self.deliver_send(&request, |coordinator, sent| {
             admitted = matches!(
-                coordinator.agent_resume_target(&candidate.launch.presentation, Some(sent.worker)),
+                coordinator
+                    .agent_resume_target(&candidate.launch.presentation, |_| Some(sent.worker)),
                 ResumeTarget::Started(target)
                     if target.binding == candidate.target.binding
                         && target.target == candidate.target.target

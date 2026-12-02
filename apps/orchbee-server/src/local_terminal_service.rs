@@ -567,7 +567,15 @@ fn current_placement(
     workers: &WorkerRegistry,
     worker: Option<WorkerPlacement>,
 ) -> Option<WorkerPlacement> {
-    placement(workers.handle_for_worker(worker?.worker_id).as_ref())
+    serving_placement(workers, worker?.worker_id)
+}
+/// The placement of the generation that serves the Worker `worker_id` names now, on whichever
+/// node it runs.
+fn serving_placement(
+    workers: &WorkerRegistry,
+    worker_id: orchbee_capability_node_protocol::WorkerId,
+) -> Option<WorkerPlacement> {
+    placement(workers.handle_for_worker(worker_id).as_ref())
 }
 /// The serving placement of the Worker a wire id names, on whichever node it runs.
 fn current_placement_of(workers: &WorkerRegistry, worker_id: &str) -> Option<WorkerPlacement> {

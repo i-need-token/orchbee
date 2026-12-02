@@ -195,11 +195,13 @@ impl SessionCoordinator {
             .map_err(|_| Failure::Unavailable)?;
         Ok(workbench.workspace_metadata_deadline())
     }
+    /// The pane `source` names and its started terminal, as the generation `worker` names as
+    /// serving the pane's own Worker now, on whichever node it runs, holds it.
     pub(crate) fn event_source(
         &mut self,
         session: &SessionId,
         source: &SemanticEventSource,
-        worker: Option<WorkerPlacement>,
+        worker: impl FnOnce(&str) -> Option<WorkerPlacement>,
     ) -> Result<(SemanticPane, WorkbenchRevision, ProcessObservationTarget), Failure> {
         let workbench = self.workbench.as_ref().ok_or(Failure::Unavailable)?;
         if workbench.session_id() != session {
@@ -217,7 +219,7 @@ impl SessionCoordinator {
                     .map_err(|_| Failure::InvalidIntent)?,
                 &orchbee_client_server_protocol::TerminalId::parse(binding.terminal_id.as_str())
                     .map_err(|_| Failure::InvalidIntent)?,
-                worker,
+                worker(binding.worker_id.as_str()),
             )
             .map_err(|_| Failure::SourceUnavailable)?;
         let target = ProcessObservationTarget {
