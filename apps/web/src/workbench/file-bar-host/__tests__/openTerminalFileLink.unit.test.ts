@@ -89,4 +89,58 @@ describe('openTerminalFileLink', () => {
 			['/w/docs/guide.md', undefined],
 		]);
 	});
+
+	// The click grants the one file it opens, as a pick in Quick Open does; its tab takes its own grant.
+	it("opens a file past the Workspace's root by the link's grant, and grants nothing else", async () => {
+		const port = new MemoryFileSessionPort({
+			rules: { caseSensitive: true, os: 'linux', separator: '/' },
+		});
+		port.writeFile('/w/README.md', 'root');
+		port.writeFile('/other/notes.md', 'notes');
+		port.setRoot(WORKSPACE, '/w');
+		const opened: unknown[] = [];
+		const openFile: FileOverlayOpenFile = (input) => {
+			if ('resource' in input) {
+				opened.push([input.resource.path, input.grant, input.selection?.startLineNumber]);
+			}
+			return OPENED;
+		};
+		const sessions = new FileSessionRegistry(port);
+		const link = {
+			actionScope: new ActionRuntime().createScope('workbench'),
+			openFile,
+			sessions,
+			terminalDirectory: () => Promise.resolve('/w'),
+			workspaceId: WORKSPACE,
+		};
+		const follow = (target: WorkbenchTerminalFileTarget) =>
+			openTerminalFileLink(link, target, new AbortController().signal);
+		const failure = (code: string) => ({ code, kind: 'failed', retryable: false });
+		// Held across the links, so the session keeps whatever grant one of them leaves.
+		const held = sessions.hold(WORKSPACE);
+
+		await expect(follow({ line: 4, path: '/other/notes.md' })).resolves.toEqual({
+			kind: 'completed',
+		});
+		await expect(follow({ path: '../other/notes.md' })).resolves.toEqual({ kind: 'completed' });
+		// VS Code opens such a folder in a window of its own.
+		await expect(follow({ path: '/other' })).resolves.toEqual(failure('outside-scope'));
+		await expect(follow({ path: '/other/gone.md' })).resolves.toEqual(failure('not-found'));
+
+		expect(opened).toEqual([
+			['/other/notes.md', 'terminal-link', 4],
+			['/other/notes.md', 'terminal-link', undefined],
+		]);
+		expect(port.grants().map(({ path, source }) => [path, source])).toEqual([
+			['/other/notes.md', 'terminal-link'],
+			['/other/notes.md', 'terminal-link'],
+		]);
+		await expect(
+			held.session.tree.stat(['/other/notes.md'], new AbortController().signal),
+		).resolves.toEqual({
+			kind: 'ok',
+			value: [{ error: { code: 'outside-scope' }, kind: 'error', path: '/other/notes.md' }],
+		});
+		held.release();
+	});
 });

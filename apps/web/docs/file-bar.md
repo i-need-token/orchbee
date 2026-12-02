@@ -162,7 +162,9 @@ is 4 ms.
   Workspace's shows.
 - The root is the Workspace's current directory, which the Server follows. A root move never clears
   the tree: the previous one stays until the new listing arrives.
-- The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path.
+- The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path,
+  or following a terminal link, which grants the one file it opens wherever it lies
+  ([why](../../orchbee-files/README.md#scope-and-grants)).
 - Git's prompts show only in a window viewing the Workspace. A secret lives in the quick input's
   memory alone and is cleared as the prompt settles; leaving the Workspace closes the question
   unanswered.
@@ -281,6 +283,8 @@ Beyond those:
   the link's line, or else where the terminal started. Without a shell's report the Workspace's root
   comes next, and a file found nowhere says it does not exist, where VS Code searches the workspace
   for the one file the path could name and otherwise opens Quick Open with it.
+- A terminal link to a folder opens nothing: VS Code reveals a folder of its workspace in the Explorer
+  and opens any other in a new window, which in Orchbee would be another Workspace.
 - Reveal in the file manager shows only for files on this computer, Download only for files on another.
 - Worktree commands run Orchbee's worktree flows, and a worktree opens in a new Workspace where VS Code
   opens a window.

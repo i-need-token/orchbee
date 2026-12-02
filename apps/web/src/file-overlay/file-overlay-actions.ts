@@ -137,11 +137,11 @@ export interface FileTextRange {
 }
 
 /**
- * A gesture that opens a file outside the Workspace's root: a drop of the system's own files, or a
- * pick in Quick Open, from its history or as a typed path, in the folder a breadcrumb opens, or of a
- * file open in a tab, to compare.
+ * A gesture that opens a file outside the Workspace's root: a drop of the system's own files, a
+ * terminal link the person follows, or a pick in Quick Open, from its history or as a typed path, in
+ * the folder a breadcrumb opens, or of a file open in a tab, to compare.
  */
-type FileOverlayOpenGrant = 'os-open' | 'quick-open';
+type FileOverlayOpenGrant = 'os-open' | 'quick-open' | 'terminal-link';
 
 /**
  * A file, a Markdown file's preview, a new file, a comparison, or a change Source Control or the
@@ -405,7 +405,14 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 			return FAILURE;
 		}
 		const { fragment, grant } = input;
-		if (grant !== undefined && grant !== 'os-open' && grant !== 'quick-open') return FAILURE;
+		if (
+			grant !== undefined &&
+			grant !== 'os-open' &&
+			grant !== 'quick-open' &&
+			grant !== 'terminal-link'
+		) {
+			return FAILURE;
+		}
 		const previewed = markdownPreview(input['markdownPreview']);
 		if (previewed !== null) {
 			if (fragment !== undefined && typeof fragment !== 'string') return FAILURE;

@@ -53,8 +53,11 @@ They are the contract a Client builds on; no single declaration holds them.
   prompt; or when it names a file the requesting connection opened. A Client builds its paths under the root `fs.subscribe`
   reported.
 - `fs.grant` from a tree or a diff needs the path in scope already; a Save As destination, a
-  terminal link, a restored tab or the operating system's open may name any path, since the person
-  chose it explicitly. The entry is read before the grant is recorded, so a grant that fails grants
+  terminal link the person followed, a restored tab or the operating system's open may name any
+  path, since the person chose it explicitly. The owner decided on 2026-12-02 that following a
+  terminal link grants the one file it opens, wherever on the machine it lies, as a pick in Quick
+  Open does and as VS Code opens it, rather than refusing a file past the boundary: the terminal
+  can already read it. The entry is read before the grant is recorded, so a grant that fails grants
   nothing, and a directory is refused; a Save As destination where nothing is yet is granted
   without an entry, and the save creates it.
 - An open picker session lists any directory, and `git.clone` may create its folder in a folder

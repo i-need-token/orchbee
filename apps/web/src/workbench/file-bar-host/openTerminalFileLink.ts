@@ -1,4 +1,4 @@
-import type { ActionScope } from '@orchbee/actions';
+import type { ActionResult, ActionScope } from '@orchbee/actions';
 
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import {
@@ -8,7 +8,7 @@ import {
 	readFileSnapshot,
 	type FilePathRules,
 	type FileSessionRegistry,
-	type FileStatItem,
+	type FileWorkspaceSession,
 } from '../../file-session';
 import type {
 	WorkbenchTerminalFileOpenResult,
@@ -21,7 +21,7 @@ export interface TerminalFileLinkContext {
 	readonly actionScope: ActionScope;
 	/** Opens a file in the shown Workspace's overlay. */
 	readonly openFile: FileOverlayOpenFile;
-	/** The Client's file sessions, which state a link's path. */
+	/** The Client's file sessions, which state a link's path and grant one past the boundary. */
 	readonly sessions: FileSessionRegistry;
 	/** Where the terminal that showed the link stands now; null without an answer. */
 	readonly terminalDirectory: () => Promise<string | null>;
@@ -34,6 +34,23 @@ const COMPLETED: WorkbenchTerminalFileOpenResult = { kind: 'completed' };
 
 function failed(code: string): WorkbenchTerminalFileOpenResult {
 	return { code, kind: 'failed', retryable: false };
+}
+
+/** What following the link came to, as the overlay's open Action ended. */
+function openOutcome(result: ActionResult<void>): WorkbenchTerminalFileOpenResult {
+	switch (result.kind) {
+		case 'completed':
+		case 'unchanged':
+			return COMPLETED;
+		case 'cancelled':
+			return CANCELLED;
+		case 'blocked':
+			return failed(result.code);
+		case 'failed':
+			return failed(result.failure.code);
+		case 'unsupported':
+			return failed('unsupported');
+	}
 }
 
 /** Whether the terminal wrote the path from where it stands: no root, drive or home starts it. */
@@ -89,24 +106,61 @@ function relativeLinkPaths(
 }
 
 /**
- * Why no path opened: the first that is there but no file, or that the session refused, such as one
- * outside the Workspace's boundary; otherwise none exists.
+ * The file a link opens, with whether the link's grant admits it past the Workspace's boundary; or
+ * the File Bar's code for why no path is one.
  */
-function missedCode(items: readonly FileStatItem[]): string {
-	for (const item of items) {
-		if (item.kind === 'entry') return item.entry.type === 'directory' ? 'is-directory' : 'not-file';
-		if (item.error.code !== 'not-found') return item.error.code;
+type LinkFile =
+	| { readonly granted: boolean; readonly kind: 'file'; readonly path: string }
+	| { readonly code: string; readonly kind: 'missed' };
+
+/**
+ * The first of `paths` that is a file, or a symbolic link to one, in their order. A path past the
+ * Workspace's boundary is looked up only now, by the grant the click on the link gives, as a pick in
+ * Quick Open gives one: a folder or a missing path is granted nothing, and the file found stays
+ * granted for the caller to release. Without a file, the code for why: the first path there that is
+ * no file, or that the session refused; a folder past the boundary is `outside-scope`, since VS Code
+ * opens one in a window of its own; and `not-found` where none exists.
+ */
+async function findLinkFile(
+	session: FileWorkspaceSession,
+	paths: readonly string[],
+	signal: AbortSignal,
+): Promise<LinkFile> {
+	const stated = await session.tree.stat(paths, signal);
+	if (stated.kind === 'error') return { code: stated.error.code, kind: 'missed' };
+	let missed: string | null = null;
+	for (const item of stated.value) {
+		if (signal.aborted) break;
+		if (item.kind === 'entry') {
+			if (item.entry.type === 'file') return { granted: false, kind: 'file', path: item.path };
+			missed ??= item.entry.type === 'directory' ? 'is-directory' : 'not-file';
+		} else if (item.error.code === 'outside-scope') {
+			const granted = await session.grants.grant(item.path, 'terminal-link', signal);
+			if (granted.kind === 'ok') {
+				if (granted.value?.type === 'file') return { granted: true, kind: 'file', path: item.path };
+				// A device or a pipe: the machine grants what is no folder, but no tab shows it.
+				session.grants.ungrant([item.path]);
+				missed ??= 'not-file';
+			} else if (granted.error.code === 'is-directory') {
+				missed ??= 'outside-scope';
+			} else if (granted.error.code !== 'not-found') {
+				missed ??= granted.error.code;
+			}
+		} else if (item.error.code !== 'not-found') {
+			missed ??= item.error.code;
+		}
 	}
-	return 'not-found';
+	return { code: missed ?? 'not-found', kind: 'missed' };
 }
 
 /**
  * Opens the file a followed terminal link names, as VS Code's terminal opens a link to a local file:
  * in the file overlay as a pinned tab that takes the keys, with the cursor at the line and column the
- * link names. A relative path names its file from where the terminal stands, the directory its shell
- * reported or else its process's, and then as VS Code also tries it, without the `../` it starts
- * with and from the Workspace's root. The first of those that is a file, or a symbolic link to one,
- * opens; without one, the link fails with the File Bar's code for why, `not-found` where none exists.
+ * link names, wherever on the Workspace's machine the file lies. A relative path names its file from
+ * where the terminal stands, the directory its shell reported or else its process's, and then as VS
+ * Code also tries it, without the `../` it starts with and from the Workspace's root. The first of
+ * those that is a file opens; without one, the link fails with the File Bar's code for why,
+ * `not-found` where none exists.
  *
  * The Workbench loads this module as its own chunk the first time a link is followed, so the main
  * bundle carries none of it.
@@ -120,6 +174,8 @@ export async function openTerminalFileLink(
 	// The Server reads where the terminal stands while the session sends its root.
 	const standing = relative ? terminalDirectory().catch(() => null) : Promise.resolve(null);
 	const hold = sessions.hold(workspaceId);
+	// The file past the boundary that the lookup granted, which it holds until the open is done.
+	let lookedUp: string | null = null;
 	try {
 		const snapshot = await readFileSnapshot(hold.session, signal);
 		if (signal.aborted) return CANCELLED;
@@ -135,20 +191,19 @@ export async function openTerminalFileLink(
 			: [machinePath(target.path, rules)];
 		if (signal.aborted) return CANCELLED;
 		if (paths.length === 0) return failed('not-found');
-		const stated = await hold.session.tree.stat(paths, signal);
+		const found = await findLinkFile(hold.session, paths, signal);
+		if (found.kind === 'missed') return signal.aborted ? CANCELLED : failed(found.code);
+		if (found.granted) lookedUp = found.path;
 		if (signal.aborted) return CANCELLED;
-		if (stated.kind === 'error') return failed(stated.error.code);
-		const item = stated.value.find(
-			(candidate) => candidate.kind === 'entry' && candidate.entry.type === 'file',
-		);
-		if (item === undefined) return failed(missedCode(stated.value));
 		const line = target.line;
 		const column = target.column ?? 1;
-		const result = await openFile(
+		const opened = openFile(
 			{
 				focus: true,
+				// The tab's document takes the file by the link's grant, as the lookup did.
+				grant: found.granted ? 'terminal-link' : undefined,
 				preview: false,
-				resource: { key: filePathKey(item.path, rules), path: item.path },
+				resource: { key: filePathKey(found.path, rules), path: found.path },
 				selection:
 					line === undefined
 						? undefined
@@ -162,21 +217,11 @@ export async function openTerminalFileLink(
 			},
 			// The terminal's Action turned the click into the open, so it runs the overlay's.
 			{ scope: actionScope, source: 'programmatic' },
-		).completion;
-		switch (result.kind) {
-			case 'completed':
-			case 'unchanged':
-				return COMPLETED;
-			case 'cancelled':
-				return CANCELLED;
-			case 'blocked':
-				return failed(result.code);
-			case 'failed':
-				return failed(result.failure.code);
-			case 'unsupported':
-				return failed('unsupported');
-		}
+		);
+		return openOutcome(await opened.completion);
 	} finally {
+		// The tab's document holds a grant of its own, so the lookup's ends with the open.
+		if (lookedUp !== null) hold.session.grants.ungrant([lookedUp]);
 		hold.release();
 	}
 }
