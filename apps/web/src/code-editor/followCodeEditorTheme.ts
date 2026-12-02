@@ -1,3 +1,4 @@
+import type { CodeEditorTokenization } from './code-editor-tokenization';
 import { codeEditorThemeData, type CodeEditorThemeColors } from './codeEditorThemeData';
 import type { editor } from './monaco-entry';
 
@@ -57,12 +58,14 @@ function documentColors(targetWindow: Window, context: ThemeContext): CodeEditor
 
 /**
  * Gives Monaco the document's theme: once now, and again whenever the theme attributes change, so
- * every editor follows the application's appearance and named color theme without a reload. A
- * host without `OffscreenCanvas`, such as a test document, keeps Monaco's default theme.
+ * every editor follows the application's appearance and named color theme without a reload, and
+ * tells `tokenization`, as Monaco tokenizes every model again for the theme's colors. A host without
+ * `OffscreenCanvas`, such as a test document, keeps Monaco's default theme.
  */
 export function followCodeEditorTheme(
 	targetWindow: Window,
 	runtime: { readonly editor: Pick<typeof editor, 'defineTheme' | 'setTheme'> },
+	tokenization: CodeEditorTokenization,
 ): void {
 	if (!('OffscreenCanvas' in globalThis)) return;
 	const context = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
@@ -75,6 +78,7 @@ export function followCodeEditorTheme(
 			codeEditorThemeData(documentColors(targetWindow, context), dark),
 		);
 		runtime.editor.setTheme(THEME_NAME);
+		tokenization.restart();
 	};
 	new MutationObserver(apply).observe(root, { attributeFilter: THEME_ATTRIBUTES });
 	apply();

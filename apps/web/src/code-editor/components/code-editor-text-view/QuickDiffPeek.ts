@@ -2,6 +2,7 @@ import { codeEditorDisplay } from '../../code-editor-display';
 import { codeEditorLanguageOptions } from '../../codeEditorLanguageOptions';
 import { DiffEditorSides } from '../../DiffEditorSides';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
+import { followDiffDeletedLines } from '../../followDiffDeletedLines';
 import type { CodeEditorLineChange } from '../../line-change-edits';
 import type { editor } from '../../monaco-entry';
 import { offerEditorContextMenu } from '../../offerEditorContextMenu';
@@ -56,7 +57,7 @@ const MAX_RESIZED_LINES = 35;
 export interface QuickDiffPeekRuntime {
 	readonly editor: Pick<
 		typeof editor,
-		'EditorOption' | 'MouseTargetType' | 'ScrollType' | 'createDiffEditor'
+		'EditorOption' | 'MouseTargetType' | 'ScrollType' | 'colorizeModelLine' | 'createDiffEditor'
 	>;
 }
 
@@ -130,6 +131,7 @@ export class QuickDiffPeek {
 		);
 		this.listeners.push(
 			{ dispose: stopDisplay },
+			followDiffDeletedLines(this.diffEditor, runtime),
 			followDiffWordWrap(this.diffEditor),
 			instance.onDidLayoutChange(() => this.layout()),
 			...this.editors().map((each) => offerEditorContextMenu(each, runtime.editor)),

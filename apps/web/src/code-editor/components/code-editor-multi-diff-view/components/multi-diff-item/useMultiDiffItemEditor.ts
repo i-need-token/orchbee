@@ -12,6 +12,7 @@ import { diffEditorOptions } from '../../../../diffEditorOptions';
 import { diffTextHandles } from '../../../../diffTextHandles';
 import { followCodeEditorDisplay } from '../../../../followCodeEditorDisplay';
 import { followCodeEditorLanguage } from '../../../../followCodeEditorLanguage';
+import { followDiffDeletedLines } from '../../../../followDiffDeletedLines';
 import { followDiffDifferences, type DiffDifferences } from '../../../../followDiffDifferences';
 import type { editor } from '../../../../monaco-entry';
 import { nameDiffSides } from '../../../../nameDiffSides';
@@ -115,6 +116,7 @@ export interface MultiDiffEditorRuntime extends TextEditorHandleRuntime {
 		| 'MouseTargetType'
 		| 'OverlayWidgetPositionPreference'
 		| 'OverviewRulerLane'
+		| 'colorizeModelLine'
 		| 'createDiffEditor'
 		| 'setModelLanguage'
 	>;
@@ -223,9 +225,11 @@ export function useMultiDiffItemEditor({
 			sideEditors,
 		);
 		const contextMenus = sideEditors.map((side) => offerEditorContextMenu(side, runtime.editor));
+		const deletedLines = followDiffDeletedLines(shown, runtime);
 		return () => {
 			stopDisplay();
 			for (const contextMenu of contextMenus) contextMenu.dispose();
+			deletedLines.dispose();
 			handles.dispose();
 			differences.dispose();
 			controller.models.release(shown);

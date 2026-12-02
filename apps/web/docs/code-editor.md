@@ -301,5 +301,9 @@ the [File Bar host](file-bar.md#host-and-loading).
 6. Confirm that the find widgets still keep their histories under the keys in
    `CodeEditorStorageService.ts` and call no storage method it lacks, and that a text found in a file
    is offered again after a reload.
-7. Run a production build, load the editor in a Desktop window and confirm that the console
+7. Open the inline diff of a file whose language has not loaded yet, switch the theme, and confirm
+   that the lines a change deleted show the colors their words have elsewhere. Once Monaco draws
+   them again by itself, remove `followDiffDeletedLines.ts` and the `codeEditorTokenization` it
+   follows.
+8. Run a production build, load the editor in a Desktop window and confirm that the console
    reports no content security violation, then update the sizes above.

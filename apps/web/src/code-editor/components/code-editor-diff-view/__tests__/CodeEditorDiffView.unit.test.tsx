@@ -82,7 +82,9 @@ const SIDE_EDITOR = {
 	onContextMenu: () => ({ dispose: () => undefined }),
 	onDidChangeConfiguration: () => ({ dispose: () => undefined }),
 	onDidChangeModel: () => ({ dispose: () => undefined }),
+	onDidChangeModelLanguage: () => ({ dispose: () => undefined }),
 	onDidFocusEditorWidget: () => ({ dispose: () => undefined }),
+	onDidLayoutChange: () => ({ dispose: () => undefined }),
 	updateOptions: () => undefined,
 };
 

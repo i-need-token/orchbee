@@ -11,6 +11,7 @@ import { diffEditorOptions } from '../../diffEditorOptions';
 import { DiffEditorSides } from '../../DiffEditorSides';
 import { followCodeEditorDisplay } from '../../followCodeEditorDisplay';
 import { followCodeEditorLanguage } from '../../followCodeEditorLanguage';
+import { followDiffDeletedLines } from '../../followDiffDeletedLines';
 import { followDiffDifferences, type DiffDifferences } from '../../followDiffDifferences';
 import type { editor } from '../../monaco-entry';
 import { nameDiffSides } from '../../nameDiffSides';
@@ -51,6 +52,7 @@ export interface DiffEditorRuntime extends TextEditorHandleRuntime {
 		| 'MouseTargetType'
 		| 'OverlayWidgetPositionPreference'
 		| 'OverviewRulerLane'
+		| 'colorizeModelLine'
 		| 'createDiffEditor'
 		| 'setModelLanguage'
 	>;
@@ -163,6 +165,7 @@ export function useDiffEditor({
 		});
 		const sides = new DiffEditorSides(created);
 		const differences = followDiffDifferences(created);
+		const deletedLines = followDiffDeletedLines(created, runtime);
 		const layout = diffEditorLayout({ instance: created, options: layoutOptions });
 		const lineChanges = new DiffLineChanges(runtime.editor.createDiffEditor);
 		const { dispose, handle } = diffEditorHandle({
@@ -190,6 +193,7 @@ export function useDiffEditor({
 			for (const contextMenu of contextMenus) contextMenu.dispose();
 			dispose();
 			lineChanges.dispose();
+			deletedLines.dispose();
 			differences.dispose();
 			created.dispose();
 			sides.release();

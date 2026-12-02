@@ -10,15 +10,18 @@ import { registerCodeEditorLanguages } from '../code-editor-languages';
 import { codeEditorFileLinks, followCodeEditorFileLinks } from './code-editor-file-links';
 import { codeEditorFindHistory } from './code-editor-find-history';
 import { codeEditorFontZoom } from './code-editor-font-zoom';
+import { codeEditorTokenization } from './code-editor-tokenization';
 import { followCodeEditorFindHistory } from './followCodeEditorFindHistory';
 import { followCodeEditorFontZoom } from './followCodeEditorFontZoom';
 import { followCodeEditorTheme } from './followCodeEditorTheme';
+import { followCodeEditorTokenizers } from './followCodeEditorTokenizers';
 import { editor, languages, Uri } from './monaco-entry';
 
 // Monaco reads what is declared once its services start, and takes the page's storage only then.
 registerCodeEditorLanguages({ editor, languages });
 followCodeEditorFindHistory(codeEditorFindHistory, { editor });
-followCodeEditorTheme(window, { editor });
+followCodeEditorTheme(window, { editor }, codeEditorTokenization);
+followCodeEditorTokenizers(codeEditorTokenization, { editor, languages });
 followCodeEditorFontZoom(codeEditorFontZoom, { editor });
 followCodeEditorFileLinks(codeEditorFileLinks, { editor });
 
